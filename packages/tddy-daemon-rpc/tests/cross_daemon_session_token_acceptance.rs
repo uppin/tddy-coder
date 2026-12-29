@@ -101,20 +101,25 @@ fn a_peer_daemon(
     .expect("auth wiring should produce a session resolver");
     let base = data_dir.clone();
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |_| Some(base.clone()));
-    TestDaemon::from_host(DaemonSessionHost::new(
-        tddy_fs_testing::disk_fs(),
-        config.clone(),
-        sessions_base_resolver,
-        data_dir,
-        resolver,
-        None,
-        tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-        tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
-        Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
-        tddy_sandbox_testing::a_sandbox_ports(),
-    ))
+    TestDaemon::from_host(
+        DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
+            config.clone(),
+            sessions_base_resolver,
+            data_dir,
+            resolver,
+            None,
+            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
+            Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+            Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
+            tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        )),
+    )
 }
 
 #[tokio::test]

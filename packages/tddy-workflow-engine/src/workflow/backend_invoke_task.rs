@@ -3,7 +3,7 @@
 //! Implements `tddy_graph::task::Task`. This type stays in `tddy-core` because it depends
 //! on backend types (`CodingBackend`, `InvokeRequest`, etc.) that are tddy-core concerns.
 
-use crate::backend::{CodingBackend, InvokeRequest, SessionMode};
+use crate::backend::{CodingBackend, InvokeRequest, SessionMode, CODEX_THREAD_ID_FILENAME};
 use crate::toolcall::take_submit_result_for_goal;
 use crate::workflow::action_cache::{
     action_cache_disabled, fingerprint_action_inputs, lookup_cached_completed_submit,
@@ -13,7 +13,7 @@ use crate::workflow::ids::GoalId;
 use crate::workflow::recipe::{GoalHints, WorkflowRecipe};
 use async_trait::async_trait;
 use std::collections::HashMap;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tddy_graph::context::Context;
 use tddy_graph::task::{NextAction, Task, TaskResult};
@@ -263,7 +263,7 @@ impl Task for BackendInvokeTask {
                     if !tid.trim().is_empty() {
                         context.set_sync("codex_thread_id", tid.clone());
                         if let Some(ref sd) = session_dir {
-                            crate::backend::write_codex_thread_id_file(&*self.fs, sd, tid);
+                            write_codex_thread_id_file(&*self.fs, sd, tid);
                         }
                     }
                 }
@@ -376,5 +376,13 @@ impl Task for BackendInvokeTask {
         Err(Box::new(crate::WorkflowError::ParseError(
             crate::ParseError::Malformed(missing_submit_remediation_line(key)),
         )))
+    }
+}
+
+fn write_codex_thread_id_file(fs: &dyn tddy_fs_contract::Fs, session_dir: &Path, thread_id: &str) {
+    let path = session_dir.join(CODEX_THREAD_ID_FILENAME);
+    match fs.write_atomic(&path, thread_id.trim().as_bytes(), None) {
+        Ok(()) => log::debug!("[tddy-codex] persisted thread id to {}", path.display()),
+        Err(e) => log::warn!("[tddy-codex] could not write {}: {}", path.display(), e),
     }
 }

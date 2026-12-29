@@ -1,0 +1,27 @@
+[package]
+name = "tddy-daemon-sandbox-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-daemon-sandbox that drive tddy-session-tool-client's implementation through a real jail: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+async-trait = "0.1"
+prost = "0.13"
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "process", "io-util"] }
+tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
+tddy-daemon-sandbox = { path = "../.." }
+tddy-rpc = { path = "../../../tddy-rpc" }
+tddy-sandbox = { path = "../../../tddy-sandbox" }
+tddy-sandbox-darwin = { path = "../../../tddy-sandbox-darwin" }
+tddy-sandbox-fixtures = { path = "../../../tddy-sandbox-fixtures" }
+tddy-sandbox-runner = { path = "../../../tddy-sandbox-runner" }
+tddy-service-interface = { path = "../../../tddy-service-interface" }
+tddy-session-tool-client = { path = "../../../tddy-session-tool-client" }
+tddy-stdio-testing = { path = "../../../tddy-stdio-testing" }
+tddy-task = { path = "../../../tddy-task" }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

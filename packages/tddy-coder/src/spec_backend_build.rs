@@ -17,7 +17,7 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_actions::tool::ToolHost;
 use tddy_coding_agent_specs::{routed_agent, CodingAgentRegistry};
 use tddy_core::provider_route::HarnessRoute;
-use tddy_core::{SharedBackend, SpecAcpBackend, SpecBackend, SpecTransport};
+use tddy_core::{stub_shared_backend, SharedBackend, SpecAcpBackend, SpecBackend, SpecTransport};
 
 use crate::agent_registry_cli::{backend_agent_ids, STUB_BACKEND_ID};
 
@@ -100,7 +100,7 @@ pub fn build_spec_backend(
             request.provider_route.is_none(),
             "the stub backend cannot run on a provider account: it makes no provider call"
         );
-        return Ok(SharedBackend::stub());
+        return Ok(stub_shared_backend());
     }
     let backend = spec_backend_for(git, fs, tools_dir, id, host, request.transport)?;
     let backend = match request.provider_route {
@@ -115,6 +115,20 @@ pub struct BackendPorts<'a> {
     pub git: GitProgram,
     pub fs: &'a Arc<dyn tddy_fs_contract::Fs>,
     pub tool_host: Arc<dyn ToolHost>,
+}
+
+/// What builds a specialized agent's workflow backend. The def is the whole configuration, and
+/// the backend that runs it is this crate's port: the binaries (`tddy-coder-cli`, `tddy-demo`)
+/// inject the discovery-backed implementation, so this crate's edge to `tddy-discovery` is the
+/// def vocabulary in its `:api`.
+pub trait SpecializedBackendFactory: Send + Sync {
+    /// The workflow backend `def` runs — its own endpoint, model, turn budget and credential,
+    /// and the name it reports.
+    fn backend_from_def(
+        &self,
+        def: &tddy_discovery_api::api::agent_def::SpecializedAgentDef,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+    ) -> SharedBackend;
 }
 
 /// The `--*-path` flags that name a binary a spec resolves through its `binary.env`.
@@ -139,8 +153,9 @@ pub fn create_workflow_backend(
     agent: &str,
     flags: BinaryPathFlags<'_>,
     tools_dir: &Path,
-    specialized_agent_defs: &[tddy_discovery::agent_def::SpecializedAgentDef],
+    specialized_agent_defs: &[tddy_discovery_api::api::agent_def::SpecializedAgentDef],
     provider_route: Option<HarnessRoute>,
+    specialized_backends: &dyn SpecializedBackendFactory,
 ) -> anyhow::Result<SharedBackend> {
     let BackendPorts { git, fs, tool_host } = ports;
     log::info!("[tddy-coder] using agent: {}", agent);
@@ -155,8 +170,8 @@ pub fn create_workflow_backend(
             def.model,
             def.max_turns
         );
-        let backend = tddy_discovery::backend::SpecializedAgentBackend::from_def(def, fs.clone());
-        return Ok(SharedBackend::from_arc(Arc::new(backend)));
+        let backend = specialized_backends.backend_from_def(def, fs.clone());
+        return Ok(backend);
     }
     use crate::acp_from_spec::{CODEX_ACP_BINARY_ENV, OPENCODE_BINARY_ENV};
     use crate::headless_from_spec::{host_naming_binary, CODEX_BINARY_ENV, CURSOR_BINARY_ENV};

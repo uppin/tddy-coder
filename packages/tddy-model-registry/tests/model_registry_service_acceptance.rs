@@ -146,6 +146,7 @@ async fn a_service_with(behavior: FakeProviderBehavior) -> Harness {
             THIS_DAEMON,
             &dir.path().join("agents"),
             tddy_fs_testing::disk_fs(),
+            std::sync::Arc::new(tddy_discovery_api::api::agent_def::DirectoryAgentDefs),
         )
         .await
         .expect("open the registry store"),

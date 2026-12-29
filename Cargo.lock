@@ -12748,6 +12748,7 @@ dependencies = [
  "tddy-build",
  "tddy-coder",
  "tddy-core",
+ "tddy-discovery",
  "tddy-fs",
  "tddy-fs-testing",
  "tddy-git-exec",
@@ -13298,14 +13299,12 @@ dependencies = [
  "tddy-sandbox-runner",
  "tddy-sandbox-testing",
  "tddy-service-interface",
- "tddy-session-tool-client",
  "tddy-stdio-contract",
  "tddy-stdio-testing",
  "tddy-subagent-worktree",
  "tddy-task",
  "tddy-testing-commons",
  "tddy-tool-engine",
- "tddy-tools",
  "tddy-workspace-bins",
  "tempfile",
  "tokio",
@@ -13314,6 +13313,29 @@ dependencies = [
  "tonic 0.12.3",
  "uuid",
  "vt100",
+]
+
+[[package]]
+name = "tddy-daemon-sandbox-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "prost 0.13.5",
+ "serde_json",
+ "tddy-daemon-kernel",
+ "tddy-daemon-sandbox",
+ "tddy-rpc",
+ "tddy-sandbox",
+ "tddy-sandbox-darwin",
+ "tddy-sandbox-fixtures",
+ "tddy-sandbox-runner",
+ "tddy-service-interface",
+ "tddy-session-tool-client",
+ "tddy-stdio-testing",
+ "tddy-task",
+ "tddy-workspace-bins",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -13329,6 +13351,7 @@ dependencies = [
  "tddy-coder",
  "tddy-coder-cli",
  "tddy-core",
+ "tddy-discovery",
  "tddy-fs",
  "tddy-git-exec",
  "tddy-stdio",
@@ -13424,6 +13447,7 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-rpc",
+ "tddy-sandbox",
  "tddy-service-interface",
  "tddy-session-tool-client",
  "tddy-subagent-worktree",
@@ -14184,6 +14208,7 @@ dependencies = [
 name = "tddy-presenter"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "log",
  "pretty_assertions",
  "serde_json",
@@ -14399,6 +14424,7 @@ dependencies = [
  "tddy-daemon-kernel",
  "tddy-daemon-livekit",
  "tddy-daemon-rpc",
+ "tddy-discovery",
  "tddy-fs-testing",
  "tddy-host-service",
  "tddy-rpc",
@@ -14543,7 +14569,6 @@ dependencies = [
  "tddy-sandbox-recipes",
  "tddy-sandbox-runner",
  "tddy-service-interface",
- "tddy-session-tool-client",
  "tddy-stdio-testing",
  "tddy-workspace-bins",
  "tempfile",
@@ -14556,11 +14581,20 @@ dependencies = [
 name = "tddy-sandbox-darwin-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
+ "futures-util",
+ "serde_json",
  "tddy-fs-testing",
  "tddy-sandbox",
  "tddy-sandbox-darwin",
+ "tddy-sandbox-fixtures",
  "tddy-sandbox-recipes",
+ "tddy-sandbox-runner",
+ "tddy-service-interface",
+ "tddy-session-tool-client",
+ "tddy-stdio-testing",
  "tempfile",
+ "tokio",
+ "tokio-stream",
 ]
 
 [[package]]
@@ -15177,6 +15211,7 @@ dependencies = [
  "tddy-daemon-kernel",
  "tddy-daemon-livekit",
  "tddy-daemon-sandbox",
+ "tddy-discovery",
  "tddy-fs",
  "tddy-fs-testing",
  "tddy-github",
@@ -15645,6 +15680,7 @@ dependencies = [
  "tddy-core",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
+ "tddy-discovery",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
@@ -15881,6 +15917,7 @@ dependencies = [
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-service",
+ "tddy-session-tool-client",
  "tddy-stdio",
  "tddy-task",
  "tddy-task-contract",

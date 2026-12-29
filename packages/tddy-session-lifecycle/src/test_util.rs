@@ -37,6 +37,24 @@ pub const TEST_TOKEN: &str = "valid-token";
 /// OS user returned for [`TEST_TOKEN`] by [`test_service`].
 pub const TEST_USER: &str = "testuser";
 
+/// A warm-up gate that answers every seeded agent ready. The suites above this crate pin the
+/// roster and env wiring of a start, not the gate: the gate's own behavior — probes, budgets,
+/// the failure a never-ready agent reports — is `tddy-discovery`'s suite
+/// (`specialized_agent_warmup_acceptance`). A host that seeded agents must still be wired a
+/// gate, because the unwired port refuses a seeded start rather than waving it through.
+pub struct AnAnsweringWarmup;
+
+#[async_trait]
+impl tddy_discovery_api::api::warmup::AgentWarmup for AnAnsweringWarmup {
+    async fn warm_up_agents(
+        &self,
+        _defs: &[tddy_discovery_api::api::agent_def::SpecializedAgentDef],
+        _opts: &tddy_discovery_api::api::warmup::WarmupOptions,
+    ) -> Result<(), tddy_discovery_api::api::warmup::AgentWarmupError> {
+        Ok(())
+    }
+}
+
 const CONFIG_YAML: &str = "";
 const USERS_YAML: &str = "- github_user: \"testuser\"\n  os_user: \"testdev\"\n";
 
@@ -205,6 +223,10 @@ pub fn test_host_with_config(
         builtin_coding_agents(&fs),
         sandbox_ports,
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
+    .with_agent_warmup(std::sync::Arc::new(AnAnsweringWarmup))
 }
 
 pub use crate::test_util::signing::{

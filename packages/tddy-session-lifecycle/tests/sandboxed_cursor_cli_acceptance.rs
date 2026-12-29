@@ -21,6 +21,24 @@ use tddy_terminal_rpc::proto::terminal_session::{
 };
 use tddy_testing_commons::{a_stub_http_endpoint_answering_ok, stub_scripts::a_stub_agent_script};
 
+/// A warm-up gate that answers every seeded agent ready. The suites here pin the roster and env
+/// wiring of a sandboxed start, not the gate: the gate's own behavior — probes, budgets, the
+/// failure a never-ready agent reports — is `tddy-discovery`'s suite
+/// (`specialized_agent_warmup_acceptance`). A host that seeded agents must still be wired a
+/// gate, because the unwired port refuses a seeded start rather than waving it through.
+struct AnAnsweringWarmup;
+
+#[async_trait::async_trait]
+impl tddy_discovery_api::api::warmup::AgentWarmup for AnAnsweringWarmup {
+    async fn warm_up_agents(
+        &self,
+        _defs: &[tddy_discovery_api::api::agent_def::SpecializedAgentDef],
+        _opts: &tddy_discovery_api::api::warmup::WarmupOptions,
+    ) -> Result<(), tddy_discovery_api::api::warmup::AgentWarmupError> {
+        Ok(())
+    }
+}
+
 const VALID_TOKEN: &str = "valid-token";
 const TEST_MODEL: &str = "composer-2.5";
 const TEST_PROJECT_ID: &str = "sandbox-cursor-test-project";
@@ -177,7 +195,11 @@ fn minimal_service(
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         agents,
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
+    .with_agent_warmup(std::sync::Arc::new(AnAnsweringWarmup));
     let service = Arc::new(service);
     service.install_sandbox_rpc_bridge();
     service

@@ -93,6 +93,39 @@ impl OpenAiClient {
     }
 }
 
+/// The port the model loops' callers hold: this client is one [`ChatCompletions`], the one the
+/// composition root hands out through [`OpenAiClientFactory`]. The inherent `complete` above
+/// stays the call the in-crate loops use.
+#[async_trait::async_trait]
+impl tddy_discovery_api::api::openai::ChatCompletions for OpenAiClient {
+    async fn complete(
+        &self,
+        request: ChatCompletionRequest,
+    ) -> Result<ChatCompletionResponse, Box<dyn std::error::Error + Send + Sync>> {
+        OpenAiClient::complete(self, request).await
+    }
+}
+
+/// The canonical [`tddy_discovery_api::api::openai::ChatCompletionsFactory`]: an
+/// [`OpenAiClient`] per endpoint, credential and transport budget.
+pub struct OpenAiClientFactory;
+
+impl tddy_discovery_api::api::openai::ChatCompletionsFactory for OpenAiClientFactory {
+    fn for_base_url(
+        &self,
+        base_url: &str,
+        api_key: Option<String>,
+        connect_timeout: std::time::Duration,
+        request_timeout: std::time::Duration,
+    ) -> std::sync::Arc<dyn tddy_discovery_api::api::openai::ChatCompletions> {
+        std::sync::Arc::new(
+            OpenAiClient::new(base_url)
+                .api_key(api_key)
+                .timeouts(connect_timeout, request_timeout),
+        )
+    }
+}
+
 #[cfg(test)]
 mod tests {
     //! Unit tests: OpenAI chat completion client parses and serialises correctly.
@@ -317,6 +350,48 @@ mod tests {
         // Then
         let sent = server.received_requests().await.expect("recorded requests");
         assert_eq!(sent[0].headers.get("authorization"), None);
+    }
+
+    /// A provider that accepts the request and never answers fails the call once its request
+    /// timeout passes — the transport budget a chat turn is sized by, so a stalled provider ends
+    /// the turn (as an error the caller reports) instead of wedging its stream forever.
+    #[tokio::test]
+    async fn fails_when_the_provider_accepts_the_request_and_never_answers() {
+        // Given — an endpoint that holds every request well past the client's budget
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/v1/chat/completions"))
+            .respond_with(
+                ResponseTemplate::new(200)
+                    .set_body_json(serde_json::json!({
+                        "choices": [{
+                            "message": { "role": "assistant", "content": "ok" },
+                            "finish_reason": "stop"
+                        }]
+                    }))
+                    .set_delay(std::time::Duration::from_secs(30)),
+            )
+            .mount(&server)
+            .await;
+        let client = OpenAiClient::new(server.uri()).timeouts(
+            std::time::Duration::from_millis(100),
+            std::time::Duration::from_millis(500),
+        );
+
+        // When
+        let result = client.complete(a_hello_request()).await;
+
+        // Then — the call ends with the budget, having reached the provider exactly once
+        assert!(
+            result.is_err(),
+            "a provider that never answers must fail the call; got: {result:?}"
+        );
+        let served = server.received_requests().await.expect("recorded requests");
+        assert_eq!(
+            served.len(),
+            1,
+            "the turn must actually have reached the provider"
+        );
     }
 
     /// The smallest well-formed request: one user message, no tools.

@@ -14,6 +14,9 @@ pub use tddy_session_worktree::*;
 pub use tddy_toolcall::*;
 pub use tddy_workflow_engine::*;
 
+// Both the changeset and the toolcall globs carry an `api` module; `tddy_core::api` stays the changeset's.
+pub use tddy_changeset::api;
+
 pub mod changeset;
 pub mod error;
 pub mod output;

@@ -1,0 +1,377 @@
+//! The coding-backend port and its request and response values.
+
+use std::path::PathBuf;
+use tddy_session_store_api::api::error::BackendError;
+use tddy_workflow::progress::ProgressEvent;
+pub use tddy_workflow::questions::{ClarificationQuestion, QuestionOption};
+use tddy_workflow::{GoalHints, GoalId};
+
+/// Basename under the TDDY artifact session directory; stores Codex CLI `thread_id` for `codex exec resume`.
+pub const CODEX_THREAD_ID_FILENAME: &str = "codex_thread_id";
+
+/// Shared backend wrapper for "create once at startup" pattern.
+/// Wraps `Arc<dyn CodingBackend>` so the same backend can be reused across multiple Workflows.
+#[derive(Clone)]
+pub struct SharedBackend(std::sync::Arc<dyn CodingBackend>);
+
+impl std::fmt::Debug for SharedBackend {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "SharedBackend({})", self.0.name())
+    }
+}
+
+#[async_trait::async_trait]
+impl CodingBackend for SharedBackend {
+    async fn invoke(&self, request: InvokeRequest) -> Result<InvokeResponse, BackendError> {
+        self.0.invoke(request).await
+    }
+
+    fn name(&self) -> &str {
+        self.0.name()
+    }
+
+    fn submit_channel(&self) -> Option<&tddy_toolcall_api::api::SubmitResultChannel> {
+        self.0.submit_channel()
+    }
+
+    fn action_invoke_cache_eligible(&self) -> bool {
+        self.0.action_invoke_cache_eligible()
+    }
+
+    async fn list_models(&self) -> Result<BackendModels, BackendError> {
+        self.0.list_models().await
+    }
+}
+
+impl SharedBackend {
+    /// Create SharedBackend from an Arc<dyn CodingBackend> (e.g. for MockBackend in tests).
+    pub fn from_arc(inner: std::sync::Arc<dyn CodingBackend>) -> Self {
+        Self(inner)
+    }
+
+    /// Get the inner Arc for use with graph builders that require Arc<dyn CodingBackend>.
+    pub fn as_arc(&self) -> std::sync::Arc<dyn CodingBackend> {
+        self.0.clone()
+    }
+}
+
+/// Sink for routing agent output (e.g. to TUI instead of stderr).
+#[derive(Clone)]
+pub struct AgentOutputSink(std::sync::Arc<dyn Fn(&str) + Send + Sync>);
+
+impl std::fmt::Debug for AgentOutputSink {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "<agent_output_sink>")
+    }
+}
+
+/// Sink for routing progress events (ToolUse, TaskStarted, TaskProgress) to TUI.
+#[derive(Clone)]
+pub struct ProgressSink(std::sync::Arc<dyn Fn(&ProgressEvent) + Send + Sync>);
+
+impl std::fmt::Debug for ProgressSink {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "<progress_sink>")
+    }
+}
+
+impl ProgressSink {
+    /// Create a sink from a closure.
+    pub fn new<F>(f: F) -> Self
+    where
+        F: Fn(&ProgressEvent) + Send + Sync + 'static,
+    {
+        Self(std::sync::Arc::new(f))
+    }
+
+    /// Invoke the sink with the given event.
+    pub fn emit(&self, ev: &ProgressEvent) {
+        (self.0)(ev);
+    }
+}
+
+impl AgentOutputSink {
+    /// Create a sink from a closure.
+    pub fn new<F>(f: F) -> Self
+    where
+        F: Fn(&str) + Send + Sync + 'static,
+    {
+        Self(std::sync::Arc::new(f))
+    }
+
+    /// Invoke the sink with the given text.
+    pub fn emit(&self, s: &str) {
+        (self.0)(s);
+    }
+}
+
+/// Session mode for backend invocation: fresh session or resume existing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum SessionMode {
+    /// Start a new session with this ID.
+    Fresh(String),
+    /// Resume an existing session.
+    Resume(String),
+}
+
+impl SessionMode {
+    /// Session ID (same for both variants).
+    pub fn session_id(&self) -> &str {
+        match self {
+            SessionMode::Fresh(id) | SessionMode::Resume(id) => id,
+        }
+    }
+
+    /// True when resuming.
+    pub fn is_resume(&self) -> bool {
+        matches!(self, SessionMode::Resume(_))
+    }
+}
+
+/// Environment for remote-codebase mode: the relay daemon address + session credentials.
+///
+/// When set on `InvokeRequest`, the Claude backend exports these as `TDDY_REMOTE_*` env vars
+/// before spawning the subprocess so that the inherited `tddy-tools --mcp` routes correctly.
+#[derive(Debug, Clone)]
+pub struct RemoteToolEnv {
+    pub daemon_url: String,
+    /// Unix socket to reach the daemon on instead of `daemon_url`, for a host that serves no HTTP
+    /// listener at all — an application embedding the daemon in its own process (Tddy Desktop).
+    /// A co-located agent is a separate process, so it can use neither the application's in-process
+    /// bridge nor `listen.web_port`, which on such a host answers only the OAuth callback.
+    pub daemon_socket: Option<String>,
+    pub session_id: String,
+    pub session_token: String,
+    pub daemon_instance_id: Option<String>,
+    pub livekit_url: Option<String>,
+    pub livekit_room: Option<String>,
+    pub server_identity: Option<String>,
+    /// Scoped LiveKit join token minted by the spawning daemon, for a split session whose worktree
+    /// lives on another daemon (docs/ft/daemon/remote-managed-worktree.md). Never the daemon's
+    /// `livekit.api_secret`, which would let the agent join any room as any identity.
+    pub livekit_token: Option<String>,
+}
+
+impl RemoteToolEnv {
+    /// Returns all TDDY_REMOTE_* key-value pairs to be set as environment variables.
+    pub fn env_pairs(&self) -> Vec<(String, String)> {
+        let mut pairs = vec![
+            (
+                "TDDY_REMOTE_DAEMON_URL".to_string(),
+                self.daemon_url.clone(),
+            ),
+            (
+                "TDDY_REMOTE_SESSION_ID".to_string(),
+                self.session_id.clone(),
+            ),
+            (
+                "TDDY_REMOTE_SESSION_TOKEN".to_string(),
+                self.session_token.clone(),
+            ),
+        ];
+        if let Some(v) = &self.daemon_socket {
+            pairs.push(("TDDY_REMOTE_DAEMON_SOCKET".to_string(), v.clone()));
+        }
+        if let Some(v) = &self.daemon_instance_id {
+            pairs.push(("TDDY_REMOTE_DAEMON_INSTANCE_ID".to_string(), v.clone()));
+        }
+        if let Some(v) = &self.livekit_url {
+            pairs.push(("TDDY_REMOTE_LIVEKIT_URL".to_string(), v.clone()));
+        }
+        if let Some(v) = &self.livekit_room {
+            pairs.push(("TDDY_REMOTE_LIVEKIT_ROOM".to_string(), v.clone()));
+        }
+        if let Some(v) = &self.server_identity {
+            pairs.push(("TDDY_REMOTE_SERVER_IDENTITY".to_string(), v.clone()));
+        }
+        if let Some(v) = &self.livekit_token {
+            pairs.push(("TDDY_REMOTE_LIVEKIT_TOKEN".to_string(), v.clone()));
+        }
+        pairs
+    }
+}
+
+/// Request to invoke the coding backend.
+#[derive(Debug, Clone)]
+pub struct InvokeRequest {
+    pub prompt: String,
+    pub system_prompt: Option<String>,
+    /// When set, backend uses this path instead of system_prompt (avoids temp file).
+    pub system_prompt_path: Option<PathBuf>,
+    pub goal_id: GoalId,
+    /// Key for `tddy-tools submit` / progress events (may differ from graph task id, e.g. evaluate vs evaluate-changes).
+    pub submit_key: GoalId,
+    pub hints: GoalHints,
+    /// Optional model name (e.g. "sonnet") passed to the agent.
+    pub model: Option<String>,
+    /// Session mode: Claude uses `--session-id` / `--resume`; Cursor uses only `--resume` (fresh chats omit session flags).
+    pub session: Option<SessionMode>,
+    /// Working directory for the subprocess (default: inherit from parent).
+    pub working_dir: Option<PathBuf>,
+    /// When true, print the command and cwd to stderr before running.
+    pub debug: bool,
+    /// When true, emit raw agent output. If agent_output_sink is set, routes there; else prints to stderr.
+    pub agent_output: bool,
+    /// When set and agent_output is true, routes output here instead of stderr (for TUI).
+    pub agent_output_sink: Option<AgentOutputSink>,
+    /// When set, routes progress events (ToolUse, TaskStarted, TaskProgress) here instead of instance callback.
+    pub progress_sink: Option<ProgressSink>,
+    /// When set, write entire agent conversation (raw bytes from stdout) to this file.
+    pub conversation_output_path: Option<PathBuf>,
+    /// When true, inherit stdin so the user can grant permission prompts interactively.
+    pub inherit_stdin: bool,
+    /// Extra tools to add to the goal's allowlist (backends that support allowlists merge these).
+    pub extra_allowed_tools: Option<Vec<String>>,
+    /// When set, backend sets TDDY_SOCKET env var for tddy-tools relay.
+    pub socket_path: Option<PathBuf>,
+    /// When set, backend sets TDDY_SESSION_DIR and TDDY_REPO_DIR for tddy-tools path pre-allow.
+    pub session_dir: Option<PathBuf>,
+    /// When set, backend exports TDDY_REMOTE_* env vars for remote-codebase mode routing.
+    pub remote: Option<RemoteToolEnv>,
+}
+
+impl Default for InvokeRequest {
+    fn default() -> Self {
+        use tddy_workflow::{GoalHints, PermissionHint};
+        Self {
+            prompt: String::new(),
+            system_prompt: None,
+            system_prompt_path: None,
+            goal_id: GoalId::new(""),
+            submit_key: GoalId::new(""),
+            hints: GoalHints {
+                display_name: String::new(),
+                permission: PermissionHint::ReadOnly,
+                allowed_tools: Vec::new(),
+                default_model: None,
+                agent_output: false,
+                agent_cli_plan_mode: false,
+                claude_nonzero_exit_ok_if_structured_response: false,
+            },
+            model: None,
+            session: None,
+            working_dir: None,
+            debug: false,
+            agent_output: false,
+            agent_output_sink: None,
+            progress_sink: None,
+            conversation_output_path: None,
+            inherit_stdin: false,
+            extra_allowed_tools: None,
+            socket_path: None,
+            session_dir: None,
+            remote: None,
+        }
+    }
+}
+
+/// Single-select question for switching workflow recipe after `/recipe` from the feature slash menu.
+#[must_use]
+pub fn workflow_recipe_selection_question() -> ClarificationQuestion {
+    ClarificationQuestion {
+        header: "Workflow recipe".to_string(),
+        question: "Select the workflow recipe for this session".to_string(),
+        options: vec![
+            QuestionOption {
+                label: "TDD".to_string(),
+                description: "Plan → red → green → refactor cycle".to_string(),
+            },
+            QuestionOption {
+                label: "Bugfix".to_string(),
+                description: "Reproduce → fix workflow".to_string(),
+            },
+            QuestionOption {
+                label: "Free prompting".to_string(),
+                description: "Open-ended agent loop without PRD/TDD gates".to_string(),
+            },
+            QuestionOption {
+                label: "Grill me".to_string(),
+                description: "Grill (questions) then Create plan (grill-me-brief.md)".to_string(),
+            },
+        ],
+        multi_select: false,
+        allow_other: false,
+    }
+}
+
+/// Map a [`workflow_recipe_selection_question`] option label to CLI recipe name.
+#[must_use]
+pub fn recipe_cli_name_from_selection_label(label: &str) -> Option<&'static str> {
+    match label {
+        "TDD" => Some("tdd"),
+        "Bugfix" => Some("bugfix"),
+        "Free prompting" => Some("free-prompting"),
+        "Grill me" => Some("grill-me"),
+        _ => None,
+    }
+}
+
+/// A model a backend can run with, for UI selection.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct BackendModel {
+    /// Value passed to the backend as `--model` (e.g. `"opus"`, `"gpt-5.2"`, `"claude-opus-5"`).
+    pub id: String,
+    /// Human-readable label (e.g. `"Claude Opus"`, `"GPT-5.2"`).
+    pub label: String,
+}
+
+impl BackendModel {
+    #[must_use]
+    pub fn new(id: impl Into<String>, label: impl Into<String>) -> Self {
+        Self {
+            id: id.into(),
+            label: label.into(),
+        }
+    }
+}
+
+/// A backend's selectable models plus the id to preselect (its current/default model).
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct BackendModels {
+    pub models: Vec<BackendModel>,
+    pub default_model: String,
+}
+
+/// Response from the coding backend.
+#[derive(Debug, Clone)]
+pub struct InvokeResponse {
+    pub output: String,
+    pub exit_code: i32,
+    /// Session/thread ID for resume; None when backend does not support or provide one.
+    pub session_id: Option<String>,
+    pub questions: Vec<ClarificationQuestion>,
+    /// Raw stream lines from agent stdout, for debugging when output parsing fails.
+    pub raw_stream: Option<String>,
+    /// Stderr from the subprocess, for debugging when output is empty.
+    pub stderr: Option<String>,
+}
+
+/// Trait for LLM-based coding backends.
+#[async_trait::async_trait]
+pub trait CodingBackend: Send + Sync {
+    async fn invoke(&self, request: InvokeRequest) -> Result<InvokeResponse, BackendError>;
+    /// Backend identifier (e.g. "claude", "cursor", "mock") for changeset and display.
+    fn name(&self) -> &str;
+    /// Per-instance submit result channel. Backends using InMemoryToolExecutor
+    /// return their channel here so tasks can read without touching global state.
+    fn submit_channel(&self) -> Option<&tddy_toolcall_api::api::SubmitResultChannel> {
+        None
+    }
+
+    /// When **`false`**, workflow tasks must call [`CodingBackend::invoke`] for every backend step,
+    /// even when a session action-cache entry would allow a replay.
+    ///
+    /// [`crate::workflow::task::BackendInvokeTask`] uses this to avoid skipping [`MockBackend`]
+    /// invocations — the mock advances a FIFO response queue synchronized with submits.
+    fn action_invoke_cache_eligible(&self) -> bool {
+        true
+    }
+
+    /// Enumerate the models this backend can run with, for UI selection. The default is an
+    /// empty catalogue: a backend's models are its spec's `coding_agent.models`, supplied by the
+    /// caller that built it from that spec; backends whose command enumerates its own models
+    /// override this to query the agent at runtime.
+    async fn list_models(&self) -> Result<BackendModels, BackendError> {
+        Ok(BackendModels::default())
+    }
+}

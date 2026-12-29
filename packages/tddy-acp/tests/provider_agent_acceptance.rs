@@ -2,49 +2,60 @@
 //! the Models & Agents screen can be chatted with over the same `acp.AcpService` stream the
 //! pr-stack chat already uses.
 //!
-//! The agent speaks ACP on one side and the provider's OpenAI-compatible HTTP API on the other. It
-//! is driven here through the `acp::Agent` trait directly (rather than a full
+//! The agent speaks ACP on one side and the provider's OpenAI-compatible chat-completions port on
+//! the other. It is driven here through the `acp::Agent` trait directly (rather than a full
 //! `AgentSideConnection`) so each test pins one behavior; the session updates it emits are captured
 //! from the sink it is constructed with.
 //!
-//! Tool execution is a **port** (`ToolDispatcher`): `tddy-acp` names the tools and reports the
-//! calls, while the daemon supplies a `tddy_tool_engine`-backed dispatcher. That keeps this crate
-//! free of a dependency on the tool engine, the same way `session_catalog` keeps `tddy-core` free of
-//! `tddy-build`.
+//! Both sides the agent talks to are **ports**: tool execution (`ToolDispatcher`) names the tools
+//! and runs them, and the provider call (`ChatCompletions`, built through
+//! `ChatCompletionsFactory`) answers them. The fakes here record what the agent asked for and
+//! answer what a test scripts; the production provider client's wire behavior — the bearer
+//! header, the transport budget cutting a stalled call off — is the implementation's, tested in
+//! `tddy-discovery`. That keeps this crate free of a dependency on it, the same way the
+//! `ToolDispatcher` port keeps it free of the tool engine.
 //!
 //! PRD: docs/ft/web/1-WIP/PRD-2026-08-16-models-and-assistants.md (AC10).
 
 use std::cell::RefCell;
+use std::collections::VecDeque;
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use agent_client_protocol::{self as acp, Agent as _};
 use tddy_acp::provider_agent::{
     ProviderAcpAgent, ProviderAgentConfig, ProviderTool, ToolDispatcher, ToolOutcome,
 };
-use tddy_testing_commons::wait::eventually;
-use tddy_testing_commons::{
-    a_stub_http_endpoint_replying_in_sequence, a_stub_http_endpoint_routing,
-    a_stub_http_endpoint_that_never_answers, RoutedStubHttpEndpoint,
+use tddy_discovery_api::api::openai::{
+    ChatChoice, ChatCompletionRequest, ChatCompletionResponse, ChatCompletions,
+    ChatCompletionsFactory, ChatMessage, ToolCall, ToolCallFunction,
 };
+use tddy_testing_commons::wait::eventually;
 
 // ---------------------------------------------------------------------------
 // Provider payloads
 // ---------------------------------------------------------------------------
 
-/// The endpoint the agent completes against.
-const COMPLETIONS_PATH: &str = "/v1/chat/completions";
-
 /// A plain assistant turn.
-const COMPLETION_SAYING_HELLO: &str = r#"{"choices":[{"index":0,
-  "message":{"role":"assistant","content":"Ollama here, ready."},
-  "finish_reason":"stop"}]}"#;
+fn a_completion_saying_hello() -> ChatMessage {
+    ChatMessage::assistant(Some("Ollama here, ready.".to_string()), None)
+}
 
 /// A turn in which the model asks for one tool call.
-const COMPLETION_CALLING_READ: &str = r#"{"choices":[{"index":0,
-  "message":{"role":"assistant","content":"",
-    "tool_calls":[{"id":"call-1","type":"function",
-      "function":{"name":"Read","arguments":"{\"path\":\"README.md\"}"}}]},
-  "finish_reason":"tool_calls"}]}"#;
+fn a_completion_calling_read() -> ChatMessage {
+    ChatMessage::assistant(
+        Some(String::new()),
+        Some(vec![ToolCall {
+            id: "call-1".to_string(),
+            call_type: "function".to_string(),
+            function: ToolCallFunction {
+                name: "Read".to_string(),
+                arguments: r#"{"path":"README.md"}"#.to_string(),
+            },
+        }]),
+    )
+}
 
 /// What the dispatcher's `Read` produces, and therefore what the model must be shown next.
 const README_TOOL_OUTPUT: &str = r##"{"content":"# README"}"##;
@@ -55,6 +66,146 @@ const READ_FAILURE: &str = "Read failed: README.md: No such file or directory";
 // ---------------------------------------------------------------------------
 // Fakes
 // ---------------------------------------------------------------------------
+
+/// What one scripted `complete` call answers with.
+#[derive(Clone)]
+enum ScriptedReply {
+    /// The model's next message — plain text or tool calls.
+    Message(ChatMessage),
+    /// A transport failure: the provider could not be reached or answered unusably.
+    Fail(String),
+    /// The provider accepted the request and has not answered: the call occupies its whole
+    /// transport budget and then reports the stall, the way a real client's request timeout
+    /// cuts a hung provider off.
+    StalledPastTheBudget,
+}
+
+/// The chat-completions port's fake: records every request the agent builds and answers with the
+/// scripted replies, in order — repeating the last one once the script runs out.
+struct ScriptedChat {
+    replies: Mutex<VecDeque<ScriptedReply>>,
+    last_reply: Mutex<Option<ScriptedReply>>,
+    requests: Mutex<Vec<ChatCompletionRequest>>,
+}
+
+impl ScriptedChat {
+    fn scripted(replies: Vec<ScriptedReply>) -> Arc<Self> {
+        Arc::new(Self {
+            replies: Mutex::new(replies.into()),
+            last_reply: Mutex::new(None),
+            requests: Mutex::new(Vec::new()),
+        })
+    }
+
+    fn always(reply: ScriptedReply) -> Arc<Self> {
+        Self::scripted(vec![reply])
+    }
+
+    /// The requests the agent built, as the wire would carry them.
+    fn request_bodies(&self) -> Vec<serde_json::Value> {
+        self.requests
+            .lock()
+            .unwrap()
+            .iter()
+            .map(|request| serde_json::to_value(request).expect("a built request serializes"))
+            .collect()
+    }
+
+    fn served_requests(&self) -> usize {
+        self.requests.lock().unwrap().len()
+    }
+}
+
+#[async_trait::async_trait]
+impl ChatCompletions for ScriptedChat {
+    async fn complete(
+        &self,
+        request: ChatCompletionRequest,
+    ) -> Result<ChatCompletionResponse, Box<dyn std::error::Error + Send + Sync>> {
+        self.requests.lock().unwrap().push(request);
+        let reply = {
+            let mut replies = self.replies.lock().unwrap();
+            match replies.pop_front() {
+                Some(reply) => {
+                    *self.last_reply.lock().unwrap() = Some(reply.clone());
+                    reply
+                }
+                None => self
+                    .last_reply
+                    .lock()
+                    .unwrap()
+                    .clone()
+                    .expect("a chat scripted with at least one reply"),
+            }
+        };
+        match reply {
+            ScriptedReply::Message(message) => Ok(ChatCompletionResponse {
+                choices: vec![ChatChoice {
+                    message,
+                    finish_reason: Some("stop".to_string()),
+                }],
+                usage: None,
+            }),
+            ScriptedReply::Fail(error) => Err(error.into()),
+            ScriptedReply::StalledPastTheBudget => {
+                tokio::time::sleep(A_BUDGET_A_TEST_CAN_OUTLAST).await;
+                Err("the provider never answered within its transport budget"
+                    .to_string()
+                    .into())
+            }
+        }
+    }
+}
+
+/// What the agent asked the factory to build, recorded for the tests that pin the config →
+/// client plumbing.
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct BuiltChat {
+    base_url: String,
+    api_key: Option<String>,
+    connect_timeout: Duration,
+    request_timeout: Duration,
+}
+
+/// The chat-completions factory's fake: records every build and hands out the test's scripted
+/// chat. The production factory builds the OpenAI client; its wire behavior is the
+/// implementation's, tested in `tddy-discovery`.
+struct ScriptedChatFactory {
+    chat: Arc<ScriptedChat>,
+    built: Mutex<Vec<BuiltChat>>,
+}
+
+impl ScriptedChatFactory {
+    fn handing_out(chat: Arc<ScriptedChat>) -> Self {
+        Self {
+            chat,
+            built: Mutex::new(Vec::new()),
+        }
+    }
+
+    fn builds(&self) -> Vec<BuiltChat> {
+        self.built.lock().unwrap().clone()
+    }
+}
+
+#[async_trait::async_trait]
+impl ChatCompletionsFactory for ScriptedChatFactory {
+    fn for_base_url(
+        &self,
+        base_url: &str,
+        api_key: Option<String>,
+        connect_timeout: std::time::Duration,
+        request_timeout: std::time::Duration,
+    ) -> Arc<dyn ChatCompletions> {
+        self.built.lock().unwrap().push(BuiltChat {
+            base_url: base_url.to_string(),
+            api_key,
+            connect_timeout,
+            request_timeout,
+        });
+        Arc::clone(&self.chat) as Arc<dyn ChatCompletions>
+    }
+}
 
 /// Records what was dispatched and answers with a fixed outcome.
 struct RecordingToolDispatcher {
@@ -172,15 +323,18 @@ impl CapturedUpdates {
 /// path serves; the agent only forwards it to a tool dispatcher that has one of its own.
 const A_SESSION_CWD: &str = "/tmp";
 
-/// Short enough that a hung provider is reported inside a test run, long enough that a loaded
+/// The provider endpoint the agent is built for. The scripted chat answers without dialling it —
+/// an Ollama-shaped loopback URL nobody is serving is all the config needs to carry.
+const A_PROVIDER_BASE_URL: &str = "http://127.0.0.1:11434";
+
+/// Short enough that a stalled provider is reported inside a test run, long enough that a loaded
 /// machine's loopback round trip is never mistaken for one. The production default (30 s) is sized
 /// for a real model's thinking time, which no test should sit through.
-const A_BUDGET_A_TEST_CAN_OUTLAST: std::time::Duration = std::time::Duration::from_secs(2);
+const A_BUDGET_A_TEST_CAN_OUTLAST: Duration = Duration::from_secs(2);
 
 /// How long a test waits for a signal it cannot observe synchronously — a turn reaching the
 /// provider, a cancelled turn returning. A ceiling for a broken system, not a prediction.
-const A_CEILING_ONLY_A_BROKEN_SYSTEM_REACHES: std::time::Duration =
-    std::time::Duration::from_secs(10);
+const A_CEILING_ONLY_A_BROKEN_SYSTEM_REACHES: Duration = Duration::from_secs(10);
 
 fn a_config_for(base_url: &str) -> ProviderAgentConfig {
     ProviderAgentConfig::speaking_to(base_url, "qwen3:32b")
@@ -190,50 +344,68 @@ fn a_prompt(session_id: &acp::SessionId, text: &str) -> acp::PromptRequest {
     acp::PromptRequest::new(session_id.clone(), vec![acp::ContentBlock::from(text)])
 }
 
-/// Build the agent over a dispatcher whose `Read` succeeds, plus its update sink.
-fn an_agent(
+/// Build the agent over a dispatcher whose `Read` succeeds, a chat scripted with `replies`, and
+/// its update sink.
+fn an_agent_scripted(
     config: ProviderAgentConfig,
+    replies: Vec<ScriptedReply>,
 ) -> (
     ProviderAcpAgent,
     CapturedUpdates,
     Rc<RecordingToolDispatcher>,
+    Arc<ScriptedChat>,
+    ScriptedChatFactory,
 ) {
-    an_agent_dispatching(config, a_dispatcher_reading_the_readme())
+    an_agent_dispatching(config, a_dispatcher_reading_the_readme(), replies)
 }
 
-/// Build the agent, its update sink, and the tool dispatcher it runs tools through.
+/// Build the agent, its update sink, the tool dispatcher it runs tools through, and the chat the
+/// factory it was given hands out.
 fn an_agent_dispatching(
     config: ProviderAgentConfig,
     tools: Rc<RecordingToolDispatcher>,
+    replies: Vec<ScriptedReply>,
 ) -> (
     ProviderAcpAgent,
     CapturedUpdates,
     Rc<RecordingToolDispatcher>,
+    Arc<ScriptedChat>,
+    ScriptedChatFactory,
 ) {
+    let chat = ScriptedChat::scripted(replies);
+    let factory = ScriptedChatFactory::handing_out(Arc::clone(&chat));
     let updates = CapturedUpdates::default();
     let sink = updates.clone();
     let agent = ProviderAcpAgent::new(
         config,
         tools.clone(),
         Box::new(move |update: acp::SessionUpdate| sink.0.borrow_mut().push(update)),
+        &factory,
     );
-    (agent, updates, tools)
+    (agent, updates, tools, chat, factory)
+}
+
+/// Build the agent over a chat answering every turn with `reply`.
+fn an_agent_always_replying(
+    reply: ScriptedReply,
+) -> (
+    ProviderAcpAgent,
+    CapturedUpdates,
+    Rc<RecordingToolDispatcher>,
+    Arc<ScriptedChat>,
+    ScriptedChatFactory,
+) {
+    an_agent_scripted(a_config_for(A_PROVIDER_BASE_URL), vec![reply])
 }
 
 /// A provider whose first turn asks for a tool call and whose second answers in words — the two
-/// halves of one tool round. Replaying a single body instead would make the "second turn" another
-/// tool request, which is a budget-exhaustion test wearing a tool loop's name.
-async fn a_provider_calling_a_tool_then_answering() -> RoutedStubHttpEndpoint {
-    a_stub_http_endpoint_replying_in_sequence(&[(
-        COMPLETIONS_PATH,
-        &[COMPLETION_CALLING_READ, COMPLETION_SAYING_HELLO],
-    )])
-    .await
-}
-
-/// The bodies of the completion round trips one prompt made, in order.
-fn completion_requests(stub: &RoutedStubHttpEndpoint) -> Vec<serde_json::Value> {
-    stub.json_bodies_for(COMPLETIONS_PATH)
+/// halves of one tool round. Replaying a single reply instead would make the "second turn"
+/// another tool request, which is a budget-exhaustion test wearing a tool loop's name.
+fn a_provider_calling_a_tool_then_answering() -> Vec<ScriptedReply> {
+    vec![
+        ScriptedReply::Message(a_completion_calling_read()),
+        ScriptedReply::Message(a_completion_saying_hello()),
+    ]
 }
 
 async fn a_started_session(agent: &ProviderAcpAgent) -> acp::SessionId {
@@ -255,8 +427,8 @@ async fn a_started_session(agent: &ProviderAcpAgent) -> acp::SessionId {
 #[tokio::test]
 async fn advertises_the_configured_model_as_the_session_default() {
     // Given an agent fronting a provider
-    let stub = a_stub_http_endpoint_routing(&[(COMPLETIONS_PATH, COMPLETION_SAYING_HELLO)]).await;
-    let (agent, _updates, _tools) = an_agent(a_config_for(&stub.base_url()));
+    let (agent, _updates, _tools, _chat, _factory) =
+        an_agent_always_replying(ScriptedReply::Message(a_completion_saying_hello()));
     agent
         .initialize(acp::InitializeRequest::new(acp::ProtocolVersion::V1))
         .await
@@ -280,8 +452,8 @@ async fn advertises_the_configured_model_as_the_session_default() {
 #[tokio::test]
 async fn streams_the_providers_completion_as_agent_message_chunks() {
     // Given
-    let stub = a_stub_http_endpoint_routing(&[(COMPLETIONS_PATH, COMPLETION_SAYING_HELLO)]).await;
-    let (agent, updates, _tools) = an_agent(a_config_for(&stub.base_url()));
+    let (agent, updates, _tools, _chat, _factory) =
+        an_agent_always_replying(ScriptedReply::Message(a_completion_saying_hello()));
     let session = a_started_session(&agent).await;
 
     // When
@@ -298,8 +470,8 @@ async fn streams_the_providers_completion_as_agent_message_chunks() {
 #[tokio::test]
 async fn sends_the_configured_model_and_the_operators_prompt_to_the_provider() {
     // Given
-    let stub = a_stub_http_endpoint_routing(&[(COMPLETIONS_PATH, COMPLETION_SAYING_HELLO)]).await;
-    let (agent, _updates, _tools) = an_agent(a_config_for(&stub.base_url()));
+    let (agent, _updates, _tools, chat, _factory) =
+        an_agent_always_replying(ScriptedReply::Message(a_completion_saying_hello()));
     let session = a_started_session(&agent).await;
 
     // When
@@ -309,7 +481,7 @@ async fn sends_the_configured_model_and_the_operators_prompt_to_the_provider() {
         .expect("prompt the provider agent");
 
     // Then
-    let sent = stub.json_body_for(COMPLETIONS_PATH);
+    let sent = &chat.request_bodies()[0];
     assert_eq!(sent["model"], "qwen3:32b");
     assert_eq!(sent["messages"][0]["role"], "user");
     assert_eq!(sent["messages"][0]["content"], "Say hello");
@@ -318,12 +490,14 @@ async fn sends_the_configured_model_and_the_operators_prompt_to_the_provider() {
 #[tokio::test]
 async fn leads_the_conversation_with_the_configured_system_prompt() {
     // Given an assistant carrying a system prompt
-    let stub = a_stub_http_endpoint_routing(&[(COMPLETIONS_PATH, COMPLETION_SAYING_HELLO)]).await;
     let config = ProviderAgentConfig {
         system_prompt: Some("You read code and answer questions about it.".to_string()),
-        ..a_config_for(&stub.base_url())
+        ..a_config_for(A_PROVIDER_BASE_URL)
     };
-    let (agent, _updates, _tools) = an_agent(config);
+    let (agent, _updates, _tools, chat, _factory) = an_agent_scripted(
+        config,
+        vec![ScriptedReply::Message(a_completion_saying_hello())],
+    );
     let session = a_started_session(&agent).await;
 
     // When
@@ -333,7 +507,7 @@ async fn leads_the_conversation_with_the_configured_system_prompt() {
         .expect("prompt the provider agent");
 
     // Then
-    let sent = stub.json_body_for(COMPLETIONS_PATH);
+    let sent = &chat.request_bodies()[0];
     assert_eq!(sent["messages"][0]["role"], "system");
     assert_eq!(
         sent["messages"][0]["content"],
@@ -343,9 +517,10 @@ async fn leads_the_conversation_with_the_configured_system_prompt() {
 
 #[tokio::test]
 async fn fails_the_turn_when_the_provider_is_unreachable() {
-    // Given an endpoint serving nothing
-    let stub = a_stub_http_endpoint_routing(&[]).await;
-    let (agent, updates, _tools) = an_agent(a_config_for(&stub.base_url()));
+    // Given a provider the call cannot reach
+    let (agent, updates, _tools, _chat, _factory) = an_agent_always_replying(ScriptedReply::Fail(
+        "the provider could not be reached".to_string(),
+    ));
     let session = a_started_session(&agent).await;
 
     // When
@@ -357,39 +532,50 @@ async fn fails_the_turn_when_the_provider_is_unreachable() {
 }
 
 #[tokio::test]
-async fn authenticates_every_completion_with_the_configured_api_key() {
-    // Given an assistant on a provider that requires a bearer token
-    let stub = a_stub_http_endpoint_routing(&[(COMPLETIONS_PATH, COMPLETION_SAYING_HELLO)]).await;
+async fn hands_the_configured_credential_and_transport_budget_to_the_chat_client() {
+    // Given an assistant on a provider that requires a bearer token, under a budget a test
+    // can outlast
+    let chat = ScriptedChat::always(ScriptedReply::Message(a_completion_saying_hello()));
+    let factory = ScriptedChatFactory::handing_out(Arc::clone(&chat));
     let config = ProviderAgentConfig {
         api_key: Some("fw-live-secret".to_string()),
-        ..a_config_for(&stub.base_url())
+        connect_timeout: A_BUDGET_A_TEST_CAN_OUTLAST,
+        request_timeout: A_CEILING_ONLY_A_BROKEN_SYSTEM_REACHES,
+        ..a_config_for(A_PROVIDER_BASE_URL)
     };
-    let (agent, _updates, _tools) = an_agent(config);
-    let session = a_started_session(&agent).await;
+    let updates = CapturedUpdates::default();
+    let sink = updates.clone();
+    let _agent = ProviderAcpAgent::new(
+        config,
+        a_dispatcher_reading_the_readme(),
+        Box::new(move |update: acp::SessionUpdate| sink.0.borrow_mut().push(update)),
+        &factory,
+    );
 
-    // When
-    agent
-        .prompt(a_prompt(&session, "Say hello"))
-        .await
-        .expect("prompt the provider agent");
-
-    // Then — without this every turn is a 401 the operator has to decode
+    // Then — without this every turn is a 401 the operator has to decode, and a provider that
+    // stalls wedges the stream forever; the config's credential and budget are what the client
+    // is built from
     assert_eq!(
-        stub.header_for(COMPLETIONS_PATH, "authorization")
-            .as_deref(),
-        Some("Bearer fw-live-secret")
+        factory.builds(),
+        vec![BuiltChat {
+            base_url: A_PROVIDER_BASE_URL.to_string(),
+            api_key: Some("fw-live-secret".to_string()),
+            connect_timeout: A_BUDGET_A_TEST_CAN_OUTLAST,
+            request_timeout: A_CEILING_ONLY_A_BROKEN_SYSTEM_REACHES,
+        }]
     );
 }
 
 #[tokio::test]
 async fn fails_the_turn_when_the_provider_accepts_the_request_and_never_answers() {
-    // Given a provider that takes the request and goes quiet
-    let hung = a_stub_http_endpoint_that_never_answers().await;
+    // Given a provider that takes the request and goes quiet, and a chat that will not wait
+    // longer than a person would
     let config = ProviderAgentConfig {
         request_timeout: A_BUDGET_A_TEST_CAN_OUTLAST,
-        ..a_config_for(&hung.base_url())
+        ..a_config_for(A_PROVIDER_BASE_URL)
     };
-    let (agent, updates, _tools) = an_agent(config);
+    let (agent, updates, _tools, chat, _factory) =
+        an_agent_scripted(config, vec![ScriptedReply::StalledPastTheBudget]);
     let session = a_started_session(&agent).await;
 
     // When
@@ -399,7 +585,7 @@ async fn fails_the_turn_when_the_provider_accepts_the_request_and_never_answers(
     assert!(result.is_err(), "expected the prompt to fail");
     assert_eq!(updates.agent_text(), "");
     assert_eq!(
-        hung.served_requests(),
+        chat.served_requests(),
         1,
         "the turn must actually have reached the provider"
     );
@@ -412,8 +598,8 @@ async fn fails_the_turn_when_the_provider_accepts_the_request_and_never_answers(
 #[tokio::test]
 async fn offers_the_dispatchers_tools_to_the_provider() {
     // Given
-    let stub = a_stub_http_endpoint_routing(&[(COMPLETIONS_PATH, COMPLETION_SAYING_HELLO)]).await;
-    let (agent, _updates, _tools) = an_agent(a_config_for(&stub.base_url()));
+    let (agent, _updates, _tools, chat, _factory) =
+        an_agent_always_replying(ScriptedReply::Message(a_completion_saying_hello()));
     let session = a_started_session(&agent).await;
 
     // When
@@ -423,15 +609,17 @@ async fn offers_the_dispatchers_tools_to_the_provider() {
         .expect("prompt the provider agent");
 
     // Then — the assistant's assigned tools reach the model as function definitions
-    let sent = stub.json_body_for(COMPLETIONS_PATH);
+    let sent = &chat.request_bodies()[0];
     assert_eq!(sent["tools"][0]["function"]["name"], "Read");
 }
 
 #[tokio::test]
 async fn dispatches_a_tool_call_the_model_asked_for() {
     // Given a provider whose first turn requests a tool call and whose second answers
-    let stub = a_provider_calling_a_tool_then_answering().await;
-    let (agent, _updates, tools) = an_agent(a_config_for(&stub.base_url()));
+    let (agent, _updates, tools, _chat, _factory) = an_agent_scripted(
+        a_config_for(A_PROVIDER_BASE_URL),
+        a_provider_calling_a_tool_then_answering(),
+    );
     let session = a_started_session(&agent).await;
 
     // When
@@ -450,8 +638,10 @@ async fn dispatches_a_tool_call_the_model_asked_for() {
 #[tokio::test]
 async fn shows_the_model_the_tools_result_on_the_next_round() {
     // Given
-    let stub = a_provider_calling_a_tool_then_answering().await;
-    let (agent, _updates, _tools) = an_agent(a_config_for(&stub.base_url()));
+    let (agent, _updates, _tools, chat, _factory) = an_agent_scripted(
+        a_config_for(A_PROVIDER_BASE_URL),
+        a_provider_calling_a_tool_then_answering(),
+    );
     let session = a_started_session(&agent).await;
 
     // When
@@ -461,7 +651,7 @@ async fn shows_the_model_the_tools_result_on_the_next_round() {
         .expect("prompt the provider agent");
 
     // Then — the second round trip carries the tool result, tied to the call the model made
-    let rounds = completion_requests(&stub);
+    let rounds = chat.request_bodies();
     assert_eq!(rounds.len(), 2);
     assert_eq!(
         rounds[1]["messages"][2],
@@ -477,8 +667,10 @@ async fn shows_the_model_the_tools_result_on_the_next_round() {
 #[tokio::test]
 async fn ends_the_turn_with_the_answer_the_model_gave_after_its_tool_ran() {
     // Given
-    let stub = a_provider_calling_a_tool_then_answering().await;
-    let (agent, updates, _tools) = an_agent(a_config_for(&stub.base_url()));
+    let (agent, updates, _tools, _chat, _factory) = an_agent_scripted(
+        a_config_for(A_PROVIDER_BASE_URL),
+        a_provider_calling_a_tool_then_answering(),
+    );
     let session = a_started_session(&agent).await;
 
     // When
@@ -495,8 +687,10 @@ async fn ends_the_turn_with_the_answer_the_model_gave_after_its_tool_ran() {
 #[tokio::test]
 async fn reports_a_dispatched_tool_call_as_a_completed_acp_tool_call_update() {
     // Given
-    let stub = a_provider_calling_a_tool_then_answering().await;
-    let (agent, updates, _tools) = an_agent(a_config_for(&stub.base_url()));
+    let (agent, updates, _tools, _chat, _factory) = an_agent_scripted(
+        a_config_for(A_PROVIDER_BASE_URL),
+        a_provider_calling_a_tool_then_answering(),
+    );
     let session = a_started_session(&agent).await;
 
     // When
@@ -516,8 +710,10 @@ async fn reports_a_dispatched_tool_call_as_a_completed_acp_tool_call_update() {
 #[tokio::test]
 async fn reports_what_a_tool_produced_and_not_only_that_it_finished() {
     // Given
-    let stub = a_provider_calling_a_tool_then_answering().await;
-    let (agent, updates, _tools) = an_agent(a_config_for(&stub.base_url()));
+    let (agent, updates, _tools, _chat, _factory) = an_agent_scripted(
+        a_config_for(A_PROVIDER_BASE_URL),
+        a_provider_calling_a_tool_then_answering(),
+    );
     let session = a_started_session(&agent).await;
 
     // When
@@ -537,10 +733,10 @@ async fn reports_what_a_tool_produced_and_not_only_that_it_finished() {
 #[tokio::test]
 async fn reports_a_tool_that_failed_as_a_failed_acp_tool_call_update() {
     // Given a dispatcher whose tool cannot run
-    let stub = a_provider_calling_a_tool_then_answering().await;
-    let (agent, updates, _tools) = an_agent_dispatching(
-        a_config_for(&stub.base_url()),
+    let (agent, updates, _tools, _chat, _factory) = an_agent_dispatching(
+        a_config_for(A_PROVIDER_BASE_URL),
         a_dispatcher_whose_read_fails(),
+        a_provider_calling_a_tool_then_answering(),
     );
     let session = a_started_session(&agent).await;
 
@@ -560,10 +756,10 @@ async fn reports_a_tool_that_failed_as_a_failed_acp_tool_call_update() {
 #[tokio::test]
 async fn tells_the_model_a_tool_failed_instead_of_dropping_the_call() {
     // Given a dispatcher whose tool cannot run
-    let stub = a_provider_calling_a_tool_then_answering().await;
-    let (agent, _updates, _tools) = an_agent_dispatching(
-        a_config_for(&stub.base_url()),
+    let (agent, _updates, _tools, chat, _factory) = an_agent_dispatching(
+        a_config_for(A_PROVIDER_BASE_URL),
         a_dispatcher_whose_read_fails(),
+        a_provider_calling_a_tool_then_answering(),
     );
     let session = a_started_session(&agent).await;
 
@@ -574,7 +770,7 @@ async fn tells_the_model_a_tool_failed_instead_of_dropping_the_call() {
         .expect("prompt the provider agent");
 
     // Then — a failure is information the model gets to act on
-    let rounds = completion_requests(&stub);
+    let rounds = chat.request_bodies();
     assert_eq!(rounds[1]["messages"][2]["role"], "tool");
     assert_eq!(rounds[1]["messages"][2]["content"], READ_FAILURE);
 }
@@ -582,8 +778,8 @@ async fn tells_the_model_a_tool_failed_instead_of_dropping_the_call() {
 #[tokio::test]
 async fn stops_a_turn_whose_model_keeps_asking_for_tools_past_its_round_budget() {
     // Given a provider that answers every round with the same tool request, forever
-    let stub = a_stub_http_endpoint_routing(&[(COMPLETIONS_PATH, COMPLETION_CALLING_READ)]).await;
-    let (agent, _updates, _tools) = an_agent(a_config_for(&stub.base_url()));
+    let (agent, _updates, _tools, chat, _factory) =
+        an_agent_always_replying(ScriptedReply::Message(a_completion_calling_read()));
     let session = a_started_session(&agent).await;
 
     // When
@@ -595,7 +791,7 @@ async fn stops_a_turn_whose_model_keeps_asking_for_tools_past_its_round_budget()
     // Then — the turn ends on the budget, having cost the ten rounds it is allowed plus the
     // eleventh completion that spent the last of them; never an unbounded loop
     assert_eq!(response.stop_reason, acp::StopReason::MaxTurnRequests);
-    assert_eq!(completion_requests(&stub).len(), 11);
+    assert_eq!(chat.served_requests(), 11);
 }
 
 // ---------------------------------------------------------------------------
@@ -609,8 +805,8 @@ async fn cancelling_a_turn_the_provider_is_still_thinking_about_ends_it_as_cance
     tokio::task::LocalSet::new()
         .run_until(async {
             // Given a turn in flight against a provider that has not answered
-            let hung = a_stub_http_endpoint_that_never_answers().await;
-            let (agent, _updates, _tools) = an_agent(a_config_for(&hung.base_url()));
+            let (agent, _updates, _tools, chat, _factory) =
+                an_agent_always_replying(ScriptedReply::StalledPastTheBudget);
             let agent = Rc::new(agent);
             let session = a_started_session(&agent).await;
             let turn = {
@@ -623,7 +819,7 @@ async fn cancelling_a_turn_the_provider_is_still_thinking_about_ends_it_as_cance
             eventually(
                 "the turn reaches the provider",
                 A_CEILING_ONLY_A_BROKEN_SYSTEM_REACHES,
-                || match hung.served_requests() {
+                || match chat.served_requests() {
                     1 => Ok(()),
                     served => Err(format!("the provider has served {served} requests")),
                 },
@@ -649,8 +845,8 @@ async fn cancelling_a_turn_the_provider_is_still_thinking_about_ends_it_as_cance
 #[tokio::test]
 async fn a_cancel_arriving_between_turns_does_not_end_the_next_one() {
     // Given a session with nothing in flight
-    let stub = a_stub_http_endpoint_routing(&[(COMPLETIONS_PATH, COMPLETION_SAYING_HELLO)]).await;
-    let (agent, _updates, _tools) = an_agent(a_config_for(&stub.base_url()));
+    let (agent, _updates, _tools, _chat, _factory) =
+        an_agent_always_replying(ScriptedReply::Message(a_completion_saying_hello()));
     let session = a_started_session(&agent).await;
     agent
         .cancel(acp::CancelNotification::new(session.clone()))
@@ -670,8 +866,8 @@ async fn a_cancel_arriving_between_turns_does_not_end_the_next_one() {
 #[tokio::test]
 async fn cancelling_a_session_that_was_never_opened_is_refused_rather_than_ignored() {
     // Given
-    let stub = a_stub_http_endpoint_routing(&[(COMPLETIONS_PATH, COMPLETION_SAYING_HELLO)]).await;
-    let (agent, _updates, _tools) = an_agent(a_config_for(&stub.base_url()));
+    let (agent, _updates, _tools, _chat, _factory) =
+        an_agent_always_replying(ScriptedReply::Message(a_completion_saying_hello()));
     a_started_session(&agent).await;
 
     // When

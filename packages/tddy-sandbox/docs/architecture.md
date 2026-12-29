@@ -107,7 +107,7 @@ RpcService codegen passes). `connection_service.rs`'s spawn/dial orchestration a
 `--grpc-socket`/`--grpc-listen-port`/`--grpc-uds` flags and the port/ready-marker handshake for
 this call site were deleted outright (no dual-path fallback, per this repo's convention).
 
-`tddy-daemon-sandbox`'s `sandbox_session_stdio_acceptance` drives this path through a real Seatbelt
+`tddy-daemon-sandbox/whole/wiring-tests`'s `sandbox_session_stdio_acceptance` drives this path through a real Seatbelt
 jail. Its fake agent is a script that ignores its argv and runs `exec /bin/sleep 600`. Plain
 `/bin/sleep` handed claude's argv rejected it and exited at once, and the host stops collecting frames
 after `SessionEnded`, so the tool call the test makes never came back. The jail's process group is

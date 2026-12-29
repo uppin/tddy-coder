@@ -74,3 +74,19 @@ describe("Web build", () => {
     expect(JSON.stringify(build)).toContain("scripts/bazel-web-dist.sh --out");
   });
 });
+
+describe("the build id", () => {
+  const scripts = () => (JSON.parse(text("packages/tddy-web/package.json")) as { scripts: Record<string, string> }).scripts;
+
+  test("is written into the checkout by nothing that runs before a build", () => {
+    expect(Object.keys(scripts())).not.toContain("prebuild");
+  });
+
+  test("is given to a bundle of bun by the build's own config", () => {
+    expect(scripts().build).toBe("vite build --config vite.build.config.ts");
+  });
+
+  test("is `development` in the checkout", () => {
+    expect(text("packages/tddy-web/src/buildId.ts")).toContain('export const BUILD_ID = "development";');
+  });
+});

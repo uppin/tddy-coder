@@ -18,7 +18,7 @@ use tddy_core::{
     get_session_for_tag, output::SESSIONS_SUBDIR, read_changeset_on, read_session_metadata_on,
     CodingBackend, GoalId, PendingWorkflowStart, SharedBackend, WorkflowEngine, WorkflowRecipe,
 };
-use tddy_discovery;
+use tddy_discovery_api::api::agent_def::AgentDefSource;
 use tddy_git_exec_contract::GitProgram;
 use tddy_workflow_recipes::{parse_evaluate_response, parse_refactor_response};
 
@@ -221,6 +221,18 @@ fn resolve_tddy_data_dir(args: &Args) -> PathBuf {
         })
 }
 
+/// The discovery ports a coder run reaches its specialized agents through, wired by the binary's
+/// main: where the `<tddyhome>/agents` defs resolve from, and what builds a specialized agent's
+/// backend from its def. The run itself names neither — its edge to `tddy-discovery` is the def
+/// vocabulary in the `:api`.
+#[derive(Clone)]
+pub struct SpecializedAgentPorts {
+    /// The resolved def set `<tddyhome>/agents` holds, plus the one the spawning daemon carried.
+    pub agent_defs: Arc<dyn AgentDefSource>,
+    /// What a resolved def's workflow backend is built from.
+    pub backends: Arc<dyn crate::spec_backend_build::SpecializedBackendFactory>,
+}
+
 /// Resolve the specialized-agent def set for `create_workflow_backend` — `<tddyhome>/agents/*.yaml`, then
 /// the def the spawning daemon resolved for us (`--agent-def-path`), which wins on a name
 /// collision. There is no compiled-in def: every agent comes from a def source someone wrote (see
@@ -232,11 +244,9 @@ fn resolve_tddy_data_dir(args: &Args) -> PathBuf {
 fn resolve_specialized_agent_defs(
     fs: &dyn tddy_fs_contract::Fs,
     args: &Args,
-) -> anyhow::Result<Vec<tddy_discovery::agent_def::SpecializedAgentDef>> {
-    let mut defs = tddy_discovery::agent_def::resolve_agent_defs(
-        fs,
-        &resolve_tddy_data_dir(args).join("agents"),
-    );
+    agent_defs: &dyn AgentDefSource,
+) -> anyhow::Result<Vec<tddy_discovery_api::api::agent_def::SpecializedAgentDef>> {
+    let mut defs = agent_defs.resolve_defs_on(fs, &resolve_tddy_data_dir(args).join("agents"));
     if let Some(path) = args.agent_def_path.as_deref() {
         // The def carries the provider credential, which is why it arrives in a `0600` file rather
         // than on argv (`/proc/<pid>/cmdline` is world-readable). A parse failure names the path
@@ -244,8 +254,8 @@ fn resolve_specialized_agent_defs(
         // this message reaches logs, and the contents are a secret.
         let json = tddy_fs_contract::Fs::read_to_string(fs, path)
             .with_context(|| format!("--agent-def-path could not be read: {}", path.display()))?;
-        let def: tddy_discovery::agent_def::SpecializedAgentDef = serde_json::from_str(&json)
-            .with_context(|| {
+        let def: tddy_discovery_api::api::agent_def::SpecializedAgentDef =
+            serde_json::from_str(&json).with_context(|| {
                 format!(
                     "--agent-def-path does not hold a valid agent def: {}",
                     path.display()
@@ -266,6 +276,7 @@ fn create_backend_for_args(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     args: &Args,
     agent: &str,
+    specialized: &SpecializedAgentPorts,
 ) -> anyhow::Result<SharedBackend> {
     let tools_dir = resolve_tddy_data_dir(args).join("tools");
     create_workflow_backend(
@@ -277,8 +288,9 @@ fn create_backend_for_args(
         agent,
         binary_path_flags(args),
         &tools_dir,
-        &resolve_specialized_agent_defs(&**fs, args)?,
+        &resolve_specialized_agent_defs(&**fs, args, &*specialized.agent_defs)?,
         load_provider_route(&**fs, args.provider_route_path.as_deref())?,
+        &*specialized.backends,
     )
 }
 
@@ -324,6 +336,14 @@ fn resolve_agent_repo_root(args: &Args) -> std::io::Result<PathBuf> {
     }
 }
 
+/// The engines a run works with, both built by the binary: what builds, and what makes the task
+/// registries its sessions' tasks live in.
+#[derive(Clone)]
+pub struct RunEngines {
+    pub build_engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
+    pub tasks_factory: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
+}
+
 /// Shared main entry: panic hook, Ctrl+C handler, run_with_args, exit logic.
 /// Use from both tddy-coder and tddy-demo binaries.
 pub fn run_main(
@@ -333,6 +353,7 @@ pub fn run_main(
     host: ParticipantHost,
     build_engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
     tasks_factory: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
+    specialized: SpecializedAgentPorts,
 ) {
     assign_default_session_id(&mut args);
 
@@ -468,7 +489,11 @@ pub fn run_main(
     })
     .expect("failed to set Ctrl+C handler");
 
-    let result = run_with_args(&git, fs, &args, shutdown, host, build_engine, tasks_factory);
+    let engines = RunEngines {
+        build_engine,
+        tasks_factory,
+    };
+    let result = run_with_args(&git, fs, &args, shutdown, host, engines, &specialized);
 
     match result {
         Err(e) => {
@@ -1187,8 +1212,8 @@ pub fn run_with_args(
     args: &Args,
     shutdown: Arc<AtomicBool>,
     host: ParticipantHost,
-    build_engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
-    tasks_factory: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
+    engines: RunEngines,
+    specialized: &SpecializedAgentPorts,
 ) -> anyhow::Result<()> {
     let ports = RunPorts { git, fs };
     validate_web_args(args)?;
@@ -1201,10 +1226,10 @@ pub fn run_with_args(
         verify_tddy_tools_available(a)?;
     }
     if args.daemon {
-        return run_daemon(git, fs, args, shutdown, host, build_engine, tasks_factory);
+        return run_daemon(git, fs, args, shutdown, host, engines, specialized);
     }
     if args.acp {
-        return run_acp_agent(git, fs, args, shutdown);
+        return run_acp_agent(git, fs, args, shutdown, specialized);
     }
     if args.goal.is_none() {
         // --stdio dedicates real stdin/stdout to RPC framing — never a TTY in practice, but must
@@ -1213,17 +1238,9 @@ pub fn run_with_args(
         let use_tui =
             args.stdio || should_run_tui(io::stdin().is_terminal(), io::stderr().is_terminal());
         if use_tui {
-            return run_full_workflow_tui(
-                git,
-                fs,
-                args,
-                shutdown,
-                host,
-                build_engine,
-                tasks_factory,
-            );
+            return run_full_workflow_tui(git, fs, args, shutdown, host, engines, specialized);
         }
-        return run_full_workflow_plain(git, fs, args, shutdown);
+        return run_full_workflow_plain(git, fs, args, shutdown, specialized);
     }
 
     let resolved_agent = match &args.agent {
@@ -1238,7 +1255,7 @@ pub fn run_with_args(
         args.model.as_deref().unwrap_or("(default)")
     );
 
-    let backend = create_backend_for_args(git, fs, args, &resolved_agent)?;
+    let backend = create_backend_for_args(git, fs, args, &resolved_agent, specialized)?;
 
     if args.goal.as_deref() == Some("acceptance-tests") {
         let session_dir = args.session_dir.as_ref().context("session directory")?;
@@ -1505,9 +1522,10 @@ fn run_acp_agent(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     args: &Args,
     shutdown: Arc<AtomicBool>,
+    specialized: &SpecializedAgentPorts,
 ) -> anyhow::Result<()> {
     let agent_str = args.agent.as_deref().unwrap_or("claude").to_string();
-    let backend = create_backend_for_args(git, fs, args, &agent_str)?;
+    let backend = create_backend_for_args(git, fs, args, &agent_str, specialized)?;
     let recipe = recipe_arc_for_args(git, fs, args)?;
     let data_dir = resolve_tddy_data_dir(args);
     crate::acp_agent::run_acp(fs, backend, recipe, data_dir, shutdown)
@@ -1582,9 +1600,13 @@ fn run_daemon(
     args: &Args,
     shutdown: Arc<AtomicBool>,
     host: ParticipantHost,
-    build_engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
-    tasks_factory: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
+    engines: RunEngines,
+    specialized: &SpecializedAgentPorts,
 ) -> anyhow::Result<()> {
+    let RunEngines {
+        build_engine,
+        tasks_factory,
+    } = engines;
     // Logger is already initialized in `run_main` with `effective_log_config(args)`.
     // Do not call `init_tddy_logger` again: `log::set_logger` only succeeds once; a second
     // init would skip `set_max_level` and can leave FILE_OUTPUTS / routing inconsistent.
@@ -1603,7 +1625,7 @@ fn run_daemon(
     if args.agent.is_none() {
         verify_tddy_tools_available(agent_str)?;
     }
-    let backend = create_backend_for_args(git, fs, args, agent_str)?;
+    let backend = create_backend_for_args(git, fs, args, agent_str, specialized)?;
     let has_token = args.livekit_token.is_some();
     let has_key_secret = args.livekit_api_key.is_some() && args.livekit_api_secret.is_some();
     let livekit_enabled = args.livekit_url.is_some()
@@ -2322,72 +2344,94 @@ mod create_workflow_backend_specialized_agent_tests {
     //! Feature: docs/ft/coder/specialized-subagents.md (criteria 13-14)
     //! Changeset: docs/dev/1-WIP/specialized-subagents.md
     //!
-    //! No mocking crate is added for this: a minimal raw-socket one-shot HTTP responder is
-    //! sufficient to observe which endpoint the backend actually called.
+    //! Unit tests: `create_workflow_backend` building a backend from a resolved `SpecializedAgentDef` —
+    //! the def being the whole configuration, with no literal and no flag able to override it.
+    //!
+    //! Feature: docs/ft/coder/specialized-subagents.md (criteria 13-14)
+    //! Changeset: docs/dev/1-WIP/specialized-subagents.md
+    //!
+    //! The backend factory is the port's fake: it records the def it is asked to build and hands
+    //! out a backend echoing that def's configuration. The real backend's wire behavior — the
+    //! endpoint dialled, the credential header, the multi-turn loop — is the implementation's,
+    //! tested in `tddy-discovery`.
 
-    use super::{create_workflow_backend, BackendPorts, BinaryPathFlags};
-    use std::io::{Read, Write};
-    use std::net::TcpListener;
-    use tddy_core::backend::{CodingBackend, InvokeRequest};
-    use tddy_discovery::agent_def::SpecializedAgentDef;
+    use super::{create_workflow_backend, BackendPorts, BinaryPathFlags, SharedBackend};
+    use std::path::{Path, PathBuf};
+    use std::sync::{Arc, Mutex};
+    use tddy_core::backend::{CodingBackend, InvokeRequest, InvokeResponse};
+    use tddy_discovery_api::api::agent_def::SpecializedAgentDef;
     use tddy_workspace_bins::git_stub::git_program;
 
-    /// Binds an ephemeral local port, accepts exactly one HTTP request, and replies with a
-    /// `<final_answer>`-shaped completion. Returns the `http://127.0.0.1:PORT` base
-    /// url to hand to the backend under test.
-    fn spawn_one_shot_final_answer_server(answer: &str) -> String {
-        spawn_one_shot_final_answer_server_recording_its_request(answer).0
+    /// The backend factory's fake: records every def it is asked to build and hands out a backend
+    /// echoing that def's configuration.
+    #[derive(Default)]
+    struct RecordingBackends {
+        handed_over: Mutex<Vec<SpecializedAgentDef>>,
     }
 
-    /// [`spawn_one_shot_final_answer_server`], plus a channel carrying the raw request it received —
-    /// the only way to observe headers the backend attached rather than only the endpoint it dialled.
-    fn spawn_one_shot_final_answer_server_recording_its_request(
-        answer: &str,
-    ) -> (String, std::sync::mpsc::Receiver<String>) {
-        let listener = TcpListener::bind("127.0.0.1:0").expect("bind ephemeral port");
-        let port = listener.local_addr().expect("local_addr").port();
-        let body = serde_json::json!({
-            "choices": [{
-                "message": {
-                    "role": "assistant",
-                    "content": format!("<final_answer>\n{answer}\n</final_answer>")
-                },
-                "finish_reason": "stop"
-            }]
-        })
-        .to_string();
-        let (recorded, received) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            let Ok((mut stream, _)) = listener.accept() else {
-                return;
-            };
-            // Drain the request (headers + body) so the client's write completes.
-            let mut buf = [0u8; 8192];
-            let read = stream.read(&mut buf).unwrap_or(0);
-            let _ = recorded.send(String::from_utf8_lossy(&buf[..read]).into_owned());
-            let response = format!(
-                "HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{}",
-                body.len(),
-                body
-            );
-            let _ = stream.write_all(response.as_bytes());
-            let _ = stream.flush();
-        });
-        (format!("http://127.0.0.1:{port}"), received)
+    impl RecordingBackends {
+        fn handed_over(&self) -> Vec<SpecializedAgentDef> {
+            self.handed_over.lock().unwrap().clone()
+        }
     }
 
-    /// `create_workflow_backend` builds its backend from the resolved `SpecializedAgentDef` — the endpoint
-    /// it dials is the def's own. A hardcoded default here would mean a session talking to an
-    /// endpoint the operator never named while reporting the def's name.
+    impl crate::spec_backend_build::SpecializedBackendFactory for RecordingBackends {
+        fn backend_from_def(
+            &self,
+            def: &SpecializedAgentDef,
+            _fs: Arc<dyn tddy_fs_contract::Fs>,
+        ) -> SharedBackend {
+            self.handed_over.lock().unwrap().push(def.clone());
+            SharedBackend::from_arc(Arc::new(DefEchoBackend { def: def.clone() }))
+        }
+    }
+
+    /// A workflow backend that answers with the def it was built from — one string naming the
+    /// endpoint, model and credential the def carried.
+    struct DefEchoBackend {
+        def: SpecializedAgentDef,
+    }
+
+    #[async_trait::async_trait]
+    impl CodingBackend for DefEchoBackend {
+        fn name(&self) -> &str {
+            &self.def.name
+        }
+
+        async fn invoke(
+            &self,
+            _request: InvokeRequest,
+        ) -> Result<InvokeResponse, tddy_core::BackendError> {
+            Ok(InvokeResponse {
+                output: format!(
+                    "{} {} {}",
+                    self.def.base_url,
+                    self.def.model,
+                    self.def.api_key.as_deref().unwrap_or("no-credential")
+                ),
+                exit_code: 0,
+                session_id: None,
+                questions: Vec::new(),
+                raw_stream: None,
+                stderr: None,
+            })
+        }
+    }
+
+    /// `create_workflow_backend` builds its backend from the resolved `SpecializedAgentDef` — the
+    /// def is the whole configuration, so the backend built is that def's own. A hardcoded default
+    /// here would mean a session talking to an endpoint the operator never named while reporting
+    /// the def's name.
     #[tokio::test]
     async fn create_backend_builds_a_backend_from_the_resolved_defs_model_and_base_url() {
-        // Given — a resolved def pointing at a local mock server
-        let base_url = spawn_one_shot_final_answer_server("src/lib.rs:1-1");
+        // Given — a resolved def pointing at a provider, and the factory its backend is built
+        // through
+        let backends = RecordingBackends::default();
         let def = SpecializedAgentDef {
             name: "explorer".to_string(),
             label: None,
             model: "a-locally-served-model".to_string(),
-            base_url: base_url.clone(),
+            base_url: "http://127.0.0.1:11434".to_string(),
             api_key: None,
             system_prompt: None,
             system_prompt_path: None,
@@ -2411,6 +2455,7 @@ mod create_workflow_backend_specialized_agent_tests {
             std::path::Path::new("/nonexistent/tools"),
             std::slice::from_ref(&def),
             None,
+            &backends,
         )
         .expect("the resolved def must build a backend");
         let result = backend
@@ -2420,13 +2465,17 @@ mod create_workflow_backend_specialized_agent_tests {
             })
             .await;
 
-        // Then — the backend reached the resolved def's endpoint and returned its citation
+        // Then — the built backend answers, and it is the resolved def's own configuration
         assert!(
             result.is_ok(),
-            "create_workflow_backend must route to the resolved def's own base_url; got: {:?}",
+            "the built backend must answer; got: {:?}",
             result.err()
         );
-        assert_eq!(result.unwrap().output, "src/lib.rs:1-1");
+        assert_eq!(
+            backends.handed_over(),
+            vec![def],
+            "create_workflow_backend must build the resolved def's own base_url and model"
+        );
     }
 
     /// The def a registry assistant projects onto carries its provider's credential. A backend
@@ -2435,13 +2484,12 @@ mod create_workflow_backend_specialized_agent_tests {
     #[tokio::test]
     async fn create_backend_authenticates_with_the_credential_the_resolved_def_carries() {
         // Given — a def on a provider that requires a bearer token
-        let (base_url, received) =
-            spawn_one_shot_final_answer_server_recording_its_request("src/lib.rs:1-1");
+        let backends = RecordingBackends::default();
         let def = SpecializedAgentDef {
             name: "repo-explorer".to_string(),
             label: None,
             model: "accounts/fireworks/models/kimi-k2".to_string(),
-            base_url,
+            base_url: "https://api.fireworks.ai".to_string(),
             api_key: Some("fw-live-secret".to_string()),
             system_prompt: None,
             system_prompt_path: None,
@@ -2465,6 +2513,7 @@ mod create_workflow_backend_specialized_agent_tests {
             std::path::Path::new("/nonexistent/tools"),
             std::slice::from_ref(&def),
             None,
+            &backends,
         )
         .expect("the resolved def must build a backend")
         .invoke(InvokeRequest {
@@ -2472,15 +2521,13 @@ mod create_workflow_backend_specialized_agent_tests {
             ..InvokeRequest::default()
         })
         .await
-        .expect("the backend must reach the def's endpoint");
+        .expect("the built backend must answer");
 
-        // Then
-        let request = received
-            .recv()
-            .expect("the endpoint must record the request");
-        assert!(
-            request.contains("authorization: Bearer fw-live-secret"),
-            "the def's credential must reach the provider; sent: {request}"
+        // Then — the credential the def carries is what the backend is built from
+        assert_eq!(
+            backends.handed_over(),
+            vec![def],
+            "the def's credential must reach the backend"
         );
     }
 
@@ -2489,7 +2536,8 @@ mod create_workflow_backend_specialized_agent_tests {
     /// would share, and not a silent fall-through to the default Claude backend.
     #[tokio::test]
     async fn create_backend_builds_any_resolved_agent_and_reports_its_own_name() {
-        // Given — an operator-defined def
+        // Given — an operator-defined def, beside another, so selection is by name
+        let backends = RecordingBackends::default();
         let def = SpecializedAgentDef {
             name: "my-explorer".to_string(),
             label: None,
@@ -2502,6 +2550,10 @@ mod create_workflow_backend_specialized_agent_tests {
             max_turns: 4,
             replaces: vec![],
             usage_notes: None,
+        };
+        let other = SpecializedAgentDef {
+            name: "other-explorer".to_string(),
+            ..def.clone()
         };
 
         // When
@@ -2516,8 +2568,9 @@ mod create_workflow_backend_specialized_agent_tests {
             "my-explorer",
             BinaryPathFlags::default(),
             std::path::Path::new("/nonexistent/tools"),
-            std::slice::from_ref(&def),
+            &[other, def.clone()],
             None,
+            &backends,
         )
         .expect("a resolved def name must build a backend");
 
@@ -2527,6 +2580,111 @@ mod create_workflow_backend_specialized_agent_tests {
             "my-explorer",
             "create_workflow_backend must build the named def's own backend, reporting that def's name"
         );
+        assert_eq!(
+            backends.handed_over(),
+            vec![def],
+            "the backend must be built from the def the name resolved to"
+        );
+    }
+    #[test]
+    fn an_agent_that_is_neither_a_backend_nor_a_resolved_def_is_refused() {
+        // Given — the name a registry assistant would have, with no def carried for it
+        let defs: Vec<SpecializedAgentDef> = Vec::new();
+        let backends = RecordingBackends::default();
+
+        // When
+        let error = create_workflow_backend(
+            BackendPorts {
+                git: git_program(),
+                fs: &tddy_fs_testing::disk_fs(),
+                tool_host: std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                    std::sync::Arc::new(tddy_fs_testing::DiskFs),
+                )),
+            },
+            "repo-explorer",
+            BinaryPathFlags::default(),
+            std::path::Path::new("/nonexistent/tools"),
+            &defs,
+            None,
+            &backends,
+        )
+        .expect_err("an unresolvable agent must not silently become Claude");
+
+        // Then
+        assert_eq!(
+            error.to_string(),
+            "unknown agent \"repo-explorer\": no coding agent of that id can run a workflow turn \
+             on this host. Known agents: claude, claude-acp, codex, codex-acp, cursor, opencode, \
+             oz, stub"
+        );
+    }
+
+    /// A host that knows nothing of the real machine: its `PATH` is one directory holding an
+    /// executable stub `claude` and `tddy-tools`, and it has no environment.
+    struct AHostWithStubAgentTools {
+        bin: tempfile::TempDir,
+    }
+
+    impl AHostWithStubAgentTools {
+        fn new() -> Self {
+            let bin = tempfile::tempdir().expect("stub bin dir");
+            for name in ["claude", "tddy-tools"] {
+                let path = bin.path().join(name);
+                tddy_fs_testing::Fs::write(&tddy_fs_testing::DiskFs, &path, b"#!/bin/sh\nexit 0\n")
+                    .expect("stub binary");
+                tddy_fs_testing::Fs::set_mode(&tddy_fs_testing::DiskFs, &path, 0o755)
+                    .expect("stub binary mode");
+            }
+            Self { bin }
+        }
+    }
+
+    impl tddy_actions::tool::ToolHost for AHostWithStubAgentTools {
+        fn env_var(&self, _name: &str) -> Option<String> {
+            None
+        }
+
+        fn path_dirs(&self) -> Vec<PathBuf> {
+            vec![self.bin.path().to_path_buf()]
+        }
+
+        fn is_executable_file(&self, path: &Path) -> bool {
+            use std::os::unix::fs::PermissionsExt;
+            std::fs::metadata(path)
+                .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        }
+
+        fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf> {
+            std::fs::canonicalize(path)
+        }
+    }
+
+    #[test]
+    fn the_default_claude_backend_is_still_selectable_by_name() {
+        // Given — a host whose `claude` and `tddy-tools` are stubs, so nothing of this machine's
+        // installed tools is consulted
+        let defs: Vec<SpecializedAgentDef> = Vec::new();
+        let backends = RecordingBackends::default();
+        let host = std::sync::Arc::new(AHostWithStubAgentTools::new());
+
+        // When
+        let backend = create_workflow_backend(
+            BackendPorts {
+                git: git_program(),
+                fs: &tddy_fs_testing::disk_fs(),
+                tool_host: host,
+            },
+            "claude",
+            BinaryPathFlags::default(),
+            std::path::Path::new("/nonexistent/tools"),
+            &defs,
+            None,
+            &backends,
+        )
+        .expect("'claude' names a coding backend");
+
+        // Then
+        assert_eq!(backend.name(), "claude");
     }
 }
 
@@ -2538,14 +2696,14 @@ mod agent_def_handover_tests {
     //!
     //! PRD: docs/ft/web/1-WIP/PRD-2026-08-16-models-and-assistants.md (AC9).
 
-    use super::{
-        create_workflow_backend, resolve_specialized_agent_defs, Args, BackendPorts,
-        BinaryPathFlags,
-    };
-    use std::path::{Path, PathBuf};
-    use tddy_core::backend::CodingBackend;
-    use tddy_discovery::agent_def::{SpecializedAgentDef, SubagentTool};
-    use tddy_workspace_bins::git_stub::git_program;
+    use super::{resolve_specialized_agent_defs, Args};
+
+    /// The def source the tests resolve against: the api's canonical directory reader over the
+    /// test's own fs — the same read production is wired with.
+    fn the_agent_defs() -> std::sync::Arc<dyn tddy_discovery_api::api::agent_def::AgentDefSource> {
+        std::sync::Arc::new(tddy_discovery_api::api::agent_def::DirectoryAgentDefs)
+    }
+    use tddy_discovery_api::api::agent_def::{SpecializedAgentDef, SubagentTool};
 
     /// The def a registry assistant projects onto, carrying its provider's credential.
     fn a_repo_explorer_def() -> SpecializedAgentDef {
@@ -2605,8 +2763,12 @@ mod agent_def_handover_tests {
         let args = args_carrying(Some(path), tddy_home.path());
 
         // When
-        let defs = resolve_specialized_agent_defs(&tddy_fs_testing::DiskFs, &args)
-            .expect("the carried def must resolve");
+        let defs = resolve_specialized_agent_defs(
+            &tddy_fs_testing::DiskFs,
+            &args,
+            the_agent_defs().as_ref(),
+        )
+        .expect("the carried def must resolve");
 
         // Then
         assert_eq!(
@@ -2627,8 +2789,12 @@ mod agent_def_handover_tests {
         let args = args_carrying(Some(path), tddy_home.path());
 
         // When
-        let defs = resolve_specialized_agent_defs(&tddy_fs_testing::DiskFs, &args)
-            .expect("the carried def must resolve");
+        let defs = resolve_specialized_agent_defs(
+            &tddy_fs_testing::DiskFs,
+            &args,
+            the_agent_defs().as_ref(),
+        )
+        .expect("the carried def must resolve");
 
         // Then
         assert_eq!(defs[0].api_key.as_deref(), Some("fw-live-secret"));
@@ -2642,8 +2808,12 @@ mod agent_def_handover_tests {
         let args = args_carrying(Some(path), tddy_home.path());
 
         // When
-        let error = resolve_specialized_agent_defs(&tddy_fs_testing::DiskFs, &args)
-            .expect_err("a def that cannot be read must not be dropped");
+        let error = resolve_specialized_agent_defs(
+            &tddy_fs_testing::DiskFs,
+            &args,
+            the_agent_defs().as_ref(),
+        )
+        .expect_err("a def that cannot be read must not be dropped");
 
         // Then
         assert!(
@@ -2664,8 +2834,12 @@ mod agent_def_handover_tests {
         );
 
         // When
-        let error = resolve_specialized_agent_defs(&tddy_fs_testing::DiskFs, &args)
-            .expect_err("a def that cannot be read must not be dropped");
+        let error = resolve_specialized_agent_defs(
+            &tddy_fs_testing::DiskFs,
+            &args,
+            the_agent_defs().as_ref(),
+        )
+        .expect_err("a def that cannot be read must not be dropped");
 
         // Then
         assert!(
@@ -2693,103 +2867,6 @@ mod agent_def_handover_tests {
             printed.contains("api_key: Some(\"<redacted>\")"),
             "the reader must still see that there *is* a credential: {printed}"
         );
-    }
-
-    #[test]
-    fn an_agent_that_is_neither_a_backend_nor_a_resolved_def_is_refused() {
-        // Given — the name a registry assistant would have, with no def carried for it
-        let defs: Vec<SpecializedAgentDef> = Vec::new();
-
-        // When
-        let error = create_workflow_backend(
-            BackendPorts {
-                git: git_program(),
-                fs: &tddy_fs_testing::disk_fs(),
-                tool_host: std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
-                    std::sync::Arc::new(tddy_fs_testing::DiskFs),
-                )),
-            },
-            "repo-explorer",
-            BinaryPathFlags::default(),
-            std::path::Path::new("/nonexistent/tools"),
-            &defs,
-            None,
-        )
-        .expect_err("an unresolvable agent must not silently become Claude");
-
-        // Then
-        assert_eq!(
-            error.to_string(),
-            "unknown agent \"repo-explorer\": no coding agent of that id can run a workflow turn \
-             on this host. Known agents: claude, claude-acp, codex, codex-acp, cursor, opencode, \
-             oz, stub"
-        );
-    }
-
-    /// A host that knows nothing of the real machine: its `PATH` is one directory holding an
-    /// executable stub `claude` and `tddy-tools`, and it has no environment.
-    struct AHostWithStubAgentTools {
-        bin: tempfile::TempDir,
-    }
-
-    impl AHostWithStubAgentTools {
-        fn new() -> Self {
-            let bin = tempfile::tempdir().expect("stub bin dir");
-            for name in ["claude", "tddy-tools"] {
-                let path = bin.path().join(name);
-                tddy_fs_testing::Fs::write(&tddy_fs_testing::DiskFs, &path, b"#!/bin/sh\nexit 0\n")
-                    .expect("stub binary");
-                tddy_fs_testing::Fs::set_mode(&tddy_fs_testing::DiskFs, &path, 0o755)
-                    .expect("stub binary mode");
-            }
-            Self { bin }
-        }
-    }
-
-    impl tddy_actions::tool::ToolHost for AHostWithStubAgentTools {
-        fn env_var(&self, _name: &str) -> Option<String> {
-            None
-        }
-
-        fn path_dirs(&self) -> Vec<PathBuf> {
-            vec![self.bin.path().to_path_buf()]
-        }
-
-        fn is_executable_file(&self, path: &Path) -> bool {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::metadata(path)
-                .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-        }
-
-        fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf> {
-            std::fs::canonicalize(path)
-        }
-    }
-
-    #[test]
-    fn the_default_claude_backend_is_still_selectable_by_name() {
-        // Given — a host whose `claude` and `tddy-tools` are stubs, so nothing of this machine's
-        // installed tools is consulted
-        let defs: Vec<SpecializedAgentDef> = Vec::new();
-        let host = std::sync::Arc::new(AHostWithStubAgentTools::new());
-
-        // When
-        let backend = create_workflow_backend(
-            BackendPorts {
-                git: git_program(),
-                fs: &tddy_fs_testing::disk_fs(),
-                tool_host: host,
-            },
-            "claude",
-            BinaryPathFlags::default(),
-            std::path::Path::new("/nonexistent/tools"),
-            &defs,
-            None,
-        )
-        .expect("'claude' names a coding backend");
-
-        // Then
-        assert_eq!(backend.name(), "claude");
     }
 }
 
@@ -3072,9 +3149,13 @@ fn run_full_workflow_tui(
     args: &Args,
     shutdown: Arc<AtomicBool>,
     host: ParticipantHost,
-    build_engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
-    tasks_factory: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
+    engines: RunEngines,
+    specialized: &SpecializedAgentPorts,
 ) -> anyhow::Result<()> {
+    let RunEngines {
+        build_engine,
+        tasks_factory,
+    } = engines;
     std::env::set_var("TDDY_QUIET", "1");
     log::set_max_level(log::LevelFilter::Debug);
 
@@ -3173,9 +3254,11 @@ fn run_full_workflow_tui(
         let codex_acp_path_for_factory = args.codex_acp_cli_path.clone();
         let opencode_path_for_factory = args.opencode_cli_path.clone();
         let tools_dir_for_factory = resolve_tddy_data_dir(args).join("tools");
-        let specialized_agent_defs_for_factory = resolve_specialized_agent_defs(&**fs, args)?;
+        let specialized_agent_defs_for_factory =
+            resolve_specialized_agent_defs(&**fs, args, &*specialized.agent_defs)?;
         let provider_route_for_factory =
             load_provider_route(&**fs, args.provider_route_path.as_deref())?;
+        let specialized_backends_for_factory = Arc::clone(&specialized.backends);
         let mut p = presenter.lock().unwrap();
         p.set_backend_default_models(crate::agent_registry_cli::backend_default_models(
             tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached(),
@@ -3203,6 +3286,7 @@ fn run_full_workflow_tui(
                     &tools_dir_for_factory,
                     &specialized_agent_defs_for_factory,
                     provider_route_for_factory.clone(),
+                    &*specialized_backends_for_factory,
                 )
                 .map_err(|e| e.to_string())
             }),
@@ -3222,7 +3306,7 @@ fn run_full_workflow_tui(
         p.show_backend_selection(q, idx);
     } else {
         let agent = args.agent.as_deref().unwrap();
-        let backend = create_backend_for_args(git, fs, args, agent)?;
+        let backend = create_backend_for_args(git, fs, args, agent, specialized)?;
         presenter.lock().unwrap().start_workflow(
             backend,
             cli_output_dir_param(args),
@@ -3619,10 +3703,11 @@ fn run_full_workflow_plain(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     args: &Args,
     shutdown: Arc<AtomicBool>,
+    specialized: &SpecializedAgentPorts,
 ) -> anyhow::Result<()> {
     let ports = RunPorts { git, fs };
     let agent_str = resolve_agent_for_full_workflow_plain(args)?;
-    let backend = create_backend_for_args(git, fs, args, &agent_str)?;
+    let backend = create_backend_for_args(git, fs, args, &agent_str, specialized)?;
 
     let recipe = recipe_arc_for_args(git, fs, args)?;
     let mut session_dir = args.session_dir.clone().context("session directory")?;

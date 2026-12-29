@@ -217,6 +217,31 @@ impl DaemonSessionHost {
         self.installs.approval_routes.clone()
     }
 
+    /// Install where a start's harness profiles resolve from (builder) — the composition root's
+    /// `<tddyhome>/agents` read, which `LaunchSessions::apply_harness_profile` asks. Without it a
+    /// start's `agent` names no profile, the same as a host with an empty agents directory.
+    #[must_use]
+    pub fn with_harness_profiles(
+        mut self,
+        profiles: Arc<dyn tddy_discovery_api::api::harness_profile::HarnessProfileSource>,
+    ) -> Self {
+        self.ports.harness_profiles = profiles;
+        self
+    }
+
+    /// Install the start-time warm-up gate (builder) — the probes a sandboxed cli-harness start
+    /// runs its seeded agents through. Without it the gate is a no-op, which is right for a host
+    /// with nothing to warm and wrong for one with, where an unreachable subagent must fail the
+    /// start rather than stall its first prompt.
+    #[must_use]
+    pub fn with_agent_warmup(
+        mut self,
+        warmup: Arc<dyn tddy_discovery_api::api::warmup::AgentWarmup>,
+    ) -> Self {
+        self.ports.agent_warmup = warmup;
+        self
+    }
+
     /// Install the delta rings of the session rooms this daemon hosts (builder). Without it every
     /// session has no room here, so no delta.
     #[must_use]

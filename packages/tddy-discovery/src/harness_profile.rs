@@ -16,51 +16,24 @@
 //! carrying `base_url` or `api_key` is refused at load.
 //!
 //! The profile values and the parsing of text already read live in the crate's interface
-//! ([`crate::api::harness_profile`]), re-exported here; the directory reading is this module's.
+//! ([`crate::api::harness_profile`]), re-exported here; so does the canonical directory read
+//! ([`DirectoryHarnessProfiles`], the [`HarnessProfileSource`] every caller resolves through),
+//! which the free function below is the old path of.
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 pub use crate::api::harness_profile::{
-    harness_profile_rows, names_a_harness, parse_harness_profile, HarnessProfile,
+    harness_profile_rows, names_a_harness, parse_harness_profile, DirectoryHarnessProfiles,
+    HarnessProfile, HarnessProfileSource,
 };
 
 /// Every harness profile in `dir`, by file; a file that is not a profile (no `harness:` key) is
 /// skipped silently, and a malformed profile is skipped with a warning naming it.
 #[must_use]
 pub fn load_harness_profiles_on(fs: &dyn tddy_fs_contract::Fs, dir: &Path) -> Vec<HarnessProfile> {
-    let entries = match fs.read_dir(dir) {
-        Ok(entries) => entries,
-        Err(_) => return Vec::new(),
-    };
-
-    let mut paths: Vec<PathBuf> = entries
-        .into_iter()
-        .filter(|path| path.extension().and_then(|e| e.to_str()) == Some("yaml"))
-        .collect();
-    paths.sort();
-
-    let mut profiles = Vec::new();
-    for path in paths {
-        let contents = match fs.read_to_string(&path) {
-            Ok(contents) => contents,
-            Err(e) => {
-                log::warn!("harness_profile: failed to read {}: {e}", path.display());
-                continue;
-            }
-        };
-        match names_a_harness(&contents) {
-            Ok(true) => {}
-            // An OpenAI-loop definition: `load_agent_defs_on` reads it.
-            Ok(false) => continue,
-            Err(e) => {
-                log::warn!("harness_profile: failed to parse {}: {e}", path.display());
-                continue;
-            }
-        }
-        match parse_harness_profile(&contents) {
-            Ok(profile) => profiles.push(profile),
-            Err(e) => log::warn!("harness_profile: failed to parse {}: {e}", path.display()),
-        }
-    }
-    profiles
+    // The canonical source's own read never refuses (a per-file problem is skipped with a
+    // warning); only an unwired source refuses, and this is the canonical one.
+    DirectoryHarnessProfiles
+        .load_profiles_on(fs, dir)
+        .expect("the canonical directory read never refuses")
 }

@@ -357,7 +357,10 @@ impl AWorldBuilder {
             Arc::clone(&manager),
             tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
             tddy_sandbox_testing::a_sandbox_ports(),
-        );
+        )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        ));
         let host = Arc::new(match &coding_agents {
             Some(agents) => host.with_coding_agents(Arc::clone(agents)),
             None => host,

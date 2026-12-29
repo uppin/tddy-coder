@@ -37,7 +37,7 @@ use tddy_service_interface::proto::session_agents_svc::{
 };
 use tddy_service_interface::proto::types::SessionAgentStatus;
 
-use tddy_session_tool_client::SessionToolEnvelope;
+use tddy_session_tool_client_api::api::SessionToolEnvelope;
 
 /// The coordinate the four conversation RPCs are served at, read from `tddy-service` so this
 /// client and the daemon serving it cannot disagree about the name.
@@ -63,9 +63,11 @@ impl AgentConversationLink {
 
     /// Connect to the facilitating daemon over whichever transport this session was spawned with.
     pub async fn connect() -> Result<Self, String> {
-        let transport = tddy_session_tool_client::detect_session_tool_transport()
+        let daemon = super::link::installed_facilitating_daemon();
+        let transport = daemon
+            .detect_transport()
             .ok_or_else(|| NO_TRANSPORT.to_string())?;
-        let (client, envelope) = super::link::connect_facilitating_daemon(&transport).await?;
+        let (client, envelope) = daemon.connect(&transport).await?;
         Ok(Self::new(client, envelope))
     }
 

@@ -49,6 +49,13 @@ daemon's `/rpc` mount decodes. A reply whose `result_json` is empty is an error,
 result_json`, on every transport: proto3 cannot tell an absent string from an empty one, and the daemon
 always answers with a non-empty JSON document.
 
+## The facilitating daemon
+
+`SessionToolFacilitatingDaemon` (`src/facilitating_daemon.rs`) implements the `FacilitatingDaemon` port of
+`api/`: the transport the spawn environment names, and a connection over it with the envelope its requests
+carry. `tddy-tools-cli` installs it with `tddy_discovery::roster::install_facilitating_daemon` before anything
+follows the agent roster.
+
 ## The daemon-HTTP client
 
 `daemon_http_rpc::DaemonHttpRpcClient` is a `tddy_rpc::RpcClientTransport` over the daemon's HTTP
@@ -116,9 +123,11 @@ use this crate.
 | Crate | How |
 |---|---|
 | `tddy-tools` | `[dependencies]`, re-exported as `tddy_tools::session_tool_client` — the path it was reached by before this crate existed. It installs the room connector (LiveKit's, behind its default-on `livekit` feature) |
-| `tddy-discovery` | `[dependencies]` — how a jail reaches its facilitating daemon to follow the agent roster, over the same installed room transport |
+| `tddy-discovery` | the `:api` alone — the `FacilitatingDaemon` port and the transport values |
+| `tddy-tools-cli` | `[dependencies]` — installs `SessionToolFacilitatingDaemon` |
 | `tddy-daemon` | `[dev-dependencies]`. Its sandboxed-session suite drives dispatch end to end through env detection |
-| `tddy-sandbox-app`, `tddy-sandbox-darwin` | `[dev-dependencies]`, default features. Both dropped their `tddy-tools` dev-dependency when this crate appeared |
+| `tddy-sandbox-app` | `[dev-dependencies]`, default features |
+| `tddy-daemon-sandbox`, `tddy-sandbox-darwin`, `tddy-daemon-rpc` `whole/wiring-tests` | `[dev-dependencies]` — the suites that drive the real client |
 
 ## Documentation
 

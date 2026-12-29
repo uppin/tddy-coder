@@ -40,7 +40,7 @@ test //packages/tddy-daemon-sandbox:nonhermetic-test-action_sandbox_acceptance
 test //packages/tddy-daemon-sandbox:nonhermetic-test-declared_tools_workspace_jail_acceptance
 test //packages/tddy-build/whole:nonhermetic-test-hermetic_build_action_acceptance
 test //packages/tddy-daemon-sandbox:nonhermetic-test-sandbox_runner_spawn_smoke
-test //packages/tddy-daemon-sandbox:nonhermetic-test-sandbox_session_stdio_acceptance
+test //packages/tddy-daemon-sandbox/whole/wiring-tests:nonhermetic-test-sandbox_session_stdio_acceptance
 test //packages/tddy-daemon-sandbox:tddy-daemon-sandbox-unit
 test //packages/tddy-daemon-sandbox:test-action_service_acceptance
 test //packages/tddy-daemon-sandbox:test-fs_port
@@ -49,7 +49,7 @@ test //packages/tddy-daemon-sandbox:test-jail_terminal_snapshot_acceptance
 test //packages/tddy-daemon-sandbox:test-sandbox_app_dependency_reverses
 test //packages/tddy-daemon-sandbox:test-sandbox_runner_inspect
 test //packages/tddy-daemon-sandbox:test-sandbox_runner_stdio_acceptance
-test //packages/tddy-daemon-sandbox:test-sandbox_stdio_seatbelt_acceptance
+test //packages/tddy-daemon-sandbox/whole/wiring-tests:test-sandbox_stdio_seatbelt_acceptance
 test //packages/tddy-daemon-sandbox:test-task_service_log_acceptance
 test //packages/tddy-daemon-sandbox:test-task_service_peer_cancel
 test //packages/tddy-daemon-sandbox:test-tool_catalog_sync

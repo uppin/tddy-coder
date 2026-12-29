@@ -58,6 +58,16 @@ pub(crate) struct HostPorts {
     /// [`DaemonSessionHost::with_coder_credentials`].
     pub(super) coder_credentials:
         Arc<dyn tddy_host_service::coder_workspaces::CoderCredentialSource>,
+    /// Where a start's harness profiles resolve from — the `<tddyhome>/agents` directory read
+    /// through the discovery port.
+    /// [`tddy_discovery_api::api::harness_profile::NoHarnessProfiles`] until
+    /// [`DaemonSessionHost::with_harness_profiles`].
+    pub(super) harness_profiles:
+        Arc<dyn tddy_discovery_api::api::harness_profile::HarnessProfileSource>,
+    /// The start-time warm-up gate a sandboxed cli-harness start runs its seeded agents through.
+    /// [`tddy_discovery_api::api::warmup::NoAgentWarmup`] until
+    /// [`DaemonSessionHost::with_agent_warmup`].
+    pub(super) agent_warmup: Arc<dyn tddy_discovery_api::api::warmup::AgentWarmup>,
 }
 impl HostPorts {
     /// The unwired port set: every surface refuses or no-ops until the composition root
@@ -75,6 +85,8 @@ impl HostPorts {
             terminal_exposure: Arc::new(tddy_daemon_extensions::NoTerminalExposure),
             split_rooms: Arc::new(tddy_daemon_extensions::NoSplitRooms),
             coder_credentials: Arc::new(tddy_agent_launch::coder_target::NoCoderAccounts),
+            harness_profiles: Arc::new(tddy_discovery_api::api::harness_profile::NoHarnessProfiles),
+            agent_warmup: Arc::new(tddy_discovery_api::api::warmup::NoAgentWarmup),
         }
     }
 }

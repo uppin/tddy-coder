@@ -75,17 +75,21 @@ pub fn build_model_registry_entry(
 ///
 /// The *session*-addressed `acp.AcpService` is mounted per session process; this one is the
 /// daemon's own, so the Models & Agents screen can open a chat without a session existing at all.
+/// `chat_completions` is what builds the chat client a conversation's agent talks to its provider
+/// through — the composition root's.
 pub fn build_model_acp_entry(
     store: Arc<ModelRegistryStore>,
     tasks: TaskRegistry,
     user_resolver: SessionUserResolver,
     workspace_roots: ChatWorkspaceRoots,
+    chat_completions: Arc<dyn tddy_discovery_api::api::openai::ChatCompletionsFactory>,
 ) -> tddy_rpc::ServiceEntry {
     let server = tddy_service_interface::AcpServiceServer::new(ModelAcpService::new(
         store,
         tasks,
         user_resolver,
         workspace_roots,
+        chat_completions,
     ));
     tddy_rpc::ServiceEntry {
         name: tddy_service_interface::AcpServiceServer::<ModelAcpService>::NAME,
@@ -97,6 +101,24 @@ pub fn build_model_acp_entry(
 mod tests {
     use super::*;
 
+    /// A chat-completions factory no conversation is ever served on: the entry-constructor
+    /// tests only name what the wiring layer registers, and register nothing that dials a
+    /// provider.
+    struct UnwiredChats;
+
+    #[async_trait::async_trait]
+    impl tddy_discovery_api::api::openai::ChatCompletionsFactory for UnwiredChats {
+        fn for_base_url(
+            &self,
+            _base_url: &str,
+            _api_key: Option<String>,
+            _connect_timeout: std::time::Duration,
+            _request_timeout: std::time::Duration,
+        ) -> Arc<dyn tddy_discovery_api::api::openai::ChatCompletions> {
+            unreachable!("an entry constructor builds no chat client")
+        }
+    }
+
     /// A store on a scratch database, which is all either entry constructor needs of it.
     async fn a_store(root: &std::path::Path) -> Arc<ModelRegistryStore> {
         Arc::new(
@@ -105,6 +127,7 @@ mod tests {
                 "instance-1",
                 &root.join("agents"),
                 tddy_fs_testing::disk_fs(),
+                std::sync::Arc::new(tddy_discovery_api::api::agent_def::DirectoryAgentDefs),
             )
             .await
             .expect("open the registry"),
@@ -135,8 +158,13 @@ mod tests {
         let workspace_roots: ChatWorkspaceRoots = Arc::new(|_| Ok(Vec::new()));
 
         // When
-        let entry =
-            build_model_acp_entry(store, TaskRegistry::new(), user_resolver, workspace_roots);
+        let entry = build_model_acp_entry(
+            store,
+            TaskRegistry::new(),
+            user_resolver,
+            workspace_roots,
+            Arc::new(UnwiredChats),
+        );
 
         // Then — the coordinate `tddy/acp/v1/acp.proto` declares, which is what a browser dials.
         // The changeset writes it as `acp.AcpService`; that is prose shorthand, and the registered
@@ -157,6 +185,7 @@ mod tests {
             "instance-1",
             &root.path().join("agents"),
             tddy_fs_testing::disk_fs(),
+            std::sync::Arc::new(tddy_discovery_api::api::agent_def::DirectoryAgentDefs),
         )
         .await;
 

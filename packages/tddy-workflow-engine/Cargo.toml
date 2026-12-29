@@ -19,7 +19,11 @@ tddy-session-store = { path = "../tddy-session-store" }
 # itself (`api:api`) is no Cargo package of its own, so the implementation's package stands in
 # for it in this manifest.
 tddy-changeset = { path = "../tddy-changeset" }
+# The relay's values and ports (`//packages/tddy-toolcall/api` in BUILD.bazel); this stands in for cargo,
+# where the `:api` has no package of its own.
 tddy-toolcall = { path = "../tddy-toolcall" }
+# The `CodingBackend` port and its values (`//packages/tddy-agent-backend/api` in BUILD.bazel); this stands
+# in for cargo, where the `:api` has no package of its own.
 tddy-agent-backend = { path = "../tddy-agent-backend" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 

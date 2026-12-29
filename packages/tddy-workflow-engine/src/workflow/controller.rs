@@ -213,13 +213,28 @@ impl crate::toolcall::TransitionHandler for WorkflowController {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::backend::CodingBackend;
+    use crate::backend::{CodingBackend, InvokeRequest, InvokeResponse};
+    use crate::error::BackendError;
     use crate::workflow::graph::GraphBuilder;
     use crate::workflow::hooks::RunnerHooks;
     use crate::workflow::recipe::WorkflowEventSender;
     use std::collections::BTreeMap;
     use std::sync::mpsc;
     use tddy_graph::task::EndTask;
+
+    /// The backend a graph is built with and never invokes: `TestRecipe::build_graph` ignores it.
+    struct UnusedBackend;
+
+    #[async_trait::async_trait]
+    impl CodingBackend for UnusedBackend {
+        async fn invoke(&self, _request: InvokeRequest) -> Result<InvokeResponse, BackendError> {
+            unimplemented!("controller tests never invoke the backend")
+        }
+
+        fn name(&self) -> &str {
+            "unused"
+        }
+    }
 
     /// Self-contained recipe with a real graph: a -> b, then b -> (c | d) conditional plus a static
     /// b -> c edge (to exercise successor dedup). `tddy-core` must not depend on
@@ -291,7 +306,7 @@ mod tests {
 
     fn controller(event_tx: Option<Sender<WorkflowEvent>>) -> WorkflowController {
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TestRecipe);
-        let backend: Arc<dyn CodingBackend> = Arc::new(crate::backend::StubBackend::new());
+        let backend: Arc<dyn CodingBackend> = Arc::new(UnusedBackend);
         let graph = Arc::new(recipe.build_graph(backend, tddy_fs_testing::disk_fs()));
         WorkflowController::new(tddy_fs_testing::disk_fs(), recipe, graph, None, event_tx)
     }
@@ -306,7 +321,7 @@ mod tests {
     fn successors_includes_both_conditional_branches_deduped() {
         // Given a graph where `b` has a conditional edge (c|d) plus a static edge to c
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TestRecipe);
-        let backend: Arc<dyn CodingBackend> = Arc::new(crate::backend::StubBackend::new());
+        let backend: Arc<dyn CodingBackend> = Arc::new(UnusedBackend);
         let graph = recipe.build_graph(backend, tddy_fs_testing::disk_fs());
 
         // When listing successors of `b`

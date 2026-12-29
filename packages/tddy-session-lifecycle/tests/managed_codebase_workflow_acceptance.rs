@@ -102,6 +102,9 @@ fn minimal_service_with_manager(
         agents,
         tddy_sandbox_testing::a_sandbox_ports(),
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
 }
 
 /// Create a git repo with an origin remote pointing at itself so worktree setup succeeds.

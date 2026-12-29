@@ -3,8 +3,8 @@
 use super::build::BuildListQuery;
 use super::log_file::toolcall_log;
 use super::{
-    build_executor, store_submit_result, transition_handler, ApproveRequestWire, AskRequestWire,
-    BuildListRequestWire, BuildOptions, BuildRequestWire, GithubTokenRequestWire,
+    build_executor, loggable_line, store_submit_result, transition_handler, ApproveRequestWire,
+    AskRequestWire, BuildListRequestWire, BuildOptions, BuildRequestWire, GithubTokenRequestWire,
     InvokeActionRequestWire, ListActionsRequestWire, SubmitRequestWire, ToolCallRequest,
     ToolCallResponse, TransitionRelayOutcome, TransitionRequestWire,
 };
@@ -802,7 +802,7 @@ impl RpcService for ToolcallRpcService {
         let result = match self.dispatch(method, &message.payload).await {
             Ok(response) => {
                 let response_line = response.to_json_line();
-                toolcall_log(&format!("[send] {}", response.loggable_line()));
+                toolcall_log(&format!("[send] {}", loggable_line(&response)));
                 Ok(response_line.into_bytes())
             }
             Err(status) => Err(status),

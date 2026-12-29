@@ -33,7 +33,7 @@ const mountTerminal = (props: { scrollback?: number } = {}) => {
   return terminal;
 };
 
-const bufferTextOf = (terminal: React.RefObject<TerminalViewHandle>) =>
+const bufferTextOf = (terminal: React.RefObject<TerminalViewHandle | null>) =>
   terminal.current?.getBufferText?.() ?? "";
 
 it("shows output written after a previous read", () => {

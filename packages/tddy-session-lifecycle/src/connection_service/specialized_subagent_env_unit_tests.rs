@@ -59,6 +59,9 @@ fn make_unit_service(tddy_data_dir: std::path::PathBuf) -> DaemonSessionHost {
         crate::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
 }
 
 /// A def under `<tddyhome>/agents`, which is where every YAML-defined agent comes from.

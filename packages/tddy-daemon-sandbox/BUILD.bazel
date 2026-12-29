@@ -30,7 +30,6 @@ tddy_rust_crate(
         "//packages/tddy-daemon-extensions",
         "//packages/tddy-fs-testing",
         "//packages/tddy-sandbox-fixtures",
-        "//packages/tddy-session-tool-client",
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
     ],
@@ -50,10 +49,7 @@ tddy_rust_crate(
         "tests/declared_tools_workspace_jail_acceptance.rs": "host-tools",
         # macOS only.
         "tests/sandbox_runner_spawn_smoke.rs": "seatbelt",
-        "tests/sandbox_session_stdio_acceptance.rs": "seatbelt",
     },
-    # `sandbox_session_stdio_acceptance` reads `tddy-agent-launch`'s spawn sources at compile time.
-    test_compile_data = ["//:workspace-cargo-files"],
     # The test reads `Cargo.toml` metadata through `cargo`.
     test_data = [
         "//:workspace-cargo-files",

@@ -173,6 +173,14 @@ pub struct LaunchSessions {
         Arc<tddy_session_activity::session_watches::SessionWatchStore>,
         Arc<tddy_session_activity::project_notification_log::ProjectNotificationLog>,
     )>,
+    /// Where a start's harness profiles resolve from — the `<tddyhome>/agents` directory read
+    /// through the discovery port, which the composition root wires. [`NoHarnessProfiles`]
+    /// (no profiles) until it does.
+    pub harness_profiles: Arc<dyn tddy_discovery_api::api::harness_profile::HarnessProfileSource>,
+    /// The start-time warm-up gate a sandboxed cli-harness start runs its seeded agents through.
+    /// [`NoAgentWarmup`](tddy_discovery_api::api::warmup::NoAgentWarmup) (nothing warms) until the
+    /// composition root wires the probes.
+    pub agent_warmup: Arc<dyn tddy_discovery_api::api::warmup::AgentWarmup>,
     /// The host's capabilities that are not fields.
     pub host: Arc<dyn LaunchHost>,
     /// What extends a session's reach beyond this host when it is connected to.

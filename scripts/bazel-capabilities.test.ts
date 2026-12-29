@@ -112,6 +112,8 @@ function aRunnerWhoseCapabilitiesPass(): string {
   copyFileSync(join(ROOT, "snapshot-mode"), join(root, "snapshot-mode"));
   copyFileSync(join(ROOT, "scripts/bazel-run.sh"), join(root, "scripts/bazel-run.sh"));
   copyFileSync(join(ROOT, "scripts/bazel-qemu.sh"), join(root, "scripts/bazel-qemu.sh"));
+  copyFileSync(join(ROOT, "scripts/bazel-skips.sh"), join(root, "scripts/bazel-skips.sh"));
+  chmodSync(join(root, "scripts/bazel-skips.sh"), 0o755);
   writeFileSync(join(root, "scripts/bazel-capabilities.sh"), "#!/usr/bin/env bash\nexit 0\n");
   chmodSync(join(root, "scripts/bazel-capabilities.sh"), 0o755);
   return root;
@@ -258,6 +260,22 @@ describe("bazel-acceptance.sh --capabilities", () => {
     // Then
     expect(result.status).not.toBe(0);
     expect(result.stderr).toContain("time-travel");
+    expect(bazel.calls()).toEqual([]);
+  });
+});
+
+describe("bazel-acceptance.sh, an acceptance list", () => {
+  test.each(["macos-build", "macos-test"])("refuses %s as an unknown directive, before Bazel runs", (directive) => {
+    // Given
+    const bazel = aLoggingBazel();
+    const list = anAcceptanceList(`test ${HERMETIC}`, `${directive} ${HERMETIC}`);
+
+    // When
+    const result = accept(bazel, [list]);
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`unknown directive '${directive}'`);
     expect(bazel.calls()).toEqual([]);
   });
 });

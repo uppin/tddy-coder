@@ -398,10 +398,7 @@ mod tests {
         // Then it refuses, naming the missing wiring, instead of building a bare service
         // whose listing (SSH config only, no Coder accounts) would silently differ
         match refused {
-            Ok(_) => panic!(
-                "
-an unattached handler must refuse, not fall back"
-            ),
+            Ok(_) => panic!("an unattached handler must refuse, not fall back"),
             Err(status) => assert!(
                 status.message().contains("never attached"),
                 "the refusal names the missing wiring: {}",

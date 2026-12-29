@@ -51,30 +51,35 @@ fn test_service(
             None
         }
     });
-    TestDaemon::from_host(DaemonSessionHost::new(
-        tddy_fs_testing::disk_fs(),
-        config.clone(),
-        sessions_base_resolver,
-        tddy_data_dir,
-        user_resolver,
-        None,
-        tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-        tddy_daemon_livekit::peer_routing::peer_routing_over(
-            &config,
-            Some(LiveKitDiscoveryHandles {
-                eligible_daemon_source: eligible,
-                common_room_livekit_room: Arc::new(tokio::sync::RwLock::new(None)),
-            }),
-        ),
-        Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(
-            tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
-                tddy_fs_testing::disk_fs(),
+    TestDaemon::from_host(
+        DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
+            config.clone(),
+            sessions_base_resolver,
+            tddy_data_dir,
+            user_resolver,
+            None,
+            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            tddy_daemon_livekit::peer_routing::peer_routing_over(
+                &config,
+                Some(LiveKitDiscoveryHandles {
+                    eligible_daemon_source: eligible,
+                    common_room_livekit_room: Arc::new(tokio::sync::RwLock::new(None)),
+                }),
             ),
-        ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
-        tddy_sandbox_testing::a_sandbox_ports(),
-    ))
+            Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+            Arc::new(
+                tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
+                    tddy_fs_testing::disk_fs(),
+                ),
+            ),
+            tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        )),
+    )
 }
 
 /// Drives `peer_project_entries` so merge produces two rows for the same `project_id`.

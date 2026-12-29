@@ -126,7 +126,10 @@ fn a_host_with_nothing_wired() -> AHostWithNothingWired {
             &[("claude", claude.as_path())],
         ),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ));
     AHostWithNothingWired {
         host,
         manager,

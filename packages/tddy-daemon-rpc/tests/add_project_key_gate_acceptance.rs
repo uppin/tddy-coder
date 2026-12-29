@@ -163,6 +163,9 @@ fn test_service_with_gate(
             tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
             tddy_sandbox_testing::a_sandbox_ports(),
         )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        ))
         .with_git_key_gate(gate),
     )
 }

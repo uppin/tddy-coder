@@ -160,6 +160,9 @@ fn a_daemon(
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
 }
 
 /// The codebase host's session worktree holds a conversation's committed change, written through its

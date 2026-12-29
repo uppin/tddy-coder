@@ -146,7 +146,7 @@ impl LaunchSessions {
         &self,
         github_user: String,
         agent_trim: &str,
-    ) -> Result<Option<tddy_discovery::agent_def::SpecializedAgentDef>, Status> {
+    ) -> Result<Option<tddy_discovery_api::api::agent_def::SpecializedAgentDef>, Status> {
         let agent_def = match agent_trim.is_empty() {
             true => None,
             false => {
@@ -168,7 +168,7 @@ impl LaunchSessions {
         &self,
         req: StartSessionRequest,
         os_user: &str,
-        agent_def: Option<tddy_discovery::agent_def::SpecializedAgentDef>,
+        agent_def: Option<tddy_discovery_api::api::agent_def::SpecializedAgentDef>,
         placement: CodebasePlacement,
         progress: &AttachmentProgressSink,
         cancel: &CancellationToken,
@@ -209,7 +209,7 @@ impl LaunchSessions {
         &self,
         req: StartSessionRequest,
         os_user: &str,
-        agent_def: Option<tddy_discovery::agent_def::SpecializedAgentDef>,
+        agent_def: Option<tddy_discovery_api::api::agent_def::SpecializedAgentDef>,
         placement: CodebasePlacement,
         progress: &AttachmentProgressSink,
         bounds: crate::start_key_unlock::StartBounds<'_>,

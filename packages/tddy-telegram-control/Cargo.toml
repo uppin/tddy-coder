@@ -56,6 +56,8 @@ tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }
 tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
 # `the_telegram_line_exists_exactly_for_the_modes_that_await_the_operator`: the mode gate's cases.
 rstest = { workspace = true }
+# the discovery ports' api, which this crate's test hosts wire
+tddy-discovery = { path = "../tddy-discovery" }
 # `test-util`: paused tokio time drives the pending-question alert grace period in tests.
 tokio = { version = "1", features = ["test-util"] }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

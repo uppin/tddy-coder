@@ -15,6 +15,8 @@
   the ambient types the package's tsconfig names. It emits nothing another target uses. A package
   whose tests are not type-clean names its backlog entry with `tests_not_type_checked` and has no
   such target.
+- `:types_configs`, which `tddy_component_tests` declares, type-checks the Cypress, Vite and
+  Playwright config files of the package with the ambient types of Node, which they run in.
 - `:unit` runs the package's tests with the pinned bun and without Node. It writes JUnit XML to
   `XML_OUTPUT_FILE`, and fails when one of the package's test files did not run.
 
@@ -62,6 +64,10 @@ _TYPESCRIPT = {
         "types": [],
     },
 }
+
+# The compiler options of the config files (`:types_configs`). They run in Node, so they get no
+# browser library; bun's ambient types bring Node's with them.
+_CONFIG_COMPILER_OPTIONS = dict(_TYPESCRIPT["compilerOptions"], lib = ["ES2022"], types = ["bun"])
 
 # The npm package that holds each ambient type the tsconfig of a package names for its tests.
 _TEST_TYPE_PACKAGES = {
@@ -301,7 +307,7 @@ def tddy_web_package(
 
     if tests_not_type_checked == None and not tests_not_in_tsconfig and tests:
         type_test_npm = npm_links(npm_deps + npm_test_deps + _npm_type_packages(test_types))
-        ts_project(
+        _type_check(
             name = "types_tests",
             srcs = sources + tests + dev_scripts + native.glob(
                 [
@@ -314,12 +320,7 @@ def tddy_web_package(
                 ],
                 allow_empty = True,
             ),
-            no_emit = True,
-            supports_workers = 0,
-            tags = _TYPE_CHECK,
-            testonly = True,
             tsconfig = {"compilerOptions": _test_compiler_options(test_types)},
-            visibility = ["//visibility:public"],
             deps = _without_duplicates(links + test_links + test_data + type_test_npm),
         )
 
@@ -373,8 +374,11 @@ _COMPONENT_ENV = {
     "ELECTRON_EXTRA_LAUNCH_ARGS": "--disable-gpu --no-sandbox",
 }
 
-def tddy_component_tests(name, deps = [], npm_deps = [], extra_npm = [], helpers = [], scripts = ["//scripts:vite-prebundle"], data = [], env = {}, tags = []):
-    """Declares one component test per group of the package's Cypress specs (`component-<n>`).
+def tddy_component_tests(name, deps = [], npm_deps = [], extra_npm = [], helpers = [], scripts = ["//scripts:vite-prebundle"], data = [], env = {}, tags = [], config_srcs = [], config_npm = []):
+    """Declares one component test per group of the package's Cypress specs (`component-<n>`), and `:types_configs`.
+
+    `:types_configs` type-checks `cypress.config.ts`, `vite.config.ts` and `config_srcs` with the
+    ambient types of Node, which is what these files run in. It carries the tag `types`.
 
     One group is one Cypress process: it starts Vite and the browser once and runs the group's
     specs, each group through the driver bazel/web-component-driver.mjs. A group never mixes
@@ -396,6 +400,9 @@ def tddy_component_tests(name, deps = [], npm_deps = [], extra_npm = [], helpers
         to the root of the runfiles tree.
       tags: further tags of every group. With `requires-network` a group is not tagged
         `block-network`: it reaches a server outside its sandbox.
+      config_srcs: further config files of the package, and what a config imports from the package
+        by a relative path.
+      config_npm: npm packages and web packages, by name, that only the configs import.
     """
     network = [] if "requires-network" in tags else ["block-network"]
     specs = sorted(native.glob(["cypress/component/**/*.cy.ts", "cypress/component/**/*.cy.tsx"], allow_empty = True))
@@ -406,6 +413,13 @@ def tddy_component_tests(name, deps = [], npm_deps = [], extra_npm = [], helpers
     # Vite config import it from. The link lives in this package; `npm_link_all_packages` in
     # tddy_web_package declared one for every web package of the workspace.
     links = [":node_modules/" + _component_dep_name(dep) for dep in deps]
+
+    _type_check(
+        name = "types_configs",
+        srcs = ["cypress.config.ts", "vite.config.ts"] + config_srcs,
+        tsconfig = {"compilerOptions": _CONFIG_COMPILER_OPTIONS},
+        deps = _without_duplicates(links + scripts + npm_links(["cypress"] + npm_deps + config_npm) + ["//:node_modules/@types/bun"]),
+    )
 
     for index in range(0, len(specs), COMPONENT_GROUP_SIZE):
         group = specs[index:index + COMPONENT_GROUP_SIZE]
@@ -597,6 +611,33 @@ def tddy_storybook_bundle(name, code, srcs, driver, npm = [], tags = ["web"], vi
 def npm_links(names):
     """The link targets of npm packages, by name in `package.json`."""
     return [":node_modules/" + name for name in names]
+
+def _type_check(name, **kwargs):
+    """Type-checks files that no other target uses the output of.
+
+    A plain build of a `ts_project` that emits nothing does not run the compiler: the check is in its
+    output group `typecheck`. The target of this name asks for that group, so building it is the check.
+
+    Args:
+      name: the target to build.
+      **kwargs: what `ts_project` takes: the files, their dependencies and the compiler options.
+    """
+    ts_project(
+        name = name + "_tsc",
+        no_emit = True,
+        supports_workers = 0,
+        tags = ["web"],
+        testonly = True,
+        **kwargs
+    )
+    native.filegroup(
+        name = name,
+        srcs = [":" + name + "_tsc"],
+        output_group = "typecheck",
+        tags = _TYPE_CHECK,
+        testonly = True,
+        visibility = ["//visibility:public"],
+    )
 
 def _without_duplicates(labels):
     """The labels once each: a package can be in `deps` and `npm_test_deps` at once."""

@@ -161,7 +161,10 @@ fn a_daemon_named(
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ));
     let daemon = TestDaemon::from_host(host);
     daemon.as_arc().install_sandbox_rpc_bridge();
     daemon

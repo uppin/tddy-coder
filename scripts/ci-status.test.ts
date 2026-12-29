@@ -11,13 +11,14 @@ import { join } from "node:path";
 
 const SCRIPT = join(import.meta.dir, "ci-status.sh");
 
-type Run = { id: number; event: "pull_request" | "workflow_dispatch"; reports?: Record<number, string> };
+type Run = { id: number; event: "pull_request" | "workflow_dispatch"; reports?: Record<number, string>; hostTools?: string };
 
 /** Runs the script for PR 7, whose head has these Bazel runs, newest first. */
 function ciStatus(args: string[], runs: Run[]) {
   const bin = mkdtempSync(join(tmpdir(), "ci-status-"));
   writeFileSync(join(bin, "runs.json"), JSON.stringify({ workflow_runs: runs.map(({ id, event }) => ({ id, event })) }));
-  for (const { id, reports = {} } of runs) {
+  for (const { id, reports = {}, hostTools } of runs) {
+    if (hostTools) writeFileSync(join(bin, `host-${id}`), hostTools);
     for (const [shard, report] of Object.entries(reports)) writeFileSync(join(bin, `report-${id}-${shard}`), report);
   }
   const gh = join(bin, "gh");
@@ -32,8 +33,13 @@ case "$*" in
   *bazel.yml/runs?head_sha=*) jq -r "\${@: -1}" '${bin}/runs.json' ;;
   "run download "*"bazel-report-*"*)
     into="\${@: -1}"
+    found=1
+    if [ -f '${bin}'/host-"$3" ]; then
+      mkdir -p "$into/bazel-report-host-tools" && cp '${bin}'/host-"$3" "$into/bazel-report-host-tools/host-tools.txt"
+      found=0
+    fi
     for report in '${bin}'/report-"$3"-*; do
-      [ -f "$report" ] || exit 1
+      [ -f "$report" ] || exit "$found"
       shard="\${report##*-}"
       mkdir -p "$into/bazel-report-$shard" && cp "$report" "$into/bazel-report-$shard/shard-$shard.txt"
     done ;;
@@ -86,6 +92,16 @@ describe("ci-status.sh and the Bazel shards", () => {
     const report = ciStatus(["--failures"], [{ id: 20, event: "pull_request", reports: { 2: RED } }]);
 
     expect(report).toContain("✗ //a:one adds\n    one is not two");
+  });
+
+  test("prints the counts of the tests with host tools under their own name, and their failures", () => {
+    // When
+    const report = ciStatus(["--failures"], [{ id: 20, event: "pull_request", hostTools: RED }]);
+
+    // Then
+    expect(report).toContain("Rust tests with host tools: 3 tests run, 2 passed, 1 failed, 0 skipped");
+    expect(report).toContain("✗ //a:one adds\n    one is not two");
+    expect(report).not.toContain("no shard report");
   });
 
   test("says so when the Bazel run has left no report yet", () => {

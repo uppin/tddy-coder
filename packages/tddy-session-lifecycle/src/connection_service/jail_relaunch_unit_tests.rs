@@ -261,9 +261,7 @@ async fn a_sandboxed_workspace_session_served_by(
     let started = service
         .start_session(Request::direct(StartSessionRequest {
             session_token: TEST_TOKEN.to_string(),
-            session_type: "
-workspace"
-                .to_string(),
+            session_type: "workspace".to_string(),
             project_id: PROJECT_ID.to_string(),
             sandbox: true,
             ..Default::default()

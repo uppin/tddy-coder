@@ -15,8 +15,8 @@ them, and what each has spent.
 This crate owns them because it already owns every type they manipulate — `subagent`'s session
 traits, `agent_def::SpecializedAgentDef`, `openai::TokenUsage` — plus the two dependencies neither
 `tddy-core` nor `tddy-service` can carry: `tddy-service`'s `session_agents.proto` types (which
-`tddy-service` is *below*, so it cannot hold `registry`) and `tddy-session-tool-client` (how a jail
-reaches its facilitating daemon).
+`tddy-service` is *below*, so it cannot hold `registry`). How a jail reaches its facilitating daemon is
+the `FacilitatingDaemon` port of `tddy-session-tool-client`'s `:api`, which the program installs.
 
 Since #flat-ports 6/16 the **vocabulary** — the agent and harness-profile definitions with the
 parsing of text already read, the OpenAI chat wire types, the permission / turn / yield / result /
@@ -63,7 +63,7 @@ The module docs carry it, and they are the authority rather than a summary of on
 | `roster::seed` | what the spawn environment claimed, deliberately the weakest input |
 | `roster::stream` | whether to subscribe at all, and one subscription reconnected forever |
 | `roster::conversation` | running an agent this process holds no def for, by asking the facilitating daemon to run it |
-| `roster::link` | which daemon those RPCs reach, and the identity they carry |
+| `roster::link` | the slot for the `FacilitatingDaemon` port: `install_facilitating_daemon` (once, first wins). With none installed there is no transport, the log names the missing call, and a connection is refused |
 | `subagent::turn_request` | what a caller may ask of a turn — a new question, a continuation, a rewind, a correction — and the budget it runs under, including why the **floor** is as load-bearing as the ceiling |
 | `subagent::transcript` | one conversation's addressable history: id minting that never reuses a discarded id, preview truncation, and rewind boundary-snapping that never separates a tool call from its results |
 | `subagent::turn_start` | what a turn does before its first model call, in the order that is its contract: clear the repeat ledger when the caller brings something new, rewind (worktree reset first), take in the caller's files, then append the turn's messages with the sync notice last |

@@ -46,6 +46,24 @@ use tddy_service::{
 };
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
+
+/// A warm-up gate that answers every seeded agent ready. This suite pins the roster, placement
+/// and relay wiring of a start, not the gate: the gate's own behavior — probes, budgets, the
+/// failure a never-ready agent reports — is `tddy-discovery`'s suite
+/// (`specialized_agent_warmup_acceptance`). A host that seeded agents must still be wired a
+/// gate, because the unwired port refuses a seeded start rather than waving it through.
+struct AnAnsweringWarmup;
+
+#[async_trait::async_trait]
+impl tddy_discovery_api::api::warmup::AgentWarmup for AnAnsweringWarmup {
+    async fn warm_up_agents(
+        &self,
+        _defs: &[tddy_discovery_api::api::agent_def::SpecializedAgentDef],
+        _opts: &tddy_discovery_api::api::warmup::WarmupOptions,
+    ) -> Result<(), tddy_discovery_api::api::warmup::AgentWarmupError> {
+        Ok(())
+    }
+}
 use tddy_worktree_service::remote_git_service::{ProjectsDirResolver, RemoteGitServiceImpl};
 
 fn room() -> &'static str {
@@ -346,6 +364,10 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
             tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
             tddy_sandbox_testing::a_sandbox_ports(),
         )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        ))
+        .with_agent_warmup(std::sync::Arc::new(AnAnsweringWarmup))
         .with_project_cloner(Arc::new(FacilitatorLocalCloner {
             source_repo: project.path().to_path_buf(),
         }));
@@ -496,7 +518,11 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
             &[("cursor", &cursor_binary_a)],
         ),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
+    .with_agent_warmup(std::sync::Arc::new(AnAnsweringWarmup));
     let session_admissions =
         Arc::new(tddy_daemon_livekit::session_admission_service::SessionAdmissionRegistry::new());
     let session_rooms_for_admissions =

@@ -23,6 +23,8 @@ mod approval;
 mod conversation;
 pub mod daemon_http_rpc;
 mod exec_catalog;
+mod facilitating_daemon;
+pub use facilitating_daemon::SessionToolFacilitatingDaemon;
 mod room_transport;
 mod rpc_transports;
 pub mod session_token;

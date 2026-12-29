@@ -16,13 +16,12 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 
 pub(crate) mod login_text;
-pub use login_text::{scrape_codex_oauth_authorize_url_from_text, write_codex_thread_id_file};
+pub use login_text::scrape_codex_oauth_authorize_url_from_text;
 
 /// The executable name `codex` is looked up as on `PATH` when nothing names it.
 pub const CODEX_DEFAULT_CLI_BINARY: &str = "codex";
 
-/// Basename under the TDDY artifact session directory; stores Codex CLI `thread_id` for `codex exec resume`.
-pub const CODEX_THREAD_ID_FILENAME: &str = "codex_thread_id";
+pub use tddy_agent_backend_api::api::backend::CODEX_THREAD_ID_FILENAME;
 
 /// Basename written when Codex invokes `BROWSER` with the OpenAI authorize URL (`tddy-coder` hook).
 pub const CODEX_OAUTH_AUTHORIZE_URL_FILENAME: &str = "codex_oauth_authorize.url";

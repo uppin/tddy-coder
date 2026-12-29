@@ -703,10 +703,7 @@ async fn reads_a_session_written_before_rosters_existed_as_having_no_agents() {
             daemon_instance_id: String::new(),
         }))
         .await
-        .expect(
-            "
-a pre-roster session must still be readable",
-        )
+        .expect("a pre-roster session must still be readable")
         .into_inner();
 
     // Then

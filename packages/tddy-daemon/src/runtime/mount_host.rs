@@ -314,6 +314,12 @@ impl BuildContext {
         .with_worktree_size_calculator(served.worktree_service_impl.worktree_size_calculator())
         .with_split_rooms(split_rooms)
         .with_model_registry(Arc::clone(model_registry))
+        // The discovery ports a start resolves its harness profiles and runs its warm-up gate
+        // through: the canonical `<tddyhome>/agents` read and the implementation's probes.
+        .with_harness_profiles(Arc::new(
+            tddy_discovery::harness_profile::DirectoryHarnessProfiles,
+        ))
+        .with_agent_warmup(Arc::new(tddy_discovery::warmup::WarmupProbes))
         .with_coding_agent_launcher(Arc::new(
             tddy_session_lifecycle::coding_agent_launcher::DaemonCodingAgentLauncher::for_daemon(
                 self.daemon_launcher_deps(user_resolver, session_tokens),

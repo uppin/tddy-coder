@@ -4,7 +4,7 @@
 
 use tddy_coding_agent_specs::CodingAgentRegistry;
 use tddy_core::provider_route::{choose_route, RouteChoice, RouteSources};
-use tddy_discovery::harness_profile::HarnessProfile;
+use tddy_discovery_api::api::harness_profile::HarnessProfile;
 
 use crate::harness_profile_start::{profile_spec_id, profile_start, ProfileStart};
 

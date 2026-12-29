@@ -201,6 +201,9 @@ fn a_daemon_with_no_common_room(sessions_base: PathBuf) -> TestDaemon {
             ),
             tddy_sandbox_testing::a_sandbox_ports(),
         )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        ))
         .with_session_tokens(this_daemons_session_tokens().clone()),
     )
 }

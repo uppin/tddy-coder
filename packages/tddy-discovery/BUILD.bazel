@@ -4,13 +4,13 @@ tddy_rust_crate(
     name = "tddy-discovery",
     has_api = True,
     deps = [
-        "//packages/tddy-agent-backend",
         "//packages/tddy-core",
         "//packages/tddy-discovery/roster-seed:tddy-discovery-roster-seed",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
-        "//packages/tddy-session-tool-client",
+        "//packages/tddy-sandbox/api",
+        "//packages/tddy-session-tool-client/api:api",
         "//packages/tddy-subagent-worktree",
     ],
     dev_deps = [

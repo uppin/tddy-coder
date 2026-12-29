@@ -6,7 +6,7 @@ use std::thread;
 use std::time::Duration;
 
 use tddy_core::workflow::recipe::WorkflowRecipe;
-use tddy_core::{Presenter, SharedBackend};
+use tddy_core::{stub_shared_backend, Presenter};
 use tddy_workflow_recipes::TddRecipe;
 use tokio::sync::broadcast;
 
@@ -51,7 +51,7 @@ pub fn spawn_stub_presenter_with_recipe(
     )
     .with_broadcast(event_tx)
     .with_intent_sender(intent_tx);
-    let backend = SharedBackend::stub();
+    let backend = stub_shared_backend();
     let mut presenter = presenter.with_worktree_dir(output_dir.clone());
     presenter.start_workflow(
         backend,

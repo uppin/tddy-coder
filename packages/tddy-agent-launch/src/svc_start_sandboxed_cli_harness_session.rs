@@ -131,12 +131,13 @@ impl LaunchSessions {
             .agent_roster
             .resolve_specialized_agent_defs(&req.specialized_agents)
             .await?;
-        tddy_discovery::warmup::warm_up_agents(
-            &specialized_defs,
-            &tddy_daemon_kernel::config::agent_warmup_options(&self.config),
-        )
-        .await
-        .map_err(|e| Status::failed_precondition(e.to_string()))?;
+        self.agent_warmup
+            .warm_up_agents(
+                &specialized_defs,
+                &tddy_daemon_kernel::config::agent_warmup_options(&self.config),
+            )
+            .await
+            .map_err(|e| Status::failed_precondition(e.to_string()))?;
 
         let work_queue_parent = match Some(req.work_queue_parent.trim()).filter(|s| !s.is_empty()) {
             Some(parent) => SpawnWorkQueueParent::OwnedBy {
@@ -417,7 +418,7 @@ impl LaunchSessions {
         &self,
         session_agent: &CliSessionAgent,
         route: &Option<HarnessRoute>,
-        specialized_defs: Vec<tddy_discovery::agent_def::SpecializedAgentDef>,
+        specialized_defs: Vec<tddy_discovery_api::api::agent_def::SpecializedAgentDef>,
         worktree_path: &std::path::Path,
         dirs: &crate::svc_start_sandboxed_claude_cli_session::JailDirs,
         semantic_env: Vec<(String, String)>,

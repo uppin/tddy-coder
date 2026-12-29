@@ -9,7 +9,9 @@ use clap::Parser;
 use std::sync::Arc;
 
 use tddy_coder::participant_host::NoParticipantHost;
-use tddy_coder::{load_config, merge_config_into_args, run_main, Args, DemoArgs};
+use tddy_coder::{
+    load_config, merge_config_into_args, run_main, Args, DemoArgs, SpecializedAgentPorts,
+};
 
 fn main() {
     // Once, before anything dispatches: the toolcall relay speaks this framing over its socket.
@@ -68,5 +70,29 @@ fn main() {
         build_engine,
         std::sync::Arc::new(tddy_task::TaskRegistryFactory)
             as std::sync::Arc<dyn tddy_task::TasksFactory>,
+        specialized_agent_ports(),
     );
+}
+
+/// The discovery ports this binary's specialized-agent runs go through — the same wiring the
+/// `tddy-coder` binary does, though a demo run selects the stub agent anyway.
+fn specialized_agent_ports() -> SpecializedAgentPorts {
+    struct DiscoverySpecializedBackends;
+
+    impl tddy_coder::SpecializedBackendFactory for DiscoverySpecializedBackends {
+        fn backend_from_def(
+            &self,
+            def: &tddy_discovery::agent_def::SpecializedAgentDef,
+            fs: Arc<dyn tddy_fs::Fs>,
+        ) -> tddy_coder::SharedBackend {
+            tddy_coder::SharedBackend::from_arc(Arc::new(
+                tddy_discovery::backend::SpecializedAgentBackend::from_def(def, fs),
+            ))
+        }
+    }
+
+    SpecializedAgentPorts {
+        agent_defs: Arc::new(tddy_discovery::agent_def::DirectoryAgentDefs),
+        backends: Arc::new(DiscoverySpecializedBackends),
+    }
 }

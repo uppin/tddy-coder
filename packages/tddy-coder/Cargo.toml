@@ -32,6 +32,8 @@ tddy-bsp = { path = "../tddy-bsp" }
 tddy-build = { path = "../tddy-build" }
 tddy-tui = { path = "../tddy-tui" }
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
+# The agent-def values, the def source and the backend factory the specialized-agent runs go
+# through are the :api (`tddy_discovery_api`); the implementation stays out of this crate's tree.
 tddy-discovery = { path = "../tddy-discovery" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-service = { path = "../tddy-service" }

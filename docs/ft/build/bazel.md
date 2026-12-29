@@ -143,6 +143,8 @@ The targets of a web package:
   TypeScript file, the way a consumer of the compiled package sees one.
 - `:types_tests` type-checks the tests, stories and specs. The packages whose specs are not type-clean yet have
   none, and `scripts/bazel-web-packages.test.ts` lists them; the list may only get shorter.
+- `:types_configs` type-checks the Cypress, Vite and Playwright config files of a package with component tests,
+  with the ambient types of Node, the runtime these files run in.
 - `:unit` runs the package's tests with a bun that `MODULE.bazel` pins by checksum, and fails when one
   of the package's test files did not run.
 - `:component-<n>` runs up to ten of the package's Cypress component specs in one browser, with the Cypress

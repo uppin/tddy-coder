@@ -3,8 +3,11 @@
 //!
 //! Feature: docs/ft/daemon/remote-codebase-mode.md § Coding subagents on the codebase host
 
+use std::sync::Arc;
+
 use serial_test::serial;
-use tddy_tools::session_agents::AgentConversationLink;
+use tddy_tools::session_agents::{install_facilitating_daemon, AgentConversationLink};
+use tddy_tools::session_tool_client::SessionToolFacilitatingDaemon;
 
 struct RemoteCodebaseEnv;
 
@@ -48,6 +51,8 @@ impl Drop for RemoteCodebaseEnv {
 async fn the_relay_transport_carries_the_conversation_rpcs() {
     // Given
     let _env = RemoteCodebaseEnv::set();
+    // As `tddy-tools` installs it at startup; a second install in this process is no error here.
+    let _ = install_facilitating_daemon(Arc::new(SessionToolFacilitatingDaemon));
 
     // When
     let link = AgentConversationLink::connect().await;

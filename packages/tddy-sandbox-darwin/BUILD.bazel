@@ -13,7 +13,6 @@ tddy_rust_crate(
         "//packages/tddy-fs-testing",
         "//packages/tddy-sandbox-fixtures",
         "//packages/tddy-sandbox-recipes",
-        "//packages/tddy-session-tool-client",
         "//packages/tddy-workspace-bins",
     ],
     test_bins = {"tddy-sandbox-runner": "//packages/tddy-sandbox-runner/whole:tddy-sandbox-runner-whole"},

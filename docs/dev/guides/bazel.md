@@ -314,7 +314,12 @@ run with bun, after `bun install`.
 - **`:types`** type-checks the sources and holds only `.d.ts` files. A type error fails the build. A package compiles
   against the `:types` of the packages in its `deps`, never against their code.
 - **`:types_tests`** type-checks the tests, stories and Cypress specs. `tests_not_type_checked` names the backlog entry of
-  a package that is not clean yet. Both type checks have the tag `types`, by which the check `Web lint` finds them.
+  a package that is not clean yet.
+- **`:types_configs`**, in a package with component tests, type-checks `cypress.config.ts`, `vite.config.ts`, what
+  they import from the package by a relative path, and the files `config_srcs` of `tddy_component_tests` names
+  (tddy-web: the Playwright config and specs). These files run in Node, so they get Node's ambient types (through
+  `@types/bun`) and no browser library. `config_npm` names what only they import. Every type check has the tag
+  `types`, by which the check `Web lint` finds it.
 - **`:code`** holds the sources, the styles and a `package.json` that names the `.d.ts` of each export. Only its own
   package, `tddy-web` and `tddy-storybook` may name it.
 - **`:code_for_tests`** is the same code, `testonly`: how the code of one package reaches the tests of another.
@@ -378,8 +383,9 @@ public and tagged `web`: never `manual`, never incompatible, so it builds on eve
 - **Its build id is a hash of the sources.** The driver serves `src/buildId.ts` itself: the first 12 hex
   digits of a SHA-256 over the declared source files, in sorted order, by path in the repository and
   content. The same sources give the same bundle on every platform and in both compilation modes; nothing
-  in the bundle holds a time, a random value or a path of the build host. `buildId.ts` and `gen-build-id.mjs` stay, for the build that
-  `bun run build` makes in the checkout.
+  in the bundle holds a time, a random value or a path of the build host. In the checkout `buildId.ts` holds
+  `development`, which the dev server and the tests show; `bun run build` serves the module with the time of
+  the build (`packages/tddy-web/vite.build.config.ts`). No build writes the file.
 - **Vite works in the staged tree only.** The driver gives it a copy of the config inside that tree: Vite
   resolves a config to its real place, and the aliases in it would pull sources in from the output tree and
   bundle them a second time. The driver also has Vite resolve a package that several web packages link to
@@ -542,8 +548,7 @@ scripts/bazel-acceptance.sh --all                            # every list: nothi
 ```
 
 A list holds `build <label>`, `test <label>`, `qemu-test <label>`,
-`nonhermetic-test <tag> <label>`, `macos-build <label>` / `macos-test <label>` (built or run on macOS, only named
-elsewhere: the target is incompatible with the host's platform) and `excluded <test file> <todo file>` lines. The runner checks
+`nonhermetic-test <tag> <label>` and `excluded <test file> <todo file>` lines. The runner checks
 every `excluded` test is named by its TODO, then runs `bazel build` and `bazel test` under `env -i`
 with a `PATH` holding no nix directory, refusing a `bazel` that resolves under `/nix`. Exit 0 only
 when every list passes.
@@ -622,6 +627,10 @@ and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` confi
   The ripgrep behind `Grep` is not one of these tools: Bazel brings a pinned one (`//bazel:ripgrep`), and
   `TDDY_RG_BINARY` names it to the tests. Only the macOS half of `tddy-daemon-sandbox`'s
   `declared_tools_workspace_jail_acceptance` still runs the host's `rg`.
+
+On CI the `host-tools`, `host-root` and `cgroups` tests run for the code a change reaches, in the job
+`Test changed Rust code with host tools` ([ci.md § Tests with host tools](ci.md#tests-with-host-tools)). The `livekit`,
+`qemu` and `seatbelt` sets are not run by it.
 
 A missing host tool fails the run loudly. In an acceptance list `qemu-test <label>` and `nonhermetic-test <tag> <label>` build the
 target hermetically. The runner then **runs** the capabilities the caller names, each in a

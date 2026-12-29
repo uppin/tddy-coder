@@ -27,6 +27,12 @@ tddy_component_tests(
         "react-dom",
         "vite",
     ],
+    # What `cypress.config.ts` imports beside them, and the package's declaration of `debug`.
+    config_srcs = [
+        "cypress/support/livekitDockerTestkit.ts",
+        "src/debug.d.ts",
+    ],
+    config_npm = ["debug"],
     data = ["//packages/tddy-livekit-compat-tests:example-echo_server"],
     env = {"TDDY_ECHO_SERVER": "$(rootpath //packages/tddy-livekit-compat-tests:example-echo_server)"},
     tags = [

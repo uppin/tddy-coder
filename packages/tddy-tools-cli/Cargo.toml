@@ -41,6 +41,8 @@ tddy-discovery = { path = "../tddy-discovery" }
 # library.
 tddy-livekit = { path = "../tddy-livekit" }
 tddy-room-client = { path = "../tddy-room-client" }
+# The facilitating-daemon implementation this binary installs.
+tddy-session-tool-client = { path = "../tddy-session-tool-client" }
 # The task registry, built here and handed to a cold restructure run behind its `Tasks` port.
 tddy-task = { path = "../tddy-task" }
 tddy-task-contract = { path = "../tddy-task/contract" }

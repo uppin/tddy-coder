@@ -390,6 +390,9 @@ fn session_host(
         agents,
         tddy_sandbox_testing::a_sandbox_ports(),
     )
+    .with_harness_profiles(std::sync::Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
 }
 
 // ---------------------------------------------------------------------------

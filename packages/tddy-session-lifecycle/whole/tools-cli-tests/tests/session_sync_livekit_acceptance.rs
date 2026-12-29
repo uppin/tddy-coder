@@ -280,6 +280,9 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
             ),
             tddy_sandbox_testing::a_sandbox_ports(),
         )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        ))
         .with_session_rooms(rooms.clone())
         .with_session_delta_stores(Arc::new(RoomsHostedByThisDaemon::new(rooms)))
         .with_session_reach(livekit_reach.clone())

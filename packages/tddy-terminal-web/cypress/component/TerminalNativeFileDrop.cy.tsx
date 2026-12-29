@@ -22,6 +22,7 @@ import { NativeFileDropProvider } from "../../src/connection/nativeFileDrop";
 import { UploadProgressProvider } from "../../src/rpc/uploadProgress";
 import { mountWithRpc } from "../support/rpc/inMemory";
 import { withSelectedDaemon } from "../support/rpc/withSelectedDaemon";
+import { anUploadChunkReply } from "../support/rpc/uploadReplies";
 import { terminalFileUploadPage as page } from "../support/pages/terminalFileUploadPage";
 import {
   aNativeFileDropDouble,
@@ -48,9 +49,7 @@ function uploadedPathOf(fileName: string): string {
 function anUploadBackend(): InMemoryRpcBackend {
   return anInMemoryRpcBackend().onUnary(
     SessionFilesService.method.uploadSessionFileChunk,
-    (req) => ({
-      hostPath: req.last ? uploadedPathOf(req.fileName) : "",
-    }),
+    (req) => anUploadChunkReply(req.last ? uploadedPathOf(req.fileName) : ""),
   );
 }
 

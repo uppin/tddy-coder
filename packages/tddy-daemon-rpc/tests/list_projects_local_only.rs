@@ -79,30 +79,35 @@ fn test_service(os_user: &str) -> TestDaemon {
         Arc::new(move |_| Some(sessions_base.clone()));
     let user_resolver: UserResolver =
         Arc::new(|token| (token == TEST_TOKEN).then(|| "testuser".to_string()));
-    TestDaemon::from_host(DaemonSessionHost::new(
-        tddy_fs_testing::disk_fs(),
-        test_config_for_os_user(os_user),
-        sessions_base_resolver,
-        data_dir,
-        user_resolver,
-        None,
-        tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-        tddy_daemon_livekit::peer_routing::peer_routing_over(
-            &test_config_for_os_user(os_user),
-            Some(LiveKitDiscoveryHandles {
-                eligible_daemon_source: Arc::new(PeerProjectsSource),
-                common_room_livekit_room: Arc::new(tokio::sync::RwLock::new(None)),
-            }),
-        ),
-        Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(
-            tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
-                tddy_fs_testing::disk_fs(),
+    TestDaemon::from_host(
+        DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
+            test_config_for_os_user(os_user),
+            sessions_base_resolver,
+            data_dir,
+            user_resolver,
+            None,
+            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            tddy_daemon_livekit::peer_routing::peer_routing_over(
+                &test_config_for_os_user(os_user),
+                Some(LiveKitDiscoveryHandles {
+                    eligible_daemon_source: Arc::new(PeerProjectsSource),
+                    common_room_livekit_room: Arc::new(tokio::sync::RwLock::new(None)),
+                }),
             ),
-        ),
-        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
-        tddy_sandbox_testing::a_sandbox_ports(),
-    ))
+            Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+            Arc::new(
+                tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
+                    tddy_fs_testing::disk_fs(),
+                ),
+            ),
+            tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        )),
+    )
 }
 
 fn count_marker_rows(projects: Vec<ProtoProjectEntry>) -> usize {

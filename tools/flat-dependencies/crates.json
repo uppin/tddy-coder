@@ -254,6 +254,11 @@
       "class": "deep_module",
       "note": "The daemon's sandbox orchestration \u2014 jailed session lifecycle, the workspace tool sandbox, and the plans that describe them. Extracted from tddy-daemon"
     },
+    "tddy-daemon-sandbox-whole-wiring-tests": {
+      "path": "packages/tddy-daemon-sandbox/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Tests of tddy-daemon-sandbox that drive tddy-session-tool-client's implementation through a real jail"
+    },
     "tddy-demo": {
       "path": "packages/tddy-demo",
       "class": "wiring",
@@ -613,6 +618,11 @@
       "path": "packages/tddy-sandbox-darwin",
       "class": "deep_module",
       "note": "macOS Seatbelt sandbox implementation for tddy-sandbox"
+    },
+    "tddy-sandbox-darwin-whole-wiring-tests": {
+      "path": "packages/tddy-sandbox-darwin/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Tests of tddy-sandbox-darwin that drive tddy-session-tool-client's implementation over the jail's socket"
     },
     "tddy-sandbox-fixtures": {
       "path": "packages/tddy-sandbox-fixtures",

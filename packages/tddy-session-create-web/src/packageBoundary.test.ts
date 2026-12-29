@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { forbiddenImports } from "../../../scripts/web-package-boundary";
+import * as entryPoint from "./index";
 
 const PACKAGE_DIR = join(import.meta.dir, "..");
 
@@ -18,7 +19,7 @@ describe("tddy-session-create-web package boundary", () => {
 
   test("exports its public surface", () => {
     // Given
-    const exported = Object.keys(require("../src/index.ts"));
+    const exported = Object.keys(entryPoint);
 
     // Then
     expect(exported).toEqual(expect.arrayContaining(["CreateSessionPane", "CreateSessionDialog", "CreateSessionStartProgress", "BranchConflictDialog", "StartPassphrasePrompt", "useCreateSessionSubmit", "useAvailableAgents", "useProjectBranches", "buildStartSessionRequest", "SessionAttachmentList", "HostDocumentPicker"]));

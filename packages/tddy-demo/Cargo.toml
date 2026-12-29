@@ -18,6 +18,8 @@ tddy-coder = { path = "../tddy-coder" }
 # The build engine and the relayed build executor this binary wires, beside the coder.
 tddy-build = { path = "../tddy-build" }
 tddy-coder-cli = { path = "../tddy-coder-cli" }
+# What a resolved specialized agent's backend is built from — the implementation's.
+tddy-discovery = { path = "../tddy-discovery" }
 tddy-fs = { path = "../tddy-fs" }
 ctrlc = { version = "3", features = ["termination"] }
 crossterm = "0.29"

@@ -13,7 +13,8 @@
 # Naming a tag says the host offers it, so each of its tests has to run there. libtest counts a test that
 # prints `SKIP: <why>` (or `Skipping:`) and returns as passed, so the logs of a named tag's targets are
 # read: such a line fails the run, naming the target, the test and the reason, and so does a target that
-# passed without leaving a log. The `seatbelt` tests macOS runs without being named are not held to this.
+# passed without leaving a log (scripts/bazel-skips.sh). The `seatbelt` tests macOS runs without being named
+# are not held to this.
 #
 # A list holds one directive per line (blank lines and `#` comments are ignored):
 #   build    <label>                 the target must build
@@ -28,8 +29,6 @@
 #                                    when `--capabilities` names `<tag>`. `seatbelt` (the target applies
 #                                    its own seatbelt profile, which macOS refuses inside Bazel's sandbox,
 #                                    and needs nothing from nix) is also run on macOS without being named
-#   macos-build <label>              `build` on macOS; elsewhere named and NOT built: the target is
-#   macos-test <label>               `test` on macOS; incompatible with the host's platform
 #   excluded <test file> <todo file> a test left out of Bazel; the TODO must exist and name the file
 #
 # Bazel runs through `scripts/bazel-run.sh`: `env -i` with a PATH that holds no nix directory, so a pass
@@ -88,7 +87,6 @@ fi
 build_labels=()
 test_labels=()
 nonhermetic_entries=()
-macos_only_labels=()
 on_macos=false
 [[ "$(uname -s)" == Darwin ]] && on_macos=true
 problems=0
@@ -122,16 +120,6 @@ for list in "${lists[@]}"; do
         nonhermetic_entries+=("${words[1]} ${words[2]}")
         build_labels+=("${words[2]}")
         ;;
-      macos-build | macos-test)
-        [[ ${#words[@]} -eq 2 ]] || die "$where: expected '${words[0]} <label>'"
-        if ! $on_macos; then
-          macos_only_labels+=("${words[1]}")
-        elif [[ "${words[0]}" == macos-build ]]; then
-          build_labels+=("${words[1]}")
-        else
-          test_labels+=("${words[1]}")
-        fi
-        ;;
       excluded)
         [[ ${#words[@]} -eq 3 ]] || die "$where: expected 'excluded <test file> <todo file>'"
         test_file="${words[1]}"
@@ -148,17 +136,14 @@ for list in "${lists[@]}"; do
         fi
         ;;
       *)
-        die "$where: unknown directive '${words[0]}' (expected build, test, qemu-test, nonhermetic-test, macos-build, macos-test or excluded)"
+        die "$where: unknown directive '${words[0]}' (expected build, test, qemu-test, nonhermetic-test or excluded)"
         ;;
     esac
   done <"$list"
 done
 
 [[ $problems -eq 0 ]] || die "$problems excluded test(s) without a matching TODO"
-if [[ ${#macos_only_labels[@]} -gt 0 ]]; then
-  echo "bazel-acceptance: ${#macos_only_labels[@]} macOS-only label(s) are NOT built on $(uname -s) (incompatible with this platform): ${macos_only_labels[*]}"
-fi
-[[ $((${#build_labels[@]} + ${#test_labels[@]})) -gt 0 ]] || die "the list(s) name no label this host builds"
+[[ $((${#build_labels[@]} + ${#test_labels[@]})) -gt 0 ]] || die "the list(s) name no label to build"
 
 bazel_bin="${TDDY_BAZEL:-$(PATH="$CLEAN_PATH" command -v bazel || PATH="$CLEAN_PATH" command -v bazelisk || true)}"
 [[ -n "$bazel_bin" ]] || die "neither bazel nor bazelisk is on $CLEAN_PATH (see docs/dev/guides/bazel.md)"
@@ -182,38 +167,6 @@ $on_macos && run_tags+=(seatbelt)
 
 # Whether the caller named this tag, rather than the host's platform adding it.
 named() { printf '%s\n' "${capabilities[@]+"${capabilities[@]}"}" | grep -qxF -- "$1"; }
-
-# `skips_nothing <bazel test status> <marker> <label>...`: non-zero when a log these targets wrote after
-# <marker> holds a skip, or when the call passed and one of them wrote none. A log older than the marker
-# is an earlier run's: Bazel keeps it for a target it did not test this time.
-skips_nothing() {
-  local status="$1" marker="$2" testlogs label target dir log ran bad=0
-  shift 2
-  testlogs="$(run_bazel info bazel-testlogs)" || return 1
-  for label in "$@"; do
-    target="${label#//}"
-    dir="$testlogs/${target%%:*}/${target##*[:/]}"
-    ran=false
-    while IFS= read -r log; do
-      [[ "$marker" -nt "$log" ]] && continue
-      ran=true
-      # A passing test's output is under `---- <test> stdout ----` (`--show-output`).
-      awk -v label="$label" '
-        /^---- .* stdout ----$/ { test = $2 }
-        tolower($0) ~ /^skip(ping)?:/ {
-          printf "bazel-acceptance: ✗ %s: %s: %s\n", label, (test == "" ? "(no test named)" : test), $0
-          found = 1
-        }
-        END { exit found }
-      ' "$log" >&2 || bad=1
-    done < <(find "$dir" -name test.log 2>/dev/null)
-    if ! $ran && [[ $status -eq 0 ]]; then
-      echo "bazel-acceptance: ✗ $label: no test log from this run under $dir, so nothing says its tests ran" >&2
-      bad=1
-    fi
-  done
-  return "$bad"
-}
 
 # The labels of one tag, each once.
 labels_of_tag() {
@@ -259,7 +212,7 @@ while IFS= read -r tag; do
     [[ -z "$qemu_bin_dir" ]] || extra+=("--test_env=PATH=$qemu_bin_dir:$CLEAN_PATH")
   fi
   run_bazel test --config="$tag" --test_arg=--show-output --keep_going ${extra[@]+"${extra[@]}"} -- "${tag_labels[@]}" || tag_rc=$?
-  skips_nothing "$tag_rc" "$marker" "${tag_labels[@]}" || test_rc=1
+  TDDY_BAZEL="$bazel_bin" "$ROOT/scripts/bazel-skips.sh" "$tag_rc" "$marker" "${tag_labels[@]}" || test_rc=1
   [[ $tag_rc -eq 0 ]] || test_rc=$tag_rc
   rm -f "$marker"
 done < <(printf '%s\n' "${run_tags[@]+"${run_tags[@]}"}" | awk 'NF && !seen[$0]++')
