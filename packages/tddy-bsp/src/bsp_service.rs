@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use crate::BspServiceImpl;
 use async_trait::async_trait;
-use tddy_build_api::api::BuildEngine;
+use tddy_build_api::api::{BuildEngine, PluginRegistry};
 use tddy_fs_contract::Fs;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::bsp::{
@@ -37,6 +37,8 @@ pub struct DaemonBspService {
     fs: Arc<dyn Fs>,
     /// The build engine the daemon's wiring runs; each session's service executes through it.
     engine: Arc<dyn BuildEngine>,
+    /// The build plugins the daemon's wiring chose.
+    registry: Arc<PluginRegistry>,
     resolver: SessionPathsResolver,
     tddy_data_dir: PathBuf,
     /// The source of the task registry each session's populate scan runs on.
@@ -49,6 +51,7 @@ impl DaemonBspService {
     pub fn new(
         fs: Arc<dyn Fs>,
         engine: Arc<dyn BuildEngine>,
+        registry: Arc<PluginRegistry>,
         resolver: SessionPathsResolver,
         tddy_data_dir: PathBuf,
         tasks: Arc<dyn TasksFactory>,
@@ -57,6 +60,7 @@ impl DaemonBspService {
         Self {
             fs,
             engine,
+            registry,
             resolver,
             tddy_data_dir,
             tasks,
@@ -70,6 +74,7 @@ impl DaemonBspService {
         Ok(BspServiceImpl::new(
             Arc::clone(&self.fs),
             Arc::clone(&self.engine),
+            Arc::clone(&self.registry),
             session_dir,
             repo_root,
             self.tddy_data_dir.clone(),

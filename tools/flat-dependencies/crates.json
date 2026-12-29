@@ -88,6 +88,11 @@
       "class": "deep_module",
       "note": "Bazel-inspired, content-addressed build engine + plugin wiring point (open BUILD.yaml config \u2192 BuildPlugin). Depends only on tddy-actions and tddy-task \u2014 no sandbox crates (hermetic actions go through the ActionSandbox port), no target-type knowledge."
     },
+    "tddy-build-plugins": {
+      "path": "packages/tddy-build/plugins",
+      "class": "wiring",
+      "note": "The build-plugin registry: chooses the five tddy-build-* recipes and assembles them; the programs hand it to the build server, the build dispatch and the VM image build."
+    },
     "tddy-build-proto": {
       "path": "packages/tddy-build/proto",
       "class": "contract",

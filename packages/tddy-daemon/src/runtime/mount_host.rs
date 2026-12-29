@@ -530,6 +530,7 @@ impl BuildContext {
                 std::sync::Arc::new(tddy_fs::DiskFs),
                 std::sync::Arc::new(tddy_task::TaskRegistryFactory),
             )),
+            std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
         ));
 
         // Reusable-LSP executor: a Rust-only executor sharing this daemon's task registry,

@@ -25,8 +25,6 @@ use tddy_session_catalog_api::api::{
 use tddy_task_api::api::TasksFactory;
 use tokio::sync::Mutex;
 
-use crate::plugins::plugin_registry;
-
 /// Map a catalog [`BuildTargetSummary`] onto the BSP `BuildTarget` wire message.
 pub fn to_bsp_target(summary: &BuildTargetSummary) -> BuildTarget {
     BuildTarget {
@@ -66,6 +64,8 @@ pub struct BspServiceImpl {
     engine: Arc<dyn BuildEngine>,
     /// Opens and populates this session's catalog.
     catalogs: Arc<dyn SessionCatalogs>,
+    /// The build plugins the wiring chose; targets lower through them.
+    registry: Arc<tddy_build_api::api::PluginRegistry>,
     /// The opened session catalog, populated lazily on first read and replaced on reload.
     catalog: Mutex<Option<Arc<dyn BuildTargetListing>>>,
 }
@@ -74,6 +74,7 @@ impl BspServiceImpl {
     pub fn new(
         fs: Arc<dyn Fs>,
         engine: Arc<dyn BuildEngine>,
+        registry: Arc<tddy_build_api::api::PluginRegistry>,
         session_dir: PathBuf,
         repo_root: PathBuf,
         tddy_data_dir: PathBuf,
@@ -88,6 +89,7 @@ impl BspServiceImpl {
             tasks,
             engine,
             catalogs,
+            registry,
             catalog: Mutex::new(None),
         }
     }
@@ -150,11 +152,10 @@ impl BspServiceImpl {
         mode: BuildMode,
     ) -> Result<Response<BuildTargetActionResponse>, Status> {
         let summaries = self.summaries().await?;
-        let registry = Arc::new(plugin_registry());
         let mut results = Vec::new();
         for target in &request.targets {
             results.push(
-                self.execute_one(&summaries, &registry, &target.id, mode, &request)
+                self.execute_one(&summaries, &self.registry, &target.id, mode, &request)
                     .await,
             );
         }

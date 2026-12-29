@@ -4,7 +4,8 @@ use std::sync::Arc;
 
 use clap::Parser;
 use tddy_coder::{
-    load_config, merge_config_into_args, run_main, Args, CoderArgs, SpecializedAgentPorts,
+    load_config, merge_config_into_args, run_main, Args, CoderArgs, RunEngines,
+    SpecializedAgentPorts,
 };
 use tddy_coder_cli::LiveKitParticipantHost;
 
@@ -80,9 +81,12 @@ fn main() {
         &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         args,
         Arc::new(LiveKitParticipantHost),
-        build_engine,
-        std::sync::Arc::new(tddy_task::TaskRegistryFactory)
-            as std::sync::Arc<dyn tddy_task::TasksFactory>,
+        RunEngines {
+            build_engine,
+            tasks_factory: std::sync::Arc::new(tddy_task::TaskRegistryFactory)
+                as std::sync::Arc<dyn tddy_task::TasksFactory>,
+            plugins: std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
+        },
         specialized_agent_ports(),
     );
 }

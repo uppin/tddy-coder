@@ -1,0 +1,19 @@
+[package]
+name = "tddy-build-plugins"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring: the build-plugin registry the programs assemble and hand to the build server, the build dispatch and the VM image build"
+
+[lib]
+name = "tddy_build_plugins"
+path = "src/lib.rs"
+
+[dependencies]
+# The plugin vocabulary; the interface has its Bazel form alone.
+tddy-build = { path = ".." }
+tddy-build-buildroot = { path = "../../tddy-build-buildroot" }
+tddy-build-docker = { path = "../../tddy-build-docker" }
+tddy-build-qemu = { path = "../../tddy-build-qemu" }
+tddy-build-rust = { path = "../../tddy-build-rust" }
+tddy-build-typescript = { path = "../../tddy-build-typescript" }

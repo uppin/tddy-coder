@@ -65,6 +65,7 @@ fn a_bsp_service_over(build_yaml: &str) -> BspHarness {
         ));
     tddy_session_catalog::register_build_catalog_provider(tddy_bsp::build_catalog_provider(
         Arc::clone(&build_engine),
+        Arc::new(tddy_build_plugins::plugin_registry()),
     ));
 
     let repo = tempfile::tempdir().expect("repo tempdir");
@@ -78,6 +79,7 @@ fn a_bsp_service_over(build_yaml: &str) -> BspHarness {
     let server = BspServiceServer::new(BspServiceImpl::new(
         tddy_fs_testing::disk_fs(),
         build_engine,
+        std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
         session.path().to_path_buf(),
         repo.path().to_path_buf(),
         data.path().to_path_buf(),

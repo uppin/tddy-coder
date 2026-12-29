@@ -362,7 +362,12 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
             tddy_bsp::build_cli::run_build_list(local_build_engine()?, s).await?
         }
         Some(Subcommand::Build(s)) => {
-            tddy_bsp::build_cli::run_build(local_build_engine()?, s).await?
+            tddy_bsp::build_cli::run_build(
+                local_build_engine()?,
+                std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
+                s,
+            )
+            .await?
         }
         Some(Subcommand::PtyRelay(s)) => {
             tddy_terminal_rpc::pty_relay::run_pty_relay(

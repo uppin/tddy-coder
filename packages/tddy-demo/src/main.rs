@@ -10,7 +10,8 @@ use std::sync::Arc;
 
 use tddy_coder::participant_host::NoParticipantHost;
 use tddy_coder::{
-    load_config, merge_config_into_args, run_main, Args, DemoArgs, SpecializedAgentPorts,
+    load_config, merge_config_into_args, run_main, Args, DemoArgs, RunEngines,
+    SpecializedAgentPorts,
 };
 
 fn main() {
@@ -67,9 +68,12 @@ fn main() {
         &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         args,
         Arc::new(NoParticipantHost),
-        build_engine,
-        std::sync::Arc::new(tddy_task::TaskRegistryFactory)
-            as std::sync::Arc<dyn tddy_task::TasksFactory>,
+        RunEngines {
+            build_engine,
+            tasks_factory: std::sync::Arc::new(tddy_task::TaskRegistryFactory)
+                as std::sync::Arc<dyn tddy_task::TasksFactory>,
+            plugins: std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
+        },
         specialized_agent_ports(),
     );
 }

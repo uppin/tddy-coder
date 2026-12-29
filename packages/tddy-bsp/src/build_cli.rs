@@ -99,7 +99,11 @@ pub async fn run_build_list(
     Ok(())
 }
 
-pub async fn run_build(build_engine: Arc<dyn BuildEngine>, args: BuildArgs) -> Result<()> {
+pub async fn run_build(
+    build_engine: Arc<dyn BuildEngine>,
+    registry: Arc<tddy_build_api::api::PluginRegistry>,
+    args: BuildArgs,
+) -> Result<()> {
     let repo_dir = resolve_repo_dir(&args.repo_dir)?;
     if let Some(socket_path) = std::env::var_os("TDDY_SOCKET") {
         // The relayed build runs in the session's process, which does not take this flag: running
@@ -119,7 +123,7 @@ pub async fn run_build(build_engine: Arc<dyn BuildEngine>, args: BuildArgs) -> R
             dry_run: args.dry_run,
             hermetic: args.hermetic,
             mode: BuildMode::Compile,
-            registry: Arc::new(crate::plugins::plugin_registry()),
+            registry,
         })
         .await
         .map_err(|e| anyhow::anyhow!(e.to_string()))?;

@@ -4,7 +4,6 @@ use std::path::{Path, PathBuf};
 use std::process::Stdio;
 use std::sync::Arc;
 use tddy_build_api::api::{BuildEngine, BuildMode, BuildRequest, BuildTarget};
-use tddy_build_qemu::QemuPlugin;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::vm::BuildVmImageProgress;
 use tddy_task_api::api::{TaskBody, TaskChannel, TaskContext, TaskStatus};
@@ -1248,10 +1247,12 @@ pub async fn build_vm_image_from_spec(
     true
 }
 
-/// Build a VM image from the given build target using the build engine the wiring runs.
+/// Build a VM image from the given build target using the build engine the wiring runs and the
+/// plugin registry it chose.
 /// Returns the path to the produced qcow2 image.
 pub async fn build_vm_image(
     engine: std::sync::Arc<dyn BuildEngine>,
+    registry: std::sync::Arc<tddy_build_api::api::PluginRegistry>,
     repo_root: &Path,
     build_target: &str,
 ) -> Result<PathBuf, VmError> {
@@ -1265,10 +1266,6 @@ pub async fn build_vm_image(
             repo_root.display()
         )));
     }
-
-    // Set up plugin registry with QemuPlugin
-    let mut registry = tddy_build_api::api::PluginRegistry::new();
-    registry.register(Arc::new(QemuPlugin));
 
     // Get output path before executing (from the action plan)
     let target: &BuildTarget = discovered
@@ -1296,7 +1293,7 @@ pub async fn build_vm_image(
             dry_run: false,
             hermetic: false,
             mode: BuildMode::Compile,
-            registry: Arc::new(registry),
+            registry,
         })
         .await
         .map_err(|e| VmError::BuildFailed(e.to_string()))?;

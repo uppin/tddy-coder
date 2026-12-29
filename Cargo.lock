@@ -12380,11 +12380,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tddy-build",
- "tddy-build-buildroot",
- "tddy-build-docker",
- "tddy-build-qemu",
- "tddy-build-rust",
- "tddy-build-typescript",
  "tddy-core",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -12404,6 +12399,7 @@ dependencies = [
  "serde_json",
  "tddy-bsp",
  "tddy-build",
+ "tddy-build-plugins",
  "tddy-core",
  "tddy-fs-testing",
  "tddy-rpc",
@@ -12459,6 +12455,18 @@ dependencies = [
  "serde",
  "serde_yaml",
  "tddy-build",
+]
+
+[[package]]
+name = "tddy-build-plugins"
+version = "0.1.0"
+dependencies = [
+ "tddy-build",
+ "tddy-build-buildroot",
+ "tddy-build-docker",
+ "tddy-build-qemu",
+ "tddy-build-rust",
+ "tddy-build-typescript",
 ]
 
 [[package]]
@@ -12746,6 +12754,7 @@ dependencies = [
  "serial_test",
  "tddy-bsp",
  "tddy-build",
+ "tddy-build-plugins",
  "tddy-coder",
  "tddy-core",
  "tddy-discovery",
@@ -12934,6 +12943,7 @@ dependencies = [
  "tddy-app-debug",
  "tddy-bsp",
  "tddy-build",
+ "tddy-build-plugins",
  "tddy-coder",
  "tddy-coding-agent-specs",
  "tddy-connectrpc",
@@ -13398,6 +13408,7 @@ dependencies = [
  "pretty_assertions",
  "rstest 0.24.0",
  "tddy-build",
+ "tddy-build-plugins",
  "tddy-coder",
  "tddy-coder-cli",
  "tddy-core",
@@ -16054,6 +16065,7 @@ dependencies = [
  "tddy-actions",
  "tddy-bsp",
  "tddy-build",
+ "tddy-build-plugins",
  "tddy-code-analysis",
  "tddy-code-restructuring",
  "tddy-coding-agent-specs",
@@ -16183,7 +16195,6 @@ dependencies = [
  "serial_test",
  "sha2 0.10.9",
  "tddy-build",
- "tddy-build-qemu",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-host-service",
@@ -16214,6 +16225,7 @@ dependencies = [
  "serde_yml",
  "serial_test",
  "tddy-build",
+ "tddy-build-qemu",
  "tddy-core",
  "tddy-fs",
  "tddy-fs-testing",

@@ -7,8 +7,9 @@
 //! - [`provider`] — the enriched [`tddy_session_catalog_api::api::BuildCatalogProvider`] that projects
 //!   `BUILD.yaml` targets (capabilities/tags/languages/sources/outputs/deps) into the per-session
 //!   catalog.
-//! - [`plugins::plugin_registry`] — the build-plugin set (`tddy-build` knows no target types; this
-//!   crate chooses them), used both for source/output derivation and compile/test/run execution.
+//!
+//! The build-plugin registry (`tddy-build` knows no target types) is handed in by the program's
+//! wiring, beside the engine; it serves both source/output derivation and compile/test/run.
 //! - [`build_cli`] — the `tddy-tools build` / `build-list` dispatch, which runs the engine the
 //!   binary's wiring resolves.
 //!
@@ -17,19 +18,16 @@
 
 pub mod bsp_service;
 pub mod build_cli;
-pub mod plugins;
 pub mod provider;
 pub mod service;
 
-pub use plugins::plugin_registry;
 pub use provider::build_catalog_provider;
 pub use service::BspServiceImpl;
 
 /// The `bsp.BspService` entry the daemon's wiring layer registers.
 ///
 /// `#unbundle` node 3 moved this service out of `tddy-daemon` and into the crate that already owns
-/// both the BSP implementation and `plugins::plugin_registry` — the same five-plugin set
-/// `tddy-tools`' `build_cli` duplicates verbatim, which node 5 then deletes.
+/// the BSP implementation. The plugin `registry` is injected beside the engine.
 ///
 /// `session_paths` stays injected: resolving a `(session_token, session_id)` to a worktree needs
 /// the daemon's token/user/sessions-base machinery, which is wiring rather than build-server
@@ -37,6 +35,7 @@ pub use service::BspServiceImpl;
 pub fn build_bsp_service_entry(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
+    registry: std::sync::Arc<tddy_build_api::api::PluginRegistry>,
     session_paths: bsp_service::SessionPathsResolver,
     tddy_data_dir: std::path::PathBuf,
     tasks: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
@@ -45,6 +44,7 @@ pub fn build_bsp_service_entry(
     let server = tddy_service_interface::BspServiceServer::new(bsp_service::DaemonBspService::new(
         fs,
         engine,
+        registry,
         session_paths,
         tddy_data_dir,
         tasks,
@@ -133,6 +133,7 @@ mod unbundle_service_entry_tests {
         let entry = super::build_bsp_service_entry(
             tddy_fs_testing::disk_fs(),
             Arc::new(AnUnusedEngine),
+            Arc::new(tddy_build_api::api::PluginRegistry::new()),
             an_unused_session_path_resolver(),
             std::path::PathBuf::from("/unused"),
             std::sync::Arc::new(tddy_task_contract::MemTasks::new()),

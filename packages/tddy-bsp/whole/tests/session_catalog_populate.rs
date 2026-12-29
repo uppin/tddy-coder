@@ -26,6 +26,7 @@ async fn populating_with_the_real_build_provider_unifies_manifests_and_build_yam
         ));
     tddy_session_catalog::register_build_catalog_provider(tddy_bsp::build_catalog_provider(
         build_engine,
+        std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
     ));
 
     let base = tempfile::tempdir().expect("tempdir");

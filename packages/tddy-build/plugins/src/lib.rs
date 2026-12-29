@@ -1,5 +1,6 @@
-//! The build-plugin registry. `tddy-build` carries no target-type knowledge; this crate chooses the
-//! ecosystem recipes and assembles them, for both source/output derivation and build execution.
+//! The build-plugin registry. `tddy-build` carries no target-type knowledge; this wiring part chooses
+//! the ecosystem recipes and assembles them, for both source/output derivation and build execution.
+//! The programs build it and hand it to the build server and the build dispatch.
 
 use std::sync::Arc;
 
