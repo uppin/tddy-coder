@@ -13258,6 +13258,7 @@ dependencies = [
  "tddy-sandbox",
  "tddy-sandbox-fixtures",
  "tddy-sandbox-runner",
+ "tddy-sandbox-testing",
  "tddy-service",
  "tddy-session-lifecycle",
  "tddy-session-tool-client",
