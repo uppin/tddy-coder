@@ -22,9 +22,9 @@
 no end-to-end or web test ([ci.md § What runs today](docs/dev/guides/ci.md#what-runs-today)). So check locally what
 your change reaches beyond its crate.
 
-**Bazel builds the Rust of this repository, on hosts and in CI.** The required `Rust tests` and `Rust lint`
-checks (`.github/workflows/bazel.yml`, Ubuntu 24.04) run the Bazel shards and the Bazel lint on every ready
-pull request and on `master`; a `#forcebuild` comment starts them on a draft. `scripts/bazel-acceptance.sh --all`
+**Bazel builds the Rust of this repository, on hosts and in CI.** The required `Rust build`, `Rust tests` and
+`Rust lint` checks (`.github/workflows/bazel.yml`, Ubuntu 24.04) compile, lint and test the changed Rust code and what
+depends on it on every ready pull request and on `master`; a `#forcebuild` comment starts them on a draft. `scripts/bazel-acceptance.sh --all`
 checks every crate locally. See [docs/dev/guides/bazel.md](docs/dev/guides/bazel.md); a crate's `BUILD.bazel`
 and the numbered lessons of writing one are in the
 [`migration-to-bazel`](.agents/skills/migration-to-bazel/SKILL.md) skill.
