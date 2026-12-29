@@ -58,7 +58,7 @@ pub(crate) async fn flow_site(
     );
     let (line, unavailable_reason) = match site {
         Ok(site) => (
-            lineage::queue_graph(&site.inbox, &site.repo, inputs.queue, inputs.trunk)
+            lineage::queue_graph(site.inbox.as_ref(), &site.repo, inputs.queue, inputs.trunk)
                 .await
                 .line,
             String::new(),
