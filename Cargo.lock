@@ -15179,6 +15179,7 @@ dependencies = [
 name = "tddy-session-files-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "pretty_assertions",
  "rstest 0.24.0",
  "tddy-fs-testing",
