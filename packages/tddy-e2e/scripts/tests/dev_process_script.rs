@@ -501,7 +501,10 @@ fn unpinned_ports_are_ephemeral_and_distinct() {
 
 /// The port the script derives for `role` in the checkout `dir`, whether or not something holds it.
 fn own_port(dir: &Path, role: &str) -> u16 {
-    let outcome = run_in(dir, &format!("echo \"OWN=$(dev_checkout_own_port {role})\""));
+    let outcome = run_in(
+        dir,
+        &format!("echo \"OWN=$(dev_checkout_own_port {role})\""),
+    );
     assert!(outcome.succeeded, "stderr:\n{}", outcome.stderr);
     outcome.port("OWN")
 }
