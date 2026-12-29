@@ -69,10 +69,97 @@ Pass 1 (this document, commit 1) publishes the plan. Pass 2 (commit 2, stacked o
 - Draft PRs for this tranche are labelled `ready-for-impl` so an executor session can pick a node up with `/green` (which rebases onto its base and checks `## Dependencies` first).
 - One borderline call, recorded for the orchestrator to overrule: the tranche stays standalone-per-node (the pattern nodes 1-14 landed with) rather than registering a `gh stack`, because no node consumes another tranche node's surface.
 
+## Executor status (2026-12-29, blocked on #1572)
+
+**Blocked — no `.rs` changed.** Every code clause of `## Plan` steps 2–5 needs the
+`GitPlumbing` port to exist first, and it does not exist on this PR's base:
+
+- `origin/master` (`0211b7170`) has no `packages/tddy-git/api/` at all
+  (`git ls-tree origin/master -- packages/tddy-git/` lists only `src/`, no `api/`).
+- The port exists only on #1572's unmerged head `788742dfb`
+  (`feature/flat-t4/git-github-api`, PR state `OPEN`, `mergedAt: null`,
+  `git merge-base --is-ancestor 788742dfb origin/master` fails): there
+  `packages/tddy-git/api/plumbing.rs` defines `pub trait GitPlumbing` with 5 methods
+  (`detect_default_remote_name`, `worktree_path_for_branch`, `checked_out_branch_name`,
+  `run_remote_git`, `count_divergence`), implemented by `GitCli` in
+  `packages/tddy-git/src/plumbing.rs`.
+- Inventing the api here would re-decide #1572's port shape (forbidden by
+  `## Boundaries`: "re-decide GH1's port shape") and diverge from the 5-method trait
+  above. Repointing consumers at `tddy_git::*` directly would keep deep→deep edges,
+  need new allowlist rows (forbidden: "adds no allowlist row"), and still leave
+  row P341's guard red. Dropping `pub use tddy_git::*` alone breaks the crate-root
+  re-exports and every external consumer listed below. So the only independent
+  clause done here is Plan step 1, the call-site inventory; steps 2–6 stay for the
+  executor that runs after #1572 lands.
+
+### Call-site inventory (Plan step 1, verified on this branch's tip `d451c30e4`)
+
+Internal to `tddy-session-worktree` (all resolve through `src/worktree.rs:11`
+`pub use tddy_git::*;` unless noted):
+
+- `src/worktree.rs` — own `setup_worktree_for_session*` family calls, unqualified:
+  `validate_integration_base_ref`, `validate_chain_pr_integration_base_ref`,
+  `fetch_ref_for_workflow_with_ssh_env`, `fetch_selected_branch_before_checkout_with_ssh_env`,
+  `fetch_integration_base_with_ssh_env`, `fetch_chain_pr_integration_base_with_ssh_env`,
+  `fetch_integration_base` (tests), `create_worktree_with_retry`, `local_branch_name`,
+  `slugify_for_branch`, `resolve_default_integration_base_ref_with_ssh_env`, and the
+  type `GitRemoteSshEnv`.
+- `src/lib.rs:29-50` — crate-root re-export of ~35 git items from `worktree::`
+  (e.g. `create_worktree_on`, `detect_default_remote_name`, the `fetch_*` family,
+  `list_worktrees`, `list_recent_remote_branches*`, `local_branch_name*`,
+  `push_new_branch_to_*`, `remove_worktree_on`, the `resolve_default_integration_base_ref*`
+  family, `set_git_network_timeout`, `set_git_ssh_command`, `worktree_dir`,
+  `worktree_path_for_branch`, `GitRemoteSshEnv`, `WorktreeInfo`,
+  `FALLBACK_DEFAULT_INTEGRATION_BASE_REF`); `tddy-core` re-exports this crate whole
+  (`packages/tddy-core/src/lib.rs:13`), so each also resolves as `tddy_core::worktree::*`.
+- `src/base_sync.rs:190` — `pub use tddy_git::count_divergence;` (direct, not via the
+  glob); `src/base_sync.rs:30` takes `detect_default_remote_name` and
+  `local_branch_name_for_remote` from `crate::worktree`.
+- `src/persisted_integration_base.rs:4` — direct
+  `use tddy_git::{resolve_default_integration_base_ref_with_ssh_env, GitRemoteSshEnv};`.
+- `src/session_chain.rs:13` — `use crate::worktree::{detect_default_remote_name, validate_chain_pr_integration_base_ref};`.
+- `tests/chain_base_off_worker.rs:146` — direct `tddy_git::set_git_network_timeout`.
+
+External consumers of git items through the re-export (via `tddy_core::worktree::`,
+which is this crate re-exported whole; each must be repointed to `tddy-git/api` or
+kept on the session-worktree surface that owns the item, per Plan step 4):
+
+- `packages/tddy-integration-tests/tests/worktree_acceptance.rs:524,543,559,571` —
+  `first_free_suffixed_branch_name`, `worktree_dir` (git items).
+- `packages/tddy-agent-launch/src/svc_pr_status_for_caller.rs:334` —
+  `first_free_suffixed_branch_name`; `src/hooks_and_urls.rs:32` —
+  `local_branch_name_for_remote`; `src/cli_session_worktree.rs:483-506` —
+  `RemoteBranch`, `RemoteWorktreeRequest`, `remote_worktree_setup_budget` (git items).
+- `packages/tddy-telegram-control/src/telegram_session_control/workflow_spawn.rs:490` —
+  `first_free_suffixed_branch_name`.
+- `packages/tddy-session-split/src/service_util.rs:615-617` —
+  `detect_default_remote_name`, `push_new_branch_to_remote_with_ssh_env`.
+- `packages/tddy-daemon-rpc/src/work_queue/branch_legs.rs:71` —
+  `worktree_path_for_branch`; `pull_base_rpc.rs:130` and `branch_reads.rs:202` —
+  `remote_branch_ref_sha`; `guards.rs:63-64` — `local_branch_name_for_remote`.
+- `packages/tddy-projects/src/project_storage/git_refs.rs:28` —
+  `detect_default_remote_name`.
+- Own-surface items that stay (not git): the `setup_worktree_for_session*` family
+  (`tddy-core/tests/core_facade_paths.rs:25`; this crate's own `tests/`, e.g.
+  `worktree_resume_reuse.rs:10`). Git items named through `worktree::` in this
+  crate's own tests move with the rest: `remote_branch_ref_sha`
+  (`tests/remote_branch_ref_acceptance.rs:19`), `local_branch_name`
+  (`tests/resume_selected_branch_acceptance.rs:13`).
+
+Dependency wiring that Plan steps 3–4 must change once the port exists:
+`packages/tddy-session-worktree/Cargo.toml:17` (`tddy-git = { path = "../tddy-git" }`)
+and `packages/tddy-session-worktree/BUILD.bazel:9` (`//packages/tddy-git`).
+
+Unblock: land #1572, rebase this branch onto the new `master`, then run Plan
+steps 2–6. Of the 5 port methods #1572 already defines, this crate needs at least
+`detect_default_remote_name`, `worktree_path_for_branch` and `count_divergence`;
+the remaining ~17 git functions above are the extension Plan step 2 adds.
+
 ## TODO
 
 - [x] Record initial discovery (companion file)
 - [x] Create changeset (this file)
 - [x] Pass 2: delete the row files in `## Rows cut` (stacked contract commit)
-- [ ] `/green`: implement per `## Plan`, guard green, scoped builds + tests quoted in the PR
+- [x] Plan step 1: call-site inventory (see `## Executor status` above)
+- [ ] `/green`: implement per `## Plan` steps 2–6, guard green, scoped builds + tests quoted in the PR — **blocked until #1572 lands** (see `## Executor status`)
 - [ ] `/validate-changes`, then `/pr-wrap` (wrap docs, correct the title, ready the PR)
