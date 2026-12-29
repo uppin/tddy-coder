@@ -24,11 +24,13 @@ tddy_web_package(
         "@types/bun",
         "cypress",
         "react",
+        # TerminalZoomAcceptance.cy.tsx flushes React with react-dom.
+        "@types/react-dom",
+        "react-dom",
     ],
     test_deps = ["//packages/tddy-connectrpc-testkit"],
-    # The Cypress specs moved from tddy-web carry their type errors with them
-    # (docs/dev/todo/2026-11-07-terminal-web-does-not-typecheck.md); the production code is clean.
-    tests_not_type_checked = "docs/dev/todo/2026-11-07-terminal-web-does-not-typecheck.md",
+    # The boundary test reads the rule the packages share (scripts/web-package-boundary).
+    test_data = ["//scripts:web-package-boundary"],
 )
 
 # The Cypress drivers the session-web specs take from here, by a relative path. The drivers run

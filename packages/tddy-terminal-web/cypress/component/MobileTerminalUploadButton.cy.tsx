@@ -15,6 +15,7 @@ import { SessionFilesService } from "tddy-client-web/gen/session_files_pb";
 import { anInMemoryRpcBackend, type InMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import { mountWithRpc } from "../support/rpc/inMemory";
 import { withSelectedDaemon } from "../support/rpc/withSelectedDaemon";
+import { anUploadChunkReply } from "../support/rpc/uploadReplies";
 import { TEST_IDS, byTestId } from "../support/testIds";
 import { terminalFileUploadPage as page } from "../support/pages/terminalFileUploadPage";
 import { reconstructUtf8 } from "../support/util/fileDrop";
@@ -30,7 +31,7 @@ function aCapturingStream(): TerminalStream {
 function anUploadBackend(): InMemoryRpcBackend {
   return anInMemoryRpcBackend().onUnary(
     SessionFilesService.method.uploadSessionFileChunk,
-    (req) => ({ hostPath: req.last ? `/srv/host/uploads/${req.fileName}` : "" }),
+    (req) => anUploadChunkReply(req.last ? `/srv/host/uploads/${req.fileName}` : ""),
   );
 }
 

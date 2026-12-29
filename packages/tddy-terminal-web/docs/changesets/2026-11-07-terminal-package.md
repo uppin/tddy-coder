@@ -13,4 +13,4 @@
 - Docs `terminal-{session,connection-chrome,presentation,zoom,osc52-clipboard,file-upload}.md` moved
   here from `tddy-web`. The `GhosttyTerminal.tsx` (1491) and `GhosttyTerminalSession.tsx` (1004)
   oversized-file records moved with the files, unchanged.
-- Deferred: [package typecheck errors](../../../../docs/dev/todo/2026-11-07-terminal-web-does-not-typecheck.md).
+- Deferred: package typecheck errors, [since fixed](../../../../docs/dev/changesets/2026-12-29-terminal-web-tests-are-type-checked.md).

@@ -19,9 +19,11 @@
  */
 
 import { describe, expect, it } from "bun:test";
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import type { Client } from "@connectrpc/connect";
 import {
+  type SessionTerminalInput,
+  SessionTerminalInputSchema,
   SessionTerminalOutputSchema,
   StreamReplayMode,
   TerminalHistoryChunkSchema,
@@ -95,6 +97,7 @@ interface HistoryRequest {
   fromOffset: bigint;
   untilOffset: bigint;
   maxBytes: number;
+  windowLines: number;
 }
 
 type OutputFrame = ReturnType<typeof create<typeof SessionTerminalOutputSchema>>;
@@ -141,6 +144,9 @@ function aFrameFromAnotherTerminal(text: string): OutputFrame {
   });
 }
 
+/** The fetch's line budget that asks for everything the daemon retains. */
+const THE_WHOLE_CAPTURE = 0;
+
 /** What the daemon's capture ring replays when the terminal pages backwards. */
 const RETAINED_HISTORY = "cargo build --release\r\n";
 
@@ -178,17 +184,7 @@ describe("a terminal resume point", () => {
 
 /** One `StreamSessionTerminalIO` call as the feed makes it: every message it sent up. */
 interface BidiOpen {
-  readonly messages: Array<{
-    sessionToken: string;
-    mode: StreamReplayMode;
-    initialCols: number;
-    initialRows: number;
-    sessionId: string;
-    terminalId: string;
-    data: Uint8Array;
-    inputOffset: bigint;
-    controlToken: string;
-  }>;
+  readonly messages: SessionTerminalInput[];
 }
 
 /** A daemon serving the bidi stream: answers each open with `frames`, then ends it (or holds it
@@ -207,15 +203,15 @@ function aBidiDaemonAnswering(frames: OutputFrame[], { staysOpen = false } = {})
         atEnd: true,
       });
     },
-    async *streamSessionTerminalIO(requests: AsyncIterable<BidiOpen["messages"][number]>) {
+    async *streamSessionTerminalIO(requests: AsyncIterable<MessageInitShape<typeof SessionTerminalInputSchema>>) {
       const open: BidiOpen = { messages: [] };
       opens.push(open);
       const reader = requests[Symbol.asyncIterator]();
       const first = await reader.next();
-      if (!first.done) open.messages.push(first.value);
+      if (!first.done) open.messages.push(create(SessionTerminalInputSchema, first.value));
       void (async () => {
         for (let next = await reader.next(); !next.done; next = await reader.next()) {
-          open.messages.push(next.value);
+          open.messages.push(create(SessionTerminalInputSchema, next.value));
         }
       })();
       for (const frame of frames) yield frame;
@@ -349,7 +345,7 @@ describe("a daemon-served terminal feed over the bidi stream", () => {
     expect(
       daemon.opens[0].messages
         .filter((message) => message.requestSnapshot)
-        .map((message) => ({ bytes: message.data?.length ?? 0, controlToken: message.controlToken })),
+        .map((message) => ({ bytes: message.data.length, controlToken: message.controlToken })),
     ).toEqual([{ bytes: 0, controlToken: "lease-one" }]);
   });
 
@@ -499,7 +495,7 @@ describe("a daemon-served terminal feed over the bidi stream", () => {
     });
 
     // When the terminal pages backwards
-    const chunk = await scrollbackOf(feed)(0n, 0n);
+    const chunk = await scrollbackOf(feed)(0n, 0n, THE_WHOLE_CAPTURE);
 
     // Then it reads what the ring holds
     expect(textOfChunk(chunk)).toEqual(RETAINED_HISTORY);
@@ -517,7 +513,7 @@ describe("a daemon-served terminal feed over the bidi stream", () => {
     });
 
     // When the terminal pages backwards
-    await scrollbackOf(feed)(0n, 0n);
+    await scrollbackOf(feed)(0n, 0n, THE_WHOLE_CAPTURE);
 
     // Then the fetch states it, for this session's own terminal
     expect(daemon.historyRequests).toEqual([
@@ -528,6 +524,7 @@ describe("a daemon-served terminal feed over the bidi stream", () => {
         fromOffset: 0n,
         untilOffset: 0n,
         maxBytes: 0,
+        windowLines: THE_WHOLE_CAPTURE,
       },
     ]);
   });
