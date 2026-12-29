@@ -17,7 +17,7 @@ pub type SandboxClient =
 /// or a decoded `tddy-stdio` bidi stream (see [`SessionChannelClient`]).
 pub type SessionFrameStream = Pin<Box<dyn Stream<Item = Result<SessionFrame, String>> + Send>>;
 
-/// Opens the in-jail `SessionChannel` bidi call, transport-agnostically. [`run_host_relay`] is
+/// Opens the in-jail `SessionChannel` bidi call, transport-agnostically. The host relay is
 /// otherwise entirely transport-agnostic already (it only ever touches plain `SessionFrame`
 /// structs, shared by both the tonic and stdio/`tddy-rpc` transports since `sandbox.proto`'s
 /// message types are `extern_path`-unified across both codegen passes) — this is the one seam

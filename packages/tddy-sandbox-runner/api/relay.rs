@@ -73,7 +73,7 @@ impl HostRpcHandler for NullRpcHandler {
     }
 }
 
-/// Wiring for [`run_host_relay`].
+/// Wiring for one run of the host relay ([`crate::api::HostRelay::run_host_relay_with_rpc`]).
 pub struct HostRelayConfig {
     /// Session id used on outbound frames (e.g. `SubscribeTerminal`).
     pub session_id: String,
@@ -149,8 +149,8 @@ pub const IN_JAIL_TOOL_TIMEOUT: Duration = Duration::from_secs(600);
 /// Tool handler for a session that answers none: every `tool_request` the jail sends **out** to
 /// the host is refused.
 ///
-/// The outward direction, and only that one — the inward `in_jail_tool_request` this file also
-/// carries is [`InJailToolDispatcher`]'s, and a session can serve one, the other, or neither. Two
+/// The outward direction, and only that one — the inward `in_jail_tool_request` the runner also
+/// carries is its `InJailToolDispatcher`'s, and a session can serve one, the other, or neither. Two
 /// kinds of session wire this: a generic confined pty action, which runs a command and hosts no
 /// agent to make tool calls; and a `sandboxed` codebase session, where the tools run *inside* the
 /// jail and a request coming the other way is one nothing in the session could have made.

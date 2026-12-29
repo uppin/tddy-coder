@@ -172,6 +172,8 @@ async fn restructure_at(
 
 /// A tonic channel connected over an AF_UNIX socket. The HTTP authority is a required-but-ignored
 /// placeholder for the UDS connector.
+///
+/// Restated from `tddy-sandbox-runner` so that this crate does not link the in-jail runner.
 async fn connect_uds_channel(uds_path: &Path) -> Result<Channel> {
     use hyper_util::rt::TokioIo;
 
