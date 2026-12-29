@@ -1,19 +1,22 @@
-# 2026-12-26 — The Bazel check has no count of the `qemu-img` tests it runs
+# 2026-12-26 — No CI job runs the `qemu-img` tests or counts them
 
-**Category:** Deferred from `#bazel-only-rust` (narrowed 2026-12-27: the run itself landed in pinned-qemu)
+**Category:** CI coverage gap
 **Source:** `#bazel-only-rust` 10/16, VM tests on Bazel (#1407)
-
-## What landed
-
-`scripts/bazel-acceptance.sh` runs the `qemu-test` targets when `qemu` is among `--capabilities` — the
-same skip checks as every other named tag, with the QEMU of `//bazel:qemu` first on the tests' PATH on
-Linux — and `bazel.yml`'s shard job installs xorriso and names the capability. The 81 tests that drive
-`qemu-img` run in the Bazel check, which becomes a required one when cargo is dropped.
 
 ## The gap
 
-The skip checks fail a named target that left no log from the run, and one whose test printed
-`SKIP: <why>`. They do **not** catch a target that ran 0 tests (its log holds `0 passed`, no skip line)
-or a file that lost tests: the 81 can silently shrink. `scripts/bazel-vm-tests.sh --qemu-img --expect 81`
-still guards the count, but in `vm-tests.yml`, which is not a required check. Keep a count somewhere
-required, or decide it is not needed.
+No check runs the tests that drive `qemu-img` (81 of them, in 13 `qemu-test` targets):
+
+- `scripts/bazel-changed.ts`, which `Rust tests` runs, filters out every target tagged `external`, and these are.
+  `bazel.yml` names no capability.
+- `.github/workflows/vm-tests.yml` runs `scripts/bazel-vm-tests.sh --qemu-img --expect 81`, but it is not a
+  required check and it is disabled in GitHub
+  ([ci.md § VM tests](../guides/ci.md#vm-tests-separate-workflow)).
+
+So a failing test, or a file that loses tests, goes unnoticed unless somebody runs them by hand. Without
+`--expect`, `scripts/bazel-vm-tests.sh` fails a target that runs no test and accepts a smaller total.
+
+## What would close it
+
+A required check that runs `scripts/bazel-vm-tests.sh --qemu-img --expect <count>` when the change reaches those
+targets, or a decision that hand runs are enough.
