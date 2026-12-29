@@ -19,3 +19,4 @@ tddy-host-service = { path = "../../../tddy-host-service" }
 tddy-remote-shell-testing = { path = "../../../tddy-remote-shell/testing" }
 tddy-session-activity = { path = "../../../tddy-session-activity" }
 tddy-task = { path = "../../../tddy-task" }
+tddy-task-contract = { path = "../../../tddy-task/contract" }

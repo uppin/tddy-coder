@@ -40,7 +40,7 @@ use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::peer_routing::PeerRouting;
 use tddy_session_lifecycle::test_util::{test_config, TEST_TOKEN, TEST_USER};
 use tddy_session_lifecycle::CliSessionManager;
-use tddy_task::TaskId;
+use tddy_task_api::api::TaskId;
 use tddy_tool_engine::exec_tool_entry::EXEC_TOOL_SERVICE;
 use tokio::sync::mpsc;
 

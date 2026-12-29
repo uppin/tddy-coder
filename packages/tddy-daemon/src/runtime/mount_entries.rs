@@ -171,7 +171,7 @@ impl BuildContext {
             .rpc_entries
             .push(tddy_model_registry::build_model_acp_entry(
                 Arc::clone(model_registry),
-                task_registry.clone(),
+                Arc::new(task_registry.clone()),
                 vm_user_resolver.clone(),
                 chat_workspace_roots,
                 // What a model chat's agent builds its provider client from — the

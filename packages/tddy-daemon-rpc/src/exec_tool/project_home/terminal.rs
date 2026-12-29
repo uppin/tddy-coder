@@ -1,6 +1,6 @@
 use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 use async_trait::async_trait;
-use tddy_task::TextGrid;
+use tddy_task_handle::terminal_capture::TextGrid;
 use tddy_terminal_rpc::bridge::MAIN_TERMINAL_ID;
 use tddy_terminal_rpc::session::TerminalSessionStore;
 use tddy_terminal_rpc::ControlClaim;

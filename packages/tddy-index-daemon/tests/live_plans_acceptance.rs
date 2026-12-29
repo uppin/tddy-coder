@@ -18,7 +18,7 @@ use tddy_index_daemon::proto::code_index::{
 };
 use tddy_index_daemon::{build_code_index_entry, CodeIndexPorts};
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspRegistry};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 
 const GOLDEN: &str = "crates/origin/tests/golden.rs";
 const MOVED_GOLDEN: &str = "crates/destination/tests/golden.rs";
@@ -38,11 +38,7 @@ fn a_host_over_fake_language_servers() -> tddy_rpc::ServiceEntry {
     build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
         git: tddy_workspace_bins::git_stub::git_program(),
-        servers: LspRegistry::new(
-            allow,
-            Arc::new(TaskRegistry::new()),
-            Duration::from_secs(60),
-        ),
+        servers: LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60)),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
         analysis: std::sync::Arc::new(no_analysis::NoAnalysis),
     })

@@ -13219,6 +13219,8 @@ dependencies = [
  "tddy-spawn",
  "tddy-stdio-testing",
  "tddy-task",
+ "tddy-task-contract",
+ "tddy-task-handle",
  "tddy-terminal-rpc",
  "tddy-testing-commons",
  "tddy-tool-engine",
@@ -13723,6 +13725,7 @@ dependencies = [
  "tddy-session-activity",
  "tddy-ssh-key-login-run",
  "tddy-task",
+ "tddy-task-contract",
  "tddy-worktree-service",
  "tempfile",
  "tokio",
@@ -13741,6 +13744,7 @@ dependencies = [
  "tddy-remote-shell-testing",
  "tddy-session-activity",
  "tddy-task",
+ "tddy-task-contract",
  "tempfile",
  "tokio",
 ]
@@ -13815,7 +13819,7 @@ dependencies = [
  "tddy-rpc",
  "tddy-service-interface",
  "tddy-stdio",
- "tddy-task",
+ "tddy-task-contract",
  "tddy-workspace-bins",
  "tddy-zed-extensions",
  "tempfile",
@@ -14226,6 +14230,7 @@ dependencies = [
  "tddy-service-interface",
  "tddy-session-lifecycle",
  "tddy-task",
+ "tddy-task-contract",
  "tddy-testing-commons",
  "tddy-tool-engine",
  "tempfile",
@@ -14739,6 +14744,7 @@ dependencies = [
  "tddy-fs",
  "tddy-fs-contract",
  "tddy-sandbox-runner",
+ "tddy-task",
  "tokio",
 ]
 
@@ -15310,6 +15316,7 @@ dependencies = [
  "tddy-worktree-service",
  "tempfile",
  "tokio",
+ "tokio-util",
  "uuid",
 ]
 

@@ -49,8 +49,8 @@ in both views are compared. Per host:
 ## The publisher — `HostActivityPublisher`
 
 `HostActivityPublisher::new(roster, tasks, bus, owners).spawn()` follows the roster's updates
-(`HostRoster::subscribe`) and the task registry's events (`TaskRegistry::subscribe_list`) until the
-returned task is aborted. Both subscriptions are taken synchronously in `spawn`, before `tokio::spawn`:
+(`HostRoster::subscribe`) and the task registry's events (`Tasks::subscribe_list`, over the
+`Arc<dyn Tasks>` the wiring passes in) until the returned task is aborted. Both subscriptions are taken synchronously in `spawn`, before `tokio::spawn`:
 a spawned body is first polled only when its caller yields, and a roster update sent in between
 would be lost.
 
@@ -82,7 +82,8 @@ roster call having happened — in particular for a lifecycle task's ending deli
 
 - `tests/host_activity_diff_acceptance.rs` — the pure diff: deadline appear/move-later/disappear,
   power reaching running/stopped once each, and the unreachable debounce told once.
-- `tests/host_activity_publisher_acceptance.rs` — a real roster over fakes with a manual clock, a
-  real `TaskRegistry` and a real bus with a recording subscriber: manual add vs automatic appear, a
-  lifecycle task's ending, and an outside change seen on the next poll.
+- `whole/wiring-tests/tests/host_activity_publisher_acceptance.rs` — a real roster over fakes with a
+  manual clock, a real `TaskRegistry` and a real bus with a recording subscriber: manual add vs
+  automatic appear, a lifecycle task's ending, and an outside change seen on the next poll. The
+  registry is the real one because the publisher hears an ending from the task's `Updated` event.
 - `tests/session_owners.rs` — the owner resolution over tempdir sessions bases.

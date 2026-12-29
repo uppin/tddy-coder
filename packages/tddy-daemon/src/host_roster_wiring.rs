@@ -318,7 +318,7 @@ pub fn wire_host_roster(
         )),
         directory,
         lifecycles: Arc::clone(&lifecycles),
-        tasks: task_registry.clone(),
+        tasks: Arc::new(task_registry.clone()),
         disk: Arc::new(tddy_host_roster::RemoteShellDiskProbe::new(
             Arc::clone(&shells),
             daemons,
@@ -338,7 +338,7 @@ pub fn wire_host_roster(
     // the disk, with no coding agents asked.
     HostActivityPublisher::new(
         Arc::clone(&roster),
-        task_registry,
+        Arc::new(task_registry),
         session_notification_bus,
         Arc::new(ConfiguredSessionOwners::new(
             std::sync::Arc::new(tddy_fs::DiskFs),

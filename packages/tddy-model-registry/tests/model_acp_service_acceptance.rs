@@ -277,7 +277,7 @@ async fn a_daemon_serving(stub: RoutedStubHttpEndpoint) -> Harness {
     });
     let service = ModelAcpService::new(
         Arc::clone(&store),
-        tddy_task::TaskRegistry::new(),
+        std::sync::Arc::new(tddy_task_contract::MemTasks::new()),
         user_resolver,
         workspace_roots,
         Arc::new(StubHttpChatFactory),
@@ -902,7 +902,7 @@ async fn a_provider_that_accepts_the_connection_and_never_answers_fails_the_turn
     let no_roots: ChatWorkspaceRoots = Arc::new(|_| Ok(Vec::new()));
     let service = ModelAcpService::new(
         Arc::clone(&store),
-        tddy_task::TaskRegistry::new(),
+        std::sync::Arc::new(tddy_task_contract::MemTasks::new()),
         user_resolver,
         no_roots,
         Arc::new(StubHttpChatFactory),

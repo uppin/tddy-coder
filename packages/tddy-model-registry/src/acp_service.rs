@@ -36,7 +36,7 @@ use tddy_service_interface::proto::acp::{
     NewSessionResponse, ProtocolVersion, SessionId, SessionModelState, SessionUpdate, StopReason,
     ToolCall, ToolCallId, ToolCallStatus, ToolCallUpdate, ToolCallUpdateFields,
 };
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
 use crate::error::ModelRegistryError;
@@ -53,7 +53,7 @@ type OutboundSender = tokio::sync::mpsc::UnboundedSender<Result<AcpAgentMessage,
 /// The daemon's model-addressed ACP surface.
 pub struct ModelAcpService {
     store: Arc<ModelRegistryStore>,
-    tasks: TaskRegistry,
+    tasks: Arc<dyn Tasks>,
     user_resolver: SessionUserResolver,
     workspace_roots: ChatWorkspaceRoots,
     http_config: ProviderHttp,
@@ -66,7 +66,7 @@ pub struct ModelAcpService {
 impl ModelAcpService {
     pub fn new(
         store: Arc<ModelRegistryStore>,
-        tasks: TaskRegistry,
+        tasks: Arc<dyn Tasks>,
         user_resolver: SessionUserResolver,
         workspace_roots: ChatWorkspaceRoots,
         chat_completions: Arc<dyn ChatCompletionsFactory>,
@@ -137,7 +137,7 @@ impl AcpServiceTrait for ModelAcpService {
 /// because every one of them is cloned per stream and passed on together.
 struct StreamContext {
     store: Arc<ModelRegistryStore>,
-    tasks: TaskRegistry,
+    tasks: Arc<dyn Tasks>,
     user_resolver: SessionUserResolver,
     workspace_roots: ChatWorkspaceRoots,
     http_config: ProviderHttp,

@@ -21,7 +21,8 @@ use tddy_host_service::host_lifecycle::{
 };
 use tddy_host_service::host_roster_port::RosterCaller;
 use tddy_remote_shell_testing::{InMemoryShell, RemoteShell};
-use tddy_task::{TaskRegistry, Tasks};
+use tddy_task_api::api::Tasks;
+use tddy_task_contract::MemTasks;
 
 pub const SESSION: &str = "orchestrator-1";
 pub const LAPTOP: &str = "laptop";
@@ -359,7 +360,7 @@ pub struct ARoster {
     pub disks: Arc<TheDisks>,
     pub shells: Arc<TheShells>,
     pub clock: Arc<ManualClock>,
-    pub tasks: TaskRegistry,
+    pub tasks: MemTasks,
 }
 
 pub const T0: u64 = 1_796_400_000_000;
@@ -381,7 +382,7 @@ pub fn a_roster_world(
         disks: Arc::new(disks),
         shells: Arc::new(TheShells::default()),
         clock: ManualClock::at(T0),
-        tasks: TaskRegistry::new(),
+        tasks: MemTasks::new(),
     }
 }
 
@@ -397,6 +398,15 @@ impl ARoster {
 
     /// [`ARoster::roster`] looking for session dirs through `fs`.
     pub fn roster_on(&self, fs: Arc<dyn tddy_fs_testing::Fs>) -> HostRoster {
+        self.roster_holding(fs, Arc::new(self.tasks.clone()))
+    }
+
+    /// [`ARoster::roster_on`] reading its lifecycle tasks from `tasks`.
+    pub fn roster_holding(
+        &self,
+        fs: Arc<dyn tddy_fs_testing::Fs>,
+        tasks: Arc<dyn Tasks>,
+    ) -> HostRoster {
         let base: PathBuf = self.base.path().to_path_buf();
         HostRoster::new(HostRosterDeps {
             fs,
@@ -408,7 +418,7 @@ impl ARoster {
             sessions: self.sessions.clone(),
             directory: self.directory.clone(),
             lifecycles: Arc::new(ResolverOver(self.lifecycles.clone())),
-            tasks: self.tasks.clone(),
+            tasks,
             disk: Arc::new(DiskOver(self.disks.clone(), self.clock.clone())),
             shells: Arc::clone(&self.shells) as Arc<dyn ShellForHost>,
             clock: self.clock.clone(),

@@ -5,6 +5,7 @@ edition = "2021"
 description = "Split and sandboxed-codebase sessions: the paired agent/codebase start, resume and teardown"
 
 [dependencies]
+tokio-util = { version = "0.7", features = ["rt"] }
 # `SplitRoomHosting` / `SplitAgentJoin`: split placement reaches its room through these, and
 # `SessionTokenMinter` / `RemoteSnapshotSource` are what that room is measured with.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }

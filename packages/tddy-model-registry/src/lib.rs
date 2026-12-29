@@ -22,7 +22,7 @@
 use std::sync::Arc;
 
 use tddy_daemon_kernel_api::api::SessionUserResolver;
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
 
 pub mod acp_service;
 pub mod assistant_def;
@@ -79,7 +79,7 @@ pub fn build_model_registry_entry(
 /// through — the composition root's.
 pub fn build_model_acp_entry(
     store: Arc<ModelRegistryStore>,
-    tasks: TaskRegistry,
+    tasks: Arc<dyn Tasks>,
     user_resolver: SessionUserResolver,
     workspace_roots: ChatWorkspaceRoots,
     chat_completions: Arc<dyn tddy_discovery_api::api::openai::ChatCompletionsFactory>,
@@ -160,7 +160,7 @@ mod tests {
         // When
         let entry = build_model_acp_entry(
             store,
-            TaskRegistry::new(),
+            Arc::new(tddy_task_contract::MemTasks::new()),
             user_resolver,
             workspace_roots,
             Arc::new(UnwiredChats),

@@ -1,7 +1,7 @@
 //! A roster entry's live view: lifecycle state and scheduled shutdown, the running lifecycle task,
 //! free disk (with its age), reachability, the refresh cadences, and the updates a change publishes.
 //!
-//! Fake lifecycles and disks, a real `TaskRegistry`, a manual clock: no sleeps.
+//! Fake lifecycles and disks, an in-memory task registry, a manual clock: no sleeps.
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-host-roster.md
 
@@ -14,7 +14,9 @@ use pretty_assertions::assert_eq;
 use support::*;
 use tddy_host_roster::{DiskReading, HostDisk, Reachability, RosterHostKind, RunningTaskRef};
 use tddy_host_service::host_lifecycle::{HostPower, HOST_START_TASK_KIND};
-use tddy_task::{Retention, TaskBody, TaskContext, TaskLabels, TaskSpec, TaskStatus, LABEL_HOST};
+use tddy_task_api::api::{
+    Retention, TaskBody, TaskContext, TaskLabels, TaskSpec, TaskStatus, Tasks, LABEL_HOST,
+};
 
 const DEADLINE: u64 = T0 + 2 * 60 * 60 * 1000;
 
@@ -77,7 +79,7 @@ async fn an_entry_carries_the_running_lifecycle_task_of_its_host() {
     let task = world
         .tasks
         .spawn_with(
-            StillStarting,
+            Box::new(StillStarting),
             TaskSpec {
                 kind: HOST_START_TASK_KIND.to_string(),
                 session_id: SESSION.to_string(),
@@ -279,12 +281,12 @@ async fn the_poller_cadence_is_thirty_seconds_and_five_while_a_lifecycle_task_ru
     assert_eq!(world.lifecycles.reads_of(DEVBOX), 2, "due at 30 s");
 
     // When — a lifecycle task starts; 5 s later it is due again
-    let mut labels = tddy_task::TaskLabels::default();
+    let mut labels = TaskLabels::default();
     labels.0.insert(LABEL_HOST.to_string(), DEVBOX.to_string());
     let task = world
         .tasks
         .spawn_with(
-            StillStarting,
+            Box::new(StillStarting),
             TaskSpec {
                 kind: HOST_START_TASK_KIND.to_string(),
                 labels,

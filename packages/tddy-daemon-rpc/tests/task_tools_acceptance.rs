@@ -1,4 +1,4 @@
-//! The task tools over the daemon's `TaskRegistry`: scoped to the caller's own tasks, its children's
+//! The task tools over the daemon's task registry: scoped to the caller's own tasks, its children's
 //! and its roster hosts' start/stop tasks; reading by tail and offset; waiting with a timeout;
 //! cancelling within the scope; grepping; and forwarding a call that names another daemon.
 //!
@@ -17,10 +17,12 @@ use tddy_core::{unified_session_dir_path, write_changeset_on, Changeset};
 use tddy_daemon_rpc::exec_tool::task_tools::{
     DaemonTaskTools, RosterHostIds, SessionTaskScope, TaskToolPeers,
 };
-use tddy_task::{
-    LogStream, Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskRegistry, TaskSpec,
-    TaskStatus, LABEL_HOST,
+use tddy_task_api::api::{
+    Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskSpec, TaskStatus, Tasks,
+    LABEL_HOST,
 };
+use tddy_task_contract::MemTasks;
+use tddy_task_handle::task_log::LogStream;
 use tddy_tool_engine::task_tools::{
     execute_task_tool, CANCEL_TASK, GREP_TASK_OUTPUT, LIST_TASKS, READ_TASK_OUTPUT, WAIT_FOR_TASK,
 };
@@ -98,7 +100,7 @@ impl TaskToolPeers for APeer {
 
 struct AWorld {
     base: tempfile::TempDir,
-    registry: TaskRegistry,
+    registry: MemTasks,
     peer: Arc<APeer>,
 }
 
@@ -125,7 +127,7 @@ fn a_world() -> AWorld {
     }
     AWorld {
         base,
-        registry: TaskRegistry::new(),
+        registry: MemTasks::new(),
         peer: Arc::new(APeer::default()),
     }
 }
@@ -133,7 +135,7 @@ fn a_world() -> AWorld {
 impl AWorld {
     fn tools(&self) -> DaemonTaskTools {
         DaemonTaskTools::new(
-            self.registry.clone(),
+            Arc::new(self.registry.clone()),
             Arc::new(SessionTaskScope::new(
                 tddy_fs_testing::disk_fs(),
                 self.base.path().to_path_buf(),
@@ -159,10 +161,10 @@ impl AWorld {
         let handle = self
             .registry
             .spawn_with(
-                WritesLines {
+                Box::new(WritesLines {
                     lines: lines.clone(),
                     then_wait,
-                },
+                }),
                 TaskSpec {
                     kind: kind.to_string(),
                     session_id: session.to_string(),

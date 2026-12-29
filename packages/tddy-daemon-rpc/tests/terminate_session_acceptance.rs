@@ -206,7 +206,7 @@ use std::time::{Duration, Instant};
 
 use support::a_host_configured;
 use tddy_session_lifecycle::test_util::{test_config, StandInTemperament};
-use tddy_task::{Retention, TaskHandle};
+use tddy_task_api::api::{Retention, TaskHandle};
 
 /// [`a_world`] whose host-a gives a stopped agent `grace_secs` after SIGTERM.
 async fn a_world_with_a_grace_of(grace_secs: u64) -> World {

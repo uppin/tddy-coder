@@ -41,6 +41,7 @@ tddy-task = { path = "../tddy-task" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }
 
 [dev-dependencies]
+tddy-task-contract = { path = "../tddy-task/contract" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 tempfile = "3"
