@@ -273,7 +273,7 @@ async fn cut_session_home_worktree(
                 &git,
                 &*fs,
                 &repo_root,
-                &tddy_core::worktree_dir(&repo_root),
+                &tddy_git_api::api::worktree_dir(&repo_root),
                 &project_id,
                 &session_id,
                 &trunk,

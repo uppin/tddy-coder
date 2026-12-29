@@ -1,6 +1,7 @@
 //! The port over the `git` plumbing that spawns `git`: every method replaces a free function of
 //! `tddy-git`, which implements the port with its unit struct `GitCli`.
 
+use std::fmt::Debug;
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
@@ -47,7 +48,7 @@ pub struct WorktreeInfo {
 
 /// The `git` plumbing a caller runs against a repository. Every method spawns `git`, so none of
 /// it can live in an interface as a free function; the wiring passes an implementation in.
-pub trait GitPlumbing: Send + Sync {
+pub trait GitPlumbing: Send + Sync + Debug {
     /// The default remote name of `repo_root`, from the main worktree's upstream tracking branch;
     /// `None` on a detached HEAD, a branch with no upstream, or any probe failure.
     fn detect_default_remote_name(&self, git: &GitProgram, repo_root: &Path) -> Option<String>;

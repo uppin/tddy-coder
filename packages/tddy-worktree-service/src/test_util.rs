@@ -86,6 +86,7 @@ impl UserDirs for TestDataDir {
 /// A [`GitPlumbing`] for service tests that never restore a session worktree: every method
 /// fails loudly, so a suite that starts exercising one must inject the real plumbing instead.
 pub fn test_plumbing() -> Arc<dyn tddy_git_api::api::GitPlumbing> {
+    #[derive(Debug)]
     struct UnconfiguredPlumbing;
     impl tddy_git_api::api::GitPlumbing for UnconfiguredPlumbing {
         fn detect_default_remote_name(

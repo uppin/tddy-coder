@@ -61,7 +61,7 @@ pub fn effective_remote_name_for_project(
 ///
 /// A stored [`ProjectData::main_branch_ref`] is authoritative (validated, no probe). Legacy rows
 /// without a stored ref resolve their default **live** from the repository via
-/// [`tddy_core::resolve_default_integration_base_ref_with_remote`], using the remote resolved by
+/// [`GitPlumbing::resolve_default_integration_base_ref_with_remote`], using the remote resolved by
 /// [`effective_remote_name_for_project`] (main worktree → project config → `origin`). The probe is
 /// legacy-only and loses effect once a default is stored.
 pub fn effective_integration_base_ref_for_project(
@@ -117,7 +117,7 @@ pub fn effective_integration_base_ref_for_project(
 
 /// Sets (or replaces) the stored default integration base ref for `project_id`.
 ///
-/// Validates `main_branch_ref` with [`tddy_core::validate_chain_pr_integration_base_ref`] **before**
+/// Validates `main_branch_ref` with [`tddy_git_api::api::validate_chain_pr_integration_base_ref`] **before**
 /// touching the registry, so a rejected ref never mutates `projects.yaml`. Errors when `project_id`
 /// is unknown.
 pub fn set_project_default_branch(

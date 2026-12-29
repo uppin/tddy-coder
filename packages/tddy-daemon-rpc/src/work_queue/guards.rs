@@ -40,7 +40,7 @@ pub(crate) fn token_for_repoint(
 /// original drop-merged-parents rule (`None`).
 ///
 /// The default branch is compared with the remote prefix stripped from both sides.
-/// `tddy_core::resolve_default_integration_base_ref` returns a remote-tracking ref
+/// `GitPlumbing::resolve_default_integration_base_ref` returns a remote-tracking ref
 /// (`<remote>/<branch>`), while a node's `branch` and a GitHub PR base are plain names, so the label
 /// a client renders can legitimately carry either form. The remote is parsed off `default_branch`
 /// (the segment before its first `/`) so a non-`origin` default is normalized correctly. The

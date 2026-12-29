@@ -149,7 +149,7 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         path: &Path,
     ) -> Result<bool, String> {
         let main_repo = self.main_repo(project_id)?;
-        let worktrees_root = tddy_core::worktree_dir(&main_repo);
+        let worktrees_root = tddy_git_api::api::worktree_dir(&main_repo);
         let shared = home_worktree_path(&worktrees_root, project_id);
         let homes = home_worktree::session_home_worktrees_root(&worktrees_root, project_id);
         let same = |candidate: &Path| {

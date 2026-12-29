@@ -8,6 +8,7 @@
 //!   `git worktree list --porcelain` and canonicalizes paths through the user's shell.
 
 use std::path::{Path, PathBuf};
+use tddy_git_api::api::GitPlumbing as _;
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::changeset::WorkQueueGraph;
@@ -96,7 +97,7 @@ async fn resolve_parent_session_chain_base_via_shell(
         .await?
         .unwrap_or_else(|| "origin".to_string());
     let origin_ref = format!("{remote}/{trimmed}");
-    tddy_core::validate_chain_pr_integration_base_ref(&origin_ref)?;
+    tddy_git_api::api::validate_chain_pr_integration_base_ref(&origin_ref)?;
 
     let parent_path = Path::new(parent_repo);
     let parent_canon = canonicalize_dir_via_shell(shell, parent_path)
@@ -149,7 +150,7 @@ pub async fn the_primary_checkout_via_shell(
     let reused = find_existing_worktree_for_branch_via_shell(
         shell,
         &repo_root,
-        tddy_core::local_branch_name(selected_branch),
+        tddy_git_api::api::local_branch_name(selected_branch),
     )
     .await
     .ok()??;
@@ -301,10 +302,10 @@ pub(crate) fn the_primary_checkout_of(
     let (_, project) =
         service_util::find_registered_project(projects, tddy_data_dir, os_user, project_id).ok()?;
     let repo_root = service_util::project_repo_root(&project).ok()?;
-    let reused = tddy_core::worktree_path_for_branch(
+    let reused = tddy_git::GitCli.worktree_path_for_branch(
         git,
         &repo_root,
-        tddy_core::local_branch_name(selected_branch),
+        tddy_git_api::api::local_branch_name(selected_branch),
     )?;
     let primary = fs.canonicalize(Path::new(&project.main_repo_path)).ok()?;
     let reused = fs.canonicalize(&reused).ok()?;

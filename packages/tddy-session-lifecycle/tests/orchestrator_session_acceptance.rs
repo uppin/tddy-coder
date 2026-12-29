@@ -90,7 +90,7 @@ impl World {
     /// Where the project keeps a session's own home worktree: a detached checkout at the trunk,
     /// one per project-home or orchestrator session.
     fn the_session_home_worktree(&self, session_id: &str) -> PathBuf {
-        tddy_core::worktree_dir(self.repo.path())
+        tddy_git_api::api::worktree_dir(self.repo.path())
             .join(PROJECT_ID)
             .join("homes")
             .join(session_id)
@@ -103,7 +103,7 @@ impl World {
             &tddy_workspace_bins::git_stub::git_program(),
             &tddy_fs_testing::DiskFs,
             self.repo.path(),
-            &tddy_core::worktree_dir(self.repo.path()),
+            &tddy_git_api::api::worktree_dir(self.repo.path()),
             PROJECT_ID,
             "origin/main",
         )

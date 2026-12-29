@@ -9,6 +9,7 @@ use super::pr_status::owner_repo_from_repo_root;
 use super::project_stacks::{require_a_stack, work_queue_target};
 use super::WorkQueueRpcHandler;
 use std::sync::Arc;
+use tddy_git_api::api::GitPlumbing as _;
 use tddy_projects::project_storage;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::work_queue::{RepointWorkItemRequest, RepointWorkItemResponse};
@@ -51,7 +52,8 @@ impl WorkQueueRpcHandler {
         let owner_repo = owner_repo_from_repo_root(&repo_root).unwrap_or_default();
         let git =
             tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?;
-        let default_branch = tddy_core::resolve_default_integration_base_ref(&git, &repo_root)
+        let default_branch = crate::git_plumbing()
+            .resolve_default_integration_base_ref(&git, &repo_root)
             .map_err(|e| {
                 Status::failed_precondition(format!("could not resolve default branch: {e}"))
             })?;
