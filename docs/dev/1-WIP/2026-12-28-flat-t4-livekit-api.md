@@ -5,7 +5,7 @@
 
 ## Responsibility
 
-This node cuts seven deep → deep edges. Afterwards each caller depends on one of: an `:api` (values and port traits),
+This node cuts eight deep → deep edges. Afterwards each caller depends on one of: an `:api` (values and port traits),
 its own test support, or a tests-only wiring part that a test moves into. A test that needs a second real module
 counts as a wiring test.
 
@@ -25,7 +25,7 @@ counts as a wiring test.
 
 P53 tddy-bsp→tddy-session-catalog · P360 tddy-telegram-control→tddy-telegram · T5 tddy-daemon-auth→tddy-daemon-livekit ·
 T26 tddy-screen-sharing→tddy-livekit · T29 tddy-session-files→tddy-livekit · T53 tddy-worktree-service→tddy-daemon-livekit ·
-T54 tddy-worktree-service→tddy-livekit. P117 and P240 stay in the allowlist (byte-identical) and belong to LK2.
+T54 tddy-worktree-service→tddy-livekit · T52 tddy-worktree-service→tddy-daemon-auth (cut here, see Decisions). P117 and P240 stay in the allowlist (byte-identical) and belong to LK2.
 
 ## Boundaries
 
@@ -33,7 +33,7 @@ T54 tddy-worktree-service→tddy-livekit. P117 and P240 stay in the allowlist (b
 - `room_token_minter` (`tddy-daemon-livekit/src/room_tokens.rs:13`) stays where it is. In production it is already
   injected as `Arc<dyn RoomTokenMinter>` into `build_token_service_entry` and `LiveKitTokenServiceImpl::new`; only
   tests named the implementation. `tddy-daemon-livekit/api` does not change and does not gain the livekit SDK.
-- Out of scope: these crates' other rows (P69, P81, T9, T31, T33, T52, …). Where a call site of a changed constructor
+- Out of scope: these crates' other rows (P69, P81, T9, T31, T33, …). Where a call site of a changed constructor
   sits in one of those crates, it is edited without adding an edge.
 - Size: `tddy-telegram-control` grows from 5,997 to about 6,950 production lines, which stays under the limit.
 
@@ -218,3 +218,9 @@ F5. In telegram-control's BUILD and Cargo, replace `//packages/tddy-telegram` wi
   plus 19 suites moved to a wiring part.
 - **bsp no longer registers into the catalog's global.** The wiring makes the call, so `tddy-bsp` names nothing of
   `tddy-session-catalog` except its api.
+- **T52 cut here:** the worktree-service→daemon-auth edge went away with T53/T54's cut; moved from node ID2, which keeps
+  P39 (orchestrator).
+- **The git-marker guard scans the `whole/` parts too.** `real_git_interop.rs` moved under `whole/wiring-tests`, which
+  `host_git_marker_guard.rs` did not read.
+- **The sender double is two support files**, `in_memory_sender.rs` (also compiled into the unit tests) and
+  `outbound_messages.rs` (integration suites only), each suite declaring what it uses.
