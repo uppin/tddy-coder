@@ -14,8 +14,9 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type Change, type Graph, changedScope, parseNameStatus, parseQueryJsonl } from "./bazel-affected";
-import { git } from "./real-git";
+import { filesAt, git } from "./real-git";
 import { type Workspace, affectedPackages, readWorkspace } from "./web-workspace";
+import { type Verdict, workspaceLines } from "./workspace-lines";
 
 /** The files the release check is made of: a change to one of them builds the release binaries. */
 export const OWN_FILES: readonly string[] = [
@@ -94,8 +95,8 @@ export function webRustScope(changes: Change[], graph: Graph, web: WebRust): boo
   return webRustDecided(changes, graph, web).builds;
 }
 
-function webRustDecided(changes: Change[], graph: Graph, web: WebRust): { builds: boolean; reason: string } {
-  const decided = decidedBy(changes, graph, new Set(web.programs), WEB_RUST_FILES, "no program and no package of the web tests with Rust programs");
+function webRustDecided(changes: Change[], graph: Graph, web: WebRust, workspace?: Verdict): { builds: boolean; reason: string } {
+  const decided = decidedBy(changes, graph, new Set(web.programs), WEB_RUST_FILES, "no program and no package of the web tests with Rust programs", workspace);
   if (decided.builds) return decided;
   const code = changes.map(({ path }) => path).filter((path) => !path.endsWith(".md"));
   const affected = affectedPackages(code, web.workspace, WEB_GLOBAL_INPUTS);
@@ -142,8 +143,8 @@ export function e2eScope(changes: Change[], graph: Graph): boolean {
 }
 
 /** Whether a check builds, and the first reason that decided: the two scope questions share it. */
-function decidedBy(changes: Change[], graph: Graph, wanted: ReadonlySet<string>, own: readonly string[], nothing: string): { builds: boolean; reason: string } {
-  const { scope, reason, build, tests, link } = changedScope(changes, graph);
+function decidedBy(changes: Change[], graph: Graph, wanted: ReadonlySet<string>, own: readonly string[], nothing: string, workspace?: Verdict): { builds: boolean; reason: string } {
+  const { scope, reason, build, tests, link } = changedScope(changes, graph, { workspace });
   if (scope === "everything") return { builds: true, reason: `the change can alter how every target builds: ${reason}` };
   // What the change built, what it runs, and what it only links: a rig that needs something of
   // the host, the LiveKit one among them, is linked rather than run.
@@ -158,10 +159,10 @@ function decidedBy(changes: Change[], graph: Graph, wanted: ReadonlySet<string>,
  * What the checks of the run build and run. `release` is true also when only `e2e` or `webRust` asks
  * for it, because the rigs and the web suites run against the release binaries.
  */
-export function selection(changes: Change[], graph: Graph, programs: readonly string[], web: WebRust): { release: boolean; releaseReason: string; e2e: boolean; e2eReason: string; webRust: boolean; webRustReason: string } {
-  const e2e = decidedBy(changes, graph, e2eRigs(graph), RIG_FILES, "no e2e rig");
-  const release = decidedBy(changes, graph, new Set(programs), OWN_FILES, "no shipped binary");
-  const webRust = webRustDecided(changes, graph, web);
+export function selection(changes: Change[], graph: Graph, programs: readonly string[], web: WebRust, workspace?: Verdict): { release: boolean; releaseReason: string; e2e: boolean; e2eReason: string; webRust: boolean; webRustReason: string } {
+  const e2e = decidedBy(changes, graph, e2eRigs(graph), RIG_FILES, "no e2e rig", workspace);
+  const release = decidedBy(changes, graph, new Set(programs), OWN_FILES, "no shipped binary", workspace);
+  const webRust = webRustDecided(changes, graph, web, workspace);
   const runsAgainstThem = e2e.builds
     ? `the e2e rigs run against the release binaries (${e2e.reason})`
     : webRust.builds
@@ -215,7 +216,8 @@ if (import.meta.main) {
   const changes = parseNameStatus(git(["diff", "--name-status", "-z", "--no-renames", base, args.head], root));
   const table = readFileSync(join(root, "bazel/binaries.tsv"), "utf8");
   const web = { programs: webRustPrograms(table), workspace: readWorkspace(root) };
-  const chosen = selection(changes, graph, releasePrograms(table), web);
+  const lines = workspaceLines(changes, filesAt(base, root), filesAt(args.head, root));
+  const chosen = selection(changes, graph, releasePrograms(table), web, lines);
   process.stderr.write(`release-scope: ${chosen.releaseReason}\ne2e-scope: ${chosen.e2eReason}\nweb-rust-scope: ${chosen.webRustReason}\n`);
   process.stdout.write(`release=${chosen.release}\ne2e=${chosen.e2e}\nweb_rust=${chosen.webRust}\n`);
 }

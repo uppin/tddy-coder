@@ -189,3 +189,26 @@ test("the command answers each question, one line each", () => {
   // Then
   expect({ status, stdout }).toEqual({ status: 0, stdout: "release=false\ne2e=false\nweb_rust=false\n" });
 });
+
+describe("a change of the root files that only says something about crates of this workspace", () => {
+  const narrow = { narrow: true as const };
+  const lock = modified("Cargo.lock");
+
+  test("alone builds nothing: it reaches no shipped program, no rig and no program of the web tests", () => {
+    const chosen = selection([lock], GRAPH, PROGRAMS, WEB, narrow);
+
+    expect({ release: chosen.release, e2e: chosen.e2e, webRust: chosen.webRust }).toEqual({ release: false, e2e: false, webRust: false });
+  });
+
+  test("with a library of a shipped program, builds what that library reaches", () => {
+    const chosen = selection([lock, modified("packages/core/src/lib.rs")], GRAPH, PROGRAMS, WEB, narrow);
+
+    expect({ release: chosen.release, e2e: chosen.e2e, webRust: chosen.webRust }).toEqual({ release: true, e2e: true, webRust: true });
+  });
+
+  test("builds everything when the comparison says so", () => {
+    const chosen = selection([lock], GRAPH, PROGRAMS, WEB, { narrow: false, reason: "a new third-party crate" });
+
+    expect(chosen.releaseReason).toBe("the change can alter how every target builds: a new third-party crate");
+  });
+});

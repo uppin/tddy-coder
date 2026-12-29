@@ -22,6 +22,17 @@ export function realGitPath(): string {
   return "git";
 }
 
+/** The files of the revision `rev` of the repository at `cwd`: a path's text, or `undefined` when the revision has none. */
+export function filesAt(rev: string, cwd: string): (path: string) => string | undefined {
+  return (path) => {
+    try {
+      return execFileSync(realGitPath(), ["show", `${rev}:${path}`], { cwd, encoding: "utf8", maxBuffer: 64 * 1024 * 1024, stdio: ["ignore", "pipe", "ignore"] });
+    } catch {
+      return undefined;
+    }
+  };
+}
+
 /** Run the real git in `cwd` and return its stdout. */
 export function git(args: string[], cwd: string): string {
   return execFileSync(realGitPath(), args, { cwd, encoding: "utf8" });

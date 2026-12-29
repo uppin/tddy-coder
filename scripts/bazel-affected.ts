@@ -12,11 +12,15 @@
  *
  * writes `build.txt`, `check.txt`, `tests.txt`, `link.txt` and `host-tests.txt` into <dir>, one label a line, and
  * prints `scope=<everything|changed|none>`, the line the workflow appends to $GITHUB_OUTPUT.
+ *
+ * `Cargo.lock` and the root `Cargo.toml` and `BUILD.bazel` select every target, unless `scripts/workspace-lines.ts`
+ * finds that they say something only about crates of this workspace.
  */
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { git } from "./real-git";
+import { filesAt, git } from "./real-git";
+import { type Verdict, WORKSPACE_FILES, workspaceLines } from "./workspace-lines";
 
 /** One changed path of the diff. `D` is a deletion; a rename arrives as a `D` of the old path and an `A` of the new. */
 export type Change = { status: "A" | "M" | "D"; path: string };
@@ -190,6 +194,19 @@ const changesEverything = (path: string) =>
 
 const isRust = (rule: Rule) => RUST_RULE.test(rule.kind);
 
+/** The labels a test names when it reads the whole workspace. */
+const WORKSPACE_INPUTS: ReadonlySet<string> = new Set(["//:workspace-cargo-files", "//:Cargo.lock", "//:Cargo.toml"]);
+
+/**
+ * What runs when the lines of the root files about crates of this workspace changed: the tests that read the whole
+ * workspace, and every test that is not Rust, such as //tools/flat-dependencies:guard_test, which reads the edges of
+ * every package and names no file of the one that changed.
+ */
+function workspaceReaders(graph: Graph): Rule[] {
+  const reading = new Set(reverseClosure(new Set(WORKSPACE_INPUTS), graph));
+  return graph.rules.filter((r) => isTest(r) && (!isRust(r) || reading.has(r)));
+}
+
 /** A group that holds a whole crate, for the tests that read it. */
 const isCargoFiles = (rule: Rule) => rule.label.endsWith("-cargo-files");
 
@@ -207,10 +224,18 @@ const isInNoProgram = (path: string, pkg: string) => {
  * the e2e rigs that start a program with the change in it. What depends on the change is built and tested, not linted.
  *
  * What depends on it follows from the changed targets, not from the changed files. A test that only reads a crate's
- * files, such as a check of the whole workspace, does not depend on the crate.
+ * files, such as a check of the whole workspace, does not depend on the crate. It runs when the root files change.
+ *
+ * `workspace` is the verdict of `workspaceLines` on the change. Without one, the root files select everything.
  */
-export function changedScope(changes: Change[], graph: Graph, options: { all?: boolean } = {}): ChangedScope {
-  const trigger = options.all ? "every target was asked for (--all)" : changes.find(({ path }) => changesEverything(path))?.path;
+export function changedScope(changes: Change[], graph: Graph, options: { all?: boolean; workspace?: Verdict } = {}): ChangedScope {
+  const { all, workspace } = options;
+  const compared = (path: string) => workspace?.narrow === true && WORKSPACE_FILES.has(path);
+  const trigger = all
+    ? "every target was asked for (--all)"
+    : workspace?.narrow === false
+      ? workspace.reason
+      : changes.find(({ path }) => changesEverything(path) && !compared(path))?.path;
   if (trigger) return scopeOf("everything", trigger, graph.rules, graph);
 
   const selected = changedRules(changes, graph).filter(isRust);
@@ -219,7 +244,10 @@ export function changedScope(changes: Change[], graph: Graph, options: { all?: b
   const dependents = reverseClosure(new Set(used.map((r) => r.label)), graph).filter((r) => isRust(r) && !selected.includes(r));
   const packages = new Set(selected.map((r) => packageOfLabel(r.label)));
   const elsewhere = dependents.length > 0 ? `, and ${dependents.length} target(s) elsewhere depend on it` : "";
-  return scopeOf("changed", `the change is in ${packages.size} package(s)${elsewhere}`, selected, graph, dependents);
+  const rootLines = changes.some(({ path }) => compared(path));
+  const readers = rootLines ? workspaceReaders(graph).filter((r) => !selected.includes(r)) : [];
+  const whole = rootLines ? ", and the root files say something only about crates of this workspace, so what reads the whole workspace runs" : "";
+  return scopeOf("changed", `the change is in ${packages.size} package(s)${elsewhere}${whole}`, selected, graph, [...dependents, ...readers]);
 }
 
 /**
@@ -354,13 +382,15 @@ if (import.meta.main) {
   }
   const root = resolve(import.meta.dir, "..");
   let changes: Change[] = [];
+  let workspace: Verdict | undefined;
   if (!args.all) {
     // Cumulative, like the build gate's mode classifier: from the merge-base with master to the head.
     const mergeBase = git(["merge-base", args.master, args.head], root).trim();
     changes = parseNameStatus(git(["diff", "--name-status", "-z", "--no-renames", mergeBase, args.head], root));
+    workspace = workspaceLines(changes, filesAt(mergeBase, root), filesAt(args.head, root));
   }
   const graph = parseQueryJsonl(readFileSync(args.query, "utf8"));
-  const { scope, reason, ...lists } = changedScope(changes, graph, { all: args.all });
+  const { scope, reason, ...lists } = changedScope(changes, graph, { all: args.all, workspace });
   mkdirSync(args.changedOut, { recursive: true });
   for (const [name, labels] of Object.entries(lists)) {
     writeFileSync(join(args.changedOut, `${name}.txt`), labels.map((label) => `${label}\n`).join(""));
