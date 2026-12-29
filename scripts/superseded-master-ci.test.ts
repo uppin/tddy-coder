@@ -1,13 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
 /**
- * `master` gets a commit every few minutes, and testing one can take longer. When a newer commit is ready to be tested,
- * it takes over: the lint and test shards of the older one are cancelled, since the newer run covers its changes too.
- * What compiles is never cancelled, because only a finished compile job saves the cache on `master`.
+ * `master` gets a commit every few minutes, and testing one can take longer. A run that has started finishes, whatever
+ * is pushed meanwhile: if newer commits cancelled it, a busy `master` would never have a result. Of the runs that wait,
+ * GitHub keeps the newest, and that one covers the commits whose runs it replaced.
  *
  * So a red run on `master` can be about any commit since the last run that passed, and says which ones.
  */
@@ -18,9 +18,11 @@ type Job = {
   outputs?: Record<string, string>;
   steps?: Step[];
 };
-type Workflow = { concurrency: { group: string; "cancel-in-progress": unknown }; permissions: Record<string, string>; jobs: Record<string, Job> };
+type Workflow = { on: Record<string, unknown>; concurrency: { group: string; "cancel-in-progress": unknown }; permissions: Record<string, string>; jobs: Record<string, Job> };
 
-const workflow = () => Bun.YAML.parse(readFileSync(join(import.meta.dir, "..", ".github", "workflows", "bazel.yml"), "utf8")) as Workflow;
+const WORKFLOWS = join(import.meta.dir, "..", ".github", "workflows");
+const workflowIn = (file: string) => Bun.YAML.parse(readFileSync(join(WORKFLOWS, file), "utf8")) as Workflow;
+const workflow = () => workflowIn("bazel.yml");
 const job = (key: string): Job => workflow().jobs[key] ?? {};
 
 type Run = { event: "push" | "pull_request" | "workflow_dispatch"; run: number; branch: string; shard?: string };
@@ -31,16 +33,18 @@ const THE_NEXT_PUSH: Run = { event: "push", run: 2, branch: "master" };
 function settingFor(setting: unknown, { event, run, branch, shard }: Run) {
   if (typeof setting !== "string") return setting;
   const github = {
+    event: { inputs: {} },
     event_name: event,
     run_id: run,
     workflow: "Bazel",
     head_ref: event === "pull_request" ? branch : "",
     ref_name: event === "pull_request" ? "7/merge" : branch,
   };
+  const format = (text: string, value: unknown) => text.replace("{0}", String(value));
   const valueOf = (source: string) => {
     // GitHub's expressions have no arithmetic and no `+`: with one, GitHub refuses the whole workflow
     if (/[+*/%?]/.test(source.replace(/'[^']*'/g, ""))) throw new Error(`not a GitHub expression: ${source}`);
-    return new Function("github", "matrix", `return ${source};`)(github, { shard });
+    return new Function("github", "matrix", "format", `return ${source};`)(github, { shard }, format);
   };
   const whole = /^\$\{\{((?:(?!\}\}).)*)\}\}$/.exec(setting);
   return whole ? valueOf(whole[1]) : setting.replace(/\$\{\{(.*?)\}\}/g, (_, source: string) => String(valueOf(source)));
@@ -49,41 +53,25 @@ function settingFor(setting: unknown, { event, run, branch, shard }: Run) {
 const groupOf = (of: { concurrency?: { group: string } }, run: Run) => settingFor(of.concurrency?.group ?? `none of run ${run.run}`, run);
 const cancels = (of: { concurrency?: { "cancel-in-progress": unknown } }, run: Run) => settingFor(of.concurrency?.["cancel-in-progress"] ?? false, run);
 
-const SHARDS = ["bazel-changed-tests", "bazel-changed-lint"];
+/** Every workflow that tests a push to master; vm-tests.yml is switched off. */
+const TESTS_MASTER = readdirSync(WORKFLOWS).filter((file) => file !== "vm-tests.yml" && "push" in (workflowIn(file).on ?? {}));
 
-describe("a newer commit on master takes over from the one being tested", () => {
-  test("two pushes to master run beside each other, so the newer one need not wait for the older one's tests", () => {
-    expect(groupOf(workflow(), A_PUSH)).not.toBe(groupOf(workflow(), THE_NEXT_PUSH));
+describe("a run on master that has started finishes", () => {
+  test("the workflows that test master are the four this file knows", () => {
+    expect(TESTS_MASTER.sort()).toEqual(["bazel-web.yml", "bazel.yml", "ci.yml", "release-e2e.yml"]);
   });
 
-  test("they compile one after the other, and none is cancelled while it compiles", () => {
+  test.each(TESTS_MASTER)("the next push does not cancel a run of %s, it waits for it", (file) => {
+    expect(groupOf(workflowIn(file), THE_NEXT_PUSH)).toBe(groupOf(workflowIn(file), A_PUSH));
+    expect(cancels(workflowIn(file), THE_NEXT_PUSH)).toBe(false);
+  });
+
+  test.each(TESTS_MASTER)("no job of %s has a rule of its own that cancels it on master", (file) => {
+    // When
+    const cancelling = Object.entries(workflowIn(file).jobs).filter(([, of]) => cancels(of, { ...THE_NEXT_PUSH, shard: "1of6" }));
+
     // Then
-    expect(groupOf(job("bazel-changed"), A_PUSH)).toBe(groupOf(job("bazel-changed"), THE_NEXT_PUSH));
-    expect(cancels(job("bazel-changed"), THE_NEXT_PUSH)).toBe(false);
-  });
-
-  test.each(SHARDS)("a shard of %s cancels the same shard of the older run, and no other", (key) => {
-    // Given
-    const older = { ...A_PUSH, shard: "1of6" };
-    const newer = { ...THE_NEXT_PUSH, shard: "1of6" };
-
-    // Then
-    expect(groupOf(job(key), newer)).toBe(groupOf(job(key), older));
-    expect(cancels(job(key), newer)).toBe(true);
-    expect(groupOf(job(key), { ...newer, shard: "2of6" })).not.toBe(groupOf(job(key), older));
-  });
-
-  test("the lint, the tests and the compiling never cancel each other", () => {
-    const groups = ["bazel-changed", ...SHARDS].map((key) => groupOf(job(key), { ...A_PUSH, shard: "1of6" }));
-
-    expect(new Set(groups).size).toBe(3);
-  });
-
-  test("the results of a cancelled shard are kept, so the newer run repeats only what was not done", () => {
-    for (const key of SHARDS) {
-      const save = (job(key).steps ?? []).find((step) => step.name === "Keep the results for later runs") as { if?: string } | undefined;
-      expect(save?.if).toBe("${{ always() && steps.work.outcome != 'skipped' }}");
-    }
+    expect(cancelling.map(([key]) => key)).toEqual([]);
   });
 });
 
@@ -92,21 +80,13 @@ describe("the runs that are not pushes to master", () => {
   const ITS_NEXT_PUSH: Run = { event: "pull_request", run: 4, branch: "feature" };
   const BY_HAND: Run = { event: "workflow_dispatch", run: 5, branch: "master" };
 
-  test("a push to a pull request cancels the whole run before it", () => {
-    expect(groupOf(workflow(), ITS_NEXT_PUSH)).toBe(groupOf(workflow(), A_PULL_REQUEST));
-    expect(cancels(workflow(), ITS_NEXT_PUSH)).toBe(true);
+  test.each(TESTS_MASTER)("a push to a pull request cancels its older run of %s", (file) => {
+    expect(groupOf(workflowIn(file), ITS_NEXT_PUSH)).toBe(groupOf(workflowIn(file), A_PULL_REQUEST));
+    expect(cancels(workflowIn(file), ITS_NEXT_PUSH)).toBe(true);
   });
 
-  test("a run by hand on master cancels no push to master", () => {
-    expect(groupOf(workflow(), BY_HAND)).not.toBe(groupOf(workflow(), A_PUSH));
-  });
-
-  test.each(["bazel-changed", ...SHARDS])("%s of one pull request never waits for another's, nor for master's", (key) => {
-    // When
-    const groups = [A_PULL_REQUEST, { ...A_PULL_REQUEST, run: 6, branch: "other" }, BY_HAND, A_PUSH].map((run) => groupOf(job(key), { ...run, shard: "1of6" }));
-
-    // Then
-    expect(new Set(groups).size).toBe(4);
+  test.each(TESTS_MASTER)("a run of %s by hand on master cancels no push to master", (file) => {
+    expect(groupOf(workflowIn(file), BY_HAND)).not.toBe(groupOf(workflowIn(file), A_PUSH));
   });
 });
 
@@ -114,16 +94,16 @@ describe("the runs that are not pushes to master", () => {
 const resultStep = () => (job("rust-tests").steps ?? [])[0];
 
 /**
- * Runs the step that reports a check, with GitHub answered by a stand-in: `tip` is master's newest commit, and the
- * comparison of two commits is `commits`, one line each.
+ * Runs the step that reports a check, with GitHub answered by a stand-in: the comparison of two commits is `commits`,
+ * one line each, and any other question fails.
  */
-function report(env: Record<string, string>, { tip = "newest", commits = "aaa1111 first\nbbb2222 second" } = {}) {
+function report(env: Record<string, string>, { commits = "aaa1111 first\nbbb2222 second" } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "rust-check-"));
   try {
     mkdirSync(join(dir, "bin"));
     writeFileSync(
       join(dir, "bin", "gh"),
-      `#!/bin/sh\necho "$*" >> "${dir}/asked"\ncase "$*" in\n  *compare/*) printf '%s\\n' "$COMMITS" ;;\n  *commits/master*) echo "$TIP" ;;\n  *) echo "unexpected: gh $*" >&2; exit 9 ;;\nesac\n`,
+      `#!/bin/sh\necho "$*" >> "${dir}/asked"\ncase "$*" in\n  *compare/*) printf '%s\\n' "$COMMITS" ;;\n  *) echo "unexpected: gh $*" >&2; exit 9 ;;\nesac\n`,
       { mode: 0o755 },
     );
     writeFileSync(join(dir, "summary"), "");
@@ -138,7 +118,6 @@ function report(env: Record<string, string>, { tip = "newest", commits = "aaa111
         GITHUB_EVENT_NAME: "push",
         GITHUB_REF: "refs/heads/master",
         GITHUB_SHA: "newest",
-        TIP: tip,
         COMMITS: commits,
         BUILD: "success",
         SCOPE: "changed",
@@ -205,30 +184,11 @@ describe("a red check on master says which commits it can be about", () => {
   });
 });
 
-describe("a run that was taken over is not red", () => {
+describe("a job of a run on master that ended as cancelled", () => {
   test.each([
-    ["its shards were cancelled", { BUILD: "success", OUTCOME: "cancelled" }],
-    ["it was cancelled while it waited to compile", { BUILD: "cancelled", OUTCOME: "skipped", SCOPE: "" }],
-  ])("%s, and master has a newer commit", (_, env) => {
-    // When
-    const { status, stdout, summary } = report(env, { tip: "newer" });
-
-    // Then: GitHub still ends the run as cancelled, so the next selection does not start from it
-    expect(status).toBe(0);
-    expect(stdout).toContain("::notice::");
-    expect(stdout).toContain("newer");
-    expect(summary).toBe("");
-  });
-
-  test("a shard cancelled on the newest commit is red: it hung until its time limit, and nothing tests it again", () => {
-    expect(report({ OUTCOME: "cancelled" }, { tip: "newest" }).status).toBe(1);
-  });
-
-  test("a shard that failed before the newer commit took over stays red", () => {
-    expect(report({ OUTCOME: "failure" }, { tip: "newer" }).status).toBe(1);
-  });
-
-  test("a cancelled run of a pull request stays as it is", () => {
-    expect(report({ ...ON_A_PULL_REQUEST, OUTCOME: "cancelled" }, { tip: "newer" }).status).toBe(1);
+    ["a shard", { BUILD: "success", OUTCOME: "cancelled" }],
+    ["the compile job", { BUILD: "cancelled", OUTCOME: "skipped", SCOPE: "" }],
+  ])("%s is red also when master has moved on: no newer commit cancels it, so it hung until its time limit", (_, env) => {
+    expect(report(env).status).toBe(1);
   });
 });
