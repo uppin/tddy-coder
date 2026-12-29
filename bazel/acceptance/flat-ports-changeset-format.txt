@@ -190,7 +190,7 @@ test //packages/tddy-daemon-rpc:test-relay_peer_forwarding_acceptance
 test //packages/tddy-daemon-rpc:test-remote_managed_worktree_exec_tool_acceptance
 test //packages/tddy-daemon-rpc:test-repoint_local_gh_token
 test //packages/tddy-daemon-rpc:test-repoint_target_validation_acceptance
-test //packages/tddy-daemon-rpc:test-roster_stream_over_daemon_http_integration
+test //packages/tddy-daemon-rpc/whole/wiring-tests:test-roster_stream_over_daemon_http_integration
 test //packages/tddy-daemon-rpc:test-rpc_handlers_acceptance
 test //packages/tddy-daemon-rpc:test-rpc_handlers_shape
 test //packages/tddy-daemon-rpc:test-sandboxed_codebase_lifecycle_exec_tool_acceptance

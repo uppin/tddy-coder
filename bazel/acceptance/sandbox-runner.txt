@@ -34,7 +34,7 @@ test  //packages/tddy-screen-sharing:test-x11_channels_acceptance
 build //packages/tddy-sandbox-darwin:tddy-sandbox-darwin
 test  //packages/tddy-sandbox-darwin:tddy-sandbox-darwin-unit
 test  //packages/tddy-sandbox-darwin:test-fs_port
-test  //packages/tddy-sandbox-darwin:test-sandbox_runner_acceptance
+test  //packages/tddy-sandbox-darwin/whole/wiring-tests:test-sandbox_runner_acceptance
 test  //packages/tddy-sandbox-darwin:test-secret_channel
 test  //packages/tddy-sandbox-darwin:test-unbundle_tools_dependency_dropped
 nonhermetic-test seatbelt //packages/tddy-sandbox-darwin:nonhermetic-test-profile_loopback_validity

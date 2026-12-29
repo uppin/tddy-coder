@@ -48,7 +48,7 @@ test //packages/tddy-daemon-sandbox:test-jail_main_recording
 test //packages/tddy-daemon-sandbox:test-jail_terminal_snapshot_acceptance
 test //packages/tddy-daemon-sandbox:test-sandbox_app_dependency_reverses
 test //packages/tddy-daemon-sandbox:test-sandbox_runner_inspect
-test //packages/tddy-daemon-sandbox:test-sandbox_stdio_seatbelt_acceptance
+test //packages/tddy-daemon-sandbox/whole/wiring-tests:test-sandbox_stdio_seatbelt_acceptance
 test //packages/tddy-daemon-sandbox:test-task_service_log_acceptance
 test //packages/tddy-daemon-sandbox:test-task_service_peer_cancel
 test //packages/tddy-daemon-sandbox:test-tool_catalog_sync
@@ -75,7 +75,7 @@ test //packages/tddy-host-roster:test-session_dir_roster_source_acceptance
 test //packages/tddy-host-roster:test-session_owners
 test //packages/tddy-sandbox-darwin:tddy-sandbox-darwin-unit
 test //packages/tddy-sandbox-darwin:test-fs_port
-test //packages/tddy-sandbox-darwin:test-sandbox_runner_acceptance
+test //packages/tddy-sandbox-darwin/whole/wiring-tests:test-sandbox_runner_acceptance
 test //packages/tddy-sandbox-darwin:test-secret_channel
 test //packages/tddy-sandbox-darwin:test-unbundle_tools_dependency_dropped
 test //packages/tddy-sandbox-qemu:tddy-sandbox-qemu-unit
