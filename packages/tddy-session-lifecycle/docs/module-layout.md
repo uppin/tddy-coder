@@ -167,7 +167,7 @@ The topic detail of each receiver is in its own docs: [`tddy-agent-launch`](../.
 
 | From | What | Instead of |
 |---|---|---|
-| `tddy-pty` | `strip_resize`, the decoder for the in-band OSC resize `\x1b]resize;{cols};{rows}\x07` a terminal client writes into a PTY's input | a copy in the CLI session manager. `tddy-coder`'s session participant and `tddy-sandbox-runner` use the same one |
+| `tddy-pty-terminal` (re-exported by `tddy-pty`) | `strip_resize`, the decoder for the in-band OSC resize `\x1b]resize;{cols};{rows}\x07` a terminal client writes into a PTY's input | a copy in the CLI session manager. `tddy-coder`'s session participant and `tddy-sandbox-runner` use the same one |
 | `tddy-worktree-service` | `MpscResultStream` (with `into_receiver`), re-exported at `connection_service::MpscResultStream` | a copy in `connection_service.rs` |
 | `tddy-session-activity` | the activity delta framing (`activity_delta_frames`) and the `SessionDeltaStores` port the host answers `StreamAgentActivityDelta` through, re-exported as `tddy_session_lifecycle::activity_service`. The frame-headroom `const _: assert!` moved to `tddy-daemon-livekit`'s `lib.rs`, the one crate that sees both the frame size and LiveKit's packet budget | a stale copy |
 | `tddy-daemon-kernel` | `trim_to_option` | ten inline copies |

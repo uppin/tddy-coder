@@ -15,8 +15,8 @@ The crate is three parts beside the transports:
   the values its signature names. A library for tests may depend on a contract (never on an
   `:api`), so the double below lives on this part.
 - **`api`** (`tddy_remote_shell_api`, built from `api/`) — the interface callers depend on: the
-  contract re-exported, plus the Coder values (`CoderCredentials`, `CoderWorkspaceRef`) and
-  `TDDY_AGENT_LINK`. This crate depends on it and re-exports it.
+  contract re-exported, plus the `SshShells` port, the Coder values (`CoderCredentials`,
+  `CoderWorkspaceRef`) and `TDDY_AGENT_LINK`. This crate depends on it and re-exports it.
 - **`redact`** (`tddy-remote-shell-redact`) — what a call may say about itself in an error or a
   log: `command_head`, `scrub_credentials`, `tail`, `STDERR_TAIL_CHARS`.
 - **`testing`** (`tddy-remote-shell-testing`, `testonly`) — `InMemoryShell`, the scriptable
@@ -81,6 +81,10 @@ characters (`COMMAND_HEAD_CHARS`), and a report keeps the last 400 characters of
 unloaded key is a hard failure, never a prompt, and a connection cannot hang. OpenSSH's exit
 255 is `Unreachable`; a command past its deadline is stopped and reported `TimedOut`.
 `interactive` is `ssh -tt <options> -- <alias> <command>`.
+
+A caller that picks the alias at run time takes the api's `SshShells` port
+(`ssh_shell(alias) -> Arc<dyn RemoteShell>`); `OpenSshShells` implements it here, and the caller's
+wiring passes it in.
 
 ## Agent forwarding is the shell's own choice
 
@@ -204,8 +208,8 @@ Every caller names the port through the api (`tddy_remote_shell_api`), never the
 a suite that needs the double names the testing part:
 
 - `tddy-tool-engine`: the exec catalog's `RemoteShell` wraps an `Arc<dyn RemoteShell>`;
-  `session_shell` builds an `SshShell` for a set `ssh_config_host` (P368 kept: its suites still
-  build the transports; tranche 3).
+  `session_shell` takes an `&dyn SshShells` and wraps the shell it opens for a set
+  `ssh_config_host`.
 - `tddy-git`: `setup_remote_worktree` and `remote_checkout_root` take `&dyn RemoteShell`; a target's checkout is `$HOME/.tddy/repos/<repository>/.worktrees/<session>` on the target, resolved through its shell.
 - `tddy-agent-launch`: slot files and the session pointer are written through the port; a start on a target runs its calls through a `RecordedShell` reporting to the start's progress (P21 kept for the `ShellFactory`; tranche 3).
-- `tddy-worktree-service`: remote git pack verbs stream through `exec_streamed` (P407 kept; tranche 3).
+- `tddy-worktree-service`: remote git pack verbs stream through `exec_streamed`, on a shell its `SshShells` port opens.
