@@ -13392,7 +13392,6 @@ dependencies = [
  "tddy-sandbox-fixtures",
  "tddy-sandbox-recipes",
  "tddy-sandbox-rules",
- "tddy-sandbox-testing",
  "tddy-sandbox-runner",
  "tddy-sandbox-testing",
  "tddy-service-interface",
