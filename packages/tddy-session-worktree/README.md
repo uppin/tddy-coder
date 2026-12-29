@@ -35,7 +35,7 @@ worktree's `HEAD`, such as `tddy-presenter`, depends on the `:api` and has the r
 
 ## Relationship to `tddy-core`
 
-This code lived in `tddy-core`, which re-exports each of this crate's modules and root items (all but `api`), so
+This code lived in `tddy-core`, which re-exports this crate whole (`pub use tddy_session_worktree::*;`), so
 every `tddy_core::…` path it provides still resolves. Write new code against
 `tddy_session_worktree` directly.
 

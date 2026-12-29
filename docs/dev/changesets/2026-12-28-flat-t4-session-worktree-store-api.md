@@ -10,5 +10,4 @@
 - The per-PR document paths are `tddy_workflow::pr_docs`; `count_divergence` is `tddy_git`'s.
 - The `pr_stack_*` suites are in `tddy-work-queue/tests`; the suites that need a second deep module are in
   `whole/wiring-tests` parts.
-- `tddy-core` names `tddy-session-worktree`'s items one by one instead of re-exporting it whole, and adds no path.
 - P514 (`tddy-session-actions` → `tddy-session-store`) stays: it needs `tddy-actions`' `api` first.
