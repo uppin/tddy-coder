@@ -499,26 +499,52 @@ fn unpinned_ports_are_ephemeral_and_distinct() {
     );
 }
 
+/// The port the script derives for `role` in the checkout `dir`, whether or not something holds it.
+fn own_port(dir: &Path, role: &str) -> u16 {
+    let outcome = run_in(dir, &format!("echo \"OWN=$(dev_checkout_own_port {role})\""));
+    assert!(outcome.succeeded, "stderr:\n{}", outcome.stderr);
+    outcome.port("OWN")
+}
+
+/// A checkout whose own port for `role` this test holds. The port is in the range the kernel hands out,
+/// so another process may have a checkout's port already: then another checkout is taken.
+fn a_checkout_whose_port_is_held(role: &str) -> (tempfile::TempDir, u16, TcpListener) {
+    (0..100)
+        .find_map(|_| {
+            let checkout = tempfile::TempDir::new().expect("tempdir");
+            let port = own_port(checkout.path(), role);
+            let holder = TcpListener::bind(("127.0.0.1", port)).ok()?;
+            Some((checkout, port, holder))
+        })
+        .expect("a checkout whose own port nothing else has")
+}
+
 /// The same checkout resolves the same unpinned ports run after run, so the browser origin — and
-/// the session token and host-key pins the browser keeps per origin — survives a restart.
+/// the session token and host-key pins the browser keeps per origin — survives a restart. A run
+/// moves only off a port that something else holds, and says so.
 #[test]
 fn unpinned_ports_are_stable_per_checkout() {
     // Given
     let checkout = tempfile::TempDir::new().expect("tempdir");
+    let own = |role| own_port(checkout.path(), role);
+    let (daemon, vite) = (own("daemon"), own("vite"));
 
     // When
-    let first = resolve_in(checkout.path(), &[]);
-    let second = resolve_in(checkout.path(), &[]);
+    let runs = [(); 2].map(|()| resolve_in(checkout.path(), &[]));
 
     // Then
-    assert!(
-        first.succeeded && second.succeeded,
-        "stderr:\n{}\n{}",
-        first.stderr,
-        second.stderr
-    );
-    assert_eq!(first.port("VITE_PORT"), second.port("VITE_PORT"));
-    assert_eq!(first.port("DAEMON_PORT"), second.port("DAEMON_PORT"));
+    assert_eq!((daemon, vite), (own("daemon"), own("vite")));
+    for run in runs {
+        assert!(run.succeeded, "stderr:\n{}", run.stderr);
+        for (name, own) in [("DAEMON_PORT", daemon), ("VITE_PORT", vite)] {
+            assert!(
+                run.port(name) == own || run.stderr.contains(&format!("port {own} is in use")),
+                "{name} is {}, not the checkout's own {own}, and no notice says why; stderr:\n{}",
+                run.port(name),
+                run.stderr
+            );
+        }
+    }
 }
 
 /// The checkout's Vite port held by something else → another free port for this run, and a notice
@@ -526,10 +552,7 @@ fn unpinned_ports_are_stable_per_checkout() {
 #[test]
 fn a_held_checkout_vite_port_moves_to_another_free_port_with_a_notice() {
     // Given the checkout's own Vite port, held
-    let checkout = tempfile::TempDir::new().expect("tempdir");
-    let preferred = resolve_in(checkout.path(), &[]).port("VITE_PORT");
-    let _holder =
-        TcpListener::bind(("127.0.0.1", preferred)).expect("hold the checkout's Vite port");
+    let (checkout, preferred, _holder) = a_checkout_whose_port_is_held("vite");
 
     // When
     let outcome = resolve_in(checkout.path(), &[]);
@@ -555,10 +578,7 @@ fn a_held_checkout_vite_port_moves_to_another_free_port_with_a_notice() {
 #[test]
 fn a_held_checkout_daemon_port_moves_to_another_free_port_with_a_notice() {
     // Given
-    let checkout = tempfile::TempDir::new().expect("tempdir");
-    let preferred = resolve_in(checkout.path(), &[]).port("DAEMON_PORT");
-    let _holder =
-        TcpListener::bind(("127.0.0.1", preferred)).expect("hold the checkout's daemon port");
+    let (checkout, preferred, _holder) = a_checkout_whose_port_is_held("daemon");
 
     // When
     let outcome = resolve_in(checkout.path(), &[]);

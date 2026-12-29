@@ -61,17 +61,24 @@ dev_free_port() {
   return 1
 }
 
-# This checkout's own port for <role> (daemon, vite): derived from the checkout's absolute path, so
-# every run here gets the same one. The browser keeps its session token and host-key pins per origin,
-# and a port that moved on each restart would sign the developer out every time. Used when free and
-# not among the remaining arguments; otherwise a random free port, with a notice that this run's
-# origin differs. Only the port choice is stable — a held pinned port is still an error elsewhere.
-dev_checkout_port() {
-  local role="$1" what="$2" crc port taken
-  shift 2
+# This checkout's own port for <role> (daemon, vite), whether or not something holds it: derived from
+# the checkout's absolute path, so it never changes here.
+dev_checkout_own_port() {
+  local crc
   # cksum is POSIX, and the same CRC on macOS and Linux; the path is hashed as bytes.
-  crc=$(printf '%s:%s' "$PWD" "$role" | cksum | cut -d ' ' -f 1)
-  port=$((49152 + crc % 16384))
+  crc=$(printf '%s:%s' "$PWD" "$1" | cksum | cut -d ' ' -f 1)
+  echo $((49152 + crc % 16384))
+}
+
+# The port for <role> in this run: the checkout's own, so every run here gets the same one. The browser
+# keeps its session token and host-key pins per origin, and a port that moved on each restart would sign
+# the developer out every time. Used when free and not among the remaining arguments; otherwise a random
+# free port, with a notice that this run's origin differs. Only the port choice is stable — a held pinned
+# port is still an error elsewhere.
+dev_checkout_port() {
+  local role="$1" what="$2" port taken
+  shift 2
+  port=$(dev_checkout_own_port "$role")
   for taken in "$@"; do
     if [ "$port" = "$taken" ]; then
       dev_checkout_port_moved "$port" "$what" "$@"
