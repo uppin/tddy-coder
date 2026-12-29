@@ -27,6 +27,7 @@ tddy_rust_crate(
         "//packages/tddy-service-interface",
         "//packages/tddy-session-tool-client",
         "//packages/tddy-stdio-testing",
+        "//packages/tddy-subagent-worktree/api:api",
         "//packages/tddy-task",
         "//packages/tddy-testing-commons",
         "//packages/tddy-tools",

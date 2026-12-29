@@ -34,6 +34,9 @@ tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
 tddy-service-interface = { path = "../../../tddy-service-interface" }
 tddy-session-tool-client = { path = "../../../tddy-session-tool-client" }
 tddy-stdio-testing = { path = "../../../tddy-stdio-testing" }
+# The `ConversationCalls` port; Bazel wires the interface itself (`api:api`), which is no Cargo
+# package of its own, so the implementation's package stands in for it in this manifest.
+tddy-subagent-worktree = { path = "../../../tddy-subagent-worktree" }
 tddy-task = { path = "../../../tddy-task" }
 tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 tddy-tools = { path = "../../../tddy-tools" }

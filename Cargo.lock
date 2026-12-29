@@ -13397,6 +13397,7 @@ dependencies = [
  "tddy-service-interface",
  "tddy-session-tool-client",
  "tddy-stdio-testing",
+ "tddy-subagent-worktree",
  "tddy-task",
  "tddy-testing-commons",
  "tddy-tools",
