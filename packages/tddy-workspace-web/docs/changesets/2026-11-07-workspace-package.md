@@ -13,7 +13,8 @@ At wrap:
 - Stream errors in the task and worktree-stats hooks log through `tddyDebug("tddy:workspace")`
   instead of `console.debug`.
 - The 43 typecheck errors left are all in the moved Cypress fixtures:
-  `docs/dev/todo/2026-11-07-workspace-web-specs-do-not-typecheck.md`.
+  closed by
+  `docs/dev/changesets/2026-12-29-workspace-web-tests-are-type-checked.md`.
 - `modelsScreenPage.ts`'s four status helpers read through a retryable query (`statusAttribute`), so a
   status that is `loading` at first paint is waited out instead of frozen. `TODO(web-split sweep)`: ~12
   similar `invoke("attr").then(...)` helpers elsewhere —
