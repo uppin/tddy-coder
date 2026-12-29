@@ -72,7 +72,7 @@ describe("the web packages under Bazel", () => {
 });
 
 describe("the config files of the packages with component tests", () => {
-  const CONFIG_FILE = /^(cypress\.config|playwright\.config|vite.*\.config)\.ts$/;
+  const CONFIG_FILE = /^(cypress(\.\w+)?\.config|playwright\.config|vite.*\.config)\.ts$/;
   /** What `tddy_component_tests` puts in every `:types_configs`. */
   const ALWAYS_CHECKED = ["cypress.config.ts", "vite.config.ts"];
   const withComponentTests = () => webPackages().filter((name) => buildFile(name).includes("tddy_component_tests("));

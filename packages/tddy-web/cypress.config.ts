@@ -21,6 +21,7 @@ async function getFreePort(): Promise<number> {
   });
 }
 import { LivekitDockerTestkit } from "./cypress/support/livekitDockerTestkit.js";
+import { headlessLaunchOptions } from "./cypress/support/headlessBrowser";
 import { create, toBinary, fromBinary } from "@bufbuild/protobuf";
 import {
   ExchangeCodeRequestSchema,
@@ -100,15 +101,7 @@ export default defineConfig({
       const livekitWsUrl = await testkit.start();
       config.env = { ...config.env, LIVEKIT_TESTKIT_WS_URL: livekitWsUrl };
 
-      // Headless Electron/Chromium hangs at launch in sandboxed/container environments unless the
-      // OS sandbox and GPU are disabled and /dev/shm is not used. `ELECTRON_EXTRA_LAUNCH_ARGS` does
-      // not apply to Cypress's own browser — flags must be added via this hook.
-      on("before:browser:launch", (browser, launchOptions) => {
-        if (browser.family === "chromium" || browser.name === "electron") {
-          launchOptions.args.push("--no-sandbox", "--disable-gpu", "--disable-dev-shm-usage");
-        }
-        return launchOptions;
-      });
+      on("before:browser:launch", headlessLaunchOptions);
 
       let terminalServerProcess: ReturnType<typeof spawn> | null = null;
       let tddyCoderProcess: ReturnType<typeof spawn> | null = null;
