@@ -19,4 +19,4 @@ Package detail: [tddy-workspace-web](../../packages/tddy-workspace-web/docs/chan
 [tddy-client-web](../../packages/tddy-client-web/docs/changesets/2026-11-07-workspace-package.md),
 [tddy-ui-web](../../packages/tddy-ui-web/docs/changesets/2026-11-07-workspace-package.md).
 Product description: [workspace-package.md](../ft/web/workspace-package.md).
-Deferred: [moved Cypress fixtures do not typecheck](../todo/2026-11-07-workspace-web-specs-do-not-typecheck.md).
+Deferred, since closed: [moved Cypress fixtures do not typecheck](2026-12-29-workspace-web-tests-are-type-checked.md).
