@@ -137,6 +137,8 @@ fn the_install_script_puts_the_sandbox_runner_beside_the_daemon() {
         .env("PATH", tddy_e2e_scripts::path_without_relative_entries())
         .arg(root.join("install"))
         .arg("--systemd")
+        // The fixture stages this checkout's fake build, which is what --from-build installs.
+        .arg("--from-build")
         .env("INSTALL_NO_SYSTEMCTL", "1")
         .env("INSTALL_BIN_DIR", &bin_dir)
         .env("INSTALL_CONFIG_DIR", root.join("custom-etc"))
