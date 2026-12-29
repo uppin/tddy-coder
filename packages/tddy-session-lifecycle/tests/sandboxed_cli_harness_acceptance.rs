@@ -300,9 +300,9 @@ async fn resuming_a_sandboxed_muse_session_relaunches_its_jail_continuing_on_the
     assert_eq!(meta.sandbox, Some(true));
     assert_eq!(meta.status, "active");
     let terminal = daemon
-        .terminal_showing(&session_id, &["--continue", &format!("META={META_KEY}")])
+        .terminal_showing(&session_id, &["resume --last", &format!("META={META_KEY}")])
         .await;
-    assert!(terminal.contains("--continue"), "{terminal}");
+    assert!(terminal.contains("resume --last"), "{terminal}");
     assert!(terminal.contains(&format!("META={META_KEY}")), "{terminal}");
 }
 
