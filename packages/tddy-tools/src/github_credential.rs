@@ -166,7 +166,7 @@ mod tests {
         let api = github_api_for(Some(&socket), |token| token);
 
         // Then the builder was handed the host's token
-        assert_eq!(api, Ok("[REDACTED]".to_string()));
+        assert_eq!(api, Ok("ghp_project_account".to_string()));
     }
 
     #[test]
