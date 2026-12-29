@@ -3,8 +3,8 @@ use crate::session::InFlightSlot;
 use async_trait::async_trait;
 use std::sync::Weak;
 use std::time::Duration;
-use tddy_agent_backend::ConversationDriver;
-use tddy_discovery::subagent::{SubagentError, TurnCancelling};
+use tddy_agent_backend_api::api::acp::ConversationDriver;
+use tddy_discovery_api::api::subagent::{SubagentError, TurnCancelling};
 
 use crate::session::InFlightPrompt;
 

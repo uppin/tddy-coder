@@ -6,11 +6,11 @@
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_agent_backend::{
+use tddy_agent_backend_api::api::acp::{
     PermissionDecision, PermissionHandler, PermissionOptionView, PermissionRequest,
 };
 use tddy_coding_subagent::ParkedPermissions;
-use tddy_discovery::subagent::PermissionAnswer;
+use tddy_discovery_api::api::subagent::PermissionAnswer;
 
 const WAIT: Duration = Duration::from_secs(5);
 

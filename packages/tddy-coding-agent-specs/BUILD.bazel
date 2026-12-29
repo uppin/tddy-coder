@@ -4,7 +4,9 @@ tddy_rust_crate(
     name = "tddy-coding-agent-specs",
     deps = [
         "//packages/tddy-actions",
-        "//packages/tddy-agent-backend",
+        "//packages/tddy-agent-backend/api:api",
+        "//packages/tddy-agent-backend/hooks:tddy-agent-backend-hooks",
+        "//packages/tddy-agent-backend/spawn-env:tddy-agent-backend-spawn-env",
         "//packages/tddy-coding-agent-specs/files:tddy-coding-agent-specs-files",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-usage",

@@ -3,8 +3,8 @@
 //!
 //! Feature: docs/ft/web/agent-activity-pane.md § The user answers a deferred permission request
 
-use tddy_agent_backend::{AcpToolStatus, AcpUpdate, AcpUpdateSink};
-use tddy_discovery::subagent::{
+use tddy_agent_backend_api::api::acp::{AcpToolStatus, AcpUpdate, AcpUpdateSink};
+use tddy_discovery_api::api::subagent::{
     answered_output, permission_title, permission_tool_call_id, request_input_json,
     PermissionRequestView,
 };

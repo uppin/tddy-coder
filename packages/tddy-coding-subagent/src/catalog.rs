@@ -1,6 +1,6 @@
 //! Which coding agents a daemon offers as subagents.
 
-use tddy_discovery::harness_profile::HarnessProfile;
+use tddy_discovery_api::api::harness_profile::HarnessProfile;
 
 use tddy_coding_agent_specs::CodingAgentRegistry;
 
@@ -89,16 +89,4 @@ fn allowed_agent_def(id: &str, label: &Option<String>, default_model: &str) -> C
         model: default_model.to_string(),
         provider_account: None,
     }
-}
-
-/// [`coding_agent_defs_from`] over the harness profiles in `agents_dir` (`<tddyhome>/agents`) — what
-/// a daemon resolves a listing, an attach and an open against, so the three read one list.
-pub fn coding_agent_defs_in(
-    fs: &dyn tddy_fs_contract::Fs,
-    registry: &CodingAgentRegistry,
-    agents_dir: &std::path::Path,
-    allowed_agent_ids: &[(String, Option<String>)],
-) -> Vec<CodingAgentDef> {
-    let profiles = tddy_discovery::harness_profile::load_harness_profiles_on(fs, agents_dir);
-    coding_agent_defs_from(registry, &profiles, allowed_agent_ids)
 }

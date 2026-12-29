@@ -1,10 +1,12 @@
-//! A headless coding session answers a turn with its CLI's text, and its next turn resumes the CLI's
-//! own session.
+//! A headless coding session's permission request yields its turn, parked on the session, and the
+//! caller's answer continues that same CLI turn.
 //!
-//! The fake claude is a shell script that appends its argv to a record and prints a stream-json
-//! transcript, so what each turn ran the CLI with is observed, not inferred. Real CLIs are not run.
+//! The fake claude sleeps before it prints, so its turn is still open when the request parks. The
+//! request is parked through the session's own `permissions()` handle, the way the daemon reaches it.
 //!
 //! Feature: docs/ft/daemon/session-agent-roster.md § Coding agents
+
+mod support;
 
 use std::os::unix::fs::PermissionsExt;
 use std::time::Duration;
@@ -17,19 +19,25 @@ use tddy_agent_backend::adapters::{
     HeadlessTurn, CLAUDE_STREAM_JSON,
 };
 
-use tddy_agent_backend::HeadlessCommand;
+use tddy_agent_backend::{
+    HeadlessCommand, PermissionDecision, PermissionHandler, PermissionOptionView, PermissionRequest,
+};
 use tddy_coding_subagent::CodingAgentSession;
-use tddy_discovery::subagent::{PromptOutcome, StopReason, SubagentError, SubagentSession};
+use tddy_discovery::subagent::{
+    PermissionAnswer, PromptOutcome, StopReason, SubagentError, SubagentSession, TurnRequest,
+};
 
 const TURN_DEADLINE: Duration = Duration::from_secs(10);
+/// How long the caller waits before it parks its request, so the turn is open by then.
+const REQUEST_DELAY: Duration = Duration::from_millis(200);
 
-/// A fake claude in its own directory: prints `stream` on every invocation, and records each
-/// invocation's arguments, one line per call.
+/// A fake claude in its own directory: sleeps `sleep_secs`, then prints `stream` on every
+/// invocation.
 struct FakeClaude {
     dir: tempfile::TempDir,
 }
 
-fn a_fake_claude(stream: &[serde_json::Value]) -> FakeClaude {
+fn a_fake_claude(stream: &[serde_json::Value], sleep_secs: u32) -> FakeClaude {
     let dir = tempfile::tempdir().expect("tempdir");
     let output = dir.path().join("stream.jsonl");
     std::fs::write(
@@ -46,8 +54,7 @@ fn a_fake_claude(stream: &[serde_json::Value]) -> FakeClaude {
     std::fs::write(
         &script,
         format!(
-            "#!/bin/sh\necho \"$*\" >> '{record}'\ncat '{output}'\n",
-            record = dir.path().join("argv.log").display(),
+            "#!/bin/sh\nsleep {sleep_secs}\ncat '{output}'\n",
             output = output.display(),
         ),
     )
@@ -104,15 +111,6 @@ impl FakeClaude {
             ..HeadlessCommand::default()
         }
     }
-
-    /// The arguments of each invocation, in order.
-    fn invocations(&self) -> Vec<String> {
-        std::fs::read_to_string(self.dir.path().join("argv.log"))
-            .unwrap_or_default()
-            .lines()
-            .map(str::to_string)
-            .collect()
-    }
 }
 
 fn claude_stream(session: &str, text: &str) -> Vec<serde_json::Value> {
@@ -123,13 +121,47 @@ fn claude_stream(session: &str, text: &str) -> Vec<serde_json::Value> {
     ]
 }
 
+/// A Bash permission request the CLI's session `cl-1` raises, offering allow and reject.
+fn bash_request() -> PermissionRequest {
+    PermissionRequest {
+        session_id: "cl-1".to_string(),
+        tool_call_id: "tu-1".to_string(),
+        title: Some("Bash".to_string()),
+        raw_input: None,
+        kind: None,
+        options: vec![
+            PermissionOptionView {
+                option_id: "allow".to_string(),
+                name: "Allow".to_string(),
+                kind: "allow_once".to_string(),
+            },
+            PermissionOptionView {
+                option_id: "reject".to_string(),
+                name: "Reject".to_string(),
+                kind: "reject_once".to_string(),
+            },
+        ],
+    }
+}
+
 async fn within_deadline(
     turn: impl std::future::Future<Output = Result<PromptOutcome, SubagentError>>,
 ) -> PromptOutcome {
     tokio::time::timeout(TURN_DEADLINE, turn)
         .await
-        .expect("the turn ended in time")
+        .expect("the turn yielded in time")
         .expect("the turn succeeds")
+}
+
+fn answering(outcome: &PromptOutcome, option_id: &str) -> TurnRequest {
+    let request = outcome
+        .permission_request
+        .as_ref()
+        .expect("the turn yielded a permission request");
+    TurnRequest::resuming().with_permission_answer(PermissionAnswer::Selected {
+        request_id: request.request_id.clone(),
+        option_id: option_id.to_string(),
+    })
 }
 
 fn text_of(outcome: &PromptOutcome) -> String {
@@ -141,29 +173,43 @@ fn text_of(outcome: &PromptOutcome) -> String {
 }
 
 #[tokio::test]
-async fn a_headless_session_answers_a_turn_with_its_cli_text_and_resumes_the_same_cli_session() {
+async fn a_headless_turn_yields_a_permission_request_parked_on_its_session_and_resumes_when_answered(
+) {
     // Given
-    let claude = a_fake_claude(&claude_stream("cl-1", "Fixed it."));
-    let mut session = CodingAgentSession::start_headless(
+    let claude = a_fake_claude(&claude_stream("cl-1", "Fixed it."), 2);
+    let mut session = support::start_headless(
         tddy_fs_testing::disk_fs(),
         claude.command(),
         "sonnet".to_string(),
     )
     .await
     .expect("the headless session starts");
+    let permissions = session.permissions();
+    let asking = tokio::spawn(async move {
+        tokio::time::sleep(REQUEST_DELAY).await;
+        permissions.decide(bash_request()).await
+    });
 
     // When
-    let first = within_deadline(session.prompt("Fix it")).await;
-    within_deadline(session.prompt("And test it")).await;
+    let yielded = within_deadline(session.prompt("Work")).await;
+    let finished = within_deadline(session.take_turn(answering(&yielded, "allow"))).await;
+    let decision = tokio::time::timeout(TURN_DEADLINE, asking)
+        .await
+        .expect("the parked request was answered in time")
+        .expect("the parking task completes");
 
     // Then
-    assert_eq!(first.stop_reason, StopReason::EndTurn);
-    assert_eq!(text_of(&first), "Fixed it.");
-    let invocations = claude.invocations();
-    assert_eq!(invocations.len(), 2, "{invocations:?}");
+    assert_eq!(yielded.stop_reason, StopReason::PermissionRequested);
     assert!(
-        invocations[1].contains("--resume cl-1"),
-        "{}",
-        invocations[1]
+        yielded.permission_request.is_some(),
+        "the yielded turn names its request"
     );
+    assert_eq!(
+        decision,
+        PermissionDecision::Selected {
+            option_id: "allow".to_string()
+        }
+    );
+    assert_eq!(finished.stop_reason, StopReason::EndTurn);
+    assert_eq!(text_of(&finished), "Fixed it.");
 }

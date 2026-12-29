@@ -11,15 +11,15 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use tddy_actions::tool::{render_argv, ResolvedTool, RunSection, TemplateParams, Transport};
-use tddy_agent_backend::adapters::{
-    AdapterError, AdapterRegistry, HeadlessInvocation, HeadlessMcpServer, HeadlessRenderer,
-    HeadlessTurn,
+use tddy_agent_backend_api::api::adapters::AdapterError;
+use tddy_agent_backend_api::api::adapters::{
+    HeadlessInvocation, HeadlessMcpServer, HeadlessModelListing, HeadlessRenderer, HeadlessTurn,
+    LaunchAdapterRegistry, StreamAdapterRegistry,
 };
-use tddy_agent_backend::adapters::{HeadlessModelListing, LaunchAdapters};
-use tddy_agent_backend::SessionMode;
+use tddy_agent_backend_api::api::backend::SessionMode;
 // `#agent-tools 15/19`: the protocol fields of `coding_agent.headless`, which live beside the port
 // in `tddy-agent-backend` (this crate depends on it) and are named here for spec readers.
-pub use tddy_agent_backend::adapters::{
+pub use tddy_agent_backend_api::api::adapters::{
     FreshSession, GoalParams, HeadlessProtocol, RouteModel, ScratchDir, SystemPromptDelivery,
 };
 use thiserror::Error;
@@ -61,7 +61,7 @@ pub enum HeadlessSpecError {
 pub fn validate_headless(
     agent: &str,
     section: &HeadlessSection,
-    adapters: &AdapterRegistry,
+    adapters: &dyn StreamAdapterRegistry,
 ) -> Result<(), HeadlessSpecError> {
     if adapters.contains(&section.adapter) {
         return Ok(());
@@ -69,8 +69,14 @@ pub fn validate_headless(
     Err(HeadlessSpecError::UnknownAdapter {
         agent: agent.to_string(),
         adapter: section.adapter.clone(),
-        registered: adapters.names().collect::<Vec<_>>().join(", "),
+        registered: adapters.names().join(", "),
     })
+}
+
+/// Whether `name` is a stream adapter this build registers, by the interface's name list: what
+/// spec loading validates against, since it holds no registry of its own.
+pub fn is_registered_stream_adapter(name: &str) -> bool {
+    tddy_agent_backend_api::api::adapters::STREAM_ADAPTER_NAMES.contains(&name)
 }
 
 /// A [`HeadlessRenderer`] over one agent's declaration, as this host resolved it.
@@ -83,7 +89,8 @@ pub struct SpecHeadlessRenderer {
     tool: ResolvedTool,
     /// Its resolved [`TOOL_SERVER_DEP`], when it has one.
     tool_server: Option<ResolvedTool>,
-    adapters: AdapterRegistry,
+    adapters: std::sync::Arc<dyn StreamAdapterRegistry>,
+    launch_adapters: std::sync::Arc<dyn LaunchAdapterRegistry>,
     /// The base set a model listing's environment is computed from (`#agent-tools 28/28`).
     env_base: crate::AgentEnvBase,
 }
@@ -96,14 +103,15 @@ impl SpecHeadlessRenderer {
         spec: CodingAgentSpec,
         tool: ResolvedTool,
         deps: &[ResolvedTool],
-        adapters: AdapterRegistry,
+        adapters: std::sync::Arc<dyn StreamAdapterRegistry>,
+        launch_adapters: std::sync::Arc<dyn LaunchAdapterRegistry>,
     ) -> Result<Self, HeadlessSpecError> {
         let section = spec
             .headless()
             .ok_or_else(|| HeadlessSpecError::NoHeadlessSection {
                 agent: spec.id.clone(),
             })?;
-        validate_headless(&spec.id, section, &adapters)?;
+        validate_headless(&spec.id, section, &*adapters)?;
         let tool_server = deps.iter().find(|dep| dep.id == TOOL_SERVER_DEP).cloned();
         Ok(Self {
             fs,
@@ -111,6 +119,7 @@ impl SpecHeadlessRenderer {
             tool,
             tool_server,
             adapters,
+            launch_adapters,
             env_base: crate::AgentEnvBase::builtin(),
         })
     }
@@ -133,12 +142,12 @@ impl SpecHeadlessRenderer {
         else {
             return Ok(None);
         };
-        let adapter = LaunchAdapters::builtin()
-            .models(adapter_name)
-            .ok_or_else(|| HeadlessSpecError::UnknownModelsAdapter {
+        let adapter = self.launch_adapters.models(adapter_name).ok_or_else(|| {
+            HeadlessSpecError::UnknownModelsAdapter {
                 agent: agent.clone(),
                 adapter: adapter_name.clone(),
-            })?;
+            }
+        })?;
         let section = RunSection {
             transport: Transport::Stdio,
             argv: list_command.clone(),
@@ -323,6 +332,33 @@ mod tests {
 
     use super::*;
 
+    /// A registry double holding the builtin adapters' names, for validation alone.
+    #[derive(Debug)]
+    struct ARegistry;
+
+    impl StreamAdapterRegistry for ARegistry {
+        fn get(
+            &self,
+            _name: &str,
+        ) -> Option<std::sync::Arc<dyn tddy_agent_backend_api::api::adapters::StreamAdapter>>
+        {
+            None
+        }
+        fn contains(&self, name: &str) -> bool {
+            tddy_agent_backend_api::api::adapters::STREAM_ADAPTER_NAMES.contains(&name)
+        }
+        fn names(&self) -> Vec<String> {
+            tddy_agent_backend_api::api::adapters::STREAM_ADAPTER_NAMES
+                .iter()
+                .map(|name| name.to_string())
+                .collect()
+        }
+    }
+
+    fn a_registry() -> ARegistry {
+        ARegistry
+    }
+
     fn a_headless_section(adapter: &str) -> HeadlessSection {
         HeadlessSection {
             argv: vec![ArgvItem::Lit("{binary}".to_string())],
@@ -348,7 +384,7 @@ mod tests {
         let section = a_headless_section("claude-stream-json");
 
         // When
-        let validated = validate_headless("claude", &section, &AdapterRegistry::builtin());
+        let validated = validate_headless("claude", &section, &a_registry());
 
         // Then
         assert_eq!(validated, Ok(()));
@@ -361,7 +397,7 @@ mod tests {
         let section = a_headless_section("claude-ndjson-v2");
 
         // When
-        let validated = validate_headless("claude", &section, &AdapterRegistry::builtin());
+        let validated = validate_headless("claude", &section, &a_registry());
 
         // Then
         assert_eq!(

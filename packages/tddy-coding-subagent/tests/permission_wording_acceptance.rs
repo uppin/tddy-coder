@@ -4,7 +4,7 @@
 //!
 //! Feature: docs/ft/web/agent-activity-pane.md § The user answers a deferred permission request
 
-use tddy_discovery::subagent::answer_delivered_while_held;
+use tddy_discovery_api::api::subagent::answer_delivered_while_held;
 
 #[test]
 fn the_refusal_of_a_held_answer_names_the_turn_holding_the_request() {

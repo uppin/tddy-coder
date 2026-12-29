@@ -9,9 +9,8 @@
 use std::path::{Path, PathBuf};
 
 use tddy_coding_subagent::{
-    coding_agent_defs_in, refuse_unless_registry_confinable, transport_of_spec, AgentTransport,
-    CodingAgentDef, CodingAgentLaunch, CodingAgentLauncher, CodingAgentSession, LaunchedAgent,
-    Transport,
+    refuse_unless_registry_confinable, transport_of_spec, AgentTransport, CodingAgentDef,
+    CodingAgentLaunch, CodingAgentLauncher, CodingAgentSession, LaunchedAgent, Transport,
 };
 use tddy_core::OpenSession;
 use tddy_core::{AgentKindRecord, SessionAgentRecord};
@@ -38,7 +37,7 @@ pub fn coding_agent_defs_for(
         .iter()
         .map(|agent| (agent.id.clone(), agent.label.clone()))
         .collect();
-    coding_agent_defs_in(fs, coding_agents, &tddy_data_dir.join("agents"), &allowed)
+    coding_agent_defs_from(fs, coding_agents, &tddy_data_dir.join("agents"), &allowed)
 }
 
 /// The roster entry attaching `def` produces. A coding agent replaces no tool and carries no tool
@@ -212,9 +211,12 @@ async fn start_headless_session(
         .map_err(refused)?;
     // The CLI runs the model the session reports, whatever model the launcher named.
     command.model = Some(launch.def.model.clone());
-    CodingAgentSession::start_headless(fs, command, launch.def.model.clone())
-        .await
-        .map_err(refused)
+    let conversation: std::sync::Arc<dyn tddy_agent_backend::ConversationDriver> =
+        std::sync::Arc::new(tddy_agent_backend::HeadlessDriver::new(fs, command));
+    Ok(CodingAgentSession::over(
+        conversation,
+        launch.def.model.clone(),
+    ))
 }
 
 /// An ACP session: the agent's command, its MCP servers, and the session opened over it. The MCP
@@ -245,15 +247,39 @@ async fn start_acp_session(
         usage_tap: acp_usage_tap(coding_agents, launch),
     };
     let model = launch.def.model.clone();
-    match transport {
-        AgentTransport::Command(command) => {
-            CodingAgentSession::start(fs, command, open, model, hooks).await
-        }
-        AgentTransport::Stream(stream) => {
-            CodingAgentSession::start_over(fs, stream, open, model, hooks).await
-        }
+    let permissions = std::sync::Arc::new(tddy_coding_subagent::ParkedPermissions::default());
+    let driver = match transport {
+        AgentTransport::Command(command) => tddy_agent_backend::AcpDriver::spawn(
+            fs,
+            command,
+            permissions.clone(),
+            hooks.hooks.clone(),
+        ),
+        AgentTransport::Stream(stream) => tddy_agent_backend::AcpDriver::spawn_over(
+            fs,
+            stream,
+            permissions.clone(),
+            hooks.hooks.clone(),
+        ),
     }
-    .map_err(refused)
+    .map_err(|e| {
+        refused(tddy_discovery::subagent::SubagentError::from(format!(
+            "could not start the coding agent: {e}"
+        )))
+    })?;
+    let conversation = tddy_agent_backend::open_acp_conversation(driver, open, &hooks)
+        .await
+        .map_err(|e| {
+            refused(tddy_discovery::subagent::SubagentError::from(format!(
+                "could not open the coding agent: {e}"
+            )))
+        })?;
+    Ok(CodingAgentSession::with_conversation(
+        std::sync::Arc::new(conversation),
+        permissions,
+        model,
+        Some(hooks),
+    ))
 }
 
 impl AgentRoster {
@@ -592,4 +618,18 @@ mod usage_registration_tests {
         )
         .is_empty());
     }
+}
+
+/// `coding_agent_defs_from` over the harness profiles in `agents_dir` (`<tddyhome>/agents`) — what
+/// a daemon resolves a listing, an attach and an open against, so the three read one list. Moved
+/// here from `tddy-coding-subagent` in #flat-t4 18: reading the profiles directory is the
+/// discovery implementation's, which this wiring crate already depends on.
+pub fn coding_agent_defs_from(
+    fs: &dyn tddy_fs_contract::Fs,
+    registry: &tddy_coding_agent_specs::CodingAgentRegistry,
+    agents_dir: &Path,
+    allowed_agent_ids: &[(String, Option<String>)],
+) -> Vec<CodingAgentDef> {
+    let profiles = tddy_discovery::harness_profile::load_harness_profiles_on(fs, agents_dir);
+    tddy_coding_subagent::coding_agent_defs_from(registry, &profiles, allowed_agent_ids)
 }

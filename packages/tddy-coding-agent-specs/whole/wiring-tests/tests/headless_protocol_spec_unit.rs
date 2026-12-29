@@ -317,7 +317,8 @@ fn a_renderer_for(id: &str, binary_env: &str, bin: &Path) -> SpecHeadlessRendere
         spec,
         tool,
         &closure,
-        AdapterRegistry::builtin(),
+        std::sync::Arc::new(AdapterRegistry::builtin()),
+        std::sync::Arc::new(tddy_agent_backend::adapters::LaunchAdapters::builtin()),
     )
     .expect("renders")
 }

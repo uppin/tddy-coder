@@ -292,15 +292,24 @@ async fn open(
         meta,
         usage_tap: None,
     };
-    CodingAgentSession::start(
+    let hooks = tddy_coding_subagent::no_launch_hooks();
+    let permissions = std::sync::Arc::new(tddy_coding_subagent::ParkedPermissions::default());
+    let driver = tddy_core::AcpDriver::spawn(
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
         command,
-        open,
-        STUB_MODEL.to_string(),
-        tddy_coding_subagent::no_launch_hooks(),
+        permissions.clone(),
+        hooks.hooks.clone(),
     )
-    .await
-    .unwrap_or_else(|e| panic!("{harness}'s session opens: {e}"))
+    .unwrap_or_else(|e| panic!("{harness}'s session opens: {e}"));
+    let conversation = tddy_core::open_acp_conversation(driver, open, &hooks)
+        .await
+        .unwrap_or_else(|e| panic!("{harness}'s session opens: {e}"));
+    CodingAgentSession::with_conversation(
+        std::sync::Arc::new(conversation),
+        permissions,
+        STUB_MODEL.to_string(),
+        Some(hooks),
+    )
 }
 
 #[tokio::test]

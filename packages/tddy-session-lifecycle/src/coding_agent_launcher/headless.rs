@@ -19,7 +19,7 @@ use tddy_coding_subagent::launcher::{
 };
 use tddy_coding_subagent::refuse_unless_registry_confinable;
 use tddy_coding_subagent::CodingAgentLaunch;
-use tddy_core::adapters::AdapterRegistry;
+use tddy_core::adapters::{AdapterRegistry, LaunchAdapters};
 use tddy_core::provider_route::HarnessRoute;
 use tddy_core::usage_tap::UsageTapSpec;
 use tddy_core::AcpAgentCommand;
@@ -96,7 +96,8 @@ impl DaemonCodingAgentLauncher {
             agent.spec.clone(),
             agent.tool.clone(),
             &agent.deps,
-            AdapterRegistry::builtin(),
+            std::sync::Arc::new(AdapterRegistry::builtin()),
+            std::sync::Arc::new(LaunchAdapters::builtin()),
         )
         .map_err(|reason| Self::refuse(launch, &reason.to_string()))?
         .with_env_base(agent.env_base.clone());

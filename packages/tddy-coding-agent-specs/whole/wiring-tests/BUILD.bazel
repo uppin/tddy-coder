@@ -1,0 +1,19 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-coding-agent-specs` that render through the real stream adapters of
+# `tddy-agent-backend` or read a route through its real route bodies: the adapters and bodies
+# are implementations a deep module's own tests may not depend on. The suites keep every
+# assertion of the golden and drift suites they were.
+tddy_rust_crate(
+    name = "tddy-coding-agent-specs-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    deps = [
+        "//packages/tddy-coding-agent-specs",
+    ],
+    dev_deps = [
+        "//packages/tddy-actions",
+        "//packages/tddy-agent-backend",
+        "//packages/tddy-fs-testing",
+    ],
+)

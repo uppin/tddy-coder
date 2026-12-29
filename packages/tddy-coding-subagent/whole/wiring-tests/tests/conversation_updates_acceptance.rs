@@ -3,6 +3,8 @@
 //!
 //! PRD: docs/ft/web/1-WIP/PRD-2026-10-24-coagents-conversation-bubble.md
 
+mod support;
+
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -46,7 +48,7 @@ async fn every_update_of_a_turn_reaches_the_recorder_in_order() {
         )],
         cwd: None,
     };
-    let mut session = CodingAgentSession::start(
+    let mut session = support::start(
         tddy_fs_testing::disk_fs(),
         command,
         OpenSession {

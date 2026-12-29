@@ -12,8 +12,10 @@ use std::collections::BTreeMap;
 use std::path::Path;
 
 use pretty_assertions::assert_eq;
-use tddy_agent_backend::claude_hooks::HookCommandParams;
-use tddy_agent_backend::remote_hook_command::{remote_answering_hook_command, remote_hook_command};
+use tddy_agent_backend_hooks::claude_hooks::HookCommandParams;
+use tddy_agent_backend_hooks::remote_hook_command::{
+    remote_answering_hook_command, remote_hook_command,
+};
 use tddy_coding_agent_specs::slots::hooks::{adapter, RenderedHooks};
 use tddy_coding_agent_specs::slots::SlotError;
 
@@ -340,7 +342,7 @@ fn claude_code_on_a_target_waits_for_a_permission_answer_in_its_worktree() {
                     HOOK_TOKEN,
                     REMOTE_LOG,
                     &answers.to_string_lossy(),
-                    120 + tddy_agent_backend::claude_hooks::AWAIT_CLIENT_MARGIN_SECS,
+                    120 + tddy_agent_backend_hooks::claude_hooks::AWAIT_CLIENT_MARGIN_SECS,
                 )
             )])
         ))
