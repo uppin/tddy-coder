@@ -115,7 +115,7 @@ pub fn wire_coder(
     daemon_instance_id: String,
 ) -> tddy_host_service::HostServiceImpl {
     let coder_accounts = Arc::new(CoderAccounts::new(
-        Arc::clone(&vaults),
+        Arc::clone(&vaults) as Arc<dyn tddy_credentials::CredentialVaults>,
         user_resolver,
         Arc::new(
             crate::coder_deployment_probe::HttpCoderDeploymentProbe::new(reqwest::Client::new()),

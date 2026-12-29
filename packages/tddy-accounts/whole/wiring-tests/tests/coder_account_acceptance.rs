@@ -19,7 +19,8 @@ use tddy_accounts::{
     SessionVaultAccountStore, CODER_PROVIDER,
 };
 use tddy_credentials::{
-    AccountId, CredentialRecord, CredentialStore, ProviderId, SecretString, SessionVaults,
+    AccountId, CredentialRecord, CredentialStore, CredentialVaults, ProviderId, SecretString,
+    SessionVaults,
 };
 use tddy_rpc::{Code, Request, Status};
 use tddy_service_interface::proto::accounts::{
@@ -145,12 +146,12 @@ fn a_daemon_where_adas_vault_is_locked(
         Arc::new(|token: &str| (token == ADAS_SESSION).then(|| ADA.to_string()));
     let deployment = Arc::new(deployment);
     let coder = Arc::new(CoderAccounts::new(
-        Arc::clone(&vaults),
+        Arc::clone(&vaults) as Arc<dyn CredentialVaults>,
         subject_of.clone(),
         Arc::clone(&deployment) as Arc<dyn CoderDeploymentProbe>,
     ));
     let service = AccountsServiceImpl::new(Arc::new(SessionVaultAccountStore::new(
-        Arc::clone(&vaults),
+        Arc::clone(&vaults) as Arc<dyn CredentialVaults>,
         subject_of,
     )))
     .with_coder_accounts(Arc::clone(&coder));
@@ -421,7 +422,7 @@ async fn a_daemon_that_wired_no_coder_accounts_refuses_to_connect_one() {
     // Given
     let world = a_daemon_where_ada_unlocked_her_vault(a_deployment_knowing_ada());
     let unwired = AccountsServiceImpl::new(Arc::new(SessionVaultAccountStore::new(
-        Arc::clone(&world.vaults),
+        Arc::clone(&world.vaults) as Arc<dyn CredentialVaults>,
         Arc::new(|token: &str| (token == ADAS_SESSION).then(|| ADA.to_string())),
     )));
 

@@ -6,7 +6,7 @@
 
 use std::sync::Arc;
 
-use tddy_credentials::{CredentialStore, SecretString, SessionVaults};
+use tddy_credentials::{CredentialStore, CredentialVaults, SecretString, SessionVaults};
 use tddy_screen_sharing::screen_sharing_records::{ScreenSharingTargetStore, TargetError};
 use tddy_screen_sharing::session_vault_target_store::SessionVaultTargetStore;
 use tddy_service_interface::proto::screen_sharing::{Protocol, ScreenSharingTarget};
@@ -74,7 +74,7 @@ impl ADaemon {
     /// Both session tokens belong to the operator; any other token names no session.
     fn store(&self) -> SessionVaultTargetStore {
         SessionVaultTargetStore::new(
-            Arc::clone(&self.vaults),
+            Arc::clone(&self.vaults) as Arc<dyn CredentialVaults>,
             Arc::new(|token: &str| {
                 matches!(token, THE_FIRST_SESSION | THE_NEXT_SESSION)
                     .then(|| AN_OPERATOR.to_string())

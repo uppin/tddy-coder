@@ -1,0 +1,17 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-github`'s auth service over a real, sealed credential vault: a deep module
+# may not depend on another deep module's implementation (even in tests), while a tests-only wiring
+# part may.
+tddy_rust_crate(
+    name = "tddy-github-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-credentials",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-github",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service-interface",
+    ],
+)

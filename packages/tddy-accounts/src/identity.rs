@@ -46,7 +46,7 @@
 //! [`META_SUBJECT`]: crate::META_SUBJECT
 
 use crate::{resolve_account, AccountResolution, META_SUBJECT, META_SUBJECT_ID};
-use tddy_credentials::{AccountId, CredentialRecord, ProviderId};
+use tddy_credentials_api::api::{AccountId, CredentialRecord, ProviderId};
 
 /// The one provider whose git identity convention this crate knows.
 ///

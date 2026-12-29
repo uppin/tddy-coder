@@ -192,11 +192,11 @@ fn a_config_file(dir: &Path, github_lines: &str, keeps_vaults: bool) -> std::pat
 
 /// How long the built vaults hold a pending sign-in, and an open vault nobody uses.
 fn the_vault_lifetimes_of(daemon: &AConfiguredDaemon) -> (Option<Duration>, Option<Duration>) {
-    let vaults = build_auth_entries(&daemon.config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
-        .expect("the daemon starts")
-        .credential_vaults
-        .expect("an auth_storage builds the credential vaults");
-    (vaults.pending_lifetime(), vaults.idle_lifetime())
+    let storage =
+        tddy_daemon_auth::credential_vault_storage(&tddy_fs_testing::DiskFs, &daemon.config)
+            .expect("the daemon starts")
+            .expect("an auth_storage builds the credential vault storage");
+    (storage.lifetimes.pending, storage.lifetimes.idle)
 }
 
 /// Why wiring auth refused to start the daemon — `""` when it started.

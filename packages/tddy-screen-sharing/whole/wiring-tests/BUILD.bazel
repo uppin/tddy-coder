@@ -1,0 +1,25 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-screen-sharing` over a real, sealed credential vault and the real sync
+# engine: a deep module may not depend on another deep module's implementation (even in tests),
+# while a tests-only wiring part may.
+tddy_rust_crate(
+    name = "tddy-screen-sharing-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-changeset/api:api",
+        "//packages/tddy-credential-sync",
+        "//packages/tddy-credentials",
+        "//packages/tddy-daemon-extensions",
+        "//packages/tddy-daemon-kernel/config:tddy-daemon-kernel-config",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-host-service",
+        "//packages/tddy-rpc",
+        "//packages/tddy-sandbox-fixtures",
+        "//packages/tddy-screen-sharing",
+        "//packages/tddy-service-interface",
+        "//packages/tddy-ssh-key/api:api",
+        "//packages/tddy-testing-commons",
+    ],
+)

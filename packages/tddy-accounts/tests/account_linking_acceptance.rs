@@ -24,7 +24,9 @@ use tddy_accounts::{
     AccountsServiceImpl, LinkChallenge, LinkError, LinkProgress, LinkedAccountStore,
     LinkedIdentity, META_SUBJECT, META_SUBJECT_ID,
 };
-use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION};
+use tddy_credentials_api::api::{
+    AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION,
+};
 use tddy_rpc::{Request, Status};
 use tddy_service_interface::proto::accounts::{
     AccountsService, BeginLinkAccountRequest, BeginLinkAccountResponse, LinkState,

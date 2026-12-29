@@ -1,7 +1,7 @@
 //! The daemon's host prompts as the vault gate's asker (`#vault-prompt` 3/5).
 
 use async_trait::async_trait;
-use tddy_accounts::{VaultPassphraseAsker, VaultPassphraseRequest};
+use tddy_accounts_api::api::{VaultPassphraseAsker, VaultPassphraseRequest};
 use tddy_ssh_key_api::api::AskpassOutcome;
 
 use super::AskpassEndpoint;

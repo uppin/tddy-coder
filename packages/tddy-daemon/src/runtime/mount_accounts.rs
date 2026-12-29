@@ -4,7 +4,7 @@
 use super::build_context::BuildContext;
 use super::mount::Mounted;
 use super::*;
-use tddy_daemon_auth::SessionVaults;
+use tddy_credentials::SessionVaults;
 
 type AccountsService = tddy_accounts::AccountsServiceImpl<tddy_accounts::SessionVaultAccountStore>;
 
@@ -51,7 +51,12 @@ impl BuildContext {
         .with_config(Arc::clone(config_arc))
         .with_room_tokens(Arc::clone(room_tokens))
         .with_host_scope(ss_host_targets, ss_host_keypair, Arc::clone(host_prompts))
-        .with_credential_vaults(self.identity.credential_vaults.clone());
+        .with_credential_vaults(
+            self.identity
+                .credential_vaults
+                .clone()
+                .map(|vaults| vaults as Arc<dyn tddy_credentials::CredentialVaults>),
+        );
         // The entry comes from `tddy-screen-sharing` rather than being assembled here: the
         // subsystem's whole contract with this wiring layer is the `ServiceEntry` it returns.
         self.identity

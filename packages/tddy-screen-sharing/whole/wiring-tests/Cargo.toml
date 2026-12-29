@@ -1,0 +1,32 @@
+[package]
+name = "tddy-screen-sharing-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-screen-sharing over a real credential vault and sync engine: no product code"
+
+[dependencies]
+
+[target.'cfg(unix)'.dev-dependencies]
+libc = "0.2"
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }
+prost = "0.13"
+rand = "0.8"
+rsa = "=0.9.10"
+serde_json = "1"
+sha2 = "0.10"
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "process", "io-util"] }
+tddy-credential-sync = { path = "../../../tddy-credential-sync" }
+tddy-credentials = { path = "../../../tddy-credentials" }
+tddy-daemon-extensions = { path = "../../../tddy-daemon-extensions" }
+tddy-daemon-kernel-config = { path = "../../../tddy-daemon-kernel/config" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-host-service = { path = "../../../tddy-host-service" }
+tddy-rpc = { path = "../../../tddy-rpc" }
+tddy-sandbox-fixtures = { path = "../../../tddy-sandbox-fixtures" }
+tddy-screen-sharing = { path = "../.." }
+tddy-service-interface = { path = "../../../tddy-service-interface" }
+tddy-testing-commons = { path = "../../../tddy-testing-commons" }

@@ -13,7 +13,9 @@ use std::time::SystemTime;
 use async_trait::async_trait;
 use ed25519_dalek::{SigningKey, VerifyingKey};
 
-use tddy_credentials::{SecretString, SessionVaults};
+use tddy_credentials::{
+    CredentialVaultPorts, CredentialVaults, SecretString, SessionVaults, UnlockThrottle,
+};
 use tddy_github::provider::{DeviceLoginPoll, DeviceLoginStart, GitHubOAuthProvider, GitHubUser};
 use tddy_github::{
     AuthServiceImpl, SessionClaims, SessionTokenAuthority, SessionTokenError, SessionTokenSigner,
@@ -101,7 +103,10 @@ fn a_daemon_with_the_operator_signed_in() -> Daemon {
         SessionTokenSigner::new(key.clone()),
         Arc::new(TrustsItsOwnKey(key.verifying_key())),
     )
-    .with_credential_vaults(Arc::clone(&vaults));
+    .with_credential_vaults(CredentialVaultPorts {
+        vaults: Arc::clone(&vaults) as Arc<dyn CredentialVaults>,
+        unlock_throttle: Arc::new(UnlockThrottle::default()),
+    });
     Daemon {
         _storage: storage,
         vaults,

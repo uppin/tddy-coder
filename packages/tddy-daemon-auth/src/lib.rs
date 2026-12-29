@@ -73,17 +73,7 @@ pub use signing_key::{
     KeyDirectory, SessionTokens, StandaloneKeyDirectory, SIGNING_KEY_FILE,
 };
 
-/// Where the daemon keeps each user's credentials at rest: their own vault, opened by their passphrase
-/// or by an unlock key one of their browser lineages holds.
-///
-/// The type is `tddy-credentials`', not this crate's — `AuthServiceImpl` writes through it at the
-/// end of an OAuth exchange and `DaemonSessionHost` reads through it when it looks up an
-/// operator's PRs, and neither needs to reach through this crate to do so.
-pub use tddy_credentials::SessionVaults;
-/// The daemon's one throttle over vault passphrases, shared by `UnlockVault` and the vault
-/// passphrase prompt (`#vault-prompt` 3/5). Re-exported for the same reason as [`SessionVaults`]:
-/// the auth service throttles through it and the launch gate does too.
-pub use tddy_credentials::UnlockThrottle;
+pub use vault_lifetimes::{credential_vault_storage, CredentialVaultStorage};
 
 /// The log target every record about the daemon's identity boundary goes out under — signing,
 /// verification, the key file and `auth_storage` — so an operator filters for one string, and the

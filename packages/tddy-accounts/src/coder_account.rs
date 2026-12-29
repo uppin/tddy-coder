@@ -22,8 +22,8 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use tddy_credentials::{
-    AccountId, CredentialRecord, ProviderId, SecretString, SessionVault, SessionVaults,
+use tddy_credentials_api::api::{
+    AccountId, CredentialRecord, CredentialVault, CredentialVaults, ProviderId, SecretString,
     FIRST_VERSION,
 };
 use tddy_rpc::Status;
@@ -213,7 +213,7 @@ pub enum CoderAccountError {
 
 /// Coder accounts in the vaults a daemon holds: connecting one, and reading one's credentials.
 pub struct CoderAccounts {
-    vaults: Arc<SessionVaults>,
+    vaults: Arc<dyn CredentialVaults>,
     subject_of: SessionSubjectResolver,
     probe: Arc<dyn CoderDeploymentProbe>,
 }
@@ -223,7 +223,7 @@ impl CoderAccounts {
     /// way a deployment is asked who a token belongs to.
     #[must_use]
     pub fn new(
-        vaults: Arc<SessionVaults>,
+        vaults: Arc<dyn CredentialVaults>,
         subject_of: SessionSubjectResolver,
         probe: Arc<dyn CoderDeploymentProbe>,
     ) -> Self {
@@ -304,7 +304,7 @@ impl CoderAccounts {
         })
     }
 
-    fn open_vault(&self, subject: &str) -> Result<Arc<SessionVault>, CoderAccountError> {
+    fn open_vault(&self, subject: &str) -> Result<Arc<dyn CredentialVault>, CoderAccountError> {
         if let Some(refusal) = refusal_for_closed(self.vaults.state(subject)) {
             return Err(CoderAccountError::Vault(refusal));
         }
@@ -411,7 +411,7 @@ pub(crate) async fn connect_coder_account(
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
-    use tddy_credentials::ProviderId;
+    use tddy_credentials_api::api::ProviderId;
 
     use super::*;
 

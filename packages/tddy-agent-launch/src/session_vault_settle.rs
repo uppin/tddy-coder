@@ -97,8 +97,8 @@ impl SessionVaultSettle {
             None => VaultPrompting::FailFast,
         };
         settle_vault(
-            &self.vaults,
-            &self.throttle,
+            &*self.vaults,
+            &*self.throttle,
             &self.daemon_label,
             owner,
             prompting,
@@ -124,8 +124,8 @@ impl SessionVaultSettle {
             None => VaultPrompting::FailFast,
         };
         settle_vault(
-            &self.vaults,
-            &self.throttle,
+            &*self.vaults,
+            &*self.throttle,
             &self.daemon_label,
             owner,
             prompting,

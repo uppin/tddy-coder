@@ -1,7 +1,7 @@
 use crate::linking::{record_for_link, LinkError, LinkedIdentity};
 use crate::service::Linking;
 use std::time::{SystemTime, UNIX_EPOCH};
-use tddy_credentials::{CredentialRecord, ProviderId};
+use tddy_credentials_api::api::{CredentialRecord, ProviderId};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::accounts::{LinkState, PollLinkAccountResponse};
 

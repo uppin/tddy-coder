@@ -18,10 +18,8 @@ prost = "0.13"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 thiserror = "2"
-# Each operator's credential vault — opened at login, where their GitHub token is sealed (`#keyring`
-# 3/9). Depends on neither this crate nor LiveKit, so later nodes use it without reaching through
-# auth.
-tddy-credentials = { path = "../tddy-credentials" }
+# The credential vault is named through its interface (`tddy_credentials_api`, the `api/`
+# subpackage Bazel builds); a Cargo manifest names no interface, so none is listed here.
 # `SessionUserResolver` and `DaemonConfig` — the two shapes this crate needs from the daemon, and
 # the whole of what node 1 published so the auth subsystem could leave without depending on it.
 # The config values (`DaemonConfig`, the GitHub/LiveKit sections) and the shared users holder: a
@@ -50,9 +48,6 @@ tempfile = "3"
 # `dependency_graph::WorkspaceGraph`, which `tests/dependency_boundary_unit.rs` walks the workspace
 # with. Workspace-internal.
 tddy-testing-commons = { path = "../tddy-testing-commons" }
-# The vault gate a session start passes, sharing the auth service's unlock throttle
-# (`vault_backoff_shared_acceptance`, #vault-prompt 3/5).
-tddy-accounts = { path = "../tddy-accounts" }
 # The prompt vocabulary the vault-backoff suite names — now the key crate's interface
 # (`tddy_ssh_key_api`, the `api/` subpackage Bazel builds); a Cargo manifest names no interface,
 # so none is listed here.

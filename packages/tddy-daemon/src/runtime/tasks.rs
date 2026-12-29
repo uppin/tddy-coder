@@ -85,7 +85,7 @@ pub struct RuntimeTasks {
 /// [`RuntimeTasks::spawn`] like every other background loop here.
 pub(super) struct CredentialSyncPublishWatch {
     pub(super) registry: Arc<tddy_daemon_livekit::livekit_peer_discovery::CommonRoomPeerRegistry>,
-    pub(super) vaults: Arc<tddy_daemon_auth::SessionVaults>,
+    pub(super) vaults: Arc<tddy_credentials::SessionVaults>,
     pub(super) config: DaemonConfig,
     pub(super) engine: Arc<std::sync::Mutex<tddy_credential_sync::SyncEngine>>,
 }

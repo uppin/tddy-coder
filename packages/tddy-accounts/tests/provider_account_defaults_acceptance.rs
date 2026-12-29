@@ -9,7 +9,7 @@ use tddy_accounts::{
     default_account_for, defaults_of, endpoints_for, preset, AccountStore, AccountsError,
     AccountsServiceImpl, ProviderAccount, ProviderAccountDefaults, RouteSupport, META_DEFAULT_FOR,
 };
-use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SecretString};
+use tddy_credentials_api::api::{AccountId, CredentialRecord, ProviderId, SecretString};
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::accounts::{
     AccountsService, ListAccountsRequest, SetProviderAccountDefaultsRequest,

@@ -15,7 +15,7 @@ use tddy_accounts::{
     unclaimed_account_id, AccountStore, AccountsError, AccountsServiceImpl, ProviderAccount,
     ProviderAccountStore, ProviderEndpoints, ProviderModelProbe,
 };
-use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SecretString};
+use tddy_credentials_api::api::{AccountId, CredentialRecord, ProviderId, SecretString};
 use tddy_rpc::{Code, Request, Status};
 use tddy_service_interface::proto::accounts::{
     AccountSummary, AccountsService, ConnectProviderAccountRequest, ListAccountsRequest,

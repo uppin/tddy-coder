@@ -59,10 +59,10 @@ pub fn pr_lookup_for_caller(stub_mode: bool, stored_token: Option<&str>) -> PrLo
 /// - **open, but unreadable** — the vault was altered under the session. Logged with its
 ///   server-side detail; the reason carries none of it.
 pub fn retained_github_token(
-    vaults: Option<&tddy_credentials::SessionVaults>,
+    vaults: Option<&dyn tddy_credentials_api::api::CredentialVaults>,
     login: &str,
 ) -> Result<Option<String>, String> {
-    use tddy_credentials::{AccountId, ProviderId, VaultError, VaultState};
+    use tddy_credentials_api::api::{AccountId, ProviderId, VaultError, VaultState};
 
     let Some(vaults) = vaults else {
         return Ok(None);

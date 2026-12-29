@@ -2,10 +2,10 @@
 //!
 //! The registry used to carry the key loader's [`tddy_ssh_key_api::api::PromptContext`]: a session and a
 //! [`tddy_ssh_key_api::api::KeyOperation`]. The vault passphrase prompt is about a session and a
-//! [`tddy_accounts::VaultOperation`] instead, so the context is kind-agnostic now — one shape with
+//! [`tddy_accounts_api::api::VaultOperation`] instead, so the context is kind-agnostic now — one shape with
 //! the operation as an enum — and both prompt kinds convert into it.
 
-use tddy_accounts::VaultOperation;
+use tddy_accounts_api::api::VaultOperation;
 use tddy_ssh_key_api::api::{KeyOperation, PromptContext};
 
 /// Which session a prompt belongs to, and what it holds up.

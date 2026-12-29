@@ -5,10 +5,10 @@
 
 use std::sync::Arc;
 
-use tddy_credentials::{
-    AccountId, CredentialRecord, ProviderId, SecretString, SessionVaults, ThrottleStopped,
-    Throttled, UnlockKey, VaultError, VaultState, FIRST_VERSION, MAX_PASSPHRASE_CHARS,
-    MIN_PASSPHRASE_CHARS,
+use tddy_credentials_api::api::{
+    AccountId, CredentialRecord, CredentialVaultPorts, CredentialVaults, ProviderId, SecretString,
+    ThrottleStopped, Throttled, UnlockKey, VaultError, VaultState, FIRST_VERSION,
+    MAX_PASSPHRASE_CHARS, MIN_PASSPHRASE_CHARS,
 };
 use tddy_rpc::{require_this_machine, Code, RequestMetadata, Status};
 use tddy_service_interface::proto::auth::{
@@ -55,8 +55,8 @@ impl<P: GitHubOAuthProvider> AuthServiceImpl<P> {
     ///
     /// A stub provider's logins get a vault too, so a local daemon can hold provider accounts; only
     /// their GitHub token is never retained, being synthetic and different on every exchange (D12).
-    pub(super) fn vaults(&self) -> Option<&SessionVaults> {
-        self.credential_vaults.as_deref()
+    pub(super) fn vaults(&self) -> Option<&dyn CredentialVaults> {
+        self.credential_vaults.as_ref().map(|ports| &*ports.vaults)
     }
 
     /// Where `login`'s vault stands, as a response reports it.
@@ -152,7 +152,7 @@ impl<P: GitHubOAuthProvider> AuthServiceImpl<P> {
     /// [`Self::reopen_the_vault`] through the presented key alone.
     fn reopen_with_the_presented_key(
         &self,
-        vaults: &SessionVaults,
+        vaults: &dyn CredentialVaults,
         login: &str,
         presented: &str,
     ) -> (String, ProtoVaultState) {
@@ -191,12 +191,16 @@ impl<P: GitHubOAuthProvider> AuthServiceImpl<P> {
     /// is open already, or it was created under a real passphrase, which the empty one never opens
     /// and this never resets.
     ///
-    /// Creating needs a fresh sign-in ([`SessionVaults::create`]). A stub login proves nothing
+    /// Creating needs a fresh sign-in ([`CredentialVaults::create`]). A stub login proves nothing
     /// either way, so one is noted here first — exactly what a stub sign-in notes — which is what
     /// lets a session that only refreshed get its vault without signing in again. The key
     /// derivation runs on the calling task: one Argon2id derivation, only on a closed vault, only on
     /// a stub daemon.
-    fn open_without_passphrase(&self, vaults: &SessionVaults, login: &str) -> Option<UnlockKey> {
+    fn open_without_passphrase(
+        &self,
+        vaults: &dyn CredentialVaults,
+        login: &str,
+    ) -> Option<UnlockKey> {
         if !self.vaults_without_passphrase {
             return None;
         }
@@ -257,13 +261,10 @@ impl<P: GitHubOAuthProvider> AuthServiceImpl<P> {
     }
 
     /// The vaults an unlock or a reset acts on, or why there is nothing to act on.
-    pub(super) fn vaults_to_unlock(&self) -> Result<Arc<SessionVaults>, Status> {
-        self.credential_vaults
-            .as_ref()
-            .map(Arc::clone)
-            .ok_or_else(|| {
-                Status::failed_precondition("this daemon keeps no credential vault for this login")
-            })
+    pub(super) fn vaults_to_unlock(&self) -> Result<CredentialVaultPorts, Status> {
+        self.credential_vaults.clone().ok_or_else(|| {
+            Status::failed_precondition("this daemon keeps no credential vault for this login")
+        })
     }
 
     /// `UnlockVault`: open the caller's vault with its passphrase, or create it under a first one.
@@ -279,19 +280,21 @@ impl<P: GitHubOAuthProvider> AuthServiceImpl<P> {
         require_this_machine(caller, "a credential vault passphrase")?;
         let passphrase = SecretString::new(req.passphrase);
         let login = self.caller_login(&req.session_token).await?;
-        let vaults = self.vaults_to_unlock()?;
+        let ports = self.vaults_to_unlock()?;
         check_passphrase_length(&passphrase)?;
         if req.create {
             check_new_passphrase(&passphrase)?;
         }
-        let _turn = self
+        let _turn = ports
             .unlock_throttle
             .turn()
             .await
             .map_err(stopped_to_status)?;
-        self.unlock_throttle
+        ports
+            .unlock_throttle
             .allow(&login)
             .map_err(|throttled| throttled_to_status(&login, throttled))?;
+        let vaults = Arc::clone(&ports.vaults);
         let (create, subject) = (req.create, login.clone());
         let opened = derive_off_the_executor(move || {
             if create {
@@ -301,7 +304,9 @@ impl<P: GitHubOAuthProvider> AuthServiceImpl<P> {
             }
         })
         .await?;
-        self.unlock_throttle.record(&login, &opened);
+        ports
+            .unlock_throttle
+            .record_outcome(&login, opened.as_ref().map(|_| ()));
         let unlock =
             opened.map_err(|e| refused_by_the_vault(&login, "open the credential vault", e))?;
         Ok(UnlockVaultResponse {
@@ -322,14 +327,15 @@ impl<P: GitHubOAuthProvider> AuthServiceImpl<P> {
         require_this_machine(caller, "a credential vault passphrase")?;
         let new_passphrase = SecretString::new(req.new_passphrase);
         let login = self.caller_login(&req.session_token).await?;
-        let vaults = self.vaults_to_unlock()?;
+        let ports = self.vaults_to_unlock()?;
         check_passphrase_length(&new_passphrase)?;
         check_new_passphrase(&new_passphrase)?;
-        let _turn = self
+        let _turn = ports
             .unlock_throttle
             .turn()
             .await
             .map_err(stopped_to_status)?;
+        let vaults = Arc::clone(&ports.vaults);
         let subject = login.clone();
         let reset = derive_off_the_executor(move || vaults.reset(&subject, &new_passphrase))
             .await?
@@ -354,7 +360,7 @@ impl<P: GitHubOAuthProvider> AuthServiceImpl<P> {
         // token). What the daemon does hold is this lineage's unlock slot in the vault, and that
         // is removed. The key itself proves the lineage, so an expired access token does not keep
         // the slot alive.
-        let Some(vaults) = self.credential_vaults.as_ref() else {
+        let Some(vaults) = self.vaults() else {
             return;
         };
         match UnlockKey::from_wire(&req.vault_unlock_key) {

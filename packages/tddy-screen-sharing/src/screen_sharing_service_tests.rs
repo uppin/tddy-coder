@@ -401,7 +401,7 @@ fn a_daemon_that_serves_no_host_desktops() -> DaemonUnderTest {
 /// `#keyring` 7/9 claims and a fake that reimplemented it would prove nothing.
 #[derive(Default)]
 struct TheSessionsCredentials {
-    records: std::sync::Mutex<Vec<tddy_credentials::CredentialRecord>>,
+    records: std::sync::Mutex<Vec<tddy_credentials_api::api::CredentialRecord>>,
 }
 
 impl ScreenSharingTargetStore for TheSessionsCredentials {

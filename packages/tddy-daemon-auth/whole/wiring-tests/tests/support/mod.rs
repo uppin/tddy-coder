@@ -14,11 +14,15 @@ use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_credentials::{CredentialStore, SessionVaults, UnlockKey};
+use tddy_credentials::{
+    CredentialStore, CredentialVaultPorts, CredentialVaults, SessionVaults, UnlockKey,
+    UnlockThrottle,
+};
+use tddy_credentials_api::api::UnlockGate;
 use tddy_daemon_auth::github_pr_credentials::{
     pr_lookup_for_caller, retained_github_token, PrLookup,
 };
-use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
+use tddy_daemon_auth::{load_signing_key, DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
 use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_github::provider::{DeviceLoginPoll, DeviceLoginStart, GitHubOAuthProvider, GitHubUser};
 use tddy_github::{AuthServiceImpl, SessionTokenAuthority};
@@ -66,10 +70,10 @@ impl ADaemon {
 
     /// A fresh daemon process over the same disk: its own, empty set of open vaults.
     pub fn running(&self) -> ARunningDaemon {
-        self.running_with(SessionVaults::new(
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            self.storage(),
-        ))
+        self.running_with(
+            SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), self.storage()),
+            Arc::new(UnlockThrottle::default()),
+        )
     }
 
     /// A fresh daemon process whose pending sign-ins wait `lifetime`, reading the time from
@@ -83,6 +87,7 @@ impl ADaemon {
             SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), self.storage())
                 .with_clock(clock)
                 .with_pending_lifetime(lifetime),
+            Arc::new(UnlockThrottle::default()),
         )
     }
 
@@ -97,23 +102,20 @@ impl ADaemon {
             SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), self.storage())
                 .with_clock(clock)
                 .with_idle_lifetime(Some(idle)),
+            Arc::new(UnlockThrottle::default()),
         )
     }
 
     /// A fresh daemon process whose `UnlockVault` is throttled through `throttle` — the daemon's
     /// one throttle, which its vault passphrase prompt shares (`#vault-prompt` 3/5).
-    pub fn running_sharing(
-        &self,
-        throttle: Arc<tddy_credentials::UnlockThrottle>,
-    ) -> ARunningDaemon {
-        let running = self.running();
-        ARunningDaemon {
-            service: running.service.with_unlock_throttle(throttle),
-            vaults: running.vaults,
-        }
+    pub fn running_sharing(&self, throttle: Arc<UnlockThrottle>) -> ARunningDaemon {
+        self.running_with(
+            SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), self.storage()),
+            throttle,
+        )
     }
 
-    fn running_with(&self, vaults: SessionVaults) -> ARunningDaemon {
+    fn running_with(&self, vaults: SessionVaults, throttle: Arc<UnlockThrottle>) -> ARunningDaemon {
         let key = DaemonSigningKey::load_or_generate_on(
             &tddy_fs_testing::DiskFs,
             &self.home.path().join("signing.key"),
@@ -128,7 +130,10 @@ impl ADaemon {
             tokens.signer().clone(),
             Arc::clone(tokens.verifier()) as Arc<dyn SessionTokenAuthority>,
         )
-        .with_credential_vaults(Arc::clone(&vaults));
+        .with_credential_vaults(CredentialVaultPorts {
+            vaults: Arc::clone(&vaults) as Arc<dyn CredentialVaults>,
+            unlock_throttle: throttle,
+        });
         ARunningDaemon { service, vaults }
     }
 
@@ -319,7 +324,7 @@ impl ARunningDaemon {
     /// How a PR-status read resolves `login`'s credential on this daemon — the same two steps
     /// `DaemonSessionHost::pr_status_for_caller` takes, on a daemon that is not in stub mode.
     pub fn pr_lookup_for(&self, login: &str) -> PrLookup {
-        match retained_github_token(Some(&self.vaults), login) {
+        match retained_github_token(Some(&*self.vaults), login) {
             Ok(stored) => pr_lookup_for_caller(false, stored.as_deref()),
             Err(reason) => PrLookup::Unavailable(reason),
         }
@@ -424,11 +429,29 @@ pub fn a_demo_daemon_configured_with(
 
 /// The `auth.AuthService` a configured daemon serves.
 pub fn the_auth_service(config: &DaemonConfig) -> ServiceEntry {
-    tddy_daemon_auth::auth::build_auth_entries(
+    let fs: Arc<dyn tddy_fs_contract::Fs> = tddy_fs_testing::disk_fs();
+    let key = load_signing_key(config, &*fs).expect("the daemon's signing key loads");
+    let tokens = SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory));
+    let storage = tddy_daemon_auth::credential_vault_storage(&*fs, config)
+        .expect("the credential-vault storage resolves");
+    let vaults = storage.map(|s| {
+        Arc::new(
+            SessionVaults::new(Arc::clone(&fs), s.dir)
+                .with_pending_lifetime(s.lifetimes.pending)
+                .with_idle_lifetime(s.lifetimes.idle),
+        )
+    });
+    let unlock_throttle = Arc::new(UnlockThrottle::default());
+    let ports = vaults.as_ref().map(|v| CredentialVaultPorts {
+        vaults: Arc::clone(v) as Arc<dyn CredentialVaults>,
+        unlock_throttle: Arc::clone(&unlock_throttle) as Arc<dyn UnlockGate>,
+    });
+    tddy_daemon_auth::auth::build_auth_entries_admitting(
         config,
-        "127.0.0.1",
-        8080,
-        tddy_fs_testing::disk_fs(),
+        ("127.0.0.1", 8080),
+        &tokens,
+        None,
+        ports,
     )
     .expect("a daemon with github configured builds its auth entries")
     .entries

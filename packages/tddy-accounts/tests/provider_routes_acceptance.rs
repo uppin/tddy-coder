@@ -13,7 +13,7 @@ use tddy_accounts::{
     endpoints_for, preset, AccountStore, AccountsError, AccountsServiceImpl, ProviderAccount,
     RouteSupport,
 };
-use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SecretString};
+use tddy_credentials_api::api::{AccountId, CredentialRecord, ProviderId, SecretString};
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::accounts::{
     AccountsService, ListProviderRoutesRequest, ListProviderRoutesResponse, ProviderRouteOption,
@@ -76,7 +76,7 @@ fn adas_vault() -> AdasVault {
         secret: SecretString::new("gho_token"),
         metadata: Default::default(),
         updated_at: 1,
-        version: tddy_credentials::FIRST_VERSION,
+        version: tddy_credentials_api::api::FIRST_VERSION,
     };
     AdasVault(vec![
         an_account("baseten", "baseten-kimi", "Kimi on Baseten", None),

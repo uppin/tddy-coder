@@ -1,0 +1,20 @@
+[package]
+name = "tddy-github-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-github's auth service over a real credential vault: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+async-trait = "0.1"
+base64 = "0.22"
+ed25519-dalek = { version = "2.2", features = ["pkcs8"] }
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }
+tddy-credentials = { path = "../../../tddy-credentials" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-github = { path = "../.." }
+tddy-rpc = { path = "../../../tddy-rpc" }
+tddy-service-interface = { path = "../../../tddy-service-interface" }

@@ -6,7 +6,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_credentials::{SessionVaults, UnlockThrottle};
+use tddy_credentials_api::api::CredentialVaultPorts;
 use tddy_daemon_extensions::RoomTokenMinter;
 use tddy_github::{AuthServiceImpl, GitHubOAuthProvider, LoginAdmission};
 use tddy_rpc::{Request, Response, ServiceEntry, Status};
@@ -23,7 +23,6 @@ use tddy_service::AuthServiceServer;
 use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_daemon_kernel_config::{DaemonConfig, GitHubConfig, LiveKitConfig};
 
-use crate::auth::entry_parts::probed_credential_vaults_on;
 use crate::auth::entry_parts::provider_auth_entry;
 use crate::mapped_login::mapped_login_gate;
 use crate::session_identity::session_user_resolver;
@@ -34,14 +33,6 @@ use crate::signing_key::{load_signing_key, SessionTokens, StandaloneKeyDirectory
 pub struct AuthBuildResult {
     pub entries: Vec<ServiceEntry>,
     pub user_resolver: Option<SessionUserResolver>,
-    /// `Some` when `auth_storage` is configured. Shared with `DaemonSessionHost`, which reads
-    /// the caller's token from their open vault; `None` leaves PR status *unavailable* for a real
-    /// login.
-    pub credential_vaults: Option<Arc<SessionVaults>>,
-    /// The daemon's one throttle over vault passphrases, shared by `UnlockVault` and the vault
-    /// passphrase prompt (`#vault-prompt` 3/5) — a second, unthrottled guessing path would defeat
-    /// the backoff. The auth service holds a clone, and the launch gate does too.
-    pub unlock_throttle: Arc<UnlockThrottle>,
     /// The signer and verifier every entry above was built with — `Some` exactly when
     /// `user_resolver` is. Handed back so the rest of the daemon mints with the same key the
     /// resolver trusts.
@@ -119,8 +110,6 @@ impl AuthBuildResult {
         Self {
             entries: vec![],
             user_resolver: Some(user_resolver),
-            credential_vaults: None,
-            unlock_throttle: Arc::new(UnlockThrottle::default()),
             session_tokens: Some(tokens.clone()),
         }
     }
@@ -159,6 +148,11 @@ pub fn build_auth_entries(
 /// dependency (a failed `put` fails the exchange, PRD D13), so an unwritable path breaks *every*
 /// login rather than merely degrading PR status — and `install` only creates and chowns the parent
 /// `/var/lib/tddy` on the root/systemd path, so it is a reachable misconfiguration.
+///
+/// This builder builds no vaults: it only probes the storage (through
+/// [`crate::vault_lifetimes::credential_vault_storage`]) and then calls
+/// [`build_auth_entries_admitting`] with no vault ports. The daemon's wiring builds the vaults
+/// and passes them to `build_auth_entries_admitting`.
 pub fn build_auth_entries_with(
     config: &DaemonConfig,
     web_host: &str,
@@ -166,7 +160,8 @@ pub fn build_auth_entries_with(
     tokens: &SessionTokens,
     fs: Arc<dyn tddy_fs_contract::Fs>,
 ) -> anyhow::Result<AuthBuildResult> {
-    build_auth_entries_admitting(config, (web_host, web_port), tokens, None, fs)
+    crate::vault_lifetimes::credential_vault_storage(&*fs, config)?;
+    build_auth_entries_admitting(config, (web_host, web_port), tokens, None, None)
 }
 
 /// [`build_auth_entries_with`], with `admission` asked about every completed login before a
@@ -178,6 +173,10 @@ pub fn build_auth_entries_with(
 /// `auth.LiveKitTokenService` mint) is [`crate::session_identity::build_session_identity`]'s, and
 /// a daemon holds it whether or not `github:` turns sign-in on. So a caller with no usable
 /// `github:` block gets no entries but still gets the working resolver.
+///
+/// This builder builds no vaults: `vaults` are the credential-vault ports the wiring built
+/// (see [`crate::vault_lifetimes::credential_vault_storage`] and the daemon's wiring), or `None`
+/// for no retention.
 // TODO(restructure-engine): `web` folds `web_host` and `web_port` into one parameter by hand to reach
 // the five-parameter limit; the engine has no operation that changes a signature.
 pub fn build_auth_entries_admitting(
@@ -185,7 +184,7 @@ pub fn build_auth_entries_admitting(
     web: (&str, u16),
     tokens: &SessionTokens,
     admission: Option<Arc<dyn LoginAdmission>>,
-    fs: Arc<dyn tddy_fs_contract::Fs>,
+    vaults: Option<CredentialVaultPorts>,
 ) -> anyhow::Result<AuthBuildResult> {
     // Verify the token's signature/expiry under the key it names and extract the login. Only
     // access-kind tokens authenticate an RPC — a long-lived refresh token is rejected here so it
@@ -194,37 +193,15 @@ pub fn build_auth_entries_admitting(
     let Some(github) = &config.github else {
         return Ok(AuthBuildResult::without_sign_in(user_resolver, tokens));
     };
-    let lifetimes = crate::vault_lifetimes::VaultLifetimes::of(github)?; // refused past its ceiling
     crate::dev_vault::vaults_without_passphrase(github)?; // refused without a stub provider
-
-    // Where each operator's credential vault lives — the GitHub access token a real login granted,
-    // sealed under a key the operator's vault passphrase derives, so the daemon can later read that
-    // operator's PRs. No
-    // `auth_storage` means no retention — PR status then reads as *unavailable* rather than as "no
-    // PR" (PR-stack UX recovery, D7/D8).
-    //
-    // A configured path is probed before it is trusted: created, written to, and the probe removed.
-    // Starting anyway and letting the vault fail later is not an option — every login would then
-    // fail with an internal error, one operator at a time, for a fault that is entirely visible at
-    // boot. The probe runs for a stub provider too: a stub retains nothing, but the path the
-    // operator configured is unusable either way, and skipping the check for one provider kind is
-    // exactly the sort of quiet degradation this replaces.
-    let credential_vaults = probed_credential_vaults_on(fs, config, lifetimes)?;
 
     let (web_host, web_port) = web;
     let redirect_uri = github
         .redirect_uri
         .clone()
         .unwrap_or_else(|| format!("http://{}:{}/auth/callback", web_host, web_port));
-    let unlock_throttle = Arc::new(UnlockThrottle::default());
-    let Some(auth_entry) = provider_auth_entry(
-        github,
-        &redirect_uri,
-        tokens,
-        credential_vaults.clone(),
-        Arc::clone(&unlock_throttle),
-        admission,
-    ) else {
+    let Some(auth_entry) = provider_auth_entry(github, &redirect_uri, tokens, vaults, admission)
+    else {
         // No provider on the block: no auth service, and the vaults stay unopened — no login
         // could ever complete to fill one. The board reports this block `Misconfigured`.
         return Ok(AuthBuildResult::without_sign_in(user_resolver, tokens));
@@ -233,8 +210,6 @@ pub fn build_auth_entries_admitting(
     Ok(AuthBuildResult {
         entries: vec![auth_entry],
         user_resolver: Some(user_resolver),
-        credential_vaults,
-        unlock_throttle,
         session_tokens: Some(tokens.clone()),
     })
 }
@@ -518,8 +493,7 @@ impl LiveKitTokenServiceTrait for LiveKitTokenServiceImpl {
 fn auth_service_entry<P: GitHubOAuthProvider>(
     provider: P,
     tokens: &SessionTokens,
-    credential_vaults: Option<Arc<SessionVaults>>,
-    unlock_throttle: Arc<UnlockThrottle>,
+    vaults: Option<CredentialVaultPorts>,
     admission: Option<Arc<dyn LoginAdmission>>,
     vaults_without_passphrase: bool,
 ) -> ServiceEntry {
@@ -527,8 +501,7 @@ fn auth_service_entry<P: GitHubOAuthProvider>(
         provider,
         tokens.signer().clone(),
         Arc::clone(tokens.verifier()) as Arc<dyn tddy_github::SessionTokenAuthority>,
-    )
-    .with_unlock_throttle(unlock_throttle);
+    );
     let service = if vaults_without_passphrase {
         service.with_vaults_without_passphrase()
     } else {
@@ -538,8 +511,8 @@ fn auth_service_entry<P: GitHubOAuthProvider>(
         Some(admission) => service.with_login_admission(admission),
         None => service,
     };
-    let server = AuthServiceServer::new(match credential_vaults {
-        Some(vaults) => service.with_credential_vaults(vaults),
+    let server = AuthServiceServer::new(match vaults {
+        Some(ports) => service.with_credential_vaults(ports),
         None => service,
     });
     ServiceEntry {
@@ -567,7 +540,10 @@ const OWNER_ONLY_DIR: u32 = 0o700;
 /// leaves a window in which the directory is listable at the process umask. A directory that
 /// already exists keeps the mode it carries — the daemon creates the store's home, it does not
 /// re-impose a mode on one an operator has already set.
-fn probe_writable_on(fs: &dyn tddy_fs_contract::Fs, dir: &std::path::Path) -> Result<(), String> {
+pub(crate) fn probe_writable_on(
+    fs: &dyn tddy_fs_contract::Fs,
+    dir: &std::path::Path,
+) -> Result<(), String> {
     fs.create_dir_all_with_mode(dir, OWNER_ONLY_DIR)
         .map_err(|e| format!("creating {}: {e}", dir.display()))?;
     let probe = dir.join(PROBE_FILE);
@@ -776,19 +752,16 @@ mod tests {
         let auth_storage = storage.path().join("auth");
         let (config, _dir) = a_config_storing_tokens_in(&auth_storage);
 
-        // When auth is wired
-        let vaults = build_auth_entries(&config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
-            .expect("a writable auth_storage should let the daemon start")
-            .credential_vaults
-            .expect("a configured auth_storage should produce the credential vaults");
+        // When the credential-vault storage is resolved
+        let storage =
+            crate::vault_lifetimes::credential_vault_storage(&tddy_fs_testing::DiskFs, &config)
+                .expect("a writable auth_storage should let the daemon start")
+                .expect("a configured auth_storage should produce the credential vault storage");
 
         // Then each operator's vault lives where the operator configured, and the probe left
         // nothing of its own behind
         assert_eq!(
-            (
-                vaults.auth_storage_dir().to_path_buf(),
-                auth_storage.join(PROBE_FILE).exists()
-            ),
+            (storage.dir, auth_storage.join(PROBE_FILE).exists()),
             (auth_storage, false)
         );
     }

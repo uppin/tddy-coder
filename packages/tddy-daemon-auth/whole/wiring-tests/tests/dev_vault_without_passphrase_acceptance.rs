@@ -172,7 +172,7 @@ fn desktop_devs_config_opens_its_vaults_without_a_passphrase() {
 /// launchers render per run and the checkout does not carry, so the copy gets an empty one.
 fn the_dev_vault_posture_of(file: &str) -> (bool, bool) {
     let checked_in = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../..")
+        .join("../../../..")
         .join(file);
     let dir = tempfile::tempdir().expect("tempdir");
     let path = dir.path().join(file);

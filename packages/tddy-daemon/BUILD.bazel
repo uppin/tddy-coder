@@ -29,6 +29,7 @@ tddy_rust_crate(
         "//packages/tddy-core",
         "//packages/tddy-credential-sync",
         "//packages/tddy-credentials",
+        "//packages/tddy-credentials/api:api",
         "//packages/tddy-daemon-auth",
         "//packages/tddy-daemon-extensions",
         "//packages/tddy-daemon-kernel",

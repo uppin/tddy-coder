@@ -1,11 +1,10 @@
 use crate::auth::auth_service_entry;
 use crate::auth::github_provider_kind;
-use crate::auth::probe_writable_on;
 use crate::auth::GitHubProviderKind;
 use crate::auth::LiveKitTokenServiceImpl;
-use crate::signing_key::{auth_storage_looser_than_owner_only_on, SessionTokens};
+use crate::signing_key::SessionTokens;
 use std::sync::Arc;
-use tddy_credentials::{SessionVaults, UnlockThrottle};
+use tddy_credentials_api::api::CredentialVaultPorts;
 use tddy_daemon_extensions::RoomTokenMinter;
 use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_daemon_kernel_config::{DaemonConfig, GitHubConfig};
@@ -19,8 +18,7 @@ pub(super) fn provider_auth_entry(
     github: &GitHubConfig,
     redirect_uri: &str,
     tokens: &SessionTokens,
-    credential_vaults: Option<Arc<SessionVaults>>,
-    unlock_throttle: Arc<UnlockThrottle>,
+    vaults: Option<CredentialVaultPorts>,
     admission: Option<Arc<dyn LoginAdmission>>,
 ) -> Option<ServiceEntry> {
     let entry = match github_provider_kind(github)? {
@@ -32,14 +30,7 @@ pub(super) fn provider_auth_entry(
             }
             // Validated at startup (`crate::dev_vault`), so read as given here.
             let without_passphrase = github.dev_vault_without_passphrase == Some(true);
-            auth_service_entry(
-                stub,
-                tokens,
-                credential_vaults,
-                unlock_throttle,
-                admission,
-                without_passphrase,
-            )
+            auth_service_entry(stub, tokens, vaults, admission, without_passphrase)
         }
         // Two configurations, neither a fallback for the other. With a secret this is a
         // confidential client and serves the redirect flow exactly as it always has. Without one
@@ -49,51 +40,19 @@ pub(super) fn provider_auth_entry(
         GitHubProviderKind::Confidential { client_id, secret } => auth_service_entry(
             RealGitHubProvider::new(client_id, secret, redirect_uri),
             tokens,
-            credential_vaults,
-            Arc::clone(&unlock_throttle),
+            vaults,
             admission,
             false,
         ),
         GitHubProviderKind::Public { client_id } => auth_service_entry(
             RealGitHubProvider::new_public(client_id),
             tokens,
-            credential_vaults,
-            unlock_throttle,
+            vaults,
             admission,
             false,
         ),
     };
     Some(entry)
-}
-
-pub(super) fn probed_credential_vaults_on(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    config: &DaemonConfig,
-    lifetimes: crate::vault_lifetimes::VaultLifetimes,
-) -> anyhow::Result<Option<Arc<SessionVaults>>> {
-    let credential_vaults = match config.auth_storage.as_ref() {
-        Some(dir) => {
-            probe_writable_on(&*fs, dir).map_err(|e| {
-                anyhow::anyhow!(
-                    "config.auth_storage ({}) cannot hold credential vaults: {e}. \
-                     Every GitHub login fails until it is writable by the daemon user.",
-                    dir.display()
-                )
-            })?;
-            // Said once, here, at startup — and not repaired: see
-            // `auth_storage_looser_than_owner_only`.
-            if let Some(warning) = auth_storage_looser_than_owner_only_on(&*fs, dir) {
-                log::warn!(target: crate::AUTH_LOG_TARGET, "{warning}");
-            }
-            Some(Arc::new(crate::vault_lifetimes::credential_vaults_in(
-                dir,
-                &lifetimes,
-                Arc::clone(&fs),
-            )))
-        }
-        None => None,
-    };
-    Ok(credential_vaults)
 }
 
 pub(crate) fn livekit_token_service_entry(

@@ -34,6 +34,7 @@
 //! deletes it) and starts an empty one whose credentials must be linked again.
 
 mod kdf;
+mod ports;
 pub mod sessions;
 pub mod unlock_throttle;
 pub mod vault;
@@ -41,13 +42,12 @@ pub mod vault;
 // The interface: the `tddy_credentials_api` crate, built from the `api/` directory beside this
 // file. The implementation depends on it and re-exports it.
 pub use api::{
-    AccountId, Clock, CredentialRecord, ProviderId, Reset, Retained, SecretBytes, SecretString,
-    ThrottleStopped, Throttled, Tombstone, UnlockKey, VaultEntry, VaultError, VaultState,
-    FIRST_VERSION, FREE_WRONG_PASSPHRASES, MAX_PASSPHRASE_CHARS, PENDING_LOGIN_LIFETIME,
+    AccountId, Clock, CredentialRecord, CredentialVault, CredentialVaultPorts, CredentialVaults,
+    ProviderId, Reset, Retained, SecretBytes, SecretString, ThrottleStopped, Throttled, Tombstone,
+    UnlockGate, UnlockKey, UnlockTurn, VaultEntry, VaultError, VaultState, FIRST_VERSION,
+    FREE_WRONG_PASSPHRASES, MAX_PASSPHRASE_CHARS, MIN_PASSPHRASE_CHARS, PENDING_LOGIN_LIFETIME,
 };
 pub use sessions::{SessionVaults, ROTATION_GRACE};
 pub use tddy_credentials_api::api;
 pub use unlock_throttle::UnlockThrottle;
-pub use vault::{
-    CredentialStore, SessionVault, MAX_SET_ASIDE_VAULTS, MAX_UNLOCK_SLOTS, MIN_PASSPHRASE_CHARS,
-};
+pub use vault::{CredentialStore, SessionVault, MAX_SET_ASIDE_VAULTS, MAX_UNLOCK_SLOTS};

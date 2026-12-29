@@ -1,0 +1,1 @@
+tddy-screen-sharing/whole/wiring-tests — the screen-sharing tests that need a real credential vault or the real sync engine (class `wiring_tests_only`): a deep module may not depend on another deep module's implementation, even in its tests, while a tests-only wiring part may.

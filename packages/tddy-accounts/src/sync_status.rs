@@ -6,7 +6,7 @@
 //! be a second place that fact could drift from the first.
 
 use tddy_credential_sync_api::api::AccountSyncSummary;
-use tddy_credentials::{AccountId, ProviderId};
+use tddy_credentials_api::api::{AccountId, ProviderId};
 
 /// Where one `(provider, account)` record stands across every peer it has been offered to.
 ///

@@ -535,7 +535,7 @@ fn a_daemon_side_operation_with_no_vaults_names_that() {
 
 fn vault_of(vaults: &Arc<SessionVaults>) -> tddy_accounts::SessionVaultAccountStore {
     tddy_accounts::SessionVaultAccountStore::new(
-        Arc::clone(vaults),
+        Arc::clone(vaults) as Arc<dyn tddy_credentials::CredentialVaults>,
         Arc::new(|t: &str| (t == ADAS_SESSION).then(|| ADA.to_string())),
     )
 }
