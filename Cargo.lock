@@ -13029,8 +13029,6 @@ dependencies = [
  "rand_core 0.6.4",
  "serde",
  "serde_json",
- "tddy-accounts",
- "tddy-credentials",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel-config",
  "tddy-fs-contract",
@@ -13050,10 +13048,15 @@ dependencies = [
 name = "tddy-daemon-auth-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "base64 0.22.1",
  "livekit-api",
+ "log",
+ "pretty_assertions",
  "prost 0.13.5",
  "serde_json",
+ "tddy-accounts",
+ "tddy-credentials",
  "tddy-daemon-auth",
  "tddy-daemon-kernel-config",
  "tddy-daemon-livekit",

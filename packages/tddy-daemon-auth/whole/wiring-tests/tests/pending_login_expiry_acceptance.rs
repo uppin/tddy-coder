@@ -27,10 +27,8 @@ use support::{
 use tddy_credentials::{
     AccountId, CredentialRecord, ProviderId, SecretString, SessionVaults, VaultError, FIRST_VERSION,
 };
-use tddy_daemon_auth::vault_lifetimes::{
-    credential_vaults_in, spawn_credential_sweep, sweep_period, VaultLifetimes,
-};
-use tddy_daemon_kernel_config::GitHubConfig;
+use tddy_daemon_auth::vault_lifetimes::{spawn_credential_sweep, sweep_period, VaultLifetimes};
+use tddy_daemon_kernel_config::{DaemonConfig, GitHubConfig};
 use tddy_rpc::Code;
 use tddy_service::proto::auth::VaultState;
 
@@ -206,12 +204,10 @@ async fn startup_logs_the_configured_lifetime() {
     let log = captured_log();
     let storage = tempfile::tempdir().expect("a temporary directory");
 
-    // When its vaults are built with a two-minute lifetime
-    credential_vaults_in(
-        storage.path(),
-        &the_vault_lifetimes_when_sign_ins_wait(120),
-        tddy_fs_testing::disk_fs(),
-    );
+    // When its vault storage is resolved with a two-minute lifetime
+    let (config, _dir) = a_config_whose_pending_sign_ins_wait(120, storage.path());
+    tddy_daemon_auth::credential_vault_storage(&tddy_fs_testing::DiskFs, &config)
+        .expect("the storage resolves");
 
     // Then the lifetime is announced
     assert!(
@@ -227,12 +223,10 @@ async fn startup_warns_when_pending_tokens_never_expire() {
     let log = captured_log();
     let storage = tempfile::tempdir().expect("a temporary directory");
 
-    // When its vaults are built with a lifetime of 0
-    credential_vaults_in(
-        storage.path(),
-        &the_vault_lifetimes_when_sign_ins_wait(0),
-        tddy_fs_testing::disk_fs(),
-    );
+    // When its vault storage is resolved with a lifetime of 0
+    let (config, _dir) = a_config_whose_pending_sign_ins_wait(0, storage.path());
+    tddy_daemon_auth::credential_vault_storage(&tddy_fs_testing::DiskFs, &config)
+        .expect("the storage resolves");
 
     // Then it warns where the tokens stay, and for how long
     assert!(
@@ -282,6 +276,29 @@ async fn holding_expiring_and_refusing_are_each_logged_and_the_token_never_is() 
         (true, true, true, false),
         "log lines:\n{lines}"
     );
+}
+
+/// A daemon config whose pending sign-ins wait `seconds`, keeping vaults in `storage`.
+fn a_config_whose_pending_sign_ins_wait(
+    seconds: u64,
+    storage: &std::path::Path,
+) -> (DaemonConfig, tempfile::TempDir) {
+    let dir = tempfile::tempdir().expect("a temporary directory");
+    let yaml = format!(
+        "github:\n  stub: true\n  pending_login_ttl_seconds: {seconds}\nauth_storage: \"{}\"\n",
+        storage.display()
+    );
+    let path = dir.path().join("config.yaml");
+    std::fs::write(&path, yaml).expect("the config is written");
+    std::fs::write(
+        dir.path().join("users.yaml"),
+        "- github_user: \"u\"\n  os_user: \"u\"\n",
+    )
+    .expect("the users file is written");
+    (
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("the config loads"),
+        dir,
+    )
 }
 
 /// What a `github:` block whose pending sign-ins wait `seconds` resolves to, every other setting at

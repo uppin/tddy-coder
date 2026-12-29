@@ -3,6 +3,7 @@
 
 use super::*;
 use tddy_credentials::SessionVaults;
+use tddy_credentials_api::api::{CredentialVaultPorts, CredentialVaults, UnlockGate};
 use tddy_daemon_auth::{DaemonSigningKey, SessionTokens};
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_daemon_livekit::common_room_supervisor::CommonRoomTarget;
@@ -78,12 +79,25 @@ impl Identity {
                 session.signing_key.key_id()
             );
         }
+        let fs: Arc<dyn tddy_fs_contract::Fs> = Arc::new(tddy_fs::DiskFs);
+        let storage = tddy_daemon_auth::credential_vault_storage(&*fs, &keys.auth_config)?;
+        let credential_vaults = storage.map(|s| {
+            Arc::new(
+                tddy_credentials::SessionVaults::new(Arc::clone(&fs), s.dir)
+                    .with_pending_lifetime(s.lifetimes.pending)
+                    .with_idle_lifetime(s.lifetimes.idle),
+            )
+        });
+        let unlock_throttle = Arc::new(tddy_credentials::UnlockThrottle::default());
         let auth_result = tddy_daemon_auth::build_auth_entries_admitting(
             &keys.auth_config,
             (web_host.as_str(), web_port),
             &session.tokens,
             first_login_enrolment(config, options)?,
-            std::sync::Arc::new(tddy_fs::DiskFs),
+            credential_vaults.as_ref().map(|v| CredentialVaultPorts {
+                vaults: Arc::clone(v) as Arc<dyn CredentialVaults>,
+                unlock_throttle: Arc::clone(&unlock_throttle) as Arc<dyn UnlockGate>,
+            }),
         )?;
 
         // The room-JWT mint the web UI joins rooms through. Gated on the same session token as every
@@ -108,8 +122,8 @@ impl Identity {
             user_resolver: session.user_resolver,
             caller_resolver: session.caller_resolver,
             session_tokens: session.tokens,
-            credential_vaults: auth_result.credential_vaults,
-            unlock_throttle: auth_result.unlock_throttle,
+            credential_vaults,
+            unlock_throttle,
             advertised_signing_key,
             rpc_entries,
         })

@@ -31,10 +31,8 @@ use tddy_credentials::{
     FIRST_VERSION,
 };
 use tddy_daemon_auth::github_pr_credentials::PrLookup;
-use tddy_daemon_auth::vault_lifetimes::{
-    credential_vaults_in, spawn_credential_sweep, sweep_period, VaultLifetimes,
-};
-use tddy_daemon_kernel_config::GitHubConfig;
+use tddy_daemon_auth::vault_lifetimes::{spawn_credential_sweep, sweep_period, VaultLifetimes};
+use tddy_daemon_kernel_config::{DaemonConfig, GitHubConfig};
 use tddy_service::proto::auth::VaultState;
 
 const AN_HOUR: Duration = Duration::from_secs(60 * 60);
@@ -136,12 +134,11 @@ async fn with_an_idle_lifetime_of_zero_an_open_vault_is_never_closed() {
     // who created their vault a year ago
     let storage = tempfile::tempdir().expect("a temporary directory");
     let clock = AHandDrivenClock::new();
-    let vaults = credential_vaults_in(
-        storage.path(),
-        &the_vault_lifetimes_when_vaults_idle_for(0),
-        tddy_fs_testing::disk_fs(),
-    )
-    .with_clock(clock.as_clock());
+    let lifetimes = the_vault_lifetimes_when_vaults_idle_for(0);
+    let vaults = SessionVaults::new(tddy_fs_testing::disk_fs(), storage.path())
+        .with_pending_lifetime(lifetimes.pending)
+        .with_idle_lifetime(lifetimes.idle)
+        .with_clock(clock.as_clock());
     vaults
         .retain(THE_LOGIN, a_github_record("gho_a_year_old"))
         .expect("the token is held");
@@ -220,12 +217,10 @@ async fn startup_logs_the_configured_idle_lifetime() {
     let log = captured_log();
     let storage = tempfile::tempdir().expect("a temporary directory");
 
-    // When its vaults are built with an idle lifetime of an hour
-    credential_vaults_in(
-        storage.path(),
-        &the_vault_lifetimes_when_vaults_idle_for(3600),
-        tddy_fs_testing::disk_fs(),
-    );
+    // When its vault storage is resolved with an idle lifetime of an hour
+    let (config, _dir) = a_config_whose_vaults_idle_for(3600, storage.path());
+    tddy_daemon_auth::credential_vault_storage(&tddy_fs_testing::DiskFs, &config)
+        .expect("the storage resolves");
 
     // Then the idle lifetime is announced
     assert!(
@@ -249,12 +244,10 @@ async fn startup_warns_when_open_vaults_never_close_for_idleness() {
     let log = captured_log();
     let storage = tempfile::tempdir().expect("a temporary directory");
 
-    // When its vaults are built with an idle lifetime of 0
-    credential_vaults_in(
-        storage.path(),
-        &the_vault_lifetimes_when_vaults_idle_for(0),
-        tddy_fs_testing::disk_fs(),
-    );
+    // When its vault storage is resolved with an idle lifetime of 0
+    let (config, _dir) = a_config_whose_vaults_idle_for(0, storage.path());
+    tddy_daemon_auth::credential_vault_storage(&tddy_fs_testing::DiskFs, &config)
+        .expect("the storage resolves");
 
     // Then it warns that the data key stays in memory until a logout or a restart
     assert!(
@@ -306,6 +299,29 @@ async fn closing_an_idle_vault_is_logged_with_the_login_and_its_idle_time_and_no
 /// daemon gives, naming the next session refresh as the way back.
 fn is_unavailable_until_the_vault_reopens(lookup: &PrLookup) -> bool {
     matches!(lookup, PrLookup::Unavailable(reason) if reason.contains("next session refresh"))
+}
+
+/// A daemon config whose open vaults idle out after `seconds`, keeping vaults in `storage`.
+fn a_config_whose_vaults_idle_for(
+    seconds: u64,
+    storage: &std::path::Path,
+) -> (DaemonConfig, tempfile::TempDir) {
+    let dir = tempfile::tempdir().expect("a temporary directory");
+    let yaml = format!(
+        "github:\n  stub: true\n  open_vault_idle_ttl_seconds: {seconds}\nauth_storage: \"{}\"\n",
+        storage.display()
+    );
+    let path = dir.path().join("config.yaml");
+    std::fs::write(&path, yaml).expect("the config is written");
+    std::fs::write(
+        dir.path().join("users.yaml"),
+        "- github_user: \"u\"\n  os_user: \"u\"\n",
+    )
+    .expect("the users file is written");
+    (
+        DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).expect("the config loads"),
+        dir,
+    )
 }
 
 /// What a `github:` block whose open vaults close once unused for `seconds` resolves to, the rest
