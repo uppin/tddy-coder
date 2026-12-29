@@ -10,7 +10,7 @@
  *   bun scripts/bazel-affected.ts --master <ref> --head <sha> --query <jsonl> --changed-out <dir>
  *   bun scripts/bazel-affected.ts --all --query <jsonl> --changed-out <dir>
  *
- * writes `build.txt`, `check.txt`, `tests.txt`, `link.txt` and `host-tests.txt` into <dir>, one label a line, and
+ * writes `build.txt`, `check.txt`, `tests.txt`, `link.txt`, `host-tests.txt` and `livekit-tests.txt` into <dir>, one label a line, and
  * prints `scope=<everything|changed|none>`, the line the workflow appends to $GITHUB_OUTPUT.
  *
  * `Cargo.lock` and the root `Cargo.toml` and `BUILD.bazel` select every target, unless `scripts/workspace-lines.ts`
@@ -161,12 +161,19 @@ export type ChangedScope = {
   link: string[];
   /** the tests that run with the host's tools, of the changed code and of what depends on it */
   "host-tests": string[];
+  /** the tests that run against a LiveKit server, of the changed code and of what depends on it */
+  "livekit-tests": string[];
 };
 
 /** The capabilities of a host that the job `Test changed Rust code with host tools` offers: `--config=<tag>` of .bazelrc. */
 export const HOST_CAPABILITIES = ["host-tools", "host-root", "cgroups"];
 /** A test with one of these also needs something that job does not offer: a server, a guest, the web toolchain. */
 const NOT_OFFERED = ["livekit", "qemu", "web", "web-rust"];
+/**
+ * A `livekit` test with one of these is not for the job `Test changed Rust code with LiveKit`, which offers a server and
+ * nothing else. The check `E2E tests` runs the `e2e` rigs.
+ */
+const NOT_WITH_A_SERVER = ["qemu", "web", "web-rust", "e2e", ...HOST_CAPABILITIES];
 
 /** The root files that decide how every target is built and linted. */
 const EVERYTHING_FILES: ReadonlySet<string> = new Set([
@@ -309,13 +316,11 @@ function scopeOf(scope: "everything" | "changed", reason: string, rules: Rule[],
   const runs = (r: Rule) => isTest(r) && !r.tags.includes("external");
   const run = [...built, ...using].filter(runs);
   const link = using.filter((r) => !runs(r) && !RUST_LIBRARY.test(r.kind));
-  const onHost = [...built, ...using].filter(
-    (r) =>
-      isTest(r) &&
-      r.tags.includes("external") &&
-      r.tags.some((tag) => HOST_CAPABILITIES.includes(tag)) &&
-      !r.tags.some((tag) => NOT_OFFERED.includes(tag)),
-  );
+  /** The `external` tests with one of the tags `needs` and none of `not`. */
+  const external = (needs: string[], not: string[]) =>
+    [...built, ...using].filter(
+      (r) => isTest(r) && r.tags.includes("external") && r.tags.some((tag) => needs.includes(tag)) && !r.tags.some((tag) => not.includes(tag)),
+    );
   const all = [...checked, ...run, ...link];
   return {
     scope: all.length > 0 ? scope : "none",
@@ -324,7 +329,8 @@ function scopeOf(scope: "everything" | "changed", reason: string, rules: Rule[],
     check: labelsOf(checked),
     tests: labelsOf(run),
     link: labelsOf(link),
-    "host-tests": labelsOf(onHost),
+    "host-tests": labelsOf(external(HOST_CAPABILITIES, NOT_OFFERED)),
+    "livekit-tests": labelsOf(external(["livekit"], NOT_WITH_A_SERVER)),
   };
 }
 
@@ -405,9 +411,9 @@ if (import.meta.main) {
   for (const [name, labels] of Object.entries(lists)) {
     writeFileSync(join(args.changedOut, `${name}.txt`), labels.map((label) => `${label}\n`).join(""));
   }
-  const { build, check, tests, link, "host-tests": hostTests } = lists;
+  const { build, check, tests, link, "host-tests": hostTests, "livekit-tests": liveKitTests } = lists;
   process.stderr.write(
-    `bazel-affected: ${scope} — ${reason}: ${build.length} to build, ${check.length} to lint, ${tests.length} test(s) to run, ${link.length} to link, ${hostTests.length} test(s) to run with host tools\n`,
+    `bazel-affected: ${scope} — ${reason}: ${build.length} to build, ${check.length} to lint, ${tests.length} test(s) to run, ${link.length} to link, ${hostTests.length} test(s) to run with host tools, ${liveKitTests.length} with a LiveKit server\n`,
   );
   if (scope === "changed") process.stderr.write(check.map((label) => `  ${label}\n`).join(""));
   process.stdout.write(`scope=${scope}\n`);
