@@ -222,8 +222,6 @@ mod tests {
     use std::sync::mpsc;
     use tddy_graph::task::EndTask;
 
-    /// Self-contained recipe with a real graph: a -> b, then b -> (c | d) conditional plus a static
-    /// b -> c edge (to exercise successor dedup). `tddy-core` must not depend on
     /// The backend a graph is built with and never invokes: `TestRecipe::build_graph` ignores it.
     struct UnusedBackend;
 
@@ -238,6 +236,8 @@ mod tests {
         }
     }
 
+    /// Self-contained recipe with a real graph: a -> b, then b -> (c | d) conditional plus a static
+    /// b -> c edge (to exercise successor dedup). `tddy-core` must not depend on
     /// `tddy-workflow-recipes`, so the topology is defined inline.
     #[derive(Debug, Clone, Copy, Default)]
     struct TestRecipe;
