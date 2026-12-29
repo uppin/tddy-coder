@@ -119,6 +119,7 @@ fn a_session_with(gate: Arc<dyn GitKeyGate>, remote_url: Option<&str>) -> ASessi
     a_session_record(&data_dir, &worktree);
     let service = WorktreeServiceImpl::new(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_worktree_service::test_util::test_plumbing(),
         a_config_for(&os_user, root.path()),
         data_dir,
         Arc::new(|token: &str| (token == TEST_TOKEN).then(|| "testuser".to_string())),

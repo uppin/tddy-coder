@@ -91,6 +91,7 @@ fn merge_chain_integration_base_returns_ok_for_placeholder_paths_in_green() {
     // When / Then
     tddy_telegram_control::telegram_session_control::merge_chain_integration_base_with_explicit_operator_overrides(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         session_base,
         parent_id,
