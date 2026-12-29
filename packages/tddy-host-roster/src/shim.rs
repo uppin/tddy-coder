@@ -25,15 +25,15 @@ pub fn tddy_tools_shim(hook_token: &str, hook_log_path: &str, messages_path: &st
     SCRIPT
         .replace(
             "__TDDY_SHIM_HOOK_TOKEN__",
-            &tddy_core::shell_single_quote(hook_token),
+            &tddy_ssh_key_login_run::shell_single_quote(hook_token),
         )
         .replace(
             "__TDDY_SHIM_HOOK_LOG__",
-            &tddy_core::shell_single_quote(hook_log_path),
+            &tddy_ssh_key_login_run::shell_single_quote(hook_log_path),
         )
         .replace(
             "__TDDY_SHIM_MESSAGES_FILE__",
-            &tddy_core::shell_single_quote(messages_path),
+            &tddy_ssh_key_login_run::shell_single_quote(messages_path),
         )
 }
 

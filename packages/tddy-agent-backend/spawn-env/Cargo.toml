@@ -1,0 +1,12 @@
+[package]
+name = "tddy-agent-backend-spawn-env"
+version = "0.1.0"
+edition = "2021"
+description = "What the spawn environment said, and what counts as it having said nothing (part of tddy-agent-backend)"
+
+[lib]
+name = "tddy_agent_backend_spawn_env"
+path = "src/lib.rs"
+
+[dev-dependencies]
+serial_test = "3"

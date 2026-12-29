@@ -1,7 +1,7 @@
 //! Derivation of a stack node's [`PrInternalStatus`] (the action-needed signal) from the
 //! assembled [`NodeView`]s + live GitHub state, plus the agent-override reconciliation rule.
 
-use tddy_core::changeset::{PrInternalStatus, WorkQueue};
+use tddy_changeset_api::api::changeset::{PrInternalStatus, WorkQueue};
 
 use super::assess::{effective_base_ref, NodeView, PrLiveStatus};
 

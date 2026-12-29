@@ -19,6 +19,7 @@
 | 2026-09-22 | 158 | 4 | 10 | 15 | moved to `tddy-pr-stack` by #496 — −1 line is a rustfmt rewrap of a shortened path, no logic change |
 | 2026-11-12 | 157 | 4 | 10 | 15 | touched by #879 (`#orchestrators` 2/11): the stack is read through `read_session_stack` (−1 line); no logic change |
 | 2026-11-22 | unchanged | Moved by #1004 (`#workqueue` 3/14); same line (84), same body |
+| 2026-12-28 | unchanged | | | | #1539 (`#flat-t4` 1): touched and **unchanged** by it, a path rename only; same length before and after |
 
 ## What the tool found
 

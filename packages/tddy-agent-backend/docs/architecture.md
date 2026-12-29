@@ -106,10 +106,14 @@ Every host site starts from exactly the env the daemon computed: the headless tu
 
 ## Spawn environment (`spawn_env`)
 
+The library part `spawn-env` (`tddy-agent-backend-spawn-env`), re-exported as `tddy_agent_backend::spawn_env`. A crate that needs only this rule names the part.
+
 - **env_non_empty**: Reads an environment variable, returning `None` when it is unset **or blank** — whitespace included. Every `TDDY_*` variable in the workspace is exported by an outer process (a daemon spawning a jail, a shell wrapper, a systemd unit), and all three can export one empty without meaning to: a blank `TDDY_SOCKET` is not a socket path and a blank join token is not a token, so "set to nothing" and "unset" are the same claim and must read as the same value.
 - **One spelling, deliberately**: the workspace had grown three of this rule, and two of them disagreed — one trimmed before testing for empty and one did not, so a LiveKit variable exported as `" "` configured a transport whose URL was one space. Callers that read a spawn variable use this function rather than declaring a fourth reading.
 
 ## Provider routes (`provider_route`)
+
+The values a route is made of (`HarnessRoute`, `RouteFile`, `RouteSecret`) live in the api (`tddy_agent_backend::api::provider_route`) and are re-exported by `provider_route`; a crate that only carries a route names the api. What decides a route is the implementation's.
 
 What a harness process needs to run on a model-provider account instead of its vendor — pure data,
 applied by the caller (`tddy-agent-launch` for a PTY, the backends in [Routed backends](#routed-backends-provider_route_file-backendrouted) for a tool session). Product view:

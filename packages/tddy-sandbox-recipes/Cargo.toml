@@ -15,7 +15,6 @@ tddy-fs-contract = { path = "../tddy-fs/contract" }
 # re-exported by this crate. The generic `tddy-sandbox` never depends on it; only this recipes
 # layer does.
 tddy-actions = { path = "../tddy-actions" }
-tddy-core = { path = "../tddy-core" }
 tddy-sandbox = { path = "../tddy-sandbox" }
 thiserror = "1"
 

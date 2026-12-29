@@ -8,7 +8,8 @@ use std::path::Path;
 use tddy_session_store_api::api::error::WorkflowError;
 
 pub use tddy_changeset_format::session_metadata::{
-    InitialToolSessionMetadataOpts, SessionMetadata, SESSION_METADATA_FILENAME,
+    is_orchestrator_role, paired_agent, InitialToolSessionMetadataOpts, SessionMetadata,
+    SESSION_METADATA_FILENAME,
 };
 
 /// Writes `.session.yaml` for a newly created session directory.

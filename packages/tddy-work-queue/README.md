@@ -4,9 +4,10 @@ The PR-stack data model and its git/GitHub operations: everything that reads or 
 `Changeset.stack`, and the syncs that keep a node's branch and pull request in line with it. It also
 defines the `work_queue.WorkQueueService` handler trait, adapter and transport entry.
 
-**`tddy-work-queue` depends on `tddy-core`, `tddy-git`, `tddy-github`, `tddy-workflow`, `tddy-rpc` and
-`tddy-service`, and must never depend on `tddy-workflow-recipes` or `tddy-session-lifecycle`.** The
-`pr-stack` workflow recipe is removed; stacks are planned and driven through the project stack record
+**`tddy-work-queue` depends on the `tddy-changeset` and `tddy-session-store` apis, `tddy-git`,
+`tddy-github`, `tddy-workflow`, `tddy-rpc` and `tddy-service`, and must never depend on
+`tddy-workflow-recipes` or `tddy-session-lifecycle`.** The `pr-stack` workflow recipe is removed;
+stacks are planned and driven through the project stack record
 and the `pr_*` stack tools, which call everything below.
 
 ## Module layout

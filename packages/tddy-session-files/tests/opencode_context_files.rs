@@ -55,7 +55,7 @@ fn cli_session_types_name_their_agents_and_workspace_names_none() {
 }
 
 /// A session record carrying only `session_type`, as its daemon persisted it.
-fn a_metadata(session_type: &str) -> tddy_core::SessionMetadata {
+fn a_metadata(session_type: &str) -> tddy_changeset_api::api::session_metadata::SessionMetadata {
     serde_json::from_value(serde_json::json!({
         "session_id": "s1",
         "project_id": "p1",

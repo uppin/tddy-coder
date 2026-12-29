@@ -8,7 +8,7 @@ dashboard windows and the write-ahead audit trail. Feature doc:
 
 It is a library crate: `tddy-daemon` builds one `AppDebug` instance and wires it; `tddy-daemon-rpc`
 serves tool calls through it. It depends only on workspace crates (`tddy-service`, `tddy-rpc`,
-`tddy-daemon-kernel`, `tddy-daemon-auth`, `tddy-github`, `tddy-projects`, `tddy-core`; plus `sha2`,
+`tddy-daemon-kernel`, `tddy-daemon-auth`, `tddy-github`, `tddy-projects`, the `tddy-changeset` api; plus `sha2`,
 `tokio-stream` and `async-trait`, already in the tree) and adds no new external dependency.
 
 ## The one instance

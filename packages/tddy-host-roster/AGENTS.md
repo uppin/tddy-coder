@@ -14,7 +14,7 @@ no network.
 
 - `tddy-host-service` — the lifecycle port and the `HostRosterPort` this crate implements.
 - `tddy-task` — the running lifecycle task, by `host` label.
-- `tddy-core` (`tddy-changeset` re-exports) — session metadata, changesets, work queues.
+- `tddy_changeset::api` — session metadata, changesets, work queues.
 - `tddy-remote-shell` — `df` over an SSH / Coder host's shell.
 
 ## Architecture

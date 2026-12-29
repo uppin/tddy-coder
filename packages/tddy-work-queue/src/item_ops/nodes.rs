@@ -3,7 +3,8 @@
 use std::path::Path;
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_core::changeset::WorkItem;
+use tddy_changeset_api::api::changeset::{WorkItem, WorkQueue};
+use tddy_changeset_api::api::store::{read_session_stack, update_stack_atomic};
 
 use super::groups;
 use super::order::assign_missing_display_order;
@@ -73,7 +74,7 @@ pub fn add_work_item(
     let mut candidate_nodes = existing.nodes.clone();
     candidate_nodes.push(new_node.clone());
     reject_if_cyclic(
-        &tddy_core::changeset::WorkQueue {
+        &WorkQueue {
             version: existing.version,
             nodes: candidate_nodes,
             ..Default::default()
@@ -180,7 +181,7 @@ pub fn update_work_item(
 
 /// Remove a node from the stack, reparenting its children onto that node's own parents.
 ///
-/// Reparenting is what keeps the DAG whole. [`tddy_core::changeset::WorkQueue::topo_order`] counts
+/// Reparenting is what keeps the DAG whole. [`WorkQueue::topo_order`] counts
 /// in-degree only over parents that resolve to a node, so a parent id pointing at a removed node is
 /// silently ignored by every existing check — a delete that simply dropped the node would leave the
 /// stack quietly describing an edge that no longer exists. Children therefore inherit the removed
@@ -257,7 +258,7 @@ pub fn delete_work_item(
 /// A child that already lists an inherited parent keeps its single edge: `parents` is a set of
 /// ancestors, and the same ancestor twice would make the node look like a two-parent merge.
 fn remove_node_reparenting_children(
-    stack: &mut tddy_core::changeset::WorkQueue,
+    stack: &mut WorkQueue,
     node_id: &str,
 ) -> Option<(WorkItem, Vec<String>)> {
     let position = stack.nodes.iter().position(|n| n.node_id == node_id)?;
@@ -325,10 +326,9 @@ pub fn set_work_item_parents(
     gh: &dyn tddy_github_api::api::pr_api::GithubPrApi,
 ) -> Result<WorkItem, String> {
     let session_dir = session.session_dir;
-    use tddy_core::changeset::update_stack_atomic;
     const OP: &str = "set_work_item_parents";
 
-    let stack = tddy_core::changeset::read_session_stack(session.fs.clone(), session_dir)
+    let stack = read_session_stack(session.fs.clone(), session_dir)
         .map_err(|e| format!("{OP}: failed to read changeset: {e}"))?
         .unwrap_or_default();
     if stack.node(node_id).is_none() {
@@ -384,7 +384,7 @@ pub fn set_work_item_parents(
 /// skip the rebase, the force-push and the PR re-target — while reporting success.
 fn reload_moved_node(session: &SessionWorkQueue<'_>, node_id: &str) -> Result<WorkItem, String> {
     const OP: &str = "set_work_item_parents";
-    tddy_core::changeset::read_session_stack(session.fs.clone(), session.session_dir)
+    read_session_stack(session.fs.clone(), session.session_dir)
         .map_err(|e| format!("{OP}: failed to reload node: {e}"))?
         .unwrap_or_default()
         .node(node_id)

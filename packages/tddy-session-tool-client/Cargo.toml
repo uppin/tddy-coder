@@ -19,7 +19,7 @@ tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-stdio-contract = { path = "../tddy-stdio/contract" }
 tddy-rpc = { path = "../tddy-rpc" }
 # `env_non_empty` — one spelling of "unset or blank" for the whole workspace.
-tddy-core = { path = "../tddy-core" }
+tddy-agent-backend-spawn-env = { path = "../tddy-agent-backend/spawn-env" }
 # `SessionTokenVerifier::unverified_expiry` — picks the freshest of several candidate tokens.
 tddy-github-session-token = { path = "../tddy-github/session-token" }
 async-trait = "0.1"

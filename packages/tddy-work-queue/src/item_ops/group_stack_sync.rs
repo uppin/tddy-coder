@@ -10,7 +10,7 @@
 
 use std::collections::{BTreeMap, HashSet};
 
-use tddy_core::changeset::{GroupStack, WorkItem, WorkQueue};
+use tddy_changeset_api::api::changeset::{GroupStack, WorkItem, WorkQueue};
 use tddy_github_api::api::stacks::{GithubStack, StackPull};
 
 use super::groups::{self, GroupError, MemberPlacement};

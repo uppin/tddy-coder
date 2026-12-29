@@ -21,7 +21,6 @@ uuid = { version = "1", features = ["v4", "v7"] }
 # dependency, not a new external one: this crate gains a consumer relationship, nothing to vendor.
 tddy-credentials = { path = "../tddy-credentials" }
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-core = { path = "../tddy-core" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 # `config::{DaemonConfig, resolve_vnc_binary_path, resolve_rdp_binary_path}` — the bridge binary
 # paths and the LiveKit settings a stream is published under.
