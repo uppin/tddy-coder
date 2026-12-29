@@ -62,8 +62,8 @@ async fn wrong_passphrases_through_the_prompt_and_unlock_vault_share_one_backoff
 
     // When a session start's prompt takes all its tries wrongly
     let prompted = settle_vault(
-        &after_restart.vaults,
-        &throttle,
+        &*after_restart.vaults,
+        &*throttle,
         "workstation",
         THE_LOGIN,
         VaultPrompting::AskOperator {
