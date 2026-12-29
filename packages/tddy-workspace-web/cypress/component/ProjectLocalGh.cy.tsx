@@ -11,7 +11,7 @@
  */
 
 import React from "react";
-import { create } from "@bufbuild/protobuf";
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { anInMemoryRpcBackend, type InMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import { ProjectsContent } from "../../src/projects/ProjectsContent";
 import { aClientsPortDouble, anAuthDouble } from "tddy-client-web/testkit";
@@ -19,9 +19,15 @@ import {
   ProjectsScreen,
   type AssignableAccount,
 } from "../../src/projects/ProjectsScreen";
-import { type ProjectEntry, ProjectService } from "tddy-client-web/gen/project_pb";
-import { AccountsService } from "tddy-client-web/gen/accounts_pb";
 import {
+  type ProjectEntry,
+  ProjectEntrySchema,
+  ProjectService,
+  SetProjectAccountsResponseSchema,
+} from "tddy-client-web/gen/project_pb";
+import { AccountsService, ListAccountsResponseSchema } from "tddy-client-web/gen/accounts_pb";
+import {
+  GetHostToolingResponseSchema,
   HostGithubCliSchema,
   HostService,
   ProbeOutcome,
@@ -29,6 +35,7 @@ import {
 } from "tddy-client-web/gen/host_pb";
 import type { DaemonHost } from "tddy-client-web";
 import { projectsScreenPage } from "../support/pages/projectsScreenPage";
+import { listedBranches, listedProjects } from "../support/rpc/projectResponses";
 
 // ---------------------------------------------------------------------------
 // Fixtures
@@ -54,8 +61,8 @@ function anAssignment(provider: string, accountId: string) {
 }
 
 /** One host's row of a project, as `ListProjects` returns it. */
-function aProjectRow(overrides: Partial<ProjectEntry>): ProjectEntry {
-  return {
+function aProjectRow(overrides: MessageInitShape<typeof ProjectEntrySchema>): ProjectEntry {
+  return create(ProjectEntrySchema, {
     projectId: PROJECT_ID,
     name: "alpha",
     gitUrl: "https://github.com/acme/alpha.git",
@@ -66,7 +73,7 @@ function aProjectRow(overrides: Partial<ProjectEntry>): ProjectEntry {
     accounts: [],
     localGh: false,
     ...overrides,
-  } as ProjectEntry;
+  });
 }
 
 /** A `gh` logged in as `login` for `hostname` only; any other host reads as logged out. */
@@ -117,11 +124,8 @@ function aProjectsScreen(options: {
 function aProjectsBackend(rows: ProjectEntry[]): InMemoryRpcBackend {
   const state = [...rows];
   return anInMemoryRpcBackend()
-    .onUnary(ProjectService.method.listProjects, () => ({ projects: state }))
-    .onUnary(ProjectService.method.listProjectBranches, () => ({
-      branches: [],
-      defaultRemote: "origin",
-    }))
+    .onUnary(ProjectService.method.listProjects, () => listedProjects(state))
+    .onUnary(ProjectService.method.listProjectBranches, () => listedBranches([], "origin"))
     .onUnary(ProjectService.method.setProjectAccounts, (req) => {
       for (const p of state) {
         if (p.projectId === req.projectId) {
@@ -129,9 +133,11 @@ function aProjectsBackend(rows: ProjectEntry[]): InMemoryRpcBackend {
           p.localGh = req.localGh;
         }
       }
-      return { project: state.find((p) => p.projectId === req.projectId)! };
+      return create(SetProjectAccountsResponseSchema, {
+        project: state.find((p) => p.projectId === req.projectId)!,
+      });
     })
-    .onUnary(AccountsService.method.listAccounts, () => ({
+    .onUnary(AccountsService.method.listAccounts, () => create(ListAccountsResponseSchema, {
       providers: [
         {
           provider: "github",
@@ -141,7 +147,7 @@ function aProjectsBackend(rows: ProjectEntry[]): InMemoryRpcBackend {
       vaultLocked: false,
       vaultUninitialized: false,
     }))
-    .onUnary(HostService.method.getHostTooling, (req) => ({
+    .onUnary(HostService.method.getHostTooling, (req) => create(GetHostToolingResponseSchema, {
       daemonInstanceId: req.daemonInstanceId,
       githubCli: create(HostGithubCliSchema, {
         outcome: ProbeOutcome.OK,

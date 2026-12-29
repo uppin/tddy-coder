@@ -11,13 +11,14 @@
  * PRD: docs/ft/daemon/provider-accounts.md
  */
 
+import { create } from "@bufbuild/protobuf";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { anInMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import { AccountsContent } from "../../src/accounts/AccountsContent";
 import {
   AccountsService,
   SyncStatus,
-  type AccountSummary,
+  AccountSummarySchema,
   type ConnectCoderAccountRequest,
 } from "tddy-client-web/gen/accounts_pb";
 import { recordedFields } from "../support/rpc/recordedRequests";
@@ -28,7 +29,7 @@ const THE_DEPLOYMENT = "https://coder.example.com";
 const A_CODER_TOKEN = "coder-token-that-must-never-be-echoed";
 const ADAS_ACCOUNT_ID = "coder-3f1c9a52-7d0e-4b7a-9a43-0c2f8f1f6b10@coder.example.com";
 
-const ADAS_CODER_ACCOUNT = {
+const ADAS_CODER_ACCOUNT = create(AccountSummarySchema, {
   provider: "coder",
   accountId: ADAS_ACCOUNT_ID,
   label: "Work Coder",
@@ -39,7 +40,7 @@ const ADAS_CODER_ACCOUNT = {
   preset: "",
   wireProtocols: [],
   defaultFor: [],
-} as AccountSummary;
+});
 
 /** A daemon whose vault starts empty and which accepts or refuses the Coder connect as told. */
 function aDaemon(answer: "accepts" | { refusesWith: string }) {

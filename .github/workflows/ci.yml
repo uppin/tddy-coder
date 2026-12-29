@@ -48,9 +48,11 @@ on:
 # while the PR's own runs report `head_ref` = <branch>; both must share a group.
 # A manual run that asks for a profile is neither: it gets a group of its own, so
 # that it does not cancel the PR's run and a push does not cancel it.
+#
+# A push to master cancels nothing: a run in progress finishes, and of those that wait GitHub keeps the newest.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}${{ github.event.inputs.profile && format('-{0}', github.event.inputs.profile) || '' }}
-  cancel-in-progress: true
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && 'push-' || '' }}${{ github.head_ref || github.ref_name }}${{ github.event.inputs.profile && format('-{0}', github.event.inputs.profile) || '' }}
+  cancel-in-progress: ${{ github.event_name != 'push' }}
 
 permissions:
   contents: read

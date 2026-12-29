@@ -64,10 +64,11 @@ on:
 # One run per branch: a new push to a pull request cancels the run in flight — the older result is
 # worthless once the branch moves.
 #
-# Each push to master has a group of its own, so a newer commit does not wait until the older one is
-# tested. It takes over job by job: see the `concurrency` of the jobs that compile, test and lint.
+# A push to master cancels nothing: a run in progress finishes, or a busy master would never have a result, and only a
+# finished compile job saves the cache. Of the runs that wait GitHub keeps the newest. It covers the commits whose runs
+# it replaced, because it starts from the last commit whose own run passed (`since`).
 concurrency:
-  group: bazel-${{ github.workflow }}-${{ github.event_name == 'push' && github.run_id || github.head_ref || github.ref_name }}
+  group: bazel-${{ github.workflow }}-${{ github.event_name == 'push' && 'push-' || '' }}${{ github.head_ref || github.ref_name }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 permissions:
@@ -88,11 +89,6 @@ jobs:
     name: Compile changed Rust code
     needs: gate
     if: needs.gate.outputs.build == 'true'
-    # On master one compiles after the other, and none is cancelled: only a finished one saves the cache.
-    # Of those that wait, GitHub keeps the newest.
-    concurrency:
-      group: bazel-changed-${{ github.event_name == 'push' && 'master' || github.run_id }}
-      cancel-in-progress: false
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     permissions:
@@ -169,8 +165,8 @@ jobs:
           echo "$(wc -l < "$RUNNER_TEMP/bazel-query.jsonl") rule(s) in the workspace"
 
       # A pull request, and a dispatch on its branch: from the merge-base with master to the head. A push to
-      # master: from the last commit whose own run passed (`since`), so it also covers the commits whose runs were
-      # cancelled for a newer one. A dispatch on master: everything.
+      # master: from the last commit whose own run passed (`since`), so it also covers the commits whose runs a
+      # newer one replaced while they waited. A dispatch on master: everything.
       - name: Select the changed Rust code
         id: scope
         env:
@@ -380,11 +376,6 @@ jobs:
     name: Test changed Rust code (${{ matrix.shard }})
     needs: bazel-changed
     if: needs.bazel-changed.outputs.scope != 'none'
-    # On master a shard cancels the same shard of the run before it. Nothing is lost: this run covers the older
-    # one's changes too, and starts from the results the cancelled shard saved.
-    concurrency:
-      group: bazel-changed-tests-${{ matrix.shard }}-${{ github.event_name == 'push' && 'master' || github.run_id }}
-      cancel-in-progress: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
@@ -541,10 +532,6 @@ jobs:
     name: Test changed Rust code with host tools
     needs: bazel-changed
     if: needs.bazel-changed.outputs.host-tests == 'true'
-    # As for the tests.
-    concurrency:
-      group: bazel-changed-host-tests-${{ github.event_name == 'push' && 'master' || github.run_id }}
-      cancel-in-progress: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -611,10 +598,6 @@ jobs:
     name: Lint changed Rust code (${{ matrix.shard }})
     needs: bazel-changed
     if: needs.bazel-changed.outputs.scope != 'none'
-    # As for the tests.
-    concurrency:
-      group: bazel-changed-lint-${{ matrix.shard }}-${{ github.event_name == 'push' && 'master' || github.run_id }}
-      cancel-in-progress: ${{ github.event_name == 'push' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     strategy:
@@ -658,8 +641,7 @@ jobs:
   # cancelled run would report a failure next to the other run's result and block the merge. Without a check of that
   # name the other run alone decides, and a commit that has only the cancelled run waits for a result.
   #
-  # On master the jobs of a newer commit's run cancel those of the older one. These checks then take the other name
-  # too, and pass, or the older run would be red though nothing failed. GitHub still ends it as cancelled.
+  # On master no newer commit cancels a job, so a cancelled one ran into its time limit, and its check is red.
   rust-build:
     name: ${{ contains(needs.*.result, 'cancelled') && 'Rust build (cancelled run)' || 'Rust build' }}
     needs: [gate, bazel-changed]
@@ -681,17 +663,9 @@ jobs:
           if [ "$SCOPE" = none ] && [ "$BUILD" = success ]; then exit 0; fi
           if [ "$OUTCOME" = success ]; then exit 0; fi
 
-          # On master, a run that a newer commit took over from is not red: the newer run tests the same changes.
-          # A red one can be about any commit since the last one whose own run passed, and says which.
+          # On master, a red check can be about any commit since the last one whose own run passed, and says which.
           about=""
           if [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = refs/heads/master ]; then
-            if [ "$BUILD" = cancelled ] || [ "$OUTCOME" = cancelled ]; then
-              tip="$(gh api "repos/$GITHUB_REPOSITORY/commits/master" --jq .sha)"
-              if [ "$tip" != "$GITHUB_SHA" ]; then
-                echo "::notice::master has moved on to $tip, whose run tests these changes too"
-                exit 0
-              fi # on the newest commit a cancelled job ran into its time limit, and nothing tests it again
-            fi
             if [ -n "$SINCE" ]; then
               about=". The cause can be any commit in $SINCE..$GITHUB_SHA"
             else

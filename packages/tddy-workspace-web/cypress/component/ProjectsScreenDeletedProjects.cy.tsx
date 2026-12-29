@@ -10,14 +10,21 @@
  * Changeset: docs/dev/changesets/2026-11-15-project-update-and-soft-delete.md
  */
 
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import React from "react";
 import { Code, ConnectError } from "@connectrpc/connect";
 import { anInMemoryRpcBackend, type InMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import { aClientsPortDouble, anAuthDouble } from "tddy-client-web/testkit";
 import type { DaemonHost } from "tddy-client-web";
-import { ProjectService, type ProjectEntry } from "tddy-client-web/gen/project_pb";
+import {
+  ProjectEntrySchema,
+  ProjectService,
+  RestoreProjectResponseSchema,
+  type ProjectEntry,
+} from "tddy-client-web/gen/project_pb";
 import { ProjectsContent } from "../../src/projects/ProjectsContent";
 import { projectsScreenPage as page } from "../support/pages/projectsScreenPage";
+import { listedBranches, listedProjects } from "../support/rpc/projectResponses";
 
 const HOST = "workstation-1";
 const DAEMON_HOSTS: DaemonHost[] = [{ instanceId: HOST, label: "workstation-1 (this daemon)" }];
@@ -25,8 +32,8 @@ const DAEMON_HOSTS: DaemonHost[] = [{ instanceId: HOST, label: "workstation-1 (t
 const LIVE = "proj-live";
 const GONE = "proj-gone";
 
-function aProject(overrides: Partial<ProjectEntry>): ProjectEntry {
-  return {
+function aProject(overrides: MessageInitShape<typeof ProjectEntrySchema>): ProjectEntry {
+  return create(ProjectEntrySchema, {
     projectId: LIVE,
     name: "live",
     gitUrl: "https://example.com/live.git",
@@ -39,7 +46,7 @@ function aProject(overrides: Partial<ProjectEntry>): ProjectEntry {
     deletedBy: "",
     restoredAt: "",
     ...overrides,
-  } as ProjectEntry;
+  });
 }
 
 /**
@@ -57,17 +64,17 @@ function aDaemon(refusal?: ConnectError): InMemoryRpcBackend {
     }),
   ];
   return anInMemoryRpcBackend()
-    .onUnary(ProjectService.method.listProjects, (req) => ({
-      projects: state.filter((p) => req.includeDeleted || p.deletedAt === ""),
-    }))
-    .onUnary(ProjectService.method.listProjectBranches, () => ({ branches: [], defaultRemote: "origin" }))
+    .onUnary(ProjectService.method.listProjects, (req) =>
+      listedProjects(state.filter((p) => req.includeDeleted || p.deletedAt === "")),
+    )
+    .onUnary(ProjectService.method.listProjectBranches, () => listedBranches([], "origin"))
     .onUnary(ProjectService.method.restoreProject, (req) => {
       if (refusal) throw refusal;
       const project = state.find((p) => p.projectId === req.projectId)!;
       project.deletedAt = "";
       project.deletedBy = "";
       project.restoredAt = "2026-11-15T11:00:00.000Z";
-      return { project, appliedHosts: [HOST] };
+      return create(RestoreProjectResponseSchema, { project, appliedHosts: [HOST] });
     });
 }
 
