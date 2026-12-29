@@ -108,10 +108,12 @@ tddy_component_tests(
     ],
     npm_deps = ["@vitejs/plugin-react", "livekit-server-sdk"],
     # The Playwright config and its specs run in Node too; the testkit is what `cypress.config.ts`
-    # imports from the package.
+    # imports from the package. `vite.build.config.ts` is the config of `bun run build`.
     config_srcs = [
         "cypress/support/livekitDockerTestkit.ts",
         "playwright.config.ts",
+        "scripts/build-id-plugin.ts",
+        "vite.build.config.ts",
     ] + glob(["playwright/*.pw.ts"]),
     config_npm = [
         "@bufbuild/protobuf",
