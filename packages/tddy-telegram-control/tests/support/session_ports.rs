@@ -183,10 +183,18 @@ impl PresenterIntent for RecordingPresenterIntent {
 }
 
 /// The presenter observer that records every spawn and starts nothing.
-#[derive(Default)]
 pub struct RecordingPresenterObserver<C> {
     pub calls: Mutex<Vec<(String, u16)>>,
     _channel: std::marker::PhantomData<fn() -> C>,
+}
+
+impl<C> Default for RecordingPresenterObserver<C> {
+    fn default() -> Self {
+        Self {
+            calls: Mutex::new(Vec::new()),
+            _channel: std::marker::PhantomData,
+        }
+    }
 }
 
 impl<C: Send + Sync> PresenterObserver<C> for RecordingPresenterObserver<C> {

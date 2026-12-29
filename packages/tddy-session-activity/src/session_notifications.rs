@@ -28,7 +28,6 @@
 //! `tddy_daemon::session_notifications` keeps `resolve_session_label` and the
 //! `SessionNotificationPublishing` context built on it, and re-exports everything declared here.
 
-use std::collections::HashMap;
 use std::sync::{Arc, Mutex as StdMutex};
 
 use async_trait::async_trait;
