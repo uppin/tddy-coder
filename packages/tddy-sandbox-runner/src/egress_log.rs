@@ -1,14 +1,11 @@
-//! Sandbox egress diagnostics for host-side error messages: reading the jail's logs back.
-//!
-//! Where the logs live (the log names and `egress_log_path`) is the interface's and the rules
-//! library's; what stays here is the reading and the appending, through the filesystem port.
+//! The egress log's diagnostics: appending a line and reading the jail's logs back for host-side
+//! error messages. The log names are the sandbox `:api`'s; the reading and the appending — through
+//! the filesystem port — are the runner's, whose egress log these files are.
 
 use std::fmt::Write as _;
 use std::path::Path;
 
-#[cfg(test)]
-use crate::api::egress_log_path;
-use crate::api::{
+use tddy_sandbox_api::api::{
     SANDBOX_EXEC_STDERR_LOG, SANDBOX_EXEC_STDOUT_LOG, SANDBOX_RUNNER_FAILURE, SANDBOX_RUNNER_LOG,
     SANDBOX_SPAWN_MANIFEST,
 };
@@ -85,6 +82,7 @@ pub fn append_line_on(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tddy_sandbox_api::api::egress_log_path;
 
     #[test]
     fn append_line_creates_log_under_egress_dir() {

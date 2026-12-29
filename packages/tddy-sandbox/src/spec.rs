@@ -1,21 +1,12 @@
-//! Spawning the confined process: the handle wrapper of the filesystem port, beside the
-//! interface's spec.
+//! Spawning the confined process: beside the interface's spec.
 //!
 //! The spec itself (`SandboxSpec`) and the child-process handle (`SandboxHandle`) are the
-//! interface's and the rules library's; what stays here is the one spawn-time lookup that goes
-//! through the filesystem port.
+//! interface's and the rules library's. The one spawn-time lookup that went through the
+//! filesystem port — `short_ipc_socket_path_on`, the canonical per-user temp dir — moved to the
+//! callers that ran it, over the pure rule [`SandboxSpec::short_ipc_socket_path`] names.
 
+#[cfg(test)]
 use crate::api::SandboxSpec;
-use tddy_fs_contract::Fs;
-
-/// Resolve [`SandboxSpec::short_ipc_socket_path`]'s lookup through the filesystem port: the
-/// canonical per-user temp directory, or the raw temp dir when it cannot be canonicalized.
-pub fn short_ipc_socket_path_on(fs: &dyn Fs, session_id: &str) -> std::path::PathBuf {
-    let temp_dir = fs
-        .canonicalize(&std::env::temp_dir())
-        .unwrap_or_else(|_| std::env::temp_dir());
-    SandboxSpec::short_ipc_socket_path(|| temp_dir, session_id)
-}
 
 #[cfg(test)]
 mod tests {

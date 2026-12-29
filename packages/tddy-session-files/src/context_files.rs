@@ -9,15 +9,15 @@
 //!
 //! So this reader keeps every traversal, containment and symlink guard its sibling applies
 //! ([`tddy_worktree_service::worktree_files::validate_rel_path_shape`], the canonicalize-and-contain check) and
-//! replaces only the git-listing gate with [`tddy_sandbox::matches_context_globs`].
+//! replaces only the git-listing gate with [`tddy_sandbox_api::api::matches_context_globs`].
 //!
 //! It also asks about **both ends of a symlink** — the name a file is asked for by and the place
-//! its target sits in the tree — which is the rule [`tddy_sandbox::ContextManifest::of_worktree`]'s
+//! its target sits in the tree — which is the rule [`tddy_sandbox_api::api::ContextManifest::of_worktree`]'s
 //! walk applies to the entries it advertises. The two must agree: a reader that asks only about the
 //! requested name serves `.claude/creds -> ../.env` under a spelling every glob matches, out of a
 //! manifest that correctly never listed it. And the reverse: a file the manifest lists because an
 //! allow-listed link pulls it in (`.claude/skills -> ../tools/agent-skills`) is one this reader
-//! serves although no glob names its path — decided by [`tddy_sandbox::context_reach`], the
+//! serves although no glob names its path — decided by [`tddy_sandbox_api::api::context_reach`], the
 //! walk's own answer, rather than by a second reading of the rule here. That answer carries the
 //! walk's git gate (a path reached only through a link is served only if git does not ignore it)
 //! and its read-as exclusion (a file readable through any link under a withheld name, such as
@@ -51,7 +51,7 @@ use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_rpc::Status;
-use tddy_sandbox::{context_manifest_of_worktree_on, ContextEntry, ContextReach};
+use tddy_sandbox_api::api::{ContextEntry, ContextReach};
 use tddy_service_interface::proto::session_files::{
     ContextFileBatchChunk, ContextFileChunk, ContextManifestEntry,
 };
@@ -138,7 +138,7 @@ pub fn context_agent_for_session(
 
 /// Every allow-listed path under `worktree_root`, with the hash that says whether it moved.
 ///
-/// The walk is [`tddy_sandbox::ContextManifest::of_worktree`]'s, shared with the copier and the syncer on purpose:
+/// The walk is [`tddy_sandbox_api::api::ContextManifest::of_worktree`]'s, shared with the copier and the syncer on purpose:
 /// a second traversal with its own idea of containment is how a manifest ends up advertising a path
 /// the reader then refuses. A symlink travels as a link, its `symlink_target` set; one whose target
 /// escapes the root or is withheld is skipped there, so it is absent here too.
@@ -150,6 +150,7 @@ pub fn context_agent_for_session(
 pub fn context_manifest(
     git: &GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
+    tree: &dyn tddy_sandbox_api::api::ContextTree,
     worktree_root: &Path,
     globs: &[&str],
     guidance_files: &[PathBuf],
@@ -158,9 +159,9 @@ pub fn context_manifest(
     log::debug!(
         "context_manifest: worktree_root={worktree_root:?} globs={globs:?} max_bytes={max_bytes}"
     );
-    let manifest =
-        context_manifest_of_worktree_on(git, fs, worktree_root, globs, guidance_files, max_bytes)
-            .map_err(|e| {
+    let manifest = tree
+        .manifest(git, fs, worktree_root, globs, guidance_files, max_bytes)
+        .map_err(|e| {
             log::error!("context_manifest: walking {worktree_root:?} failed: {e}");
             Status::internal(format!("failed to build context manifest: {e}"))
         })?;
@@ -209,12 +210,16 @@ pub fn context_entry_from_wire(entry: ContextManifestEntry) -> ContextEntry {
 pub fn read_context_file_bytes_on(
     git: &GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
+    tree: &dyn tddy_sandbox_api::api::ContextTree,
     worktree_root: &Path,
     rel_path: &str,
-    globs: &[&str],
-    guidance_files: &[PathBuf],
+    allowed: tddy_sandbox_api::api::ContextAllowList<'_>,
     max_bytes: u64,
 ) -> Result<Vec<u8>, Status> {
+    let tddy_sandbox_api::api::ContextAllowList {
+        globs,
+        guidance_files,
+    } = allowed;
     log::debug!(
         "read_context_file_bytes: worktree_root={worktree_root:?} rel_path={rel_path:?} \
          max_bytes={max_bytes}"
@@ -225,7 +230,7 @@ pub fn read_context_file_bytes_on(
         rel_path,
         globs,
         max_bytes,
-        &mut WorktreeReach::of(git, fs, worktree_root, globs, guidance_files),
+        &mut WorktreeReach::of(git, fs, tree, worktree_root, globs, guidance_files),
     )
 }
 
@@ -237,6 +242,7 @@ pub fn read_context_file_bytes_on(
 pub fn read_context_file_bytes_within_on(
     git: &GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
+    tree: &dyn tddy_sandbox_api::api::ContextTree,
     worktree_root: &Path,
     rel_path: &str,
     globs: &[&str],
@@ -250,7 +256,15 @@ pub fn read_context_file_bytes_within_on(
         rel_path,
         globs,
         max_bytes,
-        &mut WorktreeReach::already_walked(git, fs, worktree_root, globs, guidance_files, reach),
+        &mut WorktreeReach::already_walked(
+            git,
+            fs,
+            tree,
+            worktree_root,
+            globs,
+            guidance_files,
+            reach,
+        ),
     )
 }
 
@@ -303,12 +317,16 @@ fn read_one_context_file(
 pub fn read_context_files_bytes_on(
     git: &GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
+    tree: &dyn tddy_sandbox_api::api::ContextTree,
     worktree_root: &Path,
     rel_paths: &[String],
-    globs: &[&str],
-    guidance_files: &[PathBuf],
+    allowed: tddy_sandbox_api::api::ContextAllowList<'_>,
     max_bytes: u64,
 ) -> Result<Vec<(String, Vec<u8>)>, Status> {
+    let tddy_sandbox_api::api::ContextAllowList {
+        globs,
+        guidance_files,
+    } = allowed;
     log::debug!(
         "read_context_files_bytes: worktree_root={worktree_root:?} paths={} max_bytes={max_bytes}",
         rel_paths.len()
@@ -335,7 +353,7 @@ pub fn read_context_files_bytes_on(
     let mut resolved: Vec<(&String, PathBuf)> = Vec::with_capacity(rel_paths.len());
     let mut total_bytes: u64 = 0;
     // One walk for the whole batch.
-    let mut reach = WorktreeReach::of(git, fs, worktree_root, globs, guidance_files);
+    let mut reach = WorktreeReach::of(git, fs, tree, worktree_root, globs, guidance_files);
     for rel_path in rel_paths {
         let canonical_file =
             resolve_allow_listed_context_file(fs, worktree_root, rel_path, globs, &mut reach)?;

@@ -1,3 +1,4 @@
+use crate::jail_session_files::ServedContext;
 use tddy_git_exec_contract::GitProgram;
 use tddy_session_agents::roster_replacement::roster_replacement_pairs;
 
@@ -40,36 +41,44 @@ pub(super) fn prepare_relaunch_dirs(
 pub(super) fn refresh_relaunch_context_dir(
     git: &GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
+    context_dirs: &dyn tddy_sandbox_api::api::ContextDirBuilder,
     worktree_path: &Path,
     agents: &[tddy_core::SessionAgentRecord],
     context_dir: &Path,
-    // The context-file allow-list the jail is served: its agent's spec `context_globs`,
-    // resolved by the caller from the session's agent.
-    globs: &[String],
-    // The agent's guidance files: its spec's `instructions.files`.
-    guidance_files: &[std::path::PathBuf],
+    served: ServedContext<'_>,
 ) -> Result<(), Status> {
+    let ServedContext {
+        globs,
+        guidance_files,
+    } = served;
     let replacement_pairs = roster_replacement_pairs(agents);
     let replacement_refs: Vec<Vec<&str>> = replacement_pairs
         .iter()
         .map(|(_, tools)| tools.iter().map(String::as_str).collect())
         .collect();
-    let replacements: Vec<tddy_sandbox::SubagentReplacement<'_>> = replacement_pairs
+    let replacements: Vec<tddy_sandbox_api::api::SubagentReplacement<'_>> = replacement_pairs
         .iter()
         .zip(replacement_refs.iter())
-        .map(|((name, _), refs)| tddy_sandbox::SubagentReplacement {
-            name,
-            replaced: refs,
-        })
+        .map(
+            |((name, _), refs)| tddy_sandbox_api::api::SubagentReplacement {
+                name,
+                replaced: refs,
+            },
+        )
         .collect();
     let glob_refs: Vec<&str> = globs.iter().map(String::as_str).collect();
-    let ctx = tddy_daemon_sandbox::sandbox_session::prepare_context_dir_with_subagent(
+    let staging = tempfile::tempdir().map_err(|e| Status::internal(e.to_string()))?;
+    tddy_daemon_sandbox::sandbox_session::prepare_context_dir_with_subagent(
         git,
         fs,
+        staging.path(),
         worktree_path,
         &replacements,
-        &glob_refs,
-        guidance_files,
+        tddy_sandbox_api::api::ContextAllowList {
+            globs: &glob_refs,
+            guidance_files,
+        },
+        context_dirs,
     )
     .map_err(|e| Status::internal(format!("prepare context dir: {e}")))?;
     if fs.exists(context_dir) {
@@ -78,7 +87,12 @@ pub(super) fn refresh_relaunch_context_dir(
     }
     fs.create_dir_all(context_dir)
         .map_err(|e| Status::internal(format!("mkdir context dir: {e}")))?;
-    tddy_daemon_sandbox::sandbox_session::copy_dir_all(fs, ctx.path(), context_dir)
-        .map_err(|e| Status::internal(format!("copy context dir: {e}")))?;
+    tddy_daemon_sandbox::sandbox_session::copy_dir_all(
+        fs,
+        staging.path(),
+        context_dir,
+        context_dirs,
+    )
+    .map_err(|e| Status::internal(format!("copy context dir: {e}")))?;
     Ok(())
 }

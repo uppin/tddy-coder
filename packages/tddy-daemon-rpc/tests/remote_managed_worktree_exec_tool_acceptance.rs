@@ -113,6 +113,7 @@ fn service_with_known_codebase_peer_and_config(
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
             tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
@@ -141,6 +142,7 @@ fn service_with_a_user_this_daemon_does_not_map(sessions_base: PathBuf) -> TestD
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
             tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,

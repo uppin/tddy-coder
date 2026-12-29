@@ -18,7 +18,7 @@ use tddy_daemon_sandbox::workspace_tool_sandbox::{
     build_workspace_tool_plan, JailedWorkspaceSandboxProvisioner, WorkspaceSandboxLayout,
     WorkspaceSandboxProvisioner, WorkspaceSandboxSpec, WorkspaceToolPlanRequest,
 };
-use tddy_sandbox::{ReadReason, ReadSpec, SandboxPlan};
+use tddy_sandbox_api::api::{ReadReason, ReadSpec, SandboxPlan};
 
 /// A host whose environment and `PATH` the test declares, over the real filesystem.
 #[derive(Default)]
@@ -93,6 +93,7 @@ fn the_spec_of(session: &ASession) -> WorkspaceSandboxSpec {
 fn a_plan_for(session: &ASession, tools: Vec<ResolvedTool>) -> SandboxPlan {
     build_workspace_tool_plan(
         tddy_fs_testing::disk_fs(),
+        &tddy_sandbox_testing::a_sandbox_ports(),
         WorkspaceToolPlanRequest {
             layout: WorkspaceSandboxLayout::under_session_dir(&session.session_dir),
             worktree_path: session.worktree.clone(),
@@ -124,6 +125,7 @@ fn a_host_that_cannot_resolve_rg_refuses_the_workspace_jail_at_start_naming_the_
         tddy_fs_testing::disk_fs(),
         tools_dir.path().to_path_buf(),
         Arc::new(a_host().with_path(&[empty_bin.path()])),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     // When
@@ -162,6 +164,7 @@ fn an_override_in_tddyhome_tools_replaces_the_builtin_rg_and_the_jail_uses_it() 
         tddy_fs_testing::disk_fs(),
         tools_dir.path().to_path_buf(),
         Arc::new(a_host().with_env("TDDY_PINNED_RG", &alt_rg)),
+        tddy_sandbox_testing::a_sandbox_ports(),
     );
 
     // When
@@ -191,7 +194,7 @@ mod under_seatbelt {
     use std::path::{Path, PathBuf};
     use std::process::Command;
     use std::sync::Arc;
-    use tddy_sandbox::SandboxPlan;
+    use tddy_sandbox_api::api::SandboxPlan;
 
     /// The host's own `rg` directory — this suite needs ripgrep installed.
     fn the_hosts_rg_dir() -> PathBuf {
@@ -208,7 +211,10 @@ mod under_seatbelt {
 
     /// Render `plan`, materialize its links, and run `argv` inside it with the plan's own `PATH`.
     fn run_in_jail(plan: &SandboxPlan, profile_dir: &Path, argv: &[&str]) -> std::process::Output {
-        tddy_sandbox::materialize_symlinks_on(&tddy_fs_testing::DiskFs, &plan.symlinks)
+        let ports = tddy_sandbox_testing::a_sandbox_ports();
+        ports
+            .materializer
+            .symlinks(&tddy_fs_testing::DiskFs, &plan.symlinks)
             .expect("the jail's links");
         let profile = profile_dir.join("probe.sb");
         std::fs::write(&profile, tddy_sandbox_darwin::render_plan(plan).unwrap()).unwrap();
@@ -232,6 +238,7 @@ mod under_seatbelt {
             tddy_fs_testing::disk_fs(),
             tools_dir.path().to_path_buf(),
             Arc::new(a_host().with_path(&[&the_hosts_rg_dir(), Path::new("/usr/bin")])),
+            tddy_sandbox_testing::a_sandbox_ports(),
         );
         let plan = a_plan_for(&session, provisioner.resolve_jail_tools().unwrap());
 
@@ -275,6 +282,7 @@ mod under_seatbelt {
             tddy_fs_testing::disk_fs(),
             tools_dir.path().to_path_buf(),
             Arc::new(a_host().with_path(&[&bin_dir])),
+            tddy_sandbox_testing::a_sandbox_ports(),
         );
         let plan = a_plan_for(&session, provisioner.resolve_jail_tools().unwrap());
 

@@ -3,10 +3,11 @@ use std::process::{Command, Stdio};
 #[cfg(unix)]
 use std::os::unix::process::CommandExt;
 
-use tddy_sandbox::{
-    append_line_on, egress_log_path, SandboxError, SandboxHandle, SandboxPlan, SandboxSpec,
-    SANDBOX_EXEC_STDERR_LOG, SANDBOX_EXEC_STDOUT_LOG, SANDBOX_SPAWN_MANIFEST,
+use tddy_sandbox_api::api::{
+    egress_log_path, PlanMaterializer, SandboxError, SandboxHandle, SandboxPlan, SandboxSpec,
+    SANDBOX_EXEC_STDERR_LOG, SANDBOX_EXEC_STDOUT_LOG, SANDBOX_RUNNER_LOG, SANDBOX_SPAWN_MANIFEST,
 };
+use tddy_sandbox_runner::append_line_on;
 
 use crate::profile::render_plan;
 
@@ -33,6 +34,7 @@ pub fn sandbox_exec_argv(plan: &SandboxPlan) -> Vec<String> {
 pub fn spawn_plan(
     fs: &dyn tddy_fs_contract::Fs,
     plan: SandboxPlan,
+    materializer: &dyn PlanMaterializer,
 ) -> Result<SandboxHandle, SandboxError> {
     plan.spec.validate()?;
 
@@ -43,9 +45,14 @@ pub fn spawn_plan(
     fs.create_dir_all(&plan.spec.egress_dir)
         .map_err(|e| SandboxError::Io(e.to_string()))?;
 
-    tddy_sandbox::materialize_copies_on(fs, &plan.copies).map_err(SandboxError::Io)?;
-    tddy_sandbox::materialize_symlinks_on(fs, &plan.symlinks).map_err(SandboxError::Io)?;
-    tddy_sandbox::materialize_secrets_on(fs, &plan.env.secrets, &plan.spec.scratch_dir)
+    materializer
+        .copies(fs, &plan.copies)
+        .map_err(SandboxError::Io)?;
+    materializer
+        .symlinks(fs, &plan.symlinks)
+        .map_err(SandboxError::Io)?;
+    materializer
+        .secrets(fs, &plan.env.secrets, &plan.spec.scratch_dir)
         .map_err(SandboxError::Io)?;
 
     let profile_text = render_plan(fs, &plan)?;
@@ -189,7 +196,7 @@ fn write_spawn_manifest(
         "logs": {
             "stderr": SANDBOX_EXEC_STDERR_LOG,
             "stdout": SANDBOX_EXEC_STDOUT_LOG,
-            "runner": tddy_sandbox::SANDBOX_RUNNER_LOG,
+            "runner": SANDBOX_RUNNER_LOG,
         },
     });
     let text = serde_json::to_string_pretty(&payload)
@@ -253,7 +260,7 @@ fn push_allow_path(paths: &mut Vec<std::path::PathBuf>, raw: String) {
 mod tests {
     use std::path::PathBuf;
 
-    use tddy_sandbox::{
+    use tddy_sandbox_api::api::{
         EnvSpec, NetworkSpec, PolicySpec, ResourceLimits, SandboxPlan, SandboxSpec,
     };
 

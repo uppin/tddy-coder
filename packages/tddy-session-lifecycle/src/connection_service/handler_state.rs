@@ -228,6 +228,7 @@ impl DaemonSessionHost {
             reachable_sessions: Arc::new(self.clone()),
             workspace_sandboxes: Arc::clone(&self.workspace_sandboxes),
             workspace_sandbox_provisioner: Arc::clone(&self.workspace_sandbox_provisioner),
+            sandbox_ports: self.sandbox_ports.clone(),
             cli_manager: Arc::clone(&self.cli_manager),
             agent_binary: {
                 let agents = self.launch_coding_agents();
@@ -261,6 +262,7 @@ impl DaemonSessionHost {
         LaunchSessions {
             git: git_resolver(),
             config: self.config.clone(),
+            sandbox_ports: self.sandbox_ports.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),
             staging_base_dir: self.staging_base_dir.clone(),
             peer_routing: self.peer_routing.clone(),

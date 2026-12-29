@@ -171,7 +171,7 @@ impl BuildContext {
             .rpc_entries
             .push(tddy_model_registry::build_model_acp_entry(
                 Arc::clone(model_registry),
-                task_registry.clone(),
+                Arc::new(task_registry.clone()),
                 vm_user_resolver.clone(),
                 chat_workspace_roots,
                 // What a model chat's agent builds its provider client from — the
@@ -264,6 +264,7 @@ impl BuildContext {
             task_registry.clone(),
             tddy_actions::ActionCatalog::new(),
             vm_user_resolver.clone(),
+            std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
         );
         let action_server = tddy_service::ActionServiceServer::new(action_service_impl);
         self.identity.rpc_entries.push(tddy_rpc::ServiceEntry {

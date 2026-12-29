@@ -41,7 +41,10 @@ async fn main() -> Result<()> {
     let cli = Cli::parse();
     let fs: Arc<dyn tddy_fs_contract::Fs> = Arc::new(tddy_fs::DiskFs);
     let result = match (cli.workspace_tools, cli.exec_plan) {
-        (Some(worktree), _) => run_workspace_tool_runner(cli.runner, worktree, fs).await,
+        (Some(worktree), _) => {
+            let tasks = Arc::new(tddy_task::TaskRegistryFactory);
+            run_workspace_tool_runner(cli.runner, worktree, fs, tasks).await
+        }
         (None, Some(plan)) => run_exec_plan(cli.runner, plan, fs).await,
         (None, None) => run_sandbox_runner(cli.runner, fs).await,
     };

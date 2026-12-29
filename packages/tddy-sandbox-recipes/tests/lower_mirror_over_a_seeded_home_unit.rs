@@ -12,7 +12,7 @@ use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
 use tddy_actions_api::api::tool::FileItem;
-use tddy_sandbox::SymlinkSpec;
+use tddy_sandbox_api::api::SymlinkSpec;
 use tddy_sandbox_recipes::{lower_files_on, JailPaths};
 
 const VERSIONS: &str = ".local/share/claude/versions";

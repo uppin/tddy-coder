@@ -5,6 +5,7 @@ edition = "2021"
 description = "Split and sandboxed-codebase sessions: the paired agent/codebase start, resume and teardown"
 
 [dependencies]
+tokio-util = { version = "0.7", features = ["rt"] }
 # `SplitRoomHosting` / `SplitAgentJoin`: split placement reaches its room through these, and
 # `SessionTokenMinter` / `RemoteSnapshotSource` are what that room is measured with.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
@@ -48,6 +49,7 @@ uuid = { version = "1", features = ["v4", "v7"] }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 
 [dev-dependencies]
+tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
 tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

@@ -13,6 +13,7 @@ path = "src/lib.rs"
 local-model = ["tddy-agent-launch/local-model"]
 
 [dependencies]
+tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 anyhow = "1"
 tempfile = "3"
@@ -132,6 +133,8 @@ http = "1"
 tokio-stream = "0.1"
 
 [dev-dependencies]
+tddy-sandbox-contract = { path = "../tddy-sandbox/contract" }
+tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # The suites' `ToolHost` fixture (`a_tool_host`), and the factory `test_util::coding_agents_with_binaries` is handed.

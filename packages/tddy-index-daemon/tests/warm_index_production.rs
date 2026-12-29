@@ -29,7 +29,7 @@ use tddy_index_daemon::proto::code_index::{
 };
 use tddy_index_daemon::{build_code_index_entry, CodeIndexPorts};
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspRegistry};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 
 /// How much faster a warm request must be than the cold one that preceded it.
 ///
@@ -59,11 +59,7 @@ fn a_host_over_real_rust_analyzers() -> tddy_rpc::ServiceEntry {
     build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
         git: tddy_workspace_bins::git_stub::git_program(),
-        servers: LspRegistry::new(
-            allow,
-            Arc::new(TaskRegistry::new()),
-            Duration::from_secs(900),
-        ),
+        servers: LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(900)),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
         analysis: std::sync::Arc::new(no_analysis::NoAnalysis),
     })

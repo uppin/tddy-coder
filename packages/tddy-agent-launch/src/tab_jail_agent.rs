@@ -51,6 +51,8 @@ pub struct TabJailAgentPlanner<'a> {
     pub tddy_home: &'a Path,
     /// The host user's home, which the agent's `from_host` files are relative to.
     pub host_home: &'a Path,
+    /// The sandbox's host effects: the probe the jail's reads are lowered from.
+    pub sandbox_ports: &'a tddy_sandbox_api::api::SandboxPorts,
 }
 
 impl TabJailAgentPlanner<'_> {
@@ -143,6 +145,7 @@ impl TabJailAgentPlanner<'_> {
             scratch_dir: &launch.paths.scratch_dir,
             host: self.coding_agents.host(),
             route,
+            probe: self.sandbox_ports.probe.as_ref(),
         })?;
         let argv = agent_tab_argv(
             &resolved.spec,

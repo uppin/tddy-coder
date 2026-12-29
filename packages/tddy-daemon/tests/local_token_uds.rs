@@ -112,7 +112,12 @@ fn start_local_socket_server(
     std::fs::create_dir_all(&sessions_base).expect("create sessions base");
 
     let uid_to_username: UidToUsername = Arc::new(username_for_uid);
-    let connection = test_service(tddy_fs_testing::disk_fs(), sessions_base).as_arc();
+    let connection = test_service(
+        tddy_fs_testing::disk_fs(),
+        sessions_base,
+        tddy_sandbox_testing::a_sandbox_ports(),
+    )
+    .as_arc();
     let rpc_handlers = tddy_daemon_rpc::RpcHandlers::from_host(&connection);
     let session_adapter =
         SessionServiceTonicAdapter::new(Arc::new(connection.session_lifecycle_service()));

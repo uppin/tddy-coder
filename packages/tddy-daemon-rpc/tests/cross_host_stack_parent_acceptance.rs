@@ -215,6 +215,7 @@ livekit:
                 tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
                 &[("claude", std::path::Path::new("/bin/cat"))],
             ),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,

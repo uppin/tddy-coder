@@ -285,7 +285,7 @@ test //packages/tddy-remote-git-repo:test-credentials_acceptance
 test //packages/tddy-remote-git-repo:test-relay_over_room
 test //packages/tddy-remote-git-repo:test-ssh_argv_acceptance
 test //packages/tddy-sandbox-darwin:nonhermetic-test-profile_loopback_validity
-test //packages/tddy-sandbox-darwin:nonhermetic-test-seatbelt_confinement_acceptance
+test //packages/tddy-sandbox-darwin/whole/wiring-tests:nonhermetic-test-seatbelt_confinement_acceptance
 test //packages/tddy-sandbox-darwin:tddy-sandbox-darwin-unit
 test //packages/tddy-sandbox-darwin:test-fs_port
 test //packages/tddy-sandbox-darwin/whole/wiring-tests:test-sandbox_runner_acceptance

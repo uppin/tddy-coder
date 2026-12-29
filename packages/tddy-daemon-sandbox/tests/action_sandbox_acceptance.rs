@@ -68,6 +68,7 @@ impl SandboxHarness {
             registry.clone(),
             ActionCatalog::new(),
             resolver.clone(),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )));
         let task_bridge = RpcBridge::new(TaskServiceServer::new(TaskServiceImpl::new(
             registry, resolver,
@@ -426,9 +427,14 @@ async fn sandboxed_build_action_with_ro_mount() {
     );
 
     // When
-    let handle = SandboxRuntime::spawn(&registry, spec, "sandbox-build")
-        .await
-        .expect("spawn sandbox build action");
+    let handle = SandboxRuntime::spawn(
+        &registry,
+        spec,
+        "sandbox-build",
+        tddy_sandbox_testing::a_sandbox_ports(),
+    )
+    .await
+    .expect("spawn sandbox build action");
     let exit_code = wait_for_task_exit_code(&registry, &handle.id.0).await;
 
     // Then

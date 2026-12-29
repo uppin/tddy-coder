@@ -6,7 +6,7 @@ use std::path::PathBuf;
 
 use pretty_assertions::assert_eq;
 use tddy_actions_api::api::tool::{Egress, HostPattern, NetworkSection, ResolvedTool};
-use tddy_sandbox::EgressPolicy;
+use tddy_sandbox_api::api::EgressPolicy;
 use tddy_sandbox_recipes::lower_network;
 
 fn a_tool(id: &str, egress: Egress) -> ResolvedTool {
@@ -40,7 +40,7 @@ fn a_policy_of(patterns: &[(&str, u16)]) -> EgressPolicy {
     EgressPolicy::Hosts(
         patterns
             .iter()
-            .map(|(host, port)| tddy_sandbox::HostPattern::new(*host, *port))
+            .map(|(host, port)| tddy_sandbox_api::api::HostPattern::new(*host, *port))
             .collect(),
     )
 }

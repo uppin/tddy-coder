@@ -23,7 +23,9 @@ use tddy_host_service::host_lifecycle::{HostPower, HOST_STOP_TASK_KIND};
 use tddy_session_activity::session_notifications::{
     RecordingSessionNotificationSubscriber, SessionNotificationBus,
 };
-use tddy_task::{TaskBody, TaskContext, TaskLabels, TaskSpec, TaskStatus, LABEL_HOST};
+use tddy_task::{
+    TaskBody, TaskContext, TaskLabels, TaskRegistry, TaskSpec, TaskStatus, LABEL_HOST,
+};
 
 struct AdaOwnsTheOrchestrator;
 
@@ -50,18 +52,22 @@ fn publishing(
     Arc<tddy_host_roster::HostRoster>,
     Arc<Notices>,
     tokio::task::JoinHandle<()>,
+    TaskRegistry,
 ) {
-    let roster = Arc::new(world.roster());
+    // The real registry: the publisher hears a task's ending from its `Updated` event.
+    let tasks = TaskRegistry::new();
+    let roster =
+        Arc::new(world.roster_holding(tddy_fs_testing::disk_fs(), Arc::new(tasks.clone())));
     let notices = Arc::new(Notices::new());
     let bus = Arc::new(SessionNotificationBus::new().with_subscriber(notices.clone()));
     let task = HostActivityPublisher::new(
         roster.clone(),
-        world.tasks.clone(),
+        Arc::new(tasks.clone()),
         bus,
         Arc::new(AdaOwnsTheOrchestrator),
     )
     .spawn();
-    (roster, notices, task)
+    (roster, notices, task, tasks)
 }
 
 fn host_notices(notices: &Notices) -> Vec<SessionNotification> {
@@ -100,7 +106,7 @@ async fn a_manual_add_emits_added_manually_and_an_automatic_entry_appearing_emit
             .with(BUILD_BOX, 400 * GIB, 1000 * GIB)
             .with(DEVBOX, 400 * GIB, 1000 * GIB),
     );
-    let (roster, notices, task) = publishing(&world);
+    let (roster, notices, task, _) = publishing(&world);
     roster.view(&ada(), SESSION).await.expect("first view");
 
     // When — a child lands on the devbox (automatic), then build-box is added by hand
@@ -140,14 +146,13 @@ async fn a_lifecycle_task_ending_emits_finished_or_failed_with_the_task_id() {
         TheLifecycles::default().with(DEVBOX, HostPower::Running, None),
         TheDisks::default().with(DEVBOX, 400 * GIB, 1000 * GIB),
     );
-    let (roster, notices, task) = publishing(&world);
+    let (roster, notices, task, tasks) = publishing(&world);
     roster.view(&ada(), SESSION).await.expect("first view");
 
     // When — a stop task for it fails
     let mut labels = TaskLabels::default();
     labels.0.insert(LABEL_HOST.to_string(), DEVBOX.to_string());
-    let stop = world
-        .tasks
+    let stop = tasks
         .spawn_with(
             EndsWith(TaskStatus::Failed {
                 message: "coder exited with status 1".to_string(),
@@ -186,7 +191,7 @@ async fn a_change_made_outside_tddy_is_seen_on_the_next_poll() {
         TheLifecycles::default().with(DEVBOX, HostPower::Running, None),
         TheDisks::default().with(DEVBOX, 400 * GIB, 1000 * GIB),
     );
-    let (roster, notices, task) = publishing(&world);
+    let (roster, notices, task, _) = publishing(&world);
     roster.view(&ada(), SESSION).await.expect("first view");
 
     // When — someone stops it in Coder's own UI; the next poll sees it

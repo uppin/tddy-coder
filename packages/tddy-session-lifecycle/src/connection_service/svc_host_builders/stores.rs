@@ -49,11 +49,13 @@ pub(super) struct HostStores {
 pub(super) fn build_host_stores(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: &std::path::Path,
+    sandbox_ports: &tddy_sandbox_api::api::SandboxPorts,
 ) -> HostStores {
     let workspace_sandbox_provisioner =
         tddy_daemon_sandbox::workspace_tool_sandbox::JailedWorkspaceSandboxProvisioner::for_tddy_home(
             std::sync::Arc::clone(&fs),
             tddy_data_dir,
+            sandbox_ports.clone(),
         );
     let demo_vm_state = Arc::new(tokio::sync::Mutex::new(std::collections::HashMap::new()));
     let host_session_sockets = Arc::new(

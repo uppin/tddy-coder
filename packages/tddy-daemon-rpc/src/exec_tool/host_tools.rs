@@ -18,7 +18,7 @@ use tddy_host_service::host_lifecycle::{
 use tddy_host_service::host_roster_port::RosterCaller;
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_task::{TaskHandle, TaskRegistry};
+use tddy_task_api::api::{TaskHandle, Tasks};
 use tddy_tool_engine::host_tools::{
     execute_host_tool, not_on_roster, HostToolPort, ScheduleShutdown,
 };
@@ -34,14 +34,14 @@ const TASK_BEGIN_WAIT: Duration = Duration::from_secs(10);
 pub struct HostToolSources {
     roster: Arc<HostRoster>,
     lifecycles: Arc<dyn HostLifecycleResolver>,
-    tasks: TaskRegistry,
+    tasks: Arc<dyn Tasks>,
 }
 
 impl HostToolSources {
     pub fn new(
         roster: Arc<HostRoster>,
         lifecycles: Arc<dyn HostLifecycleResolver>,
-        tasks: TaskRegistry,
+        tasks: Arc<dyn Tasks>,
     ) -> Self {
         Self {
             roster,
@@ -65,7 +65,7 @@ impl HostToolSources {
 pub struct DaemonHostTools {
     roster: Arc<HostRoster>,
     lifecycles: Arc<dyn HostLifecycleResolver>,
-    tasks: TaskRegistry,
+    tasks: Arc<dyn Tasks>,
     caller: RosterCaller,
 }
 
@@ -73,7 +73,7 @@ impl DaemonHostTools {
     pub fn new(
         roster: Arc<HostRoster>,
         lifecycles: Arc<dyn HostLifecycleResolver>,
-        tasks: TaskRegistry,
+        tasks: Arc<dyn Tasks>,
         caller: RosterCaller,
     ) -> Self {
         Self {
@@ -296,7 +296,7 @@ impl HostToolPort for DaemonHostTools {
         self.on_roster(home, host_id).await?;
         let lifecycle = self.lifecycle_of(host_id).await?;
         let started = lifecycle
-            .start(&self.tasks, &home.session_id)
+            .start(self.tasks.as_ref(), &home.session_id)
             .await
             .map_err(|error| error.to_string())?;
         self.started_json(&started).await
@@ -306,7 +306,7 @@ impl HostToolPort for DaemonHostTools {
         self.on_roster(home, host_id).await?;
         let lifecycle = self.lifecycle_of(host_id).await?;
         let stopped = lifecycle
-            .stop(&self.tasks, &home.session_id)
+            .stop(self.tasks.as_ref(), &home.session_id)
             .await
             .map_err(|error| error.to_string())?;
         self.started_json(&stopped).await

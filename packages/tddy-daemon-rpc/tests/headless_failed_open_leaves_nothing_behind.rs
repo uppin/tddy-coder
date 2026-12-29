@@ -168,9 +168,13 @@ fn a_session_offering_a_headless_claude() -> AHeadlessSession {
         tddy_data_dir: tddy_data_dir.clone(),
     });
     let service = TestDaemon::from_host(
-        test_host(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf())
-            .with_approval_routes(Arc::clone(&routes))
-            .with_coding_agent_launcher(launcher),
+        test_host(
+            tddy_fs_testing::disk_fs(),
+            sessions.path().to_path_buf(),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        )
+        .with_approval_routes(Arc::clone(&routes))
+        .with_coding_agent_launcher(launcher),
     );
     service.as_arc().install_sandbox_rpc_bridge();
     AHeadlessSession {

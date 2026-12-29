@@ -37,6 +37,7 @@ fn local_build_tools(
         tddy_daemon_sandbox::build_action_sandbox::DaemonActionSandbox::new(
             std::sync::Arc::new(tddy_fs::DiskFs),
             home.join("build-jails"),
+            std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
         ),
     )))
 }

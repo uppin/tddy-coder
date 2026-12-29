@@ -44,6 +44,7 @@ impl DaemonSessionHost {
         operator_channel: SharedOperatorChannel,
         cli_manager: Arc<CliSessionManager>,
         coding_agents: Arc<tddy_agent_launch::spec_launch::HostCodingAgents>,
+        sandbox_ports: tddy_sandbox_api::api::SandboxPorts,
     ) -> Self {
         let spawn_client = spawn_client.map(|(c, _pid)| Arc::new(c));
         // Declared tools resolve from `<tddyhome>/tools` at each jail start (`#agent-tools 1/12`).
@@ -53,7 +54,7 @@ impl DaemonSessionHost {
             host_session_sockets,
             session_agent_clones,
             worktree_size_calculator,
-        } = build_host_stores(std::sync::Arc::clone(&fs), &tddy_data_dir);
+        } = build_host_stores(std::sync::Arc::clone(&fs), &tddy_data_dir, &sandbox_ports);
         let user_runner =
             std::sync::Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
                 spawn_backend.clone(),
@@ -76,6 +77,7 @@ impl DaemonSessionHost {
                 tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxRegistry::new(),
             ),
             workspace_sandbox_provisioner: Arc::new(workspace_sandbox_provisioner),
+            sandbox_ports,
             task_registry: TaskRegistry::new(),
             roster_keepalive_interval: ROSTER_KEEPALIVE_INTERVAL,
             demo_vm_state,

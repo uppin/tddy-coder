@@ -18,7 +18,7 @@ use tddy_code_restructuring::spawn_record::JsonlSpawnRecord;
 use tddy_index_daemon::proto::code_index::{IndexProgress, WarmRequest};
 use tddy_index_daemon::{build_code_index_entry, CodeIndexPorts};
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspRegistry};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 
 /// A host whose warm servers are the fake, reporting every one it starts to `record`.
 fn a_host_recording_to(record: &Path) -> tddy_rpc::ServiceEntry {
@@ -35,12 +35,8 @@ fn a_host_recording_to(record: &Path) -> tddy_rpc::ServiceEntry {
     build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
         git: tddy_workspace_bins::git_stub::git_program(),
-        servers: LspRegistry::new(
-            allow,
-            Arc::new(TaskRegistry::new()),
-            Duration::from_secs(60),
-        )
-        .with_spawn_observer(Arc::new(sink)),
+        servers: LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60))
+            .with_spawn_observer(Arc::new(sink)),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
         analysis: std::sync::Arc::new(no_analysis::NoAnalysis),
     })

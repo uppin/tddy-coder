@@ -1,6 +1,6 @@
 use crate::split_forward_stream::{forward_split_start, CodebaseStartTask};
 use crate::split_start::SplitStartFailure;
-use tddy_task::CancellationToken;
+use tokio_util::sync::CancellationToken;
 
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_session_agents::agent_roster;

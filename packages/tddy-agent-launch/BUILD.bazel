@@ -33,7 +33,7 @@ tddy_rust_crate(
         "//packages/tddy-pty",
         "//packages/tddy-remote-shell",
         "//packages/tddy-rpc",
-        "//packages/tddy-sandbox",
+        "//packages/tddy-sandbox/api",
         "//packages/tddy-sandbox-recipes",
         "//packages/tddy-sandbox-runner",
         "//packages/tddy-semantic-index",
@@ -56,6 +56,7 @@ tddy_rust_crate(
         "//packages/tddy-worktree-service",
     ],
     dev_deps = [
+        "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
         "//packages/tddy-actions/testing:tddy-actions-testing",
         "//packages/tddy-stdio-testing",
         "//packages/tddy-changeset/fixtures:tddy-changeset-fixtures",

@@ -30,7 +30,7 @@ use tddy_index_daemon::{
     build_code_index_entry, CodeIndexPorts, CodeIndexServiceImpl, CODE_INDEX_SERVICE,
 };
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspRegistry};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 
 /// The concrete server type whose `NAME` a client actually reaches.
 type ServedCoordinate = CodeIndexServiceServer<CodeIndexServiceImpl>;
@@ -51,11 +51,7 @@ fn a_host_over_fake_language_servers() -> tddy_rpc::ServiceEntry {
     build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
         git: tddy_workspace_bins::git_stub::git_program(),
-        servers: LspRegistry::new(
-            allow,
-            Arc::new(TaskRegistry::new()),
-            Duration::from_secs(60),
-        ),
+        servers: LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60)),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
         analysis: std::sync::Arc::new(no_analysis::NoAnalysis),
     })
@@ -81,11 +77,7 @@ fn a_host_over_fake_language_servers_that_load_a_graph() -> tddy_rpc::ServiceEnt
     build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
         git: tddy_workspace_bins::git_stub::git_program(),
-        servers: LspRegistry::new(
-            allow,
-            Arc::new(TaskRegistry::new()),
-            Duration::from_secs(60),
-        ),
+        servers: LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60)),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
         analysis: std::sync::Arc::new(no_analysis::NoAnalysis),
     })
@@ -1261,11 +1253,7 @@ fn a_host_over_fake_language_servers_answering_in_their_workspace() -> tddy_rpc:
     build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
         git: tddy_workspace_bins::git_stub::git_program(),
-        servers: LspRegistry::new(
-            allow,
-            Arc::new(TaskRegistry::new()),
-            Duration::from_secs(60),
-        ),
+        servers: LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60)),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
         analysis: std::sync::Arc::new(no_analysis::NoAnalysis),
     })

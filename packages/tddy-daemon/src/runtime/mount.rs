@@ -222,7 +222,7 @@ impl BuildContext {
                 roster_ids,
             ));
             let tools = DaemonTaskTools::new(
-                hosted.task_registry.clone(),
+                Arc::new(hosted.task_registry.clone()),
                 scope,
                 tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(
                     &mount.config_arc,
@@ -239,7 +239,7 @@ impl BuildContext {
             let sources = Arc::new(HostToolSources::new(
                 Arc::clone(&served.host_roster),
                 Arc::clone(&served.host_lifecycles),
-                hosted.task_registry.clone(),
+                Arc::new(hosted.task_registry.clone()),
             ));
             hosted.rpc_handlers.attach_host_tools(sources);
         }

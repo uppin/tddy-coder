@@ -9,7 +9,8 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 use tddy_agent_backend_api::api::provider_route::{HarnessRoute, RouteFile, RouteSecret};
-use tddy_sandbox::{SandboxError, SandboxPlan};
+use tddy_sandbox_api::api::{ExecReadProbe, ReadReason, ReadSpec};
+use tddy_sandbox_api::api::{SandboxError, SandboxPlan};
 use tddy_sandbox_recipes::{build_runner_plan, RunnerPlanRequest};
 
 const KEY: &str = "a-meta-key";
@@ -25,9 +26,30 @@ fn a_route_with_a_config_file(name: &str) -> HarnessRoute {
     }
 }
 
+/// The exec-read probe the test answers with: the OS baseline plus the enclosing directory of the
+/// binary, what a non-macOS host answers.
+struct TheLinuxProbe;
+
+impl ExecReadProbe for TheLinuxProbe {
+    fn process_exec_reads(&self, binary: &Path) -> Vec<ReadSpec> {
+        let mut reads = tddy_sandbox_api::api::system_baseline_reads();
+        reads.extend(self.binary_exec_reads(binary));
+        reads
+    }
+
+    fn binary_exec_reads(&self, binary: &Path) -> Vec<ReadSpec> {
+        binary
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+            .map(|parent| vec![ReadSpec::subpath(parent, ReadReason::BinaryDeps).executable()])
+            .unwrap_or_default()
+    }
+}
+
 fn a_routed_plan(scratch: &Path, route: Option<HarnessRoute>) -> Result<SandboxPlan, SandboxError> {
     build_runner_plan(
         &tddy_fs_testing::DiskFs,
+        &TheLinuxProbe,
         RunnerPlanRequest {
             project_root: scratch.join("repo"),
             scratch_dir: scratch.join("scratch"),

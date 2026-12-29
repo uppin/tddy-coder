@@ -11,6 +11,7 @@ description = "The daemon's RPC-family handlers, above the session lifecycle the
 # without closing the cycles a move into each family's domain crate would.
 
 [dependencies]
+tddy-task-handle = { path = "../tddy-task/handle" }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 # The reserved token-renewal call name an agent's `tddy-tools --mcp` sends (`exec_tool/agent_token_renewal.rs`).
 tddy-session-tool-client = { path = "../tddy-session-tool-client" }
@@ -93,6 +94,8 @@ uuid = { version = "1", features = ["v4"] }
 tddy-git-exec = { path = "../tddy-git-exec" }
 
 [dev-dependencies]
+tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
+tddy-task-contract = { path = "../tddy-task/contract" }
 tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 # The host-tools acceptance suite scripts the roster's remote shells (`#host-launch` 2/5):
 # the in-memory double of the port, from its testing part. Test-only.
@@ -123,6 +126,7 @@ tddy-lsp = { path = "../tddy-lsp" }
 # The `:api` (error, handle) the staying sandbox suites reach — `//packages/tddy-sandbox/api` in
 # BUILD.bazel; this stands in for cargo, where the `:api` has no package of its own.
 tddy-sandbox = { path = "../tddy-sandbox" }
+tddy-sandbox-contract = { path = "../tddy-sandbox/contract" }
 # The exec-tool suites that moved here with `ExecToolRpcHandler` — the workspace-jail and seatbelt
 # suites among them, and the session-room test that calls a tool through a room — bring what they
 # already used. All are existing workspace crates; nothing new enters the tree.

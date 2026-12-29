@@ -23,7 +23,7 @@ use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
 use tddy_session_lifecycle::sandbox_session::{SandboxSessionState, SandboxSessionStateInit};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
-use tddy_task::TerminalCapture;
+use tddy_task_handle::terminal_capture::TerminalCapture;
 use tokio::sync::{broadcast, mpsc};
 
 /// How long a stand-in child is given to start, and a typed byte to reach it.

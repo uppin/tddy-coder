@@ -3,6 +3,10 @@
 //! report, and the log names of the jail's diagnostics. Holds values and pure rules only — no I/O,
 //! no spawn, no deep-module edge.
 //!
+//! The host-effect ports and the copy, symlink and secret values they are asked about are the
+//! contract crate `tddy-sandbox-contract`, re-exported here so a caller that may not depend on the
+//! implementation reaches everything from one crate.
+//!
 //! The pure rules below these values (context matching, manifests, links, the preamble, the read
 //! baseline, the egress-log path, the session id, and the child-process handle) are the library
 //! `tddy-sandbox-rules`, re-exported here so a caller that may not depend on the implementation
@@ -13,12 +17,16 @@ pub mod error;
 pub mod network;
 
 pub use crate::api::builder::{
-    CgroupConfig, CopySpec, EnvSpec, MachPolicy, MountSpec, NetworkSpec, PolicySpec,
-    ResourceLimits, SandboxBuilder, SandboxPlan, SandboxSpec, SecretSource, SecretSpec,
-    SymlinkSpec,
+    CgroupConfig, EnvSpec, MachPolicy, MountSpec, NetworkSpec, PolicySpec, ResourceLimits,
+    SandboxBuilder, SandboxPlan, SandboxSpec,
 };
 pub use crate::api::error::SandboxError;
 pub use crate::api::network::{EgressPolicy, EgressPolicyArgError, HostPattern};
+pub use tddy_sandbox_contract::ports;
+pub use tddy_sandbox_contract::ports::{
+    ContextAllowList, ContextDirBuilder, ContextTree, ExecReadProbe, PlanMaterializer, SandboxPorts,
+};
+pub use tddy_sandbox_contract::{CopySpec, SecretSource, SecretSpec, SymlinkSpec};
 
 // The pure rules and the child-process handle: the library below this interface.
 pub use tddy_sandbox_rules::*;

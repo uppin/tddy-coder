@@ -17,7 +17,7 @@ use std::sync::Arc;
 use tddy_daemon_kernel::session_notification::SessionNotification;
 use tddy_host_service::host_lifecycle::{HOST_START_TASK_KIND, HOST_STOP_TASK_KIND};
 use tddy_session_activity_api::api::notification_publisher::NotificationPublisher;
-use tddy_task::{TaskRegistry, TaskRegistryEvent, TaskStatus, LABEL_HOST};
+use tddy_task_api::api::{TaskRegistryEvent, TaskStatus, Tasks, LABEL_HOST};
 
 use crate::activity::events::diff_roster_views;
 use crate::activity::events::host_activity;
@@ -38,7 +38,7 @@ pub trait SessionOwners: Send + Sync {
 /// Publishes the `host` activities of every roster's updates and of start/stop task endings.
 pub struct HostActivityPublisher {
     roster: Arc<HostRoster>,
-    tasks: TaskRegistry,
+    tasks: Arc<dyn Tasks>,
     /// The sink the activities are raised onto, generic over the notification it delivers — the
     /// daemon's notification bus, linked behind the interface's port by the wiring.
     publisher: Arc<dyn NotificationPublisher<SessionNotification>>,
@@ -48,7 +48,7 @@ pub struct HostActivityPublisher {
 impl HostActivityPublisher {
     pub fn new(
         roster: Arc<HostRoster>,
-        tasks: TaskRegistry,
+        tasks: Arc<dyn Tasks>,
         publisher: Arc<dyn NotificationPublisher<SessionNotification>>,
         owners: Arc<dyn SessionOwners>,
     ) -> Self {

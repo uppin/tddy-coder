@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_task::TaskStatus;
+use tddy_task_api::api::TaskStatus;
 use tokio::sync::watch;
 
 /// How many of the agent's last non-empty output lines a startup failure quotes.

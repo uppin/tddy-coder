@@ -26,10 +26,11 @@ use tddy_host_service::host_lifecycle::{
 };
 use tddy_host_service::host_roster_port::RosterCaller;
 use tddy_remote_shell_testing::{ExecOutput, InMemoryShell, RemoteShell};
-use tddy_task::{
-    LogStream, Retention, TaskBody, TaskContext, TaskLabels, TaskRegistry, TaskSpec, TaskStatus,
-    LABEL_HOST,
+use tddy_task_api::api::{
+    Retention, TaskBody, TaskContext, TaskLabels, TaskSpec, TaskStatus, Tasks, LABEL_HOST,
 };
+use tddy_task_contract::MemTasks;
+use tddy_task_handle::task_log::LogStream;
 use tddy_tool_engine::host_tools::{
     execute_host_tool, ADD_HOST, GET_HOST_LAUNCH_SCRIPTS, GET_HOST_LAUNCH_SCRIPT_EXAMPLE,
     INSTALL_HOST_LAUNCH_SCRIPTS, LIST_HOSTS, PROBE_HOST_LAUNCH_SCRIPTS, PUT_HOST_LAUNCH_SCRIPT,
@@ -212,7 +213,7 @@ impl HostLifecycle for TheDevbox {
 
     async fn start(
         &self,
-        tasks: &dyn tddy_task::Tasks,
+        tasks: &dyn Tasks,
         requested_by: &str,
     ) -> Result<StartedTask, HostLifecycleError> {
         let mut labels = TaskLabels::default();
@@ -236,11 +237,7 @@ impl HostLifecycle for TheDevbox {
         })
     }
 
-    async fn stop(
-        &self,
-        _tasks: &dyn tddy_task::Tasks,
-        _by: &str,
-    ) -> Result<StartedTask, HostLifecycleError> {
+    async fn stop(&self, _tasks: &dyn Tasks, _by: &str) -> Result<StartedTask, HostLifecycleError> {
         unreachable!("not stopped in these tests")
     }
 
@@ -273,19 +270,11 @@ impl HostLifecycle for TheVm {
         })
     }
 
-    async fn start(
-        &self,
-        _t: &dyn tddy_task::Tasks,
-        _by: &str,
-    ) -> Result<StartedTask, HostLifecycleError> {
+    async fn start(&self, _t: &dyn Tasks, _by: &str) -> Result<StartedTask, HostLifecycleError> {
         unreachable!("not started in these tests")
     }
 
-    async fn stop(
-        &self,
-        _t: &dyn tddy_task::Tasks,
-        _by: &str,
-    ) -> Result<StartedTask, HostLifecycleError> {
+    async fn stop(&self, _t: &dyn Tasks, _by: &str) -> Result<StartedTask, HostLifecycleError> {
         unreachable!("not stopped in these tests")
     }
 
@@ -340,13 +329,13 @@ struct AWorld {
     roster: Arc<HostRoster>,
     devbox: Arc<TheDevbox>,
     shells: Arc<TheShells>,
-    tasks: TaskRegistry,
+    tasks: MemTasks,
 }
 
 fn a_world(devbox_power: HostPower) -> AWorld {
     let base = tempfile::tempdir().expect("tempdir");
     std::fs::create_dir_all(base.path().join("ada/sessions").join(SESSION)).expect("session dir");
-    let tasks = TaskRegistry::new();
+    let tasks = MemTasks::new();
     let devbox = Arc::new(TheDevbox {
         power: Mutex::new(devbox_power),
         deadline: AtomicU64::new(DEADLINE),
@@ -363,7 +352,7 @@ fn a_world(devbox_power: HostPower) -> AWorld {
         lifecycles: Arc::new(TheLifecycles {
             devbox: devbox.clone(),
         }),
-        tasks: tasks.clone(),
+        tasks: Arc::new(tasks.clone()),
         disk: Arc::new(FourHundredGibFree),
         shells: Arc::clone(&shells) as Arc<dyn ShellForHost>,
         clock: Arc::new(AtT0),
@@ -385,7 +374,7 @@ impl AWorld {
             Arc::new(TheLifecycles {
                 devbox: self.devbox.clone(),
             }),
-            self.tasks.clone(),
+            Arc::new(self.tasks.clone()),
             ada(),
         )
     }
@@ -490,7 +479,7 @@ async fn start_host_on_a_coder_host_answers_a_task_id_readable_with_read_task_ou
     // When
     let started = answer(&world.call(START_HOST, json!({ "host_id": DEVBOX })).await);
     let task_tools = DaemonTaskTools::new(
-        world.tasks.clone(),
+        Arc::new(world.tasks.clone()),
         Arc::new(SessionTaskScope::new(
             tddy_fs_testing::disk_fs(),
             world.base.path().join("ada"),

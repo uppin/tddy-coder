@@ -9,7 +9,7 @@
 //! One decision procedure, two sources. The split path's [`ContextSource`] talks to the daemon
 //! holding the codebase over LiveKit; the co-located path's ([`LocalWorktreeSource`]) reads the
 //! worktree sitting beside it. Both hand [`ContextSyncer::tick`] a
-//! [`ContextManifest`](tddy_sandbox::ContextManifest), and the diff decides the rest — so a session
+//! [`ContextManifest`](tddy_sandbox_api::api::ContextManifest), and the diff decides the rest — so a session
 //! whose worktree is local cannot get a different sync than one whose worktree is a hop away.
 //!
 //! PRD: `docs/ft/daemon/agent-context-sync.md` § Design, § Continuous re-sync.
@@ -21,9 +21,9 @@ pub(crate) mod sources;
 use std::path::{Path, PathBuf};
 
 use tddy_rpc::Status;
-use tddy_sandbox::{
-    allow_listed_link, clear_context_stale_on, diff_manifests, mark_context_stale_on, ContextEntry,
-    ContextLink, ContextManifest,
+use tddy_sandbox_api::api::ContextTree;
+use tddy_sandbox_api::api::{
+    allow_listed_link, diff_manifests, ContextEntry, ContextLink, ContextManifest,
 };
 
 use crate::context_sync::context_writes::remove_context_file;
@@ -73,6 +73,8 @@ pub struct ContextSyncer {
     guidance_files: Vec<PathBuf>,
     /// The filesystem port the context directory is read and written through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// The context tree the staleness markers and the walk are taken through, injected by the wiring.
+    tree: std::sync::Arc<dyn ContextTree>,
 }
 
 impl ContextSyncer {
@@ -81,9 +83,11 @@ impl ContextSyncer {
         globs: Vec<String>,
         guidance_files: Vec<PathBuf>,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        tree: std::sync::Arc<dyn ContextTree>,
     ) -> Self {
         Self {
             fs,
+            tree,
             context_dir,
             globs,
             guidance_files,
@@ -101,11 +105,10 @@ impl ContextSyncer {
     pub fn tick(&self, source: &dyn ContextSource) -> Result<(), Status> {
         match self.synchronize(source) {
             Ok(()) => {
-                if let Err(e) = clear_context_stale_on(
-                    self.fs.as_ref(),
-                    &self.context_dir,
-                    &self.guidance_files,
-                ) {
+                if let Err(e) =
+                    self.tree
+                        .clear_stale(self.fs.as_ref(), &self.context_dir, &self.guidance_files)
+                {
                     log::error!(
                         "context_sync: clearing the staleness marker in {:?} failed: {e}",
                         self.context_dir
@@ -121,7 +124,8 @@ impl ContextSyncer {
                 // written is reported through `failure` rather than replaced by a second error
                 // about the warning nobody could write.
                 if let Err(e) =
-                    mark_context_stale_on(self.fs.as_ref(), &self.context_dir, &self.guidance_files)
+                    self.tree
+                        .mark_stale(self.fs.as_ref(), &self.context_dir, &self.guidance_files)
                 {
                     log::error!(
                         "context_sync: marking {:?} stale after {failure} failed too: {e}",
@@ -136,6 +140,7 @@ impl ContextSyncer {
     fn synchronize(&self, source: &dyn ContextSource) -> Result<(), Status> {
         synchronize_directory(
             self.fs.as_ref(),
+            self.tree.as_ref(),
             &self.context_dir,
             &self.globs,
             &self.guidance_files,
@@ -156,6 +161,7 @@ impl ContextSyncer {
     /// [`synchronize_directory`] a tick does, delete pass included.
     pub fn populate(
         fs: &dyn tddy_fs_contract::Fs,
+        tree: &dyn ContextTree,
         context_dir: &Path,
         preamble: &str,
         globs: &[String],
@@ -164,6 +170,7 @@ impl ContextSyncer {
     ) -> Result<(), Status> {
         synchronize_directory(
             fs,
+            tree,
             context_dir,
             globs,
             guidance_files,
@@ -191,6 +198,7 @@ impl ContextSyncer {
 /// one", which is a tick.
 fn synchronize_directory(
     fs: &dyn tddy_fs_contract::Fs,
+    tree: &dyn ContextTree,
     context_dir: &Path,
     globs: &[String],
     guidance_files: &[PathBuf],
@@ -240,10 +248,13 @@ fn synchronize_directory(
     for rel_path in &diff.delete {
         remove_context_file(
             fs,
+            tree,
             context_dir,
             rel_path,
-            globs,
-            guidance_files,
+            tddy_sandbox_api::api::ContextAllowList {
+                globs,
+                guidance_files,
+            },
             &deletable_links,
             &preamble,
         )?;
@@ -259,11 +270,12 @@ fn synchronize_directory(
             .and_then(|entry| entry.symlink_target.as_deref());
         match link_target {
             // `refuse_unlisted_paths` has vetted it; a link is recreated, never read.
-            Some(target) => write_context_link(fs, context_dir, rel_path.as_str(), target)?,
+            Some(target) => write_context_link(fs, tree, context_dir, rel_path.as_str(), target)?,
             None => {
                 let bytes = source.read(rel_path.as_str())?;
                 write_context_file(
                     fs,
+                    tree,
                     context_dir,
                     rel_path.as_str(),
                     &bytes,

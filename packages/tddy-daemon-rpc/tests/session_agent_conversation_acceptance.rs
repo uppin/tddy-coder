@@ -132,7 +132,11 @@ async fn a_session_conversing_with_a_local_agent(model: StubModel) -> Conversing
     )
     .expect("write session metadata");
 
-    let service = test_service(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf());
+    let service = test_service(
+        tddy_fs_testing::disk_fs(),
+        sessions.path().to_path_buf(),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
     // Read the way a client reads it: a hand-spelled "explorer@some-host" would pass while the
     // daemon stamped something else entirely.
     let agent_id = service

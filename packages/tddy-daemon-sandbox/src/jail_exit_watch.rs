@@ -43,8 +43,8 @@ pub enum JailProcess {
     Owned(std::process::Child),
 }
 
-impl From<tddy_sandbox::SandboxHandle> for JailProcess {
-    fn from(handle: tddy_sandbox::SandboxHandle) -> Self {
+impl From<tddy_sandbox_api::api::SandboxHandle> for JailProcess {
+    fn from(handle: tddy_sandbox_api::api::SandboxHandle) -> Self {
         JailProcess::Owned(handle.into_child())
     }
 }

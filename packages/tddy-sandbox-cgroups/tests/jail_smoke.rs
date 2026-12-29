@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 
-use tddy_sandbox::SandboxSpec;
+use tddy_sandbox_api::api::SandboxSpec;
 use tddy_sandbox_cgroups::{spawn_on, unprivileged_userns_available};
 
 #[test]

@@ -1,0 +1,14 @@
+[package]
+name = "tddy-sandbox-contract"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The sandbox's host-effect ports' contract: the PlanMaterializer, ExecReadProbe, ContextDirBuilder and ContextTree traits a wiring crate injects the implementation of, the SandboxPorts handle that carries them, and the copy, symlink and secret values they are asked about; no behaviour of its own."
+
+[dependencies]
+# The ports' file and git questions go through the shared contracts.
+tddy-fs-contract = { path = "../../tddy-fs/contract" }
+tddy-git-exec-contract = { path = "../../tddy-git-exec/contract" }
+# The read-grant vocabulary and the context values the ports name.
+tddy-sandbox-rules = { path = "../rules" }
+anyhow = "1"

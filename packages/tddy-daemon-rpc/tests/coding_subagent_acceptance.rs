@@ -280,8 +280,13 @@ impl ASession {
                 tddy_fs_testing::disk_fs(),
                 sessions.path().to_path_buf(),
                 launcher.clone(),
+                tddy_sandbox_testing::a_sandbox_ports(),
             ),
-            false => test_service(tddy_fs_testing::disk_fs(), sessions.path().to_path_buf()),
+            false => test_service(
+                tddy_fs_testing::disk_fs(),
+                sessions.path().to_path_buf(),
+                tddy_sandbox_testing::a_sandbox_ports(),
+            ),
         };
         CodingAgentSession {
             service,
@@ -542,6 +547,7 @@ async fn an_acp_allowed_agent_is_listed_as_a_coding_agent_with_its_default_model
                 ),
             ),
             tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
+            tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,

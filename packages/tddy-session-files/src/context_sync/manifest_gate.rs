@@ -1,9 +1,11 @@
 //! Refusing a served manifest that names anything this session may not hold.
 
 use tddy_rpc::Status;
-use tddy_sandbox::is_reached_through_link;
-use tddy_sandbox::matches_context_globs;
-use tddy_sandbox::{allow_listed_link, is_withheld_through_a_link, ContextLink, ContextManifest};
+use tddy_sandbox_api::api::is_reached_through_link;
+use tddy_sandbox_api::api::matches_context_globs;
+use tddy_sandbox_api::api::{
+    allow_listed_link, is_withheld_through_a_link, ContextLink, ContextManifest,
+};
 use tddy_worktree_service::worktree_files::validate_rel_path_shape;
 
 /// Refuses a manifest naming anything the session's allow-list does not, and answers the links
@@ -117,7 +119,7 @@ pub(super) fn refuse_unlisted_paths(
 
 /// Whether `rel_path` has a **strict** ancestor that is one of `links`' own paths.
 fn lies_beneath_a_link(rel_path: &str, links: &[ContextLink]) -> bool {
-    let Some(path) = tddy_sandbox::normalized_context_path(rel_path) else {
+    let Some(path) = tddy_sandbox_api::api::normalized_context_path(rel_path) else {
         return false;
     };
     links.iter().any(|link| {

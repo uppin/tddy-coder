@@ -40,7 +40,7 @@ use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::peer_routing::PeerRouting;
 use tddy_session_lifecycle::test_util::{test_config, TEST_TOKEN, TEST_USER};
 use tddy_session_lifecycle::CliSessionManager;
-use tddy_task::TaskId;
+use tddy_task_api::api::TaskId;
 use tddy_tool_engine::exec_tool_entry::EXEC_TOOL_SERVICE;
 use tokio::sync::mpsc;
 
@@ -498,6 +498,7 @@ fn daemon_over_with_host_service(
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         terminals,
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
+        tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,

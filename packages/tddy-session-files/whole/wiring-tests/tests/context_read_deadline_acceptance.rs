@@ -80,6 +80,7 @@ fn a_context_host_allowing_a_read_to_take(budget: Duration) -> AContextHost {
         context_read_deadline: budget,
         fs: Arc::new(tddy_fs_testing::DiskFs),
         git: Arc::new(|| Ok(tddy_workspace_bins::git_stub::git_program())),
+        context_tree: std::sync::Arc::new(tddy_sandbox::SandboxEffects),
     };
     AContextHost {
         _root: root,

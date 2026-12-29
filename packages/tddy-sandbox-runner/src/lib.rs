@@ -7,12 +7,15 @@
 //! it.
 
 mod conversation_root;
+pub mod egress_log;
 pub mod egress_policy;
 pub mod exec_plan;
 pub mod host_relay;
+pub mod jail_env;
 pub mod runner;
 
 pub use conversation_root::CONVERSATION_WORKTREES_DIR;
+pub use egress_log::{append_line_on, format_egress_logs_on, format_sandbox_diagnostics_on};
 pub use egress_policy::{EgressGuard, EgressRefusal};
 pub use exec_plan::{run_exec_plan, ExecPlan, ExecPlanFile};
 pub use host_relay::{
@@ -21,6 +24,7 @@ pub use host_relay::{
     InJailToolDispatcher, NullRpcHandler, NullToolHandler, SessionChannelClient,
     StdioSandboxClient, IN_JAIL_TOOL_TIMEOUT,
 };
+pub use jail_env::{process_jail_env, scratch_runner_env, session_id_from_env};
 pub use runner::{
     connect_sandbox_client, connect_sandbox_client_uds, connect_uds_channel, relays_to_the_host,
     resolve_secret_envs, resolve_workspace_tools_transport, run_sandbox_runner,

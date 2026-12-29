@@ -4,7 +4,7 @@ tddy_rust_crate(
     name = "tddy-sandbox-cgroups",
     deps = [
         "//packages/tddy-fs/contract:tddy-fs-contract",
-        "//packages/tddy-sandbox",
+        "//packages/tddy-sandbox/api",
     ],
     # These tests spawn a real rootless Linux jail that requires a writable delegated cgroup v2
     # subtree (`Delegate=yes` or root) plus user/net/mount namespaces; Bazel's `linux-sandbox`

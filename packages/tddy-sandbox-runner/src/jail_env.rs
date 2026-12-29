@@ -1,7 +1,11 @@
-//! Generic in-jail runner environment (no product-specific variables).
+//! The runner's environment: the generic in-jail baseline and the runner env a spawner assembles,
+//! and the session id the runner reads from its own process's environment. The `TDDY_SANDBOX_*`
+//! keys are the runner's protocol with its spawner, so this is where they are spelled.
 
 use std::collections::BTreeMap;
 use std::path::Path;
+
+use tddy_sandbox_api::api::session_id_from;
 
 /// Minimal in-jail environment for a directly confined command (no sandbox-runner).
 pub fn process_jail_env(scratch_home: &Path, scratch_tmp: &Path) -> BTreeMap<String, String> {
@@ -52,4 +56,10 @@ pub fn scratch_runner_env(
         }
     }
     env
+}
+
+/// Session id for sandbox or remote MCP tool dispatch, read from this process's environment:
+/// `TDDY_SANDBOX_SESSION_ID`, else `TDDY_REMOTE_SESSION_ID`, else empty.
+pub fn session_id_from_env() -> String {
+    session_id_from(|name| std::env::var(name).ok())
 }

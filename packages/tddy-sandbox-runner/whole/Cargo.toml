@@ -10,6 +10,7 @@ name = "tddy-sandbox-runner"
 path = "src/main.rs"
 
 [dependencies]
+tddy-task = { path = "../../tddy-task" }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 env_logger = "0.11"

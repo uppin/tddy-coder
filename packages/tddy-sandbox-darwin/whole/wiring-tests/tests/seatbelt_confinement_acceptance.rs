@@ -7,9 +7,10 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use tddy_sandbox::builder::{CopySpec, MachPolicy, PolicySpec};
-use tddy_sandbox::format_egress_logs_on;
-use tddy_sandbox::{process_exec_reads, NetworkSpec, SandboxBuilder, SandboxPlan};
+use tddy_sandbox::{ExecReadProbe, SandboxEffects};
+use tddy_sandbox_api::api::builder::{CopySpec, MachPolicy, PolicySpec};
+use tddy_sandbox_api::api::{system_baseline_reads, NetworkSpec, SandboxBuilder, SandboxPlan};
+use tddy_sandbox_runner::format_egress_logs_on;
 
 /// Policy of an interactive Node/V8 CLI with a PTY: JIT, fork, every Mach service, and the system
 /// and package-manager directories it shells into.
@@ -105,7 +106,7 @@ fn strict_claude_plan(
 
     SandboxBuilder::new(project_root, scratch, egress, command)
         .profile_path(project_root.join("profile.sb"))
-        .reads(process_exec_reads(claude_bin))
+        .reads(SandboxEffects.process_exec_reads(claude_bin))
         .copies(the_hosts_credentials_copied_into(&host_home, &scratch_home))
         .policy(an_interactive_node_cli_policy())
         .network(NetworkSpec {
@@ -163,7 +164,7 @@ fn strict_system_plan(project_root: &Path, egress: &Path, command: Vec<String>) 
 
     SandboxBuilder::new(project_root, scratch, egress, command)
         .profile_path(project_root.join("profile.sb"))
-        .reads(tddy_sandbox::system_baseline_reads())
+        .reads(system_baseline_reads())
         .policy(tddy_sandbox_recipes::shell_interactive_policy())
         .network(NetworkSpec::default())
         .env_map(env)
@@ -189,8 +190,9 @@ fn a_strict_profile_lets_a_shell_read_dev_null() {
     );
 
     // When
-    let mut handle = tddy_sandbox_darwin::spawn_plan(&tddy_fs_testing::DiskFs, plan)
-        .expect("sandbox spawn must succeed");
+    let mut handle =
+        tddy_sandbox_darwin::spawn_plan(&tddy_fs_testing::DiskFs, plan, &SandboxEffects)
+            .expect("sandbox spawn must succeed");
     let exit = handle
         .child_mut()
         .wait()
@@ -230,8 +232,9 @@ fn seatbelt_denies_writes_outside_project_tree() {
     );
 
     // When — escape write must fail (non-zero exit)
-    let mut handle = tddy_sandbox_darwin::spawn_plan(&tddy_fs_testing::DiskFs, plan)
-        .expect("sandbox spawn must succeed");
+    let mut handle =
+        tddy_sandbox_darwin::spawn_plan(&tddy_fs_testing::DiskFs, plan, &SandboxEffects)
+            .expect("sandbox spawn must succeed");
     let exit = handle
         .child_mut()
         .wait()
@@ -252,11 +255,15 @@ fn seatbelt_denies_writes_outside_project_tree() {
         escape_probe.display()
     );
     assert!(
-        egress.join(tddy_sandbox::SANDBOX_SPAWN_MANIFEST).exists(),
+        egress
+            .join(tddy_sandbox_api::api::SANDBOX_SPAWN_MANIFEST)
+            .exists(),
         "spawn manifest must be written to egress for diagnostics"
     );
     assert!(
-        egress.join(tddy_sandbox::SANDBOX_EXEC_STDERR_LOG).exists(),
+        egress
+            .join(tddy_sandbox_api::api::SANDBOX_EXEC_STDERR_LOG)
+            .exists(),
         "sandbox-exec stderr log must be captured in egress"
     );
 }
@@ -287,8 +294,9 @@ fn a_strict_profile_still_lets_the_claude_binary_report_its_version() {
     );
 
     // When
-    let mut handle = tddy_sandbox_darwin::spawn_plan(&tddy_fs_testing::DiskFs, plan)
-        .expect("strict sandbox spawn must succeed");
+    let mut handle =
+        tddy_sandbox_darwin::spawn_plan(&tddy_fs_testing::DiskFs, plan, &SandboxEffects)
+            .expect("strict sandbox spawn must succeed");
     let exit = handle
         .child_mut()
         .wait()
@@ -334,8 +342,9 @@ fn a_strict_profile_denies_reading_a_path_not_on_the_allow_list() {
     );
 
     // When — reading the undeclared out-of-tree path must fail under strict reads
-    let mut handle = tddy_sandbox_darwin::spawn_plan(&tddy_fs_testing::DiskFs, plan)
-        .expect("strict sandbox spawn must succeed");
+    let mut handle =
+        tddy_sandbox_darwin::spawn_plan(&tddy_fs_testing::DiskFs, plan, &SandboxEffects)
+            .expect("strict sandbox spawn must succeed");
     let exit = handle
         .child_mut()
         .wait()
@@ -419,8 +428,9 @@ fn seatbelt_denies_a_confined_process_overwriting_the_guidance_in_its_context_di
     );
 
     // When
-    let mut handle = tddy_sandbox_darwin::spawn_plan(&tddy_fs_testing::DiskFs, plan)
-        .expect("sandbox spawn must succeed");
+    let mut handle =
+        tddy_sandbox_darwin::spawn_plan(&tddy_fs_testing::DiskFs, plan, &SandboxEffects)
+            .expect("sandbox spawn must succeed");
     let exit = handle
         .child_mut()
         .wait()
@@ -462,8 +472,9 @@ fn seatbelt_still_lets_a_confined_process_write_beside_the_context_dir() {
     );
 
     // When
-    let mut handle = tddy_sandbox_darwin::spawn_plan(&tddy_fs_testing::DiskFs, plan)
-        .expect("sandbox spawn must succeed");
+    let mut handle =
+        tddy_sandbox_darwin::spawn_plan(&tddy_fs_testing::DiskFs, plan, &SandboxEffects)
+            .expect("sandbox spawn must succeed");
     let exit = handle
         .child_mut()
         .wait()

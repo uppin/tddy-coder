@@ -26,11 +26,12 @@ use tddy_service_interface::tonic_sandbox::sandbox_service_server::{
     SandboxService as TonicSandboxService, SandboxServiceServer as TonicSandboxServiceServer,
 };
 
+use crate::{append_line_on, session_id_from_env};
 use tddy_fs_contract::Fs;
-use tddy_sandbox::{
-    append_line_on, egress_log_path, session_id_from_env, EgressPolicy, SANDBOX_RUNNER_FAILURE,
-    SANDBOX_RUNNER_LOG,
+use tddy_sandbox_api::api::{
+    egress_log_path, EgressPolicy, SANDBOX_RUNNER_FAILURE, SANDBOX_RUNNER_LOG,
 };
+use tddy_task_api::api::{Tasks, TasksFactory};
 
 /// The filesystem the runner reads and writes through, installed by the run's entry point.
 static RUNNER_FS: std::sync::OnceLock<Arc<dyn Fs>> = std::sync::OnceLock::new();
@@ -328,7 +329,7 @@ pub struct SandboxRunnerArgs {
     /// When set, bind the in-jail egress HTTP shim on this loopback port.
     #[arg(long)]
     pub egress_shim_port: Option<u16>,
-    /// Which hosts the shim admits, as `tddy_sandbox::EgressPolicy::to_runner_arg` spells it:
+    /// Which hosts the shim admits, as `tddy_sandbox_api::api::EgressPolicy::to_runner_arg` spells it:
     /// `none`, `any` or `hosts:<host:port>,…` (`#agent-tools 3/12`). `any` is what every jail had
     /// before policies existed; a plan lowered from tools always passes its own.
     #[arg(long, default_value = "any")]
@@ -1313,8 +1314,9 @@ const EGRESS_PROXY_BYPASS: &str = "127.0.0.1,localhost";
 /// The environment that points a jailed tool call's subprocesses at the CONNECT egress shim.
 ///
 /// The jail's profile denies the network outright, so the shim is the only way out — and a build
-/// only finds it if it is told to. The jail's environment comes from `tddy_sandbox::
-/// scratch_runner_env`, which sets no proxy, so a `cargo` or `bun` left unconfigured would attempt
+/// only finds it if it is told to. The jail's environment comes from
+/// `tddy_sandbox_runner::scratch_runner_env`, which sets no proxy, so a `cargo` or `bun` left
+/// unconfigured would attempt
 /// a direct connect and be denied. Both casings are set because tooling splits on it (`curl` and
 /// `cargo` read the lowercase names, much of the Node and Go world the uppercase ones) and reading
 /// only the one that was skipped is indistinguishable from having no proxy at all.
@@ -1765,6 +1767,7 @@ pub fn resolve_workspace_tools_transport(
 async fn run_workspace_tool_runner_inner(
     args: &SandboxRunnerArgs,
     worktree: PathBuf,
+    tasks: &dyn TasksFactory,
 ) -> Result<()> {
     let transport = resolve_workspace_tools_transport(args.stdio, args.grpc_listen_port)
         .map_err(|message| anyhow::anyhow!(message))
@@ -1799,7 +1802,7 @@ async fn run_workspace_tool_runner_inner(
         in_jail_tools: Some(Arc::new(InJailToolExecutor {
             worktree,
             session_id: args.session_id.clone(),
-            registry: tddy_task::TaskRegistry::new(),
+            registry: tasks.new_tasks(),
             tool_env: egress_proxy_env(shim_port),
         })),
     };
@@ -1827,7 +1830,7 @@ struct InJailToolExecutor {
     /// tool call, and its background jobs belong in this runner's registry under this id.
     session_id: String,
     /// Backs `Shell`'s detached (`block_until_ms = 0`) jobs for the lifetime of the jail.
-    registry: tddy_task::TaskRegistry,
+    registry: Arc<dyn Tasks>,
     /// Laid over the environment of every command the tool engine spawns: the proxy variables that
     /// point a jailed build at the egress shim, or nothing where there is no shim (see
     /// [`egress_proxy_env`]).
@@ -1856,7 +1859,7 @@ impl InJailToolExecutor {
             &root,
             &req.tool_name,
             &req.args_json,
-            &self.registry,
+            self.registry.as_ref(),
             &self.session_id,
             &self.tool_env,
         )
@@ -1971,10 +1974,11 @@ pub async fn run_workspace_tool_runner(
     args: SandboxRunnerArgs,
     worktree: PathBuf,
     fs: Arc<dyn Fs>,
+    tasks: Arc<dyn TasksFactory>,
 ) -> Result<()> {
     set_runner_fs(fs);
     prepare_runner_boot("run_workspace_tool_runner", &args);
-    let result = run_workspace_tool_runner_inner(&args, worktree).await;
+    let result = run_workspace_tool_runner_inner(&args, worktree, tasks.as_ref()).await;
     finish_runner_run("run_workspace_tool_runner", result)
 }
 
@@ -2927,7 +2931,7 @@ mod tests {
 
     fn a_guard_admitting(host: &str, port: u16) -> Arc<EgressGuard> {
         Arc::new(EgressGuard::new(
-            EgressPolicy::Hosts(vec![tddy_sandbox::HostPattern::new(host, port)]),
+            EgressPolicy::Hosts(vec![tddy_sandbox_api::api::HostPattern::new(host, port)]),
             "shim-test",
             vec!["curl".to_string()],
         ))
@@ -3037,8 +3041,8 @@ mod tests {
             guard,
             EgressGuard::new(
                 EgressPolicy::Hosts(vec![
-                    tddy_sandbox::HostPattern::new("127.0.0.1", 8080),
-                    tddy_sandbox::HostPattern::new("*.statsig.com", 443),
+                    tddy_sandbox_api::api::HostPattern::new("127.0.0.1", 8080),
+                    tddy_sandbox_api::api::HostPattern::new("*.statsig.com", 443),
                 ]),
                 "sess-1",
                 vec!["curl".to_string(), "jq".to_string()],

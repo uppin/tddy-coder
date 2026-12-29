@@ -30,7 +30,7 @@ use tddy_index_daemon::proto::code_index::{
 };
 use tddy_index_daemon::{CodeIndexPorts, CodeIndexServiceImpl};
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspRegistry};
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 
 // ─── The log this suite reads ──────────────────────────────────────────────────────────────
 
@@ -86,11 +86,7 @@ fn a_daemon_whose_log_is_captured() -> CodeIndexServiceImpl {
     CodeIndexServiceImpl::new(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
         git: tddy_workspace_bins::git_stub::git_program(),
-        servers: LspRegistry::new(
-            allow,
-            Arc::new(TaskRegistry::new()),
-            Duration::from_secs(60),
-        ),
+        servers: LspRegistry::new(allow, Arc::new(MemTasks::new()), Duration::from_secs(60)),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
         analysis: std::sync::Arc::new(no_analysis::NoAnalysis),
     })

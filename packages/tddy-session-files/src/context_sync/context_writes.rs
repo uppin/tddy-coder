@@ -2,9 +2,8 @@
 
 use std::path::Path;
 use tddy_rpc::Status;
-use tddy_sandbox::{
-    is_reached_through_link, matches_context_globs, prepare_context_write_on, prepend_preamble,
-    ContextLink,
+use tddy_sandbox_api::api::{
+    is_reached_through_link, matches_context_globs, prepend_preamble, ContextLink, ContextTree,
 };
 use tddy_worktree_service::worktree_files::validate_rel_path_shape;
 
@@ -31,13 +30,14 @@ use tddy_worktree_service::worktree_files::validate_rel_path_shape;
 /// recreated link cannot carry a write outside the context dir.
 pub(super) fn write_context_file(
     fs: &dyn tddy_fs_contract::Fs,
+    tree: &dyn ContextTree,
     context_dir: &Path,
     rel_path: &str,
     bytes: &[u8],
     preamble: &str,
     guidance_files: &[std::path::PathBuf],
 ) -> Result<(), Status> {
-    let Some(rel_path) = tddy_sandbox::normalized_context_path(rel_path) else {
+    let Some(rel_path) = tddy_sandbox_api::api::normalized_context_path(rel_path) else {
         log::warn!(
             "context_sync: refusing to write {rel_path:?}: it names no path under the context dir"
         );
@@ -46,7 +46,9 @@ pub(super) fn write_context_file(
         )));
     };
     let rel_path = rel_path.as_str();
-    let target = prepare_context_write_on(fs, context_dir, rel_path).map_err(write_refusal)?;
+    let target = tree
+        .prepare_write(fs, context_dir, rel_path)
+        .map_err(write_refusal)?;
     // A path that held a link and now holds a file: the write must replace the link, not land in
     // whatever it pointed at — for a preamble file that would be another guidance file overwritten.
     unlink_if_symlink_on(fs, &target)?;
@@ -94,11 +96,12 @@ pub(super) fn write_context_file(
 /// physically lands in.
 pub(super) fn write_context_link(
     fs: &dyn tddy_fs_contract::Fs,
+    tree: &dyn ContextTree,
     context_dir: &Path,
     rel_path: &str,
     target: &str,
 ) -> Result<(), Status> {
-    let Some(rel_path) = tddy_sandbox::normalized_context_path(rel_path) else {
+    let Some(rel_path) = tddy_sandbox_api::api::normalized_context_path(rel_path) else {
         log::warn!(
             "context_sync: refusing to write the link {rel_path:?}: it names no path under the \
              context dir"
@@ -107,7 +110,9 @@ pub(super) fn write_context_link(
             "cannot write the link {rel_path:?} into the context dir: it names no relative path"
         )));
     };
-    let link = prepare_context_write_on(fs, context_dir, &rel_path).map_err(write_refusal)?;
+    let link = tree
+        .prepare_write(fs, context_dir, &rel_path)
+        .map_err(write_refusal)?;
     // `metadata`, as before: the walk does not follow a link, and a link is what lands here.
     match fs.metadata(&link) {
         Ok(m) if m.kind == tddy_fs_contract::FsKind::Dir => {
@@ -127,7 +132,7 @@ pub(super) fn write_context_link(
             )))
         }
     }
-    tddy_sandbox::create_context_link_on(fs, &link, &rel_path, target).map_err(|e| {
+    tree.link(fs, &link, &rel_path, target).map_err(|e| {
         log::error!("context_sync: linking {rel_path} -> {target} failed: {e}");
         Status::internal(format!("failed to create the link {link:?}: {e}"))
     })
@@ -182,13 +187,17 @@ fn unlink_if_symlink_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> Result<()
 /// not the link, so a link whose target is already gone is still removable.
 pub(super) fn remove_context_file(
     fs: &dyn tddy_fs_contract::Fs,
+    tree: &dyn ContextTree,
     context_dir: &Path,
     rel_path: &str,
-    globs: &[&str],
-    guidance_files: &[std::path::PathBuf],
+    allowed: tddy_sandbox_api::api::ContextAllowList<'_>,
     links: &[ContextLink],
     preamble: &str,
 ) -> Result<(), Status> {
+    let tddy_sandbox_api::api::ContextAllowList {
+        globs,
+        guidance_files,
+    } = allowed;
     let rel_slashed = validate_rel_path_shape(rel_path)?;
     if !matches_context_globs(&rel_slashed, globs) && !is_reached_through_link(&rel_slashed, links)
     {
@@ -203,7 +212,7 @@ pub(super) fn remove_context_file(
     // Normalized for the same reason [`write_context_file`] normalizes: the guidance-file
     // lookup and the `join` below must both be about the path the gate just approved, not about
     // whatever spelling of it a record or a peer's manifest happened to carry.
-    let Some(rel_slashed) = tddy_sandbox::normalized_context_path(&rel_slashed) else {
+    let Some(rel_slashed) = tddy_sandbox_api::api::normalized_context_path(&rel_slashed) else {
         log::warn!(
             "context_sync: refusing to delete {rel_path:?} from {context_dir:?}: it names no path \
              under the context dir"
@@ -216,7 +225,15 @@ pub(super) fn remove_context_file(
         .iter()
         .any(|file| file.to_string_lossy().replace('\\', "/") == rel_slashed.as_str())
     {
-        return write_context_file(fs, context_dir, &rel_slashed, b"", preamble, guidance_files);
+        return write_context_file(
+            fs,
+            tree,
+            context_dir,
+            &rel_slashed,
+            b"",
+            preamble,
+            guidance_files,
+        );
     }
 
     let target = context_dir.join(&rel_slashed);

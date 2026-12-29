@@ -29,7 +29,7 @@ use tddy_actions_api::api::tool::{
     Egress, FileItem, HomeSection, PolicySection, ResolvedTool, RouteGuard, SecretItem,
     SecretItemSource, ToolHost,
 };
-use tddy_sandbox::{
+use tddy_sandbox_api::api::{
     EgressPolicy, HostPattern, MountSpec, PolicySpec, ReadReason, ReadSpec, SecretSource,
     SecretSpec, SymlinkSpec,
 };

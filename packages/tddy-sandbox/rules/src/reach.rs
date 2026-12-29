@@ -9,6 +9,7 @@
 use crate::context::normalize_context_path;
 use crate::links::ContextLink;
 use std::collections::BTreeMap;
+use std::path::Path;
 
 /// What the walk of a worktree lists: the links that travel, and every ordinary file the manifest
 /// lists with the root-relative path its bytes are read from.
@@ -16,6 +17,19 @@ use std::collections::BTreeMap;
 pub struct ContextReach {
     links: Vec<ContextLink>,
     files: BTreeMap<String, String>,
+}
+
+/// The root-relative, `/`-separated spelling of `path` under `root`, or `None` when it is not
+/// under it. Shared with the walk rather than re-derived beside it, so the reader and the walk
+/// cannot disagree about the name a file is served under.
+pub fn root_relative(path: &Path, root: &Path) -> Option<String> {
+    let rel = path.strip_prefix(root).ok()?;
+    let joined = rel
+        .components()
+        .map(|component| component.as_os_str().to_string_lossy())
+        .collect::<Vec<_>>()
+        .join("/");
+    (!joined.is_empty()).then_some(joined)
 }
 
 impl ContextReach {

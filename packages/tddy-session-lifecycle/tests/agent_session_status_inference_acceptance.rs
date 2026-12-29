@@ -108,7 +108,11 @@ fn a_read_of_main(call_id: &str, status: &str) -> AgentActivityRecord {
 
 /// Every session `ListSessions` returns, by id.
 async fn listed_sessions(sessions_base: std::path::PathBuf) -> Vec<ProtoSessionEntry> {
-    let service = test_service(tddy_fs_testing::disk_fs(), sessions_base);
+    let service = test_service(
+        tddy_fs_testing::disk_fs(),
+        sessions_base,
+        tddy_sandbox_testing::a_sandbox_ports(),
+    );
     service
         .list_sessions(Request::direct(ListSessionsRequest {
             session_token: TEST_TOKEN.to_string(),
