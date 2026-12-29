@@ -20,7 +20,7 @@ const webPackages = () =>
 const buildFile = (name: string) => (existsSync(join(ROOT, "packages", name, "BUILD.bazel")) ? text(`packages/${name}/BUILD.bazel`) : "");
 
 /** Nobody adds a line: a change that makes the tests of a package type-check deletes its line here and in its BUILD.bazel. */
-const TESTS_NOT_TYPE_CHECKED = ["tddy-session-create-web", "tddy-session-web", "tddy-terminal-web", "tddy-web", "tddy-workspace-web"];
+const TESTS_NOT_TYPE_CHECKED = ["tddy-session-create-web", "tddy-session-web", "tddy-web", "tddy-workspace-web"];
 const exclusionOf = (name: string) => buildFile(name).match(/tests_not_type_checked\s*=\s*"([^"]+)"/)?.[1];
 
 describe("the web packages under Bazel", () => {

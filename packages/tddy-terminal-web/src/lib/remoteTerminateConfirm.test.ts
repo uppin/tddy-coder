@@ -6,16 +6,15 @@ function withWindowConfirmSpy(
   returnValue: boolean,
   fn: (spy: { calledWith: string }) => void,
 ): void {
-  const g = globalThis as typeof globalThis & { window?: Window };
+  const g: { window?: unknown } = globalThis;
   const prev = g.window;
   const spy = { calledWith: "" };
-  g.window = {
-    ...prev,
+  g.window = Object.assign({}, prev, {
     confirm: (msg?: string) => {
       spy.calledWith = String(msg ?? "");
       return returnValue;
     },
-  } as Window;
+  });
   try {
     fn(spy);
   } finally {

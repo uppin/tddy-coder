@@ -13,6 +13,7 @@ import { TerminalFileDropZone } from "../../src/connection/TerminalFileDropZone"
 import { UploadProgressProvider } from "../../src/rpc/uploadProgress";
 import { mountWithRpc } from "../support/rpc/inMemory";
 import { withSelectedDaemon } from "../support/rpc/withSelectedDaemon";
+import { anUploadChunkReply } from "../support/rpc/uploadReplies";
 import { terminalFileUploadPage as page } from "../support/pages/terminalFileUploadPage";
 import { dragOverWithHostPath, dropHostPathOnto } from "../support/util/fileDrop";
 
@@ -24,7 +25,7 @@ const HOST_PATH = "/srv/host/sessions/drop-insert-session-1/uploads/upload-aaaa/
 function anUploadBackend(): InMemoryRpcBackend {
   return anInMemoryRpcBackend().onUnary(
     SessionFilesService.method.uploadSessionFileChunk,
-    (req) => ({ hostPath: req.last ? `/srv/host/uploads/${req.fileName}` : "" }),
+    (req) => anUploadChunkReply(req.last ? `/srv/host/uploads/${req.fileName}` : ""),
   );
 }
 
