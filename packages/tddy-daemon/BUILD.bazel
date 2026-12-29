@@ -35,6 +35,7 @@ tddy_rust_crate(
         "//packages/tddy-daemon-livekit",
         "//packages/tddy-daemon-rpc",
         "//packages/tddy-daemon-sandbox",
+        "//packages/tddy-daemon-sandbox/whole:tddy-daemon-sandbox-whole",
         "//packages/tddy-discovery",
         "//packages/tddy-fs",
         "//packages/tddy-fs/contract:tddy-fs-contract",

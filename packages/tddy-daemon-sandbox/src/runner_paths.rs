@@ -80,9 +80,56 @@ pub fn resolve_sandbox_runner_path() -> String {
     "tddy-sandbox-runner".to_string()
 }
 
+/// Detect common toolchain paths for the read allow-list.
 #[cfg(target_os = "macos")]
 pub fn detect_allow_read_paths() -> Vec<PathBuf> {
-    tddy_sandbox_darwin::detect_allow_read_paths()
+    let mut paths = Vec::new();
+    if let Ok(dev) = std::process::Command::new("xcode-select")
+        .arg("-p")
+        .output()
+    {
+        if dev.status.success() {
+            let p = String::from_utf8_lossy(&dev.stdout).trim().to_string();
+            push_allow_path(&mut paths, p);
+        }
+    }
+    if let Ok(node_out) = std::process::Command::new("which").arg("node").output() {
+        if node_out.status.success() {
+            let node = String::from_utf8_lossy(&node_out.stdout).trim().to_string();
+            if let Some(parent) = std::path::Path::new(&node).parent() {
+                push_allow_path(&mut paths, parent.to_string_lossy().to_string());
+            }
+        }
+    }
+    if let Ok(brew) = std::process::Command::new("brew").arg("--prefix").output() {
+        if brew.status.success() {
+            let p = String::from_utf8_lossy(&brew.stdout).trim().to_string();
+            push_allow_path(&mut paths, p);
+        }
+    }
+    if let Ok(sh_out) = std::process::Command::new("/bin/sh")
+        .arg("-c")
+        .arg("command -v sh")
+        .output()
+    {
+        if sh_out.status.success() {
+            let sh = String::from_utf8_lossy(&sh_out.stdout).trim().to_string();
+            push_allow_path(&mut paths, sh.clone());
+            if let Some(parent) = std::path::Path::new(&sh).parent() {
+                push_allow_path(&mut paths, parent.to_string_lossy().to_string());
+            }
+        }
+    }
+    paths
+}
+
+#[cfg(target_os = "macos")]
+fn push_allow_path(paths: &mut Vec<PathBuf>, raw: String) {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() || trimmed == "/" {
+        return;
+    }
+    paths.push(PathBuf::from(trimmed));
 }
 
 #[cfg(not(target_os = "macos"))]

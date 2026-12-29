@@ -61,6 +61,7 @@ fn tools_binary() -> PathBuf {
 #[tokio::test]
 async fn sandbox_runner_writes_ready_marker_inside_seatbelt() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
+    let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
     // Given
     let tmp = tempfile::tempdir().unwrap();
     let project = tmp.path().join("project");
@@ -174,6 +175,7 @@ async fn sandbox_runner_writes_ready_marker_inside_seatbelt() {
 #[tokio::test]
 async fn generic_pty_runner_writes_ready_marker_inside_seatbelt() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
+    let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
     // Given
     let tmp = tempfile::tempdir().unwrap();
     let project = tmp.path().join("project");
@@ -271,6 +273,7 @@ async fn generic_pty_runner_writes_ready_marker_inside_seatbelt() {
 #[tokio::test]
 async fn generic_pty_host_relay_streams_command_output() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
+    let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
     use bytes::Bytes;
     use tddy_daemon_sandbox::sandbox_session::connect_sandbox_session_client;
     use tddy_sandbox_runner::{run_host_relay, HostRelayConfig, NullToolHandler};

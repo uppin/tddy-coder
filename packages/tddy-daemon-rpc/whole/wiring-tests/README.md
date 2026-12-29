@@ -14,3 +14,7 @@ edge to `tddy-session-tool-client`'s implementation (`P147` cut):
   `tddy-daemon-rpc` itself may not depend on (`T62` cut).
 - `roster_stream_over_daemon_http_integration.rs` follows the daemon's session-agent roster through
   discovery's follower, with the `SessionToolFacilitatingDaemon` that `tddy-tools` installs.
+- `sandboxed_codebase_seatbelt_acceptance.rs`, `workspace_tool_sandbox_seatbelt_acceptance.rs`,
+  `sandboxed_codebase_lifecycle_exec_tool_acceptance.rs` and
+  `sandboxed_codebase_placement_exec_tool_acceptance.rs` start a real workspace jail, so they install
+  the platform sandbox backend from `tddy-daemon-sandbox-whole`.

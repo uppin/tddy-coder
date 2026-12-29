@@ -19,6 +19,7 @@ tddy_rust_crate(
         # The hermetic-action suite jails every action through the daemon sandbox's
         # `DaemonActionSandbox` — the wiring a real hermetic build runs with.
         "//packages/tddy-daemon-sandbox",
+        "//packages/tddy-daemon-sandbox/whole:tddy-daemon-sandbox-whole",
         "//packages/tddy-fs-testing",
         "//packages/tddy-sandbox-cgroups",
         # The task registry the hermetic-action suite spawns its actions on.

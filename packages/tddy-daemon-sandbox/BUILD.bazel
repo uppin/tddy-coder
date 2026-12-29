@@ -2,6 +2,7 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 
 tddy_rust_crate(
     name = "tddy-daemon-sandbox",
+    has_api = True,
     deps = [
         "//packages/tddy-actions",
         # The hermetic-action port this crate's `DaemonActionSandbox` implements.
@@ -12,9 +13,6 @@ tddy_rust_crate(
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-rpc",
         "//packages/tddy-sandbox/api",
-        "//packages/tddy-sandbox-cgroups",
-        "//packages/tddy-sandbox-darwin",
-        "//packages/tddy-sandbox-qemu",
         "//packages/tddy-sandbox-recipes",
         "//packages/tddy-sandbox-runner",
         "//packages/tddy-service-interface",
@@ -40,16 +38,6 @@ tddy_rust_crate(
         "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
     },
     stage_test_bins = True,
-    # Each builds or starts a real jail, which Bazel's sandbox cannot host: the cgroups jail needs a delegated cgroup v2
-    # subtree and user namespaces on Linux (`--config=cgroups`), and macOS refuses a seatbelt profile inside its own
-    # (`--config=seatbelt`, lesson 51). A file with both runs its Linux half under one and its macOS half under the other.
-    nonhermetic_tests = {
-        "tests/action_sandbox_acceptance.rs": ["cgroups", "seatbelt"],
-        # Its Linux tests need no jail; its macOS tests run the host's `rg` under seatbelt.
-        "tests/declared_tools_workspace_jail_acceptance.rs": "host-tools",
-        # macOS only.
-        "tests/sandbox_runner_spawn_smoke.rs": "seatbelt",
-    },
     # The test reads `Cargo.toml` metadata through `cargo`.
     test_data = [
         "//:workspace-cargo-files",

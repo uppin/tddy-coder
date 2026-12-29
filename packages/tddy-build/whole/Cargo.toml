@@ -21,6 +21,7 @@ tddy-build-typescript = { path = "../../tddy-build-typescript" }
 # The hermetic-action suite jails every action through the daemon sandbox's `DaemonActionSandbox`
 # (its Linux half asks the cgroups backend whether user namespaces are available).
 tddy-daemon-sandbox = { path = "../../tddy-daemon-sandbox" }
+tddy-daemon-sandbox-whole = { path = "../../tddy-daemon-sandbox/whole" }
 tddy-sandbox-cgroups = { path = "../../tddy-sandbox-cgroups" }
 # `#fs-port`: the disk adapter the tests hand to the build.
 tddy-fs-testing = { path = "../../tddy-fs-testing" }

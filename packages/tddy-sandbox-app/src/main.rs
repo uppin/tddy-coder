@@ -361,6 +361,8 @@ async fn main() -> Result<()> {
     tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::new(
         tddy_task::TaskRegistryFactory,
     ));
+    // The jail is spawned on this host's backend.
+    let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
     if args.verbose && std::env::var_os("RUST_LOG").is_none() {
         std::env::set_var("RUST_LOG", VERBOSE_RUST_LOG);
     }

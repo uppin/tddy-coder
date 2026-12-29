@@ -1,0 +1,11 @@
+load("//bazel:rust.bzl", "tddy_rust_api")
+
+# The interface of `tddy-daemon-sandbox`: the values its light callers need and the port its jails are
+# spawned through, which the wiring installs an implementation of.
+tddy_rust_api(
+    crate_name = "tddy_daemon_sandbox",
+    deps = [
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-sandbox/api",
+    ],
+)

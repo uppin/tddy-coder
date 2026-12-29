@@ -1,0 +1,75 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# The suites of `tddy-session-lifecycle` that start a jailed session: a jail is spawned on the platform
+# backend, which a deep module may not name and a tests-only wiring part installs. No library, no binary,
+# only `test-<stem>` targets.
+tddy_rust_crate(
+    name = "tddy-session-lifecycle-whole-jail-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-accounts",
+        "//packages/tddy-actions/api:api",
+        "//packages/tddy-actions/testing:tddy-actions-testing",
+        "//packages/tddy-agent-launch",
+        "//packages/tddy-coding-agent-specs",
+        "//packages/tddy-core",
+        "//packages/tddy-credentials",
+        "//packages/tddy-daemon-auth",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-daemon-livekit",
+        "//packages/tddy-daemon-sandbox",
+        "//packages/tddy-daemon-sandbox/whole:tddy-daemon-sandbox-whole",
+        "//packages/tddy-discovery/api:api",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-github",
+        "//packages/tddy-host-service",
+        "//packages/tddy-projects",
+        "//packages/tddy-rpc",
+        "//packages/tddy-sandbox/api",
+        "//packages/tddy-sandbox-cgroups",
+        "//packages/tddy-sandbox-fixtures",
+        "//packages/tddy-sandbox-runner",
+        "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
+        "//packages/tddy-service",
+        "//packages/tddy-session-lifecycle",
+        "//packages/tddy-session-tool-client",
+        "//packages/tddy-spawn",
+        "//packages/tddy-stdio",
+        "//packages/tddy-terminal-rpc",
+        "//packages/tddy-testing-commons",
+        "//packages/tddy-workspace-bins",
+    ],
+    # Each starts a real jail, which Bazel's sandbox cannot host: on Linux it needs user namespaces and a delegated
+    # cgroup v2 subtree (`--config=cgroups`); macOS refuses a Seatbelt profile inside Bazel's own (`--config=seatbelt`,
+    # lesson 51). A file with both halves takes both.
+    nonhermetic_tests = {
+        # A jail on Linux and on macOS.
+        "tests/sandboxed_claude_cli_acceptance.rs": ["cgroups", "seatbelt"],
+        "tests/sandboxed_cli_harness_acceptance.rs": ["cgroups", "seatbelt"],
+        "tests/sandboxed_cursor_cli_acceptance.rs": ["cgroups", "seatbelt"],
+        # Linux only.
+        "tests/sandbox_shell_tab_jail_linux.rs": "cgroups",
+        # macOS only.
+        "tests/claude_cli_jail_from_spec_acceptance.rs": "seatbelt",
+        "tests/project_home_main_in_a_sandbox_acceptance.rs": "seatbelt",
+        "tests/sandbox_behavior_acceptance.rs": "seatbelt",
+        "tests/sandboxed_claude_launch_baseline.rs": "seatbelt",
+        "tests/sandboxed_session_lifecycle_acceptance.rs": "seatbelt",
+    },
+    # `project_home_main_in_a_sandbox_acceptance` shares `tddy-session-lifecycle`'s daemon fixtures with `#[path]`, so its
+    # tests directory compiles into the test.
+    test_compile_data = ["//packages/tddy-session-lifecycle:tddy-session-lifecycle-cargo-files"],
+    # The suites find `tddy-acp-stub`, `tddy-demo-tui` and `tddy-tools` through `TDDY_WORKSPACE_BIN_DIR`, and a sandboxed
+    # session starts `tddy-sandbox-runner` in its jail: binaries of four packages, so a staged directory of all.
+    test_bins = {
+        "tddy-acp-stub": "//packages/tddy-acp-stub",
+        "tddy-demo-tui": "//packages/tddy-demo-tui",
+        "tddy-sandbox-runner": "//packages/tddy-sandbox-runner/whole:tddy-sandbox-runner-whole",
+        "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
+    },
+    stage_test_bins = True,
+    # The daemon finds `tddy-tools` in its toolchain directory, the sibling of its own executable under cargo; a Bazel
+    # test binary has no such sibling, so the staged directory above is named instead.
+    test_run_env = {"TDDY_TOOLCHAIN_DIR": "packages/tddy-session-lifecycle/whole/jail-tests/tddy-session-lifecycle-whole-jail-tests-test-bin-dir"},
+)

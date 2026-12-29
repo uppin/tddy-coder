@@ -20,17 +20,7 @@ use tddy_task::ChildExit;
 use tddy_task::TerminalCapture;
 use tokio::sync::watch;
 
-/// A resource whose lifetime is tied to a sandbox session and whose cleanup happens on `Drop`.
-///
-/// The daemon's managed-workflow wiring is the only implementor: a per-session toolcall listener
-/// plus its workflow controller, held by [`SandboxSessionState`] purely so the listener's AF_UNIX
-/// socket is unlinked when the session ends. Nothing in this crate ever calls it.
-///
-/// It is a trait rather than the concrete type because `ManagedWorkflow` stays in `tddy-daemon`,
-/// which depends on this crate — naming it here would be a cycle. Dropping a
-/// `Box<dyn SessionScopedResource>` runs the concrete type's drop glue through the vtable, so the
-/// cleanup that happens is exactly the one that happened before the type was erased.
-pub trait SessionScopedResource: Send + Sync {}
+pub use tddy_daemon_sandbox_api::api::SessionScopedResource;
 
 /// Active sandbox session state on the host daemon.
 pub struct SandboxSessionState {

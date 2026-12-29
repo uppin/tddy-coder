@@ -151,6 +151,8 @@ fn minimal_service(
     stub: &str,
     sessions_base: PathBuf,
 ) -> Arc<DaemonSessionHost> {
+    // Jails are spawned on this host's backend; the first install in a test process stands.
+    let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
     let tools_dir = sessions_base.join("tools");
     std::fs::create_dir_all(&tools_dir).unwrap();
     let registry =

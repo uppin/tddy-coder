@@ -9,17 +9,25 @@ description = "Wiring tests of tddy-daemon-sandbox that drive tddy-session-tool-
 
 [dev-dependencies]
 async-trait = "0.1"
+bytes = "1"
+pretty_assertions = { workspace = true }
 prost = "0.13"
 serde_json = "1"
 tempfile = "3"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "process", "io-util"] }
+tddy-actions = { path = "../../../tddy-actions" }
 tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
 tddy-daemon-sandbox = { path = "../.." }
+tddy-daemon-sandbox-whole = { path = ".." }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-rpc = { path = "../../../tddy-rpc" }
 tddy-sandbox = { path = "../../../tddy-sandbox" }
+tddy-sandbox-cgroups = { path = "../../../tddy-sandbox-cgroups" }
 tddy-sandbox-darwin = { path = "../../../tddy-sandbox-darwin" }
 tddy-sandbox-fixtures = { path = "../../../tddy-sandbox-fixtures" }
+tddy-sandbox-recipes = { path = "../../../tddy-sandbox-recipes" }
 tddy-sandbox-runner = { path = "../../../tddy-sandbox-runner" }
+tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
 tddy-service-interface = { path = "../../../tddy-service-interface" }
 tddy-session-tool-client = { path = "../../../tddy-session-tool-client" }
 tddy-stdio-testing = { path = "../../../tddy-stdio-testing" }

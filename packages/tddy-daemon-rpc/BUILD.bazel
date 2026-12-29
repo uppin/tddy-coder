@@ -76,12 +76,8 @@ tddy_rust_crate(
     ],
     # Suites that run host tools (OpenSSH's `ssh-keygen`, `ssh-agent`, `ssh-add`, `ssh`):
     # `bazel test --config=host-tools`, which forwards the host's `PATH` (lesson 54, `#bazel-rust-3` 5/12).
-    # The macOS suites apply a seatbelt profile of their own, which macOS refuses inside Bazel's sandbox
-    # (lesson 51): `--config=seatbelt`.
     nonhermetic_tests = {
         "tests/async_start_acceptance.rs": "host-tools",
-        "tests/sandboxed_codebase_seatbelt_acceptance.rs": "seatbelt",
-        "tests/workspace_tool_sandbox_seatbelt_acceptance.rs": "seatbelt",
     },
     # Reads tddy-session-lifecycle's and tddy-daemon's sources and manifests through `CARGO_MANIFEST_DIR/..`.
     per_test_data = {

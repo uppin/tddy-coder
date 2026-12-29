@@ -432,6 +432,8 @@ allowed_tools:
 }
 
 fn a_session_host(config: DaemonConfig, tddy_home: PathBuf) -> DaemonSessionHost {
+    // Jails are spawned on this host's backend; the first install in a test process stands.
+    let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
     let sessions_base = tddy_home.clone();
     DaemonSessionHost::new(
         tddy_fs_testing::disk_fs(),

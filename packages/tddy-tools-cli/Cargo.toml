@@ -34,6 +34,7 @@ tddy-actions = { path = "../tddy-actions" }
 # `<tddyhome>/tools` overrides and the hermetic sandbox the daemon's jail serves.
 tddy-build = { path = "../tddy-build" }
 tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
+tddy-daemon-sandbox-whole = { path = "../tddy-daemon-sandbox/whole" }
 tddy-code-analysis = { path = "../tddy-code-analysis" }
 tddy-code-restructuring = { path = "../tddy-code-restructuring" }
 tddy-discovery = { path = "../tddy-discovery" }

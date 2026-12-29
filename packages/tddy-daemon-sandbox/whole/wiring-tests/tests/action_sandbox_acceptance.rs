@@ -228,6 +228,7 @@ async fn call_streaming<Req: Message, Resp: Message + Default>(
 #[tokio::test]
 async fn sandboxed_bash_action_writes_to_output_dir() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
+    let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
     if !sandbox_userns_available() {
         eprintln!(
             "SKIP: host forbids unprivileged user namespaces (cannot create the sandbox here)"
@@ -308,6 +309,7 @@ async fn sandboxed_bash_action_writes_to_output_dir() {
 #[tokio::test]
 async fn sandboxed_action_without_output_dir_is_rejected() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
+    let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
     // Given
     let harness = SandboxHarness::new();
     let params_json = serde_json::json!({
@@ -342,6 +344,7 @@ async fn sandboxed_action_without_output_dir_is_rejected() {
 #[cfg(target_os = "macos")]
 async fn sandboxed_tddy_coder_writes_under_output_dir() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
+    let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
     // Given
     let harness = SandboxHarness::new();
     let output_dir = tempfile::tempdir().expect("output dir");
@@ -396,6 +399,7 @@ async fn sandboxed_tddy_coder_writes_under_output_dir() {
 #[cfg(target_os = "macos")]
 async fn sandboxed_build_action_with_ro_mount() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
+    let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
     // Given
     let registry = TaskRegistry::new();
     let output_dir = tempfile::tempdir().expect("output dir");
@@ -478,6 +482,7 @@ async fn wait_for_task_exit_code(registry: &TaskRegistry, task_id: &str) -> i32 
 #[cfg(target_os = "macos")]
 async fn sandboxed_action_denies_write_outside_egress() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
+    let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
     // Given
     let harness = SandboxHarness::new();
     let output_dir = tempfile::tempdir().expect("output dir");
@@ -523,6 +528,7 @@ async fn sandboxed_action_denies_write_outside_egress() {
 #[cfg(target_os = "macos")]
 async fn sandboxed_bash_pty_action_streams_output() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
+    let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
     // Given
     let harness = SandboxHarness::new();
     let output_dir = tempfile::tempdir().expect("output dir");
@@ -572,6 +578,7 @@ async fn sandboxed_bash_pty_action_streams_output() {
 #[tokio::test]
 async fn sandboxed_action_unsupported_off_darwin_linux() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
+    let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
     // Given
     let harness = SandboxHarness::new();
     let output_dir = tempfile::tempdir().expect("output dir");

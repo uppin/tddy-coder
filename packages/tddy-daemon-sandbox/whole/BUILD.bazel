@@ -1,0 +1,18 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# The wiring of `tddy-daemon-sandbox`: the choice between the platform sandbox backends, which the
+# programs install behind the sandbox crate's `SandboxBackend` port.
+tddy_rust_crate(
+    name = "tddy-daemon-sandbox-whole",
+    deps = [
+        "//packages/tddy-daemon-sandbox",
+        "//packages/tddy-daemon-sandbox/api",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-sandbox/api",
+        "//packages/tddy-sandbox-cgroups",
+        "//packages/tddy-sandbox-darwin",
+        "//packages/tddy-sandbox-qemu",
+    ],
+    # No in-crate tests: the jailed suites in `wiring-tests/` cover the choice.
+    unit_tests = False,
+)

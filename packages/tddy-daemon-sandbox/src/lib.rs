@@ -10,7 +10,7 @@
 //!
 //! Discovery refuted the assumption that sandbox and spawn are one cluster. They share **no**
 //! `crate::` edge — the sandbox modules never touch `spawner` — and their dependency sets are
-//! disjoint: six `tddy-sandbox*` crates here against `tddy-supervisor` there. Confinement and
+//! disjoint: the `tddy-sandbox*` crates here against `tddy-supervisor` there. Confinement and
 //! privileged fork are different concerns, and one crate would have forced every sandbox consumer to
 //! link the supervisor.
 //!
@@ -35,6 +35,8 @@
 //! value to. `Box<dyn Trait>` drops through the vtable, so the destructor that runs is still
 //! `ManagedWorkflow`'s.
 
+pub use tddy_daemon_sandbox_api::api;
+
 pub mod action_service;
 pub mod build_action_sandbox;
 mod conversation_tool;
@@ -46,6 +48,8 @@ mod main_recording;
 mod runner_paths;
 mod runner_spawn;
 pub mod sandbox_action;
+mod sandbox_backend_slot;
+pub use sandbox_backend_slot::{install_sandbox_backend, sandbox_backend};
 pub mod sandbox_plan_builder;
 pub mod sandbox_runtime;
 pub mod sandbox_session;

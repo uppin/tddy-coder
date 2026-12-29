@@ -9,7 +9,14 @@ tddy_rust_crate(
     lib = False,
     dev_deps = [
         "//packages/tddy-daemon-sandbox",
+        "//packages/tddy-daemon-sandbox/whole:tddy-daemon-sandbox-whole",
         "//packages/tddy-discovery/api:api",
+        "//packages/tddy-actions/testing:tddy-actions-testing",
+        "//packages/tddy-daemon-auth",
+        "//packages/tddy-daemon-livekit",
+        "//packages/tddy-github",
+        "//packages/tddy-projects",
+        "//packages/tddy-testing-commons",
         "//packages/tddy-sandbox",
         "//packages/tddy-sandbox-runner",
         "//packages/tddy-sandbox-fixtures",
@@ -37,12 +44,22 @@ tddy_rust_crate(
         "tddy-acp-stub": "//packages/tddy-acp-stub",
         # The jailed runner the in-jail conversation suite starts in its Seatbelt jail.
         "tddy-sandbox-runner": "//packages/tddy-sandbox-runner/whole:tddy-sandbox-runner-whole",
+        "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
     },
     stage_test_bins = True,
+    # The ripgrep a workspace jail's `Grep` runs comes from Bazel (`TDDY_RG_BINARY`), not the host's `PATH`.
+    test_data = ["//bazel:ripgrep"],
     # The jailed runner is found in its toolchain directory, the sibling of the daemon binary under
     # cargo; a Bazel test binary has no such sibling, so the staged directory is named instead.
-    test_run_env = {"TDDY_TOOLCHAIN_DIR": "packages/tddy-daemon-rpc/whole/wiring-tests/tddy-daemon-rpc-whole-wiring-tests-test-bin-dir"},
-    # The suite applies a seatbelt profile of its own, which macOS refuses inside Bazel's sandbox
+    test_run_env = {
+        "TDDY_RG_BINARY": "$(rootpath //bazel:ripgrep)",
+        "TDDY_TOOLCHAIN_DIR": "packages/tddy-daemon-rpc/whole/wiring-tests/tddy-daemon-rpc-whole-wiring-tests-test-bin-dir",
+    },
+    # These suites apply a seatbelt profile of their own, which macOS refuses inside Bazel's sandbox
     # (lesson 51): `--config=seatbelt`.
-    nonhermetic_tests = {"tests/in_jail_conversation_acceptance.rs": "seatbelt"},
+    nonhermetic_tests = {
+        "tests/in_jail_conversation_acceptance.rs": "seatbelt",
+        "tests/sandboxed_codebase_seatbelt_acceptance.rs": "seatbelt",
+        "tests/workspace_tool_sandbox_seatbelt_acceptance.rs": "seatbelt",
+    },
 )

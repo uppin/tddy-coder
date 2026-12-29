@@ -59,7 +59,7 @@ pub struct SandboxedCodebaseSupport {
 
 /// The placement this host can serve, or `None` when its OS has no sandbox backend to hold a jail.
 ///
-/// Read from [`tddy_daemon_sandbox::workspace_tool_sandbox::workspace_sandbox_platform_support`]
+/// Read from [`tddy_daemon_sandbox_api::api::workspace_sandbox_platform_support`]
 /// rather than restated from an OS string: that function is what the start path actually consults,
 /// so a host advertising a placement it would then refuse is not expressible.
 ///
@@ -68,7 +68,7 @@ pub struct SandboxedCodebaseSupport {
 /// capability, for the deployment that has no common room at all. Both read this one function, so
 /// the two descriptions of the same host cannot drift.
 pub fn sandboxed_codebase_support() -> Option<SandboxedCodebaseSupport> {
-    tddy_daemon_sandbox::workspace_tool_sandbox::workspace_sandbox_platform_support().ok()?;
+    tddy_daemon_sandbox_api::api::workspace_sandbox_platform_support().ok()?;
     Some(SandboxedCodebaseSupport {
         confines_filesystem: cfg!(target_os = "macos"),
     })

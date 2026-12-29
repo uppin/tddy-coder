@@ -98,53 +98,18 @@ fn merge_allow_read_paths_into_plan(
     }
 }
 
-/// When set to `qemu`, [`spawn_sandbox_runner`] and [`crate::sandbox_action::spawn_confined_plan`]
-/// route to [`tddy_sandbox_qemu::spawn_plan`] instead of the per-OS default (Seatbelt on macOS,
-/// cgroups+namespaces on Linux). Unset (or any other value) leaves existing per-OS dispatch
-/// unchanged — this is an explicit opt-in, not a fallback.
-pub fn qemu_backend_requested() -> bool {
-    std::env::var("TDDY_SANDBOX_BACKEND").as_deref() == Ok("qemu")
-}
-
-/// Spawn an already-assembled [`SandboxPlan`] on this host's backend: Seatbelt on macOS,
-/// cgroups + namespaces on Linux, or the QEMU VM backend when explicitly requested.
+/// Spawn an already-assembled [`SandboxPlan`] on the backend the binary installed
+/// ([`crate::install_sandbox_backend`]).
 ///
 /// The seam for a caller that builds its own plan rather than a runner spawn's
 /// ([`crate::workspace_tool_sandbox::build_workspace_tool_plan`] does, because a workspace tool
 /// jail holds a different recipe and a different mount set).
-#[cfg(target_os = "macos")]
 pub fn spawn_sandbox_plan(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     plan: SandboxPlan,
     ports: &tddy_sandbox_api::api::SandboxPorts,
 ) -> Result<tddy_sandbox_api::api::SandboxHandle, SandboxError> {
-    if qemu_backend_requested() {
-        return tddy_sandbox_qemu::spawn_plan(fs, plan);
-    }
-    tddy_sandbox_darwin::spawn_plan(&*fs, plan, ports.materializer.as_ref())
-}
-
-#[cfg(target_os = "linux")]
-pub fn spawn_sandbox_plan(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    plan: SandboxPlan,
-    ports: &tddy_sandbox_api::api::SandboxPorts,
-) -> Result<tddy_sandbox_api::api::SandboxHandle, SandboxError> {
-    if qemu_backend_requested() {
-        return tddy_sandbox_qemu::spawn_plan(fs, plan);
-    }
-    tddy_sandbox_cgroups::spawn_plan_on(fs, plan, ports.materializer.as_ref())
-}
-
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-pub fn spawn_sandbox_plan(
-    _fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    _plan: SandboxPlan,
-) -> Result<tddy_sandbox_api::api::SandboxHandle, SandboxError> {
-    Err(SandboxError::Unsupported {
-        platform: std::env::consts::OS.to_string(),
-        message: "platform sandboxes are not available on this OS".to_string(),
-    })
+    crate::sandbox_backend()?.spawn_plan(fs, plan, ports.materializer.as_ref())
 }
 
 /// Spawn sandbox-runner inside the platform jail (Seatbelt on macOS, cgroups + namespaces on
