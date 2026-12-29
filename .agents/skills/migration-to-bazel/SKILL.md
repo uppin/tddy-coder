@@ -700,4 +700,4 @@ Newest last. Each: what happened, the fix, the PR.
 114. **A `ts_project` with `no_emit` does not type-check when it is built.** The compiler runs only for its output group
     `typecheck`, which a plain `bazel build` does not ask for, so `Web lint` was green over test files with undefined
     names. Ask for the group through a `filegroup` (`_type_check` in `bazel/web.bzl`). Plant an error in every new
-    check and see it fail, before calling the check done. (#PRNUM)
+    check and see it fail, before calling the check done. (#1551)
