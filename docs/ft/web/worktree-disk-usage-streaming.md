@@ -79,7 +79,7 @@ shown on its roster row in the session's Work Queue pane.
 ## Testing plan
 
 - **Level:** Rust integration (daemon library) + Cypress component (web).
-- **Rust:** `packages/tddy-worktree-service/tests/worktree_size_calculator_acceptance.rs` — status model, `None→Calculating→Cached` transitions with recorded timestamp, semaphore-bounded concurrency (=2) via a gated injectable sizer, persistence-without-recompute, single-worktree recalculation isolation. Run: `cargo test -p tddy-worktree-service --test worktree_size_calculator_acceptance`.
+- **Rust:** `packages/tddy-worktree-service/tests/worktree_size_calculator_acceptance.rs` — status model, `None→Calculating→Cached` transitions with recorded timestamp, semaphore-bounded concurrency (=2) via a gated injectable sizer, persistence-without-recompute, single-worktree recalculation isolation. Run: `./test -p tddy-worktree-service --test worktree_size_calculator_acceptance`.
 - **Web:** `packages/tddy-web/cypress/component/WorktreesScreenDiskUsage.cy.tsx` — `WorktreesScreen*.cy.tsx`, `WorktreesStreamingAcceptance.cy.tsx` — sorting, progress/spinner, remembered sizes, Refresh; unit `src/lib/worktreeList.test.ts`. Run: `bun run cypress:component`.
 - **Deferred to `/red` (needs proto regen):** wire-level `StreamWorktreeStats` daemon RPC test (snapshot-first + per-worktree increments, `recalculate_all`) and the `useWorktreeStatsStream` streaming-hook test — both depend on the regenerated `connection_pb.ts` / prost types and land with the green proto change.
 
