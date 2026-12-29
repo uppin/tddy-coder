@@ -294,18 +294,16 @@ mod host {
         session_id: Option<&str>,
         hook_token: Option<&str>,
     ) {
-        // Every muse launch also carries the repo-bound permission policy first
-        // (`--hooks .agents/permissions/muse-hooks.json`, from muse.yaml, #1361).
-        let repo_hooks = ["--hooks", ".agents/permissions/muse-hooks.json"];
-        let head: Vec<&str> = argv[..expected.len() + 1 + repo_hooks.len()]
+        // The repo-bound permission policy (#1361) rides inside the `-c hooks=` value
+        // below, merged by the muse adapter — there is no `--hooks` flag in the argv.
+        let head: Vec<&str> = argv[..expected.len() + 1]
             .iter()
             .map(String::as_str)
             .collect();
         let mut want = vec![stub];
-        want.extend(repo_hooks);
         want.extend(expected.iter().copied());
         assert_eq!(head, want);
-        let tail = &argv[expected.len() + 1 + repo_hooks.len()..];
+        let tail = &argv[expected.len() + 1..];
         assert_eq!(tail.len(), 2, "one -c hooks entry after {expected:?}");
         assert_eq!(tail[0], "-c");
         let value = tail[1]
@@ -374,7 +372,7 @@ mod host {
         assert_muse_argv_carries_hooks(
             &run.resumed_argv,
             &stub,
-            &["--continue"],
+            &["resume", "--last"],
             Some(RESUMED_SESSION_ID),
             Some("hook-token-from-the-start"),
         );

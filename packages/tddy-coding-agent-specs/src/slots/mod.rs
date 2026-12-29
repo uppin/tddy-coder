@@ -136,7 +136,13 @@ pub fn render(
         render_mcp_slot(spec, inputs, server, &mut rendered)?;
     }
     if let Some(params) = &inputs.hooks {
-        render_hooks_slot(&agent.hooks.adapter, &inputs.workdir, params, &mut rendered)?;
+        render_hooks_slot(
+            fs,
+            &agent.hooks.adapter,
+            &inputs.workdir,
+            params,
+            &mut rendered,
+        )?;
     }
     Ok(rendered)
 }
@@ -224,6 +230,7 @@ fn render_instructions_slot(
 /// The `hooks` slot: what the named adapter renders for `params` — a file to write, or argv
 /// entries to splice into the launch.
 fn render_hooks_slot(
+    fs: &dyn tddy_fs_contract::Fs,
     adapter_name: &str,
     workdir: &Path,
     params: &HookCommandParams<'_>,
@@ -240,7 +247,15 @@ fn render_hooks_slot(
             }
             rendered.files.push((path, bytes));
         }
-        hooks::RenderedHooks::Argv(argv) => rendered.argv_extra.extend(argv),
+        hooks::RenderedHooks::Argv(mut argv) => {
+            // Muse's one `-c hooks=` entry also carries the worktree's repo-bound
+            // permission policy when it has one (#1361): muse has no `--hooks` flag,
+            // and a second `-c hooks=` is refused as a clashing key.
+            if adapter_name == hooks::MUSE_CONFIG_ARG {
+                hooks::merge_repo_hooks(fs, workdir, &mut argv)?;
+            }
+            rendered.argv_extra.extend(argv);
+        }
     }
     Ok(())
 }

@@ -14,7 +14,7 @@ Nothing here auto-applies: each harness picks its rules up as described below.
   PreToolUse hook for Muse: deny tiers exit 2 with a reason, the
   allow-list prints an `{"decision":"approve"}` envelope. Unit-tested via
   stdin pipes (18 cases: 8 denies, 5 allows, 5 neutral fall-throughs).
-  No harness auto-loads them yet — see the Muse section.
+  Muse sessions the daemon launches pick them up — see the Muse section.
 - This README — what each harness honours, what was probed, and the limits.
 
 ## What Antigravity honours
@@ -54,8 +54,8 @@ Nothing here auto-applies: each harness picks its rules up as described below.
   (c) need four dimensions and carry no per-command rules (probed), and
   every probe spelling fails closed the same way as an unknown key.
 - What Muse DOES honour: Claude-style PreToolUse hooks (b). A
-  `{hooks: {PreToolUse: [{matcher: Bash, hooks: [{type: command,
-  command: <path>}]}}]}` document piped via `--hooks` fires once per Bash
+  `{PreToolUse: [{matcher: Bash, hooks: [{type: command,
+  command: <path>}]}}]` map delivered as the `-c hooks=` value fires once per Bash
   call with `tool_input.command` on stdin; exit 2 denies with a message on
   stderr (`blocked by ...`, observed end-to-end); exit 0 with an
   `{"decision":"approve"}` envelope is the documented prompt-skip.
@@ -68,15 +68,17 @@ Nothing here auto-applies: each harness picks its rules up as described below.
   manifest (relative hook path as checked in; the launch spec should render
   it absolute per worktree — relative resolution was verified working, but
   against which base directory is unpinned).
-- Pickup gap: `--hooks` was verified only as an explicit CLI flag. No
-  project-level auto-load of these hooks was found — `.muse/settings.json`
-  is unread (above), and no other project manifest is documented locally.
-  So the remaining wiring is launch-side: tddy's muse-cli spec
-  (`packages/tddy-coding-agent-specs/specs/muse.yaml`, fixed argv, no flag
-  slots) needs a slot/argv entry that passes
-  `--hooks <worktree>/.agents/permissions/muse-hooks.json`, the same shape
-  as the agy `--settings` wiring. Until that code change lands, no Muse
-  session picks these rules up; prompts stay driven by launch mode.
+- Pickup: `--hooks` does not exist in the installed Muse (1.5.5 refuses it
+  on both the TUI and `exec`, as it refuses `--continue`); the earlier
+  end-to-end verification above no longer reproduces. No project-level
+  auto-load of these hooks was found either — `.muse/settings.json` is
+  unread (above), and no other project manifest is documented locally. What
+  carries the policy today: the daemon's `muse-config-arg` hooks adapter
+  merges this manifest into the one `-c hooks=…` value of every managed
+  muse launch whose worktree carries it (a second `-c hooks=` is refused
+  as a clashing key, so the merge is the only ride). Sessions started
+  outside the daemon still pick nothing up; prompts stay driven by launch
+  mode there.
 - Assumed, not observed: the approve envelope skipping an interactive
   prompt (headless `exec` never prompts, so only the no-envelope path was
   observable), and deny-wins precedence inside the shared hook protocol.
