@@ -13,10 +13,15 @@ tddy_rust_crate(
         "//packages/tddy-session-files",
     ],
     dev_deps = [
+        "//packages/tddy-changeset/format:tddy-changeset-format",
+        "//packages/tddy-coding-agent-specs",
         "//packages/tddy-fs-testing",
         "//packages/tddy-projects/api:api",
         "//packages/tddy-rpc",
+        "//packages/tddy-service",
         "//packages/tddy-service-interface",
+        "//packages/tddy-session-activity",
+        "//packages/tddy-workflow",
         "//packages/tddy-workspace-bins",
     ],
 )

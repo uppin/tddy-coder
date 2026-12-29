@@ -25,6 +25,7 @@ tddy_rust_crate(
         "//packages/tddy-livekit/api",
         "//packages/tddy-remote-shell/testing:tddy-remote-shell-testing",
         "//packages/tddy-session-lifecycle",
+        "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
     ],
 )

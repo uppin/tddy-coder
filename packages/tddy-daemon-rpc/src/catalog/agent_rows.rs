@@ -5,13 +5,13 @@ use std::path::Path;
 
 use tddy_coding_agent_specs::CodingAgentRegistry;
 use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_api::api::agent_list_mapping::agent_allowlist_rows;
 use tddy_discovery::harness_profile::{harness_profile_rows, load_harness_profiles_on};
 use tddy_model_registry::ModelRegistryStore;
 use tddy_rpc::Status;
 use tddy_service::proto::catalog::AgentInfo as CatalogAgentInfo;
 use tddy_service::proto::catalog::SessionTypeInfo;
 use tddy_service::proto::types::AgentKind;
-use tddy_session_lifecycle::agent_list_mapping::agent_allowlist_rows;
 
 /// Every agent this daemon lists, in `ListAgents` order.
 ///

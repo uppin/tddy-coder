@@ -131,7 +131,7 @@ pub fn spawn_common_room_discovery_task(
         room_slot,
         signing_key,
         status,
-        codebase_connections,
+        codebase_connections.map(|w| w as _),
         metrics.map(|metrics| metrics as _),
     );
 }

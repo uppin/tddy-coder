@@ -26,6 +26,10 @@
 //! documented code — `FAILED_PRECONDITION` for the incomplete upload above — to drift into
 //! something else on the way out.
 
+// The interface: the `tddy_session_files_api` crate, built from the `api/` directory beside
+// this file. The implementation depends on it and re-exports it.
+pub use tddy_session_files_api::api;
+
 pub mod attachment_progress;
 pub mod attachment_prompt;
 pub mod context_files;

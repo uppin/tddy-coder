@@ -181,7 +181,7 @@ impl BuildContext {
         // Peer discovery's handles are completed with the codebase-connection watcher now that it
         // exists: the discovery loop feeds it snapshots, the peer forwarder its call outcomes.
         if let Some(handles) = self.peer_discovery.as_mut() {
-            handles.codebase_watcher = Some(Arc::clone(&shared.codebase_connections));
+            handles.codebase_watcher = Some(Arc::clone(&shared.codebase_connections) as _);
         }
         let hosted = self.install_session_host(connection_impl);
         // The kept tasks of the last run outlive the restart: restore them (and their logs) from

@@ -31,7 +31,7 @@ pub fn peer_routing_over_with(
     config: &DaemonConfig,
     discovery: Option<LiveKitDiscoveryHandles>,
     codebase_connections: Option<
-        Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>,
+        Arc<dyn tddy_session_activity_api::api::codebase_host_reports::CodebaseHostReports>,
     >,
 ) -> PeerRouting {
     match discovery {

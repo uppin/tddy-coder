@@ -258,7 +258,7 @@ pub struct PeerDiscoveryHandles {
     /// The codebase-connection watcher the discovery snapshots and the peer-call outcomes feed —
     /// `None` on a host that watches none (a daemon with no session-notification bus).
     pub codebase_watcher:
-        Option<Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>>,
+        Option<Arc<dyn tddy_session_activity_api::api::codebase_host_reports::CodebaseHostReports>>,
     /// The daemon's metrics, when the runtime built a registry — reconnects, joins and the
     /// open-room count are counted only then.
     pub metrics: Option<Arc<dyn crate::metrics_api::MetricsRecorder>>,

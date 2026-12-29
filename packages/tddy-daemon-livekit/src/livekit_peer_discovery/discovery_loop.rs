@@ -39,7 +39,7 @@ pub fn spawn_common_room_discovery_loop(
     signing_key: AdvertisedSigningKey,
     status: IntegrationReporter,
     codebase_connections: Option<
-        Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>,
+        Arc<dyn tddy_session_activity_api::api::codebase_host_reports::CodebaseHostReports>,
     >,
     metrics: Option<Arc<dyn MetricsRecorder>>,
 ) -> tokio::task::JoinHandle<()> {
@@ -97,13 +97,13 @@ async fn run_common_room_registry_loop(
     daemon_adv_metadata: String,
     set_metadata_budget: Duration,
     codebase_connections: Option<
-        Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>,
+        Arc<dyn tddy_session_activity_api::api::codebase_host_reports::CodebaseHostReports>,
     >,
     metrics: Option<Arc<dyn MetricsRecorder>>,
 ) -> Option<DisconnectReason> {
     let visible = registry.sync_from_room(room.as_ref(), &local_id);
     if let Some(watcher) = &codebase_connections {
-        watcher.on_peers(&visible, tddy_daemon_kernel_api::api::now_unix_ms());
+        watcher.peers_visible(&visible, tddy_daemon_kernel_api::api::now_unix_ms());
     }
 
     tokio::time::sleep(Duration::from_millis(
@@ -143,8 +143,8 @@ async fn run_common_room_registry_loop(
                 tick.tick().await;
                 let visible = registry.sync_from_room(room.as_ref(), &local_id);
                 if let Some(watcher) = &codebase_connections {
-                    watcher.on_peers(&visible, tddy_daemon_kernel_api::api::now_unix_ms());
-                    watcher.settle(tddy_daemon_kernel_api::api::now_unix_ms());
+                    watcher.peers_visible(&visible, tddy_daemon_kernel_api::api::now_unix_ms());
+                    watcher.settle_due(tddy_daemon_kernel_api::api::now_unix_ms());
                 }
                 advance_daemon_adv_publish_on_tick(
                     room.as_ref(),
@@ -228,7 +228,7 @@ async fn run_common_room_registry_loop(
                         );
                         let visible = registry.sync_from_room(room.as_ref(), &local_id);
                         if let Some(watcher) = &codebase_connections {
-                            watcher.on_peers(&visible, tddy_daemon_kernel_api::api::now_unix_ms());
+                            watcher.peers_visible(&visible, tddy_daemon_kernel_api::api::now_unix_ms());
                         }
                     }
                     RoomEvent::ParticipantDisconnected(p) => {
@@ -239,7 +239,7 @@ async fn run_common_room_registry_loop(
                         );
                         let visible = registry.sync_from_room(room.as_ref(), &local_id);
                         if let Some(watcher) = &codebase_connections {
-                            watcher.on_peers(&visible, tddy_daemon_kernel_api::api::now_unix_ms());
+                            watcher.peers_visible(&visible, tddy_daemon_kernel_api::api::now_unix_ms());
                         }
                     }
                     RoomEvent::ConnectionStateChanged(state) => {
@@ -313,7 +313,7 @@ async fn common_room_discovery_cycle(
     signing_key: AdvertisedSigningKey,
     status: &IntegrationReporter,
     codebase_connections: Option<
-        Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>,
+        Arc<dyn tddy_session_activity_api::api::codebase_host_reports::CodebaseHostReports>,
     >,
     metrics: Option<Arc<dyn MetricsRecorder>>,
 ) -> anyhow::Result<Option<DisconnectReason>> {

@@ -69,7 +69,6 @@ tempfile = "3"
 # The remote exec suites drive the port through its in-memory double (the testing part).
 tddy-remote-shell-testing = { path = "../tddy-remote-shell/testing" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "time", "process", "test-util"] }
-tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }
 # The in-memory fake of the `Tasks` port the tests run the tools through.
 tddy-task-contract = { path = "../tddy-task/contract" }
 tddy-testing-commons = { path = "../tddy-testing-commons" }

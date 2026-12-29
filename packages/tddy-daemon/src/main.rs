@@ -157,13 +157,16 @@ fn main() -> anyhow::Result<()> {
         // created and deleted while the daemon runs, so no snapshot could stay right about them —
         // `ListAgents` is their live source, and it reads the registry on every call.
         let allowed_agents: Vec<tddy_coder::web_server::ClientAllowedAgent> =
-            tddy_session_lifecycle::agent_list_mapping::agent_allowlist_rows(&daemon.config, &[])
-                .into_iter()
-                .map(|row| tddy_coder::web_server::ClientAllowedAgent {
-                    id: row.id,
-                    label: row.display_label,
-                })
-                .collect();
+            tddy_daemon_kernel_api::api::agent_list_mapping::agent_allowlist_rows(
+                &daemon.config,
+                &[],
+            )
+            .into_iter()
+            .map(|row| tddy_coder::web_server::ClientAllowedAgent {
+                id: row.id,
+                label: row.display_label,
+            })
+            .collect();
         let daemon_instance_id =
             tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(&daemon.config);
 

@@ -336,6 +336,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-session-lifecycle/whole/jail-tests",
     "tddy-sandbox/contract",
     "tddy-sandbox/testing",
+    "tddy-session-files/api",
     "tddy-session-files/whole/wiring-tests",
     "tddy-session-split/whole/wiring-tests",
     "tddy-index-daemon/whole",

@@ -7,8 +7,10 @@
 //! rule's list enrichment — stays in the implementation; `tddy-session-activity` re-exports this
 //! interface at `tddy_session_activity::api`.
 
+pub mod codebase_host_reports;
 pub mod hook_decision;
 pub mod hook_request;
 pub mod notification_publisher;
 pub mod process_probe;
+pub mod session_deltas;
 pub mod session_labels;

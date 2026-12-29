@@ -261,6 +261,24 @@ impl Inner {
     }
 }
 
+impl crate::api::codebase_host_reports::CodebaseHostReports for CodebaseConnectionWatcher {
+    fn peers_visible(&self, visible: &[String], now_unix_ms: u64) {
+        let _ = self.on_peers(visible, now_unix_ms);
+    }
+
+    fn call_unanswered(&self, host: &str, failure: &str, now_unix_ms: u64) {
+        let _ = self.on_unanswered(host, failure, now_unix_ms);
+    }
+
+    fn call_answered(&self, host: &str, now_unix_ms: u64) {
+        let _ = self.on_answered(host, now_unix_ms);
+    }
+
+    fn settle_due(&self, now_unix_ms: u64) {
+        let _ = self.settle(now_unix_ms);
+    }
+}
+
 /// Whether a follow's refusal needs its `unreachable_host_activity` record, given the text of the
 /// newest `codebase_connection` record the log holds for that (session, host) — `None` when it
 /// holds none. A refusal is recorded once: again only after the host has been announced as
