@@ -284,7 +284,6 @@ filegroup(
         "//packages/tddy-tool-engine/whole/wiring-tests:tddy-tool-engine-whole-wiring-tests-cargo-files",
         "//packages/tddy-tools/whole:tddy-tools-whole-cargo-files",
         "//packages/tddy-vnc/whole:tddy-vnc-whole-cargo-files",
-        "//packages/tddy-worktree-service/whole/wiring-tests:tddy-worktree-service-whole-wiring-tests-cargo-files",
     ] + ["//packages/%s:%s-cargo-files" % (name, name) for name in _ON_BAZEL],
     visibility = ["//visibility:public"],
 )
@@ -391,7 +390,6 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-telegram-control/api",
     "tddy-terminal-rpc/api",
     "tddy-tool-engine/whole/wiring-tests",
-    "tddy-worktree-service/whole/wiring-tests",
     "tddy-toolcall/api",
     "tddy-telegram/api",
     "tddy-tools/whole",
