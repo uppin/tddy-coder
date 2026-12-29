@@ -52,10 +52,11 @@ const job = (key: string): Job => {
   return found;
 };
 /** The jobs that run Bazel on the tree, by key. */
-const BAZEL_JOBS = ["bazel-changed", "bazel-changed-tests", "bazel-changed-lint", "bazel-cache"];
+const BAZEL_JOBS = ["bazel-changed", "bazel-changed-tests", "bazel-changed-host-tests", "bazel-changed-lint", "bazel-cache"];
 /** Of those, the ones that build, with the step that does. */
 const BUILDS: [string, RegExp][] = [
   ["bazel-changed-tests", /scripts\/bazel-changed\.ts test/],
+  ["bazel-changed-host-tests", /bazel-changed\.ts test --host-tools/],
 ];
 /** Where the compile job leaves what it compiled for the lint and the tests of its own run. */
 const CACHE = "~/.cache/bazel-changed";
@@ -153,7 +154,7 @@ describe("the Bazel workflow", () => {
   });
 
   // A shard of the changed tests links about 12 GB of programs and deletes each after its test, so it has the room.
-  test.each(BUILDS.filter(([key]) => key !== "bazel-changed-tests"))("%s reclaims runner disk before the build", (key, build) => {
+  test.each(BUILDS.filter(([key]) => !["bazel-changed-tests", "bazel-changed-host-tests"].includes(key)))("%s reclaims runner disk before the build", (key, build) => {
     // Given
     const of = job(key);
 
@@ -283,7 +284,7 @@ describe("the Bazel workflow", () => {
     const retention = job("bazel-changed-retention");
 
     // Then
-    expect(retention.needs).toEqual(["bazel-changed", "bazel-changed-tests", "bazel-changed-lint"]);
+    expect(retention.needs).toEqual(["bazel-changed", "bazel-changed-tests", "bazel-changed-host-tests", "bazel-changed-lint"]);
     expect(retention.if).toContain("!cancelled()");
     expect(retention.if).toContain("github.event.pull_request.head.repo.full_name == github.repository");
     expect(indexRunning(retention, /^bun scripts\/bazel-cache\.ts results-retention$/)).toBeGreaterThan(-1);
@@ -531,7 +532,7 @@ describe("the Bazel workflow", () => {
     const saves = allSteps().filter((step) => (step.uses ?? "").startsWith("actions/cache/save"));
 
     // Then
-    expect(saves.map((step) => step.with?.path).sort()).toEqual([CACHE, "~/.cache/bazel-repository-cache", "~/.cache/bazel-results", "~/.cache/bazel-results"]);
+    expect(saves.map((step) => step.with?.path).sort()).toEqual([CACHE, "~/.cache/bazel-repository-cache", "~/.cache/bazel-results", "~/.cache/bazel-results", "~/.cache/bazel-results"]);
   });
 
   test("a dispatch only restores the downloads; nothing but a master push saves them", () => {
@@ -544,6 +545,135 @@ describe("the Bazel workflow", () => {
       expect(save.if ?? "").toContain("github.event_name == 'push'");
       expect(save.if ?? "").toContain("refs/heads/master");
     }
+  });
+});
+
+describe("the job for the tests that need host tools", () => {
+  const KEY = "bazel-changed-host-tests";
+  type Hosted = Job & { name?: string; env?: Record<string, string>; strategy?: unknown; outputs?: Record<string, string> };
+  const hosted = () => job(KEY) as Hosted;
+  const work = () => steps(hosted()).find((step) => step.id === "work")?.run ?? "";
+
+  test("is one job of its own, after the compile job, and runs only when there is such a test", () => {
+    // Then
+    expect(hosted().name).toBe("Test changed Rust code with host tools");
+    expect(hosted().needs).toBe("bazel-changed");
+    expect(hosted().if).toBe("needs.bazel-changed.outputs.host-tests == 'true'");
+    expect(hosted().strategy).toBeUndefined();
+    expect(hosted()["timeout-minutes"]).toBe(60);
+    expect(hosted().env).toEqual({ KIND: "tests-host-tools" });
+  });
+
+  test.each([
+    ["a list with a test", "//p:a\n", "true"],
+    ["an empty list", "", "false"],
+  ])("the compile job says whether to start it, and keeps the list: %s", (_, list, expected) => {
+    // Given
+    const compiles = job("bazel-changed") as Hosted;
+    const temp = mkdtempSync(join(tmpdir(), "host-"));
+    mkdirSync(join(temp, "changed"));
+    mkdirSync(join(temp, "changed-targets"));
+    writeFileSync(join(temp, "changed", "host-tests.txt"), list);
+    const say = steps(compiles).find((step) => step.id === "host");
+
+    // When
+    const { status } = spawnSync("bash", ["-e", "-c", say?.run ?? "exit 3"], {
+      env: { PATH: process.env.PATH, RUNNER_TEMP: temp, GITHUB_OUTPUT: join(temp, "output") },
+    });
+
+    // Then
+    expect(status).toBe(0);
+    expect(say?.if).toBe("steps.scope.outputs.scope != 'none'");
+    expect(readFileSync(join(temp, "output"), "utf8")).toBe(`host-tests=${expected}\n`);
+    expect(readFileSync(join(temp, "changed-targets", "host-tests.txt"), "utf8")).toBe(list);
+    expect(compiles.outputs?.["host-tests"]).toBe("${{ steps.host.outputs.host-tests }}");
+    expect(steps(compiles).indexOf(say as Step)).toBeLessThan(steps(compiles).findIndex((step) => step.with?.name === "changed-targets"));
+  });
+
+  test("installs the host's tools and lifts the user-namespace restriction before it runs the tests", () => {
+    // Given
+    const before = steps(hosted()).slice(0, steps(hosted()).findIndex((step) => step.id === "work")).map((step) => step.run ?? "");
+
+    // Then
+    const installed = before.filter((run) => run.includes("apt-get install")).join(" ").split(/\s+/);
+    expect(installed).toEqual(expect.arrayContaining(["pkg-config", "tmux", "openssh-client", "openssh-server"]));
+    for (const pkg of ["ripgrep", "xorriso"]) expect(installed).not.toContain(pkg);
+    expect(before.join("\n")).toContain("sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0");
+  });
+
+  test("starts the Bazel server inside a unit with a delegated cgroup, with the runner's PATH and HOME", () => {
+    // Given: the programs the step starts, replaced by a record of their arguments
+    const dir = mkdtempSync(join(tmpdir(), "unit-"));
+    mkdirSync(join(dir, "scripts"));
+    writeFileSync(join(dir, "scripts/bazel-run.sh"), `#!/bin/sh\necho "bazel-run $*" >> started\n`, { mode: 0o755 });
+    const script = `sudo() { echo "sudo $*" >> started; }; id() { echo runner; }; command() { echo /home/runner/.bun/bin/bun; }\n${work()}`;
+
+    // When
+    const { status } = spawnSync("bash", ["-e", "-c", script], { cwd: dir, env: { PATH: "/a:/usr/bin:/bin", HOME: "/home/runner", RUNNER_TEMP: "/t" } });
+
+    // Then
+    expect(status).toBe(0);
+    expect(readFileSync(join(dir, "started"), "utf8").split("\n")).toEqual([
+      "bazel-run shutdown",
+      "sudo systemd-run --pipe --wait --collect --quiet --same-dir -p Delegate=yes -p User=runner -p LimitNOFILE=65536 -p TasksMax=infinity --setenv=HOME=/home/runner --setenv=PATH=/a:/usr/bin:/bin -- /home/runner/.bun/bin/bun scripts/bazel-changed.ts test --host-tools --selection /home/runner/.cache/bazel-changed/selection --discard-tested --failed-tests /t/failed-tests.txt",
+      "",
+    ]);
+  });
+
+  test("starts from what was compiled, and keeps results as the test shards do", () => {
+    // Given
+    const uses = steps(hosted());
+    const shards = steps(job("bazel-changed-tests"));
+    const shared = shards.filter((step) => ["Take what was compiled", "Serve all of it to Bazel, and collect the new results", "Fail on a flaky test, and drop the oldest results above 2 GB", "Keep the results for later runs"].includes(step.name ?? ""));
+
+    // Then
+    expect(shared).toHaveLength(4);
+    for (const step of shared) expect(uses).toContainEqual(step);
+  });
+
+  test("leaves its report where scripts/ci-status.sh reads it", () => {
+    // Given
+    const report = steps(hosted()).find((step) => step.uses?.startsWith("actions/upload-artifact@"));
+
+    // Then
+    expect(report?.with?.name).toBe("bazel-report-host-tools");
+    expect(report?.with?.path).toEndWith("/host-tools.txt");
+    expect(stepRunning(hosted(), /bazel-junit\.ts/)?.run).toContain('--summary "$RUNNER_TEMP/bazel-report/host-tools.txt"');
+  });
+
+  const summary = () => bazel().jobs["rust-host-tests"] as Hosted;
+
+  test("has a check of its own, which no required check needs or is named like", () => {
+    // Given
+    const required = ["rust-build", "rust-tests", "rust-lint"].map((key) => job(key));
+
+    // Then
+    expect(summary().needs).toEqual(["gate", "bazel-changed", KEY]);
+    expect(summary().if).toBe("${{ always() && needs.gate.outputs.build != 'false' }}");
+    expect(summary().name).toBe("${{ contains(needs.*.result, 'cancelled') && 'Rust tests with host tools (cancelled run)' || 'Rust tests with host tools' }}");
+    expect(steps(summary())).toEqual(steps(job("rust-tests")));
+    expect(summary().env).toEqual({
+      OUTCOME: "${{ needs.bazel-changed.outputs.host-tests == 'true' && needs.bazel-changed-host-tests.result || needs.bazel-changed.result }}",
+    });
+    for (const check of required) expect([check.needs].flat().filter((need) => /host/.test(String(need)))).toEqual([]);
+  });
+
+  /** What the check does when the jobs ended like this. */
+  const checkWhen = (compile: string, selected: string, tests: string) => {
+    const evaluate = new Function("selected", "tests", "compile", "return selected === 'true' && tests || compile;");
+    return spawnSync("bash", ["-e", "-c", steps(summary())[0].run ?? ""], {
+      env: { PATH: process.env.PATH, BUILD: compile, SCOPE: "changed", OUTCOME: evaluate(selected, tests, compile) },
+    }).status;
+  };
+
+  test.each([
+    ["nothing was selected", "success", "false", "skipped", 0],
+    ["no Rust code changed", "success", "", "skipped", 0],
+    ["the tests passed", "success", "true", "success", 0],
+    ["the tests failed", "success", "true", "failure", 1],
+    ["the compile job failed", "failure", "true", "skipped", 1],
+  ])("the check, when %s", (_, compile, selected, tests, status) => {
+    expect(checkWhen(compile, selected, tests)).toBe(status);
   });
 });
 

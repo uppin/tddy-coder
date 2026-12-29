@@ -6,7 +6,7 @@ Actions is free with unlimited minutes on 4-vCPU / 16 GB Linux runners.
 ## What runs today
 
 **CI lints the changed Rust code, and builds and tests it and what depends on it** (operator decisions of 2026-12-27
-and 2026-12-28), in three steps of `bazel.yml`:
+and 2026-12-28), in these steps of `bazel.yml`:
 
 1. **`Compile changed Rust code`** selects the changed crates (`scripts/bazel-affected.ts --changed-out`) and compiles
    everything their lint and tests need: their libraries, and every dependency, third-party crates and macros included
@@ -16,6 +16,8 @@ and 2026-12-28), in three steps of `bazel.yml`:
 3. **`Test changed Rust code (kof6)`** starts from it too, at the same time, also in up to six jobs. A job links
    the program of each test it runs, and the programs those tests start. A test's program is deleted as soon as the
    test is done: together they take about 73 GB.
+4. **`Test changed Rust code with host tools`** starts from it as well, in one job, and runs the selected tests that need
+   something of the host ([below](#tests-with-host-tools)). It starts only when there is one.
 
 A crate is selected whole when its production code, its `BUILD.bazel` or its `Cargo.toml` changed or it lost a file,
 and a test alone when only it changed. A file that Rust targets read without compiling it as a source counts for each
@@ -74,9 +76,11 @@ on every ready pull request that changes more than documents and on every push t
 The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those steps, in this order.
 `Rust lint` and `Rust tests` are green only when each of their shards is. With no Rust change they pass. When the
 compile job fails, the other jobs never start and all three checks are red. A changed test that does not compile turns
-`Rust tests` and `Rust lint` red. **Not seen:** a link error in a changed program no test starts. **Never run:** tests that need
-something of the host (tag `external`), the LiveKit suite of the e2e rigs among them. Changed ones are linted. Those that
-depend on a change are linked in the test jobs, and so are programs, because nothing else shows that they still compile.
+`Rust tests` and `Rust lint` red. **Not seen:** a link error in a changed program no test starts. **Not in the required
+checks:** tests that need something of the host (tag `external`). Changed ones are linted. Those that depend on a change
+are linked in the test jobs, and so are programs, because nothing else shows that they still compile. The ones that need
+the host's tools, root or cgroups run in the job [with host tools](#tests-with-host-tools); **never run** are those that
+need a LiveKit server (the LiveKit suite of the e2e rigs among them), a QEMU guest or macOS.
 The e2e tests run here as well as in `E2E tests`, until that check is a required one. The LiveKit one runs only there, because
 the check `Rust LiveKit e2e tests` is off.
 
@@ -95,11 +99,36 @@ summary of the red check links that range and lists its commits.
 On a draft that is not built, the jobs of the required checks are skipped, and GitHub shows the name of a skipped job unevaluated: the
 checks list has `contains(needs.*.result, 'cancelled') && …` in their place. So a draft has no required checks either.
 
+<a id="tests-with-host-tools"></a>
+### Tests with host tools
+
+The job `Test changed Rust code with host tools` runs the tests tagged `external` that carry `host-tools`, `host-root`
+or `cgroups`, and none of `livekit`, `qemu`, `web` and `web-rust`. A target tagged `cgroups` and `seatbelt` runs its
+Linux half there; one tagged `seatbelt` alone does not run. They are selected like every other test: a changed one, one
+of a changed package, and one that depends on the change. `scripts/bazel-affected.ts` lists them in `host-tests.txt`,
+and the job starts only when that list is not empty.
+
+- **It is one job**, without shards, with 60 minutes. Besides what the other jobs do to the host, it installs `tmux`,
+  `openssh-client` and `openssh-server`, and runs `scripts/bazel-changed.ts test --host-tools` inside a `systemd-run`
+  unit with a delegated cgroup subtree (`Delegate=yes`), where Bazel starts its server: the `cgroups` tests make scopes
+  under it.
+- **A test that skips itself fails the job** (`scripts/bazel-skips.sh`): the job offers the host, so each of its tests
+  has to run there. The test report counts such a test as passed; the log of the step names it and why.
+- **A flaky test among these is not noticed.** Bazel never looks up the result of an `external` test, so a failure
+  followed by a pass with the same inputs is not reported as flaky. No test is tried twice.
+- **Its check is `Rust tests with host tools`**, which passes when no such test was selected. The ruleset does not
+  require it, and no required check waits for the job: a red one does not block a merge. On `master` a red one makes the
+  run of `bazel.yml` fail, so the next push is compared with the last commit whose whole run passed, and the snapshot
+  release is not started by that run.
+- **Its report** is the artifact `bazel-report-host-tools`, which `scripts/ci-status.sh` prints as
+  `Rust tests with host tools`.
+
 ### The shards
 
 The compile job lists what changed in the artifact `changed-targets` of the run, one Bazel label a line:
 `changed-targets.txt` has the changed targets, `changed-tests.txt` the tests that run, and `linked-dependents.txt` the
-programs and host tests that are only linked. It then deals the first list to six shards of the lint and the other two
+programs and host tests that are only linked; `host-tests.txt` has the tests that run
+[with host tools](#tests-with-host-tools). It then deals the first list to six shards of the lint and the other two
 to six shards of the tests (`scripts/bazel-changed-shards.ts`), and starts a job for each shard that got a target.
 
 - **The shard of a target follows from its label alone** (its SHA-256 modulo 6). So it stays in its shard in every run,
@@ -206,6 +235,7 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | Check | What it runs | Cold-cache time |
 |-------|--------------|-----------------|
 | `Rust build`, `Rust tests`, `Rust lint` | the results of the jobs for the changed Rust code (`bazel.yml`); see [What runs today](#what-runs-today) | |
+| `Rust tests with host tools` | the result of `Test changed Rust code with host tools` (`bazel.yml`): the selected tests that need the host's tools, root or cgroups ([Tests with host tools](#tests-with-host-tools)); not required | |
 | `Release build` | the shipped binaries with `-c opt` (`release-e2e.yml`): on `master` both platforms, on a pull request only when the change reaches one of them ([What runs today](#what-runs-today)); its packaging and desktop jobs pack a release run | |
 | `E2E rig build` | the e2e rigs with `-c opt` (`release-e2e.yml`, `scripts/bazel-e2e.sh`): on `master` always, on a pull request only when the change reaches a rig or the program the rigs start ([What runs today](#what-runs-today)); runs beside `Release build`, neither waits | |
 | `E2E tests` | the e2e tests run with what `Release build` and `E2E rig build` of the same run built (`release-e2e.yml`, `scripts/bazel-e2e.sh test --prebuilt`): on `master` always, on a pull request when the rig build runs; waits for both builds and compiles nothing ([What runs today](#what-runs-today)); not required | |
@@ -234,10 +264,11 @@ itself (`test_bins`), so a Rust test never depends on another job's artifact.
 
 Bazel runs the Rust suite, in the check `Rust tests` ([Bazel check](#bazel-check)): the tests of the changed code and
 of what depends on it, dealt to shards ([the shards](#the-shards)). The tests that need something of the host (tag
-`external`) are linted when they change and do not run in CI. Each carries a capability:
-`host-tools` (tmux, OpenSSH, ripgrep), `host-root`, `cgroups` (a delegated cgroup subtree, after
-`kernel.apparmor_restrict_unprivileged_userns=0`), and `qemu`, with the QEMU of `//bazel:qemu`,
-which Bazel builds. Run them with `scripts/bazel-acceptance.sh --capabilities`
+`external`) are not in that check; they are linted when they change. Each carries a capability:
+`host-tools` (tmux, OpenSSH), `host-root` and `cgroups` (a delegated cgroup subtree, after
+`kernel.apparmor_restrict_unprivileged_userns=0`), which CI runs in the job
+[with host tools](#tests-with-host-tools); and `qemu` (with the QEMU of `//bazel:qemu`, which Bazel builds), `livekit`
+and `seatbelt`, which that job does not offer. Run them with `scripts/bazel-acceptance.sh --capabilities`
 ([bazel.md § Non-hermetic tests](bazel.md#non-hermetic-tests)).
 
 **Every test of the workspace is in Bazel.** What runs, and what a test needs, is written once per
@@ -245,8 +276,9 @@ crate in its acceptance list under `bazel/acceptance/`: a `test` line for every 
 `nonhermetic-test <capability> <label>` line for every suite that needs a capability. No test is
 left out: an `excluded` line would name it, and `scripts/bazel-excluded-tests.test.ts` and
 `scripts/rust-tests-ci.test.ts` fail the `Generated code` job while one exists. A new test joins
-the list with its crate's next PR, and `Test changed Rust code` runs it when the change reaches it, unless it is
-tagged `external` — no workflow edit, no filterset, no skip list.
+the list with its crate's next PR, and CI runs it when the change reaches it: `Test changed Rust code`, or for one
+tagged `external` with `host-tools`, `host-root` or `cgroups` the job [with host tools](#tests-with-host-tools) — no
+workflow edit, no filterset, no skip list.
 
 **The LiveKit suites are the check `Rust LiveKit e2e tests`** of this workflow, one shared server
 for the leg ([The shared LiveKit server](#the-shared-livekit-server)). The check runs the 36
@@ -369,6 +401,7 @@ blocks a merge.
 | Job | What it does |
 |---|---|
 | `Compile changed Rust code`, `Test changed Rust code`, `Lint changed Rust code` | see [What runs today](#what-runs-today) (`scripts/bazel-changed.ts`) |
+| `Test changed Rust code with host tools`, and its check `Rust tests with host tools` | the selected tests that need the host; not required ([Tests with host tools](#tests-with-host-tools)) |
 | `Drop superseded results` | keeps the newest cache entries of those jobs ([superseded entries](#superseded-entries)) |
 | `Bazel cache`, `Bazel cache retention` | switched off. When on, on a `master` push only: fetches every download and saves the cache. Not part of any required check: a failure here turns the run red |
 
@@ -377,7 +410,8 @@ blocks a merge.
 - **Where**: GitHub's Ubuntu 24.04 x86_64 runner (`ubuntu-24.04`, pinned) with the image's bazelisk, pinned to
   `.bazelversion`. The C/C++ toolchain, fontconfig and the media libraries come from Bazel (#1369); the jobs that
   build install only `pkg-config`, and allow unprivileged user namespaces
-  (`kernel.apparmor_restrict_unprivileged_userns=0`), which the jail suites make.
+  (`kernel.apparmor_restrict_unprivileged_userns=0`), which the jail suites make. The job with host tools also installs
+  `tmux` and OpenSSH.
   `tddy-desktop` builds and tests there too, against a sysroot of its own that Bazel assembles from pinned packages
   ([bazel.md § The desktop sysroot](bazel.md#the-desktop-sysroot)); no job installs a GTK or WebKit package.
 - **What**: the changed code and what depends on it, over the graph `bazel query //...` reports
