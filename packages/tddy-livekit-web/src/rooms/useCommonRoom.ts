@@ -60,6 +60,9 @@ export function useCommonRoom(
     }
 
     let cancelled = false;
+    let joining = false;
+    let retryTimer: ReturnType<typeof setTimeout> | null = null;
+    let retryDelayMs = 1_000;
 
     const clearRefresh = () => {
       if (refreshTimerRef.current) {
@@ -68,7 +71,30 @@ export function useCommonRoom(
       }
     };
 
+    const clearRetry = () => {
+      if (retryTimer) {
+        clearTimeout(retryTimer);
+        retryTimer = null;
+      }
+    };
+
+    // A `Disconnected` room is terminal: LiveKit will not resume it, so the only recovery is a
+    // fresh join (new token, new `Room`). Retry with backoff while the page stays open, and let
+    // a wake/`online` event cut the wait short — see `onResume`.
+    const scheduleRetry = () => {
+      if (cancelled || joining || retryTimer) return;
+      retryTimer = setTimeout(() => {
+        retryTimer = null;
+        void run();
+      }, retryDelayMs);
+      retryDelayMs = Math.min(retryDelayMs * 2, 30_000);
+    };
+
     const run = async () => {
+      if (cancelled || joining) return;
+      joining = true;
+      clearRetry();
+      clearRefresh();
       setStatus("connecting");
       setError(null);
       setRoom(null);
@@ -119,7 +145,13 @@ export function useCommonRoom(
           dbg("participant LEFT identity=%o", p.identity);
           logParticipants("after-leave");
         });
-        liveRoom.on(RoomEvent.Disconnected, (reason) => dbg("room DISCONNECTED reason=%o", reason));
+        liveRoom.on(RoomEvent.Disconnected, (reason) => {
+          dbg("room DISCONNECTED reason=%o", reason);
+          // Terminal drop (mobile sleep kills the socket/ICE and exhausts the SDK's own
+          // reconnect budget): this room will never resume, so queue a fresh join. Guarded
+          // so the disconnect `run` itself performs on the previous room cannot queue one.
+          if (!cancelled && !joining && roomRef.current === liveRoom) scheduleRetry();
+        });
         liveRoom.on(RoomEvent.Reconnecting, () => dbg("room RECONNECTING"));
         liveRoom.on(RoomEvent.Reconnected, () => {
           dbg("room RECONNECTED");
@@ -133,6 +165,7 @@ export function useCommonRoom(
           return;
         }
         logParticipants("after-connect");
+        retryDelayMs = 1_000;
         setRoom(liveRoom);
         setStatus("connected");
       } catch (e) {
@@ -143,14 +176,37 @@ export function useCommonRoom(
         setRoom(null);
         roomRef.current?.disconnect();
         roomRef.current = null;
+        joining = false;
+        scheduleRetry();
+        return;
       }
+      joining = false;
     };
+
+    // Mobile wake: the OS freezes timers and sockets while the page is hidden, so the backoff
+    // above may not have run — rejoin immediately on return to foreground / network, unless
+    // the SDK is already connected or reconnecting on its own.
+    const onResume = () => {
+      if (typeof document !== "undefined" && document.visibilityState === "hidden") return;
+      const state = roomRef.current?.state;
+      if (state === ConnectionState.Connected || state === ConnectionState.Connecting || state === ConnectionState.Reconnecting) return;
+      clearRetry();
+      retryDelayMs = 1_000;
+      void run();
+    };
+    document.addEventListener("visibilitychange", onResume);
+    window.addEventListener("pageshow", onResume);
+    window.addEventListener("online", onResume);
 
     void run();
 
     return () => {
       cancelled = true;
       clearRefresh();
+      clearRetry();
+      document.removeEventListener("visibilitychange", onResume);
+      window.removeEventListener("pageshow", onResume);
+      window.removeEventListener("online", onResume);
       roomRef.current?.disconnect();
       roomRef.current = null;
       setRoom(null);
@@ -196,6 +252,7 @@ export function useObservedCommonRoomStatus(room: Room | null): {
     const syncStatus = () => {
       const state = room.state;
       roomDbg("connection state room=%o state=%o", room.name, state);
+      if (state === ConnectionState.Connected) setError(null);
       setStatus(commonRoomStatusFromConnectionState(state));
     };
     const onDisconnected = (reason?: unknown) => {
@@ -204,7 +261,11 @@ export function useObservedCommonRoomStatus(room: Room | null): {
       setError(`LiveKit disconnected (reason=${String(reason ?? "unknown")}).`);
     };
     const onReconnecting = () => roomDbg("reconnecting room=%o", room.name);
-    const onReconnected = () => roomDbg("reconnected room=%o", room.name);
+    const onReconnected = () => {
+      roomDbg("reconnected room=%o", room.name);
+      setError(null);
+      syncStatus();
+    };
 
     syncStatus();
     room.on(RoomEvent.ConnectionStateChanged, syncStatus);
