@@ -161,10 +161,10 @@ impl AWorld {
         let handle = self
             .registry
             .spawn_with(
-                WritesLines {
+                Box::new(WritesLines {
                     lines: lines.clone(),
                     then_wait,
-                },
+                }),
                 TaskSpec {
                     kind: kind.to_string(),
                     session_id: session.to_string(),
