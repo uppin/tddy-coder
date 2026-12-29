@@ -33,6 +33,7 @@ tddy-remote-shell = { path = "../../../tddy-remote-shell" }
 tddy-remote-shell-testing = { path = "../../../tddy-remote-shell/testing" }
 tddy-rpc = { path = "../../../tddy-rpc" }
 tddy-service-interface = { path = "../../../tddy-service-interface" }
+tddy-session-lifecycle = { path = "../../../tddy-session-lifecycle" }
 tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
 tddy-worktree-service = { path = "../.." }

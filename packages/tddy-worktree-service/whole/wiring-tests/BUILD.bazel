@@ -4,7 +4,8 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 # the real token minter) or need the real remote-shell transports: a deep module may not depend on
 # another deep module's implementation (even in tests), while a tests-only wiring part may. The
 # service takes its shells behind the `tddy-remote-shell` ports, so the tests that drive it over
-# `SshShell`, `LocalShell` or `OpenSshShells` run here too.
+# `SshShell`, `LocalShell` or `OpenSshShells` run here too. The worktree acceptance and RPC
+# suites that carried the crate's `tddy-session-lifecycle` test edge run here for the same reason.
 tddy_rust_crate(
     name = "tddy-worktree-service-whole-wiring-tests",
     testonly = True,
@@ -26,6 +27,7 @@ tddy_rust_crate(
         "//packages/tddy-remote-shell/testing:tddy-remote-shell-testing",
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
+        "//packages/tddy-session-lifecycle",
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
         "//packages/tddy-worktree-service",
