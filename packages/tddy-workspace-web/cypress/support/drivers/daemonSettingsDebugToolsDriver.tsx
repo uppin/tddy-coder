@@ -11,9 +11,9 @@ import { anInMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import { ClientsProvider } from "tddy-client-web";
 import { aClientsPortDouble } from "tddy-client-web/testkit";
 import { AppDebugService, AuditEntrySchema, ListAuditEntriesResponseSchema } from "tddy-client-web/gen/app_debug_pb";
-import { DaemonConfigService } from "tddy-client-web/gen/daemon_config_pb";
+import { DaemonConfigService, GetConfigResponseSchema } from "tddy-client-web/gen/daemon_config_pb";
 import { DaemonSettingsScreen } from "../../../src/settings/DaemonSettingsScreen";
-import { aDaemonConfiguration, SESSION_TOKEN } from "./daemonSettingsDriver";
+import { aDaemonConfiguration, anUpdateAnswer, SESSION_TOKEN } from "./daemonSettingsDriver";
 
 export const DEBUG_TOOLS_TEST_IDS = {
   section: "daemon-settings-debug-tools",
@@ -38,7 +38,7 @@ function byTestId(id: string) {
 export function aDaemonWithDebugTools(fields: { enabled: boolean; eligible: boolean }) {
   const configuration = aDaemonConfiguration();
   return anInMemoryRpcBackend()
-    .onUnary(DaemonConfigService.method.getConfig, () => ({
+    .onUnary(DaemonConfigService.method.getConfig, () => create(GetConfigResponseSchema, {
       ...configuration,
       settings: {
         ...configuration.settings,
@@ -52,7 +52,7 @@ export function aDaemonWithDebugTools(fields: { enabled: boolean; eligible: bool
           : [],
       },
     }))
-    .onUnary(DaemonConfigService.method.updateConfig, () => ({ restartRequired: [] }))
+    .onUnary(DaemonConfigService.method.updateConfig, () => anUpdateAnswer())
     .onUnary(AppDebugService.method.listAuditEntries, () =>
       create(ListAuditEntriesResponseSchema, { entries: THE_AUDIT_ENTRIES }));
 }

@@ -4,14 +4,21 @@
  * mount wrapper with the providers the page reads.
  */
 
+import { create, type MessageInitShape } from "@bufbuild/protobuf";
 import { anInMemoryRpcBackend, type InMemoryRpcBackend } from "tddy-connectrpc-testkit";
 import { ProjectsContent } from "../../../src/projects/ProjectsContent";
 import type { Transport } from "@connectrpc/connect";
 import { ConnectionProviderRegistry, type ClientsPort } from "tddy-client-web";
 import { aClientsPortDouble, anAuthDouble } from "tddy-client-web/testkit";
 import { aHostConnection } from "./hostConnections";
-import { ProjectService, type ProjectEntry } from "tddy-client-web/gen/project_pb";
-import { AccountsService } from "tddy-client-web/gen/accounts_pb";
+import {
+  CreateProjectResponseSchema,
+  ProjectEntrySchema,
+  ProjectService,
+  type ProjectEntry,
+} from "tddy-client-web/gen/project_pb";
+import { AccountsService, ListAccountsResponseSchema } from "tddy-client-web/gen/accounts_pb";
+import { listedBranches, listedProjects } from "./projectResponses";
 import type { DaemonHost } from "tddy-client-web";
 
 /** The host that served the page, and the one selected. */
@@ -25,8 +32,8 @@ export const PROJECTS_DAEMON_HOSTS: DaemonHost[] = [
   { instanceId: PROJECTS_REMOTE_HOST, label: "server-2" },
 ];
 
-export function aProject(overrides: Partial<ProjectEntry> = {}): ProjectEntry {
-  return {
+export function aProject(overrides: MessageInitShape<typeof ProjectEntrySchema> = {}): ProjectEntry {
+  return create(ProjectEntrySchema, {
     projectId: "proj-alpha",
     name: "alpha",
     gitUrl: "https://example.com/alpha.git",
@@ -36,7 +43,7 @@ export function aProject(overrides: Partial<ProjectEntry> = {}): ProjectEntry {
     defaultRemote: "",
     accounts: [],
     ...overrides,
-  } as ProjectEntry;
+  });
 }
 
 /**
@@ -49,17 +56,16 @@ export function aProjectsBackend(
 ): InMemoryRpcBackend {
   const projects = [aProject()];
   const backend = anInMemoryRpcBackend()
-    .onUnary(ProjectService.method.listProjects, () => ({ projects }))
-    .onUnary(ProjectService.method.listProjectBranches, () => ({
-      branches: ["origin/main"],
-      defaultRemote: "origin",
-    }))
+    .onUnary(ProjectService.method.listProjects, () => listedProjects(projects))
+    .onUnary(ProjectService.method.listProjectBranches, () => listedBranches(["origin/main"], "origin"))
     .onUnary(ProjectService.method.createProject, (req) => {
       const project = aProject({ projectId: "proj-new", name: req.name });
       projects.push(project);
-      return { project };
+      return create(CreateProjectResponseSchema, { project });
     })
-    .onUnary(AccountsService.method.listAccounts, () => ({ providers: [] }) as never);
+    .onUnary(AccountsService.method.listAccounts, () =>
+      create(ListAccountsResponseSchema, { providers: [] }),
+    );
   return configure(backend);
 }
 
