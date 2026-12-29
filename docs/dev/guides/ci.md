@@ -312,7 +312,7 @@ specs of tddy-livekit-rpc-web and the test of tddy-rust-typescript-tests, are Ba
 | `Web build` | the Bazel build of the dashboard bundle `//packages/tddy-web:dist`, checked to hold its entry document, script and style, then of the static Storybook `//packages/tddy-storybook:static`, checked to hold every story file |
 | `Web test plan` | which shards a pull request starts (scripts/web-component-groups.ts); a few seconds, no Bazel |
 | `Web tests` | every Bazel web target except the component groups and the `web-rust` tests: the bun `:unit` of every package |
-| `Web test shard i of 4` | this shard's component groups; it starts when one of them is of an affected package, and the groups that no change reaches come from the cache |
+| `Web test shard i of 4` | this shard's component groups, and in one shard the [Storybook specs](#web-checks); it starts when one of them is of an affected package, and the groups that no change reaches come from the cache |
 | `Web tests with Rust programs` | the targets tagged `web-rust` (`release-e2e.yml`), when the change reaches them |
 
 All sit behind `build-gate.yml`, as every other check does: a draft skips them unless it carries `#forcebuild`.
@@ -321,6 +321,14 @@ All sit behind `build-gate.yml`, as every other check does: a draft skips them u
 `tddy_component_tests` in its `BUILD.bazel` ([bazel.md](bazel.md#the-web-packages)). One group is one
 Bazel test: a Cypress process that starts Vite and the browser once and runs up to ten specs. A
 group never mixes packages, so a change of one spec reruns one group.
+
+**Storybook specs.** `//packages/tddy-web:storybook-specs` runs four end-to-end specs of the dashboard against the
+static Storybook: `storybook.cy.ts`, `terminal-stories.cy.ts`, `terminal-scroll-modes-stories.cy.ts` and
+`terminal-view-cap-stories.cy.ts`. It is one Cypress process, which takes the built
+`//packages/tddy-storybook:static` as an input; the driver serves it on 127.0.0.1, and the run starts no other
+program (`packages/tddy-web/cypress.storybook.config.ts`). The shards run it as one further group, started by a
+change that affects `tddy-storybook` or `tddy-web`. By hand: `scripts/bazel-run.sh test //packages/tddy-web:storybook-specs`,
+or `bun run cypress:e2e` in `packages/tddy-web`, which runs every end-to-end spec.
 
 **What a package declares.** Its targets, in its `BUILD.bazel`. To run one here: `scripts/bazel-run.sh test //packages/tddy-ui-web:unit`.
 
@@ -341,7 +349,7 @@ a spec imports and its component target does not declare: `scripts/bazel-web-clu
 host shared with other work, a container that starts or stops while a page loads: the browser drops its requests when
 a network interface changes. The component shards start no container.
 
-`scripts/bazel-web-cluster.test.ts` pins this shape: every component spec in exactly one group, no group mixing two packages, the groups declared by every package that has specs, the shards running side by side, a red shard not hiding the others, and the shards starting from master's results and their own earlier ones. tddy-livekit-rpc-web's group is not in the shards: it needs a Rust program. `scripts/web-workflows.test.ts` pins the workflows: no `web-*.yml` per-package workflow, `bazel-web.yml` with `Web lint` and `Web build` beside `Web tests` and its shards.
+`scripts/bazel-web-cluster.test.ts` pins this shape: every component spec in exactly one group, no group mixing two packages, the groups declared by every package that has specs, the shards running side by side, a red shard not hiding the others, and the shards starting from master's results and their own earlier ones. It also pins that every end-to-end spec is a Storybook spec or named as one that no Bazel target runs, and that the shards run the Storybook specs. tddy-livekit-rpc-web's group is not in the shards: it needs a Rust program. `scripts/web-workflows.test.ts` pins the workflows: no `web-*.yml` per-package workflow, `bazel-web.yml` with `Web lint` and `Web build` beside `Web tests` and its shards.
 
 ## Web-only and docs-only PRs
 
@@ -456,8 +464,8 @@ All run in *CI script tests*.
 ## Web tests
 
 `Web tests` (`.github/workflows/bazel-web.yml`) runs the targets tagged `web` of the packages that call
-`tddy_web_package` ([bazel.md](bazel.md#the-web-packages)), the component groups left out — they run in
-its shards. It compiles no Rust and loads no Rust package.
+`tddy_web_package` ([bazel.md](bazel.md#the-web-packages)), the targets tagged `component` (the component groups and
+the [Storybook specs](#web-checks)) left out — they run in its shards. It compiles no Rust and loads no Rust package.
 
 Beside it in the same workflow, `Web lint` type-checks the packages and runs the dependency guard, and
 `Web build` builds the dashboard bundle `//packages/tddy-web:dist` — the same target the production
@@ -600,7 +608,7 @@ deliberately, and each exclusion is coverage you still have to get locally:
 |----------|-----|
 | The QEMU suites of `./vm-tests` not in the CI legs | `#[ignore]`d by design; need a QEMU guest and a base image that is never downloaded. Four of the ten suites run, in part or whole, in the separate VM workflow below |
 | macOS-only paths | `seatbelt` targets are built in the Bazel check, never run — the runner is Linux |
-| Cypress **e2e** specs | Storybook build plus a real xterm.js WebGL context; not yet verified on a runner |
+| Cypress **e2e** specs, except the [Storybook specs](#web-checks) | They start a Rust program, join a LiveKit server, or both |
 | `tddy-desktop` tests | It has none that run without Tauri. Its front end is tddy-web's bundle, `//packages/tddy-web:dist`, which `Web build` builds and checks on a web change, and which the release run compiles into the app |
 
 The Rust suite has no skip list of its own: the acceptance lists under `bazel/acceptance/` name
