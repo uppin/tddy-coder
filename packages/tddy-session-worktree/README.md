@@ -26,13 +26,16 @@ production lines.
 | Module | Owns |
 |---|---|
 | `worktree` | `setup_worktree_for_session*`, and `pub use tddy_git::*` |
-| `base_sync` | behind/ahead and conflict probe against a base, without touching repository state |
+| `base_sync` | behind/ahead and conflict probe against a base, without touching repository state; `count_divergence` is `tddy-git`'s, re-exported |
 | `session_chain` | chain integration base from a parent session |
-| `git_head` | `read_head_commit_on` from the filesystem |
+| `git_head` | `read_head_commit_on` from the filesystem, and `FsHeadReader`, the `HeadReader` over it |
+
+`api/` holds the interface (`tddy_session_worktree::api`): `head::HeadReader`. A caller that only reads a
+worktree's `HEAD`, such as `tddy-presenter`, depends on the `:api` and has the reader passed in.
 
 ## Relationship to `tddy-core`
 
-This code lived in `tddy-core`, which re-exports this crate whole (`pub use tddy_session_worktree::*;`), so
+This code lived in `tddy-core`, which re-exports each of this crate's modules and root items (all but `api`), so
 every `tddy_core::…` path it provides still resolves. Write new code against
 `tddy_session_worktree` directly.
 

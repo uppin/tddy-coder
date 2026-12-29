@@ -84,4 +84,6 @@ of blocking a worker on a fetch that may wait out the network bound. A `JoinErro
 `read_head_commit_on` reads the worktree's `HEAD` commit **from the filesystem** rather than by
 spawning git. Both sides of a session stamp records with it — the daemon for claude-cli and sandbox
 sessions, the coder's presenter for tool and cursor-cli ones — so it sits in a crate both reach.
+The presenter names only the `HeadReader` port of `api/head.rs`; `FsHeadReader` implements it and is
+constructed by `tddy-coder`.
 Product contract: [session-worktree-sync.md](../../../docs/ft/daemon/session-worktree-sync.md) AC1.

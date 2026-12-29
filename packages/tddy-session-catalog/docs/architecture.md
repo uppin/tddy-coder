@@ -27,9 +27,11 @@ The database lives in its own crate so that only the crates that open a catalog 
 
 ### Dependency rule
 
-The crate's workspace dependencies are `tddy-session-store` (the `session_actions` discovery types
-`DiscoveryQuery`, `ActionListResult` and `ActionSummary`, and manifest listing) and `tddy-task`
-(the populate task). It **must not depend on `tddy-core`**.
+The crate depends on `tddy-session-store`'s `:api` (the `session_actions` discovery types
+`DiscoveryQuery`, `ActionListResult` and `ActionSummary`, and the `ActionSummaryLister` port) and on
+`tddy-task`'s (the populate task). Whoever populates a catalog passes the lister in; the store's
+`FsActionSummaryLister` implements it. The suites that write manifests to disk and populate through it
+are in the tests-only part `whole/wiring-tests/`. It **must not depend on `tddy-core`**.
 `packages/tddy-core/tests/session_store_shape.rs` asserts that it owns `sqlx`, depends on
 `tddy-session-store`, and has no edge back to `tddy-core`.
 
@@ -76,14 +78,14 @@ its prefix before `:`, and a manifest's package is the parent directory of its p
 
 **`PopulateCatalogTask`** is a `TaskBody`, so it is observable and cancellable through the `Tasks`
 port (`POPULATE_TASK_KIND` = `session_catalog_populate`). It scans the session's action
-manifests and, through the injected provider, the repository's build targets. Then it rebuilds the
+manifests through the injected `ActionSummaryLister` and, through the injected provider, the repository's build targets. Then it rebuilds the
 store in one transaction.
 
 ### Read path (`read`)
 
 **`SessionCatalog`** holds the pool and, optionally, the populate task's handle.
 
-- **open_and_populate_on(session_dir, repo_root, tddy_data_dir, tasks, session_id, provider)**
+- **open_and_populate_on(fs, session_dir, repo_root, tddy_data_dir, tasks, session_id, provider, actions)**
   opens `<session_dir>/catalog.db`, spawns the populate task on the passed `Tasks` port, and
   registers the catalog in a process-global map keyed by the canonical session directory.
 - **session_catalog_on(session_dir)** looks a registered catalog up, canonicalising the path the same

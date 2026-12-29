@@ -20,7 +20,7 @@ through the project stack view and the daemon's `pr_*` tools.
 | `tddy-session-store` (api) | `error::WorkflowError` |
 | `tddy-git` | `detect_default_remote_name`, `worktree_path_for_branch`, `local_branch_name_for_remote`, `checked_out_branch_name` |
 | `tddy-github` | the PR REST client, `tddy_github::pr_api` (`GithubPrApi`, `GithubPrInsightApi`, `RealGithubPrApi`, `PrState`, `owner_repo_from_remote_url`) |
-| `tddy-workflow` | `session_artifacts_root`, which `docs::node_doc_paths` resolves the per-node document root from |
+| `tddy-workflow` | `pr_docs`, the per-PR document paths and checks, re-exported at `docs` |
 | `tddy-rpc` | `Request`, `Response`, `Status`, `ServiceEntry` — the `rpc` module's handler signatures and transport entry |
 | `tddy-service` | the generated `work_queue` proto types and the `WorkQueueService` server trait `WorkQueueServiceImpl` implements. Already reachable through `tddy-github`, so the edge adds no cycle |
 
@@ -68,7 +68,7 @@ fixtures the concern modules' tests share.
 
 `AddWorkItemInput::child_recipe` is accepted and not stored: `WorkItem` has no field to carry it.
 
-### `docs.rs` — per-PR documents
+### `docs` — per-PR documents (`tddy_workflow::pr_docs`)
 
 The stack-plan basename (`PR_STACK_PLAN_MD_BASENAME`), the document basenames (`NODE_PRD_BASENAME`,
 `NODE_CHANGESET_BASENAME`) and the path convention (`node_doc_paths` →
@@ -148,7 +148,7 @@ edges.
 date and subject, naming the nearest ancestor; `line_state(behind, mergeable)` gives `Linear`, `Behind`,
 `Conflicting` or `Unknown`. `chain_health_reads::queue_chain_health` supplies the inputs: PR commits and
 `mergeable` through the inbox for the item and each live line ancestor, and the behind count from remote tips
-with `base_sync::count_divergence` in the owner's clone (fetched first). A merged or planned parent, or no
+with `tddy_git::count_divergence` in the owner's clone (fetched first). A merged or planned parent, or no
 checkout, reads `Unknown`. The status stream and the `work_queue_status` tool overlay the result on
 `WorkItemStatus.{leaks, line}`.
 

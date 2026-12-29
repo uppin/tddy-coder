@@ -34,6 +34,12 @@ Callers perform disk I/O through their own **`tddy-fs`** handle — composing `t
 
 Product contract for attachments: [session-attachments.md](../../../docs/ft/coder/session-attachments.md).
 
+## `pr_docs` module
+
+The per-PR documents of a PR stack: their basenames, the headings a per-PR changeset carries, and the
+path of a node's documents under `session_artifacts_root`. `tddy-work-queue` re-exports it at `docs`;
+`tddy-session-files` names it here, so it needs no edge to the work queue.
+
 ## `session_type` module
 
 - **`NO_AGENT_SESSION_TYPE`** (`"workspace"`): the wire value of a session with no agent of its own —

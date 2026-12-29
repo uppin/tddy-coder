@@ -16,6 +16,11 @@ never show in the caller's `git status`.
 `run_in_conversation` calls `ensure` only for a `ToolEffect::Mutating` call. A conversation that only
 reads never creates anything; its reads run in the session worktree until it does.
 
+The jail session channel (`tddy-daemon-sandbox`) reaches the same rule through the `ConversationCalls`
+port: `prepare` picks the root (creating the worktree for a mutating call) and `finish` commits the call
+and merges `worktreeChange` into its result. `GitConversationCalls` implements it; the launch code
+constructs it and passes it to `dial_and_bridge*`. A refusal never falls back to the session worktree.
+
 `ensure`:
 
 1. adds the exclude entry if absent;

@@ -141,6 +141,8 @@ Library support for declarative **`actions/*.yaml`** manifests (see
   **`<session_dir>/actions/`**. Overlay entries win when both roots share a relative path, and
   manifests that fail to parse are skipped with a warning. **`derive_repo_key`** /
   **`repo_actions_root`** compute the store root.
+- **ActionSummaryLister** (`api/session_actions.rs`): the port over that discovery, for a caller that
+  depends on the `:api` only. **FsActionSummaryLister** implements it over the `Fs` port.
 - **resolve_action_manifest_path**: resolves an action id to its manifest across the same roots.
   A mismatch surfaces as **`UnknownActionId`**, which callers map to tool exit semantics
   (**`classify_session_actions_exit_code`**).
