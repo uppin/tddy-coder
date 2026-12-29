@@ -60,6 +60,7 @@ impl SessionCatalog {
     /// Open the catalog at `<session_dir>/catalog.db`, spawn the [`super::PopulateCatalogTask`]
     /// on `tasks`, register the handle in the process-global map, and return it. The scan runs
     /// asynchronously; reads block until it is terminal.
+    #[allow(clippy::too_many_arguments)]
     pub async fn open_and_populate_on(
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         session_dir: &Path,

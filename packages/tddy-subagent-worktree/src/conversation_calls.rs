@@ -9,8 +9,7 @@ use tddy_subagent_worktree_api::api::conversation_call::{
 };
 
 use crate::conversation_id::ConversationId;
-use crate::run::ConversationRun;
-use crate::tool_effect::ToolEffect;
+use crate::run::{call_root, ConversationRun};
 use crate::worktree::{ConversationWorktrees, WorktreeError};
 
 /// The [`ConversationCalls`] that keeps each conversation's work in a git worktree.
@@ -51,31 +50,14 @@ impl ConversationCalls for GitConversationCalls {
                     conversation: conversation.to_string(),
                     reason: error.to_string(),
                 };
-            let (root, commits) = match ToolEffect::of(tool_name) {
-                ToolEffect::ReadOnly => {
-                    let existing = worktrees
-                        .existing(&conversation)
-                        .await
-                        .map_err(not_prepared)?;
-                    let root = match existing {
-                        Some(worktree) => worktree.root().to_path_buf(),
-                        None => worktrees.session_worktree().to_path_buf(),
-                    };
-                    (root, false)
-                }
-                ToolEffect::Mutating => {
-                    let worktree = worktrees
-                        .ensure(&conversation)
-                        .await
-                        .map_err(not_prepared)?;
-                    (worktree.root().to_path_buf(), true)
-                }
-            };
+            let (root, committer) = call_root(&worktrees, &conversation, tool_name)
+                .await
+                .map_err(not_prepared)?;
             Ok(PreparedCall {
                 conversation_id: conversation_id.to_string(),
                 tool_name: tool_name.to_string(),
                 root,
-                commits,
+                commits: committer.is_some(),
             })
         })
     }
