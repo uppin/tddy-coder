@@ -1,12 +1,10 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { aFakeBazel } from "./fixtures/fake-bazel";
 
 /**
- * The Bazel check captures one crate's coverage for real, with a `tddy-tools` it built. The unit tests of the
+ * `bazel-coverage-check.ts` captures one crate's coverage for real, with a `tddy-tools` it built. The unit tests of the
  * capture stand a fake in for Bazel; this script is what runs the real build, harnesses and llvm tools.
  */
 
@@ -52,13 +50,6 @@ function aToolsBinary({
   ].join("\n");
 }
 
-/** A shard's share of the selection, as scripts/bazel-shards.ts writes it. */
-function aShareThatBuilds(...labels: string[]): string {
-  const list = join(mkdtempSync(join(tmpdir(), "coverage-share-")), "bazel-shard.txt");
-  writeFileSync(list, labels.map((label) => `build ${label}\n`).join(""));
-  return list;
-}
-
 function check(capture: Capture = {}, ...args: string[]) {
   const bazel = aFakeBazel({ built: { "packages/tddy-tools-cli/tddy-tools-cli": aToolsBinary(capture) } });
   const run = spawnSync(process.execPath, [SCRIPT, ...args], {
@@ -77,31 +68,6 @@ describe("bazel-coverage-check.ts", () => {
     // Then
     expect({ status, stderr: status === 0 ? "" : stderr }).toEqual({ status: 0, stderr: "" });
     expect(bazel.callsOf("build")).toEqual([["build", "//packages/tddy-tools-cli:tddy-tools-cli"]]);
-  });
-
-  test("captures on the shard whose share builds tddy-tools", () => {
-    // Given
-    const share = aShareThatBuilds("//packages/tddy-tools-cli:tddy-tools-cli");
-
-    // When
-    const { status, stdout } = check({}, "--shard", share);
-
-    // Then
-    expect(status).toBe(0);
-    expect(stdout).toContain("the Bazel capture of packages/tddy-code-analysis holds");
-  });
-
-  test("builds nothing on a shard whose share does not build tddy-tools", () => {
-    // Given
-    const share = aShareThatBuilds("//packages/tddy-core:tddy-core");
-
-    // When
-    const { status, stdout, bazel } = check({}, "--shard", share);
-
-    // Then
-    expect(status).toBe(0);
-    expect(stdout).toContain("the shard that does runs the capture");
-    expect(bazel.calls()).toEqual([]);
   });
 
   test("fails a capture in which a test failed, naming its harness", () => {
@@ -147,31 +113,5 @@ describe("bazel-coverage-check.ts", () => {
     // Then
     expect(status).toBe(1);
     expect(stderr).toContain("analyze coverage exited 3");
-  });
-});
-
-describe("the Bazel check", () => {
-  test("captures a crate's coverage on a shard, after that shard built its share", () => {
-    // Given
-    const { jobs } = Bun.YAML.parse(readFileSync(join(ROOT, ".github/workflows/bazel.yml"), "utf8")) as {
-      jobs: Record<string, { name?: string; needs?: string | string[]; steps?: { run?: string; if?: string; "timeout-minutes"?: number }[] }>;
-    };
-
-    // When
-    const shard = (jobs["bazel-shard"]?.steps ?? []).map((step) => step.run ?? "");
-    const building = shard.findIndex((run) => run.includes("scripts/bazel-acceptance.sh"));
-    const capturing = shard.findIndex((run) =>
-      /scripts\/bazel-coverage-check\.ts --shard "\$RUNNER_TEMP\/bazel-shard\.txt"/.test(run),
-    );
-    const condition = jobs["bazel-shard"]?.steps?.[capturing]?.if;
-    const limit = jobs["bazel-shard"]?.steps?.[capturing]?.["timeout-minutes"];
-    const sum = jobs.bazel;
-
-    // Then
-    expect(building).toBeGreaterThanOrEqual(0);
-    expect(capturing).toBeGreaterThan(building);
-    expect(condition).toContain("!cancelled()");
-    expect(limit).toBeGreaterThan(0);
-    expect([sum?.needs].flat()).toContain("bazel-shard");
   });
 });

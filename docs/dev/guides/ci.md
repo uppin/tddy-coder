@@ -206,7 +206,6 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | Check | What it runs | Cold-cache time |
 |-------|--------------|-----------------|
 | `Rust build`, `Rust tests`, `Rust lint` | the results of the jobs for the changed Rust code (`bazel.yml`); see [What runs today](#what-runs-today) | |
-| `Rust tests (all shards)` | off: the Bazel selection built and tested in 4 shards (`Bazel shard i/4`) plus the release build with `-c opt`; see [Bazel check](#bazel-check) | |
 | `Release build` | the shipped binaries with `-c opt` (`release-e2e.yml`): on `master` both platforms, on a pull request only when the change reaches one of them ([What runs today](#what-runs-today)); its packaging and desktop jobs pack a release run | |
 | `E2E rig build` | the e2e rigs with `-c opt` (`release-e2e.yml`, `scripts/bazel-e2e.sh`): on `master` always, on a pull request only when the change reaches a rig or the program the rigs start ([What runs today](#what-runs-today)); runs beside `Release build`, neither waits | |
 | `E2E tests` | the e2e tests run with what `Release build` and `E2E rig build` of the same run built (`release-e2e.yml`, `scripts/bazel-e2e.sh test --prebuilt`): on `master` always, on a pull request when the rig build runs; waits for both builds and compiles nothing ([What runs today](#what-runs-today)); not required | |
@@ -233,21 +232,21 @@ itself (`test_bins`), so a Rust test never depends on another job's artifact.
 
 ## Rust tests
 
-Bazel runs the Rust suite, in the check `Rust tests` ([Bazel check](#bazel-check)). A selection job
-cuts every affected target into four shards, and each shard builds and tests its share through
-`scripts/bazel-acceptance.sh`, the same runner developers use. The tests that need something the
-runner does not give them carry a capability and run in the same shards after the hermetic ones:
+Bazel runs the Rust suite, in the check `Rust tests` ([Bazel check](#bazel-check)): the tests of the changed code and
+of what depends on it, dealt to shards ([the shards](#the-shards)). The tests that need something of the host (tag
+`external`) are linted when they change and do not run in CI. Each carries a capability:
 `host-tools` (tmux, OpenSSH, ripgrep), `host-root`, `cgroups` (a delegated cgroup subtree, after
 `kernel.apparmor_restrict_unprivileged_userns=0`), and `qemu`, with the QEMU of `//bazel:qemu`,
-which Bazel builds ([bazel.md § Non-hermetic tests](bazel.md#non-hermetic-tests)).
+which Bazel builds. Run them with `scripts/bazel-acceptance.sh --capabilities`
+([bazel.md § Non-hermetic tests](bazel.md#non-hermetic-tests)).
 
 **Every test of the workspace is in Bazel.** What runs, and what a test needs, is written once per
 crate in its acceptance list under `bazel/acceptance/`: a `test` line for every in-process test, a
 `nonhermetic-test <capability> <label>` line for every suite that needs a capability. No test is
 left out: an `excluded` line would name it, and `scripts/bazel-excluded-tests.test.ts` and
 `scripts/rust-tests-ci.test.ts` fail the `Generated code` job while one exists. A new test joins
-the list with its crate's next PR, and the shard that builds the crate runs it — no workflow edit,
-no filterset, no skip list.
+the list with its crate's next PR, and `Test changed Rust code` runs it when the change reaches it, unless it is
+tagged `external` — no workflow edit, no filterset, no skip list.
 
 **The LiveKit suites are the check `Rust LiveKit e2e tests`** of this workflow, one shared server
 for the leg ([The shared LiveKit server](#the-shared-livekit-server)). The check runs the 36
@@ -257,7 +256,7 @@ suite, and the daemon, session-lifecycle and worktree-service suites — through
 (`scripts/bazel-livekit.test.ts` pins that the selection is exactly those 37). A new LiveKit
 contract suite joins `tddy-livekit-compat-tests` and its crate's acceptance list; its Bazel target
 (a `nonhermetic-test livekit` entry) is what the check runs. Logic suites never go there — they
-run in the crate that owns the logic, over a cheap transport, inside the `Rust tests` shards.
+run in the crate that owns the logic, over a cheap transport, in `Rust tests`.
 
 A LiveKit test names its room with `LiveKitTestkit::unique_room("<purpose>")`, never a fixed
 literal: on CI every LiveKit test runs in parallel against one shared server, so the room name is
@@ -355,7 +354,7 @@ when such a `BUILD.bazel` declares anything but `exports_files`.
 
 **Reading a web-only PR's checks.** `Rust tests`, `Rust lint` and `Rust build` do not follow the mode. Their compile
 job asks Bazel what changed, and with no Rust target among it the three pass after about a minute and a half. The jobs that do
-follow the mode (the LiveKit leg, the Bazel shards, the VM suites) report as **skipped**, and GitHub
+follow the mode (the LiveKit leg, the VM suites) report as **skipped**, and GitHub
 counts a skipped check as satisfied. The check `Release build` does not follow the mode either: on a
 web-only pull request the change reaches no shipped binary, so it passes without building.
 
@@ -365,86 +364,60 @@ web-only pull request the change reaches no shipped binary, so it passes without
 this repository's Rust, and the workflow carries the three names the `master` ruleset requires:
 **`Rust build`**, **`Rust tests`** and **`Rust lint`**, the results of its jobs for the changed Rust code
 ([What runs today](#what-runs-today)). They run on every ready pull request and on every push to `master`. A red one
-blocks a merge. The other jobs in this table are switched off.
+blocks a merge.
 
 | Job | What it does |
 |---|---|
-| `Bazel selection` | `bazel query //...` and `scripts/bazel-affected.ts`; uploads the list as the `bazel-selection` artifact |
-| `Bazel shard 1/4`…`4/4` | builds and tests its share of the list (`scripts/bazel-shards.ts`, then `scripts/bazel-acceptance.sh`), converts the test logs to JUnit (`scripts/bazel-junit.ts`), annotates the failed tests on its own job and keeps its counts and failures as the `bazel-report-i` artifact, its JUnit as `junit-rust-shard-i` |
-| `Bazel release build` | `scripts/bazel-release-check.sh`: the list's libraries and binaries with `-c opt` |
 | `Compile changed Rust code`, `Test changed Rust code`, `Lint changed Rust code` | see [What runs today](#what-runs-today) (`scripts/bazel-changed.ts`) |
-| `Bazel cache` | on a `master` push only: fetches every download and saves the cache. Not part of any required check: a failure here turns the run red |
-| `Rust tests (all shards)` | the sum of the selection, the shards and the release build; fails when any of them failed or was cancelled |
+| `Drop superseded results` | keeps the newest cache entries of those jobs ([superseded entries](#superseded-entries)) |
+| `Bazel cache`, `Bazel cache retention` | switched off. When on, on a `master` push only: fetches every download and saves the cache. Not part of any required check: a failure here turns the run red |
 
 - **When**: every pull request (the same trigger list `ci.yml` has), every push to `master` and a
-  manual dispatch. A pull request builds what it affects; a master push and a dispatch build
-  everything. `#forcebuild` dispatches it too, on a draft's head.
+  manual dispatch. `#forcebuild` dispatches it too, on a draft's head.
 - **Where**: GitHub's Ubuntu 24.04 x86_64 runner (`ubuntu-24.04`, pinned) with the image's bazelisk, pinned to
   `.bazelversion`. The C/C++ toolchain, fontconfig and the media libraries come from Bazel (#1369); the jobs that
-  build install only `pkg-config` and what the `host-tools` tests run (`tmux`, OpenSSH, `ripgrep`).
+  build install only `pkg-config`, and allow unprivileged user namespaces
+  (`kernel.apparmor_restrict_unprivileged_userns=0`), which the jail suites make.
   `tddy-desktop` builds and tests there too, against a sysroot of its own that Bazel assembles from pinned packages
   ([bazel.md § The desktop sysroot](bazel.md#the-desktop-sysroot)); no job installs a GTK or WebKit package.
-- **What**: on a pull request, the diff runs from the merge-base with `origin/master` to the head —
-  cumulative, so a stacked PR builds its parents' changes too. The selection fails closed to a full
-  build on `MODULE.bazel`, `bazel/`, `*.bzl`, `Cargo.lock`, any `Cargo.toml`, `.bazelrc` and the
-  check's own files. The selection rules: [bazel.md § CI](bazel.md#ci). The `Bazel selection` log
-  prints the list; each shard's log prints its share.
-- **Shards**: a package's targets stay on one shard; packages are weighed by their test targets and dealt heaviest
-  first. Shards share no build output, so a crate two shards depend on is compiled in both. On a full run the shards
-  take 23 to 49 minutes, the release build 56 to 58 and the lint 43 to 47 (master, 2026-12-27; one job took 62 to
-  75). The release build is the longest, so a fifth shard would not make the check shorter. The count is the `matrix`
-  in `bazel.yml`.
-- **Capability tests**: each shard calls the runner with `--capabilities host-tools,host-root,cgroups,qemu`
-  ([bazel.md § Non-hermetic tests](bazel.md#non-hermetic-tests)). For the jail suites it sets
-  `kernel.apparmor_restrict_unprivileged_userns=0`, without which they skip themselves, and runs the step inside a
-  `systemd-run -p Delegate=yes` unit, after shutting down any running Bazel server, so the tests get a cgroup
-  subtree they may write. A test of these sets that skips itself fails the run, which names it: the runner reads the
-  targets' logs.
-- **Coverage capture**: the shard whose share builds `tddy-tools` then runs `scripts/bazel-coverage-check.ts`: a
+- **What**: the changed code and what depends on it, over the graph `bazel query //...` reports
+  (`scripts/bazel-affected.ts`). The selection rules: [bazel.md § CI](bazel.md#ci).
+- **Coverage capture**: no CI job runs a real capture. `scripts/bazel-coverage-check.ts`, run by hand, does: a
   real `tddy-tools analyze coverage` and `report` of `packages/tddy-code-analysis` through Bazel, which checks that
   both kinds of harness ran and passed, that sources are named by their repository paths and that the report joins
-  them. Nothing else runs a real capture. It builds the crate and its dependencies a second time, instrumented:
-  about 60 MB of outputs, 84 s cold and 17 s of tests on a developer host with 8 jobs; a runner's time is not
-  measured. The step has a time limit of its own. Pinned by `scripts/bazel-coverage-check.test.ts`, in
-  *CI script tests*.
-- **Test results**: Bazel's `test.xml` has one case per target, so each shard reads the `test.log`s and reports
-  one case per Rust test on its job. `scripts/ci-status.sh` prints each shard's counts under `Rust tests shard i/4`,
-  and `--failures` the failing tests, from the `bazel-report-i` artifacts of a `bazel.yml` run on the head: the pull
-  request's own, or on a draft the one `#forcebuild` dispatched.
+  them. Its own tests, `scripts/bazel-coverage-check.test.ts`, run in *CI script tests*.
+- **Test results**: Bazel's `test.xml` has one case per target, so each test job reads the `test.log`s and reports
+  one case per Rust test on its job (`scripts/bazel-junit.ts`). `scripts/ci-status.sh` prints each shard's counts under
+  `Rust tests shard kof6`, and `--failures` the failing tests, from the `bazel-report-k` artifacts of a `bazel.yml` run
+  on the head: the pull request's own, or on a draft the one `#forcebuild` dispatched.
   A target that crashed or timed out with no failed test is reported as a failed case named after the target. A
-  target that does not build has no log and no case: the shard's build step names it.
+  target that does not build has no log and no case: the job's build step names it.
 - **No check run of their own**: the shards publish no check run each. A check run made with the workflow token
   goes into whichever workflow's check suite GitHub picks, and on #1399 they were listed under `Storybook`, where
   they read as its failures. So a shard only annotates its own job (at most ten failed tests, GitHub's limit per
-  step; the `bazel-report-i` and `junit-rust-shard-i` artifacts have them all), and the check `Rust tests` is the
-  one job that stands for the shards.
+  step; the `bazel-report-k` artifacts have them all), and the check `Rust tests` is the one job that stands for the
+  shards.
 - **No retries**: a test that fails once fails the check. A flaky test is red and gets a real fix
   ([Flaky tests](#flaky-tests)).
 - **Release build**: master ships `-c opt`, where debug assertions are off, and code under
-  `#[cfg(debug_assertions)]` that is still called there breaks only then (#1323). The script first proves that
-  `//tools/release-canary:debug-only-call` builds by default and fails with `-c opt`, then builds the selection's
-  `build` lines in one call. Tests ship nowhere and are not built twice. It runs on x86_64, so a break that only
-  an arm64 release build sees is still first seen on `master`. The canary is `manual`, so a change to it selects
-  every target instead.
+  `#[cfg(debug_assertions)]` that is still called there breaks only then (#1323). The check `Release build`
+  (`release-e2e.yml`) builds the shipped binaries that way. No CI job builds code that is in no shipped binary with
+  `-c opt`.
 - **Lint**: `Rust lint` takes rustc, clippy and rustfmt from Bazel's toolchains, and `-Dwarnings` with clippy's
   defaults, over what [What runs today](#what-runs-today) selects.
-- **Reading it**: a `none` selection passes with the notice `no Bazel target affected`. The named capabilities'
-  tests run after the hermetic ones — `qemu`'s with the QEMU of `//bazel:qemu`, which Bazel builds — and
-  `seatbelt` is built, never run here.
 - **Cache**: every job restores the newest `bazel-v1-…` entry, which holds Bazel's repository cache (the
   downloads); only `Bazel cache`, on a `master` push, saves one, and `Bazel cache retention` then deletes the older
-  ones — see the `bazel-` row of [Caching and the 10 GB budget](#caching-and-the-10-gb-budget). Builds are not
-  cached between runs: CI keeps no disk cache (`common:ci --disk_cache=`), because a second copy of every output
-  filled the runner's disk (108 GB free after the reclaim, full at action 12,172 of 12,751), so every run compiles
-  every action it selects. The logs print `df -h /` before and after each build.
+  ones — see the `bazel-` row of [Caching and the 10 GB budget](#caching-and-the-10-gb-budget). What Bazel built is
+  kept between runs in the entries of [What a run keeps](#what-a-run-keeps); CI keeps no disk cache
+  (`common:ci --disk_cache=`), because a second copy of every output filled the runner's disk.
 - **Concurrency**: a new push to a pull request cancels the run in flight — the older result is worthless once the
   branch moves. On `master` a newer commit takes over from the one being tested ([What runs today](#what-runs-today)).
 
 The selection and the workflow are pinned by `scripts/bazel-affected.test.ts`, `scripts/bazel-ci.test.ts`,
-`scripts/bazel-cache-ci.test.ts`, `scripts/bazel-shards-ci.test.ts`, `scripts/rust-tests-ci.test.ts`,
-`scripts/superseded-master-ci.test.ts`, `scripts/ci-status.test.ts`, `scripts/bazel-release-check.test.ts` and
-`scripts/bazel-lint.test.ts`; the splitter and the report by `scripts/bazel-shards.test.ts` and
-`scripts/bazel-junit.test.ts`. All run in *CI script tests*.
+`scripts/bazel-cache-ci.test.ts`, `scripts/rust-tests-ci.test.ts`,
+`scripts/superseded-master-ci.test.ts`, `scripts/ci-status.test.ts`, `scripts/bazel-changed.test.ts`,
+`scripts/bazel-changed-shards.test.ts` and `scripts/bazel-lint.test.ts`; the report by `scripts/bazel-junit.test.ts`.
+All run in *CI script tests*.
 
 ## Web tests
 
@@ -568,7 +541,7 @@ The counts and the failing test names of `CI` and the web checks come from check
 `mikepenz/action-junit-report`, so they are available over the API — no artifact
 download, no log scraping. The Bazel shards publish none ([Bazel check](#bazel-check)): the script
 downloads their `bazel-report-*` artifacts from the `bazel.yml` run on the head,
-and prints their counts under `Rust tests shard i/4`. The underlying calls, if you want them directly:
+and prints their counts under `Rust tests shard kof6`. The underlying calls, if you want them directly:
 
 ```bash
 gh pr checks                                     # per-check status
@@ -578,11 +551,10 @@ gh api repos/{owner}/{repo}/check-runs/$ID/annotations  # one annotation per fai
 gh run view $RUN_ID --log-failed                 # raw log of failing steps only
 ```
 
-Raw JUnit XML of the Bazel shards is also uploaded as the `junit-rust-shard-i` artifacts (one per shard, 14-day
-retention) for anything the API does not cover:
+The report files of the Rust test shards can be downloaded too, for anything the API does not cover:
 
 ```bash
-gh run download $RUN_ID --pattern 'junit-rust-shard-*'
+gh run download $RUN_ID --pattern 'bazel-report-*'
 ```
 
 ## What the gate does not cover
@@ -592,7 +564,7 @@ deliberately, and each exclusion is coverage you still have to get locally:
 
 | Excluded | Why |
 |----------|-----|
-| The QEMU suites of `./vm-tests` not in the CI legs | `#[ignore]`d by design; need a QEMU guest and a base image that is never downloaded. Four of the ten suites run, in part or whole, in the separate VM workflow below and in the Bazel shards' `qemu` capability |
+| The QEMU suites of `./vm-tests` not in the CI legs | `#[ignore]`d by design; need a QEMU guest and a base image that is never downloaded. Four of the ten suites run, in part or whole, in the separate VM workflow below |
 | macOS-only paths | `seatbelt` targets are built in the Bazel check, never run — the runner is Linux |
 | Cypress **e2e** specs | Storybook build plus a real xterm.js WebGL context; not yet verified on a runner |
 | `tddy-desktop` tests | It has none that run without Tauri. Its front end is tddy-web's bundle, `//packages/tddy-web:dist`, which `Web build` builds and checks on a web change, and which the release run compiles into the app |
@@ -611,7 +583,8 @@ until a VM finishes.
 **It is switched off since 2026-12-27** (operator's decision: its jobs took runners the required checks
 waited for). The file is unchanged and the workflow is disabled in GitHub, so no pull request or push
 starts it: `gh workflow enable vm-tests.yml` turns it back on. Until then no test that boots a guest runs
-in CI. Run them on a host with KVM (`./vm-tests`). The `qemu` tests that boot none run in the Bazel check.
+in CI. Run them on a host with KVM (`./vm-tests`). The `qemu` tests that boot none are tagged `external`, so no
+CI job runs them either.
 
 Only the chain leg needs anything from CI, and only that leg waits for it —
 `scripts/wait-for-rust-build.sh` polls for the `tddy-dist` artifact `Rust
@@ -650,7 +623,7 @@ four are legs of one matrix job, so they share the KVM handling:
 | `Cloudinit VM boot` | one test of `cloud_init_acceptance`, `a_baked_prepared_base_boots_as_a_vm_that_answers_over_ssh` | That a bake produces a *usable* layer: cloud-init bakes a prepared base, a VM is created from it, boots, and answers `id -un` over SSH as the account the bake provisioned |
 | `Cloudinit + nix + tddy` | all of `tddy_image_chain_acceptance` (1 test) | Cloud-init layers all the way to a serving daemon: bake `tddy-nix-base`, bake the test host on it, install the binaries with the real `./install --systemd --headless`, then assert the supervisor is `active` as `root`, the daemon dropped to `tddy`, and the daemon **answers HTTP on its own web port** — a process in the table proves it started, only a response proves it serves |
 
-| `VM images (qemu-img)` | every qemu target's tests that are not `#[ignore]`d (81), then `vm_library_acceptance`'s one ignored test | Overlays, the image library, manifests, seed ISOs: what drives `qemu-img` and boots nothing. The Bazel check runs these too, with the QEMU of `//bazel:qemu` |
+| `VM images (qemu-img)` | every qemu target's tests that are not `#[ignore]`d (81), then `vm_library_acceptance`'s one ignored test | Overlays, the image library, manifests, seed ISOs: what drives `qemu-img` and boots nothing, with the QEMU of `//bazel:qemu` |
 
 None of the three guest legs bakes an image chain by hand, and none needs a pre-baked one.
 
@@ -781,7 +754,7 @@ number inside and outside the container, because LiveKit embeds its container po
 when Docker reports it taken, and records the id of the container it created in the same file. `stop` removes that
 id and nothing else, so it is safe to run twice, after a failed start, and beside the runs of other worktrees.
 
-The Bazel shards start no server: only this check and a developer run one.
+No job of `bazel.yml` starts a server: only this check, `release-e2e.yml` and a developer run one.
 
 Locally the script is the way in: `scripts/bazel-livekit.sh` — or `scripts/bazel-livekit.sh <label>`
 for one suite — builds the `livekit` targets (`--config=livekit`, four tests at a time against the
@@ -1054,7 +1027,7 @@ build outputs:
 |---|---|
 | Key | `bazel-v1-<os>-<arch>-<ImageOS>-<hash of MODULE.bazel, .bazelversion, .bazelrc, Cargo.lock>-<run id>` (e.g. `bazel-v1-Linux-X64-ubuntu24-…`; the C/C++ toolchain is Bazel's, pinned by checksum in the hashed `MODULE.bazel`, #1369); restored by that prefix without the run id, then by `bazel-v1-<os>-<arch>-<ImageOS>-` |
 | Holds | Bazel's `--repository_cache` only (downloads: `--config=ci` turns the repo contents cache off). No `--disk_cache`: `--config=ci` turns it off, since a second copy of every output does not fit the runner, the 4 GB ceiling is below a full build's working set, and Bazel 9.3.3 writes a disk cache even under `--noremote_upload_local_results`, so a PR cannot read one without filling it |
-| Writer | the `Bazel cache` job on a push to `master` only (`actions/cache/save`); it builds nothing and fetches what every target needs (`bazel build --nobuild //...`), since a shard reads only its own share. Every other job, on pull requests and dispatches too, restores (`actions/cache/restore`) and never saves, so no PR entry competes for the budget |
+| Writer | the `Bazel cache` job on a push to `master` only (`actions/cache/save`); it builds nothing and fetches what every target needs (`bazel build --nobuild //...`), since a job that builds reads only what its own targets need. Every other job, on pull requests and dispatches too, restores (`actions/cache/restore`) and never saves, so no PR entry competes for the budget |
 | Trim | a marker is written before the fetch; afterwards `scripts/bazel-cache.ts prune` deletes every repository-cache file older than it — what the fetch neither read nor wrote. A repository-cache hit bumps the download it reads (measured, skill lesson 83), so nothing a later run needs is lost. A failed fetch saves nothing and the previous entry stays |
 | Ceiling | `BAZEL_CACHE_MAX_GB` (4), counting the trimmed repository cache; above it the save is skipped with a warning naming the size |
 | Retention | after a save, the `Bazel cache retention` job runs `scripts/bazel-cache.ts retention`: of the `master` entries with this os/arch/image prefix it keeps the newest, and it deletes any `bazel-v1-` entry on another ref. Nothing outside `bazel-v1-` is touched |
