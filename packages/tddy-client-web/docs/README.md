@@ -142,8 +142,8 @@ imports it):
 ## Boundary and checks
 
 `src/packageBoundary.test.ts` (via `scripts/web-package-boundary.ts`) forbids imports of `tddy-web` and
-`livekit-client`. CI: `.github/workflows/web.yml` runs `tsc --noEmit` (`Web lint`), `bun test src` and
-`cypress/component/MountWithClients.cy.tsx` (`Web tests` shards).
+`livekit-client`. CI: `.github/workflows/bazel-web.yml` type-checks it (`Web lint`), and `Web tests` and its shards run `:unit` and
+`cypress/component/MountWithClients.cy.tsx`.
 
 ## Changesets
 

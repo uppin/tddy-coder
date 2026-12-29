@@ -19,8 +19,7 @@
   },
   "scripts": {
     "typecheck": "tsc --noEmit",
-    "test": "bun test src",
-    "test:ci": "bun test src --reporter=junit --reporter-outfile=../../reports/junit/react-commons.xml"
+    "test": "bun test src"
   },
   "dependencies": {
     "dequal": "^2.0.3",

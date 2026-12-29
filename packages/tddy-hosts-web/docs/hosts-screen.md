@@ -551,7 +551,7 @@ one with no `subtle`. Cypress cannot reach that path: component tests run on `lo
 
 `src/hostRowFormat.test.ts` pins the phrasing against a frozen clock;
 `tddy-web`'s `src/routing/appRoutes.test.ts` pins `isHostsPath` (positive, root, a sibling route, a sub-path).
-The package's `bun test src` (`test:ci`, run by a `Web tests` shard) is what makes those unit tests
+The package's `:unit` target, run by the check `Web tests`, is what makes those unit tests
 run in CI.
 
 ## See also

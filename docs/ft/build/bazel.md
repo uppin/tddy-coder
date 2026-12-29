@@ -14,7 +14,7 @@ and one action cache. No product feature changes, and `tddy-build` (the product'
 ## What a developer gets
 
 - `./release` builds the shipped binaries with Bazel and leaves them in `target/release` under their Cargo names,
-  on a host with neither nix nor bun. So do the `Rust build` jobs of CI and the fixtures of the web suites that need Rust.
+  on a host with neither nix nor bun. So do the `Rust build` jobs of CI and the web tests that need Rust.
   `bazel/binaries.tsv` is the one list of which target builds which binary.
 - `./test` and `./verify` run Rust tests with Bazel, taking cargo's arguments (`-p`, `--test`, `--lib`, a test
   name, what follows `--`), on a host with neither nix nor cargo; the output is in `.verify-result.txt` and a name
@@ -126,8 +126,9 @@ All 19 web packages are on Bazel, with Aspect Build's JavaScript and TypeScript 
 specs are not. The component specs of `tddy-livekit-rpc-web` and the tests of `tddy-rust-typescript-tests` start Rust
 programs, which are inputs of their targets: a change on either side runs them, in the check
 **`Web tests with Rust programs`**, against the LiveKit server every other check uses
-([ci.md § What runs today](../../dev/guides/ci.md#what-runs-today)). `bun install` stays what
-developers and the Vite dev servers run.
+([ci.md § What runs today](../../dev/guides/ci.md#what-runs-today)). Bazel is the only thing that builds and
+tests the web packages on CI; one package's tests run with `scripts/bazel-run.sh test //packages/tddy-ui-web:unit`.
+`bun install` stays what developers and the Vite dev servers run.
 
 **What a web package ships depends only on the type declarations of the other web packages.** Their code
 reaches its tests, and the two packages that make the bundles, `tddy-web` and `tddy-storybook`. Bazel refuses

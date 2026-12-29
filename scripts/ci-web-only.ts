@@ -6,12 +6,11 @@
  *
  * Modes:
  *   web-only   every changed path is a JS workspace package or a web CI input, and none is a file a
- *              Rust test reads (`RUST_TEST_INPUTS`) or a `BUILD.bazel`; Rust jobs skip and the web
- *              shards stage their Rust binaries from the rolling snapshot release
+ *              Rust test reads (`RUST_TEST_INPUTS`) or a `BUILD.bazel`; Rust jobs skip
  *   docs-only  every changed path is documentation outside the Rust crates; only Generated code and Web lint run
  *   full       anything else — including an unknown path and an empty diff (fail-closed)
  *
- * CLI (the build gate; mirrors scripts/web-affected.ts):
+ * CLI (the build gate; mirrors scripts/web-component-groups.ts):
  *
  *   bun scripts/ci-web-only.ts --master <ref> --head <sha>
  *   bun scripts/ci-web-only.ts --all
@@ -26,7 +25,7 @@
 import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { git } from "./real-git";
-import { readWorkspace, type Workspace } from "./web-affected";
+import { readWorkspace, type Workspace } from "./web-workspace";
 
 export type CiMode = "web-only" | "docs-only" | "full";
 
@@ -39,7 +38,7 @@ export interface Repository extends Workspace {
 type PathKind = "web" | "docs" | "rust" | "unknown";
 
 /**
- * Repo-relative paths whose change only ever affects the web checks. `scripts/web-affected.ts`'s
+ * Repo-relative paths whose change only ever affects the web checks. `scripts/web-workspace.ts`'s
  * GLOBAL_INPUTS minus the ones that can change a Rust outcome or the gate itself (`flake.*`,
  * `build-gate.yml`), which fall through to `full` instead.
  */
@@ -53,9 +52,7 @@ const WEB_CI_INPUTS: readonly string[] = [
   "scripts/web-install-scripts.json",
   "scripts/web-lockfile.ts",
   ".github/workflows/bazel-web.yml",
-  ".github/workflows/web.yml",
-  "scripts/web-affected.ts",
-  "scripts/web-ci.ts",
+  "scripts/web-workspace.ts",
   "scripts/web-package-boundary.ts",
   // Every package's vite.config.ts pre-bundles through it.
   "scripts/vite-prebundle.ts",
@@ -77,7 +74,6 @@ export const RUST_TEST_INPUTS: readonly string[] = [
  * full run it guards.
  */
 const WEB_RULE_TESTS: readonly string[] = [
-  "scripts/web-ci.test.ts",
   "scripts/web-workflows.test.ts",
   "scripts/web-package-boundary.test.ts",
   "scripts/livekit-import-boundary.test.ts",

@@ -207,8 +207,4 @@ describe("the shards of Web tests", () => {
     expect(steps[ofMaster].if).toBeUndefined();
     expect(steps[ofShard].if).toBe("steps.cache.outputs.branch != 'master'");
   });
-
-  test("replace the ones of the old workflow", () => {
-    expect(text(".github/workflows/web.yml")).not.toContain("Web tests shard");
-  });
 });

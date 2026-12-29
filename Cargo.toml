@@ -37,6 +37,7 @@ members = [
     "packages/tddy-toolcall",
     "packages/tddy-usage",
     "packages/tddy-agent-backend",
+    "packages/tddy-agent-backend/spawn-env",
     "packages/tddy-workflow-engine",
     "packages/tddy-presenter",
     "packages/tddy-session-store",

@@ -35,4 +35,4 @@ Diagnostics use `tddyDebug` namespaces: `tddy:presenter:stream`, `tddy:acp:sessi
 scroll follow, transcript export, the boundary rule) and `bun run cypress:component` — 13 component
 specs from the package's own `cypress.config.ts`, mounted with `cy.mountWithClients`; live-chat specs
 use `mountWithChatRoom` (a room-RPC port double with the serving participant present). CI:
-`.github/workflows/web.yml` (`Web lint` typechecks it; the `Web tests` shards run its suites).
+`.github/workflows/bazel-web.yml` (`Web lint` typechecks it; `Web tests` and its shards run its suites).

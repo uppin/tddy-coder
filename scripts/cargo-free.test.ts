@@ -101,7 +101,7 @@ describe("this repository", () => {
     const { files, builds } = cargoBuildsOf(ROOT);
 
     // Then: the guard read what it is meant to guard
-    for (const file of [".github/workflows/ci.yml", ".github/actions/bazel-setup/action.yml", "release", "test", "scripts/bazel-bins.sh", "scripts/web-ci.ts", "packages/tddy-web/package.json"]) {
+    for (const file of [".github/workflows/ci.yml", ".github/actions/bazel-setup/action.yml", "release", "test", "scripts/bazel-bins.sh", "scripts/web-workspace.ts", "packages/tddy-web/package.json"]) {
       expect(files).toContain(file);
     }
     expect(builds).toEqual([]);

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { classifyChangedFiles, readRepository, type Repository, RUST_TEST_INPUTS, runCli } from "./ci-web-only";
-import { readWorkspace } from "./web-affected";
+import { readWorkspace } from "./web-workspace";
 
 /**
  * The web-only classifier (#ci-web-only 1/1): a PR whose diff cannot change a Rust outcome runs
@@ -78,9 +78,9 @@ describe("web-only classification", () => {
     const workspace = aRepo().workspace();
 
     // When / Then
-    expect(classifyChangedFiles(["scripts/web-ci.ts"], workspace)).toBe("web-only");
+    expect(classifyChangedFiles(["scripts/web-workspace.ts"], workspace)).toBe("web-only");
     expect(classifyChangedFiles(["bun.lock"], workspace)).toBe("web-only");
-    expect(classifyChangedFiles([".github/workflows/web.yml"], workspace)).toBe("web-only");
+    expect(classifyChangedFiles([".github/workflows/bazel-web.yml"], workspace)).toBe("web-only");
   });
 
   test("a Rust crate path forces full", () => {

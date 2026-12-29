@@ -12215,6 +12215,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serial_test",
+ "tddy-agent-backend-spawn-env",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
@@ -12227,6 +12228,13 @@ dependencies = [
  "tempfile",
  "tokio",
  "tokio-util",
+]
+
+[[package]]
+name = "tddy-agent-backend-spawn-env"
+version = "0.1.0"
+dependencies = [
+ "serial_test",
 ]
 
 [[package]]
@@ -12326,7 +12334,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "tddy-core",
  "tddy-daemon-auth",
  "tddy-daemon-kernel-config",
  "tddy-fs-contract",
@@ -13053,7 +13060,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "tddy-accounts",
- "tddy-core",
+ "tddy-agent-backend-spawn-env",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel-config",
  "tddy-daemon-kernel-privilege",
@@ -13355,7 +13362,6 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "log",
- "tddy-core",
  "tddy-daemon-kernel-config",
  "tddy-fs-contract",
  "tddy-rpc",
@@ -13681,7 +13687,6 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "sha2 0.10.9",
- "tddy-core",
  "tddy-daemon-kernel",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -13691,6 +13696,7 @@ dependencies = [
  "tddy-sandbox-fixtures",
  "tddy-service-interface",
  "tddy-session-activity",
+ "tddy-ssh-key-login-run",
  "tddy-task",
  "tddy-worktree-service",
  "tempfile",
@@ -14605,7 +14611,6 @@ version = "0.1.0"
 dependencies = [
  "pretty_assertions",
  "tddy-actions",
- "tddy-core",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-sandbox",
@@ -14718,7 +14723,6 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2 0.10.9",
- "tddy-core",
  "tddy-credential-sync",
  "tddy-credentials",
  "tddy-daemon-extensions",
@@ -15013,7 +15017,6 @@ dependencies = [
  "rstest 0.24.0",
  "serde",
  "serde_json",
- "tddy-core",
  "tddy-daemon-kernel-config",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -15344,8 +15347,8 @@ dependencies = [
  "reqwest 0.12.28",
  "serde_json",
  "serial_test",
+ "tddy-agent-backend-spawn-env",
  "tddy-connectrpc",
- "tddy-core",
  "tddy-fs-testing",
  "tddy-github-session-token",
  "tddy-room-client",
@@ -16093,7 +16096,6 @@ dependencies = [
  "serde",
  "serde_json",
  "tddy-changeset-fixtures",
- "tddy-core",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git",

@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use tddy_core::provider_route::{HarnessRoute, RouteSecret};
+use tddy_agent_backend_api::api::provider_route::{HarnessRoute, RouteSecret};
 use tddy_sandbox_api::api::{ExecReadProbe, ReadReason, ReadSpec};
 use tddy_sandbox_recipes::{build_runner_plan, RunnerPlanRequest};
 

@@ -18,6 +18,7 @@ territory only if the harness moves code; otherwise ordinary work
 | 2026-12-28 | 1400 → 1401 | #1456 (`#flat-api` 1/9): touched by it and grown by 1 — rustfmt reflow of the mechanical `tddy_service::` → `tddy_service_interface::` rename, no content added. Not split: a no-behaviour-change refactor node may not restructure its callers, and dependent #1478 shares files of this streak. Still over budget, stays open |
 | 2026-12-28 | 1401 → 1401 | #1472 (`#flat-ports` 2/16): touched and **unchanged** by it — `use` paths switch to the kernel's `:api` and the config library. Not split (same reason as before). Still over budget, stays open |
 | 2026-12-28 | 1401 → 1401 | #1463 (`#flat-api` 8/9): touched by it and **unchanged by it** — the mechanical `tddy_ssh_key::` → `tddy_ssh_key_api::api::` path rename only. Still over budget, stays open |
+| 2026-12-28 | 1401 → 1401 | #1539 (`#flat-t4` 1): touched and **unchanged** by it, a path rename only |
 
 ## What the tool found
 

@@ -133,7 +133,9 @@ pub struct AgentActivityHub {
     senders: StdMutex<
         HashMap<
             String,
-            tokio::sync::broadcast::Sender<tddy_core::agent_activity::AgentActivityRecord>,
+            tokio::sync::broadcast::Sender<
+                tddy_changeset_api::api::agent_activity::AgentActivityRecord,
+            >,
         >,
     >,
     /// Per-session live broadcast of ACP transcript frames that are not tool calls — what a
@@ -165,7 +167,9 @@ impl AgentActivityHub {
     pub fn subscribe(
         &self,
         session_id: &str,
-    ) -> tokio::sync::broadcast::Receiver<tddy_core::agent_activity::AgentActivityRecord> {
+    ) -> tokio::sync::broadcast::Receiver<
+        tddy_changeset_api::api::agent_activity::AgentActivityRecord,
+    > {
         self.senders
             .lock()
             .expect("agent activity hub mutex poisoned")
@@ -183,7 +187,7 @@ impl AgentActivityHub {
     pub fn publish(
         &self,
         session_id: &str,
-        record: tddy_core::agent_activity::AgentActivityRecord,
+        record: tddy_changeset_api::api::agent_activity::AgentActivityRecord,
     ) {
         let sender = self
             .senders
@@ -412,12 +416,12 @@ mod tests {
 
     /// A record with only the field each test asserts on set to something meaningful. Every other
     /// field is at its zero value, which is what `AgentActivityRecord` means by "not yet known".
-    fn a_record(tool: &str) -> tddy_core::agent_activity::AgentActivityRecord {
-        tddy_core::agent_activity::AgentActivityRecord {
+    fn a_record(tool: &str) -> tddy_changeset_api::api::agent_activity::AgentActivityRecord {
+        tddy_changeset_api::api::agent_activity::AgentActivityRecord {
             call_id: format!("call-for-{tool}"),
             tool_name: tool.to_string(),
             input: serde_json::Value::Null,
-            status: tddy_core::agent_activity::STATUS_RUNNING.to_string(),
+            status: tddy_changeset_api::api::agent_activity::STATUS_RUNNING.to_string(),
             result: serde_json::Value::Null,
             error_message: String::new(),
             started_unix_ms: 0,

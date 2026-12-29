@@ -2,20 +2,14 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import {
-  affectedPackages,
-  GLOBAL_INPUTS,
-  readWorkspace,
-  runCli,
-  type Workspace,
-} from "./web-affected";
+import { affectedPackages, GLOBAL_INPUTS, readWorkspace, type Workspace } from "./web-workspace";
 
 /**
  * A miniature bun workspace on disk: a root manifest listing `workspaces`, and one directory per
- * package whose `package.json` names its workspace dependencies — the two things the detector reads.
+ * package whose `package.json` names its workspace dependencies — the two things the reader reads.
  */
 class AWorkspaceRepo {
-  readonly root = mkdtempSync(join(tmpdir(), "web-affected-"));
+  readonly root = mkdtempSync(join(tmpdir(), "web-workspace-"));
   private readonly members: string[] = [];
 
   withPackage(
@@ -163,55 +157,5 @@ describe("the workspace reader", () => {
 
     // Then the registry dependency on react is not a workspace dependency
     expect(web).toEqual({ name: "web", dir: "packages/web", workspaceDeps: ["transport"] });
-  });
-});
-
-describe("the CLI", () => {
-  test("prints affected=true for a package the diff affects", () => {
-    // Given
-    repo = aLayeredWorkspace();
-    const diff = () => ["packages/transport/src/a.ts"];
-
-    // When
-    const line = runCli(["--package", "web", "--base", "b", "--head", "h"], repo.root, diff);
-
-    // Then
-    expect(line).toBe("affected=true");
-  });
-
-  test("prints affected=false for a package the diff does not affect", () => {
-    // Given
-    repo = aLayeredWorkspace();
-    const diff = () => ["packages/desktop/src/a.ts"];
-
-    // When
-    const line = runCli(["--package", "transport", "--base", "b", "--head", "h"], repo.root, diff);
-
-    // Then
-    expect(line).toBe("affected=false");
-  });
-
-  test("--all marks the package affected without reading a diff", () => {
-    // Given
-    repo = aLayeredWorkspace();
-    const diff = (): readonly string[] => {
-      throw new Error("a push to master must not diff");
-    };
-
-    // When
-    const line = runCli(["--package", "testkit", "--all"], repo.root, diff);
-
-    // Then
-    expect(line).toBe("affected=true");
-  });
-
-  test("rejects a package that is not in the workspace", () => {
-    // Given
-    repo = aLayeredWorkspace();
-
-    // When / Then
-    expect(() =>
-      runCli(["--package", "nope", "--base", "b", "--head", "h"], repo!.root, () => []),
-    ).toThrow(/nope/);
   });
 });

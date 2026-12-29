@@ -591,7 +591,7 @@ describe("what master hands to the snapshot", () => {
   });
 
   test("no other workflow builds release binaries or a bundle for the snapshot", () => {
-    const others = ["ci.yml", "web.yml"].flatMap((file) => Object.values(workflow(file).jobs));
+    const others = Object.values(workflow("ci.yml").jobs);
 
     expect(others.map((of) => of.name).filter((name) => /^(Snapshot|Rust build \(arm64\))/.test(name ?? ""))).toEqual([]);
     expect(JSON.stringify(others)).not.toMatch(/tddy-release-|tddy-web-dist/);

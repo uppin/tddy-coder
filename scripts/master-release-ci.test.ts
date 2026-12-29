@@ -23,18 +23,16 @@ const workflow = (file: string) => Bun.YAML.parse(readFileSync(join(WORKFLOWS, f
 
 const PROFILE = "needs.gate.outputs.profile";
 
-/** Compiles Rust only to stage binaries, or builds and tests the web side. */
+/** Compiles Rust, if only to stage binaries. */
 const compilesRust = (job: Job) =>
   (job.steps ?? []).some((step) => /cargo (build|nextest|test)\b|scripts\/bazel-bins\.sh\b/.test(step.run ?? ""));
 const rustCacheSteps = (job: Job) => (job.steps ?? []).filter((step) => (step.uses ?? "").startsWith("Swatinem/rust-cache"));
 const stepNamed = (job: Job, name: string) => (job.steps ?? []).find((step) => step.name === name);
 
 function rustJobs(): Array<[string, Job]> {
-  return ["ci.yml", "web.yml"].flatMap((file) =>
-    Object.entries(workflow(file).jobs)
-      .filter(([, job]) => compilesRust(job))
-      .map(([id, job]): [string, Job] => [`${file}:${id}`, job]),
-  );
+  return Object.entries(workflow("ci.yml").jobs)
+    .filter(([, job]) => compilesRust(job))
+    .map(([id, job]): [string, Job] => [`ci.yml:${id}`, job]);
 }
 
 describe("master CI builds and tests release", () => {
@@ -73,7 +71,7 @@ describe("master CI builds and tests release", () => {
     // Given — a `needs.gate` reference in a job that does not declare gate in needs evaluates to
     // the EMPTY string, not an error: the staged binaries land in `target/` and every job that
     // downloads one fails. (First seen live: a job whose needs listed only the build jobs.)
-    const files = ["build-gate.yml", "ci.yml", "web.yml"];
+    const files = ["build-gate.yml", "ci.yml"];
 
     // When
     const blind = files.flatMap((file) =>
@@ -90,29 +88,12 @@ describe("master CI builds and tests release", () => {
     expect(blind).toEqual([]);
   });
 
-  test("no job of CI or Web touches a cargo cache: nothing builds Rust with cargo", () => {
+  test("no job of CI touches a cargo cache: nothing builds Rust with cargo", () => {
     // When
-    const caching = ["ci.yml", "web.yml"].flatMap((file) =>
-      Object.values(workflow(file).jobs).filter((job) => rustCacheSteps(job).length > 0).map((job) => job.name),
-    );
+    const caching = Object.values(workflow("ci.yml").jobs).filter((job) => rustCacheSteps(job).length > 0).map((job) => job.name);
 
     // Then
     expect(caching).toEqual([]);
-  });
-
-  test("the rust-backed web suites build their Rust fixtures in the gate's profile and point the tests at them", () => {
-    // Given
-    const suites = workflow("web.yml").jobs["rust-backed"];
-
-    // When
-    const coder = stepNamed(suites, "Build tddy-coder")?.run ?? "";
-    const echo = stepNamed(suites, "Build the echo_server fixture")?.run ?? "";
-    const binDir = suites.env?.TDDY_WORKSPACE_BIN_DIR ?? "";
-
-    // Then
-    expect(coder).toContain(PROFILE);
-    expect(echo).toContain(PROFILE);
-    expect(binDir).toContain(`target/\${{ ${PROFILE} }}`);
   });
 
   test("the new CI scripts' tests run in the Generated code check", () => {

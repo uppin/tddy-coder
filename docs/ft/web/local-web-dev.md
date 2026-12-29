@@ -6,6 +6,9 @@ The repo root script **`./web-dev`** starts **`tddy-daemon`** (RPC backend) and 
 
 **Tddy Desktop (Electrobun):** **`bun run desktop:dev`** runs Vite plus the desktop shell. The embedded daemon defaults to repo-root **`dev.desktop.yaml`** when **`TDDY_DAEMON_CONFIG`** is unset (same shape as **`dev.daemon.yaml`**). Repo-root **`.env`** is loaded first (same “do not override existing env” rule as **`./web-dev`**); daemon env overrides still apply. See [packages/tddy-desktop/README.md](../../../packages/tddy-desktop/README.md).
 
+The dev servers run with bun from the files in the checkout, after `bun install`. Bazel is what builds and tests the
+web packages: `scripts/bazel-run.sh test //packages/tddy-ui-web:unit` runs one package's unit tests.
+
 ## Flags
 
 `./web-dev` builds Rust with Bazel (`scripts/bazel-bins.sh`; see the [Bazel guide](../../dev/guides/bazel.md#tests-and-launchers)) and copies each binary into `target/debug`; the daemon and Vite run in the nix dev shell.

@@ -22,7 +22,7 @@ app.
 ## Acceptance criteria
 
 - [x] The screens live in `tddy-workspace-web` and import nothing from `tddy-web` or LiveKit (rule test).
-- [x] Their specs pass from the package (`web.yml` runs them).
+- [x] Their specs pass from the package (Bazel runs them).
 - [x] The app's routes, shell navigation and sign-in flows work as before (`tddy-web`'s wiring specs pass).
 
 Technical reference: [packages/tddy-workspace-web/docs/README.md](../../../packages/tddy-workspace-web/docs/README.md).

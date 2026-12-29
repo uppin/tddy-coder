@@ -2,7 +2,7 @@
 //! (`done`, `on-hold`, `blocked` with a reason, `merged`, `closed`), which outranks every derived
 //! status, survives refresh, and can be cleared back to derived.
 
-use tddy_core::changeset::PrInternalStatus;
+use tddy_changeset_api::api::changeset::PrInternalStatus;
 use tddy_work_queue::internal_status::{
     apply_status_request, parse_status_request, reconcile_internal_status, ExplicitStatus,
     StatusRequest,

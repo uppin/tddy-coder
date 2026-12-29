@@ -31,8 +31,8 @@ tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-worktree-service = { path = "../tddy-worktree-service" }
 # `session_lifecycle::{unified_session_dir_path, validate_session_id_segment}` and
 # `read_session_metadata` — a session id is untrusted client input that becomes a path component,
-# and `HOST_DOCUMENT_SCOPE_SESSION_WORKTREE` resolves through the session's own metadata.
-tddy-core = { path = "../tddy-core" }
+# and `HOST_DOCUMENT_SCOPE_SESSION_WORKTREE` resolves through the session's own metadata. They come from
+# `tddy_changeset::api`, a Bazel-only target with no manifest entry.
 # `session_artifacts_root`, `session_attachments_root`, `SESSION_ATTACHMENTS_SUBDIR`,
 # `SessionAttachmentFile`, and `session_attachments_from` — where a session keeps the documents it
 # was started with (`session_attachments.rs`, `session_context_docs.rs`, `stack_doc_attachments.rs`).
