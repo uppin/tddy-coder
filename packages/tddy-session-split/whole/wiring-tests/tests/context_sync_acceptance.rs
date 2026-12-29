@@ -66,6 +66,12 @@ fn a_codebase_host() -> ACodebaseHost {
     }
 }
 
+/// A link name with stray whitespace names no link the host holds, so a tick silently treats it as a
+/// different one. A literal mangled when a suite is moved fails here rather than in the syncer.
+fn assert_a_clean_link_name(rel_path: &str) {
+    assert_eq!(rel_path, rel_path.trim(), "link name {rel_path:?}");
+}
+
 impl ACodebaseHost {
     fn holding(self, rel_path: &str, contents: &str) -> Self {
         self.files
@@ -91,6 +97,7 @@ impl ACodebaseHost {
     }
 
     fn relink(&self, rel_path: &str, target: &str) {
+        assert_a_clean_link_name(rel_path);
         self.links
             .lock()
             .expect("lock")
@@ -98,6 +105,7 @@ impl ACodebaseHost {
     }
 
     fn unlink(&self, rel_path: &str) {
+        assert_a_clean_link_name(rel_path);
         self.links.lock().expect("lock").remove(rel_path);
     }
 
@@ -1322,11 +1330,7 @@ fn a_tick_after_a_link_is_retargeted_repoints_the_symlink() {
     );
 
     // When
-    host.relink(
-        "
-.claude/skills",
-        ".agents/skills-next",
-    );
+    host.relink(".claude/skills", ".agents/skills-next");
     syncer.tick(&host).expect("tick must succeed");
 
     // Then
@@ -1371,10 +1375,7 @@ fn a_tick_that_drops_a_link_removes_the_symlink_and_keeps_its_target() {
     );
 
     // When
-    host.unlink(
-        "
-.claude/skills",
-    );
+    host.unlink(".claude/skills");
     syncer.tick(&host).expect("tick must succeed");
 
     // Then
