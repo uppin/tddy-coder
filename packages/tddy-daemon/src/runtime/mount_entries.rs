@@ -225,9 +225,11 @@ impl BuildContext {
             projects_dir_resolver,
             config_arc.clone(),
             pack_execution_resolver,
-            std::sync::Arc::new(tddy_remote_shell::OpenSshShells),
-            std::sync::Arc::new(tddy_fs::DiskFs),
-            projects,
+            tddy_session_lifecycle::remote_git_service::RemoteGitHostPorts {
+                ssh_shells: std::sync::Arc::new(tddy_remote_shell::OpenSshShells),
+                fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                projects,
+            },
         )
         .with_held_sessions(self.registries.held_sessions.clone()),
     );

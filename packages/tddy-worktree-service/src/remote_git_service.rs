@@ -196,6 +196,15 @@ struct AdmittedGitStream {
     slot: GitStreamSlot,
 }
 
+/// What the daemon that hosts the service gives it to reach its host, for the SSH-backed
+/// constructor. One struct rather than three more positional arguments because
+/// [`RemoteGitServiceImpl::new_with_pack_execution_resolver`] would otherwise take eight.
+pub struct RemoteGitHostPorts {
+    pub ssh_shells: Arc<dyn SshShells>,
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
+    pub projects: Arc<dyn ProjectStore>,
+}
+
 impl RemoteGitServiceImpl {
     pub fn new(
         git: GitProgram,
@@ -225,9 +234,13 @@ impl RemoteGitServiceImpl {
         projects_dir_resolver: ProjectsDirResolver,
         config: Arc<DaemonConfig>,
         pack_execution_resolver: PackExecutionResolver,
-        ssh_shells: Arc<dyn SshShells>,
-        fs: Arc<dyn tddy_fs_contract::Fs>,
+        ports: RemoteGitHostPorts,
     ) -> Self {
+        let RemoteGitHostPorts {
+            ssh_shells,
+            fs,
+            projects,
+        } = ports;
         Self::assemble(
             RealPackSpawner {
                 git,
@@ -238,6 +251,7 @@ impl RemoteGitServiceImpl {
             config,
             pack_execution_resolver,
             fs,
+            projects,
         )
     }
 
