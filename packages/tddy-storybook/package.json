@@ -9,8 +9,7 @@
     "build": "storybook build",
     "build-storybook": "bun run build",
     "typecheck": "tsc --noEmit",
-    "test": "bun test src",
-    "test:ci": "bun test src --reporter=junit --reporter-outfile=../../reports/junit/storybook.xml"
+    "test": "bun test src"
   },
   "dependencies": {
     "@bufbuild/protobuf": "^2.2.0",

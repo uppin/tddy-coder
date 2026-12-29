@@ -15,7 +15,7 @@ import { readFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { type Change, type Graph, changedScope, parseNameStatus, parseQueryJsonl } from "./bazel-affected";
 import { git } from "./real-git";
-import { type Workspace, affectedPackages, readWorkspace } from "./web-affected";
+import { type Workspace, affectedPackages, readWorkspace } from "./web-workspace";
 
 /** The files the release check is made of: a change to one of them builds the release binaries. */
 export const OWN_FILES: readonly string[] = [
@@ -47,7 +47,7 @@ export const WEB_RUST_FILES: readonly string[] = [
   ".github/workflows/release-e2e.yml",
   ".github/actions/bazel-setup/action.yml",
   "scripts/release-scope.ts",
-  "scripts/web-affected.ts",
+  "scripts/web-workspace.ts",
   "scripts/bazel-web-rust.sh",
   "scripts/bazel-prebuilt.sh",
   "scripts/bazel-livekit.sh",

@@ -1,5 +1,5 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
@@ -64,7 +64,8 @@ describe("Web build", () => {
     const names = (file: string) => Object.values(jobsOf(file)).map((job) => job.name);
 
     expect(names("bazel-web.yml")).toContain("Web build");
-    expect(names("web.yml")).not.toContain("Web build");
+    const others = readdirSync(join(ROOT, ".github/workflows")).filter((file) => file !== "bazel-web.yml");
+    expect(others.flatMap(names)).not.toContain("Web build");
   });
 
   test("stages the bundle with the script the releases use", () => {

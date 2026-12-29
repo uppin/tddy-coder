@@ -21,7 +21,7 @@ with `tddy-ui-web`; it does not depend on the web app or on LiveKit.
 ## Acceptance criteria
 
 - [x] Chat lives in `tddy-chat-web` and imports nothing from `tddy-web` or LiveKit (rule test).
-- [x] Its specs pass from the package (`web.yml` runs them; `Web lint` typechecks it).
+- [x] Its specs pass from the package (Bazel runs them; `Web lint` typechecks it).
 - [x] Sessions, PR-stack and models render chat unchanged (`tddy-web`'s chat-hosting specs pass).
 
 Technical reference: [packages/tddy-chat-web/docs/README.md](../../../packages/tddy-chat-web/docs/README.md).

@@ -26,6 +26,6 @@ Each `*Content` is the data half of what was a `tddy-web` `*AppPage`; the pages,
 worktree helpers, the boundary rule) and `bun run cypress:component` — 33 component specs from the
 package's own `cypress.config.ts`, mounted with `cy.mountWithClients` and port doubles (models through
 `cypress/support/mountModels.tsx`). Seven specs whose subject is `tddy-web` wiring (the real
-`AuthProvider`, `AppShell`, `index.tsx`) stay there. CI: `.github/workflows/web.yml`; `Web lint`
+`AuthProvider`, `AppShell`, `index.tsx`) stay there. CI: `.github/workflows/bazel-web.yml`; `Web lint`
 type-checks the package's code, and its specs once the moved Cypress fixtures type-check (`tests_not_type_checked` in
 its `BUILD.bazel`).

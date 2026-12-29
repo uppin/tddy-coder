@@ -49,11 +49,9 @@ describe("a manual CI run on a branch", () => {
     );
   });
 
-  // Web too: CI's desktop jobs take the web bundle from the Web run of the same commit, and only a
-  // release run of Web uploads one.
-  test.each(["ci.yml", "web.yml"])("%s offers the profile as an input, and the build gate hands it on", (file) => {
+  test("ci.yml offers the profile as an input, and the build gate hands it on", () => {
     // Given
-    const offering = Bun.YAML.parse(workflow(file)) as {
+    const offering = Bun.YAML.parse(workflow("ci.yml")) as {
       on: { workflow_dispatch: { inputs: Record<string, unknown> } };
     };
 
