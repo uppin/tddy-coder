@@ -10,11 +10,16 @@ use tddy_daemon_sandbox::sandbox_session::{
     spawn_sandbox_plan, wait_for_sandbox_ready, SandboxRunnerSpawn,
 };
 use tddy_daemon_sandbox::tool_jail::{build_tool_jail_plan, lower_tool_jail, ToolJailInputs};
-use tddy_sandbox_api::api::SandboxSpec;
-use tddy_sandbox_api::api::{SandboxContextDir, SandboxHandle, SubagentReplacement};
+use tddy_sandbox::SandboxContextDir;
+use tddy_sandbox_api::api::{SandboxHandle, SubagentReplacement};
+
+/// The sandbox host-effect ports this app wires: the one implementation, as the daemon wires it.
+pub(crate) fn sandbox_ports() -> tddy_sandbox_api::api::SandboxPorts {
+    std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports()
+}
 
 /// The canonical per-user temp dir, through the filesystem port — the lookup
-/// [`SandboxSpec::short_ipc_socket_path`] is answered with.
+/// [`tddy_sandbox_api::api::SandboxSpec::short_ipc_socket_path`] is answered with.
 fn canonical_temp_dir(fs: &dyn tddy_fs_contract::Fs) -> std::path::PathBuf {
     fs.canonicalize(&std::env::temp_dir())
         .unwrap_or_else(|_| std::env::temp_dir())
@@ -374,7 +379,14 @@ pub async fn spawn_claude_sandbox(params: SpawnParams) -> Result<SpawnedSandbox>
     .await
     .context("context prep task join")??;
     spawn_trace(&session_dir, "copying context into jail tree …");
-    copy_dir_all(&tddy_fs::DiskFs, ctx.path(), &context_dir).map_err(|e| anyhow::anyhow!(e))?;
+    let ports = sandbox_ports();
+    copy_dir_all(
+        &tddy_fs::DiskFs,
+        ctx.path(),
+        &context_dir,
+        ports.context_dirs.as_ref(),
+    )
+    .map_err(|e| anyhow::anyhow!(e))?;
     spawn_trace(&session_dir, "context ready");
 
     spawn_trace(
@@ -415,6 +427,7 @@ pub async fn spawn_claude_sandbox(params: SpawnParams) -> Result<SpawnedSandbox>
         scratch_dir: &scratch_dir,
         host: &ProcessToolHost::new(std::sync::Arc::new(tddy_fs::DiskFs)),
         route: None,
+        probe: ports.probe.as_ref(),
     })
     .map_err(|status| anyhow::anyhow!("lower the jail of {}: {}", agent.id, status.message))?;
 
@@ -556,10 +569,10 @@ pub async fn spawn_claude_sandbox(params: SpawnParams) -> Result<SpawnedSandbox>
         stdio: false,
     };
     let home = grants.home.clone();
-    let plan = build_tool_jail_plan(&tddy_fs::DiskFs, spawn, grants)
+    let plan = build_tool_jail_plan(&tddy_fs::DiskFs, &ports, spawn, grants)
         .map_err(|e| anyhow::anyhow!("build the jail's sandbox plan: {e}"))?;
-    let mut handle =
-        spawn_sandbox_plan(std::sync::Arc::new(tddy_fs::DiskFs), plan).map_err(|e| {
+    let mut handle = spawn_sandbox_plan(std::sync::Arc::new(tddy_fs::DiskFs), plan, &ports)
+        .map_err(|e| {
             let logs = format_egress_logs_on(&tddy_fs::DiskFs, &egress_dir);
             anyhow::anyhow!("spawn sandbox-runner: {e}\n{logs}")
         })?;

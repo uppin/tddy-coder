@@ -9,6 +9,13 @@ exports_files(
 tddy_rust_crate(
     name = "tddy-daemon",
     bins = {"tddy-daemon": "src/main.rs"},
+    # macOS: `-ObjC` so libwebrtc's `NSString` categories survive the link (see
+    # `bazel/linux_desktop_link.bzl`); without it a LiveKit session dies at WebRTC startup.
+    link_flags = select({
+        "//bazel:macos_aarch64": ["--codegen=link-arg=-ObjC"],
+        "//bazel:macos_x86_64": ["--codegen=link-arg=-ObjC"],
+        "//conditions:default": [],
+    }),
     deps = [
         "//packages/tddy-accounts",
         "//packages/tddy-actions",

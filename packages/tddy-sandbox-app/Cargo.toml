@@ -19,6 +19,7 @@ path = "src/main.rs"
 tddy-git-exec = { path = "../tddy-git-exec" }
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs = { path = "../tddy-fs" }
+tddy-fs-contract = { path = "../tddy-fs/contract" }
 anyhow = "1"
 async-trait = "0.1"
 clap = { version = "4", features = ["derive"] }

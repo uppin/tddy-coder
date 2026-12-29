@@ -146,6 +146,13 @@ pub fn run() -> anyhow::Result<()> {
         if let Some(url) = dev_url::dev_server_url(raw_dev_url.as_deref())? {
             context.config_mut().build.dev_url = Some(url);
         }
+    } else {
+        // Tauri's window and asset resolution key off its own `cfg(dev)`, which its build
+        // script derives from the build-script run — under Bazel that run is shared with the
+        // development crate, so a production binary can still carry it. The dev URL is the
+        // one thing that state acts on, so a production context names none: the window then
+        // loads the embedded dashboard and the assets resolve from it.
+        context.config_mut().build.dev_url = None;
     }
 
     let dashboard = dashboard_url(context.config());
