@@ -244,7 +244,7 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | `Rust LiveKit e2e tests` | `scripts/bazel-livekit.sh`: Bazel builds and runs the 36 `livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, `tddy-e2e-livekit`, the testkit's own suite, and the daemon, session-lifecycle and worktree-service suites — against one shared LiveKit server the script starts and stops; one JUnit case per Rust test (`scripts/bazel-junit.ts`) | |
 | `Generated code` | the result of `Check generated code and test the CI scripts`: `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |
 | `Web tests` | the Bazel targets tagged `web` of the packages that declare them, built, type-checked and tested (`bazel-web.yml`); see [Web tests](#web-tests) | |
-| `Web lint` | the Bazel web check beside it: every package's declaration build (`:types`), the type check of its tests where the package has one (`:types_tests`), and the guard over the whole graph | |
+| `Web lint` | the Bazel web check beside it: every package's declaration build (`:types`), the type check of its tests where the package has one (`:types_tests`), the type check of its config files where it has component tests (`:types_configs`), and the guard over the whole graph | |
 | `Web build` | the dashboard bundle `//packages/tddy-web:dist`, built with Bazel (`bazel-web.yml`), with a check that it holds its entry document, script and style; then the static Storybook `//packages/tddy-storybook:static`, with a check that it holds every story file; see [Web tests](#web-tests) | |
 | `Web test shard 1/4`…`4/4` | the component groups of the affected packages, dealt across four shards (`bazel-web.yml`); see [Web tests](#web-tests) | |
 
@@ -308,7 +308,7 @@ specs of tddy-livekit-rpc-web and the test of tddy-rust-typescript-tests, are Ba
 
 | Check | What it runs |
 |-------|--------------|
-| `Web lint` | every package's declaration build, the type check of its tests where the package has one, and the guard over the whole graph |
+| `Web lint` | every package's declaration build, the type check of its tests where the package has one, the type check of its Cypress, Vite and Playwright configs where it has component tests, and the guard over the whole graph |
 | `Web build` | the Bazel build of the dashboard bundle `//packages/tddy-web:dist`, checked to hold its entry document, script and style, then of the static Storybook `//packages/tddy-storybook:static`, checked to hold every story file |
 | `Web test plan` | which shards a pull request starts (scripts/web-component-groups.ts); a few seconds, no Bazel |
 | `Web tests` | every Bazel web target except the component groups and the `web-rust` tests: the bun `:unit` of every package |

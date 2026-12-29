@@ -314,7 +314,12 @@ run with bun, after `bun install`.
 - **`:types`** type-checks the sources and holds only `.d.ts` files. A type error fails the build. A package compiles
   against the `:types` of the packages in its `deps`, never against their code.
 - **`:types_tests`** type-checks the tests, stories and Cypress specs. `tests_not_type_checked` names the backlog entry of
-  a package that is not clean yet. Both type checks have the tag `types`, by which the check `Web lint` finds them.
+  a package that is not clean yet.
+- **`:types_configs`**, in a package with component tests, type-checks `cypress.config.ts`, `vite.config.ts`, what
+  they import from the package by a relative path, and the files `config_srcs` of `tddy_component_tests` names
+  (tddy-web: the Playwright config and specs). These files run in Node, so they get Node's ambient types (through
+  `@types/bun`) and no browser library. `config_npm` names what only they import. Every type check has the tag
+  `types`, by which the check `Web lint` finds it.
 - **`:code`** holds the sources, the styles and a `package.json` that names the `.d.ts` of each export. Only its own
   package, `tddy-web` and `tddy-storybook` may name it.
 - **`:code_for_tests`** is the same code, `testonly`: how the code of one package reaches the tests of another.
