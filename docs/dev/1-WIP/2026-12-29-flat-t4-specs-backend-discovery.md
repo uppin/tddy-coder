@@ -69,10 +69,23 @@ Pass 1 (this document, commit 1) publishes the plan. Pass 2 (commit 2, stacked o
 - Draft PRs for this tranche are labelled `ready-for-impl` so an executor session can pick a node up with `/green` (which rebases onto its base and checks `## Dependencies` first).
 - One borderline call, recorded for the orchestrator to overrule: the tranche stays standalone-per-node (the pattern nodes 1-14 landed with) rather than registering a `gh stack`, because no node consumes another tranche node's surface.
 
+## Executor status
+
+Implemented by hand (no `tddy-tools restructure`) on 2026-12-29, rebased onto `origin/master` at `5e772ef71` (#1580; #1581/#1572 behind it) with no conflicts. Dependency verdict: standalone as the PR body claims — `## Dependencies` names only #1543 and #1539, both merged; #1582 (node 17) is not a dependency and nothing here invents a divergent API for it.
+
+Per `## Plan`:
+
+1. Inventoried the agent-backend items of `tddy-coding-agent-specs/src` and `tddy-coding-subagent/src`: stream-adapter/headless-renderer ports and protocol values, launch/conversation-id/ACP-hooks adapter traits, the ACP conversation values and `ConversationDriver` port, the provider-route support values, the hooks codec, `agent_env`, and the registry name lists.
+2. Hooks codec moved to the new library part `packages/tddy-agent-backend/hooks` (crate `tddy-agent-backend-hooks`, row in `crates.json`, re-exported by `tddy-agent-backend` at its old paths); `agent_env` moved into `packages/tddy-agent-backend/spawn-env` (re-exported at its old path); the adapter/renderer ports, ACP values and route support values are in `packages/tddy-agent-backend/api` (`api/adapters.rs`, `api/acp.rs`, extended `api/provider_route.rs`), re-exported by the implementation at its old paths.
+3. `SpecHeadlessRenderer::new` now takes the ports (`Arc<dyn StreamAdapterRegistry>`, `Arc<dyn LaunchAdapterRegistry>`); specs validates adapter names against the api name lists, and coding-subagent takes an opened `Arc<dyn ConversationDriver>` via `CodingAgentSession::with_conversation`/`over` — the driver is spawned and opened by the wiring caller (`tddy-session-agents`, through the implementation's `open_acp_conversation`). All `SpecHeadlessRenderer::new` callers (spec wiring tests, `tddy-coder`, `tddy-session-lifecycle`) pass the builtin registries as ports.
+4. P89: coding-subagent's BUILD dep is `//packages/tddy-discovery/api:api`, its `tddy_discovery::{subagent,openai,harness_profile}` uses are repointed to `tddy_discovery_api::api::…`, and `coding_agent_defs_in` moved to `tddy-session-agents/src/coding_agent.rs` as `coding_agent_defs_from` (the profiles-directory read stays with the discovery implementation, which that wiring crate already depends on).
+5. Suites needing real implementations moved to `whole/wiring-tests` parts: the four specs suites (`headless_render_golden`, `headless_others_render_golden`, `headless_protocol_spec_unit`, `route_body_drift_acceptance`) and nine coding-subagent driver suites (incl. `permission_frames_acceptance`), the latter starting sessions through a shared `tests/support` wiring helper. Both wiring crates are registered in `crates.json`, the root `Cargo.toml`, `Cargo.lock` and `//:workspace-cargo-files`.
+6. Row files already deleted (pass 2). Checks run locally without compilation: rustfmt `--check` on every changed `.rs`, `git diff --check`, `cargo-lock.ts`, `workspace-cargo-files.test.ts` (5 pass), duplicate-label scan (no duplicates in touched BUILDs), and Bazel analysis-only `build --nobuild` over the touched trees (292 targets, success). The flat-dependencies guard test needs Bazel's generated `RULES` and was not run as a script; CI's `guard_test` is the authority. No local test/compilation run, per the node's constraints — rustc type errors, if any remain, surface on CI.
+
 ## TODO
 
 - [x] Record initial discovery (companion file)
 - [x] Create changeset (this file)
 - [x] Pass 2: delete the row files in `## Rows cut` (stacked contract commit)
-- [ ] `/green`: implement per `## Plan`, guard green, scoped builds + tests quoted in the PR
+- [x] `/green`: implement per `## Plan` (see `## Executor status`; guard and scoped tests are CI's to run — no local compilation per the node constraints)
 - [ ] `/validate-changes`, then `/pr-wrap` (wrap docs, correct the title, ready the PR)
