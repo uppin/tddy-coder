@@ -31,6 +31,7 @@
 | 2026-12-27 | 2291 → 2291 | unchanged in #1450 (`#e2e-rigs` 1/6): `run_full_workflow_tui`, below the first `#[cfg(test)]`, serves gRPC from the view factory and is 3 lines shorter (file 5,006 → 5,003 total). Touched, not grown |
 | 2026-12-28 | 2302 | **worse** by 12 (2290 → 2302) in #1479 (`#flat-ports` 9/16): the session-actions task source is injected in `run_main` and the `TasksFactory` port is handed to the build executor and the BSP service in `run_daemon`. Split deferred: #1487 (`#flat-ports` 15/16) also modifies this file |
 | 2026-12-28 | 2302 → 2301 | **better, not clean** by 1 in #1484 (`#flat-ports 12/16`): `run_main`, `run_with_args`, `run_daemon` and `run_full_workflow_tui` take the injected build engine (parameter lines), and the two build-executor registrations left for the binary's wiring. Still over budget, stays open |
+| 2026-12-28 | 2338 → 2341 | #1546 (`#flat-t4` 7): **+3**, the two build-catalog registrations now call `register_build_catalog_provider` and the BSP service is handed `SqliteSessionCatalogs`. Still over budget, stays open |
 
 ## What would close it — designed seams
 

@@ -1,8 +1,7 @@
 # Telegram ↔ GitHub identity (`telegram_github_link`)
 
-Technical reference for **`tddy_telegram::telegram_github_link`**, moved out of `tddy-daemon` by
-`#unbundle` node 2. It is reached at that path only: no session crate re-exports it. Its acceptance suite lives with the Telegram control plane that drives it, at
-**`packages/tddy-telegram-control/tests/telegram_github_link.rs`**.
+Technical reference for **`tddy_telegram_control::telegram_github_link`**. It is reached at that path
+only: no session crate re-exports it.
 
 ## Purpose
 
@@ -29,7 +28,7 @@ Binds a **Telegram user id** to a **GitHub login** using the same **`users.yaml`
 ## Tests
 
 - Integration: **`packages/tddy-telegram-control/tests/telegram_github_link.rs`**
-- Unit: **`#[cfg(test)]`** in **`packages/tddy-telegram/src/telegram_github_link.rs`**
+- Unit: **`#[cfg(test)]`** in **`packages/tddy-telegram-control/src/telegram_github_link.rs`**
 
 ## Related
 
