@@ -7,6 +7,8 @@
 //! that file — so "mid-load" and "once loaded" are moments the test chooses, not ones it sleeps
 //! towards. Every await on a stream is bounded, so a missing message fails rather than hangs.
 
+mod no_analysis;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -51,6 +53,7 @@ fn a_host_running_fake_lsp(args: Vec<String>) -> tddy_rpc::ServiceEntry {
             Duration::from_secs(60),
         ),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
+        analysis: std::sync::Arc::new(no_analysis::NoAnalysis),
     })
 }
 

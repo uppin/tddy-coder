@@ -414,6 +414,11 @@
       "class": "deep_module",
       "note": "Warm rust-analyzer index served as code_index.CodeIndexService over gRPC and stdio, or run once in-process and exit"
     },
+    "tddy-index-daemon/whole/wiring-tests": {
+      "path": "packages/tddy-index-daemon/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of the index daemon's analysis RPCs over the real code analysis (no product code)"
+    },
     "tddy-index-daemon-whole": {
       "path": "packages/tddy-index-daemon/whole",
       "class": "wiring",
@@ -468,6 +473,11 @@
       "path": "packages/tddy-log/config",
       "class": "library",
       "note": "The log sink's YAML configuration values: LogConfig and the selectors, policies, outputs and rotation settings it names"
+    },
+    "tddy-lsp-executor/whole/wiring-tests": {
+      "path": "packages/tddy-lsp-executor/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of the LSP executor over the real LSP registry (no product code)"
     },
     "tddy-lsp": {
       "path": "packages/tddy-lsp",

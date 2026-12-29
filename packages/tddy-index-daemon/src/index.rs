@@ -24,7 +24,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Weak};
 use std::time::{Duration, Instant};
 
-use tddy_code_analysis::complexity_cache::InMemoryComplexityCache;
+use tddy_code_analysis_api::api::CodeAnalysis;
 use tddy_code_restructuring::spawn_record::SpawnRecorder;
 use tddy_code_restructuring::SupportRegistry;
 use tddy_lsp::client::LspClient;
@@ -92,14 +92,11 @@ pub struct WorkspaceIndex {
     /// The cadence at which a run that waits says what it is waiting for.
     wait_heartbeat: std::time::Duration,
     roots: Arc<Mutex<BTreeMap<PathBuf, RootState>>>,
-    /// Complexity scores, kept against the hash of the source that produced them.
+    /// The analyses, and the warm complexity scores they keep.
     ///
-    /// One cache for the whole process rather than one per root, which is the one piece of warm
-    /// state here that is *not* partitioned by root — deliberately. The key is the content, so a
-    /// score cannot be attributed to the wrong tree, and two worktrees of the same repository are
-    /// mostly the same bytes: partitioning would rescore every shared file once per root and hold
-    /// two copies of the answer.
-    scores: Arc<InMemoryComplexityCache>,
+    /// One for the whole process rather than one per root: the scores are keyed by content, so
+    /// two worktrees of the same repository share them.
+    analysis: Arc<dyn CodeAnalysis>,
     /// The plans each root has loaded.
     plans: Arc<PlanStores>,
     /// Starts the flusher the first time a store exists for it to flush.
@@ -128,12 +125,13 @@ impl WorkspaceIndex {
         servers: LspRegistry,
         fs: Arc<dyn tddy_fs_contract::Fs>,
         git: tddy_git_exec_contract::GitProgram,
+        analysis: Arc<dyn CodeAnalysis>,
     ) -> Self {
         Self {
             servers,
             wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
             roots: Arc::new(Mutex::new(BTreeMap::new())),
-            scores: Arc::new(InMemoryComplexityCache::default()),
+            analysis,
             plans: Arc::new(std::sync::Mutex::new(BTreeMap::new())),
             flusher: Arc::new(std::sync::Once::new()),
             signals: RootSignals::default(),
@@ -248,10 +246,6 @@ impl WorkspaceIndex {
         .expect("flushing the plans does not panic")
     }
 
-    /// The warm complexity scores, for an operation that will score a source file.
-    ///
-    /// Handed out as an `Arc` because every caller of it scores on a blocking thread — `syn` is
-    /// synchronous — and a borrow could not cross into one.
     #[must_use]
     /// The filesystem port this index runs its file I/O through.
     pub fn fs(&self) -> &dyn tddy_fs_contract::Fs {
@@ -268,8 +262,10 @@ impl WorkspaceIndex {
         self.git.clone()
     }
 
-    pub fn complexity_scores(&self) -> Arc<InMemoryComplexityCache> {
-        Arc::clone(&self.scores)
+    /// The analyses, as a shareable handle: every caller runs one on a blocking thread.
+    #[must_use]
+    pub fn analysis(&self) -> Arc<dyn CodeAnalysis> {
+        Arc::clone(&self.analysis)
     }
 
     /// The workspace root a request names, or the refusal that says why it names none.

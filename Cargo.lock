@@ -13828,6 +13828,7 @@ dependencies = [
  "futures-util",
  "hyper-util",
  "log",
+ "tddy-code-analysis",
  "tddy-code-restructuring",
  "tddy-core",
  "tddy-fs",
@@ -13843,6 +13844,23 @@ dependencies = [
  "tokio-util",
  "tonic 0.12.3",
  "tower 0.5.3",
+]
+
+[[package]]
+name = "tddy-index-daemon-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "prost 0.13.5",
+ "tddy-code-analysis",
+ "tddy-code-restructuring",
+ "tddy-fs-testing",
+ "tddy-index-daemon",
+ "tddy-lsp",
+ "tddy-rpc",
+ "tddy-task",
+ "tddy-workspace-bins",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -14106,7 +14124,6 @@ dependencies = [
  "log",
  "pretty_assertions",
  "serde_json",
- "serial_test",
  "tddy-build",
  "tddy-code-restructuring",
  "tddy-core",
@@ -14115,13 +14132,26 @@ dependencies = [
  "tddy-index-daemon",
  "tddy-lsp",
  "tddy-rpc",
- "tddy-task",
- "tddy-task-contract",
  "tempfile",
  "tokio",
  "tokio-stream",
  "tonic 0.12.3",
  "tower 0.5.3",
+]
+
+[[package]]
+name = "tddy-lsp-executor-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tddy-build",
+ "tddy-fs-testing",
+ "tddy-lsp",
+ "tddy-lsp-executor",
+ "tddy-task",
+ "tddy-task-contract",
+ "tddy-toolcall",
+ "tokio",
 ]
 
 [[package]]

@@ -4,7 +4,6 @@
 //! server has to be told about one of them — a project description generated for that tree — is
 //! made when the server is started there, by running a command in it.
 
-use std::fmt;
 use std::path::{Path, PathBuf};
 use std::process::{ExitStatus, Stdio};
 use std::sync::{Arc, Mutex};
@@ -22,86 +21,40 @@ const SETTINGS_COMMAND: &str = "language-server-settings";
 /// How much of a failed command's stderr its refusal carries.
 const SAID_LINES: usize = 40;
 
-/// Where a launch's `initializationOptions` for one root come from.
-pub trait RootSettingsSource: Send + Sync {
-    /// The command to run for a server at `root`, `None` where the launch's own settings are right.
-    fn command(&self, root: &Path) -> Result<Option<std::process::Command>, String>;
+pub use tddy_lsp_api::api::{RootSettings, RootSettingsSource};
 
-    /// Variables the server is started with at a root this source describes, over the launch's own.
-    fn environment(&self) -> Vec<(String, String)> {
-        Vec::new()
+/// `spec` as a server at `root` is started with it: its settings for that root made, by the
+/// command its [`RootSettings`] names. The command is killed if the caller stops waiting.
+///
+/// # Errors
+///
+/// [`LspError::ServerNotStarted`] when the settings cannot be made: the server would answer about
+/// some other description of the tree, which is worse than not answering.
+pub(crate) async fn settled_at(
+    mut spec: LaunchSpec,
+    root: &Path,
+    observer: Option<&dyn SpawnObserver>,
+) -> Result<LaunchSpec, LspError> {
+    let Some(RootSettings(source)) = spec.root_settings.clone() else {
+        return Ok(spec);
+    };
+    let program = spec.program.clone();
+    let refused = |reason: String| LspError::ServerNotStarted {
+        program: program.clone(),
+        reason: format!("its settings for this workspace could not be made: {reason}"),
+    };
+    let Some(command) = source.command(root).map_err(refused)? else {
+        return Ok(spec);
+    };
+    let output = run(command, observer).await.map_err(refused)?;
+    spec.initialization_options = source
+        .settings(spec.initialization_options, &output)
+        .map_err(refused)?;
+    for (name, value) in source.environment() {
+        spec.env.retain(|(held, _)| *held != name);
+        spec.env.push((name, value));
     }
-
-    /// `options`, the launch's own, made into the root's from what the command wrote to stdout.
-    fn settings(&self, options: Value, output: &str) -> Result<Value, String>;
-
-    /// The `workspace/configuration` section the server reads these settings under, which is how a
-    /// server already running is given them again.
-    fn section(&self) -> &str;
-
-    /// The source in words: two launches whose sources say the same are equal.
-    fn describe(&self) -> String;
-}
-
-/// A launch's [`RootSettingsSource`].
-#[derive(Clone)]
-pub struct RootSettings(Arc<dyn RootSettingsSource>);
-
-impl RootSettings {
-    /// Settings made by `source`.
-    pub fn new(source: impl RootSettingsSource + 'static) -> Self {
-        Self(Arc::new(source))
-    }
-}
-
-impl fmt::Debug for RootSettings {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "RootSettings({})", self.0.describe())
-    }
-}
-
-impl PartialEq for RootSettings {
-    fn eq(&self, other: &Self) -> bool {
-        self.0.describe() == other.0.describe()
-    }
-}
-
-impl Eq for RootSettings {}
-
-impl LaunchSpec {
-    /// This launch as a server at `root` is started with it: its settings for that root made, by the
-    /// command its [`RootSettings`] names. The command is killed if the caller stops waiting.
-    ///
-    /// # Errors
-    ///
-    /// [`LspError::ServerNotStarted`] when the settings cannot be made: the server would answer about
-    /// some other description of the tree, which is worse than not answering.
-    pub(crate) async fn settled_at(
-        mut self,
-        root: &Path,
-        observer: Option<&dyn SpawnObserver>,
-    ) -> Result<Self, LspError> {
-        let Some(RootSettings(source)) = self.root_settings.clone() else {
-            return Ok(self);
-        };
-        let program = self.program.clone();
-        let refused = |reason: String| LspError::ServerNotStarted {
-            program: program.clone(),
-            reason: format!("its settings for this workspace could not be made: {reason}"),
-        };
-        let Some(command) = source.command(root).map_err(refused)? else {
-            return Ok(self);
-        };
-        let output = run(command, observer).await.map_err(refused)?;
-        self.initialization_options = source
-            .settings(self.initialization_options, &output)
-            .map_err(refused)?;
-        for (name, value) in source.environment() {
-            self.env.retain(|(held, _)| *held != name);
-            self.env.push((name, value));
-        }
-        Ok(self)
-    }
+    Ok(spec)
 }
 
 /// A running server's root settings, kept so that they can be made again.
@@ -285,8 +238,7 @@ mod tests {
         let root = std::env::temp_dir().canonicalize().expect("a root");
 
         // When the launch is settled there by a command that says where it is
-        let settled = a_launch_with("pwd -P")
-            .settled_at(&root, None)
+        let settled = settled_at(a_launch_with("pwd -P"), &root, None)
             .await
             .expect("the settings are made");
 
@@ -305,8 +257,7 @@ mod tests {
             std::env::temp_dir().join(format!("tddy-lsp-redescribed-{}", std::process::id()));
         std::fs::create_dir_all(&root).expect("a root");
         std::fs::write(root.join("built"), "one").expect("the file");
-        let settled = a_launch_with("cat built")
-            .settled_at(&root, None)
+        let settled = settled_at(a_launch_with("cat built"), &root, None)
             .await
             .expect("the settings are made");
         let held = RootDescription::of(&settled, &root, None).expect("made for a root");
@@ -335,10 +286,13 @@ mod tests {
         let root = std::env::temp_dir();
 
         // When the launch is settled by a command that fails
-        let refused = a_launch_with("echo 'no description' >&2; exit 3")
-            .settled_at(&root, None)
-            .await
-            .expect_err("no settings");
+        let refused = settled_at(
+            a_launch_with("echo 'no description' >&2; exit 3"),
+            &root,
+            None,
+        )
+        .await
+        .expect_err("no settings");
 
         // Then the server is not started, and the command's own words say why
         let words = refused.to_string();

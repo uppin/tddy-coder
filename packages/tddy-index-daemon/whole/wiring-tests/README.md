@@ -1,0 +1,1 @@
+tddy-index-daemon/whole/wiring-tests — the index daemon's analysis RPC tests over the real code analysis (class `wiring_tests_only`): a deep module may not depend on another deep module's implementation, even in its tests, while a tests-only wiring part may.

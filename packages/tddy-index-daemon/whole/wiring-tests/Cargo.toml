@@ -1,0 +1,21 @@
+[package]
+name = "tddy-index-daemon-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-index-daemon's analysis RPCs over the real code analysis: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+prost = "0.13"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+tddy-code-analysis = { path = "../../../tddy-code-analysis" }
+tddy-code-restructuring = { path = "../../../tddy-code-restructuring" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-index-daemon = { path = "../.." }
+tddy-lsp = { path = "../../../tddy-lsp" }
+tddy-rpc = { path = "../../../tddy-rpc" }
+tddy-task = { path = "../../../tddy-task" }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

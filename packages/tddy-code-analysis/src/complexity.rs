@@ -1,18 +1,12 @@
 //! Per-function cyclomatic complexity for Rust sources (`syn` walker).
 
-use serde::Serialize;
 use syn::spanned::Spanned;
 use syn::visit::Visit;
 use syn::{BinOp, Expr, Stmt};
 
 use crate::error::Result;
 
-#[derive(Debug, Clone, Serialize, PartialEq, Eq)]
-pub struct FunctionComplexity {
-    pub name: String,
-    pub line: u32,
-    pub complexity: u32,
-}
+pub use tddy_code_analysis_api::api::FunctionComplexity;
 
 struct ComplexityVisitor {
     functions: Vec<FunctionComplexity>,

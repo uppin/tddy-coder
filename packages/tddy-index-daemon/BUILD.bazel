@@ -3,7 +3,7 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 tddy_rust_crate(
     name = "tddy-index-daemon",
     deps = [
-        "//packages/tddy-code-analysis",
+        "//packages/tddy-code-analysis/api",
         "//packages/tddy-code-restructuring",
         "//packages/tddy-core",
         "//packages/tddy-fs/contract:tddy-fs-contract",

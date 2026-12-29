@@ -80,38 +80,7 @@ fn cargo_manifest_dir(crate_path: &Path) -> Result<PathBuf> {
         .unwrap_or_else(|| PathBuf::from(".")))
 }
 
-/// A step in a capture worth surfacing.
-///
-/// The library itself never prints. Callers decide whether and how to render
-/// these, so a capture stays usable from a TUI, where stray stdout would
-/// corrupt the display.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CaptureProgress<'a> {
-    /// The instrumented build has begun. The longest silent phase, and the one
-    /// most easily mistaken for a hang.
-    BuildStarted,
-    /// Something about the tests the capture does not run, or runs outside their build system's sandbox.
-    /// Said once each: after the build, or when the harness that ignores a test is listed.
-    Notice { message: &'a str },
-    /// The build produced this many runnable libtest harnesses.
-    BuildFinished { harnesses: usize },
-    /// A harness's tests have been enumerated and are about to run.
-    HarnessStarted {
-        index: usize,
-        total: usize,
-        spec: &'a str,
-        tests: usize,
-    },
-    /// One test ran and its per-test artifacts were written.
-    TestCaptured {
-        index: usize,
-        total: usize,
-        name: &'a str,
-        status: &'a str,
-    },
-    /// The denominator has been written and the capture is complete.
-    Finished { tests: usize, files: usize },
-}
+pub use tddy_code_analysis_api::api::CaptureProgress;
 
 /// Capture per-test Rust coverage for the crate at `crate_path`, writing into `coverage_dir`.
 ///

@@ -8,6 +8,9 @@
 //! mechanics — it has no dependency on `tddy-build` or `tddy-core`; the binaries bind the
 //! domain types to this registry (mirroring the `BuildExecutor` extension pattern).
 
+// The interface: the `tddy_lsp_api` crate, built from the `api/` directory beside this file.
+pub use tddy_lsp_api::api;
+
 pub mod allowlist;
 pub mod client;
 pub mod error;
@@ -32,3 +35,4 @@ pub use server_body::LspServerBody;
 pub use spawn_observer::{
     OperationContext, ProcessOutcome, ProcessStart, ProcessToken, SpawnObserver,
 };
+pub use tddy_lsp_api::api::{LspQueries, LspServers};

@@ -1,0 +1,13 @@
+load("//bazel:rust.bzl", "tddy_rust_api")
+
+# The interface of `tddy-code-analysis`: the analysis values and errors, and the `CodeAnalysis` port.
+tddy_rust_api(
+    crate_name = "tddy_code_analysis",
+    crates = [
+        "anyhow",
+        "serde",
+        "serde_json",
+        "syn-2.0.118",
+        "thiserror-2.0.18",
+    ],
+)

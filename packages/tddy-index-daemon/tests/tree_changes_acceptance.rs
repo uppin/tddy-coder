@@ -9,6 +9,8 @@
 //!
 //! Against the deterministic `fake_lsp`, which replays what it was told as `tddy/watchedFileChanges`.
 
+mod no_analysis;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -36,6 +38,7 @@ fn an_index_over_fake_language_servers() -> WorkspaceIndex {
         ),
         tddy_fs_testing::disk_fs(),
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(no_analysis::NoAnalysis),
     )
 }
 

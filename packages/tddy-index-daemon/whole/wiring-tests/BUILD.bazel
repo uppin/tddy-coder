@@ -1,0 +1,23 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-index-daemon` that serve the analysis RPCs over the real code analysis: a
+# deep module may not depend on another deep module's implementation (even in tests), while a
+# tests-only wiring part may.
+tddy_rust_crate(
+    name = "tddy-index-daemon-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-code-analysis",
+        "//packages/tddy-code-restructuring",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-index-daemon",
+        "//packages/tddy-lsp",
+        "//packages/tddy-rpc",
+        "//packages/tddy-task",
+        "//packages/tddy-workspace-bins",
+    ],
+    # The tests start the fake language server through `CARGO_BIN_EXE_fake_lsp`.
+    test_bins = {"fake_lsp": "//packages/tddy-lsp:bin-fake_lsp"},
+    test_toolchain = True,
+)

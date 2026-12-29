@@ -5,6 +5,8 @@
 //! writes one JSON object per line to. The warm index here is `fake_lsp`, as everywhere in this
 //! crate's suites: a real rust-analyzer costs minutes and is a production test.
 
+mod no_analysis;
+
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
@@ -40,6 +42,7 @@ fn a_host_recording_to(record: &Path) -> tddy_rpc::ServiceEntry {
         )
         .with_spawn_observer(Arc::new(sink)),
         wait_heartbeat: tddy_code_restructuring::backends::rust::WAIT_HEARTBEAT,
+        analysis: std::sync::Arc::new(no_analysis::NoAnalysis),
     })
 }
 
