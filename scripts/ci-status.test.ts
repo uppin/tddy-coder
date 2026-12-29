@@ -11,13 +11,14 @@ import { join } from "node:path";
 
 const SCRIPT = join(import.meta.dir, "ci-status.sh");
 
-type Run = { id: number; event: "pull_request" | "workflow_dispatch"; reports?: Record<number, string>; hostTools?: string };
+type Run = { id: number; event: "pull_request" | "workflow_dispatch"; reports?: Record<number, string>; hostTools?: string; livekit?: string };
 
 /** Runs the script for PR 7, whose head has these Bazel runs, newest first. */
 function ciStatus(args: string[], runs: Run[]) {
   const bin = mkdtempSync(join(tmpdir(), "ci-status-"));
   writeFileSync(join(bin, "runs.json"), JSON.stringify({ workflow_runs: runs.map(({ id, event }) => ({ id, event })) }));
-  for (const { id, reports = {}, hostTools } of runs) {
+  for (const { id, reports = {}, hostTools, livekit } of runs) {
+    if (livekit) writeFileSync(join(bin, `livekit-${id}`), livekit);
     if (hostTools) writeFileSync(join(bin, `host-${id}`), hostTools);
     for (const [shard, report] of Object.entries(reports)) writeFileSync(join(bin, `report-${id}-${shard}`), report);
   }
@@ -36,6 +37,10 @@ case "$*" in
     found=1
     if [ -f '${bin}'/host-"$3" ]; then
       mkdir -p "$into/bazel-report-host-tools" && cp '${bin}'/host-"$3" "$into/bazel-report-host-tools/host-tools.txt"
+      found=0
+    fi
+    if [ -f '${bin}'/livekit-"$3" ]; then
+      mkdir -p "$into/bazel-report-livekit" && cp '${bin}'/livekit-"$3" "$into/bazel-report-livekit/livekit.txt"
       found=0
     fi
     for report in '${bin}'/report-"$3"-*; do
@@ -100,6 +105,16 @@ describe("ci-status.sh and the Bazel shards", () => {
 
     // Then
     expect(report).toContain("Rust tests with host tools: 3 tests run, 2 passed, 1 failed, 0 skipped");
+    expect(report).toContain("✗ //a:one adds\n    one is not two");
+    expect(report).not.toContain("no shard report");
+  });
+
+  test("prints the counts of the LiveKit tests under the name of their check, and their failures", () => {
+    // When
+    const report = ciStatus(["--failures"], [{ id: 20, event: "pull_request", livekit: RED }]);
+
+    // Then
+    expect(report).toContain("Rust LiveKit e2e tests: 3 tests run, 2 passed, 1 failed, 0 skipped");
     expect(report).toContain("✗ //a:one adds\n    one is not two");
     expect(report).not.toContain("no shard report");
   });
