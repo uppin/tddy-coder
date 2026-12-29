@@ -76,14 +76,16 @@ async fn a_main_whose_agent_exits_announces_its_end_once_with_the_exit_code() {
     runs_as_main(&manager, dir.path(), &agent).await;
 
     // Then its end is announced, with the code, exactly once
+    let end = the_next_end(&mut ends).await;
     assert_eq!(
-        the_next_end(&mut ends).await,
+        end,
         AgentEnd {
             session_id: SESSION.to_string(),
             os_user: None,
             outcome: "exit code 3".to_string(),
             exit_code: Some(3),
             cause: AgentEndCause::Exited,
+            seq: end.seq,
         }
     );
     assert_nothing_more(&mut ends).await;
@@ -102,14 +104,16 @@ async fn a_main_stopped_by_the_daemon_announces_its_end_as_stopped() {
     manager.stop_session(SESSION).await;
 
     // Then its end is announced as a stop, with no exit code
+    let end = the_next_end(&mut ends).await;
     assert_eq!(
-        the_next_end(&mut ends).await,
+        end,
         AgentEnd {
             session_id: SESSION.to_string(),
             os_user: None,
             outcome: "stopped by the daemon".to_string(),
             exit_code: None,
             cause: AgentEndCause::Stopped,
+            seq: end.seq,
         }
     );
 }
@@ -151,6 +155,7 @@ async fn a_main_registration_announces_its_agent_start() {
     let agent = a_stub_agent(dir.path(), "exec sleep 300");
     let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
     let mut starts = manager.agent_starts();
+    let mut ends = manager.agent_ends();
 
     // When it is spawned as the session's main
     runs_as_main(&manager, dir.path(), &agent).await;
@@ -165,9 +170,12 @@ async fn a_main_registration_announces_its_agent_start() {
         AgentStart {
             session_id: SESSION.to_string(),
             os_user: None,
+            seq: start.seq,
         }
     );
+    // and the run's end comes after it in the announcement order
     manager.stop_session(SESSION).await;
+    assert!(the_next_end(&mut ends).await.seq > start.seq);
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]

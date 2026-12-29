@@ -155,6 +155,7 @@ mod agent_end_notifications {
                 outcome: "exit code 3".to_string(),
                 exit_code: Some(3),
                 cause: tddy_cli_sessions::cli_session_manager::AgentEndCause::Exited,
+                seq: 0,
             };
 
             // When it is turned into a notification for its owner

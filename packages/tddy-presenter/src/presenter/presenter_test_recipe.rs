@@ -144,3 +144,22 @@ impl WorkflowRecipe for EmptyPresenterTestRecipe {
         Ok(())
     }
 }
+
+/// The test's [`HeadReader`]: asks git itself. The filesystem resolver is tested where it lives, in
+/// `tddy-session-worktree`.
+pub(crate) struct GitRevParseHeadReader;
+
+impl tddy_session_worktree_api::api::head::HeadReader for GitRevParseHeadReader {
+    fn read_head_commit(&self, worktree_root: &Path) -> String {
+        match tddy_workspace_bins::git_stub::command()
+            .args(["rev-parse", "HEAD"])
+            .current_dir(worktree_root)
+            .output()
+        {
+            Ok(output) if output.status.success() => {
+                String::from_utf8_lossy(&output.stdout).trim().to_string()
+            }
+            _ => String::new(),
+        }
+    }
+}

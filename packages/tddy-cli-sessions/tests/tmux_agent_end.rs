@@ -152,6 +152,7 @@ async fn a_detached_agent_whose_tmux_session_goes_announces_its_end_as_unknown()
     assert_eq!(
         end,
         AgentEnd {
+            seq: end.seq,
             session_id: SESSION.to_string(),
             os_user: Some(user),
             outcome: "exit code unknown".to_string(),

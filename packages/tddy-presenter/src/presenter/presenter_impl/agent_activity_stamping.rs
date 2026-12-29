@@ -19,7 +19,7 @@ use pretty_assertions::assert_eq;
 
 use super::Presenter;
 use crate::agent_activity::{read_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED};
-use crate::presenter::presenter_test_recipe::EmptyPresenterTestRecipe;
+use crate::presenter::presenter_test_recipe::{EmptyPresenterTestRecipe, GitRevParseHeadReader};
 use crate::presenter::WorkflowEvent;
 use crate::workflow::recipe::WorkflowRecipe;
 use crate::ProgressEvent;
@@ -86,7 +86,12 @@ fn a_presenter(session_dir: &Path, worktree: Option<PathBuf>) -> Presenter {
         session_dir.to_path_buf(),
         tddy_fs_testing::disk_fs(),
     );
-    presenter.set_agent_activity_context(session_dir.to_path_buf(), worktree, "coder");
+    presenter.set_agent_activity_context(
+        session_dir.to_path_buf(),
+        worktree,
+        "coder",
+        std::sync::Arc::new(GitRevParseHeadReader),
+    );
     presenter
 }
 

@@ -346,7 +346,10 @@ async fn a_seatbelt_jail_bridged_to(daemon: &DaemonServingOneAgent) -> BridgedJa
         dial_and_bridge(
             session_id,
             worktree,
-            tddy_workspace_bins::git_stub::git_program(),
+            Arc::new(tddy_subagent_worktree::GitConversationCalls::new(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_fs_testing::disk_fs(),
+            )),
             tddy_fs_testing::disk_fs(),
             &mut handle,
             tddy_task::TaskRegistry::default(),

@@ -21,7 +21,7 @@ struct TranscriptEntry {
     result_summary: Option<ResultSummary>,
     /// What the call did to the conversation worktree, read off the result's `worktreeChange` at
     /// the same append site. Kept on the entry so a rewind can find the commit it goes back to.
-    worktree_change: Option<tddy_subagent_worktree::WorktreeChange>,
+    worktree_change: Option<tddy_subagent_worktree_api::api::change_facts::WorktreeChange>,
 }
 
 /// One conversation's messages, in order, each addressable by a [`MessageId`].
@@ -54,7 +54,7 @@ impl Transcript {
         message: ChatMessage,
         is_error: bool,
         result_summary: ResultSummary,
-        worktree_change: Option<tddy_subagent_worktree::WorktreeChange>,
+        worktree_change: Option<tddy_subagent_worktree_api::api::change_facts::WorktreeChange>,
     ) -> MessageId {
         self.push_with_summary(message, is_error, Some(result_summary), worktree_change)
     }
@@ -64,7 +64,7 @@ impl Transcript {
         message: ChatMessage,
         is_error: bool,
         result_summary: Option<ResultSummary>,
-        worktree_change: Option<tddy_subagent_worktree::WorktreeChange>,
+        worktree_change: Option<tddy_subagent_worktree_api::api::change_facts::WorktreeChange>,
     ) -> MessageId {
         self.next_ordinal += 1;
         let id = MessageId::from_ordinal(self.next_ordinal);

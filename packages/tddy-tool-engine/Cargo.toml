@@ -56,7 +56,6 @@ tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `work_item_link_tools.rs` links a session through the stack crate's own operation.
-tddy-work-queue = { path = "../tddy-work-queue" }
 prost = "0.13"
 prost-types = "0.13"
 futures-util = "0.3"

@@ -13,6 +13,8 @@ pub mod as_user_branches;
 pub mod as_user_worktree;
 pub mod ssh_exec;
 
+mod divergence;
+pub use divergence::count_divergence;
 mod refs;
 pub use refs::*;
 mod rev;

@@ -7,11 +7,9 @@ use std::path::PathBuf;
 use crate::change_facts::WorktreeChange;
 use crate::conversation_id::ConversationId;
 use crate::tool_effect::ToolEffect;
-use crate::worktree::{ConversationWorktrees, WorktreeError};
+use crate::worktree::{ConversationWorktree, ConversationWorktrees, WorktreeError};
 
-/// The key a call's result carries its [`WorktreeChange`] under — or, when the call ran but its
-/// commit failed, `{"error": …}`.
-pub const WORKTREE_CHANGE_KEY: &str = "worktreeChange";
+pub use tddy_subagent_worktree_api::api::change_facts::WORKTREE_CHANGE_KEY;
 
 /// What one call produced, and what it changed.
 #[derive(Debug)]
@@ -60,34 +58,43 @@ where
     F: FnOnce(PathBuf) -> Fut,
     Fut: Future<Output = T>,
 {
-    match ToolEffect::of(tool_name) {
+    let (root, committer) = call_root(worktrees, conversation, tool_name).await?;
+    let output = execute(root).await;
+    // The tool has already run: a commit failure is reported beside its output, never instead of it.
+    let (change, commit_error) = match committer {
+        Some(worktree) => match worktree.commit_changes(tool_name).await {
+            Ok(change) => (Some(change), None),
+            Err(error) => (None, Some(error.to_string())),
+        },
+        None => (None, None),
+    };
+    Ok(ConversationRun {
+        output,
+        change,
+        commit_error,
+    })
+}
+
+/// The root `tool_name`'s call runs at, and — for a mutating call, whose worktree is created if
+/// needed — the worktree to commit it in.
+pub(crate) async fn call_root(
+    worktrees: &ConversationWorktrees,
+    conversation: &ConversationId,
+    tool_name: &str,
+) -> Result<(PathBuf, Option<ConversationWorktree>), WorktreeError> {
+    Ok(match ToolEffect::of(tool_name) {
         ToolEffect::ReadOnly => {
             let root = match worktrees.existing(conversation).await? {
                 Some(worktree) => worktree.root().to_path_buf(),
                 None => worktrees.session_worktree().to_path_buf(),
             };
-            Ok(ConversationRun {
-                output: execute(root).await,
-                change: None,
-                commit_error: None,
-            })
+            (root, None)
         }
         ToolEffect::Mutating => {
             let worktree = worktrees.ensure(conversation).await?;
-            let output = execute(worktree.root().to_path_buf()).await;
-            // The tool has already run: a commit failure is reported beside its output, never
-            // instead of it.
-            let (change, commit_error) = match worktree.commit_changes(tool_name).await {
-                Ok(change) => (Some(change), None),
-                Err(error) => (None, Some(error.to_string())),
-            };
-            Ok(ConversationRun {
-                output,
-                change,
-                commit_error,
-            })
+            (worktree.root().to_path_buf(), Some(worktree))
         }
-    }
+    })
 }
 
 /// `result_json` with `"worktreeChange": change` added to its top-level object. A result that is

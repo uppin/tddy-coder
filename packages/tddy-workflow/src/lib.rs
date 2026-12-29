@@ -10,6 +10,7 @@ pub mod context_keys;
 pub mod events;
 pub mod hints;
 pub mod ids;
+pub mod pr_docs;
 pub mod progress;
 pub mod questions;
 pub mod session_type;

@@ -17,7 +17,7 @@ use tddy_service_interface::proto::session::{
     session_attachment::Source, HostDocumentRef, SessionAttachment,
 };
 use tddy_service_interface::proto::types::HostDocumentScope;
-use tddy_work_queue::docs::{
+use tddy_workflow::pr_docs::{
     NODE_CHANGESET_BASENAME, NODE_DOCS_SUBDIR, NODE_PRD_BASENAME, PR_STACK_PLAN_MD_BASENAME,
 };
 use tddy_workflow::{session_artifacts_root, SESSION_ATTACHMENTS_SUBDIR};

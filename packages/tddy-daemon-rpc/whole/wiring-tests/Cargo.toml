@@ -36,5 +36,6 @@ tddy-service = { path = "../../../tddy-service" }
 tddy-session-lifecycle = { path = "../../../tddy-session-lifecycle" }
 tddy-session-tool-client = { path = "../../../tddy-session-tool-client" }
 tddy-spawn = { path = "../../../tddy-spawn" }
+tddy-subagent-worktree = { path = "../../../tddy-subagent-worktree" }
 tddy-tool-engine = { path = "../../../tddy-tool-engine" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

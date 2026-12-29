@@ -8,6 +8,8 @@ tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-rpc = { path = "../tddy-rpc" }
 # `WorktreeChange`: what a mutating tool call did to its conversation's worktree, read off the
 # result at the append site. A leaf crate — git CLI, serde, tokio.
+# The change values; Bazel wires the interface itself (`api:api`), which is no Cargo package of its
+# own, so the implementation's package stands in for it in this manifest.
 tddy-subagent-worktree = { path = "../tddy-subagent-worktree" }
 async-trait = "0.1"
 glob = "0.3"

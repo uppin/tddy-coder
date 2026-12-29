@@ -9,6 +9,9 @@
 //! The daemon turns each [`AgentEnd`] into a session notification; this crate knows nothing of
 //! notifications.
 
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::Arc;
+
 use tddy_task_api::api::TaskStatus;
 use tokio::sync::broadcast;
 
@@ -35,6 +38,9 @@ pub struct AgentEnd {
     /// What ended it — the agent itself, a person's stop, or the daemon's own shutdown, which is
     /// not the run's end (`#live-truth` 1/5).
     pub cause: AgentEndCause,
+    /// Where this end falls in the manager's announcement order ([`AgentSequence`]), taken when
+    /// the end was observed.
+    pub seq: u64,
 }
 
 /// What ended a session's agent.
@@ -56,6 +62,22 @@ pub struct AgentStart {
     pub session_id: String,
     /// The OS user the main runs as; `None` when it runs as the daemon's own user.
     pub os_user: Option<String>,
+    /// Where this start falls in the manager's announcement order ([`AgentSequence`]). Reserved
+    /// before the main's process exists, though announced after it registers, so every end of
+    /// this run has a greater one.
+    pub seq: u64,
+}
+
+/// The order of a manager's agent starts and ends: each number is greater than the one before.
+/// Starts and ends travel on two channels and are sent by different tasks, so a subscriber orders
+/// them by this, not by arrival. Not a clock, and not kept across a daemon restart.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct AgentSequence(Arc<AtomicU64>);
+
+impl AgentSequence {
+    pub(crate) fn next(&self) -> u64 {
+        self.0.fetch_add(1, Ordering::SeqCst)
+    }
 }
 
 impl AgentEnd {
@@ -68,9 +90,11 @@ impl AgentEnd {
         tmux_run: &TmuxRun,
         status: &TaskStatus,
         cause: AgentEndCause,
+        seq: u64,
     ) -> Self {
         let is_tmux_run = tmux_run.is_tmux_run();
         Self {
+            seq,
             session_id,
             os_user: tmux_run.os_user().map(str::to_string),
             outcome: if is_tmux_run {
@@ -115,5 +139,11 @@ impl CliSessionManager {
     /// Every session's main agent starting — spawned, resumed or re-attached — from now on.
     pub fn agent_starts(&self) -> broadcast::Receiver<AgentStart> {
         self.agent_start_tx.subscribe()
+    }
+
+    /// Take the next number of the announcement order [`AgentStart::seq`] and [`AgentEnd::seq`]
+    /// share.
+    pub fn next_agent_seq(&self) -> u64 {
+        self.agent_seq.next()
     }
 }

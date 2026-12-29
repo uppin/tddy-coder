@@ -1569,7 +1569,9 @@ fn spawn_session_catalog_populate(
                 }
             };
             let task = tddy_session_catalog::PopulateCatalogTask {
-                fs: fs.clone(),
+                actions: std::sync::Arc::new(
+                    tddy_core::session_actions::FsActionSummaryLister::new(fs.clone()),
+                ),
                 pool,
                 session_dir,
                 repo_root,
@@ -1702,6 +1704,7 @@ fn run_daemon(
             session_artifact_dir.clone(),
             Some(agent_working_dir.clone()),
             agent_activity_source_for(agent_str),
+            std::sync::Arc::new(tddy_core::git_head::FsHeadReader::new(fs.clone())),
         );
 
         // When the daemon gave us a `--host-session-socket`, bind the relays that forward the
@@ -3235,7 +3238,12 @@ fn run_full_workflow_tui(
         // `SessionConnectionService` and tool executor below take as their worktree. `None` when the
         // cwd cannot be read at all, so a record says it does not know its base rather than naming
         // a directory nobody resolved.
-        presenter.set_agent_activity_context(dir, std::env::current_dir().ok(), source);
+        presenter.set_agent_activity_context(
+            dir,
+            std::env::current_dir().ok(),
+            source,
+            std::sync::Arc::new(tddy_core::git_head::FsHeadReader::new(fs.clone())),
+        );
     }
     let presenter = Arc::new(Mutex::new(presenter));
 

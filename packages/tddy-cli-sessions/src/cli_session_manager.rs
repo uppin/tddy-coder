@@ -138,6 +138,8 @@ pub struct CliSessionManager {
     agent_end_tx: agent_end::AgentEndSender,
     /// Where main agent starts are announced — [`Self::agent_starts`].
     agent_start_tx: agent_end::AgentStartSender,
+    /// The order starts and ends are announced in — [`Self::next_agent_seq`].
+    agent_seq: agent_end::AgentSequence,
     /// Whether the daemon's own shutdown has cancelled its agents ([`Self::kill_all`]): the ends
     /// it causes announce [`AgentEndCause::Shutdown`], which is not the run's end.
     shutting_down: Arc<AtomicBool>,
@@ -192,6 +194,7 @@ impl CliSessionManager {
             exit_hook_watched: tmux_exit_hook::ExitHookWatched::default(),
             agent_end_tx: agent_end::agent_end_channel(),
             agent_start_tx: agent_end::agent_start_channel(),
+            agent_seq: agent_end::AgentSequence::default(),
             shutting_down: Arc::new(AtomicBool::new(false)),
             reattach_tx: reattach_outcome::reattach_channel(),
             tab_rosters: crate::tab_roster_store::TabRosterStore::new(fs),

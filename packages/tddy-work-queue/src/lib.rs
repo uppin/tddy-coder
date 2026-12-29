@@ -12,7 +12,7 @@ pub mod assess;
 pub mod chain_health;
 pub mod chain_health_reads;
 pub mod commit_flow;
-pub mod docs;
+pub use tddy_workflow::pr_docs as docs;
 pub mod engine;
 pub mod git_ops;
 pub mod group_rollup;

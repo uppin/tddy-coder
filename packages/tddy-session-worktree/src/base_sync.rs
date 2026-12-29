@@ -187,44 +187,7 @@ pub fn compare_base_sync_refs(
     })
 }
 
-/// `(behind, ahead)` — `git rev-list --left-right --count <base>...<head>` reports the base-only
-/// count on the left and the head-only count on the right.
-///
-/// A reply that cannot be parsed is an error rather than a zero: `(0, 0)` is what a branch that is
-/// perfectly in sync looks like, and reporting a failed count that way is the exact conflation this
-/// module exists to prevent.
-pub fn count_divergence(
-    git: &GitProgram,
-    repo_root: &Path,
-    base_sha: &str,
-    head_sha: &str,
-) -> Result<(u32, u32), String> {
-    let range = format!("{base_sha}...{head_sha}");
-    let out = run_git(
-        git,
-        repo_root,
-        &["rev-list", "--left-right", "--count", &range],
-    )?;
-    if !out.status.success() {
-        return Err(format!(
-            "git rev-list --left-right --count {range}: {}",
-            String::from_utf8_lossy(&out.stderr).trim()
-        ));
-    }
-    let stdout = String::from_utf8_lossy(&out.stdout);
-    let mut counts = stdout.split_whitespace();
-    let parsed = (|| {
-        let behind = counts.next()?.parse().ok()?;
-        let ahead = counts.next()?.parse().ok()?;
-        Some((behind, ahead))
-    })();
-    parsed.ok_or_else(|| {
-        format!(
-            "git rev-list --left-right --count {range} reported '{}', which is not two counts",
-            stdout.trim()
-        )
-    })
-}
+pub use tddy_git::count_divergence;
 
 /// The paths a merge of `base_sha` into `head_sha` could not resolve, sorted and deduplicated.
 ///

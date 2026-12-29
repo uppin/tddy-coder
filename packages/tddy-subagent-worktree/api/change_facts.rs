@@ -30,3 +30,7 @@ pub struct WorktreeChange {
     pub files: FileCounts,
     pub lines: LineCounts,
 }
+
+/// The key a call's result carries its [`WorktreeChange`] under — or, when the call ran but its
+/// commit failed, `{"error": …}`.
+pub const WORKTREE_CHANGE_KEY: &str = "worktreeChange";

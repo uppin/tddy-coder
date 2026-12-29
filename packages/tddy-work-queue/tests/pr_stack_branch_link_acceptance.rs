@@ -9,7 +9,7 @@
 //! PRD: docs/ft/coder/pr-stack-live-status.md § capability 1.
 
 use std::path::Path;
-use tddy_core::changeset::{Changeset, WorkQueue};
+use tddy_changeset_api::api::changeset::{Changeset, WorkQueue};
 use tddy_work_queue::item_ops::{add_work_item, AddWorkItemInput, SessionWorkQueue};
 
 /// The session stack at `dir`, read and written on disk.
@@ -27,8 +27,12 @@ fn a_manually_added_planned_pr_keeps_its_branch_name_as_a_suggestion_only() {
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
     );
     let dir = tmp.path();
-    tddy_core::changeset::write_changeset_on(&tddy_fs_testing::DiskFs, dir, &Changeset::default())
-        .unwrap();
+    tddy_changeset_api::api::store::write_changeset_on(
+        &tddy_fs_testing::DiskFs,
+        dir,
+        &Changeset::default(),
+    )
+    .unwrap();
     tddy_changeset_fixtures::work_queue_fixtures::seed_session_stack(
         tddy_fs_testing::disk_fs(),
         dir,

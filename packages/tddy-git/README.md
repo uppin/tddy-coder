@@ -20,6 +20,7 @@ coupling — `packages/tddy-github/tests/git_plumbing_shape.rs` asserts against 
 |---|---|
 | `refs` | branch and ref names: local-name derivation, ref validation, slugs, free branch names |
 | `rev` | `git rev-parse` wrappers: resolved revisions and checked-out branch names |
+| `divergence` | `count_divergence`: how many commits two revisions are behind and ahead of each other |
 | `remote` | `GIT_SSH_COMMAND`, fetch, push, default-remote detection, integration-base resolution |
 | `worktree` | linked worktrees under `.worktrees/`: create, reuse, find, list, remove |
 | `remote_checkout`, `ssh_exec` | a session's checkout on a target, under the target user's home, run through the `tddy-remote-shell` port, and the quoting/path helpers it uses |

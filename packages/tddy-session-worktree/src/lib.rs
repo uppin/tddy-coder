@@ -3,6 +3,8 @@
 //!
 //! Extracted from `tddy-core`, which re-exports every module and root item at its old path.
 
+pub use tddy_session_worktree_api::api;
+
 pub mod base_sync;
 pub mod chain_base_off_worker;
 pub use chain_base_off_worker::resolve_chain_base_ref_off_worker;

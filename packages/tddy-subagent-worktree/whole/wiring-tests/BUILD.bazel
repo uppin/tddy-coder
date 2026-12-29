@@ -10,6 +10,7 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-fs-testing",
         "//packages/tddy-subagent-worktree",
+        "//packages/tddy-subagent-worktree/api:api",
         "//packages/tddy-task",
         "//packages/tddy-tool-engine",
         "//packages/tddy-workspace-bins",

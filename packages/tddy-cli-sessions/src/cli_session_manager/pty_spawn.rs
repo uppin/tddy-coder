@@ -44,7 +44,7 @@ fn ended_agent_announcement(
     session_id: &str,
     tmux_run: &TmuxRun,
     status: &TaskStatus,
-    cause: super::AgentEndCause,
+    (cause, seq): (super::AgentEndCause, u64),
 ) -> Option<super::AgentEnd> {
     match exit {
         MainExit::AgentEnded => Some(super::AgentEnd::for_ended_main(
@@ -52,6 +52,7 @@ fn ended_agent_announcement(
             tmux_run,
             status,
             cause,
+            seq,
         )),
         MainExit::ClientOnly => None,
     }
@@ -162,6 +163,9 @@ impl CliSessionManager {
         on_exit: Option<ExitHook>,
         tmux_run: TmuxRun,
     ) -> anyhow::Result<Arc<pty_handle::PtyHandle>> {
+        // A main's start takes its place in the announcement order before its process exists:
+        // it can exit, and its end be observed, before the start below is announced.
+        let start_seq = (terminal_id == MAIN_TERMINAL_ID).then(|| self.next_agent_seq());
         let (ready_tx, ready_rx) = oneshot::channel();
         let mut spec = build_pty_spawn_spec(
             (session_id, terminal_id, kind),
@@ -225,7 +229,7 @@ impl CliSessionManager {
 
         // A main registering is its agent's run starting — a spawn, a resume or a re-attach —
         // announced for the run record, and it clears a close's no-hold mark (`#live-truth` 1/5).
-        if terminal_id == MAIN_TERMINAL_ID {
+        if let Some(seq) = start_seq {
             self.detached_watchers
                 .write()
                 .await
@@ -233,6 +237,7 @@ impl CliSessionManager {
             let _ = self.agent_start_tx.send(super::AgentStart {
                 session_id: session_id.to_string(),
                 os_user: os_user.map(str::to_string),
+                seq,
             });
         }
 
@@ -431,6 +436,8 @@ impl CliSessionManager {
             };
             let mut status_rx = task.status_watch();
             await_terminal_status(&mut status_rx).await;
+            // The end is observed here: numbered before the exit hook, which a resume waits on.
+            let end_seq = detach_watch.agent_seq.next();
             let status = task.status();
             // A tmux client's end is not yet the agent's: the session stays live until that is known.
             let settling = tmux_run.is_tmux_run();
@@ -475,7 +482,13 @@ impl CliSessionManager {
             // A tab's agent ending leaves the session's own agent state, and is not the session's end.
             if let Some(exit) = main_exit.filter(|_| terminal_id == MAIN_TERMINAL_ID) {
                 let cause = cause_of_end(&shutting_down, &status);
-                let end = ended_agent_announcement(exit, &session_id, &tmux_run, &status, cause);
+                let end = ended_agent_announcement(
+                    exit,
+                    &session_id,
+                    &tmux_run,
+                    &status,
+                    (cause, end_seq),
+                );
                 detach_watch.main_ended(session_id, exit, end).await;
             }
         });

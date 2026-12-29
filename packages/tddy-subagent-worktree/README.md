@@ -24,8 +24,12 @@ handler and the subagent loop depend on it; it depends on none of them. `tddy-sa
 | `ConversationWorktree::diff`, `ConversationDiff`, `DIFF_TEXT_CAP_BYTES` | the unified diff `from..to` (default base..tip), whole-range counts, text capped at 64 KiB at a line boundary, `includes_caller_changes` when the range spans a sync; read-only |
 | `ToolEffect::of` | the one fail-closed read-only classifier: `Read`, `Glob`, `Grep`, `SemanticSearch`, `ReadLints` read, everything else mutates |
 | `run_in_conversation` | the whole per-call rule — which root a call runs at, and the commit that follows a mutating one |
+| `GitConversationCalls` | the same rule in two phases, behind the `ConversationCalls` port (`prepare`, then `finish`), for a caller that depends on the `:api` only |
 | `with_worktree_change` | merges `worktreeChange` into a tool result |
 | `WorktreeChange`, `FileCounts`, `LineCounts`, `PullOutcome` | the facts reported per call and per pull |
+
+The interface (`api/`, `tddy_subagent_worktree::api`) holds what a caller names without running git:
+the change, reset and sync values, `SUBAGENT_WORKTREES_DIR`, `WORKTREE_CHANGE_KEY` and `ConversationCalls`.
 
 Mechanics and the decisions behind them: [docs/conversation-worktree.md](docs/conversation-worktree.md).
 

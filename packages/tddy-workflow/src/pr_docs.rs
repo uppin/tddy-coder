@@ -31,7 +31,7 @@ pub struct NodeDocPaths {
 /// `session_dir/artifacts/prs/<node_id>/{PRD.md,changeset.md}` — pure path math, touches no
 /// filesystem and enforces no policy.
 pub fn node_doc_paths(session_dir: &Path, node_id: &str) -> NodeDocPaths {
-    let node_dir = tddy_workflow::session_artifacts_root(session_dir)
+    let node_dir = crate::session_artifacts_root(session_dir)
         .join(NODE_DOCS_SUBDIR)
         .join(node_id);
     NodeDocPaths {

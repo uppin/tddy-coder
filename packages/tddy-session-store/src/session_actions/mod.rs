@@ -25,7 +25,10 @@ pub use authoring::{
 };
 pub use error::{classify_session_actions_exit_code, SessionActionsError};
 pub use invoke::{finalize_invocation_record, invoke_action_core, run_manifest_command};
-pub use list::{list_action_summaries_on, ActionListResult, ActionSummary, DiscoveryQuery};
+pub use list::{
+    list_action_summaries_on, ActionListResult, ActionSummary, DiscoveryQuery,
+    FsActionSummaryLister,
+};
 pub use manifest::{parse_action_manifest_file_on, parse_action_manifest_yaml, ActionManifest};
 pub use paths::{
     derive_repo_key, repo_actions_root, resolve_action_manifest_path, resolve_allowlisted_path_on,

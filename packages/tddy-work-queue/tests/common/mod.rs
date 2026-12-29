@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Mutex;
 
-use tddy_core::changeset::{Changeset, GithubPrStatus, WorkItem, WorkQueue};
+use tddy_changeset_api::api::changeset::{Changeset, GithubPrStatus, WorkItem, WorkQueue};
 use tddy_github_api::api::pr_api::{
     CheckRun, GithubPrApi, GithubPrInsightApi, PrDetail, PrFile, PrIssueComment, PrLookupOutcome,
     PrRef, PrReview, PrReviewComment, PrSearchHit, PrSearchQuery, PrState, PrView,
@@ -312,7 +312,10 @@ impl FakeInsightGithub {
     /// that served an unknown PR an empty list would let `read_pr_comments` report a PR with no
     /// feedback where production reports an error. A PR that exists with an unseeded list is a
     /// different thing, and still a legitimate empty `Ok`.
-    fn pr(&self, number: u64) -> Result<PrDetail, tddy_core::WorkflowError> {
+    fn pr(
+        &self,
+        number: u64,
+    ) -> Result<PrDetail, tddy_session_store_api::api::error::WorkflowError> {
         self.prs
             .lock()
             .unwrap()
@@ -320,17 +323,25 @@ impl FakeInsightGithub {
             .find(|p| p.number == number)
             .cloned()
             .ok_or_else(|| {
-                tddy_core::WorkflowError::WriteFailed(format!("fake holds no PR #{number}"))
+                tddy_session_store_api::api::error::WorkflowError::WriteFailed(format!(
+                    "fake holds no PR #{number}"
+                ))
             })
     }
 }
 
 impl GithubPrInsightApi for FakeInsightGithub {
-    fn get_pr(&self, number: u64) -> Result<PrDetail, tddy_core::WorkflowError> {
+    fn get_pr(
+        &self,
+        number: u64,
+    ) -> Result<PrDetail, tddy_session_store_api::api::error::WorkflowError> {
         self.pr(number)
     }
 
-    fn list_pr_files(&self, number: u64) -> Result<Vec<PrFile>, tddy_core::WorkflowError> {
+    fn list_pr_files(
+        &self,
+        number: u64,
+    ) -> Result<Vec<PrFile>, tddy_session_store_api::api::error::WorkflowError> {
         self.files_requested_for.lock().unwrap().push(number);
         self.pr(number)?;
         Ok(self
@@ -345,7 +356,10 @@ impl GithubPrInsightApi for FakeInsightGithub {
     /// The one list keyed by a commit rather than by a pull request: GitHub answers a commit that has
     /// no check runs with an empty, successful response, so an unseeded sha is a legitimate `Ok(vec![])`
     /// here rather than the missing-PR failure the four PR-scoped lists produce.
-    fn list_check_runs(&self, head_sha: &str) -> Result<Vec<CheckRun>, tddy_core::WorkflowError> {
+    fn list_check_runs(
+        &self,
+        head_sha: &str,
+    ) -> Result<Vec<CheckRun>, tddy_session_store_api::api::error::WorkflowError> {
         Ok(self
             .checks
             .lock()
@@ -355,7 +369,10 @@ impl GithubPrInsightApi for FakeInsightGithub {
             .unwrap_or_default())
     }
 
-    fn list_reviews(&self, number: u64) -> Result<Vec<PrReview>, tddy_core::WorkflowError> {
+    fn list_reviews(
+        &self,
+        number: u64,
+    ) -> Result<Vec<PrReview>, tddy_session_store_api::api::error::WorkflowError> {
         self.pr(number)?;
         Ok(self
             .reviews
@@ -369,7 +386,7 @@ impl GithubPrInsightApi for FakeInsightGithub {
     fn list_review_comments(
         &self,
         number: u64,
-    ) -> Result<Vec<PrReviewComment>, tddy_core::WorkflowError> {
+    ) -> Result<Vec<PrReviewComment>, tddy_session_store_api::api::error::WorkflowError> {
         self.pr(number)?;
         Ok(self
             .review_comments
@@ -383,7 +400,7 @@ impl GithubPrInsightApi for FakeInsightGithub {
     fn list_issue_comments(
         &self,
         number: u64,
-    ) -> Result<Vec<PrIssueComment>, tddy_core::WorkflowError> {
+    ) -> Result<Vec<PrIssueComment>, tddy_session_store_api::api::error::WorkflowError> {
         self.pr(number)?;
         Ok(self
             .conversation
@@ -397,7 +414,7 @@ impl GithubPrInsightApi for FakeInsightGithub {
     fn search_prs(
         &self,
         query: &PrSearchQuery,
-    ) -> Result<Vec<PrSearchHit>, tddy_core::WorkflowError> {
+    ) -> Result<Vec<PrSearchHit>, tddy_session_store_api::api::error::WorkflowError> {
         self.searched.lock().unwrap().push(query.clone());
         Ok(self.search_hits.lock().unwrap().clone())
     }
@@ -407,7 +424,7 @@ impl GithubPrInsightApi for FakeInsightGithub {
         number: u64,
         title: Option<&str>,
         body: Option<&str>,
-    ) -> Result<(), tddy_core::WorkflowError> {
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         // Mirrors the two refusals in `RealGithubPrApi::patch_pr_title_body`: an empty payload, which
         // would spend a round trip to change nothing, and a blank title, which GitHub answers with a
         // 422. A fake that accepted either would let such a caller pass every test here and fail only
@@ -415,15 +432,19 @@ impl GithubPrInsightApi for FakeInsightGithub {
         // stale description is cleared. Nothing is recorded on a refusal, because nothing would have
         // been sent.
         if title.is_none() && body.is_none() {
-            return Err(tddy_core::WorkflowError::WriteFailed(format!(
-                "patch_pr_title_body: neither a title nor a body was given for PR #{number}"
-            )));
+            return Err(
+                tddy_session_store_api::api::error::WorkflowError::WriteFailed(format!(
+                    "patch_pr_title_body: neither a title nor a body was given for PR #{number}"
+                )),
+            );
         }
         if title.is_some_and(|title| title.trim().is_empty()) {
-            return Err(tddy_core::WorkflowError::WriteFailed(format!(
+            return Err(
+                tddy_session_store_api::api::error::WorkflowError::WriteFailed(format!(
                 "patch_pr_title_body: the title given for PR #{number} is blank — name a title, or \
                  leave the title out of the edit"
-            )));
+            )),
+            );
         }
         self.patched_title_bodies.lock().unwrap().push((
             number,
@@ -468,7 +489,10 @@ impl FakeStackGithub {
 }
 
 impl GithubPrApi for FakeStackGithub {
-    fn get_open_pr(&self, head_branch: &str) -> Result<Option<PrRef>, tddy_core::WorkflowError> {
+    fn get_open_pr(
+        &self,
+        head_branch: &str,
+    ) -> Result<Option<PrRef>, tddy_session_store_api::api::error::WorkflowError> {
         self.looked_up.lock().unwrap().push(head_branch.to_string());
         Ok(Some(PrRef {
             number: A_STACK_PR,
@@ -486,11 +510,18 @@ impl GithubPrApi for FakeStackGithub {
         })
     }
 
-    fn merge_pr(&self, _number: u64) -> Result<String, tddy_core::WorkflowError> {
+    fn merge_pr(
+        &self,
+        _number: u64,
+    ) -> Result<String, tddy_session_store_api::api::error::WorkflowError> {
         Ok("merge-sha".to_string())
     }
 
-    fn patch_pr_base(&self, number: u64, new_base: &str) -> Result<(), tddy_core::WorkflowError> {
+    fn patch_pr_base(
+        &self,
+        number: u64,
+        new_base: &str,
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         self.patched_bases
             .lock()
             .unwrap()
@@ -504,15 +535,21 @@ impl GithubPrApi for FakeStackGithub {
         _base: &str,
         _title: &str,
         _body: &str,
-    ) -> Result<u64, tddy_core::WorkflowError> {
+    ) -> Result<u64, tddy_session_store_api::api::error::WorkflowError> {
         Ok(99)
     }
 
-    fn disable_auto_merge(&self, _number: u64) -> Result<(), tddy_core::WorkflowError> {
+    fn disable_auto_merge(
+        &self,
+        _number: u64,
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         Ok(())
     }
 
-    fn close_pr(&self, _number: u64) -> Result<(), tddy_core::WorkflowError> {
+    fn close_pr(
+        &self,
+        _number: u64,
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         Ok(())
     }
 }

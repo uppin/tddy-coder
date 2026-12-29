@@ -20,9 +20,12 @@ impl Presenter {
     /// tree, which is the fabrication AC1 forbids in its least obvious form: a mirror would apply a
     /// change onto a base it was never cut from and report success.
     fn agent_activity_head_commit(&self) -> String {
-        match self.activity.worktree.as_deref() {
-            Some(worktree) => crate::git_head::read_head_commit_on(&*self.fs, worktree),
-            None => String::new(),
+        match (
+            self.activity.worktree.as_deref(),
+            self.activity.head_reader.as_deref(),
+        ) {
+            (Some(worktree), Some(reader)) => reader.read_head_commit(worktree),
+            _ => String::new(),
         }
     }
 

@@ -19,6 +19,8 @@ tddy-session-store = { path = "../tddy-session-store" }
 # interface itself (`api:api`) is no Cargo package of its own, so the implementation's package
 # stands in for it in this manifest.
 tddy-changeset = { path = "../tddy-changeset" }
+# The `HeadReader` port; Bazel wires the interface itself (`api:api`), which is no Cargo package
+# of its own, so the implementation's package stands in for it in this manifest.
 tddy-session-worktree = { path = "../tddy-session-worktree" }
 # The relay's values and ports (`//packages/tddy-toolcall/api` in BUILD.bazel); this stands in for cargo,
 # where the `:api` has no package of its own.
