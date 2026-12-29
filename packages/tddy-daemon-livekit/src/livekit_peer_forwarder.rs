@@ -27,7 +27,7 @@ pub struct LiveKitPeerForwarder {
     /// The codebase-connection watcher the call outcomes feed — `None` where none is wired, which
     /// reports nothing and behaves exactly as before.
     codebase_watcher:
-        Option<Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>>,
+        Option<Arc<dyn tddy_session_activity_api::api::codebase_host_reports::CodebaseHostReports>>,
 }
 
 impl LiveKitPeerForwarder {
@@ -42,7 +42,9 @@ impl LiveKitPeerForwarder {
     /// forwarder is shared (it mutates in place); a `None` wires nothing and changes nothing.
     pub(crate) fn with_codebase_watcher_wired(
         mut self: Arc<Self>,
-        watcher: Option<Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>>,
+        watcher: Option<
+            Arc<dyn tddy_session_activity_api::api::codebase_host_reports::CodebaseHostReports>,
+        >,
     ) -> Arc<Self> {
         if let Some(watcher) = watcher {
             Arc::get_mut(&mut self)
@@ -59,10 +61,10 @@ impl LiveKitPeerForwarder {
         let now = tddy_daemon_kernel_api::api::now_unix_ms();
         match answered {
             Ok(()) => {
-                let _ = watcher.on_answered(peer_id, now);
+                watcher.call_answered(peer_id, now);
             }
             Err(status) if status.code == tddy_rpc::Code::DeadlineExceeded => {
-                let _ = watcher.on_unanswered(peer_id, status.message(), now);
+                watcher.call_unanswered(peer_id, status.message(), now);
             }
             Err(_) => {}
         }

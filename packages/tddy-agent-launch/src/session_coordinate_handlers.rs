@@ -395,8 +395,14 @@ pub(crate) async fn read_and_enrich_own_sessions(
             session_reader::list_sessions_in_dir_on(&*fs, &sessions_base_blocking, &live)
                 .map_err(|e| anyhow::anyhow!(e))?;
         let mut out = Vec::with_capacity(sessions.len());
+        // Interim wiring through P28: the listing is built here and handed to the
+        // enrichment as its port; HA1 removes this edge.
+        let context_docs = tddy_session_files::session_context_docs::SessionContextDocsOn::new(
+            git.clone(),
+            fs.clone(),
+        );
         let host = ListingHost {
-            git: &git,
+            context_docs: &context_docs,
             fs: &fs,
             sessions_base: &sessions_base_blocking,
             local_daemon_id: &local_daemon_id,
@@ -467,7 +473,7 @@ fn session_entry_of_listing(
 
 /// What each listed session is enriched against: this daemon, and the user whose sessions they are.
 struct ListingHost<'a> {
-    git: &'a GitProgram,
+    context_docs: &'a dyn tddy_session_files::api::context_docs::SessionContextDocs,
     fs: &'a Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &'a Path,
     local_daemon_id: &'a str,
@@ -484,7 +490,7 @@ fn session_entry_from_listing(
     s: session_reader::SessionEntry,
 ) -> Result<ConnSessionEntry, anyhow::Error> {
     let &ListingHost {
-        git,
+        context_docs,
         fs,
         sessions_base: sessions_base_blocking,
         local_daemon_id,
@@ -501,7 +507,7 @@ fn session_entry_from_listing(
     let mut conn_entry: ConnSessionEntry = crate::family_proto_bridge::wire_same(&entry)
         .map_err(|s| anyhow::anyhow!(s.to_string()))?;
     if let Err(e) = session_list_enrichment::apply_session_list_status_to_proto(
-        git,
+        context_docs,
         fs,
         coding_agents.map(|agents| agents.agents()),
         &session_dir,

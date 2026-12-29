@@ -60,7 +60,6 @@ pub(crate) use tddy_metrics_api::api as metrics_api;
 // `## Decisions & Trade-offs`. The values now live in the `tddy-daemon-kernel-config` library
 // (`#flat-ports` p2), re-exported through [`config`]; the environment reads and the
 // config-to-crate mappings stayed in this crate, in [`config`].
-pub mod agent_list_mapping;
 pub mod agent_tool_socket;
 pub mod agent_tool_sockets;
 pub mod config;

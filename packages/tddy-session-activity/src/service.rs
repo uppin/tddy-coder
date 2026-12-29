@@ -49,11 +49,9 @@ use tddy_rpc::{Response, Status};
 use tddy_service::proto::activity::AgentActivityDeltaChunk;
 use tddy_worktree_service::stream::MpscResultStream;
 
+pub use crate::api::session_deltas::{DeltaLookup, DeltaScope, MeasuredDelta, SessionDeltaStores};
 pub use crate::api::session_labels::SessionLabels;
-pub use crate::service::ports::{
-    ActivityPorts, DeltaLookup, DeltaScope, MeasuredDelta, NoSessionDeltaStores,
-    SessionDeltaStores, WantsSessionActivity,
-};
+pub use crate::service::ports::{ActivityPorts, NoSessionDeltaStores, WantsSessionActivity};
 
 /// The `NOT_FOUND` message a hook report carries when its session's `.session.yaml` is not on
 /// disk yet: the start writes it after the launch, and the session's followers start inside the
@@ -297,8 +295,7 @@ fn relayed<T: Send + 'static>(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::service::ports::DeltaLookup;
-    use crate::service::ports::DeltaScope;
+    use crate::api::session_deltas::{DeltaLookup, DeltaScope};
     use crate::service::ports::NoSessionDeltaStores;
 
     #[test]

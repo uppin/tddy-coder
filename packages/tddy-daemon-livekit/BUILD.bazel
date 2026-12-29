@@ -18,7 +18,7 @@ tddy_rust_crate(
         "//packages/tddy-metrics/api",
         "//packages/tddy-rpc",
         "//packages/tddy-service",
-        "//packages/tddy-session-activity",
+        "//packages/tddy-session-activity/api",
         "//packages/tddy-workflow",
         "//packages/tddy-worktree-service",
     ],

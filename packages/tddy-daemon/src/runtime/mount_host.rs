@@ -440,7 +440,7 @@ impl BuildContext {
             tddy_daemon_livekit::peer_routing::peer_routing_over_with(
                 config,
                 livekit_discovery,
-                Some(Arc::clone(codebase_connections)),
+                Some(Arc::clone(codebase_connections) as _),
             ),
             self.operator_channel(),
             Arc::clone(shared_cli_manager),

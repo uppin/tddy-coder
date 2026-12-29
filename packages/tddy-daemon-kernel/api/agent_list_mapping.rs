@@ -6,7 +6,7 @@
 
 use tddy_service_interface::proto::models::AssistantEntry;
 
-use crate::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 
 /// One row in a `ListAgents`-style answer: backend id and the label shown in pickers.
 #[derive(Debug, Clone, PartialEq, Eq)]

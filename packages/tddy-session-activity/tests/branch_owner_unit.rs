@@ -12,7 +12,7 @@ use tddy_core::changeset::Changeset;
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
-use tddy_session_lifecycle::session_reader::DaemonSessionListing;
+use tddy_session_activity::session_reader::DaemonSessionListing;
 use tddy_worktree_service::branch_owner::find_session_owning_branch;
 
 const BRANCH: &str = "feat/auth";

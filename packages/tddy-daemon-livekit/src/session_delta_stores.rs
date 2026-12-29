@@ -11,7 +11,9 @@ use crate::session_room::delta_store::DeltaScope as RoomDeltaScope;
 use crate::session_room::delta_store::SessionDeltaStore;
 use crate::session_room::registry::SessionRoomRegistry;
 use tddy_rpc::Status;
-use tddy_session_activity::service::{DeltaLookup, DeltaScope, MeasuredDelta, SessionDeltaStores};
+use tddy_session_activity_api::api::session_deltas::{
+    DeltaLookup, DeltaScope, MeasuredDelta, SessionDeltaStores,
+};
 
 /// The delta rings of the session rooms this daemon hosts.
 ///
