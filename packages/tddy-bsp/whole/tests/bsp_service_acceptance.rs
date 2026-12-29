@@ -7,7 +7,7 @@ use std::sync::Arc;
 use prost::Message;
 use tempfile::TempDir;
 
-use tddy_bsp::BspServiceImpl;
+use tddy_bsp::{BspServiceDeps, BspServiceImpl};
 use tddy_build::TddyBuildEngine;
 use tddy_rpc::{RequestMetadata, ResponseBody, RpcBridge, RpcMessage};
 use tddy_service_interface::proto::bsp::{
@@ -65,6 +65,7 @@ fn a_bsp_service_over(build_yaml: &str) -> BspHarness {
         ));
     tddy_session_catalog::register_build_catalog_provider(tddy_bsp::build_catalog_provider(
         Arc::clone(&build_engine),
+        Arc::new(tddy_build_plugins::plugin_registry()),
     ));
 
     let repo = tempfile::tempdir().expect("repo tempdir");
@@ -75,15 +76,16 @@ fn a_bsp_service_over(build_yaml: &str) -> BspHarness {
     let session = tempfile::tempdir().expect("session tempdir");
     let data = tempfile::tempdir().expect("data tempdir");
 
-    let server = BspServiceServer::new(BspServiceImpl::new(
-        tddy_fs_testing::disk_fs(),
-        build_engine,
-        session.path().to_path_buf(),
-        repo.path().to_path_buf(),
-        data.path().to_path_buf(),
-        std::sync::Arc::new(MemTasks::new()),
-        std::sync::Arc::new(tddy_session_catalog::SqliteSessionCatalogs),
-    ));
+    let server = BspServiceServer::new(BspServiceImpl::new(BspServiceDeps {
+        fs: tddy_fs_testing::disk_fs(),
+        engine: build_engine,
+        registry: std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
+        session_dir: session.path().to_path_buf(),
+        repo_root: repo.path().to_path_buf(),
+        tddy_data_dir: data.path().to_path_buf(),
+        tasks: std::sync::Arc::new(MemTasks::new()),
+        catalogs: std::sync::Arc::new(tddy_session_catalog::SqliteSessionCatalogs),
+    }));
     BspHarness {
         bridge: RpcBridge::new(server),
         repo,

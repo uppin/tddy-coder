@@ -157,7 +157,7 @@ pub async fn run_terminal_bridge(
     replaced_tools: Vec<String>,
 ) -> Result<()> {
     eprintln!("connecting SessionChannel on loopback…");
-    let client = tddy_sandbox_darwin::connect_sandbox_client(&tddy_fs::DiskFs, ready_marker)
+    let client = tddy_sandbox_runner::connect_sandbox_client(&tddy_fs::DiskFs, ready_marker)
         .await
         .context("connect sandbox gRPC")?;
 

@@ -2,7 +2,7 @@
 name = "tddy-bsp"
 version = "0.1.0"
 edition = "2021"
-description = "BSP-shaped build server: the bsp.BspService RPC impl + the enriched BUILD.yaml catalog provider + plugin registry. Registered/exposed by tddy-coder and the daemon."
+description = "BSP-shaped build server: the bsp.BspService RPC impl + the enriched BUILD.yaml catalog provider. Registered/exposed by tddy-coder and the daemon."
 
 [lib]
 name = "tddy_bsp"
@@ -14,11 +14,6 @@ tddy-core = { path = "../tddy-core" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 # The build-engine port the provider, the service and the build dispatch go through.
 tddy-build = { path = "../tddy-build" }
-tddy-build-rust = { path = "../tddy-build-rust" }
-tddy-build-typescript = { path = "../tddy-build-typescript" }
-tddy-build-docker = { path = "../tddy-build-docker" }
-tddy-build-buildroot = { path = "../tddy-build-buildroot" }
-tddy-build-qemu = { path = "../tddy-build-qemu" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-rpc = { path = "../tddy-rpc" }
 # The interface has its Bazel form alone, so this manifest keeps the implementation crate it

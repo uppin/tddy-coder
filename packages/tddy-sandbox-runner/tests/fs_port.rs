@@ -15,8 +15,8 @@ fn egress_lines_are_appended_through_the_port_one_per_line() {
     let fs = tddy_fs_testing::MemFs::new();
     let log = std::path::Path::new("/scratch/egress/allowed.log");
 
-    tddy_sandbox_runner::append_line_on(&fs, log, "github.com:443").unwrap();
-    tddy_sandbox_runner::append_line_on(&fs, log, "crates.io:443\n").unwrap();
+    tddy_sandbox_rules::append_line_on(&fs, log, "github.com:443").unwrap();
+    tddy_sandbox_rules::append_line_on(&fs, log, "crates.io:443\n").unwrap();
 
     assert_eq!(
         tddy_fs_contract::Fs::read_to_string(&fs, log).unwrap(),

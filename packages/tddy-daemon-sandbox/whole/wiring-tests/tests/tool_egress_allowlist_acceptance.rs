@@ -106,6 +106,9 @@ fn the_proxy_env_of(plan: &SandboxPlan) -> Vec<String> {
 #[test]
 fn a_jail_whose_tools_declare_egress_none_starts_no_shim_and_has_no_proxy_env() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
+    let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+        tddy_sandbox_runner::RunnerHostRelay,
+    ));
     // Given — two tools, neither of which needs the network
     let session = a_session();
     let tools = vec![a_tool("rg", Egress::None), a_tool("jq", Egress::None)];
@@ -125,6 +128,9 @@ fn a_jail_whose_tools_declare_egress_none_starts_no_shim_and_has_no_proxy_env() 
 #[test]
 fn a_jail_whose_tool_declares_hosts_passes_its_runner_exactly_those_hosts_and_the_tool_set() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
+    let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+        tddy_sandbox_runner::RunnerHostRelay,
+    ));
     // Given — the positive control for the jail above: one tool that needs two hosts
     let session = a_session();
     let tools = vec![
@@ -160,6 +166,9 @@ fn a_jail_whose_tool_declares_hosts_passes_its_runner_exactly_those_hosts_and_th
 #[test]
 fn one_tool_declaring_any_makes_the_jails_policy_any() {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
+    let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+        tddy_sandbox_runner::RunnerHostRelay,
+    ));
     // Given — one unrestricted tool among a host-listing one and a networkless one
     let session = a_session();
     let tools = vec![
@@ -306,6 +315,9 @@ async fn curl_through_the_shim(shim_port: u16, target_port: u16) -> String {
 async fn a_tool_declaring_one_local_host_reaches_it_through_the_shim_and_another_local_port_is_refused_403(
 ) {
     let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio_testing::framing());
+    let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+        tddy_sandbox_runner::RunnerHostRelay,
+    ));
     // Given — a tool declaring one local host, and a second local server it never declared
     let declared = a_local_server_answering("declared").await;
     let undeclared = a_local_server_answering("undeclared").await;

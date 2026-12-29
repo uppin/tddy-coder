@@ -3,7 +3,7 @@ name = "tddy-daemon-sandbox-whole-wiring-tests"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Wiring tests of tddy-daemon-sandbox that drive tddy-session-tool-client's implementation through a real jail: no product code"
+description = "Wiring tests of tddy-daemon-sandbox that drive a real jail through the runner's host relay and the platform sandbox backend: no product code"
 
 [dependencies]
 
@@ -14,7 +14,9 @@ pretty_assertions = { workspace = true }
 prost = "0.13"
 serde_json = "1"
 tempfile = "3"
-tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "process", "io-util"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "process", "io-util"] }
+tonic = { version = "0.12", default-features = false, features = ["transport"] }
+log = "0.4"
 tddy-actions = { path = "../../../tddy-actions" }
 tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
 tddy-daemon-sandbox = { path = "../.." }
@@ -26,10 +28,16 @@ tddy-sandbox-cgroups = { path = "../../../tddy-sandbox-cgroups" }
 tddy-sandbox-darwin = { path = "../../../tddy-sandbox-darwin" }
 tddy-sandbox-fixtures = { path = "../../../tddy-sandbox-fixtures" }
 tddy-sandbox-recipes = { path = "../../../tddy-sandbox-recipes" }
+tddy-sandbox-rules = { path = "../../../tddy-sandbox/rules" }
 tddy-sandbox-runner = { path = "../../../tddy-sandbox-runner" }
 tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
 tddy-service-interface = { path = "../../../tddy-service-interface" }
 tddy-session-tool-client = { path = "../../../tddy-session-tool-client" }
 tddy-stdio-testing = { path = "../../../tddy-stdio-testing" }
+# The `ConversationCalls` port; Bazel wires the interface itself (`api:api`), which is no Cargo
+# package of its own, so the implementation's package stands in for it in this manifest.
+tddy-subagent-worktree = { path = "../../../tddy-subagent-worktree" }
 tddy-task = { path = "../../../tddy-task" }
+tddy-testing-commons = { path = "../../../tddy-testing-commons" }
+tddy-tools = { path = "../../../tddy-tools" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

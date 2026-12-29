@@ -7,6 +7,7 @@ tddy_rust_crate(
     deps = [
         "//packages/tddy-fs",
         "//packages/tddy-sandbox-qemu",
+        "//packages/tddy-sandbox-runner",
     ],
     test_bins = {"tddy-sandbox-qemu": ":tddy-sandbox-qemu-whole"},
 )

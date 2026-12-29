@@ -12,7 +12,10 @@ fn a_provider() -> Arc<dyn BuildCatalogProvider> {
         tddy_fs_testing::disk_fs(),
         std::sync::Arc::new(tddy_task::TaskRegistryFactory),
     ));
-    tddy_bsp::build_catalog_provider(engine)
+    tddy_bsp::build_catalog_provider(
+        engine,
+        std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
+    )
 }
 
 /// Discovery flattens every `BUILD.yaml` target into a catalog entry, projecting `package`

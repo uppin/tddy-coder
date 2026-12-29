@@ -316,6 +316,7 @@ impl BuildContext {
         )
         .with_session_reach(session_reach_of(livekit_reach))
         .with_terminal_exposure(Arc::clone(terminal_exposure))
+        .with_demo_vm(Arc::new(tddy_vm::QemuVm))
         // The worktree service's own calculator, so the project-home worktree tools list the same
         // calculation state the Worktrees screen streams.
         .with_worktree_size_calculator(served.worktree_service_impl.worktree_size_calculator())
@@ -537,6 +538,7 @@ impl BuildContext {
                 std::sync::Arc::new(tddy_fs::DiskFs),
                 std::sync::Arc::new(tddy_task::TaskRegistryFactory),
             )),
+            std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
         ));
 
         // Reusable-LSP executor: a Rust-only executor sharing this daemon's task registry,

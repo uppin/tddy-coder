@@ -590,7 +590,7 @@ Silicon host, so this changeset makes the launcher honour the manifest:
 - **Architecture** — `VmArch::{Aarch64, X86_64}` selects the `qemu-system-*` binary and the
   machine type (`virt` for aarch64, `q35` for x86_64).
 - **Acceleration** — `VmAccel::{Hvf, Kvm, Tcg}`, emitted as `-machine <type>,accel=<accel>`
-  with `-cpu host` when hardware-accelerated. `VmAccel::host_default()` is an explicit
+  with `-cpu host` when hardware-accelerated. `tddy_vm::host_default_accel()` is an explicit
   constructor used to populate the manifest; the launcher itself never guesses.
 - **Resources** — `RunPolicy.memory` and `RunPolicy.cpus` reach `-m` / `-smp` (they are
   currently written to `manifest.yaml` and then ignored).

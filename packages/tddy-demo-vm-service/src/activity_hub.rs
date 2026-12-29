@@ -11,7 +11,7 @@ pub enum DemoVmHandle {
     /// VM is up and accepting SSH connections.
     /// `share_url` is the first app port forward URL (e.g. "http://localhost:8080"), if any.
     Running {
-        vm: tddy_vm::RunningVm,
+        vm: tddy_vm_api::api::RunningVm,
         share_url: String,
     },
     /// Boot or shutdown failed.
@@ -35,4 +35,7 @@ pub struct DemoVmState {
     pub config: tddy_daemon_kernel_config::DaemonConfig,
     /// The filesystem port the session's `demo-plan.md` is read through.
     pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// What boots and shuts down the demo VM, as the program's wiring installed it. `None` on a
+    /// host with no VM backend: a start is then refused.
+    pub vm: Option<std::sync::Arc<dyn tddy_vm_api::api::Vm>>,
 }

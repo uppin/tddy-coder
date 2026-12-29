@@ -8,6 +8,7 @@ Standalone, Bazel-inspired, content-addressed build **engine** plus a wiring poi
 
 - **`proto/`** — the contract part `tddy-build-proto`: the build protocol — the generated proto types (`BuildAction`, `FileSet`, `OutputDecl`, the cache types) and their serde converters — and the build script that compiles them. A contract part because an `:api` cannot have a build script; it depends on no workspace crate.
 - **`api/`** — the interface, `//packages/tddy-build/api:api` (crate `tddy_build_api`): the plugin vocabulary every build plugin knows without the engine — `BuildPlugin`, `LowerContext`, `PluginRegistry`, `BuildError`, `BuildMode`, `OutputKind`, the manifest types, `resolve_target_metadata`, and the io helpers (`OutputSpec`, `srcs_to_inputs`, `outputs_to_decls`) — plus the two ports its callers drive it through without the engine: the hermetic-action port (`ActionSandbox` / `ActionOutcome`, naming the actions `:api`'s `ActionSpec` and `ResolvedTool`) and the engine port (`BuildEngine { list, discover, lower, build }`, `BuildTargetLister` — the read half — and `BuildRequest`/`BuildListQuery`), re-exporting the protocol from the contract part. The implementation depends on it and re-exports it (`pub use tddy_build_api::api`), so `tddy_build::api::Type` is the same type for every caller; the engine's own `pub use` keeps the old paths (`tddy_build::plugin::BuildPlugin`, …) working.
+- **`plugins/`** — the wiring part `tddy-build-plugins`: `plugin_registry()` assembles the five recipe plugins. The programs build it and hand it, beside the engine, to the build server, the `build` dispatch, the build-catalog provider and the VM image build.
 - **`whole/`** — the wiring-tests-only part `tddy-build-whole`: the recipe plugins' `example_*` acceptance tests and the hermetic-action acceptance suite, which execute real builds. They drive the real engine with every plugin registered (the hermetic suite through the daemon sandbox's `DaemonActionSandbox`, the wiring a real hermetic build runs with), over the fixtures under `whole/examples/` — a deep module may not depend on another deep module's implementation even in tests, so these live in a wiring part of their own.
 
 ## Manifests → open serde schema
@@ -58,7 +59,7 @@ The engine instruments each seam with `log::` calls (discovery, lowering, cycle 
 
 ## The engine port (`src/engine.rs`)
 
-`TddyBuildEngine` implements the port: `plain(fs, tasks)` is the unconfined built-in-tools default (what `service::build_json` serves), `with_tools(fs, tasks, tools)` carries the wiring's `<tddyhome>/tools` overrides and hermetic sandbox; `lower` and `BuildRequest.registry` keep the plugin registry a per-call argument, so each caller lowers through its own registry (`tddy-bsp`'s five plugins, the VM's `QemuPlugin`). `build` discovers, graphs (the duplicate-id check lives here) and executes; `list` and `discover` are the read half the `BuildTargetLister` consumers use. `tasks` is the `TasksFactory` each action's task registry comes from.
+`TddyBuildEngine` implements the port: `plain(fs, tasks)` is the unconfined built-in-tools default (what `service::build_json` serves), `with_tools(fs, tasks, tools)` carries the wiring's `<tddyhome>/tools` overrides and hermetic sandbox; `lower` and `BuildRequest.registry` keep the plugin registry a per-call argument, so each caller lowers through its own registry (the programs' five plugins from `tddy-build-plugins`). `build` discovers, graphs (the duplicate-id check lives here) and executes; `list` and `discover` are the read half the `BuildTargetLister` consumers use. `tasks` is the `TasksFactory` each action's task registry comes from.
 
 ## Entry points (`service`)
 
@@ -80,9 +81,9 @@ Each crate lowers its target types through the build's interface (`tddy-build/ap
 
 Every caller names only the interface (`tddy-build/api`) and is handed an engine — never constructs one:
 
-- **tddy-bsp** `build` / `build-list` dispatch, the BSP service and the build-catalog provider: the dispatch runs the injected engine (local mode) or relays over `TDDY_SOCKET`; the daemon-side service and provider serve through the engine their wiring hands them. The plugin registry stays this crate's (`tddy-bsp::plugin_registry`), passed per call.
+- **tddy-bsp** `build` / `build-list` dispatch, the BSP service and the build-catalog provider: the dispatch runs the injected engine (local mode) or relays over `TDDY_SOCKET`; the daemon-side service and provider serve through the engine their wiring hands them. The plugin registry is handed in by the same wiring (`tddy-build-plugins`) and passed per call; the crate names no plugin.
 - **tddy-lsp-executor** — target resolution only: the daemon and the sandbox app inject a `BuildTargetLister`.
-- **tddy-vm** `build_vm_image`: discover → find the target → lower (its own `QemuPlugin` registry) for the output path → build, through the engine the vm wiring (`tddy-vm-build`) injects.
+- **tddy-vm** `build_vm_image`: discover → find the target → lower (with the registry its caller hands it) for the output path → build, through the engine the vm wiring (`tddy-vm-build`) injects.
 - **tddy-core** `toolcall::BuildExecutor` trait + process-global registry + listener handlers for `build` / `build-list` — **no dependency on tddy-build** (returns "build support not enabled" when nothing is registered).
 
 The wiring binaries construct the real engine and inject it:

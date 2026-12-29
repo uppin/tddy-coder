@@ -39,6 +39,7 @@ fn a_service(session_dir: PathBuf, repo_root: PathBuf) -> DaemonBspService {
     DaemonBspService::new(
         tddy_fs_testing::disk_fs(),
         a_build_engine(),
+        std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
         a_resolver_for(session_dir, repo_root),
         PathBuf::from("/unused"),
         Arc::new(tddy_task_contract::MemTasks::new()),
@@ -51,6 +52,7 @@ async fn a_valid_session_lists_that_sessions_build_targets() {
     // Given — a repo with one target, reachable via the resolver for token "good".
     tddy_session_catalog::register_build_catalog_provider(tddy_bsp::build_catalog_provider(
         a_build_engine(),
+        Arc::new(tddy_build_plugins::plugin_registry()),
     ));
     let repo = tempfile::tempdir().expect("repo tempdir");
     std::fs::create_dir_all(repo.path().join("packages/foo")).expect("mkdir");

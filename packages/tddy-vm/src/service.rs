@@ -136,7 +136,7 @@ fn parse_vm_arch(value: &str) -> Result<VmArch, Status> {
 
 fn parse_vm_accel(value: &str) -> Result<VmAccel, Status> {
     match value {
-        "" => Ok(VmAccel::host_default()),
+        "" => Ok(crate::vm::host_default_accel()),
         "hvf" => Ok(VmAccel::Hvf),
         "kvm" => Ok(VmAccel::Kvm),
         "tcg" => Ok(VmAccel::Tcg),
@@ -727,7 +727,7 @@ mod tests {
         let accel = parse_vm_accel("").expect("an empty accel is the host's");
 
         // Then
-        assert_eq!(accel, VmAccel::host_default());
+        assert_eq!(accel, crate::vm::host_default_accel());
     }
 
     #[test]

@@ -20,6 +20,7 @@ tddy_rust_crate(
         "//packages/tddy-sandbox",
         "//packages/tddy-sandbox-runner",
         "//packages/tddy-sandbox-fixtures",
+        "//packages/tddy-sandbox/rules:tddy-sandbox-rules",
         "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
         "//packages/tddy-fs-testing",
         "//packages/tddy-coding-subagent",

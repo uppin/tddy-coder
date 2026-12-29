@@ -7,7 +7,7 @@ use tddy_sandbox_api::api::{
     egress_log_path, PlanMaterializer, SandboxError, SandboxHandle, SandboxPlan, SandboxSpec,
     SANDBOX_EXEC_STDERR_LOG, SANDBOX_EXEC_STDOUT_LOG, SANDBOX_RUNNER_LOG, SANDBOX_SPAWN_MANIFEST,
 };
-use tddy_sandbox_runner::append_line_on;
+use tddy_sandbox_rules::append_line_on;
 
 use crate::profile::render_plan;
 

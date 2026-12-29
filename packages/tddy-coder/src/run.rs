@@ -336,12 +336,13 @@ fn resolve_agent_repo_root(args: &Args) -> std::io::Result<PathBuf> {
     }
 }
 
-/// The engines a run works with, both built by the binary: what builds, and what makes the task
-/// registries its sessions' tasks live in.
+/// The engines a run works with, all built by the binary: what builds, what makes the task
+/// registries its sessions' tasks live in, and the build plugins targets lower through.
 #[derive(Clone)]
 pub struct RunEngines {
     pub build_engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
     pub tasks_factory: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
+    pub plugins: std::sync::Arc<tddy_build_api::api::PluginRegistry>,
 }
 
 /// Shared main entry: panic hook, Ctrl+C handler, run_with_args, exit logic.
@@ -351,8 +352,7 @@ pub fn run_main(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     mut args: Args,
     host: ParticipantHost,
-    build_engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
-    tasks_factory: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
+    engines: RunEngines,
     specialized: SpecializedAgentPorts,
 ) {
     assign_default_session_id(&mut args);
@@ -394,7 +394,9 @@ pub fn run_main(
     // The task source behind session actions: fresh registries from this process, one per
     // session dir, so `wait` / `stop` reuse the one `start` spawned the job on. The factory is
     // the wiring's — the CLI entry hands it in.
-    tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::clone(&tasks_factory));
+    tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::clone(
+        &engines.tasks_factory,
+    ));
 
     // Validate args before any stderr redirect (daemon redirects stderr to a file).
     if args.remote {
@@ -489,10 +491,6 @@ pub fn run_main(
     })
     .expect("failed to set Ctrl+C handler");
 
-    let engines = RunEngines {
-        build_engine,
-        tasks_factory,
-    };
     let result = run_with_args(&git, fs, &args, shutdown, host, engines, &specialized);
 
     match result {
@@ -1608,6 +1606,7 @@ fn run_daemon(
     let RunEngines {
         build_engine,
         tasks_factory,
+        plugins,
     } = engines;
     // Logger is already initialized in `run_main` with `effective_log_config(args)`.
     // Do not call `init_tddy_logger` again: `log::set_logger` only succeeds once; a second
@@ -1686,6 +1685,7 @@ fn run_daemon(
         tddy_core::toolcall::set_toolcall_log_dir(fs.clone(), &logs);
         tddy_session_catalog::register_build_catalog_provider(tddy_bsp::build_catalog_provider(
             build_engine.clone(),
+            plugins.clone(),
         ));
         // Populate `<session_dir>/catalog.db` in the background (written for later reads).
         spawn_session_catalog_populate(
@@ -2086,15 +2086,17 @@ fn run_daemon(
             livekit_base.push(tddy_rpc::ServiceEntry {
                 name: tddy_service::BspServiceServer::<tddy_bsp::BspServiceImpl>::NAME,
                 service: std::sync::Arc::new(tddy_service::BspServiceServer::new(
-                    tddy_bsp::BspServiceImpl::new(
-                        fs.clone(),
-                        build_engine.clone(),
-                        session_artifact_dir.clone(),
-                        std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")),
-                        tddy_data_dir.clone(),
-                        std::sync::Arc::clone(&tasks_factory),
-                        std::sync::Arc::new(tddy_session_catalog::SqliteSessionCatalogs),
-                    ),
+                    tddy_bsp::BspServiceImpl::new(tddy_bsp::BspServiceDeps {
+                        fs: fs.clone(),
+                        engine: build_engine.clone(),
+                        registry: plugins.clone(),
+                        session_dir: session_artifact_dir.clone(),
+                        repo_root: std::env::current_dir()
+                            .unwrap_or_else(|_| std::path::PathBuf::from(".")),
+                        tddy_data_dir: tddy_data_dir.clone(),
+                        tasks: std::sync::Arc::clone(&tasks_factory),
+                        catalogs: std::sync::Arc::new(tddy_session_catalog::SqliteSessionCatalogs),
+                    }),
                 )) as std::sync::Arc<dyn tddy_rpc::RpcService>,
             });
             let livekit_multi = tddy_service::session_view_adapter_surface(
@@ -3161,6 +3163,7 @@ fn run_full_workflow_tui(
     let RunEngines {
         build_engine,
         tasks_factory,
+        plugins,
     } = engines;
     std::env::set_var("TDDY_QUIET", "1");
     log::set_max_level(log::LevelFilter::Debug);
@@ -3174,6 +3177,7 @@ fn run_full_workflow_tui(
 
     tddy_session_catalog::register_build_catalog_provider(tddy_bsp::build_catalog_provider(
         build_engine.clone(),
+        plugins.clone(),
     ));
     // Populate `<session_dir>/catalog.db` in the background (written for later reads).
     if let Some(catalog_session_dir) = args.session_dir.clone() {

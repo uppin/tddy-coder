@@ -3,7 +3,7 @@
 //! These tests fully specify the expected argv so that the implementation
 //! can be verified independently of process spawning.
 
-use tddy_vm::{PortForward, QemuVmArgs, VmAccel, VmArch, VmConfig, VmLogin};
+use tddy_vm::{PortForward, QemuVmArgs, VmArch, VmConfig, VmLogin};
 
 /// The fields these tests do not exercise: architecture, resources, firmware, and login.
 /// Each test overrides only what it asserts on, via `..a_default_config()`.
@@ -13,7 +13,7 @@ fn a_default_config() -> VmConfig {
         extra_hostfwd: vec![],
         ssh_host_port: 2222,
         arch: VmArch::host(),
-        accel: VmAccel::host_default(),
+        accel: tddy_vm::host_default_accel(),
         memory: "2048M".to_string(),
         cpus: 2,
         firmware: None,

@@ -28,6 +28,7 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "time"] 
 tddy-coder = { path = "../tddy-coder" }
 # The build engine the relayed build/build-list toolcalls and the build-catalog provider serve through.
 tddy-build = { path = "../tddy-build" }
+tddy-build-plugins = { path = "../tddy-build/plugins" }
 tddy-bsp = { path = "../tddy-bsp" }
 serde_json = "1"
 # What a resolved specialized agent's backend is built from — the implementation's.

@@ -10,6 +10,7 @@ tddy_rust_crate(
         "//packages/tddy-bsp",
         "//packages/tddy-build",
         "//packages/tddy-discovery",
+        "//packages/tddy-build/plugins:tddy-build-plugins",
         "@crates//:serde_json",
         "//packages/tddy-fs",
         "//packages/tddy-git-exec",

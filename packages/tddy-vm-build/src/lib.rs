@@ -12,7 +12,7 @@ use tddy_vm::cloud_init::{
     IsoTool,
 };
 use tddy_vm::qemu::uefi_firmware_for;
-use tddy_vm::{ImageFormat, VmAccel, VmArch, VmLibrary};
+use tddy_vm::{ImageFormat, VmArch, VmLibrary};
 
 /// Resolve the default VM & Image Library root when `--library-root` is not given:
 /// the profile default (`tmp/.tddy` in debug), falling back to `$HOME/.tddy` — the
@@ -287,7 +287,7 @@ pub async fn run_cloud_init_build(args: CloudInitBuildArgs) -> anyhow::Result<Pa
         iso_tool: IsoTool::Xorriso,
         ssh_public_key: args.ssh_public_key,
         arch,
-        accel: VmAccel::host_default(),
+        accel: tddy_vm::host_default_accel(),
         firmware: uefi_firmware_for(&tddy_fs::DiskFs, arch, &scratch_dir, &name)
             .map_err(|e| anyhow::anyhow!("failed to prepare the bake's UEFI firmware: {e}"))?,
         nine_p_shares: vec![],

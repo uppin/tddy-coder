@@ -9,12 +9,12 @@ name = "tddy_sandbox_darwin"
 path = "src/lib.rs"
 
 [dependencies]
+tddy-sandbox-rules = { path = "../tddy-sandbox/rules" }
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 # The sandbox `:api` (plan, builder, policy, error, handle) — `//packages/tddy-sandbox/api` in
 # BUILD.bazel; this stands in for cargo, where the `:api` has no package of its own.
 tddy-sandbox = { path = "../tddy-sandbox" }
-tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 log = "0.4"
 env_logger = "0.11"

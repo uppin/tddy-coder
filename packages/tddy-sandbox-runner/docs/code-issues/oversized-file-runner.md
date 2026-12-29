@@ -26,6 +26,7 @@
 | 2026-12-26 | 2277 | **worse** by 1 (2276 → 2277): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-28 | 2277 → 2287 | #1456 (`#flat-api` 1/9): touched by it and grown by 10 — rustfmt reflow of the mechanical `tddy_service::` → `tddy_service_interface::` rename, no content added. Not split: a no-behaviour-change refactor node may not restructure its callers, and dependent #1478 shares files of this streak. Still over budget, stays open |
 | 2026-12-29 | **worse** by 3 (2287 → 2290): `#flat-t4` 3 (#1540), signature growth: `run_workspace_tool_runner` takes a `TasksFactory` from its wiring. Split deferred: a no-behaviour-change dependency cut, under 5 lines |
+| 2026-12-28 | 3239 → 3236 | **better, not closed** — #1544 (`#flat-t4`): values moved to the crate's `:api` and wiring; nothing else split |
 
 ## What the tool found
 

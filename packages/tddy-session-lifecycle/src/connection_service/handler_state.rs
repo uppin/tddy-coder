@@ -167,6 +167,7 @@ impl DaemonSessionHost {
             rpc_activity: self.registries.rpc_activity.clone(),
             config: self.config.clone(),
             fs: Arc::clone(&self.fs),
+            vm: self.ports.demo_vm.clone(),
         }
     }
 

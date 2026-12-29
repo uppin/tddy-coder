@@ -8,6 +8,7 @@ description = "Wiring tests of tddy-sandbox-darwin that need the sandbox's real 
 [dependencies]
 
 [dev-dependencies]
+tddy-sandbox-rules = { path = "../../../tddy-sandbox/rules" }
 futures-util = "0.3"
 serde_json = "1"
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }

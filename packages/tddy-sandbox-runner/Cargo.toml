@@ -9,6 +9,7 @@ name = "tddy_sandbox_runner"
 path = "src/lib.rs"
 
 [dependencies]
+tddy-sandbox-rules = { path = "../tddy-sandbox/rules" }
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-core = { path = "../tddy-core" }

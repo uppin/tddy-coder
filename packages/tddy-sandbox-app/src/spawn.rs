@@ -24,11 +24,11 @@ fn canonical_temp_dir(fs: &dyn tddy_fs_contract::Fs) -> std::path::PathBuf {
     fs.canonicalize(&std::env::temp_dir())
         .unwrap_or_else(|_| std::env::temp_dir())
 }
-use tddy_sandbox_runner::ExecPlan;
-use tddy_sandbox_runner::{
+use tddy_sandbox_rules::{
     append_line_on, format_egress_logs_on, format_sandbox_diagnostics_on, process_jail_env,
     scratch_runner_env,
 };
+use tddy_sandbox_runner::ExecPlan;
 
 use crate::agent_spec::{agent_exec_plan_with, AgentJail, AgentSession, ChosenAgent};
 use crate::codebase_mode::CodebaseMode;

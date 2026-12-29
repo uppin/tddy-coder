@@ -43,7 +43,7 @@ pub struct RunPolicy {
     pub arch: VmArch,
     /// The accelerator to run under, defaulted to the best this host offers for the same
     /// backwards-compatibility reason.
-    #[serde(default = "VmAccel::host_default")]
+    #[serde(default = "crate::vm::host_default_accel")]
     pub accel: VmAccel,
 }
 

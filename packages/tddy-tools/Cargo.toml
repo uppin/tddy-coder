@@ -31,10 +31,9 @@ tddy-task-contract = { path = "../tddy-task/contract" }
 # `code_index.proto`, serves it, and publishes both the message types and the tonic client, so a
 # caller that addresses the coordinate depends on it rather than re-declaring the schema.
 tddy-index-daemon = { path = "../tddy-index-daemon" }
-# `connect_uds_channel`, the one AF_UNIX tonic connector in this workspace. Its own doc comment
-# states the rule — "reused by any AF_UNIX tonic client ... so the connector pattern lives in one
-# place" — and `tddy-sandbox-app` already depends on this crate for exactly that.
-tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }
+# The AF_UNIX connector the warm index daemon is dialed through.
+hyper-util = { version = "0.1", features = ["tokio"] }
+tower = "0.4"
 # The `Lsp*` MCP tool catalog: owned by the crate that answers the calls. Stands in for its `:api`,
 # which has its Bazel form alone.
 tddy-lsp-executor = { path = "../tddy-lsp-executor" }

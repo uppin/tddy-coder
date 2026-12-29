@@ -33,7 +33,7 @@ use tddy_vm::cloud_init::{
     CloudInitUserData, IsoTool,
 };
 use tddy_vm::qemu::{ensure_uefi_vars_file_on, resolve_uefi_code_path};
-use tddy_vm::{UefiFirmware, VmAccel, VmArch};
+use tddy_vm::{UefiFirmware, VmArch};
 use tddy_vm_testkit::guest::{BootedGuest, SSH_READY_TIMEOUT};
 use tempfile::tempdir;
 
@@ -182,7 +182,7 @@ async fn a_layer_baked_from(
         iso_tool: IsoTool::Xorriso,
         ssh_public_key: None,
         arch,
-        accel: VmAccel::host_default(),
+        accel: tddy_vm::host_default_accel(),
         firmware: a_host_firmware(work_dir, name),
         nine_p_shares: vec![],
     };

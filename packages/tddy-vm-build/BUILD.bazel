@@ -13,6 +13,7 @@ tddy_rust_crate(
         # The build_image acceptance drives the real build engine, constructed here like the
         # vm wiring that runs it.
         "//packages/tddy-build",
+        "//packages/tddy-build-qemu",
         "//packages/tddy-fs-testing",
         "//packages/tddy-task",
     ],

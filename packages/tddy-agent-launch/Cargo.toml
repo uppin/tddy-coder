@@ -9,6 +9,7 @@ description = "Agent session launch: the start, resume, relaunch and spawn paths
 local-model = ["tddy-semantic-index/local-model"]
 
 [dependencies]
+tddy-sandbox-rules = { path = "../tddy-sandbox/rules" }
 tempfile = "3"
 anyhow = "1"
 async-trait = "0.1"

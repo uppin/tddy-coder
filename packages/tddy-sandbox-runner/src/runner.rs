@@ -26,11 +26,12 @@ use tddy_service_interface::tonic_sandbox::sandbox_service_server::{
     SandboxService as TonicSandboxService, SandboxServiceServer as TonicSandboxServiceServer,
 };
 
-use crate::{append_line_on, session_id_from_env};
+use crate::session_id_from_env;
 use tddy_fs_contract::Fs;
 use tddy_sandbox_api::api::{
     egress_log_path, EgressPolicy, SANDBOX_RUNNER_FAILURE, SANDBOX_RUNNER_LOG,
 };
+use tddy_sandbox_rules::append_line_on;
 use tddy_task_api::api::{Tasks, TasksFactory};
 
 /// The filesystem the runner reads and writes through, installed by the run's entry point.
@@ -1317,7 +1318,7 @@ const EGRESS_PROXY_BYPASS: &str = "127.0.0.1,localhost";
 ///
 /// The jail's profile denies the network outright, so the shim is the only way out — and a build
 /// only finds it if it is told to. The jail's environment comes from
-/// `tddy_sandbox_runner::scratch_runner_env`, which sets no proxy, so a `cargo` or `bun` left
+/// `tddy_sandbox_rules::scratch_runner_env`, which sets no proxy, so a `cargo` or `bun` left
 /// unconfigured would attempt
 /// a direct connect and be denied. Both casings are set because tooling splits on it (`curl` and
 /// `cargo` read the lowercase names, much of the Node and Go world the uppercase ones) and reading
@@ -2235,11 +2236,7 @@ async fn serve_over_loopback_grpc(
     Ok(())
 }
 
-/// gRPC client for the in-jail `SandboxService`, over either a TCP or an AF_UNIX `Channel`.
-pub type SandboxClient =
-    tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient<
-        tonic::transport::Channel,
-    >;
+pub use crate::api::SandboxClient;
 
 /// Build a tonic [`Channel`](tonic::transport::Channel) connected over an AF_UNIX socket (Linux;
 /// survives a jail/daemon network namespace). The HTTP authority is a required-but-ignored

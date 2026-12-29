@@ -31,7 +31,7 @@ async fn wait_for_ready_marker(
 
 /// Build a `SandboxPlan` from CLI args, boot it via [`spawn::spawn_plan_with`], connect to
 /// the in-guest `tddy-sandbox-runner` once its control port answers, and stream the guest
-/// command's terminal output to stdout via the shared [`tddy_sandbox_runner::run_host_relay`]
+/// command's terminal output to stdout via the shared host relay ([`tddy_sandbox_runner_api::api::HostRelay`])
 /// driver (the same one darwin/cgroups use).
 ///
 /// The `SessionChannel` protocol carries an exit code in `SessionEnded`, but
@@ -43,6 +43,7 @@ async fn wait_for_ready_marker(
 /// approximation, not the guest command's real exit code.
 pub async fn run_sandbox_qemu(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    relay: std::sync::Arc<dyn tddy_sandbox_runner_api::api::HostRelay>,
     args: cli::SandboxQemuArgs,
 ) -> anyhow::Result<i32> {
     let mounts = args
@@ -97,25 +98,26 @@ pub async fn run_sandbox_qemu(
         return Ok(1);
     }
 
-    let client =
-        match tddy_sandbox_runner::connect_sandbox_client(&*fs, &handle.ready_marker_path).await {
-            Ok(client) => client,
-            Err(e) => {
-                let _ = handle.child_mut().kill();
-                eprintln!("Error: failed to connect to in-guest runner: {e}");
-                return Ok(1);
-            }
-        };
+    let client = match relay.connect_tcp(&*fs, &handle.ready_marker_path).await {
+        Ok(client) => client,
+        Err(e) => {
+            let _ = handle.child_mut().kill();
+            eprintln!("Error: failed to connect to in-guest runner: {e}");
+            return Ok(1);
+        }
+    };
 
     let (term_tx, mut term_rx) = tokio::sync::mpsc::unbounded_channel::<bytes::Bytes>();
-    let relay = match tddy_sandbox_runner::run_host_relay(
-        client,
-        tddy_sandbox_runner::NullToolHandler,
-        tddy_sandbox_runner::HostRelayConfig::new("tddy-sandbox-qemu", term_tx),
-        tokio::sync::mpsc::unbounded_channel().1,
-    )
-    .await
-    {
+    let started = relay
+        .run_host_relay_with_rpc(
+            Box::new(client),
+            std::sync::Arc::new(tddy_sandbox_runner_api::api::NullToolHandler),
+            std::sync::Arc::new(tddy_sandbox_runner_api::api::NullRpcHandler),
+            tddy_sandbox_runner_api::api::HostRelayConfig::new("tddy-sandbox-qemu", term_tx),
+            tokio::sync::mpsc::unbounded_channel().1,
+        )
+        .await;
+    let relay = match started {
         Ok(relay) => relay,
         Err(e) => {
             let _ = handle.child_mut().kill();
