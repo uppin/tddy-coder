@@ -102,6 +102,9 @@ impl BspServiceImpl {
             tasks.as_ref(),
             &self.session_id(),
             tddy_session_catalog::build_catalog_provider(),
+            Arc::new(tddy_core::session_actions::FsActionSummaryLister::new(
+                Arc::clone(&self.fs),
+            )),
         )
         .await
         .map_err(|e| Status::internal(e.to_string()))

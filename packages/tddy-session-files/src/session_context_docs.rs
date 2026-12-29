@@ -22,7 +22,7 @@ use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_rpc::Status;
-use tddy_work_queue::docs::{NODE_CHANGESET_BASENAME, NODE_DOCS_SUBDIR, NODE_PRD_BASENAME};
+use tddy_workflow::pr_docs::{NODE_CHANGESET_BASENAME, NODE_DOCS_SUBDIR, NODE_PRD_BASENAME};
 use tddy_workflow::{session_artifacts_root, SESSION_ATTACHMENTS_SUBDIR};
 use tddy_workflow_recipes::{workflow_recipe_and_manifest_from_cli_name, SessionArtifactManifest};
 

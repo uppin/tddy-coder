@@ -1,6 +1,6 @@
 //! Reading each item's chain health (`#workqueue` 12/14): the inputs of [`crate::chain_health`] —
 //! PR commits and `mergeable` through the GitHub inbox, the behind count from remote tips in the queue
-//! owner's checkout (`base_sync::count_divergence`). Nothing local is touched; the clone is fetched.
+//! owner's checkout (`tddy_git::count_divergence`). Nothing local is touched; the clone is fetched.
 
 use std::collections::HashMap;
 use std::path::PathBuf;
@@ -81,7 +81,7 @@ async fn behind_of(
                 .then(|| String::from_utf8_lossy(&out.stdout).trim().to_string())
         };
         let (base_sha, head_sha) = (tip(&parent_branch)?, tip(&item_branch)?);
-        tddy_session_worktree::base_sync::count_divergence(&git, &repo_root, &base_sha, &head_sha)
+        tddy_git::count_divergence(&git, &repo_root, &base_sha, &head_sha)
             .ok()
             .map(|(behind, _ahead)| behind)
     })

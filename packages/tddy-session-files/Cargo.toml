@@ -33,16 +33,14 @@ tddy-worktree-service = { path = "../tddy-worktree-service" }
 # `read_session_metadata` — a session id is untrusted client input that becomes a path component,
 # and `HOST_DOCUMENT_SCOPE_SESSION_WORKTREE` resolves through the session's own metadata. They come from
 # `tddy_changeset::api`, a Bazel-only target with no manifest entry.
-# `session_artifacts_root`, `session_attachments_root`, `SESSION_ATTACHMENTS_SUBDIR`,
+# `pr_docs` — the per-PR document basenames `session_context_docs.rs` lists and
+# `stack_doc_attachments.rs` offers a child — and `session_artifacts_root`, `session_attachments_root`, `SESSION_ATTACHMENTS_SUBDIR`,
 # `SessionAttachmentFile`, and `session_attachments_from` — where a session keeps the documents it
 # was started with (`session_attachments.rs`, `session_context_docs.rs`, `stack_doc_attachments.rs`).
 tddy-workflow = { path = "../tddy-workflow" }
 # The recipe manifests `session_context_docs.rs` projects into context docs, and the exploration
 # basename `stack_doc_attachments.rs` offers a child: `writer::EXPLORATION_BASENAME`.
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
-# The per-PR document basenames `session_context_docs.rs` lists and `stack_doc_attachments.rs`
-# offers a child: `docs::{NODE_PRD_BASENAME, …, PR_STACK_PLAN_MD_BASENAME}`.
-tddy-work-queue = { path = "../tddy-work-queue" }
 # `async_trait` on the generated `SessionFilesService` trait the service implements.
 async-trait = "0.1"
 # `spawn_blocking` for the hashing and reading passes, the unbounded channels behind the four

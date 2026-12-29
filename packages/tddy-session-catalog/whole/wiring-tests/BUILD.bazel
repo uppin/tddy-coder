@@ -1,0 +1,17 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-session-catalog` that populate a catalog through `tddy-session-store`'s real action discovery:
+# a deep module may not depend on another deep module's implementation (even in tests), while a tests-only wiring part
+# may.
+tddy_rust_crate(
+    name = "tddy-session-catalog-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-session-catalog",
+        "//packages/tddy-session-store",
+        "//packages/tddy-task/api",
+        "//packages/tddy-task/contract:tddy-task-contract",
+    ],
+)

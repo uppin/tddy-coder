@@ -2,13 +2,38 @@
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use log::{debug, info, warn};
 
 use super::error::SessionActionsError;
 use super::manifest::parse_action_manifest_file_on;
 use super::paths::{derive_repo_key, repo_actions_root};
+use crate::api::session_actions::ActionSummaryLister;
 pub use crate::api::session_actions::{ActionListResult, ActionSummary, DiscoveryQuery};
+
+/// The [`ActionSummaryLister`] that reads the manifests through the filesystem port.
+pub struct FsActionSummaryLister {
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+}
+
+impl FsActionSummaryLister {
+    pub fn new(fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self { fs }
+    }
+}
+
+impl ActionSummaryLister for FsActionSummaryLister {
+    fn list_action_summaries(
+        &self,
+        session_dir: Option<&Path>,
+        repo_root: Option<&Path>,
+        tddy_data_dir: &Path,
+        query: &DiscoveryQuery,
+    ) -> Result<ActionListResult, SessionActionsError> {
+        list_action_summaries_on(&*self.fs, session_dir, repo_root, tddy_data_dir, query)
+    }
+}
 
 // ---------------------------------------------------------------------------
 // Discovery

@@ -13,7 +13,7 @@
 use std::path::Path;
 use std::sync::Mutex;
 
-use tddy_core::changeset::{Changeset, GithubPrStatus, WorkItem, WorkQueue};
+use tddy_changeset_api::api::changeset::{Changeset, GithubPrStatus, WorkItem, WorkQueue};
 use tddy_github_api::api::pr_api::{GithubPrApi, PrLookupOutcome, PrRef, PrState, PrView};
 use tddy_work_queue::item_ops::{repoint_work_item, SessionWorkQueue};
 
@@ -40,7 +40,10 @@ impl FakeGithub {
 }
 
 impl GithubPrApi for FakeGithub {
-    fn get_open_pr(&self, _head_branch: &str) -> Result<Option<PrRef>, tddy_core::WorkflowError> {
+    fn get_open_pr(
+        &self,
+        _head_branch: &str,
+    ) -> Result<Option<PrRef>, tddy_session_store_api::api::error::WorkflowError> {
         Ok(Some(PrRef {
             number: 42,
             head_sha: "sha42".to_string(),
@@ -55,10 +58,17 @@ impl GithubPrApi for FakeGithub {
             state: PrState::Open,
         })
     }
-    fn merge_pr(&self, _number: u64) -> Result<String, tddy_core::WorkflowError> {
+    fn merge_pr(
+        &self,
+        _number: u64,
+    ) -> Result<String, tddy_session_store_api::api::error::WorkflowError> {
         Ok("merge-sha".to_string())
     }
-    fn patch_pr_base(&self, number: u64, new_base: &str) -> Result<(), tddy_core::WorkflowError> {
+    fn patch_pr_base(
+        &self,
+        number: u64,
+        new_base: &str,
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         self.patched_bases
             .lock()
             .unwrap()
@@ -71,13 +81,19 @@ impl GithubPrApi for FakeGithub {
         _base: &str,
         _title: &str,
         _body: &str,
-    ) -> Result<u64, tddy_core::WorkflowError> {
+    ) -> Result<u64, tddy_session_store_api::api::error::WorkflowError> {
         Ok(99)
     }
-    fn disable_auto_merge(&self, _number: u64) -> Result<(), tddy_core::WorkflowError> {
+    fn disable_auto_merge(
+        &self,
+        _number: u64,
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         Ok(())
     }
-    fn close_pr(&self, _number: u64) -> Result<(), tddy_core::WorkflowError> {
+    fn close_pr(
+        &self,
+        _number: u64,
+    ) -> Result<(), tddy_session_store_api::api::error::WorkflowError> {
         Ok(())
     }
 }

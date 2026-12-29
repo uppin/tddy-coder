@@ -1569,7 +1569,9 @@ fn spawn_session_catalog_populate(
                 }
             };
             let task = tddy_session_catalog::PopulateCatalogTask {
-                fs: fs.clone(),
+                actions: std::sync::Arc::new(
+                    tddy_core::session_actions::FsActionSummaryLister::new(fs.clone()),
+                ),
                 pool,
                 session_dir,
                 repo_root,

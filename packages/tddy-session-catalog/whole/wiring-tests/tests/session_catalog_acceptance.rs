@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_session_catalog::{BuildCatalogProvider, BuildTargetCatalogEntry, SessionCatalog};
-use tddy_session_store::session_actions::{ActionSummary, DiscoveryQuery};
+use tddy_session_store::session_actions::{ActionSummary, DiscoveryQuery, FsActionSummaryLister};
 use tddy_task_contract::MemTasks;
 use tokio::time::timeout;
 
@@ -103,6 +103,7 @@ async fn opening_a_worktree_scans_and_exposes_a_queryable_targets_catalog() {
         &tasks,
         "session-accept",
         Some(provider),
+        Arc::new(FsActionSummaryLister::new(tddy_fs_testing::disk_fs())),
     )
     .await
     .expect("open_and_populate must succeed");

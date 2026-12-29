@@ -15003,6 +15003,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-session-catalog-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "tddy-fs-testing",
+ "tddy-session-catalog",
+ "tddy-session-store",
+ "tddy-task",
+ "tddy-task-contract",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "tddy-session-driver"
 version = "0.1.0"
 dependencies = [
@@ -15056,7 +15069,6 @@ dependencies = [
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-service-interface",
- "tddy-work-queue",
  "tddy-workflow",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
@@ -15741,7 +15753,6 @@ dependencies = [
  "tddy-task-contract",
  "tddy-task-terminal",
  "tddy-testing-commons",
- "tddy-work-queue",
  "tddy-workflow",
  "tddy-workspace-bins",
  "tddy-worktree-service",
@@ -15753,10 +15764,13 @@ dependencies = [
 name = "tddy-tool-engine-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
+ "pretty_assertions",
  "serde_json",
+ "tddy-changeset",
  "tddy-fs-testing",
  "tddy-task",
  "tddy-tool-engine",
+ "tddy-work-queue",
  "tempfile",
  "tokio",
 ]
@@ -16089,7 +16103,6 @@ dependencies = [
  "tddy-rpc",
  "tddy-sandbox-fixtures",
  "tddy-service-interface",
- "tddy-session-worktree",
  "tddy-workflow",
  "tddy-workspace-bins",
  "tempfile",
@@ -16141,12 +16154,10 @@ dependencies = [
  "jsonschema 0.44.1",
  "log",
  "pretty_assertions",
- "rstest 0.24.0",
  "serde",
  "serde_json",
  "serde_yaml",
  "serial_test",
- "tddy-changeset-fixtures",
  "tddy-core",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -16155,7 +16166,6 @@ dependencies = [
  "tddy-rpc",
  "tddy-stdio-testing",
  "tddy-testing-commons",
- "tddy-work-queue",
  "tddy-workflow",
  "tddy-workspace-bins",
  "tempfile",

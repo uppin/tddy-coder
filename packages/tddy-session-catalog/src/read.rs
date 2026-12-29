@@ -13,7 +13,9 @@ use super::error::CatalogError;
 use super::populate::{self, PopulateCatalogTask};
 use super::provider::BuildCatalogProvider;
 use super::store;
-use tddy_session_store::session_actions::{ActionListResult, DiscoveryQuery};
+use tddy_session_store_api::api::session_actions::{
+    ActionListResult, ActionSummaryLister, DiscoveryQuery,
+};
 
 /// The catalog database filename within a session directory.
 pub const CATALOG_DB_FILENAME: &str = "catalog.db";
@@ -66,12 +68,13 @@ impl SessionCatalog {
         tasks: &dyn Tasks,
         session_id: &str,
         build_provider: Option<Arc<dyn BuildCatalogProvider>>,
+        actions: Arc<dyn ActionSummaryLister>,
     ) -> Result<Arc<SessionCatalog>, CatalogError> {
         let db = catalog_db_path(session_dir);
         let pool = store::open_pool(&db).await?;
 
         let task = PopulateCatalogTask {
-            fs: Arc::clone(&fs),
+            actions,
             pool: pool.clone(),
             session_dir: session_dir.to_path_buf(),
             repo_root: repo_root.map(Path::to_path_buf),

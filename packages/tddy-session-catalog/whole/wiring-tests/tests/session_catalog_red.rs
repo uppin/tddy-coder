@@ -13,7 +13,9 @@ use tddy_session_catalog::read::catalog_db_path;
 use tddy_session_catalog::{
     BuildCatalogProvider, BuildTargetCatalogEntry, CatalogEntry, CatalogEntryKind, SessionCatalog,
 };
-use tddy_session_store::session_actions::{ActionListResult, ActionSummary, DiscoveryQuery};
+use tddy_session_store::session_actions::{
+    ActionListResult, ActionSummary, DiscoveryQuery, FsActionSummaryLister,
+};
 use tddy_task_api::api::TaskStatus;
 use tddy_task_contract::MemTasks;
 use tempfile::TempDir;
@@ -200,6 +202,7 @@ async fn a_populated_session() -> PopulatedSession {
         &tasks,
         "session-red",
         Some(provider),
+        Arc::new(FsActionSummaryLister::new(tddy_fs_testing::disk_fs())),
     )
     .await
     .expect("open_and_populate");

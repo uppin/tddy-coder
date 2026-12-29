@@ -5,7 +5,7 @@
 //! The engine over them — parsing from disk, discovery walks, invocation — stays in the
 //! implementation ([`tddy_session_store::session_actions`]).
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -72,6 +72,19 @@ pub struct ActionSummary {
     /// Use this as `--action <path>` for invocation.
     /// Example: `packages/foo/build` (store root) or `run-tests` (session overlay).
     pub path: String,
+}
+
+/// Discovers the action manifests of a repository and a session.
+pub trait ActionSummaryLister: Send + Sync {
+    /// Discover, filter, and paginate the manifests of the per-repo store under `tddy_data_dir`
+    /// (keyed by `repo_root`) and of the session overlay under `session_dir`.
+    fn list_action_summaries(
+        &self,
+        session_dir: Option<&Path>,
+        repo_root: Option<&Path>,
+        tddy_data_dir: &Path,
+        query: &DiscoveryQuery,
+    ) -> Result<ActionListResult, SessionActionsError>;
 }
 
 /// Parsed quantitative test summary aligned with cargo's "test result: …" line.

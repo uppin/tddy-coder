@@ -21,6 +21,8 @@ sqlx = { version = "0.8", features = ["runtime-tokio", "tls-rustls", "sqlite"] }
 thiserror = "2"
 # `#fs-port`: production disk I/O goes through the port; the guard and `MemFs` (below) test it.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
+# The action-discovery values and port; Bazel wires the interface itself (`api:api`), which is no
+# Cargo package of its own, so the implementation's package stands in for it in this manifest.
 tddy-session-store = { path = "../tddy-session-store" }
 # The interface has its Bazel form alone, so this manifest keeps the implementation crate it
 # re-exports the task values and the `Tasks` port through.

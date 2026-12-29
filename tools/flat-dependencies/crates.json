@@ -804,6 +804,11 @@
       "class": "wiring_tests_only",
       "note": "Tests of tddy-subagent-worktree that drive its per-call rule with tddy-tool-engine's executor"
     },
+    "tddy-session-catalog-whole-wiring-tests": {
+      "path": "packages/tddy-session-catalog/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Tests of tddy-session-catalog that populate it through tddy-session-store's real action discovery"
+    },
     "tddy-supervisor": {
       "path": "packages/tddy-supervisor",
       "class": "deep_module",

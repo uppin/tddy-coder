@@ -6,9 +6,14 @@ publish = false
 description = "Wiring tests of tddy-tool-engine that drive the task registry's retention policy: no product code"
 
 [dev-dependencies]
+pretty_assertions = { workspace = true }
 serde_json = "1"
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-task = { path = "../../../tddy-task" }
 tddy-tool-engine = { path = "../.." }
+tddy-work-queue = { path = "../../../tddy-work-queue" }
+# The work-queue values; Bazel wires the interface itself (`api:api`), so the implementation's
+# package stands in for it here.
+tddy-changeset = { path = "../../../tddy-changeset" }

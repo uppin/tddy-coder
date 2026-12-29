@@ -3,7 +3,7 @@
 //! **linearity** — whether the item contains its line parent's tip.
 //!
 //! Pure. Inputs: PR commit lists from the inbox (n2's `pr_commits`), the behind count from git
-//! (`tddy_session_worktree::base_sync::count_divergence` over remote tips) and the PR's `mergeable` from the inbox.
+//! (`tddy_git::count_divergence` over remote tips) and the PR's `mergeable` from the inbox.
 
 use tddy_github_inbox::PrCommit;
 

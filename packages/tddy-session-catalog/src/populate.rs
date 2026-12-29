@@ -11,7 +11,7 @@ use tddy_task_api::api::{TaskBody, TaskContext, TaskStatus};
 use super::entry::{project_package, BuildTargetCatalogEntry, CatalogEntry, CatalogEntryKind};
 use super::provider::BuildCatalogProvider;
 use super::store;
-use tddy_session_store::session_actions::{list_action_summaries_on, DiscoveryQuery};
+use tddy_session_store_api::api::session_actions::{ActionSummaryLister, DiscoveryQuery};
 
 /// The `kind` label recorded on the populate task in the registry.
 pub const POPULATE_TASK_KIND: &str = "session_catalog_populate";
@@ -19,8 +19,8 @@ pub const POPULATE_TASK_KIND: &str = "session_catalog_populate";
 /// Scans a session's action manifests and (via the injected provider) its build targets, then
 /// rebuilds the catalog at `pool` in one transaction.
 pub struct PopulateCatalogTask {
-    /// The filesystem the session and repository manifests are discovered through.
-    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// Discovers the session and repository action manifests.
+    pub actions: Arc<dyn ActionSummaryLister>,
     pub pool: SqlitePool,
     pub session_dir: PathBuf,
     pub repo_root: Option<PathBuf>,
@@ -40,8 +40,7 @@ impl TaskBody for PopulateCatalogTask {
         let mut build_targets: Vec<BuildTargetCatalogEntry> = Vec::new();
 
         // 1. Action manifests, via the existing glob-based discovery.
-        let manifests = list_action_summaries_on(
-            &*self.fs,
+        let manifests = self.actions.list_action_summaries(
             Some(&self.session_dir),
             self.repo_root.as_deref(),
             &self.tddy_data_dir,

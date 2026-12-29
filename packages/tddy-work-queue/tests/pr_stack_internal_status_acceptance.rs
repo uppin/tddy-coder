@@ -7,7 +7,7 @@
 //!
 //! PRD: docs/ft/coder/pr-stacking.md § Internal PR status.
 
-use tddy_core::changeset::PrInternalStatus;
+use tddy_changeset_api::api::changeset::PrInternalStatus;
 use tddy_work_queue::assess::{ChildPhase, NodeView, PrLiveStatus};
 use tddy_work_queue::internal_status::{derive_internal_status, reconcile_internal_status};
 
