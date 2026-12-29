@@ -52,6 +52,11 @@ struct NoFacilitatingDaemon;
 #[async_trait]
 impl FacilitatingDaemon for NoFacilitatingDaemon {
     fn detect_transport(&self) -> Option<SessionToolTransport> {
+        log::warn!(
+            target: "tddy_discovery::roster",
+            "no facilitating-daemon link is installed (install_facilitating_daemon), so no \
+             session-tool transport can be detected"
+        );
         None
     }
 
