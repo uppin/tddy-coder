@@ -1,6 +1,6 @@
 //! The values of the single-screen control lease.
 
-/// The outcome of a [`TerminalControl::claim`].
+/// The outcome of a `TerminalControl::claim`, the implementation's port for the lease.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ControlClaim {
     /// The caller now holds the lease and must present `control_token` on subsequent control RPCs.

@@ -1,7 +1,7 @@
-//! The interface of `tddy-remote-shell`: the [`RemoteShell`] port, the [`SshShells`] port that opens
-//! one, and the values a caller of the
-//! port names — a command, its output, the argv a local PTY runs, the error a call fails with, and
-//! the Coder credentials one transport is built from. No transport, no redaction, no I/O.
+//! The interface of `tddy-remote-shell`: the [`RemoteShell`] port, the [`SshShells`] port that
+//! opens one, and the values a caller of the port names — a command, its output, the argv a local
+//! PTY runs, the error a call fails with, and the Coder credentials one transport is built from. No
+//! transport, no redaction, no I/O.
 
 pub use tddy_remote_shell_contract::{
     AgentForwarding, ExecObserver, ExecOutput, ExecRequest, FileMode, InteractiveCall,

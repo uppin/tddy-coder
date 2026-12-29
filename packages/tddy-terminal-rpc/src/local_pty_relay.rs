@@ -1,5 +1,5 @@
-//! Local PTY relay: spawn a command in a PTY (via the [`PtySpawner`] the caller hands in) and bridge its I/O to
-//! the local stdin/stdout, with raw-mode and SIGWINCH resize handling.
+//! Local PTY relay: spawn a command in a PTY (via the [`PtySpawner`] the caller hands in) and
+//! bridge its I/O to the local stdin/stdout, with raw-mode and SIGWINCH resize handling.
 //!
 //! The task source is the [`TasksFactory`] the caller hands in — the wiring (the `pty-relay`
 //! entry point's CLI) builds the registry, as every run that spawns tasks does.
