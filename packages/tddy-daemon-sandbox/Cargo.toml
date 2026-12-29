@@ -72,6 +72,3 @@ prost = "0.13"
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "process", "io-util"] }
-# The exec-tool server the jailed runner relays to, mounted directly by
-# `whole/wiring-tests`'s `sandbox_stdio_seatbelt_acceptance.rs`.
-tddy-tools = { path = "../tddy-tools" }
