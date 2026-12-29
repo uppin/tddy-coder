@@ -2,6 +2,7 @@
 //! suites: the same delegations `tddy-daemon`'s wiring injects in production, built here
 //! over the session reader, enrichment, deletion, branch rule, presenter task and client,
 //! project registry and session account access these suites drive for real.
+#![allow(dead_code)]
 
 use std::path::Path;
 use std::sync::Arc;
