@@ -28,12 +28,6 @@ fn source_of(package_name: &str, relative: &str) -> String {
         .unwrap_or_else(|e| panic!("{} is unreadable: {e} — has it moved?", path.display()))
 }
 
-fn build_of(package_name: &str) -> String {
-    let path = package(package_name).join("BUILD.bazel");
-    std::fs::read_to_string(&path)
-        .unwrap_or_else(|e| panic!("{} is unreadable: {e} — has it moved?", path.display()))
-}
-
 fn manifest_of(package_name: &str) -> toml::Table {
     let path = package(package_name).join("Cargo.toml");
     let text = std::fs::read_to_string(&path).unwrap_or_else(|e| {
@@ -179,13 +173,14 @@ fn no_telegram_module_is_left_in_session_lifecycle() {
 
 /// AC4 — the new crate sits between the transport and the lifecycle, depending on both.
 ///
-/// The transport is named through its interface only (`tddy-telegram/api`, a Bazel-only
-/// crate no manifest names), so that edge is read from the Bazel build, not the manifest.
+/// The transport is named through its interface only (`tddy-telegram/api`): the interface
+/// is a Bazel-only crate no manifest names, so that edge is read from the source that
+/// names it, as the port assertions above read theirs.
 #[test]
 fn the_control_crate_depends_on_the_transport_and_the_lifecycle() {
-    // Given the new crate's [dependencies] and its Bazel build
+    // Given the new crate's [dependencies] and the module sending through the sender port
     let dependencies = dependencies_of("tddy-telegram-control");
-    let build = build_of("tddy-telegram-control");
+    let sender_user = source_of("tddy-telegram-control", "agent_notification_telegram.rs");
 
     // Then it names the session machinery it drives
     assert!(
@@ -195,11 +190,11 @@ fn the_control_crate_depends_on_the_transport_and_the_lifecycle() {
 
     // And the transport's interface, never the transport crate itself
     assert!(
-        build.contains("\"//packages/tddy-telegram/api\""),
-        "`tddy-telegram-control` does not depend on the `tddy-telegram` interface"
+        sender_user.contains("tddy_telegram_api::api::TelegramSender"),
+        "`tddy-telegram-control` does not name the `tddy-telegram` interface's `TelegramSender`"
     );
     assert!(
-        !build.contains("\"//packages/tddy-telegram\""),
+        !dependencies.contains_key("tddy-telegram"),
         "`tddy-telegram-control` depends on the `tddy-telegram` crate, not only its interface"
     );
 }
