@@ -202,3 +202,133 @@ fn matches_filter(filter: &TaskFilter, handle: &TaskHandle) -> bool {
     }
     true
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::time::Duration;
+    use tddy_task_handle::TaskContext;
+
+    /// Only stops a test whose event never comes from hanging; no assertion rests on it.
+    const HANG_GUARD: Duration = Duration::from_secs(60);
+
+    struct Completes;
+
+    #[async_trait]
+    impl TaskBody for Completes {
+        async fn run(self: Box<Self>, _ctx: TaskContext) -> TaskStatus {
+            TaskStatus::Completed { exit_code: Some(0) }
+        }
+    }
+
+    struct RunsUntilCancelled;
+
+    #[async_trait]
+    impl TaskBody for RunsUntilCancelled {
+        async fn run(self: Box<Self>, ctx: TaskContext) -> TaskStatus {
+            ctx.cancel_token().cancelled().await;
+            TaskStatus::Cancelled
+        }
+    }
+
+    fn a_spec() -> TaskSpec {
+        TaskSpec {
+            kind: "test".to_string(),
+            session_id: "a-session".to_string(),
+            ..TaskSpec::default()
+        }
+    }
+
+    async fn next_event(rx: &mut broadcast::Receiver<TaskRegistryEvent>) -> TaskRegistryEvent {
+        tokio::time::timeout(HANG_GUARD, rx.recv())
+            .await
+            .expect("no further task event arrived")
+            .expect("the task event channel failed")
+    }
+
+    async fn assert_added(rx: &mut broadcast::Receiver<TaskRegistryEvent>, id: &TaskId) {
+        match next_event(rx).await {
+            TaskRegistryEvent::Added(handle) => assert_eq!(&handle.id, id),
+            other => panic!("expected Added, got {other:?}"),
+        }
+    }
+
+    /// The status of the first `Updated` of task `id` that shows it ended.
+    async fn terminal_update(
+        rx: &mut broadcast::Receiver<TaskRegistryEvent>,
+        id: &TaskId,
+    ) -> TaskStatus {
+        loop {
+            match next_event(rx).await {
+                TaskRegistryEvent::Updated(handle) => {
+                    assert_eq!(&handle.id, id);
+                    if handle.status().is_terminal() {
+                        return handle.status();
+                    }
+                }
+                other => panic!("expected Updated, got {other:?}"),
+            }
+        }
+    }
+
+    #[tokio::test]
+    async fn a_spawned_task_that_ends_is_announced_as_updated() {
+        // Given
+        let tasks = MemTasks::new();
+        let mut events = tasks.subscribe_list();
+
+        // When
+        let handle = tasks.spawn_with(Box::new(Completes), a_spec()).await;
+
+        // Then
+        assert_added(&mut events, &handle.id).await;
+        assert_eq!(
+            terminal_update(&mut events, &handle.id).await,
+            TaskStatus::Completed { exit_code: Some(0) }
+        );
+    }
+
+    #[tokio::test]
+    async fn a_cancelled_task_is_announced_as_updated_once_it_ends() {
+        // Given
+        let tasks = MemTasks::new();
+        let mut events = tasks.subscribe_list();
+        let handle = tasks
+            .spawn_with(Box::new(RunsUntilCancelled), a_spec())
+            .await;
+
+        // When
+        tasks.cancel_task(&handle.id).await;
+
+        // Then
+        assert_added(&mut events, &handle.id).await;
+        assert_eq!(
+            terminal_update(&mut events, &handle.id).await,
+            TaskStatus::Cancelled
+        );
+    }
+
+    #[tokio::test]
+    async fn a_task_recorded_as_already_ended_is_announced_as_updated() {
+        // Given
+        let tasks = MemTasks::new();
+        let mut events = tasks.subscribe_list();
+
+        // When
+        let id = tasks
+            .create_terminal_task(
+                "test".to_string(),
+                "a-session".to_string(),
+                None,
+                TaskStatus::Cancelled,
+            )
+            .await;
+
+        // Then
+        assert_added(&mut events, &id).await;
+        assert_eq!(
+            terminal_update(&mut events, &id).await,
+            TaskStatus::Cancelled
+        );
+    }
+}
