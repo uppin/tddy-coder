@@ -44,7 +44,7 @@ describe("a manual CI run on a branch", () => {
 
     // Then — a `#forcebuild` dispatch asks for no profile, so it still shares the pull request's group
     expect(concurrency.group).toBe(
-      "ci-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}" +
+      "ci-${{ github.workflow }}-${{ github.event_name == 'push' && 'push-' || '' }}${{ github.head_ref || github.ref_name }}" +
         "${{ github.event.inputs.profile && format('-{0}', github.event.inputs.profile) || '' }}",
     );
   });

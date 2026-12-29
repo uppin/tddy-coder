@@ -192,10 +192,12 @@ describe("the Bazel cache", () => {
   });
   test("a master push is never cancelled while it compiles, so a busy master still saves", () => {
     // When
-    const compile = bazel().jobs["bazel-changed"] as { concurrency?: { "cancel-in-progress": unknown } };
+    const run = bazel() as unknown as { concurrency: { "cancel-in-progress": unknown } };
+    const compile = bazel().jobs["bazel-changed"] as { concurrency?: unknown };
 
-    // Then
-    expect(compile.concurrency?.["cancel-in-progress"]).toBe(false);
+    // Then: a push cancels no run, and the job has no rule of its own
+    expect(run.concurrency["cancel-in-progress"]).toBe("${{ github.event_name != 'push' }}");
+    expect(compile.concurrency).toBeUndefined();
   });
 });
 

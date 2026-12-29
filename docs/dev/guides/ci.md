@@ -29,7 +29,7 @@ that only reads a crate's files is not one of them. A crate's tests, its documen
 have no dependents. Everything is selected when the module, the flags, `bazel/`, the root manifests
 or the lint changed. The rules of the web packages, `bazel/web.bzl` and the `bazel/web-*` programs, are the exception:
 no Rust target uses them, so a change to them selects no Rust code. A pull request is compared with its merge-base with `master`. A push to `master` is compared with
-the last commit whose own run passed, so it also covers the commits whose runs were cancelled for a newer one.
+the last commit whose own run passed, so it also covers the commits whose runs a newer one replaced while they waited.
 
 **An [e2e rig](./flat-dependencies.md#the-classes) is an ordinary dependent of the program it starts.** It is built
 and run when any code in the program changed. A changed `.proto` reaches it through the code generated from it.
@@ -90,11 +90,11 @@ required names, in red, and they block nothing: the other run decides. A commit 
 merge, because its required checks are missing. Start its run again (`gh run rerun <id>`). A job that ran into its time limit
 may count as cancelled too. The required check `Generated code` (`ci.yml`) behaves the same way.
 
-**On `master` a newer commit takes over from the one being tested.** Its run starts at once and compiles after the older
-run's compile job, which is never cancelled, because only a finished one saves the cache. Then each of its test and lint
-shards cancels the same shard of the older run and starts from the results that shard saved. The older run ends as
-cancelled, not red. **A red run on `master` can be about any commit since the last one whose own run passed.** The
-summary of the red check links that range and lists its commits.
+**On `master` a run that has started finishes.** No push cancels it, in any of the four workflows (`ci.yml`, `bazel.yml`,
+`bazel-web.yml`, `release-e2e.yml`). A newer commit waits for it, and of the commits that wait GitHub keeps the newest, so
+the others show as cancelled without having run. The newest one covers them: `bazel.yml` tests `master` from the last
+commit whose own run passed. **A red run on `master` can be about any commit since then.** The summary of the red check
+links that range and lists its commits.
 
 On a draft that is not built, the jobs of the required checks are skipped, and GitHub shows the name of a skipped job unevaluated: the
 checks list has `contains(needs.*.result, 'cancelled') && …` in their place. So a draft has no required checks either.
@@ -445,7 +445,7 @@ blocks a merge.
   kept between runs in the entries of [What a run keeps](#what-a-run-keeps); CI keeps no disk cache
   (`common:ci --disk_cache=`), because a second copy of every output filled the runner's disk.
 - **Concurrency**: a new push to a pull request cancels the run in flight — the older result is worthless once the
-  branch moves. On `master` a newer commit takes over from the one being tested ([What runs today](#what-runs-today)).
+  branch moves. On `master` a run that has started finishes ([What runs today](#what-runs-today)).
 
 The selection and the workflow are pinned by `scripts/bazel-affected.test.ts`, `scripts/bazel-ci.test.ts`,
 `scripts/bazel-cache-ci.test.ts`, `scripts/rust-tests-ci.test.ts`,
