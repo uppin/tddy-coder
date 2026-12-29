@@ -203,6 +203,7 @@ pub fn work_item_for_spawn(
 /// and the ordering gate `base_ref_for_spawn` performs never runs at all — so a renamed branch would
 /// cut the child's worktree from `origin/<default>` for a node whose non-merged parent owns no
 /// branch, and nothing would say so.
+#[allow(clippy::too_many_arguments)] // Spawn context: git port, fs port, roots and the node it materializes
 pub fn resolve_chain_base_ref(
     git: &GitProgram,
     plumbing: &dyn GitPlumbing,
@@ -378,6 +379,7 @@ pub fn spawn_chain_child_worktree(
 /// [`crate::setup_worktree_for_session_with_optional_chain_base`].
 ///
 /// `sessions_root` and `parent_session_id` are retained for logging and future validation hooks.
+#[allow(clippy::too_many_arguments)] // Bootstrap context: git port, fs port, session and repo roots plus the resolved ref
 pub fn integrate_chain_base_into_session_worktree_bootstrap(
     git: &GitProgram,
     plumbing: &dyn GitPlumbing,

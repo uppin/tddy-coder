@@ -20,7 +20,7 @@ use tddy_core::{
     write_initial_tool_session_metadata_on, write_session_metadata_on,
     InitialToolSessionMetadataOpts, WorkflowError, SESSION_METADATA_FILENAME,
 };
-use tddy_git_api::api::{validate_chain_pr_integration_base_ref, GitPlumbing as _};
+use tddy_git_api::api::validate_chain_pr_integration_base_ref;
 use uuid::Uuid;
 
 use crate::active_elicitation::{ActiveElicitationCoordinator, SharedActiveElicitationCoordinator};

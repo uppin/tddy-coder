@@ -2,7 +2,6 @@
 //! configuration and inputs, and the branch-name helpers the start paths share.
 
 use super::*;
-use tddy_git_api::api::GitPlumbing as _;
 use tddy_git_exec_contract::GitProgram;
 
 // ---------------------------------------------------------------------------
@@ -25,6 +24,7 @@ pub fn session_chaining_phase2_chain_base_merge_ready() -> bool {
 ///    (parent must have branch + `repo_path` aligned with `child_project_repo`).
 /// 3. When the child session directory and project repo exist on disk, apply the resolved ref through
 ///    [`integrate_chain_base_into_session_worktree_bootstrap`] so worktree bootstrap matches [`session_chain_acceptance`].
+#[allow(clippy::too_many_arguments)] // Spawn context: git port, fs port, session dirs and the explicit override
 pub fn merge_chain_integration_base_with_explicit_operator_overrides(
     git: &GitProgram,
     plumbing: &dyn tddy_git_api::api::GitPlumbing,

@@ -242,7 +242,7 @@ selected_branch_to_work_on: main
 fn elicitation_payload_includes_intent_for_clients() {
     // When / Then
     const REMOTE_PROTO: &str =
-        include_str!("../../../tddy-service-interface/proto/tddy/v1/remote.proto");
+        include_str!("../../../../tddy-service-interface/proto/tddy/v1/remote.proto");
     assert!(
         REMOTE_PROTO.contains("branch_worktree_intent")
             || REMOTE_PROTO.contains("BranchWorktreeIntent"),

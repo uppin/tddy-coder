@@ -7,7 +7,6 @@
 use super::branch_legs::{base_sync_unavailable, base_sync_view, worktree_leg};
 use super::project_stacks::{require_a_stack, work_queue_target};
 use super::{wire_same_anyhow, WorkQueueRpcHandler};
-use tddy_git_api::api::GitPlumbing as _;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::types::BranchSession;
 use tddy_service::proto::work_queue::{PullBaseIntoBranchRequest, PullBaseIntoBranchResponse};

@@ -9,7 +9,6 @@ use super::pr_status::owner_repo_from_repo_root;
 use super::project_stacks::{require_a_stack, work_queue_target};
 use super::WorkQueueRpcHandler;
 use std::sync::Arc;
-use tddy_git_api::api::GitPlumbing as _;
 use tddy_projects::project_storage;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::work_queue::{RepointWorkItemRequest, RepointWorkItemResponse};

@@ -3,7 +3,6 @@
 
 use super::project_refs::{default_ref_of, remote_of};
 use super::*;
-use tddy_git_api::api::GitPlumbing as _;
 
 impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
     /// After recipe selection: ask whether to fork a new branch from the integration base or work on an existing branch.

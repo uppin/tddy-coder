@@ -366,6 +366,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-e2e/scripts",
     "tddy-e2e/vm",
     "tddy-git/api",
+    "tddy-git/testing",
     "tddy-git-exec/contract",
     "tddy-fs/contract",
     "tddy-log/config",

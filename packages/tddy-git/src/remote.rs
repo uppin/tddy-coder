@@ -9,9 +9,7 @@ use tddy_git_exec_contract::GitProgram;
 use crate::refs::{validate_chain_pr_integration_base_ref, validate_integration_base_ref};
 use crate::remote_process::run_bounded_remote_git;
 
-pub use tddy_git_api::api::{
-    DOCUMENTED_DEFAULT_INTEGRATION_BASE_REF, FALLBACK_DEFAULT_INTEGRATION_BASE_REF,
-};
+pub use tddy_git_api::api::FALLBACK_DEFAULT_INTEGRATION_BASE_REF;
 
 /// Optional `GIT_SSH_COMMAND` applied to git subprocesses that contact a remote. Set once at daemon
 /// startup from `DaemonConfig::git.ssh_command`. `None` (the default) inherits the ambient

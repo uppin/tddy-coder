@@ -13,6 +13,7 @@ use tddy_git_exec_contract::GitProgram;
 /// [`resolve_chain_base_ref`](crate::session_chain::resolve_chain_base_ref) on the blocking pool.
 /// Same answers, same refusals; a resolution that could not finish (its task panicked or was
 /// cancelled) is a refusal naming that.
+#[allow(clippy::too_many_arguments)] // The blocking-pool twin of `resolve_chain_base_ref` threads the same inputs
 pub async fn resolve_chain_base_ref_off_worker(
     git: GitProgram,
     plumbing: std::sync::Arc<dyn GitPlumbing>,

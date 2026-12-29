@@ -74,7 +74,6 @@ pub(crate) fn worktree_leg(
     let Ok(git) = tddy_git_exec::resolved_git_program() else {
         return BranchWorktree::default();
     };
-    use tddy_git_api::api::GitPlumbing as _;
     let plumbing = crate::git_plumbing();
     let Some(path) =
         repo_root.and_then(|root| plumbing.worktree_path_for_branch(&git, root, branch))

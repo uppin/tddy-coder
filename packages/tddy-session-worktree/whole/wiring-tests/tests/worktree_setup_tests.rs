@@ -144,7 +144,6 @@ fn setup_worktree_with_integration_base_completes_red() {
 }
 
 /// RED: chain-PR validation and resume helpers (must fail until Green implements behavior).
-
 /// Lower-level RED: multi-segment `origin/feature/foo` must validate once rules land.
 #[test]
 fn chain_pr_validate_accepts_multi_segment_origin_ref_red() {
