@@ -88,6 +88,10 @@ tddy-connectrpc = { path = "../tddy-connectrpc" }
 # through this crate now.
 tddy-spawn = { path = "../tddy-spawn" }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
+# The provider `runtime::build` installs as rustls' process default: the workspace also
+# compiles `aws-lc-rs` in (reqwest, ironrdp), and rustls refuses to choose. `ring` only —
+# already in Cargo.lock, so this adds no second provider.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 url = { version = "2", features = ["serde"] }
 uuid = { version = "1", features = ["v4", "v7"] }
 teloxide = { version = "0.17.0", features = ["macros", "rustls"], default-features = false }
