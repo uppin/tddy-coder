@@ -63,8 +63,8 @@ const HARNESSES: [Harness; 4] = [
     },
     Harness {
         session_type: "muse-cli",
-        resume_flag: "--continue",
-        resume_value: None,
+        resume_flag: "resume",
+        resume_value: Some("--last"),
     },
     Harness {
         session_type: "warp-cli",
