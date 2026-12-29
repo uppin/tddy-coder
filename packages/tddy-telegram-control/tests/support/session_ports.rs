@@ -19,15 +19,29 @@ use tddy_telegram_control::api::{
 };
 
 /// The catalog over real session directories on a filesystem port: listing reads each
-/// session's metadata, deletion removes its directory, and a branch's owner is the session
-/// whose changeset names it (an active claimant first, then the most recently updated).
+/// session's metadata, deletion removes its directory (with its worktree, as the daemon's
+/// deletion does), and a branch's owner is the session whose changeset names it (an active
+/// claimant first, then the most recently updated).
 pub struct FsSessionCatalog {
     pub fs: Arc<dyn tddy_fs_contract::Fs>,
+    pub coding_agents: Arc<tddy_coding_agent_specs::CodingAgentRegistry>,
 }
 
 impl FsSessionCatalog {
     pub fn new(fs: Arc<dyn tddy_fs_contract::Fs>) -> Arc<Self> {
-        Arc::new(Self { fs })
+        Self::with_coding_agents(
+            fs,
+            Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached().clone()),
+        )
+    }
+
+    /// The catalog over the host's coding agents, as the daemon's catalog is built: a deleted
+    /// agent session's worktree goes with it unless its spec keeps it.
+    pub fn with_coding_agents(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+        coding_agents: Arc<tddy_coding_agent_specs::CodingAgentRegistry>,
+    ) -> Arc<Self> {
+        Arc::new(Self { fs, coding_agents })
     }
 }
 
@@ -73,6 +87,36 @@ impl SessionCatalog for FsSessionCatalog {
         let session_dir = sessions_base.join(SESSIONS_SUBDIR).join(session_id.trim());
         if !session_dir.is_dir() {
             anyhow::bail!("session is not present on this daemon");
+        }
+        // The daemon's deletion removes the session's own worktree with it: the worktree its
+        // changeset records, when its type owns one (an agent whose spec does not keep it, or
+        // a no-agent session) and it sits under a project's `.worktrees`.
+        let worktree_to_remove = read_session_metadata_on(&*self.fs, &session_dir)
+            .ok()
+            .filter(|metadata| {
+                let session_type = metadata.session_type.as_deref().unwrap_or_default();
+                tddy_coding_agent_specs::is_no_agent_session_type(session_type)
+                    || self
+                        .coding_agents
+                        .for_session_type(session_type)
+                        .is_some_and(|spec| {
+                            !spec.has(tddy_coding_agent_specs::Capability::KeepWorktreeOnDelete)
+                        })
+            })
+            .and_then(|metadata| metadata.repo_path)
+            .map(std::path::PathBuf::from)
+            .filter(|worktree| {
+                let records_own = read_changeset_on(&*self.fs, &session_dir)
+                    .ok()
+                    .and_then(|changeset| changeset.worktree)
+                    .is_some_and(|recorded| Path::new(&recorded) == worktree.as_path());
+                let managed = worktree
+                    .components()
+                    .any(|c| c.as_os_str() == std::ffi::OsStr::new(".worktrees"));
+                records_own && managed
+            });
+        if let Some(worktree) = worktree_to_remove {
+            let _ = self.fs.remove_dir_all(&worktree);
         }
         self.fs.remove_dir_all(&session_dir)?;
         Ok(())
@@ -208,7 +252,8 @@ impl<C: Send + Sync> PresenterObserver<C> for RecordingPresenterObserver<C> {
 }
 
 /// The registry over a real `projects.yaml` on a filesystem port, with the refs the row
-/// stores; a row storing no base ref resolves to `origin/main`, as the fixtures register.
+/// stores; a row storing no base ref resolves to the production fallback
+/// (`origin/master`), as the fixtures register.
 pub struct YamlProjectRegistry {
     pub fs: Arc<dyn tddy_fs_contract::Fs>,
 }
@@ -262,7 +307,7 @@ impl ProjectRegistry for YamlProjectRegistry {
         Ok(project
             .main_branch_ref
             .clone()
-            .unwrap_or_else(|| "origin/main".to_string()))
+            .unwrap_or_else(|| tddy_core::FALLBACK_DEFAULT_INTEGRATION_BASE_REF.to_string()))
     }
 
     fn remote(
