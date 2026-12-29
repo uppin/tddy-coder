@@ -2086,16 +2086,17 @@ fn run_daemon(
             livekit_base.push(tddy_rpc::ServiceEntry {
                 name: tddy_service::BspServiceServer::<tddy_bsp::BspServiceImpl>::NAME,
                 service: std::sync::Arc::new(tddy_service::BspServiceServer::new(
-                    tddy_bsp::BspServiceImpl::new(
-                        fs.clone(),
-                        build_engine.clone(),
-                        plugins.clone(),
-                        session_artifact_dir.clone(),
-                        std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")),
-                        tddy_data_dir.clone(),
-                        std::sync::Arc::clone(&tasks_factory),
-                        std::sync::Arc::new(tddy_session_catalog::SqliteSessionCatalogs),
-                    ),
+                    tddy_bsp::BspServiceImpl::new(tddy_bsp::BspServiceDeps {
+                        fs: fs.clone(),
+                        engine: build_engine.clone(),
+                        registry: plugins.clone(),
+                        session_dir: session_artifact_dir.clone(),
+                        repo_root: std::env::current_dir()
+                            .unwrap_or_else(|_| std::path::PathBuf::from(".")),
+                        tddy_data_dir: tddy_data_dir.clone(),
+                        tasks: std::sync::Arc::clone(&tasks_factory),
+                        catalogs: std::sync::Arc::new(tddy_session_catalog::SqliteSessionCatalogs),
+                    }),
                 )) as std::sync::Arc<dyn tddy_rpc::RpcService>,
             });
             let livekit_multi = tddy_service::session_view_adapter_surface(

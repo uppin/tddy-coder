@@ -22,7 +22,7 @@ pub mod provider;
 pub mod service;
 
 pub use provider::build_catalog_provider;
-pub use service::BspServiceImpl;
+pub use service::{BspServiceDeps, BspServiceImpl};
 
 /// The `bsp.BspService` entry the daemon's wiring layer registers.
 ///

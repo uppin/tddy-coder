@@ -47,6 +47,26 @@ pub fn to_bsp_target(summary: &BuildTargetSummary) -> BuildTarget {
     }
 }
 
+/// What [`BspServiceImpl::new`] is built from: the wiring's ports plus the session's coordinates.
+pub struct BspServiceDeps {
+    /// The filesystem port the catalog reads go through.
+    pub fs: Arc<dyn Fs>,
+    /// The build engine the wiring runs; every compile/test/run executes through it.
+    pub engine: Arc<dyn BuildEngine>,
+    /// The build plugins the wiring chose; targets lower through them.
+    pub registry: Arc<tddy_build_api::api::PluginRegistry>,
+    /// The session directory that owns `catalog.db`.
+    pub session_dir: PathBuf,
+    /// The repository root the build targets are discovered from.
+    pub repo_root: PathBuf,
+    /// The tddy data dir (action-manifest store root) the populate scan reads.
+    pub tddy_data_dir: PathBuf,
+    /// The source of the task registry each catalog populate scan runs on.
+    pub tasks: Arc<dyn TasksFactory>,
+    /// Opens and populates this session's catalog.
+    pub catalogs: Arc<dyn SessionCatalogs>,
+}
+
 /// The BSP service backed by a session's catalog + the repo's build graph.
 pub struct BspServiceImpl {
     /// The session directory that owns `catalog.db`.
@@ -71,25 +91,16 @@ pub struct BspServiceImpl {
 }
 
 impl BspServiceImpl {
-    pub fn new(
-        fs: Arc<dyn Fs>,
-        engine: Arc<dyn BuildEngine>,
-        registry: Arc<tddy_build_api::api::PluginRegistry>,
-        session_dir: PathBuf,
-        repo_root: PathBuf,
-        tddy_data_dir: PathBuf,
-        tasks: Arc<dyn TasksFactory>,
-        catalogs: Arc<dyn SessionCatalogs>,
-    ) -> Self {
+    pub fn new(deps: BspServiceDeps) -> Self {
         Self {
-            session_dir,
-            repo_root,
-            tddy_data_dir,
-            fs,
-            tasks,
-            engine,
-            catalogs,
-            registry,
+            session_dir: deps.session_dir,
+            repo_root: deps.repo_root,
+            tddy_data_dir: deps.tddy_data_dir,
+            fs: deps.fs,
+            tasks: deps.tasks,
+            engine: deps.engine,
+            catalogs: deps.catalogs,
+            registry: deps.registry,
             catalog: Mutex::new(None),
         }
     }
