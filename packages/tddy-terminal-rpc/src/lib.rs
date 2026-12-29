@@ -40,6 +40,8 @@ pub mod proto {
     }
 }
 
+pub use tddy_terminal_rpc_api::api;
+
 pub mod bridge;
 pub mod local_pty_relay;
 mod local_terminal;

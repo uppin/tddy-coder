@@ -61,7 +61,7 @@ pub(crate) fn runner_fs() -> Arc<dyn Fs> {
     Arc::clone(RUNNER_FS.get().expect("a run installs its filesystem"))
 }
 // The in-jail PTY decodes the resize escape the same way every other PTY host does.
-use tddy_pty::strip_resize as strip_resize_escape;
+use tddy_pty_terminal::strip_resize as strip_resize_escape;
 
 use crate::egress_policy::EgressGuard;
 
@@ -1177,7 +1177,7 @@ fn run_generic_pty_thread(
     let master_writer = Arc::clone(&master);
     let relay_resize = Arc::clone(&relay);
     std::thread::spawn(move || {
-        let writer = tddy_pty::terminal_writer(master_writer.lock().unwrap().as_ref());
+        let writer = tddy_pty_terminal::terminal_writer(master_writer.lock().unwrap().as_ref());
         let mut w = match writer {
             Ok(w) => w,
             Err(_) => {

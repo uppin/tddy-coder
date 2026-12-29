@@ -11,6 +11,8 @@ use tokio::sync::broadcast;
 mod terminal_kind;
 pub use terminal_kind::*;
 
+pub use tddy_terminal_rpc_api::api::{ControlChange, ControlClaim, TmuxSession};
+
 /// Resolves a session token to the identity it authenticates, or `None` when the token is unknown
 /// or expired (`UNAUTHENTICATED`).
 pub type GithubUserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
@@ -19,22 +21,6 @@ pub type GithubUserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 /// the identity has no mapping (`PERMISSION_DENIED` — only an operator can fix that, which is why
 /// it is a different refusal from an unknown token).
 pub type OsUserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
-
-/// The outcome of a [`TerminalControl::claim`].
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum ControlClaim {
-    /// The caller now holds the lease and must present `control_token` on subsequent control RPCs.
-    Granted { control_token: String },
-    /// Another screen holds the lease.
-    Denied { holder_screen_id: String },
-}
-
-/// Broadcast payload emitted when a session's control lease changes hands.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ControlChange {
-    pub session_id: String,
-    pub holder_screen_id: String,
-}
 
 /// The single-screen terminal control mutex: at most one screen drives a session's terminals.
 ///
@@ -90,16 +76,6 @@ pub struct TerminalLaunch {
     /// The GitHub user the request's session token resolves to — whose vault a tab that must act for
     /// the session's owner (a jailed shell's provider route, `#session-liveness` 5/8) reads.
     pub subject: String,
-}
-
-/// One tmux session on a host's tmux server.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct TmuxSession {
-    pub name: String,
-    /// Windows in the session.
-    pub windows: u32,
-    /// Clients attached to it.
-    pub attached: u32,
 }
 
 /// Who asks for a session's tmux listing, and for which session.

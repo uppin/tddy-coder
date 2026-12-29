@@ -32,6 +32,7 @@ async fn tddy_remote_git_repo_clones_an_ssh_backed_project() {
     // When — the same spawn Serve will use for tddy-remote-git-repo
     let (_relay, _frames) = GitChildRelay::spawn_pack_verb(
         &tddy_workspace_bins::git_stub::git_program(),
+        Some(&tddy_remote_shell::OpenSshShells),
         &execution,
         argv,
         Vec::new(),

@@ -158,6 +158,7 @@ members = [
     "packages/tddy-lsp-executor/whole/wiring-tests",
     "packages/tddy-index-daemon/whole/wiring-tests",
     "packages/tddy-pty",
+    "packages/tddy-pty/terminal",
     "packages/tddy-process-capture",
     "packages/tddy-terminal-rpc",
     "packages/tddy-remote-shell",

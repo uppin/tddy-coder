@@ -41,7 +41,7 @@ fn brokered_runner() -> Option<&'static tddy_spawn::brokered_user_runner::Backen
 }
 use tddy_daemon_kernel_privilege::spawn_path_extra_for_home;
 use tddy_rpc::Status;
-use tddy_terminal_rpc::TmuxSession;
+use tddy_terminal_rpc_api::api::TmuxSession;
 
 pub(crate) mod pane;
 pub mod pane_env;

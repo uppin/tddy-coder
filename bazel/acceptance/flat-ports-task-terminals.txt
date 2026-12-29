@@ -68,7 +68,7 @@ test //packages/tddy-terminal-rpc:tddy-terminal-rpc-unit
 test //packages/tddy-terminal-rpc:test-bridge
 test //packages/tddy-terminal-rpc:test-from_offset_sequence_point
 test //packages/tddy-terminal-rpc:test-fs_port
-test //packages/tddy-terminal-rpc:test-local_pty_relay
+test //packages/tddy-tools-cli:test-local_pty_relay
 test //packages/tddy-terminal-rpc:test-pty_relay_room_join
 test //packages/tddy-terminal-rpc:test-pty_relay_room_opening
 test //packages/tddy-terminal-rpc:test-recorded_history_acceptance
@@ -86,7 +86,8 @@ test //packages/tddy-terminal-rpc:test-terminal_kind_wrappers_unit
 test //packages/tddy-terminal-rpc:test-terminal_session_bidi_acceptance
 test //packages/tddy-terminal-rpc:test-terminal_session_service_acceptance
 test //packages/tddy-tool-engine:nonhermetic-test-grep_context_acceptance
-test //packages/tddy-tool-engine:nonhermetic-test-remote_shell_exec_acceptance
+test //packages/tddy-tool-engine:test-remote_shell_exec_acceptance
+test //packages/tddy-tool-engine/whole/wiring-tests:nonhermetic-test-remote_shell_over_ssh_acceptance
 test //packages/tddy-tool-engine:nonhermetic-test-search_window_engine
 test //packages/tddy-tool-engine:tddy-tool-engine-unit
 test //packages/tddy-tool-engine:test-automation_event_tools

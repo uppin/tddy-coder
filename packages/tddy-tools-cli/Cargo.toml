@@ -38,6 +38,9 @@ tddy-daemon-sandbox-whole = { path = "../tddy-daemon-sandbox/whole" }
 tddy-code-analysis = { path = "../tddy-code-analysis" }
 tddy-code-restructuring = { path = "../tddy-code-restructuring" }
 tddy-discovery = { path = "../tddy-discovery" }
+# The `pty-relay` subcommand: the relay, and the PTY spawner this binary hands it.
+tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
+tddy-pty = { path = "../tddy-pty" }
 # The LiveKit implementation of the client room transport port, wired here and nowhere in the
 # library.
 tddy-livekit = { path = "../tddy-livekit" }

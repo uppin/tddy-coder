@@ -31,6 +31,7 @@ use tddy_git_exec_contract::GitProgram;
 
 use tokio::sync::{mpsc, oneshot, Mutex, OwnedSemaphorePermit, Semaphore};
 
+use tddy_remote_shell_api::api::SshShells;
 use tddy_rpc::{Code, Status};
 use tddy_service_interface::proto::remote_git::{GitClientFrame, GitOpen, GitServerFrame};
 
@@ -201,8 +202,11 @@ impl RemoteGitServiceImpl {
         config: Arc<DaemonConfig>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
-        Self::new_with_pack_execution_resolver(
-            git,
+        Self::assemble(
+            RealPackSpawner {
+                git,
+                ssh_shells: None,
+            },
             user_resolver,
             projects_dir_resolver,
             config,
@@ -217,6 +221,28 @@ impl RemoteGitServiceImpl {
         projects_dir_resolver: ProjectsDirResolver,
         config: Arc<DaemonConfig>,
         pack_execution_resolver: PackExecutionResolver,
+        ssh_shells: Arc<dyn SshShells>,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
+        Self::assemble(
+            RealPackSpawner {
+                git,
+                ssh_shells: Some(ssh_shells),
+            },
+            user_resolver,
+            projects_dir_resolver,
+            config,
+            pack_execution_resolver,
+            fs,
+        )
+    }
+
+    fn assemble(
+        pack_spawner: RealPackSpawner,
+        user_resolver: UserResolver,
+        projects_dir_resolver: ProjectsDirResolver,
+        config: Arc<DaemonConfig>,
+        pack_execution_resolver: PackExecutionResolver,
         fs: Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
@@ -225,7 +251,7 @@ impl RemoteGitServiceImpl {
             config,
             fs,
             pack_execution_resolver,
-            pack_spawner: Arc::new(RealPackSpawner { git }),
+            pack_spawner: Arc::new(pack_spawner),
             held_sessions: Arc::new(tddy_daemon_kernel_api::api::live_sessions::NoHeldSessions),
             stream_slots: GitStreamSlots::new(MAX_CONCURRENT_GIT_STREAMS),
         }
@@ -449,7 +475,7 @@ pub struct GitChildRelay {
     pid: u32,
     /// The child's stdin, until the client closes it. Held behind a lock because a `Serve` stream
     /// writes from the task that reads client frames while the pumps run on their own tasks.
-    stdin: Mutex<Option<tddy_remote_shell::ShellStdin>>,
+    stdin: Mutex<Option<tddy_remote_shell_api::api::ShellStdin>>,
     /// Dropped with the relay — that closed channel is what tells the supervisor task the
     /// connection is over and the child must go.
     _connection_alive: oneshot::Sender<()>,

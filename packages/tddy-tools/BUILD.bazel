@@ -20,7 +20,7 @@ tddy_rust_crate(
         "//packages/tddy-session-tool-client",
         "//packages/tddy-ssh-key/api:api",
         "//packages/tddy-task/contract:tddy-task-contract",
-        "//packages/tddy-terminal-rpc",
+        "//packages/tddy-terminal-rpc/api:api",
         "//packages/tddy-tool-engine",
         "//packages/tddy-workflow",
         "//packages/tddy-workflow-recipes",

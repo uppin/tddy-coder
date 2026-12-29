@@ -221,6 +221,7 @@ impl BuildContext {
             projects_dir_resolver,
             config_arc.clone(),
             pack_execution_resolver,
+            std::sync::Arc::new(tddy_remote_shell::OpenSshShells),
             std::sync::Arc::new(tddy_fs::DiskFs),
         )
         .with_held_sessions(self.registries.held_sessions.clone()),

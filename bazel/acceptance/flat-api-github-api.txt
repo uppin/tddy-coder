@@ -209,8 +209,8 @@ test //packages/tddy-workflow-recipes:test-tdd_small_hooks_smoke
 test //packages/tddy-workflow-recipes:test-workflow_recipe_acceptance
 test //packages/tddy-worktree-service/whole/wiring-tests:nonhermetic-test-real_git_interop
 test //packages/tddy-worktree-service/whole/wiring-tests:nonhermetic-test-remote_git_livekit_acceptance
-test //packages/tddy-worktree-service:nonhermetic-test-target_worktree_actions_acceptance
-test //packages/tddy-worktree-service:nonhermetic-test-target_worktree_stats_acceptance
+test //packages/tddy-worktree-service/whole/wiring-tests:nonhermetic-test-target_worktree_actions_acceptance
+test //packages/tddy-worktree-service/whole/wiring-tests:nonhermetic-test-target_worktree_stats_acceptance
 test //packages/tddy-worktree-service:tddy-worktree-service-unit
 test //packages/tddy-worktree-service:test-base_freshness_acceptance
 test //packages/tddy-worktree-service:test-base_sync_cache_unit
@@ -223,7 +223,7 @@ test //packages/tddy-worktree-service:test-fs_port
 test //packages/tddy-worktree-service:test-pull_request_view_acceptance
 test //packages/tddy-worktree-service:test-remote_git_relay_acceptance
 test //packages/tddy-worktree-service:test-remote_git_service_acceptance
-test //packages/tddy-worktree-service:test-remote_git_ssh_clone_acceptance
+test //packages/tddy-worktree-service/whole/wiring-tests:test-remote_git_ssh_clone_acceptance
 test //packages/tddy-worktree-service:test-remote_git_ssh_serve_acceptance
 test //packages/tddy-worktree-service:test-remote_pack_over_shell_acceptance
 test //packages/tddy-worktree-service:test-stream_read_worktree_file_acceptance
@@ -232,7 +232,7 @@ test //packages/tddy-worktree-service:test-stream_worktree_stats_rpc
 test //packages/tddy-worktree-service:test-user_session_spawn_guard
 test //packages/tddy-worktree-service:test-worktree_files_rpc
 test //packages/tddy-worktree-service:test-worktree_key_gate_acceptance
-test //packages/tddy-worktree-service:test-worktree_loss
+test //packages/tddy-worktree-service/whole/wiring-tests:test-worktree_loss
 test //packages/tddy-worktree-service:test-worktree_session_actions_acceptance
 test //packages/tddy-worktree-service:test-worktree_size_calculator_acceptance
 test //packages/tddy-worktree-service:test-worktree_sync_acceptance

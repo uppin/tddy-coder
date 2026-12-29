@@ -29,6 +29,8 @@ tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 base64 = "0.22"
 # The transport the exec catalog's `RemoteShell` runs its commands through.
 tddy-remote-shell = { path = "../tddy-remote-shell" }
+# How a call is named in the ledger: the command cut short, with no credential in it.
+tddy-remote-shell-redact = { path = "../tddy-remote-shell/redact" }
 # The interface has its Bazel form alone, so this manifest keeps the implementation crate it
 # re-exports the task values and the `Tasks` port through.
 tddy-task = { path = "../tddy-task" }

@@ -1,0 +1,17 @@
+[package]
+name = "tddy-pty-terminal"
+version = "0.1.0"
+edition = "2021"
+description = "The in-band resize codec and the writer a PTY's stdin is pumped through (part of tddy-pty)."
+
+[lib]
+name = "tddy_pty_terminal"
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = "1"
+bytes = "1"
+portable-pty = "0.9"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

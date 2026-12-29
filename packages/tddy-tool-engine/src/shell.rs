@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_core::{contain_remote_path, shell_single_quote};
-use tddy_remote_shell::ExecRequest;
+use tddy_remote_shell_api::api::{ExecRequest, SshShells};
 
 use crate::contained_shell::run_contained;
 use crate::{contain_path, execute_tool_with_env, ToolOutcome};
@@ -114,23 +114,14 @@ pub struct RemoteShell {
     host_alias: String,
     remote_root: String,
     /// The port every command of this shell runs through.
-    port: Arc<dyn tddy_remote_shell::RemoteShell>,
+    port: Arc<dyn tddy_remote_shell_api::api::RemoteShell>,
 }
 
 impl RemoteShell {
-    pub fn new(host_alias: impl Into<String>, remote_root: impl Into<String>) -> Self {
-        let host_alias = host_alias.into();
-        Self {
-            port: Arc::new(tddy_remote_shell::SshShell::new(host_alias.clone())),
-            host_alias,
-            remote_root: remote_root.into(),
-        }
-    }
-
     /// The exec catalog on the target `port` reaches, contained against `remote_root` there. Every
     /// read, write and command runs through the port; a failure of the port is the tool's result.
     pub fn over(
-        port: Arc<dyn tddy_remote_shell::RemoteShell>,
+        port: Arc<dyn tddy_remote_shell_api::api::RemoteShell>,
         remote_root: impl Into<String>,
     ) -> Self {
         Self {
@@ -162,7 +153,9 @@ impl RemoteShell {
 }
 
 /// Convert a port output to a `std::process::Output` for the `Shell` trait's existing callers.
-fn exec_output_to_process_output(output: tddy_remote_shell::ExecOutput) -> std::process::Output {
+fn exec_output_to_process_output(
+    output: tddy_remote_shell_api::api::ExecOutput,
+) -> std::process::Output {
     #[cfg(unix)]
     let status = {
         use std::os::unix::process::ExitStatusExt as _;
@@ -259,12 +252,13 @@ pub fn session_shell(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     local_root: PathBuf,
     ssh_config_host: &str,
+    ssh: &dyn SshShells,
 ) -> Box<dyn Shell> {
     if ssh_config_host.is_empty() {
         Box::new(LocalShell::with_fs(local_root, fs))
     } else {
-        Box::new(RemoteShell::new(
-            ssh_config_host,
+        Box::new(RemoteShell::over(
+            ssh.ssh_shell(ssh_config_host),
             local_root.to_string_lossy().into_owned(),
         ))
     }

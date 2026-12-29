@@ -10,7 +10,8 @@ This package is the wiring crate. `src/main.rs` parses the command line (includi
 `tddy_tools::session_source::resolve_current_session_with_file`), installs
 `tddy_livekit::room_connector::LiveKitRoomConnector` once into
 `tddy_tools::session_tool_client::install_room_connector`, hands the same connector to
-`tddy_tools::pty_relay::run_pty_relay`, and dispatches every subcommand into the library's command
+`tddy_terminal_rpc::pty_relay::run_pty_relay` (with `tddy_tools`' parsed arguments and the
+`tddy_pty::NativePtySpawner` it names), and dispatches every subcommand into the library's command
 modules (`cli`, `index_client`, `notify_cli`, `pty_relay`, `remote_cli`, `session_hook`) or to the crate that owns
 it (`tddy_bsp`, `tddy_code_analysis`, `tddy_code_restructuring`). It binds LiveKit unconditionally:
 there is no `livekit` feature and no build without a room transport. Everything else lives in

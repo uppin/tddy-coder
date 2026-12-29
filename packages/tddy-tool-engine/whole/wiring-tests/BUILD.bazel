@@ -11,8 +11,17 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-changeset/api:api",
         "//packages/tddy-fs-testing",
+        "//packages/tddy-remote-shell",
         "//packages/tddy-task",
+        "//packages/tddy-task/contract:tddy-task-contract",
+        "//packages/tddy-testing-commons",
         "//packages/tddy-tool-engine",
         "//packages/tddy-work-queue",
+    ],
+    # Runs OpenSSH's `ssh` from the host, which Bazel does not deliver:
+    # `bazel test --config=host-tools`, which forwards the host's `PATH`.
+    nonhermetic_tag = "host-tools",
+    nonhermetic_tests = [
+        "tests/remote_shell_over_ssh_acceptance.rs",
     ],
 )

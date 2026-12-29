@@ -15,7 +15,7 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use tddy_remote_shell::RemoteShell;
+use tddy_remote_shell_api::api::RemoteShell;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::worktree::{
     WorktreeRow, WorktreeSizeStatus, WorktreeStatsEvent,

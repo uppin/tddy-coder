@@ -10,7 +10,8 @@ tddy_rust_crate(
         "//packages/tddy-discovery/api:api",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
-        "//packages/tddy-remote-shell",
+        "//packages/tddy-remote-shell/api:api",
+        "//packages/tddy-remote-shell/redact:tddy-remote-shell-redact",
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
         "//packages/tddy-task/api",
@@ -27,12 +28,6 @@ tddy_rust_crate(
         "//packages/tddy-remote-shell/testing:tddy-remote-shell-testing",
         "//packages/tddy-session-lifecycle",
         "//packages/tddy-testing-commons",
-    ],
-    # Runs OpenSSH's `ssh` from the host, which Bazel does not deliver:
-    # `bazel test --config=host-tools`, which forwards the host's `PATH`.
-    nonhermetic_tag = "host-tools",
-    nonhermetic_tests = [
-        "tests/remote_shell_exec_acceptance.rs",
     ],
     # The ripgrep `Grep` runs comes from Bazel (`TDDY_RG_BINARY`), not the host's `PATH`.
     test_data = ["//bazel:ripgrep"],

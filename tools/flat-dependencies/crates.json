@@ -544,6 +544,11 @@
       "class": "deep_module",
       "note": "Transport-agnostic PTY spawn and I/O pump. Corrected from library: it spawns the child on a pseudo-terminal and pumps its bytes, see \u00a7 Corrections"
     },
+    "tddy-pty-terminal": {
+      "path": "packages/tddy-pty/terminal",
+      "class": "library",
+      "note": "The in-band resize codec and the writer a PTY's stdin is pumped through: a descriptor the caller owns, duplicated (part of tddy-pty)"
+    },
     "tddy-rdp": {
       "path": "packages/tddy-rdp",
       "class": "deep_module",
@@ -1012,7 +1017,7 @@
     "tddy-worktree-service/whole/wiring-tests": {
       "path": "packages/tddy-worktree-service/whole/wiring-tests",
       "class": "wiring_tests_only",
-      "note": "Wiring tests of the git relay over a real LiveKit room with the real token minter, which the worktree service's own tests may not name (no product code)"
+      "note": "Wiring tests of the git relay over a real LiveKit room with the real token minter, and of tddy-worktree-service over tddy-remote-shell's real transports, which the worktree service's own tests may not name (no product code)"
     },
     "tddy-zed-extensions": {
       "path": "packages/tddy-zed-extensions",

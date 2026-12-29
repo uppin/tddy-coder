@@ -2,10 +2,10 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 
 tddy_rust_crate(
     name = "tddy-terminal-rpc",
+    has_api = True,
     deps = [
-        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-daemon-kernel/privilege:tddy-daemon-kernel-privilege",
-        "//packages/tddy-pty",
+        "//packages/tddy-pty/api:api",
         "//packages/tddy-room-client",
         "//packages/tddy-rpc",
                 "//packages/tddy-service-interface",
@@ -14,7 +14,6 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-fs-testing",
-        "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-testing-commons",
     ],
     # build.rs: a prost pass with the RpcService generator, a tonic pass into OUT_DIR/tonic_terminal_session/,
@@ -25,8 +24,4 @@ tddy_rust_crate(
 )
 
 # The `.proto` alone, for tests of other crates that read it (`tddy-service`'s `unbundle_service_split`).
-filegroup(
-    name = "proto",
-    srcs = glob(["proto/*.proto"]),
-    visibility = ["//visibility:public"],
-)
+exports_files(["proto/terminal_session.proto"])

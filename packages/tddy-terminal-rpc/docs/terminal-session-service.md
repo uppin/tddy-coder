@@ -286,19 +286,31 @@ Three of that adapter's answers are synthesised, because a jail's stdio bridge d
 the acked-offset watch is dropped immediately, so the bridge emits no ACK frames; `resize` is a no-op
 and `resizable()` is `false`; and `pty_done` is derived from the stdout broadcast closing.
 
-## The PTY action runtime and per-user settings
+## The interface: `tddy_terminal_rpc_api`
 
-Two modules here serve the daemon's PTY sessions rather than the RPC surface. Both are reached by
-`tddy-session-lifecycle`'s `CliSessionManager` through that crate's facade
-(`pub use tddy_terminal_rpc::{pty_runtime, tddy_user_config};`), so its `crate::pty_runtime::…`
-paths resolve unchanged.
+Callers that only name values depend on the `api/` subpackage (`//packages/tddy-terminal-rpc/api`),
+which serves and opens nothing: `ControlClaim` / `ControlChange` (the control-lease values), the
+terminal and wrapper kind strings, `TmuxSession`, `PtyRelayConfig`, and
+`snapshot_and_subscribe` with `unsized_screen_refusal` (lock-ordering over a capture and its
+broadcast, no I/O). The implementation re-exports every name at its `service`, `session` and
+`pty_relay` paths.
+
+## The local PTY relay
+
+`local_pty_relay::run(argv, cwd, env, tasks, pty)` spawns through an `Arc<dyn PtySpawner>`
+(`tddy_pty_api`), and `run_pty_relay` passes the same port to its local mode. This crate names no
+PTY implementation: the `tddy-tools` binary hands it `tddy_pty::NativePtySpawner`, and
+`tddy-tools-cli/tests/local_pty_relay.rs` drives the relay over a real PTY.
+
+## Privilege names and per-user settings
 
 | Module | Holds |
 |---|---|
-| `pty_runtime` | `PtyRuntime` and `PtySpawnSpec`: spawns an interactive tool as a registered `tddy_task` task. It resolves a target `os_user` up front — uid, gid and home through `tddy-daemon-kernel-privilege` (re-exported here), its `plan_privilege_change_from` deciding the change — a front-loaded `setpriv` launcher when a root daemon drops to another user, a `CannotBecomeUser` refusal before any PTY opens when a non-root daemon is asked for another user (the same refusal `ListTmuxSessions` makes), and the child's `HOME`/`PATH` overrides — then hands the resolved argv and env — and the spec's `exit_code_in_output`, how a transport client's command status is read from its last output — to `tddy_pty::PtyRuntime`, which has no notion of an OS user. An unresolvable user fails the task and reports the reason, without leaking a PTY pair |
-| `tddy_user_config` | a re-export of `tddy-daemon-kernel-privilege`'s `{load_tddy_user_config_on, spawn_path_extra_for_home, TddyUserHomeConfig}` (the per-user settings read, moved out of the kernel's `user_paths` by `#flat-ports` p10): per-OS-user settings from `~/.tddy/config.yaml` |
+| `pty_runtime` | re-exports: `tddy-daemon-kernel-privilege`'s `{pty_requires_privilege_drop, pty_user_env_overrides, resolve_pty_os_user, wrap_argv_for_privilege_drop, ResolvedPtyUser}` and the PTY interface's `{PtyReady, DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS}`. The `os_user` spawn wrapper is [`tddy-cli-sessions`](../../tddy-cli-sessions/docs/module-layout.md#spawning-for-an-os-user)' `pty_runtime` |
+| `tddy_user_config` | a re-export of `tddy-daemon-kernel-privilege`'s `{load_tddy_user_config_on, spawn_path_extra_for_home, TddyUserHomeConfig}`: per-OS-user settings from `~/.tddy/config.yaml` |
 
-They are why this crate depends on `tddy-daemon-kernel`.
+`tddy-session-lifecycle` re-exports both modules (`pub use tddy_terminal_rpc::{pty_runtime,
+tddy_user_config};`).
 
 **Unix only, as it stands.** `pty_runtime`'s unconditional `pub use` of the privilege library names
 two `#[cfg(unix)]` items (`resolve_pty_os_user`, `ResolvedPtyUser`), so the crate does not build
@@ -325,7 +337,7 @@ did not arrive over LiveKit. A daemon whose LiveKit cannot be reached fails the 
 
 ## Joining the room through the client port
 
-`run_pty_relay(config, connector)` takes an `Arc<dyn RoomConnector>` from
+`run_pty_relay(config, connector, tasks, pty)` takes an `Arc<dyn RoomConnector>` from
 [`tddy-room-client`](../../tddy-room-client/docs/room-client.md) and names no transport; `tddy-tools`
 hands it LiveKit's. `join_terminal_room(config, livekit_url, server_identity, connector)` joins the
 configured room (`tddy-lobby` when none is named) as `client_identity`, minting from the API
@@ -399,7 +411,6 @@ named.
 | `stream_snapshot_acceptance.rs` | a `SNAPSHOT` open renders the server's screen in a reference emulator (`vt100`, dev-dependency) then only contiguous deltas equal to `replay_from(snapshot.end_offset)`; no redraw signal and no prologue frame; a new grid resizes first and snapshots at it; `StreamTerminalOutput` honours `SNAPSHOT`; an unsized terminal is refused |
 | `stream_resync_acceptance.rs` | a mid-stream `request_snapshot` on a message that also types applies the keystroke, then yields a snapshot that renders the server's screen, followed only by deltas contiguous from it; a subscriber that lags a capacity-1 broadcast is resynced with a snapshot, not a hole; a `TAIL` stream that lags is never sent a snapshot frame |
 | `terminal_history_parity_acceptance.rs` | `GetTerminalHistory` frames and offsets |
-| `src/pty_runtime.rs` (9 unit) | the spawn spec carrying its target OS user; the non-root `CannotBecomeUser` refusal, the root drop wrapped in `setpriv`, the same-user spawn untouched; and, through the re-export, the privilege library's helpers: the `HOME`/`PATH` overrides for a target user, when a privilege drop is and is not required, and the `setpriv` launcher wrapping |
 | `src/tddy_user_config.rs` (2 unit) | the `PATH` extra read from `~/.tddy/config.yaml`, and a missing file read as none |
 | `packages/tddy-session-lifecycle/tests/sandbox_terminal_parity_acceptance.rs` | a real sandbox session's served frames against literal expectations, across the `TAIL` and `FROM_OFFSET` replay modes, the prologue, forward fill and drifted-offset clamping |
 | `packages/tddy-coder/tests/two_server_parity_acceptance.rs` | the daemon and the coder answer one session identically |
