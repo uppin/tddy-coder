@@ -103,6 +103,7 @@ fn legacy_project_resolves_its_default_live_from_the_repository_not_a_hardcoded_
     // When
     let resolved = effective_integration_base_ref_for_project(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &projects_dir,
         "legacy-1",
@@ -148,6 +149,7 @@ fn a_stored_default_branch_wins_over_the_legacy_probe() {
     // When
     let resolved = effective_integration_base_ref_for_project(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
         &projects_dir,
         "set-1",

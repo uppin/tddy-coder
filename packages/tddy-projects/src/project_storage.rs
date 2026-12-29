@@ -361,6 +361,7 @@ mod project_integration_base_acceptance_tests {
 
         let eff = effective_integration_base_ref_for_project(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_git::GitCli,
             &tddy_fs_testing::DiskFs,
             &projects_dir,
             "p-legacy",
@@ -418,6 +419,7 @@ mod project_integration_base_acceptance_tests {
         // When
         let remote = effective_remote_name_for_project(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_git::GitCli,
             &tddy_fs_testing::DiskFs,
             &projects_dir,
             "p-up",
@@ -473,6 +475,7 @@ mod project_integration_base_acceptance_tests {
         // When
         let remote = effective_remote_name_for_project(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_git::GitCli,
             &tddy_fs_testing::DiskFs,
             &projects_dir,
             "p-cfg",
@@ -527,6 +530,7 @@ mod project_integration_base_acceptance_tests {
         // When
         let remote = effective_remote_name_for_project(
             &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_git::GitCli,
             &tddy_fs_testing::DiskFs,
             &projects_dir,
             "p-fb",

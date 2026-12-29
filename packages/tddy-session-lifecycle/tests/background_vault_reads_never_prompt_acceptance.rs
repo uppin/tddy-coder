@@ -150,6 +150,7 @@ fn a_host_with_a_vault_settle(
     .with_trunk_watch(
         Arc::new(SessionNotificationBus::new()),
         Arc::new(HostLiveness::new()),
+        tddy_git_testing::no_git_plumbing(),
     )
     .with_credential_vaults(vaults)
     .with_session_vault_settle(settle)
