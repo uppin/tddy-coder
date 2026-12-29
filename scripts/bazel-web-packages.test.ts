@@ -60,6 +60,40 @@ describe("the web packages under Bazel", () => {
   });
 });
 
+describe("the config files of the packages with component tests", () => {
+  const CONFIG_FILE = /^(cypress\.config|playwright\.config|vite.*\.config)\.ts$/;
+  /** What `tddy_component_tests` puts in every `:types_configs`. */
+  const ALWAYS_CHECKED = ["cypress.config.ts", "vite.config.ts"];
+  const withComponentTests = () => webPackages().filter((name) => buildFile(name).includes("tddy_component_tests("));
+  const configFilesOf = (name: string) => readdirSync(join(ROOT, "packages", name)).filter((file) => CONFIG_FILE.test(file));
+  const checkedConfigsOf = (name: string) => {
+    const call = buildFile(name).split("tddy_component_tests(")[1];
+    const further = call.match(/config_srcs\s*=\s*(?:glob\()?\[([^\]]*)\]/)?.[1].match(/"([^"]+)"/g) ?? [];
+    return [...ALWAYS_CHECKED, ...further.map((file) => file.slice(1, -1))];
+  };
+
+  test("the macro checks the Cypress and Vite configs of every one of them", () => {
+    // Given
+    const macro = text("bazel/web.bzl").split("def tddy_component_tests(")[1].split(/^def /m)[0];
+
+    // Then
+    expect(macro).toContain('name = "types_configs",');
+    expect(macro).toContain(`srcs = [${ALWAYS_CHECKED.map((file) => `"${file}"`).join(", ")}] + config_srcs,`);
+  });
+
+  test("each Cypress, Vite and Playwright config belongs to its :types_configs", () => {
+    // Given
+    const configs = withComponentTests().flatMap((name) => configFilesOf(name).map((file) => ({ name, file })));
+
+    // When
+    const unchecked = configs.filter(({ name, file }) => !checkedConfigsOf(name).includes(file));
+
+    // Then
+    expect(configs.length).toBeGreaterThan(0);
+    expect(unchecked.map(({ name, file }) => `packages/${name}/${file}`)).toEqual([]);
+  });
+});
+
 describe("Web lint", () => {
   /** The calls of a rule or macro in bazel/web.bzl, each as the text between its parentheses. */
   const callsOf = (rule: string) => text("bazel/web.bzl").split(new RegExp(`^ +${rule}\\($`, "m")).slice(1).map((body) => body.split(/^ +\)$/m)[0]);
