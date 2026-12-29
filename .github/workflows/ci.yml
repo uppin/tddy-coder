@@ -354,13 +354,10 @@ jobs:
           ./scripts/bazel-cache.test.ts
           ./scripts/bazel-cache-ci.test.ts
           ./scripts/bazel-lint.test.ts
-          ./scripts/bazel-shards.test.ts
           ./scripts/bazel-changed-shards.test.ts
           ./scripts/bazel-junit.test.ts
-          ./scripts/bazel-shards-ci.test.ts
           ./scripts/ci-status.test.ts
           ./scripts/wait-for-rust-build.test.ts
-          ./scripts/bazel-release-check.test.ts
           ./scripts/bazel-coverage-check.test.ts
           ./scripts/run-ci-script-checks.test.ts
           ./scripts/no-npm-no-yarn.test.ts

@@ -23,11 +23,10 @@ and one action cache. No product feature changes, and `tddy-build` (the product'
   ([guide § Tests and launchers](../../dev/guides/bazel.md#tests-and-launchers)).
 - `scripts/bazel-acceptance.sh --all` builds every crate on Bazel and runs its tests, outside nix,
   and exits 0 only when all pass.
-- The Bazel check builds and tests every target, in shards, names each failing Rust test on its job,
-  and also builds the libraries and binaries with `-c opt`, the configuration master ships, so that code which breaks
-  only in a release build fails it. Its sum is the required check `Rust tests` and its lint the required
-  `Rust lint`; it runs on every pull request and on `master`
-  ([ci.md § Bazel check](../../dev/guides/ci.md#bazel-check)).
+- The Bazel checks compile, lint and test the changed Rust code and what depends on it, and name each failing Rust
+  test on its job. Their results are the required checks `Rust build`, `Rust tests` and `Rust lint`; they run on every
+  pull request and on `master` ([ci.md § Bazel check](../../dev/guides/ci.md#bazel-check)). The shipped binaries are
+  built with `-c opt`, the configuration master ships, by the check `Release build`.
 - A crate on Bazel builds as a library (and its binaries), with its in-crate tests and each
   `tests/*.rs` file as test targets — the same tests the workspace declares, unchanged.
 - A test that reads the workspace as cargo sees it (an architecture test over sibling crates' manifests and
@@ -113,7 +112,7 @@ file with the reason.
 
 A fixture owned by a web package is not a reason to stay out: the package exports the file from a file-only
 `BUILD.bazel`, and Bazel still builds none of the JavaScript. A change to such a file, deleting or renaming it
-included, selects the Rust tests that read it: in the Bazel selection, and in the pull request's CI mode, which never
+included, selects the Rust tests that read it: in the selection of the changed code, and in the pull request's CI mode, which never
 calls it web-only ([ci.md](../../dev/guides/ci.md#rust-inputs-inside-web-packages)).
 
 Git worktree tests run hermetically against the stub git. Each builds its repository in a temporary directory of its

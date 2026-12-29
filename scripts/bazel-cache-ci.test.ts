@@ -30,7 +30,7 @@ const bazel = () => Bun.YAML.parse(readFileSync(join(ROOT, ".github", "workflows
 const MASTER_PUSH = ["github.event_name == 'push'", "github.ref == 'refs/heads/master'"];
 
 /** The jobs that run Bazel on the tree, by key; `bazel-cache` is the one that saves. */
-const BAZEL_JOBS = ["bazel-select", "bazel-shard", "bazel-release-check", "bazel-cache"];
+const BAZEL_JOBS = ["bazel-changed", "bazel-changed-tests", "bazel-changed-lint", "bazel-cache"];
 const job = (key: string): Job => {
   const found = bazel().jobs[key];
   expect(found).toBeDefined();
@@ -48,7 +48,7 @@ const usesAction = (prefix: string) => (step: Step) => (step.uses ?? "").startsW
 const runs = (pattern: RegExp) => (step: Step) => pattern.test(step.run ?? "");
 
 describe("the Bazel cache", () => {
-  test("master pushes run the check, which selects every target outside a pull request", () => {
+  test("master pushes run the workflow", () => {
     // When
     const wf = bazel();
 
@@ -117,11 +117,11 @@ describe("the Bazel cache", () => {
     expect(steps(of)[prune].run).not.toContain("--also");
   });
 
-  test("the saving job fetches what every target needs, so the trim keeps what each shard reads", () => {
+  test("the saving job fetches what every target needs, so the trim keeps what each building job reads", () => {
     // When
     const fetch = steps(cacheJob()).find(runs(/--nobuild/));
 
-    // Then: a shard builds only its share, and a cache trimmed to one share would drop the rest
+    // Then: a job that builds reads only what its targets need, and a cache trimmed to that would drop the rest
     expect(fetch?.run).toContain("//...");
     expect(fetch?.run).toContain("--keep_going");
   });
@@ -190,19 +190,6 @@ describe("the Bazel cache", () => {
     // Then
     expect(Object.keys(of.outputs ?? {})).toEqual(expect.arrayContaining(["saved", "prefix"]));
   });
-  test("the log shows the disk headroom before and after the build, even when the build fails", () => {
-    // Given
-    const of = job("bazel-shard");
-    const acceptance = indexOf(of, runs(/scripts\/bazel-acceptance\.sh/));
-
-    // When
-    const after = indexOf(of, (step) => (step.run ?? "").trim() === "df -h /" && (step.if ?? "").includes("!cancelled()"));
-
-    // Then: two runs with a disk cache died with No space left on device
-    expect(steps(of)[acceptance].run ?? "").toMatch(/^df -h \/\n/);
-    expect(after).toBe(acceptance + 1);
-  });
-
   test("a master push is never cancelled while it compiles, so a busy master still saves", () => {
     // When
     const compile = bazel().jobs["bazel-changed"] as { concurrency?: { "cancel-in-progress": unknown } };

@@ -438,14 +438,6 @@ describe("bazel-capabilities.sh", () => {
 describe("the Bazel check", () => {
   const workflow = readFileSync(join(ROOT, ".github", "workflows", "bazel.yml"), "utf8");
 
-  test("offers host-tools, host-root, cgroups and qemu", () => {
-    expect(workflow).toMatch(/bazel-acceptance\.sh[^\n]*--capabilities host-tools,host-root,cgroups,qemu/);
-  });
-
-  test("installs xorriso, which the qemu tests start to make the seed ISOs", () => {
-    expect(workflow).toMatch(/apt-get install[^]*xorriso/);
-  });
-
   test("lifts the user-namespace restriction that made the jail suites skip themselves", () => {
     expect(workflow).toContain("kernel.apparmor_restrict_unprivileged_userns=0");
   });

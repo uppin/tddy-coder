@@ -1,17 +1,14 @@
 #!/usr/bin/env bun
 /**
- * One real capture through Bazel, for the Bazel check: builds tddy-tools with Bazel, runs `tddy-tools analyze
+ * One real capture through Bazel, run by hand: builds tddy-tools with Bazel, runs `tddy-tools analyze
  * coverage` and `analyze report` on a small crate of this workspace, and reads what they wrote. The capture's own
  * tests stand a fake in for Bazel; only this runs the real query, instrumented build, harnesses and llvm tools.
  *
- *   bun scripts/bazel-coverage-check.ts [--shard <list>]
- *
- * With --shard, a list scripts/bazel-shards.ts wrote, it captures only when that share builds tddy-tools: the
- * capture then costs one shard its own small build, and no runner of its own.
+ *   bun scripts/bazel-coverage-check.ts
  *
  * TDDY_BAZEL names the launcher for a host that keeps it elsewhere (as for scripts/bazel-run.sh, which builds).
  *
- * Exit status: 0 the capture holds, or another share runs it; 1 it does not hold, with each reason on stderr;
+ * Exit status: 0 the capture holds; 1 it does not hold, with each reason on stderr;
  * 2 usage.
  */
 import { spawnSync } from "node:child_process";
@@ -89,25 +86,15 @@ function problemsIn(tools: string, dir: string): string[] {
   return problems;
 }
 
-/** Whether the share of the selection in `list` builds tddy-tools. */
-function buildsTools(list: string): boolean {
-  return readFileSync(list, "utf8").split("\n").includes(`build ${TOOLS}`);
-}
-
-/** The `--shard` list, or `null` to capture here and now. */
-function shardList(args: string[]): string | null {
-  if (args.length === 0) return null;
-  if (args.length === 2 && args[0] === "--shard") return args[1];
-  console.error("usage: bun scripts/bazel-coverage-check.ts [--shard <list>]");
+/** Refuses any argument: the capture takes none. */
+function refuseArguments(args: string[]): void {
+  if (args.length === 0) return;
+  console.error("usage: bun scripts/bazel-coverage-check.ts");
   process.exit(2);
 }
 
 function main(): void {
-  const share = shardList(process.argv.slice(2));
-  if (share !== null && !buildsTools(share)) {
-    console.log(`bazel-coverage-check: this share builds no ${TOOLS}: the shard that does runs the capture`);
-    return;
-  }
+  refuseArguments(process.argv.slice(2));
   bazel("build", TOOLS);
   const tools = join(bazel("info", "bazel-bin"), "packages/tddy-tools-cli/tddy-tools-cli");
   if (!existsSync(tools)) fail([`${TOOLS} built no ${tools}`]);

@@ -9,7 +9,7 @@ name: VM tests
 # Three legs boot guests, all reachable from a bare cloud image: the boot-control
 # suite, a cloud-init bake booted as a VM, and the chain that installs tddy and
 # asserts the daemon serves. A fourth boots none: the tests that drive `qemu-img`,
-# which the Bazel check runs too, with the QEMU of //bazel:qemu. See
+# with the QEMU of //bazel:qemu. See
 # docs/dev/guides/ci.md.
 #
 # Every leg runs scripts/bazel-vm-tests.sh, which builds with Bazel. On Linux the
