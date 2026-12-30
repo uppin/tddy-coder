@@ -191,4 +191,37 @@ mod tests {
         // Then
         assert_eq!(present, (true, false));
     }
+
+    /// Specs are validated against the interface's name lists, while launches look adapters up in
+    /// these registries: a name in one and not the other would pass or fail at the wrong time.
+    #[test]
+    fn the_builtin_registries_hold_exactly_the_names_the_interface_lists() {
+        use tddy_agent_backend_api::api::adapters as interface;
+
+        // Given
+        let streams = AdapterRegistry::builtin();
+        let launches = LaunchAdapters::builtin();
+        let hooks = AcpHooksAdapters::builtin();
+
+        // When
+        let registered: [Vec<&str>; 5] = [
+            streams.names().collect(),
+            launches.models_names().collect(),
+            launches.resume_token_names().collect(),
+            launches.conversation_id_names().collect(),
+            hooks.names().collect(),
+        ];
+
+        // Then
+        assert_eq!(
+            registered,
+            [
+                interface::STREAM_ADAPTER_NAMES.to_vec(),
+                interface::MODELS_ADAPTER_NAMES.to_vec(),
+                interface::RESUME_TOKEN_ADAPTER_NAMES.to_vec(),
+                interface::CONVERSATION_ID_ADAPTER_NAMES.to_vec(),
+                interface::ACP_HOOKS_ADAPTER_NAMES.to_vec(),
+            ]
+        );
+    }
 }
