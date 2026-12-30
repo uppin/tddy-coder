@@ -191,6 +191,6 @@ Both parts already depend on the runner. `in_jail_conversation_acceptance` insta
 ## TODO
 
 - [x] Create changeset
-- [ ] Contract commit: delete `P23` and `P300`
+- [x] Contract commit: delete `P23` and `P300`
 - [ ] `/green`: implement `## Plan`; guard green; scoped builds and tests quoted in the PR
 - [ ] `/validate-changes`, then `/pr-wrap`

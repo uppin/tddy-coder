@@ -1,5 +1,0 @@
-{
-  "row": "P300",
-  "from": "tddy-session-lifecycle",
-  "to": "tddy-sandbox-runner"
-}
