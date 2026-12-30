@@ -15,14 +15,14 @@ use tddy_discovery::subagent::{
     StopReason, SubagentError, SubagentSession, TurnRequest,
 };
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::acp::{
+use tddy_service_acp::proto::{
     acp_agent_message, session_update, AcpAgentMessage, StopReason as AcpStopReason,
 };
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::session_agents_svc::{
     AgentConversationChunk, OpenAgentConversationRequest, PromptAgentConversationRequest,
     ResumeAgentConversationRequest, SessionAgentRoster, SessionAgentService,
 };
-use tddy_service::subagent_conversation_replay::{
+use tddy_service_replay::subagent_conversation_replay::{
     conversation_transcript_dir, read_conversation_transcript,
 };
 use tddy_session_agents::conversation_transcript::record_turn;
@@ -62,8 +62,8 @@ fn shapes(frames: &[AcpAgentMessage]) -> Vec<String> {
         .collect()
 }
 
-fn text_of(chunk: &tddy_service::proto::acp::ContentChunk) -> String {
-    use tddy_service::proto::acp::content_block::Block;
+fn text_of(chunk: &tddy_service_acp::proto::ContentChunk) -> String {
+    use tddy_service_acp::proto::content_block::Block;
     match chunk.content.as_ref().and_then(|c| c.block.as_ref()) {
         Some(Block::Text(text)) => text.text.clone(),
         _ => String::new(),
@@ -353,9 +353,11 @@ impl AgentConversationPeers for NoOtherPort {
         _session_token: &str,
         _session_id: &str,
         owner: &str,
-        _request: &tddy_service::proto::session_agents_svc::AnswerAgentPermissionRequest,
-    ) -> Result<tddy_service::proto::session_agents_svc::AnswerAgentPermissionResponse, Status>
-    {
+        _request: &tddy_service_interface::proto::session_agents_svc::AnswerAgentPermissionRequest,
+    ) -> Result<
+        tddy_service_interface::proto::session_agents_svc::AnswerAgentPermissionResponse,
+        Status,
+    > {
         Err(Status::internal(format!(
             "this test answers no permission, so none is forwarded to '{owner}'"
         )))

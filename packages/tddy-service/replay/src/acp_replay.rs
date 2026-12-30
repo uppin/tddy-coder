@@ -20,18 +20,35 @@ use std::io;
 use std::path::Path;
 
 use prost::Message as _;
-
-use crate::proto::acp::{
-    acp_agent_message, session_update, AcpAgentMessage, SessionUpdate, ToolCall, ToolCallId,
-    ToolCallStatus, ToolKind,
+use tddy_changeset_format::agent_activity::{
+    tool_use_detail, AgentActivityRecord, STATUS_COMPLETED, STATUS_ERROR,
 };
+use tddy_service_acp::proto::{
+    acp_agent_message, session_update, AcpAgentMessage, SessionNotification, SessionUpdate,
+    ToolCall, ToolCallId, ToolCallStatus, ToolKind,
+};
+
+use crate::convert_acp::agent_message_chunk;
 use crate::subagent_conversation_replay::{
     conversation_row_entry, fold_subagent_calls, subagent_entry_of,
 };
 
-// The pure frame builders moved to `tddy-service-interface` with the protocol; this re-export
-// keeps `tddy_service::acp_replay::agent_text_frame` and every internal call site resolving.
-pub use tddy_service_interface::acp_replay::{agent_text_frame, session_update_frame};
+/// Wrap a `SessionUpdate` in a `SessionNotification` frame stamped at `at_unix_ms`.
+pub fn session_update_frame(update: SessionUpdate, at_unix_ms: i64) -> AcpAgentMessage {
+    AcpAgentMessage {
+        id: 0,
+        msg: Some(acp_agent_message::Msg::SessionUpdate(SessionNotification {
+            session_id: None,
+            update: Some(update),
+            timestamp_unix_ms: at_unix_ms,
+        })),
+    }
+}
+
+/// Build an agent-text transcript frame (an `agent_message_chunk`) stamped at `at_unix_ms`.
+pub fn agent_text_frame(text: &str, at_unix_ms: i64) -> AcpAgentMessage {
+    session_update_frame(agent_message_chunk(text.to_string()), at_unix_ms)
+}
 
 /// Session-dir filename of the persisted ACP transcript (sibling of `agent-activity.jsonl`).
 pub const ACP_TRANSCRIPT_FILENAME: &str = "acp-transcript.jsonl";
@@ -97,7 +114,7 @@ pub fn read_acp_transcript_on(
 /// — only the durable `agent-activity.jsonl`. Replaying one store leaves the other's history
 /// unreachable, so this merges them:
 /// - the persisted ACP frames ([`read_acp_transcript_on`]), plus
-/// - the coalesced agent-activity calls ([`tddy_core::agent_activity::read_agent_activity`]) mapped
+/// - the coalesced agent-activity calls ([`tddy_changeset_format::agent_activity`]) mapped
 ///   through [`frame_for_agent_activity`] — the same mapping the live tail uses;
 /// - interleaved by recorded timestamp (each store contributing in its own recorded order), and
 /// - deduped by `tool_call_id`, so a call recorded in both stores is replayed once, in the latest
@@ -110,7 +127,7 @@ pub fn read_session_transcript(
 ) -> io::Result<Vec<AcpAgentMessage>> {
     let persisted_frames = read_acp_transcript_on(fs, session_dir)?;
     let activity_frames: Vec<AcpAgentMessage> =
-        tddy_core::agent_activity::read_agent_activity_on(fs, session_dir)?
+        tddy_changeset_format::agent_activity::read_agent_activity_on(fs, session_dir)?
             .iter()
             .map(frame_for_agent_activity)
             .collect();
@@ -321,7 +338,7 @@ pub fn tool_use_frame(
     status: ToolCallStatus,
     at_unix_ms: i64,
 ) -> AcpAgentMessage {
-    let title = match tddy_core::stream::claude::tool_use_detail(tool_name, input) {
+    let title = match tool_use_detail(tool_name, input) {
         Some(detail) => format!("{tool_name} {detail}"),
         None => tool_name.to_string(),
     };
@@ -347,11 +364,7 @@ pub fn tool_use_frame(
 /// bare tool name when the input yields no detail), the [`ToolKind`] derived from the tool name, the
 /// [`ToolCallStatus`] mapped from the record's wire status, and the full input as `raw_input` JSON.
 /// It is stamped with the record's terminal timestamp when finished, else its start timestamp.
-pub fn frame_for_agent_activity(
-    record: &tddy_core::agent_activity::AgentActivityRecord,
-) -> AcpAgentMessage {
-    use tddy_core::agent_activity::{STATUS_COMPLETED, STATUS_ERROR};
-
+pub fn frame_for_agent_activity(record: &AgentActivityRecord) -> AcpAgentMessage {
     // A main-agent call on a subagent conversation is that conversation's one entry, not a call of its
     // own: its id, title and status come from the conversation (see `subagent_conversation_replay`). A
     // conversation's own status row is folded into the same entry.
@@ -359,10 +372,7 @@ pub fn frame_for_agent_activity(
     let (tool_call_id, title, status) = match entry {
         Some(entry) => (entry.tool_call_id, entry.title, entry.status),
         None => {
-            let title = match tddy_core::stream::claude::tool_use_detail(
-                &record.tool_name,
-                &record.input,
-            ) {
+            let title = match tool_use_detail(&record.tool_name, &record.input) {
                 Some(detail) => format!("{} {detail}", record.tool_name),
                 None => record.tool_name.clone(),
             };
@@ -473,9 +483,11 @@ pub fn tool_call_detail_in(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::proto::acp::{acp_agent_message, content_block, session_update, ToolCall, ToolKind};
-    use tddy_core::agent_activity::{
+    use tddy_changeset_format::agent_activity::{
         append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING,
+    };
+    use tddy_service_acp::proto::{
+        acp_agent_message, content_block, session_update, ToolCall, ToolKind,
     };
 
     /// The (text, timestamp) of an `agent_message_chunk` frame (panics on any other shape).

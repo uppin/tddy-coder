@@ -2,8 +2,8 @@
 // only its methods are used.
 use prost::Message as _;
 
-use tddy_service::proto::session_agents_svc::SessionAgentRoster;
-use tddy_service::session_agents::SESSION_AGENTS_TOPIC;
+use tddy_service_interface::proto::session_agents_svc::SessionAgentRoster;
+use tddy_service_interface::session_agents::SESSION_AGENTS_TOPIC;
 
 /// Broadcast `roster` to everyone in `session_id`'s room through the room port: encoded, on the
 /// session-agents topic.

@@ -18,7 +18,7 @@ use tddy_daemon_extensions::{
 use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 use tddy_daemon_kernel_config::{DaemonConfig, LiveKitConfig};
 use tddy_rpc::{RequestTransport, Status};
-use tddy_service::proto::session_room::{
+use tddy_service_interface::proto::session_room::{
     OpenSessionRoomRequest, OpenSessionRoomResponse, SessionRoomService, SessionRoomServiceServer,
 };
 

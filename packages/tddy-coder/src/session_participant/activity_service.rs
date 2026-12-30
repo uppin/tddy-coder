@@ -101,7 +101,9 @@ impl RpcService for CoderActivityRpc {
                     )
                     .unwrap_or_default();
                     for record in snapshot {
-                        let frame = tddy_service::agent_activity_to_proto(record).encode_to_vec();
+                        let frame =
+                            tddy_service::proto::activity::AgentActivityRecord::from(record)
+                                .encode_to_vec();
                         if tx.try_send(Ok(frame)).is_err() {
                             // Receiver already gone — return the (now-closed) stream.
                             return RpcResult::ServerStream(Ok(rx));
@@ -117,7 +119,10 @@ impl RpcService for CoderActivityRpc {
                         loop {
                             match live_rx.recv().await {
                                 Ok(tddy_core::PresenterEvent::AgentActivity(record)) => {
-                                    let frame = tddy_service::agent_activity_to_proto(record)
+                                    let frame =
+                                        tddy_service::proto::activity::AgentActivityRecord::from(
+                                            record,
+                                        )
                                         .encode_to_vec();
                                     if tx.send(Ok(frame)).await.is_err() {
                                         break;
@@ -159,11 +164,11 @@ impl RpcService for CoderActivityRpc {
                 // `page_before` indexes, so a cursor read off a frame addresses the same position
                 // the pager does.
                 fn replay_frame_bytes(
-                    frame: &tddy_service::proto::acp::AcpAgentMessage,
+                    frame: &tddy_service_acp::proto::AcpAgentMessage,
                     seq: u64,
                 ) -> Vec<u8> {
                     AcpReplayFrame {
-                        acp_agent_message: tddy_service::acp_replay::strip_tool_body(frame)
+                        acp_agent_message: tddy_service_replay::acp_replay::strip_tool_body(frame)
                             .encode_to_vec(),
                         // A transcript frame carries no count; count-first mode sets this instead.
                         activity_count: 0,
@@ -193,13 +198,14 @@ impl RpcService for CoderActivityRpc {
                 // frame now with the current count, then a fresh count for each subsequent renderable
                 // presenter event — with no transcript payload. It never replays the snapshot itself.
                 if mode == StreamMode::CountThenLive {
-                    let snapshot = tddy_service::acp_replay::read_session_transcript(
+                    let snapshot = tddy_service_replay::acp_replay::read_session_transcript(
                         &*self.svc.fs,
                         &self.svc.agent_activity_dir,
                     )
                     .unwrap_or_default();
-                    let mut count = tddy_service::acp_replay::count_activity_entries(&snapshot);
-                    let mut seen_ids = tddy_service::acp_replay::tool_call_ids(&snapshot);
+                    let mut count =
+                        tddy_service_replay::acp_replay::count_activity_entries(&snapshot);
+                    let mut seen_ids = tddy_service_replay::acp_replay::tool_call_ids(&snapshot);
                     if tx.try_send(Ok(count_frame_bytes(count))).is_err() {
                         // Receiver already gone — return the (now-closed) stream.
                         return RpcResult::ServerStream(Ok(rx));
@@ -243,7 +249,7 @@ impl RpcService for CoderActivityRpc {
                 // into it, and the live tail continues its numbering from the end of it. Live-only
                 // replays none of it but still needs its length, so a live frame's `seq` means the
                 // same thing there.
-                let snapshot = tddy_service::acp_replay::read_session_transcript(
+                let snapshot = tddy_service_replay::acp_replay::read_session_transcript(
                     &*self.svc.fs,
                     &self.svc.agent_activity_dir,
                 )
@@ -252,11 +258,11 @@ impl RpcService for CoderActivityRpc {
                 // Which slice is replayed on subscribe, and where in the transcript it starts: all
                 // of it (snapshot-then-live, the default), its newest page only (tail-then-live), or
                 // none of it (live-only).
-                let (first_seq, replayed): (u64, &[tddy_service::proto::acp::AcpAgentMessage]) =
+                let (first_seq, replayed): (u64, &[tddy_service_acp::proto::AcpAgentMessage]) =
                     match mode {
                         StreamMode::SnapshotThenLive => (0, &snapshot),
                         StreamMode::TailThenLive => {
-                            let page = tddy_service::acp_replay::tail_page(
+                            let page = tddy_service_replay::acp_replay::tail_page(
                                 &snapshot,
                                 usize::try_from(req.page_size).unwrap_or(usize::MAX),
                             );
@@ -290,7 +296,7 @@ impl RpcService for CoderActivityRpc {
                         .iter()
                         .enumerate()
                         .filter_map(|(index, frame)| {
-                            tddy_service::acp_replay::tool_call_id_of(frame)
+                            tddy_service_replay::acp_replay::tool_call_id_of(frame)
                                 .map(|id| (id.to_string(), index as u64))
                         })
                         .collect();
@@ -305,21 +311,22 @@ impl RpcService for CoderActivityRpc {
                                     ) else {
                                         continue;
                                     };
-                                    let seq =
-                                        match tddy_service::acp_replay::tool_call_id_of(&frame) {
-                                            Some(id) => *seq_by_tool_call
-                                                .entry(id.to_string())
-                                                .or_insert_with(|| {
-                                                    let seq = next_seq;
-                                                    next_seq += 1;
-                                                    seq
-                                                }),
-                                            None => {
+                                    let seq = match tddy_service_replay::acp_replay::tool_call_id_of(
+                                        &frame,
+                                    ) {
+                                        Some(id) => *seq_by_tool_call
+                                            .entry(id.to_string())
+                                            .or_insert_with(|| {
                                                 let seq = next_seq;
                                                 next_seq += 1;
                                                 seq
-                                            }
-                                        };
+                                            }),
+                                        None => {
+                                            let seq = next_seq;
+                                            next_seq += 1;
+                                            seq
+                                        }
+                                    };
                                     let bytes = replay_frame_bytes(&frame, seq);
                                     if tx.send(Ok(bytes)).await.is_err() {
                                         break;
@@ -346,7 +353,7 @@ impl RpcService for CoderActivityRpc {
                 if !req.conversation_id.is_empty() {
                     return RpcResult::Unary(Err(conversation_not_recorded(&req.conversation_id)));
                 }
-                match tddy_service::acp_replay::tool_call_detail(
+                match tddy_service_replay::acp_replay::tool_call_detail(
                     &*self.svc.fs,
                     &self.svc.agent_activity_dir,
                     &req.tool_call_id,
@@ -379,7 +386,7 @@ impl RpcService for CoderActivityRpc {
                 }
                 // A transcript that cannot be read is an error, never an empty page: an empty page
                 // means "you have reached the head", and a reader told that stops paging for good.
-                let transcript = match tddy_service::acp_replay::read_session_transcript(
+                let transcript = match tddy_service_replay::acp_replay::read_session_transcript(
                     &*self.svc.fs,
                     &self.svc.agent_activity_dir,
                 ) {
@@ -390,7 +397,7 @@ impl RpcService for CoderActivityRpc {
                         ))));
                     }
                 };
-                let page = tddy_service::acp_replay::page_before(
+                let page = tddy_service_replay::acp_replay::page_before(
                     &transcript,
                     req.before_seq,
                     usize::try_from(req.page_size).unwrap_or(usize::MAX),
@@ -402,7 +409,7 @@ impl RpcService for CoderActivityRpc {
                         .frames
                         .iter()
                         .map(|frame| {
-                            tddy_service::acp_replay::strip_tool_body(frame).encode_to_vec()
+                            tddy_service_replay::acp_replay::strip_tool_body(frame).encode_to_vec()
                         })
                         .collect(),
                     first_seq: page.first_seq,
@@ -600,7 +607,9 @@ mod tests {
         assert_eq!(snapshot.status, STATUS_COMPLETED);
         assert_eq!(
             snapshot.result,
-            tddy_service::json_to_proto_value(&serde_json::json!({ "stdout": "done" }))
+            tddy_service_interface::agent_activity::json_to_proto_value(
+                &serde_json::json!({ "stdout": "done" })
+            )
         );
 
         // And — a subsequently-broadcast AgentActivity is forwarded live
@@ -686,20 +695,20 @@ mod tests {
     /// Receive one streamed replay byte-frame and decode its inner ACP `AcpAgentMessage`.
     async fn recv_acp_frame(
         rx: &mut tokio::sync::mpsc::Receiver<Result<Vec<u8>, Status>>,
-    ) -> tddy_service::proto::acp::AcpAgentMessage {
+    ) -> tddy_service_acp::proto::AcpAgentMessage {
         let bytes = tokio::time::timeout(Duration::from_secs(2), rx.recv())
             .await
             .expect("expected a streamed replay frame")
             .expect("stream ended unexpectedly")
             .expect("frame carried an error status");
         let envelope = AcpReplayFrame::decode(&bytes[..]).expect("decode AcpReplayFrame");
-        tddy_service::proto::acp::AcpAgentMessage::decode(&envelope.acp_agent_message[..])
+        tddy_service_acp::proto::AcpAgentMessage::decode(&envelope.acp_agent_message[..])
             .expect("decode inner AcpAgentMessage")
     }
 
     /// The text of an `agent_message_chunk` ACP frame (panics on any other shape).
-    fn acp_agent_text(frame: &tddy_service::proto::acp::AcpAgentMessage) -> String {
-        use tddy_service::proto::acp::{acp_agent_message, content_block, session_update};
+    fn acp_agent_text(frame: &tddy_service_acp::proto::AcpAgentMessage) -> String {
+        use tddy_service_acp::proto::{acp_agent_message, content_block, session_update};
         match &frame.msg {
             Some(acp_agent_message::Msg::SessionUpdate(n)) => {
                 match n.update.as_ref().and_then(|u| u.update.as_ref()) {
@@ -717,8 +726,8 @@ mod tests {
     }
 
     /// The tool_call_id of a `tool_call` ACP frame (panics on any other shape).
-    fn acp_tool_call_id(frame: &tddy_service::proto::acp::AcpAgentMessage) -> String {
-        use tddy_service::proto::acp::{acp_agent_message, session_update};
+    fn acp_tool_call_id(frame: &tddy_service_acp::proto::AcpAgentMessage) -> String {
+        use tddy_service_acp::proto::{acp_agent_message, session_update};
         match &frame.msg {
             Some(acp_agent_message::Msg::SessionUpdate(n)) => {
                 match n.update.as_ref().and_then(|u| u.update.clone()) {
@@ -736,10 +745,10 @@ mod tests {
     async fn stream_acp_replay_replays_the_persisted_transcript_then_the_live_broadcast() {
         // Given — a session dir with one persisted ACP transcript frame, and a presenter broadcast
         let dir = tempfile::tempdir().unwrap();
-        tddy_service::acp_replay::append_acp_frame_on(
+        tddy_service_replay::acp_replay::append_acp_frame_on(
             &tddy_fs_testing::DiskFs,
             dir.path(),
-            &tddy_service::acp_replay::agent_text_frame("Analyzing the parser.", 1_000),
+            &tddy_service_replay::acp_replay::agent_text_frame("Analyzing the parser.", 1_000),
         )
         .unwrap();
         let (events, _keepalive) = broadcast::channel(16);
@@ -790,16 +799,16 @@ mod tests {
     async fn stream_acp_replay_count_then_live_broadcasts_the_activity_count() {
         // Given — a session dir with two persisted transcript frames and a presenter broadcast
         let dir = tempfile::tempdir().unwrap();
-        tddy_service::acp_replay::append_acp_frame_on(
+        tddy_service_replay::acp_replay::append_acp_frame_on(
             &tddy_fs_testing::DiskFs,
             dir.path(),
-            &tddy_service::acp_replay::agent_text_frame("Analyzing.", 1_000),
+            &tddy_service_replay::acp_replay::agent_text_frame("Analyzing.", 1_000),
         )
         .unwrap();
-        tddy_service::acp_replay::append_acp_frame_on(
+        tddy_service_replay::acp_replay::append_acp_frame_on(
             &tddy_fs_testing::DiskFs,
             dir.path(),
-            &tddy_service::acp_replay::frame_for_agent_activity(&a_running_record("call-a")),
+            &tddy_service_replay::acp_replay::frame_for_agent_activity(&a_running_record("call-a")),
         )
         .unwrap();
         let (events, _keepalive) = broadcast::channel(16);
@@ -849,10 +858,10 @@ mod tests {
     async fn stream_acp_replay_count_then_live_counts_a_tool_call_once_across_its_two_records() {
         // Given — a session dir with one persisted agent-text frame (count baseline 1)
         let dir = tempfile::tempdir().unwrap();
-        tddy_service::acp_replay::append_acp_frame_on(
+        tddy_service_replay::acp_replay::append_acp_frame_on(
             &tddy_fs_testing::DiskFs,
             dir.path(),
-            &tddy_service::acp_replay::agent_text_frame("Analyzing.", 1_000),
+            &tddy_service_replay::acp_replay::agent_text_frame("Analyzing.", 1_000),
         )
         .unwrap();
         let (events, _keepalive) = broadcast::channel(16);
@@ -1014,9 +1023,9 @@ mod tests {
 
     /// The full `ToolCall` payload of a `tool_call` ACP frame (panics on any other shape).
     fn acp_tool_call(
-        frame: &tddy_service::proto::acp::AcpAgentMessage,
-    ) -> tddy_service::proto::acp::ToolCall {
-        use tddy_service::proto::acp::{acp_agent_message, session_update};
+        frame: &tddy_service_acp::proto::AcpAgentMessage,
+    ) -> tddy_service_acp::proto::ToolCall {
+        use tddy_service_acp::proto::{acp_agent_message, session_update};
         match &frame.msg {
             Some(acp_agent_message::Msg::SessionUpdate(n)) => {
                 match n.update.as_ref().and_then(|u| u.update.clone()) {
@@ -1048,10 +1057,12 @@ mod tests {
     async fn stream_acp_replay_snapshot_frames_omit_tool_bodies() {
         // Given — a session dir whose persisted transcript holds a completed call with full bodies
         let dir = tempfile::tempdir().unwrap();
-        tddy_service::acp_replay::append_acp_frame_on(
+        tddy_service_replay::acp_replay::append_acp_frame_on(
             &tddy_fs_testing::DiskFs,
             dir.path(),
-            &tddy_service::acp_replay::frame_for_agent_activity(&a_completed_record("call-1")),
+            &tddy_service_replay::acp_replay::frame_for_agent_activity(&a_completed_record(
+                "call-1",
+            )),
         )
         .unwrap();
         let (events, _keepalive) = broadcast::channel(16);
@@ -1086,10 +1097,12 @@ mod tests {
     async fn get_acp_tool_call_detail_returns_the_full_tool_bodies() {
         // Given — a session dir whose transcript holds a completed Bash call
         let dir = tempfile::tempdir().unwrap();
-        tddy_service::acp_replay::append_acp_frame_on(
+        tddy_service_replay::acp_replay::append_acp_frame_on(
             &tddy_fs_testing::DiskFs,
             dir.path(),
-            &tddy_service::acp_replay::frame_for_agent_activity(&a_completed_record("call-1")),
+            &tddy_service_replay::acp_replay::frame_for_agent_activity(&a_completed_record(
+                "call-1",
+            )),
         )
         .unwrap();
         let (events, _keepalive) = broadcast::channel(16);
@@ -1128,10 +1141,12 @@ mod tests {
     async fn get_acp_tool_call_detail_is_not_found_for_an_unknown_tool_call_id() {
         // Given — a session dir whose transcript holds only call-1
         let dir = tempfile::tempdir().unwrap();
-        tddy_service::acp_replay::append_acp_frame_on(
+        tddy_service_replay::acp_replay::append_acp_frame_on(
             &tddy_fs_testing::DiskFs,
             dir.path(),
-            &tddy_service::acp_replay::frame_for_agent_activity(&a_completed_record("call-1")),
+            &tddy_service_replay::acp_replay::frame_for_agent_activity(&a_completed_record(
+                "call-1",
+            )),
         )
         .unwrap();
         let (events, _keepalive) = broadcast::channel(16);
@@ -1166,10 +1181,10 @@ mod tests {
     /// A session dir whose transcript holds one frame of the session's own. A refusal is only
     /// meaningful against a transcript that a handler ignoring the conversation id would serve.
     fn a_session_transcript_with_one_frame(dir: &std::path::Path) {
-        tddy_service::acp_replay::append_acp_frame_on(
+        tddy_service_replay::acp_replay::append_acp_frame_on(
             &tddy_fs_testing::DiskFs,
             dir,
-            &tddy_service::acp_replay::agent_text_frame("the session's own answer", 1_000),
+            &tddy_service_replay::acp_replay::agent_text_frame("the session's own answer", 1_000),
         )
         .unwrap();
     }
@@ -1218,10 +1233,12 @@ mod tests {
         // Given — a session dir whose transcript holds the call, and a detail request for it
         // addressed to a conversation
         let dir = tempfile::tempdir().unwrap();
-        tddy_service::acp_replay::append_acp_frame_on(
+        tddy_service_replay::acp_replay::append_acp_frame_on(
             &tddy_fs_testing::DiskFs,
             dir.path(),
-            &tddy_service::acp_replay::frame_for_agent_activity(&a_completed_record("call-1")),
+            &tddy_service_replay::acp_replay::frame_for_agent_activity(&a_completed_record(
+                "call-1",
+            )),
         )
         .unwrap();
         let (events, _keepalive) = broadcast::channel(16);
@@ -1324,10 +1341,10 @@ mod tests {
     {
         // Given — a session dir with one persisted transcript frame, and a subscribed stream
         let dir = tempfile::tempdir().unwrap();
-        tddy_service::acp_replay::append_acp_frame_on(
+        tddy_service_replay::acp_replay::append_acp_frame_on(
             &tddy_fs_testing::DiskFs,
             dir.path(),
-            &tddy_service::acp_replay::agent_text_frame("Analyzing the parser.", 1_000),
+            &tddy_service_replay::acp_replay::agent_text_frame("Analyzing the parser.", 1_000),
         )
         .unwrap();
         let (events, _keepalive) = broadcast::channel(16);
@@ -1355,10 +1372,10 @@ mod tests {
     async fn stream_acp_replay_gives_the_call_after_a_refinement_the_next_position() {
         // Given — a session dir with one persisted transcript frame, and a subscribed stream
         let dir = tempfile::tempdir().unwrap();
-        tddy_service::acp_replay::append_acp_frame_on(
+        tddy_service_replay::acp_replay::append_acp_frame_on(
             &tddy_fs_testing::DiskFs,
             dir.path(),
-            &tddy_service::acp_replay::agent_text_frame("Analyzing the parser.", 1_000),
+            &tddy_service_replay::acp_replay::agent_text_frame("Analyzing the parser.", 1_000),
         )
         .unwrap();
         let (events, _keepalive) = broadcast::channel(16);

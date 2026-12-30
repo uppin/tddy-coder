@@ -12,8 +12,8 @@ use std::collections::{HashMap, HashSet, VecDeque};
 
 use prost::Message as _;
 use tddy_core::agent_activity::AgentActivityRecord;
-use tddy_service::proto::acp::AcpAgentMessage;
-use tddy_service::proto::activity::{
+use tddy_service_acp::proto::AcpAgentMessage;
+use tddy_service_interface::proto::activity::{
     AcpReplayFrame, AgentActivityRecord as ProtoAgentActivityRecord,
     NotificationLevel as ProtoNotificationLevel, PassphraseKind as ProtoPassphraseKind,
     PassphraseNotice as ProtoPassphraseNotice, PassphraseOperation as ProtoPassphraseOperation,
@@ -243,7 +243,9 @@ pub async fn relay_agent_activity(
         match broadcast_rx.recv().await {
             Ok(record) => {
                 if tx
-                    .send(tddy_service::agent_activity_to_proto(record))
+                    .send(
+                        tddy_service_interface::proto::activity::AgentActivityRecord::from(record),
+                    )
                     .is_err()
                 {
                     break;
@@ -259,13 +261,13 @@ pub async fn relay_agent_activity(
 /// its protobuf bytes and stamping its absolute transcript position.
 ///
 /// `seq` is the frame's 0-based index in the session's *resolved* transcript
-/// ([`tddy_service::acp_replay::read_session_transcript`]) — the same list
-/// [`tddy_service::acp_replay::page_before`] indexes, so the reverse cursor a client reads off a
+/// ([`tddy_service_replay::acp_replay::read_session_transcript`]) — the same list
+/// [`tddy_service_replay::acp_replay::page_before`] indexes, so the reverse cursor a client reads off a
 /// frame addresses the same position the pager does.
 #[must_use]
 pub fn acp_replay_frame(frame: &AcpAgentMessage, seq: u64) -> AcpReplayFrame {
     AcpReplayFrame {
-        acp_agent_message: tddy_service::acp_replay::strip_tool_body(frame).encode_to_vec(),
+        acp_agent_message: tddy_service_replay::acp_replay::strip_tool_body(frame).encode_to_vec(),
         // A transcript frame carries no count; the count-first mode sets this instead.
         activity_count: 0,
         seq,
@@ -284,7 +286,7 @@ pub fn seq_by_tool_call(frames: &[AcpAgentMessage]) -> HashMap<String, u64> {
         .iter()
         .enumerate()
         .filter_map(|(index, frame)| {
-            tddy_service::acp_replay::tool_call_id_of(frame)
+            tddy_service_replay::acp_replay::tool_call_id_of(frame)
                 .map(|id| (id.to_string(), index as u64))
         })
         .collect()
@@ -341,7 +343,7 @@ pub async fn relay_acp_replay(
         let batch = merge_by_timestamp(records, messages);
 
         for frame in batch {
-            let seq = match tddy_service::acp_replay::tool_call_id_of(&frame) {
+            let seq = match tddy_service_replay::acp_replay::tool_call_id_of(&frame) {
                 Some(id) => *seq_by_tool_call.entry(id.to_string()).or_insert_with(|| {
                     let seq = next_seq;
                     next_seq += 1;
@@ -362,13 +364,19 @@ pub async fn relay_acp_replay(
 
 /// A hub record as a batch entry: its replay frame and the time it was recorded.
 fn record_entry(record: &AgentActivityRecord) -> (i64, AcpAgentMessage) {
-    let frame = tddy_service::acp_replay::frame_for_agent_activity(record);
-    (tddy_service::acp_replay::frame_timestamp(&frame), frame)
+    let frame = tddy_service_replay::acp_replay::frame_for_agent_activity(record);
+    (
+        tddy_service_replay::acp_replay::frame_timestamp(&frame),
+        frame,
+    )
 }
 
 /// A published message frame as a batch entry.
 fn frame_entry(frame: AcpAgentMessage) -> (i64, AcpAgentMessage) {
-    (tddy_service::acp_replay::frame_timestamp(&frame), frame)
+    (
+        tddy_service_replay::acp_replay::frame_timestamp(&frame),
+        frame,
+    )
 }
 
 /// Merge the records and the message frames that arrived together, each kept in its own order: a

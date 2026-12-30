@@ -34,7 +34,7 @@ use super::{
 /// One answer to one question of an `AskUserQuestion` call: `question_index` (from 0),
 /// `selected` labels, and `other` free text. The wire type, so the hook, the registry and the tool
 /// speak one shape.
-pub use tddy_service::proto::activity::QuestionAnswer;
+pub use tddy_service_interface::proto::activity::QuestionAnswer;
 
 /// The tool a permission (not a question) is answered with, named by [`AnswerRefusal::NotAQuestion`].
 pub const ANSWER_SESSION_PERMISSION: &str = "AnswerSessionPermission";

@@ -10,6 +10,7 @@ tddy_rust_api(
         "//packages/tddy-daemon-extensions",
         "//packages/tddy-daemon-kernel/config:tddy-daemon-kernel-config",
         "//packages/tddy-rpc",
+        "//packages/tddy-service/acp:tddy-service-acp",
         "//packages/tddy-service-interface",
         "//packages/tddy-ssh-key/api:api",
     ],

@@ -12243,6 +12243,7 @@ dependencies = [
  "serial_test",
  "tddy-agent-backend-hooks",
  "tddy-agent-backend-spawn-env",
+ "tddy-changeset-format",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
@@ -12769,6 +12770,9 @@ dependencies = [
  "tddy-pty",
  "tddy-rpc",
  "tddy-service",
+ "tddy-service-acp",
+ "tddy-service-interface",
+ "tddy-service-replay",
  "tddy-session-catalog",
  "tddy-stdio-testing",
  "tddy-task",
@@ -13200,7 +13204,9 @@ dependencies = [
  "tddy-metrics",
  "tddy-rpc",
  "tddy-sandbox",
+ "tddy-service-acp",
  "tddy-service-interface",
+ "tddy-service-replay",
  "tddy-stdio-contract",
  "tddy-stdio-testing",
  "tddy-task-idle",
@@ -13270,7 +13276,7 @@ dependencies = [
  "tddy-livekit",
  "tddy-metrics",
  "tddy-rpc",
- "tddy-service",
+ "tddy-service-interface",
  "tddy-session-activity",
  "tddy-session-worktree-head",
  "tddy-testing-commons",
@@ -13340,6 +13346,8 @@ dependencies = [
  "tddy-sandbox-contract",
  "tddy-sandbox-testing",
  "tddy-service",
+ "tddy-service-acp",
+ "tddy-service-replay",
  "tddy-session-activity",
  "tddy-session-files",
  "tddy-session-lifecycle",
@@ -14232,6 +14240,7 @@ dependencies = [
  "tddy-room-client",
  "tddy-rpc",
  "tddy-service",
+ "tddy-service-acp",
  "tddy-task",
  "tddy-task-contract",
  "tddy-terminal-rpc",
@@ -14435,7 +14444,9 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-rpc",
+ "tddy-service-acp",
  "tddy-service-interface",
+ "tddy-service-replay",
  "tddy-task",
  "tddy-task-contract",
  "tddy-testing-commons",
@@ -15136,7 +15147,6 @@ dependencies = [
  "prost-types 0.13.5",
  "reqwest 0.12.28",
  "rstest 0.24.0",
- "serde",
  "serde_json",
  "tddy-connectrpc",
  "tddy-core",
@@ -15144,7 +15154,9 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-git-testing",
  "tddy-rpc",
+ "tddy-service-acp",
  "tddy-service-interface",
+ "tddy-service-replay",
  "tddy-testing-commons",
  "tddy-tui",
  "tddy-workflow",
@@ -15159,6 +15171,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-service-acp"
+version = "0.1.0"
+dependencies = [
+ "prost 0.13.5",
+ "prost-build 0.13.5",
+]
+
+[[package]]
 name = "tddy-service-interface"
 version = "0.1.0"
 dependencies = [
@@ -15169,13 +15189,29 @@ dependencies = [
  "prost-build 0.13.5",
  "prost-types 0.13.5",
  "serde",
+ "serde_json",
+ "tddy-changeset-format",
  "tddy-codegen",
  "tddy-rpc",
+ "tddy-service-acp",
  "tokio",
  "tokio-stream",
  "tonic 0.12.3",
  "tonic-build",
  "url",
+]
+
+[[package]]
+name = "tddy-service-replay"
+version = "0.1.0"
+dependencies = [
+ "prost 0.13.5",
+ "serde_json",
+ "tddy-changeset-format",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
+ "tddy-service-acp",
+ "tempfile",
 ]
 
 [[package]]
@@ -15250,7 +15286,9 @@ dependencies = [
  "tddy-git-exec-contract",
  "tddy-github",
  "tddy-rpc",
- "tddy-service",
+ "tddy-service-acp",
+ "tddy-service-interface",
+ "tddy-service-replay",
  "tddy-session-activity-rules",
  "tddy-session-files",
  "tddy-tool-engine",
@@ -15289,7 +15327,9 @@ dependencies = [
  "tddy-discovery",
  "tddy-fs-testing",
  "tddy-rpc",
- "tddy-service",
+ "tddy-service-acp",
+ "tddy-service-interface",
+ "tddy-service-replay",
  "tddy-session-activity",
  "tddy-usage",
  "tempfile",
@@ -15321,7 +15361,9 @@ dependencies = [
  "tddy-model-registry",
  "tddy-room-client",
  "tddy-rpc",
- "tddy-service",
+ "tddy-service-acp",
+ "tddy-service-interface",
+ "tddy-service-replay",
  "tddy-session-activity-rules",
  "tddy-session-files",
  "tddy-session-store",
@@ -15537,6 +15579,8 @@ dependencies = [
  "tddy-sandbox-runner",
  "tddy-sandbox-testing",
  "tddy-service",
+ "tddy-service-acp",
+ "tddy-service-replay",
  "tddy-session-activity",
  "tddy-session-agents",
  "tddy-session-files",

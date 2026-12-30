@@ -1,7 +1,7 @@
 //! One live frame of a daemon-run subagent conversation, and the port its readers tail and its
 //! recorder publishes into. The broadcast itself is the kernel's `ConversationFrames`.
 
-use tddy_service_interface::proto::acp::AcpAgentMessage;
+use tddy_service_acp::proto::AcpAgentMessage;
 use tokio::sync::broadcast::Receiver;
 
 /// One frame of a conversation's transcript, and where in it the frame sits.

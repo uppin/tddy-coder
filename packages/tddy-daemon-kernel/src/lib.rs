@@ -117,7 +117,7 @@ pub use tddy_daemon_kernel_api::api;
 
 use api::agent_activity::{AgentActivity, AgentActivitySink, ToolTurnPairs};
 use tddy_changeset_api::api::agent_activity::AgentActivityRecord;
-use tddy_service_interface::proto::acp::AcpAgentMessage;
+use tddy_service_acp::proto::AcpAgentMessage;
 use tokio::sync::broadcast::Receiver;
 
 /// Per-session live broadcast of agent activity, plus the stack of in-flight tool calls awaiting
@@ -146,10 +146,7 @@ pub struct AgentActivityHub {
     /// Per-session live broadcast of ACP transcript frames that are not tool calls — what a
     /// hook-driven agent said — created lazily on first subscribe like [`Self::senders`].
     frame_senders: StdMutex<
-        HashMap<
-            String,
-            tokio::sync::broadcast::Sender<tddy_service_interface::proto::acp::AcpAgentMessage>,
-        >,
+        HashMap<String, tokio::sync::broadcast::Sender<tddy_service_acp::proto::AcpAgentMessage>>,
     >,
     /// Per-session stack of in-flight `call_id`s awaiting their terminal row.
     pending: StdMutex<HashMap<String, Vec<String>>>,
@@ -211,7 +208,7 @@ impl AgentActivityHub {
     pub fn subscribe_frames(
         &self,
         session_id: &str,
-    ) -> tokio::sync::broadcast::Receiver<tddy_service_interface::proto::acp::AcpAgentMessage> {
+    ) -> tokio::sync::broadcast::Receiver<tddy_service_acp::proto::AcpAgentMessage> {
         self.frame_senders
             .lock()
             .expect("agent activity hub mutex poisoned")
@@ -222,11 +219,7 @@ impl AgentActivityHub {
 
     /// Publish a transcript frame to a session's frame subscribers. A no-op when nobody has
     /// subscribed: the frame is already durable in `acp-transcript.jsonl`.
-    pub fn publish_frame(
-        &self,
-        session_id: &str,
-        frame: tddy_service_interface::proto::acp::AcpAgentMessage,
-    ) {
+    pub fn publish_frame(&self, session_id: &str, frame: tddy_service_acp::proto::AcpAgentMessage) {
         let sender = self
             .frame_senders
             .lock()
@@ -391,7 +384,7 @@ mod tests {
         // When
         hub.publish_frame(
             "session-a",
-            tddy_service_interface::acp_replay::agent_text_frame("hello", 1),
+            tddy_service_replay::acp_replay::agent_text_frame("hello", 1),
         );
 
         // Then

@@ -21,9 +21,9 @@ use tddy_daemon_kernel::conversation_frames::{ConversationFrame, ConversationFra
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_discovery::subagent::{PromptOutcome, SubagentError, SubagentSession, TurnRequest};
 use tddy_rpc::Status;
-use tddy_service::acp_replay::read_acp_transcript_on;
-use tddy_service::proto::acp::AcpAgentMessage;
-use tddy_service::subagent_conversation_replay::{
+use tddy_service_acp::proto::AcpAgentMessage;
+use tddy_service_replay::acp_replay::read_acp_transcript_on;
+use tddy_service_replay::subagent_conversation_replay::{
     append_conversation_frame, conversation_transcript_dir,
 };
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};

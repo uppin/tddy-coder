@@ -31,12 +31,14 @@ use tddy_room_client::{RoomConnector, RoomSession};
 
 use crate::room_access::clone_room_join;
 use tddy_rpc::{RpcClientTransport, Status};
-use tddy_service::proto::activity::{AgentActivityDeltaChunk, AgentActivityRecord};
-use tddy_service::proto::exec_tools::{ExecuteToolChunk, ExecuteToolRequest};
-use tddy_service::proto::session_agents_svc::{AgentCloneState, ReportAgentCloneStateRequest};
-use tddy_service::proto::worktree_activity::WorktreeActivityEvent;
-use tddy_service::session_activity::SESSION_ACTIVITY_TOPIC;
-use tddy_service::worktree_activity::WORKTREE_ACTIVITY_TOPIC;
+use tddy_service_interface::proto::activity::{AgentActivityDeltaChunk, AgentActivityRecord};
+use tddy_service_interface::proto::exec_tools::{ExecuteToolChunk, ExecuteToolRequest};
+use tddy_service_interface::proto::session_agents_svc::{
+    AgentCloneState, ReportAgentCloneStateRequest,
+};
+use tddy_service_interface::proto::worktree_activity::WorktreeActivityEvent;
+use tddy_service_interface::session_activity::SESSION_ACTIVITY_TOPIC;
+use tddy_service_interface::worktree_activity::WORKTREE_ACTIVITY_TOPIC;
 use tddy_session_sync::{
     decide_record, reassemble, ApplyOutcome, Mirror, MirrorMarker, RecordDecision,
 };
@@ -769,7 +771,7 @@ pub async fn run_clone_mirror(
 /// on; an error carries the reason the mirror should stop with (revocation or unreachable).
 async fn re_admit(spec: &CloneMirrorSpec, _room_name: &str) -> Result<(String, String), String> {
     use prost::Message as _;
-    use tddy_service::proto::session_admission::AdmitOwningDaemonRequest;
+    use tddy_service_interface::proto::session_admission::AdmitOwningDaemonRequest;
 
     let common_room = spec.common_room.clone().ok_or_else(|| {
         "the common room is not connected on this daemon; cannot re-admit".to_string()
@@ -809,10 +811,11 @@ async fn re_admit(spec: &CloneMirrorSpec, _room_name: &str) -> Result<(String, S
                 e.message()
             )
         })?;
-    let decoded = tddy_service::proto::session_admission::AdmitOwningDaemonResponse::decode(
-        response.as_slice(),
-    )
-    .map_err(|e| format!("re-admit response did not decode: {e}"))?;
+    let decoded =
+        tddy_service_interface::proto::session_admission::AdmitOwningDaemonResponse::decode(
+            response.as_slice(),
+        )
+        .map_err(|e| format!("re-admit response did not decode: {e}"))?;
     if decoded.token.is_empty() || decoded.url.is_empty() {
         return Err(
             "the facilitating daemon admitted this daemon but returned no token or url".to_string(),
@@ -1086,7 +1089,7 @@ impl CloneMirror {
         link: &HostedClone,
         call_id: &str,
     ) -> Result<tddy_session_sync::Delta, String> {
-        let request = tddy_service::proto::activity::AgentActivityDeltaRequest {
+        let request = tddy_service_interface::proto::activity::AgentActivityDeltaRequest {
             session_token: link.session_token.clone(),
             session_id: self.session_id.clone(),
             // Routed explicitly: the daemon in the room is the one that owns the session, but a
@@ -1098,7 +1101,7 @@ impl CloneMirror {
         let mut frames = link
             .client
             .call_server_stream(
-                tddy_service::session_activity::ACTIVITY_SERVICE,
+                tddy_service_interface::session_activity::ACTIVITY_SERVICE,
                 tddy_session_sync::STREAM_DELTA_METHOD,
                 request.encode_to_vec(),
             )

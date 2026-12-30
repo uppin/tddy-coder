@@ -11,7 +11,7 @@ use std::path::PathBuf;
 #[allow(clippy::too_many_arguments)]
 pub fn start_hosted_agent_clone(
     git: GitProgram,
-    placement: &tddy_service::proto::session::AgentClonePlacement,
+    placement: &tddy_service_interface::proto::session::AgentClonePlacement,
     codebase_session_id: &str,
     project_id: &str,
     session_token: &str,

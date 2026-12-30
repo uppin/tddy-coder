@@ -29,7 +29,7 @@ use tddy_service::proto::session_agents_svc::{
     AttachSessionAgentRequest, OpenAgentConversationRequest, PromptAgentConversationRequest,
     ResumeAgentConversationRequest, SessionAgentService as _,
 };
-use tddy_service::subagent_conversation_replay::CONVERSATION_ROW_SOURCE;
+use tddy_service_replay::subagent_conversation_replay::CONVERSATION_ROW_SOURCE;
 use tddy_session_lifecycle::coding_agent_launcher::DaemonCodingAgentLauncher;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 

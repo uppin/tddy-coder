@@ -5,7 +5,7 @@
 
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
-use tddy_service::proto::activity::QuestionAnswer;
+use tddy_service_interface::proto::activity::QuestionAnswer;
 use tddy_session_activity::hook_decision::encode_question_decision;
 
 /// A single-choice and a multi-select question, as Claude sends them.

@@ -12,8 +12,10 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tokio::sync::broadcast;
 
 use tddy_core::PresenterEvent;
-use tddy_service::acp_replay::{agent_text_frame, append_acp_frame_on, frame_for_agent_activity};
-use tddy_service::proto::acp::AcpAgentMessage;
+use tddy_service_acp::proto::AcpAgentMessage;
+use tddy_service_replay::acp_replay::{
+    agent_text_frame, append_acp_frame_on, frame_for_agent_activity,
+};
 
 /// Map a presenter event to the ACP transcript frame it produces (stamped at `at_unix_ms` for the
 /// text case; the activity case is self-stamping from the record's own timestamps).
@@ -92,11 +94,11 @@ mod tests {
     use super::*;
 
     use tddy_core::agent_activity::{AgentActivityRecord, STATUS_COMPLETED};
-    use tddy_service::acp_replay::read_acp_transcript_on;
-    use tddy_service::proto::acp::{acp_agent_message, content_block, session_update};
+    use tddy_service_acp::proto::{acp_agent_message, content_block, session_update};
+    use tddy_service_replay::acp_replay::read_acp_transcript_on;
 
     /// The (text, timestamp) of an `agent_message_chunk` frame (panics on any other shape).
-    fn agent_chunk(frame: &tddy_service::proto::acp::AcpAgentMessage) -> (String, i64) {
+    fn agent_chunk(frame: &tddy_service_acp::proto::AcpAgentMessage) -> (String, i64) {
         match &frame.msg {
             Some(acp_agent_message::Msg::SessionUpdate(n)) => {
                 let text = match n.update.as_ref().and_then(|u| u.update.as_ref()) {
@@ -116,7 +118,7 @@ mod tests {
 
     /// The (tool_call_id, title, raw_input, timestamp) of a `tool_call` frame.
     fn tool_call(
-        frame: &tddy_service::proto::acp::AcpAgentMessage,
+        frame: &tddy_service_acp::proto::AcpAgentMessage,
     ) -> (String, String, Option<String>, i64) {
         match &frame.msg {
             Some(acp_agent_message::Msg::SessionUpdate(n)) => {

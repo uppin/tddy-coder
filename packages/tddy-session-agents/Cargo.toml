@@ -51,7 +51,10 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-session-files = { path = "../tddy-session-files" }
 # The `connection` protos the roster, the clone reports and the activity records are carried in,
 # plus `acp_replay` and the ACP protos `session_agent_inference` reads a turn's state out of.
-tddy-service = { path = "../tddy-service" }
+# The replay of a session's transcript, the ACP messages it is made of, and the generated protocol.
+tddy-service-interface = { path = "../tddy-service-interface" }
+tddy-service-acp = { path = "../tddy-service/acp" }
+tddy-service-replay = { path = "../tddy-service/replay" }
 # `Mirror`, `MirrorMarker` and the record/reassembly rules the clone checkout is kept equal by.
 tddy-session-sync = { path = "../tddy-session-sync" }
 # `async_trait` on the generated `SessionAgentService` trait and on the five host ports — three of

@@ -19,7 +19,7 @@ use crate::codex_oauth_participant_metadata::{
 };
 use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_livekit::RpcClient;
-use tddy_service::proto::loopback_tunnel::TunnelChunk;
+use tddy_service_interface::proto::loopback_tunnel::TunnelChunk;
 
 const LOG: &str = "tddy_daemon::oauth_tunnel";
 

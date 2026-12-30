@@ -16,7 +16,7 @@ use tddy_core::pending_question::{write_pending_question_on, PendingQuestion};
 use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_rpc::{Request, RequestMetadata, RequestTransport, Status};
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     ActivityService as _, AwaitQuestionAnswerRequest, AwaitQuestionOutcome,
     IsSessionTerminalServedRequest,
 };

@@ -2,7 +2,7 @@
 //! tool call two sources report is paired. The feed itself is the kernel's `AgentActivityHub`.
 
 use tddy_changeset_api::api::agent_activity::AgentActivityRecord;
-use tddy_service_interface::proto::acp::AcpAgentMessage;
+use tddy_service_acp::proto::AcpAgentMessage;
 use tokio::sync::broadcast::Receiver;
 
 /// One tool call as the source that reported it first recorded it.

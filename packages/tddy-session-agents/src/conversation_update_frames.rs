@@ -1,11 +1,11 @@
 //! The ACP frames a coding agent's streamed updates are recorded as.
 
 use tddy_agent_backend_api::api::acp_update::{AcpToolStatus, AcpUpdate};
-use tddy_service::acp_replay::{agent_text_frame, session_update_frame};
-use tddy_service::proto::acp::{
+use tddy_service_acp::proto::{
     session_update, AcpAgentMessage, SessionUpdate, ToolCall, ToolCallId, ToolCallStatus,
     ToolCallUpdate, ToolCallUpdateFields, ToolKind,
 };
+use tddy_service_replay::acp_replay::{agent_text_frame, session_update_frame};
 
 /// The ACP frame one streamed update is replayed as. Reasoning and plans are not recorded: a transcript holds
 /// what a turn said and did, as a turn recorded whole does.

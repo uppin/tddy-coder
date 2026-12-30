@@ -44,8 +44,8 @@ pub struct PendingPathAccess {
 
 impl PendingPathAccess {
     /// The request as `ListPathAccessRequests` carries it.
-    pub fn into_proto(self) -> tddy_service::proto::activity::PathAccessRequest {
-        tddy_service::proto::activity::PathAccessRequest {
+    pub fn into_proto(self) -> tddy_service_interface::proto::activity::PathAccessRequest {
+        tddy_service_interface::proto::activity::PathAccessRequest {
             request_id: self.request_id,
             paths: self.paths.iter().map(|p| p.display().to_string()).collect(),
             mode: mode_name(self.mode).to_string(),

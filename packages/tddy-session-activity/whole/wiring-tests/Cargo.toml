@@ -22,6 +22,8 @@ tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
 tddy-discovery = { path = "../../../tddy-discovery" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-rpc = { path = "../../../tddy-rpc" }
-tddy-service = { path = "../../../tddy-service" }
+tddy-service-interface = { path = "../../../tddy-service-interface" }
+tddy-service-acp = { path = "../../../tddy-service/acp" }
+tddy-service-replay = { path = "../../../tddy-service/replay" }
 tddy-session-activity = { path = "../.." }
 tddy-usage = { path = "../../../tddy-usage" }

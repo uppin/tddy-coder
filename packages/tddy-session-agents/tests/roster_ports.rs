@@ -11,7 +11,7 @@ use tddy_daemon_extensions::{NoRoomTokens, RoomAdmission, RoomBroadcast, RoomTok
 use tddy_daemon_kernel::config::{DaemonConfig, LiveKitConfig};
 use tddy_room_client::{RoomAuth, RoomJoin};
 use tddy_rpc::Status;
-use tddy_service::proto::session_agents_svc::SessionAgentRoster;
+use tddy_service_interface::proto::session_agents_svc::SessionAgentRoster;
 use tddy_session_agents::room_access::{clone_room_join, mint_first_admission, FirstAdmission};
 use tddy_session_agents::roster_broadcast::broadcast_roster_through;
 

@@ -16,6 +16,11 @@ log = "0.4"
 prost = "0.13"
 prost-types = "0.13"
 serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The agent-activity record the `From` in `agent_activity` maps onto its wire message.
+tddy-changeset-format = { path = "../tddy-changeset/format" }
+# The ACP messages `AcpService` is generated over.
+tddy-service-acp = { path = "../tddy-service/acp" }
 # The generated server traits and adapters (`tokio::sync::mpsc`, `log`, `async_trait`) — the same
 # set `tddy-service`'s `[dependencies]` carried for its generated code before the move.
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "net", "fs", "time"] }

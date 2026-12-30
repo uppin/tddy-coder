@@ -20,7 +20,7 @@ use tddy_changeset_api::api::agent_activity::AgentActivityRecord;
 /// with `changed_paths` trimmed from the end until the frame is at most `limit` bytes.
 #[must_use]
 pub fn activity_frame(record: AgentActivityRecord, limit: usize) -> Vec<u8> {
-    let mut proto = tddy_service::agent_activity_to_proto(record);
+    let mut proto = tddy_service_interface::proto::activity::AgentActivityRecord::from(record);
     proto.input = None;
     proto.result = None;
     let mut encoded = proto.encode_to_vec();

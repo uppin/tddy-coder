@@ -1,11 +1,11 @@
-//! The pure builders of the ACP protobuf mirror, extracted with the protocol.
+//! The pure builders of the ACP protobuf mirror.
 //!
 //! The conversions that reach `tddy-core` types (`PresenterEvent`, `ClarificationQuestion`,
-//! `UserIntent`) stayed in `tddy-service`, which owns them: this module carries only the builders
-//! written purely on the generated `proto::acp` types, so a crate that needs nothing but the
-//! protocol can build frames without linking the implementation.
+//! `UserIntent`) live in `tddy-service`, which owns them: this module carries only the builders
+//! written purely on the generated message types, so a crate that needs frames can build them
+//! without linking the implementation.
 
-use crate::proto::acp::{
+use tddy_service_acp::proto::{
     acp_agent_message, content_block, session_update, AcpAgentMessage, ContentBlock, ContentChunk,
     Plan, PlanEntry, PlanEntryStatus, PromptResponse, SessionId, SessionNotification,
     SessionUpdate, StopReason, TextContent, ToolCall, ToolCallId, ToolCallStatus, ToolCallUpdate,

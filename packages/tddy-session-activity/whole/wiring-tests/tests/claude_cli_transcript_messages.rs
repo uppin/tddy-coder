@@ -4,7 +4,7 @@
 //! `01a1fcba-5ee1-7240-9d69-a7512de61640`): `ReadSessionTranscript` listed the two tool calls and
 //! neither the prompt nor the reply "probe done". The same holds for a local claude-cli session: no
 //! claude-cli session directory has an `acp-transcript.jsonl` (only the coder presenter writes
-//! one), so `tddy_service::acp_replay::read_session_transcript` has `agent-activity.jsonl` alone to
+//! one), so `tddy_service_replay::acp_replay::read_session_transcript` has `agent-activity.jsonl` alone to
 //! replay. Yet both texts reach the daemon: Claude Code's `UserPromptSubmit` carries `prompt` and
 //! its `Stop` carries `last_assistant_message` — the payloads below are the ones that session's
 //! hook log held — and the handler drops them once the status is recorded.
@@ -23,8 +23,8 @@ use prost::Message as _;
 use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::acp::{acp_agent_message, content_block, session_update, AcpAgentMessage};
-use tddy_service::proto::activity::{
+use tddy_service_acp::proto::{acp_agent_message, content_block, session_update, AcpAgentMessage};
+use tddy_service_interface::proto::activity::{
     AcpReplayFrame, ActivityService, StreamAcpReplayRequest, StreamMode,
 };
 use tddy_session_activity::hook_request::session_status_request;
@@ -148,7 +148,7 @@ impl AnActivityHost {
 
     /// What `ReadSessionTranscript` lists: each frame's kind and text, in order.
     fn transcript(&self) -> Vec<(String, String)> {
-        tddy_service::acp_replay::read_session_transcript(
+        tddy_service_replay::acp_replay::read_session_transcript(
             &tddy_fs_testing::DiskFs,
             &self.session_dir(),
         )
@@ -166,7 +166,7 @@ fn kind_and_text(frame: &AcpAgentMessage) -> (String, String) {
         }
         _ => None,
     };
-    let text_of = |chunk: &tddy_service::proto::acp::ContentChunk| match chunk
+    let text_of = |chunk: &tddy_service_acp::proto::ContentChunk| match chunk
         .content
         .as_ref()
         .and_then(|c| c.block.as_ref())

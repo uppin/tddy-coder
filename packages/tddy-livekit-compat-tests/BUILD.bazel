@@ -35,6 +35,7 @@ tddy_rust_crate(
         "//packages/tddy-tui-testkit",
         "//packages/tddy-workflow-recipes",
         "//packages/tddy-workspace-bins",
+        "//packages/tddy-service/acp:tddy-service-acp",
     ],
     nonhermetic_tests = {
         "tests/acp_session_livekit.rs": "livekit",

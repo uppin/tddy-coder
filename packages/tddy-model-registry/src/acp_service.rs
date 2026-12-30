@@ -28,14 +28,15 @@ use futures_util::StreamExt;
 use tddy_acp::provider_agent::{ProviderAcpAgent, ProviderAgentConfig};
 use tddy_discovery_api::api::openai::ChatCompletionsFactory;
 use tddy_rpc::{Request, Response, Status, Streaming};
-use tddy_service_interface::convert_acp::{prompt_response, prompt_text, session_update_message};
-use tddy_service_interface::proto::acp::{
+use tddy_service_acp::proto::{
     acp_agent_message, acp_client_message, AcpAgentMessage, AcpClientMessage, AcpError,
-    AcpService as AcpServiceTrait, AgentCapabilities, AuthenticateResponse, ContentChunk,
-    Implementation, InitializeResponse, ModelInfo, ModelSessionTarget, NewSessionRequest,
-    NewSessionResponse, ProtocolVersion, SessionId, SessionModelState, SessionUpdate, StopReason,
-    ToolCall, ToolCallId, ToolCallStatus, ToolCallUpdate, ToolCallUpdateFields,
+    AgentCapabilities, AuthenticateResponse, ContentChunk, Implementation, InitializeResponse,
+    ModelInfo, ModelSessionTarget, NewSessionRequest, NewSessionResponse, ProtocolVersion,
+    SessionId, SessionModelState, SessionUpdate, StopReason, ToolCall, ToolCallId, ToolCallStatus,
+    ToolCallUpdate, ToolCallUpdateFields,
 };
+use tddy_service_interface::proto::acp::AcpService as AcpServiceTrait;
+use tddy_service_replay::convert_acp::{prompt_response, prompt_text, session_update_message};
 use tddy_task_api::api::Tasks;
 use tddy_tool_engine_api::api::exec_tools::ExecTools;
 use tokio_stream::wrappers::UnboundedReceiverStream;
@@ -288,7 +289,7 @@ async fn await_in_flight(in_flight: Option<tokio::task::JoinHandle<()>>) {
 /// One turn, answered on the stream it came in on.
 async fn run_prompt(
     agent: Rc<ProviderAcpAgent>,
-    request: tddy_service_interface::proto::acp::PromptRequest,
+    request: tddy_service_acp::proto::PromptRequest,
     id: u64,
     session_id: String,
     out: OutboundSender,
@@ -400,7 +401,7 @@ async fn open_session(
 /// streamed through the sink by the time this returns.
 async fn prompt(
     agent: &ProviderAcpAgent,
-    request: tddy_service_interface::proto::acp::PromptRequest,
+    request: tddy_service_acp::proto::PromptRequest,
     id: u64,
     session_id: &str,
 ) -> Result<AcpAgentMessage, AcpFailure> {
@@ -493,7 +494,7 @@ fn reject_a_kind_this_chat_cannot_speak(
 /// The proto form of a session update the provider agent emitted, or `None` for a variant this
 /// agent never produces.
 fn to_proto_update(update: acp::SessionUpdate) -> Option<SessionUpdate> {
-    use tddy_service_interface::proto::acp::session_update::Update;
+    use tddy_service_acp::proto::session_update::Update;
     let update = match update {
         acp::SessionUpdate::AgentMessageChunk(chunk) => Update::AgentMessageChunk(ContentChunk {
             content: Some(to_proto_content(chunk.content)),
@@ -532,15 +533,15 @@ fn to_proto_update(update: acp::SessionUpdate) -> Option<SessionUpdate> {
     })
 }
 
-fn to_proto_content(block: acp::ContentBlock) -> tddy_service_interface::proto::acp::ContentBlock {
-    use tddy_service_interface::proto::acp::{content_block, TextContent};
+fn to_proto_content(block: acp::ContentBlock) -> tddy_service_acp::proto::ContentBlock {
+    use tddy_service_acp::proto::{content_block, TextContent};
     let text = match block {
         acp::ContentBlock::Text(text) => text.text,
         // Only text is produced by this agent; anything else is reported as its debug form rather
         // than dropped, so a future block type is visible instead of silently missing.
         other => format!("{other:?}"),
     };
-    tddy_service_interface::proto::acp::ContentBlock {
+    tddy_service_acp::proto::ContentBlock {
         block: Some(content_block::Block::Text(TextContent { text })),
     }
 }

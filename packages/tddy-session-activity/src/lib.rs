@@ -14,7 +14,7 @@
 //! into a fresh schema would have made it permanent. So [`FIRST_TICK`] is 1 and [`NO_TICK`] is 0.
 //!
 //! The rule itself lives in `tddy-service` beside `activity.proto` — see
-//! [`tddy_service::session_activity::next_tick`] for why — and is re-exported here because this is
+//! [`tddy_service_interface::session_activity::next_tick`] for why — and is re-exported here because this is
 //! the crate that stamps the ticks.
 
 // The interface: the `tddy_session_activity_api` crate, built from the `api/` directory beside this
@@ -75,4 +75,4 @@ pub use service::{
 /// `tddy-daemon-livekit`'s session room; the consumer is `tddy-session-sync`, a standalone shipped
 /// binary. Reaching the rule through this crate would put its `livekit` dependency tree in that
 /// binary for three symbols.
-pub use tddy_service::session_activity::{next_tick, FIRST_TICK, NO_TICK};
+pub use tddy_service_interface::session_activity::{next_tick, FIRST_TICK, NO_TICK};

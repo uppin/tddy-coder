@@ -21,13 +21,13 @@ use tddy_core::{AcpAgentCommand, HeadlessCommand, McpServerSpec, SessionMetadata
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_discovery::subagent::SubagentError;
 use tddy_rpc::Request;
-use tddy_service::acp_replay::ACP_TRANSCRIPT_FILENAME;
 use tddy_service::proto::catalog::{CatalogService, ListSubagentsRequest};
 use tddy_service::proto::session_agents_svc::{
     AgentPlacement, AttachSessionAgentRequest, OpenAgentConversationRequest,
     SessionAgentService as _,
 };
-use tddy_service::subagent_conversation_replay::conversation_transcript_dir;
+use tddy_service_replay::acp_replay::ACP_TRANSCRIPT_FILENAME;
+use tddy_service_replay::subagent_conversation_replay::conversation_transcript_dir;
 use tddy_session_lifecycle::test_util::{test_host, TEST_TOKEN};
 
 const SESSION_ID: &str = "1780828020298-headless-open";

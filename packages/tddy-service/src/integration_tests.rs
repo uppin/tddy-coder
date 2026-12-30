@@ -1062,7 +1062,7 @@ mod session_view_adapter_surface_acceptance {
     /// i.e. a browser can drive this session over ACP and see the agent talk.
     #[tokio::test]
     async fn acp_session_handshakes_then_streams_agent_output_as_a_session_update() {
-        use crate::proto::acp::{
+        use tddy_service_acp::proto::{
             acp_agent_message, acp_client_message, content_block, session_update, AcpAgentMessage,
             AcpClientMessage, InitializeRequest,
         };
@@ -1149,11 +1149,11 @@ mod session_view_adapter_surface_acceptance {
     /// round-trip; the inbound reply→`AnswerSelect` half is unit-tested in `convert_acp`.
     #[tokio::test]
     async fn acp_session_maps_a_select_clarification_to_a_request_permission() {
-        use crate::proto::acp::{
+        use tddy_core::{AppMode, ClarificationQuestion, ModeChangedDetails, QuestionOption};
+        use tddy_service_acp::proto::{
             acp_agent_message, acp_client_message, AcpAgentMessage, AcpClientMessage,
             InitializeRequest,
         };
-        use tddy_core::{AppMode, ClarificationQuestion, ModeChangedDetails, QuestionOption};
 
         // Given — the session surface with a connected ACP client
         let (event_tx, view_factory, _presenter) = a_running_presenter();
@@ -1249,12 +1249,12 @@ mod session_view_adapter_surface_acceptance {
     /// turn-based ACP client can send its next prompt instead of hanging.
     #[tokio::test]
     async fn acp_session_emits_end_turn_at_a_free_prompting_turn_boundary() {
-        use crate::proto::acp::{
+        use tddy_core::{AppMode, ModeChangedDetails};
+        use tddy_service_acp::proto::{
             acp_agent_message, acp_client_message, content_block, AcpAgentMessage,
             AcpClientMessage, ContentBlock, InitializeRequest, PromptRequest, StopReason,
             TextContent,
         };
-        use tddy_core::{AppMode, ModeChangedDetails};
 
         let (event_tx, view_factory, _presenter) = a_running_presenter();
         let surface = session_view_adapter_surface(vec![], view_factory);

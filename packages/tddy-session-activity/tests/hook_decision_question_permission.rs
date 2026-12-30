@@ -9,7 +9,7 @@
 
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     AwaitQuestionAnswerResponse, AwaitQuestionOutcome, QuestionAnswer,
 };
 use tddy_session_activity::hook_decision::question_decision_json_for;

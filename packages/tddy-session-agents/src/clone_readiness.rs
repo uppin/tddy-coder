@@ -1,4 +1,4 @@
-use tddy_service::proto::session_agents_svc::AgentCloneState;
+use tddy_service_interface::proto::session_agents_svc::AgentCloneState;
 
 use tddy_rpc::Status;
 

@@ -1,0 +1,13 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# A session's replayable transcript, a library: the codec of `acp-transcript.jsonl`, its merge with the
+# agent-activity log and the ACP frame builders, every disk reach through the `Fs` port it is handed.
+tddy_rust_crate(
+    name = "tddy-service-replay",
+    deps = [
+        "//packages/tddy-changeset/format:tddy-changeset-format",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-service/acp:tddy-service-acp",
+    ],
+    dev_deps = ["//packages/tddy-fs-testing"],
+)

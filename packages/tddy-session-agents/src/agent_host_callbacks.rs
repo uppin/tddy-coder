@@ -37,8 +37,8 @@ use tddy_model_registry::ModelRegistryStore;
 /// a dependency of its own on the room client.
 pub use tddy_room_client::{NoRoomTransport, RoomConnector};
 use tddy_rpc::Status;
-use tddy_service::proto::exec_tools::ExecuteToolRequest;
-use tddy_service::proto::exec_tools::ExecuteToolResponse;
+use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
+use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 
 /// The capabilities of the session host the agent topic calls and does not own.
 ///

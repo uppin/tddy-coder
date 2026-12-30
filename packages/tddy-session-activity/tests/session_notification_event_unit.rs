@@ -5,7 +5,7 @@ use tddy_daemon_kernel_api::api::session_notification::SessionEndNotice;
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     SessionEndNotice as ProtoSessionEndNotice,
     SessionNotificationSource as ProtoSessionNotificationSource,
 };

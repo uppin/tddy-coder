@@ -26,9 +26,9 @@ use tddy_daemon_kernel_api::api::peer_forwarding::daemon_rpc_identity;
 use tddy_daemon_kernel_api::api::peer_forwarding::session_room_name;
 use tddy_livekit::{JoinedParticipant, RoomMetadataClient, RpcService};
 use tddy_rpc::Status;
-use tddy_service::session_activity::SESSION_ACTIVITY_TOPIC;
-use tddy_service::session_agents::SESSION_AGENTS_TOPIC;
-use tddy_service::worktree_activity::WORKTREE_ACTIVITY_TOPIC;
+use tddy_service_interface::session_activity::SESSION_ACTIVITY_TOPIC;
+use tddy_service_interface::session_agents::SESSION_AGENTS_TOPIC;
+use tddy_service_interface::worktree_activity::WORKTREE_ACTIVITY_TOPIC;
 
 impl SessionRoomRegistry {
     /// Create the worktree's room, publish its opening metadata, and join it serving `service`.

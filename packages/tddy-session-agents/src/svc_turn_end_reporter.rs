@@ -2,7 +2,9 @@
 // only its methods are used.
 use prost::Message as _;
 
-use tddy_service::proto::catalog::{ListSubagentsRequest, ListSubagentsResponse, SubagentInfo};
+use tddy_service_interface::proto::catalog::{
+    ListSubagentsRequest, ListSubagentsResponse, SubagentInfo,
+};
 
 use crate::agent_roster;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;

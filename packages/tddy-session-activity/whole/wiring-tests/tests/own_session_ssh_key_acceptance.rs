@@ -15,7 +15,7 @@ use pretty_assertions::assert_eq;
 use tddy_core::toolcall::{SshKeyRequest, SshKeyResponse};
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     ActivityService as _, OwnSshKeyOutcome, SettleOwnSshKeyRequest, SettleOwnSshKeyResponse,
 };
 use tddy_session_activity::service::own_session_ssh_key::OwnSessionSshKeys;

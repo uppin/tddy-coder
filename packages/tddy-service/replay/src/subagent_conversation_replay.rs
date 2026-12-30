@@ -15,14 +15,14 @@ use std::collections::{HashMap, HashSet};
 use std::io;
 use std::path::{Path, PathBuf};
 
-use tddy_core::agent_activity::{
+use tddy_changeset_format::agent_activity::{
     AgentActivityRecord, STATUS_COMPLETED, STATUS_ERROR, STATUS_RUNNING,
+};
+use tddy_service_acp::proto::{
+    acp_agent_message, session_update, AcpAgentMessage, ToolCall, ToolCallId, ToolCallStatus,
 };
 
 use crate::acp_replay::{append_acp_frame_on, read_session_transcript, tool_call_id_of};
-use crate::proto::acp::{
-    acp_agent_message, session_update, AcpAgentMessage, ToolCall, ToolCallId, ToolCallStatus,
-};
 
 /// The `tool_call_id` prefix of a session transcript's subagent-conversation entry.
 pub const SUBAGENT_TOOL_CALL_PREFIX: &str = "subagent:";

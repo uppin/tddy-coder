@@ -14,7 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 use tddy_livekit::room_roster::LiveKitRoomRoster;
 use tddy_rpc::Status;
-use tddy_service::proto::livekit::{
+use tddy_service_interface::proto::livekit::{
     live_kit_rooms_change::Change, live_kit_rooms_event, LiveKitParticipantInfo,
     LiveKitParticipantJoined, LiveKitParticipantLeft, LiveKitParticipantMetadataChanged,
     LiveKitParticipantStateChanged, LiveKitRoomAdded, LiveKitRoomInfo, LiveKitRoomRemoved,
@@ -286,7 +286,9 @@ fn as_event(change: Change) -> LiveKitRoomsChange {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_service::proto::livekit::{live_kit_rooms_change::Change, LiveKitParticipantInfo};
+    use tddy_service_interface::proto::livekit::{
+        live_kit_rooms_change::Change, LiveKitParticipantInfo,
+    };
 
     const COMMON_ROOM: &str = "livekit.common_room";
     const PRESENTER_ROOM: &str = "daemon-pr-stack-presenter-room-0001";

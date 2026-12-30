@@ -2,7 +2,7 @@
 //! interface), pinned through the implementation's re-export so every old path keeps resolving.
 
 use pretty_assertions::assert_eq;
-use tddy_service::proto::activity::{AwaitQuestionAnswerResponse, AwaitQuestionOutcome};
+use tddy_service_interface::proto::activity::{AwaitQuestionAnswerResponse, AwaitQuestionOutcome};
 use tddy_session_activity::hook_decision::{permission_decision_json, question_decision_json};
 
 fn answered(option_id: &str, message: &str) -> AwaitQuestionAnswerResponse {
@@ -68,7 +68,7 @@ fn a_question_wait_nobody_answered_hands_nothing_to_claude() {
     let tool_input = serde_json::json!({"questions": [{"question": "Which language?"}]});
     let answer = AwaitQuestionAnswerResponse {
         outcome: AwaitQuestionOutcome::TimedOut as i32,
-        answers: vec![tddy_service::proto::activity::QuestionAnswer {
+        answers: vec![tddy_service_interface::proto::activity::QuestionAnswer {
             question_index: 0,
             selected: vec!["Rust".to_string()],
             ..Default::default()

@@ -26,7 +26,7 @@ use tddy_changeset_api::api::session_metadata::{
     read_session_metadata_on, write_session_metadata_on,
 };
 use tddy_rpc::Status;
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::session_agents_svc::{
     AgentCloneState, SessionAgentEntry, SessionAgentRoster,
 };
 use tokio::sync::broadcast;
@@ -463,7 +463,7 @@ fn roster_entry(
 mod tests {
     use super::*;
     use crate::session_agent_status::ManagedAgentState;
-    use tddy_service::proto::types::SessionAgentStatus;
+    use tddy_service_interface::proto::types::SessionAgentStatus;
 
     use tddy_changeset_api::api::session_metadata::{
         write_initial_tool_session_metadata_on, InitialToolSessionMetadataOpts,

@@ -21,7 +21,7 @@ use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_daemon_livekit::livekit_rooms_stream::{RoomRoster, RosterError};
 use tddy_daemon_livekit::livekit_service::LiveKitServiceImpl;
 use tddy_rpc::{Code, Request, Status};
-use tddy_service::proto::livekit::{
+use tddy_service_interface::proto::livekit::{
     live_kit_rooms_change::Change, live_kit_rooms_event::Event, LiveKitParticipantInfo,
     LiveKitRoomInfo, LiveKitRoomsEvent, LiveKitService as LiveKitServiceTrait,
     StreamLiveKitRoomsRequest,

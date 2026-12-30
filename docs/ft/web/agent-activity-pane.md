@@ -251,7 +251,7 @@ CLI and is not a contract we control). A new append-only per-session log, **`acp
 (`session_update` frame) per line, **written at event time** by the same seam that captures
 agent activity:
 
-- The presenter maps each `PresenterEvent` through **`tddy-service::convert_acp`** + a persistent
+- The presenter maps each `PresenterEvent` through **`tddy-service-replay::convert_acp`** + a persistent
   `OutboundState` (the *same* mapping the live ACP stream uses) and appends the resulting frame,
   **stamped with the real wall-clock `timestamp_unix_ms`**. Because history and live are produced by
   one mapper, a replayed transcript is byte-for-byte what a live viewer would have seen.
@@ -269,7 +269,7 @@ a follow-up — see Scope).
 The replay simply **reads `acp-transcript.jsonl` and re-emits its frames** (snapshot), then tails
 live. Since 2026-08-02 the resolved transcript is read once and serves all three transcript modes:
 all of it (`SNAPSHOT_THEN_LIVE`), its newest page (`TAIL_THEN_LIVE`, via
-`tddy_service::acp_replay::tail_page`), or none of it (`LIVE_ONLY`) — which still reads it, because a
+`tddy_service_replay::acp_replay::tail_page`), or none of it (`LIVE_ONLY`) — which still reads it, because a
 live frame's `seq` is a position in the whole recording and claiming 0 against a transcript of
 hundreds is worse than a local file read. `page_before` serves the reverse cursor behind
 `GetAcpReplayPage`; both are pure functions over the already-coalesced view, so paging, counting and

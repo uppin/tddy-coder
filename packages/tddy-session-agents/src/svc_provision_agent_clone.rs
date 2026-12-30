@@ -1,22 +1,22 @@
-use tddy_service::proto::exec_tools::ExecuteToolResponse;
+use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 
-use tddy_service::proto::exec_tools::ExecuteToolRequest;
+use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 
 use std::{path::Path, sync::Arc};
 
 use std::path::PathBuf;
 
-use tddy_service::proto::session_agents_svc::SessionAgentRoster;
+use tddy_service_interface::proto::session_agents_svc::SessionAgentRoster;
 
 use crate::peer_session_answer::peer_has_no_such_session;
 
-use tddy_service::proto::session::DeleteSessionRequest;
+use tddy_service_interface::proto::session::DeleteSessionRequest;
 
 use crate::seed_codebase;
 use crate::session_dir_lookup;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 use tddy_changeset_api::api::session_metadata::{
     read_session_metadata_on, SESSION_METADATA_FILENAME,
@@ -85,14 +85,16 @@ impl AgentRoster {
             daemon_instance_id: String::new(),
             codebase_daemon_instance_id: String::new(),
             requested_session_id: codebase_session_id.to_string(),
-            agent_clone: Some(tddy_service::proto::session::AgentClonePlacement {
-                session_id: session_id.to_string(),
-                facilitating_daemon_instance_id: local_instance_id_for_config(&self.config),
-                facilitating_daemon_url: daemon_hook_urls::advertise_daemon_url(&self.config),
-                first_admission_token: first_admission.token,
-                first_admission_url: first_admission.url,
-                first_admission_room: first_admission.room,
-            }),
+            agent_clone: Some(
+                tddy_service_interface::proto::session::AgentClonePlacement {
+                    session_id: session_id.to_string(),
+                    facilitating_daemon_instance_id: local_instance_id_for_config(&self.config),
+                    facilitating_daemon_url: daemon_hook_urls::advertise_daemon_url(&self.config),
+                    first_admission_token: first_admission.token,
+                    first_admission_url: first_admission.url,
+                    first_admission_room: first_admission.room,
+                },
+            ),
             ..StartSessionRequest::default()
         };
         // Relayed rather than deadline-bound: the peer clones and cuts the checkout while its stream

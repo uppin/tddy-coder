@@ -32,7 +32,7 @@ fn the_builtin_agents() -> std::sync::Arc<tddy_coding_agent_specs::CodingAgentRe
 use tddy_daemon_kernel::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     ActivityService as _, ReportSessionStatusRequest, ReportSessionStatusResponse,
 };
 use tddy_session_activity::session_notifications::{

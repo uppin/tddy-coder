@@ -20,7 +20,7 @@ use tddy_coding_subagent::{
 };
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Status;
-use tddy_service::proto::types::AgentKind;
+use tddy_service_interface::proto::types::AgentKind;
 use tddy_subagent_worktree::ConversationId;
 
 use crate::agent_host_callbacks::{AgentRoster, CodingAgentStarter};

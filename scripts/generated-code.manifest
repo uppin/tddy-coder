@@ -16,6 +16,8 @@
 # .gitkeep and nothing else.
 
 packages/tddy-client-web            | src/gen | ../tddy-service-interface/proto
+# `acp.proto` lives in the contract part that generates its messages.
+packages/tddy-client-web            | src/gen | ../tddy-service/acp/proto
 # `#unbundle` node 6 serves `terminal_session.TerminalSessionService` from tddy-terminal-rpc,
 # whose proto lives outside tddy-service's tree. A second root, the way tddy-livekit-rpc-web
 # already reaches tddy-service-interface/proto for terminal.proto.
@@ -26,3 +28,4 @@ packages/tddy-livekit-rpc-web           | src/gen | ../tddy-livekit/proto
 packages/tddy-livekit-rpc-web           | src/gen | ../tddy-rpc/proto
 packages/tddy-livekit-rpc-web           | src/gen | ../tddy-service-interface/proto --path ../tddy-service-interface/proto/terminal.proto
 packages/tddy-rust-typescript-tests | gen     | ../tddy-service-interface/proto
+packages/tddy-rust-typescript-tests | gen     | ../tddy-service/acp/proto

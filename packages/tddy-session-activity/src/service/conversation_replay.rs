@@ -9,10 +9,10 @@ use std::path::Path;
 
 use tddy_daemon_kernel_api::api::conversation_frames::{ConversationFrame, ConversationFrameFeed};
 use tddy_rpc::{Response, Status};
-use tddy_service::acp_replay::{count_activity_entries, tail_page};
-use tddy_service::proto::acp::AcpAgentMessage;
-use tddy_service::proto::activity::{AcpReplayFrame, StreamMode};
-use tddy_service::subagent_conversation_replay::read_conversation_transcript;
+use tddy_service_acp::proto::AcpAgentMessage;
+use tddy_service_interface::proto::activity::{AcpReplayFrame, StreamMode};
+use tddy_service_replay::acp_replay::{count_activity_entries, tail_page};
+use tddy_service_replay::subagent_conversation_replay::read_conversation_transcript;
 use tddy_worktree_service::stream::MpscResultStream;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::broadcast::Receiver;

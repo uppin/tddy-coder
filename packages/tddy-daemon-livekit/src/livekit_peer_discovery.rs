@@ -82,7 +82,7 @@ use livekit::prelude::Room;
 #[cfg(test)]
 use livekit::DisconnectReason;
 #[cfg(test)]
-use tddy_service::proto::project::ProjectEntry as ProtoProjectEntry;
+use tddy_service_interface::proto::project::ProjectEntry as ProtoProjectEntry;
 
 #[cfg(test)]
 use tddy_daemon_extensions::IntegrationState;

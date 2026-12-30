@@ -6,8 +6,9 @@ protobuf / connect-rpc / tonic code compiled from this crate's `.proto` files, t
 the one conversion pair every tonic adapter converts through), the wire coordinates and broadcast
 constants (`service_coordinates`, `session_activity`, `session_agents`, `worktree_activity`,
 `participant_identity`), the redacted `Debug` impls of the generated credential-carrying types, the
-Codex OAuth scan and validation helpers, and the pure frame builders (`convert_acp`, `acp_replay`,
-`convert`) that map plain data onto generated messages. It depends on libraries, contracts and
+Codex OAuth scan and validation helpers, and the pure mappings (`convert`, `agent_activity`) from
+plain data onto generated messages. The ACP messages are `tddy-service-acp`'s, and the replay of a
+session's transcript is `tddy-service-replay`'s. It depends on libraries, contracts and
 other interfaces only; it holds no implementation, so any crate that needs nothing but the protocol
 depends on this crate instead of `tddy-service`.
 

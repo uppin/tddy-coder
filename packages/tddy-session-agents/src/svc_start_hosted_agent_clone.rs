@@ -1,6 +1,6 @@
-use tddy_service::proto::exec_tools::ExecuteToolRequest;
+use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 
-use tddy_service::proto::session_agents_svc::OpenAgentConversationRequest;
+use tddy_service_interface::proto::session_agents_svc::OpenAgentConversationRequest;
 
 use std::{path::Path, sync::Arc};
 
@@ -49,7 +49,7 @@ impl AgentRoster {
     /// can be trusted — nothing on the facilitating daemon can see this checkout.
     pub async fn start_hosted_agent_clone(
         &self,
-        placement: &tddy_service::proto::session::AgentClonePlacement,
+        placement: &tddy_service_interface::proto::session::AgentClonePlacement,
         sessions_base: &Path,
         codebase_session_id: &str,
         project_id: &str,

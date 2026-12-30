@@ -1,0 +1,15 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# The messages of ACP's protobuf mirror, a contract part (docs/dev/guides/flat-dependencies.md § Parts of a
+# crate): it owns a build script, which an `:api` cannot have, and depends on no workspace crate. The
+# interface generates `AcpService` from the same `.proto`, which is why the file is exported.
+exports_files(
+    ["proto/tddy/acp/v1/acp.proto"],
+    visibility = ["//packages/tddy-service-interface:__pkg__"],
+)
+
+tddy_rust_crate(
+    name = "tddy-service-acp",
+    build_script = True,
+    protoc = True,
+)

@@ -1,0 +1,15 @@
+[package]
+name = "tddy-service-acp"
+version = "0.1.0"
+edition = "2021"
+description = "The messages of the AcpService protobuf mirror of ACP (tddy.acp.v1), and nothing else — a contract part"
+
+[lib]
+name = "tddy_service_acp"
+path = "src/lib.rs"
+
+[dependencies]
+prost = "0.13"
+
+[build-dependencies]
+prost-build = "0.13"
