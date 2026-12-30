@@ -11,14 +11,53 @@
 //! path from `kind` + `basename`, which can express `PRD.md` and `attachments/PRD.md` but never
 //! `prs/n1/PRD.md` — and the server has known the path all along.
 
+use std::collections::BTreeMap;
 use std::fs;
 use std::path::Path;
+use std::sync::Arc;
 
+use tddy_git_exec_contract::GitProgram;
 use tddy_session_files::session_context_docs::{
     context_docs_for_session_on, ContextDoc, ContextDocKind,
 };
+use tddy_workflow_recipes_api::api::artifact_manifest::{
+    SessionArtifactManifest, SessionArtifactManifests,
+};
 
 // ── Builders ────────────────────────────────────────────────────────────────────────────────
+
+/// Knows one recipe, `bugfix`, and its two documents.
+struct BugfixManifests;
+
+struct BugfixManifest;
+
+impl SessionArtifactManifest for BugfixManifest {
+    fn known_artifacts(&self) -> &[(&'static str, &'static str)] {
+        &[
+            ("fix_plan", "fix-plan.md"),
+            ("exploration", "exploration.md"),
+        ]
+    }
+
+    fn default_artifacts(&self) -> BTreeMap<String, String> {
+        BTreeMap::new()
+    }
+}
+
+impl SessionArtifactManifests for BugfixManifests {
+    fn manifest_of(
+        &self,
+        _git: &GitProgram,
+        _plumbing: Arc<dyn tddy_git_api::api::GitPlumbing>,
+        recipe_name: &str,
+        _fs: Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Result<Arc<dyn SessionArtifactManifest>, String> {
+        match recipe_name {
+            "bugfix" => Ok(Arc::new(BugfixManifest)),
+            other => Err(format!("unknown workflow recipe {other:?}")),
+        }
+    }
+}
 
 struct OrchestratorSession {
     dir: tempfile::TempDir,
@@ -74,6 +113,7 @@ impl OrchestratorSession {
 
     fn context_docs(&self) -> Vec<ContextDoc> {
         context_docs_for_session_on(
+            &BugfixManifests,
             &tddy_workspace_bins::git_stub::git_program(),
             &tddy_git_testing::no_git_plumbing(),
             &tddy_fs_testing::disk_fs(),

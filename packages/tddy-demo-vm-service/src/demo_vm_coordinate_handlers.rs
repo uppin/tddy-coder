@@ -11,6 +11,7 @@ use tddy_service_interface::proto::demo_vm::{
     DemoVmState, GetDemoVmStatusRequest, GetDemoVmStatusResponse, StartDemoVmRequest,
     StartDemoVmResponse, StopDemoVmRequest, StopDemoVmResponse,
 };
+use tddy_workflow_recipes_api::api::demo_plan::DemoPlans;
 
 impl activity_hub::DemoVmState {
     /// The installed VM backend.
@@ -18,6 +19,13 @@ impl activity_hub::DemoVmState {
         self.vm
             .clone()
             .ok_or_else(|| Status::failed_precondition("no VM backend is installed on this host"))
+    }
+
+    /// The installed demo-plan reader.
+    fn demo_plan_reader(&self) -> Result<Arc<dyn DemoPlans>, Status> {
+        self.demo_plans.clone().ok_or_else(|| {
+            Status::failed_precondition("no demo plan reader is installed on this host")
+        })
     }
 
     pub async fn start_demo_vm_at_coordinate(
@@ -40,9 +48,10 @@ impl activity_hub::DemoVmState {
         let session_dir = unified_session_dir_path(&sessions_base, &req.session_id);
 
         // Read demo-plan.md from the session directory.
-        let demo_plan =
-            tddy_workflow_recipes::writer::read_demo_plan_file_on(&*self.fs, &session_dir)
-                .map_err(|e| Status::not_found(format!("demo-plan.md not found: {e}")))?;
+        let demo_plan = self
+            .demo_plan_reader()?
+            .read(&session_dir)
+            .map_err(|e| Status::not_found(format!("demo-plan.md not found: {e}")))?;
 
         let qcow2_path = demo_plan
             .build_target

@@ -8,10 +8,10 @@ use anyhow::{Context, Result};
 use log::info;
 use std::path::PathBuf;
 use tddy_core::{read_changeset_on, write_changeset_on, ChangesetWorkflow};
-use tddy_workflow_recipes::{schema, schema_manifest};
+use tddy_workflow_recipes_api::api::goal_schemas::GoalSchemas;
 
-pub fn run_list_schemas(_args: ListSchemasArgs) -> Result<()> {
-    let goals = schema_manifest::list_registered_goals().context("load schema manifest")?;
+pub fn run_list_schemas(schemas: &dyn GoalSchemas, _args: ListSchemasArgs) -> Result<()> {
+    let goals = schemas.registered_goals().context("load schema manifest")?;
     info!(
         target: "tddy_tools::cli",
         "list-schemas ({} goals)",
@@ -24,6 +24,7 @@ pub fn run_list_schemas(_args: ListSchemasArgs) -> Result<()> {
 
 pub fn run_persist_changeset_workflow(
     fs: &dyn tddy_fs_contract::Fs,
+    schemas: &dyn GoalSchemas,
     args: PersistChangesetWorkflowArgs,
 ) -> Result<()> {
     info!(
@@ -32,8 +33,8 @@ pub fn run_persist_changeset_workflow(
         args.session_dir.display()
     );
     let json_str = read_input(&args.data, false)?;
-    if let Err(errors) = schema::validate_output("changeset-workflow", &json_str) {
-        let tip = schema::validation_error_tip("changeset-workflow");
+    if let Err(errors) = schemas.validate_output("changeset-workflow", &json_str) {
+        let tip = schemas.validation_error_tip("changeset-workflow");
         output_validation_error_with_tip(&errors, &tip);
         std::process::exit(3);
     }

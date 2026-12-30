@@ -19,6 +19,7 @@ use tempfile::tempdir;
 /// The real context-doc listing, over the git stub and the disk filesystem.
 fn session_context_docs() -> SessionContextDocsOn {
     SessionContextDocsOn::new(
+        std::sync::Arc::new(tddy_workflow_recipes::recipe_resolve::RecipeManifests),
         tddy_workspace_bins::git_stub::git_program(),
         std::sync::Arc::new(tddy_git::GitCli),
         tddy_fs_testing::disk_fs(),

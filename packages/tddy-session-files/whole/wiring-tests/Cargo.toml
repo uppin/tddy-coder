@@ -14,6 +14,8 @@ tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }
 tddy-service = { path = "../../../tddy-service" }
 tddy-session-activity = { path = "../../../tddy-session-activity" }
 tddy-workflow = { path = "../../../tddy-workflow" }
+# The real recipe manifests behind the session context documents.
+tddy-workflow-recipes = { path = "../../../tddy-workflow-recipes" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 # The real context-walk implementation and its ports.
 tddy-sandbox = { path = "../../../tddy-sandbox" }

@@ -6,10 +6,10 @@
 //! persists the new state into the session's `changeset.yaml`; an illegal transition is rejected and
 //! leaves the persisted state unchanged.
 
+use tddy_cli_sessions::session_toolcall::set_up_managed_workflow;
 use tddy_core::changeset::{read_changeset_on, write_changeset_on, Changeset};
 use tddy_core::workflow::controller::TransitionOutcome;
 use tddy_core::workflow::ids::GoalId;
-use tddy_session_lifecycle::session_toolcall::set_up_managed_workflow;
 use tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name;
 
 /// The `tdd` recipe: start goal `interview`, with `interview -> plan` a valid edge and
@@ -26,7 +26,7 @@ struct Harness {
     _tddy_data: tempfile::TempDir,
     _socket_dir: tempfile::TempDir,
     session_dir_path: std::path::PathBuf,
-    workflow: tddy_session_lifecycle::session_toolcall::ManagedWorkflow,
+    workflow: tddy_cli_sessions::session_toolcall::ManagedWorkflow,
 }
 
 fn a_managed_workflow(recipe_name: &str) -> Harness {

@@ -391,6 +391,9 @@ impl ADaemonWithATarget {
             coding_agents_over(&self.sessions_base),
             tddy_sandbox_testing::a_sandbox_ports(),
         )
+        .with_artifact_manifests(std::sync::Arc::new(
+            tddy_session_lifecycle::test_util::NoKnownRecipes,
+        ))
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         ));

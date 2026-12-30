@@ -13117,6 +13117,7 @@ dependencies = [
  "tddy-tool-engine",
  "tddy-usage",
  "tddy-vm",
+ "tddy-workflow-recipes",
  "tddy-workspace-bins",
  "tddy-worktree-service",
  "teloxide",
@@ -13588,7 +13589,6 @@ dependencies = [
  "async-trait",
  "log",
  "tddy-daemon-kernel-config",
- "tddy-fs-contract",
  "tddy-rpc",
  "tddy-service-interface",
  "tddy-vm",
@@ -15559,6 +15559,7 @@ dependencies = [
  "tddy-session-activity",
  "tddy-session-files",
  "tddy-workflow",
+ "tddy-workflow-recipes",
  "tddy-workspace-bins",
  "tempfile",
  "tokio",
@@ -16874,12 +16875,18 @@ dependencies = [
 name = "tddy-workflow-recipes-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
+ "serde_json",
+ "tddy-cli-sessions",
  "tddy-core",
  "tddy-fs-testing",
  "tddy-git",
+ "tddy-git-testing",
+ "tddy-stdio",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]

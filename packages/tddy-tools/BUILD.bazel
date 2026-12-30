@@ -22,7 +22,7 @@ tddy_rust_crate(
         "//packages/tddy-terminal-rpc/api:api",
         "//packages/tddy-tool-engine",
         "//packages/tddy-workflow",
-        "//packages/tddy-workflow-recipes",
+        "//packages/tddy-workflow-recipes/api",
     ],
     dev_deps = [
         "//packages/tddy-stdio-testing",

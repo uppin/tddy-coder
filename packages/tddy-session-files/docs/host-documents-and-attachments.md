@@ -159,6 +159,11 @@ contents rooted at `session_artifacts_root`. It has two kinds: the recipe manife
 under `session_dir/artifacts/`, then the user-attached documents under `artifacts/attachments/`.
 Attachments are recipe-independent, so a session with a blank or unknown recipe still lists them.
 
+The recipe's manifest comes through the `SessionArtifactManifests` port of
+`tddy-workflow-recipes/api`; the crate names no recipe. The daemon installs `RecipeManifests` with
+`DaemonSessionHost::with_artifact_manifests`. On a host without one, listing sessions fails with
+`FAILED_PRECONDITION` rather than listing sessions without their documents.
+
 Manifest rows come from two sources, because a manifest's `known_artifacts` returns `&'static`
 basenames and so cannot enumerate the N per-PR documents a PR-stack orchestrator writes under
 `artifacts/prs/<node_id>/`. Those are discovered by scanning, exactly as attachment rows are, and are
