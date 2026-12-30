@@ -2,14 +2,37 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::tree::{FILE_VARIABLES, MAIN_VARIABLES};
-use crate::{CounterExpr, FieldEq, FieldPath, PathTemplate};
+use super::{CounterExpr, FieldEq, FieldPath, PathTemplate};
+
+/// The variables a children template binds: the parent or child file's directory and stem.
+pub const FILE_VARIABLES: &[&str] = &["dir", "stem"];
+
+/// The main conversation's variables.
+pub const MAIN_VARIABLES: &[&str] = &["agent_home", "session_dir", "conversation_id", "worktree"];
 
 /// An agent's usage binding: every source its usage is read from, in order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct UsageSection {
     pub sources: Vec<UsageSource>,
+}
+
+impl UsageSection {
+    /// Why this section cannot be evaluated, in words a spec author can act on — the checks serde
+    /// cannot make: every template names only the variables its position binds, and there is at
+    /// least one source.
+    pub fn validate(&self) -> Result<(), String> {
+        if self.sources.is_empty() {
+            return Err("sources is empty: name at least one source".to_string());
+        }
+        for source in &self.sources {
+            match source {
+                UsageSource::Jsonl(jsonl) => check_source(jsonl)?,
+                UsageSource::Sqlite(sqlite) => check_sqlite(sqlite)?,
+            }
+        }
+        check_counters_unowned_twice(self)
+    }
 }
 
 /// One source of usage, tagged by its format. A format word this build does not implement is
@@ -197,20 +220,51 @@ pub struct CounterMap {
     pub reasoning: Option<CounterExpr>,
 }
 
-/// Why `section` cannot be evaluated, in words a spec author can act on — the checks serde cannot
-/// make: every template names only the variables its position binds, and there is at least one
-/// source.
-pub fn validate_usage_section(section: &UsageSection) -> Result<(), String> {
-    if section.sources.is_empty() {
-        return Err("sources is empty: name at least one source".to_string());
-    }
-    for source in &section.sources {
-        match source {
-            UsageSource::Jsonl(jsonl) => check_source(jsonl)?,
-            UsageSource::Sqlite(sqlite) => check_sqlite(sqlite)?,
+impl SqliteSource {
+    /// Every table and column name this source puts into SQL, with the binding position it was
+    /// written at, so a refusal can say where.
+    pub fn named_identifiers(&self) -> Vec<(&'static str, &str)> {
+        let mut names = vec![
+            ("table", self.table.as_str()),
+            ("id", self.id.as_str()),
+            ("root.column", self.root.column.as_str()),
+            ("root.newest_by", self.root.newest_by.as_str()),
+        ];
+        if let Some(parent) = &self.parent {
+            names.push(("parent", parent.as_str()));
         }
+        for (position, field) in [
+            ("cost", &self.cost),
+            ("model", &self.model),
+            ("name", &self.name),
+        ] {
+            if let Some(field) = field {
+                names.push((position, field.as_str()));
+            }
+        }
+        let tokens = &self.tokens;
+        for (position, expr) in [
+            ("tokens.input", &tokens.input),
+            ("tokens.cache_read", &tokens.cache_read),
+            ("tokens.cache_write", &tokens.cache_write),
+            ("tokens.output", &tokens.output),
+            ("tokens.reasoning", &tokens.reasoning),
+        ] {
+            if let Some(expr) = expr {
+                names.extend(expr.paths().map(|path| (position, path.as_str())));
+            }
+        }
+        names
     }
-    check_counters_unowned_twice(section)
+}
+
+/// A plain SQL identifier: the only shape a table or column name may take in a binding.
+fn is_identifier(name: &str) -> bool {
+    let mut chars = name.chars();
+    chars
+        .next()
+        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
 }
 
 /// One source's templates name only the variables their position binds, and its identity-dependent
@@ -259,9 +313,10 @@ fn check_identity(jsonl: &JsonlSource) -> Result<(), String> {
 fn check_sqlite(source: &SqliteSource) -> Result<(), String> {
     check_variables("path", &source.path, MAIN_VARIABLES)?;
     check_variables("root.equals", &source.root.equals, MAIN_VARIABLES)?;
-    match crate::sqlite::named_identifiers(source)
+    match source
+        .named_identifiers()
         .into_iter()
-        .find(|(_, name)| !crate::sqlite::is_identifier(name))
+        .find(|(_, name)| !is_identifier(name))
     {
         Some((position, name)) => Err(format!(
             "{position} '{name}' is not a plain identifier (letters, digits and '_', not starting \
@@ -346,7 +401,7 @@ mod tests {
             "record": { "tokens": { "input": "n" } }
         }));
 
-        let refusal = validate_usage_section(&section).unwrap_err();
+        let refusal = section.validate().unwrap_err();
 
         assert!(refusal.contains("children_by"), "{refusal}");
     }
@@ -362,7 +417,7 @@ mod tests {
             serde_json::from_value(serde_json::json!({ "sources": [source.clone(), source] }))
                 .expect("a section");
 
-        let refusal = validate_usage_section(&section).unwrap_err();
+        let refusal = section.validate().unwrap_err();
 
         assert!(
             refusal.contains("both map the counter 'input'"),

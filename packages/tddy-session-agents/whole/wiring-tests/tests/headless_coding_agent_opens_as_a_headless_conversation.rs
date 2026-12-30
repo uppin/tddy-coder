@@ -254,10 +254,10 @@ async fn a_headless_coding_agent_opens_as_a_headless_conversation() {
 async fn a_coding_subagent_the_daemon_opens_reports_its_own_usage_nested_under_the_session() {
     // Given — a session whose main conversation is recorded, and a subagent whose CLI reports a cost
     let session_dir = tempfile::tempdir().expect("session dir");
-    tddy_usage::write_usage_context_on(
+    tddy_usage_records::write_usage_context_on(
         &tddy_fs_testing::DiskFs,
         session_dir.path(),
-        &tddy_usage::UsageContextFile {
+        &tddy_usage_records::UsageContextFile {
             spec_id: "claude".to_string(),
             agent_home: None,
             conversation_id: Some("main-conv".to_string()),
@@ -296,10 +296,10 @@ async fn a_coding_subagent_the_daemon_opens_reports_its_own_usage_nested_under_t
         .await
         .expect("the headless conversation opens");
     within_deadline(session.prompt("Run it.")).await;
-    tddy_usage::register_conversation_on(
+    tddy_usage_records::register_conversation_on(
         &tddy_fs_testing::DiskFs,
         session_dir.path(),
-        &tddy_usage::RegisteredConversation {
+        &tddy_usage_records::RegisteredConversation {
             spec_id: "claude".to_string(),
             conversation_id: "conv-1".to_string(),
             agent_home: None,

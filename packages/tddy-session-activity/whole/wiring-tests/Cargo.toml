@@ -25,3 +25,4 @@ tddy-rpc = { path = "../../../tddy-rpc" }
 tddy-service = { path = "../../../tddy-service" }
 tddy-session-activity = { path = "../.." }
 tddy-usage = { path = "../../../tddy-usage" }
+tddy-usage-records = { path = "../../../tddy-usage/records" }

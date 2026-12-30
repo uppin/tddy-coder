@@ -198,6 +198,17 @@ impl DaemonSessionHost {
         self
     }
 
+    /// Install what evaluates sessions' usage bindings (builder). Without it the usage stream, a
+    /// `usage` model report and opening a conversation the session would account are refused.
+    #[must_use]
+    pub fn with_usage_accounting(
+        mut self,
+        accounting: Arc<dyn tddy_usage_api::api::UsageAccounting>,
+    ) -> Self {
+        self.installs.usage = Some(accounting);
+        self
+    }
+
     /// Install the routes a headless coding agent's permission approvals are answered through
     /// (builder). Without them every approval is refused, and the exec-tool handler built from this
     /// host answers none. Apply it before the RPC families are installed.

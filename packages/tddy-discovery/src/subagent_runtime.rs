@@ -124,7 +124,7 @@ pub struct SubagentConversations {
     /// Their tokens were spent, so they stay enumerable: the accounting file is rewritten wholesale
     /// from this table, and dropping a conversation before the rewrite erases its totals from the
     /// host's view of what the session cost.
-    retired: Vec<tddy_core::token_accounting::ConversationRecord>,
+    retired: Vec<tddy_usage_api::api::ConversationRecord>,
     /// Turns that outlived the call that started them, keyed by the `responseId` their caller was
     /// given. They live in the same table as the conversations they belong to, so one lock covers
     /// both a turn's accounting and the publication of its result.
@@ -531,14 +531,14 @@ pub fn pending_turn_json(pending: &PendingTurns, response_id: &str) -> String {
     reply.to_string()
 }
 
-/// One conversation as the shared [`tddy_core::token_accounting::ConversationRecord`] shape used by
+/// One conversation as the shared [`tddy_usage_api::api::ConversationRecord`] shape used by
 /// `subagent_list` and the accounting file.
 fn conversation_record(
     id: &str,
     conv: &SubagentConversation,
-) -> tddy_core::token_accounting::ConversationRecord {
+) -> tddy_usage_api::api::ConversationRecord {
     let usage = &conv.usage;
-    tddy_core::token_accounting::ConversationRecord::new(
+    tddy_usage_api::api::ConversationRecord::new(
         &conv.agent,
         id,
         &conv.model,
@@ -597,7 +597,7 @@ pub fn conversation_listing(conversations: &SubagentConversations) -> Vec<serde_
 /// reports a detached agent's consumption as zero.
 pub fn conversation_records(
     conversations: &SubagentConversations,
-) -> Vec<tddy_core::token_accounting::ConversationRecord> {
+) -> Vec<tddy_usage_api::api::ConversationRecord> {
     conversations
         .open
         .iter()

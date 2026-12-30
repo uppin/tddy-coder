@@ -141,10 +141,10 @@ impl TheDaemonsActivity {
 /// A session's directory holding the usage context a launch records.
 fn a_session_dir(worktree: &str, agent_home: &str) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a session dir");
-    tddy_usage::write_usage_context_on(
+    tddy_usage_records::write_usage_context_on(
         &tddy_fs_testing::DiskFs,
         dir.path(),
-        &tddy_usage::UsageContextFile {
+        &tddy_usage_records::UsageContextFile {
             spec_id: "cursor".to_string(),
             // What a target start records today: this host's home, which is not the target's.
             agent_home: Some(PathBuf::from(agent_home)),

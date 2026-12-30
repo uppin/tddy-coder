@@ -19,3 +19,4 @@ tddy-discovery = { path = "../../../tddy-discovery" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-session-agents = { path = "../.." }
 tddy-usage = { path = "../../../tddy-usage" }
+tddy-usage-records = { path = "../../../tddy-usage/records" }

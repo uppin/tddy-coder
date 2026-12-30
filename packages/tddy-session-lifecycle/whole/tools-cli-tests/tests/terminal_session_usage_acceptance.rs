@@ -10,10 +10,16 @@
 //! binary. The binding reads `{session_dir}/{conversation_id}.jsonl`, so the fixture transcript lives
 //! in the session's own directory rather than in the OS user's real home.
 
+//! It lives in the tests-only wiring part because it installs the real accounting of `tddy-usage`.
+
+// The fixtures are `tddy-session-lifecycle`'s own, shared with its suites: one daemon builder, not two.
+#[path = "../../../tests/agent_registry_support/mod.rs"]
 mod agent_registry_support;
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::io::Write as _;
+use std::sync::Arc;
 use std::time::Duration;
 
 use agent_registry_support::{
@@ -44,9 +50,13 @@ const ACME_USAGE: &str = r#"    conversation: { kind: daemon_session_id }
 "#;
 
 fn a_daemon_whose_acme_declares_usage() -> ARegistryDaemon {
-    a_registry_daemon()
+    let mut daemon = a_registry_daemon()
         .with_tool("acme.yaml", &acme_yaml_declaring(ACME_USAGE))
-        .build()
+        .build();
+    daemon.service = Arc::new((*daemon.service).clone().with_usage_accounting(Arc::new(
+        tddy_usage::FileUsage::new(tddy_fs_testing::disk_fs()),
+    )));
+    daemon
 }
 
 /// `acme` completes a turn of `input` / `output` tokens in session `session_id`.

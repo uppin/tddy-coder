@@ -24,7 +24,7 @@
 //! over the declared rules, reusing the usage binding's `FieldPath` and `where` predicates.
 
 use serde::{Deserialize, Serialize};
-use tddy_usage::{FieldEq, FieldPath, PathTemplate, TemplateError};
+use tddy_usage_api::api::{FieldEq, FieldPath, PathTemplate, TemplateError};
 
 /// Where one kind of activity is read from.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]

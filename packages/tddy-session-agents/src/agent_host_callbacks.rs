@@ -129,6 +129,9 @@ pub struct AgentRoster {
     /// What starts a coding agent for a conversation. `None` on a daemon with no launcher wired —
     /// a coding-agent conversation is then refused naming that, never started some other way.
     pub coding_agent_launcher: Option<CodingAgentStarter>,
+    /// What evaluates a conversation's usage binding. `None` on a daemon with no accounting wired —
+    /// opening a conversation the session would account is then refused naming that.
+    pub usage: Option<Arc<dyn tddy_usage_api::api::UsageAccounting>>,
     /// The coding agents this host declares (`#agent-tools 27/28`): what its catalog offers and what
     /// a managed session's confinement reads, never the agents' names.
     pub coding_agents: Arc<tddy_coding_agent_specs::CodingAgentRegistry>,

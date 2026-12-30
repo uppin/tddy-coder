@@ -66,6 +66,7 @@ pub mod svc_provision_agent_clone;
 pub mod svc_resolve_listed_worktree;
 pub mod svc_start_hosted_agent_clone;
 pub mod svc_turn_end_reporter;
+pub(crate) mod usage_registration;
 pub mod workspace_roster;
 
 pub use agent_conversations::{

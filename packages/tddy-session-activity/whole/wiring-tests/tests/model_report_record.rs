@@ -22,7 +22,8 @@ use tddy_service::proto::activity::{ActivityService as _, ReportSessionStatusReq
 use tddy_session_activity::{
     ActivityPorts, ActivityServiceImpl, NoSessionDeltaStores, SessionLabels,
 };
-use tddy_usage::{write_usage_context_on, UsageContextFile};
+use tddy_usage::FileUsage;
+use tddy_usage_records::{write_usage_context_on, UsageContextFile};
 
 const OS_USER: &str = "ada";
 const SESSION_ID: &str = "01900000-0000-7000-8000-0000000007a1";
@@ -56,6 +57,17 @@ impl AnActivityHost {
     }
 
     fn holding(session_type: &str, agent: &str, model: &str) -> Self {
+        let host = Self::holding_unaccounted(session_type, agent, model);
+        Self {
+            service: host
+                .service
+                .with_usage_accounting(Arc::new(FileUsage::new(tddy_fs_testing::disk_fs()))),
+            ..host
+        }
+    }
+
+    /// [`Self::holding`] on a host that has no usage accounting installed.
+    fn holding_unaccounted(session_type: &str, agent: &str, model: &str) -> Self {
         let data_dir = tempfile::tempdir().expect("a temporary data dir");
         let agent_home = tempfile::tempdir().expect("an agent home");
         write_session(data_dir.path(), session_type, agent, model);
@@ -136,6 +148,19 @@ impl AnActivityHost {
     }
 
     async fn reported(&self, event: &str, status: &str, fields: &[(&str, &str)]) -> &Self {
+        self.report(event, status, fields)
+            .await
+            .expect("the hook report is accepted");
+        self
+    }
+
+    /// What the host answers the hook report.
+    async fn report(
+        &self,
+        event: &str,
+        status: &str,
+        fields: &[(&str, &str)],
+    ) -> Result<(), Status> {
         let mut hook_fields: HashMap<String, String> = fields
             .iter()
             .map(|(name, value)| (name.to_string(), value.to_string()))
@@ -157,8 +182,7 @@ impl AnActivityHost {
                 ..Default::default()
             }))
             .await
-            .expect("the hook report is accepted");
-        self
+            .map(|_| ())
     }
 
     fn session_dir(&self) -> PathBuf {
@@ -286,6 +310,24 @@ async fn a_tool_call_on_another_model_does_not_repoint_a_cursor_session() {
 }
 
 // ── Claude Code: SessionStart, then the transcript ───────────────────────────────────────────
+
+#[tokio::test]
+async fn a_report_read_from_the_transcript_names_a_missing_usage_accounting() {
+    // Given a Claude session on a host that has no usage accounting installed
+    let host = AnActivityHost::holding_unaccounted("claude-cli", "claude", "claude-haiku-5-5");
+
+    // When the turn ends, which reads the transcript
+    let refusal = host.report("Stop", "Done", &[]).await.unwrap_err();
+
+    // Then the refusal names what is missing
+    assert_eq!(
+        (refusal.code, refusal.message.as_str()),
+        (
+            tddy_rpc::Code::FailedPrecondition,
+            "this daemon has no usage accounting configured"
+        )
+    );
+}
 
 #[tokio::test]
 async fn a_claude_session_records_the_model_its_session_start_names() {

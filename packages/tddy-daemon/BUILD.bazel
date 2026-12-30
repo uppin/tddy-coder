@@ -75,6 +75,7 @@ tddy_rust_crate(
         "//packages/tddy-telegram",
         "//packages/tddy-telegram-control",
         "//packages/tddy-terminal-rpc",
+        "//packages/tddy-usage",
         "//packages/tddy-tool-engine",
         "//packages/tddy-vm",
         "//packages/tddy-worktree-service",

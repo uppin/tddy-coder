@@ -19,7 +19,8 @@ use tddy_service::proto::activity::{
 use tddy_session_activity::{
     ActivityPorts, ActivityServiceImpl, NoSessionDeltaStores, SessionLabels,
 };
-use tddy_usage::{write_usage_context_on, UsageContextFile, UsageSection};
+use tddy_usage::{FileUsage, UsageSection};
+use tddy_usage_records::{write_usage_context_on, UsageContextFile};
 
 const TOKEN: &str = "web-token";
 /// The OS user the web token maps to.
@@ -59,6 +60,16 @@ struct ADaemon {
 }
 
 fn a_daemon() -> ADaemon {
+    let daemon = a_daemon_without_usage_accounting();
+    ADaemon {
+        service: daemon
+            .service
+            .with_usage_accounting(Arc::new(FileUsage::new(tddy_fs_testing::disk_fs()))),
+        ..daemon
+    }
+}
+
+fn a_daemon_without_usage_accounting() -> ADaemon {
     let data_dir = tempfile::tempdir().expect("a data dir");
     let service = ActivityServiceImpl::new(ActivityPorts {
         fs: Arc::new(tddy_fs_testing::DiskFs),
@@ -184,6 +195,33 @@ async fn a_subscriber_receives_the_sessions_usage_snapshot_first() {
     assert_eq!(
         next_snapshot(&mut stream).await,
         vec![(SESSION.to_string(), 100, 10)]
+    );
+}
+
+#[tokio::test]
+async fn the_usage_stream_of_a_daemon_without_usage_accounting_names_what_is_missing() {
+    // Given
+    let daemon = a_daemon_without_usage_accounting().with_a_recorded_acme_session();
+
+    // When
+    let refusal = daemon
+        .service
+        .stream_session_usage(Request::direct(StreamSessionUsageRequest {
+            session_token: TOKEN.to_string(),
+            session_id: SESSION.to_string(),
+            daemon_instance_id: String::new(),
+        }))
+        .await
+        .err()
+        .expect("the stream is refused");
+
+    // Then
+    assert_eq!(
+        (refusal.code, refusal.message.as_str()),
+        (
+            tddy_rpc::Code::FailedPrecondition,
+            "this daemon has no usage accounting configured"
+        )
     );
 }
 

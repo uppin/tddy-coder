@@ -10,7 +10,6 @@ tddy_rust_crate(
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-session-store/api:api",
         "//packages/tddy-toolcall/api",
-        "//packages/tddy-usage",
         "//packages/tddy-workflow",
     ],
     # `testing`: the builders `tddy_core::testing` re-exports; Bazel has one feature set per target.
@@ -18,6 +17,7 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-fs-testing",
         "//packages/tddy-sandbox-fixtures",
+        "//packages/tddy-usage/api",
         "//packages/tddy-workspace-bins",
     ],
     # The ACP driver tests start `tddy-acp-stub` through `tddy_workspace_bins::workspace_bin`.

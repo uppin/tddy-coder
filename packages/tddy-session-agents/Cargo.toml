@@ -33,9 +33,12 @@ tddy-discovery = { path = "../tddy-discovery" }
 # `#fs-port`: session-record checks and the clone mirror marker go through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-coding-subagent = { path = "../tddy-coding-subagent" }
+# The usage binding model and port (`//packages/tddy-usage/api` in BUILD.bazel); this stands in for
+# cargo, where the `:api` has no package of its own.
+tddy-usage = { path = "../tddy-usage" }
 # `RegisteredConversation`: a conversation this daemon opens is registered where the session's usage
 # stream finds it (`#usage-binding 3/5`).
-tddy-usage = { path = "../tddy-usage" }
+tddy-usage-records = { path = "../tddy-usage/records" }
 # `CodingAgentRegistry`: which coding agents a host declares, read for its catalog and confinement
 # (`#agent-tools 27/28`).
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }

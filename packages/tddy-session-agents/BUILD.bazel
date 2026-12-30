@@ -24,7 +24,8 @@ tddy_rust_crate(
         "//packages/tddy-session-store/api:api",
         "//packages/tddy-session-sync",
         "//packages/tddy-subagent-worktree",
-        "//packages/tddy-usage",
+        "//packages/tddy-usage/api",
+        "//packages/tddy-usage/records:tddy-usage-records",
         "//packages/tddy-worktree-service/api",
     ],
     dev_deps = [
