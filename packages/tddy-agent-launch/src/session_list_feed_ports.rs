@@ -58,7 +58,8 @@ impl SessionLister for OwnSessionLister {
             .with_unreachable(self.cli_manager.unreachable_agent_sessions().await);
         let git = (self.git)().map_err(|e| Status::internal(e.to_string()))?;
         read_and_enrich_own_sessions(
-            self.session_files.context_docs(git, Arc::clone(&self.fs)),
+            self.session_files
+                .context_docs(git, Arc::new(tddy_git::GitCli), Arc::clone(&self.fs)),
             &self.fs,
             self.sessions_base.clone(),
             self.local_daemon_id.clone(),
@@ -339,8 +340,11 @@ impl LaunchSessions {
         let sessions_base = self.sessions_base_for_os_user(os_user)?;
         let live = self.live_sessions().await;
         read_and_enrich_own_sessions(
-            self.session_files
-                .context_docs(self.git_program()?, Arc::clone(&self.fs)),
+            self.session_files.context_docs(
+                self.git_program()?,
+                Arc::new(tddy_git::GitCli),
+                Arc::clone(&self.fs),
+            ),
             &self.fs,
             sessions_base,
             local_instance_id_for_config(&self.config),

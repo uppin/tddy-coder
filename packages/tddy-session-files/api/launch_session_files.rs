@@ -22,10 +22,12 @@ pub trait LaunchSessionFiles: Send + Sync {
         ctx: &AttachmentMaterialization<'_>,
     ) -> Result<Vec<SessionAttachment>, Status>;
 
-    /// The listing of a session's context documents, over `git` and `fs`.
+    /// The listing of a session's context documents, over `git`, the `plumbing` the caller's
+    /// wiring passes, and `fs`.
     fn context_docs(
         &self,
         git: GitProgram,
+        plumbing: Arc<dyn tddy_git_api::api::GitPlumbing>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
     ) -> Arc<dyn SessionContextDocs>;
 
