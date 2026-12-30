@@ -155,8 +155,7 @@ pub enum SessionActionsError {
     TasksNotInjected,
 
     #[error(
-        "session actions: no action runtime injected — the program's wiring must call \
-         set_action_runtime before the first session action runs"
+        "session actions: no action runtime injected — the program's wiring must call set_action_runtime before the first session action runs"
     )]
     ActionRuntimeNotInjected,
 }
