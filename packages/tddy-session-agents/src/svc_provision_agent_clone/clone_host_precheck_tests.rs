@@ -184,6 +184,8 @@ fn a_roster_with_no_common_room() -> AgentRoster {
         roster_keepalive_interval: Duration::from_secs(30),
         session_admissions: Arc::new(NoRoomAdmission),
         model_registry: None,
+        conversation_worktrees: None,
+        session_mirrors: None,
         coding_agent_launcher: None,
         usage: None,
         coding_agents,

@@ -196,6 +196,7 @@ impl AgentRoster {
             AgentPlacementRecord::Shared => None,
             AgentPlacementRecord::Clone => Some(
                 crate::clone_placement::open_session_clone(
+                    self.conversation_worktree_source()?,
                     &(self.git)().map_err(|e| Status::internal(e.to_string()))?,
                     &self.fs,
                     session_id,

@@ -18,7 +18,8 @@ use tddy_daemon_sandbox::workspace_tool_sandbox::{
 };
 use tddy_sandbox_runner::ExecuteToolResponse;
 use tddy_service::proto::exec_tools::ExecuteToolRequest;
-use tddy_subagent_worktree::{run_in_conversation, ConversationId, ConversationWorktrees};
+use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
+use tddy_subagent_worktree_api::api::conversation_worktrees::ConversationWorktreeSource;
 use tddy_task_api::api::Tasks;
 
 use super::agent_roster;
@@ -46,9 +47,28 @@ pub struct LocalExecTools {
     user_shells: Arc<dyn UserToolShells>,
     /// The filesystem port every session-directory read and jail provisioning runs through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// What keeps a conversation's calls in a worktree of its own. `None` refuses every call that
+    /// names a conversation.
+    conversation_worktrees: Option<Arc<dyn ConversationWorktreeSource>>,
 }
 
 impl LocalExecTools {
+    /// Run conversations' calls in worktrees `source` keeps (builder).
+    #[must_use]
+    pub(crate) fn with_conversation_worktrees(
+        mut self,
+        source: Option<Arc<dyn ConversationWorktreeSource>>,
+    ) -> Self {
+        self.conversation_worktrees = source;
+        self
+    }
+
+    /// The installed conversation worktree source, when there is one.
+    #[must_use]
+    pub fn conversation_worktrees(&self) -> Option<&dyn ConversationWorktreeSource> {
+        self.conversation_worktrees.as_deref()
+    }
+
     #[must_use]
     pub(crate) fn new(
         task_registry: Arc<dyn Tasks>,
@@ -67,6 +87,7 @@ impl LocalExecTools {
             hosted_agent_clones,
             user_shells,
             fs,
+            conversation_worktrees: None,
         }
     }
 
@@ -237,8 +258,11 @@ impl LocalExecTools {
     }
 
     /// Run a subagent conversation's call in that conversation's worktree, and carry what the call
-    /// changed on the result. The rule itself — which root, when to commit — is
-    /// [`run_in_conversation`]'s; this only supplies the route.
+    /// changed on the result. The rule itself — which root, when to commit — is the installed
+    /// conversation worktree source's ([`SessionConversations::open_call`]); this only supplies the
+    /// route.
+    ///
+    /// [`SessionConversations::open_call`]: tddy_subagent_worktree_api::api::conversation_worktrees::SessionConversations::open_call
     async fn run_in_conversation_worktree(
         &self,
         req: &ExecuteToolRequest,
@@ -255,35 +279,36 @@ impl LocalExecTools {
             Ok(git) => git,
             Err(error) => return refused(error.to_string()),
         };
-        let worktrees = ConversationWorktrees::new(
+        let Some(source) = self.conversation_worktrees.as_ref() else {
+            return refused(format!(
+                "conversation {conversation}: this host has no conversation worktree source \
+                 installed; refusing to run the call in the session worktree instead"
+            ));
+        };
+        let worktrees = source.of_session(
             git,
             std::sync::Arc::clone(&self.fs),
             worktree_root,
             &req.session_id,
         );
-        let run = run_in_conversation(
-            &worktrees,
-            &conversation,
-            &req.tool_name,
-            |root| async move {
-                let at_root = request_at(req, &root, worktree_root);
-                self.route_tool(&at_root, sessions_base, &root, session_dir, os_user)
-                    .await
-            },
-        )
-        .await;
-        match run {
-            Ok(run) => {
-                let result_json = run.merge(&run.output.result_json);
-                ExecuteToolResponse {
-                    result_json,
-                    ..run.output
-                }
+        let call = match worktrees.open_call(&conversation, &req.tool_name).await {
+            Ok(call) => call,
+            Err(e) => {
+                return refused(format!(
+                    "conversation {conversation}: its worktree could not be prepared ({e}); \
+                     refusing to run the call in the session worktree instead"
+                ))
             }
-            Err(e) => refused(format!(
-                "conversation {conversation}: its worktree could not be prepared ({e}); \
-                 refusing to run the call in the session worktree instead"
-            )),
+        };
+        let root = call.root().to_path_buf();
+        let at_root = request_at(req, &root, worktree_root);
+        let response = self
+            .route_tool(&at_root, sessions_base, &root, session_dir, os_user)
+            .await;
+        let result_json = call.finish(&response.result_json).await;
+        ExecuteToolResponse {
+            result_json,
+            ..response
         }
     }
 
@@ -422,7 +447,7 @@ impl LocalExecTools {
 ///
 /// A jail finds a conversation's root itself, from the `conversation_id` the request carries, and
 /// the conversation worktree does not exist until the conversation's first write. So the root
-/// [`run_in_conversation`] chose is what decides it, not the id: a call that runs at the session
+/// the conversation rule chose is what decides it, not the id: a call that runs at the session
 /// worktree (a read before that first write) is sent with no conversation id, and the jail runs it
 /// there instead of in a directory that is not yet created.
 fn request_at(

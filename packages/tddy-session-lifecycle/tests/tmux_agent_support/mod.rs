@@ -69,18 +69,32 @@ pub enum AgentTemperament {
     LeavesAFileWhenEnded(&'static str),
 }
 
+/// What a suite installs on the host before it is served; [`nothing_more`] for one that installs
+/// nothing.
+pub type HostInstall = fn(DaemonSessionHost) -> DaemonSessionHost;
+
+fn nothing_more(host: DaemonSessionHost) -> DaemonSessionHost {
+    host
+}
+
+/// [`a_daemon_with_a_private_tmux`] with `install` applied to its host.
+pub async fn a_daemon_with_a_private_tmux_installing(install: HostInstall) -> TmuxAgentDaemon {
+    a_daemon_of(AgentTemperament::HoldsItsPane, None, install).await
+}
+
 pub async fn a_daemon_whose_agent(temperament: AgentTemperament) -> TmuxAgentDaemon {
-    a_daemon_of(temperament, None).await
+    a_daemon_of(temperament, None, nothing_more).await
 }
 
 /// A daemon in a common room whose one peer is `peer`.
 pub async fn a_daemon_in_a_room_with(peer: Arc<scripted_peer::ScriptedPeer>) -> TmuxAgentDaemon {
-    a_daemon_of(AgentTemperament::HoldsItsPane, Some(peer)).await
+    a_daemon_of(AgentTemperament::HoldsItsPane, Some(peer), nothing_more).await
 }
 
 async fn a_daemon_of(
     temperament: AgentTemperament,
     common_room: Option<Arc<scripted_peer::ScriptedPeer>>,
+    install: HostInstall,
 ) -> TmuxAgentDaemon {
     let tmux = PrivateTmux::started();
     let sessions_dir = tempfile::tempdir().unwrap();
@@ -130,6 +144,7 @@ async fn a_daemon_of(
         sessions_dir.path().to_path_buf(),
         Arc::clone(&manager),
         common_room.map(|peer| peer as Arc<dyn tddy_daemon_extensions::PeerForwarder>),
+        install,
     );
     TmuxAgentDaemon {
         host,
@@ -178,7 +193,13 @@ pub fn a_session_host(
     sessions_base: PathBuf,
     manager: Arc<CliSessionManager>,
 ) -> Arc<DaemonSessionHost> {
-    a_session_host_in(config_and_agents, sessions_base, manager, None)
+    a_session_host_in(
+        config_and_agents,
+        sessions_base,
+        manager,
+        None,
+        nothing_more,
+    )
 }
 
 /// [`a_session_host`], in a common room forwarding through `common_room` when there is one.
@@ -187,6 +208,7 @@ fn a_session_host_in(
     sessions_base: PathBuf,
     manager: Arc<CliSessionManager>,
     common_room: Option<Arc<dyn tddy_daemon_extensions::PeerForwarder>>,
+    install: HostInstall,
 ) -> Arc<DaemonSessionHost> {
     let data_dir = sessions_base.clone();
     let sessions_base_resolver: SessionsBaseResolver =
@@ -194,7 +216,7 @@ fn a_session_host_in(
     let user = this_os_user();
     let user_resolver: UserResolver =
         Arc::new(move |token| (token == VALID_TOKEN).then(|| user.clone()));
-    let host = Arc::new(
+    let host = Arc::new(install(
         DaemonSessionHost::new(
             tddy_fs_testing::disk_fs(),
             config.clone(),
@@ -225,7 +247,7 @@ fn a_session_host_in(
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         )),
-    );
+    ));
     host.install_sandbox_rpc_bridge();
     host
 }

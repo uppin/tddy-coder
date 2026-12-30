@@ -97,7 +97,9 @@ pub fn resolve_exec_tool_worktree_for_user(
     // A conversation id becomes a directory and a branch name; one that could escape either is a
     // routing failure, settled here so no tool of the call has run when it is refused.
     if !req.conversation_id.is_empty() {
-        tddy_subagent_worktree::ConversationId::parse(&req.conversation_id)
+        tddy_subagent_worktree_api::api::conversation_id::ConversationId::parse(
+            &req.conversation_id,
+        )
             .map_err(|e| Status::invalid_argument(e.to_string()))?;
     }
 

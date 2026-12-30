@@ -168,6 +168,7 @@ impl DaemonSessionHost {
             )),
             Arc::clone(&self.fs),
         )
+        .with_conversation_worktrees(self.installs.conversation_worktrees.clone())
     }
 
     /// The fields the demo-VM RPCs read, shared with this host (the VM table and idle tracker are
@@ -275,6 +276,8 @@ impl DaemonSessionHost {
             usage: self.installs.usage.clone(),
             coding_agents: self.launch_coding_agents().agents_shared(),
             host: Arc::new(self.clone()),
+            conversation_worktrees: self.installs.conversation_worktrees.clone(),
+            session_mirrors: self.installs.session_mirrors.clone(),
         }
     }
 
@@ -379,6 +382,7 @@ impl DaemonSessionHost {
             tab_target_shell: self.installs.tab_target_shell.clone(),
             project_cloner: self.installs.project_cloner.clone(),
             worktree_cut: self.installs.worktree_cut.clone(),
+            conversation_worktrees: self.installs.conversation_worktrees.clone(),
             session_git_op_runner: self.installs.session_git_op_runner.clone(),
             start_clock: self
                 .installs

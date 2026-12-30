@@ -19,6 +19,7 @@ use tddy_host_service_api::api::peer_routing::PeerRouting;
 use tddy_model_registry::ModelRegistryStore;
 use tddy_projects_api::api::ProjectStore;
 use tddy_room_client::RoomConnector;
+use tddy_session_sync_api::api::mirrors::SessionMirrors;
 
 use crate::session_agent_clone::{HostedAgentClones, SessionAgentCloneStore};
 use crate::session_agent_roster::SessionAgentRosterStore;
@@ -63,4 +64,6 @@ pub struct AgentRosterState<'a> {
     pub session_admissions: &'a Arc<dyn RoomAdmission>,
     /// This daemon's model registry — the assistants an agent id may resolve to — when one is wired.
     pub model_registry: &'a Option<Arc<ModelRegistryStore>>,
+    /// What keeps a hosted clone equal to its session, when the wiring installed it.
+    pub session_mirrors: &'a Option<Arc<dyn SessionMirrors>>,
 }

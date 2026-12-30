@@ -416,7 +416,6 @@ impl CloseRun {
                 .map_err(|refusal| refusal.message().to_string())
             }
             Removal::Conversation(conversation) => conversation
-                .clone()
                 .remove()
                 .await
                 .map(|()| "removed with its branch and base ref".to_string())

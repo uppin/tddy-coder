@@ -34,6 +34,7 @@ tddy_rust_crate(
         "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
         "//packages/tddy-service",
         "//packages/tddy-session-lifecycle",
+        "//packages/tddy-subagent-worktree",
         "//packages/tddy-session-tool-client",
         "//packages/tddy-spawn",
         "//packages/tddy-stdio",

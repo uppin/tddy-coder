@@ -18,6 +18,7 @@ tddy-sandbox-fixtures = { path = "../../../tddy-sandbox-fixtures" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 anyhow = "1"
 async-trait = "0.1"
+futures-util = "0.3"
 axum = "0.8"
 futures-util = "0.3"
 pretty_assertions = { workspace = true }
@@ -59,6 +60,10 @@ tddy-session-lifecycle = { path = "../../../tddy-session-lifecycle" }
 tddy-session-tool-client = { path = "../../../tddy-session-tool-client" }
 tddy-spawn = { path = "../../../tddy-spawn" }
 tddy-subagent-worktree = { path = "../../../tddy-subagent-worktree" }
+tddy-session-agents = { path = "../../../tddy-session-agents" }
+tddy-service-replay = { path = "../../../tddy-service/replay" }
+tddy-sandbox-contract = { path = "../../../tddy-sandbox/contract" }
+tddy-fs-contract = { path = "../../../tddy-fs/contract" }
 tddy-tool-engine = { path = "../../../tddy-tool-engine" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
 tddy-changeset-fixtures = { path = "../../../tddy-changeset/fixtures" }

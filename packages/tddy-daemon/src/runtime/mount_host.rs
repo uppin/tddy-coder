@@ -339,6 +339,12 @@ impl BuildContext {
         // calculation state the Worktrees screen streams.
         .with_worktree_size_calculator(served.worktree_service_impl.worktree_size_calculator())
         .with_split_rooms(split_rooms)
+        // What keeps each subagent conversation's work in a git worktree of its own, and what keeps
+        // a hosted agent clone equal to its session.
+        .with_conversation_worktrees(Arc::new(
+            tddy_subagent_worktree::GitConversationWorktrees,
+        ))
+        .with_session_mirrors(Arc::new(tddy_session_sync::GitSessionMirrors))
         .with_model_registry(Arc::clone(model_registry))
         // The discovery ports a start resolves its harness profiles and runs its warm-up gate
         // through: the canonical `<tddyhome>/agents` read and the implementation's probes.

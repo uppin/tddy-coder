@@ -43,15 +43,24 @@ impl DaemonSessionHost {
             )?;
         let git =
             tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?;
-        let result_json = run_conversation_worktree_op(
-            &git,
-            &self.fs,
+        let source = self
+            .installs
+            .conversation_worktrees
+            .as_ref()
+            .ok_or_else(|| {
+                Status::failed_precondition(
+                    "this host has no conversation worktree source installed, so a \
+                     ConversationWorktree request cannot be served",
+                )
+            })?;
+        let conversations = source.of_session(
+            git,
+            std::sync::Arc::clone(&self.fs),
             &worktree_root,
             &req.session_id,
-            &req.conversation_id,
-            op,
-        )
-        .await?;
+        );
+        let result_json =
+            run_conversation_worktree_op(conversations.as_ref(), &req.conversation_id, op).await?;
         Ok(ConversationWorktreeResponse { result_json }.encode_to_vec())
     }
 }

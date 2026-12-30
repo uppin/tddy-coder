@@ -174,6 +174,9 @@ fn a_session_offering_a_headless_claude() -> AHeadlessSession {
             tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_approval_routes(Arc::clone(&routes))
+        .with_conversation_worktrees(Arc::new(
+            tddy_subagent_worktree::GitConversationWorktrees,
+        ))
         .with_coding_agent_launcher(launcher),
     );
     service.as_arc().install_sandbox_rpc_bridge();

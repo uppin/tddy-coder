@@ -443,10 +443,7 @@ impl LaunchSessions {
         let bridge = dial_and_bridge_with_egress(
             session_id,
             launch.worktree.clone(),
-            Arc::new(tddy_subagent_worktree::GitConversationCalls::new(
-                self.git_program()?,
-                self.fs.clone(),
-            )),
+            self.conversation_calls()?,
             self.fs.clone(),
             &mut handle,
             self.task_registry.clone(),

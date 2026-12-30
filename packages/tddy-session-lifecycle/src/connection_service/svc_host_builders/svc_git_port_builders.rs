@@ -29,6 +29,33 @@ impl DaemonSessionHost {
         self
     }
 
+    /// Install what keeps each subagent conversation's work in a worktree of its own (builder).
+    /// A host with none refuses a clone-placed conversation, a conversation's tool call, a
+    /// `ConversationWorktree` request and a jail launch.
+    #[must_use]
+    pub fn with_conversation_worktrees(
+        mut self,
+        source: Arc<
+            dyn tddy_subagent_worktree_api::api::conversation_worktrees::ConversationWorktreeSource,
+        >,
+    ) -> Self {
+        self.debug_assert_rpc_families_not_installed("with_conversation_worktrees");
+        self.installs.conversation_worktrees = Some(source);
+        self
+    }
+
+    /// Install what keeps a hosted agent clone equal to its session (builder). A host with none
+    /// refuses to hold a clone.
+    #[must_use]
+    pub fn with_session_mirrors(
+        mut self,
+        mirrors: Arc<dyn tddy_session_sync_api::api::mirrors::SessionMirrors>,
+    ) -> Self {
+        self.debug_assert_rpc_families_not_installed("with_session_mirrors");
+        self.installs.session_mirrors = Some(mirrors);
+        self
+    }
+
     /// Substitute what runs project-home session git ops (`PushSessionBranch`, etc.) (builder).
     /// `None` (the default) runs `tddy_worktree_service::session_git_ops::run_git_op`.
     #[must_use]

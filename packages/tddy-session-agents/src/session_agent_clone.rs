@@ -41,8 +41,12 @@ use tddy_service_interface::proto::session_agents_svc::{
 use tddy_service_interface::proto::worktree_activity::WorktreeActivityEvent;
 use tddy_service_interface::session_activity::SESSION_ACTIVITY_TOPIC;
 use tddy_service_interface::worktree_activity::WORKTREE_ACTIVITY_TOPIC;
-use tddy_session_sync::{
-    decide_record, reassemble, ApplyOutcome, Mirror, MirrorMarker, RecordDecision,
+use tddy_session_sync_api::api::delta::{ApplyOutcome, Delta};
+use tddy_session_sync_api::api::marker::{MirrorMarker, MARKER_FILENAME};
+use tddy_session_sync_api::api::mirrors::{SessionMirror, SessionMirrors};
+use tddy_session_sync_api::api::record::RecordDecision;
+use tddy_session_sync_api::api::wire::{
+    wip_ref, LOCAL_WIP_REF, MIRROR_DELTA_SCOPE, STREAM_DELTA_METHOD,
 };
 
 /// The coordinate the tool call the mirror makes is served at. Only `StreamExecuteTool` is left
@@ -447,6 +451,8 @@ impl HostedAgentClones {
 pub struct CloneMirrorSpec {
     /// The git the mirror fetches and restores the checkout with.
     pub git: GitProgram,
+    /// What opens the mirror over the checkout.
+    pub mirrors: Arc<dyn SessionMirrors>,
     pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The `tddy-remote-git-repo` binary the mirror's `GIT_SSH_COMMAND` names.
     pub remote_git_repo_path: String,
@@ -829,7 +835,7 @@ async fn re_admit(spec: &CloneMirrorSpec, _room_name: &str) -> Result<(String, S
 /// The mirror itself: the checkout, what it has applied, and the git it runs to stay equal.
 struct CloneMirror {
     git: GitProgram,
-    mirror: Mirror,
+    mirror: Box<dyn SessionMirror>,
     worktree_path: PathBuf,
     /// The repository the WIP ref is fetched from.
     project_repo_path: PathBuf,
@@ -862,9 +868,7 @@ impl CloneMirror {
             last_seq: 0,
             last_head_commit: String::new(),
         };
-        let marker_path = spec
-            .worktree_path
-            .join(tddy_session_sync::mirror::MARKER_FILENAME);
+        let marker_path = spec.worktree_path.join(MARKER_FILENAME);
         spec.fs
             .write(
                 &marker_path,
@@ -877,9 +881,10 @@ impl CloneMirror {
                     spec.worktree_path.display()
                 ))
             })?;
-        let mirror =
-            Mirror::open_or_create(&*spec.fs, spec.git.clone(), &spec.worktree_path, marker)
-                .map_err(|e| Status::internal(e.to_string()))?;
+        let mirror = spec
+            .mirrors
+            .open_or_create(&*spec.fs, spec.git.clone(), &spec.worktree_path, marker)
+            .map_err(|e| Status::internal(e.to_string()))?;
         // The transport-shim env var, only when this checkout was provisioned from the facilitating
         // daemon. `tddy-remote-git-repo` takes its daemon URL and session token as `--long` flags on
         // the `GIT_SSH_COMMAND` string, so a single env var carries both.
@@ -927,7 +932,7 @@ impl CloneMirror {
         last.map_err(|reason| {
             format!(
                 "the clone could not be restored from {} within {}s: {reason}",
-                tddy_session_sync::wip_ref(&self.session_id),
+                wip_ref(&self.session_id),
                 FIRST_RESTORE_WAIT.as_secs()
             )
         })
@@ -951,8 +956,8 @@ impl CloneMirror {
         if applied == self.restored_at_seq {
             self.note_local_changes().await;
         }
-        let wip = tddy_session_sync::wip_ref(&self.session_id);
-        let local = tddy_session_sync::LOCAL_WIP_REF;
+        let wip = wip_ref(&self.session_id);
+        let local = LOCAL_WIP_REF;
         // A facilitator-provisioned checkout (PRD AC37) fetches its WIP ref from `origin`, which
         // points at the facilitating daemon's `remote_git.RemoteGitService` — the only place that
         // holds the ref. A shared-filesystem checkout fetches from the local `project_repo_path`
@@ -1000,7 +1005,7 @@ impl CloneMirror {
             .git_output(&[
                 "diff",
                 "--name-only",
-                tddy_session_sync::LOCAL_WIP_REF,
+                LOCAL_WIP_REF,
                 "--",
             ])
             .await
@@ -1030,7 +1035,7 @@ impl CloneMirror {
     async fn on_activity(&mut self, payload: &[u8], link: &HostedClone) -> Result<(), String> {
         let record = AgentActivityRecord::decode(payload)
             .map_err(|e| format!("a \"{SESSION_ACTIVITY_TOPIC}\" broadcast did not decode: {e}"))?;
-        let (call_id, seq) = match decide_record(&record, self.mirror.marker().last_seq) {
+        let (call_id, seq) = match self.mirror.decide(&record) {
             RecordDecision::FetchDelta { call_id, seq } => (call_id, seq),
             RecordDecision::Ignore(reason) => {
                 log::debug!(target: "tddy_daemon::session_agent_clone", "{} ({}): {reason}", record.tool_name, record.call_id);
@@ -1090,7 +1095,7 @@ impl CloneMirror {
         &self,
         link: &HostedClone,
         call_id: &str,
-    ) -> Result<tddy_session_sync::Delta, String> {
+    ) -> Result<Delta, String> {
         let request = tddy_service_interface::proto::activity::AgentActivityDeltaRequest {
             session_token: link.session_token.clone(),
             session_id: self.session_id.clone(),
@@ -1098,13 +1103,13 @@ impl CloneMirror {
             // silently mis-routed delta is a mirror built from another host's worktree.
             daemon_instance_id: link.facilitating_daemon_instance_id.clone(),
             call_id: call_id.to_string(),
-            scope: tddy_session_sync::MIRROR_DELTA_SCOPE as i32,
+            scope: MIRROR_DELTA_SCOPE as i32,
         };
         let mut frames = link
             .client
             .call_server_stream(
                 tddy_service_interface::session_activity::ACTIVITY_SERVICE,
-                tddy_session_sync::STREAM_DELTA_METHOD,
+                STREAM_DELTA_METHOD,
                 request.encode_to_vec(),
             )
             .await
@@ -1142,7 +1147,7 @@ impl CloneMirror {
                 }
             }
         }
-        reassemble(&chunks).map_err(|e| e.to_string())
+        self.mirror.reassemble(&chunks).map_err(|e| e.to_string())
     }
 
     async fn git(&self, args: &[&str]) -> Result<(), String> {

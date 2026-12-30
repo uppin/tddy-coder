@@ -278,6 +278,18 @@ impl TestDaemon {
         self
     }
 
+    /// Install what keeps conversations in worktrees of their own — same contract as
+    /// [`DaemonSessionHost::with_conversation_worktrees`].
+    pub fn with_conversation_worktrees(
+        mut self,
+        source: Arc<
+            dyn tddy_subagent_worktree_api::api::conversation_worktrees::ConversationWorktreeSource,
+        >,
+    ) -> Self {
+        self.inner = Arc::new((*self.inner).clone().with_conversation_worktrees(source));
+        self
+    }
+
     pub fn with_staging_base_dir(mut self, staging_base_dir: PathBuf) -> Self {
         Arc::make_mut(&mut self.inner).set_staging_base_dir(staging_base_dir);
         self
