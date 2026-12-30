@@ -20,6 +20,7 @@
 | 2026-11-22 | 12 | **unchanged** in #991 (`#tab-hardening` 3/4): `dial_and_bridge*` now return a `JailBridge` (a return type, no parameter). Moved with `sandbox_session.rs`'s bridge cluster to `jail_host_bridge.rs` |
 | 2026-12-28 | 12 | **unchanged** in #1547 (`#flat-t4` 9): the `GitProgram` parameter is replaced by the `ConversationCalls` port, one for one |
 | 2026-12-30 | 12 | **unchanged** in #1594 (`#flat-t4` 31): the `ExecTools` port arrives by a process slot, not a parameter |
+| 2026-12-30 | 12 | **unchanged** in #1593 (`#flat-t4` 28): the hub parameter is typed as the `AgentActivitySink` port |
 
 ## What the tool found
 

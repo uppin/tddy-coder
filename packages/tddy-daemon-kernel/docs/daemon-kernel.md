@@ -66,6 +66,19 @@ stays exactly one definition of each.
 
 ## Ports
 
+The operator-channel port, the notification values and the two feed ports are defined in the `:api`;
+the kernel re-exports `operator_channel` and `session_notification` under the paths below.
+
+### `agent_activity` and `conversation_frames` — the live feeds
+
+`AgentActivitySink` (`publish`) is all a publisher needs: the jail bridge holds it.
+`AgentActivity` extends it with what the handlers that stream and record a session's activity call,
+and `ToolTurnPairs` pairs the tool calls a session's hooks and transcript both report.
+`ConversationFrameFeed` is the subscribe and publish of a subagent conversation's frames. The
+broadcast channels and their state stay in the kernel: `AgentActivityHub`, `ToolTurns` and
+`ConversationFrames` implement the ports. The host (`tddy-session-lifecycle`) injects them, and
+`user_paths::OsUserDirs`, into `tddy-session-activity`.
+
 ### `operator_channel::OperatorChannel`
 
 ```rust
@@ -167,7 +180,7 @@ carry the status that crossed the active/idle line in it. `SessionNotificationSo
 is the one predicate the operator surfaces (the drawer stream, Telegram, Tddy Desktop,
 `ReadProjectNotifications`) ask: false for a session's own sources (`is_a_sessions_own`) and for the
 two transitions. The bus, its subscriber trait and its subscribers live in `tddy-session-activity`,
-whose `session_notifications` module re-exports these three under its own path —
+whose `session_notifications` module holds them —
 [session-notifications.md](../../tddy-session-activity/docs/session-notifications.md).
 
 ### Tests

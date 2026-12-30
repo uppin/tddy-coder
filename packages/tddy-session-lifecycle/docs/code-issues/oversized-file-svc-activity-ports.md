@@ -14,6 +14,7 @@
 |---|---|---|
 | 2026-12-26 | 507 | first record; 504 before #1379, +3 (the `Fs` port). Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 508 | **worse** by 1 (507 → 508): `#flat-deps` 14/15 (#1384), signature growth from passing the `Fs` port. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-30 | 513 | **worse** by 1 (512 → 513): `#flat-t4` 28 (#1593) injects the `user_dirs` port. Split deferred, see [the backlog entry](../../../../docs/dev/todo/2026-12-10-svc-activity-ports-oversized.md) |
 
 ## What would close it
 
