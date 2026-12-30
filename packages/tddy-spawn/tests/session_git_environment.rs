@@ -11,7 +11,9 @@
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
-use tddy_spawn::spawner::{self, LiveKitCreds, SpawnOptions, StartupWatch};
+use tddy_daemon_kernel_config::livekit_creds::LiveKitCreds;
+use tddy_spawn::api::session_spawn::SpawnOptions;
+use tddy_spawn::spawner::{self, StartupWatch};
 
 const ADA: [(&str, &str); 4] = [
     ("GIT_AUTHOR_NAME", "ada"),

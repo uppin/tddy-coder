@@ -13,8 +13,10 @@
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
+use tddy_daemon_kernel_config::livekit_creds::LiveKitCreds;
 use tddy_discovery_api::api::agent_def::{SpecializedAgentDef, SubagentTool};
-use tddy_spawn::spawner::{self, LiveKitCreds, SpawnOptions};
+use tddy_spawn::api::session_spawn::SpawnOptions;
+use tddy_spawn::spawner;
 
 // ---------------------------------------------------------------------------
 // Fixtures

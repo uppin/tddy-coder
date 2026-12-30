@@ -41,6 +41,8 @@ tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 # `LastDeliveredPerSession`: the per-session dedupe Telegram's channel keeps for bus notifications.
 tddy-session-activity = { path = "../tddy-session-activity" }
+# `SessionSpawner`, the port a session's process is started through. Bazel builds this crate against
+# the :api (`tddy_spawn_api`) alone; this package stands in for it here.
 tddy-spawn = { path = "../tddy-spawn" }
 # The two crates this one sits between. `tddy-telegram` is the transport (whose interface is Bazel-only, so
 # no manifest names it); `tddy-session-lifecycle` is

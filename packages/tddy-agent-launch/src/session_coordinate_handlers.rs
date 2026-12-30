@@ -14,6 +14,7 @@ use tddy_daemon_extensions::ReachedSession;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_daemon_kernel::os_user_resolution::resolve_os_user;
 use tddy_daemon_kernel::peer_forwarding::PeerRoute;
+use tddy_daemon_kernel_config::livekit_creds::livekit_spawn_daemon_instance_id;
 use tddy_rpc::{Request, RequestTransport, Response, Status};
 use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 use tddy_service_interface::proto::session::ResumeSessionResponse as ConnResumeSessionResponse;
@@ -206,7 +207,7 @@ impl LaunchSessions {
         let livekit_room = metadata
             .livekit_room
             .ok_or_else(|| Status::failed_precondition("session has no LiveKit room"))?;
-        let instance = spawner::livekit_spawn_daemon_instance_id(
+        let instance = livekit_spawn_daemon_instance_id(
             &self.config,
             &local_instance_id_for_config(&self.config),
         );

@@ -30,6 +30,7 @@ tddy-credentials = { path = "../../../tddy-credentials" }
 tddy-daemon-auth = { path = "../../../tddy-daemon-auth" }
 tddy-daemon-extensions = { path = "../../../tddy-daemon-extensions" }
 tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
+tddy-daemon-kernel-config = { path = "../../../tddy-daemon-kernel/config" }
 tddy-daemon-livekit = { path = "../../../tddy-daemon-livekit" }
 tddy-daemon-sandbox = { path = "../../../tddy-daemon-sandbox" }
 tddy-discovery = { path = "../../../tddy-discovery" }

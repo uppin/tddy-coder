@@ -18,6 +18,8 @@
 mod in_memory_sender;
 #[path = "support/outbound_messages.rs"]
 mod outbound_messages;
+#[path = "support/session_spawner.rs"]
+mod session_spawner;
 #[path = "support/telegram_ports.rs"]
 mod telegram_ports;
 
@@ -383,8 +385,7 @@ impl AWorldBuilder {
         let workflow_spawn = Arc::new(TelegramWorkflowSpawn {
             daemon_instance_id: "test-daemon".to_string(),
             config: Arc::new(config),
-            spawn_client: None,
-            spawn_backend: tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            session_spawner: session_spawner::a_spawner_no_case_reaches(),
             os_user: current_os_user(),
             git: tddy_workspace_bins::git_stub::git_program(),
             plumbing: std::sync::Arc::new(tddy_git::GitCli),
