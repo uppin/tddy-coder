@@ -24,7 +24,11 @@ uuid = { version = "1", features = ["v4", "v7"] }
 tddy-actions = { path = "../tddy-actions" }
 # `build_action_sandbox` implements `tddy-build`'s `ActionSandbox` port (`#agent-tools 4/12`).
 tddy-build = { path = "../tddy-build" }
-tddy-core = { path = "../tddy-core" }
+# `provider_route` and `agent_activity`, from the backend and changeset interfaces (the `:api`
+# targets in BUILD.bazel); these stand in for cargo, where an `:api` has no package of its own.
+tddy-agent-backend = { path = "../tddy-agent-backend" }
+tddy-changeset = { path = "../tddy-changeset" }
+tddy-session-worktree-head = { path = "../tddy-session-worktree/head" }
 # `#fs-port`: production disk I/O goes through the filesystem port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 # `AgentActivityHub` and `now_unix_ms` — the only two symbols this subsystem ever reached

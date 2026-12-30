@@ -5,7 +5,7 @@ use crate::session_room::wip_ref::write_wip_tree_within;
 use crate::session_room::wip_ref::{publish_wip_ref, tick_delta};
 use log::warn;
 use std::sync::Arc;
-use tddy_core::agent_activity::AgentActivityRecord;
+use tddy_changeset_api::api::agent_activity::AgentActivityRecord;
 use tddy_daemon_extensions::split_rooms::WorktreeSnapshot;
 
 impl SessionRoomPoll {

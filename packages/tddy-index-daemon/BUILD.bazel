@@ -5,7 +5,6 @@ tddy_rust_crate(
     deps = [
         "//packages/tddy-code-analysis/api",
         "//packages/tddy-code-restructuring",
-        "//packages/tddy-core",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-lsp",

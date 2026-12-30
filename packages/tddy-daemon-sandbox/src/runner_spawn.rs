@@ -33,7 +33,7 @@ pub struct SandboxRunnerSpawn {
     /// The provider route the jailed agent runs on, when the session runs on a provider account.
     /// Its environment and secrets reach the agent child through [`build_sandbox_plan`]. `None` for
     /// the harness's own vendor, and for a jail that hosts no agent.
-    pub route: Option<tddy_core::provider_route::HarnessRoute>,
+    pub route: Option<tddy_agent_backend_api::api::provider_route::HarnessRoute>,
     /// The directory the jail keeps read-only to the runner ([`SandboxPlan::context_dir`]).
     pub context_dir: Option<PathBuf>,
     /// The runner speaks RPC over its stdio ([`SandboxPlan::stdio`]).

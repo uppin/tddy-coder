@@ -7,6 +7,7 @@ use std::sync::{Arc, Mutex as StdMutex};
 
 use async_trait::async_trait;
 use bytes::Bytes;
+use tddy_changeset_api::api::agent_activity;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 use tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient;
@@ -118,17 +119,16 @@ impl tddy_sandbox_runner_api::api::HostToolHandler for DaemonToolHandler {
         // best-effort — a write failure is logged and never blocks the tool call (mirrors
         // tool_call_log handling in the ExecuteTool path).
         let call_id = uuid::Uuid::new_v4().to_string();
-        let input = tddy_core::agent_activity::parse_activity_json(args_json);
+        let input = agent_activity::parse_activity_json(args_json);
         // What this call is credited with, for scoping its delta — AC2 of
         // `docs/ft/daemon/session-worktree-sync.md`. The same for both rows, because they describe
         // one call: what it declared is in its input, and the outcome cannot add to it.
-        let declared_paths =
-            tddy_core::agent_activity::declared_paths(tool_name, &input, &self.worktree);
-        let running = tddy_core::agent_activity::AgentActivityRecord {
+        let declared_paths = agent_activity::declared_paths(tool_name, &input, &self.worktree);
+        let running = agent_activity::AgentActivityRecord {
             call_id: call_id.clone(),
             tool_name: tool_name.to_string(),
             input: input.clone(),
-            status: tddy_core::agent_activity::STATUS_RUNNING.to_string(),
+            status: agent_activity::STATUS_RUNNING.to_string(),
             result: serde_json::Value::Null,
             error_message: String::new(),
             started_unix_ms: tddy_daemon_kernel::now_unix_ms(),
@@ -137,7 +137,7 @@ impl tddy_sandbox_runner_api::api::HostToolHandler for DaemonToolHandler {
             // AC1 of the same document. Read from the filesystem, not by spawning `git rev-parse`:
             // this runs on every in-jail tool call. An unresolvable HEAD stamps an empty string
             // rather than a fabricated sha.
-            head_commit: tddy_core::git_head::read_head_commit_on(&*self.fs, &self.worktree),
+            head_commit: tddy_session_worktree_head::read_head_commit_on(&*self.fs, &self.worktree),
             // The covering tick is the session room's poll loop to attribute; `0` is the wire's
             // "no tick has covered it yet".
             activity_seq: 0,
@@ -160,16 +160,16 @@ impl tddy_sandbox_runner_api::api::HostToolHandler for DaemonToolHandler {
             .await;
 
         let status = if outcome.is_error {
-            tddy_core::agent_activity::STATUS_ERROR
+            agent_activity::STATUS_ERROR
         } else {
-            tddy_core::agent_activity::STATUS_COMPLETED
+            agent_activity::STATUS_COMPLETED
         };
-        let terminal = tddy_core::agent_activity::AgentActivityRecord {
+        let terminal = agent_activity::AgentActivityRecord {
             call_id,
             tool_name: tool_name.to_string(),
             input,
             status: status.to_string(),
-            result: tddy_core::agent_activity::parse_activity_json(&outcome.result_json),
+            result: agent_activity::parse_activity_json(&outcome.result_json),
             error_message: outcome.error_message.clone(),
             started_unix_ms: running.started_unix_ms,
             completed_unix_ms: tddy_daemon_kernel::now_unix_ms(),
@@ -177,7 +177,7 @@ impl tddy_sandbox_runner_api::api::HostToolHandler for DaemonToolHandler {
             // Read again rather than copied from the `running` row: the call that just finished may
             // have been a `Bash` that committed, and this row is a record of where the checkout
             // stood when *it* was written.
-            head_commit: tddy_core::git_head::read_head_commit_on(&*self.fs, &self.worktree),
+            head_commit: tddy_session_worktree_head::read_head_commit_on(&*self.fs, &self.worktree),
             activity_seq: 0,
             changed_paths: declared_paths,
         };
@@ -204,13 +204,11 @@ impl DaemonToolHandler {
     fn record_agent_activity(
         &self,
         session_id: &str,
-        record: &tddy_core::agent_activity::AgentActivityRecord,
+        record: &agent_activity::AgentActivityRecord,
     ) {
-        if let Err(e) = tddy_core::agent_activity::append_agent_activity_on(
-            &*self.fs,
-            &self.session_dir,
-            record,
-        ) {
+        if let Err(e) =
+            agent_activity::append_agent_activity_on(&*self.fs, &self.session_dir, record)
+        {
             log::warn!(
                 target: "tddy_daemon_sandbox::sandbox_session",
                 "agent_activity: failed to persist {} row for session {}: {}",

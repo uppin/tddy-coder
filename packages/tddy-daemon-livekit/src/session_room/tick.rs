@@ -1,7 +1,7 @@
 use crate::session_room::delta_store::ActivityDelta;
 use log::warn;
 use std::collections::HashMap;
-use tddy_core::agent_activity::{AgentActivityRecord, STATUS_RUNNING};
+use tddy_changeset_api::api::agent_activity::{AgentActivityRecord, STATUS_RUNNING};
 
 /// Which rows of a session's activity log a room has already put on the wire.
 ///

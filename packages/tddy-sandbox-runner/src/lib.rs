@@ -15,8 +15,10 @@ pub mod host_relay;
 mod host_relay_port;
 pub mod jail_env;
 pub mod runner;
+mod stderr_redirect;
 mod stdio_framing;
 
+pub use stderr_redirect::{install_stderr_redirect, StderrRedirect};
 pub use stdio_framing::{
     install_stdio_framing, stdio_framing, NoStdioFraming, StdioFramingAlreadyInstalled,
 };

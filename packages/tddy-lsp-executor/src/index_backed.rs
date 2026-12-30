@@ -25,11 +25,11 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use serde_json::{json, Value};
-use tddy_core::toolcall::lsp::{LspExecutor, LspQuery};
 use tddy_index_daemon::proto::code_index;
 use tddy_index_daemon::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
 use tddy_index_daemon::SupportRegistry;
 use tddy_lsp_api::api::{Diagnostic, Location, Position, Range, SymbolInfo};
+use tddy_toolcall_api::api::lsp::{LspExecutor, LspQuery};
 use tonic::transport::Channel;
 
 use crate::{block_on, diagnostic_json, location_json, symbol_json};

@@ -4,7 +4,7 @@
 //! process serves `--stdio`, and a binary that reaches for `println!` in one mode has already lost
 //! the discipline in the other — `tddy_code_restructuring::runner` was made silent for exactly
 //! this reason, so reintroducing the problem one layer up would undo it. The logger's default
-//! destination is stderr (`tddy_core::default_log_config`), which is where these lines land.
+//! destination is stderr (`tddy_log::default_log_config`), which is where these lines land.
 //!
 //! The shapes are [`tddy_code_restructuring::console`]'s, and they are **called rather than
 //! re-stated**: the same operation rendered by two front ends should read the same to the operator

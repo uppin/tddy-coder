@@ -22,7 +22,10 @@ log = "0.4"
 prost = "0.13"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tddy-core = { path = "../tddy-core" }
+# `agent_activity`, from the changeset interface (`//packages/tddy-changeset/api` in BUILD.bazel); this stands in
+# for cargo, where the `:api` has no package of its own.
+tddy-changeset = { path = "../tddy-changeset" }
+tddy-session-worktree-head = { path = "../tddy-session-worktree/head" }
 # `DaemonConfig` and the config values: a value library of its own. The interface values (the
 # resolvers, the frame constant, the two daemon ids, the common room and the peer calls) are the
 # kernel's `:api` — a Bazel-only target with no manifest of its own, which the kernel re-exports

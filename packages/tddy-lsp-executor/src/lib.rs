@@ -15,11 +15,11 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 use tddy_build_api::api::{BuildListQuery, BuildTargetLister};
-use tddy_core::toolcall::lsp::{register_lsp_executor, LspExecutor, LspQuery};
 use tddy_lsp_api::api::{
     language_for_target_type, workspace_root_for_on, Diagnostic, DocumentSource, LanguageId,
     Location, LspAllowList, LspKey, LspQueries, LspServers, Position, Range, SymbolInfo,
 };
+use tddy_toolcall_api::api::lsp::{register_lsp_executor, LspExecutor, LspQuery};
 
 /// Register a process-global executor over `allow`, asking `servers` for the running servers.
 /// Build targets are listed through the injected `build_lister` — the engine the host

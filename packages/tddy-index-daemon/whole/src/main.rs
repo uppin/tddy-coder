@@ -66,14 +66,14 @@ async fn main() -> ExitCode {
 
     // Before `init_tddy_logger`, because `log::set_logger` succeeds only once: under `--stdio` fd 1
     // carries RPC frames, and a logger configured to write there would corrupt every frame after
-    // its first line. `tddy_core::default_log_config` does not produce a stdout logger today, so
+    // its first line. `tddy_log::default_log_config` does not produce a stdout logger today, so
     // this is a guard on the invariant rather than a repair of a known config — which is the point
     // of putting it where a future config path cannot get past it.
-    let mut log_config = tddy_core::default_log_config(None, None);
+    let mut log_config = tddy_log::default_log_config(None, None);
     if serving_over_stdio {
-        tddy_core::stdio_safety::enforce_stdio_safe_log_output(&mut log_config);
+        tddy_log::stdio_safety::enforce_stdio_safe_log_output(&mut log_config);
     }
-    tddy_core::init_tddy_logger(std::sync::Arc::new(tddy_fs::DiskFs), log_config);
+    tddy_log::init_tddy_logger(std::sync::Arc::new(tddy_fs::DiskFs), log_config);
 
     // After the logger, so a file that cannot be created is reported on the stderr this process was
     // given rather than into the file it failed to open.
@@ -224,7 +224,7 @@ fn send_stderr_to(path: &std::path::Path) -> anyhow::Result<()> {
     use anyhow::Context;
     use std::os::unix::io::AsRawFd;
 
-    tddy_core::stdio_safety::redirect_fd_to_file(std::io::stderr().as_raw_fd(), path)
+    tddy_log::stdio_safety::redirect_fd_to_file(std::io::stderr().as_raw_fd(), path)
         .with_context(|| format!("send this process's stderr to {}", path.display()))
 }
 

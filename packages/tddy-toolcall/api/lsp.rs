@@ -1,10 +1,10 @@
 //! Language-server extension point.
 //!
-//! `tddy-core` deliberately has **no** dependency on `tddy-lsp` or `tddy-build`. It defines
+//! The tool-call relay deliberately has **no** dependency on `tddy-lsp` or `tddy-build`. This is
 //! the [`LspExecutor`] trait and a process-global registry; the binary that owns a session
 //! (`tddy-coder`, or the daemon) registers a concrete executor before serving tool calls, so
-//! relayed `Lsp*` requests are answered co-located with the worktree. This mirrors
-//! [`super::build`] exactly.
+//! relayed `Lsp*` requests are answered co-located with the worktree. This mirrors the relay's
+//! build extension point exactly.
 
 use std::path::Path;
 use std::sync::{Arc, OnceLock};

@@ -1,0 +1,13 @@
+[package]
+name = "tddy-session-worktree-head"
+version = "0.1.0"
+edition = "2021"
+description = "A worktree's HEAD, read through the filesystem port (part of tddy-session-worktree)"
+
+[lib]
+name = "tddy_session_worktree_head"
+path = "src/lib.rs"
+
+[dependencies]
+log = "0.4"
+tddy-fs-contract = { path = "../../tddy-fs/contract" }

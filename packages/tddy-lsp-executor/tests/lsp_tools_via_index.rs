@@ -16,12 +16,12 @@ use std::sync::{Arc, Mutex};
 
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
-use tddy_core::toolcall::lsp::{LspExecutor, LspQuery};
 use tddy_index_daemon::proto::code_index as index;
 use tddy_index_daemon::proto::code_index::{CodeIndexService, CodeIndexServiceTonicAdapter};
 use tddy_index_daemon::proto::tonic_code_index::code_index_service_server::CodeIndexServiceServer as TonicCodeIndexServiceServer;
 use tddy_index_daemon::EventStream;
 use tddy_lsp_executor::index_backed::{select_lsp_executor, IndexChannel};
+use tddy_toolcall_api::api::lsp::{LspExecutor, LspQuery};
 use tempfile::TempDir;
 
 // ---------------------------------------------------------------------------------------------

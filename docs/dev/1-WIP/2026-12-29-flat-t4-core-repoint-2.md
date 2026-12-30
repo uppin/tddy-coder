@@ -10,6 +10,8 @@
 
 ## Rows cut
 
+**As implemented:** P50, P112, P155, P189, P198, P206, P230. P4, P59, P220, P242 and P385 stand — see `## Decisions`. Planned:
+
 P4 `tddy-acp` -> `tddy-core`, P50 `tddy-bsp` -> `tddy-core`, P59 `tddy-cli-sessions` -> `tddy-core`, P112 `tddy-daemon-livekit` -> `tddy-core`, P155 `tddy-daemon-sandbox` -> `tddy-core`, P189 `tddy-host-service` -> `tddy-core`, P198 `tddy-index-daemon` -> `tddy-core`, P206 `tddy-lsp-executor` -> `tddy-core`, P220 `tddy-projects` -> `tddy-core`, P230 `tddy-sandbox-runner` -> `tddy-core`, P242 `tddy-service` -> `tddy-core`, P385 `tddy-tui` -> `tddy-core`.
 
 ## Boundaries
@@ -60,6 +62,20 @@ Pass 1 (this document, commit 1) publishes the plan. Pass 2 (commit 2, stacked o
 
 ## Decisions
 
+Taken at `/green` (implementing agent), against master `2f8b2adcd`.
+
+- **Cut seven rows: P50, P112, P155, P189, P198, P206, P230.** The plan's "these twelve touch no core-owned module" was not enough: an item can live in a deep module with no interface, and repointing to it only swaps one forbidden edge for another.
+- **Restored five rows byte-identical** (alternatives: invent new `:api` crates or port redesigns inline, which the plan's step 3 rules out):
+  - **P4** (`tddy-acp`), **P242** (`tddy-service`), **P385** (`tddy-tui`): they name `PresenterEvent`, `ActivityEntry`, `AppMode`, `PresenterState`, `UserIntent`, `ViewConnection` and the like. They live in `tddy-presenter`, a deep module with no `:api`.
+  - **P59** (`tddy-cli-sessions`): `WorkflowController` and `WorkflowRecipe` (`tddy-workflow-engine`, no `:api`), `ToolcallRpcService`, `stdio_framing` and `StubBackend` (implementations).
+  - **P220** (`tddy-projects`): `detect_default_remote_name`, `resolve_default_integration_base_ref_with_remote` and `validate_chain_pr_integration_base_ref` are `tddy-git`'s. Cutting needs a new `GitPlumbing` method, the rule moved into the api, and a port threaded through the `effective_*` functions' callers in five crates: a port change of its own, not a repoint.
+- **HEAD reading is a new library, `tddy-session-worktree/head`** (P112, P155), re-exported at `tddy_session_worktree::git_head`. Alternative: inject `HeadReader`, which adds a parameter to `dial_and_bridge`'s already over-long list and threads it through `tddy-agent-launch`. It is a pure reading rule over the `Fs` port.
+- **The relay's port traits and wire values moved into `tddy-toolcall/api`** (P189, P206): `LspExecutor`, `RestructureExecutor` with their registries, `ConversationSpawnHandler`, `GithubCredentialHandler`, the host-service method names and the conversation wire formats. `tddy-toolcall` re-exports them at their old paths.
+- **P50 takes two injections.** `BspServiceDeps` gains `actions: Arc<dyn ActionSummaryLister>`; `build_cli` takes a `ToolcallRelay` port that `tddy-tools-cli` implements. `DaemonBspService::new` and `build_bsp_service_entry` take a `DaemonBspDeps` struct (an eighth parameter would have exceeded the lint).
+- **P230 injects the stderr redirect** (`install_stderr_redirect`, installed by `tddy-sandbox-runner/whole`). `tddy-log` is deep and the redirect is a raw syscall, so it is no library's. A missing installation is an error when `--stdio` would redirect.
+
+Earlier, at planning:
+
 - Split from the remaining core callers by surface, not alphabet: these twelve touch no core-owned module (verified by grep in the discovery companion), so the node is purely mechanical. The rest wait for CORE3, which first houses `changeset`/`error`/`output`/`ssh_exec`/`testing`.
 
 - Draft PRs for this tranche are labelled `ready-for-impl` so an executor session can pick a node up with `/green` (which rebases onto its base and checks `## Dependencies` first).
@@ -70,5 +86,5 @@ Pass 1 (this document, commit 1) publishes the plan. Pass 2 (commit 2, stacked o
 - [x] Record initial discovery (companion file)
 - [x] Create changeset (this file)
 - [x] Pass 2: delete the row files in `## Rows cut` (stacked contract commit)
-- [ ] `/green`: implement per `## Plan`, guard green, scoped builds + tests quoted in the PR
+- [x] `/green`: implement per `## Plan`, guard green, scoped builds + tests quoted in the PR
 - [ ] `/validate-changes`, then `/pr-wrap` (wrap docs, correct the title, ready the PR)

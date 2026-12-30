@@ -23,16 +23,17 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use tddy_core::toolcall::{
+use tddy_rpc::bridge::{RpcResult, RpcService};
+use tddy_rpc::{RpcMessage, Status};
+use tddy_toolcall_api::api::{
+    ssh_key::{SshKeyHandler, SshKeyRequest},
     ConversationSpawnHandler, ConversationStartRequestWire, GithubCredentialHandler,
     SpawnConversationRequestWire, StartConversationRequestWire,
 };
-use tddy_rpc::bridge::{RpcResult, RpcService};
-use tddy_rpc::{RpcMessage, Status};
 
-// Service/method names are shared with the coder-side relay client via tddy-core so both agree on
-// the address without either crate depending on the other.
-pub use tddy_core::toolcall::{
+// Service/method names are shared with the coder-side relay client via the relay's interface so both
+// agree on the address without either crate depending on the other.
+pub use tddy_toolcall_api::api::{
     CONVERSATION_START_CANCEL_METHOD, CONVERSATION_START_STATUS_METHOD, GITHUB_TOKEN_METHOD,
     HOST_SESSION_SERVICE, SPAWN_CONVERSATION_METHOD, SSH_KEY_METHOD, START_CONVERSATION_METHOD,
 };
@@ -49,7 +50,7 @@ pub struct RegisteredSession {
     pub github_credential_handler: Option<Arc<dyn GithubCredentialHandler>>,
     /// Answers `ssh_key` by settling the key as the session's OS user, asking its owner
     /// (`#key-unlock` 4/7); `None` when this host cannot ask anyone.
-    pub ssh_key_handler: Option<Arc<dyn tddy_core::toolcall::ssh_key::SshKeyHandler>>,
+    pub ssh_key_handler: Option<Arc<dyn SshKeyHandler>>,
 }
 
 /// One registered session and the process it was last started as.
@@ -291,7 +292,7 @@ impl HostSessionService {
                  for it",
             )
         })?;
-        let request: tddy_core::toolcall::ssh_key::SshKeyRequest = serde_json::from_slice(payload)
+        let request: SshKeyRequest = serde_json::from_slice(payload)
             .map_err(|e| Status::invalid_argument(format!("invalid ssh-key request: {e}")))?;
         let answer = handler.ssh_key(request).await;
         serde_json::to_vec(&answer)
