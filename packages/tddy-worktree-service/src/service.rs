@@ -9,8 +9,8 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
-use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
+use tddy_session_worktree_api::api::session_worktrees::SessionWorktrees;
 
 use tddy_daemon_kernel_api::api::{SessionUserResolver, UserDirs};
 use tddy_daemon_kernel_config::DaemonConfig;
@@ -67,8 +67,8 @@ mod inspector;
 pub struct WorktreeServiceImpl {
     /// The git every worktree read and write here runs.
     git: GitProgram,
-    /// The git plumbing the session-worktree setup runs through, injected by the wiring.
-    plumbing: Arc<dyn GitPlumbing>,
+    /// Where a session's worktree is set up again, injected by the wiring.
+    session_worktrees: Arc<dyn SessionWorktrees>,
     config: DaemonConfig,
     tddy_data_dir: PathBuf,
     user_resolver: SessionUserResolver,
@@ -335,7 +335,7 @@ impl WorktreeService for WorktreeServiceImpl {
         if session_id.is_empty() {
             return Err(Status::invalid_argument("session_id is required"));
         }
-        tddy_core::session_lifecycle::validate_session_id_segment(session_id)
+        tddy_changeset_api::api::session_lifecycle::validate_session_id_segment(session_id)
             .map_err(|e| Status::invalid_argument(e.message()))?;
 
         let session_dir = self.session_dir_for(&os_user, session_id)?;
@@ -361,32 +361,20 @@ impl WorktreeService for WorktreeServiceImpl {
 
         let repo_blocking = main_repo.clone();
         let session_dir_blocking = session_dir.clone();
-        let git = self.git.clone();
-        let plumbing_blocking = Arc::clone(&self.plumbing);
-        let fs_blocking = Arc::clone(&self.fs);
+        let worktrees_blocking = Arc::clone(&self.session_worktrees);
         let restored = blocking_within(
             self.request_timeout(),
             "RestoreSessionWorktree",
             move || {
-                Ok(
-                    tddy_core::resolve_persisted_worktree_integration_base_for_session(
-                        &git,
-                        plumbing_blocking.as_ref(),
-                        fs_blocking.as_ref(),
-                        &session_dir_blocking,
-                        &repo_blocking,
-                    )
+                Ok(worktrees_blocking
+                    .persisted_integration_base(&session_dir_blocking, &repo_blocking)
                     .and_then(|base_ref| {
-                        tddy_core::setup_worktree_for_session_with_integration_base(
-                            &git,
-                            plumbing_blocking.as_ref(),
-                            fs_blocking.as_ref(),
+                        worktrees_blocking.set_up_with_integration_base(
                             &repo_blocking,
                             &session_dir_blocking,
                             &base_ref,
                         )
-                    }),
-                )
+                    }))
             },
         )
         .await?;

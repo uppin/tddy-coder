@@ -5,7 +5,7 @@ use std::borrow::Cow;
 use std::time::Duration;
 
 use ratatui::style::{Color, Modifier, Style};
-use tddy_core::format_elapsed_compact;
+use tddy_changeset_format::elapsed_format::format_elapsed_compact;
 
 /// Format an elapsed duration as a compact human-readable string.
 pub fn format_elapsed(duration: Duration) -> String {

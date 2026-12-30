@@ -4,7 +4,12 @@
 //! One test: it points the process's `HOME` at a temporary home, which no other test may see.
 
 use pretty_assertions::assert_eq;
-use tddy_core::testing::a_session_metadata;
+use tddy_changeset_api::api::changeset::Changeset;
+use tddy_changeset_api::api::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_api::api::session_metadata::{
+    write_session_metadata_on, InitialToolSessionMetadataOpts, SessionMetadata,
+};
+use tddy_changeset_api::api::store::write_changeset_on;
 
 const SESSION: &str = "session-1";
 
@@ -16,24 +21,26 @@ fn deleting_a_session_deletes_the_bazel_output_base_of_a_worktree_no_repository_
     let worktree = root.join("repo/.worktrees/session-1");
     std::fs::create_dir_all(&worktree).expect("the worktree");
     let sessions_base = root.join("tddy");
-    let session_dir =
-        tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, SESSION);
+    let session_dir = unified_session_dir_path(&sessions_base, SESSION);
     std::fs::create_dir_all(&session_dir).expect("the session directory");
     let worktree_name = worktree.to_str().unwrap().to_string();
-    let metadata = a_session_metadata()
-        .with_session_id(SESSION)
-        .with_session_type("workspace")
-        .with_repo_path(&worktree_name)
-        .without_pid()
-        .build();
-    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
+    let metadata = SessionMetadata::initial_tool(
+        SESSION.to_string(),
+        InitialToolSessionMetadataOpts {
+            project_id: "proj-1".to_string(),
+            session_type: Some("workspace".to_string()),
+            repo_path: Some(worktree_name.clone()),
+            ..InitialToolSessionMetadataOpts::default()
+        },
+    );
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
         .expect("the session's metadata");
-    tddy_core::write_changeset_on(
+    write_changeset_on(
         &tddy_fs_testing::DiskFs,
         &session_dir,
-        &tddy_core::Changeset {
+        &Changeset {
             worktree: Some(worktree_name.clone()),
-            ..tddy_core::Changeset::default()
+            ..Changeset::default()
         },
     )
     .expect("the session's changeset");

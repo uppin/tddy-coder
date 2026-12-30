@@ -14,6 +14,7 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-connectrpc",
         "//packages/tddy-core",
+        "//packages/tddy-session-worktree",
         "//packages/tddy-daemon-auth",
         "//packages/tddy-daemon-kernel/api",
         "//packages/tddy-daemon-kernel/config:tddy-daemon-kernel-config",

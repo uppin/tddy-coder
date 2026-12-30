@@ -5,9 +5,11 @@
 //! the [`PendingQuestion`] the daemon keeps: the flat fields `#start-parity` 6/9 reads, and the
 //! structured ones this node adds. Pure, so the mapping is tested without a session directory.
 
-use tddy_core::pending_question::{PendingQuestion, PendingQuestionItem, PendingQuestionOption};
-use tddy_core::{ASK_USER_QUESTION_TOOL, REQUEST_USER_INPUT_TOOL};
+use tddy_changeset_api::api::pending_question::{
+    PendingQuestion, PendingQuestionItem, PendingQuestionOption,
+};
 use tddy_rpc::Status;
+use tddy_session_activity_rules::hook_status::{ASK_USER_QUESTION_TOOL, REQUEST_USER_INPUT_TOOL};
 
 /// Whether `tool_name` asks questions rather than permission: Claude's `AskUserQuestion` or Muse's
 /// `request_user_input`.
@@ -123,7 +125,7 @@ fn text_field(value: &serde_json::Value, key: &str) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_core::REQUEST_USER_INPUT_TOOL;
+    use tddy_session_activity_rules::hook_status::REQUEST_USER_INPUT_TOOL;
 
     /// A `request_user_input` call records like an `AskUserQuestion`: Muse's input is Claude's
     /// shape plus a per-question `id`, without `multiSelect` (single choice) and with

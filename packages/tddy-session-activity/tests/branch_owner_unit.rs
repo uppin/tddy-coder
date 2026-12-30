@@ -8,11 +8,14 @@
 
 use std::path::Path;
 
-use tddy_core::changeset::Changeset;
-use tddy_core::output::SESSIONS_SUBDIR;
-use tddy_core::testing::{a_session_metadata, write_session_yaml};
+use tddy_changeset_api::api::changeset::Changeset;
+use tddy_changeset_api::api::session_metadata::{
+    write_session_metadata_on, InitialToolSessionMetadataOpts, SessionMetadata,
+};
+use tddy_changeset_api::api::store::write_changeset_on;
 use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
 use tddy_session_activity::session_reader::DaemonSessionListing;
+use tddy_session_store_api::api::output::SESSIONS_SUBDIR;
 use tddy_worktree_service::branch_owner::find_session_owning_branch;
 
 const BRANCH: &str = "feat/auth";
@@ -29,7 +32,7 @@ fn a_session_on(
     updated_at: &str,
 ) {
     let dir = a_session_dir(sessions_base, session_id);
-    tddy_core::write_changeset_on(
+    write_changeset_on(
         &tddy_fs_testing::DiskFs,
         &dir,
         &Changeset {
@@ -38,23 +41,33 @@ fn a_session_on(
         },
     )
     .unwrap();
-    let builder = a_session_metadata()
-        .with_session_id(session_id)
-        .with_status(if alive { "active" } else { "idle" });
-    let mut metadata = builder.build();
+    let mut metadata = a_recorded_session(session_id);
+    metadata.status = if alive { "active" } else { "idle" }.to_string();
     metadata.updated_at = updated_at.to_string();
-    write_session_yaml(&tddy_fs_testing::DiskFs, &dir, &metadata);
+    write_session_yaml(&dir, &metadata);
+}
+
+/// The record of `session_id`, as a session start writes it.
+fn a_recorded_session(session_id: &str) -> SessionMetadata {
+    SessionMetadata::initial_tool(
+        session_id.to_string(),
+        InitialToolSessionMetadataOpts {
+            project_id: "proj-1".to_string(),
+            ..InitialToolSessionMetadataOpts::default()
+        },
+    )
+}
+
+fn write_session_yaml(dir: &Path, metadata: &SessionMetadata) {
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, dir, metadata)
+        .expect("the session's metadata");
 }
 
 /// A session listed on disk whose `changeset.yaml` is unreadable — it names no branch.
 fn a_session_with_an_unreadable_changeset(sessions_base: &Path, session_id: &str) {
     let dir = a_session_dir(sessions_base, session_id);
     std::fs::write(dir.join("changeset.yaml"), "{{{ not yaml").unwrap();
-    write_session_yaml(
-        &tddy_fs_testing::DiskFs,
-        &dir,
-        &a_session_metadata().with_session_id(session_id).build(),
-    );
+    write_session_yaml(&dir, &a_recorded_session(session_id));
 }
 
 fn a_session_dir(sessions_base: &Path, session_id: &str) -> std::path::PathBuf {

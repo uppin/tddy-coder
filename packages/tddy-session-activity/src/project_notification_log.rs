@@ -43,11 +43,13 @@ use async_trait::async_trait;
 use tokio::sync::Notify;
 use tokio::time::Instant;
 
-use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
-use tddy_core::WorkflowError;
+use tddy_changeset_api::api::session_lifecycle::{
+    unified_session_dir_path, validate_session_id_segment,
+};
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotificationKind, SessionNotificationSource,
 };
+use tddy_session_store_api::api::error::WorkflowError;
 use tddy_tool_engine_api::api::follow::{page_size, parse_cursor};
 use tddy_tool_engine_api::api::inbox::MAX_WAIT_MS;
 
@@ -317,29 +319,33 @@ impl ProjectNotificationLog {
             anyhow::anyhow!("no sessions directory for OS user {}", notification.os_user)
         })?;
         let session_dir = unified_session_dir_path(&sessions_base, &notification.session_id);
-        let metadata =
-            tddy_core::read_session_metadata_on(&*self.fs, &session_dir).map_err(|e| {
-                anyhow::anyhow!(
-                    "session {} has no readable record: {e}",
-                    notification.session_id
-                )
-            })?;
+        let metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            &*self.fs,
+            &session_dir,
+        )
+        .map_err(|e| {
+            anyhow::anyhow!(
+                "session {} has no readable record: {e}",
+                notification.session_id
+            )
+        })?;
         if metadata.project_id.is_empty() {
             return Ok(None);
         }
         // No changeset at all: a session nobody started. One that exists but cannot be read is a
         // delivery error — recording it as "no orchestrator" would silently drop it from its
         // orchestrator's `started_by_me` view.
-        let orchestrator = match tddy_core::read_changeset_on(&*self.fs, &session_dir) {
-            Ok(changeset) => changeset.orchestrator_session_id,
-            Err(WorkflowError::ChangesetMissing(_)) => None,
-            Err(e) => {
-                return Err(anyhow::anyhow!(
+        let orchestrator =
+            match tddy_changeset_api::api::store::read_changeset_on(&*self.fs, &session_dir) {
+                Ok(changeset) => changeset.orchestrator_session_id,
+                Err(WorkflowError::ChangesetMissing(_)) => None,
+                Err(e) => {
+                    return Err(anyhow::anyhow!(
                     "session {} has an unreadable changeset, so its orchestrator is unknown: {e}",
                     notification.session_id
                 ))
-            }
-        };
+                }
+            };
         Ok(Some((metadata.project_id, orchestrator)))
     }
 }

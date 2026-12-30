@@ -6,14 +6,17 @@
 
 use std::path::Path;
 
-use tddy_core::agent_run_record::{record_agent_ended_on, record_agent_running_on};
-use tddy_core::output::SESSIONS_SUBDIR;
-use tddy_core::testing::a_session_metadata;
-use tddy_core::write_session_metadata_on;
+use tddy_changeset_api::api::session_metadata::{
+    write_session_metadata_on, InitialToolSessionMetadataOpts, SessionMetadata,
+};
+use tddy_changeset_format::agent_run_record::{
+    record_agent_running_on, AgentRun, AGENT_RUN_RECORD,
+};
 use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
 use tddy_session_activity::session_reader::{
     list_sessions_in_dir_on, DaemonSessionListing, SessionLiveness,
 };
+use tddy_session_store_api::api::output::SESSIONS_SUBDIR;
 use tddy_worktree_service::branch_owner::SessionListing;
 
 const SESSION: &str = "01a25130-9e1e-7c80-ba91-9973c42d9130";
@@ -26,7 +29,13 @@ fn a_sessions_base_where(run: impl Fn(&Path)) -> tempfile::TempDir {
     write_session_metadata_on(
         &tddy_fs_testing::DiskFs,
         &dir,
-        &a_session_metadata().with_session_id(SESSION).build(),
+        &SessionMetadata::initial_tool(
+            SESSION.to_string(),
+            InitialToolSessionMetadataOpts {
+                project_id: "proj-1".to_string(),
+                ..InitialToolSessionMetadataOpts::default()
+            },
+        ),
     )
     .unwrap();
     run(&dir);
@@ -41,7 +50,11 @@ fn recorded_running(dir: &Path) {
 
 fn recorded_ended(dir: &Path) {
     record_agent_running_on(&tddy_fs_testing::DiskFs, dir).unwrap();
-    record_agent_ended_on(&tddy_fs_testing::DiskFs, dir, "exit code 0").unwrap();
+    let ended = AgentRun::Ended {
+        at: "2026-01-01T00:00:00Z".to_string(),
+        outcome: "exit code 0".to_string(),
+    };
+    std::fs::write(dir.join(AGENT_RUN_RECORD), ended.to_record()).unwrap();
 }
 
 /// `SESSION`'s `(liveness, is_active)` as a listing over `live` reads it.

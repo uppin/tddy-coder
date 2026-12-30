@@ -10,6 +10,10 @@ it reads and writes a session's `changeset.yaml`. The git plumbing underneath is
 Workspace dependencies: the changeset store's `:api`, `tddy-session-store`, `tddy-git`'s `:api`
 (never its implementation). The suites that run real git are in `whole/wiring-tests`.
 
+The crate's own `:api` holds what another deep module names: the base-sync values, `ChainParent`
+and the `SessionWorktrees` port (set up a session's worktree, resolve its bases), which
+`GitSessionWorktrees` implements over the git program, the plumbing and the filesystem port.
+
 `tddy-core` re-exports this crate whole (`pub use tddy_session_worktree::*;`), so every `tddy_core::{worktree, base_sync, session_chain, git_head}::…` path consumers name resolves unchanged. New code should name `tddy_session_worktree` directly.
 
 ## Worktree (`worktree`)

@@ -371,12 +371,7 @@ pub fn spawn_chain_child_worktree(
     unimplemented!("spawn_chain_child_worktree: not yet implemented")
 }
 
-/// The parent session a child is chained onto: the sessions tree that holds it, and its id.
-#[derive(Debug, Clone, Copy)]
-pub struct ChainParent<'a> {
-    pub sessions_root: &'a Path,
-    pub parent_session_id: &'a str,
-}
+pub use crate::api::session_worktrees::ChainParent;
 
 /// Integrates a resolved chain base ref into session worktree bootstrap by delegating to
 /// [`crate::setup_worktree_for_session_with_optional_chain_base`].

@@ -1,7 +1,8 @@
 use std::time::Duration;
 use tddy_daemon_extensions::SessionRooms as WorktreeRoomCloser;
-use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
+use tddy_session_store_api::api::output::SESSIONS_SUBDIR;
+use tddy_session_worktree_api::api::session_worktrees::SessionWorktrees;
 
 use super::project_main_repo_on_host;
 use tddy_projects_api::api::ProjectStore;
@@ -43,7 +44,7 @@ impl WorktreeServiceImpl {
     /// A service reading and writing this daemon's own stats cache under `tddy_data_dir`.
     pub fn new(
         git: GitProgram,
-        plumbing: Arc<dyn GitPlumbing>,
+        session_worktrees: Arc<dyn SessionWorktrees>,
         config: DaemonConfig,
         tddy_data_dir: PathBuf,
         user_resolver: SessionUserResolver,
@@ -58,7 +59,7 @@ impl WorktreeServiceImpl {
         let cache_root = worktrees::projects_stats_cache_root(&tddy_data_dir);
         Self {
             git,
-            plumbing,
+            session_worktrees,
             fs: Arc::clone(&fs),
             projects,
             worktree_stats_cache: Arc::new(WorktreeStatsCache::new(
@@ -168,15 +169,13 @@ impl WorktreeServiceImpl {
         os_user: &str,
         session_id: &str,
     ) -> Result<PathBuf, Status> {
-        tddy_core::session_lifecycle::validate_session_id_segment(session_id)
+        tddy_changeset_api::api::session_lifecycle::validate_session_id_segment(session_id)
             .map_err(|e| Status::invalid_argument(e.message()))?;
         let sessions_base = self
             .user_dirs
             .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions base"))?;
-        Ok(sessions_base
-            .join(tddy_core::output::SESSIONS_SUBDIR)
-            .join(session_id))
+        Ok(sessions_base.join(SESSIONS_SUBDIR).join(session_id))
     }
 
     /// The shell of `session`'s target, resolved as the caller (the subject a session start
@@ -201,7 +200,7 @@ impl WorktreeServiceImpl {
     pub(crate) fn sessions_dir_of(&self, os_user: &str) -> Option<PathBuf> {
         self.user_dirs
             .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
-            .map(|base| base.join(tddy_core::output::SESSIONS_SUBDIR))
+            .map(|base| base.join(SESSIONS_SUBDIR))
     }
 
     /// The caller's target session of `project_id` whose worktree on its target is `worktree`.

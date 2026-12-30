@@ -8,7 +8,9 @@ use std::time::Duration;
 
 use pretty_assertions::assert_eq;
 use rstest::rstest;
-use tddy_core::pending_question::{PendingQuestion, PendingQuestionItem, PendingQuestionOption};
+use tddy_changeset_api::api::pending_question::{
+    PendingQuestion, PendingQuestionItem, PendingQuestionOption,
+};
 use tddy_discovery_api::api::subagent::AnsweredBy;
 use tddy_session_activity::answers::{
     answered_question_output, question_tool_call_id, validate_question_answers, AnswerRefusal,

@@ -10,7 +10,7 @@ pub fn pending_elicitation_for_session_dir(
     fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> bool {
-    match tddy_core::read_session_metadata_on(fs, session_dir) {
+    match tddy_changeset_api::api::session_metadata::read_session_metadata_on(fs, session_dir) {
         Ok(meta) => {
             log::debug!(
                 target: "tddy_daemon::elicitation",

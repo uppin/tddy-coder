@@ -9,8 +9,8 @@
 
 use std::path::{Path, PathBuf};
 
+use tddy_changeset_api::api::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_coding_agent_specs::ModelReportSource;
-use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::activity::ReportSessionStatusRequest;
 use tddy_usage::{account_on, read_usage_context_on, UsageContext};
@@ -25,8 +25,11 @@ impl ActivityServiceImpl {
         session_dir: &Path,
         req: &ReportSessionStatusRequest,
     ) -> Result<(), Status> {
-        let meta = tddy_core::read_session_metadata_on(&*self.ports.fs, session_dir)
-            .map_err(|e| Status::internal(format!("failed to read the session record: {e}")))?;
+        let meta = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            &*self.ports.fs,
+            session_dir,
+        )
+        .map_err(|e| Status::internal(format!("failed to read the session record: {e}")))?;
         let session_type = meta.session_type.as_deref().unwrap_or("");
         let Some(spec) = self.agents.for_session_type(session_type) else {
             return Ok(());
@@ -115,7 +118,7 @@ fn record_model(
     session_dir: &Path,
     model: String,
 ) -> Result<(), Status> {
-    let meta = tddy_core::read_session_metadata_on(fs, session_dir)
+    let meta = tddy_changeset_api::api::session_metadata::read_session_metadata_on(fs, session_dir)
         .map_err(|e| Status::internal(format!("failed to read the session record: {e}")))?;
     if meta.model.as_deref() == Some(model.as_str()) {
         return Ok(());

@@ -12,11 +12,11 @@
 
 use std::path::Path;
 
-use tddy_coding_agent_specs::slots::conversation::{ConversationSlot, RotationState, RotationStep};
-use tddy_core::agent_conversation::{
+use tddy_changeset_api::api::agent_conversation::{
     record_agent_conversation, AgentConversation, AgentConversationReason,
 };
-use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
+use tddy_changeset_api::api::session_metadata::{write_session_metadata_on, SessionMetadata};
+use tddy_coding_agent_specs::slots::conversation::{ConversationSlot, RotationState, RotationStep};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::activity::ReportSessionStatusRequest;
 
@@ -60,8 +60,9 @@ impl ActivityServiceImpl {
     ) -> Result<(), Status> {
         let fs = &*self.ports.fs;
         // Read after the status was written: the record this rewrites must carry it.
-        let meta = tddy_core::read_session_metadata_on(fs, session_dir)
-            .map_err(|e| Status::internal(format!("failed to read the session record: {e}")))?;
+        let meta =
+            tddy_changeset_api::api::session_metadata::read_session_metadata_on(fs, session_dir)
+                .map_err(|e| Status::internal(format!("failed to read the session record: {e}")))?;
         let session_type = meta.session_type.as_deref().unwrap_or("");
         let Some(spec) = self.agents.for_session_type(session_type) else {
             return Ok(());

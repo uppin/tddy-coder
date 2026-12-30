@@ -2,6 +2,8 @@
 //! then hand its worktree to [`crate::worktree_sync`] or its branch to [`crate::pull_request_view`].
 
 use std::path::{Path, PathBuf};
+use tddy_changeset_api::api::session_metadata::read_session_metadata_on;
+use tddy_changeset_api::api::store::read_changeset_on;
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_rpc::{Response, Status};
@@ -40,7 +42,7 @@ impl WorktreeServiceImpl {
                 ..Default::default()
             }));
         }
-        let worktree = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
+        let worktree = read_session_metadata_on(self.fs.as_ref(), &session_dir)
             .map_err(|e| Status::internal(format!("session metadata: {e}")))?
             .repo_path
             .map(PathBuf::from)
@@ -110,9 +112,9 @@ impl WorktreeServiceImpl {
             .pull_requests
             .get()
             .ok_or_else(|| Status::failed_precondition("this daemon reads no pull requests"))?;
-        let metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
+        let metadata = read_session_metadata_on(self.fs.as_ref(), &session_dir)
             .map_err(|e| Status::internal(format!("session metadata: {e}")))?;
-        let branch = tddy_core::read_changeset_on(self.fs.as_ref(), &session_dir)
+        let branch = read_changeset_on(self.fs.as_ref(), &session_dir)
             .map_err(|e| Status::internal(format!("session changeset: {e}")))?
             .branch
             .ok_or_else(|| Status::failed_precondition("the session records no branch"))?;

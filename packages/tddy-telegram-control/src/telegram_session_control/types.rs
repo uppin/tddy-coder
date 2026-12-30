@@ -1,5 +1,5 @@
 use serde::Deserialize;
-use tddy_core::changeset::BranchWorktreeIntent;
+use tddy_changeset_api::api::changeset::BranchWorktreeIntent;
 
 pub use crate::api::{
     CapturedTelegramMessage, ChainWorkflowCommand, DeleteSessionOutcome, EnterSessionOutcome,

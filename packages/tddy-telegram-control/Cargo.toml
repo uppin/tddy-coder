@@ -23,7 +23,11 @@ uuid = { version = "1", features = ["v4"] }
 # The Telegram Bot API client: `telegram_bot`'s long-polling dispatcher. Outside the transport in
 # `tddy-telegram`, its other user is `tddy-daemon`'s `runtime.rs`, which builds the `Bot`.
 teloxide = { version = "0.17.0", features = ["macros", "rustls"], default-features = false }
-tddy-core = { path = "../tddy-core" }
+# The changeset, session-store and session-worktree interfaces (Bazel wires their `api:api`
+# targets; the implementations' packages stand in for them here).
+tddy-changeset = { path = "../tddy-changeset" }
+tddy-session-store = { path = "../tddy-session-store" }
+tddy-session-worktree = { path = "../tddy-session-worktree" }
 # `CodingAgentRegistry`: the CLI agents Telegram offers and each agent's models, read from the
 # host's registry rather than named here (`#agent-tools 18/19`). Already in this crate's graph
 # through `tddy-session-lifecycle`.
@@ -77,7 +81,5 @@ tddy-actions = { path = "../tddy-actions" }
 tddy-agent-launch = { path = "../tddy-agent-launch" }
 serial_test = "3"
 tddy-testing-commons = { path = "../tddy-testing-commons" }
-# The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.
-tddy-core = { path = "../tddy-core", features = ["testing"] }
 # The GitHub user the link exchange answers with, in the test double of the provider trait.
 tddy-github-session-token = { path = "../tddy-github/session-token" }

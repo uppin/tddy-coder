@@ -3,7 +3,7 @@
 
 use pretty_assertions::assert_eq;
 use rstest::rstest;
-use tddy_core::pending_question::PendingQuestion;
+use tddy_changeset_api::api::pending_question::PendingQuestion;
 use tddy_discovery_api::api::subagent::{
     PermissionChoice, PermissionRequestView, PermissionToolCall,
 };
