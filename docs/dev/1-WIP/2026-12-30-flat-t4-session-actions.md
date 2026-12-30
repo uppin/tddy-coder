@@ -179,7 +179,7 @@ Guard; `-Dwarnings` builds and test-target builds of `tddy-session-store` with i
 - **The port hides the filesystem.** `ActionSummaryLister` does. Passing `fs` per call would keep the constructors, but would put the filesystem contract in the api for two methods. In both programs the engine gets the filesystem the listener had.
 - **`tddy-coder` names the engine through `tddy-core`.** A direct edge to `tddy-session-actions` would be a new row. It goes with P77.
 - **Code issues.** `oversized-file-listener` (859 production lines) shrinks a little; its split is not part of this node. `complexity-runner-stop-session-action-job` is not touched. Neither is claimed.
-- **Contract self-review:** the two deleted files are the two rows of `Rows cut`. Every `tddy_session_store::` use in `tddy-session-actions` and every `tddy_session_actions::` use in `tddy-toolcall`, tests included, was listed: each moves in § 2, is in the api today, or goes through the port in § 3. No row is left out.
+- **Contract self-review:** the two deleted files are the two rows of `Rows cut`. Every `tddy_session_store::` use in `tddy-session-actions` and every `tddy_session_actions::` use in `tddy-toolcall`, tests included, was listed: each moves in § 2, is in the api today, or goes through the port in § 3. `guard_test` fails on these two edges and no other. No row is left out.
 
 ## Risks
 
@@ -194,6 +194,6 @@ None: both rows fall.
 ## TODO
 
 - [x] Create changeset (this file)
-- [ ] Pass 2: delete the row files in `## Rows cut`
+- [x] Pass 2: delete the row files in `## Rows cut`
 - [ ] `/green`: implement per `## Plan`, guard green, scoped builds quoted in the PR
 - [ ] `/validate-changes`, then `/pr-wrap`
