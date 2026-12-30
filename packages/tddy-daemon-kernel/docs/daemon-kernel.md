@@ -207,7 +207,7 @@ environment; `load_users_file_on(fs, source)` reads the rows — an empty file m
 and a login mapped to two OS users are refused. **A missing file is an error naming it, never an empty
 mapping**: every installer and dev script renders one, so a daemon that finds none was not set up the
 way this system renders it. `USERS_FILE_ENV`'s spelling is pinned against the supervisor's
-(`tddy_supervisor::spawn_broker::USERS_FILE_ENV`) by `tddy-session-lifecycle`'s
+(`tddy_supervisor_api::api::handover::USERS_FILE_ENV`) by `tddy-session-lifecycle`'s
 `the_supervisor_and_the_daemon_share_one_user_socket_prefix`.
 
 ### `LiveUsers` — the rows held once per running daemon

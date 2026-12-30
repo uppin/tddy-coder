@@ -15731,7 +15731,6 @@ dependencies = [
  "tddy-git-exec-contract",
  "tddy-remote-shell",
  "tddy-remote-shell-testing",
- "tddy-stdio-testing",
  "tddy-supervisor",
  "tddy-task",
  "tddy-testing-commons",
@@ -15740,6 +15739,21 @@ dependencies = [
  "tempfile",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "tddy-spawn-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "tddy-fs-testing",
+ "tddy-remote-shell",
+ "tddy-spawn",
+ "tddy-stdio-testing",
+ "tddy-supervisor",
+ "tddy-testing-commons",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

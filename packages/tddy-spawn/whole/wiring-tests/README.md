@@ -1,0 +1,1 @@
+tddy-spawn/whole/wiring-tests — the spawn tests that need a real `tddy-supervisor`, client or server (class `wiring_tests_only`): a deep module may not depend on another deep module's implementation, even in its tests, while a tests-only wiring part may.

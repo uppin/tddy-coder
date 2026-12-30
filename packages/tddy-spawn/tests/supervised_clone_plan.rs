@@ -1,7 +1,8 @@
 //! A supervised clone is the daemon's work, done as ONE `SpawnStreamed` of the clone helper as the
 //! session user (`#agent-tools` 32/32): the helper clones, renames into place and cleans up in its
-//! own process, so the supervisor never renames anything as root and knows nothing about git. Its
-//! SSH settings need no supervisor configuration.
+//! own process, so the supervisor never renames anything as root and knows nothing about git. That
+//! its SSH settings need no supervisor configuration is asked of the real supervisor's rule, in
+//! `whole/wiring-tests`.
 //!
 //! Feature docs: docs/ft/supervisor/1-WIP/PRD-2026-11-07-supervisor-agent-agnostic.md
 
@@ -10,7 +11,6 @@ use std::path::Path;
 
 use tddy_spawn::clone_env::CloneSshEnv;
 use tddy_spawn::supervisor_spawn::{git_for_supervised_clone, plan_supervised_clone};
-use tddy_supervisor::policy::{resolve_spawn_env, SpawnKind};
 
 const DESTINATION: &str = "/srv/repos/alice/project";
 const URL: &str = "git@github.com:acme/project.git";
@@ -46,17 +46,13 @@ fn a_supervised_clone_is_one_streamed_spawn_of_the_clone_helper_as_the_session_u
     assert_eq!(
         (
             request.os_user.as_str(),
-            request.tool_path.as_str(),
+            request.tool_path.as_path(),
             request.args.clone(),
-            request
-                .env
-                .iter()
-                .map(|(k, v)| (k.clone(), v.clone()))
-                .collect::<BTreeMap<_, _>>(),
+            request.env.clone(),
         ),
         (
             "alice",
-            CLONE_HELPER,
+            Path::new(CLONE_HELPER),
             vec![
                 "--git".to_string(),
                 GIT.to_string(),
@@ -67,18 +63,6 @@ fn a_supervised_clone_is_one_streamed_spawn_of_the_clone_helper_as_the_session_u
             an_ssh_clone_env(),
         )
     );
-}
-
-#[test]
-fn an_ssh_clone_needs_no_supervisor_env_configuration() {
-    // Given every variable an SSH clone with a passphrase prompt sets
-    let env = an_ssh_clone_env();
-
-    // When the supervisor's one env rule resolves it for a streamed spawn — no allow-list anywhere
-    let resolved = resolve_spawn_env(SpawnKind::Streamed, &env);
-
-    // Then it passes whole
-    assert_eq!(resolved.map(|resolved| resolved.variables), Ok(env));
 }
 
 #[test]

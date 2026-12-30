@@ -14,7 +14,7 @@ use std::path::Path;
 use support::{
     a_service, a_supervisor, a_tool_that_echoes_its_stdin, current_username, DenialAssertions,
 };
-use tddy_supervisor::{SpawnRelayedRequest, SpawnSessionRequest};
+use tddy_supervisor_api::api::request::{SpawnRelayedRequest, SpawnSessionRequest};
 use tokio::net::UnixListener;
 
 /// How long the live-child test waits for the supervisor's connection and for the echo.

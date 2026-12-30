@@ -37,7 +37,7 @@ port (`Arc<dyn tddy_fs_contract::Fs>`; `tddy_fs::DiskFs` in production). The she
 relay sockets (`os_user_shell/relay_socket.rs`) and reads the user's `spawn_path_extra` through it.
 Tests: `packages/tddy-spawn/tests/os_user_shell.rs` (relayed `PATH`, stderr, stdin shutdown, and the
 cross-user supervisor dial), `packages/tddy-spawn/tests/brokered_user_runner.rs` (stderr on both
-paths) and `packages/tddy-spawn/tests/os_user_shell_through_a_supervisor.rs` — a real
+paths) and `packages/tddy-spawn/whole/wiring-tests/tests/os_user_shell_through_a_supervisor.rs` — a real
 `tddy-supervisor` run in-process (`tddy_supervisor::run`, one root-owned service authorizing the
 caller), whose relay runs a command as `games` that runs an agent from a `0700` home of its own
 (Linux, as root; a no-op otherwise).

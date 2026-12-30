@@ -16,7 +16,7 @@ No CI job runs them as root, under cargo or under Bazel:
   `a_handed_over_socket_whose_descriptor_is_roots_is_refused_though_its_path_is_the_users`
 - `packages/tddy-supervisor/src/host_socket.rs`
   `the_listeners_descriptor_belongs_to_the_socket_user_not_to_the_supervisor`
-- `packages/tddy-spawn/tests/os_user_shell_through_a_supervisor.rs`
+- `packages/tddy-spawn/whole/wiring-tests/tests/os_user_shell_through_a_supervisor.rs`
   `a_supervised_daemons_command_runs_as_the_sessions_user_and_reaches_their_closed_home`
 
 They guard who owns a user's socket and which user a command runs as. The runner's skip check does not see them: it

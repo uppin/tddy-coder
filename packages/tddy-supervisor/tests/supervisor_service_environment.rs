@@ -11,8 +11,8 @@
 mod support;
 
 use support::{a_service, a_supervisor, a_tool_that_records_its_parent, current_username};
-use tddy_supervisor::spawn_broker::SUPERVISOR_SOCKET_ENV;
-use tddy_supervisor::SpawnSessionRequest;
+use tddy_supervisor_api::api::handover::SUPERVISOR_SOCKET_ENV;
+use tddy_supervisor_api::api::request::SpawnSessionRequest;
 
 #[tokio::test]
 async fn a_managed_service_is_told_the_supervisor_socket() {

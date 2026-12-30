@@ -27,10 +27,10 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use tddy_supervisor::proto::supervisor::streamed_event::Event;
-use tddy_supervisor::proto::supervisor::{SpawnStreamedRequest, StreamedEvent, StreamedExited};
-use tddy_supervisor::request::{SessionState, SpawnSessionRequest};
-use tddy_supervisor::{SupervisorClient, SupervisorError};
+use tddy_supervisor_api::api::calls::SupervisorCalls;
+use tddy_supervisor_api::api::error::SupervisorError;
+use tddy_supervisor_api::api::request::{SessionState, SpawnSessionRequest};
+use tddy_supervisor_api::api::streamed::{SpawnStreamedRequest, StreamedEvent, StreamedExit};
 
 use crate::clone_run::CloneHandle;
 use crate::git_progress::{parse, GitProgress, ProgressThrottle};
@@ -156,7 +156,7 @@ pub async fn spawn_session_via_supervisor(
 
     let startup =
         StartupWatch::from_millis(req.startup_grace_period_ms, req.startup_poll_interval_ms);
-    watch_session_startup(&client, spawned.pid, &plan, startup).await?;
+    watch_session_startup(client.as_ref(), spawned.pid, &plan, startup).await?;
 
     log::info!(
         "supervisor_spawn: session_id={} pid={} livekit_room={} livekit_server_identity={}",
@@ -179,7 +179,7 @@ pub async fn spawn_session_via_supervisor(
 /// alternative is reporting a session id that never becomes a session.
 #[cfg(unix)]
 async fn watch_session_startup(
-    client: &SupervisorClient,
+    client: &dyn SupervisorCalls,
     pid: u32,
     plan: &SessionChildPlan,
     startup: StartupWatch,
@@ -356,21 +356,20 @@ async fn follow_clone_events(
         let event = event.map_err(|e| {
             anyhow::anyhow!("tddy-supervisor's clone of the repository failed: {e}")
         })?;
-        match event.event {
-            Some(Event::Started(started)) => {
+        match event {
+            StreamedEvent::Started { pid } => {
                 if let Some(on_started) = on_started.take() {
-                    on_started(started.pid);
+                    on_started(pid);
                 }
             }
-            Some(Event::Line(line)) => {
-                if let Some(progress) = parse(&line.line)
+            StreamedEvent::Line { line } => {
+                if let Some(progress) = parse(&line)
                     .filter(|progress| throttle.admit(progress, std::time::Instant::now()))
                 {
                     on_progress(progress);
                 }
             }
-            Some(Event::Exited(exited)) => return clone_outcome(&exited, destination),
-            None => {}
+            StreamedEvent::Exited(exited) => return clone_outcome(&exited, destination),
         }
     }
     anyhow::bail!(
@@ -408,7 +407,7 @@ pub fn plan_supervised_clone(
     }
     Ok(SpawnStreamedRequest {
         os_user: os_user.to_string(),
-        tool_path: clone_helper.display().to_string(),
+        tool_path: clone_helper.to_path_buf(),
         args: vec![
             "--git".to_string(),
             git.display().to_string(),
@@ -416,14 +415,14 @@ pub fn plan_supervised_clone(
             git_url.to_string(),
             destination.display().to_string(),
         ],
-        env: env.into_iter().collect(),
+        env,
         working_dir: None,
         scope: None,
     })
 }
 
 /// How git's exit reads as a result: success, or git's own words about why not.
-fn clone_outcome(exited: &StreamedExited, destination: &Path) -> anyhow::Result<()> {
+fn clone_outcome(exited: &StreamedExit, destination: &Path) -> anyhow::Result<()> {
     if exited.code == Some(0) {
         return Ok(());
     }
@@ -469,39 +468,35 @@ pub(crate) fn stop_supervised_clone(socket_path: &Path, pid: u32) -> std::io::Re
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_supervisor::proto::supervisor::{StreamedLine, StreamedStarted};
 
     const DESTINATION: &str = "/srv/repos/alice/project";
 
     fn a_stream_of(
-        events: Vec<Result<Event, SupervisorError>>,
+        events: Vec<Result<StreamedEvent, SupervisorError>>,
     ) -> tokio::sync::mpsc::Receiver<Result<StreamedEvent, SupervisorError>> {
         let (sender, receiver) = tokio::sync::mpsc::channel(events.len().max(1));
         for event in events {
-            sender
-                .try_send(event.map(|event| StreamedEvent { event: Some(event) }))
-                .expect("room for every event");
+            sender.try_send(event).expect("room for every event");
         }
         receiver
     }
 
-    fn exited(code: Option<i32>, stderr_tail: &str) -> Event {
-        Event::Exited(StreamedExited {
+    fn exited(code: Option<i32>, stderr_tail: &str) -> StreamedEvent {
+        StreamedEvent::Exited(StreamedExit {
             code,
-            signal: None,
             stderr_tail: stderr_tail.to_string(),
         })
     }
 
-    fn line(text: &str) -> Event {
-        Event::Line(StreamedLine {
+    fn line(text: &str) -> StreamedEvent {
+        StreamedEvent::Line {
             line: text.to_string(),
-        })
+        }
     }
 
     /// The outcome, the pid `on_started` saw and every progress line admitted.
     async fn following(
-        events: Vec<Result<Event, SupervisorError>>,
+        events: Vec<Result<StreamedEvent, SupervisorError>>,
     ) -> (Result<(), String>, Option<u32>, Vec<String>) {
         let mut started = None;
         let mut progress = Vec::new();
@@ -520,7 +515,7 @@ mod tests {
     async fn a_clone_that_exits_zero_succeeds_after_reporting_its_pid_and_progress() {
         // When
         let (outcome, started, progress) = following(vec![
-            Ok(Event::Started(StreamedStarted { pid: 4242 })),
+            Ok(StreamedEvent::Started { pid: 4242 }),
             Ok(line("Cloning into '/srv/repos/alice/project.partial-1'...")),
             Ok(line(
                 "Receiving objects:  45% (45/100), 1.00 MiB | 1.00 MiB/s",
@@ -544,7 +539,7 @@ mod tests {
     async fn a_clone_that_exits_non_zero_fails_with_gits_own_words() {
         // When
         let (outcome, _, _) = following(vec![
-            Ok(Event::Started(StreamedStarted { pid: 7 })),
+            Ok(StreamedEvent::Started { pid: 7 }),
             Ok(exited(Some(128), "fatal: repository not found")),
         ])
         .await;
@@ -560,7 +555,7 @@ mod tests {
     #[tokio::test]
     async fn a_stream_that_ends_without_an_exit_is_a_failure() {
         // When
-        let (outcome, _, _) = following(vec![Ok(Event::Started(StreamedStarted { pid: 7 }))]).await;
+        let (outcome, _, _) = following(vec![Ok(StreamedEvent::Started { pid: 7 })]).await;
 
         // Then
         let failure = outcome.expect_err("no Exited is never a success");

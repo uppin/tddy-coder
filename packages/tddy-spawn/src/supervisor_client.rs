@@ -12,8 +12,11 @@ use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
 
 use anyhow::Context;
-use tddy_supervisor::spawn_broker::SUPERVISOR_SOCKET_ENV;
-use tddy_supervisor::SupervisorClient;
+use tddy_supervisor_api::api::calls::SupervisorCalls;
+use tddy_supervisor_api::api::handover::SUPERVISOR_SOCKET_ENV;
+use tddy_supervisor_api::api::request::SessionState;
+
+use crate::supervisors_slot::supervisors;
 
 /// Which mechanism this daemon uses to spawn processes it may not spawn itself.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -113,15 +116,18 @@ pub fn spawn_worker_for(
 /// An unreachable supervisor is a hard error. The caller must fail the operation rather than
 /// spawn anything itself — see [`SpawnBackendChoice::Supervisor`]. The error names the socket,
 /// because the operator's next question is always which path the daemon was looking at.
-pub async fn connect_supervisor(socket_path: &Path) -> anyhow::Result<SupervisorClient> {
-    SupervisorClient::connect(socket_path)
+pub async fn connect_supervisor(socket_path: &Path) -> anyhow::Result<Box<dyn SupervisorCalls>> {
+    let unreached = || {
+        format!(
+            "could not reach tddy-supervisor at {}",
+            socket_path.display()
+        )
+    };
+    supervisors()
+        .with_context(unreached)?
+        .connect(socket_path)
         .await
-        .with_context(|| {
-            format!(
-                "could not reach tddy-supervisor at {}",
-                socket_path.display()
-            )
-        })
+        .with_context(unreached)
 }
 
 /// Outcome of asking `tddy-supervisor` to signal or stop a session it spawned.
@@ -144,8 +150,8 @@ pub async fn signal_supervised_session(
         .signal_session(pid, signal)
         .await?;
     Ok(match status.state {
-        tddy_supervisor::SessionState::Running => SupervisedSignalOutcome::Delivered,
-        tddy_supervisor::SessionState::Exited => SupervisedSignalOutcome::AlreadyExited,
+        SessionState::Running => SupervisedSignalOutcome::Delivered,
+        SessionState::Exited => SupervisedSignalOutcome::AlreadyExited,
     })
 }
 
@@ -159,7 +165,7 @@ pub async fn stop_supervised_session(
         .stop_session(pid)
         .await?;
     Ok(match status.state {
-        tddy_supervisor::SessionState::Running => SupervisedSignalOutcome::Delivered,
-        tddy_supervisor::SessionState::Exited => SupervisedSignalOutcome::AlreadyExited,
+        SessionState::Running => SupervisedSignalOutcome::Delivered,
+        SessionState::Exited => SupervisedSignalOutcome::AlreadyExited,
     })
 }

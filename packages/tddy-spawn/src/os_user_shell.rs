@@ -34,8 +34,8 @@ use tddy_remote_shell::{
     InteractiveCommand, InteractiveExit, RemoteShell, RemoteShellError, ShellAddress, StreamedExec,
     StreamedExit,
 };
-use tddy_supervisor::request::{SessionState, SpawnRelayedRequest};
-use tddy_supervisor::SupervisorClient;
+use tddy_supervisor_api::api::calls::SupervisorCalls;
+use tddy_supervisor_api::api::request::{SessionState, SpawnRelayedRequest};
 use tokio::io::{AsyncReadExt as _, AsyncWriteExt as _};
 
 use crate::supervisor_client::{connect_supervisor, SpawnBackendChoice};
@@ -321,7 +321,7 @@ impl OsUserShell {
                 stderr.read_to_end(&mut stderr_bytes),
             );
             // The child's stdout ending is its exit; the supervisor holds the code.
-            let status = relayed_exit(&client, pid).await?;
+            let status = relayed_exit(client.as_ref(), pid).await?;
             Ok::<ExecOutput, RemoteShellError>(ExecOutput {
                 status,
                 stdout,
@@ -360,7 +360,7 @@ impl OsUserShell {
             stdin: Box::new(writer),
             stdout: Box::new(reader),
             stderr: Box::new(stderr),
-            exit: StreamedExit::new(async move { relayed_exit(&client, pid).await }),
+            exit: StreamedExit::new(async move { relayed_exit(client.as_ref(), pid).await }),
         })
     }
 }
@@ -382,7 +382,7 @@ fn setgroups_count(len: usize) -> io::Result<libc::c_int> {
 
 /// The exit of a supervisor-relayed child, asked of the supervisor until it reports one.
 #[cfg(unix)]
-async fn relayed_exit(client: &SupervisorClient, pid: u32) -> Result<i32, RemoteShellError> {
+async fn relayed_exit(client: &dyn SupervisorCalls, pid: u32) -> Result<i32, RemoteShellError> {
     loop {
         match client.session_status(pid).await {
             Ok(status) => match status.state {
@@ -401,7 +401,7 @@ async fn relayed_exit(client: &SupervisorClient, pid: u32) -> Result<i32, Remote
 /// A supervisor-relayed child: the relay streams and the standing to ask about (and stop) it.
 #[cfg(unix)]
 struct RelayedChild {
-    client: SupervisorClient,
+    client: Box<dyn SupervisorCalls>,
     pid: u32,
     stream: tokio::net::UnixStream,
     stderr: tokio::net::UnixStream,

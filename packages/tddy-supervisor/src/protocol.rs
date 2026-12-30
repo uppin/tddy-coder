@@ -12,6 +12,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use tddy_rpc::{Code, Status};
+use tddy_supervisor_api::api::streamed::{SpawnStreamedRequest, StreamedEvent, StreamedExit};
 
 use crate::error::SupervisorError;
 use crate::proto::supervisor as wire;
@@ -266,6 +267,37 @@ pub fn spawn_pty_from_wire(request: wire::SpawnPtyRequest) -> SpawnPtyRequest {
     }
 }
 
+pub fn spawn_streamed_to_wire(
+    request: SpawnStreamedRequest,
+) -> Result<wire::SpawnStreamedRequest, SupervisorError> {
+    Ok(wire::SpawnStreamedRequest {
+        os_user: request.os_user,
+        tool_path: path_to_wire(&request.tool_path)?,
+        args: request.args,
+        env: request.env.into_iter().collect(),
+        working_dir: request
+            .working_dir
+            .as_deref()
+            .map(path_to_wire)
+            .transpose()?,
+        scope: request.scope,
+    })
+}
+
+/// `None` for an event that reports nothing: its `oneof` is unset.
+pub fn streamed_event_from_wire(event: wire::StreamedEvent) -> Option<StreamedEvent> {
+    use wire::streamed_event::Event;
+
+    Some(match event.event? {
+        Event::Started(started) => StreamedEvent::Started { pid: started.pid },
+        Event::Line(line) => StreamedEvent::Line { line: line.line },
+        Event::Exited(exited) => StreamedEvent::Exited(StreamedExit {
+            code: exited.code,
+            stderr_tail: exited.stderr_tail,
+        }),
+    })
+}
+
 pub fn spawned_process_to_wire(spawned: SpawnedProcess) -> wire::SpawnedProcess {
     wire::SpawnedProcess { pid: spawned.pid }
 }
@@ -373,4 +405,84 @@ fn path_to_wire(path: &std::path::Path) -> Result<String, SupervisorError> {
         .ok_or_else(|| SupervisorError::Invalid {
             message: format!("path {} is not valid utf-8", path.display()),
         })
+}
+
+#[cfg(test)]
+mod streamed_conversion_tests {
+    use super::*;
+    use wire::streamed_event::Event;
+
+    fn a_wire_event(event: Option<Event>) -> wire::StreamedEvent {
+        wire::StreamedEvent { event }
+    }
+
+    #[test]
+    fn a_streamed_request_crosses_the_wire_with_every_field() {
+        // Given
+        let request = SpawnStreamedRequest {
+            os_user: "ada".to_string(),
+            tool_path: PathBuf::from("/opt/tools/talker"),
+            args: vec!["--loud".to_string()],
+            env: BTreeMap::from([("GIT_TERMINAL_PROMPT".to_string(), "0".to_string())]),
+            working_dir: Some(PathBuf::from("/srv/work")),
+            scope: Some("a-scope".to_string()),
+        };
+
+        // When
+        let sent = spawn_streamed_to_wire(request).expect("utf-8 paths cross");
+
+        // Then
+        assert_eq!(
+            sent,
+            wire::SpawnStreamedRequest {
+                os_user: "ada".to_string(),
+                tool_path: "/opt/tools/talker".to_string(),
+                args: vec!["--loud".to_string()],
+                env: [("GIT_TERMINAL_PROMPT".to_string(), "0".to_string())]
+                    .into_iter()
+                    .collect(),
+                working_dir: Some("/srv/work".to_string()),
+                scope: Some("a-scope".to_string()),
+            }
+        );
+    }
+
+    #[test]
+    fn each_event_the_supervisor_reports_keeps_what_it_said() {
+        // Given
+        let reported = [
+            Event::Started(wire::StreamedStarted { pid: 42 }),
+            Event::Line(wire::StreamedLine {
+                line: "Counting".to_string(),
+            }),
+            Event::Exited(wire::StreamedExited {
+                code: None,
+                signal: None,
+                stderr_tail: "killed".to_string(),
+            }),
+        ];
+
+        // When
+        let read = reported.map(|event| streamed_event_from_wire(a_wire_event(Some(event))));
+
+        // Then
+        assert_eq!(
+            read,
+            [
+                Some(StreamedEvent::Started { pid: 42 }),
+                Some(StreamedEvent::Line {
+                    line: "Counting".to_string()
+                }),
+                Some(StreamedEvent::Exited(StreamedExit {
+                    code: None,
+                    stderr_tail: "killed".to_string()
+                })),
+            ]
+        );
+    }
+
+    #[test]
+    fn an_event_with_nothing_set_is_no_event() {
+        assert_eq!(streamed_event_from_wire(a_wire_event(None)), None);
+    }
 }

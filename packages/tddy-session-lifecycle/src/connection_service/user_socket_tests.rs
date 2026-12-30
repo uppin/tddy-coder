@@ -236,23 +236,23 @@ fn the_supervisor_and_the_daemon_share_one_user_socket_prefix() {
     // Given the supervisor's own writer of the names: its socket, then alice's and bob's
     let names = format!(
         "{}:{}:{}",
-        tddy_supervisor::SERVICE_SOCKET_FD_NAME,
-        tddy_supervisor::user_socket_fd_name("alice"),
-        tddy_supervisor::user_socket_fd_name("bob")
+        tddy_supervisor_api::api::handover::SERVICE_SOCKET_FD_NAME,
+        tddy_supervisor_api::api::handover::user_socket_fd_name("alice"),
+        tddy_supervisor_api::api::handover::user_socket_fd_name("bob")
     );
 
     // Then the daemon's one reader finds them at 4 and 5 — which it can only do by sharing the
     // supervisor's prefix — and the variable naming users.yaml is spelled alike on both sides
     assert_eq!(
         (
-            tddy_supervisor::USER_SOCKET_FD_NAME_PREFIX,
+            tddy_supervisor_api::api::handover::USER_SOCKET_FD_NAME_PREFIX,
             tddy_daemon_kernel::agent_tool_sockets::user_socket_fds(
                 7,
                 Some("7"),
                 Some("3"),
                 Some(&names)
             ),
-            tddy_supervisor::spawn_broker::USERS_FILE_ENV,
+            tddy_supervisor_api::api::handover::USERS_FILE_ENV,
         ),
         (
             tddy_daemon_kernel::agent_tool_sockets::USER_SOCKET_FD_NAME_PREFIX,
