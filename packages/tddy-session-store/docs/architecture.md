@@ -183,8 +183,10 @@ Library support for declarative **`actions/*.yaml`** manifests (see
 
 #### Runtime (`session_actions::runtime`) — `#[doc(hidden)]`, not API
 
-Every manifest runs as a task on `tddy-actions`' `ProcessRuntime`, spawned through the `Tasks`
-port (#1471): the module holds one `TasksFactory` injected by the program's wiring
+Every manifest runs as a task, started by the injected `ActionRuntime` port
+(`//packages/tddy-actions/api`; `ProcessRuntime` is the implementation) and registered through the
+`Tasks` port (#1471). The program's wiring calls **`set_action_runtime`** beside `set_tasks_factory`;
+running without it is **`SessionActionsError::ActionRuntimeNotInjected`**. The module holds one `TasksFactory` injected by the program's wiring
 (**`set_tasks_factory`** — the daemon, the coder CLI, the tools CLI and the sandbox app each call
 it at startup; the first registration wins) and one `Arc<dyn Tasks>` per canonical session
 directory, so `wait` / `stop` reuse the one `start` spawned the job on. Running without an

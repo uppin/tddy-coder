@@ -20,7 +20,7 @@ jail that dies on its own is covered by the periodic write. Tests: `tests/jail_m
 | Module | Serves | Over |
 |---|---|---|
 | `task_service` | `tasks.TaskService` (`TaskServiceImpl`): list (filtered by kind prefix, `host` label, session id and states), get, watch, cancel and send input to the tasks in the daemon's `TaskRegistry`; `ReadTaskOutput` and `GrepTaskOutput` over a task's line log | the shared `tddy_task::TaskRegistry` |
-| `action_service` | `actions.ActionService` (`ActionServiceImpl`): list the action kinds, start one, get its task | `tddy_actions`' catalog and runtimes, attaching a sandbox request through `sandbox_runtime` when the action asks for one |
+| `action_service` | `actions.ActionService` (`ActionServiceImpl`): list the action kinds, start one, get its task | `tddy_actions`' catalog and the injected `ActionRuntime`, attaching a sandbox request through `sandbox_runtime` when the action asks for one |
 
 `task_view.rs` holds the mapping helpers the impl calls — the proto views of a `TaskHandle` (labels,
 session, finish time, log offset, the `CHANNEL_KIND_LOG` channel) and `follow_log`, the log-channel
@@ -122,7 +122,7 @@ reads comes from its tool definition, never from the runner's argv.
 
 | Suite | What it pins |
 |---|---|
-| `tests/action_service_acceptance.rs` | a started bash action is visible as a task; the kinds list carries bash with its input schema |
+| `whole/wiring-tests/tests/action_service_acceptance.rs` | a started bash action is visible as a task; the kinds list carries bash with its input schema |
 | `tests/action_sandbox_acceptance.rs` | sandboxed actions: writing to the output directory, refusing one without it, `tddy-coder` and a build action under a read-only mount, a write outside egress denied, PTY output streamed, and the refusal off Darwin and Linux |
 | `tool_jail::tests` | a route's base-URL host with its scheme's port; route hosts joining declared hosts and opening a `none` jail to themselves alone; no route keeps the declared policy |
 | `tests/task_service_peer_cancel.rs` | `CancelTask` naming a peer daemon is forwarded to it (over a scripted `CommonRoom` peer) and its answer returned; one naming this daemon is not forwarded |

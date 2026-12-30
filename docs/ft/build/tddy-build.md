@@ -6,7 +6,7 @@
 
 ## Unified action execution (2026-06-29)
 
-Single-action execution in `executor.rs::run_action` delegates to `tddy-actions::ProcessRuntime`.
+Single-action execution in `executor.rs::run_action` runs on the injected `ActionRuntime` (`tddy-actions`' `ProcessRuntime`).
 Each `BuildAction` is converted to `ActionSpec` via `action_convert.rs` and spawns a task in a
 per-build `TaskRegistry` (observable stdout/stderr, cancellable). DAG wave scheduling, content-addressed
 cache, and plugin lowering are unchanged. **Note:** `tddy-build` now depends on `tddy-actions` /

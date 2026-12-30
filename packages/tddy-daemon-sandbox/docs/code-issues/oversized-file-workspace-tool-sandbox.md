@@ -26,6 +26,7 @@
 | 2026-12-26 | 745 | **worse** by 2 (743 → 745): `#flat-deps` 10/15 (#1380), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 739 | **better** by 6 (745 → 739): `#flat-deps` 14/15 (#1384) threads the `Fs` port through the provisioner (+11) and moves `canonical_on` / `canonical_exec` to `runner_paths.rs`. Still over budget; the designed seam below no longer includes those two |
 | 2026-12-28 | 739 → 739 | #1456 (`#flat-api` 1/9): touched by it and **unchanged by it** — the mechanical `tddy_service::` → `tddy_service_interface::` path rename only (rustfmt reflow on the renamed lines). Still over budget, stays open |
+| 2026-12-30 | 734 → 725 | **better** by 9 in #1592 (`#flat-t4` 27): `for_tddy_home` is gone, the composition root builds the provisioner. Still over budget, stays open |
 
 ## What would close it — designed seam
 

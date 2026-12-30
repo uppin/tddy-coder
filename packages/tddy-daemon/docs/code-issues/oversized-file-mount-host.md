@@ -35,6 +35,7 @@ obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mec
 | 2026-12-30 | 594 → 597 | **worse** by 3 in #1588: the host service is handed `DfFilesystemSpaceProbe`. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-worktree-removal-injection-grew-oversized-files.md) |
 | 2026-12-30 | 598 → 598 | **unchanged** by #1599 (`#flat-t4` 29): the wiring hands over the user runner as two ports. Still over budget |
 | 2026-12-30 | 598 → 602 | **worse** by 4 in #1595 (`#flat-t4` 58): the LSP and restructure executors are registered with the tool engine as well as the relay. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-engine-executor-registration-grew-oversized-files.md) |
+| 2026-12-30 | 602 → 622 | **worse** by 20 in #1592 (`#flat-t4` 27): the composition root builds the workspace sandbox provisioner and hands each build engine its runtime and tool host. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-flat-t4-actions-injection-grew-oversized-files.md) |
 
 ## What would close it
 

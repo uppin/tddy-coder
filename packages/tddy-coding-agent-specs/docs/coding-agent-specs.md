@@ -3,7 +3,7 @@
 Product contract: [Claude CLI session § Launch](../../../docs/ft/daemon/claude-cli-session.md#launch-from-the-claude-tool-definition).
 Tool schema: [`tddy-actions` declared tools](../../tddy-actions/docs/declared-tools.md).
 
-A coding agent is a `tddy_actions::tool::ToolDef`:
+A coding agent is a `tddy_actions_tools::ToolDef`:
 
 - its `run:` section is the argv template;
 - its `deps` name the tools it calls back through (`tddy-tools`);
