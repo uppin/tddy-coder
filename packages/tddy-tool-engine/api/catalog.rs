@@ -4,7 +4,7 @@
 //! these [`ToolDef`]s to their own wire representation (e.g. `tddy-service` proto `ToolDef` in the
 //! daemon, the coder's local `ToolDef` in `tddy-coder`).
 
-/// A tool exposed by `ListExecTools` and dispatched by [`crate::execute_tool`].
+/// A tool exposed by `ListExecTools` and dispatched by the engine.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ToolDef {
     pub name: String,

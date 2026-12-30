@@ -27,6 +27,7 @@
 | 2026-12-28 | 2277 → 2287 | #1456 (`#flat-api` 1/9): touched by it and grown by 10 — rustfmt reflow of the mechanical `tddy_service::` → `tddy_service_interface::` rename, no content added. Not split: a no-behaviour-change refactor node may not restructure its callers, and dependent #1478 shares files of this streak. Still over budget, stays open |
 | 2026-12-29 | **worse** by 3 (2287 → 2290): `#flat-t4` 3 (#1540), signature growth: `run_workspace_tool_runner` takes a `TasksFactory` from its wiring. Split deferred: a no-behaviour-change dependency cut, under 5 lines |
 | 2026-12-28 | 3239 → 3236 | **better, not closed** — #1544 (`#flat-t4`): values moved to the crate's `:api` and wiring; nothing else split |
+| 2026-12-30 | 2294 → 2303 | **worse** by 9 in #1594 (`#flat-t4` 31), counted to the first `#[cfg(test)]`: the in-jail executor holds the injected `ExecTools` port. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-exec-tools-injection-grew-oversized-files.md) |
 
 ## What the tool found
 

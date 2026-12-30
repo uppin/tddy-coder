@@ -1,14 +1,16 @@
 //! The engine-backed [`ToolDispatcher`] an assistant's ACP chat runs its tools through.
 //!
 //! `tddy-acp` names the tools and reports the calls but never executes one — tool execution is a
-//! port, so that crate stays free of `tddy-tool-engine`. This is the daemon's implementation of
-//! that port: the assistant's assigned tool names, described by the exec catalog, dispatched by
-//! `tddy_tool_engine::execute_tool` inside the session's workspace.
+//! port, so that crate stays free of the engine. This is the daemon's implementation of
+//! that port: the assistant's assigned tool names, described by the exec catalog, dispatched
+//! through the injected `ExecTools` port inside the session's workspace.
 
 use std::path::PathBuf;
 
 use tddy_acp::provider_agent::{ProviderTool, ToolDispatcher, ToolOutcome};
 use tddy_task_api::api::Tasks;
+use tddy_tool_engine_api::api::catalog::tool_catalog;
+use tddy_tool_engine_api::api::exec_tools::{ExecToolCall, ExecTools};
 
 use crate::error::ModelRegistryError;
 
@@ -16,7 +18,7 @@ use crate::error::ModelRegistryError;
 pub struct EngineToolDispatcher {
     /// Every tool the assistant may call, already resolved against the exec catalog.
     tools: Vec<ProviderTool>,
-    /// The root every path argument is confined to (`tddy_tool_engine` enforces it).
+    /// The root every path argument is confined to (the engine enforces it).
     workspace: PathBuf,
     /// The daemon's registry, so a dispatched call is observable as a task like any other.
     tasks: std::sync::Arc<dyn Tasks>,
@@ -24,6 +26,8 @@ pub struct EngineToolDispatcher {
     session_id: String,
     /// The filesystem port the tools read and write through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// What runs a call.
+    engine: std::sync::Arc<dyn ExecTools>,
 }
 
 impl EngineToolDispatcher {
@@ -35,8 +39,9 @@ impl EngineToolDispatcher {
         tasks: std::sync::Arc<dyn Tasks>,
         session_id: impl Into<String>,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        engine: std::sync::Arc<dyn ExecTools>,
     ) -> Result<Self, ModelRegistryError> {
-        let catalog = tddy_tool_engine::tool_catalog();
+        let catalog = tool_catalog();
         let tools = tool_names
             .iter()
             .map(|name| {
@@ -57,6 +62,7 @@ impl EngineToolDispatcher {
             tasks,
             session_id: session_id.into(),
             fs,
+            engine,
         })
     }
 }
@@ -74,15 +80,18 @@ impl ToolDispatcher for EngineToolDispatcher {
         if !self.tools.iter().any(|tool| tool.name == name) {
             return ToolOutcome::failed(format!("tool '{name}' is not assigned to this assistant"));
         }
-        let outcome = tddy_tool_engine::execute_tool(
-            self.fs.as_ref(),
-            &self.workspace,
-            name,
-            input_json,
-            self.tasks.as_ref(),
-            &self.session_id,
-        )
-        .await;
+        let outcome = self
+            .engine
+            .execute(ExecToolCall {
+                fs: self.fs.as_ref(),
+                worktree_root: &self.workspace,
+                tool_name: name,
+                args_json: input_json,
+                tasks: self.tasks.as_ref(),
+                session_id: &self.session_id,
+                extra_env: &[],
+            })
+            .await;
         // The model is shown the engine's own result either way: a failure it can read is what lets
         // it correct itself, where a hidden one just produces a confidently wrong next turn.
         match outcome.is_error {

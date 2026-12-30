@@ -436,6 +436,8 @@ mod tests {
     use tddy_subagent_worktree_api::api::conversation_call::{
         BoxFuture, ConversationCallRefused, ConversationCalls, PreparedCall,
     };
+    use tddy_tool_engine_api::api::exec_tools::{ExecToolCall, ExecTools};
+    use tddy_tool_engine_api::api::outcome::ToolOutcome;
 
     /// The conversation port for a test that runs no conversation.
     struct NoConversationCalls;
@@ -503,6 +505,39 @@ mod tests {
         }
     }
 
+    /// The tool port of these tests: `Read` and `Write`, through the call's filesystem and under
+    /// its root.
+    struct FileTools;
+
+    #[async_trait::async_trait]
+    impl ExecTools for FileTools {
+        async fn execute(&self, call: ExecToolCall<'_>) -> ToolOutcome {
+            let args: serde_json::Value =
+                serde_json::from_str(call.args_json).expect("tool arguments");
+            let path = call
+                .worktree_root
+                .join(args["path"].as_str().expect("the tool names a path"));
+            let done = match call.tool_name {
+                "Read" => call
+                    .fs
+                    .read_to_string(&path)
+                    .map(|content| serde_json::json!({ "content": content })),
+                "Write" => call
+                    .fs
+                    .write(
+                        &path,
+                        args["contents"].as_str().expect("contents").as_bytes(),
+                    )
+                    .map(|()| serde_json::json!({ "ok": true })),
+                other => return ToolOutcome::err(format!("these tests run no {other}")),
+            };
+            match done {
+                Ok(result) => ToolOutcome::ok(result.to_string()),
+                Err(e) => ToolOutcome::err(e.to_string()),
+            }
+        }
+    }
+
     fn a_tool_handler(
         worktree: PathBuf,
         session_dir: PathBuf,
@@ -511,6 +546,7 @@ mod tests {
         DaemonToolHandler {
             fs: tddy_fs_testing::disk_fs(),
             worktree,
+            tools: Arc::new(FileTools),
             conversations: Arc::new(NoConversationCalls),
             task_registry: tddy_task::TaskRegistry::default(),
             session_env: Arc::new(Vec::new()),

@@ -23,6 +23,7 @@ use std::sync::Arc;
 
 use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_task_api::api::Tasks;
+use tddy_tool_engine_api::api::exec_tools::ExecTools;
 
 pub mod acp_service;
 pub mod assistant_def;
@@ -76,13 +77,14 @@ pub fn build_model_registry_entry(
 /// The *session*-addressed `acp.AcpService` is mounted per session process; this one is the
 /// daemon's own, so the Models & Agents screen can open a chat without a session existing at all.
 /// `chat_completions` is what builds the chat client a conversation's agent talks to its provider
-/// through — the composition root's.
+/// through, and `tools` what runs an assistant's tools — both the composition root's.
 pub fn build_model_acp_entry(
     store: Arc<ModelRegistryStore>,
     tasks: Arc<dyn Tasks>,
     user_resolver: SessionUserResolver,
     workspace_roots: ChatWorkspaceRoots,
     chat_completions: Arc<dyn tddy_discovery_api::api::openai::ChatCompletionsFactory>,
+    tools: Arc<dyn ExecTools>,
 ) -> tddy_rpc::ServiceEntry {
     let server = tddy_service_interface::AcpServiceServer::new(ModelAcpService::new(
         store,
@@ -90,6 +92,7 @@ pub fn build_model_acp_entry(
         user_resolver,
         workspace_roots,
         chat_completions,
+        tools,
     ));
     tddy_rpc::ServiceEntry {
         name: tddy_service_interface::AcpServiceServer::<ModelAcpService>::NAME,
@@ -116,6 +119,19 @@ mod tests {
             _request_timeout: std::time::Duration,
         ) -> Arc<dyn tddy_discovery_api::api::openai::ChatCompletions> {
             unreachable!("an entry constructor builds no chat client")
+        }
+    }
+
+    /// The tool port of an entry that serves no conversation.
+    struct UnwiredTools;
+
+    #[async_trait::async_trait]
+    impl ExecTools for UnwiredTools {
+        async fn execute(
+            &self,
+            _call: tddy_tool_engine_api::api::exec_tools::ExecToolCall<'_>,
+        ) -> tddy_tool_engine_api::api::outcome::ToolOutcome {
+            unreachable!("an entry constructor runs no tool")
         }
     }
 
@@ -164,6 +180,7 @@ mod tests {
             user_resolver,
             workspace_roots,
             Arc::new(UnwiredChats),
+            Arc::new(UnwiredTools),
         );
 
         // Then — the coordinate `tddy/acp/v1/acp.proto` declares, which is what a browser dials.

@@ -30,6 +30,7 @@ tddy_rust_crate(
         "//packages/tddy-subagent-worktree/api:api",
         "//packages/tddy-task",
         "//packages/tddy-testing-commons",
+        "//packages/tddy-tool-engine",
         "//packages/tddy-tools",
         "//packages/tddy-workspace-bins",
     ],

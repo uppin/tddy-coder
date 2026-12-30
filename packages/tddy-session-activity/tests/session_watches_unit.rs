@@ -275,7 +275,7 @@ fn each_kind_matches_only_its_records() {
 fn the_kinds_are_named_as_the_tools_name_them() {
     assert_eq!(
         WatchKind::ALL.map(WatchKind::as_str),
-        tddy_tool_engine::project_home_watch_tools::WATCH_KINDS
+        tddy_tool_engine_api::api::watch::WATCH_KINDS
     );
 }
 

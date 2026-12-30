@@ -8,6 +8,28 @@ It is path-contained against a caller-supplied **`worktree_root`** (every path-r
 rejects targets that escape the root) and backed by **[`tddy-task`](../tddy-task/)** for
 long-running background jobs (e.g. `Shell` with `block_until_ms = 0`).
 
+## The api (`api/`, `tddy_tool_engine_api`)
+
+A crate that only names tool calls depends on `//packages/tddy-tool-engine/api`, not on the engine.
+The api holds types, values and one port:
+
+| Module | Holds |
+|--------|-------|
+| `outcome` | `ToolOutcome` and its constructors `ok`, `err`, `err_json` |
+| `catalog` | `ToolDef`, `tool_catalog()` |
+| `exec_tool` | `EXEC_TOOL_SERVICE`, `IN_JAIL_RELAYABLE_EXEC_TOOLS` |
+| `follow` | `FollowPage`, `FOLLOW_PAGE_DEFAULT`, `FOLLOW_PAGE_MAX`, `page_size`, `parse_cursor` |
+| `watch` | `WATCH_KINDS`, `MAX_EVENTS_PER_WAIT` |
+| `inbox` | `MAX_WAIT_MS` (the project notification wait) |
+| `exec_tools` | the `ExecTools` port, `execute(ExecToolCall) -> ToolOutcome` |
+
+`EngineExecTools` (this crate) implements the port over `execute_tool_with_env`, and the program's
+wiring injects it: the daemon and the session host's builder install it into `tddy-daemon-sandbox`
+(`install_exec_tools`; reaching a jail without it fails with `NoExecTools`), the daemon passes it to
+`tddy-model-registry`'s chat entry, and the runner binary passes it to
+`run_workspace_tool_runner`. The engine re-exports its api at `tddy_tool_engine::api`, and each item
+is also reachable at the engine's module paths.
+
 ## Public API
 
 - `execute_tool(fs, worktree_root, tool_name, args_json, registry, session_id) -> ToolOutcome`
@@ -207,4 +229,6 @@ started.
   reaching end-of-file is not `truncated`, a window past the end is empty rather than an error, and
   a bare read returns the file unchanged (which catches a lines-and-rejoin implementation dropping
   the trailing newline).
-- `catalog::tests` — every catalog entry has a unique, non-empty name.
+- `tests/engine_exec_tools.rs` — a `Read` and a `Shell` with an extra environment variable, run
+  through the `ExecTools` port.
+- `api/catalog.rs` — every catalog entry has a unique, non-empty name.

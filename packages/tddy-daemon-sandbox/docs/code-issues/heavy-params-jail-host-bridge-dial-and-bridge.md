@@ -19,6 +19,7 @@
 | 2026-11-02 | 12 (+ a 12-parameter sibling) | **worse** in PR #794 (`#agent-tools` 5/12): `dial_and_bridge_with_egress` takes the same eleven plus the jail's `EgressGuard`; `dial_and_bridge` forwards to it with an unrestricted guard. The `DialAndBridge` struct would now serve five call sites and both functions. deferred to the #agent-tools sweep node (developer, 2026-11-02) |
 | 2026-11-22 | 12 | **unchanged** in #991 (`#tab-hardening` 3/4): `dial_and_bridge*` now return a `JailBridge` (a return type, no parameter). Moved with `sandbox_session.rs`'s bridge cluster to `jail_host_bridge.rs` |
 | 2026-12-28 | 12 | **unchanged** in #1547 (`#flat-t4` 9): the `GitProgram` parameter is replaced by the `ConversationCalls` port, one for one |
+| 2026-12-30 | 12 | **unchanged** in #1594 (`#flat-t4` 31): the `ExecTools` port arrives by a process slot, not a parameter |
 
 ## What the tool found
 

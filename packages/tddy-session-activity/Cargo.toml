@@ -66,7 +66,8 @@ tddy-discovery = { path = "../tddy-discovery" }
 tddy-session-files = { path = "../tddy-session-files" }
 # `FollowPage`, the paging every follow tool answers in (`#start-parity` 6/9), which the project
 # notification log pages its records with (`#home-inbox` 7/8). tool-engine depends on nothing that
-# depends on this crate.
+# depends on this crate. Bazel wires the interface itself (`api:api`), which is no Cargo package of
+# its own, so the implementation's package stands in for it in this manifest.
 tddy-tool-engine = { path = "../tddy-tool-engine" }
 tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
 # `SessionRooms`: the port deleting a session closes its room through.

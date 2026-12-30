@@ -46,7 +46,9 @@ pub(crate) fn bind_to_this_session(
         ConversationWorktreeRequest, ListExecToolsRequest,
     };
 
-    if !tddy_tool_engine::IN_JAIL_RELAYABLE_EXEC_TOOLS.contains(&(service, method)) {
+    if !tddy_tool_engine_api::api::exec_tool::IN_JAIL_RELAYABLE_EXEC_TOOLS
+        .contains(&(service, method))
+    {
         return Ok(payload.to_vec());
     }
     if method == "ListExecTools" {

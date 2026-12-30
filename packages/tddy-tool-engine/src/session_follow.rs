@@ -32,24 +32,12 @@ use crate::ToolOutcome;
 pub const READ_SESSION_ACTIVITY: &str = "ReadSessionActivity";
 pub const READ_SESSION_TRANSCRIPT: &str = "ReadSessionTranscript";
 
-/// The page size a call without a `limit` gets.
-pub const FOLLOW_PAGE_DEFAULT: usize = 50;
-/// The most items one page holds.
-pub const FOLLOW_PAGE_MAX: usize = 200;
+pub use tddy_tool_engine_api::api::follow::{
+    page_size, parse_cursor, FollowPage, FOLLOW_PAGE_DEFAULT, FOLLOW_PAGE_MAX,
+};
+
 /// The longest a transcript item's text is returned before it is cut.
 pub const TRANSCRIPT_ITEM_MAX_BYTES: usize = 4096;
-
-/// One page of either tool's answer.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-pub struct FollowPage<T> {
-    pub items: Vec<T>,
-    /// Pass back as `cursor` to continue; for activity, also what to poll from later.
-    pub next_cursor: String,
-    pub has_more: bool,
-    /// Set when the `limit` asked for was above [`FOLLOW_PAGE_MAX`].
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub clamped_to: Option<usize>,
-}
 
 /// `ReadSessionActivity`'s answer.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
@@ -94,27 +82,6 @@ pub struct SessionActivity {
 pub struct ToolCallBodies {
     pub raw_input: Option<String>,
     pub raw_output: Option<String>,
-}
-
-/// The page size `limit` asks for, and the maximum it was clamped to when it asked for more.
-pub fn page_size(limit: Option<usize>) -> (usize, Option<usize>) {
-    match limit {
-        None | Some(0) => (FOLLOW_PAGE_DEFAULT, None),
-        Some(n) if n > FOLLOW_PAGE_MAX => (FOLLOW_PAGE_MAX, Some(FOLLOW_PAGE_MAX)),
-        Some(n) => (n, None),
-    }
-}
-
-/// `cursor` as a position, or `None` for the start (empty). A cursor that is not a decimal position
-/// is refused: it is not something a page ever returned.
-pub fn parse_cursor(cursor: &str) -> Result<Option<u64>, String> {
-    let cursor = cursor.trim();
-    if cursor.is_empty() {
-        return Ok(None);
-    }
-    cursor.parse::<u64>().map(Some).map_err(|_| {
-        format!("invalid cursor {cursor:?}: pass back the next_cursor a page returned, or leave it empty")
-    })
 }
 
 /// The page of `records` after `cursor` (a `log_seq`; empty for the first), keeping only the
