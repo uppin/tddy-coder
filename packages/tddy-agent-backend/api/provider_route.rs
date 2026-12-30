@@ -183,3 +183,6 @@ pub fn bodies_accept(shape: RouteShape) -> &'static [ProviderKind] {
         }
     }
 }
+
+/// The route file's name inside a session directory.
+pub const PROVIDER_ROUTE_FILENAME: &str = "provider-route.json";

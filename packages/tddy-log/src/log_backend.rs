@@ -120,22 +120,7 @@ pub fn default_log_config(
     _session_dir: Option<&Path>,
 ) -> LogConfig {
     let level = log_level_override.unwrap_or_else(|| {
-        std::env::var("RUST_LOG")
-            .ok()
-            .and_then(|s| {
-                s.parse::<log::LevelFilter>()
-                    .ok()
-                    .or_else(|| match s.to_lowercase().as_str() {
-                        "off" => Some(log::LevelFilter::Off),
-                        "error" => Some(log::LevelFilter::Error),
-                        "warn" => Some(log::LevelFilter::Warn),
-                        "info" => Some(log::LevelFilter::Info),
-                        "debug" => Some(log::LevelFilter::Debug),
-                        "trace" => Some(log::LevelFilter::Trace),
-                        _ => None,
-                    })
-            })
-            .unwrap_or(log::LevelFilter::Info)
+        tddy_log_config::level_without_config(std::env::var("RUST_LOG").ok().as_deref())
     });
 
     let output = if std::env::var("TDDY_QUIET").is_ok() {

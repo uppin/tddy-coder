@@ -50,6 +50,8 @@ tddy-task-terminal = { path = "../tddy-task/terminal" }
 tddy-pty = { path = "../tddy-pty" }
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }
+# `GITHUB_SOURCE_ENV`, from the relay's interface (`//packages/tddy-toolcall/api` in BUILD.bazel).
+tddy-toolcall = { path = "../tddy-toolcall" }
 # `claude` as a declared tool: its `coding_agent.headless` section renders the workflow backend's
 # invocation (`#agent-tools 6/12`).
 tddy-actions = { path = "../tddy-actions" }

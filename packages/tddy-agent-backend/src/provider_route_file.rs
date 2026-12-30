@@ -11,9 +11,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::provider_route::{HarnessRoute, RouteFile, RouteSecret};
 
-/// The route file's name inside a session directory.
-pub const PROVIDER_ROUTE_FILENAME: &str = "provider-route.json";
-
 /// The file's shape. Every field is required and nothing else is accepted: a route that lost a
 /// field on the way would run the harness with part of its configuration silently missing.
 #[derive(Serialize, Deserialize)]

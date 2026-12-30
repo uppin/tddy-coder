@@ -5,14 +5,17 @@ tddy_rust_crate(
     has_api = True,
     # `tddy_spawn_api` is the `api/` subpackage (`tddy_rust_api`), which `has_api` adds.
     deps = [
-        "//packages/tddy-core",
+        "//packages/tddy-agent-backend/api:api",
+        "//packages/tddy-changeset/format:tddy-changeset-format",
         "//packages/tddy-daemon-kernel/config:tddy-daemon-kernel-config",
         "//packages/tddy-daemon-kernel/privilege:tddy-daemon-kernel-privilege",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-log/config:tddy-log-config",
         "//packages/tddy-remote-shell",
         "//packages/tddy-supervisor/api:api",
         "//packages/tddy-task/api",
+        "//packages/tddy-toolcall/api:api",
         "//packages/tddy-usage",
     ],
     dev_deps = [

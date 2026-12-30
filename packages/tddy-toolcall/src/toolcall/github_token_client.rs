@@ -16,10 +16,7 @@
 
 use std::path::{Path, PathBuf};
 use tddy_fs_contract::Fs;
-
-/// The variable that tells a session's processes where their GitHub token comes from. Absent means
-/// the session host (`TDDY_SOCKET`); [`local_gh_source_value`] means the host's own `gh`.
-pub const GITHUB_SOURCE_ENV: &str = "TDDY_GITHUB_SOURCE";
+use tddy_toolcall_api::api::github_source::GITHUB_SOURCE_ENV;
 
 const LOCAL_GH_PREFIX: &str = "local-gh:";
 

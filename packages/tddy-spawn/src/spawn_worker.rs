@@ -131,7 +131,7 @@ pub struct SpawnRequest {
     /// child cannot read. Omit in JSON for legacy clients.
     #[serde(default)]
     pub agent_def_json: Option<String>,
-    /// The session's provider route as route-file JSON (`tddy_core::provider_route_file`), handed
+    /// The session's provider route as route-file JSON (`tddy_agent_backend::provider_route_file`), handed
     /// to the spawned `tddy-coder` as `--provider-route-path`. Omit in JSON for legacy clients.
     #[serde(default)]
     pub provider_route_json: Option<String>,
@@ -423,7 +423,7 @@ pub fn build_spawn_request(
     repo_path: &Path,
     livekit: &LiveKitCreds,
     opts: SpawnOptions<'_>,
-    daemon_log: Option<&tddy_core::LogConfig>,
+    daemon_log: Option<&tddy_log_config::LogConfig>,
     coder_log_config_yaml: Option<String>,
     startup: spawner::StartupWatch,
 ) -> SpawnRequest {

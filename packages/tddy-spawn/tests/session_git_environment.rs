@@ -125,7 +125,7 @@ fn a_planned_child_may_carry_its_github_source_beside_its_commit_identity() {
     // Given a Local gh project's identity: ada's pairs and where the session asks for its token
     let mut identity = pairs(&ADA);
     identity.push((
-        tddy_core::toolcall::GITHUB_SOURCE_ENV.to_string(),
+        tddy_toolcall_api::api::github_source::GITHUB_SOURCE_ENV.to_string(),
         "local-gh:github.com".to_string(),
     ));
 

@@ -15,8 +15,8 @@ use async_trait::async_trait;
 use tddy_testing_commons::stub_scripts::write_executable_script;
 use tddy_toolcall::toolcall::{
     request_github_token_from_session, GithubCredentialHandler, ToolcallRpcService,
-    GITHUB_SOURCE_ENV,
 };
+use tddy_toolcall_api::api::github_source::GITHUB_SOURCE_ENV;
 
 static ENVIRONMENT: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
 

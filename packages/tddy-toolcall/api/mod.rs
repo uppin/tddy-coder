@@ -1,6 +1,7 @@
 //! What a caller of the tool-call relay names without running it.
 
 pub mod conversation_wire;
+pub mod github_source;
 pub mod handlers;
 pub mod host_session;
 pub mod lsp;

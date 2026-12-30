@@ -3,7 +3,7 @@
 **Location:** `packages/tddy-log/src/log_backend.rs`
 **Category:** oversized-file
 **Detected:** 2026-09-23 — `/pr-wrap` step 3.5 file-length gate on #522 (`#carve` 12/14), production lines counted to the first `#[cfg(test)]`
-**Metrics:** **862 production lines** of 1,055 total (`#[cfg(test)]` at line 863; 193 test lines) · budget 500 · **1.7× over**
+**Metrics:** **862 production lines** at detection (644 on 2026-12-30), of 1,055 total (`#[cfg(test)]` at line 863; 193 test lines) · budget 500 · **1.7× over**
 **Thresholds breached:** length 862 > 500
 **Restructure:** not designed
 **Status:** Open — partially fixed 2026-12-28 by #1472 (`#flat-ports` 2/16): seam A done (867 → 659, still over). Remains: seams B (policy matching) and C (rotation)
@@ -17,6 +17,7 @@
 | 2026-09-23 | 862 | first detection, at the file's new home. The size is inherited from `tddy-core`, not grown: no line of the file changed |
 | 2026-12-26 | 867 | **better** by 17 (884 → 867): `#flat-deps` 1/15 (#1371) removes `set_log_fs`/`log_fs`. Still over budget |
 | 2026-12-28 | 867 → 659 (−208) | **better** by 208 in #1472 (`#flat-ports` 2/16): `LogConfig` and the selectors, policies, outputs and rotation values move to the new `tddy-log-config` library — seam A below, done. Still over budget; what remains are seams B and C |
+| 2026-12-30 | 659 → 644 (−15) | **better** by 15 in #1603 (`#flat-t4` 50): the rule from `RUST_LOG`'s text to a level moves to `tddy-log-config` as `level_without_config`. Still over budget |
 
 ## What would close it — candidate seams (not proven)
 
