@@ -15,7 +15,7 @@ pub(crate) mod variant;
 use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
-use tddy_actions::tool::{ExtensionOwner, RunSection, ToolDef};
+use tddy_actions_tools::{ExtensionOwner, RunSection, ToolDef};
 use tddy_agent_backend_api::api::adapters::{
     ACP_HOOKS_ADAPTER_NAMES, CONVERSATION_ID_ADAPTER_NAMES, MODELS_ADAPTER_NAMES,
     RESUME_TOKEN_ADAPTER_NAMES, STREAM_ADAPTER_NAMES,
@@ -536,7 +536,7 @@ mod tool_slot_tests {
 #[cfg(test)]
 mod placement_tests {
     use pretty_assertions::assert_eq;
-    use tddy_actions::tool::RunSection;
+    use tddy_actions_tools::RunSection;
 
     use super::{CodingAgentSection, CodingAgentSpec};
     use crate::spec::route_slot::Placement;
@@ -614,7 +614,7 @@ mod placement_tests {
 #[cfg(test)]
 mod extension_validation_tests {
     use pretty_assertions::assert_eq;
-    use tddy_actions::tool::ExtensionOwner;
+    use tddy_actions_tools::ExtensionOwner;
 
     use super::CodingAgentExtension;
 

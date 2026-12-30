@@ -11,15 +11,13 @@ path = "src/lib.rs"
 [dependencies]
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
-# The tool-host port the resolution is answered from; this crate re-exports it through `tool`.
+# The tool-host port `ProcessToolHost` implements.
 tddy-actions-contract = { path = "./contract" }
 async-trait = "0.1"
 bytes = "1"
 log = "0.4"
 jsonschema = "0.26"
-serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-serde_yaml = "0.9"
 thiserror = "1"
 # The interface has its Bazel form alone, so this manifest keeps the implementation crate it
 # re-exports the task values and the `Tasks` port through.

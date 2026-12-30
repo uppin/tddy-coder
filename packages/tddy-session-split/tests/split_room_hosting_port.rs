@@ -342,9 +342,10 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
         split_rooms: Arc::clone(&split_rooms) as Arc<dyn SplitRoomHosting>,
         reachable_sessions: Arc::clone(&rest_of_the_host) as Arc<dyn ReachableSessions>,
         workspace_sandboxes: Arc::new(WorkspaceSandboxRegistry::new()),
-        workspace_sandbox_provisioner: Arc::new(JailedWorkspaceSandboxProvisioner::for_tddy_home(
+        workspace_sandbox_provisioner: Arc::new(JailedWorkspaceSandboxProvisioner::new(
             tddy_fs_testing::disk_fs(),
-            data_dir.path(),
+            data_dir.path().join("tools"),
+            Arc::new(tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build()),
             tddy_sandbox_testing::a_sandbox_ports(),
         )),
         cli_manager: Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),

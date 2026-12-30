@@ -252,6 +252,9 @@ fn main() {
     tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::new(
         tddy_task::TaskRegistryFactory,
     ));
+    tddy_core::session_actions::runtime::set_action_runtime(std::sync::Arc::new(
+        tddy_actions::ProcessRuntime,
+    ));
 
     let args = match Args::try_parse() {
         Ok(args) => args,

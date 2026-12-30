@@ -24,6 +24,7 @@ use crate::connection_service::svc_host_builders::stores::build_host_stores;
 use crate::connection_service::svc_host_builders::stores::default_agent_tool_sockets;
 use crate::connection_service::svc_host_builders::stores::default_session_agent_rosters;
 use crate::connection_service::svc_host_builders::stores::HostStores;
+use crate::connection_service::svc_host_builders::stores::NoWorkspaceSandboxProvisioner;
 
 impl DaemonSessionHost {
     /// A session host over `coding_agents`: the daemon's one coding-agent registry, loaded once at
@@ -47,14 +48,12 @@ impl DaemonSessionHost {
         sandbox_ports: tddy_sandbox_api::api::SandboxPorts,
     ) -> Self {
         let spawn_client = spawn_client.map(|(c, _pid)| Arc::new(c));
-        // Declared tools resolve from `<tddyhome>/tools` at each jail start (`#agent-tools 1/12`).
         let HostStores {
-            workspace_sandbox_provisioner,
             demo_vm_state,
             host_session_sockets,
             session_agent_clones,
             worktree_size_calculator,
-        } = build_host_stores(std::sync::Arc::clone(&fs), &tddy_data_dir, &sandbox_ports);
+        } = build_host_stores(std::sync::Arc::clone(&fs), &tddy_data_dir);
         let user_runner =
             std::sync::Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
                 spawn_backend.clone(),
@@ -76,7 +75,8 @@ impl DaemonSessionHost {
             workspace_sandboxes: Arc::new(
                 tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxRegistry::new(),
             ),
-            workspace_sandbox_provisioner: Arc::new(workspace_sandbox_provisioner),
+            // None until the program installs one (`with_workspace_sandbox_provisioner`).
+            workspace_sandbox_provisioner: Arc::new(NoWorkspaceSandboxProvisioner),
             sandbox_ports,
             task_registry: TaskRegistry::new(),
             roster_keepalive_interval: ROSTER_KEEPALIVE_INTERVAL,

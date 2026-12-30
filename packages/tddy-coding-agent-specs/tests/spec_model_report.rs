@@ -11,7 +11,7 @@
 use std::path::Path;
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::ToolError;
+use tddy_actions_tools::ToolError;
 use tddy_coding_agent_specs::{embedded_spec, load_agent_registry, ModelReportSource};
 
 fn strings(items: &[&str]) -> Vec<String> {

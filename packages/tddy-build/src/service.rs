@@ -62,30 +62,20 @@ pub fn build_list_json(
 
 /// Build `target` in `mode` and return the build record as JSON (`status`, `target`, `actions`).
 ///
-/// `tasks` is the source of the task registry each action's run spawns on — the wiring hands
-/// the factory in, and every action of the build gets a fresh registry.
-#[allow(clippy::too_many_arguments)]
+/// `opts` carry the ports the run goes through and whether it caches or only plans.
 pub async fn build_json(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     repo_root: &Path,
     target: &str,
-    no_cache: bool,
-    dry_run: bool,
+    opts: &ExecuteOptions,
     mode: BuildMode,
     registry: &PluginRegistry,
-    tasks: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
 ) -> Result<Value, BuildError> {
-    let manifests = discover_build_manifests_on(fs.as_ref(), repo_root)?
+    let manifests = discover_build_manifests_on(opts.fs.as_ref(), repo_root)?
         .into_iter()
         .map(|(_, manifest)| manifest)
         .collect();
     let graph = BuildGraph::from_manifests(manifests)?;
-    let opts = ExecuteOptions {
-        no_cache,
-        dry_run,
-        ..ExecuteOptions::on(fs, tasks)
-    };
-    let record = execute_target(repo_root, &graph, target, &opts, mode, registry).await?;
+    let record = execute_target(repo_root, &graph, target, opts, mode, registry).await?;
 
     let mut value =
         serde_json::to_value(&record).map_err(|e| BuildError::Manifest(e.to_string()))?;

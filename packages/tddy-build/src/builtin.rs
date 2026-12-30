@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use serde::Deserialize;
-use tddy_actions::tool::{ToolDef, ToolError};
+use tddy_actions_tools::{ToolDef, ToolError};
 
 use crate::error::BuildError;
 use crate::proto::{ActionType, BuildAction};
@@ -39,7 +39,7 @@ struct ScriptTarget {
 ///
 /// An action names the **target** in `tool_dep_ids`; the executor maps it to a tool id — the inline
 /// definition's `id`, or `ref` — and resolves that id's closure through
-/// [`tddy_actions::tool::ToolRegistry::resolve_closure`]. An inline id that the registry already
+/// [`tddy_actions_tools::ToolRegistry::resolve_closure`]. An inline id that the registry already
 /// holds is refused as a duplicate, never silently preferred.
 ///
 /// The legacy `{bin_dir, commands}` shape is refused by [`tool_target`] with a message naming the
@@ -152,7 +152,8 @@ mod tests {
     use std::collections::BTreeMap;
 
     use pretty_assertions::assert_eq;
-    use tddy_actions::tool::{NetworkSection, TargetBinary, ToolBinary};
+    use tddy_actions_contract::TargetBinary;
+    use tddy_actions_tools::{NetworkSection, ToolBinary};
 
     use super::*;
 

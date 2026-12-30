@@ -277,7 +277,7 @@ struct AFixtureHost {
     home: PathBuf,
 }
 
-impl tddy_actions_api::api::tool::ToolHost for AFixtureHost {
+impl tddy_actions_contract::ToolHost for AFixtureHost {
     fn env_var(&self, name: &str) -> Option<String> {
         (name == "HOME").then(|| self.home.to_string_lossy().into_owned())
     }

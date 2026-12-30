@@ -1,0 +1,20 @@
+[package]
+name = "tddy-actions-tools"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Declared tools: the tool vocabulary, the registry with its overrides and dep closure, and the built-in tool files, over the filesystem and tool-host ports its caller hands it."
+
+[dependencies]
+# The tool-host port resolution is answered from.
+tddy-actions-contract = { path = "../contract" }
+# The filesystem port the override files are read through.
+tddy-fs-contract = { path = "../../tddy-fs/contract" }
+serde = { version = "1", features = ["derive"] }
+serde_yaml = "0.9"
+thiserror = "1"
+
+[dev-dependencies]
+tddy-fs-testing = { path = "../../tddy-fs-testing" }
+pretty_assertions = { workspace = true }
+tempfile = "3"

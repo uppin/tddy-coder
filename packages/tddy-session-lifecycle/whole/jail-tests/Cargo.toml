@@ -20,6 +20,7 @@ tempfile = "3"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "signal", "process", "io-util", "test-util"] }
 tddy-accounts = { path = "../../../tddy-accounts" }
 tddy-actions = { path = "../../../tddy-actions" }
+tddy-actions-contract = { path = "../../../tddy-actions/contract" }
 tddy-actions-testing = { path = "../../../tddy-actions/testing" }
 tddy-agent-launch = { path = "../../../tddy-agent-launch" }
 tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }

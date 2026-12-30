@@ -433,6 +433,17 @@ impl BuildContext {
         // beside every other surface that already carries it, so a supervised session starts as
         // its OS user instead of refusing with `CannotBecomeUser`.
         shared_cli_manager.set_spawn_backend(options.spawn_backend.clone());
+        let sandbox_ports = std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports();
+        // Declared tools resolve from `<tddyhome>/tools`, against this process, at each jail start.
+        let workspace_sandboxes =
+            tddy_daemon_sandbox::workspace_tool_sandbox::JailedWorkspaceSandboxProvisioner::new(
+                std::sync::Arc::new(tddy_fs::DiskFs),
+                tddy_data_dir.join("tools"),
+                std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                    std::sync::Arc::new(tddy_fs::DiskFs),
+                )),
+                sandbox_ports.clone(),
+            );
         tddy_session_lifecycle::connection_service::DaemonSessionHost::new(
             std::sync::Arc::new(tddy_fs::DiskFs),
             config.clone(),
@@ -449,8 +460,9 @@ impl BuildContext {
             self.operator_channel(),
             Arc::clone(shared_cli_manager),
             coding_agents,
-            std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
+            sandbox_ports,
         )
+        .with_workspace_sandbox_provisioner(std::sync::Arc::new(workspace_sandboxes))
         // The daemon's one shared task registry — the same one the session manager holds as its
         // `Tasks` port, handed to the host concretely for what only the registry does (the
         // kept-task store, a start's `forget`).
@@ -541,6 +553,10 @@ impl BuildContext {
             std::sync::Arc::new(tddy_build::TddyBuildEngine::plain(
                 std::sync::Arc::new(tddy_fs::DiskFs),
                 std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+                std::sync::Arc::new(tddy_actions::ProcessRuntime),
+                std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                    std::sync::Arc::new(tddy_fs::DiskFs),
+                )),
             )),
             std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
         ));
@@ -566,6 +582,10 @@ impl BuildContext {
             std::sync::Arc::new(tddy_build::TddyBuildEngine::plain(
                 std::sync::Arc::new(tddy_fs::DiskFs),
                 std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+                std::sync::Arc::new(tddy_actions::ProcessRuntime),
+                std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                    std::sync::Arc::new(tddy_fs::DiskFs),
+                )),
             )),
         );
         self.tasks.lsp_idle_reaper = Some(lsp_registry);

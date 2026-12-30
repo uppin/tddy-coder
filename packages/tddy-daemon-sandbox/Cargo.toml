@@ -21,7 +21,11 @@ tokio-stream = "0.1"
 tokio-util = "0.7"
 tonic = { version = "0.12", default-features = false, features = ["transport"] }
 uuid = { version = "1", features = ["v4", "v7"] }
+# The action interface (`//packages/tddy-actions/api` in BUILD.bazel): the `:api` has no package
+# of its own for cargo, so the implementation stands in for it here.
 tddy-actions = { path = "../tddy-actions" }
+tddy-actions-contract = { path = "../tddy-actions/contract" }
+tddy-actions-tools = { path = "../tddy-actions/tools" }
 # `build_action_sandbox` implements `tddy-build`'s `ActionSandbox` port (`#agent-tools 4/12`).
 tddy-build = { path = "../tddy-build" }
 # `provider_route` and `agent_activity`, from the backend and changeset interfaces (the `:api`

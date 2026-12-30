@@ -8,7 +8,7 @@
 //! PRD: `docs/ft/coder/changelog/2026-11-04-acp-agents-from-specs.md`.
 
 use pretty_assertions::assert_eq;
-use tddy_actions_api::api::tool::RunSection;
+use tddy_actions_tools::RunSection;
 use tddy_coding_agent_specs::{
     CodingAgentSection, CodingAgentSpec, CLAUDE_ACP_SPEC_YAML, CODEX_ACP_SPEC_YAML,
     OPENCODE_SPEC_YAML,

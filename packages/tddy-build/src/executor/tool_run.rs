@@ -8,8 +8,9 @@ use crate::graph::BuildGraph;
 use crate::proto::BuildAction;
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
-use tddy_actions::tool::{ResolvedTool, TargetBinary, ToolError, ToolHost, ToolRegistry};
-use tddy_actions::ActionInput;
+use tddy_actions_api::api::ActionInput;
+use tddy_actions_contract::{TargetBinary, ToolHost};
+use tddy_actions_tools::{ResolvedTool, ToolError, ToolRegistry};
 
 /// The tools one build run resolves against: the tools' registry with the run's inline tool targets
 /// added, the tool id each named tool target stands for, and the host the binaries resolve on.

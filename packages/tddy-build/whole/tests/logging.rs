@@ -1,10 +1,13 @@
 //! Verifies the engine emits adequate logging at its key seams. Runs in its own
 //! test binary because `log` has a single process-global logger.
 
-use std::sync::{Mutex, OnceLock};
+mod support;
 
+use std::sync::{Arc, Mutex, OnceLock};
+
+use support::execute_options;
 use tddy_build::discovery::discover_build_manifests_on;
-use tddy_build::executor::{execute_target, ExecuteOptions};
+use tddy_build::executor::execute_target;
 use tddy_build::graph::BuildGraph;
 use tddy_build::plugin::PluginRegistry;
 use tddy_task_contract::MemTasks;
@@ -98,10 +101,7 @@ async fn engine_logs_discovery_lowering_cache_and_cycles() {
 
     // When — first run: lowering + cache miss + execution
     let graph = BuildGraph::from_manifests(manifests).expect("graph");
-    let opts = ExecuteOptions::on(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        std::sync::Arc::new(MemTasks::new()),
-    );
+    let opts = execute_options(Arc::new(MemTasks::new()));
     let registry = PluginRegistry::new();
     let first = execute_target(
         root,

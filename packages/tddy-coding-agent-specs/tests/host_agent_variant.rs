@@ -6,7 +6,7 @@
 //! the registry still has to deliver.
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::RunSection;
+use tddy_actions_tools::RunSection;
 use tddy_coding_agent_specs::{
     builtin_specs, CodingAgentSection, CodingAgentSpec, VariantError, HOST_AGENT_VARIANT,
 };

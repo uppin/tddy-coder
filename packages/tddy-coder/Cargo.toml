@@ -53,6 +53,8 @@ tddy-tool-engine = { path = "../tddy-tool-engine" }
 # `claude` as a declared tool: its `coding_agent.headless` section renders the workflow backend's
 # invocation (`#agent-tools 6/12`).
 tddy-actions = { path = "../tddy-actions" }
+tddy-actions-contract = { path = "../tddy-actions/contract" }
+tddy-actions-tools = { path = "../tddy-actions/tools" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 tonic = "0.12"
 tokio-stream = "0.1"

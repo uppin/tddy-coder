@@ -55,6 +55,7 @@ tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 tddy-sandbox-fixtures = { path = "../../../tddy-sandbox-fixtures" }
 tddy-worktree-service = { path = "../../../tddy-worktree-service" }
 tddy-actions-testing = { path = "../../../tddy-actions/testing" }
+tddy-actions-tools = { path = "../../../tddy-actions/tools" }
 tddy-daemon-sandbox = { path = "../../../tddy-daemon-sandbox" }
 tddy-github = { path = "../../../tddy-github" }
 tddy-host-service = { path = "../../../tddy-host-service" }

@@ -133,7 +133,7 @@ test //packages/tddy-build/whole:nonhermetic-test-hermetic_build_action_acceptan
 test //packages/tddy-daemon-sandbox:nonhermetic-test-sandbox_runner_spawn_smoke
 test //packages/tddy-daemon-sandbox/whole/wiring-tests:nonhermetic-test-sandbox_session_stdio_acceptance
 test //packages/tddy-daemon-sandbox:tddy-daemon-sandbox-unit
-test //packages/tddy-daemon-sandbox:test-action_service_acceptance
+test //packages/tddy-daemon-sandbox/whole/wiring-tests:test-action_service_acceptance
 test //packages/tddy-daemon-sandbox:test-fs_port
 test //packages/tddy-daemon-sandbox:test-jail_main_recording
 test //packages/tddy-daemon-sandbox:test-jail_terminal_snapshot_acceptance
@@ -494,7 +494,7 @@ test //packages/tddy-tools:test-pr_stack_tool_dispatch_acceptance
 test //packages/tddy-tools:test-relay_conversation_link_acceptance
 test //packages/tddy-tools:test-relay_dispatch_acceptance
 test //packages/tddy-tools:test-remote_mcp_proxy_acceptance
-test //packages/tddy-tools:test-session_action_jobs_acceptance
+test //packages/tddy-tools/whole:test-session_action_jobs_acceptance
 test //packages/tddy-tools:test-session_action_pipeline_integration
 test //packages/tddy-tools:test-session_agent_conversation_client_acceptance
 test //packages/tddy-tools:test-session_agent_roster_client_acceptance

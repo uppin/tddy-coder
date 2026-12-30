@@ -23,6 +23,8 @@ tddy-coder-cli = { path = "../tddy-coder-cli" }
 # What a resolved specialized agent's backend is built from — the implementation's.
 tddy-discovery = { path = "../tddy-discovery" }
 tddy-fs = { path = "../tddy-fs" }
+# The action runtime and tool host this binary's build engine runs on.
+tddy-actions = { path = "../tddy-actions" }
 ctrlc = { version = "3", features = ["termination"] }
 crossterm = "0.29"
 

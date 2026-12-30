@@ -18,6 +18,7 @@ tddy-build-plugins = { path = "../../tddy-build/plugins" }
 tddy-session-store = { path = "../../tddy-session-store" }
 # `#fs-port`: the disk adapter the tests hand to the engine and the catalog.
 tddy-fs-testing = { path = "../../tddy-fs-testing" }
+tddy-actions = { path = "../../tddy-actions" }
 tddy-rpc = { path = "../../tddy-rpc" }
 tddy-service-interface = { path = "../../tddy-service-interface" }
 tddy-session-catalog = { path = "../../tddy-session-catalog" }

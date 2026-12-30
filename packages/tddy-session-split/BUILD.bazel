@@ -38,5 +38,6 @@ tddy_rust_crate(
         "//packages/tddy-workspace-bins",
         "//packages/tddy-fs-testing",
         "//packages/tddy-room-client",
+        "//packages/tddy-actions/testing:tddy-actions-testing",
     ],
 )

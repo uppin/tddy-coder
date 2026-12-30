@@ -4,7 +4,10 @@ tddy_rust_crate(
     name = "tddy-daemon-sandbox",
     has_api = True,
     deps = [
-        "//packages/tddy-actions",
+        # The action interface and the declared tools a jail runs; what runs an action is injected.
+        "//packages/tddy-actions/api:api",
+        "//packages/tddy-actions/contract:tddy-actions-contract",
+        "//packages/tddy-actions/tools:tddy-actions-tools",
         # The hermetic-action port this crate's `DaemonActionSandbox` implements.
         "//packages/tddy-build/api:api",
         "//packages/tddy-agent-backend/api:api",

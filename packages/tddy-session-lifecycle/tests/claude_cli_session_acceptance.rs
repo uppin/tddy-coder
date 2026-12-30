@@ -827,7 +827,7 @@ fn a_machine_without_claude() -> AMachineWithoutClaude {
     }
 }
 
-impl tddy_actions_api::api::tool::ToolHost for AMachineWithoutClaude {
+impl tddy_actions_contract::ToolHost for AMachineWithoutClaude {
     fn env_var(&self, name: &str) -> Option<String> {
         match name {
             "HOME" => Some(self.home.to_string_lossy().into_owned()),

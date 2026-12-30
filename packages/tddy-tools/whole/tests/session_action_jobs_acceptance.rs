@@ -29,6 +29,9 @@ fn inject_mem_tasks() {
     tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::new(
         tddy_task_contract::MemTasks::new(),
     ));
+    tddy_core::session_actions::runtime::set_action_runtime(std::sync::Arc::new(
+        tddy_actions::ProcessRuntime,
+    ));
 }
 
 /// A session whose `sleep-touch` action runs a job the test holds: the job runs until the test

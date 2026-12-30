@@ -259,7 +259,7 @@ fn tddy_tools_binary() -> PathBuf {
 /// or `TDDY_*_BINARY` variables reaches resolution.
 struct APathHost(Vec<PathBuf>);
 
-impl tddy_actions_api::api::tool::ToolHost for APathHost {
+impl tddy_actions_contract::ToolHost for APathHost {
     fn env_var(&self, _name: &str) -> Option<String> {
         None
     }

@@ -18,6 +18,7 @@
 | 2026-12-26 | 1,015 | **worse** by 1 (1,014 → 1,015): `#flat-deps` 10/15 (#1380), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-28 | 1,015 | **unchanged** (1,015): touched by #1471 (`#flat-ports` 1/16) — the LSP registry wiring line now casts the registry to `Arc<dyn tddy_task::Tasks>` — not grown. Still over budget; stays open |
 | 2026-12-28 | 1,021 | **worse** by 6 (1,015 → 1,021) in #1479 (`#flat-ports` 9/16): `main` injects the session-actions task source at startup. Split deferred: #1487 (`#flat-ports` 15/16) also modifies this file |
+| 2026-12-30 | 1,037 → 1,044 | **worse** by 7 in #1592 (`#flat-t4` 27): `main` injects the action runtime. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-flat-t4-actions-injection-grew-oversized-files.md) |
 **Worse by 1:** 957 → 958 production lines (#825, `#agent-tools` 19/19): the banner names a `home: { kind: path }` home (`HomeSection::Path`). Not split: restructuring deferred to the `#agent-tools` sweep node (n20) by the developer. **Status:** Open — regressed 2026-11-06 by #825.
 
 **Worse by 6 (2026-12-28, #1484, `#flat-ports` 12/16):** 1,021 → **1,027 production lines**: the wiring hands the lsp executor the injected build engine (one `TddyBuildEngine::plain` construction with its task-registry factory). Split deferred, see the PR.

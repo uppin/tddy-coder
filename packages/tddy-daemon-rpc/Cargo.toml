@@ -29,9 +29,8 @@ tddy-metrics-store = { path = "../tddy-metrics-store" }
 tddy-agent-launch = { path = "../tddy-agent-launch" }
 # The registry `ListAgents` reads each agent's kind and route support from (`#agent-tools 12/12`).
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
-# The vocabulary `orchestrator_reach` reads (`#agent-tools 12/12`) — the interface, re-exported
-# by this crate.
-tddy-actions = { path = "../tddy-actions" }
+# The declared-tool vocabulary `orchestrator_reach` reads (`#agent-tools 12/12`).
+tddy-actions-tools = { path = "../tddy-actions/tools" }
 tddy-core = { path = "../tddy-core" }
 # `#fs-port`: production disk I/O goes through the filesystem port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }

@@ -64,3 +64,5 @@ tempfile = "3"
 prost = "0.13"
 # `NoRoomTransport`: the agent topic a split start is built with, with no room transport wired.
 tddy-room-client = { path = "../tddy-room-client" }
+# `a_tool_host`: the workspace jail provisioner the split fixture is built over.
+tddy-actions-testing = { path = "../tddy-actions/testing" }

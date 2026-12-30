@@ -14,7 +14,7 @@ use std::path::Path;
 use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_actions::tool::ToolHost;
+use tddy_actions_contract::ToolHost;
 use tddy_coding_agent_specs::{routed_agent, CodingAgentRegistry};
 use tddy_core::provider_route::HarnessRoute;
 use tddy_core::{stub_shared_backend, SharedBackend, SpecAcpBackend, SpecBackend, SpecTransport};

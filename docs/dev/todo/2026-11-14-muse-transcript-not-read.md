@@ -18,7 +18,7 @@ transcript holds tool calls only, no messages or reasoning, which is the limitat
 session has today.
 
 `muse.yaml`'s `reads: []` is not a transcript source: `reads` is extra host paths a sandboxed tool
-needs readable (`packages/tddy-actions/src/tool/def.rs:31-33`). The only agent-file readers in specs
+needs readable (`packages/tddy-actions/tools/src/def.rs`). The only agent-file readers in specs
 are `usage:` bindings (`tddy-usage`), and they read token counts only.
 
 ## Where Muse keeps the conversation

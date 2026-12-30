@@ -13,7 +13,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::{ResolvedTool, ToolHost};
+use tddy_actions_contract::ToolHost;
+use tddy_actions_tools::ResolvedTool;
 use tddy_daemon_sandbox::workspace_tool_sandbox::{
     build_workspace_tool_plan, JailedWorkspaceSandboxProvisioner, WorkspaceSandboxLayout,
     WorkspaceSandboxProvisioner, WorkspaceSandboxSpec, WorkspaceToolPlanRequest,

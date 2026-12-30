@@ -3,7 +3,9 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 tddy_rust_crate(
     name = "tddy-build",
     deps = [
-        "//packages/tddy-actions",
+        "//packages/tddy-actions/api:api",
+        "//packages/tddy-actions/contract:tddy-actions-contract",
+        "//packages/tddy-actions/tools:tddy-actions-tools",
         # The build protocol: the contract part that owns the build script.
         "//packages/tddy-build/proto:tddy-build-proto",
         "//packages/tddy-fs/contract:tddy-fs-contract",

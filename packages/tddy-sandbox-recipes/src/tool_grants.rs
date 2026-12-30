@@ -25,9 +25,10 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use tddy_actions_api::api::tool::{
+use tddy_actions_contract::ToolHost;
+use tddy_actions_tools::{
     Egress, FileItem, HomeSection, PolicySection, ResolvedTool, RouteGuard, SecretItem,
-    SecretItemSource, ToolHost,
+    SecretItemSource,
 };
 use tddy_sandbox_api::api::{
     EgressPolicy, HostPattern, MountSpec, PolicySpec, ReadReason, ReadSpec, SecretSource,

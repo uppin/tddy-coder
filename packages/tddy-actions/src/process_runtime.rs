@@ -10,11 +10,22 @@ use tddy_task_api::api::{
     TaskStatus, Tasks,
 };
 
-use crate::result_kind::apply_result_kind;
-use tddy_actions_api::api::{ActionSpec, ChannelMode};
+use tddy_actions_api::api::{apply_result_kind, ActionRuntime, ActionSpec, ChannelMode};
 
 /// Spawn a process action as a registered task.
 pub struct ProcessRuntime;
+
+#[async_trait]
+impl ActionRuntime for ProcessRuntime {
+    async fn spawn(
+        &self,
+        tasks: &dyn Tasks,
+        spec: ActionSpec,
+        session_id: String,
+    ) -> Result<Arc<TaskHandle>, crate::ActionError> {
+        ProcessRuntime::spawn(tasks, spec, session_id).await
+    }
+}
 
 impl ProcessRuntime {
     pub async fn spawn(

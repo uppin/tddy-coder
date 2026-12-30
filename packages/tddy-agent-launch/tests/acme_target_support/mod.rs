@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use tddy_actions::tool::{ResolvedTool, ToolDef};
+use tddy_actions_tools::{ResolvedTool, ToolDef};
 use tddy_agent_launch::remote_hook_follower::{HookLine, HookSink};
 use tddy_agent_launch::spec_launch::HostAgent;
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;

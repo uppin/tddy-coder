@@ -69,6 +69,7 @@ impl SandboxHarness {
             ActionCatalog::new(),
             resolver.clone(),
             tddy_sandbox_testing::a_sandbox_ports(),
+            Arc::new(tddy_actions::ProcessRuntime),
         )));
         let task_bridge = RpcBridge::new(TaskServiceServer::new(TaskServiceImpl::new(
             registry, resolver,

@@ -142,7 +142,7 @@ pub(crate) fn a_service_with_coding_agents(
 /// `PATH` or `TDDY_*_BINARY` variables reaches resolution.
 pub(crate) struct APathHost(Vec<PathBuf>);
 
-impl tddy_actions_api::api::tool::ToolHost for APathHost {
+impl tddy_actions_contract::ToolHost for APathHost {
     fn env_var(&self, _name: &str) -> Option<String> {
         None
     }

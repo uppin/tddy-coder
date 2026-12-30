@@ -6,8 +6,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use tddy_actions::tool::{ProcessToolHost, ResolvedTool, ToolHost, ToolRegistry};
-use tddy_actions::ProcessRuntime;
+use tddy_actions_api::api::ActionRuntime;
+use tddy_actions_contract::ToolHost;
+use tddy_actions_tools::{ResolvedTool, ToolRegistry};
 use tddy_task_api::api::{TaskHandle, TaskStatus, TasksFactory};
 
 use crate::action_convert::build_action_to_spec;
@@ -41,15 +42,22 @@ pub struct ExecuteOptions {
     /// The source of the task registry each action's run spawns on: a fresh one per action,
     /// as the caller hands the factory in.
     pub tasks: std::sync::Arc<dyn TasksFactory>,
+    /// What runs an unconfined action as a task.
+    pub runtime: std::sync::Arc<dyn ActionRuntime>,
+    /// The host [`execute_target`] resolves the built-in tools against. A run with
+    /// [`BuildTools`] resolves against theirs.
+    pub host: std::sync::Arc<dyn ToolHost>,
 }
 
 impl ExecuteOptions {
-    /// A cached, real (not dry), unconfined run through `fs`, each action spawned on a fresh
-    /// registry from `tasks`; override the other fields with struct-update syntax.
+    /// A cached, real (not dry), unconfined run through `fs`, each action spawned by `runtime`
+    /// on a fresh registry from `tasks`; override the other fields with struct-update syntax.
     #[must_use]
     pub fn on(
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         tasks: std::sync::Arc<dyn TasksFactory>,
+        runtime: std::sync::Arc<dyn ActionRuntime>,
+        host: std::sync::Arc<dyn ToolHost>,
     ) -> Self {
         Self {
             no_cache: false,
@@ -58,6 +66,8 @@ impl ExecuteOptions {
             hermetic: false,
             fs,
             tasks,
+            runtime,
+            host,
         }
     }
 }
@@ -70,7 +80,7 @@ pub struct BuildTools {
     /// The host tools resolve against. The executor wraps it so a [`TargetBinary`] answers with
     /// the producing target's output under the repository root.
     ///
-    /// [`TargetBinary`]: tddy_actions::tool::TargetBinary
+    /// [`TargetBinary`]: tddy_actions_contract::TargetBinary
     pub host: Arc<dyn ToolHost>,
     /// Runs `sandbox: true` actions; `None` refuses them.
     pub sandbox: Option<Arc<dyn ActionSandbox>>,
@@ -121,7 +131,7 @@ pub struct BuildRecord {
 ///
 /// `mode` applies to `target_id` itself; its dependencies are always compiled.
 ///
-/// Tool dependencies resolve against the built-in tools on this process, and no action runs in a
+/// Tool dependencies resolve against the built-in tools on `opts.host`, and no action runs in a
 /// sandbox: [`execute_target_with_tools`] takes the `<tddyhome>/tools` overrides and a sandbox.
 pub async fn execute_target(
     repo_root: &Path,
@@ -133,7 +143,7 @@ pub async fn execute_target(
 ) -> Result<BuildRecord, BuildError> {
     let tools = BuildTools {
         registry: ToolRegistry::builtin().map_err(tool_error)?,
-        host: Arc::new(ProcessToolHost::new(opts.fs.clone())),
+        host: Arc::clone(&opts.host),
         sandbox: None,
     };
     execute_target_with_tools(repo_root, graph, target_id, opts, mode, registry, &tools).await
@@ -405,7 +415,9 @@ async fn run_action(
     }
 
     let tasks = opts.tasks.new_tasks();
-    let handle = ProcessRuntime::spawn(tasks.as_ref(), spec, "tddy-build")
+    let handle = opts
+        .runtime
+        .spawn(tasks.as_ref(), spec, "tddy-build".to_string())
         .await
         .map_err(|e| BuildError::Exec(e.to_string()))?;
     wait_task_terminal(&handle).await;

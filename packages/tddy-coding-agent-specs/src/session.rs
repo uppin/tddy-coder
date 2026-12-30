@@ -7,7 +7,7 @@
 //! [`NO_AGENT_SESSION_TYPE`], which a tool file is refused for naming.
 
 use serde::{Deserialize, Serialize};
-use tddy_actions::tool::ExtensionOwner;
+use tddy_actions_tools::ExtensionOwner;
 pub use tddy_workflow::{is_no_agent_session_type, NO_AGENT_SESSION_TYPE};
 
 /// The `extensions:` key this module owns.

@@ -8,7 +8,7 @@
 use std::path::PathBuf;
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::{render_argv, ResolvedTool};
+use tddy_actions_tools::{render_argv, ResolvedTool};
 use tddy_agent_launch::current_conversation_id;
 use tddy_agent_launch::harness_from_spec::{harness_template_params, HarnessLaunch};
 use tddy_coding_agent_specs::{embedded_spec, CodingAgentSpec};

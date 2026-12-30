@@ -38,6 +38,11 @@
       "class": "contract",
       "note": "The tool-host port: the ToolHost trait a tool's binary resolution is answered from, and the TargetBinary value its target question names; no resolution of its own."
     },
+    "tddy-actions-tools": {
+      "path": "packages/tddy-actions/tools",
+      "class": "library",
+      "note": "Declared tools: the tool vocabulary, the registry with its overrides and dep closure, and the built-in tool files, pure over the Fs and tool-host ports it is handed."
+    },
     "tddy-actions-testing": {
       "path": "packages/tddy-actions/testing",
       "class": "library_for_tests",
@@ -188,6 +193,11 @@
       "path": "packages/tddy-coding-agent-specs/whole/wiring-tests",
       "class": "wiring_tests_only",
       "note": "Wiring tests of tddy-coding-agent-specs that render through the real stream adapters or read a route through its real route bodies: no product code"
+    },
+    "tddy-session-actions-whole-wiring-tests": {
+      "path": "packages/tddy-session-actions/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-session-actions that run real commands on the action runtime: no product code"
     },
     "tddy-coding-subagent-whole-wiring-tests": {
       "path": "packages/tddy-coding-subagent/whole/wiring-tests",

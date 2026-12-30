@@ -39,6 +39,10 @@ async fn build_vm_image_produces_qcow2() {
     let engine = Arc::new(TddyBuildEngine::plain(
         tddy_fs_testing::disk_fs(),
         std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+        std::sync::Arc::new(tddy_actions::ProcessRuntime),
+        std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+            tddy_fs_testing::disk_fs(),
+        )),
     ));
     let mut registry = tddy_build::PluginRegistry::new();
     registry.register(Arc::new(tddy_build_qemu::QemuPlugin));

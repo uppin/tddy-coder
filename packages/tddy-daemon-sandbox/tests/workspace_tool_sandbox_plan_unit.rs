@@ -328,7 +328,7 @@ fn a_plan_running_the_declared_rg(session: &SessionOnDisk) -> SandboxPlan {
             runner_path: "/opt/tddy/bin/tddy-sandbox-runner".to_string(),
             tddy_tools_path: "/opt/tddy/bin/tddy-tools".to_string(),
             cgroup: Default::default(),
-            tools: vec![tddy_actions::tool::ResolvedTool {
+            tools: vec![tddy_actions_tools::ResolvedTool {
                 id: "rg".into(),
                 command: "rg".into(),
                 binary: PathBuf::from(DECLARED_RG),

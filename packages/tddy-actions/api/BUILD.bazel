@@ -4,9 +4,8 @@ tddy_rust_api(
     crate_name = "tddy_actions",
     # `serde` carries its own derive macros; `thiserror` is versioned because the lock holds two,
     # and this crate's implementation resolves 1.0.69.
-    crates = ["serde", "serde_json", "serde_yaml", "thiserror-1.0.69"],
-    dev_crates = ["pretty_assertions"],
-    # The `ToolHost` port and the `TargetBinary` it names live in the contract part, so a library
-    # for tests may implement the port.
-    deps = ["//packages/tddy-actions/contract:tddy-actions-contract"],
+    crates = ["serde", "serde_json", "thiserror-1.0.69"],
+    proc_macro_crates = ["async-trait"],
+    # The `Tasks` port and the task handle the `ActionRuntime` port names.
+    deps = ["//packages/tddy-task/api"],
 )

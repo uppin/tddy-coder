@@ -25,7 +25,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_actions::tool::TemplateParams;
+use tddy_actions_tools::TemplateParams;
 use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
 use tddy_cli_sessions::cli_session_manager::ExitHook;
 use tddy_coding_agent_specs::slots::RenderedSlots;

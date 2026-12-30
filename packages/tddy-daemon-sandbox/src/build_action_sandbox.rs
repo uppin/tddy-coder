@@ -22,8 +22,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use futures_util::future::BoxFuture;
-use tddy_actions::tool::{Egress, ResolvedTool};
-use tddy_actions::{ActionSpec, OutputKind};
+use tddy_actions_api::api::{ActionSpec, OutputKind};
+use tddy_actions_tools::{Egress, ResolvedTool};
 use tddy_build_api::api::{ActionOutcome, ActionSandbox, BuildError};
 use tddy_sandbox_api::api::{
     EgressPolicy, MountSpec, ReadReason, ReadSpec, SandboxError, SandboxPlan,

@@ -8,6 +8,8 @@
 //! only the system directories, so a tool is reachable only because the build resolved it — never
 //! because the developer's shell happens to have it.
 
+mod support;
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -15,8 +17,10 @@ use std::sync::{Arc, Mutex};
 use futures::future::BoxFuture;
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::{ResolvedTool, ToolHost};
+use support::execute_options;
 use tddy_actions::ActionSpec;
+use tddy_actions_contract::ToolHost;
+use tddy_actions_tools::ResolvedTool;
 use tddy_build::executor::{
     execute_target_with_tools, ActionOutcome, BuildRecord, BuildTools, ExecuteOptions,
 };
@@ -105,15 +109,8 @@ impl ARepo {
     /// Load the manifest and build `target` with the repository's tools resolving against `host`.
     async fn build(&self, target: &str, host: AHost) -> Result<BuildRecord, BuildError> {
         let tools = BuildTools::load(&tddy_fs_testing::DiskFs, &self.tools_dir, Arc::new(host))?;
-        self.build_with(
-            target,
-            &tools,
-            &ExecuteOptions::on(
-                std::sync::Arc::new(tddy_fs_testing::DiskFs),
-                std::sync::Arc::new(MemTasks::new()),
-            ),
-        )
-        .await
+        self.build_with(target, &tools, &execute_options(Arc::new(MemTasks::new())))
+            .await
     }
 
     /// Build `target` with the given `tools` and `opts`.
@@ -404,10 +401,7 @@ targets:
     .with_sandbox(sandbox.clone());
     let hermetic = ExecuteOptions {
         hermetic: true,
-        ..ExecuteOptions::on(
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            std::sync::Arc::new(MemTasks::new()),
-        )
+        ..execute_options(Arc::new(MemTasks::new()))
     };
 
     // When — the same target builds hermetically, twice

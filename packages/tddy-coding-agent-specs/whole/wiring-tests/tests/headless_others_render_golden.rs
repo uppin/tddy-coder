@@ -15,7 +15,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::{NetworkSection, ResolvedTool, RunSection};
+use tddy_actions_tools::{NetworkSection, ResolvedTool, RunSection};
 use tddy_agent_backend::adapters::{
     AdapterRegistry, HeadlessMcpServer, HeadlessRenderer, HeadlessTurn,
 };

@@ -5,7 +5,7 @@
 //! the test, read straight from its `run` and `coding_agent` sections.
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::RunSection;
+use tddy_actions_tools::RunSection;
 use tddy_coding_agent_specs::{
     routed_agent, CodingAgentSection, CodingAgentSpec, ProviderKind, RouteShape, RouteSupport,
     RoutedAgent,

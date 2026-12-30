@@ -9,8 +9,8 @@ test //packages/tddy-actions/testing:tddy-actions-testing-unit
 test //packages/tddy-actions:test-fs_port
 test //packages/tddy-actions:test-pipeline_runtime_unit
 test //packages/tddy-actions:test-spec_unit
-test //packages/tddy-actions:test-tool_registry_acceptance
-test //packages/tddy-actions:test-tool_resolve_unit
+test //packages/tddy-actions/tools:test-tool_registry_acceptance
+test //packages/tddy-actions/tools:test-tool_resolve_unit
 test //packages/tddy-coding-subagent:tddy-coding-subagent-unit
 test //packages/tddy-coding-subagent:test-cancel_request_targets_one_parked_request
 test //packages/tddy-coding-subagent:test-catalog_acceptance

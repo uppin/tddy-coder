@@ -1,0 +1,15 @@
+[package]
+name = "tddy-session-actions-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-session-actions that run real commands on the action runtime: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+serde_json = "1"
+tddy-actions = { path = "../../../tddy-actions" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-session-actions = { path = "../.." }
+tddy-task-contract = { path = "../../../tddy-task/contract" }

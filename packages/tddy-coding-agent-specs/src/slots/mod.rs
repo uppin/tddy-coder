@@ -440,7 +440,7 @@ mod tests {
     use std::path::{Path, PathBuf};
 
     use pretty_assertions::assert_eq;
-    use tddy_actions::tool::{ArgvItem, RunSection, Transport};
+    use tddy_actions_tools::{ArgvItem, RunSection, Transport};
     use tddy_agent_backend_hooks::claude_hooks::{build_claude_hooks_settings, HookCommandParams};
 
     use super::*;

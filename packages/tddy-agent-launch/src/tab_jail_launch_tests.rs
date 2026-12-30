@@ -15,7 +15,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::{ProcessToolHost, ToolHost};
+use tddy_actions::tool::ProcessToolHost;
+use tddy_actions_contract::ToolHost;
 use tddy_coding_agent_specs::load_agent_registry;
 use tddy_core::{write_session_provider_account_on, SessionProviderAccount};
 use tddy_daemon_sandbox::tool_jail::route_hosts;

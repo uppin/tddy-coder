@@ -20,7 +20,7 @@ use tddy_testing_commons::remote_target::write_executable;
 
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
-use tddy_actions::tool::{ResolvedTool, TemplateParams, ToolDef};
+use tddy_actions_tools::{ResolvedTool, TemplateParams, ToolDef};
 use tddy_agent_launch::remote_agent_launch::{launch_on_target, RemoteLaunch};
 use tddy_agent_launch::spec_launch::{HostAgent, HostPtySession};
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;

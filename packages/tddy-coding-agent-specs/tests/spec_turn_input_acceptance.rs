@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::ToolError;
+use tddy_actions_tools::ToolError;
 use tddy_coding_agent_specs::{
     embedded_spec, load_agent_registry, TurnInputSlot, CODING_AGENT_EXTENSION,
 };

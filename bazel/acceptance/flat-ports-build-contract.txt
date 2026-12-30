@@ -16,10 +16,10 @@ test //packages/tddy-build/whole:nonhermetic-test-example_qemu_image
 test //packages/tddy-build/whole:test-example_workspace
 test //packages/tddy-build/whole:test-example_monorepo
 test //packages/tddy-build:test-build_acceptance
-test //packages/tddy-build:test-build_tools_acceptance
+test //packages/tddy-build/whole:test-build_tools_acceptance
 test //packages/tddy-build:test-discovery_symlinks
-test //packages/tddy-build:test-example_pipeline
+test //packages/tddy-build/whole:test-example_pipeline
 test //packages/tddy-build:test-fs_port
-test //packages/tddy-build:test-logging
+test //packages/tddy-build/whole:test-logging
 test //packages/tddy-build:test-manifest_open_config
 test //packages/tddy-build:test-plugin_registry

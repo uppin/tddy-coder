@@ -15,7 +15,7 @@ use std::sync::Arc;
 use tddy_actions_testing::a_tool_host;
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::ToolError;
+use tddy_actions_tools::ToolError;
 use tddy_agent_launch::host_coding_agents::daemon_tool_host;
 use tddy_agent_launch::spec_launch::{HostCodingAgents, SpecLaunchError};
 

@@ -153,6 +153,11 @@ pub enum SessionActionsError {
          set_tasks_factory before the first session action runs"
     )]
     TasksNotInjected,
+
+    #[error(
+        "session actions: no action runtime injected — the program's wiring must call set_action_runtime before the first session action runs"
+    )]
+    ActionRuntimeNotInjected,
 }
 
 /// Map a `SessionActionsError` to the appropriate CLI exit code.

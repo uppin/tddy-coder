@@ -18,6 +18,8 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "s
 tonic = { version = "0.12", default-features = false, features = ["transport"] }
 log = "0.4"
 tddy-actions = { path = "../../../tddy-actions" }
+tddy-actions-contract = { path = "../../../tddy-actions/contract" }
+tddy-actions-tools = { path = "../../../tddy-actions/tools" }
 tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
 tddy-daemon-sandbox = { path = "../.." }
 tddy-daemon-sandbox-whole = { path = ".." }

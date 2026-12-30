@@ -59,11 +59,11 @@ The engine instruments each seam with `log::` calls (discovery, lowering, cycle 
 
 ## The engine port (`src/engine.rs`)
 
-`TddyBuildEngine` implements the port: `plain(fs, tasks)` is the unconfined built-in-tools default (what `service::build_json` serves), `with_tools(fs, tasks, tools)` carries the wiring's `<tddyhome>/tools` overrides and hermetic sandbox; `lower` and `BuildRequest.registry` keep the plugin registry a per-call argument, so each caller lowers through its own registry (the programs' five plugins from `tddy-build-plugins`). `build` discovers, graphs (the duplicate-id check lives here) and executes; `list` and `discover` are the read half the `BuildTargetLister` consumers use. `tasks` is the `TasksFactory` each action's task registry comes from.
+`TddyBuildEngine` implements the port: `plain(fs, tasks, runtime, host)` is the unconfined built-in-tools default, `with_tools(fs, tasks, runtime, tools)` carries the wiring's `<tddyhome>/tools` overrides and hermetic sandbox; `lower` and `BuildRequest.registry` keep the plugin registry a per-call argument, so each caller lowers through its own registry (the programs' five plugins from `tddy-build-plugins`). `build` discovers, graphs (the duplicate-id check lives here) and executes; `list` and `discover` are the read half the `BuildTargetLister` consumers use. `tasks` is the `TasksFactory` each action's task registry comes from.
 
 ## Entry points (`service`)
 
-`build_list_json` and `build_json` return the JSON shapes shared by the local CLI and the relay executor, so both paths produce identical output. They, discovery, the cache and `ExecuteOptions::on(fs)` take the filesystem port (`tddy_fs_contract::Fs`) from the caller.
+`build_list_json` and `build_json` return the JSON shapes shared by the local CLI and the relay executor, so both paths produce identical output. They, discovery, the cache and `ExecuteOptions::on(..)` take the filesystem port (`tddy_fs_contract::Fs`) from the caller; `ExecuteOptions` also carries the `ActionRuntime` and `ToolHost` its caller injects.
 
 ## Recipe plugin crates
 

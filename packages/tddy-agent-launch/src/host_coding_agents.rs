@@ -4,7 +4,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tddy_actions::tool::{ProcessToolHost, ToolHost};
+use tddy_actions::tool::ProcessToolHost;
+use tddy_actions_contract::ToolHost;
 use tddy_coding_agent_specs::load_agent_registry;
 use tddy_daemon_kernel::config::is_wrapper_shim_dir;
 
@@ -36,7 +37,7 @@ pub fn host_coding_agents(
 /// agent ([`tddy_coding_agent_specs::builtin_session_tools`] — `tddy-coder.yaml`'s `tool`): those
 /// sessions never depended on an agent being installed.
 pub fn no_coding_agents(fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Arc<HostCodingAgents> {
-    let session_tools = tddy_actions::tool::ToolRegistry::from_embedded(
+    let session_tools = tddy_actions_tools::ToolRegistry::from_embedded(
         &tddy_coding_agent_specs::builtin_session_tools(),
     )
     .expect("the built-in session tool files load");

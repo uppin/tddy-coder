@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::{Egress, HostPattern, NetworkSection, ResolvedTool};
+use tddy_actions_tools::{Egress, HostPattern, NetworkSection, ResolvedTool};
 use tddy_daemon_sandbox::workspace_tool_sandbox::{
     build_workspace_tool_plan, WorkspaceSandboxLayout, WorkspaceToolPlanRequest,
 };

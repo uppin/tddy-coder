@@ -25,7 +25,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{Context, Result};
-use tddy_actions::tool::{render_argv, TemplateParams};
+use tddy_actions_tools::{render_argv, TemplateParams};
 use tddy_coding_agent_specs::claude_tools::{
     build_claude_allowlist, build_claude_disallowlist, PERMISSION_PROMPT_TOOL,
 };
@@ -253,7 +253,7 @@ mod tests {
             id: "claude".to_string(),
             spec: tddy_coding_agent_specs::embedded_spec("claude").expect("claude's embedded spec"),
             defs: Vec::new(),
-            tool: tddy_actions::tool::ResolvedTool {
+            tool: tddy_actions_tools::ResolvedTool {
                 id: "claude".to_string(),
                 command: "claude".to_string(),
                 binary: PathBuf::from("/usr/local/bin/claude"),

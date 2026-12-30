@@ -15,8 +15,8 @@
 //! run builds.
 
 use futures::future::BoxFuture;
-use tddy_actions_api::api::tool::ResolvedTool;
 use tddy_actions_api::api::ActionSpec;
+use tddy_actions_tools::ResolvedTool;
 
 use crate::api::error::BuildError;
 

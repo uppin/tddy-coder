@@ -7,7 +7,7 @@ mod support;
 
 use pretty_assertions::assert_eq;
 use support::{a_tool_yaml, a_tools_dir};
-use tddy_actions::tool::{HostPatternError, ToolBinary, ToolError, ToolRegistry};
+use tddy_actions_tools::{HostPatternError, ToolBinary, ToolError, ToolRegistry};
 
 #[test]
 fn the_builtin_registry_offers_rg() {

@@ -32,6 +32,7 @@ pub fn local_build_engine() -> Result<std::sync::Arc<dyn tddy_build::BuildEngine
     Ok(std::sync::Arc::new(TddyBuildEngine::with_tools(
         fs,
         std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+        std::sync::Arc::new(tddy_actions::ProcessRuntime),
         tools,
     )))
 }

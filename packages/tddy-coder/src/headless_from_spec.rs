@@ -9,7 +9,8 @@ use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 
 use anyhow::{anyhow, Context};
-use tddy_actions::tool::{ResolvedTool, ToolHost};
+use tddy_actions_contract::ToolHost;
+use tddy_actions_tools::ResolvedTool;
 use tddy_coding_agent_specs::headless::SpecHeadlessRenderer;
 use tddy_coding_agent_specs::{load_agent_registry, routed_agent, AgentEnvBase, CodingAgentSpec};
 use tddy_core::adapters::{AdapterRegistry, LaunchAdapters};
@@ -64,7 +65,7 @@ impl ToolHost for HostNamingBinary {
         self.inner.canonicalize(path)
     }
 
-    fn target_output(&self, binary: &tddy_actions::tool::TargetBinary) -> Option<PathBuf> {
+    fn target_output(&self, binary: &tddy_actions_contract::TargetBinary) -> Option<PathBuf> {
         self.inner.target_output(binary)
     }
 }

@@ -10,7 +10,7 @@ tddy_rust_crate(
         "//packages/tddy-usage",
     ],
     dev_deps = [
-        "//packages/tddy-actions/api:api",
+        "//packages/tddy-actions/tools:tddy-actions-tools",
         "//packages/tddy-fs-testing",
         "//packages/tddy-workspace-bins",
     ],

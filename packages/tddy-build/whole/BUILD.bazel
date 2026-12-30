@@ -10,6 +10,9 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
         "//packages/tddy-actions",
+        "//packages/tddy-actions/contract:tddy-actions-contract",
+        "//packages/tddy-actions/tools:tddy-actions-tools",
+        "//packages/tddy-task/api",
         "//packages/tddy-build",
         "//packages/tddy-build-buildroot",
         "//packages/tddy-build-docker",

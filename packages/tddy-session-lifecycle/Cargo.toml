@@ -125,9 +125,8 @@ tddy-agent-launch = { path = "../tddy-agent-launch" }
 # The headless `claude` conversation is rendered from its declaration (`#agent-tools 6/12`).
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 # `test_util::coding_agents_with_binaries` hosts the fixture binaries behind a `ToolHost` (`#agent-tools 19/19`);
-# the `claude_cli_from_spec_acceptance.rs` suite resolves against one too. The `ToolHost` port is
-# the interface, re-exported by this crate.
-tddy-actions = { path = "../tddy-actions" }
+# the `claude_cli_from_spec_acceptance.rs` suite resolves against one too.
+tddy-actions-contract = { path = "../tddy-actions/contract" }
 tddy-git-exec = { path = "../tddy-git-exec" }
 
 [target.'cfg(unix)'.dependencies]
@@ -143,6 +142,7 @@ tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # The suites' `ToolHost` fixture (`a_tool_host`), and the factory `test_util::coding_agents_with_binaries` is handed.
 tddy-actions-testing = { path = "../tddy-actions/testing" }
+tddy-actions-tools = { path = "../tddy-actions/tools" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `work_queue_fixtures`: the sessions layout a PR stack lives in.
 tddy-changeset-fixtures = { path = "../tddy-changeset/fixtures" }

@@ -11,7 +11,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use tddy_actions::tool::{TemplateParams, ToolDef};
+use tddy_actions_tools::{TemplateParams, ToolDef};
 use tddy_coding_agent_specs::claude_tools::{
     build_claude_allowlist, build_claude_disallowlist, effective_replaced_tools,
     PERMISSION_PROMPT_TOOL,
@@ -125,7 +125,7 @@ fn jailed(spec: &CodingAgentSpec) -> CodingAgentSpec {
 
 /// The definition of `agent`'s own tool and of each of its deps.
 pub(crate) fn closure_defs(
-    registry: &tddy_actions::tool::ToolRegistry,
+    registry: &tddy_actions_tools::ToolRegistry,
     agent: &HostAgent,
 ) -> Result<Vec<ToolDef>, Status> {
     agent

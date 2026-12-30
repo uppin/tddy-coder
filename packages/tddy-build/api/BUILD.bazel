@@ -20,6 +20,7 @@ tddy_rust_api(
         # The action and tool vocabulary the hermetic-action port names (`ActionSpec`,
         # `ResolvedTool`): the actions `:api`, the interface of flat-api n5.
         "//packages/tddy-actions/api:api",
+        "//packages/tddy-actions/tools:tddy-actions-tools",
         # The build protocol: the contract part that owns the build script.
         "//packages/tddy-build/proto:tddy-build-proto",
         # The filesystem port `discover` walks.

@@ -9,7 +9,7 @@
 
 use std::path::Path;
 
-use tddy_actions::tool::{ToolError, ToolRegistry};
+use tddy_actions_tools::{ToolError, ToolRegistry};
 use thiserror::Error;
 
 use crate::session::{parse_session_section, DeclaredSessionType, LaunchKind, SESSION_EXTENSION};
@@ -209,7 +209,7 @@ fn declared_session_types(
         if section.launch == LaunchKind::AgentCli {
             let is_a_pty_agent = agents
                 .get(id)
-                .is_some_and(|spec| spec.run.transport == tddy_actions::tool::Transport::Pty);
+                .is_some_and(|spec| spec.run.transport == tddy_actions_tools::Transport::Pty);
             if !is_a_pty_agent {
                 return Err(RegistryError::SessionType {
                     tool: id.to_string(),

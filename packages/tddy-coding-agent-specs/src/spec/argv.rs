@@ -1,7 +1,7 @@
 use crate::spec::CodingAgentSpec;
 use crate::spec::SpecError;
 use serde::{Deserialize, Serialize};
-use tddy_actions::tool::{
+use tddy_actions_tools::{
     render_argv, ArgvItem, ResolvedTool, RunSection, TemplateParams, Transport,
 };
 
@@ -60,7 +60,7 @@ impl CodingAgentSpec {
                 .unwrap_or_default(),
             binary: binary.to_path_buf(),
             reads: Vec::new(),
-            network: tddy_actions::tool::NetworkSection::default(),
+            network: tddy_actions_tools::NetworkSection::default(),
         }
     }
 

@@ -6,7 +6,7 @@
 //! Feature docs: `docs/ft/daemon/{opencode,muse,warp}-cli-session.md` (`#agent-tools 8/12`).
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::{ArgvItem, ToolRegistry};
+use tddy_actions_tools::{ArgvItem, ToolRegistry};
 use tddy_coding_agent_specs::{
     load_agent_registry, CodingAgentSpec, McpSlot, ModelsSection, Placement, ProviderKind,
     ResumeSlot, RouteShape, RouteSlot,

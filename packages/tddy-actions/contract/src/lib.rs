@@ -3,9 +3,9 @@
 //!
 //! [`ToolHost`] is the port: the environment, the `PATH` and the file questions a tool's binary
 //! resolution is answered from. [`TargetBinary`] is the value [`ToolHost::target_output`] is
-//! asked about. Nothing here resolves a tool: the resolution and the process host
-//! ([`tddy_actions::tool::ProcessToolHost`]) stay in `tddy-actions`, which re-exports both, and a
-//! test declares its own host over the same port (`tddy-actions-testing`).
+//! asked about. Nothing here resolves a tool: the resolution is `tddy-actions-tools`, the process
+//! host ([`tddy_actions::tool::ProcessToolHost`]) is in `tddy-actions`, and a test declares its
+//! own host over the same port (`tddy-actions-testing`).
 
 use std::path::{Path, PathBuf};
 

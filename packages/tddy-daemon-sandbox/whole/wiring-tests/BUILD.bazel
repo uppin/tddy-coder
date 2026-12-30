@@ -9,6 +9,8 @@ tddy_rust_crate(
     lib = False,
     dev_deps = [
         "//packages/tddy-actions",
+        "//packages/tddy-actions/contract:tddy-actions-contract",
+        "//packages/tddy-actions/tools:tddy-actions-tools",
         "//packages/tddy-daemon-kernel",
         "//packages/tddy-daemon-sandbox",
         "//packages/tddy-daemon-sandbox/whole:tddy-daemon-sandbox-whole",

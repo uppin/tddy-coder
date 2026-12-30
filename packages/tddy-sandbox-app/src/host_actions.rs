@@ -239,6 +239,9 @@ command: [echo]
         tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::new(
             tddy_task::TaskRegistryFactory,
         ));
+        tddy_core::session_actions::runtime::set_action_runtime(std::sync::Arc::new(
+            tddy_actions::ProcessRuntime,
+        ));
         // Given
         let session = tempfile::tempdir().unwrap();
         let worktree = tempfile::tempdir().unwrap();

@@ -7,8 +7,9 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_actions_api::api::tool::{
-    FileItem, HomeSection, PolicySection, RouteGuard, SecretItem, SecretItemSource, ToolHost,
+use tddy_actions_contract::ToolHost;
+use tddy_actions_tools::{
+    FileItem, HomeSection, PolicySection, RouteGuard, SecretItem, SecretItemSource,
 };
 use tddy_sandbox_api::api::{MountSpec, SecretSource, SecretSpec, SymlinkSpec};
 use tddy_sandbox_recipes::{

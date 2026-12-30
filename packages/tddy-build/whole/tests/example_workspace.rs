@@ -2,11 +2,14 @@
 //! deps-first ordering, real `cargo build`, and the action cache (hit on rerun,
 //! miss after a source edit). Skips with a notice when cargo is unavailable.
 
+mod support;
+
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use support::execute_options;
 use tddy_build::discovery::discover_build_manifests_on;
-use tddy_build::executor::{execute_target, ExecuteOptions};
+use tddy_build::executor::execute_target;
 use tddy_build::graph::BuildGraph;
 use tddy_build::plugin::PluginRegistry;
 use tddy_build_rust::RustPlugin;
@@ -109,10 +112,7 @@ async fn rust_workspace_builds_with_real_cargo() {
         dir.path(),
         &graph,
         "mathapp:bin",
-        &ExecuteOptions::on(
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            std::sync::Arc::new(MemTasks::new()),
-        ),
+        &execute_options(Arc::new(MemTasks::new())),
         tddy_build::BuildMode::Compile,
         &registry(),
     )
@@ -140,10 +140,7 @@ async fn rust_cache_hits_then_misses_after_source_edit() {
 
     // Given
     let dir = staged();
-    let opts = ExecuteOptions::on(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        std::sync::Arc::new(MemTasks::new()),
-    );
+    let opts = execute_options(Arc::new(MemTasks::new()));
     let reg = registry();
     let graph = load(dir.path());
 

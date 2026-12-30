@@ -275,6 +275,7 @@ impl BuildContext {
             tddy_actions::ActionCatalog::new(),
             vm_user_resolver.clone(),
             std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
+            std::sync::Arc::new(tddy_actions::ProcessRuntime),
         );
         let action_server = tddy_service::ActionServiceServer::new(action_service_impl);
         self.identity.rpc_entries.push(tddy_rpc::ServiceEntry {
@@ -293,6 +294,10 @@ impl BuildContext {
                     engine: std::sync::Arc::new(tddy_build::TddyBuildEngine::plain(
                         std::sync::Arc::new(tddy_fs::DiskFs),
                         std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+                        std::sync::Arc::new(tddy_actions::ProcessRuntime),
+                        std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                            std::sync::Arc::new(tddy_fs::DiskFs),
+                        )),
                     )),
                     registry: std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
                     resolver: bsp_session_resolver,

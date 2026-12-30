@@ -10,7 +10,7 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use tddy_actions::tool::{render_argv, ResolvedTool, RunSection, TemplateParams, Transport};
+use tddy_actions_tools::{render_argv, ResolvedTool, RunSection, TemplateParams, Transport};
 use tddy_agent_backend_api::api::adapters::AdapterError;
 use tddy_agent_backend_api::api::adapters::{
     HeadlessInvocation, HeadlessMcpServer, HeadlessModelListing, HeadlessRenderer, HeadlessTurn,
@@ -328,7 +328,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use pretty_assertions::assert_eq;
-    use tddy_actions::tool::ArgvItem;
+    use tddy_actions_tools::ArgvItem;
 
     use super::*;
 
