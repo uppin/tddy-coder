@@ -20,6 +20,34 @@ use tddy_core::SessionTarget;
 use tddy_remote_shell_api::api::RemoteShell;
 use tddy_rpc::Status;
 
+pub use crate::api::session_worktree_removal::{SessionWorktreeRemoval, WorktreeRemovalOutcome};
+
+/// The production [`SessionWorktreeRemoval`]: [`remove_session_worktree_via_shell`] and
+/// [`prune_worktree_registration_via_shell`].
+#[derive(Debug, Clone, Copy, Default)]
+pub struct ShellSessionWorktreeRemoval;
+
+#[async_trait]
+impl SessionWorktreeRemoval for ShellSessionWorktreeRemoval {
+    async fn remove_session_worktree(
+        &self,
+        shell: &dyn RemoteShell,
+        repo: Option<&str>,
+        worktree: &str,
+        allow_rm_fallback: bool,
+    ) -> Result<WorktreeRemovalOutcome, String> {
+        remove_session_worktree_via_shell(shell, repo, worktree, allow_rm_fallback).await
+    }
+
+    async fn prune_worktree_registration(
+        &self,
+        shell: &dyn RemoteShell,
+        repo: &str,
+    ) -> Result<(), String> {
+        prune_worktree_registration_via_shell(shell, repo).await
+    }
+}
+
 /// The shell of a session's target, resolved for `subject` — who the calling session's token
 /// resolved to, the owner of the vault a Coder target's account is read from (as
 /// `CoderCredentialSource::credentials_for`'s `subject`).
@@ -181,19 +209,6 @@ pub async fn target_path_is_present(shell: &dyn RemoteShell, path: &str) -> Resu
             "whether {path} is on the target cannot be told: the probe answered {other:?}"
         ))),
     }
-}
-
-/// Outcome of removing a session's worktree through a [`RemoteShell`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WorktreeRemovalOutcome {
-    /// Removed cleanly by `git worktree remove`.
-    RemovedByGit,
-    /// Worktree directory was already absent; registration pruned.
-    AlreadyGone,
-    /// `git worktree remove` declined; removed via `rm -rf` fallback and pruned.
-    RemovedByFallback,
-    /// Not a daemon-managed worktree; left intact when git removal declined.
-    LeftIntact,
 }
 
 /// Force-remove `worktree` from `repo` through `shell`, prune registrations, and verify gone.

@@ -119,6 +119,7 @@ impl HostServiceImpl {
             host_lifecycles: None,
             tasks: None,
             host_roster: Arc::new(crate::host_roster_port::NoHostRoster),
+            filesystem_space: None,
             user_resolver,
             caller_resolver: None,
             config,
@@ -243,6 +244,16 @@ impl HostServiceImpl {
         resolver: Arc<dyn crate::host_lifecycle::HostLifecycleResolver>,
     ) -> Self {
         self.host_lifecycles = Some(resolver);
+        self
+    }
+
+    /// Measure this host's disk through `probe`.
+    #[must_use]
+    pub fn with_filesystem_space(
+        mut self,
+        probe: Arc<dyn tddy_worktree_service_api::api::filesystem_space::FilesystemSpaceProbe>,
+    ) -> Self {
+        self.filesystem_space = Some(probe);
         self
     }
 

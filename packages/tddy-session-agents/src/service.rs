@@ -33,7 +33,7 @@ use tddy_service::proto::session_agents_svc::{
     ReportAgentConversationStateResponse, ResumeAgentConversationRequest, SessionAgentRoster,
     StreamSessionAgentsRequest,
 };
-use tddy_worktree_service::stream::MpscResultStream;
+use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 use tddy_discovery::subagent::{
     AnsweredBy, MessageDescriptor, MessageId, MessageRole, PermissionAnswer, PermissionAnswering,
