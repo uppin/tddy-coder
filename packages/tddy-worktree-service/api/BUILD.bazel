@@ -1,0 +1,15 @@
+load("//bazel:rust.bzl", "tddy_rust_api")
+
+tddy_rust_api(
+    crate_name = "tddy_worktree_service",
+    crates = [
+        "tokio",
+        "tokio-stream",
+    ],
+    deps = [
+        "//packages/tddy-changeset/format:tddy-changeset-format",
+        "//packages/tddy-remote-shell/api:api",
+        "//packages/tddy-rpc",
+    ],
+    proc_macro_crates = ["async-trait"],
+)

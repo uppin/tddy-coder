@@ -340,10 +340,12 @@ impl HostServiceImpl {
             None => std::env::current_dir()
                 .map_err(|e| Status::internal(format!("resolve working directory: {e}")))?,
         };
-        let space = tddy_worktree_service::filesystem_space::local_filesystem_space(&path)
-            .ok_or_else(|| {
-                Status::internal(format!("measure the filesystem holding {}", path.display()))
-            })?;
+        let probe = self.filesystem_space.as_ref().ok_or_else(|| {
+            Status::failed_precondition("no filesystem space probe is wired into this daemon")
+        })?;
+        let space = probe.local_filesystem_space(&path).ok_or_else(|| {
+            Status::internal(format!("measure the filesystem holding {}", path.display()))
+        })?;
         let observed_unix_ms = SystemTime::now()
             .duration_since(UNIX_EPOCH)
             .map(|elapsed| elapsed.as_millis() as u64)
@@ -352,7 +354,9 @@ impl HostServiceImpl {
             disk: Some(HostDisk {
                 free_bytes: space.free_bytes,
                 total_bytes: space.total_bytes,
-                low: tddy_worktree_service::filesystem_space::free_space_is_low(space.free_bytes),
+                low: tddy_worktree_service_api::api::filesystem_space::free_space_is_low(
+                    space.free_bytes,
+                ),
                 observed_unix_ms,
             }),
         }))

@@ -23,7 +23,7 @@ tddy_rust_crate(
         "//packages/tddy-session-sync",
         "//packages/tddy-subagent-worktree",
         "//packages/tddy-usage",
-        "//packages/tddy-worktree-service",
+        "//packages/tddy-worktree-service/api",
     ],
     dev_deps = [
         "//packages/tddy-git/api:api",

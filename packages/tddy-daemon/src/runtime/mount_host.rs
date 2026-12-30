@@ -122,6 +122,9 @@ impl BuildContext {
                 Arc::clone(user_resolver),
                 std::sync::Arc::new(tddy_fs::DiskFs),
             )
+            .with_filesystem_space(Arc::new(
+                tddy_worktree_service::filesystem_space::DfFilesystemSpaceProbe,
+            ))
             .with_host_registry(Arc::clone(host_registry))
             .with_host_prompts(Arc::clone(host_prompts))
             // Who holds a token, principal and all: the host prompt handlers answer to the

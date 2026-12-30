@@ -1,6 +1,7 @@
 # complexity: resolve_branch_workflow
 
-**Location:** `packages/tddy-worktree-service/src/branch_intent.rs:109` — `resolve_branch_workflow`
+**Location:** `packages/tddy-worktree-service/api/branch_intent.rs:106` — `resolve_branch_workflow`
+**Moved:** 2026-12-30 (#1588), from `src/branch_intent.rs` into the crate's interface
 **Category:** complexity
 **Detected:** 2026-09-18 — targeted by `/jev-restructuring` sweep, measured by structural scan
 **Metrics:** **86 lines** · **nesting depth 5** · 4 parameters · 6 branch/match lines · 3 early exits
@@ -18,6 +19,7 @@
 | 2026-10-22 | 86 | — | — | — | touched by `#provider-route` 6/9 (#667) and **unchanged by it**: the opencode-cli policy became `BranchIntentPolicy::cli_harness(session_type)` (generated branch prefix = the harness's session type, so `muse-cli` shares it); `resolve_branch_workflow` is 86 lines (fn line to closing brace) on `origin/feature/provider-route/default-route` and on HEAD |
 | 2026-11-06 | 86 → 86 | 5 | — | — | **unchanged** in #823 (`#agent-tools` 17/19), which deleted `BranchIntentPolicy::{claude_cli, cursor_cli, cli_harness}` above it (the function moved from line 134 to 106); fn line to closing brace on `origin/feature/agent-tools/spec-backend` (`d325fba73`) and HEAD |
 | 2026-12-04 | 86 → 86 | — | — | — | **unchanged** in #1106 (n34), which touched its module: a `workspace` start with `repo_path` or `home_directory` skips branch-intent resolution entirely (the adoptive placements never reach `resolve_branch_workflow`), and the cut arms resolve as before. No third mode added — the ⚠ DURING constraint in the changeset. No coverage run (the worktree's `target/` was deleted on the disk budget; a re-measure needs a cold rebuild) |
+| 2026-12-30 | 86 → 86 | — | — | — | **moved, unchanged** in #1588: the module is now `api/branch_intent.rs`; only its `tddy_changeset_format` import differs |
 
 ## What the tool found
 

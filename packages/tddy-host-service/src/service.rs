@@ -152,6 +152,10 @@ pub struct HostServiceImpl {
     tasks: Option<std::sync::Arc<dyn tddy_task::Tasks>>,
     /// The hosts rosters this daemon keeps, behind the roster RPCs.
     host_roster: Arc<dyn crate::host_roster_port::HostRosterPort>,
+    /// Measures this host's filesystem, behind `GetHostDisk`. `None` until the daemon wires one:
+    /// the call is then refused, saying so.
+    filesystem_space:
+        Option<Arc<dyn tddy_worktree_service_api::api::filesystem_space::FilesystemSpaceProbe>>,
 }
 
 mod peer_forwards;

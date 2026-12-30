@@ -6,8 +6,8 @@ use super::*;
 /// resolve it, and what started or manages the session.
 pub struct InitialChangeset<'a> {
     pub session_id: &'a str,
-    pub branch: &'a tddy_worktree_service::branch_intent::BranchIntentRequest<'a>,
-    pub policy: tddy_worktree_service::branch_intent::BranchIntentPolicy,
+    pub branch: &'a tddy_worktree_service_api::api::branch_intent::BranchIntentRequest<'a>,
+    pub policy: tddy_worktree_service_api::api::branch_intent::BranchIntentPolicy,
     pub project_main_branch_ref: Option<&'a str>,
     pub orchestrator: Option<&'a OrchestratorLink>,
     pub managed_recipe: Option<&'a dyn tddy_core::workflow::recipe::WorkflowRecipe>,
@@ -32,8 +32,8 @@ pub fn write_initial_changeset(
         orchestrator,
         managed_recipe,
     } = initial;
-    let tddy_worktree_service::branch_intent::ResolvedBranchWorkflow { intent, workflow } =
-        tddy_worktree_service::branch_intent::resolve_branch_workflow(
+    let tddy_worktree_service_api::api::branch_intent::ResolvedBranchWorkflow { intent, workflow } =
+        tddy_worktree_service_api::api::branch_intent::resolve_branch_workflow(
             session_id,
             branch,
             policy,

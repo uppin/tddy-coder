@@ -395,8 +395,11 @@ impl LaunchSessions {
             .await?;
         let projects = tddy_projects::project_storage::FileProjectStore::new(self.fs.clone());
         tddy_session_split::as_user_session_deletion::delete_session_directory_as_user(
-            &self.git_program()?,
-            &self.fs,
+            tddy_session_split::as_user_session_deletion::AsUserDeletion {
+                git: &self.git_program()?,
+                fs: &self.fs,
+                removal: &tddy_worktree_service::target_worktrees::ShellSessionWorktreeRemoval,
+            },
             os_user,
             &sessions_base,
             session_id,
