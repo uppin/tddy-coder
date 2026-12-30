@@ -64,8 +64,9 @@ Overlaps with open work. Whoever lands second rebases:
   `mount_host.rs`.
 - **#1602** (n59, worktree and changeset ports): `mount_host.rs`.
 - **#1609** (n56, workflow engine) edits `tddy-cli-sessions/src/session_toolcall.rs`, which this node does not.
-- **n63** (session-spawn port, being planned): needs a different port, for starting a session's
-  *process* and not a terminal. Shared text: `packages/tddy-spawn/api/mod.rs` and its `BUILD.bazel`.
+- **#1612** (n63, draft): needs a different port, `SessionSpawner`, which starts a session's *process*
+  and not a terminal. Shared text: `packages/tddy-spawn/api/mod.rs`, its `BUILD.bazel` and
+  `docs/spawning-as-another-user.md`. Each adds a module of its own.
 
 n71 needs this node.
 
