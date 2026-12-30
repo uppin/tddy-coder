@@ -38,8 +38,8 @@ No behaviour need on an open node. Shared files:
 
 | PR | Shared files | Order |
 |---|---|---|
-| #1590 (n25) | root `BUILD.bazel`, `Cargo.toml`, `Cargo.lock`; `crates.json` | neighbouring lines; **this node lands second** |
-| #1594 (n31) | root `BUILD.bazel`, `Cargo.lock`; `tddy-session-activity/{BUILD.bazel,Cargo.toml}` | the same. It edits `svc_host_builders/stores.rs`, this node its parent file |
+| #1590 (n25) | none left | landed; this branch is on top of it |
+| #1594 (n31) | root `BUILD.bazel`, `Cargo.lock`; `tddy-session-activity/{BUILD.bazel,Cargo.toml}` | neighbouring lines; **this node lands second**. It edits `svc_host_builders/stores.rs`, this node its parent file |
 | #1582 (n17) | root `BUILD.bazel`, `Cargo.toml`, `Cargo.lock`; `crates.json`; `BUILD.bazel` of `tddy-agent-launch`, `tddy-session-activity`, `tddy-session-agents`, `tddy-session-lifecycle`, `tddy-daemon`; `tddy-session-lifecycle/Cargo.toml`, `tddy-daemon/Cargo.toml`; `tddy-session-agents` `clone_host_precheck_tests.rs`; `tddy-session-split/tests/split_room_hosting_port.rs`; `tddy-daemon` `mount_host.rs` | the same. The three `.rs` files each gain one line here |
 | #1593 (n28, draft) | **The real overlap.** It moves `session_usage_stream_acceptance.rs` and `model_report_record.rs` to a new `tddy-session-activity/whole/wiring-tests`, where this node needs them too. Also `service.rs`, `service/{ports,rpc}.rs`, `svc_activity_ports.rs`, `handler_state.rs`, `mount_host.rs`, `jail_launch.rs` | **this node should land second**, and then only edits the two suites in place. If it lands first, it creates the part and #1593 adds its suites |
 | #1592 (n27, draft) | `tddy-coding-agent-specs` `spec.rs`, `spec/{acp,headless_section}.rs`, `usage_section_acceptance.rs`; `tddy-agent-launch` `spec_launch.rs`, `tab_jail_agent/tests.rs`; `svc_host_builders.rs`, `mount_host.rs`, `split_room_hosting_port.rs`; the manifests of `tddy-coding-subagent` and `tools-cli-tests` | paths on neighbouring lines; whoever lands second rebases |
