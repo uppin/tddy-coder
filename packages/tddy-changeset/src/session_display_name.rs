@@ -12,18 +12,22 @@
 //! Feature doc: docs/ft/web/session-drawer.md § Session names.
 
 use std::path::Path;
+use std::sync::Arc;
 
-use tddy_changeset_format::session_display_name::{normalize_display_name, DisplayNameError};
+use tddy_changeset_format::session_display_name::normalize_display_name;
 
-/// Why [`rename_session`] recorded nothing.
-#[derive(Debug, thiserror::Error)]
-pub enum RenameSessionError {
-    #[error(transparent)]
-    Invalid(#[from] DisplayNameError),
-    #[error("cannot read the session's record: {0}")]
-    Unreadable(crate::WorkflowError),
-    #[error("cannot record the session's name: {0}")]
-    Unwritable(crate::WorkflowError),
+pub use crate::api::session_names::RenameSessionError;
+use crate::api::session_names::SessionNames;
+
+/// The names of the sessions recorded on this host, written through `fs`.
+pub struct RecordedSessionNames {
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
+}
+
+impl SessionNames for RecordedSessionNames {
+    fn rename(&self, session_dir: &Path, raw: &str) -> Result<Option<String>, RenameSessionError> {
+        rename_session(&*self.fs, session_dir, raw)
+    }
 }
 
 /// Record `raw`, normalised, as the name of the session in `session_dir`, or clear its name when

@@ -5,7 +5,7 @@
 //! because the kernel does not depend on `tddy-changeset`. Neither type is this crate's, so the
 //! conversion is a function: a `From` impl between two foreign types is refused by the orphan rule.
 
-use tddy_core::pending_question::PendingQuestion;
+use tddy_changeset_api::api::pending_question::PendingQuestion;
 use tddy_daemon_kernel_api::api::session_notification::{
     QuestionNotice, QuestionNoticeItem, QuestionNoticeOption,
 };

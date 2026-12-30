@@ -3,6 +3,35 @@
 //! **RED**: these tests assert production wiring exists in `telegram_bot` / `telegram_session_control`.
 //! They fail until live `tcp:` dispatch, chain integration-base merge, and explicit-operator merge land.
 
+use std::path::{Path, PathBuf};
+
+use tddy_session_store_api::api::error::WorkflowError;
+use tddy_session_worktree_api::api::session_worktrees::{ChainParent, SessionWorktrees};
+
+/// Session worktrees no call is expected on: an explicit override returns before any of them.
+struct UnreachableSessionWorktrees;
+
+impl SessionWorktrees for UnreachableSessionWorktrees {
+    fn persisted_integration_base(&self, _: &Path, _: &Path) -> Result<String, String> {
+        unreachable!("an explicit override reads no persisted base")
+    }
+    fn set_up_with_integration_base(&self, _: &Path, _: &Path, _: &str) -> Result<PathBuf, String> {
+        unreachable!("an explicit override sets up no worktree")
+    }
+    fn chain_base_of_parent(&self, _: ChainParent<'_>, _: &Path) -> Result<String, WorkflowError> {
+        unreachable!("an explicit override reads no parent")
+    }
+    fn integrate_chain_base(
+        &self,
+        _: ChainParent<'_>,
+        _: &Path,
+        _: &Path,
+        _: &str,
+    ) -> Result<(), WorkflowError> {
+        unreachable!("an explicit override integrates nothing")
+    }
+}
+
 fn telegram_bot_rs() -> &'static str {
     include_str!("../src/telegram_bot.rs")
 }
@@ -51,9 +80,8 @@ fn telegram_chain_child_persists_parent_chain_base_on_default_flow() {
 
     // When / Then
     assert!(
-        src.contains("integrate_chain_base_into_session_worktree_bootstrap")
-            || src.contains("resolve_chain_integration_base_ref_from_parent_session"),
-        "telegram_session_control must wire tddy-core chain base helpers for chained children \
+        src.contains("integrate_chain_base") || src.contains("chain_base_of_parent"),
+        "telegram_session_control must wire the session-worktree chain base operations for chained children \
          (PRD: default integration-base consistent with parent session)"
     );
     assert!(
@@ -79,10 +107,8 @@ fn telegram_chain_explicit_branch_choice_not_silently_dropped() {
     );
     assert!(
         tddy_telegram_control::telegram_session_control::merge_chain_integration_base_with_explicit_operator_overrides(
-            &tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing().as_ref(),
-            &tddy_fs_testing::DiskFs,
-            tddy_core::ChainParent {
+            &UnreachableSessionWorktrees,
+            ChainParent {
                 sessions_root: std::path::Path::new("/nonexistent-sessions-root"),
                 parent_session_id: "parent-id",
             },

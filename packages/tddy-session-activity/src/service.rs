@@ -42,8 +42,12 @@ pub use transcript_lines::TranscriptLine;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use tddy_changeset_api::api::session_lifecycle::{
+    unified_session_dir_path, validate_session_id_segment,
+};
+use tddy_changeset_api::api::session_metadata::{read_session_metadata_on, SessionMetadata};
+use tddy_changeset_api::api::session_names::SessionNames;
 use tddy_coding_agent_specs::{Capability, CodingAgentRegistry};
-use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_rpc::{Response, Status};
 use tddy_service_interface::proto::activity::AgentActivityDeltaChunk;
@@ -77,6 +81,8 @@ pub struct ActivityServiceImpl {
     path_access: crate::path_access::PathAccessRequests,
     /// Settles a target session's SSH key for its agent's git (`#key-unlock` 7/7); `None` refuses.
     own_session_ssh_keys: Option<own_session_ssh_key::SharedOwnSessionSshKeys>,
+    /// Records the name an agent gives its own session; `None` refuses.
+    session_names: Option<Arc<dyn SessionNames>>,
 }
 
 impl ActivityServiceImpl {
@@ -93,7 +99,15 @@ impl ActivityServiceImpl {
             usage_accounting: None,
             path_access,
             own_session_ssh_keys: None,
+            session_names: None,
         }
+    }
+
+    /// Record the names agents give their own sessions through `names` (builder).
+    #[must_use]
+    pub fn with_session_names(mut self, names: Arc<dyn SessionNames>) -> Self {
+        self.session_names = Some(names);
+        self
     }
 
     /// Settle target sessions' SSH keys for their agents' git through `keys` (builder,
@@ -202,11 +216,8 @@ impl ActivityServiceImpl {
     /// for a reason the refusals carry: `ReportSessionStatus` refuses a session type that raises no
     /// hooks at all before it looks at the credential, so a `cursor` hook wired to a `workspace`
     /// session is told what is actually wrong rather than that its token is bad.
-    fn hook_session(
-        &self,
-        session_dir: &std::path::Path,
-    ) -> Result<tddy_core::SessionMetadata, Status> {
-        tddy_core::read_session_metadata_on(&*self.ports.fs, session_dir)
+    fn hook_session(&self, session_dir: &std::path::Path) -> Result<SessionMetadata, Status> {
+        read_session_metadata_on(&*self.ports.fs, session_dir)
             .map_err(|_| Status::not_found(SESSION_NOT_REGISTERED_YET))
     }
 

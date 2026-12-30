@@ -18,4 +18,5 @@ pub use tddy_changeset_format::{
 };
 
 pub mod session_metadata;
+pub mod session_names;
 pub mod store;

@@ -16,7 +16,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use tddy_core::base_sync::{BaseSyncRefs, BranchBaseSync};
+use tddy_session_worktree_api::api::base_sync::{BaseSyncRefs, BranchBaseSync};
 use tddy_worktree_service::base_sync_cache::{BaseSyncCache, BaseSyncKey};
 
 const BASE: &str = "base-commit-aaa";

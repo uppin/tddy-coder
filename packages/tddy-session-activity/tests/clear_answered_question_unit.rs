@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use pretty_assertions::assert_eq;
-use tddy_core::pending_question::{
+use tddy_changeset_api::api::pending_question::{
     read_pending_question_on, write_pending_question_on, PendingQuestion,
 };
 use tddy_session_activity::answers::clear_answered_pending_question;

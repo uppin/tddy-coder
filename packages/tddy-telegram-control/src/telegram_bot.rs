@@ -25,7 +25,9 @@ use crate::telegram_session_control::{
     StartWorkflowCommand, TelegramCallback, TelegramSessionControlHarness,
     CB_TELEGRAM_CHAIN_PARENT,
 };
-use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
+use tddy_changeset_api::api::session_lifecycle::{
+    unified_session_dir_path, validate_session_id_segment,
+};
 
 type Harness<S> = Arc<Mutex<TelegramSessionControlHarness<S>>>;
 

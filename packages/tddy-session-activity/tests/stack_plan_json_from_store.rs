@@ -6,15 +6,14 @@
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_changeset_fixtures::work_queue_fixtures::seed_session_stack;
-use tddy_coding_agent_specs::CodingAgentRegistry;
-use tddy_core::changeset::{
-    read_session_stack, write_changeset_on, Changeset, WorkItem, WorkQueue,
-};
-use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::session_metadata::{
+use tddy_changeset_api::api::changeset::{Changeset, WorkItem, WorkQueue};
+use tddy_changeset_api::api::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_api::api::session_metadata::{
     write_initial_tool_session_metadata_on, InitialToolSessionMetadataOpts,
 };
+use tddy_changeset_api::api::store::{read_session_stack, write_changeset_on};
+use tddy_changeset_fixtures::work_queue_fixtures::seed_session_stack;
+use tddy_coding_agent_specs::CodingAgentRegistry;
 use tddy_session_activity::session_list_enrichment::session_list_status_from_session_dir;
 
 fn a_node(node_id: &str, parents: &[&str]) -> WorkItem {

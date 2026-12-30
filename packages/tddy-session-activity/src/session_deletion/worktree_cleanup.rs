@@ -63,7 +63,7 @@ pub(super) fn remove_session_worktree(
     fs: &dyn tddy_fs_contract::Fs,
     projects: Option<(&dyn ProjectStore, &Path)>,
     session_id: &str,
-    metadata: &Option<tddy_core::SessionMetadata>,
+    metadata: &Option<tddy_changeset_api::api::session_metadata::SessionMetadata>,
     session_worktree: &Option<String>,
 ) {
     if let Some(ref worktree_str) = *session_worktree {
@@ -147,7 +147,7 @@ pub(super) fn remove_session_worktree(
 pub(super) fn prune_worktree_registration(
     git: &GitProgram,
     projects: Option<(&dyn ProjectStore, &Path)>,
-    metadata: Option<&tddy_core::SessionMetadata>,
+    metadata: Option<&tddy_changeset_api::api::session_metadata::SessionMetadata>,
     worktree: &Path,
     session_id: &str,
 ) {

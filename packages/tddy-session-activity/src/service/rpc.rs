@@ -159,9 +159,11 @@ impl tddy_service_interface::proto::activity::ActivityService for ActivityServic
         // subscribe.
         let mode = StreamMode::try_from(req.mode).unwrap_or(StreamMode::SnapshotThenLive);
         if mode == StreamMode::SnapshotThenLive {
-            let snapshot =
-                tddy_core::agent_activity::read_agent_activity_on(&*self.ports.fs, &session_dir)
-                    .unwrap_or_default();
+            let snapshot = tddy_changeset_api::api::agent_activity::read_agent_activity_on(
+                &*self.ports.fs,
+                &session_dir,
+            )
+            .unwrap_or_default();
             for record in snapshot {
                 if tx
                     .send(

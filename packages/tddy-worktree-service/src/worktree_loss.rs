@@ -285,5 +285,5 @@ async fn git_on_target(
 }
 
 fn quoted(text: &str) -> String {
-    tddy_core::ssh_exec::shell_single_quote(text)
+    tddy_ssh_key_login_run::shell_single_quote(text)
 }

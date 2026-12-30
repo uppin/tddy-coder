@@ -89,16 +89,18 @@ enum ActivityStatusDto {
     Error,
 }
 
-impl From<&tddy_core::agent_activity::ActivityItemNotice> for ActivityNoticeDto {
-    fn from(notice: &tddy_core::agent_activity::ActivityItemNotice) -> Self {
+impl From<&tddy_changeset_api::api::agent_activity::ActivityItemNotice> for ActivityNoticeDto {
+    fn from(notice: &tddy_changeset_api::api::agent_activity::ActivityItemNotice) -> Self {
         Self {
             call_id: notice.call_id.clone(),
             tool_name: notice.tool_name.clone(),
             status: match notice.status {
-                tddy_core::agent_activity::ActivityStatus::Completed => {
+                tddy_changeset_api::api::agent_activity::ActivityStatus::Completed => {
                     ActivityStatusDto::Completed
                 }
-                tddy_core::agent_activity::ActivityStatus::Error => ActivityStatusDto::Error,
+                tddy_changeset_api::api::agent_activity::ActivityStatus::Error => {
+                    ActivityStatusDto::Error
+                }
             },
             input: notice.input.clone(),
             output: notice.output.clone(),
@@ -108,16 +110,18 @@ impl From<&tddy_core::agent_activity::ActivityItemNotice> for ActivityNoticeDto 
     }
 }
 
-impl From<ActivityNoticeDto> for tddy_core::agent_activity::ActivityItemNotice {
+impl From<ActivityNoticeDto> for tddy_changeset_api::api::agent_activity::ActivityItemNotice {
     fn from(dto: ActivityNoticeDto) -> Self {
         Self {
             call_id: dto.call_id,
             tool_name: dto.tool_name,
             status: match dto.status {
                 ActivityStatusDto::Completed => {
-                    tddy_core::agent_activity::ActivityStatus::Completed
+                    tddy_changeset_api::api::agent_activity::ActivityStatus::Completed
                 }
-                ActivityStatusDto::Error => tddy_core::agent_activity::ActivityStatus::Error,
+                ActivityStatusDto::Error => {
+                    tddy_changeset_api::api::agent_activity::ActivityStatus::Error
+                }
             },
             input: dto.input,
             output: dto.output,
@@ -273,7 +277,7 @@ impl From<RecordDto> for ProjectNotificationRecord {
             relay_lost: dto.relay_lost,
             activity: dto
                 .activity
-                .map(tddy_core::agent_activity::ActivityItemNotice::from),
+                .map(tddy_changeset_api::api::agent_activity::ActivityItemNotice::from),
         }
     }
 }

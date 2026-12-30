@@ -14,9 +14,15 @@ path = "src/lib.rs"
 tddy-session-activity-rules = { path = "rules" }
 # `#fs-port`: the filesystem port every disk read and write goes through.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
-# `SessionActivityStatus::from_wire` — the statuses a reported hook may carry, and the mapping from
-# each to the notification it raises.
-tddy-core = { path = "../tddy-core" }
+# The changeset format library: elapsed time, the agent-run record, `reads_host_paths`.
+tddy-changeset-format = { path = "../tddy-changeset/format" }
+# The session store's interface (`SESSIONS_SUBDIR`, `WorkflowError`). Bazel wires the `api:api`
+# target, which is no Cargo package, so the implementation's package stands in for it here.
+tddy-session-store = { path = "../tddy-session-store" }
+# `read_head_commit_on`: the commit an activity record is made against.
+tddy-session-worktree-head = { path = "../tddy-session-worktree/head" }
+# `SshKeyRequest`/`SshKeyResponse` (Bazel wires `api:api`; the package stands in for it here).
+tddy-toolcall = { path = "../tddy-toolcall" }
 # The trunk poller the central trunk watch drives (`#orchestra` 5/9).
 tddy-github = { path = "../tddy-github" }
 # The coding-agent registry whose capabilities gate the hook-driven RPCs (`#agent-tools 12/12`).
@@ -99,10 +105,6 @@ pretty_assertions = { workspace = true }
 tddy-workflow = { path = "../tddy-workflow" }
 # `stack_plan_json_from_store` seeds a session's work queue through the changeset fixtures.
 tddy-changeset-fixtures = { path = "../tddy-changeset/fixtures" }
-# The session-metadata builder for `session_reader`'s liveness tests. Depends on nothing that
-# depends on this crate.
-# The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.
-tddy-core = { path = "../tddy-core", features = ["testing"] }
 tempfile = "3"
 # `session_usage_stream_acceptance` reads the stream the handler returns.
 futures-util = "0.3"

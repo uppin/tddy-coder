@@ -875,7 +875,7 @@ mod unit_tests {
 
     #[test]
     fn parse_telegram_intent_callback_round_trip() {
-        use tddy_core::changeset::BranchWorktreeIntent;
+        use tddy_changeset_api::api::changeset::BranchWorktreeIntent;
         let sid = "019d5c8f-71b0-79d1-8492-cfaf08fc6ab2";
         let nb = format!("intent:nb|s:{sid}");
         let ws = format!("intent:ws|s:{sid}");

@@ -191,11 +191,11 @@ impl ActivityServiceImpl {
         (call_id, name, input): (String, &str, &serde_json::Value),
         now: u64,
     ) {
-        let record = tddy_core::agent_activity::AgentActivityRecord {
+        let record = tddy_changeset_api::api::agent_activity::AgentActivityRecord {
             call_id,
             tool_name: name.to_string(),
             input: input.clone(),
-            status: tddy_core::agent_activity::STATUS_COMPLETED.to_string(),
+            status: tddy_changeset_api::api::agent_activity::STATUS_COMPLETED.to_string(),
             result: serde_json::Value::Null,
             error_message: String::new(),
             started_unix_ms: now,
@@ -205,7 +205,7 @@ impl ActivityServiceImpl {
             activity_seq: crate::NO_TICK,
             changed_paths: Vec::new(),
         };
-        if let Err(e) = tddy_core::agent_activity::append_agent_activity_on(
+        if let Err(e) = tddy_changeset_api::api::agent_activity::append_agent_activity_on(
             &*self.ports.fs,
             site.session_dir,
             &record,

@@ -69,7 +69,7 @@ session-list enrichment that serves `ListSessions`. This crate receives the reso
 [`SessionLabels`](../api/session_labels.rs) — a port of its `api` part, implemented by the shared
 rule — which is the seam.
 
-`tddy_core::session_label::session_display_label(display_name, repo_path, workflow_goal, session_id)`
+`tddy_changeset_api::api::session_label::session_display_label(display_name, repo_path, workflow_goal, session_id)`
 is the one rule: the name the session was given (`display_name`, trimmed; blank counts as none),
 else the basename of `repo_path`, else `workflow_goal`, else the first eight characters of the id.
 It mirrors `packages/tddy-session-web/src/utils/sessionDrawerLabel.ts` case for case, and the em-dash

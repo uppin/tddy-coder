@@ -39,11 +39,11 @@ use tokio::sync::broadcast;
 use tddy_service_interface::gen::server_message::Event;
 use tddy_service_interface::gen::ServerMessage;
 
-use tddy_core::SessionActivityStatus;
 use tddy_daemon_kernel_api::api::operator_channel::{awaits_operator, SharedOperatorChannel};
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
+use tddy_session_activity_rules::hook_status::SessionActivityStatus;
 
 /// A consumer of session notifications.
 ///
@@ -345,12 +345,12 @@ pub fn notification_for_pending_question(
     session_id: &str,
     os_user: &str,
     label: &str,
-    pending: &tddy_core::pending_question::PendingQuestion,
+    pending: &tddy_changeset_api::api::pending_question::PendingQuestion,
     at_unix_ms: u64,
 ) -> SessionNotification {
     let text = match pending.tool_name.as_str() {
-        tool if tool == tddy_core::ASK_USER_QUESTION_TOOL
-            || tool == tddy_core::REQUEST_USER_INPUT_TOOL =>
+        tool if tool == tddy_session_activity_rules::hook_status::ASK_USER_QUESTION_TOOL
+            || tool == tddy_session_activity_rules::hook_status::REQUEST_USER_INPUT_TOOL =>
         {
             format!("🔔 Session {label} asks: {}", pending.summary())
         }
@@ -481,14 +481,14 @@ pub fn notification_for_presenter_event(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_core::pending_question::PendingQuestionItem;
+    use tddy_changeset_api::api::pending_question::PendingQuestionItem;
 
     /// A pending question asked by `tool_name`, in the flat fields.
     fn a_pending_question(
         tool_name: &str,
         question: &str,
-    ) -> tddy_core::pending_question::PendingQuestion {
-        tddy_core::pending_question::PendingQuestion {
+    ) -> tddy_changeset_api::api::pending_question::PendingQuestion {
+        tddy_changeset_api::api::pending_question::PendingQuestion {
             kind: "select".to_string(),
             header: "Color".to_string(),
             question: question.to_string(),

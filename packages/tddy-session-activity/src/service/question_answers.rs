@@ -16,9 +16,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use tddy_changeset_api::api::pending_question::read_pending_question_on;
+use tddy_changeset_api::api::store::read_changeset_on;
 use tddy_coding_agent_specs::Capability;
-use tddy_core::pending_question::read_pending_question_on;
-use tddy_core::read_changeset_on;
 use tddy_discovery_api::api::subagent::PermissionAnswer;
 use tddy_rpc::{Request, RequestTransport, Response, Status};
 use tddy_service_interface::proto::activity::{

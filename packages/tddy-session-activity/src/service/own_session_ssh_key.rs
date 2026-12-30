@@ -8,11 +8,11 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_core::toolcall::{SshKeyRequest, SshKeyResponse};
 use tddy_rpc::{Response, Status};
 use tddy_service_interface::proto::activity::{
     OwnSshKeyOutcome, SettleOwnSshKeyRequest, SettleOwnSshKeyResponse,
 };
+use tddy_toolcall_api::api::{SshKeyRequest, SshKeyResponse};
 
 use super::operator_notifications::hook_token_matches;
 use crate::service::ActivityServiceImpl;

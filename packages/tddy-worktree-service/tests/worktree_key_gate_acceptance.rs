@@ -119,7 +119,7 @@ fn a_session_with(gate: Arc<dyn GitKeyGate>, remote_url: Option<&str>) -> ASessi
     a_session_record(&data_dir, &worktree);
     let service = WorktreeServiceImpl::new(
         tddy_workspace_bins::git_stub::git_program(),
-        tddy_worktree_service::test_util::test_plumbing(),
+        tddy_worktree_service::test_util::test_session_worktrees(),
         a_config_for(&os_user, root.path()),
         data_dir,
         Arc::new(|token: &str| (token == TEST_TOKEN).then(|| "testuser".to_string())),
@@ -154,7 +154,7 @@ fn a_config_for(os_user: &str, dir: &Path) -> DaemonConfig {
 fn a_session_record(data_dir: &Path, worktree: &Path) {
     let session_dir = data_dir.join("sessions").join(SESSION);
     std::fs::create_dir_all(&session_dir).unwrap();
-    let meta = tddy_core::session_metadata::SessionMetadata {
+    let meta = tddy_changeset_api::api::session_metadata::SessionMetadata {
         owner_subject: None,
         display_name: Some("fix-login".to_string()),
         effort: None,
@@ -193,7 +193,7 @@ fn a_session_record(data_dir: &Path, worktree: &Path) {
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::session_metadata::write_session_metadata_on(
+    tddy_changeset_api::api::session_metadata::write_session_metadata_on(
         &tddy_fs_testing::DiskFs,
         &session_dir,
         &meta,

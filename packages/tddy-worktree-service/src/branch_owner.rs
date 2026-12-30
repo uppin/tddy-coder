@@ -17,7 +17,8 @@
 
 use std::path::Path;
 
-use tddy_core::output::SESSIONS_SUBDIR;
+use tddy_changeset_api::api::store::read_changeset_on;
+use tddy_session_store_api::api::output::SESSIONS_SUBDIR;
 
 /// One session's claim on a branch, reduced to what the ownership rule reads.
 ///
@@ -70,7 +71,7 @@ pub fn find_session_owning_branch(
         let session_dir = sessions_base
             .join(SESSIONS_SUBDIR)
             .join(&session.session_id);
-        let Ok(changeset) = tddy_core::read_changeset_on(fs, &session_dir) else {
+        let Ok(changeset) = read_changeset_on(fs, &session_dir) else {
             continue;
         };
         if changeset.branch.as_deref() != Some(branch) {

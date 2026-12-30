@@ -9,18 +9,19 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use chrono::Utc;
-use tddy_core::changeset::{
-    read_changeset_on, write_changeset_on, BranchWorktreeIntent, Changeset,
+use tddy_changeset_api::api::changeset::{BranchWorktreeIntent, Changeset};
+use tddy_changeset_api::api::session_lifecycle::{
+    unified_session_dir_path, validate_session_id_segment,
 };
-use tddy_core::output::SESSIONS_SUBDIR;
-use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
-use tddy_core::{
-    integrate_chain_base_into_session_worktree_bootstrap, read_session_metadata_on,
-    resolve_chain_integration_base_ref_from_parent_session_on,
-    write_initial_tool_session_metadata_on, write_session_metadata_on, ChainParent,
-    InitialToolSessionMetadataOpts, WorkflowError, SESSION_METADATA_FILENAME,
+use tddy_changeset_api::api::session_metadata::{
+    read_session_metadata_on, write_initial_tool_session_metadata_on, write_session_metadata_on,
+    InitialToolSessionMetadataOpts, SESSION_METADATA_FILENAME,
 };
+use tddy_changeset_api::api::store::{read_changeset_on, write_changeset_on};
 use tddy_git_api::api::validate_chain_pr_integration_base_ref;
+use tddy_session_store_api::api::error::WorkflowError;
+use tddy_session_store_api::api::output::SESSIONS_SUBDIR;
+use tddy_session_worktree_api::api::session_worktrees::{ChainParent, SessionWorktrees};
 use uuid::Uuid;
 
 use crate::active_elicitation::{ActiveElicitationCoordinator, SharedActiveElicitationCoordinator};

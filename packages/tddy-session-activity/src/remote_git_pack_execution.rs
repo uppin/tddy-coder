@@ -110,7 +110,7 @@ mod tests {
 
     use std::path::Path;
 
-    use tddy_core::{write_session_metadata_on, SessionMetadata};
+    use tddy_changeset_api::api::session_metadata::{write_session_metadata_on, SessionMetadata};
     use tddy_projects_api::api::ProjectData;
     use tddy_worktree_service::remote_git_service::{PackExecution, PackExecutionContext};
 

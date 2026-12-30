@@ -15,10 +15,10 @@ use std::path::Path;
 use std::time::Duration;
 
 use chrono::{DateTime, Utc};
-use tddy_core::{
-    format_elapsed_compact, read_changeset_on, read_session_metadata_on, Changeset,
-    SessionEntry as CsSessionEntry,
-};
+use tddy_changeset_api::api::changeset::{Changeset, SessionEntry as CsSessionEntry};
+use tddy_changeset_api::api::session_metadata::read_session_metadata_on;
+use tddy_changeset_api::api::store::read_changeset_on;
+use tddy_changeset_format::elapsed_format::format_elapsed_compact;
 use tddy_service_interface::proto::session::{
     SessionContextDocKind as ProtoContextDocKind, SessionEntry as ProtoSessionEntry,
 };
@@ -100,19 +100,21 @@ fn owned_queue(fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>, session_dir: &Path
         queue_id: String::new(),
         json: String::new(),
     };
-    let stack =
-        match tddy_core::changeset::read_session_stack(std::sync::Arc::clone(fs), session_dir) {
-            Ok(Some(stack)) => stack,
-            Ok(None) => return none(),
-            Err(e) => {
-                log::warn!(
-                    target: "tddy_daemon::session_list_enrichment",
-                    "failed to read the work queue of {}: {e}",
-                    session_dir.display()
-                );
-                return none();
-            }
-        };
+    let stack = match tddy_changeset_api::api::store::read_session_stack(
+        std::sync::Arc::clone(fs),
+        session_dir,
+    ) {
+        Ok(Some(stack)) => stack,
+        Ok(None) => return none(),
+        Err(e) => {
+            log::warn!(
+                target: "tddy_daemon::session_list_enrichment",
+                "failed to read the work queue of {}: {e}",
+                session_dir.display()
+            );
+            return none();
+        }
+    };
     let json = serde_json::to_string(&stack).unwrap_or_else(|e| {
         log::warn!(
             target: "tddy_daemon::session_list_enrichment",
@@ -352,7 +354,7 @@ fn workflow_row(
 fn cli_harness_row(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_dir: &Path,
-    meta: &tddy_core::SessionMetadata,
+    meta: &tddy_changeset_api::api::session_metadata::SessionMetadata,
     session_type: &str,
     changeset: Option<Changeset>,
 ) -> SessionListStatusDisplay {
@@ -405,7 +407,7 @@ pub fn holds_worktree(
     agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
     session_dir: &Path,
 ) -> bool {
-    let Ok(meta) = tddy_core::read_session_metadata_on(&**fs, session_dir) else {
+    let Ok(meta) = read_session_metadata_on(&**fs, session_dir) else {
         return false;
     };
     let session_type = meta.session_type.as_deref().unwrap_or_default();
@@ -496,7 +498,7 @@ mod tests {
     use super::*;
     use std::fs;
 
-    use tddy_core::read_changeset_on;
+    use tddy_changeset_api::api::store::read_changeset_on;
     use tempfile::tempdir;
 
     #[test]
@@ -504,7 +506,7 @@ mod tests {
         let dir = tempdir().unwrap();
         let session_dir = dir.path();
         fs::write(
-            session_dir.join(tddy_core::SESSION_METADATA_FILENAME),
+            session_dir.join(tddy_changeset_api::api::session_metadata::SESSION_METADATA_FILENAME),
             r"session_id: fixture-sess-1
 project_id: proj-1
 created_at: '2026-03-28T10:00:00Z'
@@ -556,7 +558,7 @@ state:
         let dir = tempdir().unwrap();
         let session_dir = dir.path();
         fs::write(
-            session_dir.join(tddy_core::SESSION_METADATA_FILENAME),
+            session_dir.join(tddy_changeset_api::api::session_metadata::SESSION_METADATA_FILENAME),
             r"session_id: fixture-sess-elapsed
 project_id: proj-1
 created_at: '2026-03-28T10:00:00Z'
@@ -626,7 +628,7 @@ state:
         let dir = tempdir().unwrap();
         let session_dir = dir.path();
         fs::write(
-            session_dir.join(tddy_core::SESSION_METADATA_FILENAME),
+            session_dir.join(tddy_changeset_api::api::session_metadata::SESSION_METADATA_FILENAME),
             r"session_id: apply-proto-1
 project_id: proj-1
 created_at: '2026-03-28T10:00:00Z'
@@ -727,7 +729,7 @@ state:
         let dir = tempdir().unwrap();
         let session_dir = dir.path();
         fs::write(
-            session_dir.join(tddy_core::SESSION_METADATA_FILENAME),
+            session_dir.join(tddy_changeset_api::api::session_metadata::SESSION_METADATA_FILENAME),
             r"session_id: branch-enrich-1
 project_id: proj-1
 created_at: '2026-07-01T10:00:00Z'
@@ -784,7 +786,7 @@ state:
         let dir = tempdir().unwrap();
         let session_dir = dir.path();
         fs::write(
-            session_dir.join(tddy_core::SESSION_METADATA_FILENAME),
+            session_dir.join(tddy_changeset_api::api::session_metadata::SESSION_METADATA_FILENAME),
             r"session_id: cli-branch-1
 project_id: proj-1
 created_at: '2026-10-25T05:51:58Z'
@@ -843,7 +845,7 @@ orchestrator_session_id: home-session-1
         let dir = tempdir().unwrap();
         let session_dir = dir.path();
         fs::write(
-            session_dir.join(tddy_core::SESSION_METADATA_FILENAME),
+            session_dir.join(tddy_changeset_api::api::session_metadata::SESSION_METADATA_FILENAME),
             format!(
                 "session_id: cli-orch-1\nproject_id: proj-1\ncreated_at: '2026-11-15T08:12:19Z'\nupdated_at: '2026-11-15T08:12:19Z'\nstatus: active\nrepo_path: null\npid: 0\nsession_type: {session_type}\nmodel: sonnet\n"
             ),
@@ -917,7 +919,7 @@ orchestrator_session_id: home-session-1
     /// `model` from metadata — not `all_placeholders()` dashes.
     #[test]
     fn claude_cli_session_enrichment_uses_metadata_not_changeset() {
-        use tddy_core::SessionMetadata;
+        use tddy_changeset_api::api::session_metadata::SessionMetadata;
         let dir = tempdir().unwrap();
         let session_dir = dir.path().join("sess-claude-cli-enrich-1");
         fs::create_dir_all(&session_dir).unwrap();
@@ -962,8 +964,12 @@ orchestrator_session_id: home-session-1
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
-            .unwrap();
+        tddy_changeset_api::api::session_metadata::write_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &session_dir,
+            &metadata,
+        )
+        .unwrap();
         // Intentionally NO changeset.yaml — claude-cli sessions started without a worktree have none.
 
         let got = session_list_status_from_session_dir(
@@ -998,7 +1004,7 @@ orchestrator_session_id: home-session-1
     /// must return that string in `SessionListStatusDisplay.activity_status`.
     #[test]
     fn claude_cli_enrichment_surfaces_activity_status_from_metadata() {
-        use tddy_core::SessionMetadata;
+        use tddy_changeset_api::api::session_metadata::SessionMetadata;
         let dir = tempdir().unwrap();
         let session_dir = dir.path().join("sess-act-enrich-1");
         fs::create_dir_all(&session_dir).unwrap();
@@ -1042,8 +1048,12 @@ orchestrator_session_id: home-session-1
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
-            .unwrap();
+        tddy_changeset_api::api::session_metadata::write_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &session_dir,
+            &metadata,
+        )
+        .unwrap();
 
         let got = session_list_status_from_session_dir(
             &tddy_fs_testing::disk_fs(),
@@ -1063,7 +1073,7 @@ orchestrator_session_id: home-session-1
     /// `activity_status`, the enrichment must return an empty string (not an error or a dash).
     #[test]
     fn claude_cli_enrichment_empty_activity_status_when_absent() {
-        use tddy_core::SessionMetadata;
+        use tddy_changeset_api::api::session_metadata::SessionMetadata;
         let dir = tempdir().unwrap();
         let session_dir = dir.path().join("sess-act-absent-1");
         fs::create_dir_all(&session_dir).unwrap();
@@ -1107,8 +1117,12 @@ orchestrator_session_id: home-session-1
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
-            .unwrap();
+        tddy_changeset_api::api::session_metadata::write_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &session_dir,
+            &metadata,
+        )
+        .unwrap();
 
         let got = session_list_status_from_session_dir(
             &tddy_fs_testing::disk_fs(),
@@ -1132,7 +1146,7 @@ orchestrator_session_id: home-session-1
         fs::create_dir_all(&session_dir).unwrap();
 
         // Write a standard tool session + changeset
-        use tddy_core::SessionMetadata;
+        use tddy_changeset_api::api::session_metadata::SessionMetadata;
         let metadata = SessionMetadata {
             owner_subject: None,
             display_name: None,
@@ -1172,8 +1186,12 @@ orchestrator_session_id: home-session-1
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
-            .unwrap();
+        tddy_changeset_api::api::session_metadata::write_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &session_dir,
+            &metadata,
+        )
+        .unwrap();
 
         std::fs::write(
             session_dir.join("changeset.yaml"),
@@ -1213,7 +1231,7 @@ sessions:
     /// `entry.activity_status`.
     #[test]
     fn apply_session_list_status_to_proto_sets_activity_status() {
-        use tddy_core::SessionMetadata;
+        use tddy_changeset_api::api::session_metadata::SessionMetadata;
         let dir = tempdir().unwrap();
         let session_dir = dir.path().join("sess-proto-act-1");
         fs::create_dir_all(&session_dir).unwrap();
@@ -1257,8 +1275,12 @@ sessions:
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
-            .unwrap();
+        tddy_changeset_api::api::session_metadata::write_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &session_dir,
+            &metadata,
+        )
+        .unwrap();
 
         let mut proto = ProtoSessionEntry {
             display_name: String::new(),
@@ -1322,7 +1344,7 @@ sessions:
 
     #[test]
     fn pending_elicitation_for_session_dir_reads_metadata_flag() {
-        use tddy_core::SessionMetadata;
+        use tddy_changeset_api::api::session_metadata::SessionMetadata;
         let dir = tempdir().unwrap();
         let session_dir = dir.path().join("sess-pe-unit-1");
         fs::create_dir_all(&session_dir).unwrap();
@@ -1365,8 +1387,12 @@ sessions:
             orchestration_mark: None,
             agent_conversations: Vec::new(),
         };
-        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
-            .unwrap();
+        tddy_changeset_api::api::session_metadata::write_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &session_dir,
+            &metadata,
+        )
+        .unwrap();
         assert!(
             crate::pending_elicitation::pending_elicitation_for_session_dir(
                 &tddy_fs_testing::DiskFs,
@@ -1391,7 +1417,7 @@ sessions:
 
         // A child session's .session.yaml (tool session type)
         fs::write(
-            session_dir.join(tddy_core::SESSION_METADATA_FILENAME),
+            session_dir.join(tddy_changeset_api::api::session_metadata::SESSION_METADATA_FILENAME),
             r"session_id: child-sess-1
 project_id: proj-stack-1
 created_at: '2026-06-26T10:00:00Z'
@@ -1452,7 +1478,7 @@ orchestrator_session_id: orch-sess-abc
         let session_dir = dir.path();
 
         fs::write(
-            session_dir.join(tddy_core::SESSION_METADATA_FILENAME),
+            session_dir.join(tddy_changeset_api::api::session_metadata::SESSION_METADATA_FILENAME),
             r"session_id: regular-sess-1
 project_id: proj-regular
 created_at: '2026-06-26T10:00:00Z'
@@ -1512,7 +1538,7 @@ state:
         let session_dir = dir.path();
 
         fs::write(
-            session_dir.join(tddy_core::SESSION_METADATA_FILENAME),
+            session_dir.join(tddy_changeset_api::api::session_metadata::SESSION_METADATA_FILENAME),
             r"session_id: child-proto-sess-1
 project_id: proj-proto-stack
 created_at: '2026-06-26T10:00:00Z'
@@ -1578,7 +1604,7 @@ orchestrator_session_id: orch-sess-proto-xyz
         let session_dir = dir.path();
 
         fs::write(
-            session_dir.join(tddy_core::SESSION_METADATA_FILENAME),
+            session_dir.join(tddy_changeset_api::api::session_metadata::SESSION_METADATA_FILENAME),
             r"session_id: orch-sess-recipe-1
 project_id: proj-stack-recipe
 created_at: '2026-07-01T10:00:00Z'
@@ -1638,7 +1664,7 @@ recipe: orchestrate-pr-stack
         let session_dir = dir.path();
 
         fs::write(
-            session_dir.join(tddy_core::SESSION_METADATA_FILENAME),
+            session_dir.join(tddy_changeset_api::api::session_metadata::SESSION_METADATA_FILENAME),
             r"session_id: plain-sess-no-recipe
 project_id: proj-plain
 created_at: '2026-07-01T10:00:00Z'
@@ -1699,7 +1725,7 @@ state:
         let session_dir = dir.path();
 
         fs::write(
-            session_dir.join(tddy_core::SESSION_METADATA_FILENAME),
+            session_dir.join(tddy_changeset_api::api::session_metadata::SESSION_METADATA_FILENAME),
             r"session_id: fresh-pr-stack-sess
 project_id: proj-fresh-pr-stack
 created_at: '2026-07-01T23:05:00Z'
@@ -1755,7 +1781,7 @@ recipe: pr-stack
         let session_dir = dir.path();
 
         fs::write(
-            session_dir.join(tddy_core::SESSION_METADATA_FILENAME),
+            session_dir.join(tddy_changeset_api::api::session_metadata::SESSION_METADATA_FILENAME),
             r"session_id: orch-proto-recipe-sess
 project_id: proj-proto-recipe
 created_at: '2026-07-01T10:00:00Z'
@@ -1821,9 +1847,9 @@ recipe: plan-pr-stack
             dir.path(),
             "proj-stack-json",
             "orch-sess-stack-1",
-            tddy_core::changeset::WorkQueue {
+            tddy_changeset_api::api::changeset::WorkQueue {
                 version: 1,
-                nodes: vec![tddy_core::changeset::WorkItem {
+                nodes: vec![tddy_changeset_api::api::changeset::WorkItem {
                     node_id: "n1".to_string(),
                     title: "Add token store".to_string(),
                     ..Default::default()
@@ -1833,7 +1859,7 @@ recipe: plan-pr-stack
         );
 
         fs::write(
-            session_dir.join(tddy_core::SESSION_METADATA_FILENAME),
+            session_dir.join(tddy_changeset_api::api::session_metadata::SESSION_METADATA_FILENAME),
             r"session_id: orch-sess-stack-1
 project_id: proj-stack-json
 created_at: '2026-07-01T10:00:00Z'
@@ -1894,7 +1920,7 @@ recipe: pr-stack
         let session_dir = dir.path();
 
         fs::write(
-            session_dir.join(tddy_core::SESSION_METADATA_FILENAME),
+            session_dir.join(tddy_changeset_api::api::session_metadata::SESSION_METADATA_FILENAME),
             r"session_id: child-sess-no-stack
 project_id: proj-no-stack
 created_at: '2026-07-01T10:00:00Z'
@@ -1948,11 +1974,11 @@ state:
         dir: &Path,
         project_id: &str,
         session_id: &str,
-        queue: tddy_core::changeset::WorkQueue,
-    ) -> tddy_core::work_queue_store::WorkQueueRecord {
+        queue: tddy_changeset_api::api::changeset::WorkQueue,
+    ) -> tddy_changeset_api::api::work_queue_store::WorkQueueRecord {
         let session_dir = dir.join("sessions").join(session_id);
         fs::create_dir_all(&session_dir).unwrap();
-        let queues = tddy_core::session_work_queue::SessionWorkQueues::with_fs(
+        let queues = tddy_changeset_api::api::session_work_queue::SessionWorkQueues::with_fs(
             dir.join("sessions"),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         );
@@ -1960,7 +1986,7 @@ state:
             .create_for_session(session_id, project_id, 0)
             .unwrap();
         queues.update(session_id, |q| *q = queue).unwrap();
-        tddy_core::work_queue_store::WorkQueueStore::with_fs(
+        tddy_changeset_api::api::work_queue_store::WorkQueueStore::with_fs(
             dir,
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )
@@ -1973,16 +1999,16 @@ state:
         let session_dir = dir.join("sessions").join(session_id);
         fs::create_dir_all(&session_dir).unwrap();
         fs::write(
-            session_dir.join(tddy_core::SESSION_METADATA_FILENAME),
+            session_dir.join(tddy_changeset_api::api::session_metadata::SESSION_METADATA_FILENAME),
             format!(
                 "session_id: {session_id}\nproject_id: proj-stack-id\ncreated_at: '2026-11-14T10:00:00Z'\nupdated_at: '2026-11-14T10:05:00Z'\nstatus: active\nrepo_path: /tmp/repo\npid: 42\n"
             ),
         )
         .unwrap();
-        tddy_core::changeset::write_changeset_on(
+        tddy_changeset_api::api::store::write_changeset_on(
             &tddy_fs_testing::DiskFs,
             &session_dir,
-            &tddy_core::changeset::Changeset::default(),
+            &tddy_changeset_api::api::changeset::Changeset::default(),
         )
         .unwrap();
         session_dir
@@ -1998,7 +2024,7 @@ state:
             dir.path(),
             "proj-stack-id",
             "orch-names-a-stack",
-            tddy_core::changeset::WorkQueue::default(),
+            tddy_changeset_api::api::changeset::WorkQueue::default(),
         );
         let session_dir = a_session_naming_a_stack(dir.path(), "orch-names-a-stack");
         let mut entry = ProtoSessionEntry {
@@ -2060,9 +2086,9 @@ state:
             dir.path(),
             "proj-proto-stack",
             "orch-proto-stack-sess",
-            tddy_core::changeset::WorkQueue {
+            tddy_changeset_api::api::changeset::WorkQueue {
                 version: 1,
-                nodes: vec![tddy_core::changeset::WorkItem {
+                nodes: vec![tddy_changeset_api::api::changeset::WorkItem {
                     node_id: "n1".to_string(),
                     title: "Root PR".to_string(),
                     ..Default::default()
@@ -2072,7 +2098,7 @@ state:
         );
 
         fs::write(
-            session_dir.join(tddy_core::SESSION_METADATA_FILENAME),
+            session_dir.join(tddy_changeset_api::api::session_metadata::SESSION_METADATA_FILENAME),
             r"session_id: orch-proto-stack-sess
 project_id: proj-proto-stack
 created_at: '2026-07-01T10:00:00Z'

@@ -15,7 +15,6 @@ pub use tddy_changeset_format::{
 pub mod agent_run_record;
 pub mod branch_worktree_intent;
 pub mod changeset;
-pub mod elapsed_format;
 // The hook-status vocabulary moved to `tddy-session-activity`'s pure rules; re-exported here at
 // the module's old path, so every status ask keeps its spelling.
 pub use tddy_session_activity_rules::hook_status as session_activity;
@@ -55,7 +54,6 @@ pub use changeset::{
     link_work_item_to_session, read_session_stack, sync_stack_node_from_child, update_stack_atomic,
     PrInternalStatus, WorkItem, WorkQueue,
 };
-pub use elapsed_format::format_elapsed_compact;
 pub use orchestration_mark::{clear_a_paused_mark, OrchestrationMark, OrchestrationMarkKind};
 pub use session_activity::{
     activity_status_from_hook, activity_status_from_hook_with_tool, hook_event_asks_a_question,
