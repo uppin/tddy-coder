@@ -13094,6 +13094,7 @@ dependencies = [
  "tddy-metrics",
  "tddy-metrics-store",
  "tddy-model-registry",
+ "tddy-process-capture",
  "tddy-projects",
  "tddy-remote-shell",
  "tddy-room-testkit",
@@ -13395,8 +13396,10 @@ dependencies = [
 name = "tddy-daemon-rpc-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "async-trait",
  "axum 0.8.9",
+ "futures-util",
  "libc",
  "pretty_assertions",
  "prost 0.13.5",
@@ -13405,9 +13408,12 @@ dependencies = [
  "serial_test",
  "tddy-actions",
  "tddy-actions-testing",
+ "tddy-agent-launch",
+ "tddy-automations",
  "tddy-coding-subagent",
  "tddy-connectrpc",
  "tddy-core",
+ "tddy-credentials",
  "tddy-daemon-auth",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
@@ -13420,6 +13426,9 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-github",
  "tddy-host-service",
+ "tddy-metrics",
+ "tddy-metrics-store",
+ "tddy-process-capture",
  "tddy-projects",
  "tddy-rpc",
  "tddy-sandbox",
@@ -13428,13 +13437,16 @@ dependencies = [
  "tddy-sandbox-runner",
  "tddy-sandbox-testing",
  "tddy-service",
+ "tddy-session-activity",
  "tddy-session-lifecycle",
  "tddy-session-tool-client",
  "tddy-spawn",
  "tddy-subagent-worktree",
+ "tddy-task",
  "tddy-testing-commons",
  "tddy-tool-engine",
  "tddy-workspace-bins",
+ "tddy-worktree-service",
  "tempfile",
  "tokio",
 ]
@@ -14545,6 +14557,7 @@ dependencies = [
 name = "tddy-process-capture"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "chrono",
  "serde",
  "serde_json",
@@ -15792,6 +15805,27 @@ dependencies = [
  "tddy-usage",
  "tddy-workspace-bins",
  "tddy-worktree-service",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-session-lifecycle-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "tddy-agent-launch",
+ "tddy-core",
+ "tddy-daemon-kernel",
+ "tddy-fs-testing",
+ "tddy-metrics",
+ "tddy-process-capture",
+ "tddy-rpc",
+ "tddy-sandbox-testing",
+ "tddy-service",
+ "tddy-session-activity",
+ "tddy-session-lifecycle",
+ "tddy-task",
+ "tddy-workspace-bins",
  "tempfile",
  "tokio",
 ]

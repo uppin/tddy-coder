@@ -10,9 +10,10 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use crate::api::SeriesKind;
 use crate::metrics_api::{MetricSample, MetricsRecorder, ProcessReader};
 use crate::sampler::{SampleSource, TaskCounts};
-use crate::store::{Sample, SeriesKind};
+use crate::store::Sample;
 
 fn gauge(name: &str, unit: &str, value: f64) -> Sample {
     Sample {

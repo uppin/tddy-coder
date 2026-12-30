@@ -18,3 +18,7 @@ edge to `tddy-session-tool-client`'s implementation (`P147` cut):
   `sandboxed_codebase_lifecycle_exec_tool_acceptance.rs` and
   `sandboxed_codebase_placement_exec_tool_acceptance.rs` start a real workspace jail, so they install
   the platform sandbox backend from `tddy-daemon-sandbox-whole`.
+- `project_home_metrics_tools_acceptance.rs` lists and queries the series of the real SQLite
+  `MetricsStore`, and `terminate_session_capture_acceptance.rs` reads what the OS's real capturer
+  leaves of an agent that outlived its stop grace. `tddy-daemon-rpc` names only the two crates'
+  apis (`P140`, `T71` cut); both suites share its `tests/support` with `#[path]`.

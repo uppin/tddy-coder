@@ -14,18 +14,12 @@ use std::sync::Arc;
 
 use crate::metrics_api::{ProcessReader, ProcessTree};
 
+use crate::api::{SeriesKind, SessionProcessRoots};
 use crate::sampler::SampleSource;
-use crate::store::{Sample, SeriesKind};
+use crate::store::Sample;
 
 /// How many of a session's processes are recorded individually.
 pub const TOP_PROCESSES_PER_SESSION: usize = 5;
-
-/// One live session, and the pids its processes descend from.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SessionProcessRoots {
-    pub session_id: String,
-    pub pids: Vec<u32>,
-}
 
 /// Every live session's roots, asked on each tick.
 pub type SessionRootsProvider = Arc<dyn Fn() -> Vec<SessionProcessRoots> + Send + Sync>;

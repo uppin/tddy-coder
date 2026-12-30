@@ -4,10 +4,11 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
+use crate::api::StoreError;
 use crate::metrics_api::ProcessReader;
 use crate::session_processes::{SessionProcessMetrics, SessionProcessSource};
 use crate::sources::{DiskSource, LimitsSource, ProcessSource, TaskSource};
-use crate::store::{MetricsStore, Sample, StoreConfig, StoreError};
+use crate::store::{MetricsStore, Sample, StoreConfig};
 
 /// Where the daemon's day files live, under its data directory.
 pub const METRICS_DIR: &str = "metrics";

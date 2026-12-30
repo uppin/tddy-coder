@@ -1,9 +1,4 @@
-use crate::store::Aggregate;
-use crate::store::Point;
-use crate::store::SeriesKind;
-use crate::store::SeriesQuery;
-use crate::store::StoreError;
-use crate::store::TimeRange;
+use crate::api::{Aggregate, Point, SeriesKind, SeriesQuery, StoreError, TimeRange};
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::time::{Duration, SystemTime};

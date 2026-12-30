@@ -1,0 +1,25 @@
+[package]
+name = "tddy-session-lifecycle-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Tests of tddy-session-lifecycle over the OS's real agent capturer: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "test-util"] }
+tddy-agent-launch = { path = "../../../tddy-agent-launch" }
+tddy-core = { path = "../../../tddy-core", features = ["testing"] }
+tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-metrics = { path = "../../../tddy-metrics" }
+tddy-process-capture = { path = "../../../tddy-process-capture" }
+tddy-rpc = { path = "../../../tddy-rpc" }
+tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
+tddy-service = { path = "../../../tddy-service" }
+tddy-session-activity = { path = "../../../tddy-session-activity" }
+tddy-session-lifecycle = { path = "../.." }
+tddy-task = { path = "../../../tddy-task" }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

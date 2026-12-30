@@ -70,7 +70,8 @@ test  //packages/tddy-daemon-rpc:test-project_home_automation_events_acceptance
 test  //packages/tddy-daemon-rpc:test-project_home_automation_tools_acceptance
 test  //packages/tddy-daemon-rpc:test-project_home_git_tools_acceptance
 test  //packages/tddy-daemon-rpc:test-project_home_lifecycle_tools_acceptance
-test  //packages/tddy-daemon-rpc:test-project_home_metrics_tools_acceptance
+test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_home_metrics_tools_acceptance
+test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-terminate_session_capture_acceptance
 test  //packages/tddy-daemon-rpc:test-project_home_pending_waits_acceptance
 test  //packages/tddy-daemon-rpc:test-project_home_read_only_exec_tools_acceptance
 test  //packages/tddy-daemon-rpc:test-project_home_remote_targets_acceptance

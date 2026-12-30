@@ -8,9 +8,10 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tddy_limits::{LimitKind, LimitRegistry, LimitSpec};
 use tddy_metrics::OsProcesses;
+use tddy_metrics_store::api::{SeriesKind, TimeRange};
 use tddy_metrics_store::{
-    daemon_store, MetricsSampler, MetricsStore, Sample, SampleSource, SampledSources, SeriesKind,
-    SessionProcessMetrics, StoreConfig, TaskCounts, TimeRange, METRICS_DIR,
+    daemon_store, MetricsSampler, MetricsStore, Sample, SampleSource, SampledSources,
+    SessionProcessMetrics, StoreConfig, TaskCounts, METRICS_DIR,
 };
 
 /// 2026-12-04T12:00:00Z.

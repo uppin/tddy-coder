@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use tddy_process_capture::{CaptureRequest, CaptureTrigger};
+use tddy_process_capture::api::{CaptureRequest, CaptureTrigger};
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
 

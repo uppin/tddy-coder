@@ -854,6 +854,11 @@
       "class": "wiring_tests_only",
       "note": "Tests of tddy-session-lifecycle that need the tddy-tools binary, tddy-coder or tddy-session-sync"
     },
+    "tddy-session-lifecycle-whole-wiring-tests": {
+      "path": "packages/tddy-session-lifecycle/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Suites of tddy-session-lifecycle that check what the OS's real agent capturer leaves on disk"
+    },
     "tddy-session-split": {
       "path": "packages/tddy-session-split",
       "class": "deep_module",

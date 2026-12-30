@@ -9,6 +9,20 @@ tddy_rust_crate(
     lib = False,
     dev_deps = [
         "//packages/tddy-actions",
+        # What the shared fixtures of `tddy-daemon-rpc/tests/support` name, and the OS capturer,
+        # process reader and SQLite store the two suites on them install.
+        "//packages/tddy-agent-launch",
+        "@crates//:anyhow",
+        "//packages/tddy-automations",
+        "//packages/tddy-credentials",
+        "//packages/tddy-metrics",
+        "//packages/tddy-metrics-store",
+        "//packages/tddy-metrics-store/api:api",
+        "//packages/tddy-process-capture",
+        "//packages/tddy-process-capture/api:api",
+        "//packages/tddy-session-activity",
+        "//packages/tddy-task/api:api",
+        "//packages/tddy-worktree-service",
         "//packages/tddy-daemon-sandbox",
         "//packages/tddy-daemon-sandbox/whole:tddy-daemon-sandbox-whole",
         "//packages/tddy-discovery/api:api",
@@ -49,6 +63,9 @@ tddy_rust_crate(
         "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
     },
     stage_test_bins = True,
+    # `project_home_metrics_tools_acceptance` and `terminate_session_capture_acceptance` share
+    # `tddy-daemon-rpc`'s daemon fixtures with `#[path]`, so its tests directory compiles into them.
+    test_compile_data = ["//packages/tddy-daemon-rpc:tddy-daemon-rpc-cargo-files"],
     # The ripgrep a workspace jail's `Grep` runs comes from Bazel (`TDDY_RG_BINARY`), not the host's `PATH`.
     test_data = ["//bazel:ripgrep"],
     # The jailed runner is found in its toolchain directory, the sibling of the daemon binary under

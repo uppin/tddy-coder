@@ -76,6 +76,8 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-metrics = { path = "../tddy-metrics" }
 tddy-limits = { path = "../tddy-limits" }
 tddy-metrics-store = { path = "../tddy-metrics-store" }
+# The OS's own agent capturer, which the session host is given (`#flat-t4` 40).
+tddy-process-capture = { path = "../tddy-process-capture" }
 # The agent-facing tool socket wraps a UnixStream as a tddy-rpc endpoint (`StdioEndpoint::from_duplex`).
 tddy-service = { path = "../tddy-service" }
 tddy-actions = { path = "../tddy-actions" }

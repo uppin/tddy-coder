@@ -19,12 +19,15 @@
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-09-hard-stop-freeze-capture.md
 
 use std::io;
-use std::path::{Path, PathBuf};
+use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 pub(crate) use tddy_metrics_api::api as metrics_api;
+pub use tddy_process_capture_api::api;
 
+use crate::api::{AgentCapturer, CaptureReport, CaptureRequest, ToolOutcome, ToolStatus};
 use crate::metrics_api::{ProcessReader, ProcessReading};
-use serde::{Deserialize, Serialize};
+use async_trait::async_trait;
 
 /// The summary every capture directory holds: a [`CaptureReport`] as JSON.
 pub const SUMMARY_FILE: &str = "summary.json";
@@ -32,45 +35,17 @@ pub const SUMMARY_FILE: &str = "summary.json";
 /// The file the tree's `ps` lines are written to.
 pub const PS_FILE: &str = "ps.txt";
 
-/// What a single tool is given when the request names no timeout of its own.
-pub const DEFAULT_TOOL_TIMEOUT: Duration = Duration::from_secs(5);
-
-/// Why a process was captured. It names the capture directory (`<UTC time>-<label>`).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum CaptureTrigger {
-    /// A termination task's grace ran out while the agent was still running.
-    StopGraceExpired,
-    /// The freeze watchdog found the session all quiet mid-turn for its configured time
-    /// (`#hard-stop` 4/5).
-    QuietTooLong,
+/// The OS's own tools, through [`capture_process`].
+pub struct OsCapturer {
+    /// Lists the captured agent's process tree.
+    pub processes: Arc<dyn ProcessReader>,
 }
 
-impl CaptureTrigger {
-    /// The label a capture directory is named with: `stop-grace-expired`, `quiet-too-long`.
-    #[must_use]
-    pub fn label(self) -> &'static str {
-        match self {
-            Self::StopGraceExpired => "stop-grace-expired",
-            Self::QuietTooLong => "quiet-too-long",
-        }
+#[async_trait]
+impl AgentCapturer for OsCapturer {
+    async fn capture(&self, request: CaptureRequest) -> io::Result<CaptureReport> {
+        capture_process(request, self.processes.as_ref()).await
     }
-}
-
-/// What to capture, and where.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CaptureRequest {
-    /// The process captured in depth. Its tree is captured shallowly.
-    pub root_pid: u32,
-    pub trigger: CaptureTrigger,
-    /// The directory the capture's own directory is created in, e.g.
-    /// `<session dir>/artifacts/freeze-captures`. Created when missing.
-    pub out_dir_parent: PathBuf,
-    /// The whole capture's bound. A tool still running when it runs out is cut, and a tool not yet
-    /// started is recorded as [`ToolStatus::SkippedOverBudget`].
-    pub budget: Duration,
-    /// One tool's bound.
-    pub tool_timeout: Duration,
 }
 
 /// How one tool is run.
@@ -172,41 +147,6 @@ impl CaptureTool {
             kind: ToolKind::Inline { text },
         }
     }
-}
-
-/// What happened to one tool.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum ToolStatus {
-    Ok,
-    /// It exited non-zero, or could not be started: the reason, with its stderr.
-    Failed(String),
-    /// It was still running at its timeout, or when the budget ran out, and was killed.
-    TimedOut,
-    /// The budget had run out before it could start.
-    SkippedOverBudget,
-}
-
-/// One tool's line in the summary.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ToolOutcome {
-    pub name: String,
-    pub file: String,
-    pub status: ToolStatus,
-    pub duration_ms: u64,
-}
-
-/// What a capture wrote: the content of its `summary.json`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct CaptureReport {
-    /// The capture's directory: `<out_dir_parent>/<UTC time>-<trigger label>`.
-    pub dir: PathBuf,
-    pub root_pid: u32,
-    pub trigger: CaptureTrigger,
-    /// Every process of the root's tree, the root first.
-    pub tree_pids: Vec<u32>,
-    pub tools: Vec<ToolOutcome>,
-    pub duration_ms: u64,
 }
 
 /// Capture `request.root_pid` in depth and its tree shallowly, with this platform's tools
@@ -404,17 +344,4 @@ fn push_proc_file(text: &mut String, pid: u32, tid: Option<u32>, file: &str) {
 pub fn read_summary(dir: &Path) -> io::Result<CaptureReport> {
     let bytes = std::fs::read(dir.join(SUMMARY_FILE))?;
     serde_json::from_slice(&bytes).map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_capture_for_an_expired_grace_is_labelled_so() {
-        assert_eq!(
-            CaptureTrigger::StopGraceExpired.label(),
-            "stop-grace-expired"
-        );
-    }
 }

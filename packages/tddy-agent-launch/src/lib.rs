@@ -1,6 +1,7 @@
 //! Agent session launch, split out of `tddy-session-lifecycle` by `#carve` 21/21.
 
 pub(crate) use tddy_metrics_api::api as metrics_api;
+pub(crate) use tddy_process_capture_api::api as process_capture_api;
 pub mod agent_session_home;
 pub mod agent_token_renewal;
 pub mod back_channel;

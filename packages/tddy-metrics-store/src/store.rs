@@ -11,23 +11,20 @@ use crate::query::parse_day;
 use crate::query::parse_kind;
 use crate::query::system_time_from_millis;
 use std::collections::BTreeMap;
-use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::{Duration, SystemTime};
+use std::time::SystemTime;
+
+use crate::api::{
+    Aggregate, MetricHistory, Point, QueryAnswer, SeriesInfo, SeriesKind, SeriesQuery, StoreError,
+    TimeRange,
+};
 
 /// How the store keeps its files.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct StoreConfig {
     /// Day files whose day ended more than this many days before "now" are deleted.
     pub retention_days: u32,
-}
-
-/// Whether a series is a level (gauge) or a running total (counter).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub enum SeriesKind {
-    Gauge,
-    Counter,
 }
 
 /// One value of one series at one instant (the instant is given to [`MetricsStore::record`]).
@@ -41,91 +38,22 @@ pub struct Sample {
     pub value: f64,
 }
 
-/// A closed range of instants.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct TimeRange {
-    pub from: SystemTime,
-    pub to: SystemTime,
-}
-
-/// A series recorded in some range, and when it was first and last sampled there.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SeriesInfo {
-    pub name: String,
-    pub labels: BTreeMap<String, String>,
-    pub kind: SeriesKind,
-    pub unit: String,
-    pub first: SystemTime,
-    pub last: SystemTime,
-}
-
-/// How a stepped query folds the points of one step into one.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Aggregate {
-    Avg,
-    Min,
-    Max,
-    Last,
-    /// Per-second increase over the step. Counters only.
-    Rate,
-}
-
-/// The points of one series over a range.
-#[derive(Debug, Clone, PartialEq)]
-pub struct SeriesQuery {
-    pub name: String,
-    /// Exactly these labels (a series whose labels differ is another series).
-    pub labels: BTreeMap<String, String>,
-    pub range: TimeRange,
-    /// With a step, one aggregated point per step (at the step's start); without, every sample.
-    pub step: Option<Duration>,
-    pub aggregate: Aggregate,
-    /// At most this many points are answered; past it the answer says it was truncated.
-    pub max_points: usize,
-}
-
-#[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Point {
-    pub at: SystemTime,
-    pub value: f64,
-}
-
-#[derive(Debug, Clone, PartialEq)]
-pub struct QueryAnswer {
-    pub points: Vec<Point>,
-    pub truncated: bool,
-}
-
-#[derive(Debug)]
-pub enum StoreError {
-    Sqlite(String),
-    Io(std::io::Error),
-    /// `rate` asked of a series that is not a counter.
-    NotACounter {
-        name: String,
-    },
-}
-
-impl fmt::Display for StoreError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Sqlite(e) => write!(f, "metrics store: {e}"),
-            Self::Io(e) => write!(f, "metrics store: {e}"),
-            Self::NotACounter { name } => {
-                write!(f, "rate needs a counter series, and {name} is a gauge")
-            }
-        }
-    }
-}
-
-impl std::error::Error for StoreError {}
-
 /// The day files under one directory.
 pub struct MetricsStore {
     fs: Arc<dyn tddy_fs_contract::Fs>,
     dir: PathBuf,
     config: StoreConfig,
     writer: std::sync::Mutex<Option<(String, rusqlite::Connection)>>,
+}
+
+impl MetricHistory for MetricsStore {
+    fn list_series(&self, range: TimeRange) -> Result<Vec<SeriesInfo>, StoreError> {
+        MetricsStore::list_series(self, range)
+    }
+
+    fn query(&self, query: &SeriesQuery) -> Result<QueryAnswer, StoreError> {
+        MetricsStore::query(self, query)
+    }
 }
 
 impl MetricsStore {
