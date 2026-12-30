@@ -48,9 +48,8 @@ impl WorkQueueRpcHandler {
                 "no checkout is recorded for this session, so its repository could not be resolved",
             )
             })?;
-        let owner_repo = owner_repo_from_repo_root(&repo_root).unwrap_or_default();
-        let git =
-            tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?;
+        let owner_repo = owner_repo_from_repo_root(&self.git, &repo_root).unwrap_or_default();
+        let git = crate::resolved_git(&self.git)?;
         let default_branch = crate::git_plumbing()
             .resolve_default_integration_base_ref(&git, &repo_root)
             .map_err(|e| {
@@ -146,6 +145,7 @@ impl WorkQueueRpcHandler {
 
         let session_dir_for_op = session_dir.clone();
         let fs = std::sync::Arc::clone(&self.fs);
+        let resolver = std::sync::Arc::clone(&self.git);
         tokio::task::spawn_blocking(move || {
             // A plan-only repoint reaches no GitHub call, so it holds no credential.
             let gh = match token {
@@ -160,7 +160,7 @@ impl WorkQueueRpcHandler {
                 ),
             };
             tddy_work_queue::item_ops::repoint_work_item(
-                &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+                &resolver().map_err(|e| e.to_string())?,
                 &*crate::git_plumbing(),
                 &tddy_work_queue::item_ops::SessionWorkQueue {
                     fs,

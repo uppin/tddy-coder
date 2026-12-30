@@ -49,6 +49,8 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     /// The filesystem port every session-directory, changeset and project read of this
     /// handler runs through, shared with the daemon that serves it.
     pub(super) fs: Arc<dyn tddy_fs_contract::Fs>,
+    /// The git this host runs, resolved at each use; the work-item git tools read it too.
+    pub(in crate::exec_tool) git: tddy_git_exec_contract::GitResolver,
     /// This host's stacks, `<sessions base>/projects/<project_id>/stacks/<queue_id>.yaml`.
     pub(super) store: WorkQueueStore,
     /// The caller's sessions, where a node's child session is read.
@@ -124,6 +126,7 @@ impl WorkQueueToolPort for DaemonStackTools {
         };
         let github = GithubSource {
             fs: std::sync::Arc::clone(&self.fs),
+            git: std::sync::Arc::clone(&self.git),
             projects_dir: self.store.projects_dir().to_path_buf(),
             project_id: scope.project_id.clone(),
             os_user: self.os_user.clone(),
@@ -161,7 +164,7 @@ impl WorkQueueToolPort for DaemonStackTools {
                 max_attachment_bytes: self.max_attachment_bytes,
                 host_documents: Arc::clone(&self.host_documents),
             };
-            let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
+            let git = (self.git)().map_err(|e| e.to_string())?;
             return item_file_ops::run(&self.fs, &git, &env, &files, op).await;
         }
         // A locked vault is asked for and waited on before the blocking work, so a
@@ -220,6 +223,7 @@ impl ExecToolRpcHandler {
     ) -> DaemonStackTools {
         DaemonStackTools {
             fs: std::sync::Arc::clone(&self.fs),
+            git: std::sync::Arc::clone(&self.git),
             store: WorkQueueStore::with_fs(sessions_base, std::sync::Arc::clone(&self.fs)),
             sessions_base: sessions_base.to_path_buf(),
             os_user,

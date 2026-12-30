@@ -20,6 +20,8 @@ use super::{RecordingGithubClient, WorkQueueGithub, WorkQueueGithubClients};
 pub(super) struct GithubSource {
     /// The filesystem port the project's row is read through.
     pub(super) fs: Arc<dyn tddy_fs_contract::Fs>,
+    /// The git the project's default branch is read with.
+    pub(super) git: tddy_git_exec_contract::GitResolver,
     /// The host's `projects.yaml` directory (also the stack store's).
     pub(super) projects_dir: PathBuf,
     pub(super) project_id: String,
@@ -78,7 +80,7 @@ impl GithubSource {
     /// The project's integration base ref, as `origin/main`.
     pub(super) fn default_branch(&self) -> Result<String, String> {
         effective_integration_base_ref_for_project(
-            &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+            &(self.git)().map_err(|e| e.to_string())?,
             &*crate::git_plumbing(),
             self.fs.as_ref(),
             &self.projects_dir,

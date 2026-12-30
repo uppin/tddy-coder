@@ -60,7 +60,7 @@ impl ProjectRpcHandler {
         caller: &ProjectCaller,
         row: &ProjectData,
     ) -> ProjectEntry {
-        let default_remote = match crate::resolved_git() {
+        let default_remote = match crate::resolved_git(&self.git) {
             Ok(git) => {
                 entries::resolve_default_remote_or_empty(
                     &git,

@@ -180,6 +180,16 @@ The shared components (`RpcActivity`, `PeerRouting`, `LocalExecTools`) and the c
 tool-path and agent-definition free functions the handlers call are defined in
 `tddy-session-lifecycle`; see its [session-service.md](../../tddy-session-lifecycle/docs/session-service.md#rpc-families-served-above-this-crate).
 
+### Which git the handlers run
+
+The crate never resolves git itself. Its handlers hold the contract's `GitResolver`
+(`tddy-git-exec-contract`) and call it where a git program is needed, so a selection that names no git
+is refused at that step, not when the daemon starts. `ProjectRpcHandler`, `WorkQueueRpcHandler` and
+`ExecToolRpcHandler` take theirs from `DaemonSessionHost::git()` in `from_host`; the project-home tools
+read the one in `LaunchSessions`; `CodeNavigationServiceImpl::new` is given one by the daemon. The
+values the work-queue and stack tools build (`GitEnv`, `GitEnvSource`, `GithubSource`, `ScheduleCtx`)
+carry it on.
+
 ### `QueryBranch` and the blocking pool
 
 The work-queue view polls `QueryBranch` once per rendered row every few seconds, and four of its

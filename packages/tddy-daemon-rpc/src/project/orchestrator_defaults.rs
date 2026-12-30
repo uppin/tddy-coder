@@ -91,7 +91,7 @@ impl ProjectRpcHandler {
             .ok_or_else(|| Status::internal("project vanished after write"))?;
         let repo_root = PathBuf::from(&row.main_repo_path);
         let default_remote = entries::resolve_default_remote_or_empty(
-            &crate::resolved_git()?,
+            &crate::resolved_git(&self.git)?,
             &self.fs,
             &projects_dir,
             &row.project_id,

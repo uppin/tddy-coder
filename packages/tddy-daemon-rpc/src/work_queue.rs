@@ -49,6 +49,8 @@ pub struct WorkQueueRpcHandler {
     /// The filesystem port every session-directory, worktree and project-registry read of the
     /// PR-stack RPCs runs through, shared with the host.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// The git the PR-stack RPCs run, resolved at each use, shared with the host.
+    git: tddy_git_exec_contract::GitResolver,
     credential_vaults: Option<Arc<SessionVaults>>,
     /// The `gh` a Local gh orchestrator's repoint reads its token from.
     github_cli: tddy_host_service::GithubCli,
@@ -91,6 +93,7 @@ impl WorkQueueRpcHandler {
             user_resolver: host.user_resolver(),
             tddy_data_dir: host.tddy_data_dir().to_path_buf(),
             fs: host.fs(),
+            git: host.git(),
             credential_vaults: host.credential_vaults(),
             github_cli: host.github_cli(),
             rpc_activity: host.rpc_activity(),

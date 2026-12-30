@@ -66,6 +66,7 @@ impl WorkQueueRpcHandler {
         let store = self.stack_store(&sessions_base);
         let ctx = ScheduleCtx {
             fs: &self.fs,
+            git: &self.git,
             store: &store,
             pull_requests: self.pull_requests.as_ref(),
             os_user: &call.os_user,

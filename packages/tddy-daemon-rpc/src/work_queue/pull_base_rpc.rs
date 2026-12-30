@@ -61,7 +61,7 @@ impl WorkQueueRpcHandler {
         let commit_message = req.commit_message.clone();
         let session_dir_for_op = session_dir.clone();
         let repo_root_for_op = repo_root.clone();
-        let git = crate::resolved_git()?;
+        let git = crate::resolved_git(&self.git)?;
         let plumbing = crate::git_plumbing();
         let fs = std::sync::Arc::clone(&self.fs);
         let report = tokio::task::spawn_blocking(move || {
@@ -103,6 +103,7 @@ impl WorkQueueRpcHandler {
         let resolution_base_branch = req.base_branch.trim().to_string();
         let live = self.terminals.live_sessions().await;
         let fs = std::sync::Arc::clone(&self.fs);
+        let resolver = std::sync::Arc::clone(&self.git);
         let (session, worktree, remote, base_sync) = spawn_blocking_with_timeout(
             self.config.spawn_worker_request_timeout(),
             "PullBaseIntoBranch: re-read the branch",
@@ -125,10 +126,11 @@ impl WorkQueueRpcHandler {
                     None => BranchSession::default(),
                 };
                 let worktree = wire_same_anyhow(&worktree_leg(
+                    &resolver,
                     Some(&resolution_repo_root),
                     &resolution_branch,
                 ))?;
-                let git = tddy_git_exec::resolved_git_program()?;
+                let git = resolver()?;
                 let plumbing = crate::git_plumbing();
                 let remote = match plumbing.remote_branch_ref_sha(
                     &git,

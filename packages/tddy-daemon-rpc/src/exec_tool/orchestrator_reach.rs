@@ -169,7 +169,7 @@ impl ExecToolRpcHandler {
             os_user_home: home_dir_for_user(&os_user),
             agents: self.agent_homes(),
         };
-        let git = crate::resolved_git()?;
+        let git = crate::resolved_git(&self.git)?;
         let fs = std::sync::Arc::clone(&self.fs);
         tokio::task::spawn_blocking(move || build_reach(&fs, &git, inputs))
             .await
@@ -251,7 +251,7 @@ fn build_reach(
             inputs.home_worktree.display()
         )
     })?;
-    let worktrees = project_worktrees(fs, &inputs);
+    let worktrees = project_worktrees(fs, git, &inputs);
     let mut roots = Vec::new();
     for agent in &inputs.agents {
         for home_dir in &agent.home_dirs {
@@ -270,6 +270,7 @@ fn build_reach(
 /// A project whose repository is missing or unreadable contributes nothing.
 fn project_worktrees(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    git: &GitProgram,
     inputs: &ReachInputs,
 ) -> Vec<PathBuf> {
     let Some(projects_dir) = &inputs.projects_dir else {
@@ -295,19 +296,17 @@ fn project_worktrees(
             .ok()
             .flatten()
         })
-        .flat_map(|main_repo| registered_worktrees(Path::new(&main_repo)))
+        .flat_map(|main_repo| registered_worktrees(git, Path::new(&main_repo)))
         .collect()
 }
 
 /// The paths `git worktree list` reports for `repo` (its own checkout first).
-fn registered_worktrees(repo: &Path) -> Vec<PathBuf> {
-    let output = tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.args(["worktree", "list", "--porcelain"])
-                .current_dir(repo)
-                .output()
-        });
+fn registered_worktrees(git: &GitProgram, repo: &Path) -> Vec<PathBuf> {
+    let output = git
+        .command()
+        .args(["worktree", "list", "--porcelain"])
+        .current_dir(repo)
+        .output();
     match output {
         Ok(out) if out.status.success() => String::from_utf8_lossy(&out.stdout)
             .lines()

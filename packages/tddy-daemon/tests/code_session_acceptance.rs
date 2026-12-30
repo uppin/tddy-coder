@@ -61,6 +61,7 @@ fn the_entry_for(
 ) -> tddy_rpc::ServiceEntry {
     build_code_navigation_entry(CodeNavigationServiceImpl::new(
         tddy_fs_testing::disk_fs(),
+        tddy_workspace_bins::git_stub::git_resolver(),
         Arc::new(project.worktree_service.clone()),
         Some(Arc::new(index_daemon) as Arc<dyn IndexChannelSource>),
     ))

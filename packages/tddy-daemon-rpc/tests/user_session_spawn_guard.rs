@@ -1,7 +1,7 @@
 //! Spawn guard over `tddy-daemon-rpc` production code: every in-process `Command::new` /
-//! `CommandBuilder::new` / `.spawn_command` / `git_command` site must be explicitly accounted for
+//! `CommandBuilder::new` / `.spawn_command` / `.command()` site must be explicitly accounted for
 //! here so no new daemon-side spawn against a user's repository slips in unnoticed on supervised
-//! hosts.
+//! hosts. `.command()` is how a resolved git program starts a process.
 
 use std::path::Path;
 
@@ -11,7 +11,7 @@ const LOCAL_PROCESS: [&str; 4] = [
     "Command::new(",
     "CommandBuilder::new(",
     ".spawn_command(",
-    "git_command(",
+    ".command()",
 ];
 
 struct Allowed {
@@ -23,32 +23,32 @@ struct Allowed {
 const ALLOWED: &[Allowed] = &[
     Allowed {
         file: "src/exec_tool/orchestrator_reach.rs",
-        code: "let output = tddy_git_exec::git_command()",
+        code: ".command()",
         reason: "known debt (tddy-userd): orchestrator reach git lookup runs in-process",
     },
     Allowed {
         file: "src/exec_tool/project_home/lifecycle.rs",
-        code: "tddy_git_exec::git_command()",
+        code: "git.command()",
         reason: "known debt (tddy-userd): project-home lifecycle git call runs in-process",
     },
     Allowed {
         file: "src/exec_tool/work_item_git_tools/git_work.rs",
-        code: "let output = tddy_git_exec::git_command()",
+        code: ".command()",
         reason: "known debt (tddy-userd): work-item git tool runs in-process",
     },
     Allowed {
         file: "src/exec_tool/work_item_git_tools/git_work/node_ops.rs",
-        code: "let output = tddy_git_exec::git_command()",
+        code: ".command()",
         reason: "known debt (tddy-userd): work-item node git operation runs in-process",
     },
     Allowed {
         file: "src/exec_tool/work_item_git_tools/git_work/queue_ports.rs",
-        code: "let output = tddy_git_exec::git_command()",
+        code: ".command()",
         reason: "known debt (tddy-userd): work-item queue port git call runs in-process",
     },
     Allowed {
         file: "src/work_queue/pr_status.rs",
-        code: "let out = tddy_git_exec::git_command()",
+        code: "git.command()",
         reason: "known debt (tddy-userd): PR status git read runs in-process",
     },
 ];

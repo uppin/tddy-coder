@@ -67,6 +67,8 @@ pub(super) fn store_failure(
 /// Everything a schedule operation runs over, for one queue on this host.
 pub(crate) struct ScheduleCtx<'a> {
     pub fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// The git the conditions are read with, resolved at each use.
+    pub git: &'a tddy_git_exec_contract::GitResolver,
     pub store: &'a WorkQueueStore,
     pub pull_requests: &'a dyn SessionPullRequests,
     pub os_user: &'a str,

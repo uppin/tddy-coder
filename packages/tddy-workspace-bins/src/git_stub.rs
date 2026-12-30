@@ -56,6 +56,11 @@ pub fn git_program() -> GitProgram {
     GitProgram::new(program())
 }
 
+/// [`git_program`], read again at each call, as the resolver a host hands a subsystem.
+pub fn git_resolver() -> tddy_git_exec_contract::GitResolver {
+    std::sync::Arc::new(|| Ok(git_program()))
+}
+
 /// A `std::process::Command` on [`program`].
 pub fn command() -> Command {
     Command::new(program())
