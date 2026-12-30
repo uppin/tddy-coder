@@ -243,9 +243,10 @@ fn the_god_crate_no_longer_declares_a_database() {
 
 /// AC1 — `jsonschema` does **not** leave with the store: it stays with the module that names it.
 ///
-/// `session_actions/validate.rs` moved to the store, but `session_action_pipeline.rs` did not, and it
-/// still validates against a schema. When this node landed the pipeline stayed in `tddy-core`;
-/// `#carve` 12 moved it into `tddy-session-actions`, and the dependency moved with it.
+/// `session_action_pipeline.rs` validates against a schema, and did not move with the store. When
+/// this node landed the pipeline stayed in `tddy-core`; `#carve` 12 moved it into
+/// `tddy-session-actions`, and the dependency moved with it. The action engine, whose
+/// `session_actions/validate.rs` validates too, is in the same crate.
 #[test]
 fn jsonschema_stays_with_the_session_action_pipeline() {
     // Given the manifest of the crate that now holds the pipeline
@@ -263,13 +264,8 @@ fn jsonschema_stays_with_the_session_action_pipeline() {
 
 /// The only workspace crates `tddy-session-store` may depend on. None of them depends on
 /// `tddy-core`, so none can close a cycle back into the crate the storage layer left.
-const STORAGE_CRATE_WORKSPACE_DEPENDENCIES: [&str; 5] = [
-    "tddy-workflow",
-    "tddy-actions",
-    "tddy-task",
-    "tddy-fs",
-    "tddy-fs-testing",
-];
+const STORAGE_CRATE_WORKSPACE_DEPENDENCIES: [&str; 3] =
+    ["tddy-workflow", "tddy-fs", "tddy-fs-testing"];
 
 /// The allowlisted crates that reach `tddy-core`, directly or through another workspace crate.
 fn allowlisted_crates_reaching_the_god_crate() -> Vec<&'static str> {
@@ -279,12 +275,12 @@ fn allowlisted_crates_reaching_the_god_crate() -> Vec<&'static str> {
         .collect()
 }
 
-/// AC3 — `tddy-session-store` depends on the vocabulary, the action runtime and the filesystem
-/// port, and nothing else of ours.
+/// AC3 — `tddy-session-store` depends on the vocabulary and the filesystem port, and nothing else
+/// of ours.
 ///
 /// `tddy-workflow` is where `#carve` 5/11 puts `ClarificationQuestion`, which `error.rs` names.
-/// `session_actions/runtime.rs` runs every manifest on the action runtime (`tddy-actions`) and
-/// tracks it in the task registry (`tddy-task`). `tddy-fs` is the port every disk read and write
+/// The session-action engine, which runs manifests on the action runtime and the task registry,
+/// is `tddy-session-actions`. `tddy-fs` is the port every disk read and write
 /// goes through — a leaf crate, so it cannot reach back into `tddy-core`. `tddy-fs-testing` is the
 /// zero-dependency test-only source guard for `tests/fs_port.rs`. Any other workspace dependency
 /// means the seam was cut in the wrong place.

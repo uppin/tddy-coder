@@ -13,3 +13,8 @@ tddy-actions = { path = "../../../tddy-actions" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-session-actions = { path = "../.." }
 tddy-task-contract = { path = "../../../tddy-task/contract" }
+tddy-toolcall = { path = "../../../tddy-toolcall" }
+tddy-stdio-testing = { path = "../../../tddy-stdio-testing" }
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "time"] }
+uuid = { version = "1", features = ["v4"] }

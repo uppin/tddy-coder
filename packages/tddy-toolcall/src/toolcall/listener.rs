@@ -12,21 +12,28 @@ use crate::api::ConversationStartRequestWire;
 use crate::api::SpawnConversationRequestWire;
 use crate::api::StartConversationRequestWire;
 use crate::api::{ConversationSpawnHandler, GithubCredentialHandler};
-use crate::session_actions::{
-    classify_session_actions_exit_code, derive_repo_key, invoke_action_core,
-    list_action_summaries_on, repo_actions_root, DiscoveryQuery,
-};
+use crate::toolcall::session_action_engine;
 use crate::toolcall::ssh_key::SshKeyRequest;
 use async_trait::async_trait;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tddy_fs_contract::Fs;
 use tddy_rpc::{RpcMessage, RpcResult, RpcService, Status};
+use tddy_session_store_api::api::session_actions::{
+    classify_session_actions_exit_code, DiscoveryQuery,
+};
 use tokio::net::UnixListener;
 
 /// RPC service name this listener hosts over `tddy-stdio` — used only for logging/error context;
 /// a single connection only ever hosts this one service.
 const TOOLCALL_SERVICE_NAME: &str = "tddy.toolcall.ToolcallService";
+
+/// Why an action verb is refused in a process whose wiring registered no engine.
+fn no_session_action_engine(verb: &str) -> String {
+    format!(
+        "{verb}: no session-action engine registered — the program's wiring must call register_session_action_engine before the relay answers {verb}"
+    )
+}
 
 /// A handler's JSON answer as the wire response, or its refusal.
 fn json_answer(answer: Result<String, String>) -> ToolCallResponse {
@@ -147,7 +154,6 @@ pub fn start_toolcall_listener_with_handlers(
             path_tx.send(socket_path_cleanup.clone()).ok();
             accept_loop(listener, framing, || {
                 ToolcallRpcService::new(
-                    Arc::clone(&fs),
                     tx.clone(),
                     Arc::clone(&session_dir),
                     Arc::clone(&repo_root),
@@ -216,8 +222,6 @@ async fn accept_loop(
 /// the old newline-delimited protocol used) — only the framing/dispatch that carries them changed,
 /// from a raw JSON line to a `tddy-rpc` unary call keyed by RPC method name.
 pub struct ToolcallRpcService {
-    /// The filesystem the action verbs read the session and repository through.
-    fs: Arc<dyn Fs>,
     tx: std::sync::mpsc::SyncSender<ToolCallRequest>,
     session_dir: Arc<Option<PathBuf>>,
     repo_root: Arc<Option<PathBuf>>,
@@ -239,19 +243,17 @@ pub struct ToolcallRpcService {
 
 impl ToolcallRpcService {
     pub fn new(
-        fs: Arc<dyn Fs>,
         tx: std::sync::mpsc::SyncSender<ToolCallRequest>,
         session_dir: Arc<Option<PathBuf>>,
         repo_root: Arc<Option<PathBuf>>,
         tddy_data_dir: Arc<PathBuf>,
     ) -> Self {
-        Self::with_transition_handler(fs, tx, session_dir, repo_root, tddy_data_dir, None)
+        Self::with_transition_handler(tx, session_dir, repo_root, tddy_data_dir, None)
     }
 
     /// Like [`Self::new`], but binds a per-instance `transition` handler that takes precedence over
     /// the process-global registry (see [`crate::toolcall::transition_handler`]).
     pub fn with_transition_handler(
-        fs: Arc<dyn Fs>,
         tx: std::sync::mpsc::SyncSender<ToolCallRequest>,
         session_dir: Arc<Option<PathBuf>>,
         repo_root: Arc<Option<PathBuf>>,
@@ -259,7 +261,6 @@ impl ToolcallRpcService {
         transition_handler: Option<Arc<dyn crate::toolcall::TransitionHandler>>,
     ) -> Self {
         Self {
-            fs,
             tx,
             session_dir,
             repo_root,
@@ -577,10 +578,15 @@ impl ToolcallRpcService {
             wire.path_prefix, wire.query, wire.limit, wire.offset
         ));
 
+        let Some(engine) = session_action_engine() else {
+            let message = no_session_action_engine("list-actions");
+            toolcall_log(&format!("[list-actions] error: {}", message));
+            return Ok(ToolCallResponse::Error { message });
+        };
+
         let sd = (*self.session_dir).clone();
         let rr = (*self.repo_root).clone();
         let dd = Arc::clone(&self.tddy_data_dir);
-        let fs = Arc::clone(&self.fs);
 
         let discovery_query = DiscoveryQuery {
             path_prefix: wire.path_prefix,
@@ -590,20 +596,12 @@ impl ToolcallRpcService {
         };
 
         let result = tokio::task::spawn_blocking(move || {
-            // Compute the per-repo store root (if we have a repo root).
-            let store_root: Option<PathBuf> = rr.as_ref().map(|r| {
-                let canon = fs.canonicalize(r).unwrap_or_else(|_| r.clone());
-                let key = derive_repo_key(&canon);
-                repo_actions_root(&dd, &key)
-            });
-
-            list_action_summaries_on(&*fs, sd.as_deref(), rr.as_deref(), &dd, &discovery_query)
-                .map(|result| (result, store_root))
+            engine.list_action_summaries(sd.as_deref(), rr.as_deref(), &dd, &discovery_query)
         })
         .await;
 
         Ok(match result {
-            Ok(Ok((list_result, _store_root))) => {
+            Ok(Ok(list_result)) => {
                 let actions_json = serde_json::to_value(&list_result.actions)
                     .unwrap_or(serde_json::Value::Array(vec![]));
                 ToolCallResponse::ActionsList {
@@ -640,26 +638,21 @@ impl ToolcallRpcService {
             wire.data.len()
         ));
 
+        let Some(engine) = session_action_engine() else {
+            let message = no_session_action_engine("invoke-action");
+            toolcall_log(&format!("[invoke-action] error: {}", message));
+            return Ok(ToolCallResponse::ActionInvokeError {
+                exit_code: 1,
+                message,
+            });
+        };
+
         let sd = (*self.session_dir).clone();
         let rr = (*self.repo_root).clone();
         let dd = Arc::clone(&self.tddy_data_dir);
-        let fs = Arc::clone(&self.fs);
 
         let result = tokio::task::spawn_blocking(move || {
-            let store_root: Option<PathBuf> = rr.as_ref().map(|r| {
-                let canon = fs.canonicalize(r).unwrap_or_else(|_| r.clone());
-                let key = derive_repo_key(&canon);
-                repo_actions_root(&dd, &key)
-            });
-
-            invoke_action_core(
-                &*fs,
-                sd.as_deref(),
-                store_root.as_deref(),
-                rr.as_deref(),
-                &wire.action,
-                &wire.data,
-            )
+            engine.invoke_action(sd.as_deref(), rr.as_deref(), &dd, &wire.action, &wire.data)
         })
         .await;
 
@@ -809,12 +802,45 @@ mod tests {
     use crate::toolcall::set_toolcall_log_dir;
     use serde_json::json;
     use tddy_rpc::{RpcMessage, RpcResult, RpcService};
+    use tddy_session_store_api::api::session_actions::{
+        ActionListResult, ActionSummaryLister, SessionActionEngine, SessionActionsError,
+    };
+
+    /// An action engine over a repository that defines no actions.
+    struct AnEngineWithNoActions;
+
+    impl ActionSummaryLister for AnEngineWithNoActions {
+        fn list_action_summaries(
+            &self,
+            _session_dir: Option<&std::path::Path>,
+            _repo_root: Option<&std::path::Path>,
+            _tddy_data_dir: &std::path::Path,
+            _query: &DiscoveryQuery,
+        ) -> Result<ActionListResult, SessionActionsError> {
+            Ok(ActionListResult {
+                actions: Vec::new(),
+                total: 0,
+            })
+        }
+    }
+
+    impl SessionActionEngine for AnEngineWithNoActions {
+        fn invoke_action(
+            &self,
+            _session_dir: Option<&std::path::Path>,
+            _repo_root: Option<&std::path::Path>,
+            _tddy_data_dir: &std::path::Path,
+            action_id: &str,
+            _data_json: &str,
+        ) -> Result<serde_json::Value, SessionActionsError> {
+            Err(SessionActionsError::UnknownActionId(action_id.to_string()))
+        }
+    }
 
     /// A toolcall RPC service with nobody draining its request channel — enough for `submit`
     /// (acknowledged on the wire immediately, per this module's own doc comment) and the
     /// listener-local verbs (`list-actions`), which never touch the channel at all. Scoped to a
-    /// real (empty) repo root — `list_action_summaries_on` errors when given neither a session dir
-    /// nor a repo root to look in at all.
+    /// real (empty) repo root.
     fn a_toolcall_service() -> (
         ToolcallRpcService,
         std::sync::mpsc::Receiver<ToolCallRequest>,
@@ -827,7 +853,6 @@ mod tests {
             std::process::id()
         ));
         let service = ToolcallRpcService::new(
-            tddy_fs_testing::disk_fs(),
             tx,
             Arc::new(None),
             Arc::new(Some(repo_root.path().to_path_buf())),
@@ -873,7 +898,8 @@ mod tests {
     /// listener-local verbs never touch the presenter/request channel.
     #[tokio::test]
     async fn toolcall_rpc_service_dispatches_list_actions_directly_without_a_presenter() {
-        // Given a toolcall RPC service
+        // Given a toolcall RPC service in a process whose engine knows no actions
+        crate::toolcall::register_session_action_engine(Arc::new(AnEngineWithNoActions));
         let (service, _rx, _repo_root) = a_toolcall_service();
         let request = RpcMessage::new(
             serde_json::to_vec(&json!({"type": "list-actions"})).unwrap(),
@@ -999,7 +1025,6 @@ mod tests {
         let tddy_data_dir =
             std::env::temp_dir().join(format!("tddy-per-instance-handler-{}", std::process::id()));
         let service = ToolcallRpcService::with_transition_handler(
-            tddy_fs_testing::disk_fs(),
             tx,
             Arc::new(None),
             Arc::new(Some(repo_root.path().to_path_buf())),

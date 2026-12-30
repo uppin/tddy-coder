@@ -90,7 +90,7 @@ fn a_bsp_service_over(build_yaml: &str) -> BspHarness {
         tasks: std::sync::Arc::new(MemTasks::new()),
         catalogs: std::sync::Arc::new(tddy_session_catalog::SqliteSessionCatalogs),
         actions: std::sync::Arc::new(
-            tddy_session_store::session_actions::FsActionSummaryLister::new(
+            tddy_session_actions::session_actions::FsActionSummaryLister::new(
                 tddy_fs_testing::disk_fs(),
             ),
         ),

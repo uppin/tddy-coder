@@ -400,6 +400,10 @@ pub fn run_main(
     tddy_core::session_actions::runtime::set_action_runtime(std::sync::Arc::new(
         tddy_actions::ProcessRuntime,
     ));
+    // What the relays this process hosts answer `list-actions` and `invoke-action` with.
+    tddy_core::toolcall::register_session_action_engine(std::sync::Arc::new(
+        tddy_core::session_actions::FsSessionActionEngine::new(fs.clone()),
+    ));
 
     // Validate args before any stderr redirect (daemon redirects stderr to a file).
     if args.remote {

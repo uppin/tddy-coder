@@ -11,6 +11,7 @@ tddy_rust_crate(
         "//packages/tddy-bsp",
         "//packages/tddy-build",
         "//packages/tddy-build/plugins:tddy-build-plugins",
+        "//packages/tddy-session-actions",
         "//packages/tddy-session-store",
         "//packages/tddy-actions",
         "//packages/tddy-fs-testing",

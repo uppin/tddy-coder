@@ -5,8 +5,8 @@ use std::path::Path;
 
 use log::{debug, info};
 
-use super::error::SessionActionsError;
-pub use crate::api::session_actions::ActionManifest;
+pub use tddy_session_store_api::api::session_actions::ActionManifest;
+use tddy_session_store_api::api::session_actions::SessionActionsError;
 
 /// Load and deserialize one manifest file.
 ///

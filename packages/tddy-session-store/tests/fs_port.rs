@@ -5,7 +5,6 @@ use std::path::Path;
 
 use tddy_fs_testing::{Fs, MemFs};
 use tddy_session_store::output::{read_session_file_on, write_session_file_on, SESSIONS_SUBDIR};
-use tddy_session_store::session_actions::parse_action_manifest_file_on;
 
 const THE_SESSION: &str = "019a-session";
 
@@ -41,22 +40,6 @@ fn a_session_file_write_that_hits_a_full_disk_keeps_the_previous_id() {
 
     assert!(write_session_file_on(&fs, &dir, "next").is_err());
     assert_eq!(read_session_file_on(&fs, &dir).unwrap(), "previous");
-}
-
-#[test]
-fn an_action_manifest_is_parsed_from_the_port() {
-    let fs = MemFs::new();
-    let path = Path::new("/repo/.tddy/actions/build.yaml");
-    fs.write_atomic(
-        path,
-        b"id: build\nversion: 1\ncommand: [\"cargo\", \"build\"]\n",
-        None,
-    )
-    .unwrap();
-
-    let manifest = parse_action_manifest_file_on(&fs, path).unwrap();
-
-    assert_eq!(manifest.id, "build");
 }
 
 #[test]

@@ -2467,7 +2467,6 @@ mod tests {
                     let (tx, _rx) = std::sync::mpsc::sync_channel(1);
                     while let Ok((stream, _)) = listener.accept().await {
                         let service = tddy_core::toolcall::ToolcallRpcService::new(
-                            std::sync::Arc::new(tddy_fs_testing::DiskFs),
                             tx.clone(),
                             std::sync::Arc::new(None),
                             std::sync::Arc::new(None),

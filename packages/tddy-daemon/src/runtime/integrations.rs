@@ -67,6 +67,12 @@ impl Registries {
         tddy_core::session_actions::runtime::set_action_runtime(std::sync::Arc::new(
             tddy_actions::ProcessRuntime,
         ));
+        // What the sessions' relays answer `list-actions` and `invoke-action` with.
+        tddy_core::toolcall::register_session_action_engine(std::sync::Arc::new(
+            tddy_core::session_actions::FsSessionActionEngine::new(std::sync::Arc::new(
+                tddy_fs::DiskFs,
+            )),
+        ));
         let shared_cli_manager = Arc::new(
             tddy_session_lifecycle::cli_session_manager::CliSessionManager::with_tasks(
                 std::sync::Arc::new(tddy_fs::DiskFs),

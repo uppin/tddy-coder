@@ -6,11 +6,13 @@ use std::sync::Arc;
 
 use log::{debug, info, warn};
 
-use super::error::SessionActionsError;
+pub use tddy_session_store_api::api::session_actions::{
+    ActionListResult, ActionSummary, DiscoveryQuery,
+};
+use tddy_session_store_api::api::session_actions::{ActionSummaryLister, SessionActionsError};
+
 use super::manifest::parse_action_manifest_file_on;
 use super::paths::{derive_repo_key, repo_actions_root};
-use crate::api::session_actions::ActionSummaryLister;
-pub use crate::api::session_actions::{ActionListResult, ActionSummary, DiscoveryQuery};
 
 /// The [`ActionSummaryLister`] that reads the manifests through the filesystem port.
 pub struct FsActionSummaryLister {

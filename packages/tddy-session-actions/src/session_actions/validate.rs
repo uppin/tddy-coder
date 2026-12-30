@@ -4,8 +4,8 @@ use log::debug;
 
 use serde_json::Value;
 
-use super::error::SessionActionsError;
 use super::manifest::ActionManifest;
+use tddy_session_store_api::api::session_actions::SessionActionsError;
 
 /// Field checks for an *authored* manifest before it is established as an action file: a
 /// non-empty argv, an id safe to use as a filename under `<session_dir>/actions/` (letters,

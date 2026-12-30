@@ -7,7 +7,7 @@ The per-session SQLite catalog at **`<session_dir>/catalog.db`** (`CATALOG_DB_FI
 share it:
 
 - **action manifests**, discovered through
-  [`tddy_session_store::session_actions`](../../tddy-session-store/docs/architecture.md#session-actions-session_actions);
+  [`tddy_session_actions::session_actions`](../../tddy-session-actions/docs/architecture.md#session-actions-session_actions);
 - **build targets** from `BUILD.yaml`, supplied through the `BuildCatalogProvider` port.
 
 Product behaviour is specified in
