@@ -43,8 +43,7 @@ pub(crate) fn accounted_binding(
     };
     let usage = usage.cloned().ok_or_else(|| {
         Status::failed_precondition(format!(
-            "coding agent '{spec_id}' cannot start: its usage is accounted and this daemon has no \
-             usage accounting configured"
+            "coding agent '{spec_id}' cannot start: its usage is accounted and this daemon has no usage accounting configured"
         ))
     })?;
     Ok(Some(AccountedBinding {
