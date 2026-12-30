@@ -12,6 +12,7 @@ tddy_rust_crate(
         "//packages/tddy-limits",
         "//packages/tddy-room-client",
         "//packages/tddy-rpc",
+        "//packages/tddy-screenshare/api:api",
         "//packages/tddy-service-interface",
     ],
     # `echo_terminal` runs a terminal session over LiveKit for manual smoke tests.

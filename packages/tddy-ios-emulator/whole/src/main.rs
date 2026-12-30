@@ -8,6 +8,7 @@
 use std::process::ExitCode;
 
 use tddy_ios_emulator::{list_booted_devices, IosSimulatorClient, XcrunSimctl, LIST_DEVICES_FLAG};
+use tddy_livekit::serving_room::LiveKitServingRooms;
 use tddy_screenshare::{run_bridge, run_inspect, BridgeConfig, BridgeMode, InspectTarget};
 
 #[tokio::main]
@@ -22,7 +23,7 @@ async fn main() -> anyhow::Result<ExitCode> {
     match BridgeMode::from_args(args.into_iter())? {
         BridgeMode::Bridge => {
             let config: BridgeConfig = serde_json::from_reader(std::io::stdin())?;
-            run_bridge::<IosSimulatorClient>(config).await?;
+            run_bridge::<IosSimulatorClient>(config, &LiveKitServingRooms).await?;
         }
         BridgeMode::Inspect => {
             let target: InspectTarget = serde_json::from_reader(std::io::stdin())?;

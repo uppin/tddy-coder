@@ -1,6 +1,11 @@
 //! The interface of `tddy-screenshare`: the client port, target/credential types, keysym helper,
 //! and readiness/inspect vocabulary.
 
+use std::sync::Arc;
+
+use livekit::prelude::LocalParticipant;
+use tddy_rpc::RpcService;
+
 pub use tddy_daemon_extensions::bridge_readiness::{
     read_readiness, write_readiness, AuthenticationRefused, BridgeReadiness, FailureKind,
 };
@@ -119,4 +124,17 @@ pub fn char_to_keysym(c: char) -> Option<u32> {
         '\x1b' => Some(0xff1b),      // XK_Escape
         _ => None,
     }
+}
+
+/// Joins the LiveKit room a bridge publishes into; the program's wiring injects it.
+#[async_trait::async_trait]
+pub trait ServingRooms: Send + Sync {
+    /// Join the room `token` grants as one participant that serves `service` over its data channel,
+    /// keeps serving it in the background, and returns itself for publishing tracks.
+    async fn join_serving(
+        &self,
+        url: &str,
+        token: &str,
+        service: Arc<dyn RpcService>,
+    ) -> anyhow::Result<LocalParticipant>;
 }

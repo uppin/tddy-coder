@@ -16,6 +16,7 @@ serde_json = "1"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }
 tddy-ios-emulator = { path = ".." }
 tddy-screenshare = { path = "../../tddy-screenshare" }
+tddy-livekit = { path = "../../tddy-livekit" }
 
 [dev-dependencies]
 pretty_assertions = { workspace = true }

@@ -9,6 +9,10 @@ against that interface alone, and its sibling wiring part (`packages/tddy-{vnc,r
 building the `tddy-vnc`, `tddy-rdp`, and `tddy-ios-emulator` binaries) reads a JSON config from stdin
 and calls `run_bridge::<C>` (or `run_inspect::<C>` under `--inspect`, chosen by `BridgeMode`).
 
+The bridge reaches the LiveKit room through the `ServingRooms` port of the same interface
+(`join_serving(url, token, service)`), so this crate names no `tddy-livekit`. The wiring parts inject
+`tddy_livekit::serving_room::LiveKitServingRooms`.
+
 ## `ScreenSharingClient`
 
 | Member | Meaning |
