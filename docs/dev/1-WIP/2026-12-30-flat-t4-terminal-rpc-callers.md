@@ -187,11 +187,13 @@ dependency, as `tddy-cli-sessions` does; the comment in `tddy-agent-launch`'s na
 
 No suite moves.
 
-- `resume_tab_roster_acceptance` restores shell and jailed tabs, so its host (`resume_roster_support/mod.rs`) installs
-  `OsLoginShells`. It may name it: P312 stands. Its assertions stay.
-- `/green` checks the other suites that resume a session with tabs beside `main` (`remote_target_session_acceptance`,
-  `tmux_agent_support/close_session.rs`). From reading them they restore only target and tmux tabs, which never ask for a
-  login shell.
+- Two suites restore a shell or a jailed tab, so their hosts install `OsLoginShells`: `resume_tab_roster_acceptance`
+  (`resume_roster_support/mod.rs`) and `remote_target_session_acceptance` (`agent_registry_support/mod.rs`, `a_session_host`,
+  which suites of `whole/tools-cli-tests` and `whole/wiring-tests` share). They may name it: P312 stands and the two parts
+  are wiring. Their assertions stay.
+- `close_session` also resumes a session with a tab beside `main`, a tmux-wrapped agent, which never asks for a login
+  shell. No other suite of `tddy-session-lifecycle`, `tddy-daemon-rpc` or `tddy-daemon` both names a tab and resumes
+  (by a search of their sources; `/green` confirms it with the test run).
 - New in `tddy-agent-launch`, beside `restore_tabs/tests.rs`: a shell tab restored without the port is an error naming the
   builder.
 
