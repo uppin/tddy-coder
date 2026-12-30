@@ -60,7 +60,12 @@ fn a_daemon() -> DormantTabDaemon {
     let stub_dir = tempfile::tempdir().unwrap();
     let muse_cwd_log = stub_dir.path().join("muse.cwd.log");
     let muse = a_stub_agent_script(stub_dir.path(), "muse.sh")
-        .with_prelude(&format!("pwd -P > \"{}\"", muse_cwd_log.display()))
+        // Renamed into place: a reader must not see the file the redirect has created but not
+        // yet written.
+        .with_prelude(&format!(
+            "pwd -P > \"{log}.part\" && mv -f \"{log}.part\" \"{log}\"",
+            log = muse_cwd_log.display()
+        ))
         .then_reading_stdin()
         .build();
     let (config_dir, config) = a_config_naming_muse(&muse);

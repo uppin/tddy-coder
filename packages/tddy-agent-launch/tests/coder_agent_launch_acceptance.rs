@@ -223,7 +223,7 @@ fn an_agent_that_stays_up_in(workspace: &AWorkspace) -> AStubAgent {
 }
 
 fn the_body_of_an_agent_that_stays_up() -> &'static str {
-    r#"/bin/pwd -P > "$here/cwd"
+    r#"/bin/pwd -P > "$here/cwd.part" && /bin/mv -f "$here/cwd.part" "$here/cwd"
 printf 'ACME READY in the workspace\n'
 exec /bin/cat
 "#
@@ -237,7 +237,7 @@ fn an_agent_that_fires_as_it_starts_in(workspace: &AWorkspace, hook_command: &st
         &format!(
             r#"PATH=/usr/bin:/bin
 export PATH
-/bin/pwd -P > "$here/cwd"
+/bin/pwd -P > "$here/cwd.part" && /bin/mv -f "$here/cwd.part" "$here/cwd"
 printf '%s' '{SESSION_START_PAYLOAD}' | /bin/sh -c "$(/bin/cat "$here/session-start-hook")"
 printf 'ACME READY in the workspace\n'
 exec /bin/cat

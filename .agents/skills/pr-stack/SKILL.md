@@ -1440,7 +1440,7 @@ In this repo the usual suspects are:
 
 | File | Why it conflicts | How to resolve |
 |---|---|---|
-| `Cargo.lock` | any dependency change touches it | resolve by hand, the crate versions from [bazel.md § Adding or upgrading a crate](../../../docs/dev/guides/bazel.md#adding-or-upgrading-a-crate) — never take one side whole |
+| `Cargo.lock` | any dependency change touches it | never hand-edit it and never run cargo to resolve it — merge the manifests, then repin through Bazel with `scripts/bazel-run.sh run --run_under=/usr/bin/env //:crates_repin` ([bazel.md § Adding or upgrading a crate](../../../docs/dev/guides/bazel.md#adding-or-upgrading-a-crate)) instead of taking one side whole |
 | `bun.lock` (repo root) | same, for the JS workspace | regenerate with `./dev bun install` from the root |
 | `packages/tddy-service/proto/*.proto` | two nodes each claiming "the next" field number | **not a union merge**: renumber so every field number is unique and never reuse a retired one |
 | a registry / match arm listing every variant | each node adds its own arm | union, then check the exhaustive matches still compile |

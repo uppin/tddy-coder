@@ -44,7 +44,12 @@ fn a_stub_harness(dir: &Path, name: &str) -> StubHarness {
     let argv_log = dir.join(format!("{name}.argv.log"));
     let cwd_log = dir.join(format!("{name}.cwd.log"));
     let binary = a_stub_agent_script(dir, &format!("{name}.sh"))
-        .with_prelude(&format!("pwd -P > \"{}\"", cwd_log.display()))
+        // Renamed into place: a reader must not see the file the redirect has created but not
+        // yet written.
+        .with_prelude(&format!(
+            "pwd -P > \"{log}.part\" && mv -f \"{log}.part\" \"{log}\"",
+            log = cwd_log.display()
+        ))
         .appending_argv_to(&argv_log)
         .then_reading_stdin()
         .build();

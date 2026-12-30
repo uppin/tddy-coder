@@ -38,6 +38,10 @@ bazel_dep(name = "rules_qemu", version = "0.4.0")
 bazel_dep(name = "platforms", version = "1.1.0")
 bazel_dep(name = "rules_cc", version = "0.2.28")
 
+# Already in the graph through rules_rust; named directly because the root
+# BUILD.bazel loads its sh_binary for //:crates_repin (Bazel 9 has no native one).
+bazel_dep(name = "rules_shell", version = "0.10.0")
+
 # Hermetic C/C++ toolchain on Linux (`bazel_cc_hermetic`), pinned to a commit on main:
 # - `linux-x86_64`: Chromium's prebuilt Clang 24 (59 MB) + Chromium's `debian_bullseye_amd64` sysroot (19 MB).
 # - `linux-aarch64`: official LLVM 21.1.8 ARM64 (Chromium publishes no Linux_arm64 clang) + `debian_bullseye_arm64` sysroot (18 MB).
