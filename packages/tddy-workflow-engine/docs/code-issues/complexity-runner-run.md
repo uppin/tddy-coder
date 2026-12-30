@@ -1,6 +1,6 @@
 # complexity: run
 
-**Location:** `packages/tddy-graph/src/runner.rs:39` — `run`
+**Location:** `packages/tddy-workflow-engine/src/workflow/flow_runner.rs:39` — `run` (moved from `tddy-graph`)
 **Category:** complexity
 **Detected:** 2026-09-18 — targeted by `/jev-restructuring` sweep, measured by structural scan
 **Metrics:** **116 lines** · **nesting depth 7** · 1 parameters · 9 branch/match lines · 14 early exits

@@ -5,7 +5,7 @@
 //!
 //! `FreePromptingRecipe`'s single `prompting` task has no graph successor, so a backend that
 //! finishes a turn without calling `tddy-tools submit` or asking a clarification question makes
-//! `tddy-graph`'s `FlowRunner` synthesize `ExecutionStatus::WaitingForInput` with no
+//! `tddy-workflow-engine`'s `FlowRunner` synthesize `ExecutionStatus::WaitingForInput` with no
 //! `pending_questions` in context. The plain CLI currently treats every `WaitingForInput` as an
 //! explicit clarification request and crashes with `Error: no pending questions`.
 

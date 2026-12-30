@@ -416,8 +416,8 @@
     },
     "tddy-graph": {
       "path": "packages/tddy-graph",
-      "class": "deep_module",
-      "note": "Workflow graph engine: Session::new builds AsyncFs over DiskFs and persists graph sessions to disk (reclassified from library: does disk I/O)"
+      "class": "contract",
+      "note": "The workflow graph vocabulary: Context, Graph, Session and the Task, RunnerHooks and SessionStorage ports. The runner and the file storage are in tddy-workflow-engine"
     },
     "tddy-host-roster": {
       "path": "packages/tddy-host-roster",
