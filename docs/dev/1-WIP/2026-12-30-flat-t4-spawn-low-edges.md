@@ -133,7 +133,7 @@ Unit tests, over in-memory streams: stdin ends at end of file; both outputs and 
 | `src/spawner.rs`, `tests/session_git_environment.rs`: `toolcall::GITHUB_SOURCE_ENV` | `tddy-toolcall` | its api, § 6 |
 | `src/spawner.rs` `provider_route_file::PROVIDER_ROUTE_FILENAME` | `tddy-agent-backend` | its api, § 6 |
 
-Five doc comments that spell a `tddy_core::` path are corrected with them.
+Five doc comments that name `tddy_core` are corrected with them.
 
 ### 5. The level of a session whose daemon has no `log:` section
 
@@ -172,7 +172,7 @@ Guard; `-Dwarnings` builds and test builds of `tddy-spawn` with its wiring tests
 ## Decisions
 
 - **The one-shot drain is a library, not part of the contract** (the node map's proposal). The contract holds values and traits; this has a deadline and a read loop.
-- **It is not a port either.** A port would be injected into every `OsUserShell`, which `tddy-agent-launch`, `tddy-session-lifecycle` and `tddy-daemon` build in six places, and into the suites that run one. No implementation is chosen there: `tddy-spawn` already owns the child.
+- **It is not a port either.** A port would be injected into every `OsUserShell`, which `tddy-agent-launch`, `tddy-session-lifecycle` and `tddy-daemon` build in five places, and into the suites that run one. No implementation is chosen there: `tddy-spawn` already owns the child.
 - **The library starts, opens and reaps nothing.** All its bytes go through the `AsyncRead` and `AsyncWrite` values it is handed, as `tddy-rpc`'s server engine does. Passing it a `tokio::process::Child` would save about 25 lines of glue in `tddy-spawn`, but would put process handling in a library. Each deep module starts its own child.
 - **`default_log_config` does not move to `tddy-log/config`** (the node map's proposal): it reads `RUST_LOG` and `TDDY_QUIET`, and a library reads no environment. Only the rule from text to level moves; the reads stay in `tddy-log` and `tddy-spawn`.
 - **`resolve_logger` stays in `tddy-log`.** With no policy name it is a map lookup.
