@@ -24,6 +24,7 @@ use tddy_core::{
     UserIntent, ViewConnection,
 };
 
+use crate::api::VIRTUAL_TUI_REPAINT_REQUEST;
 use crate::capturing_writer::CapturingWriter;
 use crate::ctrl_interrupt::{ctrl_c_interrupt_session, key_is_ctrl_c_press};
 use crate::headless_backend::HeadlessBackend;
@@ -42,11 +43,6 @@ pub fn virtual_tui_cursor_only_frame_min_interval() -> Duration {
     );
     d
 }
-
-/// Written to a VirtualTui's input to make its next render a full repaint of the screen (the
-/// buffers are cleared, so nothing is diffed against what the client already shows). Unlike a
-/// resize it leaves the grid as it is. The terminal service uses it to answer a snapshot request.
-pub const VIRTUAL_TUI_REPAINT_REQUEST: &[u8] = b"\x1b]repaint\x07";
 
 /// Consumes a leading repaint request, reporting whether there was one.
 fn take_repaint_request(buf: &mut Vec<u8>) -> bool {

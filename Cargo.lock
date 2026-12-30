@@ -15194,7 +15194,6 @@ dependencies = [
 name = "tddy-service"
 version = "0.1.0"
 dependencies = [
- "async-stream",
  "async-trait",
  "axum 0.8.9",
  "futures-util",
@@ -15207,9 +15206,7 @@ dependencies = [
  "serde_json",
  "tddy-connectrpc",
  "tddy-core",
- "tddy-fs-contract",
  "tddy-fs-testing",
- "tddy-git-testing",
  "tddy-rpc",
  "tddy-service-acp",
  "tddy-service-interface",
@@ -15217,8 +15214,6 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-tui",
  "tddy-workflow",
- "tddy-workflow-recipes",
- "tddy-workspace-bins",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -15269,6 +15264,31 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-service-acp",
  "tempfile",
+]
+
+[[package]]
+name = "tddy-service-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "async-stream",
+ "prost 0.13.5",
+ "tddy-agent-backend",
+ "tddy-fs-testing",
+ "tddy-git-testing",
+ "tddy-log",
+ "tddy-presenter",
+ "tddy-rpc",
+ "tddy-service",
+ "tddy-service-acp",
+ "tddy-service-interface",
+ "tddy-workflow",
+ "tddy-workflow-engine",
+ "tddy-workflow-recipes",
+ "tddy-workspace-bins",
+ "tokio",
+ "tokio-stream",
+ "tonic 0.12.3",
+ "uuid",
 ]
 
 [[package]]
@@ -16630,7 +16650,7 @@ dependencies = [
  "tddy-e2e-screen",
  "tddy-fs-testing",
  "tddy-git-testing",
- "tddy-service",
+ "tddy-tui",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
  "tokio",

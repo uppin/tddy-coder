@@ -8,7 +8,7 @@ use anyhow::Context;
 use crossterm::event::{
     Event, KeyCode, KeyEvent, KeyModifiers, MouseButton, MouseEvent, MouseEventKind,
 };
-use tddy_service::VirtualTuiSession;
+use tddy_tui_api::api::VirtualTuiSession;
 use tokio::sync::Mutex;
 
 use tddy_e2e_screen::{encode_resize, event_to_bytes, ScreenParser};

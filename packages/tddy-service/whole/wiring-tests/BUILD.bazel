@@ -1,0 +1,24 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-service` that run a presenter on a real TDD recipe: a deep module may not depend
+# on another deep module's implementation (even in tests), while a tests-only wiring part may.
+tddy_rust_crate(
+    name = "tddy-service-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-agent-backend",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-git/testing:tddy-git-testing",
+        "//packages/tddy-log",
+        "//packages/tddy-presenter",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+        "//packages/tddy-service-interface",
+        "//packages/tddy-service/acp:tddy-service-acp",
+        "//packages/tddy-workflow",
+        "//packages/tddy-workflow-engine",
+        "//packages/tddy-workflow-recipes",
+        "//packages/tddy-workspace-bins",
+    ],
+)

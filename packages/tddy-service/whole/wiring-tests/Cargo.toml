@@ -1,0 +1,29 @@
+[package]
+name = "tddy-service-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-service over a presenter running a real TDD recipe: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+async-stream = "0.3"
+prost = "0.13"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "net", "time"] }
+tokio-stream = "0.1"
+tonic = "0.12"
+uuid = { version = "1", features = ["v4"] }
+tddy-agent-backend = { path = "../../../tddy-agent-backend" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-git-testing = { path = "../../../tddy-git/testing" }
+tddy-log = { path = "../../../tddy-log" }
+tddy-presenter = { path = "../../../tddy-presenter" }
+tddy-rpc = { path = "../../../tddy-rpc" }
+tddy-service = { path = "../.." }
+tddy-service-acp = { path = "../../acp" }
+tddy-service-interface = { path = "../../../tddy-service-interface" }
+tddy-workflow = { path = "../../../tddy-workflow" }
+tddy-workflow-engine = { path = "../../../tddy-workflow-engine" }
+tddy-workflow-recipes = { path = "../../../tddy-workflow-recipes" }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

@@ -1,55 +1,23 @@
 //! Terminal service: single VirtualTui-per-connection implementation.
 //!
-//! `start_virtual_tui_session` is the ONE entry point for creating a VirtualTui
-//! streaming session. `TerminalServiceVirtualTui` is the sole `TerminalService`
-//! trait impl — used directly for LiveKit (via `TerminalServiceServer` / RpcService)
-//! and for gRPC (via the tonic-generated `TerminalServiceServer` from `tonic_terminal`).
+//! The `VirtualTuis` port is the ONE way this service gets a VirtualTui streaming session.
+//! `TerminalServiceVirtualTui` is the sole `TerminalService` trait impl — used directly for
+//! LiveKit (via `TerminalServiceServer` / RpcService) and for gRPC (via the tonic-generated
+//! `TerminalServiceServer` from `tonic_terminal`).
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use tokio::sync::mpsc;
 use tokio_stream::wrappers::ReceiverStream;
 
-use tddy_core::ViewConnection;
 use tddy_rpc::{Request, Response, Status, Streaming};
-use tddy_tui::{run_virtual_tui, VIRTUAL_TUI_REPAINT_REQUEST};
+use tddy_tui_api::api::{VirtualTuiSession, VirtualTuis, VIRTUAL_TUI_REPAINT_REQUEST};
 
 use crate::proto::terminal::{TerminalInput, TerminalOutput, TerminalService};
 
 type OutputChunkHook = Arc<dyn Fn(&[u8]) + Send + Sync>;
-
-/// A running VirtualTui session: send keyboard bytes via `input_tx`,
-/// receive ANSI output bytes via `output_rx`, signal `shutdown` to stop.
-pub struct VirtualTuiSession {
-    pub input_tx: mpsc::Sender<Vec<u8>>,
-    pub output_rx: mpsc::Receiver<Vec<u8>>,
-    pub shutdown: Arc<AtomicBool>,
-}
-
-/// The ONE entry point for creating a VirtualTui streaming session.
-/// Calls the factory to obtain a `ViewConnection`, creates channels,
-/// and spawns the VirtualTui thread.
-pub fn start_virtual_tui_session(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    factory: &(dyn Fn() -> Option<ViewConnection> + Send + Sync),
-    mouse: bool,
-) -> Option<VirtualTuiSession> {
-    let conn = factory()?;
-    log::trace!(
-        "[BIDI_TRACE] start_virtual_tui_session: ViewConnection obtained, starting VirtualTui"
-    );
-    let (output_tx, output_rx) = mpsc::channel(64);
-    let (input_tx, input_rx) = mpsc::channel(64);
-    let shutdown = Arc::new(AtomicBool::new(false));
-    run_virtual_tui(fs, conn, output_tx, input_rx, shutdown.clone(), mouse);
-    Some(VirtualTuiSession {
-        input_tx,
-        output_rx,
-        shutdown,
-    })
-}
 
 /// What a VirtualTui prefixes a full repaint with (after a clear it is the first thing it writes).
 const FULL_REPAINT_PREFIX: &[u8] = b"\x1b[2J\x1b[H";
@@ -116,38 +84,23 @@ fn forwarded_input(req: TerminalInput, opening: bool) -> Vec<Vec<u8>> {
 /// Per-connection VirtualTui terminal service.
 /// Each `stream_terminal_io` call creates its own VirtualTui instance.
 pub struct TerminalServiceVirtualTui {
-    /// The filesystem each session's virtual TUI reads and writes through.
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    factory: Arc<dyn Fn() -> Option<ViewConnection> + Send + Sync>,
-    mouse: bool,
+    /// Opens the virtual TUI of each stream.
+    tuis: Arc<dyn VirtualTuis>,
     /// Optional hook for each outbound terminal chunk (e.g. Codex OAuth scan).
     output_hook: Option<OutputChunkHook>,
 }
 
 impl TerminalServiceVirtualTui {
-    pub fn new(
-        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-        factory: Arc<dyn Fn() -> Option<ViewConnection> + Send + Sync>,
-        mouse: bool,
-    ) -> Self {
+    pub fn new(tuis: Arc<dyn VirtualTuis>) -> Self {
         Self {
-            fs,
-            factory,
-            mouse,
+            tuis,
             output_hook: None,
         }
     }
 
-    pub fn with_output_hook(
-        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-        factory: Arc<dyn Fn() -> Option<ViewConnection> + Send + Sync>,
-        mouse: bool,
-        hook: OutputChunkHook,
-    ) -> Self {
+    pub fn with_output_hook(tuis: Arc<dyn VirtualTuis>, hook: OutputChunkHook) -> Self {
         Self {
-            fs,
-            factory,
-            mouse,
+            tuis,
             output_hook: Some(hook),
         }
     }
@@ -161,9 +114,10 @@ impl TerminalService for TerminalServiceVirtualTui {
         &self,
         request: Request<Streaming<TerminalInput>>,
     ) -> Result<Response<Self::StreamTerminalIoStream>, Status> {
-        let session =
-            start_virtual_tui_session(std::sync::Arc::clone(&self.fs), &*self.factory, self.mouse)
-                .ok_or_else(|| Status::internal("connect_view not available"))?;
+        let session = self
+            .tuis
+            .open()
+            .ok_or_else(|| Status::internal("connect_view not available"))?;
 
         let VirtualTuiSession {
             input_tx,
@@ -248,7 +202,7 @@ impl TerminalService for TerminalServiceVirtualTui {
 }
 
 /// Tonic gRPC implementation for `TerminalServiceVirtualTui`.
-/// Delegates to `start_virtual_tui_session` — same path as the LiveKit impl.
+/// Opens its virtual TUI on the same port as the LiveKit impl.
 #[tonic::async_trait]
 impl crate::tonic_terminal::terminal_service_server::TerminalService for TerminalServiceVirtualTui {
     type StreamTerminalIOStream = ReceiverStream<Result<TerminalOutput, tonic::Status>>;
@@ -257,9 +211,10 @@ impl crate::tonic_terminal::terminal_service_server::TerminalService for Termina
         &self,
         request: tonic::Request<tonic::Streaming<TerminalInput>>,
     ) -> Result<tonic::Response<Self::StreamTerminalIOStream>, tonic::Status> {
-        let session =
-            start_virtual_tui_session(std::sync::Arc::clone(&self.fs), &*self.factory, self.mouse)
-                .ok_or_else(|| tonic::Status::internal("connect_view not available"))?;
+        let session = self
+            .tuis
+            .open()
+            .ok_or_else(|| tonic::Status::internal("connect_view not available"))?;
 
         let VirtualTuiSession {
             input_tx,

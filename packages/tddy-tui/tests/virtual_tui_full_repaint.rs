@@ -11,7 +11,8 @@ use tokio::sync::{broadcast, mpsc};
 use tokio::time::timeout;
 
 use tddy_core::{AppMode, CriticalPresenterState, PresenterState, ViewConnection};
-use tddy_tui::{run_virtual_tui, VIRTUAL_TUI_REPAINT_REQUEST};
+use tddy_tui::api::VIRTUAL_TUI_REPAINT_REQUEST;
+use tddy_tui::run_virtual_tui;
 
 /// What every full repaint starts with.
 const CLEAR_AND_HOME: &[u8] = b"\x1b[2J\x1b[H";

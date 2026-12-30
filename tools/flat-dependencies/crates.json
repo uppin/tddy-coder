@@ -772,7 +772,12 @@
     "tddy-service": {
       "path": "packages/tddy-service",
       "class": "deep_module",
-      "note": "The TddyRemote, echo and terminal services and their implementations: it replays agent activity through tddy-core and drives a VirtualTui of tddy-tui. Corrected from library, see \u00a7 Corrections"
+      "note": "The TddyRemote, echo and terminal services and their implementations: it replays agent activity through tddy-core and streams a VirtualTui through tddy-tui's api. Corrected from library, see \u00a7 Corrections"
+    },
+    "tddy-service/whole/wiring-tests": {
+      "path": "packages/tddy-service/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of the TddyRemote service and the session view surface over a presenter running a real TDD recipe, which the service crate's own tests may not name (no product code)"
     },
     "tddy-service-acp": {
       "path": "packages/tddy-service/acp",
@@ -1067,7 +1072,7 @@
     "tddy-tui-testkit": {
       "path": "packages/tddy-tui-testkit",
       "class": "wiring_tests_only",
-      "note": "VT100-backed Playwright-style harness for VirtualTui tests: wraps a real tddy-service VirtualTuiSession, and only the tests-only wiring node tddy-livekit-compat-tests uses it. Corrected from library for tests, see \u00a7 Corrections"
+      "note": "VT100-backed Playwright-style harness for VirtualTui tests: wraps a real VirtualTuiSession of tddy-tui's api, and only the tests-only wiring node tddy-livekit-compat-tests uses it. Corrected from library for tests, see \u00a7 Corrections"
     },
     "tddy-usage": {
       "path": "packages/tddy-usage",

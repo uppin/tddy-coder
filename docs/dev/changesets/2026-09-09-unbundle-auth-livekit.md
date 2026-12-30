@@ -265,7 +265,7 @@ Recorded in `docs/dev/todo/`:
 [the dependency-boundary harness is duplicated](../todo/2026-09-10-the-dependency-boundary-harness-is-duplicated-per-crate.md),
 [the Docker-backed LiveKit suites contend](../todo/2026-09-10-the-docker-backed-livekit-suites-contend-across-binaries.md),
 [`ensure_owner_only_dir` no longer re-tightens an existing auth_storage](../todo/2026-09-10-ensure-owner-only-dir-no-longer-re-tightens-an-existing-auth-storage.md),
-[`tddy-service` depends on `tddy-tui`](../todo/2026-09-10-tddy-service-depends-on-tddy-tui-so-every-service-crate-builds-the-tui.md),
+[`tddy-service` depends on `tddy-tui`](2026-12-30-flat-t4-service-own-edges.md),
 [the moved modules are over the file budget](../todo/2026-09-10-the-auth-and-livekit-modules-are-over-budget-and-were-moved-unsplit.md),
 [log targets still name `tddy_daemon`](../todo/2026-09-10-log-targets-across-the-extracted-crates-still-name-tddy-daemon.md),
 `buildId.ts` is a committed build artifact
