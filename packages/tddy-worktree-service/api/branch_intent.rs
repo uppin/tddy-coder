@@ -13,7 +13,7 @@
 //! generated branch name carries, and what to do with a request that names nothing usable. Nothing
 //! else may.
 
-use tddy_core::{BranchWorktreeIntent, ChangesetWorkflow};
+use tddy_changeset_format::changeset::{BranchWorktreeIntent, ChangesetWorkflow};
 use tddy_rpc::Status;
 
 /// The branch fields of a `StartSessionRequest`, as handed to a spawn path.

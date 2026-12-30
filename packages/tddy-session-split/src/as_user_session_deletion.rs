@@ -14,9 +14,8 @@ use tddy_rpc::Status;
 use tddy_session_activity::session_deletion::{
     self, is_daemon_managed_worktree, records_its_own_worktree, worktree_removal_applies_to,
 };
-use tddy_worktree_service::target_worktrees::{
-    prune_worktree_registration_via_shell, remove_session_worktree_via_shell,
-    WorktreeRemovalOutcome,
+use tddy_worktree_service_api::api::session_worktree_removal::{
+    SessionWorktreeRemoval, WorktreeRemovalOutcome,
 };
 
 use crate::service_util::supervised_shell_for_user;
@@ -26,6 +25,7 @@ use crate::service_util::supervised_shell_for_user;
 pub async fn delete_session_directory_via_shell(
     fs: &dyn tddy_fs_contract::Fs,
     shell: &dyn RemoteShell,
+    removal: &dyn SessionWorktreeRemoval,
     sessions_base: &Path,
     session_id: &str,
     projects: Option<(&dyn ProjectStore, &Path)>,
@@ -65,13 +65,14 @@ pub async fn delete_session_directory_via_shell(
     if let Some(worktree_str) = session_worktree.as_deref() {
         if in_session_dir_worktree.is_none() {
             let allow_rm_fallback = is_daemon_managed_worktree(Path::new(worktree_str));
-            match remove_session_worktree_via_shell(
-                shell,
-                repo_root.as_deref(),
-                worktree_str,
-                allow_rm_fallback,
-            )
-            .await
+            match removal
+                .remove_session_worktree(
+                    shell,
+                    repo_root.as_deref(),
+                    worktree_str,
+                    allow_rm_fallback,
+                )
+                .await
             {
                 Ok(WorktreeRemovalOutcome::RemovedByGit) => log::info!(
                     "delete_session_directory_as_user: git worktree remove {:?} for {}",
@@ -106,7 +107,7 @@ pub async fn delete_session_directory_via_shell(
 
     if in_session_dir_worktree.is_some() {
         if let Some(repo) = repo_root.as_deref() {
-            if let Err(e) = prune_worktree_registration_via_shell(shell, repo).await {
+            if let Err(e) = removal.prune_worktree_registration(shell, repo).await {
                 log::warn!(
                     "delete_session_directory_as_user: git worktree prune in {} for {} failed: {e}",
                     repo,
@@ -118,22 +119,32 @@ pub async fn delete_session_directory_via_shell(
     Ok(())
 }
 
+/// What a deletion as another user acts with.
+pub struct AsUserDeletion<'a> {
+    /// The git the in-process path removes the worktree with.
+    pub git: &'a GitProgram,
+    pub fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// The removal the supervised path runs through the user's shell.
+    pub removal: &'a dyn SessionWorktreeRemoval,
+}
+
 /// Delete a session directory and its owned worktree as `os_user`: routes worktree git/rm through
 /// `OsUserShell` on a supervised cross-user host, keeping the in-process path otherwise.
 pub async fn delete_session_directory_as_user(
-    git: &GitProgram,
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    with: AsUserDeletion<'_>,
     os_user: &str,
     sessions_base: &Path,
     session_id: &str,
     projects: Option<(&dyn ProjectStore, &Path)>,
     agents: Option<&CodingAgentRegistry>,
 ) -> Result<(), Status> {
+    let AsUserDeletion { git, fs, removal } = with;
     match supervised_shell_for_user(fs, os_user) {
         Some(shell) => {
             delete_session_directory_via_shell(
                 &**fs,
                 &shell,
+                removal,
                 sessions_base,
                 session_id,
                 projects,

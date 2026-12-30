@@ -8,7 +8,7 @@ use tddy_service_interface::proto::session_files::{
 
 use futures_util::StreamExt;
 use tddy_rpc::Request;
-use tddy_worktree_service::stream::MpscResultStream;
+use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 use tddy_rpc::Status;
 

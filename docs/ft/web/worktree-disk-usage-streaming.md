@@ -48,7 +48,7 @@ A new component in `tddy-daemon::worktrees` owns the size lifecycle. It is creat
 
 Every cached measurement also carries **the free and total space of the filesystem holding the
 worktree**, measured where the worktree lives — `df -Pk` beside the `du -sk`, on the daemon host and
-on an SSH/Coder target alike, read by one parser (`tddy_worktree_service::filesystem_space`) so a
+on an SSH/Coder target alike, read by one parser (`tddy_worktree_service_api::api::filesystem_space`) so a
 local row and a target row can never disagree on units. It is persisted with the size, triggered by
 the same RPCs, and `WorktreeRow.filesystem_free_bytes` / `filesystem_total_bytes` are `0` when
 nothing could be measured — **unknown, never a guess** (the UI renders "Unknown" and no caller ever

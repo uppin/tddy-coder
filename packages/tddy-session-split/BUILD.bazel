@@ -27,7 +27,7 @@ tddy_rust_crate(
         "//packages/tddy-session-agents",
         "//packages/tddy-session-files",
         "//packages/tddy-spawn",
-        "//packages/tddy-worktree-service",
+        "//packages/tddy-worktree-service/api",
         "//packages/tddy-task/api",
     ],
     dev_deps = [

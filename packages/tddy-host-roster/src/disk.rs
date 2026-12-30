@@ -70,7 +70,7 @@ impl DiskProbe for RemoteShellDiskProbe {
             return Err(DiskProbeFailure::Unreachable(trimmed.to_string()));
         }
         let stdout = String::from_utf8_lossy(&output.stdout);
-        let space = tddy_worktree_service::filesystem_space::parse_df_portable(&stdout)
+        let space = tddy_worktree_service_api::api::filesystem_space::parse_df_portable(&stdout)
             .ok_or_else(|| {
                 DiskProbeFailure::Unreachable(format!(
                     "df printed unreadable output: {}",
@@ -80,7 +80,9 @@ impl DiskProbe for RemoteShellDiskProbe {
         Ok(HostDisk {
             free_bytes: space.free_bytes,
             total_bytes: space.total_bytes,
-            low: tddy_worktree_service::filesystem_space::free_space_is_low(space.free_bytes),
+            low: tddy_worktree_service_api::api::filesystem_space::free_space_is_low(
+                space.free_bytes,
+            ),
             observed_unix_ms: SystemTime::now()
                 .duration_since(UNIX_EPOCH)
                 .map(|elapsed| elapsed.as_millis() as u64)

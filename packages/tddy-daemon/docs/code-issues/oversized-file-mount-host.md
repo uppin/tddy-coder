@@ -32,6 +32,7 @@ obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mec
 
 | 2026-12-28 | 559 | **worse** by 6 (553 → 559): `#flat-ports` 14/16 (#1486), the composition root wires the two new discovery ports (`with_harness_profiles`, `with_agent_warmup`). Not split: a no-behaviour-change refactor node does not restructure its callers. Still over budget, stays open |
 | 2026-12-29 | 580 → 584 (+4) | #1545 (`#flat-t4` 6): the wiring builds the LSP registry itself and hands it to the executor. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-29-lsp-registry-wiring-grew-oversized-files.md) |
+| 2026-12-30 | 594 → 597 | **worse** by 3 in #1588: the host service is handed `DfFilesystemSpaceProbe`. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-worktree-removal-injection-grew-oversized-files.md) |
 
 ## What would close it
 
