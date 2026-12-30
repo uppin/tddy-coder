@@ -224,7 +224,7 @@ Guard. `-Dwarnings` builds and tests of the two parts, `tddy-changeset-format`, 
 
 ## Risks
 
-- The whole-package `extern_path` on a `prost-build` pass with the RPC generator is new here; today only tonic passes use it. `rpc_remote` in the same file proves it message by message, which is the way back.
+- The whole-package `extern_path` on the pass that generates `AcpService` was read, not compiled: `prost-build` 0.13.5 skips a message or enum whose package is extern and still writes the service. If it surprises, `rpc_remote` in the same file does it message by message.
 - #1593 is being implemented and edits half of the `tddy-session-activity` files of § 5. Starting `/green` after it lands avoids doing them twice.
 - `truncate_description` cuts at a byte offset, so a long `Bash` command with a non-ASCII character at the cut panics. The defect is on master and moves unchanged. The fix is one call to `cut_on_a_char_boundary`, which is in the same library; it changes behaviour, so it needs a test and its own commit.
 
