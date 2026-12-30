@@ -1,5 +1,5 @@
-use tddy_agent_backend::{AcpToolStatus, AcpUpdate};
-use tddy_discovery::subagent::{preview_of, MessageRole, ToolCallDescriptor};
+use tddy_agent_backend_api::api::acp::{AcpToolStatus, AcpUpdate};
+use tddy_discovery_api::api::subagent::{preview_of, MessageRole, ToolCallDescriptor};
 
 /// One tool call a turn made, folded from its `tool_call` and `tool_call_update`s.
 pub(super) struct ToolCallRecord {

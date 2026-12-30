@@ -220,7 +220,7 @@ fn antigravity_hooks_slot_renders_overlay_hooks_json_and_add_dir_args() {
         permission_prompt_tool: None,
         preamble: None,
         append_system_prompt_file: None,
-        hooks: Some(tddy_agent_backend::claude_hooks::HookCommandParams {
+        hooks: Some(tddy_agent_backend_hooks::claude_hooks::HookCommandParams {
             tddy_tools_path: "/usr/local/bin/tddy-tools",
             daemon_url: "http://127.0.0.1:8899",
             session_id: "sess-agy-1",

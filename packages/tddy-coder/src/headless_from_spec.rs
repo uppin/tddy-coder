@@ -12,7 +12,7 @@ use anyhow::{anyhow, Context};
 use tddy_actions::tool::{ResolvedTool, ToolHost};
 use tddy_coding_agent_specs::headless::SpecHeadlessRenderer;
 use tddy_coding_agent_specs::{load_agent_registry, routed_agent, AgentEnvBase, CodingAgentSpec};
-use tddy_core::adapters::AdapterRegistry;
+use tddy_core::adapters::{AdapterRegistry, LaunchAdapters};
 use tddy_core::SpecHeadlessBackend;
 
 /// `cursor.yaml`'s `binary.env`: the variable that names the Cursor `agent` binary.
@@ -93,7 +93,8 @@ fn renderer_and_spec_for(
         spec.clone(),
         tool,
         &closure,
-        AdapterRegistry::builtin(),
+        std::sync::Arc::new(AdapterRegistry::builtin()),
+        std::sync::Arc::new(LaunchAdapters::builtin()),
     )?
     .with_env_base(AgentEnvBase::load_on(&**fs, tools_dir)?);
     Ok((spec, renderer))

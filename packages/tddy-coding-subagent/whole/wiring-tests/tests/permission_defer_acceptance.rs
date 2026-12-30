@@ -3,6 +3,8 @@
 //!
 //! Feature: docs/ft/web/agent-activity-pane.md § The user answers a deferred permission request
 
+mod support;
+
 use std::path::PathBuf;
 use std::time::Duration;
 
@@ -49,7 +51,7 @@ async fn a_paused_agent() -> (CodingAgentSession, String, tempfile::TempDir) {
         ],
         cwd: None,
     };
-    let mut session = CodingAgentSession::start(
+    let mut session = support::start(
         tddy_fs_testing::disk_fs(),
         command,
         OpenSession {

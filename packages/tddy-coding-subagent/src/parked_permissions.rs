@@ -3,8 +3,8 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Mutex, MutexGuard};
 
-use tddy_agent_backend::{PermissionDecision, PermissionHandler, PermissionRequest};
-use tddy_discovery::subagent::{
+use tddy_agent_backend_api::api::acp::{PermissionDecision, PermissionHandler, PermissionRequest};
+use tddy_discovery_api::api::subagent::{
     AnsweredBy, PermissionAnswer, PermissionChoice, PermissionRequestView, PermissionToolCall,
 };
 use tokio::sync::{oneshot, Notify};
@@ -35,7 +35,7 @@ struct State {
     /// answered it and how. Only the first answer to a request is kept.
     answerers: HashMap<String, Answered>,
     /// The requests a turn handed to the user, by request id: the user may answer these, and only
-    /// these, through [`PermissionAnswering`](tddy_discovery::subagent::PermissionAnswering).
+    /// these, through [`PermissionAnswering`](tddy_discovery_api::api::subagent::PermissionAnswering).
     deferred: HashSet<String>,
 }
 

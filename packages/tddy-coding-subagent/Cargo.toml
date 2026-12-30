@@ -18,9 +18,14 @@ async-trait = "0.1"
 log = "0.4"
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt", "sync", "time"] }
+# The agent-backend interface (`//packages/tddy-agent-backend/api` in BUILD.bazel): the ACP
+# conversation values and the `ConversationDriver` port; this stands in for cargo, where the
+# `:api` has no package of its own. The driver itself is started by the wiring caller.
 tddy-agent-backend = { path = "../tddy-agent-backend" }
 # `#agent-tools 11/12`: an ACP agent's confinement is read from its spec's deny slot.
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
+# The discovery interface (`//packages/tddy-discovery/api` in BUILD.bazel): the subagent
+# vocabulary; this stands in for cargo, where the `:api` has no package of its own.
 tddy-discovery = { path = "../tddy-discovery" }
 # `account`: a conversation's totals are read through its agent's `usage:` binding (`#usage-binding 3/5`).
 tddy-usage = { path = "../tddy-usage" }

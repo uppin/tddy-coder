@@ -70,7 +70,8 @@ fn the_renderer_for(id: &str, binary: &str) -> SpecHeadlessRenderer {
         the_builtin_spec(id),
         a_resolved(id, binary),
         &[a_resolved("tddy-tools", TDDY_TOOLS)],
-        AdapterRegistry::builtin(),
+        std::sync::Arc::new(AdapterRegistry::builtin()),
+        std::sync::Arc::new(tddy_agent_backend::adapters::LaunchAdapters::builtin()),
     )
     .unwrap_or_else(|e| panic!("the built-in {id} spec renders headless: {e}"))
 }

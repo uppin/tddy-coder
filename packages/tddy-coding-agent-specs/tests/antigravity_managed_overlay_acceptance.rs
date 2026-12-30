@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 
 use pretty_assertions::assert_eq;
-use tddy_agent_backend::claude_hooks::HookCommandParams;
+use tddy_agent_backend_hooks::claude_hooks::HookCommandParams;
 use tddy_coding_agent_specs::embedded_spec;
 use tddy_coding_agent_specs::slots::{render, McpServerCommand, SlotInputs};
 

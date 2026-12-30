@@ -6,6 +6,8 @@
 //!
 //! Feature: docs/ft/coder/managed-codebase-subagents.md § A coding subagent's permission request is the caller's to answer
 
+mod support;
+
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -71,7 +73,7 @@ async fn an_agent_asking_for(titles: &[&str], answer: &str) -> (AskingAgent, Cod
         cwd: agent.dir.path().to_path_buf(),
         ..OpenSession::default()
     };
-    let session = CodingAgentSession::start(
+    let session = support::start(
         tddy_fs_testing::disk_fs(),
         command,
         open,

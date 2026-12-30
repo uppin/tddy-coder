@@ -3,7 +3,7 @@
 //!
 //! PRD: `docs/ft/coder/changelog/2026-11-04-acp-agents-from-specs.md`.
 
-use tddy_agent_backend::McpServerSpec;
+use tddy_agent_backend_api::api::acp::McpServerSpec;
 
 use super::{McpServerCommand, SlotError};
 use crate::spec::slot_shapes::McpSlot;

@@ -9,4 +9,5 @@ name = "tddy_agent_backend_spawn_env"
 path = "src/lib.rs"
 
 [dev-dependencies]
+pretty_assertions = { workspace = true }
 serial_test = "3"

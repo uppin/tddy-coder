@@ -23,6 +23,9 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "p
 tokio-util = { version = "0.7", features = ["compat"] }
 tddy-workflow = { path = "../tddy-workflow" }
 tddy-agent-backend-spawn-env = { path = "spawn-env" }
+# The hooks codec (`claude_hooks`, `antigravity_hooks`, `muse_hooks`, `cursor_hooks`,
+# `remote_hook_command`), in its own library part; re-exported here at its old paths.
+tddy-agent-backend-hooks = { path = "hooks" }
 # `error` — the workflow error types the store's interface carries. Bazel wires the interface
 # itself (`api:api`), which is no Cargo package of its own.
 tddy-session-store = { path = "../tddy-session-store" }

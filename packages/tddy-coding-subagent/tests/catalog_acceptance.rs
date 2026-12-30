@@ -9,7 +9,7 @@ use tddy_coding_subagent::{coding_agent_defs, refuse_unless_registry_confinable,
 fn managed_session_admits(harness: &str) -> bool {
     refuse_unless_registry_confinable(CodingAgentRegistry::builtin_cached(), harness, true).is_ok()
 }
-use tddy_discovery::harness_profile::HarnessProfile;
+use tddy_discovery_api::api::harness_profile::HarnessProfile;
 
 fn a_profile(name: &str, harness: &str, model: &str) -> HarnessProfile {
     HarnessProfile {

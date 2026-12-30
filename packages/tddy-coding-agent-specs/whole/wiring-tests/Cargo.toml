@@ -1,0 +1,19 @@
+[package]
+name = "tddy-coding-agent-specs-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-coding-agent-specs that render through the real stream adapters or read a route through its real route bodies: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }
+serde_json = "1"
+serde_yaml = "0.9"
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"] }
+tddy-actions = { path = "../../../tddy-actions" }
+tddy-agent-backend = { path = "../../../tddy-agent-backend" }
+tddy-coding-agent-specs = { path = "../.." }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }

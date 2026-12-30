@@ -6,6 +6,12 @@
 //! token, so "set to nothing" and "unset" are the same claim and have to read as the same value.
 //!
 //! Here rather than in each caller because the workspace had grown three spellings of the rule.
+//!
+//! [`agent_env`] joined this part in #flat-t4 18: the whole environment an agent child starts
+//! from is a spawn-environment rule too, and a caller that only computes an agent's environment
+//! (`tddy-coding-agent-specs`) depends on this part alone.
+
+pub mod agent_env;
 
 /// An environment variable's value, or `None` when it is unset **or blank**.
 ///

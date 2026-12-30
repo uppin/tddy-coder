@@ -13,56 +13,13 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
-use std::path::PathBuf;
 use std::sync::Arc;
-
-use crate::backend::acp_driver::{AcpAgentCommand, AcpAgentHooks};
-use crate::error::BackendError;
-use crate::provider_route::HarnessRoute;
 
 pub use super::codex_acp_login::{CodexAcpLogin, CODEX_ACP_LOGIN, CODEX_DEP};
 
-/// What one ACP launch hands its hooks adapter, before the agent is spawned.
-pub struct AcpHooksLaunch<'a> {
-    /// The filesystem the adapter's hooks read and write through.
-    pub fs: Arc<dyn tddy_fs_contract::Fs>,
-    /// The command about to be spawned. An adapter may add to its environment
-    /// (`OPENCODE_CONFIG` naming a route file it wrote).
-    pub command: &'a mut AcpAgentCommand,
-    /// The provider route the launch runs on; `None` for the vendor's own login.
-    pub route: Option<&'a HarnessRoute>,
-    /// The launch's resolved deps' binaries, by tool id (`codex` → the binary `codex login` runs).
-    pub deps: &'a BTreeMap<String, PathBuf>,
-}
-
-/// Brackets one `session/new` (or `session/load`) of a driver whose hooks need to know which
-/// request is opening — the session directory a `codex login` writes its authorize URL to — and
-/// report a failure of their own in place of the session error it followed.
-#[async_trait::async_trait]
-pub trait AcpOpenScope: Send + Sync {
-    /// Before the open: the session directory of the request it serves.
-    async fn begin_open(&self, session_dir: Option<PathBuf>);
-    /// After the open: the hooks' own failure during it (a login that failed), if any.
-    async fn end_open(&self) -> Option<BackendError>;
-}
-
-/// The hooks one launch's driver runs with.
-pub struct PreparedAcpHooks {
-    /// What the driver calls around a session.
-    pub hooks: Arc<dyn AcpAgentHooks>,
-    /// How a backend brackets each open for these hooks; `None` for hooks that need no bracket.
-    pub opens: Option<Arc<dyn AcpOpenScope>>,
-}
-
-/// One ACP agent's runtime behaviour around the shared driver.
-pub trait AcpHooksAdapter: Send + Sync + fmt::Debug {
-    /// The name a spec's `coding_agent.acp.hooks_adapter` names it by.
-    fn name(&self) -> &str;
-
-    /// Prepare `launch`'s command and the hooks its driver runs with. Refused when the launch
-    /// lacks what the adapter needs (a dep it names), never run without it.
-    fn prepare(&self, launch: AcpHooksLaunch<'_>) -> Result<PreparedAcpHooks, BackendError>;
-}
+pub use tddy_agent_backend_api::api::adapters::{
+    AcpHooksAdapter, AcpHooksLaunch, AcpOpenScope, PreparedAcpHooks,
+};
 
 /// The ACP hooks adapters this build has, by name.
 #[derive(Clone, Default)]
@@ -73,6 +30,18 @@ pub struct AcpHooksAdapters {
 impl fmt::Debug for AcpHooksAdapters {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_set().entries(self.adapters.keys()).finish()
+    }
+}
+
+impl tddy_agent_backend_api::api::adapters::AcpHooksRegistry for AcpHooksAdapters {
+    fn get(&self, name: &str) -> Option<Arc<dyn AcpHooksAdapter>> {
+        AcpHooksAdapters::get(self, name)
+    }
+    fn contains(&self, name: &str) -> bool {
+        AcpHooksAdapters::contains(self, name)
+    }
+    fn names(&self) -> Vec<String> {
+        AcpHooksAdapters::names(self).map(str::to_string).collect()
     }
 }
 

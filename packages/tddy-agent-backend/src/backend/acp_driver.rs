@@ -30,113 +30,18 @@ use crate::provider_route::HarnessRoute;
 use super::routed::route_child_env;
 use super::{BackendModels, InvokeRequest, InvokeResponse, ProgressSink, SessionMode};
 
-/// How to start the agent child: program, arguments, extra environment, working directory.
-#[derive(Debug, Clone, Default)]
-pub struct AcpAgentCommand {
-    pub program: PathBuf,
-    pub args: Vec<String>,
-    /// Added to the inherited environment (a provider route's plain and secret variables).
-    pub env: Vec<(String, String)>,
-    /// The child's working directory; `None` inherits the parent's.
-    pub cwd: Option<PathBuf>,
-}
-
-/// A stdio MCP server the agent is asked to connect to for a session.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct McpServerSpec {
-    pub name: String,
-    pub command: PathBuf,
-    pub args: Vec<String>,
-    pub env: Vec<(String, String)>,
-    /// The directory an inline registration starts the server in, where its session pointer lives
-    /// (`#agent-tools 21/28`); the agent's own working directory when `None`.
-    pub cwd: Option<PathBuf>,
-}
-
-/// What [`AcpDriver::open_session`] opens.
-#[derive(Debug, Clone, Default)]
-pub struct OpenSession {
-    /// Absolute working directory of the ACP session.
-    pub cwd: PathBuf,
-    /// An ACP session id to resume with `session/load`; `None` opens a fresh one.
-    pub resume: Option<String>,
-    /// A model to apply with `session/set_model`. One the agent does not offer is an error naming
-    /// the offered ones — never a silent fallback to the agent's default.
-    pub model: Option<String>,
-    pub mcp_servers: Vec<McpServerSpec>,
-    /// Sent verbatim as `_meta` on `session/new` / `session/load` — where an adapter reads options
-    /// the protocol has no field for (`claude-agent-acp` reads `disallowedTools` there).
-    pub meta: Option<serde_json::Map<String, serde_json::Value>>,
-    /// Where the session's usage updates are tapped (`#usage-binding 3/5`): each `session/update`
-    /// matching the spec's `acp.usage_events`, serialised, appended to the conversation's usage file.
-    /// `None` taps nothing.
-    pub usage_tap: Option<crate::usage_tap::UsageTapSpec>,
-}
-
-/// An opened ACP session.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AcpSession {
-    pub session_id: String,
-    /// The model ids the agent advertised for the session (empty when it advertised none).
-    pub available_models: Vec<String>,
-    /// The model in force after opening.
-    pub current_model: Option<String>,
-}
-
-/// Why a prompt turn ended, in ACP's own terms.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AcpStopReason {
-    EndTurn,
-    MaxTokens,
-    MaxTurnRequests,
-    Refusal,
-    Cancelled,
-}
-
-/// The end of one prompt turn: why it ended and the agent's text for it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AcpTurnEnd {
-    pub stop_reason: AcpStopReason,
-    pub text: String,
-}
-
 // The update values live in the crate's interface (`tddy_agent_backend_api`), which this
 // implementation re-exports; the driver here builds and consumes them.
+pub use tddy_agent_backend_api::api::acp::{
+    AcpAgentCommand, AcpAgentHooks, AcpSession, AcpStopReason, AcpTurnEnd, McpServerSpec, NoHooks,
+    OpenSession, SessionErrorVerdict, UsageTapSpec, SESSION_OPEN_DEADLINE,
+};
 pub use tddy_agent_backend_api::api::acp_update::{AcpToolStatus, AcpUpdate};
 
 /// Receives every [`AcpUpdate`] of a turn, in order.
 pub type AcpUpdateSink = Arc<dyn Fn(AcpUpdate) + Send + Sync>;
 
 pub use crate::backend::acp_driver::permission::*;
-
-/// What the driver does after a session call failed, as an agent's hooks decide.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SessionErrorVerdict {
-    /// Fail the call with the error.
-    Fail,
-    /// The hook recovered (e.g. ran `codex login`); retry the call once.
-    RetryOnce,
-}
-
-/// Per-agent behaviour around the shared driver.
-#[async_trait::async_trait]
-pub trait AcpAgentHooks: Send + Sync {
-    /// Called when `session/new` or `session/load` failed with `message`.
-    async fn on_session_error(&self, _message: &str) -> SessionErrorVerdict {
-        SessionErrorVerdict::Fail
-    }
-}
-
-/// Hooks that change nothing.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct NoHooks;
-
-impl AcpAgentHooks for NoHooks {}
-
-/// How long one session open — the connection's `initialize` when it is the first request, then
-/// `session/new` or `session/load` and any `session/set_model` — may take before it is refused
-/// (`#agent-tools 16/19`): an agent that never answers is never waited on forever.
-pub const SESSION_OPEN_DEADLINE: Duration = Duration::from_secs(120);
 
 /// A deadline as a refusal spells it: whole seconds as `2s`, otherwise milliseconds.
 pub(crate) fn humantime_deadline(deadline: Duration) -> String {

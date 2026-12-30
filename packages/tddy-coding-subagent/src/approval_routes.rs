@@ -13,7 +13,9 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::Duration;
 
-use tddy_agent_backend::{PermissionDecision, PermissionOptionView, PermissionRequest};
+use tddy_agent_backend_api::api::acp::{
+    PermissionDecision, PermissionOptionView, PermissionRequest,
+};
 
 use crate::parked_permissions::ParkedPermissions;
 

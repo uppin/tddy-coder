@@ -11,20 +11,7 @@ pub use progress::ProgressEvent;
 use serde::Deserialize;
 use tddy_workflow::questions::{ClarificationQuestion, QuestionOption};
 
-/// Result of processing an NDJSON stream from an agent CLI.
-///
-/// The actual process exit code is obtained from the child process after the stream
-/// completes; this struct only contains parsed content from the stream.
-#[derive(Debug, Clone)]
-pub struct StreamResult {
-    pub result_text: String,
-    pub session_id: String,
-    pub questions: Vec<ClarificationQuestion>,
-    /// Raw NDJSON lines from stdout, for debugging when parsing fails.
-    pub raw_lines: Vec<String>,
-    /// Error messages from result events (e.g. "No conversation found with session ID").
-    pub stream_errors: Vec<String>,
-}
+pub use tddy_agent_backend_api::api::adapters::StreamResult;
 
 #[derive(Debug, Deserialize)]
 struct AskUserQuestionInput {

@@ -2,7 +2,7 @@
 
 use std::sync::Mutex;
 
-use tddy_agent_backend::{PermissionDecision, PermissionHandler, PermissionRequest};
+use tddy_agent_backend_api::api::acp::{PermissionDecision, PermissionHandler, PermissionRequest};
 
 /// The kind ACP gives an option that rejects one call.
 const REJECT_ONCE_KIND: &str = "reject_once";

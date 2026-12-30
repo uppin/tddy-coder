@@ -7,7 +7,7 @@
 //!
 //! [`AgentEnvBase::agent_env`] is the one place an agent's whole environment is computed: the base
 //! set's variables of the daemon, the spec's `pass_env` values, then what the launch sets on purpose
-//! — [`tddy_agent_backend::agent_env::agent_child_env`] over this data.
+//! — [`tddy_agent_backend_spawn_env::agent_env::agent_child_env`] over this data.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -126,7 +126,7 @@ impl AgentEnvBase {
         let parent: Vec<(OsString, OsString)> = parent.into_iter().collect();
         let mut launch_env = spec.passed_env(parent.iter().cloned());
         launch_env.extend(launch.iter().cloned());
-        tddy_agent_backend::agent_env::agent_child_env(&self.entries, parent, &launch_env)
+        tddy_agent_backend_spawn_env::agent_env::agent_child_env(&self.entries, parent, &launch_env)
             .into_iter()
             .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))
             .collect()

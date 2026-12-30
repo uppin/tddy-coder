@@ -3,9 +3,9 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tddy_agent_backend::adapters::PreparedAcpHooks;
-use tddy_agent_backend::{AcpAgentCommand, HeadlessCommand, McpServerSpec, NoHooks};
-use tddy_discovery::subagent::SubagentError;
+use tddy_agent_backend_api::api::acp::{AcpAgentCommand, HeadlessCommand, McpServerSpec, NoHooks};
+use tddy_agent_backend_api::api::adapters::PreparedAcpHooks;
+use tddy_discovery_api::api::subagent::SubagentError;
 
 use crate::catalog::CodingAgentDef;
 
@@ -174,7 +174,7 @@ pub enum AgentTransport {
 /// runs with and the bracket around each open they need (`PreparedAcpHooks`): what the agent's
 /// declared `coding_agent.acp.hooks_adapter` prepared — `codex-acp-login`'s one `codex login` retry
 /// on an auth-like `session/new` error. The session that opens over the agent holds them for exactly
-/// its lifetime ([`crate::CodingAgentSession::start`]).
+/// its lifetime ([`crate::CodingAgentSession::with_conversation`]).
 pub struct LaunchedAgent {
     pub transport: AgentTransport,
     pub hooks: PreparedAcpHooks,

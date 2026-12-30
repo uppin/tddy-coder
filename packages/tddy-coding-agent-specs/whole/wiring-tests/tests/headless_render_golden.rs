@@ -58,7 +58,8 @@ fn the_renderer_for(spec: CodingAgentSpec) -> SpecHeadlessRenderer {
         spec,
         a_resolved("claude", CLAUDE),
         &[a_resolved("tddy-tools", TDDY_TOOLS)],
-        AdapterRegistry::builtin(),
+        std::sync::Arc::new(AdapterRegistry::builtin()),
+        std::sync::Arc::new(tddy_agent_backend::adapters::LaunchAdapters::builtin()),
     )
     .expect("the built-in claude spec renders headless")
 }
@@ -283,7 +284,8 @@ fn a_spec_without_a_headless_section_is_refused_naming_the_agent() {
         spec,
         a_resolved("claude", CLAUDE),
         &[a_resolved("tddy-tools", TDDY_TOOLS)],
-        AdapterRegistry::builtin(),
+        std::sync::Arc::new(AdapterRegistry::builtin()),
+        std::sync::Arc::new(tddy_agent_backend::adapters::LaunchAdapters::builtin()),
     )
     .map(|_| ());
 
