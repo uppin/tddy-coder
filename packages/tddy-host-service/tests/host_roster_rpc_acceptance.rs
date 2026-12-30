@@ -512,6 +512,25 @@ async fn a_daemon_with_no_host_roster_refuses_the_launch_script_rpcs() {
     assert_eq!(probe.code, tddy_rpc::Code::FailedPrecondition);
 }
 
+#[tokio::test]
+async fn get_host_disk_is_refused_when_no_filesystem_probe_is_wired() {
+    // Given
+    let data = tempfile::tempdir().expect("tempdir");
+    let service = test_service(data.path(), tddy_fs_testing::disk_fs());
+
+    // When
+    let refused = service
+        .get_host_disk(Request::direct(GetHostDiskRequest {
+            session_token: TEST_TOKEN.to_string(),
+            daemon_instance_id: String::new(),
+        }))
+        .await
+        .expect_err("no filesystem probe");
+
+    // Then
+    assert_eq!(refused.code, tddy_rpc::Code::FailedPrecondition);
+}
+
 /// A probe of a filesystem that is half full.
 struct AHalfFullDisk;
 

@@ -301,7 +301,9 @@ before the caller is authenticated, then serve through the port with the caller'
 subject and OS user; only the session's owner may change its roster. `WatchHostRoster`
 sends the current roster, then the whole roster on every change. `GetHostDisk` routes
 to the daemon it names and answers that daemon's own free disk, measured from its data
-dir's filesystem with `tddy-worktree-service`'s `df -Pk` reader. Roster errors answer
+dir's filesystem through the `FilesystemSpaceProbe` port of `tddy-worktree-service`'s interface
+(`with_filesystem_space`; `tddy-daemon` wires the `df -Pk` reader). With no probe wired it answers
+`FAILED_PRECONDITION`. Roster errors answer
 `NOT_FOUND` (unknown host, no such session), `PERMISSION_DENIED` (not the owner) and
 `INTERNAL`, with the reason in the message.
 

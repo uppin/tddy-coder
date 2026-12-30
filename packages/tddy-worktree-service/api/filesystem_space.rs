@@ -3,7 +3,6 @@
 //! One measurement for every place a worktree can be: the daemon's own disk and an SSH/Coder
 //! target alike run `df -Pk <worktree>` (POSIX output, 1024-byte blocks), so the parser is the only
 //! thing that interprets the numbers and a local row and a target row can never disagree on units.
-//! Changeset: docs/dev/1-WIP/2026-11-30-worktree-free-disk-space.md.
 
 /// Free and total bytes of one filesystem.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

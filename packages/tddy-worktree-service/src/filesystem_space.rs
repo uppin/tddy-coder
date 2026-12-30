@@ -2,7 +2,6 @@
 //!
 //! The values and the parser of `df -Pk` are in the interface
 //! ([`crate::api::filesystem_space`]); running `df` on this host is here.
-//! Changeset: docs/dev/1-WIP/2026-11-30-worktree-free-disk-space.md.
 
 pub use crate::api::filesystem_space::{
     df_command, free_space_is_low, parse_df_portable, FilesystemSpace, FilesystemSpaceProbe,

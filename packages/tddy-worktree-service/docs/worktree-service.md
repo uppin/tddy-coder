@@ -10,9 +10,10 @@ and restoring them, and browsing and reading the files inside one — served as
 |---|---|---|
 | `service.rs`, `service/inspector.rs` | 2 | `WorktreeServiceImpl` — the handlers, the state they read, and the `with_*` builders; the session inspector's sync and PR-stream handlers are in the child module `inspector` |
 | the inspector | `worktree_sync`, `pull_request_view` | a session worktree's sync state, ff-only pull and plain push; a session's PR view read through the GitHub inbox |
-| `stream.rs` | 1 | `MpscWorktreeStatsStream`, `MpscResultStream`, `worktree_file_frames` — the streaming adapters. `MpscResultStream::into_receiver` hands back the channel a stream wraps. `tddy-session-lifecycle` re-exports the type at `connection_service::MpscResultStream` rather than defining its own |
+| `stream.rs` | 1 | `MpscWorktreeStatsStream`, `worktree_file_frames` — the streaming adapters; `MpscResultStream` is re-exported from the interface |
+| the interface (`api/`) | `tddy_worktree_service_api` | what a caller names without this crate: `stream::MpscResultStream` (`into_receiver` hands back the channel it wraps), `branch_intent`, `filesystem_space` (values, the `df -Pk` parser and the `FilesystemSpaceProbe` port) and `session_worktree_removal` (the `SessionWorktreeRemoval` port) |
 | the worktrees | `worktrees`, `worktree_files` | `git worktree list` parsing, the stats cache, path validation against a repo root, and the code-pane file gate |
-| branches | `branch_owner`, `branch_intent`, `base_sync_cache` | who owns a branch, what a caller meant by one, and the memoised base comparison |
+| branches | `branch_owner`, `api/branch_intent`, `base_sync_cache` | who owns a branch, what a caller meant by one, and the memoised base comparison |
 | `remote_git_service` | 1 | every project served as a git remote over any tddy-rpc transport |
 | `test_util.rs` | 1 | shared helpers, ungated, because the `tests/` suites reach for them |
 
@@ -38,6 +39,16 @@ and the user directories.
 | `PullWorktree` / `PushWorktree` | `git merge --ff-only <upstream>` / `git push` (`-u origin <branch>` when unpublished, never forced), each answering the state after it |
 | `StreamSessionPullRequest` | The PR view of the session's branch, then a new one on every inbox event that changes it (`pull_request_view::watch_pull_request`) |
 | `StreamReadWorktreeFile` | The streaming, byte-exact sibling: same request, same resolution, same guards, but `bytes` rather than a string — so a PNG or a file in any encoding round-trips intact — and an oversized file is **refused before the first frame** rather than truncated, because a truncated mirror is a wrong mirror |
+
+## The interface (`api/`)
+
+`//packages/tddy-worktree-service/api` holds types, values, pure rules and port traits; this crate
+implements the ports and re-exports the interface at `tddy_worktree_service::api`.
+
+| Port | Production implementation | Who injects it |
+|---|---|---|
+| `filesystem_space::FilesystemSpaceProbe` | `filesystem_space::DfFilesystemSpaceProbe` (`df -Pk` on this host) | `tddy-daemon`, into the host service |
+| `session_worktree_removal::SessionWorktreeRemoval` | `target_worktrees::ShellSessionWorktreeRemoval` (removal and prune through the session user's shell) | `tddy-session-lifecycle` and `tddy-agent-launch`, into `tddy-session-split`'s deletion |
 
 ## The code-pane file gate
 
