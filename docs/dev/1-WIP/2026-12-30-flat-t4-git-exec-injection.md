@@ -197,6 +197,6 @@ pub fn git_resolver() -> tddy_git_exec_contract::GitResolver
 ## TODO
 
 - [x] Create changeset
-- [ ] Contract commit: delete `P462.json`
+- [x] Contract commit: delete `P462.json`
 - [ ] `/green`: implement `## Plan`; guard green; scoped builds and tests quoted in the PR
 - [ ] `/validate-changes`, then `/pr-wrap`
