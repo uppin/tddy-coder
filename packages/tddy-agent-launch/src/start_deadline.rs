@@ -21,7 +21,7 @@ use tddy_rpc::Status;
 use tddy_service_interface::proto::session::start_phase::{Boundary, Step as StartStep};
 use tddy_service_interface::proto::session::start_session_event::Event;
 use tddy_service_interface::proto::session::{StartPhase, StartSessionEvent};
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_task::CancellationToken;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time::Instant;

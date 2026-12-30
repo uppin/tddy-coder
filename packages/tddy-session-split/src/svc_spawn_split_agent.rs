@@ -8,7 +8,9 @@ use tddy_service_interface::proto::session::StartSessionResponse;
 
 use tddy_rpc::Response;
 
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files::api::attachment_progress::{
+    AttachmentMaterialization, AttachmentProgressSink,
+};
 
 use tddy_service_interface::proto::session::StartSessionRequest;
 
@@ -140,15 +142,18 @@ impl SplitSessions {
         // Where the codebase lives is not a reason for a planned PR's child to come up without its
         // boundaries: the same rule the co-located branches apply, on the attachments this host
         // materialized into the session it is about to run the agent for.
-        let initial_prompt = attached_initial_prompt(
-            &self.attachment_state(),
-            req,
-            os_user,
-            sessions_base,
-            session_id,
-            progress,
-        )
-        .await?;
+        let materialized = self
+            .attachment_state()
+            .prepare_session_attachments(&AttachmentMaterialization {
+                session_token: &req.session_token,
+                os_user,
+                sessions_base,
+                session_id,
+                attachments: &req.attachments,
+                progress,
+            })
+            .await?;
+        let initial_prompt = attached_initial_prompt(req, &materialized, sessions_base, session_id);
         let (tddy_tools_path, remote) = self
             .split_agent_tool_wiring(
                 os_user,

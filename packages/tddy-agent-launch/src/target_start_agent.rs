@@ -264,7 +264,7 @@ impl LaunchSessions {
         &self,
         req: &StartSessionRequest,
         os_user: &str,
-        progress: &tddy_session_files::attachment_progress::AttachmentProgressSink,
+        progress: &tddy_session_files_api::api::attachment_progress::AttachmentProgressSink,
         bounds: crate::start_key_unlock::StartBounds<'_>,
     ) -> Result<(), Status> {
         let target = crate::remote_agent_launch::session_target_of_proto(req.target.as_ref())
@@ -296,7 +296,7 @@ impl LaunchSessions {
         req: &StartSessionRequest,
         os_user: &str,
         shell: &Option<Arc<dyn RemoteShell>>,
-        progress: &tddy_session_files::attachment_progress::AttachmentProgressSink,
+        progress: &tddy_session_files_api::api::attachment_progress::AttachmentProgressSink,
         bounds: crate::start_key_unlock::StartBounds<'_>,
     ) -> Result<(), Status> {
         let Some(shell) = shell else {
@@ -341,7 +341,7 @@ impl LaunchSessions {
     /// none, where a locked key fails fast.
     fn start_key_asker<'a>(
         &'a self,
-        progress: &'a tddy_session_files::attachment_progress::AttachmentProgressSink,
+        progress: &'a tddy_session_files_api::api::attachment_progress::AttachmentProgressSink,
         bounds: crate::start_key_unlock::StartBounds<'a>,
     ) -> Option<crate::start_key_unlock::StartKeyAsker<'a>> {
         self.askpass.as_deref().map(|endpoint| {

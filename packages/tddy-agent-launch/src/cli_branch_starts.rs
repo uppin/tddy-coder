@@ -6,7 +6,9 @@ use uuid::Uuid;
 
 use tddy_session_split::attached_initial_prompt::attached_initial_prompt;
 
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::{
+    AttachmentMaterialization, AttachmentProgressSink,
+};
 
 use tddy_rpc::Status;
 
@@ -88,15 +90,18 @@ impl LaunchSessions {
             req,
             &tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, &session_id),
         )?;
-        let initial_prompt = attached_initial_prompt(
-            &self.attachment_state(),
-            req,
-            os_user,
-            &sessions_base,
-            &session_id,
-            progress,
-        )
-        .await?;
+        let materialized = self
+            .prepare_session_attachments(&AttachmentMaterialization {
+                session_token: &req.session_token,
+                os_user,
+                sessions_base: &sessions_base,
+                session_id: &session_id,
+                attachments: &req.attachments,
+                progress,
+            })
+            .await?;
+        let initial_prompt =
+            attached_initial_prompt(req, &materialized, &sessions_base, &session_id);
         Ok(CliStart {
             sessions_base,
             session_id,

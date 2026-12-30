@@ -58,7 +58,7 @@ use tddy_service_interface::proto::operator_prompts::{
     StreamOperatorPromptsRequest,
 };
 use tddy_service_interface::proto::session::StartSessionRequest;
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_task::CancellationToken;
 use tempfile::TempDir;
 use tokio::sync::mpsc;

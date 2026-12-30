@@ -17,7 +17,7 @@ use tddy_service::proto::session::{
     DeleteSessionRequest, DeleteSessionResponse, StartSessionRequest, StartSessionResponse,
 };
 use tddy_session_agents::session_agent_clone::HostedClone;
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files::api::attachment_progress::AttachmentProgressSink;
 
 use super::agent_host_callbacks::AgentHostCallbacks;
 use super::launch_ports::LaunchHost;

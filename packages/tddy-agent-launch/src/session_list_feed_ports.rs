@@ -31,6 +31,7 @@ use crate::session_list_starts::{spawn_start_nudger, RegistryStartLister, StartL
 pub struct OwnSessionLister {
     git: GitResolver,
     fs: Arc<dyn tddy_fs_contract::Fs>,
+    session_files: Arc<dyn tddy_session_files_api::api::launch_session_files::LaunchSessionFiles>,
     sessions_base: PathBuf,
     local_daemon_id: String,
     session_agent_inference:
@@ -57,7 +58,7 @@ impl SessionLister for OwnSessionLister {
             .with_unreachable(self.cli_manager.unreachable_agent_sessions().await);
         let git = (self.git)().map_err(|e| Status::internal(e.to_string()))?;
         read_and_enrich_own_sessions(
-            &git,
+            self.session_files.context_docs(git, Arc::clone(&self.fs)),
             &self.fs,
             self.sessions_base.clone(),
             self.local_daemon_id.clone(),
@@ -270,6 +271,7 @@ impl LaunchSessions {
         let sandbox_manager = Arc::clone(&self.sandbox_manager);
         let tab_jails = Arc::clone(&self.tab_jails);
         let fs = self.fs.clone();
+        let session_files = Arc::clone(&self.session_files);
         let peer_routing = self.peer_routing.clone();
         let os_user_owned = os_user.to_string();
         let starts: Arc<dyn StartLister> = Arc::new(RegistryStartLister {
@@ -285,6 +287,7 @@ impl LaunchSessions {
                     let own: Arc<dyn SessionLister> = Arc::new(OwnSessionLister {
                         git,
                         fs,
+                        session_files,
                         sessions_base,
                         local_daemon_id: local_daemon_id.clone(),
                         session_agent_inference,
@@ -336,7 +339,8 @@ impl LaunchSessions {
         let sessions_base = self.sessions_base_for_os_user(os_user)?;
         let live = self.live_sessions().await;
         read_and_enrich_own_sessions(
-            &self.git_program()?,
+            self.session_files
+                .context_docs(self.git_program()?, Arc::clone(&self.fs)),
             &self.fs,
             sessions_base,
             local_instance_id_for_config(&self.config),

@@ -22,7 +22,7 @@ use tddy_service_interface::proto::session::start_session_event::Event as StartS
 use tddy_service_interface::proto::session::{
     StartSessionEvent, StartSessionRequest, StartSessionResponse, StartTaskStarted,
 };
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_task::{
     LogStream, Retention, TaskBody, TaskContext, TaskLabels, TaskLog, TaskSpec, TaskStatus,
 };
