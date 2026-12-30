@@ -15270,9 +15270,9 @@ dependencies = [
  "rstest 0.24.0",
  "serde_json",
  "tddy-agent-backend",
+ "tddy-changeset",
  "tddy-coding-agent-specs",
  "tddy-coding-subagent",
- "tddy-core",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
  "tddy-discovery",
@@ -15284,7 +15284,9 @@ dependencies = [
  "tddy-room-client",
  "tddy-rpc",
  "tddy-service",
+ "tddy-session-activity-rules",
  "tddy-session-files",
+ "tddy-session-store",
  "tddy-session-sync",
  "tddy-subagent-worktree",
  "tddy-usage",
@@ -15292,6 +15294,23 @@ dependencies = [
  "tempfile",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "tddy-session-agents-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "serde_json",
+ "tddy-agent-backend",
+ "tddy-coding-agent-specs",
+ "tddy-coding-subagent",
+ "tddy-discovery",
+ "tddy-fs-testing",
+ "tddy-session-agents",
+ "tddy-usage",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

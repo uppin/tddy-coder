@@ -137,6 +137,7 @@ members = [
     "packages/tddy-agent-launch",
     "packages/tddy-demo-vm-service",
     "packages/tddy-session-agents",
+    "packages/tddy-session-agents/whole/wiring-tests",
     "packages/tddy-session-activity",
     "packages/tddy-session-lifecycle",
     "packages/tddy-session-lifecycle/whole/jail-tests",

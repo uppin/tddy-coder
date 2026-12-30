@@ -13,7 +13,7 @@ use std::path::Path;
 
 use tddy_daemon_kernel::AgentActivityHub;
 
-use tddy_core::agent_activity::{
+use tddy_changeset_api::api::agent_activity::{
     append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING,
 };
 use tddy_service::subagent_conversation_replay::{

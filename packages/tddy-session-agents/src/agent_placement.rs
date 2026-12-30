@@ -3,7 +3,7 @@
 //! `shared` is the session's own worktree — the agent edits the main agent's checkout. `clone` gives
 //! each conversation a worktree and branch of its own (see [`crate::clone_placement`]).
 
-use tddy_core::{AgentPlacementRecord, SessionAgentRecord};
+use tddy_changeset_api::api::session_agent::{AgentPlacementRecord, SessionAgentRecord};
 use tddy_rpc::Status;
 use tddy_service::proto::session_agents_svc::AgentPlacement;
 
@@ -51,7 +51,7 @@ impl AgentRoster {
         &self,
         specialized_agents: &[String],
         clone_placed_agents: &[String],
-    ) -> Result<Vec<tddy_core::SessionAgentRecord>, Status> {
+    ) -> Result<Vec<SessionAgentRecord>, Status> {
         if let Some(stray) = clone_placed_agents
             .iter()
             .find(|name| !specialized_agents.contains(name))

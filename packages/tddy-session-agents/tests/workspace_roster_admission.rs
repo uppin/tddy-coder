@@ -2,7 +2,7 @@
 //!
 //! Feature: docs/ft/daemon/remote-codebase-mode.md § Coding subagents on the codebase host
 
-use tddy_core::{AgentKindRecord, SessionAgentRecord};
+use tddy_changeset_api::api::session_agent::{AgentKindRecord, SessionAgentRecord};
 use tddy_rpc::Code;
 use tddy_session_agents::workspace_roster::workspace_roster_admits;
 

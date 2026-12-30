@@ -18,6 +18,9 @@ use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 
 use tddy_service::proto::session::StartSessionRequest;
 
+use tddy_changeset_api::api::session_metadata::{
+    read_session_metadata_on, SESSION_METADATA_FILENAME,
+};
 use tddy_rpc::Status;
 
 use tddy_session_files::api::attachment_progress::AttachmentProgressSink;
@@ -353,13 +356,12 @@ impl AgentRoster {
         if !records_a_session_on(&*self.fs, &session_dir)? {
             return Ok(Vec::new());
         }
-        let metadata =
-            tddy_core::read_session_metadata_on(&*self.fs, &session_dir).map_err(|error| {
-                Status::internal(format!(
+        let metadata = read_session_metadata_on(&*self.fs, &session_dir).map_err(|error| {
+            Status::internal(format!(
                 "the record of session {session_id} cannot be read, so the agent clones it names \
                  are unknown: {error}"
             ))
-            })?;
+        })?;
         Ok(metadata
             .agents
             .into_iter()
@@ -505,7 +507,7 @@ pub fn records_a_session_on(
     fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<bool, Status> {
-    let record = session_dir.join(tddy_core::SESSION_METADATA_FILENAME);
+    let record = session_dir.join(SESSION_METADATA_FILENAME);
     // `metadata`, not `metadata_follow`: what matters is the record itself, as before.
     match fs.metadata(&record) {
         Ok(_) => Ok(true),

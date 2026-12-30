@@ -10,6 +10,9 @@ use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 
+use tddy_changeset_api::api::session_agent::{
+    AgentId, AgentKindRecord, AgentPlacementRecord, SessionAgentRecord,
+};
 use tddy_rpc::Status;
 
 use crate::agent_host_callbacks::AgentRoster;
@@ -105,7 +108,7 @@ impl AgentRoster {
     pub fn refuse_unready_clone(
         &self,
         session_id: &str,
-        record: &tddy_core::SessionAgentRecord,
+        record: &SessionAgentRecord,
     ) -> Result<(), Status> {
         let clone = self
             .session_agent_clones
@@ -157,11 +160,11 @@ impl AgentRoster {
         session_id: &str,
         conversation_id: &str,
         session_dir: &Path,
-        record: &tddy_core::SessionAgentRecord,
+        record: &SessionAgentRecord,
         session_token: &str,
         system_prompt: Option<&str>,
     ) -> Result<Box<dyn tddy_discovery::subagent::SubagentSession>, Status> {
-        if record.kind == tddy_core::AgentKindRecord::CodingAgent {
+        if record.kind == AgentKindRecord::CodingAgent {
             return self
                 .open_coding_agent_session(
                     session_id,
@@ -190,8 +193,8 @@ impl AgentRoster {
         // A clone's conversation gets its worktree now, and its exec tools run there; a shared one
         // works on the session worktree directly, as it always has.
         let clone = match record.placement {
-            tddy_core::AgentPlacementRecord::Shared => None,
-            tddy_core::AgentPlacementRecord::Clone => Some(
+            AgentPlacementRecord::Shared => None,
+            AgentPlacementRecord::Clone => Some(
                 crate::clone_placement::open_session_clone(
                     &(self.git)().map_err(|e| Status::internal(e.to_string()))?,
                     &self.fs,
@@ -250,8 +253,7 @@ impl AgentRoster {
         clone: &Arc<crate::session_agent_clone::HostedClone>,
         system_prompt: Option<&str>,
     ) -> Result<Box<dyn tddy_discovery::subagent::SubagentSession>, Status> {
-        let id = tddy_core::AgentId::parse(agent_id)
-            .map_err(|e| Status::invalid_argument(e.to_string()))?;
+        let id = AgentId::parse(agent_id).map_err(|e| Status::invalid_argument(e.to_string()))?;
         let local_instance_id = local_instance_id_for_config(&self.config);
         if id.daemon_instance_id != local_instance_id {
             return Err(Status::invalid_argument(format!(

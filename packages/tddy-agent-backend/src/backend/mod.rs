@@ -3,6 +3,7 @@
 pub mod acp_driver;
 pub(crate) mod codex;
 pub mod codex_acp;
+pub mod conversation_drivers;
 pub mod headless_driver;
 mod mock;
 pub mod model_catalog;

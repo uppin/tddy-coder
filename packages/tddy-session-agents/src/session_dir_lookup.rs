@@ -1,6 +1,6 @@
-use tddy_core::output::SESSIONS_SUBDIR;
+use tddy_session_store_api::api::output::SESSIONS_SUBDIR;
 
-use tddy_core::session_lifecycle::validate_session_id_segment;
+use tddy_changeset_api::api::session_lifecycle::validate_session_id_segment;
 
 use tddy_rpc::Status;
 

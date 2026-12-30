@@ -26,14 +26,14 @@ use std::io;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use tddy_core::agent_activity::AgentActivityRecord;
-use tddy_core::session_activity::SessionActivityStatus;
+use tddy_changeset_api::api::agent_activity::AgentActivityRecord;
 use tddy_service::acp_replay;
 use tddy_service::proto::acp::{
     acp_agent_message, content_block, session_update, AcpAgentMessage, ToolCallStatus,
 };
 use tddy_service::proto::session_agents_svc::AgentCloneState;
 use tddy_service::proto::types::SessionAgentStatus;
+use tddy_session_activity_rules::hook_status::SessionActivityStatus;
 
 use tddy_daemon_kernel::{now_unix_ms, AgentActivityHub};
 

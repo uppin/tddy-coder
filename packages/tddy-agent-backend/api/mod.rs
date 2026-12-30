@@ -4,4 +4,5 @@ pub mod acp;
 pub mod acp_update;
 pub mod adapters;
 pub mod backend;
+pub mod conversation_drivers;
 pub mod provider_route;

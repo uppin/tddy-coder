@@ -2,6 +2,8 @@ use crate::seeded_clone_guard::SeededCloneGuard;
 
 use crate::agent_roster::session_enforces_a_withdrawal;
 
+use tddy_changeset_api::api::session_agent::SessionAgentRecord;
+use tddy_changeset_api::api::session_metadata::{read_session_metadata_on, SessionMetadata};
 use tddy_rpc::Status;
 
 use std::path::Path;
@@ -70,7 +72,7 @@ impl SeedCodebase {
 
     /// The codebase `meta` — a session's `.session.yaml`, already read — describes; for a caller
     /// that needs other fields of the same read.
-    pub fn of_session_metadata(session_dir: &Path, meta: &tddy_core::SessionMetadata) -> Self {
+    pub fn of_session_metadata(session_dir: &Path, meta: &SessionMetadata) -> Self {
         Self {
             session_dir: session_dir.to_path_buf(),
             worktree_root: meta.repo_path.as_ref().map(PathBuf::from),
@@ -85,8 +87,8 @@ pub fn read_session_metadata(
     fs: &dyn tddy_fs_contract::Fs,
     session_id: &str,
     session_dir: &Path,
-) -> Result<tddy_core::SessionMetadata, Status> {
-    tddy_core::read_session_metadata_on(fs, session_dir).map_err(|e| {
+) -> Result<SessionMetadata, Status> {
+    read_session_metadata_on(fs, session_dir).map_err(|e| {
         Status::not_found(format!(
             "session '{session_id}' has no readable metadata at {}: {e}",
             session_dir.display()
@@ -112,6 +114,6 @@ pub trait SeededAgentClones: Send + Sync {
         session_id: &str,
         codebase: &SeedCodebase,
         session_token: &str,
-        records: &mut [tddy_core::SessionAgentRecord],
+        records: &mut [SessionAgentRecord],
     ) -> Result<SeededCloneGuard, Status>;
 }

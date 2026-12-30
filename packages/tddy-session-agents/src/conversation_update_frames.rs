@@ -1,6 +1,6 @@
 //! The ACP frames a coding agent's streamed updates are recorded as.
 
-use tddy_agent_backend::{AcpToolStatus, AcpUpdate};
+use tddy_agent_backend_api::api::acp_update::{AcpToolStatus, AcpUpdate};
 use tddy_service::acp_replay::{agent_text_frame, session_update_frame};
 use tddy_service::proto::acp::{
     session_update, AcpAgentMessage, SessionUpdate, ToolCall, ToolCallId, ToolCallStatus,

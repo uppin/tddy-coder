@@ -3,13 +3,13 @@
 //!
 //! Feature: docs/ft/daemon/remote-codebase-mode.md § Coding subagents on the codebase host
 
-use tddy_core::AgentKindRecord;
+use tddy_changeset_api::api::session_agent::{AgentKindRecord, SessionAgentRecord};
 use tddy_rpc::Status;
 
 /// Admit `record` to a workspace session served by `local_daemon_instance_id`: a coding agent this
 /// same daemon owns. A model agent, or an agent of another daemon, is refused naming it.
 pub fn workspace_roster_admits(
-    record: &tddy_core::SessionAgentRecord,
+    record: &SessionAgentRecord,
     local_daemon_instance_id: &str,
 ) -> Result<(), Status> {
     if record.kind != AgentKindRecord::CodingAgent {

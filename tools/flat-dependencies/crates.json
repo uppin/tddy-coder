@@ -784,6 +784,11 @@
       "class": "deep_module",
       "note": "The roster of agents attached to a session and the conversations held with them \u2014 session_agents.SessionAgentService. Extracted from tddy-daemon"
     },
+    "tddy-session-agents-whole-wiring-tests": {
+      "path": "packages/tddy-session-agents/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-session-agents that open a conversation through the real headless driver: no product code"
+    },
     "tddy-session-catalog": {
       "path": "packages/tddy-session-catalog",
       "class": "deep_module",

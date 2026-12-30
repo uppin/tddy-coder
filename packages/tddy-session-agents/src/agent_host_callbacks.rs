@@ -15,6 +15,7 @@
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
+use tddy_agent_backend_api::api::conversation_drivers::ConversationDrivers;
 use tddy_git_exec_contract::GitResolver;
 
 use crate::seed_codebase;
@@ -92,6 +93,14 @@ pub trait AgentHostCallbacks: Send + Sync {
     ) -> Result<Option<OpenedRoom>, Status>;
 }
 
+/// What starts a coding agent and opens its conversation: the daemon's launcher, which names how
+/// the agent runs, and the drivers that run it. One cannot be wired without the other.
+#[derive(Clone)]
+pub struct CodingAgentStarter {
+    pub launcher: Arc<dyn tddy_coding_subagent::CodingAgentLauncher>,
+    pub drivers: Arc<dyn ConversationDrivers>,
+}
+
 /// The session host's roster fields, owned, plus its callbacks.
 ///
 /// Built per call by the host (`DaemonSessionHost::agent_roster`). Every shared field is the `Arc`
@@ -119,7 +128,7 @@ pub struct AgentRoster {
     pub model_registry: Option<Arc<ModelRegistryStore>>,
     /// What starts a coding agent for a conversation. `None` on a daemon with no launcher wired —
     /// a coding-agent conversation is then refused naming that, never started some other way.
-    pub coding_agent_launcher: Option<Arc<dyn tddy_coding_subagent::CodingAgentLauncher>>,
+    pub coding_agent_launcher: Option<CodingAgentStarter>,
     /// The coding agents this host declares (`#agent-tools 27/28`): what its catalog offers and what
     /// a managed session's confinement reads, never the agents' names.
     pub coding_agents: Arc<tddy_coding_agent_specs::CodingAgentRegistry>,
@@ -173,7 +182,7 @@ impl SeededAgentClones for DaemonSeedCloneClaimant {
         session_id: &str,
         codebase: &seed_codebase::SeedCodebase,
         session_token: &str,
-        records: &mut [tddy_core::SessionAgentRecord],
+        records: &mut [tddy_changeset_api::api::session_agent::SessionAgentRecord],
     ) -> Result<seeded_clone_guard::SeededCloneGuard, Status> {
         self.service
             .claim_co_located_seed_clones(session_id, codebase, session_token, records)
