@@ -52,6 +52,7 @@ pub fn supervisors() -> Result<Arc<dyn Supervisors>, NoSupervisors> {
 mod tests {
     use std::path::Path;
 
+    use super::NoSupervisors;
     use crate::supervisor_client::connect_supervisor;
 
     #[tokio::test]
@@ -67,8 +68,9 @@ mod tests {
         // Then
         assert_eq!(
             format!("{refused:#}"),
-            "could not reach tddy-supervisor at /run/tddy-supervisor.sock: \
-             no supervisor client is installed in this process"
+            format!(
+                "could not reach tddy-supervisor at /run/tddy-supervisor.sock: {NoSupervisors}"
+            )
         );
     }
 }
