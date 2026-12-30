@@ -48,8 +48,8 @@ use tddy_core::WorkflowError;
 use tddy_daemon_kernel::session_notification::{
     SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_tool_engine::project_home_inbox_tools::MAX_WAIT_MS;
-use tddy_tool_engine::session_follow::{page_size, parse_cursor};
+use tddy_tool_engine_api::api::follow::{page_size, parse_cursor};
+use tddy_tool_engine_api::api::inbox::MAX_WAIT_MS;
 
 use crate::session_notifications::{SessionNotification, SessionNotificationSubscriber};
 

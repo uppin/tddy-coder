@@ -3,7 +3,7 @@ use crate::project_notification_log::ProjectNotificationRecord;
 use crate::project_notification_log::ProjectNotificationScope;
 use crate::project_notification_log::ProjectState;
 use crate::project_notification_log::Start;
-use tddy_tool_engine::session_follow::FollowPage;
+use tddy_tool_engine_api::api::follow::FollowPage;
 
 /// What `state` holds for `scope` from `start`: a page of at most `size` records, and the number
 /// of records the start lost to eviction.

@@ -62,6 +62,9 @@ async fn dial_and_bridge_drives_run_host_relay_over_a_stdio_sandbox_client() {
     let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
         tddy_sandbox_runner::RunnerHostRelay,
     ));
+    let _ = tddy_daemon_sandbox::install_exec_tools(std::sync::Arc::new(
+        tddy_tool_engine::EngineExecTools,
+    ));
     // Given a directly spawned (unsandboxed) tddy-sandbox-runner --stdio
     let runner = sandbox_runner_binary();
     assert!(runner.exists(), "build tddy-sandbox-runner first");

@@ -9,12 +9,15 @@ use tddy_subagent_worktree_api::api::conversation_call::{
     ConversationCallRefused, ConversationCalls,
 };
 use tddy_task::TaskRegistry;
-use tddy_tool_engine::{execute_tool_with_env, ToolOutcome};
+use tddy_tool_engine_api::api::exec_tools::{ExecToolCall, ExecTools};
+use tddy_tool_engine_api::api::outcome::ToolOutcome;
 
 /// One tool call as the jail's session channel delivers it.
 pub(crate) struct ToolCall<'a> {
     pub(crate) fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub(crate) conversations: &'a dyn ConversationCalls,
+    /// What runs the call.
+    pub(crate) tools: &'a dyn ExecTools,
     /// The session worktree the call's session owns.
     pub worktree: &'a Path,
     /// The subagent conversation the call belongs to; empty for the session's own call.
@@ -34,6 +37,7 @@ pub(crate) async fn execute_in_conversation(call: ToolCall<'_>) -> ToolOutcome {
     let ToolCall {
         fs,
         conversations,
+        tools,
         worktree,
         conversation_id,
         tool_name,
@@ -42,11 +46,17 @@ pub(crate) async fn execute_in_conversation(call: ToolCall<'_>) -> ToolOutcome {
         session_id,
         env,
     } = call;
+    let in_the_session_worktree = ExecToolCall {
+        fs: &**fs,
+        worktree_root: worktree,
+        tool_name,
+        args_json,
+        tasks: registry,
+        session_id,
+        extra_env: env,
+    };
     if conversation_id.is_empty() {
-        return execute_tool_with_env(
-            &**fs, worktree, tool_name, args_json, registry, session_id, env,
-        )
-        .await;
+        return tools.execute(in_the_session_worktree).await;
     }
     let prepared = match conversations
         .prepare(worktree, session_id, conversation_id, tool_name)
@@ -64,16 +74,12 @@ pub(crate) async fn execute_in_conversation(call: ToolCall<'_>) -> ToolOutcome {
             ))
         }
     };
-    let outcome = execute_tool_with_env(
-        &**fs,
-        &prepared.root,
-        tool_name,
-        args_json,
-        registry,
-        session_id,
-        env,
-    )
-    .await;
+    let outcome = tools
+        .execute(ExecToolCall {
+            worktree_root: &prepared.root,
+            ..in_the_session_worktree
+        })
+        .await;
     let result_json = conversations
         .finish(worktree, session_id, prepared, &outcome.result_json)
         .await;

@@ -17,7 +17,7 @@ use support::{a_tool_that_records_its_parent, current_username};
 use tddy_supervisor::{AppliedLimits, CreateScopeRequest, RequestedLimits};
 // Used only by the spawning tests below, which are Linux-only.
 #[cfg(target_os = "linux")]
-use tddy_supervisor::SpawnSessionRequest;
+use tddy_supervisor_api::api::request::SpawnSessionRequest;
 
 const MIB: u64 = 1024 * 1024;
 

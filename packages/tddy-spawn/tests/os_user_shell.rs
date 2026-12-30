@@ -4,12 +4,37 @@
 //! target's transport is. Run as the current OS user, so no privilege change is involved and the
 //! suite needs no root.
 
+use std::path::Path;
 use std::process::Command;
+use std::sync::Arc;
 
+use async_trait::async_trait;
 use tddy_remote_shell::{ExecRequest, RemoteShell};
 use tddy_remote_shell_testing::contract::assert_behaves_like_a_remote_shell;
 use tddy_spawn::os_user_shell::OsUserShell;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
+use tddy_spawn::supervisors_slot::install_supervisors;
+use tddy_supervisor_api::api::calls::{SupervisorCalls, Supervisors};
+use tddy_supervisor_api::api::error::SupervisorError;
+
+/// No supervisor answers: each attempt to reach one is refused, naming the path it was given.
+struct NoSupervisorAnswers;
+
+#[async_trait]
+impl Supervisors for NoSupervisorAnswers {
+    async fn connect(
+        &self,
+        socket_path: &Path,
+    ) -> Result<Box<dyn SupervisorCalls>, SupervisorError> {
+        Err(SupervisorError::Unavailable {
+            message: socket_path.display().to_string(),
+        })
+    }
+}
+
+fn a_process_whose_supervisor_never_answers() {
+    let _ = install_supervisors(Arc::new(NoSupervisorAnswers));
+}
 
 fn current_os_user() -> String {
     let out = Command::new("id")
@@ -92,6 +117,7 @@ async fn a_same_user_shell_under_a_supervisor_backend_runs_without_the_superviso
 #[tokio::test(flavor = "multi_thread")]
 async fn an_other_user_shell_under_a_supervisor_backend_still_relays() {
     // Given a user this process is not, under a supervisor backend with no socket to reach
+    a_process_whose_supervisor_never_answers();
     let shell = OsUserShell::new(
         "root",
         SpawnBackendChoice::Supervisor {
@@ -115,6 +141,7 @@ async fn an_other_user_shell_under_a_supervisor_backend_still_relays() {
 async fn an_other_user_shell_under_a_supervisor_backend_dials_the_supervisor_socket_rather_than_failing_with_cannot_become_user(
 ) {
     // Given a user this process is not, under a supervisor backend naming a specific socket path
+    a_process_whose_supervisor_never_answers();
     let missing_socket = "/nonexistent/tddy-supervisor-relayed-io.sock";
     let shell = OsUserShell::new(
         "root",

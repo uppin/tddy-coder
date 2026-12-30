@@ -7,7 +7,7 @@ use tddy_daemon_kernel::session_notification::{
     AgentNotification, QuestionNotice, SessionEndNotice, SessionMessage, SessionNotificationKind,
     SessionNotificationSource,
 };
-use tddy_tool_engine::session_follow::FollowPage;
+use tddy_tool_engine_api::api::follow::FollowPage;
 
 /// One attention notification, as the log keeps and returns it.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use support::{a_service, a_supervisor, current_username, DenialAssertions};
 #[cfg(target_os = "linux")]
-use tddy_supervisor::SessionState;
-use tddy_supervisor::SpawnRelayedRequest;
+use tddy_supervisor_api::api::request::SessionState;
+use tddy_supervisor_api::api::request::SpawnRelayedRequest;
 use tokio::net::UnixListener;
 
 #[cfg(target_os = "linux")]

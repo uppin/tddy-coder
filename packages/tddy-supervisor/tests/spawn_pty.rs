@@ -12,8 +12,8 @@ use support::{a_service, a_supervisor, current_username, DenialAssertions};
 #[cfg(target_os = "linux")]
 use tddy_supervisor::pty_broker::recv_fd_over_socket;
 #[cfg(target_os = "linux")]
-use tddy_supervisor::SessionState;
-use tddy_supervisor::SpawnPtyRequest;
+use tddy_supervisor_api::api::request::SessionState;
+use tddy_supervisor_api::api::request::SpawnPtyRequest;
 use tokio::net::UnixListener;
 
 #[cfg(target_os = "linux")]

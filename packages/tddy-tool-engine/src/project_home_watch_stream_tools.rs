@@ -83,9 +83,7 @@ pub const DEFAULT_WATCH_WAIT_MS: u64 = 60_000;
 /// that died mid-call.
 pub const MAX_WATCH_WAIT_MS: u64 = 1_800_000;
 
-/// The most events one wait carries — `tddy_session_activity::session_watches::MAX_EVENTS_PER_ANSWER`,
-/// which this crate does not depend on.
-pub const MAX_EVENTS_PER_WAIT: usize = 50;
+pub use tddy_tool_engine_api::api::watch::MAX_EVENTS_PER_WAIT;
 
 /// The longest `settle_ms` a wait may name: 5 s.
 pub const MAX_SETTLE_MS: u64 = 5_000;

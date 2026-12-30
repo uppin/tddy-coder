@@ -854,6 +854,11 @@
       "class": "deep_module",
       "note": "Spawning a session's process \u2014 the unprivileged spawn worker forked before tokio starts, and delegation to the privileged supervisor. Extracted from tddy-daemon"
     },
+    "tddy-spawn-whole-wiring-tests": {
+      "path": "packages/tddy-spawn/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-spawn with the real tddy-supervisor client and server: no product code"
+    },
     "tddy-ssh-key": {
       "path": "packages/tddy-ssh-key",
       "class": "deep_module",

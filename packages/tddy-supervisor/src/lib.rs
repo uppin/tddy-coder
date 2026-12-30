@@ -48,6 +48,7 @@ pub mod service;
 pub mod services;
 pub mod signals;
 pub mod socket;
+mod socket_supervisors;
 pub mod spawn_broker;
 mod stdio_framing;
 mod streamed;
@@ -67,19 +68,16 @@ pub use client::SupervisorClient;
 pub use config::{
     CgroupPolicy, HostSocket, ManagedService, RestartPolicy, SocketConfig, SupervisorConfig,
 };
-pub use error::{ConfigError, SupervisorError};
+pub use error::ConfigError;
 pub use request::{
-    AppliedLimits, CreateScopeRequest, RequestedLimits, SandboxMount, ScopeHandle, SessionState,
-    SessionStatus, SpawnPtyRequest, SpawnRelayedRequest, SpawnSandboxRequest, SpawnSessionRequest,
-    SpawnedProcess,
+    AppliedLimits, CreateScopeRequest, RequestedLimits, SandboxMount, ScopeHandle,
+    SpawnSandboxRequest,
 };
 pub use restart::{BackoffState, RestartDecision};
 pub use service::{ServiceState, ServiceStatus};
 pub use services::{ExitOutcome, ServiceRuntime};
-pub use socket::{
-    user_socket_fd_name, SocketSource, MAX_HANDED_OVER_LISTENERS, SD_LISTEN_FDS_START,
-    SERVICE_SOCKET_FD_NAME, USER_SOCKET_FD_NAME_PREFIX,
-};
+pub use socket::{SocketSource, MAX_HANDED_OVER_LISTENERS, SD_LISTEN_FDS_START};
+pub use socket_supervisors::SocketSupervisors;
 pub use stdio_framing::{
     install_stdio_framing, stdio_framing, NoStdioFraming, StdioFramingAlreadyInstalled,
 };

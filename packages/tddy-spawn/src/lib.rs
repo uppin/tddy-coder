@@ -29,4 +29,5 @@ pub mod spawner;
 pub mod supervisor_client;
 pub mod supervisor_pty;
 pub mod supervisor_spawn;
+pub mod supervisors_slot;
 pub mod toolchain;

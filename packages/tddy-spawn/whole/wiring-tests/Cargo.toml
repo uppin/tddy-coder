@@ -1,0 +1,19 @@
+[package]
+name = "tddy-spawn-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-spawn with a real supervisor: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+libc = "0.2"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-remote-shell = { path = "../../../tddy-remote-shell" }
+tddy-spawn = { path = "../.." }
+tddy-stdio-testing = { path = "../../../tddy-stdio-testing" }
+tddy-supervisor = { path = "../../../tddy-supervisor" }
+tddy-testing-commons = { path = "../../../tddy-testing-commons" }

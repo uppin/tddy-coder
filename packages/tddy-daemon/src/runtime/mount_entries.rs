@@ -177,6 +177,8 @@ impl BuildContext {
                 // What a model chat's agent builds its provider client from — the
                 // implementation's OpenAI client factory.
                 Arc::new(tddy_discovery::openai::OpenAiClientFactory),
+                // What runs an assistant's assigned tools.
+                Arc::new(tddy_tool_engine::EngineExecTools),
             ));
 
         // TaskService — backed by the same registry as ConnectionService.

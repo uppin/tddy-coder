@@ -90,7 +90,7 @@ The supervisor passes the listeners to the `serves_users` service after its own:
 service socket, then one listener per mapped OS user in OS-user order
 (`SocketHandover::with_user_socket`), announced as `LISTEN_FDS=<n>` and
 `LISTEN_FDNAMES=connection:user.<user>:…`. The service is told the mapping's path in
-**`TDDY_USERS_FILE`** (`spawn_broker::USERS_FILE_ENV`), set after its `env:` overlay so
+**`TDDY_USERS_FILE`** (`tddy_supervisor_api::api::handover::USERS_FILE_ENV`), set after its `env:` overlay so
 `supervisor.yaml` can neither set nor forge it; no socket path is handed separately — the daemon reads
 each one from its listener. The prefix (`USER_SOCKET_FD_NAME_PREFIX` = `user.`) and the variable name
 are spelled again on the daemon side, which does not link the supervisor for them;

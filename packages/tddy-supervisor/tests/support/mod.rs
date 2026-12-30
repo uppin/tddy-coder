@@ -25,9 +25,9 @@ use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::{Duration, Instant};
 
-use tddy_supervisor::{
-    AppliedLimits, ScopeHandle, ServiceState, ServiceStatus, SupervisorClient, SupervisorError,
-};
+use tddy_supervisor::{AppliedLimits, ScopeHandle, ServiceState, ServiceStatus, SupervisorClient};
+use tddy_supervisor_api::api::error::SupervisorError;
+use tddy_supervisor_api::api::request::{SessionState, SessionStatus};
 use tempfile::TempDir;
 
 const READY_TIMEOUT: Duration = Duration::from_secs(10);
@@ -436,16 +436,12 @@ impl RunningSupervisor {
     }
 
     /// Poll until the named session reports `Exited`, then return its final status.
-    pub async fn await_session_exit(
-        &self,
-        client: &SupervisorClient,
-        pid: u32,
-    ) -> tddy_supervisor::SessionStatus {
+    pub async fn await_session_exit(&self, client: &SupervisorClient, pid: u32) -> SessionStatus {
         let deadline = Instant::now() + SETTLE_TIMEOUT;
         let mut last = None;
         while Instant::now() < deadline {
             let status = client.session_status(pid).await.expect("session status");
-            if status.state == tddy_supervisor::SessionState::Exited {
+            if status.state == SessionState::Exited {
                 return status;
             }
             last = Some(status);

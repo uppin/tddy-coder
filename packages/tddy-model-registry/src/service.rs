@@ -329,7 +329,7 @@ impl ModelRegistryService for ModelRegistryServiceImpl {
         request: Request<ListAssignableToolsRequest>,
     ) -> Result<Response<ListAssignableToolsResponse>, Status> {
         self.authenticate(&request.get_ref().session_token)?;
-        let tools = tddy_tool_engine::catalog::tool_catalog()
+        let tools = tddy_tool_engine_api::api::catalog::tool_catalog()
             .into_iter()
             .map(|tool| {
                 // An engine tool with no `SubagentTool` variant could not be bound to an assistant

@@ -13469,6 +13469,7 @@ dependencies = [
  "tddy-subagent-worktree",
  "tddy-task",
  "tddy-testing-commons",
+ "tddy-tool-engine",
  "tddy-tools",
  "tddy-workspace-bins",
  "tempfile",
@@ -14948,6 +14949,7 @@ dependencies = [
  "tddy-sandbox-runner",
  "tddy-stdio",
  "tddy-task",
+ "tddy-tool-engine",
  "tokio",
 ]
 
@@ -15785,7 +15787,6 @@ dependencies = [
  "tddy-git-exec-contract",
  "tddy-remote-shell",
  "tddy-remote-shell-testing",
- "tddy-stdio-testing",
  "tddy-supervisor",
  "tddy-task",
  "tddy-testing-commons",
@@ -15794,6 +15795,21 @@ dependencies = [
  "tempfile",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "tddy-spawn-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "tddy-fs-testing",
+ "tddy-remote-shell",
+ "tddy-spawn",
+ "tddy-stdio-testing",
+ "tddy-supervisor",
+ "tddy-testing-commons",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]

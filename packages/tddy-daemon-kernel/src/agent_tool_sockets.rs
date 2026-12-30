@@ -46,7 +46,7 @@ const MAX_SOCKET_PATH_BYTES: usize = 103;
 /// Prefix of the `LISTEN_FDNAMES` entry of a mapped OS user's **one** daemon socket
 /// (`#agent-tools` 31/32): `user.<os user>`, the only per-user name the supervisor hands over. The
 /// supervisor's own spelling is
-/// `tddy_supervisor::USER_SOCKET_FD_NAME_PREFIX`, and a test pins the two.
+/// `tddy_supervisor_api::api::handover::USER_SOCKET_FD_NAME_PREFIX`, and a test pins the two.
 pub const USER_SOCKET_FD_NAME_PREFIX: &str = "user.";
 
 /// File name of a user's daemon socket inside their directory (`#agent-tools` 31/32).

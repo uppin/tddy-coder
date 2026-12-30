@@ -87,9 +87,12 @@ async fn connect_sandbox_client(
         .map_err(|e| format!("connect sandbox grpc: {e}"))
 }
 
-/// Tool handler that runs MCP tool calls in the session worktree via `tddy_tool_engine`.
+/// Tool handler that runs MCP tool calls in the session worktree through the installed
+/// [`ExecTools`](tddy_tool_engine_api::api::exec_tools::ExecTools).
 pub(crate) struct DaemonToolHandler {
     pub(crate) worktree: PathBuf,
+    /// What runs the calls.
+    pub(crate) tools: Arc<dyn tddy_tool_engine_api::api::exec_tools::ExecTools>,
     /// The filesystem the tools and the activity log go through.
     pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The per-call conversation rule.
@@ -150,6 +153,7 @@ impl tddy_sandbox_runner_api::api::HostToolHandler for DaemonToolHandler {
                 fs: &self.fs,
                 worktree: &self.worktree,
                 conversations: &*self.conversations,
+                tools: &*self.tools,
                 conversation_id,
                 tool_name,
                 args_json,
@@ -334,6 +338,7 @@ pub async fn dial_and_bridge_with_egress(
 
     let (client, endpoint) = bridge_sandbox_stdio(handle, NoCallbackSandboxService).await?;
     let host_relay = crate::host_relay().map_err(|e| e.to_string())?;
+    let tools = crate::exec_tools().map_err(|e| e.to_string())?;
     let stdio_client = host_relay.stdio_client(client);
 
     // Output and the jail's size changes arrive on one channel, in order: a size change read apart
@@ -346,6 +351,7 @@ pub async fn dial_and_bridge_with_egress(
 
     let handler = DaemonToolHandler {
         worktree: worktree_path,
+        tools,
         fs,
         conversations,
         task_registry,

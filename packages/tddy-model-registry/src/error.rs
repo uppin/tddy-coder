@@ -16,7 +16,7 @@ pub enum ModelRegistryError {
     NotFound(String),
     /// The row is still referenced by another row; removing it would silently drop that reference.
     InUse(String),
-    /// A tool name outside `tddy_tool_engine::tool_catalog()`.
+    /// A tool name outside `tddy_tool_engine_api::api::catalog::tool_catalog()`.
     UnknownTool(String),
     /// A field whose value could never work — an assistant name `--agent` can never match.
     InvalidName(String),

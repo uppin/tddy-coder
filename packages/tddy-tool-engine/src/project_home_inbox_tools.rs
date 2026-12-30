@@ -36,9 +36,7 @@ use crate::ToolOutcome;
 pub const WAIT_PROJECT_NOTIFICATIONS: &str = "WaitProjectNotifications";
 pub const READ_PROJECT_NOTIFICATIONS: &str = "ReadProjectNotifications";
 
-/// The longest a wait is held, whatever `timeout_ms` asks: the remote-call clamp
-/// (`tddy_session_tool_client::MAX_REMOTE_BLOCK_MS`), which this crate does not depend on.
-pub const MAX_WAIT_MS: u64 = 20_000;
+pub use tddy_tool_engine_api::api::inbox::MAX_WAIT_MS;
 
 /// Whether `name` is [`WAIT_PROJECT_NOTIFICATIONS`] or [`READ_PROJECT_NOTIFICATIONS`].
 pub fn is_project_home_inbox_tool(name: &str) -> bool {

@@ -22,8 +22,9 @@ tddy-core = { path = "../tddy-core" }
 # deep module's implementation.
 tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
 tddy-daemon-kernel-privilege = { path = "../tddy-daemon-kernel/privilege" }
-# The privileged spawn backend. `tddy-supervisor` depends on neither `tddy-core` nor `tddy-daemon`,
-# so it can be reached from here without a cycle.
+# The privileged spawn backend is named through `tddy-supervisor`'s interface (`tddy_supervisor_api`)
+# alone; `tddy-daemon` installs the client. The interface has its Bazel form alone, so this manifest
+# keeps the implementation crate.
 tddy-supervisor = { path = "../tddy-supervisor" }
 # `ChildExit` / `ExitReceiver`: the end of a spawned tool, held by the terminal registry's process tab
 # (`#session-liveness` 3/4). They live in `tddy-task`'s interface (`tddy_task_api`) so
@@ -53,7 +54,6 @@ tddy-fs-testing = { path = "../tddy-fs-testing" }
 # production path here links the CLI.
 tddy-coder = { path = "../tddy-coder" }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
-tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 tddy-discovery = { path = "../tddy-discovery" }
 # `OsUserShell` is held to the remote-shell contract (`#key-unlock` 1/7).
 # The shell contract is held by the crates' transports through the port's in-memory double,

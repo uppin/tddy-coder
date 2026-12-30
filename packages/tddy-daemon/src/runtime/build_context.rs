@@ -149,9 +149,17 @@ impl BuildContext {
         let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
         // The daemon calls the supervisor's privileged socket over this one.
         let _ = tddy_supervisor::install_stdio_framing(tddy_stdio::framing());
+        // The spawn subsystem reaches that socket with this client.
+        let _ = tddy_spawn::supervisors_slot::install_supervisors(std::sync::Arc::new(
+            tddy_supervisor::SocketSupervisors,
+        ));
         // And reached through the runner's host relay.
         let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
             tddy_sandbox_runner::RunnerHostRelay,
+        ));
+        // A jailed session's tool calls run on the tool engine.
+        let _ = tddy_daemon_sandbox::install_exec_tools(std::sync::Arc::new(
+            tddy_tool_engine::EngineExecTools,
         ));
         let agent_tool_sockets = agent_tool_sockets_for_host(&options);
         if let Some(metrics) = &metrics {

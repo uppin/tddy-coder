@@ -14,7 +14,7 @@ use std::collections::HashSet;
 #[test]
 fn workspace_exec_tool_names_match_tool_catalog() {
     // Given the shared catalog the engine dispatches from
-    let catalog: HashSet<String> = tddy_tool_engine::tool_catalog()
+    let catalog: HashSet<String> = tddy_tool_engine_api::api::catalog::tool_catalog()
         .into_iter()
         .map(|t| t.name)
         .collect();

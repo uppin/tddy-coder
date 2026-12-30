@@ -70,7 +70,9 @@ tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
 # `supervisor_client`. `tddy-supervisor` left with them — the daemon reaches the supervisor only
 # through this crate now.
 tddy-spawn = { path = "../tddy-spawn" }
-# `SpawnRelayedRequest`: a coding agent started as the session's user on a supervised host.
+# `SpawnRelayedRequest`: a coding agent started as the session's user on a supervised host. Named
+# through `tddy-supervisor`'s interface (`tddy_supervisor_api`) alone, which has its Bazel form
+# alone, so this manifest keeps the implementation crate.
 tddy-supervisor = { path = "../tddy-supervisor" }
 tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }

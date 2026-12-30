@@ -24,6 +24,8 @@ use tddy_service_interface::proto::acp::{
 use tddy_testing_commons::{
     a_stub_http_endpoint_replying_in_sequence, a_stub_http_endpoint_routing, RoutedStubHttpEndpoint,
 };
+use tddy_tool_engine_api::api::exec_tools::{ExecToolCall, ExecTools};
+use tddy_tool_engine_api::api::outcome::ToolOutcome;
 use tokio_stream::StreamExt;
 
 // ---------------------------------------------------------------------------
@@ -234,6 +236,26 @@ impl Harness {
     }
 }
 
+/// The tool port of these chats: `Read` alone, through the call's filesystem and under its root.
+struct ReadingTools;
+
+#[async_trait::async_trait]
+impl ExecTools for ReadingTools {
+    async fn execute(&self, call: ExecToolCall<'_>) -> ToolOutcome {
+        if call.tool_name != "Read" {
+            return ToolOutcome::err(format!("these tests run no {}", call.tool_name));
+        }
+        let args: serde_json::Value = serde_json::from_str(call.args_json).expect("Read arguments");
+        let path = call
+            .worktree_root
+            .join(args["path"].as_str().expect("Read names a path"));
+        match call.fs.read_to_string(&path) {
+            Ok(content) => ToolOutcome::ok(serde_json::json!({ "content": content }).to_string()),
+            Err(e) => ToolOutcome::err(e.to_string()),
+        }
+    }
+}
+
 async fn a_daemon_serving(stub: RoutedStubHttpEndpoint) -> Harness {
     let dir = tempfile::tempdir().expect("a tempdir for the registry db");
     let store = Arc::new(
@@ -281,6 +303,7 @@ async fn a_daemon_serving(stub: RoutedStubHttpEndpoint) -> Harness {
         user_resolver,
         workspace_roots,
         Arc::new(StubHttpChatFactory),
+        Arc::new(ReadingTools),
     );
     Harness {
         _dir: dir,
@@ -906,6 +929,7 @@ async fn a_provider_that_accepts_the_connection_and_never_answers_fails_the_turn
         user_resolver,
         no_roots,
         Arc::new(StubHttpChatFactory),
+        Arc::new(ReadingTools),
     )
     .with_http_config(a_transport_budget_a_test_can_outlast());
     let harness = Harness {

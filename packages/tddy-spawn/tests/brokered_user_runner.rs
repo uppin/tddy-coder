@@ -3,9 +3,29 @@
 
 use std::path::Path;
 use std::process::Command;
+use std::sync::Arc;
 
+use async_trait::async_trait;
 use tddy_spawn::brokered_user_runner::{BackendUserRunner, BrokeredUserRunner};
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
+use tddy_spawn::supervisors_slot::install_supervisors;
+use tddy_supervisor_api::api::calls::{SupervisorCalls, Supervisors};
+use tddy_supervisor_api::api::error::SupervisorError;
+
+/// No supervisor answers: each attempt to reach one is refused, naming the path it was given.
+struct NoSupervisorAnswers;
+
+#[async_trait]
+impl Supervisors for NoSupervisorAnswers {
+    async fn connect(
+        &self,
+        socket_path: &Path,
+    ) -> Result<Box<dyn SupervisorCalls>, SupervisorError> {
+        Err(SupervisorError::Unavailable {
+            message: socket_path.display().to_string(),
+        })
+    }
+}
 
 fn current_os_user() -> String {
     let out = Command::new("id")
@@ -42,7 +62,8 @@ async fn a_brokered_run_returns_the_programs_stdout_and_exit() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_supervised_run_that_the_supervisor_refuses_fails_readably() {
-    // Given a supervised runner whose supervisor socket does not exist
+    // Given a supervised runner whose supervisor does not answer
+    let _ = install_supervisors(Arc::new(NoSupervisorAnswers));
     let runner = BackendUserRunner::new(
         SpawnBackendChoice::Supervisor {
             socket_path: "/nonexistent/tddy-supervisor.sock".into(),
