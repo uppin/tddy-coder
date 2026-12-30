@@ -138,6 +138,9 @@ Guard; `-Dwarnings` builds and tests of `tddy-daemon-kernel` and its api, `tddy-
 - **The kernel keeps re-exporting its own api.** The guide asks for this of an implementation, and it leaves about 200 other files unchanged. The re-exports that go are the ones `tddy-session-activity` makes of another crate's names.
 - **`UserDirs` is injected although every call passes `Some(data_dir)`.** Returning that directory inline would copy the kernel's path rule into two crates.
 - **`awaits_operator` and `NoOperatorChannel` go to the api.** The first is a pure rule over a message, the second holds nothing; `NoHeldSessions` is the precedent.
+- **`/green`: the hub and the frames keep their inherent methods, and the trait impls delegate to them** (replaces "callers ... import the traits" of Plan §2). Callers of the concrete types need no edit; moving the bodies into the impls would have added a trait import to each.
+- **`/green`: callers outside the four deep modules name the types through `tddy_daemon_kernel::session_notification`**, which they already depend on, rather than gaining the api as a second dependency. `KeyOperation` is named from `tddy-ssh-key/api`.
+- **`/green`: one more caller than planned** named `tddy_data_root_matching_child` through the dropped re-export (`tddy-daemon/src/runtime/mount.rs`), and `tddy-daemon-rpc` named the four resolvers through `tddy-session-lifecycle`; both name the kernel now.
 - **`LOCKED_ROWS` in `guard_test.py` is not edited.** The file and `allowlist/README.md` both say a cut deletes only the row's file.
 - **Contract self-review:** the four deleted files are the four rows of `Rows cut`. Every kernel name the four callers use was checked against the api, the config library or an item of the Plan. No row is left out: P248 is the largest, but its spread is imports, two structs and one new tests part.
 
@@ -151,5 +154,5 @@ Guard; `-Dwarnings` builds and tests of `tddy-daemon-kernel` and its api, `tddy-
 
 - [x] Create changeset (this file)
 - [x] Pass 2: delete the row files in `## Rows cut`
-- [ ] `/green`: implement per `## Plan`, guard green, scoped builds and tests quoted in the PR
+- [x] `/green`: implement per `## Plan`, guard green, scoped builds and tests quoted in the PR
 - [ ] `/validate-changes`, then `/pr-wrap`
