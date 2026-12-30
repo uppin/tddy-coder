@@ -1,6 +1,6 @@
 //! What a roster holds and shows.
 
-use tddy_host_service::host_lifecycle::HostLifecycleState;
+use tddy_host_service_api::api::host_lifecycle::HostLifecycleState;
 
 /// The kind of host an entry is.
 #[derive(

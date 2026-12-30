@@ -13,7 +13,7 @@ tddy_rust_crate(
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-github/session-token:tddy-github-session-token",
-        "//packages/tddy-host-service",
+        "//packages/tddy-host-service/api:api",
         "//packages/tddy-model-registry",
         "//packages/tddy-projects/api:api",
         "//packages/tddy-room-client",

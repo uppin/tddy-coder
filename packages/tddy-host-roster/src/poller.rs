@@ -4,7 +4,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tddy_host_service::host_roster_port::RosterCaller;
+use tddy_host_service_api::api::host_roster_port::RosterCaller;
 
 use crate::roster::HostRoster;
 

@@ -14,6 +14,7 @@ use std::path::{Path, PathBuf};
 use tddy_core::changeset::WorkQueue;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_core::work_queue_store::{WorkQueueRecord, WorkQueueStore, WorkQueueStoreError};
+use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_projects::project_storage;
 use tddy_rpc::Status;
 use tddy_service::proto::work_queue::{WorkItemCounts, WorkQueueAddress, WorkQueueSummary};

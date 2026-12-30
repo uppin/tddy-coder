@@ -13,6 +13,7 @@ tddy_rust_crate(
         "//packages/tddy-fs-testing",
         "//packages/tddy-host-roster",
         "//packages/tddy-host-service",
+        "//packages/tddy-host-service/api:api",
         "//packages/tddy-remote-shell/testing:tddy-remote-shell-testing",
         "//packages/tddy-session-activity",
         "//packages/tddy-task",

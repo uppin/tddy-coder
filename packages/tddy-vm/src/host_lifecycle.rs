@@ -11,7 +11,7 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use tddy_host_service::host_lifecycle::{
+use tddy_host_service_api::api::host_lifecycle::{
     HostLifecycle, HostLifecycleCapabilities, HostLifecycleError, HostLifecycleKind,
     HostLifecycleState, HostPower, LifecycleOp, StartedTask, HOST_START_TASK_KIND,
     HOST_STOP_TASK_KIND,

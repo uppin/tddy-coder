@@ -5,8 +5,8 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_host_service::host_lifecycle::{HostLifecycleState, HostPower};
-use tddy_host_service::host_roster_port::{HostRosterPort, RosterCaller};
+use tddy_host_service_api::api::host_lifecycle::{HostLifecycleState, HostPower};
+use tddy_host_service_api::api::host_roster_port::{HostRosterPort, RosterCaller};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::host::{
     HostDisk as ProtoDisk, HostLaunchScript as ProtoScript,

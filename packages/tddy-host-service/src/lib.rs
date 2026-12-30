@@ -24,16 +24,14 @@ pub mod host_private_key;
 pub mod host_prompt_stream;
 pub mod host_prompts;
 pub mod host_registry;
-pub mod host_roster_port;
 pub mod host_session_service;
 pub mod host_stats;
 pub mod host_tooling;
 pub mod host_tooling_cache;
 pub mod ios_simulators;
-pub mod multi_host;
 pub mod operator_prompt_store;
+pub mod peer_forwarding;
 mod peer_prompt_follow;
-pub mod peer_routing;
 pub mod remote_desktop_probe;
 pub mod ssh_agent;
 pub mod ssh_agent_add;
@@ -45,6 +43,10 @@ pub mod stream;
 /// Shared test helpers, ungated like `tddy_daemon::test_util` is: the integration suites in
 /// `tests/` reach for them, and a `#[cfg(test)]` module is invisible from there.
 pub mod test_util;
+
+// The interface: who a request may be routed to and how, and the hosts roster's port.
+pub use tddy_host_service_api::api;
+pub use tddy_host_service_api::api::{host_roster_port, multi_host, peer_routing};
 
 pub use github_cli::{GhUser, GithubCli, GithubCliRefusal};
 pub use service::HostServiceImpl;

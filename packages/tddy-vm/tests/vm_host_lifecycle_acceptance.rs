@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
-use tddy_host_service::host_lifecycle::{
+use tddy_host_service_api::api::host_lifecycle::{
     HostLifecycle, HostLifecycleCapabilities, HostLifecycleError, HostPower, HOST_START_TASK_KIND,
 };
 use tddy_task_api::api::Tasks;

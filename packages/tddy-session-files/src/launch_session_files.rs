@@ -19,7 +19,7 @@ pub struct HostSessionFiles {
     pub config: tddy_daemon_kernel_config::DaemonConfig,
     pub tddy_data_dir: PathBuf,
     pub staging_base_dir: PathBuf,
-    pub peer_routing: tddy_host_service::peer_routing::PeerRouting,
+    pub peer_routing: tddy_host_service_api::api::peer_routing::PeerRouting,
     pub fs: Arc<dyn tddy_fs_contract::Fs>,
     pub git: GitResolver,
     pub projects: Arc<dyn tddy_projects_api::api::ProjectStore>,

@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_host_service::derived_hosts::DerivedHostSource;
+use tddy_host_service_api::api::derived_hosts::DerivedHostSource;
 use tddy_service_interface::proto::host::{DerivedHost, DerivedHostKind};
 
 use crate::host_lifecycle::vm_host_id;

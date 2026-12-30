@@ -14,8 +14,10 @@ use tddy_daemon_kernel_api::api::daemon_identity::{
 };
 use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
 use tddy_daemon_kernel_config::DaemonConfig;
-use tddy_host_service::host_registry::{now_unix_ms, HostRegistry, HostSighting};
-use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource};
+use tddy_host_service_api::api::host_registry::{now_unix_ms, HostRegistry, HostSighting};
+use tddy_host_service_api::api::multi_host::{
+    DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource,
+};
 use tddy_service::proto::project::{
     ListProjectsRequest, ListProjectsResponse, ProjectEntry as ProtoProjectEntry,
 };
@@ -319,14 +321,14 @@ impl LiveKitEligibleDaemonSource {
     }
 
     fn local_row(&self) -> EligibleDaemonInfo {
-        tddy_host_service::multi_host::eligible_daemon_entry_for(DaemonInstanceId(
+        tddy_host_service_api::api::multi_host::eligible_daemon_entry_for(DaemonInstanceId(
             local_instance_id_for_config(&self.config),
         ))
     }
 
     /// The local row under the id that survives a restart, for the host registry's join.
     fn local_durable_row(&self) -> EligibleDaemonInfo {
-        tddy_host_service::multi_host::eligible_daemon_entry_for(DaemonInstanceId(
+        tddy_host_service_api::api::multi_host::eligible_daemon_entry_for(DaemonInstanceId(
             local_base_instance_id_for_config(&self.config),
         ))
     }

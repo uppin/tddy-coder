@@ -8,6 +8,7 @@ use super::branch_legs::worktree_leg;
 use super::project_stacks::work_queue_target;
 use super::{wire_same_anyhow, WorkQueueRpcHandler};
 use std::path::PathBuf;
+use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_projects::project_storage;
 use tddy_rpc::{Code, Request, Response, Status};
 use tddy_service::proto::types::BranchSession;

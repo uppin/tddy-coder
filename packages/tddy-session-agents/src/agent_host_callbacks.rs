@@ -29,7 +29,7 @@ use tddy_daemon_extensions::{
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::worktree_snapshot::WorktreeSnapshot;
 use tddy_daemon_kernel::SessionUserResolver;
-use tddy_host_service::peer_routing::PeerRouting;
+use tddy_host_service_api::api::peer_routing::PeerRouting;
 use tddy_model_registry::ModelRegistryStore;
 /// The port a room is joined through and the null object for a build with no transport: the types
 /// of [`AgentRoster::room_connector`], named here so the session host that fills it does not need

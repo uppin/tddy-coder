@@ -27,8 +27,6 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-task = { path = "../tddy-task" }
 # The line-log vocabulary the host lifecycle's tasks narrate through, a library part.
 tddy-task-handle = { path = "../tddy-task/handle" }
-# The host lifecycle port and derived-host source a VM host implements (#host-roster 6/10).
-tddy-host-service = { path = "../tddy-host-service" }
 
 [dev-dependencies]
 # The in-memory fake of the `Tasks` port the tests run the service through.

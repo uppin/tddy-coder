@@ -11,6 +11,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, Weak};
 use std::time::Duration;
 use tddy_git_exec_contract::GitResolver;
+use tddy_host_service::peer_forwarding::PeerForwarding;
 
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_host_service::peer_routing::PeerRouting;
