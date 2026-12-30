@@ -44,8 +44,10 @@ use crate::api::{
     BranchOwner, ListedSession, ListedSessionStatus, NoSessionCatalog, PresenterIntent,
     PresenterObserver, ProjectRegistry, SessionCatalog, SessionIdentityPort,
 };
-use tddy_spawn::spawn_worker;
-use tddy_spawn::spawner::{self, SpawnOptions};
+use tddy_daemon_kernel_config::livekit_creds::{livekit_creds_from_config, LiveKitCreds};
+use tddy_spawn_api::api::session_spawn::{
+    SessionSpawnRequest, SessionSpawner, SpawnOptions, SpawnResult,
+};
 
 // ---------------------------------------------------------------------------
 // Public types (contract under test)

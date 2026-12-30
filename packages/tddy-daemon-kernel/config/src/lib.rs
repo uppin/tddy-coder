@@ -370,6 +370,7 @@ pub mod env_overrides;
 pub mod first_login_enrolment;
 pub mod freeze_watchdog;
 pub mod live_users;
+pub mod livekit_creds;
 pub mod removed_agent_keys;
 pub mod sandbox_paths;
 pub mod screen_sharing;

@@ -9,6 +9,8 @@ mod in_memory_sender;
 mod outbound_messages;
 #[path = "support/session_ports.rs"]
 mod session_ports;
+#[path = "support/session_spawner.rs"]
+mod session_spawner;
 
 use in_memory_sender::InMemoryTelegramSender;
 use outbound_messages::collect_outbound_messages;
@@ -81,8 +83,7 @@ fn harness_with_workflow_projects(
     let workflow_spawn = Arc::new(TelegramWorkflowSpawn {
         daemon_instance_id: "test-daemon".to_string(),
         config: Arc::new(DaemonConfig::default()),
-        spawn_client: None,
-        spawn_backend: tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+        session_spawner: session_spawner::a_spawner_no_case_reaches(),
         os_user: "n/a".to_string(),
         git: tddy_workspace_bins::git_stub::git_program(),
         plumbing: std::sync::Arc::new(tddy_git::GitCli),
@@ -1406,8 +1407,7 @@ fn harness_with_workflow_projects_and_agents(
     let workflow_spawn = Arc::new(TelegramWorkflowSpawn {
         daemon_instance_id: "test-daemon".to_string(),
         config: Arc::new(config),
-        spawn_client: None,
-        spawn_backend: tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+        session_spawner: session_spawner::a_spawner_no_case_reaches(),
         os_user: "n/a".to_string(),
         git: tddy_workspace_bins::git_stub::git_program(),
         plumbing: std::sync::Arc::new(tddy_git::GitCli),
