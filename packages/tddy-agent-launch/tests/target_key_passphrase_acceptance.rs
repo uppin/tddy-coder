@@ -501,7 +501,7 @@ async fn an_answered_passphrase_is_loaded_into_the_targets_agent_and_the_key_unl
     let target = a_target_whose_agent_lacks_the_key();
     let owner = an_owner_answering(&[Some(THE_PASSPHRASE)]);
     let (progress, mut reported) = a_start_progress();
-    let cancel = tddy_task::CancellationToken::new();
+    let cancel = tokio_util::sync::CancellationToken::new();
     let asker = tddy_agent_launch::start_key_unlock::StartKeyAsker::new(
         &owner,
         &progress,

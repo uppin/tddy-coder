@@ -18,7 +18,7 @@ use std::time::Duration;
 use tddy_cli_sessions::cli_session_manager::ProcessTabHolder;
 use tddy_spawn::child_exit::SpawnedTool;
 use tddy_spawn::child_signal::{Signalled, ToolSignal};
-use tddy_task::{exit_channel, ExitReceiver};
+use tddy_task_api::api::{exit_channel, ExitReceiver};
 
 /// How long a child that was asked to stop gets before it is killed — the grace the supervisor's
 /// own stop gives a session, and delete gave a recorded pid.

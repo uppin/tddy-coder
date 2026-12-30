@@ -15,7 +15,9 @@ use tddy_agent_launch::agent_token_renewal::{
 use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
 use tddy_fs_testing::DiskFs;
 use tddy_github::{GitHubUser, SessionTokenVerifier, TokenPrincipal, AGENT_TOKEN_TTL};
-use tddy_task::{CancellationToken, TaskBody, TaskContext, TaskRegistry, TaskStatus};
+use tddy_task_api::api::{TaskBody, TaskContext, TaskSpec, TaskStatus, Tasks};
+use tddy_task_contract::MemTasks;
+use tokio_util::sync::CancellationToken;
 
 const SESSION_ID: &str = "01a2783d-local-worker";
 const SIX_HOURS: Duration = Duration::from_secs(6 * 3600);
@@ -282,25 +284,24 @@ impl TaskBody for UntilCancelled {
     }
 }
 
+/// The spec of `session_id`'s renewal task.
+fn a_renewal_of(session_id: &str) -> TaskSpec {
+    TaskSpec {
+        kind: RENEWAL_TASK_KIND.to_string(),
+        session_id: session_id.to_string(),
+        ..TaskSpec::default()
+    }
+}
+
 #[tokio::test]
 async fn cancelling_a_sessions_renewal_cancels_only_that_sessions_renewal_tasks() {
     // Given renewal tasks of two sessions in one registry
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let stopped = registry
-        .spawn(
-            UntilCancelled,
-            RENEWAL_TASK_KIND,
-            "session-stopped",
-            Vec::new(),
-        )
+        .spawn_with(Box::new(UntilCancelled), a_renewal_of("session-stopped"))
         .await;
     let other = registry
-        .spawn(
-            UntilCancelled,
-            RENEWAL_TASK_KIND,
-            "session-other",
-            Vec::new(),
-        )
+        .spawn_with(Box::new(UntilCancelled), a_renewal_of("session-other"))
         .await;
 
     // When the first session's renewal is cancelled

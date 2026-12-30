@@ -23,8 +23,8 @@ use tddy_service_interface::proto::session::start_phase::Step as StartStep;
 use tddy_service_interface::proto::session::StartSessionRequest;
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_ssh_key::AskpassOutcome;
-use tddy_task::CancellationToken;
 use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
 
 use crate::start_key_unlock::KEY_PROMPT_MARGIN;
 

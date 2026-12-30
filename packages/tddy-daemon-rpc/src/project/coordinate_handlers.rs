@@ -60,6 +60,7 @@ impl ProjectRpcHandler {
             tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker => {
                 let spawn_client = self.clone_backend.worker.clone();
                 let fs = std::sync::Arc::clone(&self.fs);
+                let git = std::sync::Arc::clone(&self.git);
                 tokio::task::spawn_blocking(move || match spawn_client {
                     Some(client) => client.clone_repo(spawn_worker::CloneRequest {
                         os_user,
@@ -73,7 +74,7 @@ impl ProjectRpcHandler {
                             .map(|(key, value)| (key.as_str(), value.as_str()))
                             .collect();
                         spawner::clone_as_user_with_env(
-                            &tddy_git_exec::resolved_git_program()?,
+                            &git()?,
                             fs.as_ref(),
                             &os_user,
                             &git_url,
@@ -113,7 +114,7 @@ impl ProjectRpcHandler {
         for p in projects {
             let repo_root = PathBuf::from(&p.main_repo_path);
             let default_remote = entries::resolve_default_remote_or_empty(
-                &crate::resolved_git()?,
+                &crate::resolved_git(&self.git)?,
                 &self.fs,
                 &projects_dir,
                 &p.project_id,
@@ -242,7 +243,7 @@ impl ProjectRpcHandler {
         };
         let repo_root = PathBuf::from(&project.main_repo_path);
         let default_remote = entries::resolve_default_remote_or_empty(
-            &crate::resolved_git()?,
+            &crate::resolved_git(&self.git)?,
             &self.fs,
             &projects_dir,
             &project.project_id,
@@ -329,7 +330,7 @@ impl ProjectRpcHandler {
         );
         let repo_root = PathBuf::from(&stored.main_repo_path);
         let default_remote = entries::resolve_default_remote_or_empty(
-            &crate::resolved_git()?,
+            &crate::resolved_git(&self.git)?,
             &self.fs,
             &projects_dir,
             &stored.project_id,
@@ -439,7 +440,7 @@ impl ProjectRpcHandler {
         );
         let repo_root = PathBuf::from(&stored.main_repo_path);
         let default_remote = entries::resolve_default_remote_or_empty(
-            &crate::resolved_git()?,
+            &crate::resolved_git(&self.git)?,
             &self.fs,
             &projects_dir,
             &stored.project_id,
@@ -484,7 +485,7 @@ impl ProjectRpcHandler {
             .ok_or_else(|| Status::not_found("project not found"))?;
         let timeout = self.config.spawn_worker_request_timeout();
         let (branches, remote) = as_user_project_git::list_project_branches_as_user(
-            &crate::resolved_git()?,
+            &crate::resolved_git(&self.git)?,
             &self.fs,
             os_user,
             timeout,

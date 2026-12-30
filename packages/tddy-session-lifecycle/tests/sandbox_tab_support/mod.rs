@@ -31,7 +31,7 @@ use tddy_service::proto::session::{
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_task::TerminalCapture;
+use tddy_task_terminal::TerminalCapture;
 use tddy_terminal_rpc::bridge::DEFAULT_INITIAL_FRAME_BYTES;
 use tddy_terminal_rpc::proto::terminal_session::{
     LaunchNode as WireLaunchNode, ListTerminalSessionsRequest, StartTerminalSessionRequest,

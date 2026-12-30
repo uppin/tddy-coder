@@ -74,7 +74,7 @@ impl ProjectRpcHandler {
             );
             let repo_root = PathBuf::from(&existing.main_repo_path);
             let default_remote = entries::resolve_default_remote_or_empty(
-                &crate::resolved_git()?,
+                &crate::resolved_git(&self.git)?,
                 &self.fs,
                 &projects_dir,
                 &existing.project_id,
@@ -142,7 +142,7 @@ impl ProjectRpcHandler {
 
         let repo_root = PathBuf::from(&stored.main_repo_path);
         let default_remote = entries::resolve_default_remote_or_empty(
-            &crate::resolved_git()?,
+            &crate::resolved_git(&self.git)?,
             &self.fs,
             &projects_dir,
             &stored.project_id,

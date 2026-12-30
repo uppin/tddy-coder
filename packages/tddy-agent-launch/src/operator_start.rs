@@ -13,7 +13,7 @@ use tddy_rpc::{Response, Status};
 use tddy_service_interface::proto::session::{StartSessionRequest, StartSessionResponse};
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
-use tddy_task::CancellationToken;
+use tokio_util::sync::CancellationToken;
 
 use crate::launch_ports::LaunchSessions;
 use crate::placement::classify_start_placement;

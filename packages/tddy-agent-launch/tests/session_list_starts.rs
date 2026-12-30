@@ -1,7 +1,7 @@
 //! A session's start as the session list shows it (`#start-tab` 3/8): its kept start task read as
 //! an entry — the task's labels, its state, its log's last line, and what its end line says.
 //!
-//! The tasks are real tasks in a real registry, spawned as a start spawns its own (kind, labels,
+//! The tasks are tasks of the `Tasks` fake, spawned as a start spawns its own (kind, labels,
 //! kept, with a log) with a body that writes the lines it is given and ends when the test says so.
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-20-start-list-starts.md
@@ -19,10 +19,11 @@ use tddy_agent_launch::start_task_log::{
     START_LABEL_PROJECT_ID, START_LABEL_SESSION_TYPE, START_STEP_TAG,
 };
 use tddy_service_interface::proto::session::{SessionEntry, SessionStartEntry, SessionStartState};
-use tddy_task::{
-    LogStream, LogTag, Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskRegistry,
-    TaskSpec, TaskStatus,
+use tddy_task_api::api::{
+    Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskSpec, TaskStatus, Tasks,
 };
+use tddy_task_contract::MemTasks;
+use tddy_task_handle::task_log::{LogStream, LogTag};
 use tokio::sync::Notify;
 
 const THIS_HOST: &str = "mac-studio";
@@ -135,7 +136,7 @@ impl ARunningStart {
 }
 
 async fn a_start_of(
-    registry: &TaskRegistry,
+    registry: &MemTasks,
     os_user: &str,
     lines: Vec<ALine>,
     end_lines: Vec<ALine>,
@@ -145,12 +146,12 @@ async fn a_start_of(
     let line_count = lines.len() as u64;
     let handle = registry
         .spawn_with(
-            AStartBody {
+            Box::new(AStartBody {
                 lines,
                 end_lines,
                 ends,
                 release: Arc::clone(&release),
-            },
+            }),
             TaskSpec {
                 kind: START_TASK_KIND.to_string(),
                 labels: a_starts_labels(os_user),
@@ -189,7 +190,7 @@ fn adas_entry(handle: &TaskHandle) -> SessionStartEntry {
 #[tokio::test]
 async fn a_start_task_becomes_an_entry_with_its_labels_state_and_latest_line() {
     // Given ada's running start, two steps in
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let start = a_start_of(
         &registry,
         ADA,
@@ -219,7 +220,7 @@ async fn a_start_task_becomes_an_entry_with_its_labels_state_and_latest_line() {
 #[tokio::test]
 async fn a_succeeded_start_carries_the_session_its_result_names() {
     // Given ada's start, which ends having created session s-9
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let start = a_start_of(
         &registry,
         ADA,
@@ -255,7 +256,7 @@ async fn a_succeeded_start_carries_the_session_its_result_names() {
 #[tokio::test]
 async fn a_failed_start_carries_its_error() {
     // Given ada's start, whose clone fails
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let start = a_start_of(
         &registry,
         ADA,
@@ -292,7 +293,7 @@ async fn a_failed_start_carries_its_error() {
 #[tokio::test]
 async fn another_users_start_is_not_listed() {
     // Given a registry holding ada's start, bob's start, and a task of ada's that is not a start
-    let registry = Arc::new(TaskRegistry::new());
+    let registry = Arc::new(MemTasks::new());
     let adas = a_start_of(
         &registry,
         ADA,
@@ -311,12 +312,12 @@ async fn another_users_start_is_not_listed() {
     .await;
     let _not_a_start = registry
         .spawn_with(
-            AStartBody {
+            Box::new(AStartBody {
                 lines: vec![],
                 end_lines: vec![],
                 ends: Ends::Failed { message: "never" },
                 release: Arc::new(Notify::new()),
-            },
+            }),
             TaskSpec {
                 kind: "shell".to_string(),
                 labels: a_starts_labels(ADA),
@@ -329,7 +330,7 @@ async fn another_users_start_is_not_listed() {
 
     // When ada's starts are listed
     let listed = RegistryStartLister {
-        registry: Arc::clone(&registry),
+        registry: registry.clone(),
         os_user: ADA.to_string(),
         daemon_instance_id: THIS_HOST.to_string(),
     }

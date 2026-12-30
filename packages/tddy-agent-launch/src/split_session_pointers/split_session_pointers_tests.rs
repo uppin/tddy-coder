@@ -45,7 +45,10 @@ fn an_exit_hook_recording_into(ran: &Arc<Mutex<bool>>) -> ExitHook {
 }
 
 async fn the_agent_exits(hook: ExitHook) {
-    hook(Arc::new(Mutex::new(tddy_task::TerminalCapture::new()))).await;
+    hook(Arc::new(Mutex::new(
+        tddy_task_terminal::TerminalCapture::new(),
+    )))
+    .await;
 }
 
 #[test]

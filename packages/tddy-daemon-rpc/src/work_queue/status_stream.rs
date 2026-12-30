@@ -110,7 +110,7 @@ impl WorkQueueRpcHandler {
                         trunk,
                     )
                     .await;
-                    let health = match crate::resolved_git() {
+                    let health = match crate::resolved_git(&git_env_source.git) {
                         Ok(git) => {
                             queue_chain_health(
                                 &git,
@@ -139,6 +139,7 @@ impl WorkQueueRpcHandler {
                     Ok(trunk) => {
                         let (views, _) = super::schedules::ScheduleCtx {
                             fs: &git_env_source.fs,
+                            git: &git_env_source.git,
                             store: &store,
                             pull_requests: pull_requests.as_ref(),
                             os_user: &os_user_for_schedules,

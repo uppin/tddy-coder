@@ -20,7 +20,7 @@
 
 use std::sync::Arc;
 
-use tddy_task::ChildExit;
+use tddy_task_api::api::ChildExit;
 use tokio::sync::{broadcast, watch};
 use tokio::task::JoinHandle;
 

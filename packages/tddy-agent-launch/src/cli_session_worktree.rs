@@ -627,7 +627,7 @@ pub(crate) struct SemanticIndexStart<'a> {
 pub(crate) async fn semantic_index_env(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: &Path,
-    task_registry: &tddy_task::TaskRegistry,
+    task_registry: &dyn tddy_task_api::api::Tasks,
     start: SemanticIndexStart<'_>,
     progress: &AttachmentProgressSink,
 ) -> Result<Vec<(String, String)>, Status> {
@@ -1355,7 +1355,7 @@ mod recorded_start_shell_tests {
         // Given a start whose clone waits on a credential nobody gives
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         let progress = AttachmentProgressSink::streaming(tx);
-        let cancel = tddy_task::CancellationToken::new();
+        let cancel = tokio_util::sync::CancellationToken::new();
         let target = a_target_whose_clone_waits_on_a_credential();
 
         // When it runs under a 600 s start deadline

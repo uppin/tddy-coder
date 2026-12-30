@@ -22,7 +22,7 @@ use crate::host_tooling::HostToolingProbe;
 
 use crate::host_prompts::HostPromptRegistry;
 
-use tddy_task::IdleTimeoutTracker;
+use tddy_task_idle::IdleTimeoutTracker;
 
 use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
 
@@ -272,7 +272,7 @@ impl HostServiceImpl {
 
     /// Spawn host start/stop tasks into `registry` (the daemon's shared one).
     #[must_use]
-    pub fn with_tasks(mut self, tasks: std::sync::Arc<dyn tddy_task::Tasks>) -> Self {
+    pub fn with_tasks(mut self, tasks: std::sync::Arc<dyn tddy_task_api::api::Tasks>) -> Self {
         self.tasks = Some(tasks);
         self
     }

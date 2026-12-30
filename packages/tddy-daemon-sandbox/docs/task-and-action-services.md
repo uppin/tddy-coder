@@ -19,7 +19,7 @@ jail that dies on its own is covered by the periodic write. Tests: `tests/jail_m
 
 | Module | Serves | Over |
 |---|---|---|
-| `task_service` | `tasks.TaskService` (`TaskServiceImpl`): list (filtered by kind prefix, `host` label, session id and states), get, watch, cancel and send input to the tasks in the daemon's `TaskRegistry`; `ReadTaskOutput` and `GrepTaskOutput` over a task's line log | the shared `tddy_task::TaskRegistry` |
+| `task_service` | `tasks.TaskService` (`TaskServiceImpl`): list (filtered by kind prefix, `host` label, session id and states), get, watch, cancel and send input to the tasks in the daemon's `TaskRegistry`; `ReadTaskOutput` and `GrepTaskOutput` over a task's line log | the shared registry, as `Arc<dyn Tasks>` |
 | `action_service` | `actions.ActionService` (`ActionServiceImpl`): list the action kinds, start one, get its task | `tddy_actions`' catalog and the injected `ActionRuntime`, attaching a sandbox request through `sandbox_runtime` when the action asks for one |
 
 `task_view.rs` holds the mapping helpers the impl calls — the proto views of a `TaskHandle` (labels,
@@ -45,7 +45,7 @@ daemon has a common room. Without it, every request is served locally.
 
 The registry they share is built by `tddy-daemon`'s runtime: `TaskRegistry::new()` with
 `with_store(TaskStore::new(DiskFs, <tddy data dir>/tasks))`, handed to `tddy-session-lifecycle`'s
-`CliSessionManager::with_task_registry` — which is why the services take it as a constructor argument
+`CliSessionManager::with_tasks` — which is why the services take it as a constructor argument
 rather than owning it. `restore_kept()` runs at the runtime mount, before anything serves, so the
 kept tasks of the last run are back when the first request arrives. `tddy-daemon`'s `runtime.rs`
 builds

@@ -173,8 +173,7 @@ impl CliSessionManager {
     }
 
     /// Create a manager spawning on `tasks` — the task source the wiring hands in (the daemon
-    /// passes its one shared registry, and hands the same registry concretely to the session
-    /// host, which needs what only the registry does).
+    /// passes its one shared registry, which the session host then takes from this manager).
     pub fn with_tasks(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>, tasks: Arc<dyn Tasks>) -> Self {
         let (control_tx, _) = broadcast::channel(64);
         Self {

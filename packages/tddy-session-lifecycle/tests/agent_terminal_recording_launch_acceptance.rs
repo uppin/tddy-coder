@@ -18,7 +18,7 @@ use tddy_service::proto::session::{
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::session_dir_recorded_history::main_capture_recording_path;
-use tddy_task::CaptureRecording;
+use tddy_task_terminal::CaptureRecording;
 use tddy_testing_commons::wait::eventually;
 
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;

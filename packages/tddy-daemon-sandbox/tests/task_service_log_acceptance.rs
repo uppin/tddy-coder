@@ -1,7 +1,7 @@
 //! `TaskService` over a task's line log: `ReadTaskOutput` (tail / offset), `WatchTask` from an
 //! offset, `GrepTaskOutput`, `ListTasks` filters, and the new `TaskInfo` fields.
 //!
-//! The handler is called in-process over a real `TaskRegistry`; no transport.
+//! The handler is called in-process over the `Tasks` fake; no transport.
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-04-host-roster-task-log.md
 
@@ -15,10 +15,12 @@ use tddy_service_interface::proto::tasks::{
     ChannelKindProto, GrepTaskOutputRequest, ListTasksRequest, LogStreamProto,
     ReadTaskOutputRequest, TaskService, TaskStatusProto, WatchTaskRequest,
 };
-use tddy_task::{
-    LogStream, Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskRegistry, TaskSpec,
-    TaskStatus, LABEL_HOST, MAX_READ_LINES,
+use tddy_task_api::api::{
+    Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskSpec, TaskStatus, Tasks,
+    LABEL_HOST,
 };
+use tddy_task_contract::MemTasks;
+use tddy_task_handle::task_log::{LogStream, LogTag, MAX_READ_LINES};
 use tokio_stream::StreamExt;
 
 const TOKEN: &str = "good-token";
@@ -50,9 +52,9 @@ impl TaskBody for WritesLines {
     }
 }
 
-fn a_service(registry: &TaskRegistry) -> TaskServiceImpl {
+fn a_service(registry: &MemTasks) -> TaskServiceImpl {
     TaskServiceImpl::new(
-        registry.clone(),
+        Arc::new(registry.clone()),
         Arc::new(|token: &str| (token == TOKEN).then(|| "ada".to_string())),
     )
 }
@@ -70,13 +72,13 @@ fn a_host_task_spec(host: &str, session: &str) -> TaskSpec {
     }
 }
 
-async fn a_finished_task(registry: &TaskRegistry, lines: Vec<&'static str>) -> Arc<TaskHandle> {
+async fn a_finished_task(registry: &MemTasks, lines: Vec<&'static str>) -> Arc<TaskHandle> {
     let handle = registry
         .spawn_with(
-            WritesLines {
+            Box::new(WritesLines {
                 lines,
                 then_wait: false,
-            },
+            }),
             a_host_task_spec(DEVBOX, "orchestrator-1"),
         )
         .await;
@@ -94,7 +96,7 @@ async fn a_finished_task(registry: &TaskRegistry, lines: Vec<&'static str>) -> A
 #[tokio::test]
 async fn read_task_output_with_tail_answers_the_last_lines_and_next_offset() {
     // Given
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let task = a_finished_task(&registry, vec!["one", "two", "three", "!four"]).await;
 
     // When
@@ -132,13 +134,13 @@ async fn read_task_output_with_tail_answers_the_last_lines_and_next_offset() {
 #[tokio::test]
 async fn watch_task_from_an_offset_replays_from_it_then_follows_new_lines() {
     // Given — a running task with three lines
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let task = registry
         .spawn_with(
-            WritesLines {
+            Box::new(WritesLines {
                 lines: vec!["a", "b", "c"],
                 then_wait: true,
-            },
+            }),
             a_host_task_spec(DEVBOX, "orchestrator-1"),
         )
         .await;
@@ -196,13 +198,13 @@ async fn watch_task_from_an_offset_replays_from_it_then_follows_new_lines() {
 #[tokio::test]
 async fn watching_a_log_longer_than_the_read_limit_replays_every_line_it_holds() {
     // Given — a running task whose log holds one line past the published read limit
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let task = registry
         .spawn_with(
-            WritesLines {
+            Box::new(WritesLines {
                 lines: vec![],
                 then_wait: true,
-            },
+            }),
             a_host_task_spec(DEVBOX, "orchestrator-1"),
         )
         .await;
@@ -247,7 +249,7 @@ async fn watching_a_log_longer_than_the_read_limit_replays_every_line_it_holds()
 #[tokio::test]
 async fn grep_task_output_answers_matches_and_says_when_truncated() {
     // Given
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let task = a_finished_task(
         &registry,
         vec![
@@ -300,7 +302,7 @@ async fn grep_task_output_answers_matches_and_says_when_truncated() {
 #[tokio::test]
 async fn grep_task_output_refuses_an_invalid_pattern_as_invalid_argument() {
     // Given
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let task = a_finished_task(&registry, vec!["x"]).await;
 
     // When
@@ -327,14 +329,14 @@ async fn grep_task_output_refuses_an_invalid_pattern_as_invalid_argument() {
 #[tokio::test]
 async fn list_tasks_filters_by_host_label_and_state() {
     // Given — a finished task on the devbox, a running one on a VM
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let devbox = a_finished_task(&registry, vec!["started"]).await;
     let vm = registry
         .spawn_with(
-            WritesLines {
+            Box::new(WritesLines {
                 lines: vec![],
                 then_wait: true,
-            },
+            }),
             a_host_task_spec("laptop/vm/build-box", "orchestrator-1"),
         )
         .await;
@@ -382,7 +384,7 @@ async fn list_tasks_filters_by_host_label_and_state() {
 #[tokio::test]
 async fn task_info_carries_session_labels_and_the_log_channel() {
     // Given
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let task = a_finished_task(&registry, vec!["one"]).await;
 
     // When
@@ -426,7 +428,7 @@ impl TaskBody for WritesATaggedLine {
         ctx.log().expect("spawned with a log").append_tagged(
             LogStream::Info,
             "Cloning repository",
-            tddy_task::LogTag {
+            LogTag {
                 kind: "start.step".to_string(),
                 attributes: [("step", "clone"), ("boundary", "begin")]
                     .iter()
@@ -444,10 +446,10 @@ type LineTag = Option<(String, Vec<(String, String)>)>;
 #[tokio::test]
 async fn read_task_output_answers_a_lines_tag() {
     // Given — a task whose log holds one tagged line
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let task = registry
         .spawn_with(
-            WritesATaggedLine,
+            Box::new(WritesATaggedLine),
             a_host_task_spec(DEVBOX, "orchestrator-1"),
         )
         .await;

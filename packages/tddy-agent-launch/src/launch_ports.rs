@@ -30,7 +30,7 @@ use tddy_session_agents::session_agent_clone::HostedAgentClones;
 use tddy_session_agents::session_agent_inference::SessionAgentInferenceStore;
 use tddy_spawn::spawn_worker::SpawnClient;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
 
 use crate::host_session_socket::HostSessionSockets;
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
@@ -114,7 +114,7 @@ pub struct LaunchSessions {
     pub cli_manager: Arc<CliSessionManager>,
     /// Sandboxed claude-cli sessions (darwin Seatbelt).
     pub sandbox_manager: Arc<tddy_daemon_sandbox::sandbox_session::SandboxSessionManager>,
-    pub task_registry: TaskRegistry,
+    pub task_registry: Arc<dyn Tasks>,
     /// The per-OS-user host-session sockets and the tool sessions they answer.
     pub host_session_sockets: Arc<HostSessionSockets>,
     /// The agent-tool socket of each session's OS user (`#agent-tools` 26/28): what a session's

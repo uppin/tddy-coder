@@ -102,7 +102,7 @@ impl tddy_agent_launch::project_cloner::ProjectCloner for HoldingProjectCloner {
         _git_url: &str,
         _dest: &Path,
         _env: &BTreeMap<String, String>,
-        cancel: &tddy_task::CancellationToken,
+        cancel: &tokio_util::sync::CancellationToken,
         _on_progress: &mut dyn FnMut(tddy_spawn::git_progress::GitProgress),
     ) -> Result<(), String> {
         self.began_tx.send_replace(true);
@@ -376,7 +376,7 @@ async fn a_streamed_start_names_its_task_first() {
         daemon
             .service
             .task_registry()
-            .cancel_task(&tddy_task::TaskId(started.task_id))
+            .cancel_task(&tddy_task_api::api::TaskId(started.task_id))
             .await;
     }
 }
@@ -400,7 +400,7 @@ async fn cancelling_a_start_that_is_cloning_ends_it_cancelled_and_leaves_no_repo
         daemon
             .service
             .task_registry()
-            .cancel_task(&tddy_task::TaskId(task_id))
+            .cancel_task(&tddy_task_api::api::TaskId(task_id))
             .await,
         "the start's task is cancellable"
     );
@@ -444,7 +444,7 @@ async fn cancelling_during_the_worktree_cut_leaves_no_session_directory_or_workt
         daemon
             .service
             .task_registry()
-            .cancel_task(&tddy_task::TaskId(task_id))
+            .cancel_task(&tddy_task_api::api::TaskId(task_id))
             .await,
         "the start's task is cancellable"
     );
@@ -493,7 +493,7 @@ async fn cancelling_during_the_worktree_cut_deletes_the_branch_it_cut() {
         daemon
             .service
             .task_registry()
-            .cancel_task(&tddy_task::TaskId(task_id))
+            .cancel_task(&tddy_task_api::api::TaskId(task_id))
             .await,
         "the start's task is cancellable"
     );
@@ -532,7 +532,7 @@ async fn cancelling_a_start_on_a_selected_branch_keeps_that_branch() {
         daemon
             .service
             .task_registry()
-            .cancel_task(&tddy_task::TaskId(task_id))
+            .cancel_task(&tddy_task_api::api::TaskId(task_id))
             .await,
         "the start's task is cancellable"
     );

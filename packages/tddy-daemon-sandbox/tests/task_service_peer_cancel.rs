@@ -64,7 +64,7 @@ impl PeerForwarder for APeerRunningTheTask {
 fn a_task_service_forwarding_to(peer: Arc<APeerRunningTheTask>) -> TaskServiceImpl {
     let room = CommonRoom::new(peer as Arc<dyn PeerForwarder>, &DaemonConfig::default());
     TaskServiceImpl::new(
-        tddy_task::TaskRegistry::new(),
+        Arc::new(tddy_task_contract::MemTasks::new()),
         Arc::new(|token: &str| (token == "valid").then(|| "operator".to_string())),
     )
     .forwarding_to_peers(room, THIS_DAEMON)

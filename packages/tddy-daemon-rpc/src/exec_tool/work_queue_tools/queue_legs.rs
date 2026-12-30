@@ -87,7 +87,7 @@ impl DaemonStackTools {
             self.fs.as_ref(),
             &tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, queue_id),
         );
-        let Ok(git) = crate::resolved_git() else {
+        let Ok(git) = crate::resolved_git(&self.git) else {
             return;
         };
         let found = tddy_work_queue::chain_health_reads::queue_chain_health(
@@ -190,7 +190,7 @@ impl DaemonStackTools {
             WorkQueueOp::Inbox { item_id } => {
                 flow::check_item(&queue, &site, &item_id)?;
                 let entries = flow::read_flow(
-                    &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+                    &(self.git)().map_err(|e| e.to_string())?,
                     &site,
                     move |f, items| f.inbox(items, &item_id),
                 )
@@ -200,7 +200,7 @@ impl DaemonStackTools {
             WorkQueueOp::Outbox { item_id } => {
                 flow::check_item(&queue, &site, &item_id)?;
                 let entries = flow::read_flow(
-                    &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+                    &(self.git)().map_err(|e| e.to_string())?,
                     &site,
                     move |f, items| f.outbox(items, &item_id),
                 )
@@ -221,6 +221,7 @@ impl DaemonStackTools {
     ) -> Result<std::collections::HashMap<String, (String, String)>, String> {
         let github = GithubSource {
             fs: std::sync::Arc::clone(&self.fs),
+            git: std::sync::Arc::clone(&self.git),
             projects_dir: self.store.projects_dir().to_path_buf(),
             project_id: project_id.to_string(),
             os_user: self.os_user.clone(),
@@ -239,6 +240,7 @@ impl DaemonStackTools {
             .map_err(|e| e.to_string())?;
         let ctx = ScheduleCtx {
             fs: &self.fs,
+            git: &self.git,
             store: &self.store,
             pull_requests: self.pull_requests.as_ref(),
             os_user: &self.os_user,
@@ -269,6 +271,7 @@ impl DaemonStackTools {
         let queue_id = env.queue_id.clone();
         let ctx = ScheduleCtx {
             fs: &self.fs,
+            git: &self.git,
             store: &env.store,
             pull_requests: self.pull_requests.as_ref(),
             os_user: &self.os_user,
@@ -317,6 +320,7 @@ impl DaemonStackTools {
                     fs: std::sync::Arc::clone(&self.fs),
                     source: crate::work_queue::land::GitEnvSource {
                         fs: std::sync::Arc::clone(&self.fs),
+                        git: std::sync::Arc::clone(&self.git),
                         identity: self.armer.identity(
                             &self.fs,
                             self.vaults.clone(),

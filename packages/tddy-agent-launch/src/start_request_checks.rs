@@ -396,7 +396,7 @@ impl LaunchSessions {
     /// here (`#start-parity` 4/9).
     pub async fn cancel_local_task(&self, task_id: &str) -> bool {
         self.task_registry
-            .cancel_task(&tddy_task::TaskId(task_id.to_string()))
+            .cancel_task(&tddy_task_api::api::TaskId(task_id.to_string()))
             .await
     }
 
@@ -473,7 +473,7 @@ impl LaunchSessions {
         req: &StartSessionRequest,
         os_user: &str,
         progress: &AttachmentProgressSink,
-        cancel: &tddy_task::CancellationToken,
+        cancel: &tokio_util::sync::CancellationToken,
     ) -> Result<(), Status> {
         let project_id = req.project_id.trim();
         if !project_id.is_empty() {

@@ -135,6 +135,7 @@ impl BuildContext {
             tddy_daemon_rpc::code_navigation::build_code_navigation_entry(
                 tddy_daemon_rpc::code_navigation::CodeNavigationServiceImpl::new(
                     std::sync::Arc::new(tddy_fs::DiskFs),
+                    Arc::new(|| tddy_git_exec::resolved_git_program().map_err(Into::into)),
                     Arc::clone(worktree_service_impl),
                     index_daemon_registry.clone().map(|registry| {
                         Arc::new(registry)
@@ -185,7 +186,7 @@ impl BuildContext {
         // A `CancelTask` naming a peer daemon (a split start's codebase half) is forwarded to it
         // through the same common room the session host routes by.
         let mut task_service_impl = tddy_session_lifecycle::task_service::TaskServiceImpl::new(
-            task_registry.clone(),
+            Arc::new(task_registry.clone()),
             vm_user_resolver.clone(),
         );
         if let Some(room) = m.hosted.connection_arc.common_room_livekit_room() {
@@ -271,7 +272,7 @@ impl BuildContext {
         // ActionService — start tools by kind via tddy-actions runtimes.
         let action_service_impl = tddy_session_lifecycle::action_service::ActionServiceImpl::new(
             std::sync::Arc::new(tddy_fs::DiskFs),
-            task_registry.clone(),
+            std::sync::Arc::new(task_registry.clone()),
             tddy_actions::ActionCatalog::new(),
             vm_user_resolver.clone(),
             std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),

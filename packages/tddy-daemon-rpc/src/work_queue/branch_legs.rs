@@ -7,11 +7,12 @@
 /// cache key, and it is also how a moved ref is noticed. Only the comparison itself, which runs
 /// `git merge-tree`, is cached.
 pub(crate) fn base_sync_through_cache(
+    git: &tddy_git_exec_contract::GitResolver,
     repo_root: &std::path::Path,
     branch: &str,
     base_branch: &str,
 ) -> Result<tddy_core::base_sync::BranchBaseSync, String> {
-    let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
+    let git = git().map_err(|e| e.to_string())?;
     let plumbing = crate::git_plumbing();
     let refs = tddy_core::base_sync::resolve_base_sync_refs(
         &git,
@@ -66,12 +67,13 @@ pub(crate) fn base_sync_unavailable(
 /// Two git subprocesses — a `git worktree list` walk and a `git status --porcelain` — so every caller
 /// runs this on the blocking pool, never on a runtime thread.
 pub(crate) fn worktree_leg(
+    git: &tddy_git_exec_contract::GitResolver,
     repo_root: Option<&std::path::Path>,
     branch: &str,
 ) -> tddy_service::proto::work_queue::BranchWorktree {
     use tddy_service::proto::work_queue::BranchWorktree;
 
-    let Ok(git) = tddy_git_exec::resolved_git_program() else {
+    let Ok(git) = git() else {
         return BranchWorktree::default();
     };
     let plumbing = crate::git_plumbing();

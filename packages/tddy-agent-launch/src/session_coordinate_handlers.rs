@@ -70,7 +70,7 @@ impl LaunchSessions {
         let mut listed = PeerSessionListing::listed_with(entries, peers).await;
         if req.include_starts {
             let starts = crate::session_list_starts::RegistryStartLister {
-                registry: std::sync::Arc::new(self.task_registry.clone()),
+                registry: std::sync::Arc::clone(&self.task_registry),
                 os_user: os_user.clone(),
                 daemon_instance_id: local_daemon_id.clone(),
             };
@@ -354,12 +354,12 @@ impl LaunchSessions {
         let spec = crate::start_task::start_task_spec(&req, &os_user);
         self.task_registry
             .spawn_with(
-                crate::start_task::StartTask {
+                Box::new(crate::start_task::StartTask {
                     service: self.clone(),
                     req,
                     tx,
                     daemon_instance_id: local_instance_id_for_config(&self.config),
-                },
+                }),
                 spec,
             )
             .await;

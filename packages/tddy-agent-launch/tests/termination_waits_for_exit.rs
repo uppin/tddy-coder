@@ -22,7 +22,8 @@ use tddy_agent_launch::terminate_task::{
 use tddy_cli_sessions::cli_session_manager::{CliSessionManager, ProcessTabHolder};
 use tddy_cli_sessions::process_start::process_start;
 use tddy_process_capture::{CaptureReport, CaptureRequest};
-use tddy_task::{exit_channel, ChildExit, TaskHandle, TaskRegistry};
+use tddy_task_api::api::{exit_channel, ChildExit, TaskHandle, Tasks};
+use tddy_task_contract::MemTasks;
 use tokio::sync::Notify;
 
 /// The grace every stop here gives: it runs out at once.
@@ -117,7 +118,7 @@ fn a_session_manager() -> Arc<CliSessionManager> {
 }
 
 async fn a_stop_of(
-    registry: &TaskRegistry,
+    registry: &MemTasks,
     target: StopTarget,
     grace: Duration,
     cli: Arc<CliSessionManager>,
@@ -186,7 +187,7 @@ fn killed_after_grace() -> TerminationOutcome {
 async fn a_stop_answers_only_once_the_agent_it_killed_after_the_grace_is_gone() {
     // Given a stop of an agent whose SIGKILL has not landed yet
     let agent = Agent::alone();
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let task = a_stop_of(&registry, agent.target(), GRACE, a_session_manager(), None).await;
     the_log_says(&task, "ran out; SIGKILL now").await;
 
@@ -204,7 +205,7 @@ async fn a_stop_answers_only_once_the_agent_it_killed_after_the_grace_is_gone() 
 async fn a_cancelled_stop_answers_only_once_the_agent_it_killed_is_gone() {
     // Given a stop, cancelled, of an agent whose SIGKILL has not landed yet
     let agent = Agent::alone();
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let grace = Duration::from_secs(60);
     let task = a_stop_of(&registry, agent.target(), grace, a_session_manager(), None).await;
     the_log_says(&task, "waiting out").await;
@@ -239,7 +240,7 @@ async fn a_stop_cancelled_during_its_capture_answers_only_once_the_agent_is_gone
     // Given a stop, cancelled while it captures, of an agent whose SIGKILL has not landed yet
     let agent = Agent::alone();
     let started = Arc::new(Notify::new());
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let task = a_stop_of(
         &registry,
         agent.target(),
@@ -275,7 +276,7 @@ async fn a_stop_cancelled_during_its_capture_answers_only_once_the_agent_is_gone
 async fn a_stop_answers_only_once_every_process_of_the_group_it_killed_is_gone() {
     // Given a stop of an agent leading a group with a second process in it
     let agent = Agent::with_a_process_in_its_group();
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let task = a_stop_of(&registry, agent.target(), GRACE, a_session_manager(), None).await;
     the_log_says(&task, "ran out; SIGKILL now").await;
 
@@ -297,7 +298,7 @@ async fn a_stop_whose_kill_never_lands_answers_after_its_bound_and_says_what_sti
     // Given a stop of an agent no SIGKILL ever reaches
     let agent = Agent::alone();
     let pid = agent.leader.id();
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let task = a_stop_of(&registry, agent.target(), GRACE, a_session_manager(), None).await;
 
     // When the stop runs its course
@@ -341,7 +342,7 @@ async fn a_stop_of_a_process_tab_answers_only_once_its_holder_reports_the_childs
     )
     .await
     .expect("the process tab is registered");
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let target = StopTarget::ProcessTab {
         session_id: "s-1".to_string(),
     };

@@ -217,7 +217,7 @@ impl LaunchSessions {
         );
         let capture = self.capture_step(os_user, session_dir, session_id, signal);
         let handle = spawn_termination(
-            &self.task_registry,
+            &*self.task_registry,
             session_id,
             cause,
             TerminateAgent {

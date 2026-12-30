@@ -108,7 +108,7 @@ impl WatchInputs {
 
     fn trunk(&self) -> Result<String, String> {
         tddy_projects::project_storage::effective_integration_base_ref_for_project(
-            &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+            &(self.source.git)().map_err(|e| e.to_string())?,
             &*crate::git_plumbing(),
             self.fs.as_ref(),
             &self.store.projects_dir(),
@@ -152,6 +152,7 @@ impl WatchInputs {
         let session_token = self.armer.token();
         let (views, _) = ScheduleCtx {
             fs: &self.fs,
+            git: &self.source.git,
             store: &self.store,
             pull_requests: self.pull_requests.as_ref(),
             os_user: &self.os_user,

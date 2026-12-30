@@ -34,7 +34,7 @@ leaves it on disk until the token's TTL.
 
 Alongside the file the launch arms a renewal for the session when the host signs tokens
 (`SplitSessions::session_tokens_cloned()`; a host that signs none logs that the file is not renewed).
-It is a `TaskRegistry` task of kind `agent-token-renewal` (`RENEWAL_TASK_KIND`), so a daemon shutdown
+It is a task on the injected `Tasks` port, of kind `agent-token-renewal` (`RENEWAL_TASK_KIND`), so a daemon shutdown
 cancels it with every other task.
 
 - **A check every 15 minutes.** `run_agent_token_renewal_step` reads the token's unverified expiry; with

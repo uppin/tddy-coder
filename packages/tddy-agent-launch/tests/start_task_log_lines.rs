@@ -22,7 +22,7 @@ use tddy_service_interface::proto::session::{
     StartRemoteCallActivity, StartRemoteCallStarted, StartSessionEvent, StartSessionResponse,
     StartWorktreeReady,
 };
-use tddy_task::LogStream;
+use tddy_task_handle::task_log::LogStream;
 
 // ---------------------------------------------------------------------------------------------
 // Events, as a start streams them

@@ -7,8 +7,8 @@
 //!
 //! The events are the registry's: `Added` for every task the fake takes in, and for a task it
 //! keeps itself (spawned, or recorded as already ended) `Updated` on each status change and
-//! once more when the task has ended. A registered handle gets `Added` only. `Removed` is never
-//! sent, because the fake never evicts a task.
+//! once more when the task has ended. A registered handle gets `Added` only. `Removed` is sent
+//! only for a task a caller forgets, because the fake never evicts one itself.
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -164,6 +164,12 @@ impl Tasks for MemTasks {
             }
             None => false,
         }
+    }
+
+    async fn forget(&self, id: &TaskId) -> Result<(), tddy_task_handle::task_log::TaskLogError> {
+        self.tasks.write().await.remove(id);
+        let _ = self.events.send(TaskRegistryEvent::Removed(id.clone()));
+        Ok(())
     }
 
     fn subscribe_list(&self) -> broadcast::Receiver<TaskRegistryEvent> {
@@ -331,6 +337,26 @@ mod tests {
             terminal_update(&mut events, &handle.id).await,
             TaskStatus::Cancelled
         );
+    }
+
+    #[tokio::test]
+    async fn a_forgotten_task_is_announced_as_removed_and_no_longer_listed() {
+        // Given
+        let tasks = MemTasks::new();
+        let handle = tasks
+            .spawn_with(Box::new(RunsUntilCancelled), a_spec())
+            .await;
+        let mut events = tasks.subscribe_list();
+
+        // When
+        tasks.forget(&handle.id).await.expect("forget the task");
+
+        // Then
+        match next_event(&mut events).await {
+            TaskRegistryEvent::Removed(id) => assert_eq!(id, handle.id),
+            other => panic!("expected Removed, got {other:?}"),
+        }
+        assert!(tasks.list().await.is_empty());
     }
 
     #[tokio::test]

@@ -22,10 +22,10 @@ use crate::agent_session_home::AgentSessionHome;
 use tddy_daemon_auth::SessionTokens;
 use tddy_github::SessionTokenVerifier;
 use tddy_rpc::Status;
-use tddy_task::{
-    CancellationToken, TaskBody, TaskContext, TaskFilter, TaskRegistry, TaskSpec, TaskState,
-    TaskStatus,
+use tddy_task_api::api::{
+    TaskBody, TaskContext, TaskFilter, TaskSpec, TaskState, TaskStatus, Tasks,
 };
+use tokio_util::sync::CancellationToken;
 
 /// The file inside a session's own directory (`<session_dir>/agent-session-token`) that holds the
 /// session's current agent token, rewritten atomically (`0600`) on start, periodic renewal, and
@@ -392,7 +392,7 @@ impl Drop for SessionTokenRenewal {
 
 /// Cancel every running token-file renewal of `session_id` and wait until each has ended, so none
 /// can still write the file afterwards.
-pub async fn cancel_session_token_file_renewal(registry: &TaskRegistry, session_id: &str) {
+pub async fn cancel_session_token_file_renewal(registry: &dyn Tasks, session_id: &str) {
     let running = registry
         .list_matching(&TaskFilter {
             kind_prefix: Some(RENEWAL_TASK_KIND.to_string()),
@@ -414,7 +414,7 @@ pub async fn cancel_session_token_file_renewal(registry: &TaskRegistry, session_
 /// signer (`None` for a daemon that signs no tokens).
 #[derive(Clone)]
 pub(crate) struct TokenRenewalSite {
-    pub(crate) registry: TaskRegistry,
+    pub(crate) registry: Arc<dyn Tasks>,
     pub(crate) fs: Arc<dyn tddy_fs_contract::Fs>,
     pub(crate) tokens: Option<SessionTokens>,
 }
@@ -433,7 +433,7 @@ pub(crate) async fn begin_session_token_renewal(
     home: &AgentSessionHome,
     token: Option<&str>,
 ) -> Result<Option<SessionTokenRenewal>, Status> {
-    cancel_session_token_file_renewal(&site.registry, session_id).await;
+    cancel_session_token_file_renewal(&*site.registry, session_id).await;
     let Some(token) = token else {
         return Ok(None);
     };
@@ -483,7 +483,7 @@ impl TokenRenewalSite {
         let handle = self
             .registry
             .spawn_with(
-                RenewalTask(renewal),
+                Box::new(RenewalTask(renewal)),
                 TaskSpec {
                     kind: RENEWAL_TASK_KIND.to_string(),
                     session_id: session_id.to_string(),
@@ -498,7 +498,7 @@ impl TokenRenewalSite {
     /// file holds the latest token the previous daemon renewed, and renewal carries on from it.
     /// Nothing is written, and nothing runs when the file is missing or blank.
     pub(crate) async fn resume(&self, session_id: &str, home: &AgentSessionHome) {
-        cancel_session_token_file_renewal(&self.registry, session_id).await;
+        cancel_session_token_file_renewal(&*self.registry, session_id).await;
         let token_file = session_token_file_path(home.dir());
         let token = match home {
             AgentSessionHome::Daemon(_) => match self.fs.read_to_string(&token_file) {
@@ -542,7 +542,7 @@ impl crate::launch_ports::LaunchSessions {
     /// What starts a session's token-file renewal on this daemon.
     pub(crate) fn token_renewal_site(&self) -> TokenRenewalSite {
         TokenRenewalSite {
-            registry: self.task_registry.clone(),
+            registry: Arc::clone(&self.task_registry),
             fs: Arc::clone(&self.fs),
             tokens: self.split_sessions.session_tokens_cloned(),
         }

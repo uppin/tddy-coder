@@ -162,6 +162,7 @@ impl WorkQueueRpcHandler {
     ) -> Result<tddy_service::proto::work_queue::BranchWorktree, Status> {
         let key = format!("{repo_root:?}|{branch}");
         let branch_for_worktree = branch.to_string();
+        let git = std::sync::Arc::clone(&self.git);
         let answered = self
             .query_branch_lanes
             .worktree
@@ -169,7 +170,13 @@ impl WorkQueueRpcHandler {
                 key,
                 self.config.spawn_worker_request_timeout(),
                 "QueryBranch: read the branch's worktree",
-                move || wire_same_anyhow(&worktree_leg(repo_root.as_deref(), &branch_for_worktree)),
+                move || {
+                    wire_same_anyhow(&worktree_leg(
+                        &git,
+                        repo_root.as_deref(),
+                        &branch_for_worktree,
+                    ))
+                },
             )
             .await;
         degrade_unless_refused("worktree", answered)
@@ -189,6 +196,7 @@ impl WorkQueueRpcHandler {
         use tddy_service::proto::work_queue::BranchRemote;
         let key = format!("{repo_root:?}|{branch}");
         let remote_branch = branch.to_string();
+        let git = std::sync::Arc::clone(&self.git);
         let answered = self
             .query_branch_lanes
             .remote
@@ -199,7 +207,7 @@ impl WorkQueueRpcHandler {
                 move || {
                     Ok(
                         match repo_root.as_deref().and_then(|root| {
-                            let git = tddy_git_exec::resolved_git_program().ok()?;
+                            let git = git().ok()?;
                             crate::git_plumbing().remote_branch_ref_sha(&git, root, &remote_branch)
                         }) {
                             Some(sha) => BranchRemote { exists: true, sha },
@@ -296,7 +304,7 @@ impl WorkQueueRpcHandler {
         }
 
         let base_ref = tddy_core::resolve_chain_base_ref_off_worker(
-            tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+            crate::resolved_git(&self.git)?,
             crate::git_plumbing(),
             std::sync::Arc::clone(&self.fs),
             sessions_base,

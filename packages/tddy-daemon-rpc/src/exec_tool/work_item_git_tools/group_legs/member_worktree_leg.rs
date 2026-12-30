@@ -36,6 +36,7 @@ impl DaemonStackGitTools {
             .await
             .map_err(|e| format!("work_group_member_worktree: {e:#}"))?;
         let env = MemberWorktreeEnv {
+            git: std::sync::Arc::clone(&self.stacks.git),
             store: self.store.clone(),
             projects_dir: self.projects_dir.clone(),
             project_id: caller.project_id.clone(),
@@ -59,6 +60,7 @@ impl DaemonStackGitTools {
 /// and project on this host, the session records liveness is judged from, and the injected
 /// free-space reading.
 struct MemberWorktreeEnv {
+    git: tddy_git_exec_contract::GitResolver,
     store: WorkQueueStore,
     projects_dir: PathBuf,
     project_id: String,
@@ -100,7 +102,7 @@ fn run_member_worktree(
             ))
         })?;
     let repo_root = PathBuf::from(&project.main_repo_path);
-    if let Some(existing) = the_branchs_worktree(&repo_root, &branch) {
+    if let Some(existing) = the_branchs_worktree(&env.git, &repo_root, &branch) {
         if let Some(session_id) = live_holder_of(&env.records, &env.caller_session_id, &existing) {
             return Err(refused(format!(
                 "the worktree at {} for branch '{branch}' is held by the live session {session_id} \
@@ -123,7 +125,7 @@ fn run_member_worktree(
         ))
     })?;
     disk_allows_a_worktree(free, LOW_FREE_SPACE_BYTES).map_err(&refused)?;
-    let git = tddy_git_exec::resolved_git_program().map_err(|e| refused(e.to_string()))?;
+    let git = (env.git)().map_err(|e| refused(e.to_string()))?;
     let created = add_worktree_for_existing_branch_on(
         &git,
         fs.as_ref(),

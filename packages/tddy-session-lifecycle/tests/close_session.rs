@@ -1886,7 +1886,7 @@ async fn a_close_cancelled_while_it_ends_the_tabs_skips_every_removal() {
     let cancelled = daemon
         .host
         .task_registry()
-        .cancel_task(&tddy_task::TaskId(task_id))
+        .cancel_task(&tddy_task_api::api::TaskId(task_id))
         .await;
 
     // Then the removal and the record are skipped as cancelled, and the worktree is intact

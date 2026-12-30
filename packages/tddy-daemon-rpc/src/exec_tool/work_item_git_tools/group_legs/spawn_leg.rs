@@ -105,11 +105,12 @@ impl DaemonStackGitTools {
         let queue_for_git = queue.clone();
         let group_id_for_git = group_id.to_string();
         let fs = std::sync::Arc::clone(&self.fs);
+        let git = std::sync::Arc::clone(&self.stacks.git);
         let (trunk, branch, holder) = tokio::task::spawn_blocking(move || {
             let project = find_project_on(fs.as_ref(), &projects_dir, &project_id)
                 .map_err(|e| format!("project {project_id} could not be read: {e:#}"))?
                 .ok_or_else(|| format!("project {project_id} is not registered on this host"))?;
-            let trunk = git_work::project_default_branch(&fs, &projects_dir, &project);
+            let trunk = git_work::project_default_branch(&git, &fs, &projects_dir, &project);
             let member = brief_members(&queue_for_git, &group_id_for_git, &trunk)
                 .into_iter()
                 .find(|member| member.item_id == member_id)
@@ -121,7 +122,7 @@ impl DaemonStackGitTools {
                     )
                 })?;
             let repo_root = PathBuf::from(&project.main_repo_path);
-            let holder = the_branchs_worktree(&repo_root, &member).and_then(|worktree| {
+            let holder = the_branchs_worktree(&git, &repo_root, &member).and_then(|worktree| {
                 live_holder_of(&records, &caller_session_id, &worktree)
                     .map(|session_id| (session_id, worktree))
             });

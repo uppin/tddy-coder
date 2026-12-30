@@ -25,7 +25,8 @@ use tddy_service::proto::session::{
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_task::{LogLine, Retention, TaskHandle, TaskStatus};
+use tddy_task_api::api::{Retention, TaskHandle, TaskStatus};
+use tddy_task_handle::task_log::LogLine;
 
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
@@ -448,7 +449,7 @@ async fn a_cancelled_start_ends_its_log_cancelled() {
         daemon
             .service
             .task_registry()
-            .cancel_task(&tddy_task::TaskId(task_id.clone()))
+            .cancel_task(&tddy_task_api::api::TaskId(task_id.clone()))
             .await,
         "the start's task is cancellable"
     );

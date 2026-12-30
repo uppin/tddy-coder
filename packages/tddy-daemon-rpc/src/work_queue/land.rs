@@ -93,6 +93,8 @@ pub(crate) struct GitEnvSource {
     pub(crate) configured_ssh: Option<String>,
     /// The filesystem port the queue's sessions' records are read through.
     pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// The git the queue's git steps run, resolved at each use.
+    pub(crate) git: tddy_git_exec_contract::GitResolver,
 }
 
 impl GitEnvSource {
@@ -124,6 +126,7 @@ impl GitEnvSource {
         };
         Ok(GitEnv {
             fs: std::sync::Arc::clone(&self.fs),
+            git: std::sync::Arc::clone(&self.git),
             projects_dir: store.projects_dir().to_path_buf(),
             records: records_of(&self.fs, sessions_base, &queue, &live),
             store,
@@ -312,6 +315,7 @@ impl WorkQueueRpcHandler {
             ),
             github_cli: self.github_cli.clone(),
             fs: std::sync::Arc::clone(&self.fs),
+            git: std::sync::Arc::clone(&self.git),
             clients: std::sync::Arc::new(RealWorkQueueGithubClients::on(std::sync::Arc::clone(
                 &self.fs,
             ))),
@@ -435,6 +439,7 @@ impl WorkQueueRpcHandler {
         let store = self.stack_store(&sessions_base);
         let held_up = ScheduleCtx {
             fs: &self.fs,
+            git: &self.git,
             store: &store,
             pull_requests: self.pull_requests.as_ref(),
             os_user: &call.os_user,

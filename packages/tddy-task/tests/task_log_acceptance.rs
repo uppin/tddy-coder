@@ -13,8 +13,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
+use tddy_task::api::{LoggedProcess, LoggedProcesses};
 use tddy_task::{
-    GrepQuery, LogStream, LoggedProcess, Retention, TaskHandle, TaskLog, TaskLogError,
+    GrepQuery, LogStream, OsLoggedProcesses, Retention, TaskHandle, TaskLog, TaskLogError,
     TaskRegistry, TaskSpec, TaskStatus, MAX_GREP_CONTEXT, MAX_GREP_MATCHES, MAX_READ_LINES,
 };
 
@@ -37,8 +38,8 @@ fn a_shell_process(script: &str) -> LoggedProcess {
 /// Spawn `process` as a task with a line log.
 async fn spawn_logged(registry: &TaskRegistry, process: LoggedProcess) -> Arc<TaskHandle> {
     registry
-        .spawn_with(
-            process,
+        .spawn_boxed(
+            OsLoggedProcesses.body_of(process),
             TaskSpec {
                 kind: "test_process".to_string(),
                 session_id: "session-a".to_string(),

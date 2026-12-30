@@ -66,6 +66,8 @@ pub(crate) enum GitWork {
 pub(crate) struct GitEnv {
     /// The filesystem port the project's row is read through.
     pub(crate) fs: Arc<dyn tddy_fs_contract::Fs>,
+    /// The git the queue's git steps run, resolved at each use.
+    pub(crate) git: tddy_git_exec_contract::GitResolver,
     pub(crate) store: WorkQueueStore,
     pub(crate) projects_dir: PathBuf,
     pub(crate) project_id: String,
@@ -87,9 +89,14 @@ pub(crate) struct GitEnv {
     pub(crate) configured_ssh: Option<String>,
 }
 
-pub(super) fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let output = tddy_git_exec::git_command()
+pub(super) fn git(
+    program: &tddy_git_exec_contract::GitResolver,
+    dir: &Path,
+    args: &[&str],
+) -> Result<String, String> {
+    let output = program()
         .map_err(|e| e.to_string())?
+        .command()
         .args(args)
         .current_dir(dir)
         .env("GIT_TERMINAL_PROMPT", "0")
@@ -198,7 +205,7 @@ impl GitEnv {
         {
             return remote.to_string();
         }
-        let remotes = git(repo_root, &["remote"]).unwrap_or_default();
+        let remotes = git(&self.git, repo_root, &["remote"]).unwrap_or_default();
         let names: Vec<&str> = remotes
             .lines()
             .map(str::trim)
@@ -215,7 +222,7 @@ impl GitEnv {
     }
 
     pub(crate) fn default_branch(&self, project: &ProjectData) -> String {
-        project_default_branch(&self.fs, &self.projects_dir, project)
+        project_default_branch(&self.git, &self.fs, &self.projects_dir, project)
     }
 
     pub(crate) fn target_for(&self, node: &WorkItem) -> Option<SessionTarget> {
@@ -249,7 +256,7 @@ impl GitEnv {
             .as_deref()
             .ok_or_else(|| format!("node '{}' owns no branch yet", node.node_id))?;
         if let Some(worktree) = self.target_for(node).and_then(|target| target.worktree) {
-            if git(&worktree, &["rev-parse", "--abbrev-ref", "HEAD"])
+            if git(&self.git, &worktree, &["rev-parse", "--abbrev-ref", "HEAD"])
                 .ok()
                 .as_deref()
                 == Some(branch)
@@ -257,7 +264,7 @@ impl GitEnv {
                 return Ok(worktree);
             }
         }
-        let listing = git(repo_root, &["worktree", "list", "--porcelain"])?;
+        let listing = git(&self.git, repo_root, &["worktree", "list", "--porcelain"])?;
         let mut current: Option<PathBuf> = None;
         for line in listing.lines() {
             if let Some(path) = line.strip_prefix("worktree ") {
@@ -278,7 +285,7 @@ impl GitEnv {
     }
 
     pub(crate) fn dirty_paths(&self, worktree: &Path) -> Result<Vec<String>, String> {
-        let output = git(worktree, &["status", "--porcelain"])?;
+        let output = git(&self.git, worktree, &["status", "--porcelain"])?;
         Ok(output
             .lines()
             .filter_map(|line| {
@@ -397,14 +404,14 @@ impl GitEnv {
         let worktree = self.worktree_for(node, &repo_root)?;
         self.refuse_dirty_or_running(node, &worktree)?;
         let old_base = tddy_work_queue::git_ops::merge_base(
-            &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+            &(self.git)().map_err(|e| e.to_string())?,
             &worktree,
             branch,
             base_ref,
         )
         .unwrap_or_else(|_| base_ref.to_string());
         tddy_work_queue::git_ops::rebase_onto(
-            &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+            &(self.git)().map_err(|e| e.to_string())?,
             &*crate::git_plumbing(),
             &repo_root,
             base_ref,
@@ -429,7 +436,7 @@ impl GitEnv {
             codebase: None,
         };
         tddy_worktree_service::session_git_ops::run_git_op(
-            &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+            &(self.git)().map_err(|e| e.to_string())?,
             &target,
             GitOp::Push {
                 force_with_lease: true,
@@ -496,11 +503,12 @@ pub(super) fn vault_gate_of(
 }
 
 pub(crate) fn project_default_branch(
+    git: &tddy_git_exec_contract::GitResolver,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     projects_dir: &Path,
     project: &ProjectData,
 ) -> String {
-    let reference = tddy_git_exec::resolved_git_program()
+    let reference = git()
         .ok()
         .and_then(|git| {
             tddy_projects::project_storage::effective_integration_base_ref_for_project(

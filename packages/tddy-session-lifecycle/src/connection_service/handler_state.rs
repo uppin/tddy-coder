@@ -123,6 +123,13 @@ impl DaemonSessionHost {
         self.github_cli.clone()
     }
 
+    /// The git this host runs, resolved each time one is needed, for a handler sharing this host's
+    /// state.
+    #[must_use]
+    pub fn git(&self) -> tddy_git_exec_contract::GitResolver {
+        git_resolver()
+    }
+
     /// What a Coder target's account is read from, for a handler sharing this host's state.
     #[must_use]
     pub fn coder_credentials(

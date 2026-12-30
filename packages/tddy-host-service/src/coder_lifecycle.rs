@@ -1,6 +1,6 @@
 //! A Coder workspace's lifecycle: its state over REST ([`crate::coder_rest`]), start and stop as
 //! kept `host`-labelled tasks running `coder start <owner>/<ws>` / `coder stop -y <owner>/<ws>`
-//! through `tddy_task::LoggedProcess`, with only `PATH`, `HOME`, `CODER_URL` and
+//! through the injected [`LoggedProcesses`], with only `PATH`, `HOME`, `CODER_URL` and
 //! `CODER_SESSION_TOKEN` in the child's environment.
 //!
 //! Status mapping ([`coder_power_of`]): `running` → Running; `stopped` → Stopped; `starting`, or
@@ -17,7 +17,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
 use tddy_remote_shell_api::api::{CoderCredentials, CoderWorkspaceRef};
-use tddy_task::{LoggedProcess, Retention, TaskLabels, TaskSpec, Tasks, LABEL_HOST};
+use tddy_task_api::api::{
+    LoggedProcess, LoggedProcesses, Retention, TaskLabels, TaskSpec, Tasks, LABEL_HOST,
+};
 
 use crate::coder_rest::{CoderRestError, CoderWorkspaceApi, CoderWorkspaceDetail};
 use crate::coder_workspaces::{CoderCredentialError, CoderCredentialSource};
@@ -62,6 +64,8 @@ pub struct CoderHostLifecycle {
     credentials: CoderCredentials,
     api: Arc<dyn CoderWorkspaceApi>,
     coder_cli: PathBuf,
+    /// Makes the task bodies that run `coder`.
+    processes: Arc<dyn LoggedProcesses>,
     /// The daemon whose registry holds the start/stop tasks (this one).
     daemon_instance_id: String,
 }
@@ -73,6 +77,7 @@ impl CoderHostLifecycle {
         credentials: CoderCredentials,
         api: Arc<dyn CoderWorkspaceApi>,
         coder_cli: PathBuf,
+        processes: Arc<dyn LoggedProcesses>,
         daemon_instance_id: impl Into<String>,
     ) -> Self {
         Self {
@@ -81,6 +86,7 @@ impl CoderHostLifecycle {
             credentials,
             api,
             coder_cli,
+            processes,
             daemon_instance_id: daemon_instance_id.into(),
         }
     }
@@ -127,7 +133,9 @@ impl CoderHostLifecycle {
             channels: vec![],
             with_log: true,
         };
-        let handle = tasks.spawn_with(Box::new(process), spec).await;
+        let handle = tasks
+            .spawn_with(self.processes.body_of(process), spec)
+            .await;
         Ok(StartedTask {
             task_id: handle.id.clone(),
             daemon_instance_id: self.daemon_instance_id.clone(),
@@ -342,6 +350,7 @@ pub struct CoderLifecycleKind {
     credentials: Arc<dyn CoderCredentialSource>,
     api: Arc<dyn CoderWorkspaceApi>,
     coder_cli: PathBuf,
+    processes: Arc<dyn LoggedProcesses>,
     daemon_instance_id: String,
 }
 
@@ -350,12 +359,14 @@ impl CoderLifecycleKind {
         credentials: Arc<dyn CoderCredentialSource>,
         api: Arc<dyn CoderWorkspaceApi>,
         coder_cli: PathBuf,
+        processes: Arc<dyn LoggedProcesses>,
         daemon_instance_id: impl Into<String>,
     ) -> Self {
         Self {
             credentials,
             api,
             coder_cli,
+            processes,
             daemon_instance_id: daemon_instance_id.into(),
         }
     }
@@ -399,6 +410,7 @@ impl HostLifecycleKind for CoderLifecycleKind {
             credentials,
             Arc::clone(&self.api),
             self.coder_cli.clone(),
+            Arc::clone(&self.processes),
             self.daemon_instance_id.clone(),
         )))
     }

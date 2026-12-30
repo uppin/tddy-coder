@@ -46,10 +46,10 @@ use tddy_service_interface::proto::session::start_phase::{Boundary, Step};
 use tddy_service_interface::proto::session::start_session_event::Event;
 use tddy_service_interface::proto::session::{StartSessionEvent, StartSessionRequest};
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
-use tddy_task::CancellationToken;
 use tempfile::TempDir;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
 
 /// The daemon's default session start deadline.
 const DEADLINE: Duration = Duration::from_secs(600);

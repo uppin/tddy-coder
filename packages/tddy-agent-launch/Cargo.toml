@@ -86,7 +86,10 @@ tddy-usage-records = { path = "../tddy-usage/records" }
 tddy-spawn = { path = "../tddy-spawn" }
 tddy-stdio-contract = { path = "../tddy-stdio/contract" }
 tddy-subagent-worktree = { path = "../tddy-subagent-worktree" }
+# `tddy-task` stands in for cargo for its `:api`, which Bazel builds against.
 tddy-task = { path = "../tddy-task" }
+tddy-task-handle = { path = "../tddy-task/handle" }
+tddy-task-terminal = { path = "../tddy-task/terminal" }
 # `login_shell_for`, `TMUX_KIND`: a restored shell tab and a re-attached tmux tab.
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 # `GITHUB_SOURCE_ENV`, from the relay's interface (`//packages/tddy-toolcall/api` in BUILD.bazel;
@@ -96,6 +99,7 @@ tddy-workflow = { path = "../tddy-workflow" }
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
 tddy-worktree-service = { path = "../tddy-worktree-service" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "signal", "process", "io-util"] }
+tokio-util = "0.7"
 tonic = { version = "0.12", default-features = false, features = ["transport"] }
 uuid = { version = "1", features = ["v4", "v7"] }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
@@ -103,6 +107,8 @@ tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 [dev-dependencies]
 tempfile = "3"
 tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
+# `MemTasks`, the in-memory fake of the `Tasks` port.
+tddy-task-contract = { path = "../tddy-task/contract" }
 tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

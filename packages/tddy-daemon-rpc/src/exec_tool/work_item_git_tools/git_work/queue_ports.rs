@@ -81,7 +81,7 @@ impl<'a> DaemonQueueWorld<'a> {
     }
 
     fn git_in_repo(&self, args: &[&str]) -> Result<String, EngineError> {
-        git(&self.repo_root, args).map_err(failed)
+        git(&self.env.git, &self.repo_root, args).map_err(failed)
     }
 }
 
@@ -94,10 +94,10 @@ pub(crate) async fn fetch_the_queue_remote(
     remote: &str,
 ) -> Result<(), String> {
     let Some(gate) = env.git_key_gate.as_ref() else {
-        return git(repo_root, &["fetch", "--quiet", remote]).map(drop);
+        return git(&env.git, repo_root, &["fetch", "--quiet", remote]).map(drop);
     };
     settle_the_remote_key(
-        &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+        &(env.git)().map_err(|e| e.to_string())?,
         gate.as_ref(),
         repo_root,
         remote,
@@ -106,8 +106,9 @@ pub(crate) async fn fetch_the_queue_remote(
     )
     .await
     .map_err(|e| e.0)?;
-    let output = tddy_git_exec::git_command()
+    let output = (env.git)()
         .map_err(|e| e.to_string())?
+        .command()
         .args(["fetch", "--quiet", remote])
         .current_dir(repo_root)
         .env("GIT_TERMINAL_PROMPT", "0")
@@ -178,8 +179,13 @@ impl QueueGit for DaemonQueueWorld<'_> {
         onto: &str,
     ) -> Result<Vec<String>, EngineError> {
         let worktree = self.worktree_of(branch)?;
-        super::node_ops::merge_tree_conflicts(&worktree, branch, &self.remote_ref(onto))
-            .map_err(failed)
+        super::node_ops::merge_tree_conflicts(
+            &self.env.git,
+            &worktree,
+            branch,
+            &self.remote_ref(onto),
+        )
+        .map_err(failed)
     }
 
     async fn tip(&self, branch: &str) -> Result<String, EngineError> {
@@ -197,7 +203,7 @@ impl QueueGit for DaemonQueueWorld<'_> {
         // The fork point is read, never invented: rebasing from a guessed base replays the wrong
         // commits.
         let old_base = tddy_work_queue::git_ops::merge_base(
-            &tddy_git_exec::resolved_git_program().map_err(|e| failed(e.to_string()))?,
+            &(self.env.git)().map_err(|e| failed(e.to_string()))?,
             &worktree,
             branch,
             &base_ref,
@@ -208,7 +214,7 @@ impl QueueGit for DaemonQueueWorld<'_> {
             ))
         })?;
         tddy_work_queue::git_ops::rebase_onto(
-            &tddy_git_exec::resolved_git_program().map_err(|e| failed(e.to_string()))?,
+            &(self.env.git)().map_err(|e| failed(e.to_string()))?,
             &*crate::git_plumbing(),
             &self.repo_root,
             &base_ref,
@@ -250,7 +256,7 @@ impl QueueGit for DaemonQueueWorld<'_> {
             codebase: None,
         };
         tddy_worktree_service::session_git_ops::run_git_op(
-            &tddy_git_exec::resolved_git_program().map_err(|e| failed(e.to_string()))?,
+            &(self.env.git)().map_err(|e| failed(e.to_string()))?,
             &target,
             GitOp::Push {
                 force_with_lease: true,

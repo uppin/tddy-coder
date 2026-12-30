@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
-use tddy_task::Tasks;
+use tddy_task_api::api::Tasks;
 
 pub use tddy_host_service_api::api::host_lifecycle::*;
 

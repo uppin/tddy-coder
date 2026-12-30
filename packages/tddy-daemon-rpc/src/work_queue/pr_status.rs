@@ -129,6 +129,7 @@ impl WorkQueueRpcHandler {
         let probe_root = repo_root.to_path_buf();
         let probe_branch = branch.to_string();
         let probe_base = base_branch.to_string();
+        let git = std::sync::Arc::clone(&self.git);
         let probed = self
             .query_branch_lanes
             .base_sync
@@ -138,6 +139,7 @@ impl WorkQueueRpcHandler {
                 "QueryBranch: compare branch against base",
                 move || {
                     Ok(base_sync_through_cache(
+                        &git,
                         &probe_root,
                         &probe_branch,
                         &probe_base,
@@ -160,11 +162,14 @@ impl WorkQueueRpcHandler {
 
 /// Derive `owner/repo` from a repo's `origin` remote URL, for GitHub API namespacing.
 /// Returns `None` when the remote can't be read or isn't a recognizable GitHub URL.
-pub(crate) fn owner_repo_from_repo_root(repo_root: &std::path::Path) -> Option<String> {
-    let out = tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.current_dir(repo_root)
+pub(crate) fn owner_repo_from_repo_root(
+    git: &tddy_git_exec_contract::GitResolver,
+    repo_root: &std::path::Path,
+) -> Option<String> {
+    let out = git()
+        .and_then(|git| {
+            git.command()
+                .current_dir(repo_root)
                 .args(["remote", "get-url", "origin"])
                 .output()
         })
