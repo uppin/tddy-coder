@@ -141,15 +141,15 @@ pub async fn start_workspace_session_on(
             )?;
             let repo_root =
                 crate::service_util::project_repo_root_for_user(fs, &project, os_user).await?;
-            let workflow = tddy_worktree_service::branch_intent::resolve_branch_workflow(
+            let workflow = tddy_worktree_service_api::api::branch_intent::resolve_branch_workflow(
                 session_id,
-                &tddy_worktree_service::branch_intent::BranchIntentRequest {
+                &tddy_worktree_service_api::api::branch_intent::BranchIntentRequest {
                     branch_worktree_intent: branch.branch_worktree_intent,
                     new_branch_name: branch.new_branch_name,
                     selected_integration_base_ref: branch.selected_integration_base_ref,
                     selected_branch_to_work_on: branch.selected_branch_to_work_on,
                 },
-                tddy_worktree_service::branch_intent::BranchIntentPolicy::workspace(),
+                tddy_worktree_service_api::api::branch_intent::BranchIntentPolicy::workspace(),
                 project.main_branch_ref.as_deref(),
             )?
             .workflow;

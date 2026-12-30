@@ -20,6 +20,7 @@ use tddy_service_interface::proto::host::{
     ListHostRosterRequest, ProbeHostLaunchScriptsRequest, PutHostLaunchScriptRequest, RosterHost,
     RosterHostKindProto, WatchHostRosterRequest,
 };
+use tddy_worktree_service_api::api::filesystem_space::{FilesystemSpace, FilesystemSpaceProbe};
 use tokio::sync::mpsc;
 use tokio_stream::StreamExt;
 
@@ -511,11 +512,24 @@ async fn a_daemon_with_no_host_roster_refuses_the_launch_script_rpcs() {
     assert_eq!(probe.code, tddy_rpc::Code::FailedPrecondition);
 }
 
+/// A probe of a filesystem that is half full.
+struct AHalfFullDisk;
+
+impl FilesystemSpaceProbe for AHalfFullDisk {
+    fn local_filesystem_space(&self, _path: &std::path::Path) -> Option<FilesystemSpace> {
+        Some(FilesystemSpace {
+            free_bytes: 512,
+            total_bytes: 1024,
+        })
+    }
+}
+
 #[tokio::test]
 async fn get_host_disk_answers_this_daemons_free_and_total_disk() {
     // Given
     let data = tempfile::tempdir().expect("tempdir");
-    let service = test_service(data.path(), tddy_fs_testing::disk_fs());
+    let service = test_service(data.path(), tddy_fs_testing::disk_fs())
+        .with_filesystem_space(Arc::new(AHalfFullDisk));
 
     // When
     let disk = service

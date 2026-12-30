@@ -47,6 +47,9 @@ use tddy_session_split::split_ports::{
     SplitHost, SplitSessionAgents, SplitSessionFiles, SplitSessions,
 };
 use tddy_session_split::split_session::{split_remote_tool_env_from_join, SplitSpawnTarget};
+use tddy_worktree_service_api::api::session_worktree_removal::{
+    SessionWorktreeRemoval, WorktreeRemovalOutcome,
+};
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -322,6 +325,7 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
     let split = SplitSessions {
         projects: Arc::new(NoProjects),
         git: Arc::new(|| Ok(tddy_workspace_bins::git_stub::git_program())),
+        worktree_removal: Arc::new(NoWorktreeRemoval),
         fs: tddy_fs_testing::disk_fs(),
         sandbox_ports: tddy_sandbox_testing::a_sandbox_ports(),
         config: config.clone(),
@@ -453,6 +457,30 @@ fn a_toolchain_holding_tddy_tools() -> tempfile::TempDir {
     let toolchain = tempfile::tempdir().expect("toolchain dir");
     std::fs::write(toolchain.path().join("tddy-tools"), b"").expect("place tddy-tools");
     toolchain
+}
+
+/// A worktree removal nothing here reaches: these starts delete no session.
+struct NoWorktreeRemoval;
+
+#[async_trait::async_trait]
+impl SessionWorktreeRemoval for NoWorktreeRemoval {
+    async fn remove_session_worktree(
+        &self,
+        _shell: &dyn tddy_remote_shell_api::api::RemoteShell,
+        _repo: Option<&str>,
+        worktree: &str,
+        _allow_rm_fallback: bool,
+    ) -> Result<WorktreeRemovalOutcome, String> {
+        Err(format!("no worktree removal is wired: {worktree}"))
+    }
+
+    async fn prune_worktree_registration(
+        &self,
+        _shell: &dyn tddy_remote_shell_api::api::RemoteShell,
+        repo: &str,
+    ) -> Result<(), String> {
+        Err(format!("no worktree removal is wired: {repo}"))
+    }
 }
 
 /// A project registry nothing here reads.

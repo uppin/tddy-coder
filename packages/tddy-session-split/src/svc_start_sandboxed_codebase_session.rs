@@ -142,8 +142,11 @@ impl SplitSessions {
         let deleted = match (self.git)() {
             Ok(git) => {
                 crate::as_user_session_deletion::delete_session_directory_as_user(
-                    &git,
-                    &self.fs,
+                    crate::as_user_session_deletion::AsUserDeletion {
+                        git: &git,
+                        fs: &self.fs,
+                        removal: &*self.worktree_removal,
+                    },
                     os_user,
                     sessions_base,
                     checkout_session_id,

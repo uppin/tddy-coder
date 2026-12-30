@@ -136,8 +136,12 @@ impl LaunchSessions {
         let deleted = match self.git_program() {
             Ok(git) => {
                 tddy_session_split::as_user_session_deletion::delete_session_directory_as_user(
-                    &git,
-                    &self.fs,
+                    tddy_session_split::as_user_session_deletion::AsUserDeletion {
+                        git: &git,
+                        fs: &self.fs,
+                        removal:
+                            &tddy_worktree_service::target_worktrees::ShellSessionWorktreeRemoval,
+                    },
                     os_user,
                     sessions_base,
                     session_id,

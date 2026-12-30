@@ -17,7 +17,7 @@ tddy_rust_crate(
         "//packages/tddy-spawn",
         "//packages/tddy-ssh-key/api:api",
         "//packages/tddy-task",
-        "//packages/tddy-worktree-service",
+        "//packages/tddy-worktree-service/api",
     ],
     dev_deps = [
         "//packages/tddy-credentials/api:api",

@@ -71,6 +71,19 @@ Pass 1 (this document, commit 1) publishes the plan. Pass 2 (commit 2, stacked o
 - Draft PRs for this tranche are labelled `ready-for-impl` so an executor session can pick a node up with `/green` (which rebases onto its base and checks `## Dependencies` first).
 - One borderline call, recorded for the orchestrator to overrule: the tranche stays standalone-per-node (the pattern nodes 1-14 landed with) rather than registering a `gh stack`, because no node consumes another tranche node's surface.
 
+### Decisions taken in `/green`
+
+- **This node cuts four rows: P187, P195, P271 and P335.** The other seven row files are restored byte-identical, because each needs a much larger cascade than planned. Alternatives: cut all eleven in one PR (388 references in 12 crates); the decision keeps the finished cuts landable. Measured references per caller at implementation time:
+  - P37 `tddy-agent-launch` (30): home-worktree creation, primary-checkout claims, removal marker, cut base, pull-request port and target removal are separate I/O operations, each needing its own port.
+  - P120 `tddy-daemon-livekit` (6): few references, but they are the git process runners (`git_output`, `git_stdout`, `git_stdout_with`, `snapshot_worktree_within`), called from deep inside the session-room measurement, WIP-ref and diff paths and re-exported publicly; a port has to be threaded through all of them.
+  - P153 `tddy-daemon-rpc` (116): git operations, session-target resolution, base freshness, sync state and the size calculator.
+  - P256 `tddy-session-activity` (15): pack execution, the removal marker and git-aware worktree removal sit under session deletion and listing, which many crates call.
+  - P278 `tddy-session-files` (11): a listing port means a parameter-struct rewrite of the public context-file and host-document readers (already at seven or more parameters) and of their callers.
+  - P316 `tddy-session-lifecycle` (42) and P370 `tddy-tool-engine` (69): loss/sync reads, the size calculator, session targets and git operations.
+- New api: `branch_intent`, `filesystem_space` (values, the `df` parser, `FilesystemSpaceProbe`), `session_worktree_removal` (`SessionWorktreeRemoval`), `stream::MpscResultStream`.
+- `GetHostDisk` on a host service with no probe wired is `FAILED_PRECONDITION`; `tddy-daemon` wires `DfFilesystemSpaceProbe`.
+- `tddy-session-split` takes `SessionWorktreeRemoval` by injection (`SplitSessions::worktree_removal`, `AsUserDeletion`). `tddy-session-lifecycle` and `tddy-agent-launch` name `ShellSessionWorktreeRemoval` over their still-allowlisted edges (P316, P37); whoever cuts those moves the choice to `tddy-daemon`.
+
 ## TODO
 
 - [x] Record initial discovery (companion file)

@@ -12,7 +12,7 @@ tddy_rust_crate(
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
         "//packages/tddy-session-activity/api:api",
-        "//packages/tddy-worktree-service",
+        "//packages/tddy-worktree-service/api",
         "//packages/tddy-task/api",
     ],
     dev_deps = [
