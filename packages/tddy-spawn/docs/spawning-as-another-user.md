@@ -34,12 +34,17 @@ shuts down its stdin write half after writing the request stdin, and returns bot
 
 ## The interface
 
-`tddy-spawn/api` (`tddy_spawn_api`) holds two ports and the values a run yields.
+`tddy-spawn/api` (`tddy_spawn_api`) holds three ports and the values a run yields.
 `user_processes::UserProcesses` runs a program as an OS user (`run_blocking`, `start_output_as_user`,
-`run_capture_as_user`); `user_shells::UserShells` opens an OS user's `RemoteShell`. A run that cannot
-happen is an error, never a run as the daemon's own user. `BackendUserRunner` implements both, and
-which backend runs a program stays in `tddy-spawn`. A caller that may not depend on `tddy-spawn` takes
-a port and is handed the runner by `tddy-daemon`.
+`run_output_as_user`, `run_capture_as_user`); `run_output_as_user` keeps three outcomes apart: the
+refusal (`UserRunRefused::CannotBecomeUser` or `NotPrepared`), and in `CaptureAsUser` a program that
+did not start or ran to its end. `user_shells::UserShells` opens an OS user's `RemoteShell`.
+`user_terminals::UserTerminals` (Unix) opens a terminal as an OS user this process may not become
+(`open`, `wait_for_exit`, `stop`, and `supervisor_socket`, which callers signal through). A run or a
+terminal that cannot happen is an error, never one as the daemon's own user. `BackendUserRunner`
+implements the first two and `supervisor_pty::SupervisorTerminals` the third; which backend runs a
+program stays in `tddy-spawn`. A caller that may not depend on `tddy-spawn` takes a port and is handed
+the implementation by the daemon or its session host.
 
 `OsUserShell::new(os_user, backend, fs)` and `BackendUserRunner::new(backend, fs)` take the filesystem
 port (`Arc<dyn tddy_fs_contract::Fs>`; `tddy_fs::DiskFs` in production). The shell binds its private
@@ -54,15 +59,15 @@ caller), whose relay runs a command as `games` that runs an agent from a `0700` 
 ## Supervised PTY spawns (`supervisor_pty.rs`)
 
 An unprivileged daemon cannot become another OS user to open a PTY itself, so
-`spawn_pty_via_supervisor` asks `tddy-supervisor`'s `SpawnPty` RPC to fork the
+`SupervisorTerminals::open` asks `tddy-supervisor`'s `SpawnPty` RPC to fork the
 child with the slave side as its controlling terminal and hand back the master.
 The caller binds a private handover socket in an owner-only temp directory,
 wraps the requested argv under `/bin/sh -c 'exec "$@"'` (so `tool_path` stays
 `/bin/sh`, which root's `exec_roots` already names), and receives the master
 `OwnedFd` over that socket via `SCM_RIGHTS` (`recv_fd_over_socket`). The result
-is a `SupervisedPtySpawn { pid, master_fd, supervisor_socket }`: the caller
-adopts the master into its PTY runtime, waits with
-`wait_for_supervised_pty_exit` (polling `SessionStatus`, since the supervisor
-reaps the child), and stops it with `stop_supervised_pty` (`StopSession`).
+is a `UserTerminal { pid, master_fd }`: the caller adopts the master into its
+PTY runtime, waits with `wait_for_exit` (polling `SessionStatus`, since the
+supervisor reaps the child), and stops it with `stop` (`StopSession`). Over an
+unsupervised backend `open` is an error.
 The handover socket and its directory are removed once the accepted connection
 carries the fd.

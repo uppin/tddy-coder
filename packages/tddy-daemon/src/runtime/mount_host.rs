@@ -432,10 +432,15 @@ impl BuildContext {
         let config = &self.config;
         let options = &self.options;
         let tddy_data_dir = &self.identity.keys.tddy_data_dir;
-        // Cross-user PTY spawns go through the supervisor: the manager learns the backend here,
-        // beside every other surface that already carries it, so a supervised session starts as
-        // its OS user instead of refusing with `CannotBecomeUser`.
-        shared_cli_manager.set_spawn_backend(options.spawn_backend.clone());
+        // Cross-user PTY spawns go through the supervisor: the manager is handed what opens them
+        // here, beside every other surface that already carries the backend, so a supervised
+        // session starts as its OS user instead of refusing with `CannotBecomeUser`.
+        shared_cli_manager.set_user_terminals(std::sync::Arc::new(
+            tddy_spawn::supervisor_pty::SupervisorTerminals::new(
+                options.spawn_backend.clone(),
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            ),
+        ));
         let sandbox_ports = std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports();
         // Declared tools resolve from `<tddyhome>/tools`, against this process, at each jail start.
         let workspace_sandboxes =

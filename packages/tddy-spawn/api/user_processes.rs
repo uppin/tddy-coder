@@ -33,6 +33,29 @@ pub struct SpawnedAsUser {
     pub stderr: std::process::ChildStderr,
 }
 
+/// What [`UserProcesses::run_output_as_user`] made of a run that got as far as starting its program.
+///
+/// The outcomes stay separate because callers act on them differently: a program that never started
+/// is not installed, and one that exited non-zero ran and disagreed.
+#[cfg(unix)]
+pub struct CaptureAsUser {
+    /// The path actually executed — what an error message should name.
+    pub resolved_program: PathBuf,
+    /// `Err` when the program could not be started (not on `PATH`, not executable, or the
+    /// privilege drop failed), which is *not* the same as a program that ran and exited non-zero.
+    pub result: std::io::Result<std::process::Output>,
+}
+
+/// Why a run did not get as far as starting its program.
+#[cfg(unix)]
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum UserRunRefused {
+    /// This process may not become the user. The text is complete in itself.
+    CannotBecomeUser(String),
+    /// The run could not be prepared.
+    NotPrepared(String),
+}
+
 /// Runs programs of this host as its OS users. A run that cannot happen is an `Err` naming the
 /// cause, never a run as this process's own user instead.
 pub trait UserProcesses: std::fmt::Debug + Send + Sync {
@@ -56,6 +79,16 @@ pub trait UserProcesses: std::fmt::Debug + Send + Sync {
         program: &Path,
         args: &[String],
     ) -> Result<SpawnedAsUser, String>;
+
+    /// Run `program args...` as `os_user` from this process to its end, and hand back its whole
+    /// result: exit status, stdout and stderr.
+    #[cfg(unix)]
+    fn run_output_as_user(
+        &self,
+        os_user: &str,
+        program: &Path,
+        args: &[String],
+    ) -> Result<CaptureAsUser, UserRunRefused>;
 
     /// Run it from this process and capture stdout. A non-zero exit is an `Err` carrying stderr.
     #[cfg(unix)]

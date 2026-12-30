@@ -26,7 +26,9 @@ tddy-core = { path = "../tddy-core" }
 # the kernel api (Bazel-only target, no manifest) carries the `HeldSessions` port the manager
 # implements.
 tddy-daemon-kernel-privilege = { path = "../tddy-daemon-kernel/privilege" }
-# The brokered as-user runner tmux runs go through on a supervised host (#supervised-host 7/7).
+# The ports tmux runs and cross-user terminals go through (`tddy_spawn_api`) alone; the daemon's
+# wiring injects them. The interface has its Bazel form alone, so this manifest keeps the
+# implementation crate.
 tddy-spawn = { path = "../tddy-spawn" }
 tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
 # `TerminalExposure`: the port a PTY is served to remote participants through.

@@ -1,5 +1,12 @@
 //! [`CliSessionManager::start_terminal_under_id`]: a tab comes back under the id it was recorded with.
 
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use tddy_spawn_api::api::user_terminals::{UserTerminal, UserTerminalRequest, UserTerminals};
+use tddy_task_api::api::TaskStatus;
+
 use super::{CliSessionManager, RecordedTerminal, MAIN_TERMINAL_ID};
 
 const RECORDED_ID: &str = "01a1f5aa-0000-7000-8000-000000000001";
@@ -121,15 +128,38 @@ async fn an_id_already_live_in_the_session_is_refused() {
 /// The session's user on a supervised host: an account other than this process's.
 const ANOTHER_USER: &str = "mantas-on-a-supervised-host";
 
+/// The terminals of a supervised host whose supervisor is not answering: every open is refused.
+#[derive(Debug)]
+struct UnansweredSupervisor {
+    socket: PathBuf,
+}
+
+#[async_trait]
+impl UserTerminals for UnansweredSupervisor {
+    fn supervisor_socket(&self) -> Option<PathBuf> {
+        Some(self.socket.clone())
+    }
+
+    async fn open(&self, _request: UserTerminalRequest) -> anyhow::Result<UserTerminal> {
+        Err(anyhow::anyhow!("the supervisor is not answering"))
+    }
+
+    async fn wait_for_exit(&self, pid: u32) -> TaskStatus {
+        unreachable!("no terminal was opened, so PTY {pid} is not waited for")
+    }
+
+    async fn stop(&self, pid: u32) {
+        unreachable!("no terminal was opened, so PTY {pid} is not stopped")
+    }
+}
+
 /// A manager on a supervised host whose supervisor is not answering: a tab the supervisor is asked
 /// for fails, so a tab that started anyway was started by this process, as its own user.
 fn a_manager_on_a_supervised_host(supervisor_dir: &std::path::Path) -> CliSessionManager {
     let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
-    manager.set_spawn_backend(
-        tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor {
-            socket_path: supervisor_dir.join("supervisor.sock"),
-        },
-    );
+    manager.set_user_terminals(Arc::new(UnansweredSupervisor {
+        socket: supervisor_dir.join("supervisor.sock"),
+    }));
     manager
 }
 

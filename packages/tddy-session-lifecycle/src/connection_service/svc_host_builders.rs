@@ -59,6 +59,7 @@ impl DaemonSessionHost {
                 spawn_backend.clone(),
                 std::sync::Arc::clone(&fs),
             ));
+        tddy_cli_sessions::tmux::set_user_runner(user_runner.clone());
         Self {
             config,
             sessions_base_for_user,

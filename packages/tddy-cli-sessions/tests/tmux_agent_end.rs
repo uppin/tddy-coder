@@ -7,6 +7,9 @@
 //!
 //! Feature: docs/ft/daemon/session-notifications.md
 
+#[path = "support/own_user_processes.rs"]
+mod own_user_processes;
+
 use std::path::Path;
 use std::process::{Command, Output};
 
@@ -43,6 +46,7 @@ impl PrivateTmux {
         };
         std::env::set_var("TMUX_TMPDIR", tmux.socket_dir.path());
         std::env::remove_var("TMUX");
+        own_user_processes::install();
         assert!(tmux
             .run(&["new-session", "-d", "-s", TMUX_SESSION, "sleep", "300"])
             .status
