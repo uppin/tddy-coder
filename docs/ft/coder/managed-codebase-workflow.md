@@ -102,7 +102,7 @@ unstructured free-form session.
    `tdd`).
 7. A managed CLI session with an **unknown** recipe is rejected with `INVALID_ARGUMENT`.
 8. A managed **claude-cli** session launches `claude` with `--append-system-prompt-file` pointing at a file
-   whose content equals `recipe.orchestration_system_prompt(start_goal)`.
+   whose content equals `orchestration_system_prompt(recipe, start_goal)` (`tddy_workflow_engine::workflow::orchestration`).
    A managed **cursor-cli** session writes the same orchestration text to
    `<worktree>/.cursor/rules/tddy-managed-workflow.mdc` (Cursor has no `--append-system-prompt-file`).
 9. A managed CLI session's per-session `TDDY_SOCKET` (the session's toolcall listener) reaches its

@@ -11,7 +11,7 @@ use crate::presenter::state::{ActivityEntry, ActivityKind, AppMode, PresenterSta
 use crate::presenter::state_groups::{
     ActivityRecorder, BackendSelection, PendingQuestions, ViewChannels, WorkflowRun,
 };
-use crate::presenter::{WorkflowCompletePayload, WorkflowEvent};
+use crate::presenter::{WorkflowCompletePayload, WorkflowEvent, WorkflowHost};
 
 /// Instruction prefix for dequeued inbox prompts.
 const QUEUED_INSTRUCTION_PREFIX: &str =
@@ -50,8 +50,8 @@ pub struct Presenter {
     backend: BackendSelection,
     /// Tddy data directory root — passed to workflow runner to avoid global state.
     tddy_data_dir: PathBuf,
-    /// The filesystem port the presenter's file I/O runs through.
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// The filesystem port the presenter's file I/O runs through, and what its workflows run on.
+    host: WorkflowHost,
 }
 
 /// Milliseconds since the Unix epoch, for agent-activity timestamps.
@@ -256,7 +256,7 @@ mod tests {
             std::sync::Arc::new(crate::presenter::presenter_test_recipe::EmptyPresenterTestRecipe)
                 as std::sync::Arc<dyn WorkflowRecipe>,
             tmp.path().to_path_buf(),
-            tddy_fs_testing::disk_fs(),
+            crate::test_support::a_workflow_host(),
         )
     }
 
@@ -308,7 +308,7 @@ mod tests {
             std::sync::Arc::new(crate::presenter::presenter_test_recipe::EmptyPresenterTestRecipe)
                 as std::sync::Arc<dyn WorkflowRecipe>,
             tmp.path().to_path_buf(),
-            tddy_fs_testing::disk_fs(),
+            crate::test_support::a_workflow_host(),
         )
         .with_broadcast(tx);
         p.set_agent_activity_context(
@@ -1127,14 +1127,10 @@ mod tests {
             "opus",
             Arc::new(EmptyPresenterTestRecipe),
             tmp.clone(),
-            tddy_fs_testing::disk_fs(),
+            crate::test_support::a_workflow_host(),
         )
         .with_recipe_resolver(resolver);
-        let backend = SharedBackend::from_arc(Arc::new(crate::test_support::ScriptedBackend::new(
-            "stub",
-            "",
-            vec![],
-        )));
+        let backend = SharedBackend::from_arc(Arc::new(crate::test_support::EmptyTurnBackend));
         p.start_workflow(
             backend,
             tmp.clone(),

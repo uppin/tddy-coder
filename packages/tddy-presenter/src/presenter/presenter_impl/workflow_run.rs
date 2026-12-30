@@ -122,10 +122,10 @@ impl Presenter {
         let recipe = self.backend.recipe.clone();
         let tddy_data_dir = self.tddy_data_dir.clone();
         let github_pr_tools_available = self.workflow.github_pr_tools_available;
-        let fs = self.fs.clone();
+        let host = self.host.clone();
         let handle = thread::spawn(move || {
             workflow_runner::run_workflow(
-                &fs,
+                &host,
                 recipe,
                 backend,
                 event_tx,
@@ -168,14 +168,14 @@ impl Presenter {
             log::debug!("finish_start_slash_structured_run: no recipe_resolver");
             return;
         };
-        let fp_name = crate::feature_start_slash::DEFAULT_UNSPECIFIED_WORKFLOW_RECIPE_CLI_NAME;
+        let fp_name = tddy_agent_skills_start_slash::DEFAULT_UNSPECIFIED_WORKFLOW_RECIPE_CLI_NAME;
         match resolve(fp_name) {
             Ok(r) => {
                 self.backend.recipe = r;
                 if let Some(dir) = self.changeset_read_dir().cloned() {
-                    let mut cs = crate::read_changeset_on(&*self.fs, &dir).unwrap_or_default();
+                    let mut cs = crate::read_changeset_on(&*self.host.fs, &dir).unwrap_or_default();
                     cs.recipe = Some(fp_name.to_string());
-                    if let Err(e) = crate::write_changeset_on(&*self.fs, &dir, &cs) {
+                    if let Err(e) = crate::write_changeset_on(&*self.host.fs, &dir, &cs) {
                         log::warn!("finish_start_slash_structured_run: write_changeset: {}", e);
                     }
                 }
@@ -198,7 +198,7 @@ impl Presenter {
         if !matches!(self.state.mode, AppMode::FeatureInput) {
             return false;
         }
-        let Some(parsed) = crate::feature_start_slash::parse_feature_start_slash_line(full_line)
+        let Some(parsed) = tddy_agent_skills_start_slash::parse_feature_start_slash_line(full_line)
         else {
             return false;
         };
@@ -228,13 +228,13 @@ impl Presenter {
                         self.backend.recipe = new_recipe;
                         if let Some(dir) = self.changeset_read_dir().cloned() {
                             let mut cs =
-                                crate::read_changeset_on(&*self.fs, &dir).unwrap_or_default();
+                                crate::read_changeset_on(&*self.host.fs, &dir).unwrap_or_default();
                             cs.recipe = Some(cli_name.clone());
-                            if let Err(e) = crate::write_changeset_on(&*self.fs, &dir, &cs) {
+                            if let Err(e) = crate::write_changeset_on(&*self.host.fs, &dir, &cs) {
                                 log::warn!("try_handle_start_slash_line: write_changeset: {}", e);
                             }
                         }
-                        let rest = crate::feature_start_slash::remainder_after_start_slash_line(
+                        let rest = tddy_agent_skills_start_slash::remainder_after_start_slash_line(
                             full_line, &cli_name,
                         );
                         self.restart_workflow(rest);
@@ -254,10 +254,10 @@ impl Presenter {
             return;
         }
         if let Some(ref dir) = self.workflow.session_dir {
-            let mut cs = crate::read_changeset_on(&*self.fs, dir)
+            let mut cs = crate::read_changeset_on(&*self.host.fs, dir)
                 .unwrap_or_else(|_| crate::changeset::Changeset::default());
             cs.initial_prompt = Some(text.clone());
-            if let Err(e) = crate::write_changeset_on(&*self.fs, dir, &cs) {
+            if let Err(e) = crate::write_changeset_on(&*self.host.fs, dir, &cs) {
                 log::warn!("SubmitFeatureInput: persist changeset: {}", e);
             }
         }
@@ -294,7 +294,7 @@ impl Presenter {
                 self.workflow.session_dir.as_ref().map(|p| p.display().to_string()),
                 self.workflow.output_dir.as_ref().map(|p| p.display().to_string()),
             );
-            match crate::read_changeset_on(&*self.fs, cs_dir) {
+            match crate::read_changeset_on(&*self.host.fs, cs_dir) {
                 Ok(cs) => {
                     // Prefer persisted active session; else same lookup as ResumeFromError
                     // (Cursor often stores thread id on tagged sessions only).
@@ -362,7 +362,7 @@ impl Presenter {
                 cs_dir.display(),
                 goal
             );
-            match crate::read_changeset_on(&*self.fs, cs_dir) {
+            match crate::read_changeset_on(&*self.host.fs, cs_dir) {
                 Ok(cs) => {
                     let sid = crate::get_session_for_tag(&cs, goal);
                     log::info!("ResumeFromError: session_id={:?} for tag={}", sid, goal);

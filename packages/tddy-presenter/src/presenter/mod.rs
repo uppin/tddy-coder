@@ -14,6 +14,7 @@ mod presenter_test_recipe;
 mod state;
 mod state_groups;
 mod view;
+mod workflow_host;
 pub mod workflow_runner;
 mod worktree_display;
 
@@ -35,4 +36,5 @@ pub use state_groups::{
     RecipeResolverFn, ViewChannels, WorkflowRun,
 };
 pub use view::PresenterView;
+pub use workflow_host::WorkflowHost;
 pub use worktree_display::format_worktree_for_status_bar;

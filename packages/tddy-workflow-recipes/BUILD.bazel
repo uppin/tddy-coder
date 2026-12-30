@@ -12,6 +12,7 @@ tddy_rust_crate(
     name = "tddy-workflow-recipes",
     has_api = True,
     deps = [
+        "//packages/tddy-agent-skills/start-slash:tddy-agent-skills-start-slash",
         "//packages/tddy-core",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",

@@ -73,6 +73,15 @@ impl EventCollector {
     }
 }
 
+/// What these presenters run their workflows on: the real engines over the disk filesystem.
+fn a_workflow_host() -> tddy_core::WorkflowHost {
+    tddy_core::WorkflowHost {
+        fs: tddy_fs_testing::disk_fs(),
+        engines: Arc::new(tddy_core::RecipeEngines),
+        logs: Arc::new(tddy_core::ProcessLog),
+    }
+}
+
 /// Creates a Presenter with broadcast and an EventCollector for assertions.
 fn presenter_with_events(tddy_data_dir: PathBuf) -> (Presenter, EventCollector) {
     let (event_tx, event_rx) = broadcast::channel(256);
@@ -85,7 +94,7 @@ fn presenter_with_events(tddy_data_dir: PathBuf) -> (Presenter, EventCollector) 
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )),
         tddy_data_dir,
-        tddy_fs_testing::disk_fs(),
+        a_workflow_host(),
     )
     .with_broadcast(event_tx);
     let collector = EventCollector::new(event_rx);
@@ -103,7 +112,7 @@ fn bugfix_presenter_with_events(tddy_data_dir: PathBuf) -> (Presenter, EventColl
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )),
         tddy_data_dir,
-        tddy_fs_testing::disk_fs(),
+        a_workflow_host(),
     )
     .with_broadcast(event_tx);
     let collector = EventCollector::new(event_rx);
@@ -233,7 +242,7 @@ fn a_view_connecting_after_the_agent_produced_output_sees_it_in_the_snapshot() {
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )),
         fresh_tddy_home("view-snapshot"),
-        tddy_fs_testing::disk_fs(),
+        a_workflow_host(),
     )
     .with_broadcast(event_tx)
     .with_intent_sender(intent_tx);

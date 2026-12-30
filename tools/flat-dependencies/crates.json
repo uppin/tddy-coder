@@ -63,6 +63,11 @@
       "class": "deep_module",
       "note": "Agent skills discovered under a project, composed into prompts, and the feature-start slash command"
     },
+    "tddy-agent-skills-start-slash": {
+      "path": "packages/tddy-agent-skills/start-slash",
+      "class": "library",
+      "note": "The grammar of the /start-<recipe> feature-prompt command: string parsing and constants"
+    },
     "tddy-app-debug": {
       "path": "packages/tddy-app-debug",
       "class": "deep_module",
@@ -578,6 +583,11 @@
       "path": "packages/tddy-presenter",
       "class": "deep_module",
       "note": "The presenter: application state and workflow orchestration behind every tddy view"
+    },
+    "tddy-presenter-whole-wiring-tests": {
+      "path": "packages/tddy-presenter/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of the presenter over the real workflow controller (no product code)"
     },
     "tddy-process-capture": {
       "path": "packages/tddy-process-capture",

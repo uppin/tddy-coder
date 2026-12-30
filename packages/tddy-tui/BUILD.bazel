@@ -3,6 +3,7 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 tddy_rust_crate(
     name = "tddy-tui",
     deps = [
+        "//packages/tddy-agent-skills/start-slash:tddy-agent-skills-start-slash",
         "//packages/tddy-changeset/format:tddy-changeset-format",
         "//packages/tddy-core",
         "//packages/tddy-fs/contract:tddy-fs-contract",
