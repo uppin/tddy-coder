@@ -24,6 +24,7 @@ operator ruling defers all splits in this streak) — **unclaimed**
 | 2026-12-26 | 608 → 612 | **worse** by 4: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
 | 2026-12-26 | 607 | **better** by 5 (612 → 607): `#flat-deps` 15/15 (#1385) passes the `Fs` port here and moves a block into a child module. Still over budget |
 | 2026-12-30 | 609 → 605 | **better** by 4 in #1599 (`#flat-t4` 29): the session user's shell is the port, so the casts go. Still over budget |
+| 2026-12-30 | 605 → 606 | **worse** by 1 (#flat-t4 65): the call passes `&OsUserDirs` (or the reflowed feed argument) to a signature that now takes the port. Split deferred: under the 5-line bound |
 
 ## What would close it
 

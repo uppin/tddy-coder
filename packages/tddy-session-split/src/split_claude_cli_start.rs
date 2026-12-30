@@ -2,7 +2,7 @@ use crate::split_forward_stream::{forward_split_start, CodebaseStartTask};
 use crate::split_start::SplitStartFailure;
 use tokio_util::sync::CancellationToken;
 
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 use tddy_session_agents::agent_roster;
 
 use uuid::Uuid;
@@ -67,11 +67,10 @@ impl SplitSessions {
 
         let slot = self.peer_routing.common_room_slot("StartSession")?.clone();
 
-        let sessions_base = tddy_daemon_kernel::user_paths::sessions_base_for_user(
-            os_user,
-            Some(&self.tddy_data_dir),
-        )
-        .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
+            .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let session_id = Uuid::now_v7().to_string();
 
         // The workspace session's id is chosen *here*, before the peer is asked for anything, and
@@ -213,7 +212,7 @@ impl SplitSessions {
 /// The codebase host's half of one split start: where it runs, the workspace session it was asked
 /// to create (under the id this daemon chose), and the task it reported running that start as.
 struct CodebaseHalf<'a> {
-    room: &'a tddy_daemon_kernel::peer_forwarding::CommonRoom,
+    room: &'a tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom,
     instance_id: &'a str,
     session_id: &'a str,
     session_token: &'a str,
@@ -235,7 +234,7 @@ impl SplitSessions {
                 task_id: started.task_id,
                 daemon_instance_id: String::new(),
             };
-            if let Err(status) = tddy_daemon_kernel::peer_calls::forward_cancel_task(
+            if let Err(status) = tddy_daemon_kernel_api::api::peer_calls::forward_cancel_task(
                 half.room,
                 half.instance_id,
                 &asked,

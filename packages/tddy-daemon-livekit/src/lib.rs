@@ -12,7 +12,7 @@
 //!
 //! | Edge | Cut |
 //! |---|---|
-//! | `livekit_peer_discovery` → `split_session::SPLIT_AGENT_IDENTITY_PREFIX` | the constant lifted to [`tddy_daemon_kernel_api::api::daemon_identity`]; `split_session` re-exports it |
+//! | `livekit_peer_discovery` → `split_session::SPLIT_AGENT_IDENTITY_PREFIX` | the constant lifted to [`tddy_daemon_kernel_api::api::daemon_identity`], which `split_session` mints identities with |
 //! | `common_room_supervisor` → `daemon_config_service` → `livekit_peer_discovery` | the `CommonRoomSupervisor` trait moved to [`common_room_supervisor`], beside its one implementation |
 //! | `session_room` → `session_attachments::list_session_attachments` | `session_room` composes `tddy_workflow::session_attachments_from` over `tddy_fs_contract::regular_files_in` |
 //! | `livekit_peer_discovery` → `oauth_loopback_tunnel` | node 1 moved the tunnel to `tddy-daemon-auth`; the satellite stack brings it back here, where it is a LiveKit feature (it follows room participants) and where its own metadata parser now lives |

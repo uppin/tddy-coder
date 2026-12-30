@@ -7,7 +7,7 @@ use tddy_service_interface::proto::catalog::{
 };
 
 use crate::agent_roster;
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 
 use tddy_changeset_api::api::session_agent::{AgentId, SessionAgentRecord};
 use tddy_rpc::Status;

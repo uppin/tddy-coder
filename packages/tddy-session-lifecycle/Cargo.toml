@@ -138,6 +138,7 @@ http = "1"
 tokio-stream = "0.1"
 
 [dev-dependencies]
+tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
 tddy-service-acp = { path = "../tddy-service/acp" }
 tddy-service-replay = { path = "../tddy-service/replay" }
 tddy-git-testing = { path = "../tddy-git/testing" }

@@ -18,6 +18,7 @@ impl super::DaemonSessionHost {
         }
         match super::service_util::find_registered_project(
             &*self.project_store(),
+            &tddy_daemon_kernel::user_paths::OsUserDirs,
             &self.tddy_data_dir,
             os_user,
             project_id,

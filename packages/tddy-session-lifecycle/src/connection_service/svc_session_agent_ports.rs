@@ -81,7 +81,7 @@ impl DaemonSessionHost {
             rosters: Arc::clone(&self.session_agent_rosters),
             clones: Arc::clone(&self.session_agent_clones),
             conversations: Arc::clone(&self.registries.agent_conversations),
-            conversation_frames: Arc::clone(&self.registries.agent_conversation_frames),
+            conversation_frames: self.registries.agent_conversation_frames.clone(),
             activity: self.agent_activity_hub(),
             admission: Arc::new(
                 svc_session_agent_port_adapters::ClonesClaimedOnOwningPeers {

@@ -18,6 +18,7 @@
 | 2026-11-27 | 1,160 | 1,156 → 1,160 by #1048 (`#fs-port` 4/13): the mirror-marker write goes through `tddy_fs::DiskFs` (+4/−1: the `use tddy_fs::Fs as _` line, the two-line justifying comment, and the longer `DiskFs.write` call — the mirror below is opened on the real disk by `tddy-session-sync`, so the marker must land on the same filesystem; `cargo fmt` in the same stage +1). Incidental port growth, not logic; the lifecycle-vs-hosted-clone seam is still undesigned. Deferred to the `#fs-port` sweep node (see `docs/dev/todo/2026-11-27-fs-port-oversized-files-grown-while-over.md`) |
 | 2026-12-26 | 1,164 → 1,169 | **worse** by 5: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
 | 2026-12-26 | 1169 | unchanged (1,164 → 1,164; 1,262 total): `#flat-deps` 14/15 (#1384) passed the `Fs` port through calls here and did not grow the file |
+| 2026-12-30 | 1174 → 1176 | **worse** by 2 (#flat-t4 65): rustfmt reflow of an import repointed to the kernel `:api`. Split deferred: no concern moved in |
 
 ## What the tool found
 

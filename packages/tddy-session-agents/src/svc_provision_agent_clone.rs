@@ -14,7 +14,7 @@ use tddy_service_interface::proto::session::DeleteSessionRequest;
 
 use crate::seed_codebase;
 use crate::session_dir_lookup;
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 
 use tddy_service_interface::proto::session::StartSessionRequest;
 
@@ -489,15 +489,15 @@ impl AgentRoster {
 
 use crate::room_access;
 use crate::roster_broadcast;
-use tddy_daemon_kernel::peer_calls;
-use tddy_daemon_kernel::peer_forwarding::session_room_name;
+use tddy_daemon_kernel_api::api::peer_calls;
+use tddy_daemon_kernel_api::api::peer_forwarding::session_room_name;
 
 use crate::session_room_participants;
 
 use crate::agent_clone_worktree;
 
 use crate::agent_clone_lookup;
-use tddy_daemon_kernel::daemon_hook_urls;
+use tddy_daemon_kernel_config::daemon_hook_urls;
 
 #[cfg(test)]
 #[path = "svc_provision_agent_clone/clone_host_precheck_tests.rs"]

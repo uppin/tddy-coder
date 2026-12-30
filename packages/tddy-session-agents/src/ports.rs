@@ -318,10 +318,11 @@ pub struct SessionAgentPorts {
     /// The live frames every daemon-run conversation publishes as it is recorded, keyed by session and
     /// conversation. Shared with the activity service, which tails it for a conversation's replay, so a
     /// reader and the recorder reach the same channel.
-    pub conversation_frames: Arc<tddy_daemon_kernel::conversation_frames::ConversationFrames>,
+    pub conversation_frames:
+        Arc<dyn tddy_daemon_kernel_api::api::conversation_frames::ConversationFrameFeed>,
     /// The daemon's live agent-activity broadcast — the one `StreamSessionActivity` tails — which a
     /// conversation's status rows are published on as they are appended to the session's log.
-    pub activity: Arc<tddy_daemon_kernel::AgentActivityHub>,
+    pub activity: Arc<dyn tddy_daemon_kernel_api::api::agent_activity::AgentActivitySink>,
     /// What an attach must settle before a roster entry may be written — see [`AgentAdmission`].
     pub admission: Arc<dyn AgentAdmission>,
     /// Which def an agent id resolves to on this host — see [`AgentCatalog`].

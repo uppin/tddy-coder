@@ -178,7 +178,7 @@ impl ALaunch {
 /// The URL a daemon with no `listen:` port of its own is reached on locally — the fixture's config
 /// names none, so this is the daemon the main runs under.
 fn this_daemons_local_url() -> String {
-    tddy_daemon_kernel::daemon_hook_urls::local_daemon_hook_url(
+    tddy_daemon_kernel_config::daemon_hook_urls::local_daemon_hook_url(
         &tddy_daemon_kernel::config::DaemonConfig::default(),
     )
 }

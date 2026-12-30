@@ -21,7 +21,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use tddy_daemon_kernel::now_unix_ms;
+use tddy_daemon_kernel_api::api::now_unix_ms;
 
 use tddy_service_interface::proto::session_agents_svc::AgentCloneState;
 use tddy_service_interface::proto::types::{SessionAgentActivity, SessionAgentStatus};

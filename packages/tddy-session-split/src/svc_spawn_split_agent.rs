@@ -18,7 +18,7 @@ use std::path::Path;
 
 use crate::attached_initial_prompt::attached_initial_prompt;
 use crate::split_ports::SplitSessions;
-use tddy_daemon_kernel::daemon_hook_urls;
+use tddy_daemon_kernel_config::daemon_hook_urls;
 
 /// What the split agent's claude-cli process is spawned with: its context dir, its tools' route
 /// back, and the request's model and prompt.

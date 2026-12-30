@@ -36,6 +36,7 @@ tddy-credentials = { path = "../tddy-credentials" }
 tddy-daemon-auth = { path = "../tddy-daemon-auth" }
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
 tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
 # The agent-def values, the harness profiles and the warm-up gate the starts go through are
 # the :api (`tddy_discovery_api`); the implementation stays out of this crate's tree.

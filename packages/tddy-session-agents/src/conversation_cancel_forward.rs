@@ -4,7 +4,7 @@ use tddy_service_interface::proto::session_agents_svc::{
     CancelAgentConversationRequest, CancelAgentConversationResponse,
 };
 
-use tddy_daemon_kernel::peer_forwarding::CommonRoom;
+use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
 use tddy_rpc::Status;
 
 pub async fn forward_cancel_agent_conversation(
