@@ -12252,12 +12252,14 @@ dependencies = [
  "pretty_assertions",
  "serde_json",
  "tddy-workflow",
+ "tempfile",
 ]
 
 [[package]]
 name = "tddy-agent-backend-spawn-env"
 version = "0.1.0"
 dependencies = [
+ "pretty_assertions",
  "serial_test",
 ]
 

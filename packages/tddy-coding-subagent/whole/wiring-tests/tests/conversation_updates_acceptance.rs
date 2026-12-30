@@ -11,7 +11,6 @@ use std::time::Duration;
 
 use serial_test::serial;
 use tddy_agent_backend::{AcpAgentCommand, AcpUpdate, AcpUpdateSink, OpenSession};
-use tddy_coding_subagent::CodingAgentSession;
 use tddy_discovery::subagent::SubagentSession;
 
 fn stub_agent_path() -> PathBuf {

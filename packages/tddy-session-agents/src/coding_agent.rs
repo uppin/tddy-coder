@@ -254,19 +254,17 @@ async fn start_acp_session(
             command,
             permissions.clone(),
             hooks.hooks.clone(),
-        ),
+        )
+        .map_err(|e| format!("could not start the coding agent: {e}")),
         AgentTransport::Stream(stream) => tddy_agent_backend::AcpDriver::spawn_over(
             fs,
             stream,
             permissions.clone(),
             hooks.hooks.clone(),
-        ),
+        )
+        .map_err(|e| format!("could not reach the coding agent: {e}")),
     }
-    .map_err(|e| {
-        refused(tddy_discovery::subagent::SubagentError::from(format!(
-            "could not start the coding agent: {e}"
-        )))
-    })?;
+    .map_err(|e| refused(tddy_discovery::subagent::SubagentError::from(e)))?;
     let conversation = tddy_agent_backend::open_acp_conversation(driver, open, &hooks)
         .await
         .map_err(|e| {
@@ -500,6 +498,20 @@ fn register_usage_conversation(
     })
 }
 
+/// `coding_agent_defs_from` over the harness profiles in `agents_dir` (`<tddyhome>/agents`) — what
+/// a daemon resolves a listing, an attach and an open against, so the three read one list. Moved
+/// here from `tddy-coding-subagent` in #flat-t4 18: reading the profiles directory is the
+/// discovery implementation's, which this wiring crate already depends on.
+pub fn coding_agent_defs_from(
+    fs: &dyn tddy_fs_contract::Fs,
+    registry: &tddy_coding_agent_specs::CodingAgentRegistry,
+    agents_dir: &Path,
+    allowed_agent_ids: &[(String, Option<String>)],
+) -> Vec<CodingAgentDef> {
+    let profiles = tddy_discovery::harness_profile::load_harness_profiles_on(fs, agents_dir);
+    tddy_coding_subagent::coding_agent_defs_from(registry, &profiles, allowed_agent_ids)
+}
+
 #[cfg(test)]
 mod usage_registration_tests {
     use super::*;
@@ -618,18 +630,4 @@ mod usage_registration_tests {
         )
         .is_empty());
     }
-}
-
-/// `coding_agent_defs_from` over the harness profiles in `agents_dir` (`<tddyhome>/agents`) — what
-/// a daemon resolves a listing, an attach and an open against, so the three read one list. Moved
-/// here from `tddy-coding-subagent` in #flat-t4 18: reading the profiles directory is the
-/// discovery implementation's, which this wiring crate already depends on.
-pub fn coding_agent_defs_from(
-    fs: &dyn tddy_fs_contract::Fs,
-    registry: &tddy_coding_agent_specs::CodingAgentRegistry,
-    agents_dir: &Path,
-    allowed_agent_ids: &[(String, Option<String>)],
-) -> Vec<CodingAgentDef> {
-    let profiles = tddy_discovery::harness_profile::load_harness_profiles_on(fs, agents_dir);
-    tddy_coding_subagent::coding_agent_defs_from(registry, &profiles, allowed_agent_ids)
 }

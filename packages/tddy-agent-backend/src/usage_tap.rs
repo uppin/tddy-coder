@@ -4,8 +4,6 @@
 //!
 //! Feature: docs/ft/coder/session-token-accounting.md (`#usage-binding 3/5`)
 
-use tddy_usage::FieldEq;
-
 pub use tddy_agent_backend_api::api::acp::{UsageTapSpec, USAGE_TAP_DIR};
 
 /// An open tap. A write that fails is logged once and disables the tap for the rest of the turn; it

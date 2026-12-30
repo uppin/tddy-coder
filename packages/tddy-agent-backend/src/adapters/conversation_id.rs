@@ -7,8 +7,6 @@
 //! [`ConversationMint::deadline`] and is then killed, so a CLI that never answers cannot hang a
 //! start.
 
-use std::fmt;
-use std::path::Path;
 use std::time::Duration;
 
 use async_trait::async_trait;

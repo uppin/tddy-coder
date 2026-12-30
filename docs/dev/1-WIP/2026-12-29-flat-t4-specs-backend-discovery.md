@@ -68,6 +68,9 @@ Pass 1 (this document, commit 1) publishes the plan. Pass 2 (commit 2, stacked o
 
 - Draft PRs for this tranche are labelled `ready-for-impl` so an executor session can pick a node up with `/green` (which rebases onto its base and checks `## Dependencies` first).
 - One borderline call, recorded for the orchestrator to overrule: the tranche stays standalone-per-node (the pattern nodes 1-14 landed with) rather than registering a `gh stack`, because no node consumes another tranche node's surface.
+- **Operator's decision, 2026-12-30:** `permission_frames_acceptance.rs` moves to `whole/wiring-tests` with `mod support;` and `support::start`; assertions unchanged. This widens the 2026-12-29 one-line permission for P89.
+- `FieldEq` and `FieldPath` moved to a new `tddy-usage/api`: the agent-backend api names them (the usage tap of `HeadlessCommand` and `OpenSession`), and an interface may not depend on the `tddy-usage` implementation. `tddy-usage` re-exports them at their old paths.
+- The headless start helper of the subagent wiring tests is its own support module (`tests/headless_support`), so each suite compiles only the helper it calls.
 
 ## Executor status
 

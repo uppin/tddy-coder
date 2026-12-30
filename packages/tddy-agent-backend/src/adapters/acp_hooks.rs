@@ -15,10 +15,6 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::Arc;
 
-use crate::backend::acp_driver::{AcpAgentCommand, AcpAgentHooks};
-use crate::error::BackendError;
-use crate::provider_route::HarnessRoute;
-
 pub use super::codex_acp_login::{CodexAcpLogin, CODEX_ACP_LOGIN, CODEX_DEP};
 
 pub use tddy_agent_backend_api::api::adapters::{

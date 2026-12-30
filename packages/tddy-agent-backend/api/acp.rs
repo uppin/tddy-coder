@@ -41,7 +41,7 @@ pub struct McpServerSpec {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UsageTapSpec {
     pub path: PathBuf,
-    pub events: Vec<tddy_usage::FieldEq>,
+    pub events: Vec<tddy_usage_api::api::FieldEq>,
 }
 
 /// The directory under a session's directory that holds its conversations' tapped usage files.
@@ -54,7 +54,7 @@ impl UsageTapSpec {
     pub fn for_conversation(
         session_dir: &std::path::Path,
         conversation_id: &str,
-        events: Vec<tddy_usage::FieldEq>,
+        events: Vec<tddy_usage_api::api::FieldEq>,
     ) -> Option<Self> {
         (!events.is_empty()).then(|| UsageTapSpec {
             path: session_dir

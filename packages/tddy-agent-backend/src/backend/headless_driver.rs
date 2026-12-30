@@ -24,7 +24,7 @@ use tokio::sync::Notify;
 use crate::adapters::headless::{
     render_env, turn_workdir, write_rendered_files, EnvTemplate, HeadlessMcpServer, HeadlessTurn,
 };
-use crate::adapters::{HeadlessRenderer, TurnTranscript};
+use crate::adapters::TurnTranscript;
 use crate::error::BackendError;
 use crate::usage_tap::UsageTap;
 

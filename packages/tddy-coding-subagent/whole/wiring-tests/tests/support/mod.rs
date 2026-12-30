@@ -4,9 +4,7 @@
 use std::sync::Arc;
 
 use tddy_agent_backend::adapters::PreparedAcpHooks;
-use tddy_agent_backend::{
-    AcpAgentCommand, AcpDriver, HeadlessCommand, HeadlessDriver, OpenSession,
-};
+use tddy_agent_backend::{AcpAgentCommand, AcpDriver, OpenSession};
 use tddy_coding_subagent::{CodingAgentSession, ParkedPermissions};
 use tddy_discovery::subagent::SubagentError;
 
@@ -32,16 +30,4 @@ pub async fn start(
         model,
         Some(hooks),
     ))
-}
-
-/// A headless conversation: `command` runs the harness's CLI once per turn, and every turn after
-/// the first resumes the session the CLI named on the first. Nothing runs until a turn is taken.
-pub async fn start_headless(
-    fs: Arc<dyn tddy_fs_contract::Fs>,
-    command: HeadlessCommand,
-    model: String,
-) -> Result<CodingAgentSession, SubagentError> {
-    let conversation: Arc<dyn tddy_agent_backend::ConversationDriver> =
-        Arc::new(HeadlessDriver::new(fs, command));
-    Ok(CodingAgentSession::over(conversation, model))
 }

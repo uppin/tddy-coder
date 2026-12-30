@@ -19,7 +19,6 @@ use super::{
     AntigravityModels, ConversationIdAdapter, CursorCreateChat, CursorModels, OpenCodeModels,
     WarpResumeToken,
 };
-use crate::backend::BackendModels;
 
 pub use tddy_agent_backend_api::api::adapters::{ModelsAdapter, ResumeTokenAdapter};
 

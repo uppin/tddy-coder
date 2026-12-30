@@ -11,7 +11,7 @@ tddy_rust_api(
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-session-store/api:api",
         "//packages/tddy-toolcall/api",
-        "//packages/tddy-usage",
+        "//packages/tddy-usage/api",
         "//packages/tddy-workflow",
     ],
 )

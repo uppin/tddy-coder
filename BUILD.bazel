@@ -315,6 +315,8 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-actions/testing",
     "tddy-agent-backend/api",
     "tddy-agent-backend/spawn-env",
+    "tddy-agent-backend/hooks",
+    "tddy-usage/api",
     "tddy-automations/api",
     "tddy-build/api",
     "tddy-lsp/api",
