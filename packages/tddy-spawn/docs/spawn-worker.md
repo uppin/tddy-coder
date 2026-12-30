@@ -15,6 +15,11 @@ worker only for `ForkedWorker`; the choice is carried in `RuntimeOptions` and in
 spawn and clone site, and an unreachable supervisor fails the operation (`connect_supervisor`) with no
 fallback to a worker.
 
+`tddy-spawn` names only `tddy-supervisor`'s interface (`tddy-supervisor/api`). The client arrives through
+`supervisors_slot::install_supervisors`, which `tddy-daemon`'s runtime context calls (covering the daemon
+and the desktop). In a process that installed none, `connect_supervisor` fails naming the socket and the
+missing install.
+
 ## Modules
 
 | Module | Holds |

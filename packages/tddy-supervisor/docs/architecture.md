@@ -471,6 +471,16 @@ startup, and so does `tddy-daemon`'s wiring
 install `tddy_stdio_testing::framing()` before connecting, including
 `tddy-spawn`'s through-a-supervisor suite.
 
+## The interface and its ports
+
+Since `#flat-t4` 30 (PR #1596) a caller names `tddy-supervisor/api` (`tddy_supervisor_api`), not this
+crate. The interface holds the spawn requests and replies, the streamed-spawn values, `SupervisorError`,
+the handover names (`SUPERVISOR_SOCKET_ENV`, `USERS_FILE_ENV` and the `LISTEN_FDNAMES` entries) and two
+ports: `Supervisors` reaches a supervisor, `SupervisorCalls` asks one. `SocketSupervisors`
+(`src/socket_supervisors.rs`) implements them over `SupervisorClient`. The socket, the protobuf wire form
+and the `SCM_RIGHTS` receive (`receive_pty_master`) stay in this crate. `tddy-daemon` installs the
+implementation into `tddy-spawn`'s `supervisors_slot`.
+
 ## Related
 
 - The `users.yaml` mapping, and the one per-OS-user daemon socket the supervisor creates from it and hands to the daemon: [host-sockets.md](host-sockets.md)
