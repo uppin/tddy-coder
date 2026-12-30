@@ -14,7 +14,7 @@ use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::SessionAttachment;
 
-use crate::attachment_progress::AttachmentMaterialization;
+use crate::api::attachment_progress::AttachmentMaterialization;
 
 impl AttachmentState<'_> {
     /// Pre-creates `session_dir` when needed and materializes the request's attachments before spawn.

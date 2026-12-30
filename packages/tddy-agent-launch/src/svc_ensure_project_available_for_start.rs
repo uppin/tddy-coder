@@ -9,7 +9,7 @@ use tddy_daemon_kernel::user_paths::repos_base_for_user;
 use tddy_projects::project_storage::{self, ProjectLifecycle};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::start_phase::Step as StartStep;
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_spawn::spawn_worker;
 
 /// What a running start reports into and is cancelled through.

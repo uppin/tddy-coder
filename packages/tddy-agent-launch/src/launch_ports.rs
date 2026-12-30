@@ -36,8 +36,8 @@ use crate::host_session_socket::HostSessionSockets;
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_session_activity::presenter_observer_spawn::PresenterObserverDeps;
 use tddy_session_agents::agent_host_callbacks::AgentRoster;
-use tddy_session_files::attachment_progress::AttachmentMaterialization;
-use tddy_session_files::svc_materialize_staged_attachment::AttachmentState;
+use tddy_session_files_api::api::attachment_progress::AttachmentMaterialization;
+use tddy_session_files_api::api::launch_session_files::LaunchSessionFiles;
 use tddy_session_split::split_ports::SplitSessions;
 use tddy_work_queue::rpc::WorkQueueHandler;
 
@@ -183,6 +183,9 @@ pub struct LaunchSessions {
     pub agent_warmup: Arc<dyn tddy_discovery_api::api::warmup::AgentWarmup>,
     /// The host's capabilities that are not fields.
     pub host: Arc<dyn LaunchHost>,
+    /// The session's files as a launch needs them: attachment materialization, the context-doc
+    /// listing and the context allow-list.
+    pub session_files: Arc<dyn LaunchSessionFiles>,
     /// What extends a session's reach beyond this host when it is connected to.
     /// [`NoSessionReach`](tddy_daemon_extensions::NoSessionReach) when nothing is wired.
     pub session_reach: Arc<dyn SessionReach>,
@@ -292,19 +295,6 @@ impl LaunchSessions {
         settle.before_resume(&owner, session_id).await
     }
 
-    /// The fields attachment materialization reads, lent to it for the length of one call.
-    pub(crate) fn attachment_state(&self) -> AttachmentState<'_> {
-        AttachmentState {
-            config: &self.config,
-            tddy_data_dir: &self.tddy_data_dir,
-            staging_base_dir: &self.staging_base_dir,
-            peer_routing: &self.peer_routing,
-            fs: &*self.fs,
-            git: &self.git,
-            projects: &*self.agent_roster.projects,
-        }
-    }
-
     /// The git this host runs, or why it cannot be resolved.
     pub(crate) fn git_program(&self) -> Result<GitProgram, Status> {
         (self.git)().map_err(|e| Status::internal(e.to_string()))
@@ -357,13 +347,11 @@ impl LaunchSessions {
     }
 
     /// Pre-creates `session_dir` when needed and materializes the request's attachments before
-    /// spawn (see [`AttachmentState::prepare_session_attachments`]), over this handle's state.
+    /// spawn, through the host's session files.
     pub(crate) async fn prepare_session_attachments(
         &self,
         ctx: &AttachmentMaterialization<'_>,
     ) -> Result<Vec<SessionAttachment>, Status> {
-        self.attachment_state()
-            .prepare_session_attachments(ctx)
-            .await
+        self.session_files.prepare_session_attachments(ctx).await
     }
 }

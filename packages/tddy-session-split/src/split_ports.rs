@@ -33,7 +33,7 @@ use tddy_service_interface::proto::session_files::{
     SessionFilesService,
 };
 use tddy_session_activity::codebase_connection::CodebaseHostSubscription;
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files::api::attachment_progress::AttachmentProgressSink;
 use tddy_worktree_service::stream::MpscResultStream;
 
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;

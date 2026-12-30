@@ -52,7 +52,7 @@ use tddy_service_interface::proto::session::start_phase::Step as StartStep;
 use tddy_service_interface::proto::session::{
     ResumeMode, ResumeSessionRequest, ResumeSessionResponse,
 };
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
 impl crate::launch_ports::LaunchSessions {
     /// The resume of a CLI harness session: a split session's re-derived wiring, the session's

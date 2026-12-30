@@ -14,7 +14,7 @@ use tddy_service_interface::proto::session::StartSessionResponse;
 
 use tddy_rpc::Response;
 
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files::api::attachment_progress::AttachmentProgressSink;
 
 use crate::split_ports::SplitSessions;
 use tddy_service_interface::proto::session::StartSessionRequest;

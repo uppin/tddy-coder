@@ -7,7 +7,7 @@ use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_session_split::service_util;
 use tddy_spawn::spawner;
 
-use tddy_session_files::attachment_progress::AttachmentMaterialization;
+use tddy_session_files_api::api::attachment_progress::AttachmentMaterialization;
 
 use uuid::Uuid;
 
@@ -32,7 +32,7 @@ use tddy_rpc::Response;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::StartSessionResponse;
 
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
 use tddy_service_interface::proto::session::StartSessionRequest;
 

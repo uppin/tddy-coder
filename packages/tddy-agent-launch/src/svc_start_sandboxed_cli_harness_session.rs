@@ -18,7 +18,7 @@ use tddy_rpc::{Response, Status};
 use tddy_service_interface::proto::session::start_phase::Step as StartStep;
 use tddy_service_interface::proto::session::{StartSessionRequest, StartSessionResponse};
 use tddy_session_agents::seed_codebase::{SeedCodebase, SeededAgentClones};
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_session_split::service_util::InitialChangeset;
 use tddy_worktree_service::branch_intent::BranchIntentRequest;
 
@@ -247,7 +247,7 @@ impl LaunchSessions {
             &*self.fs,
             &*self.sandbox_ports.context_dirs,
             crate::jail_session_files::ServedContext {
-                globs: &tddy_session_files::context_files::context_globs(
+                globs: &self.session_files.context_globs(
                     self.coding_agents
                         .agents()
                         .get(kind.spec_id)

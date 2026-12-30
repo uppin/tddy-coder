@@ -1,5 +1,5 @@
 use tddy_service_interface::proto::session::ResumeMode;
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_session_split::service_util;
 
 use crate::svc_start_claude_cli_session::ToolSessionHostRegistration;
