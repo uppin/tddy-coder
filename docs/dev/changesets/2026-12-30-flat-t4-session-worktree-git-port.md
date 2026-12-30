@@ -15,6 +15,7 @@ a behaviour change to the git operations.
   `tddy-coder` takes git from its binaries as `RunGit { program, plumbing }`.
 - `resolve_chain_base_ref` and its off-worker form take a `SpawnedBranch`; the chain bootstrap and
   Telegram's chain-base merge take a `ChainParent`.
+- `LaunchSessionFiles::context_docs` takes the plumbing from its caller, `tddy-agent-launch`.
 - Suites that run real git are wiring parts of `tddy-session-worktree`, `tddy-projects`,
   `tddy-telegram-control` and `tddy-workflow-recipes`.
 - Fixed on the way: a session whose tmux client ended while its agent lived was listed unreachable

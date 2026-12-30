@@ -6,8 +6,7 @@ Production lines, before → after (budget 500):
 
 | File | Lines |
 |---|---|
-| `packages/tddy-agent-launch/src/cli_session_worktree.rs` | 638 → 639 |
-| `packages/tddy-agent-launch/src/session_coordinate_handlers.rs` | 550 → 551 |
+| `packages/tddy-agent-launch/src/cli_session_worktree.rs` | 653 → 654 |
 | `packages/tddy-cli-sessions/src/cli_session_manager/pty_spawn.rs` | 605 → 606 |
 | `packages/tddy-daemon-rpc/src/exec_tool/work_item_git_tools/git_work.rs` | 553 → 554 |
 | `packages/tddy-daemon/src/runtime/mount_host.rs` | 594 → 595 |
