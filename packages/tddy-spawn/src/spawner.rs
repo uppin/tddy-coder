@@ -8,7 +8,7 @@
 pub use crate::spawn_as_user::{
     find_program_on_spawn_child_path, merge_spawn_child_path,
     resolve_relative_to_daemon_toolchain_root, resolve_tool_path, run_capture_as_user,
-    run_output_as_user, start_output_as_user, CaptureAsUser,
+    run_output_as_user, start_output_as_user,
 };
 
 use std::io::ErrorKind;

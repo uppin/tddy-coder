@@ -10,5 +10,6 @@ tddy_rust_api(
     deps = [
         "//packages/tddy-daemon-kernel/config:tddy-daemon-kernel-config",
         "//packages/tddy-remote-shell/contract:tddy-remote-shell-contract",
+        "//packages/tddy-task/api",
     ],
 )

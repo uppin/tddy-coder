@@ -35,7 +35,7 @@ impl TmuxHost for SessionTmux {
     async fn list(&self, os_user: &str) -> Result<Vec<TmuxSession>, Status> {
         let os_user = os_user.to_string();
         let runner = self.user_runner.clone();
-        tokio::task::spawn_blocking(move || list_tmux_sessions_with_runner(&os_user, Some(&runner)))
+        tokio::task::spawn_blocking(move || list_tmux_sessions_with_runner(&os_user, &runner))
             .await
             .map_err(|e| Status::internal(format!("tmux listing task failed: {e}")))?
     }

@@ -2,6 +2,7 @@ use super::CliSessionManager;
 
 use super::MAIN_TERMINAL_ID;
 
+use tddy_spawn_api::api::user_terminals::{UserTerminalRequest, UserTerminals};
 use tddy_task_api::api::{TaskId, TaskStatus};
 use tokio::sync::{oneshot, watch};
 
@@ -198,10 +199,10 @@ impl CliSessionManager {
         // A supervised cross-user spawn never becomes the user locally: the supervisor forks
         // as that user and hands the PTY master back, which is adopted into the same registries
         // and pump a local spawn uses.
-        let supervisor_socket = self.supervised_pty_backend_for(os_user);
-        let task = match supervisor_socket.as_deref() {
-            Some(socket_path) => {
-                self.spawn_supervised_tool(socket_path, os_user, spec, ready_tx, recording_hook)
+        let supervised = self.supervised_pty_backend_for(os_user);
+        let task = match &supervised {
+            Some((terminals, _)) => {
+                self.spawn_supervised_tool(terminals, os_user, spec, ready_tx, recording_hook)
                     .await?
             }
             None => {
@@ -222,7 +223,7 @@ impl CliSessionManager {
         let mut handle =
             self.build_pty_handle(task, terminal_id, kind, worktree_path, model, ready)?;
         handle.tmux_session = tmux_run.session().map(str::to_string);
-        handle.supervisor_socket = supervisor_socket;
+        handle.supervisor_socket = supervised.map(|(_, socket)| socket);
 
         self.register_spawned_terminal(session_id, terminal_id, &handle)
             .await;
@@ -251,14 +252,14 @@ impl CliSessionManager {
         self.spawn_cleanup_for((session_id, terminal_id, kind), handle, on_exit, tmux_run)
     }
 
-    /// Spawn `spec`'s argv as `os_user` through the supervisor at `socket_path`, adopting the
+    /// Spawn `spec`'s argv as `os_user` through the supervisor behind `terminals`, adopting the
     /// brokered PTY master into this manager's task and PTY registries: the supervised counterpart
     /// of [`PtyRuntime::spawn_with_exit_hook`], used when the daemon may not become `os_user`
     /// itself. The child's environment is `spec`'s — computed by the caller — laid over the
     /// supervisor's PTY base, and its argv runs under `/bin/sh -c 'exec "$@"'`.
     async fn spawn_supervised_tool(
         &self,
-        socket_path: &std::path::Path,
+        terminals: &Arc<dyn UserTerminals>,
         os_user: Option<&str>,
         spec: PtySpawnSpec,
         ready_tx: oneshot::Sender<Result<PtyReady, String>>,
@@ -270,19 +271,19 @@ impl CliSessionManager {
             .env
             .into_iter()
             .collect::<std::collections::BTreeMap<_, _>>();
-        let spawned = tddy_spawn::supervisor_pty::spawn_pty_via_supervisor(
-            &*self.fs,
-            socket_path,
-            user,
-            &spec.argv,
-            env,
-            Some(spec.worktree_path.clone()),
-            (tddy_pty::DEFAULT_TERM_ROWS, tddy_pty::DEFAULT_TERM_COLS),
-        )
-        .await?;
+        let spawned = terminals
+            .open(UserTerminalRequest {
+                os_user: user.to_string(),
+                argv: spec.argv.clone(),
+                env,
+                working_dir: Some(spec.worktree_path.clone()),
+                rows: tddy_pty::DEFAULT_TERM_ROWS,
+                cols: tddy_pty::DEFAULT_TERM_COLS,
+            })
+            .await?;
         let pid = spawned.pid;
-        let broker_socket = spawned.supervisor_socket.clone();
-        let stop_socket = spawned.supervisor_socket.clone();
+        let waiter = Arc::clone(terminals);
+        let stopper = Arc::clone(terminals);
         let adopted = tddy_pty::AdoptedPtySpec {
             session_id: spec.session_id.clone(),
             terminal_id: spec.terminal_id.clone(),
@@ -295,13 +296,9 @@ impl CliSessionManager {
                 pixel_width: 0,
                 pixel_height: 0,
             },
-            exit_future: Box::pin(async move {
-                tddy_spawn::supervisor_pty::wait_for_supervised_pty_exit(&broker_socket, pid).await
-            }),
+            exit_future: Box::pin(async move { waiter.wait_for_exit(pid).await }),
             stop_hook: Box::new(move || {
-                Box::pin(async move {
-                    tddy_spawn::supervisor_pty::stop_supervised_pty(&stop_socket, pid).await
-                })
+                Box::pin(async move { stopper.stop(pid).await })
                     as std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>
             }),
         };

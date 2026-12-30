@@ -5,7 +5,9 @@ use std::path::Path;
 use std::process::{Command, Output, Stdio};
 use std::sync::Arc;
 
-use tddy_spawn_api::api::user_processes::{SpawnedAsUser, UserProcesses, UserRunOutput};
+use tddy_spawn_api::api::user_processes::{
+    CaptureAsUser, SpawnedAsUser, UserProcesses, UserRunOutput, UserRunRefused,
+};
 
 /// The processes of an unsupervised host, for a test that asks only about its own user.
 pub(crate) fn processes_of_the_test_user() -> Arc<dyn UserProcesses> {
@@ -76,6 +78,20 @@ impl UserProcesses for TestUsersProcesses {
             }),
             _ => Err(format!("{} started without its pipes", program.display())),
         }
+    }
+
+    fn run_output_as_user(
+        &self,
+        os_user: &str,
+        program: &Path,
+        args: &[String],
+    ) -> Result<CaptureAsUser, UserRunRefused> {
+        let mut command =
+            Self::command(os_user, program, args).map_err(UserRunRefused::NotPrepared)?;
+        Ok(CaptureAsUser {
+            resolved_program: program.to_path_buf(),
+            result: command.output(),
+        })
     }
 
     fn run_capture_as_user(
