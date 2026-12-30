@@ -116,9 +116,9 @@ fn count_eli_s_primary_keyboards(sender: &InMemoryTelegramSender, chat_id: i64) 
         .count()
 }
 
-fn telegram_config() -> tddy_daemon_kernel::config::DaemonConfig {
-    tddy_daemon_kernel::config::DaemonConfig {
-        telegram: Some(tddy_daemon_kernel::config::TelegramConfig {
+fn telegram_config() -> tddy_daemon_kernel_config::DaemonConfig {
+    tddy_daemon_kernel_config::DaemonConfig {
+        telegram: Some(tddy_daemon_kernel_config::TelegramConfig {
             enabled: true,
             bot_token: "x".to_string(),
             chat_ids: vec![AUTHORIZED_CHAT],
