@@ -20,7 +20,10 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use tddy_service_interface::proto::session::StopOutcome;
-use tddy_task::{Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskSpec, TaskStatus};
+use tddy_task_api::api::{
+    Retention, TaskBody, TaskContext, TaskHandle, TaskLabels, TaskSpec, TaskStatus, Tasks,
+};
+use tddy_task_handle::task_log::LogStream;
 
 use crate::stop_target::{ProcessRole, StopTarget};
 use crate::terminate_capture::CaptureStep;
@@ -484,7 +487,7 @@ impl TerminateAgent {
     /// One line on the task's line log, when it was spawned with one.
     fn log(&self, ctx: &TaskContext, line: String) {
         if let Some(log) = ctx.log() {
-            log.append(tddy_task::LogStream::Info, &line);
+            log.append(LogStream::Info, &line);
         }
         log::info!(target: "tddy_daemon::terminate_session", "{line}");
     }
@@ -493,7 +496,7 @@ impl TerminateAgent {
 /// Spawn the `terminate_session` task stopping `target` — kept, with a line log, owned by
 /// `session_id` and labelled with `cause` — and return its handle.
 pub async fn spawn_termination(
-    task_registry: &tddy_task::TaskRegistry,
+    task_registry: &dyn Tasks,
     session_id: &str,
     cause: StopCause,
     body: TerminateAgent,
@@ -502,7 +505,7 @@ pub async fn spawn_termination(
     crate::agent_token_renewal::cancel_session_token_file_renewal(task_registry, session_id).await;
     task_registry
         .spawn_with(
-            body,
+            Box::new(body),
             TaskSpec {
                 kind: TERMINATE_TASK_KIND.to_string(),
                 session_id: session_id.to_string(),

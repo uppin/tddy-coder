@@ -33,7 +33,7 @@ use tddy_rpc::Status;
 use tddy_sandbox_api::api::EgressPolicy;
 use tddy_sandbox_recipes::homes::{persistent_home_on, HomeError};
 use tddy_sandbox_runner::{EgressGuard, ExecPlan, ExecPlanFile};
-use tddy_task::TerminalCapture;
+use tddy_task_terminal::TerminalCapture;
 
 use crate::claude_cli_spawn_steps::{record_role_of_session_type_before_spawn, StandingRole};
 use crate::cli_harness_jail::canonical_exec_path_on;

@@ -479,6 +479,11 @@
       "class": "deep_module",
       "note": "The hosts a daemon knows \u2014 the durable registry, each host's tooling probe, its telemetry, the prompts it raises and the ssh keys it can be given \u2014 served as host.HostService"
     },
+    "tddy-host-service-whole-wiring-tests": {
+      "path": "packages/tddy-host-service/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-host-service that run Coder start and stop as real registry tasks (no product code)"
+    },
     "tddy-index-daemon": {
       "path": "packages/tddy-index-daemon",
       "class": "deep_module",

@@ -15,7 +15,7 @@ use async_trait::async_trait;
 use bytes::Bytes;
 use tddy_daemon_sandbox::sandbox_session::{SandboxSessionManager, SandboxSessionState};
 use tddy_daemon_sandbox::tab_jails::TabJails;
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
 use tddy_task_terminal::TerminalCapture;
 use tddy_terminal_rpc::bridge::MAIN_TERMINAL_ID;
 use tokio::sync::{broadcast, watch};
@@ -188,7 +188,7 @@ pub struct DaemonTerminalSessionStore {
 /// the task registry its tasks spawn on, and the SIGTERM grace each waits (`#hard-stop` 1/5).
 #[derive(Clone)]
 struct SessionTermination {
-    registry: TaskRegistry,
+    registry: Arc<dyn Tasks>,
     grace: std::time::Duration,
 }
 
@@ -236,7 +236,11 @@ impl DaemonTerminalSessionStore {
     /// waiting the stop `grace` (`#hard-stop` 1/5). A host-built store always carries this; a
     /// bare fixture store answers [`Self::terminate_session_with_cause`] as unwired.
     #[must_use]
-    pub fn with_termination(mut self, registry: TaskRegistry, grace: std::time::Duration) -> Self {
+    pub fn with_termination(
+        mut self,
+        registry: Arc<dyn Tasks>,
+        grace: std::time::Duration,
+    ) -> Self {
         self.termination = Some(SessionTermination { registry, grace });
         self
     }
@@ -280,7 +284,7 @@ impl DaemonTerminalSessionStore {
         };
         self.manager.mark_main_stopping(session_id).await;
         let handle = tddy_agent_launch::terminate_task::spawn_termination(
-            &termination.registry,
+            &*termination.registry,
             session_id,
             cause,
             tddy_agent_launch::terminate_task::TerminateAgent {

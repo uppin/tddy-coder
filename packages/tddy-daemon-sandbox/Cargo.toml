@@ -48,7 +48,10 @@ tddy-sandbox-recipes = { path = "../tddy-sandbox-recipes" }
 tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-stdio-contract = { path = "../tddy-stdio/contract" }
+# `tddy-task` stands in for cargo for its `:api`, which Bazel builds against.
 tddy-task = { path = "../tddy-task" }
+tddy-task-handle = { path = "../tddy-task/handle" }
+tddy-task-terminal = { path = "../tddy-task/terminal" }
 # The `ConversationCalls` port; Bazel wires the interface itself (`api:api`), which is no Cargo
 # package of its own, so the implementation's package stands in for it in this manifest.
 tddy-subagent-worktree = { path = "../tddy-subagent-worktree" }
@@ -61,6 +64,8 @@ libc = "0.2"
 
 [dev-dependencies]
 tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
+# `MemTasks`, the in-memory fake of the `Tasks` port.
+tddy-task-contract = { path = "../tddy-task/contract" }
 tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

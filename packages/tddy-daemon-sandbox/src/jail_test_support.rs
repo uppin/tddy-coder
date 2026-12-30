@@ -6,7 +6,7 @@ use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::{Arc, Mutex as StdMutex};
 
-use tddy_task::TerminalCapture;
+use tddy_task_terminal::TerminalCapture;
 use tokio::sync::{broadcast, mpsc};
 
 use crate::sandbox_session::{SandboxSessionState, SandboxSessionStateInit};

@@ -16,8 +16,8 @@ pub use crate::runner_paths::*;
 pub use crate::runner_spawn::*;
 use std::sync::atomic::{AtomicBool, Ordering};
 use tddy_sandbox_api::api::SandboxError;
-use tddy_task::ChildExit;
-use tddy_task::TerminalCapture;
+use tddy_task_api::api::ChildExit;
+use tddy_task_terminal::TerminalCapture;
 use tokio::sync::watch;
 
 pub use tddy_daemon_sandbox_api::api::SessionScopedResource;
@@ -560,7 +560,7 @@ mod tests {
             worktree,
             tools: Arc::new(FileTools),
             conversations: Arc::new(NoConversationCalls),
-            task_registry: tddy_task::TaskRegistry::default(),
+            task_registry: Arc::new(tddy_task_contract::MemTasks::new()),
             session_env: Arc::new(Vec::new()),
             session_dir,
             agent_activity_hub: hub,

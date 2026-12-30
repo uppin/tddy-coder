@@ -12,7 +12,7 @@ use tddy_discovery_api::api::harness_profile::HarnessProfile;
 use tddy_rpc::{Response, Status};
 use tddy_service_interface::proto::session::{StartSessionRequest, StartSessionResponse};
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
-use tddy_task::CancellationToken;
+use tokio_util::sync::CancellationToken;
 
 use crate::harness_profile_start::profile_start;
 use crate::launch_ports::LaunchSessions;

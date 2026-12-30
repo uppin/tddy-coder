@@ -280,7 +280,7 @@ impl LaunchSessions {
         let peer_routing = self.peer_routing.clone();
         let os_user_owned = os_user.to_string();
         let starts: Arc<dyn StartLister> = Arc::new(RegistryStartLister {
-            registry: Arc::new(self.task_registry.clone()),
+            registry: Arc::clone(&self.task_registry),
             os_user: os_user.to_string(),
             daemon_instance_id: local_daemon_id.clone(),
         });
@@ -313,7 +313,7 @@ impl LaunchSessions {
                     (own, Some(starts), peers)
                 });
         if created {
-            spawn_start_nudger(&feed, Arc::new(self.task_registry.clone()));
+            spawn_start_nudger(&feed, Arc::clone(&self.task_registry));
             spawn_sessions_dir_watcher(&feed, sessions_dir);
         }
         Ok((feed, created))

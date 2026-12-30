@@ -18,7 +18,7 @@ test //packages/tddy-host-service:tddy-host-service-unit
 test //packages/tddy-host-service:test-askpass_prompt_rpc
 test //packages/tddy-host-service:test-brokered_agent_probe
 test //packages/tddy-host-service:test-coder_derived_hosts_acceptance
-test //packages/tddy-host-service:test-coder_lifecycle_acceptance
+test //packages/tddy-host-service/whole/wiring-tests:test-coder_lifecycle_acceptance
 test //packages/tddy-host-service:test-coder_schedule_acceptance
 test //packages/tddy-host-service:test-coder_schedule_rest_acceptance
 test //packages/tddy-host-service:test-coder_workspaces_acceptance

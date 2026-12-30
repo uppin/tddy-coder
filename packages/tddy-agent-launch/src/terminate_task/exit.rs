@@ -6,7 +6,8 @@ use std::time::Duration;
 
 use tddy_cli_sessions::process_start::{group_has_live_member, live_process_start};
 use tddy_daemon_kernel::config::STOP_ANSWER_SLACK;
-use tddy_task::TaskContext;
+use tddy_task_api::api::TaskContext;
+use tddy_task_handle::task_log::LogStream;
 
 use super::{TerminateAgent, POLL};
 use crate::stop_target::{group_to_kill, ProcessRole, StopTarget};
@@ -32,7 +33,7 @@ impl TerminateAgent {
                     KILL_CONFIRM_BUDGET.as_secs()
                 );
                 if let Some(log) = ctx.log() {
-                    log.append(tddy_task::LogStream::Info, &line);
+                    log.append(LogStream::Info, &line);
                 }
                 log::warn!(target: "tddy_daemon::terminate_session", "{line}");
                 return;

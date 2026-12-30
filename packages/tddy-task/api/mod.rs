@@ -11,7 +11,13 @@
 //! (`tddy-task-contract`), and the stateful handle types in the library part
 //! (`tddy-task-handle`) — a library may not depend on an interface, and a contract owns the
 //! trait its fake implements — so this interface re-exports both at their old paths.
+//!
+//! The one port of its own is [`LoggedProcesses`]: a task body that runs a program does I/O, so
+//! a caller that holds no implementation is handed one.
 
+pub mod logged_process;
+
+pub use crate::api::logged_process::{LoggedProcess, LoggedProcesses};
 pub use tddy_task_contract::{
     TaskBody, TaskFilter, TaskRegistryEvent, TaskState, Tasks, TasksFactory,
 };

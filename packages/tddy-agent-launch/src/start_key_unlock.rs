@@ -17,8 +17,8 @@ use async_trait::async_trait;
 use tddy_service_interface::proto::session::start_phase::Step as StartStep;
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_ssh_key::{AskpassOutcome, OperatorPassphrase, PassphraseRequest, PromptWait};
-use tddy_task::CancellationToken;
 use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
 
 /// How long before the start's deadline a passphrase prompt stops waiting: time for the refusal
 /// naming the key to travel back before the deadline fires.

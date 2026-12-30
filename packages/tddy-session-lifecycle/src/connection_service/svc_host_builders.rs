@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use tddy_host_service::peer_routing::PeerRouting;
 use tddy_spawn::spawn_worker;
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
 
 use crate::{
     connection_service::ROSTER_KEEPALIVE_INTERVAL, multi_host::EligibleDaemonSource,
@@ -60,6 +60,8 @@ impl DaemonSessionHost {
                 std::sync::Arc::clone(&fs),
             ));
         tddy_cli_sessions::tmux::set_user_runner(user_runner.clone());
+        // The manager's registry: its terminals and this host's tasks are listed in one place.
+        let task_registry = cli_manager.tasks();
         Self {
             config,
             sessions_base_for_user,
@@ -79,7 +81,7 @@ impl DaemonSessionHost {
             // None until the program installs one (`with_workspace_sandbox_provisioner`).
             workspace_sandbox_provisioner: Arc::new(NoWorkspaceSandboxProvisioner),
             sandbox_ports,
-            task_registry: TaskRegistry::new(),
+            task_registry,
             roster_keepalive_interval: ROSTER_KEEPALIVE_INTERVAL,
             demo_vm_state,
             host_session_sockets,
@@ -360,18 +362,9 @@ impl DaemonSessionHost {
         Arc::clone(&self.registries.pending_answers)
     }
 
-    /// Share `registry` — the daemon's one task registry, the same one the session manager
-    /// holds as its `Tasks` port. Only the registry does what the port does not: keep the
-    /// kept-task store a restart restores, and `forget` a dismissed start.
-    #[must_use]
-    pub fn with_task_registry(mut self, registry: TaskRegistry) -> Self {
-        self.task_registry = registry;
-        self
-    }
-
-    /// Return the shared `TaskRegistry` so `main.rs` can pass it to other services.
-    pub fn task_registry(&self) -> TaskRegistry {
-        self.task_registry.clone()
+    /// The task registry this host shares with its session manager.
+    pub fn task_registry(&self) -> Arc<dyn Tasks> {
+        Arc::clone(&self.task_registry)
     }
 
     /// Substitute the session-notification bus (builder pattern).

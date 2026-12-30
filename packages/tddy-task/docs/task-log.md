@@ -38,8 +38,9 @@ codec (strings, integers, booleans — the crate has no `serde`), pinned by roun
 
 ## `logged_process` — a body that streams its output
 
-`LoggedProcess { program, args, env_clear, env, cwd }` is a `TaskBody` that runs one program and
-appends its stdout and stderr lines to the task's log as they are produced. It takes its environment
+`LoggedProcess { program, args, env_clear, env, cwd }` names one program to run, and the
+`LoggedProcesses` port (`api/logged_process.rs`) makes the `TaskBody` that runs it and appends its
+stdout and stderr lines to the task's log as they are produced; `OsLoggedProcesses` implements it. It takes its environment
 only from its caller — `env_clear` plus an explicit `env` — and adds nothing, so a caller never
 inherits the daemon's environment by accident; it is not a git runner. Exit status `n` ends the task
 `Completed { exit_code: Some(n) }`, a spawn failure `Failed`, and a cancel kills the child and ends
@@ -77,7 +78,7 @@ directory and calls it at start.
 | `task.rs` | `TaskId`, `TaskStatus`, `TaskSpec`, `TaskLabels`, `Retention`, `TaskFilter` is in `registry`; `TaskHandle`, `TaskBody`, `TaskContext`, `ChannelKind` |
 | `task_channel.rs` | `TaskChannel` and `AppliedOffset` — the byte channels and the stdin applied-offset ACK |
 | `task_log.rs` | `TaskLog`, `LogLine`, `LogTag`, `LogStream`, `LogPage`, `GrepQuery`/`GrepMatch`/`GrepResult`, `TaskLogError` |
-| `logged_process.rs` | the `LoggedProcess` task body |
+| `logged_process.rs` | `OsLoggedProcesses`, the body that runs a `LoggedProcess` |
 | `task_store.rs` | `TaskStore`, `KEPT_TASK_TTL`, `DAEMON_RESTARTED`, the record encode/decode |
 | `registry.rs` | `TaskRegistry` (spawn/spawn_with, list_matching, cancel), `TaskFilter`, `TaskState` |
 | `registry_restore.rs` | `restore_kept` and the restored-status mapping |

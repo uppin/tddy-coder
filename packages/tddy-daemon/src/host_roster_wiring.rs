@@ -119,6 +119,7 @@ fn roster_lifecycles(
             credential_source,
             Arc::new(CoderRestClient::new(reqwest::Client::new())),
             PathBuf::from("coder"),
+            Arc::new(tddy_task::OsLoggedProcesses),
             local_id.to_string(),
         )))
         .with_kind_provider(

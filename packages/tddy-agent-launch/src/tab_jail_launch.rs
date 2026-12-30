@@ -39,7 +39,7 @@ use tddy_daemon_sandbox::tool_jail::{
 use tddy_rpc::Status;
 use tddy_sandbox_api::api::MountSpec;
 use tddy_sandbox_runner::{EgressGuard, ExecPlan};
-use tddy_task::TerminalCapture;
+use tddy_task_terminal::TerminalCapture;
 
 use crate::cli_harness_jail::{closure_defs, require_jail_route};
 use crate::harness_from_spec::{cli_launcher, resolve_session_agent_for_user, CliSessionAgent};

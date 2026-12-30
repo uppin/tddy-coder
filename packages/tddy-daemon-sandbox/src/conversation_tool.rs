@@ -8,7 +8,7 @@ use std::path::Path;
 use tddy_subagent_worktree_api::api::conversation_call::{
     ConversationCallRefused, ConversationCalls,
 };
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
 use tddy_tool_engine_api::api::exec_tools::{ExecToolCall, ExecTools};
 use tddy_tool_engine_api::api::outcome::ToolOutcome;
 
@@ -24,7 +24,7 @@ pub(crate) struct ToolCall<'a> {
     pub conversation_id: &'a str,
     pub tool_name: &'a str,
     pub args_json: &'a str,
-    pub registry: &'a TaskRegistry,
+    pub registry: &'a dyn Tasks,
     pub session_id: &'a str,
     pub env: &'a [(String, String)],
 }

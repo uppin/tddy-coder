@@ -62,9 +62,8 @@ named by the peer that creates it, and a start refused for an owned branch creat
 
 ## Ownership
 
-This crate owns **`TaskRegistry`**, which originates in `CliSessionManager` and was previously
-re-exported through the dissolved `ConnectionServiceImpl`. Peer services that need the registry take
-it from here, not from `tddy-daemon`.
+The session host holds the task registry as `Arc<dyn Tasks>`, taken from its `CliSessionManager`;
+`DaemonSessionHost::task_registry()` answers it. The wiring builds the registry and injects it.
 
 The sandbox-IPC **`HostRpcHandler` bridge** lives in **`tddy-daemon-sandbox`** (not here): it is the
 only caller that needed an `Arc` back into the old god object.

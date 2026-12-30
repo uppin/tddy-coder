@@ -284,7 +284,7 @@ impl LaunchSessions {
     ) -> Result<String, Status> {
         let project_id = &scope.project.project_id;
         let started = self
-            .start_session_with_role(start, progress, &tddy_task::CancellationToken::new())
+            .start_session_with_role(start, progress, &tokio_util::sync::CancellationToken::new())
             .await?
             .into_inner()
             .session_id;

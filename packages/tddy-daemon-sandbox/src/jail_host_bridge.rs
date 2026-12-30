@@ -13,7 +13,8 @@ use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 use tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient;
 use tddy_subagent_worktree_api::api::conversation_call::ConversationCalls;
-use tddy_task::TerminalCapture;
+use tddy_task_api::api::Tasks;
+use tddy_task_terminal::TerminalCapture;
 use tokio::sync::{broadcast, mpsc};
 
 /// Bridge a sandboxed process's piped stdio (spawned with `--stdio` in its argv — see
@@ -98,7 +99,7 @@ pub(crate) struct DaemonToolHandler {
     pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The per-call conversation rule.
     pub(crate) conversations: Arc<dyn ConversationCalls>,
-    pub(crate) task_registry: tddy_task::TaskRegistry,
+    pub(crate) task_registry: Arc<dyn Tasks>,
     /// Extra env applied to spawned shell commands — for a managed session this carries the
     /// per-session `TDDY_SOCKET` (+ `PATH`) so host-side `tddy-tools transition` reaches the
     /// session's `WorkflowController`.
@@ -158,7 +159,7 @@ impl tddy_sandbox_runner_api::api::HostToolHandler for DaemonToolHandler {
                 conversation_id,
                 tool_name,
                 args_json,
-                registry: &self.task_registry,
+                registry: &*self.task_registry,
                 session_id,
                 env: &self.session_env,
             })
@@ -284,7 +285,7 @@ pub async fn dial_and_bridge(
     conversations: Arc<dyn ConversationCalls>,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     handle: &mut tddy_sandbox_api::api::SandboxHandle,
-    task_registry: tddy_task::TaskRegistry,
+    task_registry: Arc<dyn Tasks>,
     stdout_tx: broadcast::Sender<Bytes>,
     capture: Arc<StdMutex<TerminalCapture>>,
     stdin_rx: mpsc::UnboundedReceiver<Bytes>,
@@ -322,7 +323,7 @@ pub async fn dial_and_bridge_with_egress(
     conversations: Arc<dyn ConversationCalls>,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     handle: &mut tddy_sandbox_api::api::SandboxHandle,
-    task_registry: tddy_task::TaskRegistry,
+    task_registry: Arc<dyn Tasks>,
     stdout_tx: broadcast::Sender<Bytes>,
     capture: Arc<StdMutex<TerminalCapture>>,
     stdin_rx: mpsc::UnboundedReceiver<Bytes>,

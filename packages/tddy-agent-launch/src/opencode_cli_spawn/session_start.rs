@@ -50,7 +50,7 @@ pub(crate) struct CliSessionStart<'a> {
     pub agents: &'a mut [tddy_core::SessionAgentRecord],
     pub semantic_index: bool,
     pub create_remote_branch: bool,
-    pub task_registry: &'a tddy_task::TaskRegistry,
+    pub task_registry: &'a dyn tddy_task_api::api::Tasks,
     pub agent_clones: &'a dyn tddy_session_agents::seed_codebase::SeededAgentClones,
     /// What the start reads its owner's vault with: the provider account and the commit identity.
     pub account_access: &'a SessionAccountAccess,

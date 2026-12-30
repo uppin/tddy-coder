@@ -665,7 +665,7 @@ async fn judge_the_start(
         // status recorded yet, and settling the capture gives the terminal time to record it.
         let last_output = settled_last_output(&handle).await;
         let status = match handle.task_status() {
-            tddy_task::TaskStatus::Completed { exit_code } => exit_code,
+            tddy_task_api::api::TaskStatus::Completed { exit_code } => exit_code,
             _ => None,
         };
         // The process has ended; removing its registry entry now leaves no terminal behind.

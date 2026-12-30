@@ -134,7 +134,7 @@ impl tddy_agent_launch::project_cloner::ProjectCloner for NeverFinishingProjectC
         _git_url: &str,
         _dest: &Path,
         _env: &BTreeMap<String, String>,
-        cancel: &tddy_task::CancellationToken,
+        cancel: &tokio_util::sync::CancellationToken,
         _on_progress: &mut dyn FnMut(tddy_spawn::git_progress::GitProgress),
     ) -> Result<(), String> {
         tokio::runtime::Handle::current().block_on(cancel.cancelled());

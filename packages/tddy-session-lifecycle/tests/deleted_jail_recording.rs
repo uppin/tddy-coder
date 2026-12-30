@@ -17,7 +17,7 @@ use tddy_daemon_sandbox::sandbox_session::{
 };
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
-use tddy_task::TerminalCapture;
+use tddy_task_terminal::TerminalCapture;
 use tddy_testing_commons::wait::eventually;
 use tokio::sync::{broadcast, mpsc};
 

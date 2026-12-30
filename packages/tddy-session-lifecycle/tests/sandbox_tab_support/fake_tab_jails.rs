@@ -14,7 +14,7 @@ use bytes::Bytes;
 use tddy_daemon_sandbox::sandbox_session::{SandboxSessionState, SandboxSessionStateInit};
 use tddy_daemon_sandbox::tab_jails::{TabJailAgent, TabJailLaunch, TabJailSpawn};
 use tddy_rpc::Status;
-use tddy_task::TerminalCapture;
+use tddy_task_terminal::TerminalCapture;
 use tokio::sync::{broadcast, mpsc};
 
 /// What a fake jail's shell has printed by the time it is handed back: names its tab, so a stream

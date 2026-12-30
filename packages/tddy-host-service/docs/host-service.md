@@ -259,7 +259,7 @@ The Coder provider (`src/coder_lifecycle.rs`, `src/coder_rest.rs`) reads state o
 `CoderRestClient` asks `GET {url}/api/v2/users/{owner}/workspace/{name}` with the account's
 `Coder-Session-Token`; `coder_power_of` maps the build status/transition, and the build
 `deadline` is the scheduled shutdown only while the workspace runs. Start and stop run as
-kept, `host`-labelled `LoggedProcess` tasks (`host_start` / `host_stop`) executing
+kept, `host`-labelled tasks (`host_start` / `host_stop`), made by the injected `LoggedProcesses`, executing
 `coder start <owner>/<ws>` / `coder stop -y <owner>/<ws>` with only `PATH`, `HOME`,
 `CODER_URL` and `CODER_SESSION_TOKEN` in the child's environment; starting a running or
 starting workspace (and stopping a stopped or stopping one) is refused `NotApplicable`.
@@ -281,7 +281,7 @@ The six RPCs route to the host's parent daemon (the host id's first segment) bef
 caller is authenticated, like every per-host RPC. `Unsupported` / `NotApplicable` answer
 `FAILED_PRECONDITION` with the reason, `UnknownHost` answers `NOT_FOUND`, `Unreachable`
 answers `UNAVAILABLE` and `Rejected` answers `PERMISSION_DENIED`. The daemon wires the
-provider and the shared `TaskRegistry` through `wire_coder`
+provider, `OsLoggedProcesses` and the shared task registry through `wire_coder`
 (`tddy-daemon/src/coder_credential_source.rs`).
 
 ## Hosts roster — `ListHostRoster`, `WatchHostRoster`, `AddRosterHost`, `RemoveRosterHost`, `GetHostDisk`, `PutHostLaunchScript`, `GetHostLaunchScripts`, `GetHostLaunchScriptExample`, `InstallHostLaunchScripts`, `ProbeHostLaunchScripts`, `PutHostWorktreeLaunchScript`, `GetHostWorktreeLaunchScripts`

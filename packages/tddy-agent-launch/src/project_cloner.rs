@@ -14,7 +14,7 @@ pub trait ProjectCloner: Send + Sync {
         git_url: &str,
         dest: &Path,
         env: &BTreeMap<String, String>,
-        cancel: &tddy_task::CancellationToken,
+        cancel: &tokio_util::sync::CancellationToken,
         on_progress: &mut dyn FnMut(tddy_spawn::git_progress::GitProgress),
     ) -> Result<(), String>;
 }

@@ -217,7 +217,10 @@ async fn the_agents_exit_removes_the_pointer_then_runs_the_launchs_own_hook() {
         false,
     )
     .expect("an exit hook");
-    hook(Arc::new(Mutex::new(tddy_task::TerminalCapture::new()))).await;
+    hook(Arc::new(Mutex::new(
+        tddy_task_terminal::TerminalCapture::new(),
+    )))
+    .await;
 
     // Then — the session file is gone (the wrapper stays for the resume), and the hook ran
     assert_eq!(
@@ -550,7 +553,10 @@ async fn an_ssh_pointer_is_removed_when_the_agent_exits_and_when_the_session_is_
         false,
     )
     .expect("an ssh pointer is removed when its agent exits");
-    on_exit(Arc::new(Mutex::new(tddy_task::TerminalCapture::new()))).await;
+    on_exit(Arc::new(Mutex::new(
+        tddy_task_terminal::TerminalCapture::new(),
+    )))
+    .await;
     let after_the_exit = on_the_target.exists();
 
     // ...and, placed again by a resume, its session is deleted

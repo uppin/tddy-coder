@@ -8,7 +8,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
-use tddy_task::ChildExit;
+use tddy_task_api::api::ChildExit;
 use tddy_testing_commons::wait::eventually_awaiting;
 use tokio::sync::broadcast;
 

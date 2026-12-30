@@ -58,7 +58,9 @@ tddy-stdio = { path = "../tddy-stdio" }
 tddy-service = { path = "../tddy-service" }
 # `#fs-port`: socket dirs, conversation listings and session-dir scans go through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
+# `tddy-task` stands in for cargo for its `:api`, which Bazel builds against.
 tddy-task = { path = "../tddy-task" }
+tddy-task-handle = { path = "../tddy-task/handle" }
 tddy-task-terminal = { path = "../tddy-task/terminal" }
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }
@@ -139,6 +141,10 @@ tokio-stream = "0.1"
 
 [dev-dependencies]
 tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
+# `MemTasks`, the in-memory fake of the `Tasks` port.
+tddy-task-contract = { path = "../tddy-task/contract" }
+# `CancellationToken`, which the suites' project cloners take.
+tokio-util = "0.7"
 tddy-service-acp = { path = "../tddy-service/acp" }
 tddy-service-replay = { path = "../tddy-service/replay" }
 tddy-git-testing = { path = "../tddy-git/testing" }

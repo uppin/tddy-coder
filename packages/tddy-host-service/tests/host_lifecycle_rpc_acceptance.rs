@@ -34,7 +34,8 @@ use tddy_service_interface::proto::host::{
     GetHostLifecycleRequest, GetHostLifecycleResponse, HostLifecycleOpRequest, HostLifecycleState,
     HostPowerState, HostService,
 };
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::{LoggedProcess, LoggedProcesses, TaskBody, TaskContext, TaskStatus};
+use tddy_task_contract::MemTasks;
 use tokio::sync::mpsc;
 
 const THIS_DAEMON: &str = "laptop";
@@ -66,6 +67,25 @@ impl CoderWorkspaceApi for ARunningDevbox {
     }
 }
 
+/// `coder` runs that succeed as soon as their task starts: these scenarios assert which task a
+/// lifecycle call started, never what the program printed.
+struct ProgramsThatFinishAtOnce;
+
+impl LoggedProcesses for ProgramsThatFinishAtOnce {
+    fn body_of(&self, _process: LoggedProcess) -> Box<dyn TaskBody> {
+        Box::new(AFinishedProgram)
+    }
+}
+
+struct AFinishedProgram;
+
+#[async_trait]
+impl TaskBody for AFinishedProgram {
+    async fn run(self: Box<Self>, _ctx: TaskContext) -> TaskStatus {
+        TaskStatus::Completed { exit_code: Some(0) }
+    }
+}
+
 /// The Coder kind for this test: every Coder id is the devbox.
 struct TheDevboxKind {
     coder_cli: PathBuf,
@@ -91,6 +111,7 @@ impl HostLifecycleKind for TheDevboxKind {
             ),
             Arc::new(ARunningDevbox),
             self.coder_cli.clone(),
+            Arc::new(ProgramsThatFinishAtOnce),
             THIS_DAEMON,
         )))
     }
@@ -176,7 +197,7 @@ fn a_host_service(data: &tempfile::TempDir, bin: &tempfile::TempDir) -> HostServ
     .with_host_lifecycles(Arc::new(HostLifecycles::new(Arc::new(TheDevboxKind {
         coder_cli,
     }))))
-    .with_tasks(std::sync::Arc::new(TaskRegistry::new()))
+    .with_tasks(std::sync::Arc::new(MemTasks::new()))
 }
 
 fn an_op_on(host_id: &str) -> Request<HostLifecycleOpRequest> {

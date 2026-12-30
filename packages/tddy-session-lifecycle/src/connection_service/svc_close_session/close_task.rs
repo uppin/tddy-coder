@@ -17,7 +17,7 @@ use tddy_service::proto::session::{
     close_session_event, CloseSessionEvent, CloseSessionOutcome, CloseSessionPreview,
     CloseSessionStarted, CloseSessionStep, CloseSessionStepKind, CloseSessionStepState,
 };
-use tddy_task::{TaskBody, TaskChannel, TaskContext, TaskStatus};
+use tddy_task_api::api::{TaskBody, TaskChannel, TaskContext, TaskStatus};
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::super::DaemonSessionHost;

@@ -14,7 +14,7 @@ use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::session::{
     CloseSessionEvent, CloseSessionPreview, CloseSessionRequest, PreviewCloseSessionRequest,
 };
-use tddy_task::{ChannelKind, TaskChannel};
+use tddy_task_api::api::{ChannelKind, TaskChannel, TaskSpec};
 use tokio::sync::mpsc::UnboundedReceiver;
 
 use super::DaemonSessionHost;
@@ -80,26 +80,25 @@ impl DaemonSessionHost {
         let progress =
             TaskChannel::output_only(PROGRESS_CHANNEL_ID, "progress", ChannelKind::Combined);
         let session_id = ctx.session_id.clone();
-        self.task_registry
-            .spawn(
-                close_task::CloseTask {
-                    host: self.clone(),
-                    ctx,
-                    confirmed: req.confirmed,
-                    confirmed_fingerprint: req.confirmed_fingerprint,
-                    events,
-                    progress: Arc::clone(&progress),
-                    daemon_instance_id:
-                        tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(
-                            &self.config,
-                        ),
-                    reservation,
-                },
-                close_task::CLOSE_TASK_KIND,
-                session_id,
-                vec![progress],
-            )
-            .await;
+        let body = close_task::CloseTask {
+            host: self.clone(),
+            ctx,
+            confirmed: req.confirmed,
+            confirmed_fingerprint: req.confirmed_fingerprint,
+            events,
+            progress: Arc::clone(&progress),
+            daemon_instance_id: tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(
+                &self.config,
+            ),
+            reservation,
+        };
+        let task = TaskSpec {
+            kind: close_task::CLOSE_TASK_KIND.to_string(),
+            session_id,
+            channels: vec![progress],
+            ..Default::default()
+        };
+        self.task_registry.spawn_with(Box::new(body), task).await;
         Ok(Response::new(Box::pin(
             tokio_stream::wrappers::UnboundedReceiverStream::new(received),
         )))

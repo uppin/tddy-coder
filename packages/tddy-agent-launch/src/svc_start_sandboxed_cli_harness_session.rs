@@ -287,7 +287,7 @@ impl LaunchSessions {
         let semantic_env = semantic_index_env(
             &self.fs,
             &self.tddy_data_dir,
-            &self.task_registry,
+            &*self.task_registry,
             SemanticIndexStart {
                 enabled: req.semantic_index,
                 session_id,

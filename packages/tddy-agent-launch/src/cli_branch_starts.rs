@@ -250,7 +250,7 @@ impl LaunchSessions {
                 agents: &mut started_agents,
                 semantic_index: req.semantic_index,
                 create_remote_branch: req.create_remote_branch,
-                task_registry: &self.task_registry,
+                task_registry: &*self.task_registry,
                 agent_clones: &clones,
                 account_access: &account_access,
                 route_sources: &route_sources,
@@ -374,7 +374,7 @@ impl LaunchSessions {
                 // A spawned child never runs its own semantic index, nor pushes a remote branch.
                 semantic_index: false,
                 create_remote_branch: false,
-                task_registry: &self.task_registry,
+                task_registry: &*self.task_registry,
                 agent_clones: &clones,
                 account_access: child.account_access,
                 route_sources: &route_sources,

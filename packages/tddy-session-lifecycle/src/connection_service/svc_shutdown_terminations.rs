@@ -19,7 +19,7 @@ use tddy_agent_launch::terminate_capture::{freeze_captures_dir, CaptureStep, OsC
 use tddy_agent_launch::terminate_task::{spawn_termination, StopCause, TerminateAgent};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 
-use tddy_task::TaskHandle;
+use tddy_task_api::api::TaskHandle;
 
 use super::DaemonSessionHost;
 
@@ -182,7 +182,7 @@ impl DaemonSessionHost {
         }
         let grace = self.config.session_stop.grace();
         let budget = self.config.session_stop.capture_budget();
-        let registry = &self.task_registry;
+        let registry = &*self.task_registry;
         let spawns = to_spawn
             .into_iter()
             .map(|(session_id, session_dir, target)| {

@@ -114,7 +114,10 @@ impl ADaemon {
         match self.manager.get(SESSION_ID).await {
             Some(handle) => {
                 handle.pid == main.pid
-                    && matches!(handle.task_status(), tddy_task::TaskStatus::Running)
+                    && matches!(
+                        handle.task_status(),
+                        tddy_task_api::api::TaskStatus::Running
+                    )
             }
             None => false,
         }

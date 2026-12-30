@@ -195,7 +195,7 @@ async fn real_daemon_session_drives_a_seatbelt_jailed_sandbox_runner_entirely_ov
     let (stdout_tx, _stdout_rx) = broadcast::channel(16);
     let capture = Arc::new(StdMutex::new(tddy_task::TerminalCapture::new()));
     let (_stdin_tx, stdin_rx) = mpsc::unbounded_channel();
-    let task_registry = tddy_task::TaskRegistry::default();
+    let task_registry = Arc::new(tddy_task::TaskRegistry::default());
 
     tokio::time::timeout(
         CALL_TIMEOUT,
