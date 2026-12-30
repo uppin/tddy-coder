@@ -386,6 +386,7 @@ impl AWorldBuilder {
             git: tddy_workspace_bins::git_stub::git_program(),
             plumbing: std::sync::Arc::new(tddy_git::GitCli),
             tddy_data_dir: sessions_base.clone(),
+            user_dirs: Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
             projects_dir_override: Some(projects_dir),
             telegram_hooks: None,
             child_grpc_by_session: Default::default(),

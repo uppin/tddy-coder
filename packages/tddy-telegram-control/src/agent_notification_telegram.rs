@@ -9,8 +9,8 @@
 //! `telegram_session_subscriber.rs`: both are over budget, and rendering is a pure function of the
 //! notification with nothing to share with the presenter path's plain-text chunking.
 
-use tddy_daemon_kernel::notification_markdown::{escape_html, to_telegram_html};
-use tddy_daemon_kernel::session_notification::SessionNotification;
+use tddy_daemon_kernel_api::api::notification_markdown::{escape_html, to_telegram_html};
+use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
 use tddy_telegram_api::api::TelegramSender;
 
 pub use crate::api::TELEGRAM_HTML_MESSAGE_MAX_BYTES;

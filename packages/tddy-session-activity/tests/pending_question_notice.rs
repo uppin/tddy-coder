@@ -2,7 +2,7 @@
 //! the record, with the one-line summary the kernel's `QuestionNotice` names (`#home-inbox` 3/8).
 
 use tddy_core::pending_question::{PendingQuestion, PendingQuestionItem, PendingQuestionOption};
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::session_notification::{
     QuestionNotice, QuestionNoticeItem, QuestionNoticeOption,
 };
 use tddy_session_activity::pending_question_notice::question_notice_for;

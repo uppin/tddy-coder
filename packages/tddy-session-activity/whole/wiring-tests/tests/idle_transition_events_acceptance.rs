@@ -13,12 +13,12 @@ use std::sync::Arc;
 use pretty_assertions::assert_eq;
 use tddy_core::session_metadata::write_session_metadata_on;
 use tddy_core::testing::a_session_metadata;
+use tddy_daemon_kernel::session_notification::{SessionNotification, SessionNotificationSource};
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_rpc::{Request, Status};
 use tddy_service::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
 use tddy_session_activity::session_notifications::{
-    RecordingSessionNotificationSubscriber, SessionNotification, SessionNotificationBus,
-    SessionNotificationSource,
+    RecordingSessionNotificationSubscriber, SessionNotificationBus,
 };
 use tddy_session_activity::{
     ActivityPorts, ActivityServiceImpl, NoSessionDeltaStores, SessionLabels,
@@ -62,6 +62,7 @@ impl AnActivityHost {
             }),
             tddy_data_dir: data_dir.path().to_path_buf(),
             activity: Arc::new(AgentActivityHub::default()),
+            user_dirs: Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
             conversation_frames: Arc::new(
                 tddy_daemon_kernel::conversation_frames::ConversationFrames::default(),
             ),

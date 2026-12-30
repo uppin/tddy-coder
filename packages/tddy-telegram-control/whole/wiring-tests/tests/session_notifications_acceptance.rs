@@ -18,12 +18,14 @@ use std::sync::{Arc, Mutex as StdMutex};
 
 use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel::session_notification::{
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
+};
 use tddy_rpc::Request;
 use tddy_service_interface::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::session_notifications::{
-    OperatorChannelSubscriber, RecordingSessionNotificationSubscriber, SessionNotification,
-    SessionNotificationBus, SessionNotificationKind, SessionNotificationSource,
+    OperatorChannelSubscriber, RecordingSessionNotificationSubscriber, SessionNotificationBus,
 };
 use tddy_telegram_control::telegram_notifier::TelegramSessionWatcher;
 use tddy_telegram_control::telegram_session_subscriber::TelegramDaemonHooks;

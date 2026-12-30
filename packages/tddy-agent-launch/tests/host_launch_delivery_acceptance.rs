@@ -171,12 +171,12 @@ async fn a_message_for_the_child_lands_in_the_file_its_monitor_prints() {
 
     // When the orchestrator's message is published on the daemon's bus, exactly as
     // PostSessionMessage publishes it
-    bus.publish(tddy_session_activity::session_notifications::SessionNotification {
+    bus.publish(tddy_daemon_kernel::session_notification::SessionNotification{
         session_id: ORCHESTRATOR.to_string(),
         os_user: "coder".to_string(),
         label: ORCHESTRATOR.to_string(),
-        kind: tddy_session_activity::session_notifications::SessionNotificationKind::AttentionRequired,
-        source: tddy_session_activity::session_notifications::SessionNotificationSource::Message,
+        kind: tddy_daemon_kernel::session_notification::SessionNotificationKind::AttentionRequired,
+        source: tddy_daemon_kernel::session_notification::SessionNotificationSource::Message,
         text: "rebase on main, please".to_string(),
         agent: None,
         question: None,

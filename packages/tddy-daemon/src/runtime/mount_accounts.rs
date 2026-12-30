@@ -22,7 +22,7 @@ impl BuildContext {
         let ss_sessions_base: tddy_screen_sharing::SessionsBase = {
             let dd = tddy_data_dir.clone();
             Arc::new(move |user: &str| {
-                tddy_session_lifecycle::user_sessions_path::sessions_base_for_user(user, Some(&dd))
+                tddy_daemon_kernel::user_paths::sessions_base_for_user(user, Some(&dd))
             })
         };
         // Host scope, alongside the host registry rather than under any session: a desktop belongs

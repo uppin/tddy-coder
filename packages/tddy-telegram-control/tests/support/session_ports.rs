@@ -333,7 +333,9 @@ pub type WorkflowPorts = (
     Arc<dyn ProjectRegistry>,
     Arc<dyn SessionIdentityPort>,
     Arc<dyn PresenterIntent>,
-    Arc<dyn PresenterObserver<tddy_daemon_kernel::operator_channel::SharedOperatorChannel>>,
+    Arc<
+        dyn PresenterObserver<tddy_daemon_kernel_api::api::operator_channel::SharedOperatorChannel>,
+    >,
 );
 
 /// The workflow-spawn port bundle every fixture shares: the doubles above plus the
@@ -344,7 +346,7 @@ pub fn test_workflow_ports(fs: Arc<dyn tddy_fs_contract::Fs>) -> WorkflowPorts {
         Arc::new(tddy_telegram_control::api::NoSessionIdentity),
         Arc::new(RecordingPresenterIntent::default()),
         Arc::new(RecordingPresenterObserver::<
-            tddy_daemon_kernel::operator_channel::SharedOperatorChannel,
+            tddy_daemon_kernel_api::api::operator_channel::SharedOperatorChannel,
         >::default()),
     )
 }
@@ -377,10 +379,10 @@ impl HeldSessionsDouble {
 }
 
 #[async_trait::async_trait]
-impl tddy_daemon_kernel::live_sessions::HeldSessions for HeldSessionsDouble {
-    async fn live_sessions(&self) -> tddy_daemon_kernel::live_sessions::LiveSessions {
+impl tddy_daemon_kernel_api::api::live_sessions::HeldSessions for HeldSessionsDouble {
+    async fn live_sessions(&self) -> tddy_daemon_kernel_api::api::live_sessions::LiveSessions {
         let live = self.live.lock().expect("held sessions poisoned");
-        tddy_daemon_kernel::live_sessions::LiveSessions::of(live.iter().cloned())
+        tddy_daemon_kernel_api::api::live_sessions::LiveSessions::of(live.iter().cloned())
     }
 
     async fn stop_session(&self, session_id: &str) {

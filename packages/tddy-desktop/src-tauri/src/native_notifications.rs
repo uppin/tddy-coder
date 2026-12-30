@@ -39,10 +39,10 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use tauri::Url;
 use tddy_daemon_kernel::notification_markdown::to_plain_text;
-use tddy_session_lifecycle::session_notifications::{
+use tddy_daemon_kernel::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
-    SessionNotificationSubscriber,
 };
+use tddy_session_lifecycle::session_notifications::SessionNotificationSubscriber;
 
 mod tap;
 mod tauri_host;

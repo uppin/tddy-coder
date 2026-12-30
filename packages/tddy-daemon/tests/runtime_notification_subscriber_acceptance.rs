@@ -12,12 +12,12 @@ use std::sync::Arc;
 use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon::config::DaemonConfig;
 use tddy_daemon::runtime::{self, DaemonRuntime, RuntimeOptions};
+use tddy_daemon_kernel::session_notification::{
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
+};
 use tddy_rpc::Request;
 use tddy_service::proto::activity::{ActivityService, ReportSessionStatusRequest};
-use tddy_session_lifecycle::session_notifications::{
-    RecordingSessionNotificationSubscriber, SessionNotification, SessionNotificationKind,
-    SessionNotificationSource,
-};
+use tddy_session_lifecycle::session_notifications::RecordingSessionNotificationSubscriber;
 use tokio::net::TcpListener;
 
 const THE_OPERATOR: &str = "operator";

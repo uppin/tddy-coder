@@ -16,7 +16,7 @@ use tddy_service_interface::proto::tasks::{
 };
 use tddy_task::TaskRegistry;
 
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_daemon_sandbox::action_service::ActionServiceImpl;
 use tddy_daemon_sandbox::task_service::TaskServiceImpl;
 

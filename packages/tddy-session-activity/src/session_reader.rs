@@ -4,7 +4,7 @@ use std::path::Path;
 
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::{read_session_metadata_on, SessionMetadata};
-use tddy_daemon_kernel::live_sessions::LiveSessions;
+use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
 
 /// How live a listed session is (`#live-truth` 3/5,
 /// docs/ft/daemon/1-WIP/PRD-2026-12-07-liveness-states.md).
@@ -202,7 +202,7 @@ mod tests {
     use tddy_core::output::SESSIONS_SUBDIR;
     use tddy_core::testing::a_session_metadata;
     use tddy_core::{write_session_metadata_on, SessionMetadata};
-    use tddy_daemon_kernel::live_sessions::LiveSessions;
+    use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
     // The probe under test, through the interface it moved into (`api::process_probe`).
     use tddy_session_activity_api::api::process_probe::is_pid_alive_from_kill_result;
 

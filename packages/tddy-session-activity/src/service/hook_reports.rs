@@ -12,7 +12,7 @@ use crate::pending_question_record::pending_question_for_hook;
 use crate::service::ActivityServiceImpl;
 use crate::session_notifications::{
     notification_for_activity_status, notification_for_agent_tool_call,
-    notification_for_idle_transition, notification_for_pending_question, SessionNotification,
+    notification_for_idle_transition, notification_for_pending_question,
 };
 use std::fmt::Display;
 use std::path::{Path, PathBuf};
@@ -20,6 +20,7 @@ use tddy_coding_agent_specs::Capability;
 use tddy_core::pending_question::{
     clear_pending_question_on, read_pending_question_on, write_pending_question_on, PendingQuestion,
 };
+use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
 use tddy_rpc::{Response, Status};
 use tddy_service::proto::activity::{
     ReportAgentActivityRequest, ReportAgentActivityResponse, ReportSessionStatusRequest,
@@ -202,7 +203,7 @@ impl ActivityServiceImpl {
         }
 
         // A question is built, and so refused if it is malformed, before anything is written.
-        let now = tddy_daemon_kernel::now_unix_ms();
+        let now = tddy_daemon_kernel_api::api::now_unix_ms();
         let asked = question_asked_by(&req, now)?;
 
         tddy_core::update_activity_status_on(&*self.ports.fs, &session_dir, &req.status)
@@ -338,12 +339,12 @@ impl ActivityServiceImpl {
                 } else {
                     tool_use_id.clone()
                 };
-                let started_unix_ms = tddy_daemon_kernel::now_unix_ms();
+                let started_unix_ms = tddy_daemon_kernel_api::api::now_unix_ms();
                 if pairs_with_transcript {
                     let paired = self.ports.activity.tool_turns().saw(
                         &req.session_id,
-                        tddy_daemon_kernel::tool_turns::ToolCallSource::Hooks,
-                        tddy_daemon_kernel::tool_turns::SeenToolCall {
+                        tddy_daemon_kernel_api::api::agent_activity::ToolCallSource::Hooks,
+                        tddy_daemon_kernel_api::api::agent_activity::SeenToolCall {
                             tool_name: req.tool_name.clone(),
                             call_id: call_id.clone(),
                             started_unix_ms,
@@ -403,7 +404,7 @@ impl ActivityServiceImpl {
                     result: tddy_core::agent_activity::parse_activity_json(&req.result_json),
                     error_message: req.error_message,
                     started_unix_ms: 0,
-                    completed_unix_ms: tddy_daemon_kernel::now_unix_ms(),
+                    completed_unix_ms: tddy_daemon_kernel_api::api::now_unix_ms(),
                     source,
                     head_commit,
                     // As on the `running` row: the covering tick is the poll loop's to attribute.
@@ -464,7 +465,7 @@ impl ActivityServiceImpl {
                 label,
                 &tool_name,
                 activity,
-                tddy_daemon_kernel::now_unix_ms(),
+                tddy_daemon_kernel_api::api::now_unix_ms(),
             ))
         })
         .await;

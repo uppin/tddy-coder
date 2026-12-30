@@ -8,6 +8,7 @@ use super::branch_legs::worktree_leg;
 use super::project_stacks::work_queue_target;
 use super::{wire_same_anyhow, WorkQueueRpcHandler};
 use std::path::PathBuf;
+use tddy_daemon_kernel::user_paths::{projects_path_for_user, sessions_base_for_user};
 use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_projects::project_storage;
 use tddy_rpc::{Code, Request, Response, Status};
@@ -18,7 +19,6 @@ use tddy_service::proto::work_queue::{
 };
 use tddy_session_lifecycle::connection_service::{resolve_os_user, wire_same};
 use tddy_session_lifecycle::session_reader::DaemonSessionListing;
-use tddy_session_lifecycle::user_sessions_path::{projects_path_for_user, sessions_base_for_user};
 use tddy_worktree_service::branch_owner::find_session_owning_branch;
 
 /// What a `QueryBranch` leg's lane answered, as the leg reports it: a **refusal** — the lane was

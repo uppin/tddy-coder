@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex as StdMutex};
 use async_trait::async_trait;
 use bytes::Bytes;
 use tddy_changeset_api::api::agent_activity;
+use tddy_daemon_kernel_api::api::agent_activity::AgentActivitySink;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 use tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient;
@@ -106,7 +107,7 @@ pub(crate) struct DaemonToolHandler {
     /// recorded as a `running` then terminal row for the web Agent Activity pane.
     pub(crate) session_dir: PathBuf,
     /// Live hub the recorded rows are published to for `StreamSessionActivity` subscribers.
-    pub(crate) agent_activity_hub: Arc<tddy_daemon_kernel::AgentActivityHub>,
+    pub(crate) agent_activity_hub: Arc<dyn AgentActivitySink>,
 }
 
 #[async_trait]
@@ -134,7 +135,7 @@ impl tddy_sandbox_runner_api::api::HostToolHandler for DaemonToolHandler {
             status: agent_activity::STATUS_RUNNING.to_string(),
             result: serde_json::Value::Null,
             error_message: String::new(),
-            started_unix_ms: tddy_daemon_kernel::now_unix_ms(),
+            started_unix_ms: tddy_daemon_kernel_api::api::now_unix_ms(),
             completed_unix_ms: 0,
             source: "sandbox".to_string(),
             // AC1 of the same document. Read from the filesystem, not by spawning `git rev-parse`:
@@ -176,7 +177,7 @@ impl tddy_sandbox_runner_api::api::HostToolHandler for DaemonToolHandler {
             result: agent_activity::parse_activity_json(&outcome.result_json),
             error_message: outcome.error_message.clone(),
             started_unix_ms: running.started_unix_ms,
-            completed_unix_ms: tddy_daemon_kernel::now_unix_ms(),
+            completed_unix_ms: tddy_daemon_kernel_api::api::now_unix_ms(),
             source: "sandbox".to_string(),
             // Read again rather than copied from the `running` row: the call that just finished may
             // have been a `Bash` that committed, and this row is a record of where the checkout
@@ -289,7 +290,7 @@ pub async fn dial_and_bridge(
     stdin_rx: mpsc::UnboundedReceiver<Bytes>,
     session_env: Arc<Vec<(String, String)>>,
     session_dir: PathBuf,
-    agent_activity_hub: Arc<tddy_daemon_kernel::AgentActivityHub>,
+    agent_activity_hub: Arc<dyn AgentActivitySink>,
     rpc_handler: Arc<dyn tddy_sandbox_runner_api::api::HostRpcHandler>,
 ) -> Result<crate::jail_exit_watch::JailBridge, String> {
     dial_and_bridge_with_egress(
@@ -327,7 +328,7 @@ pub async fn dial_and_bridge_with_egress(
     stdin_rx: mpsc::UnboundedReceiver<Bytes>,
     session_env: Arc<Vec<(String, String)>>,
     session_dir: PathBuf,
-    agent_activity_hub: Arc<tddy_daemon_kernel::AgentActivityHub>,
+    agent_activity_hub: Arc<dyn AgentActivitySink>,
     rpc_handler: Arc<dyn tddy_sandbox_runner_api::api::HostRpcHandler>,
     egress: tddy_sandbox_runner_api::api::EgressGuard,
 ) -> Result<crate::jail_exit_watch::JailBridge, String> {

@@ -300,7 +300,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
             .map_err(|e| Status::invalid_argument(e.message()))?;
 
         // Resolve the sessions base path.
-        let sessions_base = tddy_session_lifecycle::user_sessions_path::sessions_base_for_user(
+        let sessions_base = tddy_daemon_kernel::user_paths::sessions_base_for_user(
             os_user,
             Some(&self.tddy_data_dir),
         )

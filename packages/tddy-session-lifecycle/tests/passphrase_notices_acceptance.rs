@@ -13,7 +13,9 @@ use std::time::Duration;
 
 use pretty_assertions::assert_eq;
 use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
-use tddy_daemon_kernel::session_notification::{KeyOperation, PassphraseNotice};
+use tddy_daemon_kernel::session_notification::{
+    PassphraseNotice, SessionNotification, SessionNotificationKind, SessionNotificationSource,
+};
 use tddy_daemon_kernel::SessionsBaseResolver;
 use tddy_host_service::host_prompts::{
     HostPromptRegistry, InMemoryHostPromptRegistry, PromptAbout, PromptIssue, PromptKind,
@@ -21,9 +23,9 @@ use tddy_host_service::host_prompts::{
 use tddy_host_service::host_registry::now_unix_ms;
 use tddy_session_lifecycle::passphrase_notices::PassphraseNoticePublisher;
 use tddy_session_lifecycle::session_notifications::{
-    RecordingSessionNotificationSubscriber, SessionNotification, SessionNotificationBus,
-    SessionNotificationKind, SessionNotificationSource,
+    RecordingSessionNotificationSubscriber, SessionNotificationBus,
 };
+use tddy_ssh_key_api::api::KeyOperation;
 use tddy_testing_commons::wait::eventually;
 
 const PROJECT: &str = "project-a";

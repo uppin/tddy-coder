@@ -2,12 +2,15 @@ load("//bazel:rust.bzl", "tddy_rust_api")
 
 tddy_rust_api(
     crate_name = "tddy_daemon_kernel",
-    crates = ["libc", "log", "prost", "pulldown-cmark", "tokio"],
+    crates = ["anyhow", "libc", "log", "prost", "pulldown-cmark", "tokio"],
     proc_macro_crates = ["async-trait"],
     deps = [
+        "//packages/tddy-accounts/api:api",
+        "//packages/tddy-changeset/api:api",
         "//packages/tddy-daemon-extensions",
         "//packages/tddy-daemon-kernel/config:tddy-daemon-kernel-config",
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
+        "//packages/tddy-ssh-key/api:api",
     ],
 )

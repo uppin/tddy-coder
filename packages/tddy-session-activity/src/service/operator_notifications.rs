@@ -9,12 +9,12 @@
 //! the reason, never truncated, because the CLI exits non-zero with it and the agent can try again.
 
 use crate::service::ActivityServiceImpl;
-use crate::session_notifications::{
+use tddy_coding_agent_specs::Capability;
+use tddy_daemon_kernel_api::api::agent_notification_limits::validate_agent_notification;
+use tddy_daemon_kernel_api::api::session_notification::{AgentNotification, NotificationLevel};
+use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_coding_agent_specs::Capability;
-use tddy_daemon_kernel::agent_notification_limits::validate_agent_notification;
-use tddy_daemon_kernel::session_notification::{AgentNotification, NotificationLevel};
 use tddy_rpc::{Response, Status};
 use tddy_service::proto::activity::{
     NotificationLevel as ProtoNotificationLevel, ReportOperatorNotificationRequest,
@@ -63,7 +63,7 @@ impl ActivityServiceImpl {
                 &req,
                 label,
                 link,
-                tddy_daemon_kernel::now_unix_ms(),
+                tddy_daemon_kernel_api::api::now_unix_ms(),
             ))
         })
         .await;

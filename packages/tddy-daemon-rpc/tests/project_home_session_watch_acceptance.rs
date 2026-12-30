@@ -17,13 +17,14 @@ use support::{
     a_host_watching_sessions, a_workspace_in, Host, InProcessPeers, HOST_A, THIS_PROJECT,
 };
 use tddy_daemon_kernel::session_notification::QuestionNotice;
+use tddy_daemon_kernel::session_notification::{
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
+};
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{
     ExecToolService, ExecuteToolRequest, ExecuteToolResponse, ListExecToolsRequest,
 };
-use tddy_session_activity::session_notifications::{
-    SessionNotification, SessionNotificationBus, SessionNotificationKind, SessionNotificationSource,
-};
+use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_lifecycle::test_util::{test_config, TEST_TOKEN, TEST_USER};
 
 const CREATE_SESSION_WATCH: &str = "CreateSessionWatch";

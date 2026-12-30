@@ -137,7 +137,7 @@ fn record_hook_reported_conversation(
     meta: &SessionMetadata,
     reported_id: String,
 ) -> Result<(), Status> {
-    let now = tddy_daemon_kernel::now_unix_ms();
+    let now = tddy_daemon_kernel_api::api::now_unix_ms();
     let mut updated = meta.clone();
     let reason = if updated.agent_conversations.is_empty() {
         AgentConversationReason::Start
@@ -165,7 +165,7 @@ fn record_rotation(
     meta: &SessionMetadata,
     next: String,
 ) -> Result<(), Status> {
-    let now = tddy_daemon_kernel::now_unix_ms();
+    let now = tddy_daemon_kernel_api::api::now_unix_ms();
     let mut updated = meta.clone();
     if updated.agent_conversations.is_empty() {
         let began = meta

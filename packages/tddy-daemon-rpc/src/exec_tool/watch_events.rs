@@ -8,10 +8,10 @@
 
 use serde_json::{json, Map, Value};
 use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity::project_notification_log::record_json_on;
 use tddy_session_activity::session_watches::WatchOwner;
-use tddy_session_lifecycle::user_sessions_path::sessions_base_for_user;
 
 use super::ExecToolRpcHandler;
 

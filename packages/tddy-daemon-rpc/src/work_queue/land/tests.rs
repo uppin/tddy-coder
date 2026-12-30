@@ -167,9 +167,8 @@ async fn two_runners_seeing_the_same_arming_met_run_the_engine_once() {
 
 #[tokio::test]
 async fn a_firing_tells_the_queues_owner_once_naming_who_armed_it() {
-    use tddy_session_activity::session_notifications::{
-        RecordingSessionNotificationSubscriber, SessionNotificationKind,
-    };
+    use tddy_daemon_kernel::session_notification::SessionNotificationKind;
+    use tddy_session_activity::session_notifications::RecordingSessionNotificationSubscriber;
     // Given n1 armed to merge by octocat, and a bus the owner's activities are recorded on
     let host = a_stack_host(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let merge = an_armed("n1", ScheduleKind::Merge { skip_review: false });

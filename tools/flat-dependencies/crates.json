@@ -779,6 +779,11 @@
       "class": "library",
       "note": "The crate's pure rules: the hook-status vocabulary and its event mapping, the active/idle line, and the Antigravity orchestrator guard \u2014 no I/O, re-exported by tddy-session-activity and tddy-changeset"
     },
+    "tddy-session-activity/whole/wiring-tests": {
+      "path": "packages/tddy-session-activity/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of session activity over the kernel's real activity hub and conversation frames, which the crate's own tests may not name (no product code)"
+    },
     "tddy-session-agents": {
       "path": "packages/tddy-session-agents",
       "class": "deep_module",

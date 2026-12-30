@@ -35,9 +35,11 @@ tddy-changeset = { path = "../tddy-changeset" }
 tddy-session-worktree-head = { path = "../tddy-session-worktree/head" }
 # `#fs-port`: production disk I/O goes through the filesystem port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
-# `AgentActivityHub` and `now_unix_ms` — the only two symbols this subsystem ever reached
-# `connection_service` for, and the whole reason it can live outside `tddy-daemon`.
+# The activity sink port and `now_unix_ms` — the only two things this subsystem ever reached
+# `connection_service` for. Bazel builds this crate against the :api (`tddy_daemon_kernel_api`)
+# and the config library alone.
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
 tddy-rpc = { path = "../tddy-rpc" }
 # The sandbox crates that came with the subsystem: the plan types, the recipe builders, and the
 # in-jail runner's host relay. The per-OS backends that execute a plan are wired by `whole/`.

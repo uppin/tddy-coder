@@ -8,11 +8,12 @@
 
 use std::sync::Arc;
 
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotificationKind, SessionNotificationSource,
 };
 
-use crate::session_notifications::{SessionNotification, SessionNotificationBus};
+use crate::session_notifications::SessionNotificationBus;
+use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
 
 /// What changed about one item.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -103,7 +104,7 @@ impl WorkQueueActivities {
             activity_status: None,
             message: None,
             activity: None,
-            at_unix_ms: tddy_daemon_kernel::now_unix_ms(),
+            at_unix_ms: tddy_daemon_kernel_api::api::now_unix_ms(),
             captured: None,
             passphrase: None,
         };

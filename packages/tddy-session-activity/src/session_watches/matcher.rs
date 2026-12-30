@@ -1,7 +1,7 @@
 use crate::project_notification_log::ProjectNotificationRecord;
 use crate::session_watches::SessionWatch;
 use serde::{Deserialize, Serialize};
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::session_notification::{
     QuestionNotice, SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 
@@ -271,7 +271,7 @@ pub(super) fn watch_matches(
 mod trunk_commit_tests {
     use super::*;
     use crate::session_watches::WatchOwner;
-    use tddy_daemon_kernel::session_notification::SessionNotificationKind;
+    use tddy_daemon_kernel_api::api::session_notification::SessionNotificationKind;
 
     const ORCHESTRATOR: &str = "01a1fdd8-0000-7000-8000-00000000000a";
 
@@ -391,7 +391,7 @@ mod github_pr_tests {
     //! A PR change is its subscriber's own activity, watched as `github_pr`.
     use super::*;
     use crate::session_watches::WatchOwner;
-    use tddy_daemon_kernel::session_notification::SessionNotificationKind;
+    use tddy_daemon_kernel_api::api::session_notification::SessionNotificationKind;
 
     const ORCHESTRATOR: &str = "01a1fdd8-0000-7000-8000-00000000000a";
 
@@ -476,7 +476,7 @@ mod codebase_connection_tests {
     //! `codebase_connection` by whoever watches that session.
     use super::*;
     use crate::session_watches::WatchOwner;
-    use tddy_daemon_kernel::session_notification::SessionNotificationKind;
+    use tddy_daemon_kernel_api::api::session_notification::SessionNotificationKind;
 
     const ORCHESTRATOR: &str = "01a1fdd8-0000-7000-8000-00000000000a";
     const SPLIT_SESSION: &str = "01a1fdd8-0000-7000-8000-0000000000c1";

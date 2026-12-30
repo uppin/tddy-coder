@@ -73,6 +73,7 @@ impl AnActivityHost {
             }),
             tddy_data_dir: data_dir.path().to_path_buf(),
             activity: Arc::new(AgentActivityHub::default()),
+            user_dirs: Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
             conversation_frames: Arc::new(
                 tddy_daemon_kernel::conversation_frames::ConversationFrames::default(),
             ),

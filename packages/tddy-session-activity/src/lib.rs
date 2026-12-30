@@ -2,7 +2,7 @@
 //!
 //! Extracted from `tddy-daemon` by `#unbundle` node 7, serving `activity.ActivityService` —
 //! families M and N, 8 methods. It publishes into and reads from
-//! [`tddy_daemon_kernel::AgentActivityHub`], which is node 1's.
+//! [`tddy_daemon_kernel_api::api::agent_activity::AgentActivity`], the port of node 1's feed.
 //!
 //! # The delta tick numbering changed with this move, deliberately
 //!

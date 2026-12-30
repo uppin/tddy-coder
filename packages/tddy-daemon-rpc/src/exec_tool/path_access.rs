@@ -13,6 +13,9 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::session_notification::QuestionNotice;
+use tddy_daemon_kernel::session_notification::{
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
+};
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity::path_access::{
@@ -21,9 +24,7 @@ use tddy_session_activity::path_access::{
 };
 use tddy_session_activity::path_grants::PathGrantMode;
 use tddy_session_activity::session_notification_publishing::resolve_session_label;
-use tddy_session_activity::session_notifications::{
-    SessionNotification, SessionNotificationBus, SessionNotificationKind, SessionNotificationSource,
-};
+use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_tool_engine::path_access_tools::{
     execute_path_access_tool, PathAccessAnswer, PathAccessPort, RequestPathAccessArgs,
     RequestedAccess,

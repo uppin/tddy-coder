@@ -12,6 +12,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel::user_paths;
 use tddy_daemon_livekit::livekit_peer_discovery::LiveKitDiscoveryHandles;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_host_service::multi_host::{EligibleDaemonSource, LocalOnlyEligibleDaemonSource};
@@ -22,7 +23,6 @@ use tddy_service::proto::project::{
 };
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
-use tddy_session_lifecycle::user_sessions_path;
 
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
@@ -87,7 +87,7 @@ fn test_service(config: DaemonConfig, tddy_data_dir: PathBuf) -> TestDaemon {
 
 /// Register a legacy project (no stored default branch) directly in the registry.
 fn given_a_registered_project(data_dir: &std::path::Path, os_user: &str) {
-    let projects_dir = user_sessions_path::projects_path_for_user(os_user, Some(data_dir)).unwrap();
+    let projects_dir = user_paths::projects_path_for_user(os_user, Some(data_dir)).unwrap();
     project_storage::add_project_on(
         &tddy_fs_testing::DiskFs,
         &projects_dir,
@@ -150,8 +150,7 @@ async fn set_project_default_branch_persists_the_ref_and_list_projects_reports_i
     assert_eq!(entry.main_branch_ref, "origin/main");
 
     // ...and it is durable in the registry.
-    let projects_dir =
-        user_sessions_path::projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
+    let projects_dir = user_paths::projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
     let stored =
         project_storage::find_project_on(&tddy_fs_testing::DiskFs, &projects_dir, PROJECT_ID)
             .unwrap()
@@ -174,8 +173,7 @@ async fn set_project_default_branch_accepts_a_slash_containing_remote_branch() {
         .expect("multi-segment remote branch is a legal default");
 
     // Then
-    let projects_dir =
-        user_sessions_path::projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
+    let projects_dir = user_paths::projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
     let stored =
         project_storage::find_project_on(&tddy_fs_testing::DiskFs, &projects_dir, PROJECT_ID)
             .unwrap()
@@ -202,8 +200,7 @@ async fn set_project_default_branch_rejects_an_unsafe_ref_without_mutating_the_r
     // Then — rejected as invalid_argument and the row keeps its previous (unset) default
     let err = result.expect_err("unsafe ref must be rejected");
     assert_eq!(err.code(), Code::InvalidArgument, "got: {err:?}");
-    let projects_dir =
-        user_sessions_path::projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
+    let projects_dir = user_paths::projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
     let stored =
         project_storage::find_project_on(&tddy_fs_testing::DiskFs, &projects_dir, PROJECT_ID)
             .unwrap()

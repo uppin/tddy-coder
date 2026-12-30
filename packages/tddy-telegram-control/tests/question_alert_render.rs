@@ -4,7 +4,7 @@
 //! The alert is a pure function of the notification, so these call the renderer directly; the path
 //! from the bus to the chat is `question_alert_acceptance.rs`.
 
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::session_notification::{
     QuestionNotice, QuestionNoticeItem, QuestionNoticeOption, SessionNotification,
     SessionNotificationKind, SessionNotificationSource,
 };

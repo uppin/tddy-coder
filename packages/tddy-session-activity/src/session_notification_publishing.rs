@@ -2,8 +2,9 @@ use std::sync::Arc;
 
 use std::path::Path;
 
-use crate::session_notifications::{SessionNotification, SessionNotificationBus};
+use crate::session_notifications::SessionNotificationBus;
 use tddy_core::session_label::session_display_label;
+use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
 
 /// A session's display label, read from the same values `ListSessions` reports to the drawer:
 /// `repo_path` from `.session.yaml` and `workflow_goal` from the session-list enrichment.

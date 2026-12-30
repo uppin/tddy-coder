@@ -14,10 +14,10 @@ mod project_notification_log_support;
 use pretty_assertions::assert_eq;
 use project_notification_log_support::{a_log_over, write_session};
 use rstest::rstest;
-use tddy_session_activity::project_notification_log::ProjectNotificationScope;
-use tddy_session_activity::session_notifications::{
+use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
+use tddy_session_activity::project_notification_log::ProjectNotificationScope;
 use tddy_session_activity::session_watches::WatchKind;
 
 const PROJECT: &str = "project-a";

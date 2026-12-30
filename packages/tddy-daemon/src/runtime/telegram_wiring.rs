@@ -137,24 +137,23 @@ pub(super) fn build_telegram(
         ),
     );
 
-    let sessions_base =
-        match tddy_session_activity::user_sessions_path::tddy_data_root_matching_child(
-            &user,
-            Some(tddy_data_dir),
-        ) {
-            Some(base) => base,
-            None => {
-                log::warn!(
-                    target: "tddy_daemon",
-                    "telegram inbound session control disabled: could not resolve sessions base for USER={user}"
-                );
-                return TelegramWiring {
-                    hooks: Some(hooks),
-                    identity_check,
-                    inbound: None,
-                };
-            }
-        };
+    let sessions_base = match tddy_daemon_kernel::user_paths::sessions_base_for_user(
+        &user,
+        Some(tddy_data_dir),
+    ) {
+        Some(base) => base,
+        None => {
+            log::warn!(
+                target: "tddy_daemon",
+                "telegram inbound session control disabled: could not resolve sessions base for USER={user}"
+            );
+            return TelegramWiring {
+                hooks: Some(hooks),
+                identity_check,
+                inbound: None,
+            };
+        }
+    };
 
     let git = match tddy_git_exec::resolved_git_program() {
         Ok(git) => git,
@@ -183,6 +182,7 @@ pub(super) fn build_telegram(
             git,
             plumbing: std::sync::Arc::new(tddy_git::GitCli),
             tddy_data_dir: tddy_data_dir.to_path_buf(),
+            user_dirs: Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
             projects_dir_override: None,
             telegram_hooks: Some(hooks.clone()),
             child_grpc_by_session: Arc::new(StdMutex::new(HashMap::new())),

@@ -8,7 +8,7 @@
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 use tddy_session_activity::codebase_connection::{

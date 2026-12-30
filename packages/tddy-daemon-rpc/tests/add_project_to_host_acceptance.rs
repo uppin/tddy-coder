@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel::user_paths;
 use tddy_daemon_livekit::livekit_peer_discovery::LiveKitDiscoveryHandles;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_host_service::multi_host::{EligibleDaemonSource, LocalOnlyEligibleDaemonSource};
@@ -16,7 +17,6 @@ use tddy_service::proto::project::{
 };
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
-use tddy_session_lifecycle::user_sessions_path;
 
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
@@ -164,8 +164,7 @@ async fn add_project_to_host_locally_clones_and_persists_the_row_reusing_the_giv
     );
 
     // ...and the registry row is persisted with that same id.
-    let projects_dir =
-        user_sessions_path::projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
+    let projects_dir = user_paths::projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
     let stored =
         project_storage::find_project_on(&tddy_fs_testing::DiskFs, &projects_dir, GIVEN_PROJECT_ID)
             .expect("read registry")
@@ -182,8 +181,7 @@ async fn add_project_to_host_is_idempotent_when_the_project_id_already_exists_on
     let os_user = std::env::var("USER").expect("USER must be set for passwd-backed projects path");
     let data_dir = tempfile::tempdir().unwrap();
     let repos_base = tempfile::tempdir().unwrap();
-    let projects_dir =
-        user_sessions_path::projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
+    let projects_dir = user_paths::projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
     project_storage::add_project_on(
         &tddy_fs_testing::DiskFs,
         &projects_dir,

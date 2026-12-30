@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel::user_paths;
 use tddy_daemon_livekit::livekit_peer_discovery::LiveKitDiscoveryHandles;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_host_service::multi_host::{EligibleDaemonSource, LocalOnlyEligibleDaemonSource};
@@ -17,7 +18,6 @@ use tddy_service::proto::project::{
 };
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
-use tddy_session_lifecycle::user_sessions_path;
 
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
@@ -138,8 +138,7 @@ repos_base_path: "{repos}"
 
     fn register(&self, main_repo_path: &Path) {
         let projects_dir =
-            user_sessions_path::projects_path_for_user(&self.os_user, Some(self.data_dir.path()))
-                .unwrap();
+            user_paths::projects_path_for_user(&self.os_user, Some(self.data_dir.path())).unwrap();
         project_storage::add_project_on(
             &tddy_fs_testing::DiskFs,
             &projects_dir,

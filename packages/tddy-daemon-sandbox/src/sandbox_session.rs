@@ -237,7 +237,7 @@ impl SandboxSessionManager {
 
     /// The sandboxed sessions whose runner is still running — an entry outlives its runner until
     /// resume, relaunch or delete replaces it, so presence alone is not liveness.
-    pub async fn live_sessions(&self) -> tddy_daemon_kernel::live_sessions::LiveSessions {
+    pub async fn live_sessions(&self) -> tddy_daemon_kernel_api::api::live_sessions::LiveSessions {
         let live: Vec<String> = self
             .inner
             .lock()
@@ -246,7 +246,7 @@ impl SandboxSessionManager {
             .filter(|(_, state)| state.is_running())
             .map(|(session_id, _)| session_id.clone())
             .collect();
-        tddy_daemon_kernel::live_sessions::LiveSessions::of(live)
+        tddy_daemon_kernel_api::api::live_sessions::LiveSessions::of(live)
     }
 
     /// Stop every session's main jail and forget it — a daemon shutting down leaves none behind;
@@ -538,10 +538,22 @@ mod tests {
         }
     }
 
+    /// An activity feed nobody listens to: these tests read the durable log.
+    struct UnheardActivity;
+
+    impl tddy_daemon_kernel_api::api::agent_activity::AgentActivitySink for UnheardActivity {
+        fn publish(
+            &self,
+            _session_id: &str,
+            _record: tddy_changeset_api::api::agent_activity::AgentActivityRecord,
+        ) {
+        }
+    }
+
     fn a_tool_handler(
         worktree: PathBuf,
         session_dir: PathBuf,
-        hub: Arc<tddy_daemon_kernel::AgentActivityHub>,
+        hub: Arc<UnheardActivity>,
     ) -> DaemonToolHandler {
         DaemonToolHandler {
             fs: tddy_fs_testing::disk_fs(),
@@ -567,8 +579,7 @@ mod tests {
         std::fs::create_dir_all(&worktree).unwrap();
         std::fs::write(worktree.join("greeting.txt"), "hello sandbox").unwrap();
         let session_dir = tmp.path().join("session");
-        let hub = Arc::new(tddy_daemon_kernel::AgentActivityHub::default());
-        let handler = a_tool_handler(worktree, session_dir.clone(), Arc::clone(&hub));
+        let handler = a_tool_handler(worktree, session_dir.clone(), Arc::new(UnheardActivity));
 
         // When the agent reads that file through the sandbox tool handler.
         let outcome = handler
@@ -619,8 +630,11 @@ mod tests {
         let conversation_root = tmp.path().join("conv-root");
         std::fs::create_dir_all(&worktree).unwrap();
         std::fs::create_dir_all(&conversation_root).unwrap();
-        let hub = Arc::new(tddy_daemon_kernel::AgentActivityHub::default());
-        let mut handler = a_tool_handler(worktree.clone(), tmp.path().join("session"), hub);
+        let mut handler = a_tool_handler(
+            worktree.clone(),
+            tmp.path().join("session"),
+            Arc::new(UnheardActivity),
+        );
         handler.conversations = Arc::new(RootedConversationCalls {
             root: conversation_root.clone(),
         });
@@ -657,8 +671,7 @@ mod tests {
         let worktree = tmp.path().join("worktree");
         std::fs::create_dir_all(&worktree).unwrap();
         let session_dir = tmp.path().join("session");
-        let hub = Arc::new(tddy_daemon_kernel::AgentActivityHub::default());
-        let handler = a_tool_handler(worktree, session_dir.clone(), hub);
+        let handler = a_tool_handler(worktree, session_dir.clone(), Arc::new(UnheardActivity));
 
         // When the agent reads a missing file.
         let outcome = handler

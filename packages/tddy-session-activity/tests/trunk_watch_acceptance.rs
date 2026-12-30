@@ -14,7 +14,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use project_notification_log_support::{a_log_over, write_session};
-use tddy_daemon_kernel::session_notification::SessionNotificationSource;
+use tddy_daemon_kernel_api::api::session_notification::SessionNotificationSource;
 use tddy_github_api::api::trunk_feed::{
     Conditional, RepoSlug, TrunkCommit, TrunkFeed, TrunkReadError, DEFAULT_POLL_INTERVAL_MS,
 };

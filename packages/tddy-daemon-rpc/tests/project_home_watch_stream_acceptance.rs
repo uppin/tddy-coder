@@ -30,12 +30,13 @@ use support::{
 };
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::session_notification::QuestionNotice;
+use tddy_daemon_kernel::session_notification::{
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
+};
 use tddy_daemon_rpc::exec_tool::watch_wake::WakeTimings;
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
-use tddy_session_activity::session_notifications::{
-    SessionNotification, SessionNotificationBus, SessionNotificationKind, SessionNotificationSource,
-};
+use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_lifecycle::test_util::{test_config, TEST_TOKEN, TEST_USER};
 use tddy_testing_commons::wait::{a_capture_showing, PTY_STUB_OUTPUT};
 

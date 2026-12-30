@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_daemon_kernel::live_sessions::LiveSessions;
+use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
 use tddy_rpc::{Code, Status};
 
 use super::test_support::a_launch;

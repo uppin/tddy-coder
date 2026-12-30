@@ -17,7 +17,7 @@
 use std::path::Path;
 
 use tddy_coding_agent_specs::{ActivitySlot, SpokenRole, TranscriptEntry};
-use tddy_daemon_kernel::tool_turns::{SeenToolCall, ToolCallSource};
+use tddy_daemon_kernel_api::api::agent_activity::{SeenToolCall, ToolCallSource};
 use tddy_rpc::Status;
 use tddy_service::acp_replay::{append_acp_frame_on, session_update_frame};
 use tddy_service::convert_acp::{agent_message_chunk, user_message_chunk};
@@ -88,7 +88,7 @@ impl ActivityServiceImpl {
             )));
         };
         let activity = spec.activity().clone();
-        let now = tddy_daemon_kernel::now_unix_ms();
+        let now = tddy_daemon_kernel_api::api::now_unix_ms();
         let turns = self.ports.activity.tool_turns();
         for (n, entry) in line.entries.iter().enumerate() {
             match entry {

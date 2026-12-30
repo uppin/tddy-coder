@@ -17,7 +17,7 @@ use std::collections::HashMap;
 use tokio::sync::Notify;
 
 use super::{append_held, storage, Held, ProjectNotificationLog, ProjectNotificationRecord};
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 
@@ -72,7 +72,7 @@ fn gap_record(batch: &RelayedBatch, seq: u64) -> ProjectNotificationRecord {
         activity_status: None,
         message: None,
         activity: None,
-        at_unix_ms: tddy_daemon_kernel::now_unix_ms(),
+        at_unix_ms: tddy_daemon_kernel_api::api::now_unix_ms(),
         orchestrator_session_id: None,
         daemon_instance_id: Some(batch.origin.clone()),
         // A gap carries no origin `seq`, so it never moves the origin's mark past a record it did
@@ -198,7 +198,7 @@ impl ProjectNotificationLog {
                 activity_status: None,
                 message: None,
                 activity: None,
-                at_unix_ms: tddy_daemon_kernel::now_unix_ms(),
+                at_unix_ms: tddy_daemon_kernel_api::api::now_unix_ms(),
                 orchestrator_session_id: None,
                 daemon_instance_id: Some(host.to_string()),
                 // A report carries no origin `seq`: it never moves any origin's mark.

@@ -16,13 +16,14 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use async_trait::async_trait;
+use tddy_daemon_kernel::session_notification::SessionNotification;
 use tddy_daemon_kernel::session_notification::{SessionMessage, SessionNotificationSource};
 use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_session_activity::idle_transitions::ActivityPhase;
 use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_activity::session_notification_publishing::resolve_session_label;
 use tddy_session_activity::session_notifications::{
-    SessionNotification, SessionNotificationBus, SessionNotificationSubscriber,
+    SessionNotificationBus, SessionNotificationSubscriber,
 };
 use tddy_session_activity::session_watches::WatchKind;
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;

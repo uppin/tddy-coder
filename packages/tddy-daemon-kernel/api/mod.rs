@@ -10,16 +10,20 @@
 //! contract. The kernel re-exports every name here, so a caller that already depends on the
 //! kernel changes no path.
 
+pub mod agent_activity;
 pub mod agent_list_mapping;
 pub mod agent_notification_limits;
 mod agent_tool_sockets;
+pub mod conversation_frames;
 pub mod daemon_identity;
 pub mod live_sessions;
 pub mod notification_markdown;
+pub mod operator_channel;
 pub mod peer_calls;
 mod peer_calls_port;
 pub mod peer_forwarding;
 mod rpc_activity;
+pub mod session_notification;
 pub mod stream_relay;
 pub mod user_dirs;
 

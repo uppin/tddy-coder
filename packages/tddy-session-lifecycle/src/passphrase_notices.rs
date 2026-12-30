@@ -22,16 +22,16 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tddy_daemon_kernel::session_notification::{
-    KeyOperation, PassphraseKind, PassphraseNotice, SessionNotification,
+    PassphraseKind, PassphraseNotice, SessionNotification, SessionNotificationKind,
+    SessionNotificationSource,
 };
 use tddy_daemon_kernel::{now_unix_ms, SessionsBaseResolver};
 use tddy_host_service::host_prompts::{
     PendingPrompt, PromptLifecycleSink, PromptOperation, PromptResolution,
 };
+use tddy_ssh_key_api::api::KeyOperation;
 
-use crate::session_notifications::{
-    SessionNotificationBus, SessionNotificationKind, SessionNotificationSource,
-};
+use crate::session_notifications::SessionNotificationBus;
 
 /// Maps the GitHub user a prompt was raised for to the OS user whose sessions it belongs to
 /// (`DaemonConfig::os_user_for_github`).

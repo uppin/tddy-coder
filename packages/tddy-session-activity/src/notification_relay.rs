@@ -308,7 +308,7 @@ impl NotificationRelay {
     /// that does not ask does not take the first's ask away).
     pub fn follow(&self, request: &FollowRequest) {
         let from_seq = self.log.head_seq(&request.project_id);
-        let now = tddy_daemon_kernel::now_unix_ms();
+        let now = tddy_daemon_kernel_api::api::now_unix_ms();
         {
             let mut state = self.lock_state();
             state
@@ -341,7 +341,7 @@ impl NotificationRelay {
     /// Whether some live follow interest asks for the `activity` events of `session_id` of
     /// `project_id`: what the host holding the session publishes its tool calls' ends by.
     pub fn has_activity_interest(&self, project_id: &str, session_id: &str) -> bool {
-        let now = tddy_daemon_kernel::now_unix_ms();
+        let now = tddy_daemon_kernel_api::api::now_unix_ms();
         let state = self.lock_state();
         state.interests.iter().any(|interest| {
             interest.until_unix_ms > now
@@ -383,7 +383,7 @@ impl NotificationRelay {
                 add(host, &message.to_session_id);
             }
         }
-        let now = tddy_daemon_kernel::now_unix_ms();
+        let now = tddy_daemon_kernel_api::api::now_unix_ms();
         let state = self.lock_state();
         for interest in state.interests.iter().filter(|interest| {
             interest.project_id == project_id

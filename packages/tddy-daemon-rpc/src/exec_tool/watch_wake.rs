@@ -21,15 +21,15 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_session_activity::project_notification_log::ProjectNotificationRecord;
-use tddy_session_activity::session_notifications::{
+use tddy_daemon_kernel::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
-    SessionNotificationSubscriber,
 };
+use tddy_daemon_kernel::user_paths::sessions_base_for_user;
+use tddy_session_activity::project_notification_log::ProjectNotificationRecord;
+use tddy_session_activity::session_notifications::SessionNotificationSubscriber;
 use tddy_session_activity::session_watches::{
     WatchDelivery, WatchEndReason, WatchKind, WatchOwner,
 };
-use tddy_session_lifecycle::user_sessions_path::sessions_base_for_user;
 use tddy_terminal_rpc::bridge::MAIN_TERMINAL_ID;
 use tddy_terminal_rpc::session::TerminalSessionStore;
 use tokio::sync::mpsc;
@@ -422,10 +422,10 @@ impl ExecToolRpcHandler {
 mod tests {
     use std::time::Duration;
 
-    use tddy_session_activity::project_notification_log::ProjectNotificationRecord;
-    use tddy_session_activity::session_notifications::{
+    use tddy_daemon_kernel::session_notification::{
         SessionNotificationKind, SessionNotificationSource,
     };
+    use tddy_session_activity::project_notification_log::ProjectNotificationRecord;
     use tddy_session_activity::session_watches::{WatchEnd, WatchEndReason};
 
     use super::*;

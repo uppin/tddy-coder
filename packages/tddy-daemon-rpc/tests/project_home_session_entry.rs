@@ -8,6 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel::user_paths;
 use tddy_daemon_livekit::livekit_peer_discovery::LiveKitDiscoveryHandles;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_host_service::multi_host::{EligibleDaemonSource, LocalOnlyEligibleDaemonSource};
@@ -18,7 +19,6 @@ use tddy_service::proto::project::{
 };
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
-use tddy_session_lifecycle::user_sessions_path;
 
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
@@ -83,7 +83,7 @@ fn a_daemon(config: DaemonConfig, tddy_data_dir: PathBuf) -> TestDaemon {
 }
 
 fn projects_dir(data_dir: &Path, os_user: &str) -> PathBuf {
-    user_sessions_path::projects_path_for_user(os_user, Some(data_dir)).unwrap()
+    user_paths::projects_path_for_user(os_user, Some(data_dir)).unwrap()
 }
 
 fn a_registered_project(data_dir: &Path, os_user: &str, home_session_id: Option<&str>) {

@@ -24,7 +24,7 @@ use async_trait::async_trait;
 use tddy_service_interface::gen::app_mode_proto::Variant;
 use tddy_service_interface::gen::{ModeChanged, ServerMessage};
 
-use crate::session_notification::SessionNotification;
+use crate::api::session_notification::SessionNotification;
 
 /// A chat an operator is reached on.
 #[async_trait]

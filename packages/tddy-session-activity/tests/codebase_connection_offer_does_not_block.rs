@@ -5,7 +5,7 @@
 use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 
-use tddy_daemon_kernel::session_notification::SessionNotification;
+use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
 use tddy_session_activity::codebase_connection::{
     CodebaseConnectionWatcher, CodebaseHostSubscription, SubscriberLiveness,
 };

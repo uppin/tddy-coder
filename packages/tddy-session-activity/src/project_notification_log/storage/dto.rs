@@ -1,6 +1,6 @@
 use crate::project_notification_log::ProjectNotificationRecord;
 use serde::{Deserialize, Serialize};
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::session_notification::{
     AgentNotification, NotificationLevel, QuestionNotice, QuestionNoticeItem, QuestionNoticeOption,
     SessionEndNotice, SessionMessage, SessionNotificationKind, SessionNotificationSource,
 };

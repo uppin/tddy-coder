@@ -15,10 +15,9 @@ use super::build_context::BuildContext;
 use super::mount::{Hosted, Mount, Served, Shared};
 use super::*;
 use crate::runtime::last_run_sweep::sweep_what_the_last_run_left;
+use tddy_daemon_kernel::session_notification::SessionNotification;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_session_lifecycle::session_notifications::{
-    SessionNotification, SessionNotificationSubscriber,
-};
+use tddy_session_lifecycle::session_notifications::SessionNotificationSubscriber;
 
 /// Offers the bus a subscriber a host registered on [`RuntimeOptions`]. The bus takes its
 /// subscribers by value and sized, while a host holds its own as `Arc<dyn …>`, so the bus gets this

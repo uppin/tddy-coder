@@ -140,9 +140,8 @@ pub(crate) async fn publish(
 mod tests {
     use super::*;
     use tddy_core::changeset::WorkItem;
-    use tddy_session_activity::session_notifications::{
-        RecordingSessionNotificationSubscriber, SessionNotificationKind,
-    };
+    use tddy_daemon_kernel::session_notification::SessionNotificationKind;
+    use tddy_session_activity::session_notifications::RecordingSessionNotificationSubscriber;
 
     const OWNER: &str = "sess-owner";
 

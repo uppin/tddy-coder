@@ -9,8 +9,8 @@ use std::sync::{Arc, Mutex};
 
 use prost::Message;
 use tddy_daemon_extensions::PeerForwarder;
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::peer_forwarding::CommonRoom;
+use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_daemon_sandbox::task_service::TaskServiceImpl;
 use tddy_rpc::{Request, Status};
 use tddy_service_interface::proto::tasks::{CancelTaskRequest, CancelTaskResponse, TaskService};

@@ -291,7 +291,7 @@ impl LaunchSessions {
             return Ok(None);
         }
 
-        let sessions_base = tddy_session_activity::user_sessions_path::sessions_base_for_user(
+        let sessions_base = tddy_daemon_kernel::user_paths::sessions_base_for_user(
             os_user,
             Some(&self.tddy_data_dir),
         )
@@ -382,7 +382,7 @@ impl LaunchSessions {
         }
 
         let live = self.live_sessions().await;
-        let sessions_base = tddy_session_activity::user_sessions_path::sessions_base_for_user(
+        let sessions_base = tddy_daemon_kernel::user_paths::sessions_base_for_user(
             os_user,
             Some(&self.tddy_data_dir),
         )

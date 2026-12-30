@@ -20,8 +20,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use tokio::sync::Mutex;
 
-use tddy_daemon_kernel::operator_channel::OperatorChannel;
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::operator_channel::OperatorChannel;
+use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 use tddy_service_interface::gen::ServerMessage;
@@ -29,7 +29,7 @@ use tddy_service_interface::gen::ServerMessage;
 use crate::agent_notification_telegram::AgentNotificationTelegram;
 use crate::question_alert::QuestionAlert;
 use crate::telegram_notifier::{TelegramSender, TelegramSessionWatcher};
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 
 pub use crate::api::PENDING_QUESTION_ALERT_GRACE_PERIOD;
 

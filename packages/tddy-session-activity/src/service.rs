@@ -44,7 +44,7 @@ use std::sync::Arc;
 
 use tddy_coding_agent_specs::{Capability, CodingAgentRegistry};
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
-use tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES;
+use tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_rpc::{Response, Status};
 use tddy_service::proto::activity::AgentActivityDeltaChunk;
 use tddy_worktree_service::stream::MpscResultStream;
@@ -142,10 +142,9 @@ impl ActivityServiceImpl {
     /// The base directory `os_user` keeps its sessions under, or `None` when the user is unknown
     /// to this host.
     fn sessions_base_for_os_user(&self, os_user: &str) -> Option<PathBuf> {
-        tddy_daemon_kernel::user_paths::sessions_base_for_user(
-            os_user,
-            Some(&self.ports.tddy_data_dir),
-        )
+        self.ports
+            .user_dirs
+            .sessions_base_for_user(os_user, Some(&self.ports.tddy_data_dir))
     }
 
     /// The session directory a token-bearing request addresses, with its id validated as one path
@@ -211,7 +210,11 @@ impl ActivityServiceImpl {
         &self,
         sessions_base: &std::path::Path,
         session_id: &str,
-        build: impl FnOnce(&str) -> Option<crate::session_notifications::SessionNotification>,
+        build: impl FnOnce(
+            &str,
+        ) -> Option<
+            tddy_daemon_kernel_api::api::session_notification::SessionNotification,
+        >,
     ) {
         let Some(bus) = self.ports.notifications.as_ref() else {
             return;

@@ -23,13 +23,14 @@ use support::{
     a_host_relaying, a_host_signing_without_relay, a_workspace_in, Host, InProcessPeers, HOST_A,
     HOST_B, THIS_PROJECT,
 };
+use tddy_daemon_kernel::session_notification::{
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
+};
 use tddy_daemon_rpc::exec_tool::watch_wake::WakeTimings;
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity::project_notification_log::ProjectNotificationLog;
-use tddy_session_activity::session_notifications::{
-    SessionNotification, SessionNotificationBus, SessionNotificationKind, SessionNotificationSource,
-};
+use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_lifecycle::test_util::{test_config, TEST_TOKEN, TEST_USER};
 
 const CREATE_SESSION_WATCH: &str = "CreateSessionWatch";

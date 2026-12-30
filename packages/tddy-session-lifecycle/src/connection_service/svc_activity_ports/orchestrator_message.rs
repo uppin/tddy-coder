@@ -9,7 +9,7 @@
 use crate::connection_service::DaemonSessionHost;
 use tddy_agent_launch::back_channel::RemoteMessage;
 use tddy_daemon_kernel::session_notification::SessionMessage;
-use tddy_session_activity::session_notifications::{
+use tddy_daemon_kernel::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 

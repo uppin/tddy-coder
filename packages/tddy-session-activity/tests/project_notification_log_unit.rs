@@ -12,13 +12,15 @@ use std::time::Duration;
 use pretty_assertions::assert_eq;
 use project_notification_log_support::{a_log_over, write_session};
 use rstest::rstest;
+use tddy_daemon_kernel_api::api::session_notification::{
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
+};
 use tddy_session_activity::project_notification_log::{
     clamp_wait, ProjectNotificationLog, ProjectNotificationScope, MAX_NOTIFICATION_WAIT,
     PROJECT_NOTIFICATION_CAPACITY,
 };
 use tddy_session_activity::session_notifications::{
-    SessionNotification, SessionNotificationBus, SessionNotificationKind,
-    SessionNotificationSource, SessionNotificationSubscriber,
+    SessionNotificationBus, SessionNotificationSubscriber,
 };
 
 const PROJECT: &str = "project-a";
