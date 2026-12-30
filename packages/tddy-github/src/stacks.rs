@@ -3,11 +3,10 @@
 //! client that reads the answers — over the same curl transport as the PR API — is the
 //! implementation.
 
-use tddy_core::WorkflowError;
-
 pub use tddy_github_api::api::stacks::{
     parse_stack, parse_stack_list, GithubStack, GithubStackApi, StackPull,
 };
+use tddy_session_store_api::api::error::WorkflowError;
 
 use crate::github_rest_common;
 use crate::pr_api::RealGithubPrApi;

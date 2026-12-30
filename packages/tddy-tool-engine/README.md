@@ -117,8 +117,13 @@ hand-copied clone of it in its MCP shape, with matched guard tests in both crate
 two in step; it now derives its `RemoteToolDef`s from this function at the single point that needs
 that shape, the same way it derives the `Lsp*` tools from `tddy_lsp_executor`.
 
-The six `restructure_*` names are routed (`restructure_tools.rs`) to the executor registered through
-`tddy_core::toolcall::restructure`; with none registered the answer is `no warm index available`, and
+The `Lsp*` tools and `ReadLints` are answered by the executor the host registers with
+`register_lsp_executor`; with none registered an `Lsp*` call is answered `no language server
+available` and `ReadLints` with its no-linter note. The engine's slots are its own: a host that also
+serves the tool-call relay registers the same executor there (`tddy-daemon`, `tddy-sandbox-app`).
+
+The six `restructure_*` names are routed (`restructure_tools.rs`) to the executor registered with
+`register_restructure_executor`; with none registered the answer is `no warm index available`, and
 the `RemoteShell` engine refuses them as it refuses the `Lsp*` tools. The executor itself lives in
 `tddy-lsp-executor`, so no index client reaches `tddy-sandbox-runner`.
 

@@ -226,11 +226,6 @@ fn tddy_tools_owns_the_github_pr_helpers() {
 ///
 /// The origin crate is the one that can close a cycle: it keeps facades at the old paths, so it
 /// depends on `tddy-github`. An edge back the other way would make the pair mutually dependent.
-///
-/// `tddy-core` is deliberately **not** on this list. `orchestrate_pr_stack/github.rs` states
-/// `tddy_core::WorkflowError` in sixteen production signatures, including every method of the
-/// public `GithubPrApi` trait, so the client cannot move without that edge. It closes no cycle:
-/// `tddy-core` does not depend on `tddy-github`, directly or transitively.
 #[test]
 fn tddy_github_gains_no_dependency_on_the_crate_the_client_left() {
     // Given its manifest

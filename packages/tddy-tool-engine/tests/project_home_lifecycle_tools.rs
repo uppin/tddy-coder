@@ -13,7 +13,7 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
-use tddy_core::orchestration_mark::{OrchestrationMark, OrchestrationMarkKind};
+use tddy_changeset_format::orchestration_mark::{OrchestrationMark, OrchestrationMarkKind};
 use tddy_tool_engine::project_home_disk_refresh::RefreshQueued;
 use tddy_tool_engine::project_home_lifecycle_tools::{
     execute_project_home_lifecycle_tool, is_project_home_lifecycle_tool, rename_session_tool_def,

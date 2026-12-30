@@ -6,10 +6,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use serde_json::{json, Value};
-use tddy_core::toolcall::lsp::{register_lsp_executor, LspExecutor, LspQuery};
-
 use tddy_task_contract::MemTasks;
-use tddy_tool_engine::execute_tool;
+use tddy_tool_engine::{execute_tool, register_lsp_executor};
+use tddy_toolcall_api::api::lsp::{LspExecutor, LspQuery};
 
 struct EchoExecutor;
 

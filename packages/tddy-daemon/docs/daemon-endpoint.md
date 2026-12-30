@@ -43,12 +43,15 @@ It also chooses the executor that answers a session's `Lsp*` tools. With an `ind
 registers `tddy_lsp_executor::index_backed`'s index-backed executor, whose channel is the
 `IndexDaemonRegistry` (`index_daemon/lsp_channel.rs`: `connect`, the same call the code pane's
 navigation forwards through); without one, it registers the registry-backed `TddyLspExecutor`.
-Registration is first-wins per process, so the choice is made before the registration. The
+Registration is first-wins per process, so the choice is made before the registration. The same
+executor is registered twice, with the relay (which decides what a session is offered) and with the
+tool engine (which answers the call). The
 `TddyLspExecutor` is built either way, because its registry is what the idle-reaper loop drives; with an
 index selected that registry stays empty.
 
 With an `index_daemon:` section it also registers `tddy_lsp_executor::restructure_via_index::IndexRestructureExecutor`,
-from the same `IndexChannel`, with `register_restructure_executor`; without the section nothing is
+from the same `IndexChannel`, with `register_restructure_executor` in the relay and in the tool engine;
+without the section nothing is
 registered and a session's `restructure_*` tools are not advertised. The jail gate is derived from that
 registration (`restructure_tools_env` in `tddy-session-lifecycle`), so the two cannot disagree.
 

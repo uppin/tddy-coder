@@ -5,15 +5,17 @@
 //! [`RemoteShell`] (`ssh -o BatchMode=yes <alias>`). A BatchMode failure is the result — never a
 //! fallback to the host filesystem.
 
+mod remote_path;
 mod remote_tools;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_core::{contain_remote_path, shell_single_quote};
 use tddy_remote_shell_api::api::{ExecRequest, SshShells};
+use tddy_ssh_key_login_run::shell_single_quote;
 
+use self::remote_path::contain_remote_path;
 use crate::contained_shell::run_contained;
 use crate::{contain_path, execute_tool_with_env, ToolOutcome};
 use tddy_task_api::api::Tasks;

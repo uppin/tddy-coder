@@ -18,7 +18,7 @@
 
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tddy_core::session_metadata::is_orchestrator_role;
+use tddy_changeset_format::session_metadata::is_orchestrator_role;
 use tddy_worktree_service::session_git_ops::{GitOp, GitOpOutcome, ResetMode};
 use tddy_worktree_service::session_target::HomeCaller;
 

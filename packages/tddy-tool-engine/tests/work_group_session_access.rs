@@ -2,7 +2,7 @@
 //! records — and served only for that group's members.
 
 use pretty_assertions::assert_eq;
-use tddy_core::changeset::{
+use tddy_changeset_format::changeset::{
     AssignedPr, GithubPrStatus, GroupStack, WorkItem, WorkItemGroup, WorkQueue,
 };
 use tddy_tool_engine::work_group_session_tools::{

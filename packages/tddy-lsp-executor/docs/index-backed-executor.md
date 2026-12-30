@@ -112,15 +112,16 @@ lookup itself fails, `stale` is empty and `stale_error` carries the message, nev
 An `Err` is a failure before or at reaching the index: a missing or malformed argument, a path outside
 the worktree, an index that cannot be reached.
 
-`tddy-daemon` registers it with `register_restructure_executor` when `index_daemon:` is configured, and
+`tddy-daemon` registers it with `register_restructure_executor` when `index_daemon:` is configured, in
+the relay's slot and in the tool engine's, and
 the jail's `TDDY_RESTRUCTURE_TOOLS` is exported only when an executor is registered; the gate, the six
-names and the port are in `tddy-toolcall` (`tddy_core::toolcall::restructure`).
+names and the port are in `tddy-toolcall`'s interface (`tddy_toolcall_api::api::restructure`).
 
 ## Selection
 
 `select_lsp_executor` is a deployment switch, not a fallback: with an index the executor passed as
-`existing` is never asked. `tddy-daemon` registers its result with `register_lsp_executor` (first-wins
-per process); see [`daemon-endpoint.md`](../../tddy-daemon/docs/daemon-endpoint.md).
+`existing` is never asked. `tddy-daemon` registers its result with `register_lsp_executor`, in the relay's
+slot and in the tool engine's (first-wins per process); see [`daemon-endpoint.md`](../../tddy-daemon/docs/daemon-endpoint.md).
 
 ## Dependencies
 

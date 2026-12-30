@@ -575,19 +575,23 @@ impl BuildContext {
         // The same index answers the session's `restructure_*` tools. Without `index_daemon:`
         // nothing is registered, so the tools are not advertised to any session.
         if let Some(index_channel) = index_channel.clone() {
-            tddy_core::toolcall::restructure::register_restructure_executor(Arc::new(
+            let restructure = Arc::new(
                 tddy_lsp_executor::restructure_via_index::IndexRestructureExecutor::new(
                     index_channel,
                 ),
-            ));
+            );
+            // The relay (which decides what a session is offered) and the tool engine (which
+            // answers the call) are given the same executor.
+            tddy_core::toolcall::restructure::register_restructure_executor(restructure.clone());
+            tddy_tool_engine::register_restructure_executor(restructure);
         }
-        tddy_core::toolcall::lsp::register_lsp_executor(
-            tddy_lsp_executor::index_backed::select_lsp_executor(
-                std::sync::Arc::new(tddy_fs::DiskFs),
-                index_channel,
-                Arc::new(lsp_executor),
-            ),
+        let lsp = tddy_lsp_executor::index_backed::select_lsp_executor(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            index_channel,
+            Arc::new(lsp_executor),
         );
+        tddy_core::toolcall::lsp::register_lsp_executor(lsp.clone());
+        tddy_tool_engine::register_lsp_executor(lsp);
     }
 }
 

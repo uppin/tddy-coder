@@ -1,7 +1,7 @@
 //! The PR-stack plan and read tools, served by the daemon and addressed by stack id
 //! (`#orchestrators` 7/11).
 //!
-//! A stack is a project record ([`tddy_core::work_queue_store`]), not a session's: any session
+//! A stack is a project record ([`tddy_changeset_format::work_queue_store`]), not a session's: any session
 //! that may plan the project's work names the stack it acts on with `queue_id`, and a stack another
 //! host holds with [`TARGET_DAEMON_INSTANCE_ID`] — the daemon forwards that call whole to the host
 //! that owns the stack, so the port below is only ever asked about this host's stacks.
@@ -33,7 +33,7 @@ mod defs;
 
 use async_trait::async_trait;
 use serde_json::{json, Value};
-use tddy_core::work_queue_store::WorkQueueRecord;
+use tddy_changeset_format::work_queue_store::WorkQueueRecord;
 
 #[cfg(test)]
 use crate::work_item_annotation_tools::WORK_ITEM_CLEAR_BADGE;

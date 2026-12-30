@@ -275,10 +275,10 @@ pub fn refuse_an_effort_the_agent_cannot_take(
 }
 
 /// The name `req` asks its session to be created with, normalised; `None` for an unnamed start. A
-/// name the rules refuse (`tddy_core::session_display_name`) refuses the start, before anything is
-/// created.
+/// name the rules refuse (`tddy_changeset_format::session_display_name`) refuses the start, before
+/// anything is created.
 pub(crate) fn requested_display_name(req: &StartSessionRequest) -> Result<Option<String>, Status> {
-    tddy_core::session_display_name::normalize_display_name(&req.display_name)
+    tddy_changeset_format::session_display_name::normalize_display_name(&req.display_name)
         .map_err(|e| Status::invalid_argument(e.to_string()))
 }
 

@@ -636,19 +636,21 @@ async fn run_macos(args: Args, cfg: config::SandboxAppConfig) -> Result<()> {
             std::sync::Arc::new(TaskRegistry::new()) as std::sync::Arc<dyn tddy_task::Tasks>,
             std::time::Duration::from_secs(300),
         );
-        tddy_toolcall::toolcall::register_lsp_executor(std::sync::Arc::new(
-            tddy_lsp_executor::TddyLspExecutor::with_fs(
-                tddy_lsp::LspAllowList::rust_only(),
-                std::sync::Arc::new(lsp_registry.clone()),
+        let lsp = std::sync::Arc::new(tddy_lsp_executor::TddyLspExecutor::with_fs(
+            tddy_lsp::LspAllowList::rust_only(),
+            std::sync::Arc::new(lsp_registry.clone()),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            // The engine the sandbox app runs its builds with, serving the lsp
+            // executor's target resolution.
+            std::sync::Arc::new(tddy_build::TddyBuildEngine::plain(
                 std::sync::Arc::new(tddy_fs::DiskFs),
-                // The engine the sandbox app runs its builds with, serving the lsp
-                // executor's target resolution.
-                std::sync::Arc::new(tddy_build::TddyBuildEngine::plain(
-                    std::sync::Arc::new(tddy_fs::DiskFs),
-                    std::sync::Arc::new(tddy_task::TaskRegistryFactory),
-                )),
-            ),
+                std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+            )),
         ));
+        // The relay (which gates the in-jail `Lsp*` tools) and the tool engine (which answers
+        // them) are given the same executor.
+        tddy_toolcall::toolcall::register_lsp_executor(lsp.clone());
+        tddy_tool_engine::register_lsp_executor(lsp);
         tokio::spawn(async move {
             let mut ticker = tokio::time::interval(std::time::Duration::from_secs(60));
             ticker.tick().await; // consume the immediate first tick
