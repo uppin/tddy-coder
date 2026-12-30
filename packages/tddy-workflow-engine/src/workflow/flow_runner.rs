@@ -159,8 +159,6 @@ mod tests {
     //! Unit tests: `FlowRunner` lifecycle hooks fire on every execution path.
     //!
     //! Feature: docs/ft/coder/discovery-agent.md (Phase A criteria 5)
-    //! Changeset: docs/dev/1-WIP/2026-06-24-changeset-tddy-graph-extraction.md
-
     use std::error::Error;
     use std::sync::{Arc, Mutex};
 

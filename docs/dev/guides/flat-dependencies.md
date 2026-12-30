@@ -398,11 +398,11 @@ only.
 - **The ten per-target overrides are gone.** The class comes from the package and from the name `api`. The seven
   `bin-*` programs of deep modules are judged as their package; a program that joins implementations moves to a wiring
   package. The three fixture binaries get `testonly = True`, which makes their edges test-only.
-
 - **`tddy-graph`: deep module → contract** (`#flat-t4` 36). The runner (`FlowRunner`) and the file storage
-  (`FileSessionStorage`) moved into `tddy-workflow-engine`, the only crate whose production code used them; what
-  is left is port traits, values and their methods, and tasks that return a constant or echo a value. The class
-  changed with the code, not instead of it. `P584`, `P597` and `T72` leave by this correction.
+  (`FileSessionStorage`) moved into `tddy-workflow-engine`, the only crate whose production code used them. What
+  is left does no I/O and keeps nothing outside its own values: port traits, values and their methods, and tasks
+  that return a constant or echo a value. The class changed with the code, not instead of it. `P584`, `P597` and
+  `T72` leave by this correction.
 
 ## Metrics
 

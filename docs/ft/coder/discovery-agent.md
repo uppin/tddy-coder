@@ -29,6 +29,9 @@ As a prerequisite, the repo's custom "lang-graph" implementation
 crate **`tddy-graph`** (no `tddy-core` dependency). This is a pure, behavior-preserving refactor;
 all existing consumers remain source-compatible via a re-export shim.
 
+The step runner (`FlowRunner`) and the file-based session storage now live in `tddy-workflow-engine`;
+`tddy-graph` holds the graph vocabulary and its ports and does no I/O.
+
 ## Model: `microsoft/FastContext-1.0-4B-RL`
 
 - **Base**: Qwen3-4B-Instruct, post-trained SFT + GRPO RL. ~4B params.
@@ -89,8 +92,9 @@ from the right files without requiring a manual search.
 
 1. The entire workspace compiles after extraction — all existing tests pass unchanged. No new
    dependencies are required for Phase A.
-2. `tddy-graph` exposes `graph`, `context`, `session`, `task`, `hooks`, and `runner` modules with no
-   dependency on `tddy-core` or any other `tddy-*` crate.
+2. `tddy-graph` exposes `graph`, `context`, `session`, `task`, and `hooks` modules with no
+   dependency on `tddy-core` or any other `tddy-*` crate. `FlowRunner` is `tddy-workflow-engine`'s,
+   which does not depend on `tddy-core`.
 3. All types previously at `tddy_core::workflow::{graph,context,session,task,hooks,runner}::*`
    remain accessible at those same paths (via a re-export shim).
 4. `BackendInvokeTask` remains accessible at `tddy_core::workflow::task::BackendInvokeTask`.
