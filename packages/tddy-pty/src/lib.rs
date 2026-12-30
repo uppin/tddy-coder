@@ -12,7 +12,7 @@ pub mod exit_status;
 pub mod registry;
 pub mod runtime;
 pub mod spawner;
-pub mod terminal_variables;
+mod terminal_variables;
 
 pub use tddy_pty_api::api;
 pub use tddy_pty_terminal::{resize, strip_resize, terminal_writer};
