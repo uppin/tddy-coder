@@ -200,14 +200,11 @@ Protocol adapters under `adapters` keep their protocol names — they are implem
 selects by name, and own no metadata. See
 [`tddy-coding-agent-specs` § The only home of agent metadata](../../tddy-coding-agent-specs/docs/coding-agent-specs.md#the-only-home-of-agent-metadata-the-sweep-agent-tools-2028).
 
-## Token accounting (`token_accounting`)
+## Token accounting
 
-`token_accounting` is a re-export of `tddy_usage::token_accounting` (`TokenUsage`,
-`ConversationRecord`, `format_token_summary`), so every `tddy_agent_backend::token_accounting` /
-`tddy_core::token_accounting` path keeps compiling. No backend reads usage any more: an agent's usage
-source is its spec's `coding_agent.usage` binding, evaluated by `tddy_usage::gather_session_usage`.
-The Claude transcript readers (`backend/claude/transcript_usage.rs`) and
-`backend::gather_session_usage` are deleted. See
+No backend reads usage: an agent's usage source is its spec's `coding_agent.usage` binding, a value of
+`tddy-usage/api`, evaluated by `tddy-usage` behind the `UsageAccounting` port. This crate has no
+`token_accounting` module. See
 [session-token-accounting.md](../../../docs/ft/coder/session-token-accounting.md).
 
 ## Schema (in `tddy-workflow-recipes`)
