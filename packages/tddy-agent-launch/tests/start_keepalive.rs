@@ -10,7 +10,7 @@ use tddy_agent_launch::start_keepalive::with_keepalive;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::start_session_event::Event;
 use tddy_service_interface::proto::session::StartSessionEvent;
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 
 const INTERVAL: Duration = Duration::from_secs(5);

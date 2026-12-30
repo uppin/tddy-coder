@@ -35,6 +35,7 @@ pub mod attachment_prompt;
 pub mod context_files;
 pub mod context_sync;
 pub mod host_documents;
+pub mod launch_session_files;
 pub mod service;
 pub mod session_attachment_materialization;
 pub mod session_attachment_staging;

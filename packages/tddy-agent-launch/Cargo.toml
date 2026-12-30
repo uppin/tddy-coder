@@ -41,7 +41,7 @@ tddy-discovery = { path = "../tddy-discovery" }
 # Workspace-internal; nothing in its tree names this crate, so the edge is acyclic.
 tddy-git = { path = "../tddy-git" }
 tddy-github = { path = "../tddy-github" }
-# `AttachmentState.fs`: the session-files port lent to attachment materialization (fs-port n5).
+# The filesystem port session state, attachments and worktrees are read through (fs-port n5).
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-host-service = { path = "../tddy-host-service" }
 # `LAUNCH_BIN_DIR`, `START_SCRIPT_NAME`, `HostLaunchScript`: the one-call start calls
@@ -68,6 +68,7 @@ tddy-semantic-index = { path = "../tddy-semantic-index" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-session-activity = { path = "../tddy-session-activity" }
 tddy-session-agents = { path = "../tddy-session-agents" }
+# Bazel builds this crate against the :api (`tddy_session_files_api`) alone.
 tddy-session-files = { path = "../tddy-session-files" }
 tddy-session-split = { path = "../tddy-session-split" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }

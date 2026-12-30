@@ -42,7 +42,7 @@ use tddy_session_agents::session_agent_clone::{
 };
 use tddy_session_agents::session_agent_roster::SessionAgentRosterStore;
 use tddy_session_agents::session_agent_status::SessionAgentActivityStore;
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files::api::attachment_progress::AttachmentProgressSink;
 use tddy_session_split::split_ports::{
     SplitHost, SplitSessionAgents, SplitSessionFiles, SplitSessions,
 };

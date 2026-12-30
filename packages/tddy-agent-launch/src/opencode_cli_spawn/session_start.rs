@@ -10,7 +10,7 @@ use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_core::provider_route::RouteSources;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Status;
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_session_split::service_util::OrchestratorLink;
 
 /// Everything one CLI harness start reads.

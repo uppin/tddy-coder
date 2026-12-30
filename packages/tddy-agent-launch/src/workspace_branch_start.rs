@@ -14,7 +14,7 @@ use tddy_rpc::Response;
 
 use std::path::Path;
 
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
 use crate::launch_ports::LaunchSessions;
 use tddy_service_interface::proto::session::StartSessionRequest;

@@ -10,7 +10,7 @@
 use std::future::Future;
 use std::time::Duration;
 
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
 /// How often a waiting start emits a keep-alive. Well under the relay's 30 s idle timeout, so one
 /// late tick does not cost the stream.
