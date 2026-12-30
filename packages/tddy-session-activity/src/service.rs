@@ -51,6 +51,7 @@ use tddy_coding_agent_specs::{Capability, CodingAgentRegistry};
 use tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_rpc::{Response, Status};
 use tddy_service_interface::proto::activity::AgentActivityDeltaChunk;
+use tddy_usage_api::api::UsageAccounting;
 use tddy_worktree_service::stream::MpscResultStream;
 
 pub use crate::api::session_deltas::{DeltaLookup, DeltaScope, MeasuredDelta, SessionDeltaStores};
@@ -74,6 +75,8 @@ pub struct ActivityServiceImpl {
     agents: Arc<CodingAgentRegistry>,
     /// The per-session pollers `StreamSessionUsage` shares between a session's subscribers.
     usage_pollers: usage_pollers::UsagePollers,
+    /// Evaluates the usage bindings; `None` refuses every call that would read usage.
+    usage_accounting: Option<Arc<dyn UsageAccounting>>,
     /// An orchestrator's access requests waiting for the operator (`#orchestra` 6/9).
     path_access: crate::path_access::PathAccessRequests,
     /// Settles a target session's SSH key for its agent's git (`#key-unlock` 7/7); `None` refuses.
@@ -93,6 +96,7 @@ impl ActivityServiceImpl {
             answers: AnswerWaitPorts::default(),
             agents: Arc::new(CodingAgentRegistry::empty()),
             usage_pollers: usage_pollers::UsagePollers::default(),
+            usage_accounting: None,
             path_access,
             own_session_ssh_keys: None,
             session_names: None,
@@ -130,6 +134,21 @@ impl ActivityServiceImpl {
     pub fn with_agents(mut self, agents: Arc<CodingAgentRegistry>) -> Self {
         self.agents = agents;
         self
+    }
+
+    /// Evaluate sessions' usage with `accounting` (builder): what `StreamSessionUsage` and a
+    /// `usage` model report read.
+    #[must_use]
+    pub fn with_usage_accounting(mut self, accounting: Arc<dyn UsageAccounting>) -> Self {
+        self.usage_accounting = Some(accounting);
+        self
+    }
+
+    /// The installed usage accounting, or the refusal naming that there is none.
+    fn usage_accounting(&self) -> Result<Arc<dyn UsageAccounting>, Status> {
+        self.usage_accounting.clone().ok_or_else(|| {
+            Status::failed_precondition("this daemon has no usage accounting configured")
+        })
     }
 
     /// Whether the session of `session_type` runs an agent that declares `capability`.

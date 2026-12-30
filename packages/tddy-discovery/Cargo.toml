@@ -24,6 +24,9 @@ serde_yaml = "0.9"
 # deadlines a deferred turn and a roster reconnect are bounded by.
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"] }
 tddy-core = { path = "../tddy-core" }
+# The usage binding model and port (`//packages/tddy-usage/api` in BUILD.bazel); this stands in for
+# cargo, where the `:api` has no package of its own.
+tddy-usage = { path = "../tddy-usage" }
 # roster/seed: the codec that hands the session-agent roster to a spawned agent through one env
 # var — the library part beside this crate, generic over prost::Message.
 tddy-discovery-roster-seed = { path = "roster-seed" }

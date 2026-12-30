@@ -3,6 +3,7 @@
 //! Delegates to [`tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name`] (single source of truth).
 
 use std::sync::Arc;
+use tddy_agent_skills_start_slash::DEFAULT_UNSPECIFIED_WORKFLOW_RECIPE_CLI_NAME;
 use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
 
@@ -22,13 +23,13 @@ pub struct RunGit {
 pub fn default_unspecified_workflow_recipe_cli_name() -> &'static str {
     log::debug!(
         "default_unspecified_workflow_recipe_cli_name -> {:?}",
-        tddy_core::DEFAULT_UNSPECIFIED_WORKFLOW_RECIPE_CLI_NAME
+        DEFAULT_UNSPECIFIED_WORKFLOW_RECIPE_CLI_NAME
     );
     log::info!(
         "default unspecified workflow recipe CLI name is {}",
-        tddy_core::DEFAULT_UNSPECIFIED_WORKFLOW_RECIPE_CLI_NAME
+        DEFAULT_UNSPECIFIED_WORKFLOW_RECIPE_CLI_NAME
     );
-    tddy_core::DEFAULT_UNSPECIFIED_WORKFLOW_RECIPE_CLI_NAME
+    DEFAULT_UNSPECIFIED_WORKFLOW_RECIPE_CLI_NAME
 }
 
 /// Central entry for constructing a [`WorkflowRecipe`] from CLI/config (PRD: recipe factory).

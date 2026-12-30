@@ -63,6 +63,11 @@
       "class": "deep_module",
       "note": "Agent skills discovered under a project, composed into prompts, and the feature-start slash command"
     },
+    "tddy-agent-skills-start-slash": {
+      "path": "packages/tddy-agent-skills/start-slash",
+      "class": "library",
+      "note": "The grammar of the /start-<recipe> feature-prompt command: string parsing and constants"
+    },
     "tddy-app-debug": {
       "path": "packages/tddy-app-debug",
       "class": "deep_module",
@@ -579,6 +584,11 @@
       "class": "deep_module",
       "note": "The presenter: application state and workflow orchestration behind every tddy view"
     },
+    "tddy-presenter-whole-wiring-tests": {
+      "path": "packages/tddy-presenter/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of the presenter over the real workflow controller (no product code)"
+    },
     "tddy-process-capture": {
       "path": "packages/tddy-process-capture",
       "class": "deep_module",
@@ -1058,6 +1068,11 @@
       "path": "packages/tddy-usage",
       "class": "deep_module",
       "note": "Agent-agnostic per-conversation token accounting: reads agent usage files on disk through DiskFs and opens bundled SQLite databases (reclassified from library: does disk I/O)"
+    },
+    "tddy-usage-records": {
+      "path": "packages/tddy-usage/records",
+      "class": "library",
+      "note": "The codecs of a session's usage-context.json and usage-conversations.jsonl, over the filesystem port they are handed"
     },
     "tddy-users-file": {
       "path": "packages/tddy-users-file",

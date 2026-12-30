@@ -550,7 +550,7 @@ async fn the_worktree_model_tool_server_and_profile_reach_the_renderer_for_oz() 
 // ---------------------------------------------------------------------------
 
 /// The spec's `usage_events` for a stream-json agent: its `result` events.
-fn result_events() -> Vec<tddy_usage::FieldEq> {
+fn result_events() -> Vec<tddy_usage_api::api::FieldEq> {
     serde_json::from_value(serde_json::json!([{ "field": "type", "equals": "result" }]))
         .expect("a predicate list")
 }

@@ -12,8 +12,7 @@ use std::time::Duration;
 
 use tddy_rpc::Status;
 use tddy_service_interface::proto::activity::{SessionUsageSnapshot, UsageConversation};
-use tddy_usage::gather_session_usage_for_on;
-use tddy_usage::token_accounting::ConversationRecord;
+use tddy_usage_api::api::{ConversationRecord, UsageAccounting};
 use tddy_worktree_service::stream::MpscResultStream;
 use tokio::sync::{mpsc, watch};
 
@@ -37,11 +36,11 @@ impl UsagePollers {
     /// once, so the last subscriber to go stops it without waiting for another change.
     pub(crate) fn stream(
         &self,
-        fs: &Arc<dyn tddy_fs_contract::Fs>,
+        accounting: &Arc<dyn UsageAccounting>,
         session_dir: &Path,
         bindings: &UsageBindings,
     ) -> MpscResultStream<SessionUsageSnapshot> {
-        let snapshots = self.join(fs, session_dir, bindings);
+        let snapshots = self.join(accounting, session_dir, bindings);
         let (tx, rx) = mpsc::unbounded_channel();
         tokio::spawn(relay(snapshots, tx));
         MpscResultStream::from(rx)
@@ -51,7 +50,7 @@ impl UsagePollers {
     /// evaluates `bindings` against it.
     pub(crate) fn join(
         &self,
-        fs: &Arc<dyn tddy_fs_contract::Fs>,
+        accounting: &Arc<dyn UsageAccounting>,
         session_dir: &Path,
         bindings: &UsageBindings,
     ) -> watch::Receiver<Option<SessionUsageSnapshot>> {
@@ -62,7 +61,7 @@ impl UsagePollers {
         let (latest, rx) = watch::channel(None);
         running.insert(session_dir.to_path_buf(), latest.clone());
         tokio::spawn(poll(
-            Arc::clone(fs),
+            Arc::clone(accounting),
             session_dir.to_path_buf(),
             bindings.clone(),
             latest,
@@ -103,7 +102,7 @@ async fn relay(
 /// Evaluate `session_dir`'s usage every tick, publishing each changed snapshot, until nobody
 /// listens.
 async fn poll(
-    fs: Arc<dyn tddy_fs_contract::Fs>,
+    accounting: Arc<dyn UsageAccounting>,
     session_dir: PathBuf,
     bindings: UsageBindings,
     latest: Latest,
@@ -112,11 +111,9 @@ async fn poll(
     loop {
         let dir = session_dir.clone();
         let bindings = bindings.clone();
-        let fs = Arc::clone(&fs);
-        let records = tokio::task::spawn_blocking(move || {
-            gather_session_usage_for_on(&*fs, &dir, &*bindings)
-        })
-        .await;
+        let accounting = Arc::clone(&accounting);
+        let records =
+            tokio::task::spawn_blocking(move || accounting.session_usage(&dir, &*bindings)).await;
         match records {
             Ok(records) => {
                 let snapshot = snapshot_of(records);
@@ -172,6 +169,32 @@ mod tests {
         Arc::new(|_: &str| None)
     }
 
+    /// Accounting that finds no conversation: the pollers' lifecycle is what is under test.
+    #[derive(Debug)]
+    struct NothingAccounted;
+
+    impl UsageAccounting for NothingAccounted {
+        fn account(
+            &self,
+            _section: &tddy_usage_api::api::UsageSection,
+            _ctx: &tddy_usage_api::api::UsageContext,
+        ) -> Vec<ConversationRecord> {
+            Vec::new()
+        }
+
+        fn session_usage(
+            &self,
+            _session_dir: &Path,
+            _binding_for: &dyn Fn(&str) -> Option<tddy_usage_api::api::UsageSection>,
+        ) -> Vec<ConversationRecord> {
+            Vec::new()
+        }
+    }
+
+    fn nothing_accounted() -> Arc<dyn UsageAccounting> {
+        Arc::new(NothingAccounted)
+    }
+
     async fn until_no_poller_runs(pollers: &UsagePollers) -> bool {
         for _ in 0..100 {
             if pollers.running.lock().unwrap().is_empty() {
@@ -187,8 +210,8 @@ mod tests {
         let pollers = UsagePollers::default();
         let dir = tempfile::tempdir().unwrap();
 
-        let _first = pollers.join(&tddy_fs_testing::disk_fs(), dir.path(), &no_bindings());
-        let _second = pollers.join(&tddy_fs_testing::disk_fs(), dir.path(), &no_bindings());
+        let _first = pollers.join(&nothing_accounted(), dir.path(), &no_bindings());
+        let _second = pollers.join(&nothing_accounted(), dir.path(), &no_bindings());
 
         assert_eq!(pollers.running.lock().unwrap().len(), 1);
     }
@@ -197,7 +220,7 @@ mod tests {
     async fn a_dropped_stream_stops_the_poller_without_waiting_for_a_change() {
         let pollers = UsagePollers::default();
         let dir = tempfile::tempdir().unwrap();
-        let mut stream = pollers.stream(&tddy_fs_testing::disk_fs(), dir.path(), &no_bindings());
+        let mut stream = pollers.stream(&nothing_accounted(), dir.path(), &no_bindings());
         let _first = futures_util::StreamExt::next(&mut stream).await;
 
         drop(stream);
@@ -209,8 +232,8 @@ mod tests {
     async fn the_poller_stops_when_its_last_subscriber_leaves() {
         let pollers = UsagePollers::default();
         let dir = tempfile::tempdir().unwrap();
-        let first = pollers.join(&tddy_fs_testing::disk_fs(), dir.path(), &no_bindings());
-        let second = pollers.join(&tddy_fs_testing::disk_fs(), dir.path(), &no_bindings());
+        let first = pollers.join(&nothing_accounted(), dir.path(), &no_bindings());
+        let second = pollers.join(&nothing_accounted(), dir.path(), &no_bindings());
 
         drop(first);
         assert_eq!(pollers.running.lock().unwrap().len(), 1);

@@ -13,6 +13,7 @@ use crate::presenter::state_groups::{
     ActivityRecorder, BackendSelection, PendingQuestions, RecipeResolverFn, ViewChannels,
     WorkflowRun,
 };
+use crate::presenter::WorkflowHost;
 use crate::WorkflowRecipe;
 
 impl Presenter {
@@ -22,7 +23,7 @@ impl Presenter {
         model: impl Into<String>,
         workflow_recipe: Arc<dyn WorkflowRecipe>,
         tddy_data_dir: PathBuf,
-        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        host: WorkflowHost,
     ) -> Self {
         let state = PresenterState {
             agent: agent.into(),
@@ -48,7 +49,7 @@ impl Presenter {
             views: ViewChannels::default(),
             backend: BackendSelection::new(workflow_recipe),
             tddy_data_dir,
-            fs,
+            host,
         }
     }
 

@@ -13,6 +13,7 @@ tddy_rust_crate(
         "//packages/tddy-accounts",
         "//packages/tddy-connectrpc",
         "//packages/tddy-tool-engine",
+        "//packages/tddy-usage",
         "//packages/tddy-stdio",
         "//packages/tddy-spawn",
         "//packages/tddy-host-service",

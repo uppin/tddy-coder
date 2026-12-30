@@ -1,0 +1,18 @@
+[package]
+name = "tddy-usage-records"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The codecs of a session's usage-context.json and usage-conversations.jsonl, every disk reach through the Fs port."
+
+[dependencies]
+log = "0.4"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The filesystem port every disk read and write goes through (#fs-port).
+tddy-fs-contract = { path = "../../tddy-fs/contract" }
+
+[dev-dependencies]
+# `#fs-port`: the direct-disk-io guard and `DiskFs` for this crate's tests.
+tddy-fs-testing = { path = "../../tddy-fs-testing" }
+tempfile = "3"

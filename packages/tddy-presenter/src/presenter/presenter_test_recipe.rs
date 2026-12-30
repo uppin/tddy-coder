@@ -7,10 +7,11 @@ use std::path::Path;
 use std::sync::Arc;
 
 use crate::backend::CodingBackend;
-use crate::workflow::graph::GraphBuilder;
-use crate::workflow::hooks::RunnerHooks;
-use crate::workflow::ids::{GoalId, WorkflowState};
-use crate::workflow::recipe::{GoalHints, PermissionHint, WorkflowEventSender, WorkflowRecipe};
+use tddy_graph::graph::GraphBuilder;
+use tddy_graph::hooks::RunnerHooks;
+use tddy_workflow::hints::{GoalHints, PermissionHint};
+use tddy_workflow::ids::{GoalId, WorkflowState};
+use tddy_workflow_engine_api::api::{WorkflowEventSender, WorkflowRecipe};
 
 /// Mirrors `tddy_workflow_recipes::permissions::plan_allowlist` for this test-only recipe.
 /// `tddy-core` does not depend on recipes; keep entries aligned when plan tools change.
@@ -33,7 +34,7 @@ impl RunnerHooks for NoopHooks {
     fn before_task(
         &self,
         _task_id: &str,
-        _context: &crate::workflow::context::Context,
+        _context: &tddy_graph::context::Context,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
@@ -41,8 +42,8 @@ impl RunnerHooks for NoopHooks {
     fn after_task(
         &self,
         _task_id: &str,
-        _context: &crate::workflow::context::Context,
-        _result: &crate::workflow::task::TaskResult,
+        _context: &tddy_graph::context::Context,
+        _result: &tddy_graph::task::TaskResult,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
         Ok(())
     }
@@ -50,7 +51,7 @@ impl RunnerHooks for NoopHooks {
     fn on_error(
         &self,
         _task_id: &str,
-        _context: &crate::workflow::context::Context,
+        _context: &tddy_graph::context::Context,
         _error: &(dyn std::error::Error + Send + Sync),
     ) {
     }
@@ -69,7 +70,7 @@ impl WorkflowRecipe for EmptyPresenterTestRecipe {
         &self,
         _backend: Arc<dyn CodingBackend>,
         _fs: Arc<dyn tddy_fs_contract::Fs>,
-    ) -> crate::workflow::graph::Graph {
+    ) -> tddy_graph::graph::Graph {
         GraphBuilder::new("empty_presenter_test").build()
     }
 

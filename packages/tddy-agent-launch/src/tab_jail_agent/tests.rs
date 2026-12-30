@@ -19,7 +19,7 @@ use tddy_daemon_sandbox::tool_jail::{lower_tool_jail, ToolJailGrants, ToolJailIn
 use tddy_rpc::Code;
 use tddy_sandbox_runner::ExecPlan;
 use tddy_testing_commons::stub_scripts::a_stub_agent_script;
-use tddy_usage::{write_usage_context_on, UsageContextFile, USAGE_CONTEXT_FILE};
+use tddy_usage_records::{write_usage_context_on, UsageContextFile, USAGE_CONTEXT_FILE};
 
 use super::{TabJailAgentPlan, TabJailAgentPlanner};
 use crate::cli_harness_jail::closure_defs;

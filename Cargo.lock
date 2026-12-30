@@ -12348,6 +12348,7 @@ dependencies = [
  "tddy-tool-engine",
  "tddy-toolcall",
  "tddy-usage",
+ "tddy-usage-records",
  "tddy-work-queue",
  "tddy-workflow",
  "tddy-workflow-recipes",
@@ -12366,8 +12367,16 @@ dependencies = [
  "log",
  "serde",
  "serde_yaml",
+ "tddy-agent-skills-start-slash",
  "tddy-fs-contract",
  "tddy-fs-testing",
+]
+
+[[package]]
+name = "tddy-agent-skills-start-slash"
+version = "0.1.0"
+dependencies = [
+ "log",
 ]
 
 [[package]]
@@ -12757,6 +12766,7 @@ dependencies = [
  "tddy-actions",
  "tddy-actions-contract",
  "tddy-actions-tools",
+ "tddy-agent-skills-start-slash",
  "tddy-bsp",
  "tddy-build",
  "tddy-coding-agent-specs",
@@ -12911,12 +12921,14 @@ dependencies = [
  "log",
  "pretty_assertions",
  "serde_json",
+ "serde_yaml",
  "serial_test",
  "tddy-agent-backend",
  "tddy-coding-subagent",
  "tddy-discovery",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-usage",
  "tddy-workspace-bins",
  "tempfile",
  "tokio",
@@ -13103,6 +13115,7 @@ dependencies = [
  "tddy-terminal-rpc",
  "tddy-testing-commons",
  "tddy-tool-engine",
+ "tddy-usage",
  "tddy-vm",
  "tddy-workspace-bins",
  "tddy-worktree-service",
@@ -13642,6 +13655,7 @@ dependencies = [
  "tddy-session-tool-client",
  "tddy-subagent-worktree",
  "tddy-testing-commons",
+ "tddy-usage",
  "tempfile",
  "tokio",
  "uuid",
@@ -14470,7 +14484,7 @@ dependencies = [
  "pretty_assertions",
  "serde_json",
  "tddy-agent-backend",
- "tddy-agent-skills",
+ "tddy-agent-skills-start-slash",
  "tddy-changeset",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -14485,6 +14499,24 @@ dependencies = [
  "tempfile",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "tddy-presenter-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "tddy-agent-backend",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
+ "tddy-graph",
+ "tddy-log",
+ "tddy-presenter",
+ "tddy-session-store",
+ "tddy-toolcall",
+ "tddy-workflow",
+ "tddy-workflow-engine",
+ "tokio",
 ]
 
 [[package]]
@@ -15299,6 +15331,7 @@ dependencies = [
  "tddy-tool-engine",
  "tddy-toolcall",
  "tddy-usage",
+ "tddy-usage-records",
  "tddy-workflow",
  "tddy-workspace-bins",
  "tddy-worktree-service",
@@ -15339,6 +15372,7 @@ dependencies = [
  "tddy-service-replay",
  "tddy-session-activity",
  "tddy-usage",
+ "tddy-usage-records",
  "tempfile",
  "tokio",
 ]
@@ -15379,6 +15413,7 @@ dependencies = [
  "tddy-session-sync",
  "tddy-subagent-worktree",
  "tddy-usage",
+ "tddy-usage-records",
  "tddy-workspace-bins",
  "tempfile",
  "tokio",
@@ -15404,6 +15439,7 @@ dependencies = [
  "tddy-session-activity-rules",
  "tddy-session-agents",
  "tddy-usage",
+ "tddy-usage-records",
  "tempfile",
  "tokio",
 ]
@@ -15612,6 +15648,7 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-tool-engine",
  "tddy-usage",
+ "tddy-usage-records",
  "tddy-vm",
  "tddy-work-queue",
  "tddy-workflow",
@@ -15726,6 +15763,7 @@ dependencies = [
  "tddy-terminal-rpc",
  "tddy-testing-commons",
  "tddy-tool-engine",
+ "tddy-usage",
  "tddy-workspace-bins",
  "tddy-worktree-service",
  "tempfile",
@@ -15953,7 +15991,7 @@ dependencies = [
  "tddy-task",
  "tddy-testing-commons",
  "tddy-toolcall",
- "tddy-usage",
+ "tddy-usage-records",
  "tddy-workspace-bins",
  "tempfile",
  "tokio",
@@ -16542,6 +16580,7 @@ dependencies = [
  "ratatui",
  "rstest 0.24.0",
  "serial_test",
+ "tddy-agent-skills-start-slash",
  "tddy-changeset-format",
  "tddy-core",
  "tddy-fs-contract",
@@ -16583,6 +16622,19 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
+ "tddy-usage-records",
+ "tempfile",
+]
+
+[[package]]
+name = "tddy-usage-records"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "serde",
+ "serde_json",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tempfile",
@@ -16801,6 +16853,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "serial_test",
+ "tddy-agent-skills-start-slash",
  "tddy-core",
  "tddy-fs-contract",
  "tddy-fs-testing",

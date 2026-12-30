@@ -77,19 +77,20 @@ pub struct CodingAgentSession {
 #[derive(Debug, Clone)]
 pub struct UsageReading {
     /// The agent's `usage:` binding.
-    pub section: tddy_usage::UsageSection,
+    pub section: tddy_usage_api::api::UsageSection,
     /// The paths the binding's templates resolve against; `conversation_id` names this
     /// conversation.
-    pub ctx: tddy_usage::UsageContext,
-    /// The filesystem port the usage files are read through.
-    pub fs: Arc<dyn tddy_fs_contract::Fs>,
+    pub ctx: tddy_usage_api::api::UsageContext,
+    /// What evaluates the binding over the agent's files.
+    pub usage: Arc<dyn tddy_usage_api::api::UsageAccounting>,
 }
 
 impl UsageReading {
     /// This conversation's own row, summed over every source of the binding. Zero while no usage has
     /// been written.
     pub(crate) fn totals(&self) -> tddy_discovery_api::api::openai::TokenUsage {
-        tddy_usage::account_on(&*self.fs, &self.section, &self.ctx)
+        self.usage
+            .account(&self.section, &self.ctx)
             .into_iter()
             .find(|row| Some(&row.id) == self.ctx.conversation_id.as_ref())
             .map(|row| tddy_discovery_api::api::openai::TokenUsage {

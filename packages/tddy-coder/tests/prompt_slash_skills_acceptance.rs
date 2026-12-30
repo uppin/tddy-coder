@@ -59,7 +59,11 @@ fn presenter_with_recipe() -> Presenter {
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )),
         tmp,
-        tddy_fs_testing::disk_fs(),
+        tddy_core::WorkflowHost {
+            fs: tddy_fs_testing::disk_fs(),
+            engines: Arc::new(tddy_core::RecipeEngines),
+            logs: Arc::new(tddy_core::ProcessLog),
+        },
     )
 }
 

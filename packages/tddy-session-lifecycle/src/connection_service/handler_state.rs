@@ -264,6 +264,7 @@ impl DaemonSessionHost {
                     ),
                 }
             }),
+            usage: self.installs.usage.clone(),
             coding_agents: self.launch_coding_agents().agents_shared(),
             host: Arc::new(self.clone()),
         }

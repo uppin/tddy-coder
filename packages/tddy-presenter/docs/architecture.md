@@ -4,9 +4,13 @@
 
 The presenter (MVP): application state and workflow orchestration behind every view, and the
 post-workflow elicitation that follows a run. Session token usage is not here: the daemon streams
-it (`ActivityService.StreamSessionUsage`, `tddy-session-activity`). The top of the carved stack; it depends on every crate beneath it (`tddy-workflow`, `tddy-log`,
-`tddy-agent-skills`, `tddy-session-store`, the changeset store's `:api`, `tddy-session-worktree`,
-the `:api`s of `tddy-toolcall` and `tddy-agent-backend`, `tddy-workflow-engine`).
+it (`ActivityService.StreamSessionUsage`, `tddy-session-activity`). It depends on interfaces, contracts and libraries only: `tddy-workflow`,
+`tddy-graph`, the `/start-<recipe>` library `tddy-agent-skills-start-slash`, and the `:api`s of
+`tddy-log`, `tddy-session-store`, `tddy-changeset`, `tddy-session-worktree`, `tddy-toolcall`,
+`tddy-agent-backend` and `tddy-workflow-engine`. Whoever builds a `Presenter` injects a
+`WorkflowHost` (`fs`, `WorkflowEngines`, `SessionLogs`); `tddy-coder` passes `RecipeEngines` and
+`ProcessLog`. The agent-driven runner is tested over the real controller in
+`tddy-presenter/whole/wiring-tests`.
 
 `tddy-core` re-exports this crate whole (`pub use tddy_presenter::*;`), so every `tddy_core::{presenter, post_workflow}::…` path consumers name resolves unchanged. New code should name `tddy_presenter` directly.
 The `cfg(test)` `test_support` module lives here, beside the one presenter unit test that uses it.
@@ -14,7 +18,7 @@ The `cfg(test)` `test_support` module lives here, beside the one presenter unit 
 ## Presenter (`presenter`)
 
 - **Presenter**: Orchestrates workflow and owns application state. Receives abstract `UserIntent` (no KeyEvents). Spawns workflow thread; polls `WorkflowEvent`; forwards to `PresenterView` callbacks.
-- **Presenter layout (`presenter_impl.rs` + `presenter_impl/`)**: seven fields — five owned state groups from `presenter/state_groups.rs` (`WorkflowRun`, `PendingQuestions`, `ActivityRecorder`, `ViewChannels`, `BackendSelection`) plus `state` and `tddy_data_dir` — and inherent methods spread over one `impl Presenter` block per group, each in its own child module:
+- **Presenter layout (`presenter_impl.rs` + `presenter_impl/`)**: seven fields — five owned state groups from `presenter/state_groups.rs` (`WorkflowRun`, `PendingQuestions`, `ActivityRecorder`, `ViewChannels`, `BackendSelection`) plus `state`, `tddy_data_dir` and the injected `host` — and inherent methods spread over one `impl Presenter` block per group, each in its own child module:
 
   | Module | Holds |
   |---|---|

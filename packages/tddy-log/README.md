@@ -11,7 +11,7 @@ scripts/bazel-run.sh build //packages/tddy-log:all
 
 ## Dependencies
 
-No workspace dependencies — a leaf.
+No deep dependency: the contract `tddy-fs-contract` and the value library `tddy-log-config`.
 
 It never depends on `tddy-core`. `packages/tddy-core/tests/core_facade_shape.rs` pins the
 dependency order of every crate carved out of `tddy-core` and holds each at or under 10,000
@@ -23,6 +23,8 @@ production lines.
 |---|---|
 | `config` ([`tddy-log-config`](../config/README.md)) | `LogConfig` (loggers, policies, selectors) as a value library — the sink re-exports it at the old path |
 | `log_backend` | `TddyLogger`, `init_tddy_logger`, rotation, the TUI log buffer |
+| `api` | the `SessionLogs` port, which points the process's log output into a session directory |
+| `process_log` | `ProcessLog`, that port over the process's logger |
 | `stdio_safety` | `enforce_stdio_safe_log_output`, `redirect_fd_to_file` for `--stdio` processes |
 
 ## Relationship to `tddy-core`

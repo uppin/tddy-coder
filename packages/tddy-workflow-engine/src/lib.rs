@@ -6,6 +6,8 @@
 
 pub mod workflow;
 
+pub use tddy_workflow_engine_api::api;
+
 // The backend, changeset, storage layer and tool-call channels the engine runs over, named at the
 // `crate::` paths these modules used inside `tddy-core`.
 use backend::SharedBackend;
@@ -17,6 +19,7 @@ use tddy_toolcall_api::api as toolcall;
 
 pub use workflow::{
     engine::WorkflowEngine,
+    engines::RecipeEngines,
     find_git_root,
     graph::{ElicitationEvent, ExecutionResult, ExecutionStatus},
     ids::{GoalId, WorkflowState},

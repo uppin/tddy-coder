@@ -13,7 +13,11 @@ scripts/bazel-run.sh build //packages/tddy-presenter:all
 
 | Crate | Why |
 |---|---|
-| every crate beneath it | `tddy-workflow-engine`, `tddy-agent-backend`, `tddy-toolcall`, `tddy-session-worktree`, `tddy-changeset`'s `:api` (the store), `tddy-session-store`, `tddy-agent-skills`, `tddy-log`, `tddy-workflow` |
+| interfaces | the `:api`s of `tddy-workflow-engine`, `tddy-log`, `tddy-agent-backend`, `tddy-toolcall`, `tddy-session-worktree`, `tddy-session-store` and `tddy-changeset` (the store) |
+| contracts and libraries | `tddy-graph`, `tddy-workflow`, `tddy-fs-contract`, `tddy-agent-skills-start-slash` |
+
+Whoever builds a `Presenter` passes a `WorkflowHost`: the filesystem, the workflow engines and the
+log sink. It has no default.
 
 It never depends on `tddy-core`. `packages/tddy-core/tests/core_facade_shape.rs` pins the
 dependency order of every crate carved out of `tddy-core` and holds each at or under 10,000

@@ -12,6 +12,7 @@ tddy_rust_crate(
         "//packages/tddy-sandbox/api",
         "//packages/tddy-session-tool-client/api:api",
         "//packages/tddy-subagent-worktree/api:api",
+        "//packages/tddy-usage/api",
     ],
     dev_deps = [
         "//packages/tddy-fs-testing",

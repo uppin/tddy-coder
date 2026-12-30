@@ -78,7 +78,11 @@ tddy-session-agents = { path = "../tddy-session-agents" }
 tddy-session-files = { path = "../tddy-session-files" }
 tddy-session-split = { path = "../tddy-session-split" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }
+# The usage binding model and port (`//packages/tddy-usage/api` in BUILD.bazel); this stands in for
+# cargo, where the `:api` has no package of its own.
 tddy-usage = { path = "../tddy-usage" }
+# The codec of the usage context a launch records.
+tddy-usage-records = { path = "../tddy-usage/records" }
 tddy-spawn = { path = "../tddy-spawn" }
 tddy-stdio-contract = { path = "../tddy-stdio/contract" }
 tddy-subagent-worktree = { path = "../tddy-subagent-worktree" }

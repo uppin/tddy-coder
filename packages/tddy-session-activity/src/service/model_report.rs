@@ -8,12 +8,14 @@
 //! rather than the start's model undoing a later report.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use tddy_changeset_api::api::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_coding_agent_specs::ModelReportSource;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::activity::ReportSessionStatusRequest;
-use tddy_usage::{account_on, read_usage_context_on, UsageContext};
+use tddy_usage_api::api::{UsageAccounting, UsageContext};
+use tddy_usage_records::read_usage_context_on;
 
 use crate::service::ports::UsageBindings;
 use crate::service::ActivityServiceImpl;
@@ -36,7 +38,7 @@ impl ActivityServiceImpl {
         };
         let reported = self
             .reported_model(spec.model_report(), session_dir, &meta, req)
-            .await;
+            .await?;
         match reported {
             Some(model) => record_model(&*self.ports.fs, session_dir, model),
             None => Ok(()),
@@ -50,7 +52,7 @@ impl ActivityServiceImpl {
         session_dir: &Path,
         meta: &SessionMetadata,
         req: &ReportSessionStatusRequest,
-    ) -> Option<String> {
+    ) -> Result<Option<String>, Status> {
         for source in sources
             .iter()
             .filter(|source| source.applies_to(&req.hook_event_name))
@@ -61,33 +63,40 @@ impl ActivityServiceImpl {
                     let bindings = self.ports.usage_bindings.clone();
                     transcript_model(
                         self.ports.fs.clone(),
+                        self.usage_accounting(),
                         session_dir.to_path_buf(),
                         meta,
                         bindings,
                     )
-                    .await
+                    .await?
                 }
             };
             if let Some(model) = value.as_deref().and_then(|value| source.accepts(value)) {
-                return Some(model.to_string());
+                return Ok(Some(model.to_string()));
             }
         }
-        None
+        Ok(None)
     }
 }
 
 /// The model the session's usage binding reads last off its current main conversation, or `None`
-/// when it has no binding, no transcript, or a transcript naming none.
+/// when it has no binding, no transcript, or a transcript naming none. A session that has a
+/// binding to evaluate and no `accounting` installed is the accounting's refusal.
 async fn transcript_model(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+    accounting: Result<Arc<dyn UsageAccounting>, Status>,
     session_dir: PathBuf,
     meta: &SessionMetadata,
     bindings: UsageBindings,
-) -> Option<String> {
+) -> Result<Option<String>, Status> {
     let current_conversation = meta.agent_conversations.last().map(|c| c.id.clone());
     let read = tokio::task::spawn_blocking(move || {
-        let context = read_usage_context_on(&*fs, &session_dir)?;
-        let section = bindings(&context.spec_id)?;
+        let Some(context) = read_usage_context_on(&*fs, &session_dir) else {
+            return Ok(None);
+        };
+        let Some(section) = bindings(&context.spec_id) else {
+            return Ok(None);
+        };
         let ctx = UsageContext {
             agent_home: context.agent_home,
             session_dir,
@@ -96,17 +105,18 @@ async fn transcript_model(
             agent_label: context.spec_id,
             fallback_model: String::new(),
         };
-        account_on(&*fs, &section, &ctx)
+        Ok(accounting?
+            .account(&section, &ctx)
             .into_iter()
             .next()
-            .map(|main| main.model)
+            .map(|main| main.model))
     })
     .await;
     match read {
         Ok(model) => model,
         Err(e) => {
             log::warn!("model report: reading the transcript failed: {e}");
-            None
+            Ok(None)
         }
     }
 }

@@ -11,9 +11,9 @@ use std::path::Path;
 
 use pretty_assertions::assert_eq;
 use support::{an_agent_home, the_row};
-use tddy_usage::{
-    account_on, gather_session_usage_for_on, register_conversation_on, write_usage_context_on,
-    RegisteredConversation, UsageContextFile, UsageSection,
+use tddy_usage::{account_on, gather_session_usage_for_on, UsageSection};
+use tddy_usage_records::{
+    register_conversation_on, write_usage_context_on, RegisteredConversation, UsageContextFile,
 };
 
 /// A binding reading `<agent_home>/<conversation_id>.jsonl`: each `turn` line's `in` and `out`.

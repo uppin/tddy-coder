@@ -28,7 +28,8 @@ production lines.
 
 | Module | Owns |
 |---|---|
-| `workflow` | `WorkflowEngine`, `WorkflowRecipe`, `BackendInvokeTask`, `controller`, `action_cache`, `goal_conditions`, `session_continue`, the step runner (`FlowRunner`, under `runner`), the JSON session files (`FileSessionStorage`, under `session`), and the `context`/`graph`/`hooks`/`session`/`task` re-exports of `tddy-graph` |
+| `api` | the `WorkflowRecipe` port, and the ports that build engines (`WorkflowEngines`) and run one (`WorkflowRuns`) |
+| `workflow` | `WorkflowEngine`, `RecipeEngines` (the engine behind the ports), `orchestration` (the agent-driven prompt and hints), `BackendInvokeTask`, `controller`, `action_cache`, `goal_conditions`, `session_continue`, the step runner (`FlowRunner`, under `runner`), the JSON session files (`FileSessionStorage`, under `session`), and the `context`/`graph`/`hooks`/`session`/`task` re-exports of `tddy-graph` |
 
 ## Relationship to `tddy-core`
 
