@@ -7,9 +7,9 @@
 use std::fs;
 use std::time::Duration;
 
-use tddy_core::session_actions::DiscoveryQuery;
 use tddy_session_catalog::read::catalog_db_path;
 use tddy_session_catalog::{store, PopulateCatalogTask, SessionCatalog};
+use tddy_session_store::api::session_actions::DiscoveryQuery;
 use tddy_task::{TaskRegistry, TaskStatus};
 use tokio::time::timeout;
 
@@ -61,9 +61,11 @@ async fn populating_with_the_real_build_provider_unifies_manifests_and_build_yam
         .await
         .expect("open pool");
     let task = PopulateCatalogTask {
-        actions: std::sync::Arc::new(tddy_core::session_actions::FsActionSummaryLister::new(
-            tddy_fs_testing::disk_fs(),
-        )),
+        actions: std::sync::Arc::new(
+            tddy_session_store::session_actions::FsActionSummaryLister::new(
+                tddy_fs_testing::disk_fs(),
+            ),
+        ),
         pool,
         session_dir: session_dir.clone(),
         repo_root: Some(repo_root.clone()),

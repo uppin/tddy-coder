@@ -58,13 +58,6 @@ pub use tddy_daemon_extensions::split_rooms::WorktreeSnapshot;
 
 pub use crate::session_room::wip_ref::{seed_scratch_index_on, write_wip_tree_within};
 
-/// The worktree's `HEAD`, re-exported from where it now lives.
-///
-/// Moved to `tddy-core` so the coder's presenter can stamp records with it too — `tddy-core` is
-/// the only crate both the daemon and the coder depend on. Re-exported here because every caller
-/// in this crate reaches it through this module.
-pub use tddy_core::git_head::read_head_commit_on;
-
 pub use crate::session_room::wip_ref::{delete_wip_ref, publish_wip_ref, tick_delta, wip_ref_name};
 
 pub use crate::session_room::delta_store::{

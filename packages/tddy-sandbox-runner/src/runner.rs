@@ -1694,13 +1694,15 @@ fn rewrite_http_proxy_request(raw: &[u8]) -> Option<(Vec<u8>, String, u16)> {
 
 /// Serve `SandboxService` over this process's real stdin/stdout until the pipe closes.
 ///
-/// `--stdio` dedicates stdin/stdout to RPC framing (see `tddy_core::stdio_safety`) — keep stderr
-/// off the terminal but stdin/stdout live, the same discipline as `--stdio` on `tddy-coder`.
-/// Redirecting stderr is best-effort: no fallback dir means no terminal to redirect away from in
-/// the first place.
+/// `--stdio` dedicates stdin/stdout to RPC framing — keep stderr off the terminal but stdin/stdout
+/// live, the same discipline as `--stdio` on `tddy-coder`. The redirect itself is the binary's,
+/// installed at startup; redirecting is best-effort, and no fallback dir means no terminal to
+/// redirect away from in the first place.
 async fn serve_over_stdio(service: SandboxRunnerService, ready_marker: &Path) -> Result<()> {
     if let Some(fallback_dir) = BOOT_LOG_FALLBACK.get() {
-        let _ = tddy_core::stdio_safety::redirect_fd_to_file(
+        let redirect = crate::stderr_redirect::stderr_redirect()
+            .context("no stderr redirect is installed: the binary must install one at startup")?;
+        let _ = redirect(
             libc::STDERR_FILENO,
             &fallback_dir.join("sandbox-runner.stdio_stderr.log"),
         );

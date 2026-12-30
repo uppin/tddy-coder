@@ -2,16 +2,17 @@
 //!
 //! Local mode (default) runs the injected build engine — the wiring that mounts this
 //! dispatch resolves the engine, its tools and its sandbox. When `TDDY_SOCKET` is set the
-//! request is relayed to the session-owning process, which serves it via the registered
-//! `tddy_core::BuildExecutor` (wired up in `tddy-coder-cli`).
+//! request is relayed to the session-owning process, which serves it via the build executor its
+//! wiring registered (`tddy-coder-cli`).
 //!
 //! Moved here from `tddy-tools` by `#unbundle` node 5: the dispatch carried a second, verbatim copy
 //! of the five-plugin registry, and keeping it in the CLI crate forced all six `tddy-build*`
-//! dependencies on a crate that otherwise has no build knowledge at all. The relay reached the
-//! socket through a `ToolcallRelay` function pointer until the same node moved the toolcall client
-//! into `tddy-core`; it is [`tddy_core::toolcall::dispatch_toolcall`] directly now.
+//! dependencies on a crate that otherwise has no build knowledge at all. The socket is reached
+//! through the [`ToolcallRelay`] port the binary's wiring injects, so this crate names no relay
+//! implementation.
 
 use anyhow::{Context, Result};
+use async_trait::async_trait;
 use clap::Parser;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
@@ -20,7 +21,17 @@ use std::sync::Arc;
 use tddy_build_api::api::{
     BuildEngine, BuildListQuery, BuildMode, BuildRequest, BuildTargetLister,
 };
-use tddy_core::toolcall::dispatch_toolcall;
+
+/// Sends one request to the session-owning process listening on `TDDY_SOCKET` and answers with its
+/// response.
+#[async_trait]
+pub trait ToolcallRelay: Send + Sync {
+    async fn dispatch(
+        &self,
+        socket_path: &Path,
+        request: serde_json::Value,
+    ) -> std::result::Result<serde_json::Value, String>;
+}
 
 /// Resolve `--repo-dir` to an absolute path. Action specs require absolute input
 /// `host_path`s (they become jail mounts), so the repo root must be absolute before
@@ -81,11 +92,13 @@ pub struct BuildArgs {
 
 pub async fn run_build_list(
     build_lister: Arc<dyn BuildTargetLister>,
+    toolcall_relay: &dyn ToolcallRelay,
     args: BuildListArgs,
 ) -> Result<()> {
     let repo_dir = resolve_repo_dir(&args.repo_dir)?;
     if let Some(socket_path) = std::env::var_os("TDDY_SOCKET") {
-        return relay_build_list(Path::new(&socket_path), &args, &repo_dir).await;
+        let socket_path = Path::new(&socket_path);
+        return relay_build_list(toolcall_relay, socket_path, &args, &repo_dir).await;
     }
     let query = BuildListQuery {
         query: args.query.clone(),
@@ -102,6 +115,7 @@ pub async fn run_build_list(
 pub async fn run_build(
     build_engine: Arc<dyn BuildEngine>,
     registry: Arc<tddy_build_api::api::PluginRegistry>,
+    toolcall_relay: &dyn ToolcallRelay,
     args: BuildArgs,
 ) -> Result<()> {
     let repo_dir = resolve_repo_dir(&args.repo_dir)?;
@@ -113,7 +127,7 @@ pub async fn run_build(
                 "--hermetic is not relayed to the session's build; run the build without TDDY_SOCKET"
             );
         }
-        return relay_build(Path::new(&socket_path), &args, &repo_dir).await;
+        return relay_build(toolcall_relay, Path::new(&socket_path), &args, &repo_dir).await;
     }
     let value = build_engine
         .build(BuildRequest {
@@ -163,7 +177,12 @@ struct BuildRelayResponse {
 }
 
 #[cfg(unix)]
-async fn relay_build_list(socket_path: &Path, args: &BuildListArgs, repo_dir: &Path) -> Result<()> {
+async fn relay_build_list(
+    toolcall_relay: &dyn ToolcallRelay,
+    socket_path: &Path,
+    args: &BuildListArgs,
+    repo_dir: &Path,
+) -> Result<()> {
     let request = BuildListRelayRequest {
         r#type: "build-list",
         repo_dir: repo_dir.to_string_lossy().into_owned(),
@@ -171,11 +190,16 @@ async fn relay_build_list(socket_path: &Path, args: &BuildListArgs, repo_dir: &P
         limit: args.limit,
         offset: args.offset,
     };
-    relay(socket_path, &request).await
+    relay(toolcall_relay, socket_path, &request).await
 }
 
 #[cfg(unix)]
-async fn relay_build(socket_path: &Path, args: &BuildArgs, repo_dir: &Path) -> Result<()> {
+async fn relay_build(
+    toolcall_relay: &dyn ToolcallRelay,
+    socket_path: &Path,
+    args: &BuildArgs,
+    repo_dir: &Path,
+) -> Result<()> {
     let request = BuildRelayRequest {
         r#type: "build",
         repo_dir: repo_dir.to_string_lossy().into_owned(),
@@ -183,13 +207,18 @@ async fn relay_build(socket_path: &Path, args: &BuildArgs, repo_dir: &Path) -> R
         no_cache: args.no_cache,
         dry_run: args.dry_run,
     };
-    relay(socket_path, &request).await
+    relay(toolcall_relay, socket_path, &request).await
 }
 
 #[cfg(unix)]
-async fn relay<T: Serialize>(socket_path: &Path, request: &T) -> Result<()> {
+async fn relay<T: Serialize + Sync>(
+    toolcall_relay: &dyn ToolcallRelay,
+    socket_path: &Path,
+    request: &T,
+) -> Result<()> {
     let req = serde_json::to_value(request)?;
-    let response_json = dispatch_toolcall(socket_path, req)
+    let response_json = toolcall_relay
+        .dispatch(socket_path, req)
         .await
         .map_err(|e| anyhow::anyhow!(e))?;
     let response: BuildRelayResponse =
@@ -225,6 +254,7 @@ async fn relay<T: Serialize>(socket_path: &Path, request: &T) -> Result<()> {
 
 #[cfg(not(unix))]
 async fn relay_build_list(
+    _toolcall_relay: &dyn ToolcallRelay,
     _socket_path: &Path,
     _args: &BuildListArgs,
     _repo_dir: &Path,
@@ -233,6 +263,11 @@ async fn relay_build_list(
 }
 
 #[cfg(not(unix))]
-async fn relay_build(_socket_path: &Path, _args: &BuildArgs, _repo_dir: &Path) -> Result<()> {
+async fn relay_build(
+    _toolcall_relay: &dyn ToolcallRelay,
+    _socket_path: &Path,
+    _args: &BuildArgs,
+    _repo_dir: &Path,
+) -> Result<()> {
     anyhow::bail!("TDDY_SOCKET relay is not supported on this platform")
 }

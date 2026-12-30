@@ -2,7 +2,23 @@
 //! binary's wiring constructs and hands to `tddy_bsp::build_cli`.
 
 use anyhow::Result;
+use async_trait::async_trait;
+use std::path::Path;
 use std::sync::Arc;
+
+/// The `TDDY_SOCKET` relay `build` / `build-list` send their requests through: the toolcall client.
+pub struct SocketToolcallRelay;
+
+#[async_trait]
+impl tddy_bsp::build_cli::ToolcallRelay for SocketToolcallRelay {
+    async fn dispatch(
+        &self,
+        socket_path: &Path,
+        request: serde_json::Value,
+    ) -> std::result::Result<serde_json::Value, String> {
+        tddy_toolcall::toolcall::dispatch_toolcall(socket_path, request).await
+    }
+}
 
 /// The engine the `build` / `build-list` subcommands run on: the built-ins with
 /// `<tddyhome>/tools` overrides, read against this process, resolving against the host's

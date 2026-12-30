@@ -14,7 +14,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use prost::Message as _;
-use tddy_core::agent_activity::AgentActivityRecord;
+use tddy_changeset_api::api::agent_activity::AgentActivityRecord;
 
 /// The `session.activity` broadcast of `record`, encoded: every field but `input` and `result`,
 /// with `changed_paths` trimmed from the end until the frame is at most `limit` bytes.
@@ -49,7 +49,7 @@ impl ActivityTail {
     #[must_use]
     pub fn of_session(session_dir: &Path) -> Self {
         Self {
-            log: session_dir.join(tddy_core::agent_activity::AGENT_ACTIVITY_FILENAME),
+            log: session_dir.join(tddy_changeset_api::api::agent_activity::AGENT_ACTIVITY_FILENAME),
             offset: 0,
             calls: Vec::new(),
         }
@@ -89,7 +89,8 @@ impl ActivityTail {
             match serde_json::from_str::<AgentActivityRecord>(trimmed) {
                 Ok(record) => match by_call.get_mut(&record.call_id) {
                     Some(existing) => {
-                        *existing = tddy_core::agent_activity::superseded(existing, record);
+                        *existing =
+                            tddy_changeset_api::api::agent_activity::superseded(existing, record);
                     }
                     None => {
                         order.push(record.call_id.clone());
@@ -114,7 +115,7 @@ impl ActivityTail {
 
     /// Every call read so far, coalesced: a newer row supersedes its call's stored row in place,
     /// a new call is appended, and the oldest calls fall off past
-    /// [`tddy_core::agent_activity::AGENT_ACTIVITY_READ_CAP`].
+    /// [`tddy_changeset_api::api::agent_activity::AGENT_ACTIVITY_READ_CAP`].
     pub fn read_coalesced(
         &mut self,
         fs: &dyn tddy_fs_contract::Fs,
@@ -123,7 +124,8 @@ impl ActivityTail {
         for record in batch {
             match self.calls.iter_mut().find(|r| r.call_id == record.call_id) {
                 Some(existing) => {
-                    *existing = tddy_core::agent_activity::superseded(existing, record);
+                    *existing =
+                        tddy_changeset_api::api::agent_activity::superseded(existing, record);
                 }
                 None => self.calls.push(record),
             }
@@ -131,7 +133,7 @@ impl ActivityTail {
         let excess = self
             .calls
             .len()
-            .saturating_sub(tddy_core::agent_activity::AGENT_ACTIVITY_READ_CAP);
+            .saturating_sub(tddy_changeset_api::api::agent_activity::AGENT_ACTIVITY_READ_CAP);
         if excess > 0 {
             self.calls.drain(..excess);
         }

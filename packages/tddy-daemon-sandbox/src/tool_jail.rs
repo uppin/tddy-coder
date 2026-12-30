@@ -14,7 +14,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use tddy_actions::tool::{FileItem, PolicySection, ResolvedTool, SecretItem, ToolDef, ToolHost};
-use tddy_core::provider_route::HarnessRoute;
+use tddy_agent_backend_api::api::provider_route::HarnessRoute;
 use tddy_rpc::Status;
 use tddy_sandbox_api::api::builder::MachPolicy;
 use tddy_sandbox_api::api::{
@@ -291,7 +291,7 @@ mod tests {
         // Given — OpenCode's configuration names its provider's base URL in the file, not the
         // environment, and the key is referenced rather than written
         let route = HarnessRoute {
-            files: vec![tddy_core::provider_route::RouteFile {
+            files: vec![tddy_agent_backend_api::api::provider_route::RouteFile {
                 name: "opencode.json".to_string(),
                 contents: r#"{"provider":{"route":{"options":{"baseURL":"http://127.0.0.1:9000/v1","apiKey":"{env:KEY}"}}}}"#
                     .to_string(),

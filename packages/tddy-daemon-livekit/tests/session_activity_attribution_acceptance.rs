@@ -13,7 +13,7 @@ use std::path::Path;
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
-use tddy_core::agent_activity::{
+use tddy_changeset_api::api::agent_activity::{
     append_agent_activity_on, read_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED,
     STATUS_RUNNING,
 };
@@ -50,7 +50,7 @@ struct ToolCall {
 
 impl ToolCall {
     /// The paths this call declared — an `Edit`'s or a `Write`'s `file_path`, as
-    /// `tddy_core::agent_activity::declared_paths` extracts it.
+    /// `tddy_changeset_api::api::agent_activity::declared_paths` extracts it.
     fn that_wrote(mut self, paths: &[&str]) -> Self {
         self.changed_paths = paths.iter().map(|path| path.to_string()).collect();
         self

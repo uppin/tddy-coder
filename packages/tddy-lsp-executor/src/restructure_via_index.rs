@@ -59,10 +59,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use serde_json::{json, Value};
-use tddy_core::toolcall::restructure::RestructureExecutor;
 use tddy_index_daemon::proto::code_index;
 use tddy_index_daemon::proto::code_index::restructure_event::Event;
 use tddy_index_daemon::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
+use tddy_toolcall_api::api::restructure::RestructureExecutor;
 use tonic::transport::Channel;
 
 use crate::index_backed::{bind_to_session_worktree, IndexChannel};

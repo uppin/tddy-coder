@@ -17,7 +17,6 @@ use std::sync::{Arc, Mutex};
 
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
-use tddy_core::toolcall::restructure::RestructureExecutor;
 use tddy_index_daemon::proto::code_index as index;
 use tddy_index_daemon::proto::code_index::restructure_event::Event;
 use tddy_index_daemon::proto::code_index::{CodeIndexService, CodeIndexServiceTonicAdapter};
@@ -25,6 +24,7 @@ use tddy_index_daemon::proto::tonic_code_index::code_index_service_server::CodeI
 use tddy_index_daemon::EventStream;
 use tddy_lsp_executor::index_backed::IndexChannel;
 use tddy_lsp_executor::restructure_via_index::IndexRestructureExecutor;
+use tddy_toolcall_api::api::restructure::RestructureExecutor;
 use tempfile::TempDir;
 
 // ---------------------------------------------------------------------------------------------

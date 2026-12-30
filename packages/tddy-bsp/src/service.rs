@@ -22,6 +22,7 @@ use tddy_service_interface::proto::bsp::{
 use tddy_session_catalog_api::api::{
     BuildTargetListing, BuildTargetSummary, SessionCatalogSources, SessionCatalogs,
 };
+use tddy_session_store_api::api::session_actions::ActionSummaryLister;
 use tddy_task_api::api::TasksFactory;
 use tokio::sync::Mutex;
 
@@ -65,6 +66,8 @@ pub struct BspServiceDeps {
     pub tasks: Arc<dyn TasksFactory>,
     /// Opens and populates this session's catalog.
     pub catalogs: Arc<dyn SessionCatalogs>,
+    /// Discovers the action manifests the populate scan lists.
+    pub actions: Arc<dyn ActionSummaryLister>,
 }
 
 /// The BSP service backed by a session's catalog + the repo's build graph.
@@ -86,6 +89,8 @@ pub struct BspServiceImpl {
     catalogs: Arc<dyn SessionCatalogs>,
     /// The build plugins the wiring chose; targets lower through them.
     registry: Arc<tddy_build_api::api::PluginRegistry>,
+    /// Discovers the action manifests the populate scan lists.
+    actions: Arc<dyn ActionSummaryLister>,
     /// The opened session catalog, populated lazily on first read and replaced on reload.
     catalog: Mutex<Option<Arc<dyn BuildTargetListing>>>,
 }
@@ -101,6 +106,7 @@ impl BspServiceImpl {
             engine: deps.engine,
             catalogs: deps.catalogs,
             registry: deps.registry,
+            actions: deps.actions,
             catalog: Mutex::new(None),
         }
     }
@@ -123,9 +129,7 @@ impl BspServiceImpl {
                     tddy_data_dir: &self.tddy_data_dir,
                     tasks: tasks.as_ref(),
                     session_id: &session_id,
-                    actions: Arc::new(tddy_core::session_actions::FsActionSummaryLister::new(
-                        Arc::clone(&self.fs),
-                    )),
+                    actions: Arc::clone(&self.actions),
                 },
             )
             .await
