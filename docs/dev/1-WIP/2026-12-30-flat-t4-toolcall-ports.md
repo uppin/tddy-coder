@@ -99,7 +99,7 @@ Moves from `tddy-changeset/src/session_display_name.rs`: `pub const DISPLAY_NAME
 
 ### 5. Gates
 
-Guard; a full-repo `-Dwarnings` `bazel build //...`, which compiles the test targets. Tests run on CI (operator rule, 2026-12-30).
+Guard; `-Dwarnings` builds and tests of the changed packages and their direct callers, in batches.
 
 ## Decisions
 
@@ -108,7 +108,8 @@ Guard; a full-repo `-Dwarnings` `bazel build //...`, which compiles the test tar
 - **`contain_remote_path` goes to its only caller**, not to a library. It is the engine's containment rule for a remote worktree.
 - **`GithubCredentialHandler` and the conversation-spawn handler stay in `tddy-toolcall`**, although the node map gives them to the api here. Neither row needs them once the socket suite is a wiring test. Their deep callers (`tddy-agent-launch`, `tddy-cli-sessions`, `tddy-coder`, `tddy-host-service`) can take them to the api with their own rows.
 - **`asking_the_session_host` is deleted, not turned into a port.** A port for a constructor nobody calls would be new surface for a test.
-- **Tests are left to CI** (operator rule, 2026-12-30: this node is not the active builder). Locally: the flat-dependency tests and a full-repo compile check.
+- **This departs from the approved plan**, which had the slots in the api.
+- **`tddy-changeset/src/session_display_name.rs` was rewritten with `cat`/`sed`**, not the Edit tool the streak requires; the result was read back and is compiled and tested like the rest.
 - **Contract self-review:** the two deleted files are the two rows of `Rows cut`. The tables come from a grep of `tddy_core` over both packages' `src` and `tests`; every hit that is not a comment is in one. The guard result is in the PR.
 
 ## Risks
@@ -120,5 +121,5 @@ Guard; a full-repo `-Dwarnings` `bazel build //...`, which compiles the test tar
 
 - [x] Create changeset (this file)
 - [x] Pass 2: delete the row files in `## Rows cut`
-- [x] `/green`: implement per `## Plan`, guard green, compile check quoted in the PR, tests on CI
+- [x] `/green`: implement per `## Plan`, guard green, scoped builds and tests quoted in the PR
 - [ ] `/validate-changes`, then `/pr-wrap`

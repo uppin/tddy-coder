@@ -1,8 +1,8 @@
 //! Concrete [`LspExecutor`] that binds `tddy-build` target discovery to the `tddy-lsp`
 //! registry. The daemon and the sandbox-app (the hosts that run `tddy-tool-engine`) register
-//! it process-globally, so relayed `Lsp*` tool calls resolve to a real, reused language
-//! server. The relay deliberately owns only the port and the slot; this crate owns the impl
-//! (mirroring how `tddy-coder` owns the concrete `BuildExecutor`).
+//! it process-globally, with the relay and with the engine, so relayed `Lsp*` tool calls resolve
+//! to a real, reused language server. The relay and the engine each own only a slot for the
+//! port; this crate owns the impl (mirroring how `tddy-coder` owns the concrete `BuildExecutor`).
 
 pub mod index_backed;
 pub mod restructure_via_index;
