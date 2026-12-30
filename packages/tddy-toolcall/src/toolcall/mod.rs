@@ -15,6 +15,7 @@ mod listener;
 mod log_file;
 pub mod lsp;
 pub mod restructure;
+mod session_actions;
 pub mod ssh_key;
 pub mod transition;
 
@@ -41,6 +42,7 @@ pub use listener::{
 pub use log_file::set_toolcall_log_dir;
 pub use lsp::{lsp_executor, register_lsp_executor, LspExecutor, LspQuery};
 pub use restructure::{register_restructure_executor, restructure_executor, RestructureExecutor};
+pub use session_actions::{register_session_action_engine, session_action_engine};
 pub use ssh_key::{request_ssh_key, SshKeyHandler, SshKeyRequest, SshKeyResponse};
 pub use transition::{
     clear_transition_handler, register_transition_handler, transition_handler, TransitionHandler,

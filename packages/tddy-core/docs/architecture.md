@@ -68,7 +68,7 @@ Two placements hold the order together:
 - **`start_goal_for_session_continue` lives in `tddy-workflow-engine`.** It reads a `Changeset` but
   answers through a `WorkflowRecipe`, so it sits above the changeset rather than inside it.
 
-`jsonschema` arrives through `tddy-session-actions` (and `tddy-session-store`), and
+`jsonschema` arrives through `tddy-session-actions`, and
 `agent-client-protocol` and `tokio-util` through `tddy-agent-backend`. `tddy-core`'s own manifest
 names none of them.
 

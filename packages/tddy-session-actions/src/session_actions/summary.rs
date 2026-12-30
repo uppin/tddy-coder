@@ -7,8 +7,8 @@ use log::debug;
 use regex::Regex;
 use serde_json::Value;
 
-use super::error::SessionActionsError;
-pub use crate::api::session_actions::TestSummary;
+use tddy_session_store_api::api::session_actions::SessionActionsError;
+pub use tddy_session_store_api::api::session_actions::TestSummary;
 
 fn cargo_test_totals_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();

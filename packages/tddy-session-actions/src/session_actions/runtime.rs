@@ -9,9 +9,9 @@ use serde_json::{json, Value};
 use tddy_actions_api::api::{
     action_spec_from_session_manifest, ActionRuntime, ActionSpec, SessionManifestFields,
 };
+use tddy_session_store_api::api::session_actions::SessionActionsError;
 use tddy_task_api::api::{TaskHandle, TaskId, TaskStatus, Tasks, TasksFactory};
 
-use super::error::SessionActionsError;
 use super::invoke::finalize_invocation_record;
 use super::manifest::ActionManifest;
 

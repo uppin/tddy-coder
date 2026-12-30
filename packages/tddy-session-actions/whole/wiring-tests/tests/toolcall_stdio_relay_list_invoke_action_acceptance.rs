@@ -16,7 +16,13 @@ const CALL_TIMEOUT: Duration = Duration::from_secs(3);
 #[tokio::test]
 async fn list_actions_and_invoke_action_round_trip_over_the_stdio_rpc_transport() {
     let _ = tddy_toolcall::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
-    // Given a real toolcall listener scoped to an empty repo (no actions defined)
+    // Given a real toolcall listener over the real action engine, scoped to an empty repo (no
+    // actions defined)
+    tddy_toolcall::toolcall::register_session_action_engine(std::sync::Arc::new(
+        tddy_session_actions::session_actions::FsSessionActionEngine::new(
+            tddy_fs_testing::disk_fs(),
+        ),
+    ));
     let repo = tempfile::tempdir().unwrap();
     let tddy_data_dir =
         std::env::temp_dir().join(format!("tddy-toolcall-stdio-{}", uuid::Uuid::new_v4()));

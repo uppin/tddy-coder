@@ -2,7 +2,7 @@
 
 use log::{debug, info};
 
-use super::error::SessionActionsError;
+use tddy_session_store_api::api::session_actions::SessionActionsError;
 
 /// Verify `manifest.architecture` against the current host (or the `native` sentinel).
 pub fn ensure_action_architecture(

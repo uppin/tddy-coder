@@ -4,7 +4,7 @@ use std::path::{Component, Path, PathBuf};
 
 use log::debug;
 
-use super::error::SessionActionsError;
+use tddy_session_store_api::api::session_actions::SessionActionsError;
 
 /// Derive a stable, filesystem-safe directory key from a canonical repo root path.
 ///
@@ -21,7 +21,7 @@ pub fn derive_repo_key(canonical_repo_root: &Path) -> String {
 
 /// Per-repo action store root: `<tddy_data_dir>/actions/<repo_key>/`.
 ///
-/// `tddy_data_dir` is typically `~/.tddy/` (from [`crate::output::tddy_data_dir_path`]).
+/// `tddy_data_dir` is typically `~/.tddy/` (from `tddy_session_store::output::tddy_data_dir_path`).
 pub fn repo_actions_root(tddy_data_dir: &Path, repo_key: &str) -> PathBuf {
     tddy_data_dir.join("actions").join(repo_key)
 }

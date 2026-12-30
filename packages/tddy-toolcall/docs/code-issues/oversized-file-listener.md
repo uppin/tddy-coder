@@ -3,8 +3,8 @@
 **Location:** `packages/tddy-toolcall/src/toolcall/listener.rs`
 **Category:** oversized-file
 **Detected:** 2026-09-23 — `/pr-wrap` step 3.5 file-length gate on #522 (`#carve` 12/14), production lines counted to the first `#[cfg(test)]`
-**Metrics:** **859 production lines** (2026-12-26; 671 at detection) · budget 500 · **1.74× over**
-**Thresholds breached:** length 859 > 500
+**Metrics:** **799 production lines** (2026-12-30; 671 at detection) · budget 500 · **1.60× over**
+**Thresholds breached:** length 799 > 500
 **Restructure:** not designed
 **Status:** Open — regressed 2026-10-26 (766 → 879 in #758, `#start-parity` 9/9, the universal-start verbs; deferred by developer instruction) — **unclaimed**
 **Moved:** 2026-09-23 — from `packages/tddy-core/src/toolcall/listener.rs` by `#carve` 12/14 (PR #522), with `git mv`
@@ -23,6 +23,7 @@
 | 2026-12-26 | 875 | **worse** by 7 (868 → 875): `#flat-deps` 6/15 (#1376) passes the filesystem port. Split deferred, see the PR |
 | 2026-12-26 | 875 → 878 | **regressed** by 3 in #1374 (`#flat-deps` 4/15): the listener reads the installed framing and hands it to `accept_loop`. Signature threading only; recorded, not split (rule 10 treatment `none` for this PR) |
 | 2026-12-26 | 859 | **better, not clean** by `#flat-deps` 9/15 (#1379): 878 → 859. Passing the `Fs` port grew the file, so the toolcall debug log moved to `toolcall/log_file.rs`, and `accept_loop` now takes a service factory instead of the service's parts |
+| 2026-12-30 | 805 -> 799 | **better, not clean** by #1606 (`#flat-t4` 57): the listener answers `list-actions` / `invoke-action` through the `SessionActionEngine` port. The count before (805) is measured on `origin/master`, to the first `#[cfg(test)]`. Still over budget |
 
 ## What would close it — candidate seams (not proven)
 

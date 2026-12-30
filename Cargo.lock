@@ -12446,6 +12446,7 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-rpc",
  "tddy-service-interface",
+ "tddy-session-actions",
  "tddy-session-catalog",
  "tddy-session-store",
  "tddy-task",
@@ -15181,12 +15182,17 @@ dependencies = [
 name = "tddy-session-actions"
 version = "0.1.0"
 dependencies = [
+ "dashmap 6.2.1",
  "glob",
  "jsonschema 0.44.1",
  "libc",
  "log",
+ "regex",
  "serde",
  "serde_json",
+ "serde_yaml",
+ "serial_test",
+ "tddy-actions",
  "tddy-changeset",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -15196,6 +15202,7 @@ dependencies = [
  "tddy-testing-commons",
  "tempfile",
  "thiserror 2.0.18",
+ "tokio",
 ]
 
 [[package]]
@@ -15206,7 +15213,12 @@ dependencies = [
  "tddy-actions",
  "tddy-fs-testing",
  "tddy-session-actions",
+ "tddy-stdio-testing",
  "tddy-task-contract",
+ "tddy-toolcall",
+ "tempfile",
+ "tokio",
+ "uuid",
 ]
 
 [[package]]
@@ -15364,6 +15376,7 @@ name = "tddy-session-catalog-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
  "tddy-fs-testing",
+ "tddy-session-actions",
  "tddy-session-catalog",
  "tddy-session-store",
  "tddy-task",
@@ -15737,22 +15750,14 @@ name = "tddy-session-store"
 version = "0.1.0"
 dependencies = [
  "chrono",
- "dashmap 6.2.1",
- "jsonschema 0.44.1",
- "log",
- "regex",
  "serde",
  "serde_json",
  "serde_yaml",
- "serial_test",
- "tddy-actions",
  "tddy-fs-contract",
  "tddy-fs-testing",
- "tddy-task",
  "tddy-workflow",
  "tempfile",
  "thiserror 2.0.18",
- "tokio",
 ]
 
 [[package]]
@@ -16332,7 +16337,7 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-rpc",
- "tddy-session-actions",
+ "tddy-session-store",
  "tddy-stdio-contract",
  "tddy-stdio-testing",
  "tddy-testing-commons",

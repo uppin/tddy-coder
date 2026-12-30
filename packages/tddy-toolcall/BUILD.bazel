@@ -6,7 +6,7 @@ tddy_rust_crate(
     deps = [
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-rpc",
-        "//packages/tddy-session-actions",
+        "//packages/tddy-session-store/api:api",
         "//packages/tddy-stdio/contract:tddy-stdio-contract",
         "//packages/tddy-workflow",
     ],

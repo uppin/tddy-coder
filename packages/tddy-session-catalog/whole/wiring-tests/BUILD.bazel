@@ -10,6 +10,7 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-fs-testing",
         "//packages/tddy-session-catalog",
+        "//packages/tddy-session-actions",
         "//packages/tddy-session-store",
         "//packages/tddy-task/api",
         "//packages/tddy-task/contract:tddy-task-contract",

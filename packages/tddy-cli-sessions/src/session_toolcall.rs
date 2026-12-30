@@ -105,7 +105,6 @@ pub fn start_session_toolcall_listener(
     let tddy_data_dir = Arc::new(tddy_data_dir);
     let handler: Arc<dyn TransitionHandler> = controller;
 
-    let accept_fs = fs.clone();
     let accept_task = tokio::spawn(async move {
         loop {
             let (stream, _) = match listener.accept().await {
@@ -113,7 +112,6 @@ pub fn start_session_toolcall_listener(
                 Err(_) => break,
             };
             let service = ToolcallRpcService::with_transition_handler(
-                accept_fs.clone(),
                 tx.clone(),
                 Arc::clone(&session_dir),
                 Arc::clone(&repo_root),

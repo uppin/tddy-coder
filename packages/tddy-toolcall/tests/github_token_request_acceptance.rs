@@ -33,7 +33,6 @@ async fn a_session_host_answering(outcome: Result<String, String>) -> (tempfile:
         let (tx, _rx) = std::sync::mpsc::sync_channel(1);
         while let Ok((stream, _)) = listener.accept().await {
             let service = ToolcallRpcService::new(
-                tddy_fs_testing::disk_fs(),
                 tx.clone(),
                 Arc::new(None),
                 Arc::new(None),

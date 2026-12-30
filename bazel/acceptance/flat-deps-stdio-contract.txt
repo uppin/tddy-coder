@@ -200,7 +200,7 @@ test //packages/tddy-toolcall:test-github_token_from_local_gh
 test //packages/tddy-toolcall:test-github_token_request_acceptance
 test //packages/tddy-toolcall:test-toolcall_stdio_relay_ask_approve_acceptance
 test //packages/tddy-toolcall:test-toolcall_stdio_relay_build_acceptance
-test //packages/tddy-toolcall:test-toolcall_stdio_relay_list_invoke_action_acceptance
+test //packages/tddy-session-actions/whole/wiring-tests:test-toolcall_stdio_relay_list_invoke_action_acceptance
 test //packages/tddy-toolcall:test-toolcall_stdio_relay_submit_acceptance
 test //packages/tddy-toolcall:test-untagged_approve_reaches_the_presenter
 test //packages/tddy-tools:tddy-tools-unit

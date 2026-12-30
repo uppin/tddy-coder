@@ -3,6 +3,23 @@
 use tddy_fs_testing::Fs;
 
 #[test]
+fn an_action_manifest_is_parsed_from_the_port() {
+    let fs = tddy_fs_testing::MemFs::new();
+    let path = std::path::Path::new("/repo/.tddy/actions/build.yaml");
+    fs.write_atomic(
+        path,
+        b"id: build\nversion: 1\ncommand: [\"cargo\", \"build\"]\n",
+        None,
+    )
+    .unwrap();
+
+    let manifest =
+        tddy_session_actions::session_actions::parse_action_manifest_file_on(&fs, path).unwrap();
+
+    assert_eq!(manifest.id, "build");
+}
+
+#[test]
 fn the_channel_manifest_is_built_through_the_fs_port() {
     // Given — a session directory that exists only in memory.
     let fs = tddy_fs_testing::MemFs::new();

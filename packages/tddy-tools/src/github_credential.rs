@@ -98,7 +98,6 @@ mod tests {
                         break;
                     };
                     let service = ToolcallRpcService::new(
-                        std::sync::Arc::new(tddy_fs_testing::DiskFs),
                         tx.clone(),
                         Arc::new(None),
                         Arc::new(None),
