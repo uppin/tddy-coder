@@ -14232,7 +14232,6 @@ dependencies = [
  "pretty_assertions",
  "serde_json",
  "tddy-build",
- "tddy-code-restructuring",
  "tddy-core",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -14250,15 +14249,19 @@ dependencies = [
 name = "tddy-lsp-executor-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "serde_json",
  "tddy-build",
+ "tddy-code-restructuring",
  "tddy-fs-testing",
  "tddy-lsp",
  "tddy-lsp-executor",
  "tddy-task",
  "tddy-task-contract",
  "tddy-toolcall",
+ "tempfile",
  "tokio",
+ "tonic 0.12.3",
 ]
 
 [[package]]
