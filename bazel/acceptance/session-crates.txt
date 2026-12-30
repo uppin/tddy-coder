@@ -102,7 +102,7 @@ test  //packages/tddy-session-agents:test-agent_session_status_inference_unit
 test  //packages/tddy-session-agents:test-clone_placement_reattach_acceptance
 test  //packages/tddy-session-agents:test-conversation_transcript_record
 test  //packages/tddy-session-agents:test-fs_port
-test  //packages/tddy-session-agents:test-headless_coding_agent_opens_as_a_headless_conversation
+test  //packages/tddy-session-agents/whole/wiring-tests:test-headless_coding_agent_opens_as_a_headless_conversation
 test  //packages/tddy-session-agents:test-opened_room
 test  //packages/tddy-session-agents:test-permission_record_stream_acceptance
 test  //packages/tddy-session-agents:test-permission_request_frames

@@ -78,8 +78,8 @@ A fifth is pinned in `session_agent_status.rs` and in `roster_entry`'s own tests
 
 `commit()` **persists then adopts**: a failed write leaves the in-memory store agreeing with the
 file it will be rebuilt from, so a restart never silently undoes an attach the operator was told
-succeeded. Persistence goes through `tddy_core::write_session_metadata` →
-`atomic_file::write_atomic_labelled`.
+succeeded. Persistence goes through `tddy-changeset/api`'s `write_session_metadata_on` →
+the filesystem port's `write_atomic`.
 
 ## `session_agent_status`
 
@@ -319,6 +319,13 @@ carries the launcher's `session_meta_for` as `OpenSession.meta`. The agent is st
 `launch_agent`, and the session runs with — and holds — the hooks its spec's declared adapter
 prepared (`codex-acp`'s login retry). Whether the conversation is headless or ACP is the host spec's
 (`transport_of_spec`). A daemon with no launcher installed refuses with `FAILED_PRECONDITION`.
+
+The roster holds the launcher and the drivers together, as `CodingAgentStarter`: the launcher says
+how the agent runs, and `tddy-agent-backend/api`'s `ConversationDrivers` port runs it (headless, over
+a command, over a stream). This crate names no driver; the session host pairs the installed launcher
+with `LocalConversationDrivers`. `AcpOpenError` says which half failed, and the refusals read "could
+not start the coding agent" (command), "could not reach the coding agent" (stream) and "could not
+open the coding agent" (session).
 
 ### Workspace rosters
 

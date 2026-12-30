@@ -8,18 +8,22 @@
 
 use std::path::{Path, PathBuf};
 
+use tddy_agent_backend_api::api::acp::{OpenSession, UsageTapSpec};
+use tddy_agent_backend_api::api::conversation_drivers::{AcpOpenError, AcpOpening};
+use tddy_changeset_api::api::session_agent::{
+    AgentIdError, AgentKindRecord, AgentPlacementRecord, SessionAgentRecord,
+};
+use tddy_changeset_api::api::session_metadata::SessionMetadata;
 use tddy_coding_subagent::{
     refuse_unless_registry_confinable, transport_of_spec, AgentTransport, CodingAgentDef,
-    CodingAgentLaunch, CodingAgentLauncher, CodingAgentSession, LaunchedAgent, Transport,
+    CodingAgentLaunch, CodingAgentSession, LaunchedAgent, Transport,
 };
-use tddy_core::OpenSession;
-use tddy_core::{AgentKindRecord, SessionAgentRecord};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Status;
 use tddy_service::proto::types::AgentKind;
 use tddy_subagent_worktree::ConversationId;
 
-use crate::agent_host_callbacks::AgentRoster;
+use crate::agent_host_callbacks::{AgentRoster, CodingAgentStarter};
 use crate::agent_roster::qualified_agent_id;
 use crate::seed_codebase::read_session_metadata;
 
@@ -45,7 +49,7 @@ pub fn coding_agent_defs_for(
 pub fn coding_agent_record(
     def: &CodingAgentDef,
     daemon_instance_id: &str,
-) -> Result<SessionAgentRecord, tddy_core::AgentIdError> {
+) -> Result<SessionAgentRecord, AgentIdError> {
     Ok(SessionAgentRecord {
         agent_id: qualified_agent_id(&def.name, daemon_instance_id)?,
         name: def.name.clone(),
@@ -141,7 +145,7 @@ fn refuse_system_prompt(
 pub(crate) fn session_worktree(
     session_id: &str,
     agent_id: &str,
-    metadata: &tddy_core::SessionMetadata,
+    metadata: &SessionMetadata,
 ) -> Result<PathBuf, Status> {
     metadata
         .repo_path
@@ -154,17 +158,16 @@ pub(crate) fn session_worktree(
         })
 }
 
-/// Start the coding agent `launch` names through `launcher` and open its conversation: a headless
+/// Start the coding agent `launch` names through `starter` and open its conversation: a headless
 /// conversation for a headless harness, an ACP session for any other.
 pub async fn start_coding_agent_session(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    launcher: &dyn CodingAgentLauncher,
+    starter: &CodingAgentStarter,
     launch: &CodingAgentLaunch,
     coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
 ) -> Result<CodingAgentSession, Status> {
     match harness_transport(coding_agents, &launch.def.harness) {
-        Some(Transport::Headless) => start_headless_session(fs, launcher, launch).await,
-        Some(Transport::Acp) | None => start_acp_session(fs, launcher, launch, coding_agents).await,
+        Some(Transport::Headless) => start_headless_session(starter, launch).await,
+        Some(Transport::Acp) | None => start_acp_session(starter, launch, coding_agents).await,
     }
 }
 
@@ -182,7 +185,7 @@ fn harness_transport(
 fn acp_usage_tap(
     coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
     launch: &CodingAgentLaunch,
-) -> Option<tddy_core::usage_tap::UsageTapSpec> {
+) -> Option<UsageTapSpec> {
     let events = coding_agents
         .get(&launch.def.harness)?
         .acp()?
@@ -194,27 +197,25 @@ fn acp_usage_tap(
     // See docs/dev/todo/2026-11-11-shared-acp-conversation-usage-untapped.md.
     let conversation = launch.conversation_id.as_deref()?;
     let session_dir = launch.session_dir.as_ref()?;
-    tddy_core::usage_tap::UsageTapSpec::for_conversation(session_dir, conversation, events)
+    UsageTapSpec::for_conversation(session_dir, conversation, events)
 }
 
 /// A headless conversation: the launcher's CLI command, run once per turn on the def's model.
 async fn start_headless_session(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    launcher: &dyn CodingAgentLauncher,
+    starter: &CodingAgentStarter,
     launch: &CodingAgentLaunch,
 ) -> Result<CodingAgentSession, Status> {
     let refused =
         |e: tddy_discovery::subagent::SubagentError| Status::failed_precondition(e.to_string());
-    let mut command = launcher
+    let mut command = starter
+        .launcher
         .headless_command_for(launch)
         .await
         .map_err(refused)?;
     // The CLI runs the model the session reports, whatever model the launcher named.
     command.model = Some(launch.def.model.clone());
-    let conversation: std::sync::Arc<dyn tddy_agent_backend::ConversationDriver> =
-        std::sync::Arc::new(tddy_agent_backend::HeadlessDriver::new(fs, command));
     Ok(CodingAgentSession::over(
-        conversation,
+        starter.drivers.headless(command),
         launch.def.model.clone(),
     ))
 }
@@ -222,13 +223,13 @@ async fn start_headless_session(
 /// An ACP session: the agent's command, its MCP servers, and the session opened over it. The MCP
 /// servers are settled first, so a refusal there never leaves a process started as another user.
 async fn start_acp_session(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    launcher: &dyn CodingAgentLauncher,
+    starter: &CodingAgentStarter,
     launch: &CodingAgentLaunch,
     coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
 ) -> Result<CodingAgentSession, Status> {
     let refused =
         |e: tddy_discovery::subagent::SubagentError| Status::failed_precondition(e.to_string());
+    let launcher = &starter.launcher;
     let mcp_servers = launcher.mcp_servers_for(launch).await.map_err(refused)?;
     // A managed session's agent loses its native tools: through `_meta` for the harness that
     // takes them there; the others get theirs through the launcher's environment. Asked before the
@@ -248,32 +249,31 @@ async fn start_acp_session(
     };
     let model = launch.def.model.clone();
     let permissions = std::sync::Arc::new(tddy_coding_subagent::ParkedPermissions::default());
-    let driver = match transport {
-        AgentTransport::Command(command) => tddy_agent_backend::AcpDriver::spawn(
-            fs,
-            command,
-            permissions.clone(),
-            hooks.hooks.clone(),
-        )
-        .map_err(|e| format!("could not start the coding agent: {e}")),
-        AgentTransport::Stream(stream) => tddy_agent_backend::AcpDriver::spawn_over(
-            fs,
-            stream,
-            permissions.clone(),
-            hooks.hooks.clone(),
-        )
-        .map_err(|e| format!("could not reach the coding agent: {e}")),
-    }
-    .map_err(|e| refused(tddy_discovery::subagent::SubagentError::from(e)))?;
-    let conversation = tddy_agent_backend::open_acp_conversation(driver, open, &hooks)
-        .await
-        .map_err(|e| {
-            refused(tddy_discovery::subagent::SubagentError::from(format!(
-                "could not open the coding agent: {e}"
-            )))
-        })?;
+    let opening = AcpOpening {
+        session: open,
+        permissions: permissions.clone(),
+        hooks: &hooks,
+    };
+    // Which failure the agent's half reads as depends on how the agent is reached.
+    let (unreached, opened) = match transport {
+        AgentTransport::Command(command) => (
+            "could not start the coding agent",
+            starter.drivers.open_spawned(command, opening).await,
+        ),
+        AgentTransport::Stream(stream) => (
+            "could not reach the coding agent",
+            starter.drivers.open_relayed(stream, opening).await,
+        ),
+    };
+    let conversation = opened.map_err(|e| {
+        let reason = match e {
+            AcpOpenError::Agent(e) => format!("{unreached}: {e}"),
+            AcpOpenError::Session(e) => format!("could not open the coding agent: {e}"),
+        };
+        refused(tddy_discovery::subagent::SubagentError::from(reason))
+    })?;
     Ok(CodingAgentSession::with_conversation(
-        std::sync::Arc::new(conversation),
+        conversation,
         permissions,
         model,
         Some(hooks),
@@ -383,7 +383,7 @@ impl AgentRoster {
         system_prompt: Option<&str>,
     ) -> Result<Box<dyn tddy_discovery::subagent::SubagentSession>, Status> {
         refuse_system_prompt(record, system_prompt)?;
-        let launcher = self.coding_agent_launcher.clone().ok_or_else(|| {
+        let starter = self.coding_agent_launcher.clone().ok_or_else(|| {
             Status::failed_precondition(format!(
                 "coding agent '{}' cannot start: this daemon has no coding-agent launcher \
                  configured",
@@ -393,8 +393,8 @@ impl AgentRoster {
         let mut launch =
             self.coding_agent_launch(session_id, session_dir, record, session_token)?;
         let clone = match record.placement {
-            tddy_core::AgentPlacementRecord::Shared => None,
-            tddy_core::AgentPlacementRecord::Clone => {
+            AgentPlacementRecord::Shared => None,
+            AgentPlacementRecord::Clone => {
                 let git = (self.git)().map_err(|e| Status::internal(e.to_string()))?;
                 let worktree = crate::clone_placement::open_conversation_worktree(
                     &git,
@@ -411,13 +411,7 @@ impl AgentRoster {
                 Some(worktree)
             }
         };
-        let session = start_coding_agent_session(
-            self.fs.clone(),
-            launcher.as_ref(),
-            &launch,
-            &self.coding_agents,
-        )
-        .await?;
+        let session = start_coding_agent_session(&starter, &launch, &self.coding_agents).await?;
         let session = match register_usage_conversation(
             &self.fs,
             &self.coding_agents,

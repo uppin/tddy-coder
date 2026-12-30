@@ -1,3 +1,6 @@
+use tddy_changeset_api::api::session_agent::{
+    AgentId, AgentIdError, AgentKindRecord, SessionAgentRecord,
+};
 use tddy_rpc::Status;
 
 /// The exec-catalog names of the tools a def's own loop may call — the spelling the wire, the
@@ -21,8 +24,8 @@ pub fn def_tool_names(def: &tddy_discovery::agent_def::SpecializedAgentDef) -> V
 pub fn roster_record(
     def: &tddy_discovery::agent_def::SpecializedAgentDef,
     daemon_instance_id: &str,
-) -> Result<tddy_core::SessionAgentRecord, tddy_core::AgentIdError> {
-    Ok(tddy_core::SessionAgentRecord {
+) -> Result<SessionAgentRecord, AgentIdError> {
+    Ok(SessionAgentRecord {
         agent_id: qualified_agent_id(&def.name, daemon_instance_id)?,
         name: def.name.clone(),
         daemon_instance_id: daemon_instance_id.to_string(),
@@ -32,7 +35,7 @@ pub fn roster_record(
         tools: def_tool_names(def),
         // A local agent works the facilitating daemon's real worktree, so there is no clone to name.
         codebase_session_id: None,
-        kind: tddy_core::AgentKindRecord::Model,
+        kind: AgentKindRecord::Model,
         harness: None,
         placement: Default::default(),
     })
@@ -43,11 +46,8 @@ pub fn roster_record(
 /// Refused at the point the id is minted when the def's own name contains `@`: such an id parses
 /// back as a different pair, so letting it through would put an entry in the roster that routes
 /// somewhere the operator never picked.
-pub fn qualified_agent_id(
-    name: &str,
-    daemon_instance_id: &str,
-) -> Result<String, tddy_core::AgentIdError> {
-    tddy_core::AgentId {
+pub fn qualified_agent_id(name: &str, daemon_instance_id: &str) -> Result<String, AgentIdError> {
+    AgentId {
         name: name.to_string(),
         daemon_instance_id: daemon_instance_id.to_string(),
     }
@@ -61,13 +61,10 @@ pub fn qualified_agent_id(
 /// here — it is the one place where that reading is not a guess, because a start request has never
 /// been able to name any other daemon. Attach takes no such reading (PRD § Identity is qualified,
 /// always).
-pub fn started_agent_id(
-    reference: &str,
-    local_instance_id: &str,
-) -> Result<tddy_core::AgentId, Status> {
-    match tddy_core::AgentId::parse(reference) {
+pub fn started_agent_id(reference: &str, local_instance_id: &str) -> Result<AgentId, Status> {
+    match AgentId::parse(reference) {
         Ok(id) => Ok(id),
-        Err(tddy_core::AgentIdError::Unqualified(_)) => Ok(tddy_core::AgentId {
+        Err(AgentIdError::Unqualified(_)) => Ok(AgentId {
             name: reference.to_string(),
             daemon_instance_id: local_instance_id.to_string(),
         }),

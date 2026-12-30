@@ -137,7 +137,7 @@ impl AgentRoster {
     pub async fn seeded_roster_records(
         &self,
         specialized_agents: &[String],
-    ) -> Result<Vec<tddy_core::SessionAgentRecord>, Status> {
+    ) -> Result<Vec<tddy_changeset_api::api::session_agent::SessionAgentRecord>, Status> {
         let local_instance_id = local_instance_id_for_config(&self.config);
         let mut records = Vec::with_capacity(specialized_agents.len());
         for reference in specialized_agents {

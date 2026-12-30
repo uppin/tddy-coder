@@ -12,8 +12,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_core::testing::a_session_metadata;
-use tddy_core::SessionAgentRecord;
+use tddy_changeset_api::api::session_agent::SessionAgentRecord;
+use tddy_changeset_api::api::session_metadata::{
+    write_session_metadata_on, InitialToolSessionMetadataOpts, SessionMetadata,
+};
 use tddy_discovery::subagent::SubagentSession;
 use tddy_rpc::{Code, Request, Status};
 use tddy_service::proto::session_agents_svc::{
@@ -63,11 +65,16 @@ fn an_agent_the_owner_runs() -> SessionAgentRecord {
 /// A session directory whose `.session.yaml` holds `agent` as an attached roster entry.
 fn a_session_directory_with(agent: SessionAgentRecord) -> tempfile::TempDir {
     let dir = tempfile::tempdir().expect("a temporary session directory");
-    let metadata = a_session_metadata()
-        .with_session_id(A_SESSION)
-        .with_agents(1, [agent])
-        .build();
-    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, dir.path(), &metadata)
+    let mut metadata = SessionMetadata::initial_tool(
+        A_SESSION.to_string(),
+        InitialToolSessionMetadataOpts {
+            project_id: "proj-1".to_string(),
+            ..InitialToolSessionMetadataOpts::default()
+        },
+    );
+    metadata.agents = vec![agent];
+    metadata.agents_rev = 1;
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, dir.path(), &metadata)
         .expect("write .session.yaml");
     dir
 }

@@ -195,7 +195,7 @@ impl AgentRoster {
         session_id: &str,
         codebase: &seed_codebase::SeedCodebase,
         session_token: &str,
-        records: Vec<tddy_core::SessionAgentRecord>,
+        records: Vec<tddy_changeset_api::api::session_agent::SessionAgentRecord>,
     ) -> Result<Vec<seeded_clone_guard::SeededAgent>, Status> {
         let local_instance_id = local_instance_id_for_config(&self.config);
         let mut seeded: Vec<seeded_clone_guard::SeededAgent> = Vec::with_capacity(records.len());
@@ -273,7 +273,7 @@ impl AgentRoster {
         session_id: &str,
         codebase: &seed_codebase::SeedCodebase,
         session_token: &str,
-        records: &mut [tddy_core::SessionAgentRecord],
+        records: &mut [tddy_changeset_api::api::session_agent::SessionAgentRecord],
     ) -> Result<seeded_clone_guard::SeededCloneGuard, Status> {
         let local_instance_id = local_instance_id_for_config(&self.config);
         // Built before the first claim so an early return releases what the loop got through: the

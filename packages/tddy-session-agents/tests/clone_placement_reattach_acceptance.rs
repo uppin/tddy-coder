@@ -10,8 +10,12 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use tddy_core::testing::a_session_metadata;
-use tddy_core::{AgentKindRecord, SessionAgentRecord};
+use tddy_changeset_api::api::session_agent::{
+    AgentKindRecord, AgentPlacementRecord, SessionAgentRecord,
+};
+use tddy_changeset_api::api::session_metadata::{
+    write_session_metadata_on, InitialToolSessionMetadataOpts, SessionMetadata,
+};
 use tddy_discovery::subagent::SubagentSession;
 use tddy_rpc::{Code, Request, Status};
 use tddy_service::proto::session_agents_svc::AgentPlacement;
@@ -257,8 +261,14 @@ fn a_daemon_with_a_session() -> ADaemonWithASession {
     let sessions = tempfile::tempdir().expect("sessions dir");
     let session_dir = sessions.path().join(SESSION);
     std::fs::create_dir_all(&session_dir).expect("session dir");
-    let metadata = a_session_metadata().with_session_id(SESSION).build();
-    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
+    let metadata = SessionMetadata::initial_tool(
+        SESSION.to_string(),
+        InitialToolSessionMetadataOpts {
+            project_id: "proj-1".to_string(),
+            ..InitialToolSessionMetadataOpts::default()
+        },
+    );
+    write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
         .expect("session metadata");
 
     let clones = Arc::new(SessionAgentCloneStore::new());
@@ -442,7 +452,7 @@ fn the_roster_store_refuses_a_second_placement_for_an_attached_agent() {
         .attach(SESSION, &daemon.session_dir, attached.clone())
         .expect("the first attach");
     let mut clone = attached;
-    clone.placement = tddy_core::AgentPlacementRecord::Clone;
+    clone.placement = AgentPlacementRecord::Clone;
 
     // When
     let refusal = daemon

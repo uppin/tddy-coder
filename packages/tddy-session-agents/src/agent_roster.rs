@@ -4,6 +4,8 @@ use tddy_service::proto::session::SplitAgentPlacement;
 
 use tddy_service::proto::session::StartSessionRequest;
 
+use tddy_changeset_api::api::session_agent::SessionAgentRecord;
+use tddy_changeset_api::api::session_metadata::{paired_agent, SessionMetadata};
 use tddy_rpc::Status;
 
 use crate::seed_codebase;
@@ -65,7 +67,7 @@ pub fn workspace_start_request(
 
 /// The revision a freshly started session's roster is at: 1 when it was seeded with agents, 0
 /// when it was started with none (PRD § Revision, not diff).
-pub fn started_roster_rev(agents: &[tddy_core::SessionAgentRecord]) -> u64 {
+pub fn started_roster_rev(agents: &[SessionAgentRecord]) -> u64 {
     u64::from(!agents.is_empty())
 }
 
@@ -112,7 +114,7 @@ pub(crate) fn dispatch_envelope(response: ExecuteToolResponse) -> String {
 pub fn refuse_unenforceable_withdrawal(
     session_id: &str,
     codebase: &seed_codebase::SeedCodebase,
-    record: &tddy_core::SessionAgentRecord,
+    record: &SessionAgentRecord,
 ) -> Result<(), Status> {
     if record.replaces.is_empty() {
         return Ok(());
@@ -150,11 +152,11 @@ pub fn refuse_unenforceable_withdrawal(
 /// neither has an agent anywhere whose tools could be taken away, so accepting a withdrawal on one
 /// would report an enforcement no process performs, which is the exact failure this refusal exists
 /// to prevent. Only a split placement records the back-pointer
-/// ([`tddy_core::paired_agent`]), so only the half that has an agent qualifies.
-pub(crate) fn session_enforces_a_withdrawal(meta: &tddy_core::SessionMetadata) -> bool {
+/// ([`paired_agent`]), so only the half that has an agent qualifies.
+pub(crate) fn session_enforces_a_withdrawal(meta: &SessionMetadata) -> bool {
     meta.sandbox == Some(true)
         || crate::peer_session_answer::split_pairing(meta).is_some()
-        || tddy_core::paired_agent(meta).is_some()
+        || paired_agent(meta).is_some()
 }
 
 /// The qualified ids a persisted roster holds, for the resume paths that re-resolve each agent
@@ -163,6 +165,6 @@ pub(crate) fn session_enforces_a_withdrawal(meta: &tddy_core::SessionMetadata) -
 /// Qualified rather than bare: a resume that resolved `explorer` locally would run *this* daemon's
 /// `explorer` for an entry the operator attached from another host, and report it under the id they
 /// picked. An id naming a peer is refused by resolution instead.
-pub fn roster_agent_ids(agents: &[tddy_core::SessionAgentRecord]) -> Vec<String> {
+pub fn roster_agent_ids(agents: &[SessionAgentRecord]) -> Vec<String> {
     agents.iter().map(|a| a.agent_id.clone()).collect()
 }

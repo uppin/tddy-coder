@@ -10,7 +10,7 @@
 /// withdrawal by calling this on the roster it is starting from, so there is one answer to derive
 /// an appendix, an allowlist or a disallowlist from.
 pub fn roster_replacement_pairs(
-    agents: &[tddy_core::SessionAgentRecord],
+    agents: &[tddy_changeset_api::api::session_agent::SessionAgentRecord],
 ) -> Vec<(String, Vec<String>)> {
     agents
         .iter()

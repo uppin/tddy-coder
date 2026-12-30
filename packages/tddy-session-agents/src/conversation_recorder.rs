@@ -16,7 +16,7 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use tddy_agent_backend::AcpUpdate;
+use tddy_agent_backend_api::api::acp_update::AcpUpdate;
 use tddy_daemon_kernel::conversation_frames::{ConversationFrame, ConversationFrames};
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_discovery::subagent::{PromptOutcome, SubagentError, SubagentSession, TurnRequest};

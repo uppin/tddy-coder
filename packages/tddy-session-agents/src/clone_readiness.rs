@@ -4,7 +4,7 @@ use tddy_rpc::Status;
 
 pub fn refuse_unready_clone(
     session_id: &str,
-    record: &tddy_core::SessionAgentRecord,
+    record: &tddy_changeset_api::api::session_agent::SessionAgentRecord,
     clone: Option<crate::session_agent_clone::AgentClone>,
 ) -> Result<(), Status> {
     let (state, error) = match clone {

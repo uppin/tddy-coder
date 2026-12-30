@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_agent_backend::{AcpToolStatus, AcpUpdate};
+use tddy_agent_backend_api::api::acp_update::{AcpToolStatus, AcpUpdate};
 use tddy_daemon_kernel::conversation_frames::ConversationFrames;
 use tddy_discovery::openai::TokenUsage;
 use tddy_discovery::subagent::{PromptOutcome, SubagentError, SubagentSession, TurnRequest};
