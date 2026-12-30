@@ -15,6 +15,8 @@ log = "0.4"
 # `setsid` and process-group kill for the bounded remote-git runner (`#deaf-peer` 1/5).
 libc = "0.2"
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
+# The `GitPlumbing` port `GitCli` implements, offered through this crate's interface.
+tddy-git-contract = { path = "contract" }
 # The POSIX shell quoting `ssh_exec` re-exports: the `tddy-ssh-key` login-run library part.
 tddy-ssh-key-login-run = { path = "../tddy-ssh-key/login-run" }
 

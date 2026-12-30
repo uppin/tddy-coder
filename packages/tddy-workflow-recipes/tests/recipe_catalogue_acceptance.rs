@@ -17,6 +17,7 @@ fn no_recipe_name_resolves_to_a_stack_recipe() {
         // When
         let resolved = resolve_workflow_recipe_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             name,
             tddy_fs_testing::disk_fs(),
         );

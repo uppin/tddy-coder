@@ -25,8 +25,8 @@ production lines.
 
 | Module | Owns |
 |---|---|
-| `worktree` | `setup_worktree_for_session*`, and `pub use tddy_git::*` |
-| `base_sync` | behind/ahead and conflict probe against a base, without touching repository state; `count_divergence` is `tddy-git`'s, re-exported |
+| `worktree` | `setup_worktree_for_session*`, over the `GitPlumbing` port of `tddy-git/api` |
+| `base_sync` | behind/ahead and conflict probe against a base, without touching repository state; `count_divergence` runs through the `GitPlumbing` port |
 | `session_chain` | chain integration base from a parent session |
 | `git_head` | `read_head_commit_on` from the filesystem, and `FsHeadReader`, the `HeadReader` over it |
 

@@ -18,6 +18,7 @@ fn bugfix_analyze_persists_branch_and_worktree() {
         .expect("seed changeset.yaml");
     let hooks = BugfixWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_git_testing::no_git_plumbing(),
         None,
         tddy_fs_testing::disk_fs(),
     );
@@ -68,6 +69,7 @@ fn bugfix_analyze_sets_workflow_new_branch_name_when_intent_is_new_branch_from_b
     write_changeset_on(&tddy_fs_testing::DiskFs, &dir, &cs).expect("seed changeset.yaml");
     let hooks = BugfixWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_git_testing::no_git_plumbing(),
         None,
         tddy_fs_testing::disk_fs(),
     );

@@ -34,6 +34,7 @@ fn debug_log_written_to_session_dir_when_plan_fails() {
         &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         Arc::new(TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
             std::sync::Arc::new(tddy_fs::DiskFs),
         )) as Arc<dyn WorkflowRecipe>,
         SharedBackend::from_arc(backend),

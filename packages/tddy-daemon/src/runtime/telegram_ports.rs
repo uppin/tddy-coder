@@ -260,11 +260,13 @@ impl ProjectRegistry for DaemonProjectRegistry {
     fn default_ref(
         &self,
         git: &GitProgram,
+        plumbing: &dyn tddy_git_api::api::GitPlumbing,
         projects_dir: &Path,
         project_id: &str,
     ) -> anyhow::Result<String> {
         tddy_projects::project_storage::effective_integration_base_ref_for_project(
             git,
+            plumbing,
             &*self.fs,
             projects_dir,
             project_id,
@@ -274,12 +276,14 @@ impl ProjectRegistry for DaemonProjectRegistry {
     fn remote(
         &self,
         git: &GitProgram,
+        plumbing: &dyn tddy_git_api::api::GitPlumbing,
         projects_dir: &Path,
         project_id: &str,
         repo_path: &Path,
     ) -> anyhow::Result<String> {
         tddy_projects::project_storage::effective_remote_name_for_project(
             git,
+            plumbing,
             &*self.fs,
             projects_dir,
             project_id,

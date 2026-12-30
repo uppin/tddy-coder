@@ -37,6 +37,7 @@ impl DaemonBaseFreshness {
             .ok_or_else(|| format!("session {} has no home worktree", caller.session_id))?;
         let trunk = tddy_projects::project_storage::effective_integration_base_ref_for_project(
             &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+            &*crate::git_plumbing(),
             self.fs.as_ref(),
             &self.projects_dir,
             &caller.project_id,

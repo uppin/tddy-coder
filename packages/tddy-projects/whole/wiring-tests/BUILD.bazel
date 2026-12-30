@@ -1,0 +1,16 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-projects` that resolve a project's base ref and remote from a real
+# repository with the real git plumbing: a deep module may not depend on another deep module's
+# implementation (even in tests), while a tests-only wiring part may.
+tddy_rust_crate(
+    name = "tddy-projects-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-git",
+        "//packages/tddy-projects",
+        "//packages/tddy-workspace-bins",
+    ],
+)

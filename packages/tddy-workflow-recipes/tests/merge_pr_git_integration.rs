@@ -110,6 +110,7 @@ fn merge_pr_fails_on_unresolved_conflicts() {
     // When
     let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
+        tddy_git_testing::no_git_plumbing(),
         "merge-pr",
         tddy_fs_testing::disk_fs(),
     )
@@ -141,6 +142,7 @@ fn merge_pr_skips_github_when_no_token() {
     // When
     let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
+        tddy_git_testing::no_git_plumbing(),
         "merge-pr",
         tddy_fs_testing::disk_fs(),
     )
@@ -160,6 +162,7 @@ fn merge_pr_merges_pr_when_token_present() {
     // When
     let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
+        tddy_git_testing::no_git_plumbing(),
         "merge-pr",
         tddy_fs_testing::disk_fs(),
     )

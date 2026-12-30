@@ -69,9 +69,14 @@ fn recorded_managed_recipe(
     else {
         return Ok(None);
     };
-    tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(git, name, fs.clone())
-        .map(Some)
-        .map_err(Status::invalid_argument)
+    tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(
+        git,
+        std::sync::Arc::new(tddy_git::GitCli),
+        name,
+        fs.clone(),
+    )
+    .map(Some)
+    .map_err(Status::invalid_argument)
 }
 
 impl LaunchSessions {

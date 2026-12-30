@@ -40,6 +40,8 @@ const MERGE_PR_REPORT_BASENAME: &str = "merge-pr-report.json";
 pub struct MergePrRecipe {
     /// The git the worktree and diff hooks of this recipe run.
     git: GitProgram,
+    /// The git plumbing the worktree hooks run through, injected by the wiring.
+    plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
     /// The filesystem port its document reads and hooks go through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
@@ -47,8 +49,12 @@ pub struct MergePrRecipe {
 impl MergePrRecipe {
     /// The recipe running `git` over `fs`, which its hooks and document reads use.
     #[must_use]
-    pub fn new(git: GitProgram, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
-        Self { git, fs }
+    pub fn new(
+        git: GitProgram,
+        plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
+        Self { git, plumbing, fs }
     }
 }
 
@@ -101,6 +107,7 @@ impl WorkflowRecipe for MergePrRecipe {
     fn create_hooks(&self, event_tx: Option<WorkflowEventSender>) -> Arc<dyn RunnerHooks> {
         Arc::new(MergePrWorkflowHooks::new(
             self.git.clone(),
+            std::sync::Arc::clone(&self.plumbing),
             event_tx,
             self.fs.clone(),
         ))

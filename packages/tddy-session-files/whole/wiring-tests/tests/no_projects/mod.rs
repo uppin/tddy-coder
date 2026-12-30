@@ -43,6 +43,7 @@ impl ProjectStore for NoProjects {
     fn effective_remote_name_for_project(
         &self,
         _git: &GitProgram,
+        _plumbing: &dyn tddy_git_api::api::GitPlumbing,
         _projects_dir: &Path,
         _project_id: &str,
         _repo_root: &Path,

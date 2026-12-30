@@ -45,6 +45,7 @@ fn tdd_small_graph_excludes_demo_and_acceptance_tests_nodes() {
     // When
     let graph = TddSmallRecipe::new(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_git_testing::no_git_plumbing(),
         tddy_fs_testing::disk_fs(),
     )
     .build_graph(backend, tddy_fs_testing::disk_fs());

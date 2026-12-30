@@ -149,7 +149,7 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         path: &Path,
     ) -> Result<bool, String> {
         let main_repo = self.main_repo(project_id)?;
-        let worktrees_root = tddy_core::worktree_dir(&main_repo);
+        let worktrees_root = tddy_git_api::api::worktree_dir(&main_repo);
         let shared = home_worktree_path(&worktrees_root, project_id);
         let homes = home_worktree::session_home_worktrees_root(&worktrees_root, project_id);
         let same = |candidate: &Path| {
@@ -185,8 +185,8 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
             )
             .socket_for(&os_user)
             {
-                Ok(Some(socket)) => tddy_core::GitRemoteSshEnv::with_agent_socket(socket),
-                Ok(None) => tddy_core::GitRemoteSshEnv::ambient(),
+                Ok(Some(socket)) => tddy_git_api::api::GitRemoteSshEnv::with_agent_socket(socket),
+                Ok(None) => tddy_git_api::api::GitRemoteSshEnv::ambient(),
                 // A restore does not necessarily fetch over ssh at all, so a lookup that could
                 // not be made falls back to the ambient environment rather than refusing it.
                 Err(reason) => {
@@ -194,12 +194,14 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
                         "restore_worktree: could not look for {os_user}'s ssh-agent \
                          ({reason}); fetching with the ambient environment"
                     );
-                    tddy_core::GitRemoteSshEnv::ambient()
+                    tddy_git_api::api::GitRemoteSshEnv::ambient()
                 }
             };
             let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
+            let plumbing = crate::git_plumbing();
             tddy_core::resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
                 &git,
+                plumbing.as_ref(),
                 fs.as_ref(),
                 &session_dir,
                 &main_repo,
@@ -208,6 +210,7 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
             .and_then(|base_ref| {
                 tddy_core::setup_worktree_for_session_with_integration_base_and_ssh_env(
                     &git,
+                    plumbing.as_ref(),
                     fs.as_ref(),
                     &main_repo,
                     &session_dir,

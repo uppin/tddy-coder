@@ -505,6 +505,7 @@ pub(crate) fn project_default_branch(
         .and_then(|git| {
             tddy_projects::project_storage::effective_integration_base_ref_for_project(
                 &git,
+                &*crate::git_plumbing(),
                 fs.as_ref(),
                 projects_dir,
                 &project.project_id,

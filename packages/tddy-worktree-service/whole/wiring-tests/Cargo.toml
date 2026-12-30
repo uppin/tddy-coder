@@ -26,6 +26,7 @@ tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
 tddy-daemon-kernel-config = { path = "../../../tddy-daemon-kernel/config" }
 tddy-daemon-livekit = { path = "../../../tddy-daemon-livekit" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-git = { path = "../../../tddy-git" }
 tddy-github-inbox = { path = "../../../tddy-github-inbox" }
 tddy-github = { path = "../../../tddy-github" }
 tddy-github-session-token = { path = "../../../tddy-github/session-token" }

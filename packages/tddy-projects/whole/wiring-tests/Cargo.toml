@@ -1,0 +1,15 @@
+[package]
+name = "tddy-projects-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-projects that run the real git plumbing: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+tempfile = "3"
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-git = { path = "../../../tddy-git" }
+tddy-projects = { path = "../.." }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

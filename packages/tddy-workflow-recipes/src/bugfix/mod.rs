@@ -28,6 +28,8 @@ use crate::SessionArtifactManifest;
 pub struct BugfixRecipe {
     /// The git the worktree and diff hooks of this recipe run.
     git: GitProgram,
+    /// The git plumbing the worktree hooks run through, injected by the wiring.
+    plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
     /// The filesystem port its document reads and hooks go through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
@@ -35,8 +37,12 @@ pub struct BugfixRecipe {
 impl BugfixRecipe {
     /// The recipe running `git` over `fs`, which its hooks and document reads use.
     #[must_use]
-    pub fn new(git: GitProgram, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
-        Self { git, fs }
+    pub fn new(
+        git: GitProgram,
+        plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
+        Self { git, plumbing, fs }
     }
 }
 
@@ -89,6 +95,7 @@ impl WorkflowRecipe for BugfixRecipe {
     fn create_hooks(&self, event_tx: Option<WorkflowEventSender>) -> Arc<dyn RunnerHooks> {
         Arc::new(BugfixWorkflowHooks::new(
             self.git.clone(),
+            std::sync::Arc::clone(&self.plumbing),
             event_tx,
             self.fs.clone(),
         ))
@@ -266,6 +273,7 @@ mod tests {
         let backend = Arc::new(StubBackend::new());
         let recipe = BugfixRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         );
         let graph = recipe.build_graph(backend, tddy_fs_testing::disk_fs());
@@ -299,6 +307,7 @@ mod tests {
         // Given
         let r: std::sync::Arc<dyn WorkflowRecipe> = std::sync::Arc::new(BugfixRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         ));
 
@@ -325,6 +334,7 @@ mod tests {
         // Given
         let r = BugfixRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         );
 
@@ -346,6 +356,7 @@ mod exploration_artifact_tests {
         // Given
         let recipe = BugfixRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         );
 

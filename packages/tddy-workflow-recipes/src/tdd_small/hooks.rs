@@ -28,6 +28,7 @@ mod after;
 /// Hooks for the `tdd-small` workflow.
 pub struct TddSmallWorkflowHooks {
     git: GitProgram,
+    plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
     recipe: Arc<dyn WorkflowRecipe>,
     manifest: Arc<dyn SessionArtifactManifest>,
     event_tx: Option<mpsc::Sender<WorkflowEvent>>,
@@ -38,12 +39,14 @@ impl TddSmallWorkflowHooks {
     /// CLI path: file I/O only (no events).
     pub fn new(
         git: GitProgram,
+        plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
         recipe: Arc<dyn WorkflowRecipe>,
         manifest: Arc<dyn SessionArtifactManifest>,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
             git,
+            plumbing,
             recipe,
             manifest,
             event_tx: None,
@@ -54,6 +57,7 @@ impl TddSmallWorkflowHooks {
     /// Hooks with optional TUI event channel.
     pub fn with_event_tx_optional(
         git: GitProgram,
+        plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
         recipe: Arc<dyn WorkflowRecipe>,
         manifest: Arc<dyn SessionArtifactManifest>,
         event_tx: Option<tddy_core::workflow::recipe::WorkflowEventSender>,
@@ -61,6 +65,7 @@ impl TddSmallWorkflowHooks {
     ) -> Self {
         Self {
             git,
+            plumbing,
             recipe,
             manifest,
             event_tx,
@@ -163,6 +168,7 @@ impl RunnerHooks for TddSmallWorkflowHooks {
                 "red" => {
                     hooks_common::ensure_worktree_for_session(
                         &self.git,
+                        self.plumbing.as_ref(),
                         &*self.fs,
                         &session_dir,
                         context,

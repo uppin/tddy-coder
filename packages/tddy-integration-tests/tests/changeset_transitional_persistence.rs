@@ -78,6 +78,7 @@ async fn before_task_persists_planning_when_plan_starts() {
 
     let hooks = TddWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         common::tdd_recipe(),
         common::tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),
@@ -116,6 +117,7 @@ async fn before_task_persists_acceptance_testing_when_acceptance_tests_start() {
 
     let hooks = TddWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         common::tdd_recipe(),
         common::tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),
@@ -154,6 +156,7 @@ async fn before_task_persists_red_testing_when_red_starts() {
 
     let hooks = TddWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         common::tdd_recipe(),
         common::tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),
@@ -188,6 +191,7 @@ async fn before_task_persists_green_implementing_when_green_starts() {
 
     let hooks = TddWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         common::tdd_recipe(),
         common::tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),
@@ -225,6 +229,7 @@ async fn before_task_persists_demo_running_when_demo_starts() {
 
     let hooks = TddWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         common::tdd_recipe(),
         common::tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),
@@ -261,6 +266,7 @@ async fn before_task_persists_validating_when_validate_starts() {
 
     let hooks = TddWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         common::tdd_recipe(),
         common::tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),
@@ -299,6 +305,7 @@ async fn before_task_persists_refactoring_when_refactor_starts() {
 
     let hooks = TddWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         common::tdd_recipe(),
         common::tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),
@@ -337,6 +344,7 @@ async fn before_task_persists_updating_docs_when_update_docs_starts() {
 
     let hooks = TddWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         common::tdd_recipe(),
         common::tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),

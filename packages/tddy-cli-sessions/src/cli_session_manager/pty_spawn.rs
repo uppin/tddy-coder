@@ -464,17 +464,18 @@ impl CliSessionManager {
             }
             // Only a main or a tmux client of an agent can be ending its agent: a shell, or a tab on
             // the user's own tmux session, is a client of nothing the session keeps.
-            let main_exit = if terminal_id == MAIN_TERMINAL_ID || tmux_run.is_tmux_run() {
+            let ended = if terminal_id == MAIN_TERMINAL_ID || tmux_run.is_tmux_run() {
                 Some(classify_ended_main(tmux_run.clone()).await)
             } else {
                 None
             };
-            if matches!(main_exit, Some(MainExit::ClientOnly)) {
+            if let Some((MainExit::ClientOnly, first)) = ended {
                 detach_watch
                     .clone()
-                    .hold_detached_agent(session_id.clone(), tmux_run.clone())
+                    .hold_detached_agent(session_id.clone(), tmux_run.clone(), first)
                     .await;
             }
+            let main_exit = ended.map(|(exit, _)| exit);
             deregister_terminal(&terminals, &session_id, &terminal_id, task_id).await;
             if settling {
                 detach_watch.settled(&session_id, main_exit).await;

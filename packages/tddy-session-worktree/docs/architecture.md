@@ -7,17 +7,19 @@ base a stacked child inherits from its parent, and base sync. This is the **sess
 it reads and writes a session's `changeset.yaml`. The git plumbing underneath is
 [`tddy-git`](../../tddy-git/docs/architecture.md)'s.
 
-Workspace dependencies: the changeset store's `:api`, `tddy-session-store`, `tddy-git`.
+Workspace dependencies: the changeset store's `:api`, `tddy-session-store`, `tddy-git`'s `:api`
+(never its implementation). The suites that run real git are in `whole/wiring-tests`.
 
 `tddy-core` re-exports this crate whole (`pub use tddy_session_worktree::*;`), so every `tddy_core::{worktree, base_sync, session_chain, git_head}::…` path consumers name resolves unchanged. New code should name `tddy_session_worktree` directly.
 
 ## Worktree (`worktree`)
 
 The **session-aware** worktree layer: the functions that read and write a session's
-`changeset.yaml` to decide which worktree a session gets. Every `git` operation they perform is
-[`tddy-git`](../../tddy-git/docs/architecture.md)'s — this module re-exports that crate with
-`pub use tddy_git::*;`, so `tddy_session_worktree::worktree::<any git helper>` (and `tddy_core::worktree::…`) resolves, but the helpers are
-documented where they live.
+`changeset.yaml` to decide which worktree a session gets. Every `git` operation they perform goes through the
+[`GitPlumbing`](../../tddy-git/docs/architecture.md) port of `tddy-git/api`, passed in by the
+wiring; the pure git rules are that interface's free functions, and the helpers are documented
+where they live. This module no longer re-exports `tddy-git`: git items are named at
+`tddy_git_api::api` (or run through the port) by their callers.
 
 - **setup_worktree_for_session_with_integration_base**: Validates the given integration base ref,
   then honours the changeset's `workflow.branch_worktree_intent` —
@@ -40,7 +42,7 @@ documented where they live.
   **effective_worktree_integration_base_ref** and **worktree_integration_base_ref**.
 - **resolve_persisted_worktree_integration_base_for_session**: Reads **changeset.yaml** and returns
   the persisted effective ref, else the user chain ref, else
-  `tddy_git::resolve_default_integration_base_ref`.
+  the port's `resolve_default_integration_base_ref`.
 - **setup_worktree_for_session**: Resolves the default integration base ref, then calls
   **setup_worktree_for_session_with_integration_base**. Used by TUI and daemon after plan approval
   when no explicit ref is passed at this API layer.

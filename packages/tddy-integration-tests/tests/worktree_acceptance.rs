@@ -11,9 +11,10 @@ use std::fs;
 use std::path::PathBuf;
 
 use tddy_core::changeset::{read_changeset_on, write_changeset_on, Changeset, ChangesetState};
+use tddy_core::setup_worktree_for_session;
 use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::workflow::{build_context_header_on, prepend_context_header};
-use tddy_core::{create_worktree_on, setup_worktree_for_session};
+use tddy_git_api::api::GitPlumbing as _;
 
 /// A directory of this run's own, removed on drop: runs of one test at once must not share a fixture.
 fn temp_dir(label: &str) -> tempfile::TempDir {
@@ -98,6 +99,7 @@ fn setup_worktree_for_session_creates_from_origin_master_and_updates_changeset()
 
     let result = setup_worktree_for_session(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &tddy_fs::DiskFs,
         &repo,
         &session_dir,
@@ -268,6 +270,7 @@ fn setup_worktree_retries_with_suffix_when_branch_name_conflicts() {
 
     let result = setup_worktree_for_session(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &tddy_fs::DiskFs,
         &repo,
         &session_dir,
@@ -338,7 +341,7 @@ fn create_worktree_branches_from_origin_master_when_start_point_given() {
         .output()
         .unwrap();
 
-    let result = create_worktree_on(
+    let result = tddy_git::GitCli.create_worktree_on(
         &tddy_workspace_bins::git_stub::git_program(),
         &tddy_fs::DiskFs,
         &repo,
@@ -440,6 +443,7 @@ fn worktree_uses_configured_project_base_ref() {
 
     let result = setup_worktree_for_session(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &tddy_fs::DiskFs,
         &repo,
         &session_dir,
@@ -521,7 +525,7 @@ fn first_free_suffixed_branch_name_starts_at_one_when_no_suffix_is_taken() {
     let (_fixture, repo) = a_repo_holding_branches("first-free-suffix", &["feat/auth"]);
 
     // When
-    let suggestion = tddy_core::worktree::first_free_suffixed_branch_name(
+    let suggestion = tddy_git::GitCli.first_free_suffixed_branch_name(
         &tddy_workspace_bins::git_stub::git_program(),
         &repo,
         "feat/auth",
@@ -540,7 +544,7 @@ fn first_free_suffixed_branch_name_skips_suffixes_already_taken() {
     );
 
     // When
-    let suggestion = tddy_core::worktree::first_free_suffixed_branch_name(
+    let suggestion = tddy_git::GitCli.first_free_suffixed_branch_name(
         &tddy_workspace_bins::git_stub::git_program(),
         &repo,
         "feat/auth",
@@ -556,7 +560,7 @@ fn first_free_suffixed_branch_name_creates_no_branch_or_worktree() {
     let (_fixture, repo) = a_repo_holding_branches("suffix-creates-nothing", &["feat/auth"]);
 
     // When
-    let _ = tddy_core::worktree::first_free_suffixed_branch_name(
+    let _ = tddy_git::GitCli.first_free_suffixed_branch_name(
         &tddy_workspace_bins::git_stub::git_program(),
         &repo,
         "feat/auth",
@@ -568,7 +572,7 @@ fn first_free_suffixed_branch_name_creates_no_branch_or_worktree() {
         vec!["feat/auth".to_string(), "master".to_string()]
     );
     assert!(
-        !tddy_core::worktree::worktree_dir(&repo).exists(),
+        !tddy_git_api::api::worktree_dir(&repo).exists(),
         "computing a name must not create the worktrees directory"
     );
 }

@@ -106,6 +106,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         let default_ref = default_ref_of(
             &*deps.projects,
             &deps.git,
+            deps.plumbing.as_ref(),
             &projects_dir,
             &project.project_id,
         )?;
@@ -116,11 +117,12 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         let remote = remote_of(
             &*deps.projects,
             &deps.git,
+            deps.plumbing.as_ref(),
             &projects_dir,
             &project.project_id,
             repo_path,
         )?;
-        let page_peek = match list_recent_remote_branches_skip(
+        let page_peek = match deps.plumbing.list_recent_remote_branches_skip(
             &deps.git,
             repo_path,
             &remote,
@@ -305,6 +307,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         let remote = remote_of(
             &*deps.projects,
             &deps.git,
+            deps.plumbing.as_ref(),
             &projects_dir,
             &project.project_id,
             repo_path,
@@ -333,6 +336,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                 let default_ref = default_ref_of(
                     &*deps.projects,
                     &deps.git,
+                    deps.plumbing.as_ref(),
                     &projects_dir,
                     &project.project_id,
                 )?;
@@ -350,9 +354,10 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                 .checked_add(branch_idx)
                 .and_then(|n| n.checked_sub(1))
                 .ok_or_else(|| anyhow::anyhow!("invalid branch index"))?;
-            let picked =
-                list_recent_remote_branches_skip(&deps.git, repo_path, &remote, global_idx, 1)
-                    .map_err(|e| anyhow::anyhow!("{e}"))?;
+            let picked = deps
+                .plumbing
+                .list_recent_remote_branches_skip(&deps.git, repo_path, &remote, global_idx, 1)
+                .map_err(|e| anyhow::anyhow!("{e}"))?;
             let chain = picked
                 .first()
                 .ok_or_else(|| anyhow::anyhow!("invalid branch index (list may have changed)"))?;
@@ -600,6 +605,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             TelegramBranchConflictChoice::UseSuggestedName => {
                 let suggested = first_free_suffixed_branch_name_off_reactor(
                     &deps.git,
+                    std::sync::Arc::clone(&deps.plumbing),
                     repo_path,
                     &owned_branch,
                 )

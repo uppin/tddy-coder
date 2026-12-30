@@ -168,6 +168,7 @@ impl BuildContext {
             .with_trunk_watch(
                 Arc::clone(&shared.session_notification_bus),
                 Arc::clone(&shared.session_liveness),
+                Arc::new(tddy_git::GitCli),
             )
             .with_codebase_watch(
                 Arc::clone(&shared.codebase_connections),

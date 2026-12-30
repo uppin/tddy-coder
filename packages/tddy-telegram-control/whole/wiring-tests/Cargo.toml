@@ -3,7 +3,7 @@ name = "tddy-telegram-control-whole-wiring-tests"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Wiring tests of tddy-telegram-control that build a real DaemonSessionHost or resolve a real session identity: no product code"
+description = "Wiring tests of tddy-telegram-control that build a real DaemonSessionHost, resolve a real session identity or run the real git plumbing: no product code"
 
 [dependencies]
 
@@ -11,21 +11,26 @@ description = "Wiring tests of tddy-telegram-control that build a real DaemonSes
 anyhow = "1"
 async-trait = "0.1"
 log = "0.4"
-serial_test = "3"
 pretty_assertions = { workspace = true }
+rstest = { workspace = true }
 serde = { version = "1", features = ["derive"] }
 serde_yaml = "0.9"
+serial_test = "3"
 tempfile = "3"
-tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "test-util"] }
 tddy-actions = { path = "../../../tddy-actions" }
 tddy-agent-launch = { path = "../../../tddy-agent-launch" }
 tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }
 tddy-core = { path = "../../../tddy-core", features = ["testing"] }
+tddy-daemon-extensions = { path = "../../../tddy-daemon-extensions" }
 tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
+tddy-daemon-kernel-config = { path = "../../../tddy-daemon-kernel/config" }
 tddy-discovery = { path = "../../../tddy-discovery" }
 tddy-fs-contract = { path = "../../../tddy-fs/contract" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-git = { path = "../../../tddy-git" }
 tddy-git-exec-contract = { path = "../../../tddy-git-exec/contract" }
+tddy-github-session-token = { path = "../../../tddy-github/session-token" }
 tddy-host-service = { path = "../../../tddy-host-service" }
 tddy-projects = { path = "../../../tddy-projects" }
 tddy-rpc = { path = "../../../tddy-rpc" }

@@ -302,7 +302,7 @@ impl ProjectRpcHandler {
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
 
         // Validate ref shape and project first: invalid_argument / not_found before any mutation.
-        tddy_core::validate_chain_pr_integration_base_ref(req.main_branch_ref.trim())
+        tddy_git_api::api::validate_chain_pr_integration_base_ref(req.main_branch_ref.trim())
             .map_err(|e| Status::invalid_argument(format!("invalid main_branch_ref: {e}")))?;
         if project_storage::find_project_on(self.fs.as_ref(), &projects_dir, project_id)
             .map_err(|e| Status::internal(e.to_string()))?

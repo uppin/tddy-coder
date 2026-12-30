@@ -1,0 +1,16 @@
+[package]
+name = "tddy-workflow-recipes-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-workflow-recipes that run the real git plumbing: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+tempfile = "3"
+tddy-core = { path = "../../../tddy-core" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-git = { path = "../../../tddy-git" }
+tddy-workflow-recipes = { path = "../.." }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

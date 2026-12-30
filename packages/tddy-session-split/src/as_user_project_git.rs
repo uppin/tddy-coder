@@ -7,6 +7,7 @@
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
+use tddy_git_api::api::GitPlumbing as _;
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_projects_api::api::{ProjectData, ProjectStore};
@@ -75,9 +76,13 @@ pub async fn effective_remote_name_for_project_as_user(
             )
             .await
         }
-        None => {
-            projects.effective_remote_name_for_project(git, projects_dir, project_id, repo_root)
-        }
+        None => projects.effective_remote_name_for_project(
+            git,
+            &tddy_git::GitCli,
+            projects_dir,
+            project_id,
+            repo_root,
+        ),
     }
 }
 
@@ -160,13 +165,20 @@ pub async fn list_project_branches_as_user(
         ));
     }
     let remote = projects
-        .effective_remote_name_for_project(git, projects_dir, &project.project_id, &repo_root)
+        .effective_remote_name_for_project(
+            git,
+            &tddy_git::GitCli,
+            projects_dir,
+            &project.project_id,
+            &repo_root,
+        )
         .map_err(|e| Status::internal(e.to_string()))?;
     let remote_for_closure = remote.clone();
     let git = git.clone();
     let branches =
         spawn_blocking_with_timeout(timeout, "ListProjectBranches: git remote refs", move || {
-            tddy_core::list_recent_remote_branches(&git, &repo_root, &remote_for_closure, limit)
+            tddy_git::GitCli
+                .list_recent_remote_branches(&git, &repo_root, &remote_for_closure, limit)
                 .map_err(|e| anyhow::anyhow!("list_recent_remote_branches failed: {}", e))
         })
         .await?;

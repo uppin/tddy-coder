@@ -57,6 +57,7 @@ async fn changeset_persists_failed_when_runner_task_errors() {
 
     let hooks = Arc::new(TddWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         common::tdd_recipe(),
         common::tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),

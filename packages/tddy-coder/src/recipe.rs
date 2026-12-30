@@ -3,10 +3,19 @@
 //! Delegates to [`tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name`] (single source of truth).
 
 use std::sync::Arc;
+use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::WorkflowRecipe;
 pub use tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name;
+
+/// The git a run works with, both handed in by the binary: the resolved program, and the
+/// plumbing its workflows drive that program through.
+#[derive(Clone)]
+pub struct RunGit {
+    pub program: GitProgram,
+    pub plumbing: Arc<dyn GitPlumbing>,
+}
 
 /// When `--recipe` is omitted and there is no persisted non-empty `recipe` in `changeset.yaml`,
 /// this CLI name is used (PRD: default is `free-prompting`, not `tdd`).
@@ -30,7 +39,7 @@ pub struct WorkflowRecipeResolver;
 
 impl WorkflowRecipeResolver {
     pub fn from_cli_name(
-        git: &GitProgram,
+        git: &RunGit,
         fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
         name: &str,
     ) -> Result<Arc<dyn WorkflowRecipe>, String> {
@@ -41,11 +50,16 @@ impl WorkflowRecipeResolver {
 
 /// The recipe `name` (trimmed) names, running `git` over `fs`.
 pub(crate) fn disk_recipe(
-    git: &GitProgram,
+    git: &RunGit,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     name: &str,
 ) -> Result<Arc<dyn WorkflowRecipe>, String> {
-    resolve_workflow_recipe_from_cli_name(git, name.trim(), fs.clone())
+    resolve_workflow_recipe_from_cli_name(
+        &git.program,
+        git.plumbing.clone(),
+        name.trim(),
+        fs.clone(),
+    )
 }
 
 #[cfg(test)]
@@ -56,12 +70,16 @@ mod tests {
     fn resolver_matches_exported_function() {
         let a = resolve_workflow_recipe_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             "tdd",
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )
         .expect("tdd");
         let b = WorkflowRecipeResolver::from_cli_name(
-            &tddy_workspace_bins::git_stub::git_program(),
+            &RunGit {
+                program: tddy_workspace_bins::git_stub::git_program(),
+                plumbing: tddy_git_testing::no_git_plumbing(),
+            },
             &tddy_fs_testing::disk_fs(),
             "tdd",
         )

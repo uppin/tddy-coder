@@ -23,6 +23,7 @@ fn bugfix_graph_orders_interview_before_analyze() {
     let backend = Arc::new(StubBackend::new());
     let recipe = BugfixRecipe::new(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_git_testing::no_git_plumbing(),
         tddy_fs_testing::disk_fs(),
     );
     let graph = recipe.build_graph(backend, tddy_fs_testing::disk_fs());
@@ -88,6 +89,7 @@ fn bugfix_interview_goal_opted_out_of_structured_submit() {
     // Given
     let r: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_git_testing::no_git_plumbing(),
         tddy_fs_testing::disk_fs(),
     ));
     let gid = GoalId::new("interview");
@@ -137,6 +139,7 @@ fn bugfix_interview_prompt_requires_demo_and_persistence_contract() {
     // Given
     let hooks = BugfixWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_git_testing::no_git_plumbing(),
         None,
         tddy_fs_testing::disk_fs(),
     );
@@ -182,6 +185,7 @@ fn bugfix_interview_handoff_visible_to_analyze_context() {
     fs::write(tmp.join(BUGFIX_INTERVIEW_HANDOFF_RELATIVE), MARKER).unwrap();
     let hooks = BugfixWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_git_testing::no_git_plumbing(),
         None,
         tddy_fs_testing::disk_fs(),
     );

@@ -24,6 +24,7 @@ use super::{TASK_ANALYZE, TASK_FINALIZE, TASK_SYNC_MAIN};
 /// Hooks for merge-pr: read-only analysis, then worktree-isolated sync + finalize.
 pub struct MergePrWorkflowHooks {
     git: GitProgram,
+    plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
     event_tx: Option<mpsc::Sender<WorkflowEvent>>,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
@@ -31,10 +32,16 @@ pub struct MergePrWorkflowHooks {
 impl MergePrWorkflowHooks {
     pub fn new(
         git: GitProgram,
+        plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
         event_tx: Option<mpsc::Sender<WorkflowEvent>>,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
-        Self { git, event_tx, fs }
+        Self {
+            git,
+            plumbing,
+            event_tx,
+            fs,
+        }
     }
 
     fn agent_output_sink_impl(&self) -> Option<AgentOutputSink> {
@@ -67,6 +74,7 @@ impl RunnerHooks for MergePrWorkflowHooks {
             if let Some(ref session_dir) = context.get_sync::<PathBuf>("session_dir") {
                 hooks_common::ensure_worktree_for_session(
                     &self.git,
+                    self.plumbing.as_ref(),
                     &*self.fs,
                     session_dir.as_path(),
                     context,

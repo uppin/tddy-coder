@@ -190,6 +190,7 @@ async fn before_acceptance_tests_hook_sets_uuid_v7_session_id_in_context() {
 
     let hooks = TddWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         tdd_recipe(),
         tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),
@@ -225,6 +226,7 @@ async fn before_red_hook_sets_uuid_v7_session_id_in_context() {
 
     let hooks = TddWorkflowHooks::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         tdd_recipe(),
         tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),

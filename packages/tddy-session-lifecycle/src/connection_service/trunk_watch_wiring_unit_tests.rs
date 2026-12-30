@@ -40,6 +40,7 @@ fn a_host_with_a_project_at(git_url: &str) -> (DaemonSessionHost, tempfile::Temp
     .with_trunk_watch(
         Arc::new(crate::session_notifications::SessionNotificationBus::new()),
         Arc::new(crate::connection_service::HostLiveness::new()),
+        tddy_git_testing::no_git_plumbing(),
     );
     (host, data)
 }

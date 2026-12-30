@@ -112,6 +112,7 @@ fn approval_content_matches_recipe_primary_artifact() {
 
     let recipe = TddRecipe::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         std::sync::Arc::new(tddy_fs::DiskFs),
     );
     let basename = recipe
@@ -154,6 +155,7 @@ fn context_header_uses_recipe_artifact_basenames() {
     // Given
     let recipe = TddRecipe::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         std::sync::Arc::new(tddy_fs::DiskFs),
     );
     let basenames: Vec<&str> = recipe.context_header_filenames();

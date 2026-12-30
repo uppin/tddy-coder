@@ -73,6 +73,7 @@ fn start_backend(
         "opus",
         Arc::new(TddRecipe::new(
             tddy_git_exec::resolved_git_program().expect("resolve git"),
+            std::sync::Arc::new(tddy_git::GitCli),
             tddy_fs_testing::disk_fs(),
         )),
         tddy_data_dir,

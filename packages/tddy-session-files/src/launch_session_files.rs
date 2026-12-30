@@ -47,9 +47,10 @@ impl LaunchSessionFiles for HostSessionFiles {
     fn context_docs(
         &self,
         git: GitProgram,
+        plumbing: Arc<dyn tddy_git_api::api::GitPlumbing>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
     ) -> Arc<dyn SessionContextDocs> {
-        Arc::new(SessionContextDocsOn::new(git, fs))
+        Arc::new(SessionContextDocsOn::new(git, plumbing, fs))
     }
 
     fn context_globs(&self, spec_globs: Option<&[String]>) -> Vec<String> {

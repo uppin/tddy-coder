@@ -9,7 +9,7 @@
 //!   resulting tree (and the blobs it needed) into `.git/objects`. It touches **no index, no
 //!   working tree, no `HEAD` and no ref** — nothing a concurrent agent can observe. The loose
 //!   objects it leaves are unreferenced and collected by the next `git gc` like any other.
-//! - Nothing here fetches. [`crate::worktree::resolve_default_integration_base_ref`] runs
+//! - Nothing here fetches. [`GitPlumbing::resolve_default_integration_base_ref`] runs
 //!   `git fetch origin`, which cannot be on a five-second path; the base is therefore read as of
 //!   the last fetch, which makes the probe conservative in the same direction the existing
 //!   remote-branch probe already is — it can report a branch behind that has just caught up, never
@@ -27,7 +27,7 @@
 use std::path::Path;
 use tddy_git_exec_contract::GitProgram;
 
-use crate::worktree::{detect_default_remote_name, local_branch_name_for_remote};
+use tddy_git_api::api::{local_branch_name_for_remote, GitPlumbing};
 
 /// The two refs a comparison is made between, resolved to names and to commits.
 ///
@@ -69,12 +69,13 @@ pub struct BranchBaseSync {
 /// [`compare_base_sync_refs`].
 pub fn branch_base_sync(
     git: &GitProgram,
+    plumbing: &dyn GitPlumbing,
     repo_root: &Path,
     branch: &str,
     base_branch: &str,
 ) -> Result<BranchBaseSync, String> {
-    let refs = resolve_base_sync_refs(git, repo_root, branch, base_branch)?;
-    compare_base_sync_refs(git, repo_root, &refs)
+    let refs = resolve_base_sync_refs(git, plumbing, repo_root, branch, base_branch)?;
+    compare_base_sync_refs(git, plumbing, repo_root, &refs)
 }
 
 /// Resolve both sides of the comparison to a ref name and a commit.
@@ -90,6 +91,7 @@ pub fn branch_base_sync(
 /// `refs/remotes/origin/origin/master` resolves to nothing at all.
 pub fn resolve_base_sync_refs(
     git: &GitProgram,
+    plumbing: &dyn GitPlumbing,
     repo_root: &Path,
     branch: &str,
     base_branch: &str,
@@ -106,7 +108,9 @@ pub fn resolve_base_sync_refs(
         );
     }
 
-    let remote = detect_default_remote_name(git, repo_root).unwrap_or_else(|| "origin".to_string());
+    let remote = plumbing
+        .detect_default_remote_name(git, repo_root)
+        .unwrap_or_else(|| "origin".to_string());
     let base_branch = local_branch_name_for_remote(base_branch, &remote);
 
     let (base_ref, base_sha) = resolve_first(
@@ -160,11 +164,12 @@ pub fn resolve_base_sync_refs(
 /// commit to take, so there is nothing that could conflict — and the merge is the expensive half.
 pub fn compare_base_sync_refs(
     git: &GitProgram,
+    plumbing: &dyn GitPlumbing,
     repo_root: &Path,
     refs: &BaseSyncRefs,
 ) -> Result<BranchBaseSync, String> {
     let (behind_count, ahead_count) =
-        count_divergence(git, repo_root, &refs.base_sha, &refs.head_sha)?;
+        plumbing.count_divergence(git, repo_root, &refs.base_sha, &refs.head_sha)?;
 
     let conflicted_paths = if behind_count == 0 {
         Vec::new()
@@ -175,7 +180,9 @@ pub fn compare_base_sync_refs(
     Ok(BranchBaseSync {
         base_branch: local_branch_name_for_remote(
             &refs.base_ref,
-            &detect_default_remote_name(git, repo_root).unwrap_or_else(|| "origin".to_string()),
+            &plumbing
+                .detect_default_remote_name(git, repo_root)
+                .unwrap_or_else(|| "origin".to_string()),
         )
         .to_string(),
         base_ref: refs.base_ref.clone(),
@@ -186,8 +193,6 @@ pub fn compare_base_sync_refs(
         conflicted_paths,
     })
 }
-
-pub use tddy_git::count_divergence;
 
 /// The paths a merge of `base_sha` into `head_sha` could not resolve, sorted and deduplicated.
 ///

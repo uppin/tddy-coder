@@ -45,6 +45,7 @@ fn test_service(sessions_base: PathBuf, os_user: &str) -> WorktreeServiceImpl {
     });
     WorktreeServiceImpl::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         config,
         tddy_data_dir,
         user_resolver,

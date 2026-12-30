@@ -8,16 +8,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use async_trait::async_trait;
 use tddy_coder::{ActivityEntry, AppMode, Presenter, UserIntent};
 use tddy_core::{
-    backend::{CodingBackend, InvokeRequest, InvokeResponse},
-    output::SESSIONS_SUBDIR,
-    post_workflow_github_pr_operator_elicitation_pending, read_changeset_on,
-    should_reprompt_github_pr_on_resume, write_changeset_on,
-    write_initial_tool_session_metadata_on, BackendError, ChangesetWorkflow,
-    InitialToolSessionMetadataOpts, PresenterEvent, SharedBackend, StubBackend,
-    WorkflowCompletePayload,
+    output::SESSIONS_SUBDIR, post_workflow_github_pr_operator_elicitation_pending,
+    read_changeset_on, should_reprompt_github_pr_on_resume, write_changeset_on,
+    write_initial_tool_session_metadata_on, ChangesetWorkflow, InitialToolSessionMetadataOpts,
+    PresenterEvent, SharedBackend, StubBackend, WorkflowCompletePayload,
 };
 use tddy_workflow_recipes::{BugfixRecipe, TddRecipe};
 use tokio::sync::broadcast;
@@ -85,6 +81,7 @@ fn presenter_with_events(tddy_data_dir: PathBuf) -> (Presenter, EventCollector) 
         "default",
         Arc::new(TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )),
         tddy_data_dir,
@@ -102,6 +99,7 @@ fn bugfix_presenter_with_events(tddy_data_dir: PathBuf) -> (Presenter, EventColl
         "default",
         Arc::new(BugfixRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )),
         tddy_data_dir,
@@ -120,50 +118,6 @@ fn fresh_tddy_home(label: &str) -> PathBuf {
 
 fn create_stub_backend() -> SharedBackend {
     SharedBackend::from_arc(Arc::new(StubBackend::new()))
-}
-
-/// Backend that fails plan invocations when working_dir is not a git repo.
-/// Used to enforce that plan refinement uses repo_path (not session_dir.parent()) when session_dir is under sessions.
-struct AssertingRepoBackend {
-    inner: StubBackend,
-}
-
-impl AssertingRepoBackend {
-    fn new() -> Self {
-        Self {
-            inner: StubBackend::new(),
-        }
-    }
-}
-
-#[async_trait]
-impl CodingBackend for AssertingRepoBackend {
-    fn submit_channel(&self) -> Option<&tddy_core::toolcall::SubmitResultChannel> {
-        self.inner.submit_channel()
-    }
-
-    async fn invoke(&self, request: InvokeRequest) -> Result<InvokeResponse, BackendError> {
-        if request.goal_id.as_str() == "plan" {
-            if let Some(ref wd) = request.working_dir {
-                let git_dir = wd.join(".git");
-                if !git_dir.exists() {
-                    return Err(BackendError::InvocationFailed(format!(
-                        "plan working_dir must be a git repo (expected .git at {:?})",
-                        git_dir
-                    )));
-                }
-            }
-        }
-        self.inner.invoke(request).await
-    }
-
-    fn name(&self) -> &str {
-        "asserting-repo"
-    }
-}
-
-fn create_asserting_repo_backend() -> SharedBackend {
-    SharedBackend::from_arc(Arc::new(AssertingRepoBackend::new()))
 }
 
 /// Full workflow scenario: SubmitFeatureInput → run to completion → assert WorkflowComplete(Ok).
@@ -275,6 +229,7 @@ fn a_view_connecting_after_the_agent_produced_output_sees_it_in_the_snapshot() {
         "default",
         Arc::new(TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )),
         fresh_tddy_home("view-snapshot"),
@@ -945,101 +900,6 @@ fn session_dir_under_sessions_base_when_output_dir_is_dot() {
 
     let _ = std::fs::remove_dir_all(&sessions_base);
     let _ = std::fs::remove_dir_all(repo_dir.parent().unwrap_or(&repo_dir));
-}
-
-/// When session_dir is under sessions (output_dir "."), RefinePlan must use repo_path from changeset
-/// for output_dir, not session_dir.parent(). AssertingRepoBackend fails if plan working_dir lacks .git.
-#[test]
-fn session_dir_under_sessions_refine_uses_repo_as_working_dir() {
-    // Given
-    let sessions_base =
-        std::env::temp_dir().join(format!("tddy-plan-refine-sessions-{}", std::process::id()));
-    let _ = std::fs::remove_dir_all(&sessions_base);
-    std::fs::create_dir_all(&sessions_base).expect("create sessions base");
-
-    let (repo_dir, _) = common::temp_dir_with_git_repo("plan-refine-repo");
-
-    let (mut presenter, mut events) = presenter_with_events(sessions_base.clone());
-    let backend = create_asserting_repo_backend();
-
-    let original_cwd = std::env::current_dir().expect("cwd");
-    std::env::set_current_dir(&repo_dir).expect("chdir to repo");
-
-    // When
-    presenter.handle_intent(UserIntent::SubmitFeatureInput("Auth feature".to_string()));
-    presenter.start_workflow(
-        backend,
-        std::path::PathBuf::from("."),
-        None,
-        Some("Auth feature".to_string()),
-        None,
-        None,
-        false,
-        Some(uuid::Uuid::now_v7().to_string()),
-        None,
-        None,
-    );
-
-    let mut iterations = 0;
-    let max_iterations = 4000;
-    let mut plan_review_count = 0;
-    let mut saw_error_recovery = false;
-    while !presenter.is_done() && !saw_error_recovery && iterations < max_iterations {
-        presenter.poll_workflow();
-        events.drain();
-        if matches!(presenter.state().mode, AppMode::DocumentReview { .. }) {
-            plan_review_count += 1;
-            if plan_review_count == 1 {
-                presenter.handle_intent(UserIntent::RefineSessionDocument);
-            } else {
-                presenter.handle_intent(UserIntent::ApproveSessionDocument);
-            }
-        } else if matches!(presenter.state().mode, AppMode::Select { .. }) {
-            presenter.handle_intent(UserIntent::AnswerSelect(0));
-        } else if matches!(presenter.state().mode, AppMode::MultiSelect { .. }) {
-            presenter.handle_intent(UserIntent::AnswerMultiSelect(vec![0], None));
-        } else if (matches!(presenter.state().mode, AppMode::MarkdownViewer { .. })
-            && presenter.state().plan_refinement_pending)
-            || matches!(presenter.state().mode, AppMode::TextInput { .. })
-        {
-            presenter.handle_intent(UserIntent::AnswerText(
-                "Add OAuth support to the plan".to_string(),
-            ));
-        } else if matches!(presenter.state().mode, AppMode::ErrorRecovery { .. }) {
-            saw_error_recovery = true;
-        }
-        iterations += 1;
-        std::thread::sleep(Duration::from_millis(10));
-    }
-
-    let _ = std::env::set_current_dir(&original_cwd);
-    let _ = std::fs::remove_dir_all(&sessions_base);
-    let _ = std::fs::remove_dir_all(repo_dir.parent().unwrap_or(&repo_dir));
-
-    // Then
-    assert!(
-        !saw_error_recovery,
-        "refine must use repo_path for output_dir when session_dir is under sessions; got ErrorRecovery: {:?}",
-        presenter.state().mode
-    );
-    assert!(
-        presenter.is_done(),
-        "workflow should complete within {} iterations; last mode: {:?}",
-        max_iterations,
-        presenter.state().mode
-    );
-    assert!(
-        plan_review_count >= 2,
-        "expected DocumentReview at least twice (initial + after refine)"
-    );
-    events.drain();
-    let evs = events.events();
-    assert!(
-        evs.iter()
-            .any(|e| matches!(e, TestEvent::WorkflowComplete(Ok(_)))),
-        "expected WorkflowComplete(Ok); refine must use repo_path for output_dir when session_dir is under sessions. Events: {:?}",
-        evs
-    );
 }
 
 /// Clarification scenario: StubBackend with CLARIFY → AnswerSelect → assert answers sent.

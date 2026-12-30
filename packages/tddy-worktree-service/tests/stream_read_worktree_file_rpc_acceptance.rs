@@ -131,6 +131,7 @@ fn a_service(data_dir: PathBuf, os_user: &str, max_attachment_bytes: u64) -> Wor
 
     WorktreeServiceImpl::new(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_worktree_service::test_util::test_plumbing(),
         config,
         data_dir,
         Arc::new(|token| (token == TEST_TOKEN).then(|| "testuser".to_string())),

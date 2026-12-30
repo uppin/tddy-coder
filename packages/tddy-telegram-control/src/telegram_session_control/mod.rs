@@ -15,12 +15,12 @@ use tddy_core::changeset::{
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_core::{
-    integrate_chain_base_into_session_worktree_bootstrap, list_recent_remote_branches_skip,
-    read_session_metadata_on, resolve_chain_integration_base_ref_from_parent_session_on,
-    validate_chain_pr_integration_base_ref, write_initial_tool_session_metadata_on,
-    write_session_metadata_on, InitialToolSessionMetadataOpts, WorkflowError,
-    SESSION_METADATA_FILENAME,
+    integrate_chain_base_into_session_worktree_bootstrap, read_session_metadata_on,
+    resolve_chain_integration_base_ref_from_parent_session_on,
+    write_initial_tool_session_metadata_on, write_session_metadata_on, ChainParent,
+    InitialToolSessionMetadataOpts, WorkflowError, SESSION_METADATA_FILENAME,
 };
+use tddy_git_api::api::validate_chain_pr_integration_base_ref;
 use uuid::Uuid;
 
 use crate::active_elicitation::{ActiveElicitationCoordinator, SharedActiveElicitationCoordinator};

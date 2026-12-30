@@ -19,7 +19,6 @@ use tddy_core::{
     CodingBackend, GoalId, PendingWorkflowStart, SharedBackend, WorkflowEngine, WorkflowRecipe,
 };
 use tddy_discovery_api::api::agent_def::AgentDefSource;
-use tddy_git_exec_contract::GitProgram;
 use tddy_workflow_recipes::{parse_evaluate_response, parse_refactor_response};
 
 use crate::participant_host::{
@@ -27,6 +26,7 @@ use crate::participant_host::{
     ParticipantOptions, SessionParticipantHost, PARTICIPANT_TOKEN_TTL,
 };
 use crate::plain;
+use crate::recipe::RunGit;
 use crate::tty::should_run_tui;
 use tddy_core::Presenter;
 
@@ -38,7 +38,7 @@ use web_serving::{
 };
 
 fn recipe_arc_for_args(
-    git: &GitProgram,
+    git: &RunGit,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     args: &Args,
 ) -> anyhow::Result<Arc<dyn WorkflowRecipe>> {
@@ -50,7 +50,7 @@ fn recipe_arc_for_args(
 }
 
 fn validate_recipe_cli(
-    git: &GitProgram,
+    git: &RunGit,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     args: &Args,
 ) -> anyhow::Result<()> {
@@ -272,7 +272,7 @@ fn resolve_specialized_agent_defs(
 /// The backend `args` runs for `agent`, with the specialized defs and the provider route `args`
 /// names applied by [`create_workflow_backend`].
 fn create_backend_for_args(
-    git: &GitProgram,
+    git: &RunGit,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     args: &Args,
     agent: &str,
@@ -281,7 +281,7 @@ fn create_backend_for_args(
     let tools_dir = resolve_tddy_data_dir(args).join("tools");
     create_workflow_backend(
         BackendPorts {
-            git: git.clone(),
+            git: git.program.clone(),
             fs,
             tool_host: Arc::new(tddy_actions::tool::ProcessToolHost::new(fs.clone())),
         },
@@ -348,7 +348,7 @@ pub struct RunEngines {
 /// Shared main entry: panic hook, Ctrl+C handler, run_with_args, exit logic.
 /// Use from both tddy-coder and tddy-demo binaries.
 pub fn run_main(
-    git: GitProgram,
+    git: RunGit,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     mut args: Args,
     host: ParticipantHost,
@@ -1205,7 +1205,7 @@ fn run_codex_oauth_login(
 
 /// Main entry point. Run the workflow with the given args.
 pub fn run_with_args(
-    git: &GitProgram,
+    git: &RunGit,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     args: &Args,
     shutdown: Arc<AtomicBool>,
@@ -1516,7 +1516,7 @@ fn livekit_daemon_workflow_paths(
 /// Honors `--agent` (coding backend), `--recipe` (workflow), and `--tddy-data-dir` (session root).
 /// No TUI is rendered: physical fd 1 is the JSON-RPC channel.
 fn run_acp_agent(
-    git: &GitProgram,
+    git: &RunGit,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     args: &Args,
     shutdown: Arc<AtomicBool>,
@@ -1595,7 +1595,7 @@ fn spawn_session_catalog_populate(
 }
 
 fn run_daemon(
-    git: &GitProgram,
+    git: &RunGit,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     args: &Args,
     shutdown: Arc<AtomicBool>,
@@ -2286,7 +2286,7 @@ fn merge_session_coder_config_from_dir(
 ///
 /// Clears [`Args::goal`] when it is neither the recipe start goal nor one of [`WorkflowRecipe::goal_ids`].
 fn clear_goal_when_not_in_recipe_goal_ids(
-    git: &GitProgram,
+    git: &RunGit,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     args: &mut Args,
 ) {
@@ -2320,7 +2320,7 @@ fn clear_goal_when_not_in_recipe_goal_ids(
 /// When the session dir has `changeset.yaml` with session entries, sets `agent` from
 /// [`tddy_core::resolve_agent_from_changeset`] if the CLI left the default `claude`.
 fn apply_agent_from_changeset_if_needed(
-    git: &GitProgram,
+    git: &RunGit,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     args: &mut Args,
 ) -> anyhow::Result<()> {
@@ -2958,7 +2958,7 @@ fn build_goal_context(
 /// The host's git program and filesystem, as the plain-mode goal runners take them.
 #[derive(Clone, Copy)]
 struct RunPorts<'a> {
-    git: &'a GitProgram,
+    git: &'a RunGit,
     fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
@@ -3155,7 +3155,7 @@ fn print_goal_output(
 }
 
 fn run_full_workflow_tui(
-    git: &GitProgram,
+    git: &RunGit,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     args: &Args,
     shutdown: Arc<AtomicBool>,
@@ -3283,7 +3283,7 @@ fn run_full_workflow_tui(
         p.set_backend_default_models(crate::agent_registry_cli::backend_default_models(
             tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached(),
         ));
-        let git_for_factory = git.clone();
+        let git_for_factory = git.program.clone();
         let fs_for_factory = fs.clone();
         p.configure_deferred_workflow_start(
             Box::new(move |agent: &str| {
@@ -3719,7 +3719,7 @@ fn waiting_for_input_has_pending_questions(
 }
 
 fn run_full_workflow_plain(
-    git: &GitProgram,
+    git: &RunGit,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     args: &Args,
     shutdown: Arc<AtomicBool>,
@@ -3958,7 +3958,7 @@ fn run_full_workflow_plain(
 /// run before the full workflow. The directory is the resolved CLI session path (including
 /// explicit `--session-dir`), not a newly allocated UUID folder.
 fn run_plan_bootstrap_in_session_dir(
-    git: &GitProgram,
+    git: &RunGit,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     args: &Args,
     session_dir: &Path,
@@ -4059,7 +4059,7 @@ fn run_plan_to_complete(
 
 /// Run plan refinement: re-run the plan goal with feedback, handling clarification.
 fn run_plan_refinement(
-    git: &GitProgram,
+    git: &RunGit,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     args: &Args,
     backend: &SharedBackend,
@@ -4581,7 +4581,10 @@ mod changeset_agent_resume_tests {
         };
 
         apply_agent_from_changeset_if_needed(
-            &tddy_workspace_bins::git_stub::git_program(),
+            &crate::recipe::RunGit {
+                program: tddy_workspace_bins::git_stub::git_program(),
+                plumbing: tddy_git_testing::no_git_plumbing(),
+            },
             &tddy_fs_testing::disk_fs(),
             &mut args,
         )
@@ -4775,6 +4778,7 @@ mod start_goal_for_session_continue_contract_tests {
     fn tdd_failed_after_green_implementing_resumes_green() {
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ));
         let g = start_goal_for_session_continue(
@@ -4791,6 +4795,7 @@ mod start_goal_for_session_continue_contract_tests {
         cs.state.history.clear();
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
@@ -4823,6 +4828,7 @@ mod start_goal_for_session_continue_contract_tests {
         ];
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
@@ -4849,6 +4855,7 @@ mod start_goal_for_session_continue_contract_tests {
         ];
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
@@ -4877,6 +4884,7 @@ mod start_goal_for_session_continue_contract_tests {
         ];
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
@@ -4893,6 +4901,7 @@ mod start_goal_for_session_continue_contract_tests {
         });
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
@@ -4915,6 +4924,7 @@ mod start_goal_for_session_continue_contract_tests {
         ];
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);

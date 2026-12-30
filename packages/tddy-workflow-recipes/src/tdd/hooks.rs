@@ -32,6 +32,7 @@ mod after;
 /// Hooks for the TDD workflow. Handles file I/O. Event emission for TUI when event_tx is set.
 pub struct TddWorkflowHooks {
     git: GitProgram,
+    plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
     recipe: Arc<dyn WorkflowRecipe>,
     manifest: Arc<dyn SessionArtifactManifest>,
     event_tx: Option<mpsc::Sender<WorkflowEvent>>,
@@ -42,12 +43,14 @@ impl TddWorkflowHooks {
     /// Create hooks for CLI path (file I/O only, no events).
     pub fn new(
         git: GitProgram,
+        plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
         recipe: Arc<dyn WorkflowRecipe>,
         manifest: Arc<dyn SessionArtifactManifest>,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
             git,
+            plumbing,
             recipe,
             manifest,
             event_tx: None,
@@ -58,6 +61,7 @@ impl TddWorkflowHooks {
     /// Create hooks with event emission for TUI (GoalStarted, StateChange).
     pub fn with_event_tx(
         git: GitProgram,
+        plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
         recipe: Arc<dyn WorkflowRecipe>,
         manifest: Arc<dyn SessionArtifactManifest>,
         event_tx: mpsc::Sender<WorkflowEvent>,
@@ -65,6 +69,7 @@ impl TddWorkflowHooks {
     ) -> Self {
         Self {
             git,
+            plumbing,
             recipe,
             manifest,
             event_tx: Some(event_tx),
@@ -74,6 +79,7 @@ impl TddWorkflowHooks {
 
     pub fn with_event_tx_optional(
         git: GitProgram,
+        plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
         recipe: Arc<dyn WorkflowRecipe>,
         manifest: Arc<dyn SessionArtifactManifest>,
         event_tx: Option<mpsc::Sender<WorkflowEvent>>,
@@ -81,6 +87,7 @@ impl TddWorkflowHooks {
     ) -> Self {
         Self {
             git,
+            plumbing,
             recipe,
             manifest,
             event_tx,
@@ -185,6 +192,7 @@ impl RunnerHooks for TddWorkflowHooks {
                 "acceptance-tests" => {
                     hooks_common::ensure_worktree_for_session(
                         &self.git,
+                        self.plumbing.as_ref(),
                         &*self.fs,
                         &session_dir,
                         context,

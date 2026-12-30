@@ -51,12 +51,14 @@ impl ProjectStore for FileProjectStore {
     fn effective_remote_name_for_project(
         &self,
         git: &GitProgram,
+        plumbing: &dyn tddy_git_api::api::GitPlumbing,
         projects_dir: &Path,
         project_id: &str,
         repo_root: &Path,
     ) -> anyhow::Result<String> {
         super::effective_remote_name_for_project(
             git,
+            plumbing,
             &*self.fs,
             projects_dir,
             project_id,

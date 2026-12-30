@@ -123,7 +123,7 @@ impl LaunchSessions {
             &self.fs, &project, os_user,
         )
         .await?;
-        let worktrees_root = tddy_core::worktree_dir(&repo_root);
+        let worktrees_root = tddy_git_api::api::worktree_dir(&repo_root);
         let placed_on_the_shared_home = metadata.repo_path.as_deref().map(std::path::Path::new)
             == Some(home_worktree_path(&worktrees_root, &project.project_id).as_path());
         if placed_on_the_shared_home {

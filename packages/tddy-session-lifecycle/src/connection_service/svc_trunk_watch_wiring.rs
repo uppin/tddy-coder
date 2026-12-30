@@ -203,6 +203,7 @@ impl HostVaults {
 /// Builds a project's poller from its row on this host.
 struct HostTrunkSource {
     host: DaemonSessionHost,
+    plumbing: Arc<dyn tddy_git_api::api::GitPlumbing>,
     inbox: Arc<GithubInbox>,
     readers: Arc<HostRepoReaders>,
     vaults: Arc<HostVaults>,
@@ -306,6 +307,7 @@ impl TrunkSource for HostTrunkSource {
         let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
         let trunk_ref = tddy_projects::project_storage::effective_integration_base_ref_for_project(
             &git,
+            &*self.plumbing,
             &*self.host.fs,
             &projects_dir,
             &subscription.project_id,
@@ -329,6 +331,7 @@ impl DaemonSessionHost {
         mut self,
         bus: Arc<crate::session_notifications::SessionNotificationBus>,
         liveness: Arc<HostLiveness>,
+        plumbing: Arc<dyn tddy_git_api::api::GitPlumbing>,
     ) -> Self {
         let readers = Arc::new(HostRepoReaders::default());
         let vaults = Arc::new(HostVaults::default());
@@ -343,6 +346,7 @@ impl DaemonSessionHost {
         ));
         let source = Arc::new(HostTrunkSource {
             host: self.clone(),
+            plumbing,
             inbox: Arc::clone(&inbox),
             readers,
             vaults: Arc::clone(&vaults),

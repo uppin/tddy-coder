@@ -201,6 +201,7 @@ impl BuildContext {
         let worktree_service_impl = {
             let mut worktree_service = tddy_worktree_service::WorktreeServiceImpl::new(
                 self.git.clone(),
+                std::sync::Arc::new(tddy_git::GitCli),
                 config.clone(),
                 tddy_data_dir.clone(),
                 Arc::clone(user_resolver),

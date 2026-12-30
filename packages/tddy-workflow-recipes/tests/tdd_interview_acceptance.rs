@@ -18,6 +18,7 @@ fn tdd_recipe_start_goal_is_interview() {
     // Given
     let recipe = TddRecipe::new(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_git_testing::no_git_plumbing(),
         tddy_fs_testing::disk_fs(),
     );
     let ids: Vec<String> = recipe
@@ -57,6 +58,7 @@ fn tdd_interview_goal_hints_and_submit_policy() {
     // Given
     let recipe = TddRecipe::new(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_git_testing::no_git_plumbing(),
         tddy_fs_testing::disk_fs(),
     );
     let gid = GoalId::new("interview");
@@ -97,6 +99,7 @@ async fn tdd_interview_handoff_populates_plan_context() {
 
     let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_git_testing::no_git_plumbing(),
         tddy_fs_testing::disk_fs(),
     ));
     let graph = Arc::new(build_tdd_workflow_graph(

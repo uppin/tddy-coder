@@ -54,6 +54,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             explicit.as_deref()
         );
         let git = self.workflow_spawn_deps()?.git.clone();
+        let plumbing = std::sync::Arc::clone(&self.workflow_spawn_deps()?.plumbing);
         let fs = std::sync::Arc::clone(&self.fs);
         let sessions_base = self.sessions_base.clone();
         let session_dir = session_dir.to_path_buf();
@@ -61,9 +62,12 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         tokio::task::spawn_blocking(move || {
             merge_chain_integration_base_with_explicit_operator_overrides(
                 &git,
+                plumbing.as_ref(),
                 &*fs,
-                &sessions_base,
-                parent_id.as_str(),
+                tddy_core::ChainParent {
+                    sessions_root: &sessions_base,
+                    parent_session_id: parent_id.as_str(),
+                },
                 &session_dir,
                 &repo_path,
                 explicit.as_deref(),

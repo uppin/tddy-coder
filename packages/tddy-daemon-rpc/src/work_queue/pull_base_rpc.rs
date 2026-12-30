@@ -129,7 +129,8 @@ impl WorkQueueRpcHandler {
                     &resolution_branch,
                 ))?;
                 let git = tddy_git_exec::resolved_git_program()?;
-                let remote = match tddy_core::worktree::remote_branch_ref_sha(
+                let plumbing = crate::git_plumbing();
+                let remote = match plumbing.remote_branch_ref_sha(
                     &git,
                     &resolution_repo_root,
                     &resolution_branch,
@@ -143,6 +144,7 @@ impl WorkQueueRpcHandler {
                 let base_sync = Some(
                     match tddy_core::base_sync::branch_base_sync(
                         &git,
+                        plumbing.as_ref(),
                         &resolution_repo_root,
                         &resolution_branch,
                         &resolution_base_branch,

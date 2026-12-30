@@ -12736,7 +12736,9 @@ dependencies = [
  "tddy-discovery",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-git",
  "tddy-git-exec-contract",
+ "tddy-git-testing",
  "tddy-github",
  "tddy-pty",
  "tddy-rpc",
@@ -12786,6 +12788,7 @@ dependencies = [
  "tddy-discovery",
  "tddy-fs",
  "tddy-fs-testing",
+ "tddy-git",
  "tddy-git-exec",
  "tddy-livekit",
  "tddy-rpc",
@@ -12798,6 +12801,7 @@ dependencies = [
  "tddy-workspace-bins",
  "tempfile",
  "tokio",
+ "uuid",
 ]
 
 [[package]]
@@ -13023,6 +13027,7 @@ dependencies = [
  "tddy-fs",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-git",
  "tddy-git-exec",
  "tddy-git-exec-contract",
  "tddy-github",
@@ -13488,6 +13493,7 @@ dependencies = [
  "tddy-core",
  "tddy-discovery",
  "tddy-fs",
+ "tddy-git",
  "tddy-git-exec",
  "tddy-stdio",
  "tddy-task",
@@ -13550,6 +13556,7 @@ dependencies = [
  "tddy-daemon",
  "tddy-daemon-kernel",
  "tddy-fs",
+ "tddy-git",
  "tddy-git-exec",
  "tddy-metrics",
  "tddy-rpc",
@@ -13722,6 +13729,7 @@ dependencies = [
  "pretty_assertions",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-git-contract",
  "tddy-git-exec-contract",
  "tddy-remote-shell-testing",
  "tddy-ssh-key-login-run",
@@ -13737,6 +13745,14 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-workspace-bins",
  "tempfile",
+]
+
+[[package]]
+name = "tddy-git-contract"
+version = "0.1.0"
+dependencies = [
+ "tddy-fs-contract",
+ "tddy-git-exec-contract",
 ]
 
 [[package]]
@@ -13763,6 +13779,15 @@ dependencies = [
  "pretty_assertions",
  "sha1 0.10.6",
  "tempfile",
+]
+
+[[package]]
+name = "tddy-git-testing"
+version = "0.1.0"
+dependencies = [
+ "tddy-fs-contract",
+ "tddy-git-contract",
+ "tddy-git-exec-contract",
 ]
 
 [[package]]
@@ -14043,6 +14068,7 @@ dependencies = [
  "tddy-daemon-auth",
  "tddy-fs",
  "tddy-fs-testing",
+ "tddy-git",
  "tddy-rpc",
  "tddy-sandbox-fixtures",
  "tddy-sandbox-runner",
@@ -14163,6 +14189,7 @@ dependencies = [
  "tddy-daemon-kernel",
  "tddy-daemon-livekit",
  "tddy-fs-testing",
+ "tddy-git",
  "tddy-git-exec",
  "tddy-host-service",
  "tddy-livekit",
@@ -14454,6 +14481,17 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.18",
  "uuid",
+]
+
+[[package]]
+name = "tddy-projects-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "tddy-fs-testing",
+ "tddy-git",
+ "tddy-projects",
+ "tddy-workspace-bins",
+ "tempfile",
 ]
 
 [[package]]
@@ -15066,6 +15104,7 @@ dependencies = [
  "tddy-core",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-git-testing",
  "tddy-rpc",
  "tddy-service-interface",
  "tddy-testing-commons",
@@ -15293,6 +15332,7 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
+ "tddy-git-testing",
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-sandbox-testing",
@@ -15315,6 +15355,7 @@ dependencies = [
  "tddy-changeset-format",
  "tddy-coding-agent-specs",
  "tddy-fs-testing",
+ "tddy-git",
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-service",
@@ -15372,6 +15413,7 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-git-exec",
  "tddy-git-exec-contract",
+ "tddy-git-testing",
  "tddy-github",
  "tddy-github-inbox",
  "tddy-host-roster",
@@ -15691,7 +15733,6 @@ dependencies = [
  "tddy-changeset-fixtures",
  "tddy-fs-contract",
  "tddy-fs-testing",
- "tddy-git",
  "tddy-git-exec-contract",
  "tddy-session-store",
  "tddy-session-worktree-head",
@@ -15707,6 +15748,21 @@ version = "0.1.0"
 dependencies = [
  "log",
  "tddy-fs-contract",
+]
+
+[[package]]
+name = "tddy-session-worktree-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "tddy-changeset-fixtures",
+ "tddy-fs-testing",
+ "tddy-git",
+ "tddy-git-exec-contract",
+ "tddy-session-worktree",
+ "tddy-workflow",
+ "tddy-workspace-bins",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -15991,6 +16047,7 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
+ "tddy-git-testing",
  "tddy-github-session-token",
  "tddy-rpc",
  "tddy-sandbox-testing",
@@ -16014,6 +16071,7 @@ dependencies = [
  "async-trait",
  "log",
  "pretty_assertions",
+ "rstest 0.24.0",
  "serde",
  "serde_yaml",
  "serial_test",
@@ -16021,11 +16079,15 @@ dependencies = [
  "tddy-agent-launch",
  "tddy-coding-agent-specs",
  "tddy-core",
+ "tddy-daemon-extensions",
  "tddy-daemon-kernel",
+ "tddy-daemon-kernel-config",
  "tddy-discovery",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-git",
  "tddy-git-exec-contract",
+ "tddy-github-session-token",
  "tddy-host-service",
  "tddy-projects",
  "tddy-rpc",
@@ -16327,6 +16389,7 @@ dependencies = [
  "tddy-core",
  "tddy-e2e-screen",
  "tddy-fs-testing",
+ "tddy-git-testing",
  "tddy-service",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
@@ -16565,6 +16628,7 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
+ "tddy-git-testing",
  "tddy-github",
  "tddy-rpc",
  "tddy-stdio-testing",
@@ -16574,6 +16638,18 @@ dependencies = [
  "tempfile",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "tddy-workflow-recipes-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "tddy-core",
+ "tddy-fs-testing",
+ "tddy-git",
+ "tddy-workflow-recipes",
+ "tddy-workspace-bins",
+ "tempfile",
 ]
 
 [[package]]
@@ -16638,6 +16714,7 @@ dependencies = [
  "tddy-daemon-kernel-config",
  "tddy-daemon-livekit",
  "tddy-fs-testing",
+ "tddy-git",
  "tddy-github",
  "tddy-github-inbox",
  "tddy-github-session-token",

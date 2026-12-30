@@ -66,6 +66,7 @@ fn bugfix_host_clarification_gate_surfaces_recovery_for_interview_goal() {
     // Given
     let r: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_git_testing::no_git_plumbing(),
         tddy_fs_testing::disk_fs(),
     ));
     let ctx = Context::new();
@@ -95,6 +96,7 @@ fn bugfix_host_clarification_gate_skips_numbered_steps_without_questions() {
     // Given
     let r: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(
         tddy_workspace_bins::git_stub::git_program(),
+        tddy_git_testing::no_git_plumbing(),
         tddy_fs_testing::disk_fs(),
     ));
     let ctx = Context::new();

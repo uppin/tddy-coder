@@ -21,7 +21,7 @@ mod worktree_cleanup;
 /// Pure: does `worktree` sit under the daemon's managed worktree layout?
 ///
 /// Every worktree the daemon creates for a claude-cli/cursor-cli session lives under a
-/// `.worktrees` directory inside the project's main repo (see `tddy_core::worktree::worktree_dir`).
+/// `.worktrees` directory inside the project's main repo (see `tddy_git_api::api::worktree_dir`).
 /// A session started against a client-supplied `repo_path` (an arbitrary local checkout) does not,
 /// so this returns `false` for it — the signal used to keep the user's checkout from being removed
 /// on session deletion.

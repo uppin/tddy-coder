@@ -66,6 +66,9 @@ fn production(text: &str) -> String {
 /// names the stub git binary its tests run against, with no workspace dependency of its own.
 /// `tddy-ssh-key-login-run` (#flat-api 8/9) is the fifth: the POSIX shell quoting `ssh_exec`
 /// re-exports, a library part of `tddy-ssh-key` with no dependency at all.
+/// `tddy-git-contract` (#flat-t4 17) is the sixth: `tddy-git`'s own `GitPlumbing` port. It is not
+/// dependency-free: it names `tddy-fs-contract` and `tddy-git-exec-contract`, so its manifest is
+/// held to exactly those two, and each of them to no workspace crate at all.
 #[test]
 fn tddy_git_depends_on_no_workspace_crate_but_the_leaf_ports() {
     // Given the new crate's manifest
@@ -77,23 +80,49 @@ fn tddy_git_depends_on_no_workspace_crate_but_the_leaf_ports() {
         "`packages/tddy-git` has no manifest — the crate does not exist yet"
     );
 
-    // And names no workspace crate but the two leaf ports
-    let workspace_deps: Vec<&str> = text
+    // And names no workspace crate but the leaf ports
+    let beyond = workspace_deps_beyond(
+        &text,
+        &[
+            "tddy-remote-shell",
+            "tddy-fs",
+            "tddy-git-exec",
+            "tddy-workspace-bins",
+            "tddy-ssh-key-login-run",
+            "tddy-git-contract",
+        ],
+    );
+    assert!(
+        beyond.is_empty(),
+        "`tddy-git` depends on workspace crates other than the leaf ports: {beyond:?}"
+    );
+
+    // And its port names nothing but the two contracts, which name no workspace crate
+    for (port, allowed) in [
+        (
+            "tddy-git/contract",
+            &["tddy-fs-contract", "tddy-git-exec-contract"][..],
+        ),
+        ("tddy-fs/contract", &[][..]),
+        ("tddy-git-exec/contract", &[][..]),
+    ] {
+        let port_manifest = required_manifest(port);
+        let beyond = workspace_deps_beyond(&port_manifest, allowed);
+        assert!(
+            beyond.is_empty(),
+            "`{port}` depends on workspace crates that keep it from being a leaf port: {beyond:?}"
+        );
+    }
+}
+
+/// The manifest lines naming a workspace crate that starts with none of `allowed`.
+fn workspace_deps_beyond<'a>(manifest: &'a str, allowed: &[&str]) -> Vec<&'a str> {
+    manifest
         .lines()
         .map(str::trim)
         .filter(|line| line.starts_with("tddy-"))
-        .filter(|line| {
-            !line.starts_with("tddy-remote-shell")
-                && !line.starts_with("tddy-fs")
-                && !line.starts_with("tddy-git-exec")
-                && !line.starts_with("tddy-workspace-bins")
-                && !line.starts_with("tddy-ssh-key-login-run")
-        })
-        .collect();
-    assert!(
-        workspace_deps.is_empty(),
-        "`tddy-git` depends on workspace crates other than the leaf ports: {workspace_deps:?}"
-    );
+        .filter(|line| !allowed.iter().any(|name| line.starts_with(name)))
+        .collect()
 }
 
 /// AC1 — nothing in `tddy-git` knows what a session is.

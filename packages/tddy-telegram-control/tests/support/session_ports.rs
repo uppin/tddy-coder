@@ -298,21 +298,22 @@ impl ProjectRegistry for YamlProjectRegistry {
     fn default_ref(
         &self,
         _git: &tddy_git_exec_contract::GitProgram,
+        _plumbing: &dyn tddy_git_api::api::GitPlumbing,
         projects_dir: &Path,
         project_id: &str,
     ) -> anyhow::Result<String> {
         let project = self
             .find_project(projects_dir, project_id)?
             .ok_or_else(|| anyhow::anyhow!("unknown project: {project_id}"))?;
-        Ok(project
-            .main_branch_ref
-            .clone()
-            .unwrap_or_else(|| tddy_core::FALLBACK_DEFAULT_INTEGRATION_BASE_REF.to_string()))
+        Ok(project.main_branch_ref.clone().unwrap_or_else(|| {
+            tddy_git_api::api::FALLBACK_DEFAULT_INTEGRATION_BASE_REF.to_string()
+        }))
     }
 
     fn remote(
         &self,
         _git: &tddy_git_exec_contract::GitProgram,
+        _plumbing: &dyn tddy_git_api::api::GitPlumbing,
         projects_dir: &Path,
         project_id: &str,
         _repo_path: &Path,

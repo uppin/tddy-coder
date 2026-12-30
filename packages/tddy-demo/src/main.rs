@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use tddy_coder::participant_host::NoParticipantHost;
 use tddy_coder::{
-    load_config, merge_config_into_args, run_main, Args, DemoArgs, RunEngines,
+    load_config, merge_config_into_args, run_main, Args, DemoArgs, RunEngines, RunGit,
     SpecializedAgentPorts,
 };
 
@@ -64,7 +64,10 @@ fn main() {
 
     // The demo wires no room transport: a LiveKit flag is refused when it asks to join.
     run_main(
-        git,
+        RunGit {
+            program: git,
+            plumbing: Arc::new(tddy_git::GitCli),
+        },
         &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         args,
         Arc::new(NoParticipantHost),

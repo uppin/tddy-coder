@@ -195,6 +195,7 @@ pub fn a_daemon_with_a_target_session(reach: impl FnOnce(&StandInSshTarget) -> R
     let shells = TheTargetShells(reach(&target));
     let service = WorktreeServiceImpl::new(
         tddy_workspace_bins::git_stub::git_program(),
+        Arc::new(tddy_git::GitCli),
         config_for(&os_user),
         data_dir.path().to_path_buf(),
         user_resolver,

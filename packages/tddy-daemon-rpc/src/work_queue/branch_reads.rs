@@ -200,7 +200,7 @@ impl WorkQueueRpcHandler {
                     Ok(
                         match repo_root.as_deref().and_then(|root| {
                             let git = tddy_git_exec::resolved_git_program().ok()?;
-                            tddy_core::worktree::remote_branch_ref_sha(&git, root, &remote_branch)
+                            crate::git_plumbing().remote_branch_ref_sha(&git, root, &remote_branch)
                         }) {
                             Some(sha) => BranchRemote { exists: true, sha },
                             None => BranchRemote::default(),
@@ -297,12 +297,15 @@ impl WorkQueueRpcHandler {
 
         let base_ref = tddy_core::resolve_chain_base_ref_off_worker(
             tddy_git_exec::resolved_git_program().map_err(|e| Status::internal(e.to_string()))?,
+            crate::git_plumbing(),
             std::sync::Arc::clone(&self.fs),
             sessions_base,
             Some(work_queue_parent.to_string()),
-            repo_root,
-            req.work_item_id.trim().to_string(),
-            req.new_branch_name.trim().to_string(),
+            tddy_core::SpawnedBranch {
+                repo_root: &repo_root,
+                work_item_id: req.work_item_id.trim(),
+                new_branch_name: req.new_branch_name.trim(),
+            },
         )
         .await
         .map_err(Status::failed_precondition)?;

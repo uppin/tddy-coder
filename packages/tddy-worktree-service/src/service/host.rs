@@ -1,5 +1,6 @@
 use std::time::Duration;
 use tddy_daemon_extensions::SessionRooms as WorktreeRoomCloser;
+use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
 
 use super::project_main_repo_on_host;
@@ -42,6 +43,7 @@ impl WorktreeServiceImpl {
     /// A service reading and writing this daemon's own stats cache under `tddy_data_dir`.
     pub fn new(
         git: GitProgram,
+        plumbing: Arc<dyn GitPlumbing>,
         config: DaemonConfig,
         tddy_data_dir: PathBuf,
         user_resolver: SessionUserResolver,
@@ -56,6 +58,7 @@ impl WorktreeServiceImpl {
         let cache_root = worktrees::projects_stats_cache_root(&tddy_data_dir);
         Self {
             git,
+            plumbing,
             fs: Arc::clone(&fs),
             projects,
             worktree_stats_cache: Arc::new(WorktreeStatsCache::new(

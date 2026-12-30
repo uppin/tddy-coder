@@ -232,7 +232,7 @@ impl World {
             &tddy_workspace_bins::git_stub::git_program(),
             &tddy_fs_testing::DiskFs,
             &main_checkout,
-            &tddy_core::worktree_dir(&main_checkout),
+            &tddy_git_api::api::worktree_dir(&main_checkout),
             THIS_PROJECT,
             "origin/main",
         )
@@ -363,7 +363,7 @@ async fn delete_worktree_refuses_a_per_session_home_worktree_of_the_project() {
     // own home worktree is
     let world = a_world().await;
     let main_checkout = main_checkout_of(&world.a.worktree_of(&world.on_a));
-    let homes = tddy_core::worktree_dir(&main_checkout)
+    let homes = tddy_git_api::api::worktree_dir(&main_checkout)
         .join(THIS_PROJECT)
         .join("homes");
     std::fs::create_dir_all(&homes).unwrap();

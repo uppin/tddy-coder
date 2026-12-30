@@ -23,10 +23,10 @@ pub fn session_worktree_source(repo_path: &str, project_id: &str) -> WorktreeSou
 /// belong to the project-home or orchestrator sessions they were cut for. A start that names one
 /// as its `repo_path` is refused, naming the home's session.
 pub(crate) fn refuse_a_home_checkout_path(path: &std::path::Path) -> Result<(), tddy_rpc::Status> {
-    if !tddy_core::is_home_checkout(path) {
+    if !tddy_git_api::api::is_home_checkout(path) {
         return Ok(());
     }
-    let whose = match tddy_core::home_checkout_session_id(path) {
+    let whose = match tddy_git_api::api::home_checkout_session_id(path) {
         Some(session_id) => format!(" — the home of session {session_id}"),
         None => " — the project's shared home".to_string(),
     };

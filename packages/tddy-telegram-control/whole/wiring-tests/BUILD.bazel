@@ -1,8 +1,9 @@
 load("//bazel:rust.bzl", "tddy_rust_crate")
 
-# Wiring tests of `tddy-telegram-control` that build a real `DaemonSessionHost` or resolve a
-# real session identity: the host, the session account access and the coding-agent registry
-# are implementations a deep module's own tests may not depend on. The suites assert the
+# Wiring tests of `tddy-telegram-control` that build a real `DaemonSessionHost`, resolve a
+# real session identity or run the real git plumbing: the host, the session account access,
+# the coding-agent registry and the git implementation are implementations a deep module's
+# own tests may not depend on, while a tests-only wiring part may. The suites assert the
 # Telegram surface over the real host and keep every assertion.
 tddy_rust_crate(
     name = "tddy-telegram-control-whole-wiring-tests",
@@ -18,11 +19,16 @@ tddy_rust_crate(
         "//packages/tddy-agent-launch",
         "//packages/tddy-coding-agent-specs",
         "//packages/tddy-core",
+        "//packages/tddy-daemon-extensions",
         "//packages/tddy-daemon-kernel",
+        "//packages/tddy-daemon-kernel/config:tddy-daemon-kernel-config",
         "//packages/tddy-discovery/api:api",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-fs-testing",
+        "//packages/tddy-git",
+        "//packages/tddy-git/api:api",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-github/session-token:tddy-github-session-token",
         "//packages/tddy-host-service",
         "//packages/tddy-projects",
         "//packages/tddy-projects/api:api",

@@ -20,6 +20,7 @@ use tempfile::tempdir;
 fn session_context_docs() -> SessionContextDocsOn {
     SessionContextDocsOn::new(
         tddy_workspace_bins::git_stub::git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
         tddy_fs_testing::disk_fs(),
     )
 }

@@ -198,6 +198,7 @@ pub fn a_home_daemon_watching_trunks(repo: &Path) -> HomeDaemon {
                     tddy_session_activity::session_notifications::SessionNotificationBus::new(),
                 ),
                 Arc::new(tddy_session_lifecycle::connection_service::HostLiveness::new()),
+                tddy_git_testing::no_git_plumbing(),
             )
         },
     )

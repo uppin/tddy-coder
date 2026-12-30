@@ -39,6 +39,8 @@ use tddy_core::workflow::recipe::{GoalHints, PermissionHint, WorkflowEventSender
 pub struct TddRecipe {
     /// The git the worktree and diff hooks of this recipe run.
     git: GitProgram,
+    /// The git plumbing the worktree hooks run through, injected by the wiring.
+    plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
     /// The filesystem port its document reads and hooks go through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
@@ -46,8 +48,12 @@ pub struct TddRecipe {
 impl TddRecipe {
     /// The recipe running `git` over `fs`, which its hooks and document reads use.
     #[must_use]
-    pub fn new(git: GitProgram, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
-        Self { git, fs }
+    pub fn new(
+        git: GitProgram,
+        plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
+        Self { git, plumbing, fs }
     }
 }
 
@@ -175,6 +181,7 @@ impl WorkflowRecipe for TddRecipe {
         let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(self.clone());
         Arc::new(hooks::TddWorkflowHooks::with_event_tx_optional(
             self.git.clone(),
+            std::sync::Arc::clone(&self.plumbing),
             recipe,
             manifest,
             event_tx,
@@ -367,6 +374,7 @@ mod planning_intent_tests {
         // Given
         let r = TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         );
 
@@ -406,6 +414,7 @@ mod planning_intent_tests {
         // Given
         let r = TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         );
         let current = GoalId::new("interview");
@@ -432,6 +441,7 @@ mod planning_intent_tests {
     fn goal_instructions_returns_per_goal_static_instructions() {
         let r = TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         );
         let red = r.goal_instructions(&GoalId::new("red"));
@@ -448,6 +458,7 @@ mod planning_intent_tests {
         // Given
         let r = TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         );
 
@@ -467,6 +478,7 @@ mod exploration_artifact_tests {
         // Given
         let recipe = TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
             tddy_fs_testing::disk_fs(),
         );
 

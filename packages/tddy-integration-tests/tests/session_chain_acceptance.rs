@@ -76,6 +76,7 @@ fn chain_base_resolved_from_parent_session_changeset_branch() {
 
     let origin_ref = resolve_chain_integration_base_ref_from_parent_session_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &tddy_fs::DiskFs,
         &sessions_home,
         parent_id,
@@ -117,6 +118,7 @@ fn chain_rejected_when_parent_has_no_branch() {
 
     let err = resolve_chain_integration_base_ref_from_parent_session_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &tddy_fs::DiskFs,
         &sessions_home,
         parent_id,
@@ -165,6 +167,7 @@ fn chain_rejects_when_parent_changeset_omits_repo_path() {
 
     let got = resolve_chain_integration_base_ref_from_parent_session_on(
         &tddy_workspace_bins::git_stub::git_program(),
+        &tddy_git::GitCli,
         &tddy_fs::DiskFs,
         &sessions_home,
         parent_id,

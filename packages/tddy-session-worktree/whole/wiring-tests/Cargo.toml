@@ -1,0 +1,19 @@
+[package]
+name = "tddy-session-worktree-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-session-worktree that run the real git plumbing: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt"] }
+tddy-changeset-fixtures = { path = "../../../tddy-changeset/fixtures" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-git = { path = "../../../tddy-git" }
+tddy-git-exec-contract = { path = "../../../tddy-git-exec/contract" }
+tddy-session-worktree = { path = "../.." }
+tddy-workflow = { path = "../../../tddy-workflow" }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
