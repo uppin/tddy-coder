@@ -31,7 +31,10 @@ tddy-changeset = { path = "../tddy-changeset" }
 tddy-rpc = { path = "../tddy-rpc" }
 # `gen::ServerMessage` and its `Event` — the presenter events a notification is classified from,
 # plus `activity.proto`'s generated messages, `acp_replay` and `agent_activity_to_activity_proto`.
-tddy-service = { path = "../tddy-service" }
+# The replay of a session's transcript, the ACP messages it is made of, and the generated protocol.
+tddy-service-interface = { path = "../tddy-service-interface" }
+tddy-service-acp = { path = "../tddy-service/acp" }
+tddy-service-replay = { path = "../tddy-service/replay" }
 # The usage binding a session is evaluated with (`StreamSessionUsage`, `#usage-binding 2/5`).
 tddy-usage = { path = "../tddy-usage" }
 # `stream::MpscResultStream` — the one server-stream adapter node 6 established for a

@@ -65,6 +65,8 @@ members = [
     "packages/tddy-vm-build",
     "packages/tddy-vm-testkit",
     "packages/tddy-service",
+    "packages/tddy-service/acp",
+    "packages/tddy-service/replay",
     "packages/tddy-service-interface",
     "packages/tddy-accounts",
     "packages/tddy-accounts/whole/wiring-tests",

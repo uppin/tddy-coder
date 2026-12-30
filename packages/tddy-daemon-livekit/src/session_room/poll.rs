@@ -18,8 +18,8 @@ use tddy_changeset_api::api::agent_activity::AgentActivityRecord;
 use tddy_daemon_extensions::split_rooms::WorktreeSnapshot;
 use tddy_git_exec_contract::GitProgram;
 use tddy_livekit::{BroadcastPublisher, RoomMetadataClient};
-use tddy_service::session_activity::SESSION_ACTIVITY_TOPIC;
-use tddy_service::worktree_activity::WORKTREE_ACTIVITY_TOPIC;
+use tddy_service_interface::session_activity::SESSION_ACTIVITY_TOPIC;
+use tddy_service_interface::worktree_activity::WORKTREE_ACTIVITY_TOPIC;
 
 /// How many consecutive failed metadata writes a room complains about before it goes quiet about
 /// them.
@@ -102,7 +102,7 @@ pub(super) struct SessionRoomPoll {
     pub(super) next_seq: u64,
     /// The tick the last delta this room produced carried — its **own** sequence, not the one
     /// [`Self::next_seq`] numbers activity events with. `None` until it has produced one, and
-    /// [`tddy_service::session_activity::next_tick`] is what turns either answer into the next
+    /// [`tddy_service_interface::session_activity::next_tick`] is what turns either answer into the next
     /// number.
     ///
     /// Two counters because the two streams are de-duplicated separately and a gap means the same
@@ -113,8 +113,8 @@ pub(super) struct SessionRoomPoll {
     /// tick, an unmeasurable one, and a tick whose tree did not change all cost nothing: what a
     /// client sees is `1, 2, 3, …` with a gap only where a delta really was lost.
     ///
-    /// Numbered from [`tddy_service::session_activity::FIRST_TICK`] (1) rather than 0, because 0 is
-    /// the wire's [`tddy_service::session_activity::NO_TICK`] — an `AgentActivityRecord` no tick
+    /// Numbered from [`tddy_service_interface::session_activity::FIRST_TICK`] (1) rather than 0, because 0 is
+    /// the wire's [`tddy_service_interface::session_activity::NO_TICK`] — an `AgentActivityRecord` no tick
     /// has covered yet carries it — so a first delta numbered 0 could not be told from "no delta
     /// yet". Held as the *last* rather than the next so there is one place the rule lives.
     pub(super) last_delta_seq: Option<u64>,
@@ -377,7 +377,7 @@ impl SessionRoomPoll {
         match recorded_delta_seq {
             Some(seq) => TickAttributionTarget::ThisTicksDelta { seq },
             None => TickAttributionTarget::AnEmptyDelta {
-                next_seq: tddy_service::session_activity::next_tick(self.last_delta_seq),
+                next_seq: tddy_service_interface::session_activity::next_tick(self.last_delta_seq),
                 base_commit: head_commit.to_string(),
             },
         }

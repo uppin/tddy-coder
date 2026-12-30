@@ -16,7 +16,7 @@ use tddy_core::testing::a_session_metadata;
 use tddy_daemon_kernel::session_notification::{SessionNotification, SessionNotificationSource};
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
+use tddy_service_interface::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
 use tddy_session_activity::session_notifications::{
     RecordingSessionNotificationSubscriber, SessionNotificationBus,
 };

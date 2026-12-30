@@ -9,6 +9,8 @@ name = "tddy_coder"
 path = "src/lib.rs"
 
 [dependencies]
+tddy-service-acp = { path = "../tddy-service/acp" }
+tddy-service-replay = { path = "../tddy-service/replay" }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 axum = "0.8"
@@ -71,6 +73,7 @@ tokio-util = { version = "0.7", features = ["compat"] }
 libc = "0.2"
 
 [dev-dependencies]
+tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }

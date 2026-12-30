@@ -4,12 +4,12 @@
 //!
 //! Feature: docs/ft/web/agent-activity-pane.md § The user answers a deferred permission request
 
-use tddy_core::agent_activity::{AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING};
-use tddy_service::acp_replay::frame_for_agent_activity;
-use tddy_service::proto::acp::{
-    acp_agent_message, session_update, AcpAgentMessage, ToolCallStatus,
+use tddy_changeset_format::agent_activity::{
+    AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING,
 };
-use tddy_service::subagent_conversation_replay::{
+use tddy_service_acp::proto::{acp_agent_message, session_update, AcpAgentMessage, ToolCallStatus};
+use tddy_service_replay::acp_replay::frame_for_agent_activity;
+use tddy_service_replay::subagent_conversation_replay::{
     fold_subagent_calls, CONVERSATION_ROW_SOURCE, SUBAGENT_TOOL_CALL_PREFIX,
 };
 

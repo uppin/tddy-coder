@@ -15,7 +15,9 @@ use std::time::Duration;
 use async_trait::async_trait;
 use futures_util::Stream;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::livekit::{LiveKitRoomsEvent, LiveKitService, StreamLiveKitRoomsRequest};
+use tddy_service_interface::proto::livekit::{
+    LiveKitRoomsEvent, LiveKitService, StreamLiveKitRoomsRequest,
+};
 
 use crate::livekit_rooms_stream::{pump_rooms, RoomRoster};
 
@@ -121,7 +123,7 @@ pub fn build_livekit_service(
 /// subsystem's whole contract with the wiring layer is the entry, so the wiring never names the
 /// service type or its poll cadence.
 pub fn build_livekit_entry(service: Arc<LiveKitServiceImpl>) -> tddy_rpc::ServiceEntry {
-    let server = tddy_service::LiveKitServiceServer::from_arc(service);
+    let server = tddy_service_interface::proto::livekit::LiveKitServiceServer::from_arc(service);
     tddy_rpc::ServiceEntry {
         name: "livekit.LiveKitService",
         service: Arc::new(server) as Arc<dyn tddy_rpc::RpcService>,

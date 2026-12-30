@@ -36,8 +36,8 @@ use std::sync::{Arc, Mutex as StdMutex};
 use async_trait::async_trait;
 use tokio::sync::broadcast;
 
-use tddy_service::gen::server_message::Event;
-use tddy_service::gen::ServerMessage;
+use tddy_service_interface::gen::server_message::Event;
+use tddy_service_interface::gen::ServerMessage;
 
 use tddy_core::SessionActivityStatus;
 use tddy_daemon_kernel_api::api::operator_channel::{awaits_operator, SharedOperatorChannel};

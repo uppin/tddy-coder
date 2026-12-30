@@ -11,12 +11,12 @@ use tddy_core::agent_activity::{
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_rpc::Request;
-use tddy_service::acp_replay::{append_acp_frame_on, tool_use_frame};
-use tddy_service::proto::acp::ToolCallStatus;
 use tddy_service::proto::session::{
     ListSessionsRequest, SessionEntry as ProtoSessionEntry, SessionService as SessionServiceTrait,
 };
 use tddy_service::proto::types::SessionAgentStatus;
+use tddy_service_acp::proto::ToolCallStatus;
+use tddy_service_replay::acp_replay::{append_acp_frame_on, tool_use_frame};
 use tddy_session_lifecycle::test_util::{test_service, TEST_TOKEN};
 
 /// A stamp far enough in the past that it can never be confused with "now".

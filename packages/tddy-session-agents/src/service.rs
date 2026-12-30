@@ -24,7 +24,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::session_agents_svc::{
     AgentConversationChunk, AnswerAgentPermissionRequest, AnswerAgentPermissionResponse,
     AttachSessionAgentRequest, CancelAgentConversationRequest, CancelAgentConversationResponse,
     DetachSessionAgentRequest, ListSessionAgentsRequest, OpenAgentConversationRequest,
@@ -39,7 +39,7 @@ use tddy_discovery::subagent::{
     AnsweredBy, MessageDescriptor, MessageId, MessageRole, PermissionAnswer, PermissionAnswering,
     PromptOutcome, SubagentSession, TurnCancelling, TurnRequest,
 };
-use tddy_service::proto::session_agents_svc::AgentMessageDescriptor;
+use tddy_service_interface::proto::session_agents_svc::AgentMessageDescriptor;
 
 use crate::agent_conversations::{AgentConversation, AnswerRoute, PromptRouting, TurnCancelRoute};
 use crate::conversation_recorder::{take_recorded_turn, ConversationRecorder, SessionClaim};
@@ -625,7 +625,9 @@ pub fn agent_message_role(role: MessageRole) -> &'static str {
 }
 
 #[async_trait]
-impl tddy_service::proto::session_agents_svc::SessionAgentService for SessionAgentServiceImpl {
+impl tddy_service_interface::proto::session_agents_svc::SessionAgentService
+    for SessionAgentServiceImpl
+{
     /// Attach one agent to a session's live roster.
     ///
     /// Idempotent on `(session, agent_id)`: re-attaching an already attached agent returns the
@@ -1174,9 +1176,10 @@ impl tddy_service::proto::session_agents_svc::SessionAgentService for SessionAge
         let session_dir = self.session_dir(&req.session_token, &req.session_id)?;
         // An unrecognised state number becomes `Unspecified`, which the store's own checks refuse.
         // Defaulting it to a real state would let a garbled report mark a checkout ready.
-        let state =
-            tddy_service::proto::session_agents_svc::AgentCloneState::try_from(req.clone_state)
-                .unwrap_or(tddy_service::proto::session_agents_svc::AgentCloneState::Unspecified);
+        let state = tddy_service_interface::proto::session_agents_svc::AgentCloneState::try_from(
+            req.clone_state,
+        )
+        .unwrap_or(tddy_service_interface::proto::session_agents_svc::AgentCloneState::Unspecified);
         self.ports
             .clones
             .record_report(&crate::session_agent_clone::AgentCloneReport {
@@ -1268,8 +1271,8 @@ impl tddy_service::proto::session_agents_svc::SessionAgentService for SessionAge
             )));
         }
 
-        let status = tddy_service::proto::types::SessionAgentStatus::try_from(req.status)
-            .unwrap_or(tddy_service::proto::types::SessionAgentStatus::Unspecified);
+        let status = tddy_service_interface::proto::types::SessionAgentStatus::try_from(req.status)
+            .unwrap_or(tddy_service_interface::proto::types::SessionAgentStatus::Unspecified);
         let state = crate::session_agent_status::reported_state(status).ok_or_else(|| {
             Status::invalid_argument(format!(
                 "{status:?} is not a conversation state: CONNECTING and ERROR describe the \

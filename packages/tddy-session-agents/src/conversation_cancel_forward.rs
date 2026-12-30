@@ -1,6 +1,6 @@
 use prost::Message;
 
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::session_agents_svc::{
     CancelAgentConversationRequest, CancelAgentConversationResponse,
 };
 

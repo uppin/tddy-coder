@@ -18,7 +18,7 @@ use tddy_core::agent_conversation::{
 };
 use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_rpc::Status;
-use tddy_service::proto::activity::ReportSessionStatusRequest;
+use tddy_service_interface::proto::activity::ReportSessionStatusRequest;
 
 use crate::service::ActivityServiceImpl;
 

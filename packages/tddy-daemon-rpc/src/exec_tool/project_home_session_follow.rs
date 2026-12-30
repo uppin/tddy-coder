@@ -3,13 +3,13 @@
 //! What the tools page ([`tddy_tool_engine::session_follow`]) is read here from the target
 //! session's directory: its whole activity log and pending question, and the transcript frames the
 //! web's Activities view pages (`GetAcpReplayPage`) with their tool bodies stripped, through the
-//! same `tddy_service::acp_replay` readers that RPC uses. A call naming another host is forwarded to
+//! same `tddy_service_replay::acp_replay` readers that RPC uses. A call naming another host is forwarded to
 //! that host whole and read there.
 
 use std::path::{Path, PathBuf};
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_service::proto::acp::{
+use tddy_service_acp::proto::{
     acp_agent_message, content_block, session_update, AcpAgentMessage, ContentChunk,
 };
 use tddy_tool_engine::session_follow::{SessionActivity, ToolCallBodies, TranscriptItem};
@@ -55,7 +55,8 @@ pub(super) async fn session_transcript(
     let session_dir = session_dir(sessions_base, target);
     let fs = std::sync::Arc::clone(fs);
     tokio::task::spawn_blocking(move || {
-        let frames = tddy_service::acp_replay::read_session_transcript(fs.as_ref(), &session_dir)?;
+        let frames =
+            tddy_service_replay::acp_replay::read_session_transcript(fs.as_ref(), &session_dir)?;
         Ok(frames
             .iter()
             .enumerate()
@@ -78,13 +79,15 @@ pub(super) async fn session_tool_call(
     let tool_call_id = tool_call_id.to_string();
     let fs = std::sync::Arc::clone(fs);
     tokio::task::spawn_blocking(move || {
-        Ok(
-            tddy_service::acp_replay::tool_call_detail(fs.as_ref(), &session_dir, &tool_call_id)?
-                .map(|detail| ToolCallBodies {
-                    raw_input: detail.raw_input,
-                    raw_output: detail.raw_output,
-                }),
-        )
+        Ok(tddy_service_replay::acp_replay::tool_call_detail(
+            fs.as_ref(),
+            &session_dir,
+            &tool_call_id,
+        )?
+        .map(|detail| ToolCallBodies {
+            raw_input: detail.raw_input,
+            raw_output: detail.raw_output,
+        }))
     })
     .await
     .map_err(|e| anyhow::anyhow!("reading the tool call failed: {e}"))?

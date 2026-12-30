@@ -88,8 +88,10 @@ pub use status_reporting::{note_agent_activity, republish_quietly};
 /// Defined in `tddy-service` beside `session_agents.proto`'s other cross-crate constants and
 /// re-exported here, because the second reader of the allowlist is `tddy-sandbox-runner` — the
 /// binary that runs *inside every jail*, and one that does not link this crate's `livekit`
-/// dependencies. See [`tddy_service::session_agents::IN_JAIL_RELAYABLE`] for why.
-pub use tddy_service::session_agents::{IN_JAIL_RELAYABLE, SESSION_AGENT_SERVICE as SERVICE_NAME};
+/// dependencies. See [`tddy_service_interface::session_agents::IN_JAIL_RELAYABLE`] for why.
+pub use tddy_service_interface::session_agents::{
+    IN_JAIL_RELAYABLE, SESSION_AGENT_SERVICE as SERVICE_NAME,
+};
 
 #[cfg(test)]
 mod tests {

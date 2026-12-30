@@ -13,9 +13,9 @@ use tddy_daemon_kernel_api::api::operator_channel::{OperatorChannel, SharedOpera
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_service::gen::app_mode_proto::Variant;
-use tddy_service::gen::server_message::Event;
-use tddy_service::gen::{AppModeProto, AppModeSelect, ModeChanged, ServerMessage};
+use tddy_service_interface::gen::app_mode_proto::Variant;
+use tddy_service_interface::gen::server_message::Event;
+use tddy_service_interface::gen::{AppModeProto, AppModeSelect, ModeChanged, ServerMessage};
 use tddy_session_activity::session_notifications::{
     notification_for_presenter_event, OperatorChannelSubscriber, SessionNotificationBus,
     SessionNotificationSubscriber,

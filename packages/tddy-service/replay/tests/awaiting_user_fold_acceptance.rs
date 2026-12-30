@@ -3,9 +3,11 @@
 //!
 //! Feature: docs/ft/web/agent-activity-pane.md § The user answers a deferred permission request
 
-use tddy_core::agent_activity::{AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING};
-use tddy_service::proto::acp::ToolCallStatus;
-use tddy_service::subagent_conversation_replay::subagent_entry_of;
+use tddy_changeset_format::agent_activity::{
+    AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING,
+};
+use tddy_service_acp::proto::ToolCallStatus;
+use tddy_service_replay::subagent_conversation_replay::subagent_entry_of;
 
 /// A main-agent `subagent_resume` call on conversation `conv-1`, with the given status and result.
 fn a_resume_call(status: &str, result: serde_json::Value) -> AgentActivityRecord {

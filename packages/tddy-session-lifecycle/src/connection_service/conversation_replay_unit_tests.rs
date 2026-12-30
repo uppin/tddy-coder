@@ -14,12 +14,14 @@ use tddy_core::agent_activity::{AgentActivityRecord, STATUS_COMPLETED};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::conversation_frames::{ConversationFrame, ConversationFrames};
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
-use tddy_service::acp_replay::{agent_text_frame, append_acp_frame_on, frame_for_agent_activity};
 use tddy_service::proto::activity::{
     ActivityService as _, GetAcpReplayPageRequest, GetAcpToolCallDetailRequest,
     StreamAcpReplayRequest, StreamMode,
 };
-use tddy_service::subagent_conversation_replay::conversation_transcript_dir;
+use tddy_service_replay::acp_replay::{
+    agent_text_frame, append_acp_frame_on, frame_for_agent_activity,
+};
+use tddy_service_replay::subagent_conversation_replay::conversation_transcript_dir;
 
 const SESSION_ID: &str = "1780828020298-conversations";
 
@@ -111,8 +113,8 @@ fn replaying(conversation_id: &str) -> StreamAcpReplayRequest {
     }
 }
 
-fn agent_text(frame: &tddy_service::proto::acp::AcpAgentMessage) -> String {
-    use tddy_service::proto::acp::{acp_agent_message, content_block, session_update};
+fn agent_text(frame: &tddy_service_acp::proto::AcpAgentMessage) -> String {
+    use tddy_service_acp::proto::{acp_agent_message, content_block, session_update};
     match &frame.msg {
         Some(acp_agent_message::Msg::SessionUpdate(n)) => {
             match n.update.as_ref().and_then(|u| u.update.as_ref()) {
@@ -150,7 +152,7 @@ async fn stream_acp_replay_with_a_conversation_replays_that_conversations_transc
         .expect("a frame in time")
         .expect("a frame")
         .expect("not an error");
-    let first: tddy_service::proto::acp::AcpAgentMessage =
+    let first: tddy_service_acp::proto::AcpAgentMessage =
         prost::Message::decode(&envelope.acp_agent_message[..]).expect("decode");
     assert_eq!(agent_text(&first), "The subagent's answer.");
 }
@@ -203,7 +205,7 @@ async fn a_conversation_page_is_served_from_the_conversations_transcript() {
 
     // Then
     assert_eq!(page.frames.len(), 1);
-    let frame: tddy_service::proto::acp::AcpAgentMessage =
+    let frame: tddy_service_acp::proto::AcpAgentMessage =
         prost::Message::decode(&page.frames[0][..]).expect("decode");
     assert_eq!(agent_text(&frame), "The subagent's answer.");
     assert!(page.at_oldest);
@@ -286,7 +288,7 @@ async fn a_conversation_replay_delivers_a_frame_recorded_after_it_subscribed_onc
         .expect("a frame")
         .expect("not an error");
     assert_eq!(envelope.seq, 2);
-    let live: tddy_service::proto::acp::AcpAgentMessage =
+    let live: tddy_service_acp::proto::AcpAgentMessage =
         prost::Message::decode(&envelope.acp_agent_message[..]).expect("decode");
     assert_eq!(agent_text(&live), "A new answer.");
 }
@@ -354,7 +356,7 @@ async fn a_conversation_replay_that_falls_behind_skips_ahead_and_keeps_streaming
         .expect("the stream is still open")
         .expect("not an error");
     assert_eq!(envelope.seq, burst_last_seq + 1);
-    let live: tddy_service::proto::acp::AcpAgentMessage =
+    let live: tddy_service_acp::proto::AcpAgentMessage =
         prost::Message::decode(&envelope.acp_agent_message[..]).expect("decode");
     assert_eq!(agent_text(&live), "A frame after the skip.");
 }

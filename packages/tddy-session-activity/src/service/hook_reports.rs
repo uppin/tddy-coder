@@ -22,7 +22,7 @@ use tddy_core::pending_question::{
 };
 use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
 use tddy_rpc::{Response, Status};
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     ReportAgentActivityRequest, ReportAgentActivityResponse, ReportSessionStatusRequest,
     ReportSessionStatusResponse,
 };

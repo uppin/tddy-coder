@@ -12,8 +12,10 @@ use std::path::{Path, PathBuf};
 use tddy_daemon_livekit::session_room::{
     activity_between, room_metadata_json, session_room_name, snapshot_worktree, WorktreeSnapshot,
 };
-use tddy_service::proto::worktree_activity::{WorktreeActivityEvent, WorktreeActivityKind};
-use tddy_service::worktree_activity::format_worktree_activity_for_log;
+use tddy_service_interface::proto::worktree_activity::{
+    WorktreeActivityEvent, WorktreeActivityKind,
+};
+use tddy_service_interface::worktree_activity::format_worktree_activity_for_log;
 
 /// A fixed instant, so a test never asserts against the wall clock.
 const AT: u64 = 1_760_000_000_000;

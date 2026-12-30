@@ -80,7 +80,7 @@ handling. `ReportAgentActivity` and the sandbox executor are the publishers; the
 records arriving after subscribe); an unknown or omitted value falls back to `SNAPSHOT_THEN_LIVE`.
 
 Record `input`/`result` are structured `google.protobuf.Value` on the wire (`serde_json::Value` in
-`tddy-core`), mapped by `tddy_service::agent_activity_to_proto` + `json_to_proto_value`. The
+`tddy-core`), mapped by `From` for `activity::AgentActivityRecord` in `tddy_service_interface::agent_activity` (with its `json_to_proto_value`). The
 claude-cli hook still sends `input_json`/`result_json` **strings**, parsed server-side (empty →
 unset, else parse-or-string) via `tddy_core::agent_activity::parse_activity_json`.
 
@@ -98,7 +98,7 @@ Single-host, the common case, works fully. Feature:
 The session persists its own ACP-mapped conversation to `acp-transcript.jsonl` (sibling of
 `agent-activity.jsonl`), written at event time by the coder participant's
 `spawn_acp_transcript_writer` (consuming `presenter_events`: `AgentOutput` → agent-text frame,
-`AgentActivity` → enriched tool frame via `tddy_service::acp_replay::frame_for_agent_activity`).
+`AgentActivity` → enriched tool frame via `tddy_service_replay::acp_replay::frame_for_agent_activity`).
 
 `StreamAcpReplay` re-emits that self-contained log (snapshot via `read_acp_transcript_on`) then tails
 the hub — so the read-only web transcript renders for both live and dormant sessions without
@@ -123,14 +123,14 @@ which the replay streams still cannot.
 ## Lazy tool bodies
 
 Streamed tool frames carry only metadata (`title`/`status`/`kind`/`tool_call_id`);
-`raw_input`/`raw_output` are cleared by `tddy_service::acp_replay::strip_tool_body` inside
+`raw_input`/`raw_output` are cleared by `tddy_service_replay::acp_replay::strip_tool_body` inside
 [`streams::acp_replay_frame`](../src/streams.rs), covering the snapshot loop **and** the live
 `relay_acp_replay` tail, in both `SNAPSHOT_THEN_LIVE` and `LIVE_ONLY` (`COUNT_THEN_LIVE`
 unchanged). `GetAcpReplayPage` applies the same seam — a paged frame is not a back door to the
 bodies.
 
 The unary `GetAcpToolCallDetail` returns one call's bodies on demand via
-`tddy_service::acp_replay::tool_call_detail(session_dir, tool_call_id)` (the same
+`tddy_service_replay::acp_replay::tool_call_detail(session_dir, tool_call_id)` (the same
 `read_session_transcript` view), `NOT_FOUND` for an unknown id, with the same peer-forward routing as
 `ExecuteTool`.
 

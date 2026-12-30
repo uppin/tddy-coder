@@ -18,7 +18,7 @@ use tddy_changeset_api::api::session_metadata::{
 };
 use tddy_discovery::subagent::SubagentSession;
 use tddy_rpc::{Code, Request, Status};
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::session_agents_svc::{
     AgentConversationChunk, AnswerAgentPermissionRequest, AnswerAgentPermissionResponse,
     OpenAgentConversationRequest, PromptAgentConversationRequest, ResumeAgentConversationRequest,
     SessionAgentService,
@@ -259,7 +259,7 @@ impl RosterBroadcast for PortsAnAnswerDoesNotUse {
     async fn broadcast(
         &self,
         _session_id: &str,
-        _roster: &tddy_service::proto::session_agents_svc::SessionAgentRoster,
+        _roster: &tddy_service_interface::proto::session_agents_svc::SessionAgentRoster,
     ) {
     }
 }

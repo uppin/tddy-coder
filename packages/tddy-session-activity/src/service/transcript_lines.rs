@@ -19,8 +19,8 @@ use std::path::Path;
 use tddy_coding_agent_specs::{ActivitySlot, SpokenRole, TranscriptEntry};
 use tddy_daemon_kernel_api::api::agent_activity::{SeenToolCall, ToolCallSource};
 use tddy_rpc::Status;
-use tddy_service::acp_replay::{append_acp_frame_on, session_update_frame};
-use tddy_service::convert_acp::{agent_message_chunk, user_message_chunk};
+use tddy_service_replay::acp_replay::{append_acp_frame_on, session_update_frame};
+use tddy_service_replay::convert_acp::{agent_message_chunk, user_message_chunk};
 
 use crate::service::ActivityServiceImpl;
 
@@ -49,10 +49,7 @@ struct RecordingSite<'a> {
 }
 
 /// The transcript frame's update for what `role` said.
-pub(super) fn spoken_chunk(
-    role: SpokenRole,
-    text: &str,
-) -> tddy_service::proto::acp::SessionUpdate {
+pub(super) fn spoken_chunk(role: SpokenRole, text: &str) -> tddy_service_acp::proto::SessionUpdate {
     match role {
         SpokenRole::User => user_message_chunk(text.to_string()),
         SpokenRole::Agent => agent_message_chunk(text.to_string()),

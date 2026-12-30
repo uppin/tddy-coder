@@ -80,7 +80,7 @@ impl ConversationFrameFeed for ConversationFrames {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_service_interface::acp_replay::agent_text_frame;
+    use tddy_service_replay::acp_replay::agent_text_frame;
 
     fn frame(seq: u64, text: &str) -> ConversationFrame {
         ConversationFrame {

@@ -21,11 +21,17 @@ filegroup(
 
 tddy_rust_crate(
     name = "tddy-service-interface",
-    deps = ["//packages/tddy-rpc"],
+    deps = [
+        "//packages/tddy-changeset/format:tddy-changeset-format",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service/acp:tddy-service-acp",
+    ],
     # build.rs compiles the service protos with tonic-build and prost-build, through `#[path]` modules, and
     # appends `exec_tool_tonic_adapter_supplement.rs` (an `include_str!`) to its own output.
     build_script = True,
     build_deps = ["//packages/tddy-codegen"],
     build_script_srcs = glob(["build/*.rs"]) + ["exec_tool_tonic_adapter_supplement.rs"],
+    # `acp.proto` is the contract part's: `AcpService` is generated here over its messages.
+    build_script_data = ["//packages/tddy-service/acp:proto/tddy/acp/v1/acp.proto"],
     protoc = True,
 )

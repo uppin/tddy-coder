@@ -16,11 +16,12 @@ use tddy_model_registry::{
     ChatWorkspaceRoots, ModelAcpService, ModelRegistryStore, NewAssistant, NewProvider,
 };
 use tddy_rpc::{Request, Streaming};
-use tddy_service_interface::proto::acp::{
-    acp_agent_message, session_update, AcpAgentMessage, AcpClientMessage, AcpService as _,
-    ContentBlock, InitializeRequest, ModelSessionTarget, NewSessionRequest, PromptRequest,
-    SessionId, StopReason, TextContent,
+use tddy_service_acp::proto::{
+    acp_agent_message, session_update, AcpAgentMessage, AcpClientMessage, ContentBlock,
+    InitializeRequest, ModelSessionTarget, NewSessionRequest, PromptRequest, SessionId, StopReason,
+    TextContent,
 };
+use tddy_service_interface::proto::acp::AcpService as _;
 use tddy_testing_commons::{
     a_stub_http_endpoint_replying_in_sequence, a_stub_http_endpoint_routing, RoutedStubHttpEndpoint,
 };
@@ -182,7 +183,7 @@ impl Harness {
             AcpClientMessage {
                 id: 1,
                 msg: Some(
-                    tddy_service_interface::proto::acp::acp_client_message::Msg::Initialize(
+                    tddy_service_acp::proto::acp_client_message::Msg::Initialize(
                         InitializeRequest::default(),
                     ),
                 ),
@@ -190,7 +191,7 @@ impl Harness {
             AcpClientMessage {
                 id: 2,
                 msg: Some(
-                    tddy_service_interface::proto::acp::acp_client_message::Msg::NewSession(
+                    tddy_service_acp::proto::acp_client_message::Msg::NewSession(
                         NewSessionRequest {
                             cwd: cwd.to_string(),
                             model_target: Some(target),
@@ -200,24 +201,20 @@ impl Harness {
             },
             AcpClientMessage {
                 id: 3,
-                msg: Some(
-                    tddy_service_interface::proto::acp::acp_client_message::Msg::Prompt(
-                        PromptRequest {
-                            session_id: Some(SessionId {
-                                value: String::new(),
-                            }),
-                            prompt: vec![ContentBlock {
-                                block: Some(
-                                    tddy_service_interface::proto::acp::content_block::Block::Text(
-                                        TextContent {
-                                            text: prompt.to_string(),
-                                        },
-                                    ),
-                                ),
-                            }],
-                        },
-                    ),
-                ),
+                msg: Some(tddy_service_acp::proto::acp_client_message::Msg::Prompt(
+                    PromptRequest {
+                        session_id: Some(SessionId {
+                            value: String::new(),
+                        }),
+                        prompt: vec![ContentBlock {
+                            block: Some(tddy_service_acp::proto::content_block::Block::Text(
+                                TextContent {
+                                    text: prompt.to_string(),
+                                },
+                            )),
+                        }],
+                    },
+                )),
             },
         ];
         let inbound = Streaming::new(tokio_stream::iter(frames.into_iter().map(Ok)));
@@ -379,7 +376,7 @@ fn agent_text(frames: &[AcpAgentMessage]) -> String {
             _ => None,
         })
         .filter_map(|content| match content.block.as_ref() {
-            Some(tddy_service_interface::proto::acp::content_block::Block::Text(text)) => {
+            Some(tddy_service_acp::proto::content_block::Block::Text(text)) => {
                 Some(text.text.clone())
             }
             _ => None,
@@ -860,7 +857,7 @@ async fn a_stream_that_fails_mid_conversation_is_told_so_rather_than_ending_quie
         Ok(AcpClientMessage {
             id: 1,
             msg: Some(
-                tddy_service_interface::proto::acp::acp_client_message::Msg::Initialize(
+                tddy_service_acp::proto::acp_client_message::Msg::Initialize(
                     InitializeRequest::default(),
                 ),
             ),

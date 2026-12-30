@@ -13,11 +13,11 @@ use tddy_agent_backend_api::api::acp_update::{AcpToolStatus, AcpUpdate};
 use tddy_daemon_kernel::conversation_frames::ConversationFrames;
 use tddy_discovery::openai::TokenUsage;
 use tddy_discovery::subagent::{PromptOutcome, SubagentError, SubagentSession, TurnRequest};
-use tddy_service::acp_replay::tool_call_detail_in;
-use tddy_service::proto::acp::{
+use tddy_service_acp::proto::{
     acp_agent_message, session_update, AcpAgentMessage, ToolCall, ToolCallStatus,
 };
-use tddy_service::subagent_conversation_replay::read_conversation_transcript;
+use tddy_service_replay::acp_replay::tool_call_detail_in;
+use tddy_service_replay::subagent_conversation_replay::read_conversation_transcript;
 use tddy_session_agents::conversation_recorder::ConversationRecorder;
 use tokio::sync::broadcast;
 

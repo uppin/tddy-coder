@@ -2,7 +2,7 @@
 //! that care about its events — the daemon's [`OperatorChannel`] (Telegram's chat surface, on a
 //! daemon that has one) and the session-notification bus.
 //!
-//! [`PresenterObserver`]: tddy_service::gen::presenter_observer_client::PresenterObserverClient
+//! [`PresenterObserver`]: tddy_service_interface::gen::presenter_observer_client::PresenterObserverClient
 //! [`OperatorChannel`]: tddy_daemon_kernel_api::api::operator_channel::OperatorChannel
 
 pub use crate::presenter_observer_spawn;
@@ -12,8 +12,8 @@ use std::time::Duration;
 use tonic::transport::Endpoint;
 
 use tddy_daemon_kernel_api::api::operator_channel::{OperatorChannel, SharedOperatorChannel};
-use tddy_service::gen::presenter_observer_client::PresenterObserverClient;
-use tddy_service::gen::{ObserveRequest, ServerMessage};
+use tddy_service_interface::gen::presenter_observer_client::PresenterObserverClient;
+use tddy_service_interface::gen::{ObserveRequest, ServerMessage};
 
 use crate::session_notification_publishing::SessionNotificationPublishing;
 use crate::session_notifications::notification_for_presenter_event;
@@ -187,9 +187,9 @@ mod tests {
     use tddy_daemon_kernel_api::api::session_notification::{
         SessionNotificationKind, SessionNotificationSource,
     };
-    use tddy_service::gen::app_mode_proto::Variant;
-    use tddy_service::gen::server_message::Event;
-    use tddy_service::gen::{AppModeProto, AppModeSelect, ModeChanged};
+    use tddy_service_interface::gen::app_mode_proto::Variant;
+    use tddy_service_interface::gen::server_message::Event;
+    use tddy_service_interface::gen::{AppModeProto, AppModeSelect, ModeChanged};
 
     const SESSION_ID: &str = "01900000-0000-7000-8000-EEFF00000002";
     const OS_USER: &str = "testuser";

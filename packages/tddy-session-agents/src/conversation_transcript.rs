@@ -10,13 +10,13 @@ use tddy_discovery::subagent::{
     MessageDescriptor, MessageRole, PermissionAnswer, PermissionRequestView, PromptOutcome,
     StopReason,
 };
-use tddy_service::acp_replay::{agent_text_frame, session_update_frame};
-use tddy_service::convert_acp::{prompt_response, user_message_chunk};
-use tddy_service::proto::acp::{
+use tddy_service_acp::proto::{
     session_update, AcpAgentMessage, SessionUpdate, StopReason as AcpStopReason, ToolCall,
     ToolCallId, ToolCallStatus, ToolKind,
 };
-use tddy_service::subagent_conversation_replay::append_conversation_frame;
+use tddy_service_replay::acp_replay::{agent_text_frame, session_update_frame};
+use tddy_service_replay::convert_acp::{prompt_response, user_message_chunk};
+use tddy_service_replay::subagent_conversation_replay::append_conversation_frame;
 
 /// How a turn ended, for the frames its end writes.
 pub enum TurnEnd<'a> {

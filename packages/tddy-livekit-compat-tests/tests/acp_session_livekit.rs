@@ -22,11 +22,11 @@ use tddy_core::{stub_shared_backend, Presenter, PresenterEvent, ViewConnection};
 use tddy_livekit::client::RpcClient;
 use tddy_livekit::participant::LiveKitParticipant;
 use tddy_livekit_testkit::LiveKitTestkit;
-use tddy_service::proto::acp::{
+use tddy_service::session_view_adapter_surface;
+use tddy_service_acp::proto::{
     acp_agent_message, acp_client_message, content_block, session_update, AcpAgentMessage,
     AcpClientMessage, InitializeRequest,
 };
-use tddy_service::session_view_adapter_surface;
 use tddy_workflow_recipes::TddRecipe;
 
 const SERVER_IDENTITY: &str = "server";

@@ -111,7 +111,7 @@ impl SessionRoomPoll {
             ..self.previous.clone()
         };
         let next = measured.clone();
-        let seq = tddy_service::session_activity::next_tick(self.last_delta_seq);
+        let seq = tddy_service_interface::session_activity::next_tick(self.last_delta_seq);
         let fs = self.fs.clone();
         let session_id = self.session_id.clone();
         let room_name = self.room_name.clone();

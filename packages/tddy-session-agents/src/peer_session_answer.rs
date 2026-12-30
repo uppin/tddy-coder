@@ -32,7 +32,7 @@ use tddy_changeset_api::api::session_metadata::{read_session_metadata_on, Sessio
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_rpc::Status;
-use tddy_service::proto::exec_tools::ExecuteToolRequest;
+use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 
 /// The codebase daemon and the workspace session on it that a session is paired with, or `None`
 /// when the session is co-located.

@@ -3,7 +3,7 @@
 //! The main agent's `subagent_*` calls say what a conversation was asked. None of them says the conversation is
 //! waiting on the user, because the call that deferred the request returns at once and the turn carries on in the
 //! daemon. The daemon records that itself, as one activity row per conversation under a stable call id. The replay
-//! folds the row into the conversation's entry (see `tddy_service::subagent_conversation_replay`).
+//! folds the row into the conversation's entry (see `tddy_service_replay::subagent_conversation_replay`).
 //!
 //! Written only for turns that hand a request to the user. A turn that does not, writes nothing here.
 //!
@@ -16,7 +16,7 @@ use tddy_daemon_kernel::AgentActivityHub;
 use tddy_changeset_api::api::agent_activity::{
     append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING,
 };
-use tddy_service::subagent_conversation_replay::{
+use tddy_service_replay::subagent_conversation_replay::{
     conversation_row_call_id, CONVERSATION_ROW_SOURCE, CONVERSATION_ROW_TOOL_NAME,
 };
 

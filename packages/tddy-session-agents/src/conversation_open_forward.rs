@@ -2,13 +2,13 @@
 // because only its methods are used.
 use prost::Message as _;
 
-use tddy_service::proto::session_agents_svc::OpenAgentConversationResponse;
+use tddy_service_interface::proto::session_agents_svc::OpenAgentConversationResponse;
 
 use tddy_rpc::Status;
 
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 
-use tddy_service::proto::session_agents_svc::OpenAgentConversationRequest;
+use tddy_service_interface::proto::session_agents_svc::OpenAgentConversationRequest;
 
 pub async fn forward_open_agent_conversation(
     req: &OpenAgentConversationRequest,

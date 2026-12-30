@@ -7,7 +7,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_github_session_token::{GitHubUser, SessionTokenSigner};
 use tddy_rpc::Code;
-use tddy_service::proto::exec_tools::ExecuteToolRequest;
+use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 
 use super::authorize_exec_tool_caller;
 

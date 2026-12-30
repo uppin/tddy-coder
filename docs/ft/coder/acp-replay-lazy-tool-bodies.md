@@ -42,7 +42,7 @@ to the moment — if ever — an operator opens a specific row.
 ### Stream frames lose their bodies
 
 Both replay hosts already wrap each ACP `AcpAgentMessage` into an `AcpReplayFrame` before sending
-it. A shared helper in `tddy-service::acp_replay` strips the body from a tool-call frame; both hosts
+it. A shared helper in `tddy-service-replay::acp_replay` strips the body from a tool-call frame; both hosts
 apply it at the wrap seam, so every snapshot **and** live frame is body-less in both modes:
 
 ```
@@ -80,7 +80,7 @@ message GetAcpToolCallDetailResponse {
   this daemon (or is empty), forwarded to the owning peer otherwise (unary forwarding already
   exists).
 
-### `tddy-service::acp_replay` helpers (the shared seam)
+### `tddy-service-replay::acp_replay` helpers (the shared seam)
 
 Both hosts read through the same module, so the strip and the lookup live there:
 
@@ -97,7 +97,7 @@ Both hosts read through the same module, so the strip and the lookup live there:
 
 `StreamAcpReplayRequest` (field 6), `GetAcpReplayPageRequest` (6) and `GetAcpToolCallDetailRequest`
 (5) carry an optional `conversation_id`. With it, every helper here reads that subagent
-conversation's own transcript (`tddy_service::subagent_conversation_replay`,
+conversation's own transcript (`tddy_service_replay::subagent_conversation_replay`,
 `<session dir>/conversations/<id>/acp-transcript.jsonl`) instead of the session's; a conversation
 that recorded nothing is `NOT_FOUND` naming it. See
 [agent activity pane § a subagent conversation is one bubble](../web/agent-activity-pane.md#a-subagent-conversation-is-one-bubble-added-2026-10-24).
