@@ -6,6 +6,8 @@
 //!
 //! Feature: docs/ft/daemon/session-agent-roster.md § Coding agents
 
+mod support;
+
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -79,7 +81,7 @@ impl ScriptedAgent {
             cwd: self.dir.path().to_path_buf(),
             ..OpenSession::default()
         };
-        CodingAgentSession::start(
+        support::start(
             tddy_fs_testing::disk_fs(),
             command,
             open,

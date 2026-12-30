@@ -11,7 +11,6 @@
 
 mod context_file;
 mod counter_expr;
-mod field_path;
 mod gather;
 mod jsonl;
 mod registry;
@@ -26,15 +25,15 @@ pub use context_file::{
     USAGE_CONTEXT_FILE,
 };
 pub use counter_expr::CounterExpr;
-pub use field_path::FieldPath;
 pub use gather::{account_on, gather_session_usage_on, merge_sources, UsageContext};
 pub use registry::{
     register_conversation_on, registered_conversations_on, RegisteredConversation,
     CONVERSATION_REGISTRY_FILE,
 };
 pub use section::{
-    validate_usage_section, Aggregate, ChildrenBy, ChildrenSpec, CounterMap, FieldEq, IdentitySpec,
+    validate_usage_section, Aggregate, ChildrenBy, ChildrenSpec, CounterMap, IdentitySpec,
     JsonlSource, MainMatch, MainSpec, NameSpec, RecordSpec, RootMatch, SqliteSource, UsageSection,
     UsageSource,
 };
+pub use tddy_usage_api::api::{FieldEq, FieldPath};
 pub use template::{PathTemplate, TemplateError};

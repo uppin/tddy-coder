@@ -11,7 +11,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_agent_backend::claude_hooks::HookCommandParams;
+use tddy_agent_backend_hooks::claude_hooks::HookCommandParams;
 
 use super::hooks::{HooksAdapter, RenderedHooks};
 use super::mcp::mcp_servers_json;
@@ -36,7 +36,7 @@ impl HooksAdapter for CursorHooksJson {
     /// Reached only through [`HooksAdapter::try_render`]: params without a daemon socket have no
     /// rendering, and a direct call with them panics naming the refusal.
     fn installed_events(&self) -> &'static [&'static str] {
-        tddy_agent_backend::cursor_hooks::CURSOR_HOOK_EVENTS
+        tddy_agent_backend_hooks::cursor_hooks::CURSOR_HOOK_EVENTS
     }
 
     fn render(&self, workdir: &Path, params: &HookCommandParams<'_>) -> (PathBuf, Vec<u8>) {
@@ -61,7 +61,7 @@ impl HooksAdapter for CursorHooksJson {
 }
 
 /// `<workdir>/`[`CURSOR_HOOKS_FILE`] for `params`, pretty-printed: every installed Cursor
-/// event (see `tddy_agent_backend::cursor_hooks::CURSOR_HOOK_EVENTS`), each one command that
+/// event (see `tddy_agent_backend_hooks::cursor_hooks::CURSOR_HOOK_EVENTS`), each one command that
 /// reports over `params.daemon_socket`. `params` without a socket is
 /// [`SlotError::NoDaemonSocket`].
 pub fn render_cursor_hooks_json(
@@ -73,7 +73,7 @@ pub fn render_cursor_hooks_json(
             adapter: CURSOR_HOOKS_JSON.to_string(),
         });
     }
-    let settings = tddy_agent_backend::build_cursor_hooks_settings(params);
+    let settings = tddy_agent_backend_hooks::build_cursor_hooks_settings(params);
     // `{:#}` is `serde_json`'s pretty form, and unlike `to_string_pretty` cannot fail.
     //
     // Every `/` leaves here escaped as `\/`: Cursor Agent CLI reads this file through
@@ -272,7 +272,7 @@ mod tests {
         // file is escaped as `\/`, so Cursor's string-blind comment strip cannot match.
         let command = serde_json::json!([{ "command": the_socket_hook_command() }]);
         let mut hooks = serde_json::Map::new();
-        for event in tddy_agent_backend::cursor_hooks::CURSOR_HOOK_EVENTS {
+        for event in tddy_agent_backend_hooks::cursor_hooks::CURSOR_HOOK_EVENTS {
             hooks.insert((*event).to_string(), command.clone());
         }
         let expected = serde_json::json!({ "version": 1, "hooks": hooks });
@@ -339,10 +339,10 @@ mod tests {
         let hooks = hooks.expect("the stripped file still holds a hooks object");
         assert_eq!(
             hooks.len(),
-            tddy_agent_backend::cursor_hooks::CURSOR_HOOK_EVENTS.len(),
+            tddy_agent_backend_hooks::cursor_hooks::CURSOR_HOOK_EVENTS.len(),
             "no event may be lost to the comment strip"
         );
-        for event in tddy_agent_backend::cursor_hooks::CURSOR_HOOK_EVENTS {
+        for event in tddy_agent_backend_hooks::cursor_hooks::CURSOR_HOOK_EVENTS {
             assert_eq!(
                 hooks
                     .get(*event)

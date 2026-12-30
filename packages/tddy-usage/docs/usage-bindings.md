@@ -4,10 +4,10 @@
 
 | Module | Holds |
 |---|---|
-| `section` | `UsageSection`, `UsageSource` (`format`-tagged; `jsonl`, `sqlite`), `JsonlSource`, `SqliteSource`, `RootMatch`, `MainSpec`, `MainMatch`, `IdentitySpec`, `ChildrenBy`, `ChildrenSpec`, `NameSpec`, `RecordSpec`, `FieldEq`, `Aggregate` (`Sum`, `Last`), `CounterMap`; `validate_usage_section` |
+| `section` | `UsageSection`, `UsageSource` (`format`-tagged; `jsonl`, `sqlite`), `JsonlSource`, `SqliteSource`, `RootMatch`, `MainSpec`, `MainMatch`, `IdentitySpec`, `ChildrenBy`, `ChildrenSpec`, `NameSpec`, `RecordSpec`, `Aggregate` (`Sum`, `Last`), `CounterMap`; `validate_usage_section` |
 | `counter_expr` | `CounterExpr` — `path (('+'\|'-') path)*`, parsed at load (serde `try_from = "String"`), `evaluate` over one line |
 | `template` | `PathTemplate` — `{name}` substitution, `{{`/`}}` literal braces, `TemplateError::{Unknown, Unset}` |
-| `field_path` | `FieldPath` — a dotted path of JSON object keys; empty paths and segments are refused at parse |
+| `api/field_path` | `FieldPath` — a dotted path of JSON object keys; empty paths and segments are refused at parse. In `tddy-usage/api` with `FieldEq` (`api/field_eq`), so a caller names a predicate without the implementation |
 | `jsonl` | `fold_files`: filter by `where`, dedupe by key (last line wins), fold the counters and cost by `aggregate` (`sum`, or `last` = the last record carrying each), last `model` over **every** line, `turns` = kept records |
 | `tree` | `conversation_rows`: render and glob `main.path`, merge every match into the main row, then follow `children` per file; with an `identity`, `identified_rows` instead (header-named conversations) |
 | `sqlite` | `conversation_rows` for a `sqlite` source: a read-only connection, the root row, then children depth-first (`Walk`); `is_identifier` / `named_identifiers` serve load-time validation |

@@ -17,7 +17,7 @@ use tddy_coding_subagent::{
     coding_agent_defs_from, permission_policy_of_spec, refuse_unless_registry_confinable,
     transport_of_spec, CodingAgentDef, PermissionPolicy, Transport,
 };
-use tddy_discovery::harness_profile::HarnessProfile;
+use tddy_discovery_api::api::harness_profile::HarnessProfile;
 
 /// A `<tddyhome>/tools` directory and the registry loaded over it.
 struct AHost {

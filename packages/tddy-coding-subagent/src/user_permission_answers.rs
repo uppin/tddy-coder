@@ -6,9 +6,9 @@
 //!
 //! Feature: docs/ft/web/agent-activity-pane.md § The user answers a deferred permission request
 
-pub use tddy_discovery::subagent::{AnsweredBy, PermissionAnswering};
+pub use tddy_discovery_api::api::subagent::{AnsweredBy, PermissionAnswering};
 
-use tddy_discovery::subagent::{PermissionAnswer, PermissionRequestView};
+use tddy_discovery_api::api::subagent::{PermissionAnswer, PermissionRequestView};
 
 use crate::parked_permissions::ParkedPermissions;
 

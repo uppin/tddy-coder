@@ -3,7 +3,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::tree::{FILE_VARIABLES, MAIN_VARIABLES};
-use crate::{CounterExpr, FieldPath, PathTemplate};
+use crate::{CounterExpr, FieldEq, FieldPath, PathTemplate};
 
 /// An agent's usage binding: every source its usage is read from, in order.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -164,24 +164,6 @@ pub struct RecordSpec {
     /// The reported cost in US dollars, aggregated like the counters.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub cost: Option<FieldPath>,
-}
-
-/// A line counts only when the value at `field` is the string `equals`.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct FieldEq {
-    pub field: FieldPath,
-    pub equals: String,
-}
-
-impl FieldEq {
-    /// Whether the value at `field` of `value` is the string `equals`.
-    pub fn holds_for(&self, value: &serde_json::Value) -> bool {
-        self.field
-            .lookup(value)
-            .and_then(serde_json::Value::as_str)
-            .is_some_and(|actual| actual == self.equals)
-    }
 }
 
 /// How the kept records of one conversation fold into its totals.

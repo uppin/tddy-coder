@@ -15,9 +15,7 @@ pub mod user_permission_answers;
 
 pub use crate::session::cancel::CancelHandle;
 pub use approval_routes::ApprovalRoutes;
-pub use catalog::{
-    coding_agent_defs, coding_agent_defs_from, coding_agent_defs_in, CodingAgentDef,
-};
+pub use catalog::{coding_agent_defs, coding_agent_defs_from, CodingAgentDef};
 pub use confinement::{
     confinable_acp_agents, confinement_of_spec, refuse_unless_registry_confinable,
     refuse_unless_spec_confinable, Confinement,

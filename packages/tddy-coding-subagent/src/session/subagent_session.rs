@@ -8,9 +8,9 @@ use crate::session::InFlightPrompt;
 use crate::session::Settled;
 use async_trait::async_trait;
 use std::sync::Arc;
-use tddy_agent_backend::AcpUpdate;
-use tddy_discovery::openai::TokenUsage;
-use tddy_discovery::subagent::{
+use tddy_agent_backend_api::api::acp_update::AcpUpdate;
+use tddy_discovery_api::api::openai::TokenUsage;
+use tddy_discovery_api::api::subagent::{
     PermissionAnswering, PromptOutcome, StopReason, SubagentError, SubagentSession, TurnCancelling,
     TurnRequest,
 };
@@ -142,7 +142,6 @@ impl SubagentSession for CodingAgentSession {
 mod tests {
     use super::*;
     use crate::session::UsageReading;
-    use tddy_agent_backend::HeadlessCommand;
     use tddy_usage::{UsageContext, UsageSection};
 
     const A_TAPPED_BINDING: &str = r#"
@@ -155,6 +154,33 @@ sources:
       aggregate: sum
       tokens: { input: usage.input_tokens, output: usage.output_tokens }
 "#;
+
+    /// A conversation that is never prompted: the session under test only reads its usage.
+    struct AnUnusedConversation;
+
+    #[async_trait::async_trait]
+    impl tddy_agent_backend_api::api::acp::ConversationDriver for AnUnusedConversation {
+        async fn prompt_turn(
+            &self,
+            _prompt: String,
+            _updates: Option<tddy_agent_backend_api::api::acp::AcpUpdateSink>,
+        ) -> Result<
+            tddy_agent_backend_api::api::acp::AcpTurnEnd,
+            tddy_agent_backend_api::api::adapters::AdapterError,
+        > {
+            Err(
+                tddy_agent_backend_api::api::adapters::AdapterError::InvocationFailed(
+                    "an unused conversation takes no turn".to_string(),
+                ),
+            )
+        }
+
+        async fn cancel_turn(
+            &self,
+        ) -> Result<(), tddy_agent_backend_api::api::adapters::AdapterError> {
+            Ok(())
+        }
+    }
 
     async fn a_session_reading(
         session_dir: &std::path::Path,
@@ -173,13 +199,10 @@ sources:
                 fallback_model: String::new(),
             },
         };
-        CodingAgentSession::start_headless(
-            tddy_fs_testing::disk_fs(),
-            HeadlessCommand::default(),
+        CodingAgentSession::over(
+            std::sync::Arc::new(AnUnusedConversation),
             "a-model".to_string(),
         )
-        .await
-        .expect("a headless session")
         .with_usage_reading(reading)
     }
 

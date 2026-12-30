@@ -184,6 +184,16 @@
       "class": "library",
       "note": "The coding-agent spec YAML files, embedded, and the exec tool-name lists: text only, no I/O; the spec crate re-exports it"
     },
+    "tddy-coding-agent-specs-whole-wiring-tests": {
+      "path": "packages/tddy-coding-agent-specs/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-coding-agent-specs that render through the real stream adapters or read a route through its real route bodies: no product code"
+    },
+    "tddy-coding-subagent-whole-wiring-tests": {
+      "path": "packages/tddy-coding-subagent/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-coding-subagent that drive a real ACP or headless driver over the stub ACP agent: no product code"
+    },
     "tddy-coding-subagent": {
       "path": "packages/tddy-coding-subagent",
       "class": "deep_module",
@@ -833,6 +843,11 @@
       "path": "packages/tddy-agent-backend/spawn-env",
       "class": "library",
       "note": "What the spawn environment said, and what counts as it having said nothing (part of tddy-agent-backend)"
+    },
+    "tddy-agent-backend/hooks": {
+      "path": "packages/tddy-agent-backend/hooks",
+      "class": "library",
+      "note": "The hooks codec of the coding-agent backends: the hook settings and commands an agent is launched with, as pure values (part of tddy-agent-backend)"
     },
     "tddy-ssh-key/login-run": {
       "path": "packages/tddy-ssh-key/login-run",

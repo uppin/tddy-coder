@@ -1,0 +1,18 @@
+[package]
+name = "tddy-agent-backend-hooks"
+version = "0.1.0"
+edition = "2021"
+description = "The hooks codec of the coding-agent backends: the hook settings and commands an agent is launched with, as pure values (part of tddy-agent-backend)"
+
+[lib]
+name = "tddy_agent_backend_hooks"
+path = "src/lib.rs"
+
+[dependencies]
+serde_json = "1"
+# `REMOTE_HOOK_LOG`: the remote hook log's path, a protocol constant of the session's file layout.
+tddy-workflow = { path = "../../tddy-workflow" }
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }
+tempfile = "3"

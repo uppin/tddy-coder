@@ -6,6 +6,8 @@
 //!
 //! Changeset: `docs/dev/changesets/2026-11-09-agent-tools-acp-subagent-leftovers.md`.
 
+mod support;
+
 use std::path::PathBuf;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
@@ -58,7 +60,7 @@ async fn a_session_started_with(
         cwd: dir.path().to_path_buf(),
         ..OpenSession::default()
     };
-    CodingAgentSession::start(
+    support::start(
         tddy_fs_testing::disk_fs(),
         command,
         open,

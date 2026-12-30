@@ -5,17 +5,17 @@
 //! Extracted from `tddy-core`, which re-exports every module and root item at its old path.
 
 pub mod adapters;
-pub mod agent_env;
-pub mod antigravity_hooks;
 pub mod backend;
-pub mod claude_hooks;
-pub mod cursor_hooks;
-pub mod muse_hooks;
 pub mod provider_route;
 pub mod provider_route_file;
-pub mod remote_hook_command;
 pub mod session_pointer;
 pub use tddy_agent_backend_spawn_env as spawn_env;
+// The environment an agent process starts from, in the `spawn-env` part (#flat-t4 18).
+pub use tddy_agent_backend_spawn_env::agent_env;
+// The hooks codec, in its own library part (#flat-t4 18), re-exported at its old paths.
+pub use tddy_agent_backend_hooks::{
+    antigravity_hooks, claude_hooks, cursor_hooks, muse_hooks, remote_hook_command,
+};
 pub mod stream;
 #[cfg(feature = "testing")]
 pub mod testing;
@@ -35,7 +35,7 @@ pub use backend::acp_driver::{
     SessionErrorVerdict, SESSION_OPEN_DEADLINE,
 };
 pub use backend::headless_driver::{
-    AcpConversation, ConversationDriver, HeadlessCommand, HeadlessDriver,
+    open_acp_conversation, AcpConversation, ConversationDriver, HeadlessCommand, HeadlessDriver,
 };
 pub use backend::{
     kill_running_turns, recipe_cli_name_from_selection_label, spawn_codex_oauth_login_on,
@@ -63,8 +63,7 @@ pub use claude_hooks::{
 pub use cursor_hooks::build_cursor_hooks_settings;
 pub use muse_hooks::build_muse_hooks_config_value;
 pub use remote_hook_command::{
-    remote_answering_hook_command, remote_hook_command, remote_hook_log_in,
-    remote_messages_file_in, REMOTE_ANSWERS_DIR, REMOTE_HOOK_LOG, REMOTE_MESSAGES_FILE,
-    REMOTE_MESSAGE_EVENT,
+    remote_answering_hook_command, remote_hook_log_in, remote_messages_file_in, REMOTE_ANSWERS_DIR,
+    REMOTE_HOOK_LOG, REMOTE_MESSAGES_FILE, REMOTE_MESSAGE_EVENT,
 };
 pub use stream::ProgressEvent;

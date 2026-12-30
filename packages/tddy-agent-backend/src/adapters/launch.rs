@@ -19,27 +19,8 @@ use super::{
     AntigravityModels, ConversationIdAdapter, CursorCreateChat, CursorModels, OpenCodeModels,
     WarpResumeToken,
 };
-use crate::backend::BackendModels;
 
-/// How an agent's model-listing command's stdout becomes its model catalogue.
-pub trait ModelsAdapter: Send + Sync + fmt::Debug {
-    /// The name a spec's `coding_agent.models.adapter` names it by.
-    fn name(&self) -> &str;
-
-    /// The catalogue `stdout` lists, its default first.
-    fn parse_models(&self, stdout: &str) -> BackendModels;
-}
-
-/// How a PTY session's terminal output, once its agent exited, yields the token its next launch
-/// resumes with.
-pub trait ResumeTokenAdapter: Send + Sync + fmt::Debug {
-    /// The name a spec's `coding_agent.resume.adapter` names it by.
-    fn name(&self) -> &str;
-
-    /// The token `output` — a terminal's raw bytes, escape sequences included — last printed;
-    /// `None` when the run printed none.
-    fn resume_token(&self, output: &[u8]) -> Option<String>;
-}
+pub use tddy_agent_backend_api::api::adapters::{ModelsAdapter, ResumeTokenAdapter};
 
 /// The launch adapters this build has, by name.
 #[derive(Clone, Default)]
@@ -118,6 +99,33 @@ impl LaunchAdapters {
     /// The registered resume-token adapters' names, in order.
     pub fn resume_token_names(&self) -> impl Iterator<Item = &str> {
         self.resume_tokens.keys().map(String::as_str)
+    }
+}
+
+impl tddy_agent_backend_api::api::adapters::LaunchAdapterRegistry for LaunchAdapters {
+    fn models(&self, name: &str) -> Option<Arc<dyn ModelsAdapter>> {
+        LaunchAdapters::models(self, name)
+    }
+    fn resume_token(&self, name: &str) -> Option<Arc<dyn ResumeTokenAdapter>> {
+        LaunchAdapters::resume_token(self, name)
+    }
+    fn conversation_id(&self, name: &str) -> Option<Arc<dyn super::ConversationIdAdapter>> {
+        LaunchAdapters::conversation_id(self, name)
+    }
+    fn conversation_id_names(&self) -> Vec<String> {
+        LaunchAdapters::conversation_id_names(self)
+            .map(str::to_string)
+            .collect()
+    }
+    fn models_names(&self) -> Vec<String> {
+        LaunchAdapters::models_names(self)
+            .map(str::to_string)
+            .collect()
+    }
+    fn resume_token_names(&self) -> Vec<String> {
+        LaunchAdapters::resume_token_names(self)
+            .map(str::to_string)
+            .collect()
     }
 }
 

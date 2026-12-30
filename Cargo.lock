@@ -12229,6 +12229,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serial_test",
+ "tddy-agent-backend-hooks",
  "tddy-agent-backend-spawn-env",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -12245,9 +12246,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-agent-backend-hooks"
+version = "0.1.0"
+dependencies = [
+ "pretty_assertions",
+ "serde_json",
+ "tddy-workflow",
+ "tempfile",
+]
+
+[[package]]
 name = "tddy-agent-backend-spawn-env"
 version = "0.1.0"
 dependencies = [
+ "pretty_assertions",
  "serial_test",
 ]
 
@@ -12799,6 +12811,8 @@ dependencies = [
  "serde_yaml",
  "tddy-actions",
  "tddy-agent-backend",
+ "tddy-agent-backend-hooks",
+ "tddy-agent-backend-spawn-env",
  "tddy-coding-agent-specs-files",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -12811,6 +12825,21 @@ dependencies = [
 [[package]]
 name = "tddy-coding-agent-specs-files"
 version = "0.1.0"
+
+[[package]]
+name = "tddy-coding-agent-specs-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "pretty_assertions",
+ "serde_json",
+ "serde_yaml",
+ "tddy-actions",
+ "tddy-agent-backend",
+ "tddy-coding-agent-specs",
+ "tddy-fs-testing",
+ "tempfile",
+ "tokio",
+]
 
 [[package]]
 name = "tddy-coding-subagent"
@@ -12829,6 +12858,25 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-usage",
+ "tddy-workspace-bins",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-coding-subagent-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "log",
+ "pretty_assertions",
+ "serde_json",
+ "serial_test",
+ "tddy-agent-backend",
+ "tddy-coding-subagent",
+ "tddy-discovery",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
  "tddy-workspace-bins",
  "tempfile",
  "tokio",

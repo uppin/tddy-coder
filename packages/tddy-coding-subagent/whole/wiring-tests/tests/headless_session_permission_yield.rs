@@ -6,6 +6,8 @@
 //!
 //! Feature: docs/ft/daemon/session-agent-roster.md § Coding agents
 
+mod headless_support;
+
 use std::os::unix::fs::PermissionsExt;
 use std::time::Duration;
 
@@ -20,7 +22,6 @@ use tddy_agent_backend::adapters::{
 use tddy_agent_backend::{
     HeadlessCommand, PermissionDecision, PermissionHandler, PermissionOptionView, PermissionRequest,
 };
-use tddy_coding_subagent::CodingAgentSession;
 use tddy_discovery::subagent::{
     PermissionAnswer, PromptOutcome, StopReason, SubagentError, SubagentSession, TurnRequest,
 };
@@ -175,7 +176,7 @@ async fn a_headless_turn_yields_a_permission_request_parked_on_its_session_and_r
 ) {
     // Given
     let claude = a_fake_claude(&claude_stream("cl-1", "Fixed it."), 2);
-    let mut session = CodingAgentSession::start_headless(
+    let mut session = headless_support::start_headless(
         tddy_fs_testing::disk_fs(),
         claude.command(),
         "sonnet".to_string(),

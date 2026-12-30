@@ -1,6 +1,6 @@
 use crate::parked_permissions::{nothing_pending, nothing_pending_to_defer};
-use tddy_agent_backend::AcpStopReason;
-use tddy_discovery::subagent::{StopReason, SubagentError, TurnRequest};
+use tddy_agent_backend_api::api::acp::AcpStopReason;
+use tddy_discovery_api::api::subagent::{StopReason, SubagentError, TurnRequest};
 
 /// The new prompt a turn that starts a prompt carries, or why it cannot start one.
 pub(super) fn new_prompt(request: &TurnRequest) -> Result<String, SubagentError> {
@@ -24,9 +24,7 @@ pub(super) fn refused_while_pending(request_id: &str) -> SubagentError {
 /// Why an answer that was delivered is not continued by this call: the turn holding the request
 /// is still running, and it carries on with the answer. The wording is the shared one.
 pub(super) fn answer_delivered_while_held(request_id: &str) -> SubagentError {
-    SubagentError::from(tddy_discovery::subagent::answer_delivered_while_held(
-        request_id,
-    ))
+    SubagentError::from(tddy_discovery_api::api::subagent::answer_delivered_while_held(request_id))
 }
 /// The turn's stop reason as a subagent outcome spells it; a refusal is an error, not an outcome.
 pub(super) fn stop_reason_of(reason: AcpStopReason) -> Result<StopReason, SubagentError> {

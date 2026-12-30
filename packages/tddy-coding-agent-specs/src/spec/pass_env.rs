@@ -22,7 +22,7 @@ pub(crate) fn validate_env_entries(entries: &[String]) -> Result<(), String> {
 
 /// Whether `entry` (a name or a pattern) could name a `TDDY_*` variable.
 pub(super) fn admits_a_tddy_variable(entry: &str) -> bool {
-    const TDDY: &str = tddy_agent_backend::agent_env::TDDY_ENV_PREFIX;
+    const TDDY: &str = tddy_agent_backend_spawn_env::agent_env::TDDY_ENV_PREFIX;
     match entry.split_once('*') {
         // A prefix pattern admits every name starting with its prefix.
         Some((prefix, _)) => TDDY.starts_with(prefix) || prefix.starts_with(TDDY),
@@ -62,7 +62,7 @@ impl CodingAgentSpec {
             .into_iter()
             .filter(|(name, _)| {
                 self.agent.pass_env.iter().any(|pattern| {
-                    tddy_agent_backend::agent_env::matches_env_pattern(pattern, name)
+                    tddy_agent_backend_spawn_env::agent_env::matches_env_pattern(pattern, name)
                 })
             })
             .filter_map(|(name, value)| Some((name.into_string().ok()?, value.into_string().ok()?)))

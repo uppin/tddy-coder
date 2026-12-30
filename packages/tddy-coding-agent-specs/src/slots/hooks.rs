@@ -3,18 +3,18 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_agent_backend::antigravity_hooks::{
+use tddy_agent_backend_hooks::antigravity_hooks::{
     antigravity_session_hooks_file, build_antigravity_hooks_settings_with_guard,
     ANTIGRAVITY_HOOK_EVENTS,
 };
-pub use tddy_agent_backend::claude_hooks::session_file::LegacyRelease;
-use tddy_agent_backend::claude_hooks::session_file::{
+pub use tddy_agent_backend_hooks::claude_hooks::session_file::LegacyRelease;
+use tddy_agent_backend_hooks::claude_hooks::session_file::{
     claude_session_hooks_file, release_legacy_claude_settings, LEGACY_CLAUDE_SETTINGS_FILE,
 };
-use tddy_agent_backend::claude_hooks::{
+use tddy_agent_backend_hooks::claude_hooks::{
     build_claude_hooks_settings, HookCommandParams, CLAUDE_INSTALLED_EVENTS,
 };
-use tddy_agent_backend::muse_hooks::{build_muse_hooks_config_value, MUSE_INSTALLED_EVENTS};
+use tddy_agent_backend_hooks::muse_hooks::{build_muse_hooks_config_value, MUSE_INSTALLED_EVENTS};
 
 use super::cursor::{CursorHooksJson, CURSOR_HOOKS_JSON};
 use super::SlotError;
@@ -97,7 +97,7 @@ pub trait HooksAdapter: Send + Sync {
 }
 
 /// Claude Code's hooks, one file per session — `<workdir>/.tddy/hooks/<session_id>/claude-settings.json`
-/// ([`claude_session_hooks_file`]) — built by `tddy_agent_backend::build_claude_hooks_settings` and
+/// ([`claude_session_hooks_file`]) — built by `tddy_agent_backend_hooks::build_claude_hooks_settings` and
 /// loaded with `--settings`.
 ///
 /// The name is the adapter's historical one: its file used to be `<workdir>/.claude/settings.local.json`,
@@ -146,7 +146,7 @@ impl HooksAdapter for ClaudeSettingsLocal {
 }
 
 /// Muse Code's `-c hooks=…` argv entries, built by
-/// `tddy_agent_backend::build_muse_hooks_config_value`: the same hook commands as
+/// `tddy_agent_backend_hooks::build_muse_hooks_config_value`: the same hook commands as
 /// [`ClaudeSettingsLocal`], delivered on the command line. A file is not written — project
 /// `.muse/hooks.json` loads only in a trusted workspace, while `-c` installs the same hooks
 /// without one and merges with the user's `managed_hooks_path` hooks.
