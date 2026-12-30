@@ -9,3 +9,5 @@ module a deep module may not depend on, so `tddy-session-lifecycle` itself carri
 - `tool_session_host_socket.rs` wires `tddy-coder`'s `ToolHostHandlers` onto a session host.
 - `session_sync_livekit_acceptance.rs` mirrors a session worktree through `tddy-session-sync` over a
   LiveKit room (left out of Bazel: it starts a Docker LiveKit server).
+- `terminal_session_usage_acceptance.rs` installs the real accounting of `tddy-usage` on a session host
+  and reads a session's usage stream.

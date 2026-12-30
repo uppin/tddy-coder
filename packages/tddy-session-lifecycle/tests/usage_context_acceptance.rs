@@ -17,7 +17,7 @@ use agent_registry_support::{
 };
 use pretty_assertions::assert_eq;
 use tddy_service::proto::session::StartSessionRequest;
-use tddy_usage::read_usage_context_on;
+use tddy_usage_records::read_usage_context_on;
 
 const COPY_ID: &str = "acme";
 const COPY_SESSION_TYPE: &str = "acme-cli";
@@ -92,7 +92,7 @@ async fn a_resumed_session_keeps_its_usage_context() {
     std::fs::remove_file(
         daemon
             .session_dir(&session_id)
-            .join(tddy_usage::USAGE_CONTEXT_FILE),
+            .join(tddy_usage_records::USAGE_CONTEXT_FILE),
     )
     .expect("the start recorded a usage context");
 

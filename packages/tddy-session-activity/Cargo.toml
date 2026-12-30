@@ -41,8 +41,11 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-service-acp = { path = "../tddy-service/acp" }
 tddy-service-replay = { path = "../tddy-service/replay" }
-# The usage binding a session is evaluated with (`StreamSessionUsage`, `#usage-binding 2/5`).
+# The usage binding model and port (`//packages/tddy-usage/api` in BUILD.bazel); this stands in for
+# cargo, where the `:api` has no package of its own.
 tddy-usage = { path = "../tddy-usage" }
+# The codec of the usage context a session's launch records.
+tddy-usage-records = { path = "../tddy-usage/records" }
 # `stream::MpscResultStream` — the one server-stream adapter node 6 established for a
 # `Result`-carrying stream. Re-declaring a fifth copy of it here would be a fifth thing to keep
 # equal to the four already in the workspace.

@@ -1069,6 +1069,11 @@
       "class": "deep_module",
       "note": "Agent-agnostic per-conversation token accounting: reads agent usage files on disk through DiskFs and opens bundled SQLite databases (reclassified from library: does disk I/O)"
     },
+    "tddy-usage-records": {
+      "path": "packages/tddy-usage/records",
+      "class": "library",
+      "note": "The codecs of a session's usage-context.json and usage-conversations.jsonl, over the filesystem port they are handed"
+    },
     "tddy-users-file": {
       "path": "packages/tddy-users-file",
       "class": "library",

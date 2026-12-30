@@ -62,7 +62,7 @@ pub struct HeadlessSection {
     /// satisfying every predicate, verbatim, to `<session_dir>/usage/<conversation_id>.jsonl`, where
     /// the agent's `usage:` binding reads it. Empty taps nothing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub usage_events: Vec<tddy_usage::FieldEq>,
+    pub usage_events: Vec<tddy_usage_api::api::FieldEq>,
     /// Where the turn's registration files go: `session_dir` or `workdir`. `session_dir` when
     /// absent.
     #[serde(default)]

@@ -26,6 +26,7 @@ use tddy_subagent_worktree::ConversationId;
 use crate::agent_host_callbacks::{AgentRoster, CodingAgentStarter};
 use crate::agent_roster::qualified_agent_id;
 use crate::seed_codebase::read_session_metadata;
+use crate::usage_registration::{accounted_binding, register_usage_conversation};
 
 /// The coding agents this daemon offers: harness profiles under `<tddyhome>/agents` on an agent
 /// `coding_agents` declares with a transport, then its `allowed_agents` ids `coding_agents` declares
@@ -392,6 +393,14 @@ impl AgentRoster {
         })?;
         let mut launch =
             self.coding_agent_launch(session_id, session_dir, record, session_token)?;
+        // Checked before anything is created or started: a refused open leaves nothing behind.
+        let accounted = accounted_binding(
+            &*self.fs,
+            &self.coding_agents,
+            session_dir,
+            &launch.def.harness,
+            self.usage.as_ref(),
+        )?;
         let clone = match record.placement {
             AgentPlacementRecord::Shared => None,
             AgentPlacementRecord::Clone => {
@@ -412,15 +421,17 @@ impl AgentRoster {
             }
         };
         let session = start_coding_agent_session(&starter, &launch, &self.coding_agents).await?;
-        let session = match register_usage_conversation(
-            &self.fs,
-            &self.coding_agents,
-            session_dir,
-            &launch,
-            tddy_daemon_kernel_privilege::home_dir_for_user(&launch.session_os_user),
-            &record.name,
-            conversation_id,
-        ) {
+        let session = match accounted.and_then(|binding| {
+            register_usage_conversation(
+                &self.fs,
+                binding,
+                session_dir,
+                &launch,
+                tddy_daemon_kernel_privilege::home_dir_for_user(&launch.session_os_user),
+                &record.name,
+                conversation_id,
+            )
+        }) {
             Some(reading) => session.with_usage_reading(reading),
             None => session,
         };
@@ -443,55 +454,6 @@ impl AgentRoster {
     }
 }
 
-/// Register the conversation where the session's usage stream finds it, nested under the session's
-/// main conversation, and return how its own totals are read. `None` — nothing registered — when
-/// the agent's spec declares no usage binding or the session has no recorded main conversation to
-/// nest under.
-///
-/// `agent_home` is the agent's HOME — its OS user's home, the rule the session's own usage context
-/// uses.
-/// TODO(usage-binding): a conversation's `context_tokens` stays 0. Occupancy is the last record's
-/// *input* (input + cache counters of one turn), and a binding only aggregates whole counters — an
-/// `aggregate: last` would not answer it either (`#usage-binding 4/5`); it needs a per-record input
-/// read the binding has no field for.
-fn register_usage_conversation(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
-    session_dir: &Path,
-    launch: &CodingAgentLaunch,
-    agent_home: Option<std::path::PathBuf>,
-    agent_name: &str,
-    conversation_id: &str,
-) -> Option<tddy_coding_subagent::UsageReading> {
-    let spec_id = launch.def.harness.as_str();
-    let section = coding_agents.get(spec_id)?.agent.usage.clone()?;
-    let parent_id = tddy_usage::read_usage_context_on(&**fs, session_dir)?.conversation_id?;
-    let registered = tddy_usage::RegisteredConversation {
-        spec_id: spec_id.to_string(),
-        conversation_id: conversation_id.to_string(),
-        agent_home: agent_home.clone(),
-        worktree: Some(launch.worktree.clone()),
-        parent_id,
-        agent_label: agent_name.to_string(),
-    };
-    if let Err(e) = tddy_usage::register_conversation_on(&**fs, session_dir, &registered) {
-        log::warn!("usage: could not register conversation {conversation_id}: {e}");
-        return None;
-    }
-    Some(tddy_coding_subagent::UsageReading {
-        fs: fs.clone(),
-        section,
-        ctx: tddy_usage::UsageContext {
-            agent_home,
-            session_dir: session_dir.to_path_buf(),
-            conversation_id: Some(conversation_id.to_string()),
-            worktree: Some(launch.worktree.clone()),
-            agent_label: agent_name.to_string(),
-            fallback_model: launch.def.model.clone(),
-        },
-    })
-}
-
 /// `coding_agent_defs_from` over the harness profiles in `agents_dir` (`<tddyhome>/agents`) — what
 /// a daemon resolves a listing, an attach and an open against, so the three read one list. Moved
 /// here from `tddy-coding-subagent` in #flat-t4 18: reading the profiles directory is the
@@ -504,124 +466,4 @@ pub fn coding_agent_defs_from(
 ) -> Vec<CodingAgentDef> {
     let profiles = tddy_discovery::harness_profile::load_harness_profiles_on(fs, agents_dir);
     tddy_coding_subagent::coding_agent_defs_from(registry, &profiles, allowed_agent_ids)
-}
-
-#[cfg(test)]
-mod usage_registration_tests {
-    use super::*;
-    use tddy_coding_agent_specs::CodingAgentRegistry;
-    use tddy_usage::{gather_session_usage_for_on, write_usage_context_on, UsageContextFile};
-
-    const MAIN_CONVERSATION: &str = "main-conv";
-    const SUBAGENT_CONVERSATION: &str = "sub-conv";
-
-    fn a_launch(harness: &str, session_dir: &Path) -> CodingAgentLaunch {
-        CodingAgentLaunch {
-            def: CodingAgentDef {
-                name: "fix-the-parser".to_string(),
-                label: None,
-                harness: harness.to_string(),
-                model: "a-model".to_string(),
-                provider_account: None,
-            },
-            session_id: "s-1".to_string(),
-            session_os_user: "nobody".to_string(),
-            worktree: session_dir.join("worktree"),
-            managed: false,
-            session_token: "t".to_string(),
-            conversation_id: Some(SUBAGENT_CONVERSATION.to_string()),
-            session_dir: Some(session_dir.to_path_buf()),
-        }
-    }
-
-    fn a_session_with_a_main_conversation(session_dir: &Path, spec_id: &str) {
-        write_usage_context_on(
-            &tddy_fs_testing::DiskFs,
-            session_dir,
-            &UsageContextFile {
-                spec_id: spec_id.to_string(),
-                agent_home: None,
-                conversation_id: Some(MAIN_CONVERSATION.to_string()),
-                worktree: None,
-                model: None,
-            },
-        )
-        .expect("a usage context");
-    }
-
-    fn a_spec_id_with_a_usage_binding(registry: &CodingAgentRegistry) -> String {
-        ["claude", "claude-acp", "cursor", "codex"]
-            .into_iter()
-            .find(|id| registry.get(id).is_some_and(|s| s.agent.usage.is_some()))
-            .expect("a built-in spec declares a usage binding")
-            .to_string()
-    }
-
-    #[test]
-    fn a_registered_subagent_is_nested_under_the_sessions_main_conversation_with_its_tapped_cost() {
-        // Given — a session whose main conversation is recorded, and a subagent that tapped a result
-        let registry = CodingAgentRegistry::builtin().expect("builtin specs");
-        let spec_id = a_spec_id_with_a_usage_binding(&registry);
-        let session_dir = tempfile::tempdir().unwrap();
-        let home = tempfile::tempdir().unwrap();
-        a_session_with_a_main_conversation(session_dir.path(), &spec_id);
-        std::fs::create_dir_all(session_dir.path().join("usage")).unwrap();
-        std::fs::write(
-            session_dir
-                .path()
-                .join("usage")
-                .join(format!("{SUBAGENT_CONVERSATION}.jsonl")),
-            "{\"type\":\"result\",\"total_cost_usd\":0.25}\n",
-        )
-        .unwrap();
-
-        // When
-        let reading = register_usage_conversation(
-            &tddy_fs_testing::disk_fs(),
-            &registry,
-            session_dir.path(),
-            &a_launch(&spec_id, session_dir.path()),
-            Some(home.path().to_path_buf()),
-            "fix-the-parser",
-            SUBAGENT_CONVERSATION,
-        );
-        let rows =
-            gather_session_usage_for_on(&tddy_fs_testing::DiskFs, session_dir.path(), &|id| {
-                registry.get(id).and_then(|s| s.agent.usage.clone())
-            });
-
-        // Then
-        assert!(reading.is_some(), "a binding was attached to the session");
-        let row = rows
-            .iter()
-            .find(|r| r.id == SUBAGENT_CONVERSATION)
-            .expect("the subagent has a row");
-        assert_eq!(row.parent_id.as_deref(), Some(MAIN_CONVERSATION));
-        assert_eq!(row.agent, "fix-the-parser");
-        assert_eq!(row.cost_usd, Some(0.25));
-    }
-
-    #[test]
-    fn a_session_with_no_recorded_main_conversation_registers_nothing() {
-        let registry = CodingAgentRegistry::builtin().expect("builtin specs");
-        let spec_id = a_spec_id_with_a_usage_binding(&registry);
-        let session_dir = tempfile::tempdir().unwrap();
-
-        let reading = register_usage_conversation(
-            &tddy_fs_testing::disk_fs(),
-            &registry,
-            session_dir.path(),
-            &a_launch(&spec_id, session_dir.path()),
-            None,
-            "fix-the-parser",
-            SUBAGENT_CONVERSATION,
-        );
-
-        assert!(reading.is_none());
-        assert!(tddy_usage::registered_conversations_on(
-            &tddy_fs_testing::DiskFs,
-            session_dir.path()
-        )
-        .is_empty());
-    }
 }

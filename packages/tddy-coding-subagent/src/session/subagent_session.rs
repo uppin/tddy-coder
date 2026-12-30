@@ -142,18 +142,29 @@ impl SubagentSession for CodingAgentSession {
 mod tests {
     use super::*;
     use crate::session::UsageReading;
-    use tddy_usage::{UsageContext, UsageSection};
+    use tddy_usage_api::api::{ConversationRecord, UsageAccounting, UsageContext, UsageSection};
 
-    const A_TAPPED_BINDING: &str = r#"
-sources:
-  - format: jsonl
-    main:
-      path: "{session_dir}/usage/{conversation_id}.jsonl"
-    record:
-      where: [{ field: type, equals: result }]
-      aggregate: sum
-      tokens: { input: usage.input_tokens, output: usage.output_tokens }
-"#;
+    /// Accounting that finds the given rows whatever the binding says.
+    #[derive(Debug)]
+    struct AccountingFinding(Vec<ConversationRecord>);
+
+    impl UsageAccounting for AccountingFinding {
+        fn account(&self, _section: &UsageSection, _ctx: &UsageContext) -> Vec<ConversationRecord> {
+            self.0.clone()
+        }
+
+        fn session_usage(
+            &self,
+            _session_dir: &std::path::Path,
+            _binding_for: &dyn Fn(&str) -> Option<UsageSection>,
+        ) -> Vec<ConversationRecord> {
+            self.0.clone()
+        }
+    }
+
+    fn a_row(id: &str, input: u64, output: u64) -> ConversationRecord {
+        ConversationRecord::new("an-agent", id, "a-model", input, output, 1)
+    }
 
     /// A conversation that is never prompted: the session under test only reads its usage.
     struct AnUnusedConversation;
@@ -182,18 +193,16 @@ sources:
         }
     }
 
-    async fn a_session_reading(
-        session_dir: &std::path::Path,
-        conversation_id: &str,
-    ) -> CodingAgentSession {
-        let section: UsageSection = serde_yaml::from_str(A_TAPPED_BINDING).expect("a binding");
+    fn a_session_accounted_as(rows: Vec<ConversationRecord>) -> CodingAgentSession {
         let reading = UsageReading {
-            fs: tddy_fs_testing::disk_fs(),
-            section,
+            usage: std::sync::Arc::new(AccountingFinding(rows)),
+            section: UsageSection {
+                sources: Vec::new(),
+            },
             ctx: UsageContext {
                 agent_home: None,
-                session_dir: session_dir.to_path_buf(),
-                conversation_id: Some(conversation_id.to_string()),
+                session_dir: std::path::PathBuf::from("/session"),
+                conversation_id: Some("conv-1".to_string()),
                 worktree: None,
                 agent_label: "an-agent".to_string(),
                 fallback_model: String::new(),
@@ -207,21 +216,9 @@ sources:
     }
 
     #[tokio::test]
-    async fn cumulative_usage_reads_the_tapped_totals() {
-        // Given — two tapped turns of the conversation
-        let dir = tempfile::tempdir().unwrap();
-        std::fs::create_dir_all(dir.path().join("usage")).unwrap();
-        std::fs::write(
-            dir.path().join("usage").join("conv-1.jsonl"),
-            concat!(
-                r#"{"type":"result","usage":{"input_tokens":100,"output_tokens":10}}"#,
-                "\n",
-                r#"{"type":"result","usage":{"input_tokens":50,"output_tokens":5}}"#,
-                "\n"
-            ),
-        )
-        .unwrap();
-        let session = a_session_reading(dir.path(), "conv-1").await;
+    async fn cumulative_usage_is_the_conversations_own_row() {
+        // Given — accounting that finds the conversation and another one
+        let session = a_session_accounted_as(vec![a_row("other", 7, 7), a_row("conv-1", 150, 15)]);
 
         // When
         let usage = session.cumulative_usage();
@@ -237,9 +234,8 @@ sources:
     }
 
     #[tokio::test]
-    async fn a_conversation_that_has_tapped_nothing_yet_reports_zero() {
-        let dir = tempfile::tempdir().unwrap();
-        let session = a_session_reading(dir.path(), "conv-1").await;
+    async fn a_conversation_the_accounting_has_no_row_for_reports_zero() {
+        let session = a_session_accounted_as(vec![a_row("other", 7, 7)]);
 
         assert_eq!(session.cumulative_usage(), TokenUsage::default());
     }

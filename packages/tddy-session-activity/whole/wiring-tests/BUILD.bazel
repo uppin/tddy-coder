@@ -22,6 +22,7 @@ tddy_rust_crate(
         "//packages/tddy-service/replay:tddy-service-replay",
         "//packages/tddy-session-activity",
         "//packages/tddy-usage",
+        "//packages/tddy-usage/records:tddy-usage-records",
     ],
     # The transcript fixture is a sibling package's file.
     test_data = ["//packages/tddy-coding-agent-specs:tddy-coding-agent-specs-cargo-files"],

@@ -341,6 +341,10 @@ impl BuildContext {
             )
             .with_approval_routes(Arc::clone(&approval_routes)),
         ))
+        // Sessions' usage is evaluated over the files their agents write, on this host's disk.
+        .with_usage_accounting(Arc::new(tddy_usage::FileUsage::new(Arc::new(
+            tddy_fs::DiskFs,
+        ))))
         .with_session_notification_bus(session_notification_bus)
         .with_remote_hook_followers(shared.target_hook_followers.clone())
         .with_project_notification_log(Arc::clone(&shared.project_notification_log))

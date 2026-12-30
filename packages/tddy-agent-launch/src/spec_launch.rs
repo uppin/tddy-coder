@@ -67,7 +67,7 @@ impl HostCodingAgents {
     /// daemon's usage stream evaluates a session with. `None` for a spec that declares none.
     pub fn usage_bindings(
         &self,
-    ) -> impl Fn(&str) -> Option<tddy_usage::UsageSection> + Send + Sync + 'static {
+    ) -> impl Fn(&str) -> Option<tddy_usage_api::api::UsageSection> + Send + Sync + 'static {
         let agents = self.agents_shared();
         move |spec_id: &str| {
             agents

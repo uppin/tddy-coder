@@ -34,7 +34,8 @@ tddy-session-store = { path = "../tddy-session-store" }
 # The submit-result and transition channels a backend's tool calls arrive on (`//packages/tddy-toolcall/api`
 # in BUILD.bazel; this stands in for cargo, where the `:api` has no package of its own).
 tddy-toolcall = { path = "../tddy-toolcall" }
-# The usage binding model and its agent-agnostic evaluation (`#usage-binding`).
+# The usage binding model and port (`//packages/tddy-usage/api` in BUILD.bazel); this stands in for
+# cargo, where the `:api` has no package of its own.
 tddy-usage = { path = "../tddy-usage" }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 

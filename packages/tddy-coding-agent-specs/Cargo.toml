@@ -32,7 +32,8 @@ tddy-agent-backend = { path = "../tddy-agent-backend" }
 tddy-agent-backend-hooks = { path = "../tddy-agent-backend/hooks" }
 # `agent_env`: the whole environment an agent child starts from, in the `spawn-env` part.
 tddy-agent-backend-spawn-env = { path = "../tddy-agent-backend/spawn-env" }
-# The usage binding model and its agent-agnostic evaluation (`#usage-binding`).
+# The usage binding model and port (`//packages/tddy-usage/api` in BUILD.bazel); this stands in for
+# cargo, where the `:api` has no package of its own.
 tddy-usage = { path = "../tddy-usage" }
 
 [dev-dependencies]

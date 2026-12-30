@@ -34,7 +34,7 @@ pub struct AcpSection {
     /// satisfying every predicate, verbatim, to `<session_dir>/usage/<conversation_id>.jsonl`, where
     /// the agent's `usage:` binding reads it. Empty taps nothing.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
-    pub usage_events: Vec<tddy_usage::FieldEq>,
+    pub usage_events: Vec<tddy_usage_api::api::FieldEq>,
     /// Where an ACP launch registers its MCP server, when that differs from `coding_agent.mcp`
     /// (OpenCode: none on its PTY launch, `session/new` here). `None` uses `coding_agent.mcp`.
     #[serde(default, skip_serializing_if = "Option::is_none")]

@@ -4,7 +4,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::FieldPath;
+use super::FieldPath;
 
 /// `path (("+" | "-") path)*`, whitespace around the operators optional. A plain path is an
 /// expression of one term.

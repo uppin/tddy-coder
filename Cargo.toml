@@ -41,6 +41,7 @@ members = [
     "packages/tddy-session-actions/whole/wiring-tests",
     "packages/tddy-toolcall",
     "packages/tddy-usage",
+    "packages/tddy-usage/records",
     "packages/tddy-agent-backend",
     "packages/tddy-agent-backend/spawn-env",
     "packages/tddy-agent-backend/hooks",

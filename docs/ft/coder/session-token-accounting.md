@@ -165,9 +165,9 @@ declares no `usage:` has no main-agent row — only its tddy subagent rows.
   prints the breakdown.
 - `tddy-agent-launch` / `tddy-spawn` — every launch, resume and relaunch records the session's usage
   context (`<session_dir>/usage-context.json`: spec id, agent home as a host path, conversation id,
-  worktree, model; `tddy_usage::write_usage_context`).
+  worktree, model; `tddy_usage_records::write_usage_context_on`).
 - `tddy-session-activity` — `ActivityService.StreamSessionUsage`: one poller per watched session
-  evaluates the spec's binding against that context (`tddy_usage::gather_session_usage_for`) and
+  evaluates the spec's binding against that context (the `UsageAccounting` port of `tddy-usage/api`, which the daemon injects) and
   streams each changed snapshot to the web's Usage tab
   ([Session Usage Inspector](../web/session-usage-inspector.md)).
 

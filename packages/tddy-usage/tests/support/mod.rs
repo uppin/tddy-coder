@@ -9,8 +9,7 @@ use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
-use tddy_usage::token_accounting::ConversationRecord;
-use tddy_usage::{UsageContext, UsageSection};
+use tddy_usage::{ConversationRecord, UsageContext, UsageSection};
 
 /// The `usage` object of one API message.
 #[derive(Debug, Clone, Copy)]

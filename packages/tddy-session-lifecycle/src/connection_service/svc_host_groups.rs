@@ -113,6 +113,9 @@ pub(crate) struct HostInstalls {
     /// What starts a coding-agent subagent for a conversation; `None` until
     /// [`DaemonSessionHost::with_coding_agent_launcher`].
     pub(super) coding_agent_launcher: Option<Arc<dyn tddy_coding_subagent::CodingAgentLauncher>>,
+    /// What evaluates sessions' usage bindings; `None` until
+    /// [`DaemonSessionHost::with_usage_accounting`], which refuses every read of usage.
+    pub(super) usage: Option<Arc<dyn tddy_usage_api::api::UsageAccounting>>,
     /// The routes a headless coding agent's permission approvals are answered through; `None` until
     /// [`DaemonSessionHost::with_approval_routes`], which refuses every approval.
     pub(super) approval_routes: Option<Arc<tddy_coding_subagent::ApprovalRoutes>>,

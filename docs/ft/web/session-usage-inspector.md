@@ -31,7 +31,8 @@ and relaunch, write `<session_dir>/usage-context.json` next to `.session.yaml`:
 A resume or relaunch rewrites it with the context it recomputed, so a jail relaunched with a different
 home is read from the new one.
 
-**The daemon evaluates usage while a client watches.** `ActivityService.StreamSessionUsage` serves it:
+**The daemon evaluates usage while a client watches.** `ActivityService.StreamSessionUsage` serves it
+(a daemon with no usage accounting installed answers `FAILED_PRECONDITION`):
 
 ```protobuf
 rpc StreamSessionUsage(StreamSessionUsageRequest) returns (stream SessionUsageSnapshot);

@@ -16,7 +16,7 @@ tddy_rust_crate(
         "//packages/tddy-supervisor/api:api",
         "//packages/tddy-task/api",
         "//packages/tddy-toolcall/api:api",
-        "//packages/tddy-usage",
+        "//packages/tddy-usage/records:tddy-usage-records",
     ],
     dev_deps = [
         "//packages/tddy-coder",

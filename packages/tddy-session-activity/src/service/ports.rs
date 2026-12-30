@@ -24,7 +24,8 @@ pub type OsUserResolver = Arc<dyn Fn(&str) -> Result<String, Status> + Send + Sy
 
 /// The `usage:` binding of a coding agent spec, by spec id — the daemon's registry, handed over as
 /// data so this crate never learns one agent from another. `None` for a spec that declares none.
-pub type UsageBindings = Arc<dyn Fn(&str) -> Option<tddy_usage::UsageSection> + Send + Sync>;
+pub type UsageBindings =
+    Arc<dyn Fn(&str) -> Option<tddy_usage_api::api::UsageSection> + Send + Sync>;
 
 // The delta-ring port and its values live in the crate's interface (`api::session_deltas`);
 // the ring that implements the port is the session room's, in `tddy-daemon-livekit`.

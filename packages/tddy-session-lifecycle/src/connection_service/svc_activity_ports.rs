@@ -85,18 +85,22 @@ impl DaemonSessionHost {
     /// silently.
     #[must_use]
     pub fn activity_service(&self) -> PeerRoutedActivity {
+        let mut local = ActivityServiceImpl::new(self.activity_ports())
+            .with_question_answers(self.answer_wait_ports())
+            .with_path_access(self.path_access_requests())
+            .with_agents(self.coding_agents.agents_shared())
+            .with_own_session_ssh_keys(self.launch_sessions().own_session_ssh_keys())
+            .with_session_names(Arc::new(
+                tddy_core::session_display_name::RecordedSessionNames {
+                    fs: Arc::clone(&self.fs),
+                },
+            ));
+        if let Some(accounting) = self.installs.usage.clone() {
+            local = local.with_usage_accounting(accounting);
+        }
         PeerRoutedActivity {
             connection: self.clone(),
-            local: ActivityServiceImpl::new(self.activity_ports())
-                .with_question_answers(self.answer_wait_ports())
-                .with_path_access(self.path_access_requests())
-                .with_agents(self.coding_agents.agents_shared())
-                .with_own_session_ssh_keys(self.launch_sessions().own_session_ssh_keys())
-                .with_session_names(Arc::new(
-                    tddy_core::session_display_name::RecordedSessionNames {
-                        fs: Arc::clone(&self.fs),
-                    },
-                )),
+            local,
         }
     }
 

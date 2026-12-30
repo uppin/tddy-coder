@@ -1101,10 +1101,10 @@ fn record_workflow_usage_context(
             e
         )
     })?;
-    tddy_usage::write_usage_context_on(
+    tddy_usage_records::write_usage_context_on(
         fs,
         &session_dir,
-        &tddy_usage::UsageContextFile {
+        &tddy_usage_records::UsageContextFile {
             spec_id: spec_id.to_string(),
             agent_home: Some(home.to_path_buf()),
             conversation_id: None,
