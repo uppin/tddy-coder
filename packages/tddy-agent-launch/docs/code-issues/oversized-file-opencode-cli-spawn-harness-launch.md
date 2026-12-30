@@ -23,6 +23,7 @@ file builds, and the operator ruling defers all splits in this streak) — **unc
 | 2026-12-20 | 584 → 585 | #1270 (host-level launch script store, operator decision B): doc wording only: the launch gate and worktree scripts come from the host-level store, not a roster. The record's last row (674) predates later shrinkage; 584 is `origin/master` `c99b4d94`. Not split: the operator deferred all six on 2026-12-20 — [2026-12-20-oversized-files-grown-by-host-launch-store.md](../../../../docs/dev/todo/2026-12-20-oversized-files-grown-by-host-launch-store.md) |
 | 2026-12-21 | 585 → 587 | the supervised-tabs PR (stacked on #1288): the tmux launch carries the session user's shell (`as_user`), so a supervised tmux-run agent's pane env is written by the user. Not split: a 2-line field initializer in a stacked fix; consented (orchestrator, under the standing split deferral) |
 | 2026-12-26 | 558 | **better** by 29 (587 → 558): `#flat-deps` 15/15 (#1385) passes the `Fs` port here and moves a block into a child module. Still over budget |
+| 2026-12-30 | 558 → 557 | **better** by 1 in #1599 (`#flat-t4` 29). Still over budget |
 
 ## What would close it
 
