@@ -21,8 +21,8 @@ use super::Presenter;
 use crate::agent_activity::{read_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED};
 use crate::presenter::presenter_test_recipe::{EmptyPresenterTestRecipe, GitRevParseHeadReader};
 use crate::presenter::WorkflowEvent;
-use crate::workflow::recipe::WorkflowRecipe;
 use crate::ProgressEvent;
+use crate::WorkflowRecipe;
 
 // ---------------------------------------------------------------------------
 // Builders
@@ -84,7 +84,7 @@ fn a_presenter(session_dir: &Path, worktree: Option<PathBuf>) -> Presenter {
         "model",
         std::sync::Arc::new(EmptyPresenterTestRecipe) as std::sync::Arc<dyn WorkflowRecipe>,
         session_dir.to_path_buf(),
-        tddy_fs_testing::disk_fs(),
+        crate::test_support::a_workflow_host(),
     );
     presenter.set_agent_activity_context(
         session_dir.to_path_buf(),

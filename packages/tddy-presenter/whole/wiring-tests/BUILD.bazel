@@ -1,0 +1,22 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-presenter` that run it over the real workflow controller of `tddy-workflow-engine`: a deep
+# module may not depend on another deep module's implementation (even in tests), while a tests-only wiring part may.
+tddy_rust_crate(
+    name = "tddy-presenter-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-agent-backend/api:api",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-graph",
+        "//packages/tddy-log",
+        "//packages/tddy-presenter",
+        "//packages/tddy-session-store/api:api",
+        "//packages/tddy-toolcall/api",
+        "//packages/tddy-workflow",
+        "//packages/tddy-workflow-engine",
+        "//packages/tddy-workflow-engine/api:api",
+    ],
+)

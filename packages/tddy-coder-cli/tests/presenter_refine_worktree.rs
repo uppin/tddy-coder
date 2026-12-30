@@ -97,7 +97,11 @@ fn session_dir_under_sessions_refine_uses_repo_as_working_dir() {
             Arc::new(tddy_fs_testing::DiskFs),
         )),
         sessions_base.path().to_path_buf(),
-        tddy_fs_testing::disk_fs(),
+        tddy_core::WorkflowHost {
+            fs: tddy_fs_testing::disk_fs(),
+            engines: Arc::new(tddy_core::RecipeEngines),
+            logs: Arc::new(tddy_core::ProcessLog),
+        },
     )
     .with_broadcast(event_tx);
     let backend = SharedBackend::from_arc(Arc::new(AssertingRepoBackend {

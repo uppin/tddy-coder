@@ -11,6 +11,7 @@ path = "src/lib.rs"
 [dependencies]
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-core = { path = "../tddy-core" }
+tddy-agent-skills-start-slash = { path = "../tddy-agent-skills/start-slash" }
 ratatui = { version = "0.30", features = ["unstable-rendered-line-info"] }
 crossterm = "0.29"
 tui-markdown = "0.3"

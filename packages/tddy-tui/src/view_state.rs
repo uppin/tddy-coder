@@ -585,7 +585,7 @@ impl ViewState {
             }
             KeyCode::Enter => {
                 let display = self.feature_edit.display();
-                if tddy_core::feature_start_slash::parse_feature_start_slash_line(display.trim())
+                if tddy_agent_skills_start_slash::parse_feature_start_slash_line(display.trim())
                     .is_some()
                 {
                     self.close_feature_slash_menu_clear();

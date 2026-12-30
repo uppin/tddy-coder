@@ -18,7 +18,7 @@ scripts/bazel-run.sh build //packages/tddy-core:all
 |---|---|
 | [`tddy-workflow`](../tddy-workflow/README.md) | the shared vocabulary (`GoalId`, `WorkflowState`, `GoalHints`, `PermissionHint`, questions, progress, events) and artifact paths |
 | [`tddy-log`](../tddy-log/README.md) | `log_backend`, `stdio_safety` |
-| [`tddy-agent-skills`](../tddy-agent-skills/README.md) | `agent_skills`, `feature_start_slash` |
+| [`tddy-agent-skills`](../tddy-agent-skills/README.md) | `agent_skills` |
 | [`tddy-session-store`](../tddy-session-store/README.md) | `error`, `output` (through one-line facade modules) |
 | [`tddy-changeset`](../tddy-changeset/README.md) | `changeset`, `branch_worktree_intent`, `session_lifecycle`, `session_metadata`, `session_agent`, `session_activity`, `session_label`, `session_participant_metadata`, `session_context`, `agent_activity`, `elapsed_format`, `source_path` |
 | [`tddy-session-worktree`](../tddy-session-worktree/README.md) | `worktree`, `base_sync`, `session_chain`, `git_head` |

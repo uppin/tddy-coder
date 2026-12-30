@@ -17,7 +17,6 @@ use tddy_workflow::questions::QuestionOption;
 // session-directory creators) is the interface's `store` module.
 use backend::SharedBackend;
 use tddy_agent_backend_api::api::backend;
-use tddy_agent_skills::feature_start_slash;
 use tddy_changeset_api::api::changeset::get_session_for_tag;
 use tddy_changeset_api::api::changeset::GithubPrStatus;
 use tddy_changeset_api::api::store::{
@@ -25,12 +24,11 @@ use tddy_changeset_api::api::store::{
     read_changeset_on, write_changeset_atomic_on, write_changeset_on,
 };
 use tddy_changeset_api::api::{agent_activity, changeset, session_metadata};
-use tddy_log::{redirect_debug_output, resolve_log_defaults};
 use tddy_session_store_api::api::output;
 use tddy_toolcall_api::api as toolcall;
 use tddy_workflow::progress::ProgressEvent;
 use tddy_workflow::questions::ClarificationQuestion;
-use tddy_workflow_engine::{workflow, WorkflowEngine, WorkflowRecipe};
+use tddy_workflow_engine_api::api::WorkflowRecipe;
 
 pub use post_workflow::{
     github_pr_operator_question, post_workflow_elicitation_step_order,
@@ -43,5 +41,5 @@ pub use presenter::{
     format_worktree_for_status_bar, ActivityEntry, ActivityKind, AgentOutputActivityLogMerge,
     AppMode, CriticalPresenterState, ExitAction, ModeChangedDetails, PendingWorkflowStart,
     Presenter, PresenterEvent, PresenterHandle, PresenterState, PresenterView, UserIntent,
-    ViewConnection, WorkflowCompletePayload, WorkflowEvent,
+    ViewConnection, WorkflowCompletePayload, WorkflowEvent, WorkflowHost,
 };

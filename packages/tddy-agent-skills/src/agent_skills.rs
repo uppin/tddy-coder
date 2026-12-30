@@ -321,7 +321,7 @@ pub fn slash_menu_entries_on(
         project_root.display()
     );
     let scan = scan_skills_at_project_root_on(fs, project_root);
-    let start_labels = crate::feature_start_slash::feature_slash_menu_start_command_labels();
+    let start_labels = tddy_agent_skills_start_slash::feature_slash_menu_start_command_labels();
     let mut items = Vec::with_capacity(2 + start_labels.len() + scan.valid.len());
     items.push(SlashMenuEntry::BuiltinRecipe);
     items.push(SlashMenuEntry::StartRecipe {

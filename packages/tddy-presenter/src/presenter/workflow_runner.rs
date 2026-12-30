@@ -1,22 +1,24 @@
 //! Workflow thread runner — runs the full TDD workflow and sends events.
 //!
-//! Uses WorkflowEngine + FlowRunner with recipe-provided hooks (event_tx) for TUI integration.
+//! Uses the host's workflow engines with recipe-provided hooks (event_tx) for TUI integration.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-/// Fallback when plan has not created `session_dir` yet (rare); prefer [`crate::workflow::session::workflow_engine_storage_dir`].
+/// Fallback when plan has not created `session_dir` yet (rare); prefer [`tddy_graph::session::workflow_engine_storage_dir`].
 const TUI_SESSION_FALLBACK_DIR: &str = "tddy-flowrunner-tui-session";
 use std::sync::mpsc;
 
-use crate::workflow::graph::{ElicitationEvent, ExecutionResult, ExecutionStatus};
-use crate::workflow::recipe::WorkflowRecipe;
+use tddy_graph::graph::{ElicitationEvent, ExecutionResult, ExecutionStatus};
+use tddy_graph::session::workflow_engine_storage_dir;
+use tddy_workflow_engine_api::api::WorkflowRuns;
+
 use crate::{
-    get_session_for_tag, read_changeset_on, ClarificationQuestion, SharedBackend, WorkflowEngine,
+    get_session_for_tag, read_changeset_on, ClarificationQuestion, SharedBackend, WorkflowRecipe,
 };
 
 use super::post_workflow_rounds::run_post_workflow_elicitation_rounds;
-use super::{WorkflowCompletePayload, WorkflowEvent};
+use super::{WorkflowCompletePayload, WorkflowEvent, WorkflowHost};
 use tddy_workflow::context_keys::GITHUB_PR_TOOLS_AVAILABLE_KEY;
 
 /// Context for elicitation (plan approval, refinement). Groups parameters passed to handle_elicitation.
@@ -78,7 +80,7 @@ fn insert_engine_io_and_demo_flags(
 /// Returns Ok(result) or Err(()) if the caller should return.
 fn run_until_not_waiting_for_input(
     rt: &tokio::runtime::Runtime,
-    engine: &WorkflowEngine,
+    engine: &dyn WorkflowRuns,
     mut result: ExecutionResult,
     event_tx: &mpsc::Sender<WorkflowEvent>,
     answer_rx: &mpsc::Receiver<String>,
@@ -103,7 +105,7 @@ fn run_until_not_waiting_for_input(
 /// update context, run session. Returns the new result or Err(()) if the caller should return.
 fn handle_clarification_round(
     rt: &tokio::runtime::Runtime,
-    engine: &WorkflowEngine,
+    engine: &dyn WorkflowRuns,
     result: &ExecutionResult,
     event_tx: &mpsc::Sender<WorkflowEvent>,
     answer_rx: &mpsc::Receiver<String>,
@@ -146,11 +148,12 @@ fn handle_clarification_round(
 /// Handle an ElicitationNeeded result: show approval UI, handle refinement loop.
 /// Returns once the user approves the plan.
 fn handle_elicitation(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    host: &WorkflowHost,
     event: &ElicitationEvent,
     session_dir: &Path,
     ctx: &ElicitationContext<'_>,
 ) -> bool {
+    let fs = &host.fs;
     match event {
         ElicitationEvent::DocumentApproval { ref content } => {
             let mut current_prd = content.clone();
@@ -190,11 +193,10 @@ fn handle_elicitation(
                     .map(PathBuf::from)
                     .or_else(|| session_dir.parent().map(|p| p.to_path_buf()))
                     .unwrap_or_else(|| session_dir.to_path_buf());
-                let refine_storage =
-                    crate::workflow::session::workflow_engine_storage_dir(session_dir);
+                let refine_storage = workflow_engine_storage_dir(session_dir);
                 fs.create_dir_all(&refine_storage).ok();
                 let refine_hooks = ctx.recipe.create_hooks(Some(ctx.event_tx.clone()));
-                let refine_engine = WorkflowEngine::with_fs(
+                let refine_engine = host.engines.engine(
                     ctx.recipe.clone(),
                     ctx.backend.clone(),
                     refine_storage,
@@ -250,7 +252,7 @@ fn handle_elicitation(
                         ExecutionStatus::WaitingForInput { .. } => {
                             refine_result = match handle_clarification_round(
                                 ctx.rt,
-                                &refine_engine,
+                                refine_engine.as_ref(),
                                 &refine_result,
                                 ctx.event_tx,
                                 ctx.answer_rx,
@@ -287,7 +289,7 @@ fn handle_elicitation(
 /// Returns Some(session_dir) on success, None when the caller should return.
 #[allow(clippy::too_many_arguments)]
 fn run_start_goal_without_output_dir(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    host: &WorkflowHost,
     recipe: Arc<dyn WorkflowRecipe>,
     backend: &SharedBackend,
     event_tx: &mpsc::Sender<WorkflowEvent>,
@@ -303,6 +305,7 @@ fn run_start_goal_without_output_dir(
     github_pr_tools_available: bool,
     tddy_data_dir: &Path,
 ) -> Option<PathBuf> {
+    let fs = &host.fs;
     let inherit_stdin = false;
     let (output_dir_for_ctx, session_base_opt) = if output_dir == Path::new(".") {
         let agent_cwd = std::env::current_dir().unwrap_or_else(|_| PathBuf::from("."));
@@ -375,12 +378,12 @@ fn run_start_goal_without_output_dir(
     }
 
     let storage_dir = match session_dir.as_ref() {
-        Some(dir) => crate::workflow::session::workflow_engine_storage_dir(dir),
+        Some(dir) => workflow_engine_storage_dir(dir),
         None => std::env::temp_dir().join(TUI_SESSION_FALLBACK_DIR),
     };
     fs.create_dir_all(&storage_dir).ok();
     let hooks = recipe.create_hooks(Some(event_tx.clone()));
-    let engine = WorkflowEngine::with_fs(
+    let engine = host.engines.engine(
         recipe.clone(),
         backend.clone(),
         storage_dir,
@@ -432,7 +435,8 @@ fn run_start_goal_without_output_dir(
         if let Some(ref dir) = session_dir {
             let logs = dir.join("logs");
             let _ = fs.create_dir_all(&logs);
-            crate::redirect_debug_output(std::sync::Arc::clone(fs), &logs.join("debug.log"));
+            host.logs
+                .redirect_debug_output(Arc::clone(fs), &logs.join("debug.log"));
             log::set_max_level(log::LevelFilter::Debug);
         }
     }
@@ -481,7 +485,8 @@ fn run_start_goal_without_output_dir(
         }
     };
 
-    let result = match run_until_not_waiting_for_input(&rt, &engine, result, event_tx, answer_rx) {
+    let waited = run_until_not_waiting_for_input(&rt, engine.as_ref(), result, event_tx, answer_rx);
+    let result = match waited {
         Ok(r) => r,
         Err(()) => return None,
     };
@@ -532,8 +537,8 @@ fn run_start_goal_without_output_dir(
         }
     };
 
-    let conversation_output_resolved = crate::resolve_log_defaults(
-        std::sync::Arc::clone(fs),
+    let conversation_output_resolved = host.logs.resolve_log_defaults(
+        Arc::clone(fs),
         conversation_output_path.clone(),
         debug_output_path,
         &session_dir,
@@ -567,7 +572,7 @@ fn run_start_goal_without_output_dir(
             socket_path,
             github_pr_tools_available,
         };
-        if !handle_elicitation(fs, event, &session_dir, &elicitation_ctx) {
+        if !handle_elicitation(host, event, &session_dir, &elicitation_ctx) {
             return None;
         }
     }
@@ -578,7 +583,7 @@ fn run_start_goal_without_output_dir(
 /// Run the full workflow in a blocking thread. Sends events to event_tx, receives answers from answer_rx.
 #[allow(clippy::too_many_arguments)]
 pub fn run_workflow(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    host: &WorkflowHost,
     recipe: Arc<dyn WorkflowRecipe>,
     backend: SharedBackend,
     event_tx: mpsc::Sender<WorkflowEvent>,
@@ -596,6 +601,7 @@ pub fn run_workflow(
     tddy_data_dir: PathBuf,
     github_pr_tools_available: bool,
 ) {
+    let fs = &host.fs;
     let inherit_stdin = false;
     let initial_prompt_for_ctx = initial_prompt.clone();
 
@@ -629,7 +635,7 @@ pub fn run_workflow(
                 output_dir.as_path()
             };
             match run_start_goal_without_output_dir(
-                fs,
+                host,
                 recipe.clone(),
                 &backend,
                 &event_tx,
@@ -651,10 +657,10 @@ pub fn run_workflow(
         }
     };
 
-    let conversation_output_path = crate::resolve_log_defaults(
-        std::sync::Arc::clone(fs),
+    let conversation_output_path = host.logs.resolve_log_defaults(
+        Arc::clone(fs),
         conversation_output_path,
-        debug_output_path,
+        debug_output_path.as_deref(),
         &session_dir,
     );
 
@@ -675,12 +681,12 @@ pub fn run_workflow(
             .as_ref()
             .map(|c| c.state.current.as_str().to_string())
             .filter(|s| recipe.goal_ids().iter().any(|g| g.as_str() == s))
-            .map(crate::workflow::ids::GoalId::new)
+            .map(tddy_workflow::ids::GoalId::new)
             .unwrap_or_else(|| recipe.start_goal());
         let working_dir = worktree_dir.clone().or_else(|| Some(output_dir.clone()));
         let rt = tokio::runtime::Runtime::new().expect("tokio runtime");
         rt.block_on(super::run_agent_session(super::AgentSessionConfig {
-            fs: std::sync::Arc::clone(fs),
+            host: host.clone(),
             recipe: recipe.clone(),
             backend: backend.clone(),
             event_tx: event_tx.clone(),
@@ -729,10 +735,10 @@ pub fn run_workflow(
             .trim()
             .to_string();
         if !input.is_empty() {
-            let storage_dir = crate::workflow::session::workflow_engine_storage_dir(&session_dir);
+            let storage_dir = workflow_engine_storage_dir(&session_dir);
             fs.create_dir_all(&storage_dir).ok();
             let hooks = recipe.create_hooks(Some(event_tx.clone()));
-            let engine = WorkflowEngine::with_fs(
+            let engine = host.engines.engine(
                 recipe.clone(),
                 backend.clone(),
                 storage_dir,
@@ -771,9 +777,14 @@ pub fn run_workflow(
                     return;
                 }
             };
-            let result = match run_until_not_waiting_for_input(
-                &rt, &engine, result, &event_tx, &answer_rx,
-            ) {
+            let waited = run_until_not_waiting_for_input(
+                &rt,
+                engine.as_ref(),
+                result,
+                &event_tx,
+                &answer_rx,
+            );
+            let result = match waited {
                 Ok(r) => r,
                 Err(()) => return,
             };
@@ -791,7 +802,7 @@ pub fn run_workflow(
                     socket_path: socket_path.as_ref(),
                     github_pr_tools_available,
                 };
-                if !handle_elicitation(fs, event, &session_dir, &elicitation_ctx) {
+                if !handle_elicitation(host, event, &session_dir, &elicitation_ctx) {
                     return;
                 }
             }
@@ -806,7 +817,9 @@ pub fn run_workflow(
             .filter(|s| !s.trim().is_empty())
     });
     let start_goal = match cs.as_ref() {
-        Some(c) => crate::workflow::start_goal_for_session_continue(recipe.as_ref(), c),
+        Some(c) => host
+            .engines
+            .start_goal_for_session_continue(recipe.as_ref(), c),
         None => recipe.start_goal(),
     };
     let start_is_full = start_goal == recipe.start_goal();
@@ -843,11 +856,11 @@ pub fn run_workflow(
             .map(PathBuf::from)
     });
 
-    let storage_dir = crate::workflow::session::workflow_engine_storage_dir(&session_dir);
+    let storage_dir = workflow_engine_storage_dir(&session_dir);
     fs.create_dir_all(&storage_dir).ok();
     let hooks = recipe.create_hooks(Some(event_tx.clone()));
     let backend_for_refine = backend.clone();
-    let engine = WorkflowEngine::with_fs(
+    let engine = host.engines.engine(
         recipe.clone(),
         backend,
         storage_dir,
@@ -944,7 +957,7 @@ pub fn run_workflow(
                     socket_path: socket_path.as_ref(),
                     github_pr_tools_available,
                 };
-                if !handle_elicitation(fs, event, &session_dir, &elicitation_ctx) {
+                if !handle_elicitation(host, event, &session_dir, &elicitation_ctx) {
                     return;
                 }
                 result = match rt.block_on(engine.run_session(&result.session_id)) {
@@ -969,9 +982,14 @@ pub fn run_workflow(
                 };
             }
             ExecutionStatus::WaitingForInput { .. } => {
-                result = match handle_clarification_round(
-                    &rt, &engine, &result, &event_tx, &answer_rx,
-                ) {
+                let round = handle_clarification_round(
+                    &rt,
+                    engine.as_ref(),
+                    &result,
+                    &event_tx,
+                    &answer_rx,
+                );
+                result = match round {
                     Ok(r) => r,
                     Err(()) => return,
                 };

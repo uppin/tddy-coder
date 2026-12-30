@@ -101,7 +101,11 @@ fn a_running_presenter() -> (
             tddy_fs_testing::disk_fs(),
         )),
         tddy_data_dir,
-        tddy_fs_testing::disk_fs(),
+        tddy_core::WorkflowHost {
+            fs: tddy_fs_testing::disk_fs(),
+            engines: Arc::new(tddy_core::RecipeEngines),
+            logs: Arc::new(tddy_core::ProcessLog),
+        },
     )
     .with_broadcast(event_tx)
     .with_intent_sender(intent_tx);

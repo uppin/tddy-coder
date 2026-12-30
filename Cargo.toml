@@ -29,6 +29,8 @@ members = [
     "packages/tddy-log",
     "packages/tddy-log/config",
     "packages/tddy-agent-skills",
+    "packages/tddy-agent-skills/start-slash",
+    "packages/tddy-presenter/whole/wiring-tests",
     "packages/tddy-changeset",
     "packages/tddy-changeset/format",
     "packages/tddy-changeset/fixtures",

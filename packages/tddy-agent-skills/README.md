@@ -11,7 +11,7 @@ scripts/bazel-run.sh build //packages/tddy-agent-skills:all
 
 ## Dependencies
 
-No workspace dependencies — a leaf.
+One workspace dependency: the `start-slash` part, for the commands the slash menu offers.
 
 It never depends on `tddy-core`. `packages/tddy-core/tests/core_facade_shape.rs` pins the
 dependency order of every crate carved out of `tddy-core` and holds each at or under 10,000
@@ -22,7 +22,7 @@ production lines.
 | Module | Owns |
 |---|---|
 | `agent_skills` | `scan_skills_at_project_root`, `slash_menu_entries`, `compose_prompt_with_selected_skill` |
-| `feature_start_slash` | the `/start-<recipe>` commands and the default free-prompting recipe name |
+| [`start-slash`](start-slash/README.md) (a library part) | the `/start-<recipe>` commands and the default free-prompting recipe name |
 
 ## Relationship to `tddy-core`
 

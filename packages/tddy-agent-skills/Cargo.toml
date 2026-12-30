@@ -8,6 +8,8 @@ description = "Agent skills discovered under a project, composed into prompts, a
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_yaml = "0.9"
+# The `/start-<recipe>` grammar the slash menu offers.
+tddy-agent-skills-start-slash = { path = "start-slash" }
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 

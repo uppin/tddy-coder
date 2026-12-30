@@ -23,7 +23,7 @@ use tokio::sync::{broadcast, oneshot};
 use crate::agent_activity::AgentActivityRecord;
 use crate::backend::{ClarificationQuestion, SharedBackend};
 use crate::toolcall::{ToolCallRequest, ToolCallResponse};
-use crate::workflow::recipe::WorkflowRecipe;
+use crate::WorkflowRecipe;
 
 use super::presenter_impl::DeferredBackendFactory;
 use super::presenter_impl::PendingWorkflowStart;
