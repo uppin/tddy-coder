@@ -20,8 +20,8 @@ use std::path::{Path, PathBuf};
 
 use crate::live_users::LiveUsers;
 
-/// The variable the supervisor names `users.yaml` in. `tddy_supervisor::spawn_broker::USERS_FILE_ENV`
-/// writes it; a test pins the two spellings together.
+/// The variable the supervisor names `users.yaml` in. `tddy_supervisor_api::api::handover::USERS_FILE_ENV`
+/// is its spelling there; a test pins the two spellings together.
 pub const USERS_FILE_ENV: &str = "TDDY_USERS_FILE";
 
 /// The file's name beside an unsupervised daemon's config.
