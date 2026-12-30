@@ -151,6 +151,7 @@ Guard; `-Dwarnings` builds and all tests of `tddy-graph` and `tddy-workflow-engi
 - **`Context` stays a value.** It shares a map between its clones, as it does today, and its owner is the session that holds it. The crate has no process-wide state.
 - **The existing re-export modules stay.** No new one is added. Removing them means about 200 path changes in five packages, which is the work of n56, n68 and P98.
 - **`FlowRunner::run` moves verbatim.** It is over the length and nesting limits (its record moves along). Splitting it here would hide a behaviour change inside a move.
+- **Contract self-review:** the three deleted files are the three rows of `Rows cut`, and no other row names `tddy-graph`. The table in § 1 holds every hit of `tddy_graph` in the three callers that is not a comment, tests included. The guard fails on `tddy-changeset`, `tddy-workflow-engine` and `tddy-presenter` (tests only) -> `tddy-graph`, and on nothing else. A trial with the planned class, not committed, passes it. That trial also shows that the guard cannot see whether the behaviour has left, so a reviewer has to check § 2 in the diff.
 
 ## Risks
 
@@ -160,6 +161,6 @@ Guard; `-Dwarnings` builds and all tests of `tddy-graph` and `tddy-workflow-engi
 ## TODO
 
 - [x] Create changeset (this file)
-- [ ] Pass 2: delete the row files in `## Rows cut`
+- [x] Pass 2: delete the row files in `## Rows cut`
 - [ ] `/green`: implement per `## Plan`, guard green, scoped builds and tests quoted in the PR
 - [ ] `/validate-changes`, then `/pr-wrap`
