@@ -23,13 +23,15 @@ for a session, by the account its project is assigned
 |---|---|
 | `with_token(repo, token)` | the one given, kept for the client's life |
 | `asking(repo, supplier)` | a supplier asked the first time an operation needs a token |
-| `asking_the_session_host(repo)` | `asking` over `tddy_toolcall::request_github_token_from_session()` — the `github-token` round trip to the session's host |
 
 `asking` holds a *supplier*, not a token. A refusal is **not remembered**, so the next operation asks
 again and assigning an account mid-run is not stuck behind an earlier refusal; a token the host did hand
-over is kept for that client's life. The synchronous supplier runs the async request on a thread and
-runtime of its own, so it is safe from an async task and from a runtime thread, and never depends on
-the caller's runtime making progress while the caller waits.
+over is kept for that client's life.
+
+The supplier is synchronous and `tddy-github` does not know where it asks. A caller that asks the
+session's host (`tddy_toolcall::toolcall::request_github_token_from_session`, the `github-token` round
+trip) runs that async request on a thread and runtime of its own, so it is safe from an async task and
+from a runtime thread, and never depends on the caller's runtime making progress while the caller waits.
 
 `with_api_base(base)` sets the REST root as a value on the client; the default is
 `https://api.github.com`. It is never an environment variable.
@@ -38,7 +40,7 @@ the caller's runtime making progress while the caller waits.
 
 - `src/pr_api.rs` `real_impl_tests`: the supplier is asked once an operation needs it, a refusal is not
   remembered, a handed-over token is kept.
-- `tddy-workflow-recipes/tests/github_rest_call_carries_the_session_hosts_token.rs`: a fake session host
+- `whole/wiring-tests/tests/github_rest_call_carries_the_session_hosts_token.rs`: a fake session host
   on a real toolcall socket and a loopback listener standing in for GitHub. The request's
   `Authorization: Bearer` is the token the host returned; a refusing host means no HTTP request is made;
   a `GITHUB_TOKEN` in the environment authenticates no call. Proven for a GET; the PUT, POST and PATCH

@@ -83,7 +83,8 @@ start is what the resume sees. A missing file is `Ok(None)`; an unreadable or ma
 
 `SessionMetadata.display_name` is the name an operator, an orchestrator or the session's own agent
 gave the session; absent (never written) for an unnamed session, so an unnamed record reads exactly
-as one from before names existed. Every writer goes through `normalize_display_name`: surrounding
+as one from before names existed. Every writer goes through `normalize_display_name` (the format
+library's `tddy_changeset_format::session_display_name`): surrounding
 whitespace is trimmed, an empty name is `None` (the name is cleared), and a name over
 `DISPLAY_NAME_MAX_CHARS` (80 characters, not bytes) or holding a control character is refused
 (`DisplayNameError::TooLong { chars, max }`, `ControlCharacter`) rather than cut or cleaned.
@@ -93,7 +94,8 @@ recorded; a directory with no readable record is `RenameSessionError::Unreadable
 
 `session_label::session_display_label(display_name, repo_path, workflow_goal, session_id)` puts the
 name first (trimmed; blank counts as none), ahead of the basename of `repo_path`, `workflow_goal` and
-the short id. Pinned by `tests/session_display_name.rs` and `tests/session_display_label_acceptance.rs`.
+the short id. Pinned by `format/tests/session_display_name.rs` (the rule), `tests/session_display_name.rs` (renaming
+a record) and `tests/session_display_label_acceptance.rs`.
 
 ## Harness resume token (`session_metadata`)
 

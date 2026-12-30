@@ -170,5 +170,5 @@ Worktrees live in `.worktrees/` relative to the repository root (**worktree_dir*
   The home probe, `test -d`, the base probe and `git worktree add` keep the default deadline.
   **remote_worktree_setup_budget(start_budget)** is the least a caller may wrap the whole setup in:
   `max(start_budget, REMOTE_GIT_TRANSFER_DEADLINE)`, so no outer bound cuts the transfer short.
-- **ssh_exec**: `shell_single_quote`, `contain_remote_path`. This crate spawns no `ssh` of its
+- **ssh_exec**: `shell_single_quote`. This crate spawns no `ssh` of its
   own; there is no fallback to the local filesystem when the remote command fails.

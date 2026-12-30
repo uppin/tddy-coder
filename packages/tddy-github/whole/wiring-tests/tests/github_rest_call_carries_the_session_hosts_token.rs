@@ -6,7 +6,7 @@
 //! URL, so no test reaches GitHub. A host that refuses means no request is made at all, and the
 //! daemon's own `GITHUB_TOKEN` is never what authenticates a call.
 //!
-//! Changeset: docs/dev/1-WIP/2026-09-19-keyring-github-identity.md
+//! Package doc: packages/tddy-github/docs/rest-token.md
 
 use std::io::{Read, Write};
 use std::path::PathBuf;
