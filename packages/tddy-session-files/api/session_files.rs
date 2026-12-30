@@ -37,8 +37,7 @@ impl std::fmt::Display for SessionFileError {
         match self {
             Self::BadName(name) => write!(
                 f,
-                "session file name {name:?} is not one flat file name \
-                 (no '/', no '..', no leading '.', 1 to {MAX_SESSION_FILE_NAME} bytes)"
+                "session file name {name:?} is not one flat file name (no '/', no '..', no leading '.', 1 to {MAX_SESSION_FILE_NAME} bytes)"
             ),
             Self::TooLarge { name, size, max } => {
                 write!(
