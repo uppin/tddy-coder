@@ -30,6 +30,7 @@ pub mod host_tooling;
 pub mod host_tooling_cache;
 pub mod ios_simulators;
 pub mod operator_prompt_store;
+pub mod peer_forwarding;
 mod peer_prompt_follow;
 pub mod remote_desktop_probe;
 pub mod ssh_agent;

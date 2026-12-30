@@ -31,6 +31,7 @@
 
 use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
+use tddy_host_service::peer_forwarding::PeerForwarding;
 
 use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::unified_session_dir_path;

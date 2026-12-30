@@ -4,7 +4,6 @@ tddy_rust_api(
     crate_name = "tddy_host_service",
     crates = [
         "log",
-        "prost",
         "serde",
         "tokio",
     ],

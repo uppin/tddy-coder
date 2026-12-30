@@ -370,22 +370,23 @@ change made anywhere, including in Coder's own UI, on the next poll.
 
 `PeerRouting::new(config, eligible, Option<CommonRoom>)` holds this daemon's routing identity, the
 peers it may route to (an `EligibleDaemonSource`, replaceable with `set_eligible_daemon_source`) and
-the kernel `CommonRoom` a forward travels through. It lives here, beside `EligibleDaemonSource`, not
-in the kernel, because this crate already depends on the kernel. It names no LiveKit crate: the
+the kernel `CommonRoom` a forward travels through. The value and its routing rules are in this crate's
+interface (`tddy-host-service/api`, beside `EligibleDaemonSource`); carrying a call to the peer is the
+`PeerForwarding` trait of `peer_forwarding`, in the implementation. It names no LiveKit crate: the
 daemon's runtime builds the `CommonRoom` over the LiveKit forwarder and hands it in.
 
 - `classify_daemon_route` / `classify_addressed_daemon_route` — `PeerRoute::Local` for an empty id or
   this daemon's, `Forward { peer_instance_id }` for an eligible peer, `FailedPrecondition` otherwise.
 - `common_room_slot(rpc_name)` — the room, or `FailedPrecondition` `"cannot forward <rpc>: …"` when none
   is configured.
-- `rpc_served_by_peer` and `stream_served_by_peer` — serve a unary or server-streaming RPC on the
+- `PeerForwarding::rpc_served_by_peer` and `stream_served_by_peer` — serve a unary or server-streaming RPC on the
   peer its `daemon_instance_id` names (`Ok(None)` means it is this daemon's own), at the service
   coordinate the caller passes.
 
 Shared, not copied: `Clone` hands out the same roster and room, so the session host and the RPC
 families above it agree on who owns a call. `tests/peer_routing.rs` covers local-versus-forward and
-the no-room refusal. The LiveKit plugin re-exports this module at its old
-`tddy_daemon_livekit::peer_routing` path for the session crates that still name it.
+the no-room refusal. The LiveKit plugin builds one over the common room
+(`tddy_daemon_livekit::peer_routing::peer_routing_over`).
 
 ## Testing
 
