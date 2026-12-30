@@ -719,7 +719,7 @@ pub fn a_host_minting_a_routing_id_per_run(
 ) -> (Host, String) {
     let config = a_config_minting_a_routing_id_per_run(instance_id);
     let routing_id =
-        tddy_daemon_livekit::livekit_peer_discovery::local_instance_id_for_config(&config);
+        tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config(&config);
     let host = host_built_on_roster_named(
         a_daemon_shape(config, instance_id, &routing_id, Arc::new(TheCommonRoom)),
         peers,
@@ -1338,7 +1338,7 @@ fn host_built_on_roster_named(
 ) -> (Host, String) {
     let config = shape.configured();
     let routing_id =
-        tddy_daemon_livekit::livekit_peer_discovery::local_instance_id_for_config(&config);
+        tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config(&config);
     let sessions = tempfile::tempdir().unwrap();
     let this_repo = a_repo_with_origin();
     let other_repo = a_repo_with_origin();

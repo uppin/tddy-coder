@@ -18,3 +18,14 @@ edge to `tddy-session-tool-client`'s implementation (`P147` cut):
   `sandboxed_codebase_lifecycle_exec_tool_acceptance.rs` and
   `sandboxed_codebase_placement_exec_tool_acceptance.rs` start a real workspace jail, so they install
   the platform sandbox backend from `tddy-daemon-sandbox-whole`.
+
+So too the suites that run a daemon's handlers with the peer routing of `tddy-daemon-livekit`, which
+`tddy-daemon-rpc` itself may not name (`T9` cut). No LiveKit server is needed:
+
+- projects: `add_project_key_gate`, `add_project_to_host`, `create_project`, `list_project_branches`,
+  `list_projects_local_only`, `list_projects_multi_daemon_aggregation`, `set_project_accounts`,
+  `set_project_default_branch`, `set_project_local_gh`, `project_orchestrator_defaults_rpc`,
+  `project_home_session_entry`, `supervisor_clone_delegation`;
+- peers: `non_blocking_peer_fanout`, `relay_peer_forwarding`, `remote_managed_worktree_exec_tool`,
+  `cross_host_stack_parent`, `cross_host_back_channel_after_restart` (which shares
+  `tddy-daemon-rpc`'s `tests/support/` with `#[path]`).

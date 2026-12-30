@@ -93,7 +93,10 @@ const REMAINING_LOGIC_SUITES: [(&str, &str); 10] = [
     ("tddy-daemon", "session_agent_remote_acceptance.rs"),
     ("tddy-daemon", "session_room_cross_host_acceptance.rs"),
     ("tddy-daemon", "split_session_resume_acceptance.rs"),
-    ("tddy-session-lifecycle", "session_room_acceptance.rs"),
+    (
+        "tddy-session-lifecycle/whole/wiring-tests",
+        "session_room_acceptance.rs",
+    ),
     (
         "tddy-session-lifecycle/whole/tools-cli-tests",
         "session_sync_livekit_acceptance.rs",

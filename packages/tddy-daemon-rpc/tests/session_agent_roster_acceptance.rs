@@ -618,7 +618,7 @@ async fn re_sends_the_change_it_last_published_rather_than_the_snapshot_it_opene
 fn tears_a_forwarded_stream_down_no_faster_than_a_pass_needs_to_last_to_count_as_service() {
     // Given
     let relay_gives_up_after =
-        tddy_daemon_livekit::livekit_peer_discovery::PEER_FORWARD_STREAM_IDLE_TIMEOUT;
+        tddy_daemon_kernel_api::api::peer_forwarding::PEER_FORWARD_STREAM_IDLE_TIMEOUT;
 
     // When
     let a_pass_counts_as_service_after =

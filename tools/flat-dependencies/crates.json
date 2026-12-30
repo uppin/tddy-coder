@@ -282,7 +282,7 @@
     "tddy-daemon-rpc-whole-wiring-tests": {
       "path": "packages/tddy-daemon-rpc/whole/wiring-tests",
       "class": "wiring_tests_only",
-      "note": "Tests of tddy-daemon-rpc that drive tddy-session-tool-client's implementation against the daemon RPC handlers"
+      "note": "Tests of tddy-daemon-rpc that wire its handlers to tddy-session-tool-client's transport, the LiveKit plugin's peer routing or a jail backend"
     },
     "tddy-daemon-sandbox": {
       "path": "packages/tddy-daemon-sandbox",
@@ -853,6 +853,11 @@
       "path": "packages/tddy-session-lifecycle/whole/tools-cli-tests",
       "class": "wiring_tests_only",
       "note": "Tests of tddy-session-lifecycle that need the tddy-tools binary, tddy-coder or tddy-session-sync"
+    },
+    "tddy-session-lifecycle-whole-wiring-tests": {
+      "path": "packages/tddy-session-lifecycle/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Suites of tddy-session-lifecycle that wire it to the LiveKit plugin, the hosts roster or the session tool client"
     },
     "tddy-session-split": {
       "path": "packages/tddy-session-split",
