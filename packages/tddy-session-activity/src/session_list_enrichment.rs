@@ -19,7 +19,7 @@ use tddy_core::{
     format_elapsed_compact, read_changeset_on, read_session_metadata_on, Changeset,
     SessionEntry as CsSessionEntry,
 };
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     SessionContextDocKind as ProtoContextDocKind, SessionEntry as ProtoSessionEntry,
 };
 
@@ -458,16 +458,18 @@ pub fn apply_session_list_status_to_proto(
     entry.context_docs = context_docs
         .context_docs_for_session(&status.recipe, session_dir)
         .into_iter()
-        .map(|doc| tddy_service::proto::session::SessionContextDoc {
-            key: doc.key,
-            basename: doc.basename,
-            path: doc.path.to_string_lossy().into_owned(),
-            relative_path: doc.relative_path,
-            description: doc.description,
-            exists: doc.exists,
-            kind: proto_context_doc_kind(doc.kind) as i32,
-            size_bytes: doc.size_bytes,
-        })
+        .map(
+            |doc| tddy_service_interface::proto::session::SessionContextDoc {
+                key: doc.key,
+                basename: doc.basename,
+                path: doc.path.to_string_lossy().into_owned(),
+                relative_path: doc.relative_path,
+                description: doc.description,
+                exists: doc.exists,
+                kind: proto_context_doc_kind(doc.kind) as i32,
+                size_bytes: doc.size_bytes,
+            },
+        )
         .collect();
     entry.recipe = status.recipe;
     Ok(())
@@ -1504,7 +1506,7 @@ state:
     /// `SessionEntry` field 21.
     #[test]
     fn apply_orchestrator_session_id_to_proto_sets_field() {
-        use tddy_service::proto::session::SessionEntry as ProtoSessionEntry;
+        use tddy_service_interface::proto::session::SessionEntry as ProtoSessionEntry;
 
         let dir = tempdir().unwrap();
         let session_dir = dir.path();
@@ -1747,7 +1749,7 @@ recipe: pr-stack
     /// session, the `recipe` must be copied into proto `SessionEntry` field 22.
     #[test]
     fn apply_recipe_to_proto_sets_field() {
-        use tddy_service::proto::session::SessionEntry as ProtoSessionEntry;
+        use tddy_service_interface::proto::session::SessionEntry as ProtoSessionEntry;
 
         let dir = tempdir().unwrap();
         let session_dir = dir.path();
@@ -2048,7 +2050,7 @@ state:
     /// copy `work_queue_json` into proto `SessionEntry` field 23.
     #[test]
     fn apply_stack_plan_json_to_proto_sets_field() {
-        use tddy_service::proto::session::SessionEntry as ProtoSessionEntry;
+        use tddy_service_interface::proto::session::SessionEntry as ProtoSessionEntry;
 
         let dir = tempdir().unwrap();
         let session_dir = dir.path().join("sessions").join("orch-proto-stack-sess");

@@ -10,7 +10,7 @@ use crate::streams::{
 };
 use async_trait::async_trait;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     AcpReplayFrame, AgentActivityDeltaChunk, AgentActivityDeltaRequest,
     AgentActivityRecord as ProtoAgentActivityRecord, AwaitQuestionAnswerRequest,
     AwaitQuestionAnswerResponse, DeltaScope as ProtoDeltaScope, GetAcpReplayPageRequest,
@@ -25,7 +25,7 @@ use tddy_service::proto::activity::{
 use tddy_worktree_service::stream::MpscResultStream;
 
 #[async_trait]
-impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
+impl tddy_service_interface::proto::activity::ActivityService for ActivityServiceImpl {
     /// The per-worktree `claude` / `cursor` hook reporting what its session is doing — see
     /// `hook_reports`.
     async fn report_session_status(
@@ -66,8 +66,9 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
     /// `own_session_ssh_key`.
     async fn settle_own_ssh_key(
         &self,
-        request: Request<tddy_service::proto::activity::SettleOwnSshKeyRequest>,
-    ) -> Result<Response<tddy_service::proto::activity::SettleOwnSshKeyResponse>, Status> {
+        request: Request<tddy_service_interface::proto::activity::SettleOwnSshKeyRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::activity::SettleOwnSshKeyResponse>, Status>
+    {
         self.settle_own_ssh_key_impl(request.into_inner()).await
     }
 
@@ -75,15 +76,17 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
     /// `crate::path_access`.
     async fn list_path_access_requests(
         &self,
-        request: Request<tddy_service::proto::activity::ListPathAccessRequestsRequest>,
-    ) -> Result<Response<tddy_service::proto::activity::ListPathAccessRequestsResponse>, Status>
-    {
+        request: Request<tddy_service_interface::proto::activity::ListPathAccessRequestsRequest>,
+    ) -> Result<
+        Response<tddy_service_interface::proto::activity::ListPathAccessRequestsResponse>,
+        Status,
+    > {
         let req = request.into_inner();
         // Resolved under the caller's own OS user: a token that is not this session's owner's
         // finds no session directory, and so no requests.
         self.session_dir(&req.session_token, &req.session_id)?;
         Ok(Response::new(
-            tddy_service::proto::activity::ListPathAccessRequestsResponse {
+            tddy_service_interface::proto::activity::ListPathAccessRequestsResponse {
                 requests: self
                     .path_access
                     .pending(&req.session_id)
@@ -97,8 +100,9 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
     /// The operator's answer to one of an orchestrator's access requests (`#orchestra` 6/9).
     async fn answer_path_access(
         &self,
-        request: Request<tddy_service::proto::activity::AnswerPathAccessRequest>,
-    ) -> Result<Response<tddy_service::proto::activity::AnswerPathAccessResponse>, Status> {
+        request: Request<tddy_service_interface::proto::activity::AnswerPathAccessRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::activity::AnswerPathAccessResponse>, Status>
+    {
         let req = request.into_inner();
         self.session_dir(&req.session_token, &req.session_id)?;
         self.path_access
@@ -114,7 +118,7 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
                 }
             })?;
         Ok(Response::new(
-            tddy_service::proto::activity::AnswerPathAccessResponse {},
+            tddy_service_interface::proto::activity::AnswerPathAccessResponse {},
         ))
     }
 
@@ -160,7 +164,9 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
                     .unwrap_or_default();
             for record in snapshot {
                 if tx
-                    .send(tddy_service::agent_activity_to_proto(record))
+                    .send(
+                        tddy_service_interface::proto::activity::AgentActivityRecord::from(record),
+                    )
                     .is_err()
                 {
                     // Receiver already gone — hand back a stream that terminates immediately.
@@ -297,7 +303,7 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
 
     /// Stream a session's read-only ACP transcript: replay the session's resolved transcript
     /// snapshot (`acp-transcript.jsonl` merged with the durable `agent-activity.jsonl` — see
-    /// [`tddy_service::acp_replay::read_session_transcript`]), then relay live agent-activity
+    /// [`tddy_service_replay::acp_replay::read_session_transcript`]), then relay live agent-activity
     /// records (mapped to ACP `tool_call` frames) published to the hub for this session. Mirrors
     /// `stream_session_activity` — same auth and [`StreamMode`] semantics.
     async fn stream_acp_replay(
@@ -333,11 +339,13 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
         // now with the current count, then a fresh count each time a record is published — with no
         // transcript payload. It never replays the snapshot itself.
         if mode == StreamMode::CountThenLive {
-            let snapshot =
-                tddy_service::acp_replay::read_session_transcript(&*self.ports.fs, &session_dir)
-                    .unwrap_or_default();
-            let count = tddy_service::acp_replay::count_activity_entries(&snapshot);
-            let seen_ids = tddy_service::acp_replay::tool_call_ids(&snapshot);
+            let snapshot = tddy_service_replay::acp_replay::read_session_transcript(
+                &*self.ports.fs,
+                &session_dir,
+            )
+            .unwrap_or_default();
+            let count = tddy_service_replay::acp_replay::count_activity_entries(&snapshot);
+            let seen_ids = tddy_service_replay::acp_replay::tool_call_ids(&snapshot);
             if tx
                 .send(AcpReplayFrame {
                     acp_agent_message: Vec::new(),
@@ -359,17 +367,16 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
         // it, and the live tail continues its numbering from the end of it. Live-only replays none
         // of it but still needs its length, so a live frame's `seq` means the same thing there.
         let snapshot =
-            tddy_service::acp_replay::read_session_transcript(&*self.ports.fs, &session_dir)
+            tddy_service_replay::acp_replay::read_session_transcript(&*self.ports.fs, &session_dir)
                 .unwrap_or_default();
 
         // Which slice of the transcript is replayed on subscribe, and where in the transcript that
         // slice starts: all of it (snapshot-then-live, the proto3 default), its newest page only
         // (tail-then-live), or none of it (live-only).
-        let (first_seq, replayed): (u64, &[tddy_service::proto::acp::AcpAgentMessage]) = match mode
-        {
+        let (first_seq, replayed): (u64, &[tddy_service_acp::proto::AcpAgentMessage]) = match mode {
             StreamMode::SnapshotThenLive => (0, &snapshot),
             StreamMode::TailThenLive => {
-                let page = tddy_service::acp_replay::tail_page(
+                let page = tddy_service_replay::acp_replay::tail_page(
                     &snapshot,
                     usize::try_from(req.page_size).unwrap_or(usize::MAX),
                 );
@@ -411,7 +418,7 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
         let session_dir = self.session_dir(&req.session_token, &req.session_id)?;
 
         let detail = if req.conversation_id.is_empty() {
-            tddy_service::acp_replay::tool_call_detail(
+            tddy_service_replay::acp_replay::tool_call_detail(
                 &*self.ports.fs,
                 &session_dir,
                 &req.tool_call_id,
@@ -424,7 +431,7 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
                 &req.session_id,
                 &req.conversation_id,
             )?;
-            tddy_service::acp_replay::tool_call_detail_in(&transcript, &req.tool_call_id)
+            tddy_service_replay::acp_replay::tool_call_detail_in(&transcript, &req.tool_call_id)
         };
         match detail {
             None => Err(Status::not_found(format!(
@@ -451,7 +458,7 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
         // A transcript that cannot be read is an error, never an empty page: an empty page means
         // "you have reached the head", and a reader told that stops paging for good.
         let transcript = if req.conversation_id.is_empty() {
-            tddy_service::acp_replay::read_session_transcript(&*self.ports.fs, &session_dir)
+            tddy_service_replay::acp_replay::read_session_transcript(&*self.ports.fs, &session_dir)
                 .map_err(|e| Status::internal(format!("read transcript: {e}")))?
         } else {
             conversation_replay::recorded_transcript(
@@ -461,7 +468,7 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
                 &req.conversation_id,
             )?
         };
-        let page = tddy_service::acp_replay::page_before(
+        let page = tddy_service_replay::acp_replay::page_before(
             &transcript,
             req.before_seq,
             usize::try_from(req.page_size).unwrap_or(usize::MAX),
@@ -472,7 +479,9 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
                 .frames
                 .iter()
                 .map(|frame| {
-                    prost::Message::encode_to_vec(&tddy_service::acp_replay::strip_tool_body(frame))
+                    prost::Message::encode_to_vec(
+                        &tddy_service_replay::acp_replay::strip_tool_body(frame),
+                    )
                 })
                 .collect(),
             first_seq: page.first_seq,

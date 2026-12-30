@@ -34,6 +34,7 @@ use tddy_credentials::SessionVaults;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
+use tddy_session_files_api::api::host_documents::HostDocuments;
 use tddy_session_lifecycle::connection_service::{wire_same, DaemonSessionHost};
 use tddy_session_lifecycle::peer_routing::PeerRouting;
 use tddy_session_lifecycle::relay_idle::RpcActivity;
@@ -73,6 +74,9 @@ pub struct WorkQueueRpcHandler {
     /// Where this host stages pre-session uploads — the staged arm of an attach fetches from the
     /// root the uploader wrote to.
     staging_base_dir: std::path::PathBuf,
+    /// This host's documents: an attach resolves its source and deletes a consumed staged upload
+    /// through them.
+    host_documents: Arc<dyn HostDocuments>,
     /// Settles the queue fetch's SSH key before git runs (`#key-unlock` 5/7); `None` fetches as
     /// before.
     git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
@@ -98,6 +102,7 @@ impl WorkQueueRpcHandler {
             notification_bus: host.session_notification_bus(),
             query_branch_lanes: blocking_lane::QueryBranchLanes::new(),
             staging_base_dir: host.staging_base_dir(),
+            host_documents: host.host_documents(),
             git_key_gate: host.git_key_gate(),
         }
     }

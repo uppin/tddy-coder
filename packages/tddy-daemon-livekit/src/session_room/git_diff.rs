@@ -3,7 +3,9 @@ use std::time::Instant;
 use tddy_daemon_extensions::split_rooms::WorktreeSnapshot;
 use tddy_daemon_kernel_config::DEFAULT_SESSION_ROOM_GIT_TIMEOUT;
 use tddy_git_exec_contract::GitProgram;
-use tddy_service::proto::worktree_activity::{WorktreeActivityEvent, WorktreeActivityKind};
+use tddy_service_interface::proto::worktree_activity::{
+    WorktreeActivityEvent, WorktreeActivityKind,
+};
 use tddy_worktree_service::worktree_measurement::git_output;
 
 /// The patch between two trees, or between `HEAD` and a tree when `from` is a commit, limited to

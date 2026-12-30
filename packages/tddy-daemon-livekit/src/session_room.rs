@@ -37,20 +37,22 @@ pub use tddy_worktree_service::worktree_measurement::{
 /// The data-channel topic worktree activity is broadcast on, re-exported from where its payload's
 /// schema lives: `tddy-tools` receives on the same topic and reaches `tddy-service`
 /// unconditionally, while its LiveKit dependency is feature-gated.
-pub use tddy_service::worktree_activity::WORKTREE_ACTIVITY_TOPIC;
+pub use tddy_service_interface::worktree_activity::WORKTREE_ACTIVITY_TOPIC;
 
 /// The data-channel topic the agent's own tool calls are broadcast on inside a session room,
 /// re-exported for the same reason as [`WORKTREE_ACTIVITY_TOPIC`]: publisher and receiver live in
 /// different crates, and a topic each spelled for itself fails as silence.
-pub use tddy_service::session_activity::SESSION_ACTIVITY_TOPIC;
+pub use tddy_service_interface::session_activity::SESSION_ACTIVITY_TOPIC;
 
 /// The data-channel topic a session's agent roster is broadcast on inside its room, re-exported for
 /// the same reason as the two above.
-pub use tddy_service::session_agents::SESSION_AGENTS_TOPIC;
+pub use tddy_service_interface::session_agents::SESSION_AGENTS_TOPIC;
 
 /// The broadcast wire types, re-exported so a caller reaches the topic's payload and the module that
 /// produces it through one import.
-pub use tddy_service::proto::worktree_activity::{WorktreeActivityEvent, WorktreeActivityKind};
+pub use tddy_service_interface::proto::worktree_activity::{
+    WorktreeActivityEvent, WorktreeActivityKind,
+};
 
 pub use tddy_daemon_kernel_api::api::peer_forwarding::session_room_name;
 

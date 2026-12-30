@@ -4,9 +4,9 @@
 //! (`tool_call`) carry no id to pair a result with, so a Cursor turn surfaces no tool calls yet.
 
 use serde::Deserialize;
+use tddy_changeset_format::agent_activity::tool_use_detail;
 
 use crate::backend::acp_driver::{AcpToolStatus, AcpUpdate};
-use crate::stream::claude::tool_use_detail;
 
 use crate::adapters::TurnTranscript;
 

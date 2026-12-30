@@ -16,7 +16,7 @@ use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 use tddy_rpc::{Response, Status};
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     NotificationLevel as ProtoNotificationLevel, ReportOperatorNotificationRequest,
     ReportOperatorNotificationResponse,
 };

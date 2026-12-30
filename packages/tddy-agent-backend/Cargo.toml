@@ -22,6 +22,8 @@ serde_json = "1"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "process", "sync", "net", "io-util", "time"] }
 tokio-util = { version = "0.7", features = ["compat"] }
 tddy-workflow = { path = "../tddy-workflow" }
+# `tool_use_detail`: the one-line detail of a tool call, shared with the transcript replay.
+tddy-changeset-format = { path = "../tddy-changeset/format" }
 tddy-agent-backend-spawn-env = { path = "spawn-env" }
 # The hooks codec (`claude_hooks`, `antigravity_hooks`, `muse_hooks`, `cursor_hooks`,
 # `remote_hook_command`), in its own library part; re-exported here at its old paths.

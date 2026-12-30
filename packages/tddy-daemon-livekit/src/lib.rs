@@ -144,7 +144,8 @@ mod tests {
     impl RoomRoster for NoRooms {
         async fn list_rooms(
             &self,
-        ) -> Result<Vec<tddy_service::proto::livekit::LiveKitRoomInfo>, RosterError> {
+        ) -> Result<Vec<tddy_service_interface::proto::livekit::LiveKitRoomInfo>, RosterError>
+        {
             Ok(Vec::new())
         }
     }

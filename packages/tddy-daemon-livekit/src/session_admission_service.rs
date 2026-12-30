@@ -21,7 +21,7 @@ use std::time::Duration;
 
 use tddy_livekit::TokenGenerator;
 use tddy_rpc::Status;
-use tddy_service::proto::session_admission::{
+use tddy_service_interface::proto::session_admission::{
     AdmitOwningDaemonRequest, AdmitOwningDaemonResponse, SessionAdmissionService,
 };
 

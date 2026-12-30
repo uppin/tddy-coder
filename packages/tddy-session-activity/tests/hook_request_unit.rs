@@ -3,7 +3,7 @@
 
 use pretty_assertions::assert_eq;
 use rstest::rstest;
-use tddy_service::proto::activity::ReportAgentActivityRequest;
+use tddy_service_interface::proto::activity::ReportAgentActivityRequest;
 use tddy_session_activity::hook_request::agent_activity_request;
 
 const SESSION_ID: &str = "cursor-session-1";

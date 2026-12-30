@@ -13,7 +13,7 @@ use std::sync::Arc;
 use tddy_coding_agent_specs::ModelReportSource;
 use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_rpc::Status;
-use tddy_service::proto::activity::ReportSessionStatusRequest;
+use tddy_service_interface::proto::activity::ReportSessionStatusRequest;
 use tddy_usage_api::api::{UsageAccounting, UsageContext};
 use tddy_usage_records::read_usage_context_on;
 

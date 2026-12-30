@@ -23,7 +23,7 @@ use tddy_changeset_api::api::session_metadata::{
 use tddy_discovery::openai::TokenUsage;
 use tddy_discovery::subagent::{PromptOutcome, SubagentError, SubagentSession, TurnRequest};
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::session_agents_svc::{
     AgentConversationChunk, OpenAgentConversationRequest, PromptAgentConversationRequest,
     ResumeAgentConversationRequest, SessionAgentService,
 };
@@ -294,7 +294,7 @@ impl RosterBroadcast for PortsAnOpenDoesNotUse {
     async fn broadcast(
         &self,
         _session_id: &str,
-        _roster: &tddy_service::proto::session_agents_svc::SessionAgentRoster,
+        _roster: &tddy_service_interface::proto::session_agents_svc::SessionAgentRoster,
     ) {
     }
 }
@@ -350,9 +350,11 @@ impl AgentConversationPeers for PortsAnOpenDoesNotUse {
         _session_token: &str,
         _session_id: &str,
         owner: &str,
-        _request: &tddy_service::proto::session_agents_svc::AnswerAgentPermissionRequest,
-    ) -> Result<tddy_service::proto::session_agents_svc::AnswerAgentPermissionResponse, Status>
-    {
+        _request: &tddy_service_interface::proto::session_agents_svc::AnswerAgentPermissionRequest,
+    ) -> Result<
+        tddy_service_interface::proto::session_agents_svc::AnswerAgentPermissionResponse,
+        Status,
+    > {
         Err(Status::internal(format!(
             "this test answers no permission, so none is forwarded to '{owner}'"
         )))

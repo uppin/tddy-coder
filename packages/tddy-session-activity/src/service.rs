@@ -46,7 +46,7 @@ use tddy_coding_agent_specs::{Capability, CodingAgentRegistry};
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_rpc::{Response, Status};
-use tddy_service::proto::activity::AgentActivityDeltaChunk;
+use tddy_service_interface::proto::activity::AgentActivityDeltaChunk;
 use tddy_usage_api::api::UsageAccounting;
 use tddy_worktree_service::stream::MpscResultStream;
 

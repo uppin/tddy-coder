@@ -9,6 +9,8 @@ name = "tddy_model_registry"
 path = "src/lib.rs"
 
 [dependencies]
+tddy-service-acp = { path = "../tddy-service/acp" }
+tddy-service-replay = { path = "../tddy-service/replay" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 async-trait = "0.1"
 futures-util = "0.3"

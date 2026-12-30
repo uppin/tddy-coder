@@ -138,6 +138,8 @@ http = "1"
 tokio-stream = "0.1"
 
 [dev-dependencies]
+tddy-service-acp = { path = "../tddy-service/acp" }
+tddy-service-replay = { path = "../tddy-service/replay" }
 tddy-git-testing = { path = "../tddy-git/testing" }
 tddy-sandbox-contract = { path = "../tddy-sandbox/contract" }
 tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }

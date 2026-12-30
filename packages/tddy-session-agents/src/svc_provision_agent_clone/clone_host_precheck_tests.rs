@@ -16,7 +16,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::worktree_snapshot::WorktreeSnapshot;
 use tddy_host_service_api::api::peer_routing::PeerRouting;
 use tddy_rpc::{Code, Status};
-use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 
 use crate::agent_host_callbacks::{AgentHostCallbacks, AgentRoster, NoRoomTransport};
 use crate::session_agent_clone::{HostedAgentClones, HostedClone, SessionAgentCloneStore};

@@ -10,7 +10,7 @@ use tddy_changeset_api::api::agent_activity::{
 use tddy_daemon_livekit::session_activity_feed::{activity_frame, ActivityTail};
 use tddy_fs_testing::{Fs as _, MemFs};
 use tddy_livekit::broadcast::MAX_BROADCAST_PAYLOAD_BYTES;
-use tddy_service::proto::activity::AgentActivityRecord as ActivityFrame;
+use tddy_service_interface::proto::activity::AgentActivityRecord as ActivityFrame;
 
 const SESSION_DIR: &str = "/sessions/01a2-session";
 
@@ -122,7 +122,7 @@ fn a_small_call_is_framed_with_every_field_but_its_bodies() {
         ActivityFrame {
             input: None,
             result: None,
-            ..tddy_service::agent_activity_to_proto(call)
+            ..ActivityFrame::from(call)
         }
     );
 }

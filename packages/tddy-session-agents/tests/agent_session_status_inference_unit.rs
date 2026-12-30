@@ -12,9 +12,9 @@ use tddy_changeset_api::api::agent_activity::{
     append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING,
 };
 use tddy_daemon_kernel::AgentActivityHub;
-use tddy_service::acp_replay::{agent_text_frame, append_acp_frame_on, tool_use_frame};
-use tddy_service::proto::acp::{AcpAgentMessage, ToolCallStatus};
-use tddy_service::proto::types::SessionAgentStatus;
+use tddy_service_acp::proto::{AcpAgentMessage, ToolCallStatus};
+use tddy_service_interface::proto::types::SessionAgentStatus;
+use tddy_service_replay::acp_replay::{agent_text_frame, append_acp_frame_on, tool_use_frame};
 use tddy_session_activity_rules::hook_status::SessionActivityStatus;
 use tddy_session_agents::session_agent_inference::{
     activity_from_frame, activity_from_record, inferred_activity, session_agent_status,

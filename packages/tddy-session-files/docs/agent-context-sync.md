@@ -56,8 +56,8 @@ not a file sits there. The gate is therefore asked before anything touches the f
 - **`StreamContextManifest`** — one `ContextManifestEntry` (`rel_path`, `sha256`, `size_bytes`,
   `symlink_target`) per allow-listed path. A link carries its root-relative target, `size_bytes` 0
   and the hash of the target's spelling, so retargeting is a diff like an edit; empty
-  `symlink_target` is an ordinary file. `context_entry_to_wire` / `context_entry_from_wire` are the
-  one mapping, used by the server and the split fetch alike. It streams rather than returning a repeated field so a large manifest never
+  `symlink_target` is an ordinary file. `context_entry_to_wire` here and `context_entry_from_wire`
+  in `tddy-session-split` are the two places that spelling is written and read. It streams rather than returning a repeated field so a large manifest never
   needs the transport's chunk codec. Hashing is streamed through a `BufReader`, and an over-cap file
   is left **out** of the manifest: advertising something the reader would then refuse makes a session
   unstartable.
@@ -90,7 +90,7 @@ developer deletes is a rule it must stop obeying.
 
 | Source | Where the bytes come from |
 |---|---|
-| the split half's | the host holding the codebase, over LiveKit — `StreamContextManifest` then `StreamReadContextFileBatch` |
+| the split half's `PrefetchedContext` (`tddy-session-split`) | the host holding the codebase, over LiveKit — `StreamContextManifest` then `StreamReadContextFileBatch` |
 | `LocalWorktreeSource` | the worktree sitting beside the agent, read directly with no RPC at all |
 
 Both hand `ContextSyncer::tick` a `tddy_sandbox::ContextManifest`, and the diff decides the rest. That
@@ -113,10 +113,9 @@ puts every write through `tddy_sandbox::prepare_context_write`, which refuses a 
 resolve to exactly its logical path. `SyncStateEntry.symlink_target` (`#[serde(default)]`) records
 held links.
 
-`ContextSource` is declared in `context_sync` and re-exported from the crate root rather than being
-declared at the root: `split_session`, which stays in `tddy-daemon`, implements the decision procedure
-against it, and two declarations of one trait is how the split half and the co-located half stop being
-obliged to sync identically.
+`ContextSource` and `ContextDirs` are declared in the crate's `api/`, so `tddy-session-split` builds a
+context directory without the implementation. The one declaration of `ContextSource` keeps the split
+half and the co-located half obliged to sync identically.
 
 ## The consumer
 

@@ -10,6 +10,12 @@ use std::path::Path;
 use std::sync::Arc;
 
 use tddy_model_registry::ModelRegistryStore;
+use tddy_session_files::api::host_documents::HostDocuments;
+use tddy_session_files::api::launch_session_files::LaunchSessionFiles;
+use tddy_session_files::api::session_files::SessionFileStores;
+use tddy_session_files::context_sync::HostContextDirs;
+use tddy_session_files::host_files::HostFiles;
+use tddy_session_files::launch_session_files::HostSessionFiles;
 use tddy_spawn::spawn_worker::SpawnClient;
 
 use super::agent_host_callbacks::{AgentRoster, CodingAgentStarter};
@@ -183,6 +189,35 @@ impl DaemonSessionHost {
         }
     }
 
+    /// This host's documents, resolved and deleted over its filesystem.
+    #[must_use]
+    pub fn host_documents(&self) -> Arc<dyn HostDocuments> {
+        Arc::new(HostFiles {
+            fs: Arc::clone(&self.fs),
+        })
+    }
+
+    /// The session files of this host's sessions, over its filesystem.
+    #[must_use]
+    pub fn session_file_stores(&self) -> Arc<dyn SessionFileStores> {
+        Arc::new(HostFiles {
+            fs: Arc::clone(&self.fs),
+        })
+    }
+
+    /// What the launch and split topics materialize attachments through, over this host's fields.
+    fn host_session_files(&self) -> Arc<dyn LaunchSessionFiles> {
+        Arc::new(HostSessionFiles {
+            config: self.config.clone(),
+            tddy_data_dir: self.tddy_data_dir.clone(),
+            staging_base_dir: self.staging_base_dir.clone(),
+            peer_routing: self.peer_routing.clone(),
+            fs: Arc::clone(&self.fs),
+            git: git_resolver(),
+            projects: self.project_store(),
+        })
+    }
+
     /// The project registry this host keeps on its filesystem.
     pub(crate) fn project_store(
         &self,
@@ -250,13 +285,16 @@ impl DaemonSessionHost {
             config: self.config.clone(),
             toolchain: tddy_spawn::toolchain::toolchain(&self.config),
             tddy_data_dir: self.tddy_data_dir.clone(),
-            staging_base_dir: self.staging_base_dir.clone(),
+            session_files: self.host_session_files(),
             peer_routing: self.peer_routing.clone(),
             split_rooms: Arc::clone(&self.ports.split_rooms),
             reachable_sessions: Arc::new(self.clone()),
             workspace_sandboxes: Arc::clone(&self.workspace_sandboxes),
             workspace_sandbox_provisioner: Arc::clone(&self.workspace_sandbox_provisioner),
-            sandbox_ports: self.sandbox_ports.clone(),
+            context_dirs: Arc::new(HostContextDirs {
+                fs: Arc::clone(&self.fs),
+                tree: Arc::clone(&self.sandbox_ports.context_tree),
+            }),
             cli_manager: Arc::clone(&self.cli_manager),
             agent_binary: {
                 let agents = self.launch_coding_agents();
@@ -315,15 +353,7 @@ impl DaemonSessionHost {
             session_admissions: Arc::clone(&self.ports.session_admissions),
             coding_agents: self.launch_coding_agents(),
             host: Arc::new(self.clone()),
-            session_files: Arc::new(tddy_session_files::launch_session_files::HostSessionFiles {
-                config: self.config.clone(),
-                tddy_data_dir: self.tddy_data_dir.clone(),
-                staging_base_dir: self.staging_base_dir.clone(),
-                peer_routing: self.peer_routing.clone(),
-                fs: Arc::clone(&self.fs),
-                git: git_resolver(),
-                projects: Arc::clone(&self.agent_roster().projects),
-            }),
+            session_files: self.host_session_files(),
             session_reach: Arc::clone(&self.ports.session_reach),
             reachable_sessions: Arc::new(self.clone()),
             remote_hook_followers: self.registries.remote_hook_followers.clone(),

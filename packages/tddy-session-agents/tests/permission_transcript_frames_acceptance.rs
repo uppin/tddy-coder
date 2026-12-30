@@ -7,8 +7,8 @@ use tddy_discovery::openai::TokenUsage;
 use tddy_discovery::subagent::{
     PermissionChoice, PermissionRequestView, PermissionToolCall, PromptOutcome, StopReason,
 };
-use tddy_service::proto::acp::{acp_agent_message, session_update, AcpAgentMessage, ToolCall};
-use tddy_service::subagent_conversation_replay::read_conversation_transcript;
+use tddy_service_acp::proto::{acp_agent_message, session_update, AcpAgentMessage, ToolCall};
+use tddy_service_replay::subagent_conversation_replay::read_conversation_transcript;
 use tddy_session_agents::conversation_transcript::record_turn;
 
 fn a_turn_paused_on_perm_1() -> PromptOutcome {

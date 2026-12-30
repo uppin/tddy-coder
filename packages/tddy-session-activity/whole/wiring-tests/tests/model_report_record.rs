@@ -18,7 +18,7 @@ use pretty_assertions::assert_eq;
 use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
+use tddy_service_interface::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
 use tddy_session_activity::{
     ActivityPorts, ActivityServiceImpl, NoSessionDeltaStores, SessionLabels,
 };

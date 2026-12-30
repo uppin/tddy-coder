@@ -759,10 +759,20 @@
       "class": "deep_module",
       "note": "The TddyRemote, echo and terminal services and their implementations: it replays agent activity through tddy-core and drives a VirtualTui of tddy-tui. Corrected from library, see \u00a7 Corrections"
     },
+    "tddy-service-acp": {
+      "path": "packages/tddy-service/acp",
+      "class": "contract",
+      "note": "The generated messages of ACP's protobuf mirror (tddy.acp.v1) and nothing else: the contract part that owns the build script, so that the replay library can name them"
+    },
     "tddy-service-interface": {
       "path": "packages/tddy-service-interface",
       "class": "interface",
-      "note": "The generated protocol of tddy-service \u2014 protobuf, connect-rpc and tonic types, the descriptor, the wire constants and the pure frame builders. An interface crate beside the deep module it is the interface of"
+      "note": "The generated protocol of tddy-service \u2014 protobuf, connect-rpc and tonic types, the descriptor and the wire constants. An interface crate beside the deep module it is the interface of"
+    },
+    "tddy-service-replay": {
+      "path": "packages/tddy-service/replay",
+      "class": "library",
+      "note": "A session's replayable transcript: the codec of acp-transcript.jsonl, its merge with agent-activity.jsonl, the subagent fold, paging and the ACP frame builders, every disk reach through the Fs port"
     },
     "tddy-session-actions": {
       "path": "packages/tddy-session-actions",

@@ -1,7 +1,7 @@
-//! gRPC client to child `tddy-coder` [`tddy_service::gen::presenter_intent_client::PresenterIntentClient`].
+//! gRPC client to child `tddy-coder` [`tddy_service_interface::gen::presenter_intent_client::PresenterIntentClient`].
 
-use tddy_service::gen::presenter_intent_client::PresenterIntentClient;
-use tddy_service::gen::{
+use tddy_service_interface::gen::presenter_intent_client::PresenterIntentClient;
+use tddy_service_interface::gen::{
     AnswerClarificationMultiSelectRequest, AnswerClarificationSelectRequest,
     AnswerClarificationTextRequest, EmptyPresenterIntent, SubmitFeatureTextRequest,
 };

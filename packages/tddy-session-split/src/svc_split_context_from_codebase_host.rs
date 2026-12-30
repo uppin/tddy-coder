@@ -11,9 +11,71 @@ use tddy_rpc::Request;
 use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 use tddy_rpc::Status;
+use tddy_sandbox_api::api::{ContextEntry, ContextManifest};
+use tddy_session_files_api::api::context_sync::ContextSource;
 
 use crate::split_ports::SplitSessionFiles;
 use crate::split_ports::SplitSessions;
+
+/// A [`ContextSource`] whose bytes are already in hand.
+///
+/// The setup fetch reads *every* allow-listed path — that is what populating an empty directory
+/// means — so materializing the whole set first and handing it to the synchronous builder costs
+/// nothing extra and keeps the transport out of [`ContextSource`]. That matters because the split
+/// half's transport is async and this trait is not: bridging the two inside a `manifest()` call
+/// would mean blocking a runtime worker on a peer round trip.
+pub struct PrefetchedContext {
+    entries: Vec<ContextEntry>,
+    files: std::collections::BTreeMap<String, Vec<u8>>,
+}
+
+impl PrefetchedContext {
+    /// Fails rather than serving a partial set: an entry the manifest advertised but whose bytes
+    /// never arrived is a context dir missing a rule, and nothing downstream could tell. A link
+    /// entry has no bytes to arrive, so it is not asked for any.
+    pub fn new(
+        entries: Vec<ContextEntry>,
+        files: std::collections::BTreeMap<String, Vec<u8>>,
+    ) -> Result<Self, Status> {
+        if let Some(missing) = entries
+            .iter()
+            .find(|entry| entry.symlink_target.is_none() && !files.contains_key(&entry.rel_path))
+        {
+            return Err(Status::internal(format!(
+                "the context manifest advertised {:?} but its bytes were never fetched",
+                missing.rel_path
+            )));
+        }
+        Ok(Self { entries, files })
+    }
+}
+
+impl ContextSource for PrefetchedContext {
+    fn manifest(&self) -> Result<ContextManifest, Status> {
+        Ok(ContextManifest::from_entries(self.entries.clone()))
+    }
+
+    fn read(&self, rel_path: &str) -> Result<Vec<u8>, Status> {
+        self.files
+            .get(rel_path)
+            .cloned()
+            .ok_or_else(|| Status::not_found(format!("no fetched context file at {rel_path}")))
+    }
+}
+
+/// One wire manifest entry as a [`ContextEntry`]: an empty `symlink_target` is an ordinary file.
+///
+/// The inverse of `context_entry_to_wire` in `tddy-session-files`; the two are the only places that
+/// spelling is written and read, so the codebase host and the split client cannot disagree about
+/// which entries are links.
+fn context_entry_from_wire(entry: ContextManifestEntry) -> ContextEntry {
+    ContextEntry {
+        rel_path: entry.rel_path,
+        sha256: entry.sha256,
+        size_bytes: entry.size_bytes,
+        symlink_target: (!entry.symlink_target.is_empty()).then_some(entry.symlink_target),
+    }
+}
 
 /// Every frame of one served context read, as the single value the split path below needs.
 ///
@@ -191,7 +253,7 @@ impl SplitSessions {
     ///
     /// Everything is fetched up front rather than lazily because populating an empty directory
     /// reads every allow-listed path anyway; what it buys is that the synchronous builder never has
-    /// to reach a peer (`context_sync::PrefetchedContext`).
+    /// to reach a peer ([`PrefetchedContext`]).
     ///
     /// `verb` is what the caller is doing — `"start"` or `"resume"`; [`ContextRead`] documents why
     /// it is a parameter rather than a word in the message.
@@ -244,7 +306,7 @@ impl SplitSessions {
         codebase_daemon: &str,
         agent: &str,
         verb: &str,
-    ) -> Result<tddy_session_files::context_sync::PrefetchedContext, Status> {
+    ) -> Result<PrefetchedContext, Status> {
         let read = ContextRead {
             verb,
             codebase_session,
@@ -261,10 +323,8 @@ impl SplitSessions {
             .await
             .map_err(|status| read.refusal("reading the context manifest", status))?;
 
-        let entries: Vec<tddy_sandbox_api::api::ContextEntry> = manifest
-            .into_iter()
-            .map(tddy_session_files::context_files::context_entry_from_wire)
-            .collect();
+        let entries: Vec<ContextEntry> =
+            manifest.into_iter().map(context_entry_from_wire).collect();
         // A link carries no bytes — it is recreated from its target — so only the files are read,
         // sized and verified below. Links still ride into `PrefetchedContext`, whose syncer is what
         // vets each target before recreating it.
@@ -315,10 +375,7 @@ impl SplitSessions {
                  {} link(s)",
                 entries.len()
             );
-            return tddy_session_files::context_sync::PrefetchedContext::new(
-                entries,
-                Default::default(),
-            );
+            return PrefetchedContext::new(entries, Default::default());
         }
 
         // **One** call for the whole set, not one per path. Every byte here is fetched before the
@@ -379,7 +436,7 @@ impl SplitSessions {
             }
         }
 
-        tddy_session_files::context_sync::PrefetchedContext::new(entries, files)
+        PrefetchedContext::new(entries, files)
     }
 }
 
@@ -566,5 +623,30 @@ mod the_bound_a_batch_read_is_held_to_as_it_arrives {
             files,
             BTreeMap::from([(THE_ADVERTISED_PATH.to_string(), b"0123".to_vec())])
         );
+    }
+}
+
+#[cfg(test)]
+mod prefetched_context_tests {
+    use pretty_assertions::assert_eq;
+    use tddy_rpc::Code;
+
+    use super::*;
+
+    #[test]
+    fn an_entry_advertised_without_its_bytes_is_refused() {
+        // Given a manifest naming a file whose bytes never arrived
+        let advertised = ContextEntry {
+            rel_path: "CLAUDE.md".to_string(),
+            sha256: "0".repeat(64),
+            size_bytes: 4,
+            symlink_target: None,
+        };
+
+        // When the source is built
+        let refusal = PrefetchedContext::new(vec![advertised], Default::default()).err();
+
+        // Then it is refused rather than served as a partial set
+        assert_eq!(refusal.map(|status| status.code), Some(Code::Internal));
     }
 }

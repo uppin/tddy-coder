@@ -9,6 +9,7 @@ name = "tddy_daemon_kernel"
 path = "src/lib.rs"
 
 [dependencies]
+tddy-service-acp = { path = "../tddy-service/acp" }
 # `PassphraseNotice.operation`: what a pending key passphrase is for (`#key-unlock` 2/7) — now
 # the key crate's interface (`tddy_ssh_key_api`, the `api/` subpackage Bazel builds); a Cargo
 # manifest names no interface, so none is listed here.
@@ -59,6 +60,7 @@ tonic = { version = "0.12", default-features = false, features = ["transport"] }
 libc = "0.2"
 
 [dev-dependencies]
+tddy-service-replay = { path = "../tddy-service/replay" }
 tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }

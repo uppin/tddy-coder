@@ -1,8 +1,8 @@
-use tddy_service::proto::exec_tools::ExecuteToolResponse;
+use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 
-use tddy_service::proto::session::SplitAgentPlacement;
+use tddy_service_interface::proto::session::SplitAgentPlacement;
 
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 use tddy_changeset_api::api::session_agent::SessionAgentRecord;
 use tddy_changeset_api::api::session_metadata::{paired_agent, SessionMetadata};

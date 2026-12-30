@@ -23,8 +23,8 @@ use std::sync::Mutex;
 
 use tddy_daemon_kernel::now_unix_ms;
 
-use tddy_service::proto::session_agents_svc::AgentCloneState;
-use tddy_service::proto::types::{SessionAgentActivity, SessionAgentStatus};
+use tddy_service_interface::proto::session_agents_svc::AgentCloneState;
+use tddy_service_interface::proto::types::{SessionAgentActivity, SessionAgentStatus};
 use tddy_session_activity_rules::hook_status::SessionActivityStatus;
 
 /// How much of a summary line a roster entry carries.

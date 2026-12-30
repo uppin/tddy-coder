@@ -33,13 +33,14 @@ use tddy_service_interface::proto::session_files::{
     SessionFilesService,
 };
 use tddy_session_activity::codebase_connection::CodebaseHostSubscription;
-use tddy_session_files::api::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::context_sync::ContextDirs;
+use tddy_session_files_api::api::launch_session_files::LaunchSessionFiles;
 use tddy_worktree_service_api::api::session_worktree_removal::SessionWorktreeRemoval;
 use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_session_agents::agent_host_callbacks::{AgentHostCallbacks, AgentRoster};
-use tddy_session_files::svc_materialize_staged_attachment::AttachmentState;
 
 /// This daemon's `session_files.SessionFilesService` surface, as the split topic reads context
 /// through it: routed, so a read naming another daemon is served by that daemon.
@@ -122,9 +123,11 @@ pub struct SplitSessions {
     pub worktree_removal: Arc<dyn SessionWorktreeRemoval>,
     /// The filesystem a split session reads and writes through: the host's.
     pub fs: Arc<dyn tddy_fs_contract::Fs>,
-    /// The sandbox's host effects: the context tree a split's context sync walks and writes
-    /// through. Injected by the composition root.
-    pub sandbox_ports: tddy_sandbox_api::api::SandboxPorts,
+    /// What fills a split session's context directory, over the host's filesystem and context
+    /// tree. Injected by the composition root.
+    pub context_dirs: Arc<dyn ContextDirs>,
+    /// The session files a split start materializes attachments through and names them with.
+    pub session_files: Arc<dyn LaunchSessionFiles>,
     /// This host's project registry.
     pub projects: Arc<dyn tddy_projects_api::api::ProjectStore>,
     pub config: DaemonConfig,
@@ -132,7 +135,6 @@ pub struct SplitSessions {
     /// or jailed-codebase agent's `tddy-tools` is found in.
     pub toolchain: tddy_daemon_kernel_config::toolchain::TddyToolchain,
     pub tddy_data_dir: std::path::PathBuf,
-    pub staging_base_dir: std::path::PathBuf,
     pub peer_routing: PeerRouting,
     /// How a split session's room is hosted over a checkout on another daemon, and the join its
     /// agent is spawned with. A host with no room integration refuses split placement here.
@@ -211,19 +213,6 @@ impl SplitSessions {
     /// a host that signs nothing.
     pub fn session_tokens_cloned(&self) -> Option<tddy_daemon_auth::SessionTokens> {
         self.session_tokens.clone()
-    }
-
-    /// The fields attachment materialization reads, lent to it for the length of one call.
-    pub(crate) fn attachment_state(&self) -> AttachmentState<'_> {
-        AttachmentState {
-            config: &self.config,
-            tddy_data_dir: &self.tddy_data_dir,
-            staging_base_dir: &self.staging_base_dir,
-            peer_routing: &self.peer_routing,
-            fs: &*self.fs,
-            git: &self.git,
-            projects: &*self.projects,
-        }
     }
 
     /// The host as the source a room's poll loop measures a peer's checkout with: one

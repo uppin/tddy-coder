@@ -18,9 +18,12 @@ use tokio_stream::wrappers::ReceiverStream;
 use tddy_core::{ActivityEntry, ActivityKind, AppMode, ClarificationQuestion, PresenterEvent};
 
 use crate::convert_acp::{
-    clarification_request_permission, permission_response_to_intent, plan_entry, plan_update,
-    presenter_event_to_session_update, prompt_response, prompt_text, prompt_to_intent,
-    session_update_message, tool_call_completed, tool_call_progress, tool_call_started,
+    clarification_request_permission, permission_response_to_intent,
+    presenter_event_to_session_update, prompt_to_intent,
+};
+use tddy_service_replay::convert_acp::{
+    plan_entry, plan_update, prompt_response, prompt_text, session_update_message,
+    tool_call_completed, tool_call_progress, tool_call_started,
 };
 
 /// The clarification a select/multi-select mode is presenting, if the Presenter is blocked on one.
@@ -30,7 +33,7 @@ fn clarification_of(mode: &AppMode) -> Option<&ClarificationQuestion> {
         _ => None,
     }
 }
-use crate::proto::acp::{
+use tddy_service_acp::proto::{
     acp_agent_message, acp_client_message, AcpAgentMessage, AcpError, AgentCapabilities,
     AuthenticateResponse, Implementation, InitializeResponse, LoadSessionResponse,
     NewSessionResponse, PlanEntry, PlanEntryStatus, ProtocolVersion, SessionId, SessionModelState,
@@ -243,7 +246,7 @@ impl crate::proto::acp::AcpService for TddyAcpService {
 
     async fn session(
         &self,
-        request: tddy_rpc::Request<tddy_rpc::Streaming<crate::proto::acp::AcpClientMessage>>,
+        request: tddy_rpc::Request<tddy_rpc::Streaming<tddy_service_acp::proto::AcpClientMessage>>,
     ) -> Result<tddy_rpc::Response<Self::SessionStream>, tddy_rpc::Status> {
         // Open the Presenter view for this stream (snapshot + live events + intent sender).
         let conn = (self.view_factory)()
@@ -341,8 +344,8 @@ impl crate::proto::acp::AcpService for TddyAcpService {
 #[cfg(test)]
 mod outbound_state_tests {
     use super::*;
-    use crate::proto::acp::{session_update, ToolCallStatus};
     use tddy_core::ActivityEntry;
+    use tddy_service_acp::proto::{session_update, ToolCallStatus};
 
     fn tool_use(text: &str) -> PresenterEvent {
         PresenterEvent::ActivityLogged(ActivityEntry {

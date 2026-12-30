@@ -13,7 +13,7 @@ use futures_util::StreamExt;
 use pretty_assertions::assert_eq;
 use tddy_daemon_kernel::AgentActivityHub;
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     ActivityService, SessionUsageSnapshot, StreamSessionUsageRequest,
 };
 use tddy_session_activity::{
@@ -212,8 +212,7 @@ async fn the_usage_stream_of_a_daemon_without_usage_accounting_names_what_is_mis
             daemon_instance_id: String::new(),
         }))
         .await
-        .err()
-        .expect("the stream is refused");
+        .expect_err("the stream is refused");
 
     // Then
     assert_eq!(

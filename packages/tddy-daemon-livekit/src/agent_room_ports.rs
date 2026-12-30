@@ -30,10 +30,10 @@ impl RoomBroadcast for SessionRoomRegistry {
         let Some(publisher) = self.agents_publisher(session_id) else {
             return Ok(());
         };
-        if topic != tddy_service::session_agents::SESSION_AGENTS_TOPIC {
+        if topic != tddy_service_interface::session_agents::SESSION_AGENTS_TOPIC {
             return Err(Status::invalid_argument(format!(
                 "a session room publishes the roster on {}; {topic:?} has no publisher here",
-                tddy_service::session_agents::SESSION_AGENTS_TOPIC
+                tddy_service_interface::session_agents::SESSION_AGENTS_TOPIC
             )));
         }
         let outbox = match self.agents_outbox.get() {
@@ -96,7 +96,7 @@ impl RoomDirectory for RosterDirectory {
 mod tests {
     use super::*;
     use crate::livekit_rooms_stream::RosterError;
-    use tddy_service::proto::livekit::{LiveKitParticipantInfo, LiveKitRoomInfo};
+    use tddy_service_interface::proto::livekit::{LiveKitParticipantInfo, LiveKitRoomInfo};
 
     struct ListedRooms(Vec<LiveKitRoomInfo>);
 

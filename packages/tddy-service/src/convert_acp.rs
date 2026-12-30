@@ -23,19 +23,13 @@
 
 use tddy_core::{ActivityKind, ClarificationQuestion, PresenterEvent, UserIntent};
 
-use crate::proto::acp::{
+use tddy_service_acp::proto::{
     acp_agent_message, request_permission_outcome, AcpAgentMessage, PermissionOption,
     PermissionOptionId, RequestPermissionRequest, RequestPermissionResponse, SessionId,
     SessionUpdate, ToolCallId, ToolCallUpdate, ToolCallUpdateFields,
 };
-
-// The pure builders moved to `tddy-service-interface` with the protocol; these re-exports keep
-// `tddy_service::convert_acp::<builder>` and every internal call site (`service_acp`'s
-// `OutboundState`) resolving.
-pub use tddy_service_interface::convert_acp::{
-    activity_tool_call, agent_message_chunk, agent_thought_chunk, plan_entry, plan_update,
-    prompt_response, prompt_text, session_update_message, tool_call_completed, tool_call_progress,
-    tool_call_started, user_message_chunk,
+use tddy_service_replay::convert_acp::{
+    activity_tool_call, agent_message_chunk, agent_thought_chunk, user_message_chunk,
 };
 
 /// Stateless outbound: a Presenter event → the single `SessionUpdate` that represents it, or `None`
@@ -78,7 +72,7 @@ pub fn clarification_permission_options(question: &ClarificationQuestion) -> Vec
                 value: format!("option-{i}"),
             }),
             name: choice.label.clone(),
-            kind: crate::proto::acp::PermissionOptionKind::AllowOnce as i32,
+            kind: tddy_service_acp::proto::PermissionOptionKind::AllowOnce as i32,
         })
         .collect();
 
@@ -88,7 +82,7 @@ pub fn clarification_permission_options(question: &ClarificationQuestion) -> Vec
                 value: "other".to_string(),
             }),
             name: "Other…".to_string(),
-            kind: crate::proto::acp::PermissionOptionKind::AllowOnce as i32,
+            kind: tddy_service_acp::proto::PermissionOptionKind::AllowOnce as i32,
         });
     }
 
@@ -189,11 +183,14 @@ pub fn prompt_to_intent(text: String, has_started: bool) -> UserIntent {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::proto::acp::{
+    use tddy_core::{ActivityEntry, QuestionOption};
+    use tddy_service_acp::proto::{
         content_block, session_update, ContentBlock, ContentChunk, PlanEntryStatus, TextContent,
         ToolCallStatus,
     };
-    use tddy_core::{ActivityEntry, QuestionOption};
+    use tddy_service_replay::convert_acp::{
+        plan_entry, plan_update, prompt_text, tool_call_completed, tool_call_started,
+    };
 
     fn a_select_question() -> ClarificationQuestion {
         ClarificationQuestion {
@@ -380,9 +377,9 @@ mod tests {
     #[test]
     fn decodes_a_selected_option_back_to_the_answer_index() {
         let resp = RequestPermissionResponse {
-            outcome: Some(crate::proto::acp::RequestPermissionOutcome {
+            outcome: Some(tddy_service_acp::proto::RequestPermissionOutcome {
                 outcome: Some(request_permission_outcome::Outcome::Selected(
-                    crate::proto::acp::SelectedPermissionOutcome {
+                    tddy_service_acp::proto::SelectedPermissionOutcome {
                         option_id: Some(PermissionOptionId {
                             value: "option-1".into(),
                         }),
@@ -399,9 +396,9 @@ mod tests {
     #[test]
     fn decodes_a_cancelled_permission_to_quit() {
         let resp = RequestPermissionResponse {
-            outcome: Some(crate::proto::acp::RequestPermissionOutcome {
+            outcome: Some(tddy_service_acp::proto::RequestPermissionOutcome {
                 outcome: Some(request_permission_outcome::Outcome::Cancelled(
-                    crate::proto::acp::Cancelled {},
+                    tddy_service_acp::proto::Cancelled {},
                 )),
             }),
         };
@@ -411,9 +408,9 @@ mod tests {
     /// Build a `Selected` permission response with the given encoded option id.
     fn selected(option_id: &str) -> RequestPermissionResponse {
         RequestPermissionResponse {
-            outcome: Some(crate::proto::acp::RequestPermissionOutcome {
+            outcome: Some(tddy_service_acp::proto::RequestPermissionOutcome {
                 outcome: Some(request_permission_outcome::Outcome::Selected(
-                    crate::proto::acp::SelectedPermissionOutcome {
+                    tddy_service_acp::proto::SelectedPermissionOutcome {
                         option_id: Some(PermissionOptionId {
                             value: option_id.into(),
                         }),

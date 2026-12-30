@@ -29,7 +29,7 @@ This adds that, from stores the daemon already keeps:
 Neither is a new *source*. Both are **inferred** by tailing what the session already writes: its
 persisted ACP transcript (`acp-transcript.jsonl`) and its durable agent-activity log
 (`agent-activity.jsonl`) — resolved together by
-`tddy_service::acp_replay::read_session_transcript`, the same view `StreamAcpReplay` replays — plus
+`tddy_service_replay::acp_replay::read_session_transcript`, the same view `StreamAcpReplay` replays — plus
 the live records the daemon's `AgentActivityHub` broadcasts as they are recorded.
 
 ```

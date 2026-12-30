@@ -13,7 +13,7 @@ is created on the peer. `RoomPollTokenMinter` (`agent_credentials.rs`) and `Host
 module's `SessionTokenMinter` and `RemoteSnapshotSource`.
 
 The topic runs over `SplitSessions` (`split_ports.rs`), an owned handle over the host's split fields
-(`config`, `tddy_data_dir`, `staging_base_dir`, `peer_routing`, `split_rooms`, `reachable_sessions`, `workspace_sandboxes`,
+(`config`, `tddy_data_dir`, `session_files`, `context_dirs`, `peer_routing`, `split_rooms`, `reachable_sessions`, `workspace_sandboxes`,
 `workspace_sandbox_provisioner`, `claude_cli_manager`, `session_tokens`, `agent_tool_sockets`), plus the agent topic's
 `AgentRoster` handle and `host: Arc<dyn SplitHost>`. `SplitSessions` is `Clone` and built per call by
 `DaemonSessionHost::split_sessions()` in `tddy-session-lifecycle`. `trait SplitHost: AgentHostCallbacks`
@@ -27,11 +27,11 @@ implements it once.
 | `svc_paired_codebase_teardown.rs` | `delete_paired_codebase_session`: tearing down the paired codebase session through `SplitHost::delete_session`; `refuse_an_unreachable_paired_codebase`: its read-only pre-check, refusing `FAILED_PRECONDITION` a session paired with a half on another daemon while no common room is configured or joined, so `DeleteSession` refuses before it tears anything down |
 | `split_claude_cli_start.rs`, `split_start.rs` | `start_split_claude_cli_session(…, cancel)` (brackets the local agent spawn with `STEP_AGENT`; races the forward against the start's `CancellationToken` and checks it again before the agent spawn, and on cancel calls `cancel_codebase_half`, which forwards `CancelTask` for the codebase host's reported task (`peer_calls::forward_cancel_task`) and tears the workspace session down under the id this daemon chose (`PeerSilent`), returning `CANCELLED`; `CodebaseHalf` names that half); `SplitStartFailure::{PeerAnswered, PeerSilent}` (from the kernel's `ForwardedStartFailure`; only `PeerSilent` keeps the orphan warning at teardown) and split-placement resolution |
 | `split_forward_stream.rs` | `forward_split_start(…, task)`: the codebase half of a split start, forwarded with `forward_start_session_relaying` so the codebase host's `started`, worktree step and keep-alives reach the caller's sink; no overall deadline. The codebase host's `started` is relayed as it came (its own task id) and remembered in `CodebaseStartTask` (`reported()`) |
-| `svc_split_context_from_codebase_host.rs` | the split agent's context read from the codebase host |
+| `svc_split_context_from_codebase_host.rs` | the split agent's context read from the codebase host, and `PrefetchedContext`, the `ContextSource` over the bytes it fetched |
 | `svc_start_sandboxed_codebase_session.rs` | a workspace start combined with `spawn_split_agent`, through `SplitHost::start_workspace_session` |
 | `svc_resume_split_wiring.rs` | the split half of a resume: `resume_split_wiring` and `split_roster_from_codebase_host` (reads the roster through `SplitHost::session_agents`) |
 | `svc_provision_workspace_tool_sandbox.rs` | `provision_workspace_tool_sandbox` |
-| `attached_initial_prompt.rs` | `attached_initial_prompt`, over `AttachmentState`; the split agent and the launch topic's CLI starts call it |
+| `attached_initial_prompt.rs` | `attached_initial_prompt`, over the `LaunchSessionFiles` port; the split agent and the launch topic's CLI starts call it |
 | `svc_resolve_tddy_tools_path.rs` | `resolve_tddy_tools_path` and `agent_tool_socket_of(os_user)`, both on the handle; the binary is looked for, through the filesystem port, in the `TddyToolchain` that `SplitSessions.toolchain` carries (`resolve_tddy_tools_path(fs, toolchain)` is the same lookup without the handle). `agent_tool_socket_of` is `AgentToolSockets::ensure_bound` for the session's OS user — the socket a split, jailed-codebase or co-located agent reports its hooks and makes its tool calls over (`TDDY_REMOTE_DAEMON_SOCKET`, the hooks' `--daemon-socket`); a user the daemon cannot give one (under the supervisor, one `users.yaml` does not map) fails the start `FAILED_PRECONDITION` naming `users.yaml`. `spawn_split_agent`, `resume_split_wiring` and `start_sandboxed_codebase_session` take the `os_user` for it |
 | `coding_agent_wiring.rs` | `CodingAgentToolHost { config, toolchain, fs, tddy_data_dir, agent_tool_sockets, tokens }::tool_server(session_id, os_user, caller_token)`: a managed ACP agent's `tddy-tools --mcp` server and its `TDDY_REMOTE_*` env, reaching the daemon over `os_user`'s agent-tool socket (`ensure_bound_blocking`, since the tool-server resolver is synchronous) |
 | `service_util.rs` | the helpers several start, resume and spawn paths share. `supervised_shell_for_user` answers another OS user's shell on a supervised host, from the `UserShells` port `tddy-daemon` installs with `set_user_shells` |
@@ -54,7 +54,7 @@ differently. The "trim, and treat empty as unset" conversion is `tddy_daemon_ker
 
 ## Edges
 
-`tddy-session-split` depends on `tddy-cli-sessions`, `tddy-session-agents`, `tddy-session-files`,
+`tddy-session-split` depends on `tddy-cli-sessions`, `tddy-session-agents`, `tddy-session-files/api`,
 `tddy-session-activity`, `tddy-daemon-kernel`, `tddy-daemon-livekit` and `tddy-daemon-sandbox` among the
 receivers. It does not depend on `tddy-agent-launch` (that crate depends on it) or on
 `tddy-session-lifecycle`.

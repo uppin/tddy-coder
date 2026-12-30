@@ -8,13 +8,17 @@ to. About 5.1k production lines in the crate.
 | `svc_materialize_staged_attachment.rs` | `AttachmentState<'a>` and the staged-file and host-document materializers |
 | `session_attachment_materialization.rs` | `impl AttachmentState`: `prepare_session_attachments` and `materialize_session_attachments` |
 | `attachment_progress` | the progress reporter and the cleanup |
-| `launch_session_files.rs` | `HostSessionFiles`, the owned form a launch is given as its `LaunchSessionFiles` port |
-| `api/` | what a caller needs without the handling: `AttachmentProgressSink`, `AttachmentMaterialization`, `TARGET_ATTACHMENTS_DIR`, the context-doc values and the `SessionContextDocs` and `LaunchSessionFiles` ports |
+| `launch_session_files.rs` | `HostSessionFiles`, the owned form a launch or a split start is given as its `LaunchSessionFiles` port |
+| `host_files.rs` | `HostFiles`, the host's `HostDocuments` (resolve a document, delete a staged upload) and `SessionFileStores` over its filesystem |
+| `context_sync.rs` | `HostContextDirs`, the host's `ContextDirs`: it fills a context directory over the filesystem and context tree it holds |
+| `api/` | what a caller needs without the handling: `AttachmentProgressSink`, `AttachmentMaterialization`, `AttachmentHome`, `TARGET_ATTACHMENTS_DIR`, the context-doc, host-document and session-file values, and the `SessionContextDocs`, `LaunchSessionFiles`, `ContextSource`, `ContextDirs`, `HostDocuments` and `SessionFileStores` ports |
 
 `AttachmentState<'a>` is borrowed for one call and carries `config`, `tddy_data_dir`, `staging_base_dir`
-and `peer_routing`. The split start borrows it from its own handle (`tddy-session-split`
-`attachment_state`). The launch topic (`tddy-agent-launch`) names only `api/`: `tddy-session-lifecycle`
-builds a `HostSessionFiles` in `launch_sessions()` and hands it over as `LaunchSessions::session_files`. The module names the peer routing
+and `peer_routing`. The launch topic (`tddy-agent-launch`), the split topic (`tddy-session-split`),
+the agent topic (`tddy-session-agents`) and `tddy-daemon-rpc` name only `api/`:
+`tddy-session-lifecycle` builds the implementations and hands them over, `HostSessionFiles` to
+`LaunchSessions` and `SplitSessions`, `HostContextDirs` to `SplitSessions`, and `HostFiles` to the
+RPC handlers. The module names the peer routing
 and local-instance helpers of `tddy-daemon-livekit` (`PeerRoute`, `local_instance_id_for_config`), so this
 crate depends on it.
 

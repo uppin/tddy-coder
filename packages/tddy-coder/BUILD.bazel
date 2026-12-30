@@ -29,6 +29,8 @@ tddy_rust_crate(
         "//packages/tddy-toolcall/api:api",
         "//packages/tddy-tui",
         "//packages/tddy-workflow-recipes",
+        "//packages/tddy-service/acp:tddy-service-acp",
+        "//packages/tddy-service/replay:tddy-service-replay",
     ],
     dev_deps = [
         "//packages/tddy-stdio-testing",
@@ -37,6 +39,7 @@ tddy_rust_crate(
         "//packages/tddy-git/testing:tddy-git-testing",
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
+        "//packages/tddy-service-interface",
     ],
     test_bins = {"tddy-acp-stub": "//packages/tddy-acp-stub"},
 )

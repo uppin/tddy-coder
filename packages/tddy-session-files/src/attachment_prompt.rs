@@ -7,33 +7,21 @@
 //! session directory, so its start copies them into its worktree there
 //! ([`TARGET_ATTACHMENTS_DIR`]) and names that path.
 
-use std::path::Path;
-
 use tddy_service_interface::proto::session::SessionAttachment;
 use tddy_workflow::session_attachments_root;
 
 use crate::api::attachment_prompt::TARGET_ATTACHMENTS_DIR;
 
-/// Where an agent reads a session's attachments.
-#[derive(Debug, Clone, Copy)]
-pub enum AttachmentHome<'a> {
-    /// On this host, in the session directory: each by its absolute path there.
-    SessionDir(&'a Path),
-    /// On a target, copied into the worktree: each by [`TARGET_ATTACHMENTS_DIR`]`/<basename>`,
-    /// relative to the directory the agent starts in.
-    TargetWorktree,
-}
+pub use crate::api::attachment_prompt::AttachmentHome;
 
-impl AttachmentHome<'_> {
-    /// The path the agent reads the attachment `basename` at.
-    pub fn path_of(&self, basename: &str) -> String {
-        match self {
-            Self::SessionDir(session_dir) => session_attachments_root(session_dir)
-                .join(basename)
-                .to_string_lossy()
-                .into_owned(),
-            Self::TargetWorktree => format!("{TARGET_ATTACHMENTS_DIR}/{basename}"),
-        }
+/// The path the agent reads the attachment `basename` at.
+fn path_of(home: AttachmentHome<'_>, basename: &str) -> String {
+    match home {
+        AttachmentHome::SessionDir(session_dir) => session_attachments_root(session_dir)
+            .join(basename)
+            .to_string_lossy()
+            .into_owned(),
+        AttachmentHome::TargetWorktree => format!("{TARGET_ATTACHMENTS_DIR}/{basename}"),
     }
 }
 
@@ -48,7 +36,7 @@ pub fn attachments_prompt_line(
     }
     let files: Vec<String> = materialized
         .iter()
-        .map(|attachment| format!("- `{}`", home.path_of(&attachment.basename)))
+        .map(|attachment| format!("- `{}`", path_of(home, &attachment.basename)))
         .collect();
     Some(format!(
         "Files were attached to this session for you to read:\n{}",
@@ -58,6 +46,8 @@ pub fn attachments_prompt_line(
 
 #[cfg(test)]
 mod tests {
+    use std::path::Path;
+
     use pretty_assertions::assert_eq;
 
     use super::*;

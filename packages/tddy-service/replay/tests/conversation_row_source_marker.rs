@@ -3,8 +3,8 @@
 //!
 //! Feature: docs/ft/web/agent-activity-pane.md § Transcript and status
 
-use tddy_core::agent_activity::{AgentActivityRecord, STATUS_RUNNING};
-use tddy_service::subagent_conversation_replay::{
+use tddy_changeset_format::agent_activity::{AgentActivityRecord, STATUS_RUNNING};
+use tddy_service_replay::subagent_conversation_replay::{
     conversation_row_entry, CONVERSATION_ROW_SOURCE, CONVERSATION_ROW_TOOL_NAME,
 };
 

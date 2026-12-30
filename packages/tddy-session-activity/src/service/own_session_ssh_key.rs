@@ -10,7 +10,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tddy_core::toolcall::{SshKeyRequest, SshKeyResponse};
 use tddy_rpc::{Response, Status};
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     OwnSshKeyOutcome, SettleOwnSshKeyRequest, SettleOwnSshKeyResponse,
 };
 

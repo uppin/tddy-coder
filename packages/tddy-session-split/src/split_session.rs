@@ -13,6 +13,7 @@ use std::time::Duration;
 use tddy_core::backend::RemoteToolEnv;
 use tddy_daemon_auth::SessionTokens;
 use tddy_rpc::Status;
+use tddy_session_files_api::api::context_sync::{ContextDirs, ContextSource};
 
 /// Lifetime of the agent's scoped room join token, as the split-room port is asked to issue it.
 ///
@@ -117,12 +118,12 @@ pub fn split_context_dir(session_dir: &Path) -> PathBuf {
 /// [`build_split_context_dir`] through the filesystem port.
 pub fn build_split_context_dir_on(
     fs: &dyn tddy_fs_contract::Fs,
-    tree: &dyn tddy_sandbox_api::api::ContextTree,
+    context_dirs: &dyn ContextDirs,
     spec: &tddy_coding_agent_specs::CodingAgentSpec,
     session_dir: &Path,
     withdrawals: &[(String, Vec<String>)],
     globs: &[&str],
-    source: &dyn tddy_session_files::context_sync::ContextSource,
+    source: &dyn ContextSource,
 ) -> Result<PathBuf, Status> {
     let context_dir = split_context_dir(session_dir);
     fs.create_dir_all(&context_dir)
@@ -134,9 +135,7 @@ pub fn build_split_context_dir_on(
     let guidance_files = spec.agent.instructions.files.clone();
     let preamble = tddy_sandbox_api::api::managed_codebase_preamble(&replacements, &guidance_files);
     let glob_strings: Vec<String> = globs.iter().map(ToString::to_string).collect();
-    tddy_session_files::context_sync::ContextSyncer::populate(
-        fs,
-        tree,
+    context_dirs.populate(
         &context_dir,
         &preamble,
         &glob_strings,
@@ -359,7 +358,7 @@ pub struct SplitSpawnTarget<'a> {
 #[allow(clippy::too_many_arguments)]
 pub fn prepare_split_agent_wiring(
     fs: &dyn tddy_fs_contract::Fs,
-    tree: &dyn tddy_sandbox_api::api::ContextTree,
+    context_dirs: &dyn ContextDirs,
     spec: &tddy_coding_agent_specs::CodingAgentSpec,
     split_rooms: &dyn tddy_daemon_extensions::SplitRoomHosting,
     config: &tddy_daemon_kernel::config::DaemonConfig,
@@ -370,7 +369,7 @@ pub fn prepare_split_agent_wiring(
     withdrawals: &[(String, Vec<String>)],
     roster_seed: &[(String, String)],
     globs: &[&str],
-    source: &dyn tddy_session_files::context_sync::ContextSource,
+    source: &dyn ContextSource,
 ) -> Result<SplitAgentWiring, Status> {
     let room = SplitAgentRoom::issued_by(split_rooms, config, target.session_id)?;
     let remote = split_remote_tool_env(&room, tokens, target)?;
@@ -379,8 +378,15 @@ pub fn prepare_split_agent_wiring(
         .into_iter()
         .chain(roster_seed.iter().cloned())
         .collect();
-    let context_dir =
-        build_split_context_dir_on(fs, tree, spec, session_dir, withdrawals, globs, source)?;
+    let context_dir = build_split_context_dir_on(
+        fs,
+        context_dirs,
+        spec,
+        session_dir,
+        withdrawals,
+        globs,
+        source,
+    )?;
     let session_pointer = Some(split_session_pointer(&remote, &context_dir, session_dir));
     Ok(SplitAgentWiring {
         context_dir,

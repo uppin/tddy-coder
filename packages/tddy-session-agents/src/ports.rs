@@ -18,7 +18,7 @@ use async_trait::async_trait;
 use tddy_changeset_api::api::session_agent::SessionAgentRecord;
 use tddy_discovery::subagent::{AnsweredBy, SubagentSession};
 use tddy_rpc::Status;
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::session_agents_svc::{
     AgentConversationChunk, AnswerAgentPermissionRequest, AnswerAgentPermissionResponse,
     OpenAgentConversationRequest, PromptAgentConversationRequest, ResumeAgentConversationRequest,
 };
@@ -123,14 +123,14 @@ pub trait RosterBroadcast: Send + Sync {
     /// that is not open is the ordinary state of a session on a daemon with no LiveKit config.
     ///
     /// The payload is the `connection` form of the message, not this service's, because that is the
-    /// **broadcast** schema (`tddy_service::session_agents`): the in-jail `tddy-tools` and every
+    /// **broadcast** schema (`tddy_service_interface::session_agents`): the in-jail `tddy-tools` and every
     /// browser tab already subscribed to the topic decode it, and a publisher that switched schema
     /// ahead of them would deliver frames none of them could read — which fails as *silence*, since
     /// a receiver that cannot decode a frame drops it.
     async fn broadcast(
         &self,
         session_id: &str,
-        roster: &tddy_service::proto::session_agents_svc::SessionAgentRoster,
+        roster: &tddy_service_interface::proto::session_agents_svc::SessionAgentRoster,
     );
 }
 

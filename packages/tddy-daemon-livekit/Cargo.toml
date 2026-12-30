@@ -46,7 +46,7 @@ tddy-rpc = { path = "../tddy-rpc" }
 # that numbers a session's activity deltas. Imported rather than restated because
 # `tddy-session-sync` reads the same constants from the other end of the same wire: a first delta
 # numbered 0 there would be indistinguishable from "no tick".
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 # `SessionDeltaStores` and `CodebaseHostReports`, the session-activity ports over the delta
 # rings and the codebase-connection watcher: `session_delta_stores` implements the first
 # beside the ring, and the peer forwarder and discovery loop report to the second. The ports

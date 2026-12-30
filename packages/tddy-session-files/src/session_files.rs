@@ -10,63 +10,15 @@
 
 use std::path::{Path, PathBuf};
 
-/// Where session files live, relative to the session directory.
-pub const SESSION_FILES_DIR: &str = "artifacts/files";
+pub use crate::api::session_files::{
+    SessionFile, SessionFileError, MAX_SESSION_FILE_NAME, SESSION_FILES_DIR,
+};
 
 /// The same directory, relative to the `SESSION_ARTIFACT` scope's root (`<session_dir>/artifacts`).
 pub const SESSION_FILES_ARTIFACT_PREFIX: &str = "files";
 
-/// The longest name a session file may have, in bytes.
-pub const MAX_SESSION_FILE_NAME: usize = 128;
-
 /// The largest session file, in bytes.
 pub const MAX_SESSION_FILE_BYTES: usize = 1024 * 1024;
-
-/// One file in a session's files.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SessionFile {
-    pub name: String,
-    pub size_bytes: u64,
-    pub modified_unix_ms: u64,
-}
-
-/// Why a session file was not written.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum SessionFileError {
-    BadName(String),
-    TooLarge {
-        name: String,
-        size: usize,
-        max: usize,
-    },
-    Io {
-        name: String,
-        message: String,
-    },
-}
-
-impl std::fmt::Display for SessionFileError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::BadName(name) => write!(
-                f,
-                "session file name {name:?} is not one flat file name \
-                 (no '/', no '..', no leading '.', 1 to {MAX_SESSION_FILE_NAME} bytes)"
-            ),
-            Self::TooLarge { name, size, max } => {
-                write!(
-                    f,
-                    "session file {name:?} is {size} bytes; at most {max} are kept"
-                )
-            }
-            Self::Io { name, message } => {
-                write!(f, "session file {name:?} could not be written: {message}")
-            }
-        }
-    }
-}
-
-impl std::error::Error for SessionFileError {}
 
 /// The session files of one session.
 #[derive(Debug, Clone)]

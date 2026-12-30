@@ -889,9 +889,10 @@ async fn a_split_agent_is_wired_to_the_session_room_rather_than_the_lobby() {
     // When its agent's remote-tool wiring is prepared, with the checkout placed on another daemon
     let wiring = tddy_session_lifecycle::split_session::prepare_split_agent_wiring(
         &tddy_fs_testing::DiskFs,
-        tddy_sandbox_testing::a_sandbox_ports()
-            .context_tree
-            .as_ref(),
+        &tddy_session_files::context_sync::HostContextDirs {
+            fs: tddy_fs_testing::disk_fs(),
+            tree: tddy_sandbox_testing::a_sandbox_ports().context_tree,
+        },
         &the_split_agent(),
         daemon.split_rooms.as_ref(),
         &daemon.config,
@@ -950,9 +951,10 @@ async fn a_split_agent_addresses_the_daemon_that_hosts_its_room() {
     // When its agent's remote-tool wiring is prepared, with the checkout placed on another daemon
     let wiring = tddy_session_lifecycle::split_session::prepare_split_agent_wiring(
         &tddy_fs_testing::DiskFs,
-        tddy_sandbox_testing::a_sandbox_ports()
-            .context_tree
-            .as_ref(),
+        &tddy_session_files::context_sync::HostContextDirs {
+            fs: tddy_fs_testing::disk_fs(),
+            tree: tddy_sandbox_testing::a_sandbox_ports().context_tree,
+        },
         &the_split_agent(),
         daemon.split_rooms.as_ref(),
         &daemon.config,

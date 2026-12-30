@@ -18,7 +18,7 @@ use tddy_host_service_api::api::host_registry::{now_unix_ms, HostRegistry, HostS
 use tddy_host_service_api::api::multi_host::{
     DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource,
 };
-use tddy_service::proto::project::{
+use tddy_service_interface::proto::project::{
     ListProjectsRequest, ListProjectsResponse, ProjectEntry as ProtoProjectEntry,
 };
 
@@ -254,10 +254,10 @@ pub(super) fn peer_daemon_from_participant_fields(
     // remote-git identities are never daemons, even when their metadata looks like an
     // advertisement: each holds a join token that may update its own metadata, and this function's
     // only other evidence is that self-declared metadata. The rule is
-    // `tddy_service::may_be_daemon_discovery_identity` — the same function every client-facing mint
+    // `tddy_service_interface::may_be_daemon_discovery_identity` — the same function every client-facing mint
     // refuses identities by — so an advertised signing key is only ever read from an identity no
     // client can be minted: one a daemon minted for itself.
-    if !tddy_service::may_be_daemon_discovery_identity(identity) {
+    if !tddy_service_interface::may_be_daemon_discovery_identity(identity) {
         return None;
     }
     let peer = parse_peer_daemon_json(metadata.trim()).ok()?;

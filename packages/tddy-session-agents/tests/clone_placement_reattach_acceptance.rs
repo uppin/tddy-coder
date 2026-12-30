@@ -18,8 +18,8 @@ use tddy_changeset_api::api::session_metadata::{
 };
 use tddy_discovery::subagent::SubagentSession;
 use tddy_rpc::{Code, Request, Status};
-use tddy_service::proto::session_agents_svc::AgentPlacement;
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::session_agents_svc::AgentPlacement;
+use tddy_service_interface::proto::session_agents_svc::{
     AttachSessionAgentRequest, SessionAgentRoster, SessionAgentService,
 };
 use tddy_session_agents::ports::{
@@ -158,7 +158,7 @@ impl AgentSessions for NotReachedByAttach {
 impl AgentConversationPeers for NotReachedByAttach {
     async fn open(
         &self,
-        _request: &tddy_service::proto::session_agents_svc::OpenAgentConversationRequest,
+        _request: &tddy_service_interface::proto::session_agents_svc::OpenAgentConversationRequest,
         owner: &str,
         _conversation_id: &str,
     ) -> Result<(), Status> {
@@ -169,11 +169,14 @@ impl AgentConversationPeers for NotReachedByAttach {
 
     async fn prompt(
         &self,
-        _request: &tddy_service::proto::session_agents_svc::PromptAgentConversationRequest,
+        _request: &tddy_service_interface::proto::session_agents_svc::PromptAgentConversationRequest,
         owner: &str,
     ) -> Result<
         tokio::sync::mpsc::UnboundedReceiver<
-            Result<tddy_service::proto::session_agents_svc::AgentConversationChunk, Status>,
+            Result<
+                tddy_service_interface::proto::session_agents_svc::AgentConversationChunk,
+                Status,
+            >,
         >,
         Status,
     > {
@@ -184,11 +187,14 @@ impl AgentConversationPeers for NotReachedByAttach {
 
     async fn resume(
         &self,
-        _request: &tddy_service::proto::session_agents_svc::ResumeAgentConversationRequest,
+        _request: &tddy_service_interface::proto::session_agents_svc::ResumeAgentConversationRequest,
         owner: &str,
     ) -> Result<
         tokio::sync::mpsc::UnboundedReceiver<
-            Result<tddy_service::proto::session_agents_svc::AgentConversationChunk, Status>,
+            Result<
+                tddy_service_interface::proto::session_agents_svc::AgentConversationChunk,
+                Status,
+            >,
         >,
         Status,
     > {
@@ -215,9 +221,11 @@ impl AgentConversationPeers for NotReachedByAttach {
         _session_token: &str,
         _session_id: &str,
         owner: &str,
-        _request: &tddy_service::proto::session_agents_svc::AnswerAgentPermissionRequest,
-    ) -> Result<tddy_service::proto::session_agents_svc::AnswerAgentPermissionResponse, Status>
-    {
+        _request: &tddy_service_interface::proto::session_agents_svc::AnswerAgentPermissionRequest,
+    ) -> Result<
+        tddy_service_interface::proto::session_agents_svc::AnswerAgentPermissionResponse,
+        Status,
+    > {
         Err(Status::internal(format!(
             "this test answers no permission, so none is forwarded to '{owner}'"
         )))

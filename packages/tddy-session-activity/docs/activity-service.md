@@ -264,7 +264,7 @@ LiveKit.
 
 Unlike node 6's terminal family — where the participant registers `tddy-terminal-rpc`'s own entry
 constructor, so there is one implementation — the participant here keeps **its own** replay
-handlers. Both read `tddy-service`'s shared `acp_replay` helpers, but the framing around them is
+handlers. Both read the shared `acp_replay` helpers of `tddy-service-replay`, but the framing around them is
 written twice. See
 [`docs/dev/todo/2026-09-12-the-acp-replay-framing-is-written-twice.md`](../../../docs/dev/todo/2026-09-12-the-acp-replay-framing-is-written-twice.md).
 

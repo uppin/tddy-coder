@@ -8,7 +8,7 @@ use tddy_service_interface::proto::session::StartSessionResponse;
 
 use tddy_rpc::Response;
 
-use tddy_session_files::api::attachment_progress::{
+use tddy_session_files_api::api::attachment_progress::{
     AttachmentMaterialization, AttachmentProgressSink,
 };
 
@@ -143,7 +143,7 @@ impl SplitSessions {
         // boundaries: the same rule the co-located branches apply, on the attachments this host
         // materialized into the session it is about to run the agent for.
         let materialized = self
-            .attachment_state()
+            .session_files
             .prepare_session_attachments(&AttachmentMaterialization {
                 session_token: &req.session_token,
                 os_user,
@@ -153,7 +153,13 @@ impl SplitSessions {
                 progress,
             })
             .await?;
-        let initial_prompt = attached_initial_prompt(req, &materialized, sessions_base, session_id);
+        let initial_prompt = attached_initial_prompt(
+            self.session_files.as_ref(),
+            req,
+            &materialized,
+            sessions_base,
+            session_id,
+        );
         let (tddy_tools_path, remote) = self
             .split_agent_tool_wiring(
                 os_user,
@@ -412,7 +418,7 @@ impl SplitSessions {
             .await?;
         let context_dir = crate::split_session::build_split_context_dir_on(
             &*self.fs,
-            self.sandbox_ports.context_tree.as_ref(),
+            self.context_dirs.as_ref(),
             &agent_spec,
             session_dir,
             &withdrawals,
