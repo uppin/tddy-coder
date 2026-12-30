@@ -85,8 +85,7 @@ impl LaunchSessions {
             repo_root: service_util::project_repo_root_for_user(&self.fs, &project, os_user)
                 .await?,
             branch: branch.to_string(),
-            as_user: crate::cli_agent_steps::conversation::session_user_shell(&self.fs, os_user)
-                .map(|shell| Arc::new(shell) as Arc<dyn RemoteShell>),
+            as_user: crate::cli_agent_steps::conversation::session_user_shell(&self.fs, os_user),
         }))
     }
 }

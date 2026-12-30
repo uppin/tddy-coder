@@ -143,7 +143,7 @@ pub async fn delete_session_directory_as_user(
         Some(shell) => {
             delete_session_directory_via_shell(
                 &**fs,
-                &shell,
+                shell.as_ref(),
                 removal,
                 sessions_base,
                 session_id,

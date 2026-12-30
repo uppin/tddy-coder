@@ -228,7 +228,13 @@ impl SessionIdentityPort for RealSessionIdentity {
 
         SessionAccountAccess::none(&self.fs)
             .with_github_cli(self.github_cli.clone().unwrap_or_else(|| {
-                tddy_host_service::GithubCli::on_spawn_child_path(Arc::clone(&self.fs))
+                tddy_host_service::GithubCli::on_spawn_child_path(
+                    Arc::clone(&self.fs),
+                    Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
+                        tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+                        Arc::clone(&self.fs),
+                    )),
+                )
             }))
             .project_session_identity(
                 &format!("telegram start of project {}", project.project_id),

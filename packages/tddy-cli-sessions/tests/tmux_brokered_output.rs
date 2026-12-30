@@ -2,7 +2,7 @@
 //! forwarded so `"no server running"` classifies cleanly.
 
 use tddy_cli_sessions::tmux::output_from_brokered_run;
-use tddy_spawn::brokered_user_runner::UserRunOutput;
+use tddy_spawn_api::api::user_processes::UserRunOutput;
 
 #[test]
 fn brokered_tmux_output_decodes_exit_code_one_and_forwards_no_server_stderr() {

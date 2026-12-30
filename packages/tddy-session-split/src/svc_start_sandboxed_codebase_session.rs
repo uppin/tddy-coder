@@ -268,8 +268,7 @@ impl SplitSessions {
         log::info!(
             "sandboxed-codebase wiring: agent_session={session_id} checkout_session={checkout_session_id} \
              toolchain={} tddy_tools={} agent_cwd={} withdrawn_tools={}",
-            tddy_spawn::toolchain::toolchain(&self.config)
-                .describe(),
+            self.toolchain.describe(),
             tddy_tools.display(),
             context_dir.display(),
             withdrawals.len(),

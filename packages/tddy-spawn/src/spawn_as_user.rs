@@ -27,6 +27,8 @@ pub use tddy_daemon_kernel_privilege::{
 use std::path::{Path, PathBuf};
 
 #[cfg(unix)]
+use crate::api::user_processes::SpawnedAsUser;
+#[cfg(unix)]
 use crate::pre_exec_stages::StagedCommand;
 use std::process::Stdio;
 #[cfg(unix)]
@@ -135,22 +137,6 @@ pub fn run_output_as_user(
         resolved_program,
         result,
     })
-}
-
-/// A child started by [`start_output_as_user`] and still running, with its pipes already detached.
-#[cfg(unix)]
-pub struct SpawnedAsUser {
-    /// The path actually executed, after [`resolve_tool_path`] — what an error message should name.
-    pub resolved_program: PathBuf,
-    /// The live child, for the caller to own. Owning it is the whole point: it is the only handle
-    /// that can end a command which overruns a deadline, and the only one that can `wait()` it
-    /// afterwards so the spawn layer does not keep it as a zombie.
-    pub child: std::process::Child,
-    /// Detached here instead of being left on `child`, so a caller can hand the pipes to a reader
-    /// thread while keeping the kill handle for itself. The two are not separable afterwards.
-    pub stdout: std::process::ChildStdout,
-    /// The child's stderr — kept apart from stdout because callers classify the two differently.
-    pub stderr: std::process::ChildStderr,
 }
 
 /// Start `program args...` as the target OS user and hand back the **running** child.

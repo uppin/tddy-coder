@@ -79,9 +79,13 @@ fn github_source(_env: &OpEnv) -> GithubSource {
             Arc::new(|_: &str| None),
             OWNER,
         ),
-        github_cli: tddy_host_service::GithubCli::on_spawn_child_path(std::sync::Arc::new(
-            tddy_fs_testing::DiskFs,
-        )),
+        github_cli: tddy_host_service::GithubCli::on_spawn_child_path(
+            tddy_fs_testing::disk_fs(),
+            Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
+                tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+                tddy_fs_testing::disk_fs(),
+            )),
+        ),
         clients: Arc::new(RealWorkQueueGithubClients::on(std::sync::Arc::new(
             tddy_fs_testing::DiskFs,
         ))),

@@ -3,7 +3,10 @@ use tddy_git_api::api::GitPlumbing as _;
 use tddy_git_exec_contract::GitProgram;
 
 use std::path::Path;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
+
+use tddy_remote_shell_api::api::RemoteShell;
+use tddy_spawn_api::api::user_shells::UserShells;
 
 use tddy_core::BranchWorktreeIntent;
 
@@ -15,24 +18,13 @@ use std::time::Duration;
 mod initial_changeset;
 pub use initial_changeset::{write_initial_changeset, InitialChangeset};
 
-/// The process-global spawn backend installed once by `tddy-daemon` at startup, so cross-user
-/// supervised worktree and repo-existence checks route through `OsUserShell`.
-static SPAWN_BACKEND: OnceLock<tddy_spawn::supervisor_client::SpawnBackendChoice> = OnceLock::new();
+/// The process-global opener of OS users' shells, installed once by `tddy-daemon` at startup, so
+/// cross-user supervised worktree and repo-existence checks route through the user's own shell.
+static USER_SHELLS: OnceLock<Arc<dyn UserShells>> = OnceLock::new();
 
-/// Install the daemon's spawn backend for supervised as-user worktree operations. First call wins.
-pub fn set_spawn_backend(backend: tddy_spawn::supervisor_client::SpawnBackendChoice) {
-    let _ = SPAWN_BACKEND.set(backend);
-}
-
-/// The installed supervised spawn backend, if one was set and supervises this host.
-pub fn supervised_spawn_backend(
-) -> Option<&'static tddy_spawn::supervisor_client::SpawnBackendChoice> {
-    SPAWN_BACKEND.get().filter(|backend| {
-        matches!(
-            backend,
-            tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor { .. }
-        )
-    })
+/// Install the daemon's user shells for supervised as-user worktree operations. First call wins.
+pub fn set_user_shells(shells: Arc<dyn UserShells>) {
+    let _ = USER_SHELLS.set(shells);
 }
 
 /// Build a session's semantic index over its worktree into its session dir, blocking until the
@@ -111,16 +103,15 @@ fn is_cross_user(os_user: &str) -> bool {
 pub fn supervised_shell_for_user(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     os_user: &str,
-) -> Option<tddy_spawn::os_user_shell::OsUserShell> {
-    let backend = supervised_spawn_backend()?.clone();
+) -> Option<Arc<dyn RemoteShell>> {
+    let shells = USER_SHELLS.get().filter(|shells| shells.is_supervised())?;
     if !is_cross_user(os_user) {
         return None;
     }
-    let mut shell = tddy_spawn::os_user_shell::OsUserShell::new(os_user, backend, fs.clone());
-    if let Some(socket) = git_remote_ssh_env_for(fs, os_user).agent_socket() {
-        shell = shell.with_agent_socket(socket.to_path_buf());
-    }
-    Some(shell)
+    let socket = git_remote_ssh_env_for(fs, os_user)
+        .agent_socket()
+        .map(Path::to_path_buf);
+    Some(shells.shell_for(os_user, socket))
 }
 
 /// Verify a registered project's main checkout exists via `shell` (never touching `repo_root`
@@ -149,7 +140,7 @@ pub async fn project_repo_root_for_user(
     os_user: &str,
 ) -> Result<std::path::PathBuf, Status> {
     match supervised_shell_for_user(fs, os_user) {
-        Some(shell) => project_repo_root_for_user_via_shell(&shell, project).await,
+        Some(shell) => project_repo_root_for_user_via_shell(shell.as_ref(), project).await,
         None => project_repo_root(project),
     }
 }
@@ -448,7 +439,7 @@ pub async fn create_session_worktree(
         return await_supervised_with_timeout(timeout, op_label, async move {
             create_session_worktree_via_shell(
                 &**fs,
-                &shell,
+                shell.as_ref(),
                 repo_root,
                 session_dir,
                 base_ref.as_deref(),
@@ -577,7 +568,7 @@ pub async fn push_new_branch_to_origin_if_requested(
                     .and_then(|r| r.split_once('/').map(|(remote, _)| remote.to_string()))
                     .unwrap_or_else(|| "origin".to_string());
                 tddy_git::as_user_worktree::push_branch_via_shell(
-                    &shell,
+                    shell.as_ref(),
                     worktree_path,
                     &remote,
                     &branch,

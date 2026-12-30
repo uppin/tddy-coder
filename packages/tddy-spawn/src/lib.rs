@@ -31,3 +31,6 @@ pub mod supervisor_pty;
 pub mod supervisor_spawn;
 pub mod supervisors_slot;
 pub mod toolchain;
+
+// The interface: the `tddy_spawn_api` crate, built from the `api/` directory beside this file.
+pub use tddy_spawn_api::api;

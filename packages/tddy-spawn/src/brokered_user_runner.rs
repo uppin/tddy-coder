@@ -3,42 +3,22 @@
 //!
 //! The daemon's probes — host tooling, private-key listing, `gh`, tmux — run programs as the
 //! OS user they describe. In-process `spawn_as_user` cannot do that for another user unless
-//! this process is root, which the supervised daemon is not. This port is the one seam those
-//! call sites route through: under `tddy-supervisor` the run is brokered over its relayed
-//! spawn; otherwise it is the direct spawn they use today. The backend is chosen once, from
-//! how the daemon was started — never per call, and never as a fallback.
+//! this process is root, which the supervised daemon is not. [`BackendUserRunner`] is the one
+//! seam those call sites route through, as the [`UserProcesses`] and [`UserShells`] ports of this
+//! crate's interface: under `tddy-supervisor` the run is brokered over its relayed spawn;
+//! otherwise it is the direct spawn they use today. The backend is chosen once, from how the
+//! daemon was started — never per call, and never as a fallback.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-use async_trait::async_trait;
-use tddy_remote_shell::RemoteShell as _;
+use tddy_remote_shell::RemoteShell;
 
+#[cfg(unix)]
+use crate::api::user_processes::SpawnedAsUser;
+use crate::api::user_processes::{UserProcesses, UserRunOutput};
+use crate::api::user_shells::UserShells;
 use crate::supervisor_client::SpawnBackendChoice;
-
-/// What one brokered run produced: the exit status and the whole of stdout and stderr.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct UserRunOutput {
-    /// The child's exit code, or -1 when it was ended by a signal.
-    pub status: i32,
-    /// Everything the child wrote to stdout.
-    pub stdout: Vec<u8>,
-    /// Everything the child wrote to stderr.
-    pub stderr: Vec<u8>,
-}
-
-/// Runs one program as one OS user and captures its output.
-#[async_trait]
-pub trait BrokeredUserRunner: Send + Sync {
-    /// Run `program args...` as `os_user`. A run that cannot happen — an unreachable or
-    /// refusing supervisor, a user this process may not become — is an `Err` naming the
-    /// cause, never a run as this process's own user instead.
-    async fn run_as_user(
-        &self,
-        os_user: &str,
-        program: &Path,
-        args: &[String],
-    ) -> Result<UserRunOutput, String>;
-}
 
 /// The production runner: brokered under a supervisor, direct otherwise.
 #[derive(Debug, Clone)]
@@ -60,8 +40,35 @@ impl BackendUserRunner {
         matches!(self.backend, SpawnBackendChoice::Supervisor { .. })
     }
 
-    /// [`BrokeredUserRunner::run_as_user`] from synchronous code, wherever that code is called
-    /// from — see [`block_on_run`]. It parks the calling thread on the run.
+    /// Run `program args...` as `os_user`. A run that cannot happen — an unreachable or
+    /// refusing supervisor, a user this process may not become — is an `Err` naming the
+    /// cause, never a run as this process's own user instead.
+    pub async fn run_as_user(
+        &self,
+        os_user: &str,
+        program: &Path,
+        args: &[String],
+    ) -> Result<UserRunOutput, String> {
+        // Through the OS-user shell, whose dispatch already routes the daemon's own user
+        // locally and another user through the supervisor (or the forked worker). The
+        // program and its arguments are quoted as single shell words, so an argument is
+        // never re-split or expanded.
+        let mut words = vec![shell_word(&program.display().to_string())];
+        words.extend(args.iter().map(|arg| shell_word(arg)));
+        let output = self
+            .os_user_shell(os_user)
+            .exec(tddy_remote_shell::ExecRequest::new(words.join(" ")))
+            .await
+            .map_err(|e| e.to_string())?;
+        Ok(UserRunOutput {
+            status: output.status,
+            stdout: output.stdout,
+            stderr: output.stderr,
+        })
+    }
+
+    /// [`Self::run_as_user`] from synchronous code, wherever that code is called from — see
+    /// [`block_on_run`]. It parks the calling thread on the run.
     pub fn run_blocking(
         &self,
         os_user: &str,
@@ -69,6 +76,60 @@ impl BackendUserRunner {
         args: &[String],
     ) -> Result<UserRunOutput, String> {
         block_on_run(self.run_as_user(os_user, program, args))
+    }
+
+    fn os_user_shell(&self, os_user: &str) -> crate::os_user_shell::OsUserShell {
+        crate::os_user_shell::OsUserShell::new(os_user, self.backend.clone(), Arc::clone(&self.fs))
+    }
+}
+
+impl UserProcesses for BackendUserRunner {
+    fn is_supervised(&self) -> bool {
+        BackendUserRunner::is_supervised(self)
+    }
+
+    fn run_blocking(
+        &self,
+        os_user: &str,
+        program: &Path,
+        args: &[String],
+    ) -> Result<UserRunOutput, String> {
+        BackendUserRunner::run_blocking(self, os_user, program, args)
+    }
+
+    #[cfg(unix)]
+    fn start_output_as_user(
+        &self,
+        os_user: &str,
+        program: &Path,
+        args: &[String],
+    ) -> Result<SpawnedAsUser, String> {
+        crate::spawn_as_user::start_output_as_user(os_user, program, args)
+            .map_err(|e| e.to_string())
+    }
+
+    #[cfg(unix)]
+    fn run_capture_as_user(
+        &self,
+        os_user: &str,
+        program: &Path,
+        args: &[String],
+    ) -> Result<String, String> {
+        crate::spawn_as_user::run_capture_as_user(os_user, program, args).map_err(|e| e.to_string())
+    }
+}
+
+impl UserShells for BackendUserRunner {
+    fn is_supervised(&self) -> bool {
+        BackendUserRunner::is_supervised(self)
+    }
+
+    fn shell_for(&self, os_user: &str, agent_socket: Option<PathBuf>) -> Arc<dyn RemoteShell> {
+        let shell = self.os_user_shell(os_user);
+        match agent_socket {
+            Some(socket) => Arc::new(shell.with_agent_socket(socket)),
+            None => Arc::new(shell),
+        }
     }
 }
 
@@ -84,7 +145,7 @@ impl BackendUserRunner {
 /// - **A current-thread runtime:** its one thread is the one being parked, so it cannot drive the
 ///   run; the run gets a runtime of its own on a scoped thread.
 /// - **No runtime at all (a plain thread):** a current-thread runtime is built for the call.
-pub fn block_on_run<T: Send>(
+fn block_on_run<T: Send>(
     run: impl std::future::Future<Output = Result<T, String>> + Send,
 ) -> Result<T, String> {
     use tokio::runtime::{Handle, RuntimeFlavor};
@@ -118,37 +179,6 @@ fn shell_word(word: &str) -> String {
     format!("'{}'", word.replace('\'', "'\\''"))
 }
 
-#[async_trait]
-impl BrokeredUserRunner for BackendUserRunner {
-    async fn run_as_user(
-        &self,
-        os_user: &str,
-        program: &Path,
-        args: &[String],
-    ) -> Result<UserRunOutput, String> {
-        // Through the OS-user shell, whose dispatch already routes the daemon's own user
-        // locally and another user through the supervisor (or the forked worker). The
-        // program and its arguments are quoted as single shell words, so an argument is
-        // never re-split or expanded.
-        let mut words = vec![shell_word(&program.display().to_string())];
-        words.extend(args.iter().map(|arg| shell_word(arg)));
-        let shell = crate::os_user_shell::OsUserShell::new(
-            os_user,
-            self.backend.clone(),
-            std::sync::Arc::clone(&self.fs),
-        );
-        let output = shell
-            .exec(tddy_remote_shell::ExecRequest::new(words.join(" ")))
-            .await
-            .map_err(|e| e.to_string())?;
-        Ok(UserRunOutput {
-            status: output.status,
-            stdout: output.stdout,
-            stderr: output.stderr,
-        })
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -179,5 +209,42 @@ mod tests {
 
         // Then a runtime is built for it, and it answers
         assert_eq!(answered, Ok("answered"));
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_run_driven_from_an_async_task_on_a_multi_thread_runtime_answers() {
+        // Given a caller on a multi-thread runtime's worker — where the daemon's key gate
+        // resolves an OS user's agent socket, inside an RPC handler
+        // When the run is driven from that async task, without `spawn_blocking`
+        let answered = block_on_run(an_asynchronous_run());
+
+        // Then it answers instead of panicking the worker
+        assert_eq!(answered, Ok("answered"));
+    }
+
+    #[tokio::test(flavor = "current_thread")]
+    async fn a_run_driven_from_a_current_thread_runtime_answers() {
+        // Given a caller on a current-thread runtime's only thread
+        // When the run is driven from that async task
+        let answered = block_on_run(an_asynchronous_run());
+
+        // Then it answers instead of panicking or parking the runtime on its own work
+        assert_eq!(answered, Ok("answered"));
+    }
+
+    #[test]
+    fn the_shell_opened_for_a_user_is_addressed_to_that_user() {
+        // Given the runner of an unsupervised host
+        let runner =
+            BackendUserRunner::new(SpawnBackendChoice::ForkedWorker, tddy_fs_testing::disk_fs());
+
+        // When a shell is opened for a user
+        let shell = runner.shell_for("ada", None);
+
+        // Then it is that user's shell
+        assert_eq!(
+            shell.address(),
+            tddy_remote_shell::ShellAddress::new("os-user", "ada".to_string())
+        );
     }
 }

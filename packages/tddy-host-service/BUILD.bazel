@@ -16,7 +16,7 @@ tddy_rust_crate(
         "//packages/tddy-remote-shell/api:api",
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
-        "//packages/tddy-spawn",
+        "//packages/tddy-spawn/api:api",
         "//packages/tddy-ssh-key/api:api",
         "//packages/tddy-task",
         "//packages/tddy-worktree-service/api",

@@ -22,6 +22,7 @@ wiring, slot files and pointer, launch, workflow hand-off) are the obvious seams
 | 2026-12-26 | 559 → 563 | **worse** by 4: `#flat-deps` 7/15 (#1377) passes the git program in (`git: &GitProgram` or a resolver; signature growth, no concern moved in). Not split: [2026-12-25-git-program-threading-grew-oversized-files.md](../../../../docs/dev/todo/2026-12-25-git-program-threading-grew-oversized-files.md) |
 | 2026-12-26 | 563 | unchanged (563 → 563): touched by `#flat-deps` 9/15 (#1379) (arguments of calls that now take the `Fs` port). Still over budget |
 | 2026-12-26 | 567 | **worse** by 4 (563 → 567): `#flat-deps` 15/15 (#1385), signature growth from passing the `Fs` port. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-30 | 567 → 563 | **better** by 4 in #1599 (`#flat-t4` 29): the session user's shell is the port, so the casts go. Still over budget |
 
 ## What the tool found
 

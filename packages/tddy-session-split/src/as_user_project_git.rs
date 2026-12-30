@@ -69,7 +69,7 @@ pub async fn effective_remote_name_for_project_as_user(
         Some(shell) => {
             effective_remote_name_for_project_via_shell(
                 projects,
-                &shell,
+                shell.as_ref(),
                 projects_dir,
                 project_id,
                 repo_root,
@@ -141,7 +141,7 @@ pub async fn list_project_branches_as_user(
     if let Some(shell) = supervised_shell_for_user(fs, os_user) {
         return match tokio::time::timeout(
             timeout,
-            list_project_branches_via_shell(projects, &shell, projects_dir, project, limit),
+            list_project_branches_via_shell(projects, shell.as_ref(), projects_dir, project, limit),
         )
         .await
         {

@@ -138,9 +138,9 @@ impl BuildContext {
                 std::sync::Arc::new(tddy_fs::DiskFs),
             ));
             #[cfg(unix)]
-            tddy_host_service::ssh_agent::set_user_runner((*user_runner).clone());
-            tddy_session_lifecycle::connection_service::service_util::set_spawn_backend(
-                self.options.spawn_backend.clone(),
+            tddy_host_service::ssh_agent::set_user_runner(user_runner.clone());
+            tddy_session_lifecycle::connection_service::service_util::set_user_shells(
+                user_runner.clone(),
             );
             host_service = host_readers::with_user_readers(host_service, config, &user_runner);
             if let Some(ref handles) = livekit_discovery {
@@ -168,7 +168,7 @@ impl BuildContext {
             let wired = crate::host_roster_wiring::wire_host_roster(
                 host_service,
                 crate::host_roster_wiring::HostRosterWiring {
-                    user_runner: Some(Arc::clone(&user_runner)),
+                    user_runner: Arc::clone(&user_runner),
                     config: config.clone(),
                     tddy_data_dir: tddy_data_dir.clone(),
                     user_resolver: Arc::clone(user_resolver),

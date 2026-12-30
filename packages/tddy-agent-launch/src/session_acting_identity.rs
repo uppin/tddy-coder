@@ -216,7 +216,15 @@ impl SessionAccountAccess {
             session_token: session_token.to_string(),
             vault_key: session_token.to_string(),
             vault_settle: None,
-            github_cli: GithubCli::on_spawn_child_path(fs.clone()),
+            // No supervisor is named here, so `gh` runs as this daemon forks it; a daemon on a
+            // supervised host replaces this through [`Self::with_github_cli`].
+            github_cli: GithubCli::on_spawn_child_path(
+                fs.clone(),
+                Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
+                    tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+                    fs.clone(),
+                )),
+            ),
             user_probe: {
                 let fs = fs.clone();
                 Arc::new(move |token: &str| default_account_identity_probe(&*fs, token))

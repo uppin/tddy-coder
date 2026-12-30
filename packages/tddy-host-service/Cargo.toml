@@ -32,7 +32,9 @@ tddy-toolcall = { path = "../tddy-toolcall" }
 # implementation.
 tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
 tddy-daemon-kernel-privilege = { path = "../tddy-daemon-kernel/privilege" }
-# The brokered as-user runner probes run through on a supervised host (#supervised-host 7/7).
+# Probes run through `tddy-spawn`'s interface (`tddy_spawn_api::api::user_processes`) alone;
+# `tddy-daemon` injects the runner. The interface has its Bazel form alone, so this manifest keeps
+# the implementation crate.
 tddy-spawn = { path = "../tddy-spawn" }
 tddy-rpc = { path = "../tddy-rpc" }
 # `CoderCredentials`: what `ListCoderWorkspaces` reads from the vault is what a `CoderShell` is

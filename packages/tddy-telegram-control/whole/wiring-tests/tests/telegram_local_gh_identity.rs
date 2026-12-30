@@ -42,7 +42,13 @@ fn a_telegram_start_of_a_local_gh_project_commits_as_the_hosts_gh_login() {
     let os_user = std::env::var("USER").expect("USER must be set");
     let identity = RealSessionIdentity::with_github_cli(
         tddy_fs_testing::disk_fs(),
-        tddy_host_service::GithubCli::at(gh),
+        tddy_host_service::GithubCli::at(
+            gh,
+            std::sync::Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
+                tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+                tddy_fs_testing::disk_fs(),
+            )),
+        ),
     );
 
     // When a Telegram start's identity is resolved through the port's real implementation

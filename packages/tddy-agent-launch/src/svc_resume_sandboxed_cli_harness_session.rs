@@ -277,9 +277,7 @@ impl LaunchSessions {
                 env: &[],
                 session_id,
                 target: None,
-                as_user: as_user
-                    .as_ref()
-                    .map(|shell| shell as &dyn tddy_remote_shell::RemoteShell),
+                as_user: as_user.as_deref(),
             },
             metadata,
         )

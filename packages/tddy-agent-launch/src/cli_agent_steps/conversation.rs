@@ -101,7 +101,7 @@ pub(crate) struct ConversationStart<'a> {
 pub(crate) fn session_user_shell(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     os_user: &str,
-) -> Option<tddy_spawn::os_user_shell::OsUserShell> {
+) -> Option<std::sync::Arc<dyn tddy_remote_shell::RemoteShell>> {
     tddy_session_split::service_util::supervised_shell_for_user(fs, os_user)
 }
 

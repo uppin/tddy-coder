@@ -20,7 +20,6 @@ use tddy_cli_sessions::tmux::{
 };
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_core::tab_roster::{read_tab_roster_on, LaunchNode, TabEntry};
-use tddy_remote_shell::RemoteShell;
 use tddy_rpc::Status;
 use tddy_session_split::service_util::supervised_shell_for_user;
 use tddy_terminal_rpc::proto::terminal_session::LaunchNode as WireLaunchNode;
@@ -256,7 +255,7 @@ impl CliManagerTerminalRoster {
             argv: &argv,
             remain_on_exit: false,
         }
-        .start(users_shell.as_ref().map(|shell| shell as &dyn RemoteShell))
+        .start(users_shell.as_deref())
         .await
         .map_err(|e| Status::internal(format!("failed to spawn {kind}: {e}")))?;
         match self

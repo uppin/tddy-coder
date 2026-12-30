@@ -200,7 +200,7 @@ pub async fn start_workspace_session_on(
             if let Some(shell) = crate::service_util::supervised_shell_for_user(fs, os_user) {
                 crate::service_util::create_session_worktree_via_shell(
                     &**fs,
-                    &shell,
+                    shell.as_ref(),
                     &repo_root,
                     &session_dir,
                     base_ref_for_shell.as_deref(),

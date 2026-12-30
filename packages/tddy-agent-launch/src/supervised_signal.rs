@@ -170,7 +170,7 @@ pub async fn signal_user_process(
     signal: i32,
 ) -> bool {
     if let Some(shell) = supervised_shell_for_user(fs, os_user) {
-        return signal_user_process_via_shell(&shell, pid, signal).await;
+        return signal_user_process_via_shell(shell.as_ref(), pid, signal).await;
     }
     #[cfg(unix)]
     {
@@ -204,7 +204,7 @@ pub async fn signal_user_process_if_still(
     signal: i32,
 ) -> bool {
     if let Some(shell) = supervised_shell_for_user(fs, os_user) {
-        return signal_user_process_if_still_via_shell(&shell, pid, start, signal).await;
+        return signal_user_process_if_still_via_shell(shell.as_ref(), pid, start, signal).await;
     }
     if process_start(pid) != Some(start) {
         return false;

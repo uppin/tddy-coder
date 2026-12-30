@@ -404,7 +404,7 @@ impl LaunchSessions {
             if let Some(shell) = service_util::supervised_shell_for_user(&self.fs, &os_user) {
                 crate::supervised_start_checks::find_held_primary_checkout_via_shell(
                     &self.fs,
-                    &shell,
+                    shell.as_ref(),
                     &tddy_data_dir,
                     &projects_dir,
                     sessions_base,

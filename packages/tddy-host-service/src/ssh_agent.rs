@@ -80,7 +80,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_spawn::brokered_user_runner::BrokeredUserRunner;
+use tddy_spawn_api::api::user_processes::UserProcesses;
 
 #[cfg(unix)]
 pub mod brokered;
@@ -237,7 +237,7 @@ pub fn key_type_of(public_key_blob: &[u8]) -> Result<String, String> {
 #[cfg(unix)]
 pub struct WireProtocolAgentProbe<R: AgentSocketResolver> {
     resolver: R,
-    user_runner: Option<Arc<dyn BrokeredUserRunner>>,
+    user_runner: Option<Arc<dyn UserProcesses>>,
 }
 
 #[cfg(unix)]
@@ -252,7 +252,7 @@ impl<R: AgentSocketResolver> WireProtocolAgentProbe<R> {
     /// Route cross-user probes through `runner` — the supervisor's brokered spawn on a
     /// supervised host — instead of opening `/run/user/<uid>` sockets in-process.
     #[must_use]
-    pub fn with_user_runner(mut self, runner: Arc<dyn BrokeredUserRunner>) -> Self {
+    pub fn with_user_runner(mut self, runner: Arc<dyn UserProcesses>) -> Self {
         self.user_runner = Some(runner);
         self
     }
@@ -277,7 +277,7 @@ impl<R: AgentSocketResolver> WireProtocolAgentProbe<R> {
 /// reachable agent, no candidate socket is an unreachable one, and a refusal stays a probe
 /// failure — never a fabricated negative finding.
 #[cfg(unix)]
-fn brokered_status(runner: &dyn BrokeredUserRunner, os_user: &str) -> AgentStatus {
+fn brokered_status(runner: &dyn UserProcesses, os_user: &str) -> AgentStatus {
     match brokered::brokered_probe_as_user(runner, os_user) {
         Ok(brokered::BrokeredAgentProbeResult {
             socket: Some(_),
@@ -526,7 +526,7 @@ impl WellKnownAgentSockets {
     /// (`WellKnownAgentSockets` holds only its filesystem port, so the runner lives on the brokered
     /// resolver it hands back rather than on a field of this type).
     #[must_use]
-    pub fn with_user_runner(runner: Arc<dyn BrokeredUserRunner>) -> brokered::BrokeredAgentSockets {
+    pub fn with_user_runner(runner: Arc<dyn UserProcesses>) -> brokered::BrokeredAgentSockets {
         brokered::BrokeredAgentSockets::new(runner)
     }
 }

@@ -128,6 +128,9 @@ pub struct SplitSessions {
     /// This host's project registry.
     pub projects: Arc<dyn tddy_projects_api::api::ProjectStore>,
     pub config: DaemonConfig,
+    /// Where this deployment's tddy binaries are, resolved by the composition root: what a split
+    /// or jailed-codebase agent's `tddy-tools` is found in.
+    pub toolchain: tddy_daemon_kernel_config::toolchain::TddyToolchain,
     pub tddy_data_dir: std::path::PathBuf,
     pub staging_base_dir: std::path::PathBuf,
     pub peer_routing: PeerRouting,

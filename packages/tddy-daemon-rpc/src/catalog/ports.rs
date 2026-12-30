@@ -107,7 +107,10 @@ impl tddy_discovery::catalog_service::CatalogHandler for CatalogRpcHandler {
             }
         }
 
-        let tools_path = resolve_tddy_tools_path(&self.config)?;
+        let tools_path = resolve_tddy_tools_path(
+            self.fs.as_ref(),
+            &tddy_spawn::toolchain::toolchain(&self.config),
+        )?;
         // The binary the probe lists models with — Cursor's `agent`, or the CLI harness that asks
         // its own binary (`opencode models`) — is handed to tddy-tools resolved, as the PTY spawn
         // resolves it, so the impersonated child execs a fully-qualified binary instead of doing a

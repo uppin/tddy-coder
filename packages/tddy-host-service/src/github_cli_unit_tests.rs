@@ -11,6 +11,12 @@ use std::path::{Path, PathBuf};
 use tddy_testing_commons::gh_cli::a_gh_cli;
 
 use crate::github_cli::{GhUser, GithubCli, GithubCliRefusal};
+use crate::test_user_processes::processes_of_the_test_user;
+
+/// The `gh` at `program`, run as the test's own user.
+fn the_gh_at(program: PathBuf) -> GithubCli {
+    GithubCli::at(program, processes_of_the_test_user())
+}
 
 fn the_current_os_user() -> String {
     std::env::var("USER").expect("USER must be set to run this test")
@@ -38,7 +44,7 @@ fn the_logged_in_user_is_who_gh_answers_for_that_host() {
         .build();
 
     // When it is asked who it is logged in as there
-    let user = GithubCli::at(gh).logged_in_user(&the_current_os_user(), "github.example.com");
+    let user = the_gh_at(gh).logged_in_user(&the_current_os_user(), "github.example.com");
 
     // Then it is grace
     assert_eq!(
@@ -58,7 +64,7 @@ fn a_gh_logged_out_for_that_host_is_refused_as_not_logged_in() {
     let os_user = the_current_os_user();
 
     // When it is asked about an Enterprise host
-    let refusal = GithubCli::at(gh).logged_in_user(&os_user, "github.example.com");
+    let refusal = the_gh_at(gh).logged_in_user(&os_user, "github.example.com");
 
     // Then it is not logged in there, for that user
     assert_eq!(
@@ -97,7 +103,7 @@ fn a_missing_gh_is_refused_as_not_installed() {
     let gh = dir.path().join("gh");
 
     // When it is asked who it is logged in as
-    let refusal = GithubCli::at(gh).logged_in_user(&the_current_os_user(), "github.com");
+    let refusal = the_gh_at(gh).logged_in_user(&the_current_os_user(), "github.com");
 
     // Then gh is not installed
     assert_eq!(refusal, Err(GithubCliRefusal::NotInstalled));
@@ -113,7 +119,7 @@ fn the_token_is_what_gh_answers_for_that_host() {
         .build();
 
     // When it is asked for its token there
-    let token = GithubCli::at(gh).auth_token(&the_current_os_user(), "github.com");
+    let token = the_gh_at(gh).auth_token(&the_current_os_user(), "github.com");
 
     // Then it is that token, without its trailing newline
     assert_eq!(token, Ok("gho_ada_from_the_hosts_gh".to_string()));
@@ -126,7 +132,7 @@ fn gh_answering_something_unrecognised_is_a_failure_not_a_login() {
     let gh = a_gh_answering_something_unrecognised(dir.path());
 
     // When it is asked who it is logged in as
-    let refusal = GithubCli::at(gh).logged_in_user(&the_current_os_user(), "github.com");
+    let refusal = the_gh_at(gh).logged_in_user(&the_current_os_user(), "github.com");
 
     // Then it is a failure carrying what gh said — never a login made up from it
     assert!(

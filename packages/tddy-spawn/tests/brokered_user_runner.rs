@@ -6,7 +6,7 @@ use std::process::Command;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_spawn::brokered_user_runner::{BackendUserRunner, BrokeredUserRunner};
+use tddy_spawn::brokered_user_runner::BackendUserRunner;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_spawn::supervisors_slot::install_supervisors;
 use tddy_supervisor_api::api::calls::{SupervisorCalls, Supervisors};

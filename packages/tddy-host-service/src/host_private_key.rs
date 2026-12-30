@@ -1,7 +1,7 @@
 //! Reading the private key an operator names — as that operator, and only from their own home.
 //!
 //! `AddHostKeyRequest.subject` is free text from a browser. Everything else in this flow already
-//! runs per user: node 4's probes shell out through [`tddy_spawn::spawn_as_user::start_output_as_user`] because
+//! runs per user: node 4's probes shell out through [`UserProcesses`] because
 //! `git config` and `gh auth status` read `$HOME`, and node 5 resolves an agent socket per user. A
 //! read done as the *daemon* diverges from its own stack in the one place it matters most — on a
 //! multi-user host it lets a session mapped to `alice` name `/home/bob/.ssh/id_rsa` and have the
@@ -29,6 +29,11 @@
 use ssh_key::{PrivateKey, PublicKey};
 use std::collections::BTreeSet;
 use std::path::{Component, Path, PathBuf};
+use std::sync::Arc;
+
+use tddy_spawn_api::api::user_processes::UserProcesses;
+#[cfg(unix)]
+use tddy_spawn_api::api::user_processes::UserRunOutput;
 
 /// What an operator is told when the key they named did not read. **The only such message**: see
 /// the module docs for why "absent" and "malformed" must be indistinguishable.
@@ -73,8 +78,9 @@ pub trait HostUserFiles: Send + Sync {
 pub struct SpawnedHostUserFiles {
     /// The filesystem port `cat` and `find` are looked up through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    /// The brokered runner the reads run through on a supervised host; `None` spawns directly.
-    user_runner: Option<std::sync::Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>>,
+    /// What runs the reads as an OS user: brokered on a supervised host, started directly
+    /// otherwise.
+    processes: Arc<dyn UserProcesses>,
 }
 
 /// Format a brokered `UserRunOutput` into captured stdout or an error naming the program, exit
@@ -83,7 +89,7 @@ pub struct SpawnedHostUserFiles {
 #[cfg(unix)]
 pub fn format_brokered_capture_output(
     program: &Path,
-    output: tddy_spawn::brokered_user_runner::UserRunOutput,
+    output: UserRunOutput,
 ) -> Result<String, String> {
     if output.status == 0 {
         Ok(String::from_utf8_lossy(&output.stdout).into_owned())
@@ -106,36 +112,22 @@ pub fn format_brokered_capture_output(
 }
 
 impl SpawnedHostUserFiles {
-    /// A reader spawning in-process, its programs looked up through `fs`.
+    /// A reader running its programs through `processes`, and looking them up through `fs`.
     #[must_use]
-    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
-        Self {
-            fs,
-            user_runner: None,
-        }
+    pub fn new(fs: Arc<dyn tddy_fs_contract::Fs>, processes: Arc<dyn UserProcesses>) -> Self {
+        Self { fs, processes }
     }
 
-    /// Run this reader's as-user commands through `runner` — the supervisor's brokered
-    /// spawn on a supervised host — instead of spawning them in-process.
-    #[must_use]
-    pub fn with_user_runner(
-        mut self,
-        runner: std::sync::Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>,
-    ) -> Self {
-        self.user_runner = Some(runner);
-        self
-    }
-
-    /// Capture `program args...` as `os_user`: through the brokered runner when one is
-    /// wired and supervised, directly otherwise.
+    /// Capture `program args...` as `os_user`: brokered on a supervised host, from this process
+    /// otherwise.
     #[cfg(unix)]
     fn capture(&self, os_user: &str, program: &Path, args: &[String]) -> Result<String, String> {
-        match &self.user_runner {
-            Some(runner) if runner.is_supervised() => runner
+        if self.processes.is_supervised() {
+            self.processes
                 .run_blocking(os_user, program, args)
-                .and_then(|output| format_brokered_capture_output(program, output)),
-            _ => tddy_spawn::spawn_as_user::run_capture_as_user(os_user, program, args)
-                .map_err(|e| e.to_string()),
+                .and_then(|output| format_brokered_capture_output(program, output))
+        } else {
+            self.processes.run_capture_as_user(os_user, program, args)
         }
     }
 }
@@ -146,7 +138,7 @@ impl HostUserFiles for SpawnedHostUserFiles {
             .ok_or_else(|| format!("{os_user} has no home directory on this host"))
     }
 
-    /// Reads through `cat` run as `os_user`, which is how [`tddy_spawn::spawn_as_user`] drops privileges for
+    /// Reads through `cat` run as `os_user`, which is how [`UserProcesses`] drops privileges for
     /// every other per-user read in this daemon.
     ///
     /// A child process rather than `seteuid` around a `read_to_string`: the daemon is
@@ -157,7 +149,7 @@ impl HostUserFiles for SpawnedHostUserFiles {
         // `run_capture_as_user` anchors a relative program to the daemon's own toolchain root and
         // never consults `PATH`, so a bare "cat" would try to exec `<daemon-cwd>/cat`.
         let cat =
-            tddy_spawn::spawn_as_user::find_program_on_spawn_child_path(self.fs.as_ref(), "cat")
+            tddy_daemon_kernel_privilege::find_program_on_spawn_child_path(self.fs.as_ref(), "cat")
                 .ok_or_else(|| "this host has no `cat` to read a key with".to_string())?;
         // An OpenSSH private key is ASCII armour, so a lossy decode cannot alter one. A file that
         // is not one fails the parse, which is the same refusal a missing file gets.
@@ -180,9 +172,11 @@ impl HostUserFiles for SpawnedHostUserFiles {
     /// their own.
     #[cfg(unix)]
     fn list_files_as_user(&self, os_user: &str, dir: &Path) -> Result<Vec<PathBuf>, String> {
-        let find =
-            tddy_spawn::spawn_as_user::find_program_on_spawn_child_path(self.fs.as_ref(), "find")
-                .ok_or_else(|| "this host has no `find` to list a key directory with".to_string())?;
+        let find = tddy_daemon_kernel_privilege::find_program_on_spawn_child_path(
+            self.fs.as_ref(),
+            "find",
+        )
+        .ok_or_else(|| "this host has no `find` to list a key directory with".to_string())?;
         let listed = self.capture(
             os_user,
             &find,

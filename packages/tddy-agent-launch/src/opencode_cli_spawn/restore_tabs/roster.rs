@@ -380,11 +380,7 @@ async fn relaunch_in_tmux(
         argv: &argv,
         remain_on_exit: false,
     }
-    .start(
-        users_shell
-            .as_ref()
-            .map(|shell| shell as &dyn tddy_remote_shell::RemoteShell),
-    )
+    .start(users_shell.as_deref())
     .await
     .map_err(|error| anyhow::anyhow!("failed to relaunch {harness} in tmux: {error}"))?;
     let attached = restore
@@ -439,12 +435,7 @@ async fn tab_argv(
     resume: bool,
 ) -> anyhow::Result<Vec<String>> {
     let users_shell = crate::cli_agent_steps::conversation::session_user_shell(fs, restore.os_user);
-    let as_user = users_shell.as_ref().map(|shell| {
-        (
-            restore.os_user,
-            shell as &dyn tddy_remote_shell::RemoteShell,
-        )
-    });
+    let as_user = users_shell.as_deref().map(|shell| (restore.os_user, shell));
     tab_argv_as(
         restore.coding_agents,
         harness,

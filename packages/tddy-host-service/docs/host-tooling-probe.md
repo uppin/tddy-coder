@@ -104,9 +104,9 @@ identity only when both are non-empty.
 | `logged_in_user(os_user, hostname)` | `gh api user --hostname H` | `GhUser { login, id }` |
 | `auth_token(os_user, hostname)` | `gh auth token --hostname H` | the token |
 
-`GithubCli::on_spawn_child_path(fs)` looks `gh` up on the spawned child's `PATH` at each call, so a
-`gh` installed after the daemon started is found; `GithubCli::at(path)` names an executable
-explicitly (tests). Each call is bounded by `PROBE_TIMEOUT`, and the child is ended on overrun.
+`GithubCli::on_spawn_child_path(fs, processes)` looks `gh` up on the spawned child's `PATH` at each
+call, so a `gh` installed after the daemon started is found; `GithubCli::at(path, processes)` names an
+executable explicitly (tests). Each call is bounded by `PROBE_TIMEOUT`, and the child is ended on overrun.
 
 An answer that is not a login is a refusal that names what to do (`GithubCliRefusal`):
 
@@ -127,7 +127,17 @@ not rely on the machine's `gh`: it uses the `a_gh_cli` stub builder from `tddy-t
 ## Resolving `git` and `gh`
 
 Both programs are resolved to absolute paths **before** anything is spawned, via
-`tddy_spawn::spawn_as_user::find_program_on_spawn_child_path` (over the `Fs` port).
+`tddy_daemon_kernel_privilege::find_program_on_spawn_child_path` (over the `Fs` port).
+
+## What runs a program as an OS user
+
+`GithubCli`, `SubprocessHostToolingProbe` and `SpawnedHostUserFiles` take
+`Arc<dyn UserProcesses>` (`tddy_spawn_api::api::user_processes`) in their constructors, and
+`ssh_agent::set_user_runner` takes the same port. `tddy-daemon` gives them `tddy-spawn`'s
+`BackendUserRunner`, which brokers through `tddy-supervisor` on a supervised host and starts the
+program from the daemon otherwise. `HostServiceImpl::new` builds its probe and file reader over a
+refusing implementation, whose every run is an error saying that the host was given no way to run
+programs as another user; `tddy-daemon` replaces both readers before it serves.
 
 This is not incidental. `spawner`'s `resolve_tool_path` anchors a *relative* program name to the
 **daemon's own process cwd** and never consults `PATH` — deliberately, so an operator's configured

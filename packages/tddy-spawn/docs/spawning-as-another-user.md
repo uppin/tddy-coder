@@ -32,6 +32,15 @@ shuts down its stdin write half after writing the request stdin, and returns bot
 `ExecOutput`; `streamed_relayed` exposes the accepted stderr stream as `StreamedExec.stderr`.
 `BackendUserRunner::run_as_user` surfaces the same bytes as `UserRunOutput.stderr` on both paths.
 
+## The interface
+
+`tddy-spawn/api` (`tddy_spawn_api`) holds two ports and the values a run yields.
+`user_processes::UserProcesses` runs a program as an OS user (`run_blocking`, `start_output_as_user`,
+`run_capture_as_user`); `user_shells::UserShells` opens an OS user's `RemoteShell`. A run that cannot
+happen is an error, never a run as the daemon's own user. `BackendUserRunner` implements both, and
+which backend runs a program stays in `tddy-spawn`. A caller that may not depend on `tddy-spawn` takes
+a port and is handed the runner by `tddy-daemon`.
+
 `OsUserShell::new(os_user, backend, fs)` and `BackendUserRunner::new(backend, fs)` take the filesystem
 port (`Arc<dyn tddy_fs_contract::Fs>`; `tddy_fs::DiskFs` in production). The shell binds its private
 relay sockets (`os_user_shell/relay_socket.rs`) and reads the user's `spawn_path_extra` through it.

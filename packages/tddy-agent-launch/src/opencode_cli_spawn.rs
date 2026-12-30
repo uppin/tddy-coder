@@ -313,9 +313,7 @@ pub(crate) async fn start_cli_harness_session(
             shell,
             command: &agent.tool.command,
         }),
-        as_user: as_user
-            .as_ref()
-            .map(|shell| shell as &dyn tddy_remote_shell::RemoteShell),
+        as_user: as_user.as_deref(),
     })
     .await?;
     progress.begin_phase(StartStep::Agent);
@@ -397,9 +395,7 @@ pub(crate) async fn start_cli_harness_session(
             &placement,
             remote_host,
             &mut slots,
-            as_user
-                .as_ref()
-                .map(|shell| shell as &dyn tddy_remote_shell::RemoteShell),
+            as_user.as_deref(),
             &agent_home,
         )
         .await?

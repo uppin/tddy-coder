@@ -4,8 +4,9 @@
 //!
 //! What a daemon does with the process environment (the `TDDY_*` override layers, the socket
 //! path's `XDG_RUNTIME_DIR` fallback) and with the crates that consume these values (the sandbox's
-//! cgroups, the discovery warm-up, the toolchain resolver) stays beside those consumers, in the
-//! kernel — this crate names no deep type.
+//! cgroups, the discovery warm-up) stays beside those consumers, in the kernel — this crate names
+//! no deep type. [`toolchain`] holds the toolchain value and its rule; the process reads that feed
+//! the rule are `tddy-spawn`'s.
 
 #[cfg(test)]
 use std::path::Path;
@@ -126,8 +127,8 @@ pub struct DaemonConfig {
     /// Stated as its own key because the answer used to be *derived* from `allowed_tools[0].path`,
     /// a UI menu entry naming which `tddy-coder` build to offer an operator. That made the
     /// toolchain's location a side effect of a dropdown, and — since those paths are relative in
-    /// every dev config — produced commands that resolved against each consumer's own cwd. The
-    /// kernel's `toolchain(config)` resolves it.
+    /// every dev config — produced commands that resolved against each consumer's own cwd.
+    /// `tddy_spawn::toolchain::toolchain(config)` resolves it into a [`toolchain::TddyToolchain`].
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub toolchain_dir: Option<String>,
     /// Allowed coding backends / agents (`tddy-coder --agent` values), with optional UI labels.
@@ -375,6 +376,7 @@ pub mod sections;
 pub mod session_stop;
 pub mod ssh_keys;
 pub mod timings;
+pub mod toolchain;
 pub mod users_file;
 #[cfg(test)]
 use agent_cli::find_real_harness_in;

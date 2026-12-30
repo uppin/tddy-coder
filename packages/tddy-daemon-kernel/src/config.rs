@@ -8,8 +8,9 @@
 //!   rules are the library's; reading the environment is the kernel's).
 //! - [`local_socket_path`] — the `XDG_RUNTIME_DIR` fallback the socket binds at.
 //! - [`sandbox_cgroup_config`] and [`agent_warmup_options`] — the config-to-crate
-//!   mappings, so the config library names no sandbox or discovery type. (`toolchain` moved to
-//!   `tddy-spawn` with the `TddyToolchain` type it answers, `#flat-ports` p10.)
+//!   mappings, so the config library names no sandbox or discovery type. (The `toolchain(config)`
+//!   mapping is `tddy-spawn`'s, beside the process reads it takes; the `TddyToolchain` value it
+//!   answers is the library's.)
 
 pub use tddy_daemon_kernel_config::*;
 

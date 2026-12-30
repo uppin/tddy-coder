@@ -35,7 +35,7 @@ impl CoderCredentialSource for NoCoderVaults {
 /// two sources the service always builds.
 pub(super) struct RosterHostDirectory {
     /// The brokered runner as-user reads go through on a supervised host.
-    pub(super) user_runner: Option<Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>>,
+    pub(super) user_runner: Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>,
     pub(super) config: tddy_daemon_kernel::config::DaemonConfig,
     pub(super) local_id: String,
     pub(super) host_registry: Arc<dyn tddy_host_service::host_registry::HostRegistry>,
@@ -84,11 +84,8 @@ impl RosterHostDirectory {
             let probe = tddy_host_service::host_tooling::SubprocessHostToolingProbe::for_config(
                 &probe_config,
                 std::sync::Arc::new(tddy_fs::DiskFs),
+                user_runner,
             );
-            let probe = match &user_runner {
-                Some(runner) => probe.with_user_runner(Arc::clone(runner)),
-                None => probe,
-            };
             probe.probe(&probe_user, None).coder_cli
         })
         .await
@@ -103,11 +100,10 @@ impl RosterHostDirectory {
         subject: &str,
         os_user: &str,
     ) -> Vec<tddy_service::proto::host::DerivedHost> {
-        let user_files = match &self.user_runner {
-            Some(runner) => SpawnedHostUserFiles::new(std::sync::Arc::new(tddy_fs::DiskFs))
-                .with_user_runner(Arc::clone(runner)),
-            None => SpawnedHostUserFiles::new(std::sync::Arc::new(tddy_fs::DiskFs)),
-        };
+        let user_files = SpawnedHostUserFiles::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            self.user_runner.clone(),
+        );
         let mut derived = SshConfigDerivedHosts::new(
             Arc::new(user_files) as Arc<dyn tddy_host_service::host_private_key::HostUserFiles>,
             self.local_id.clone(),

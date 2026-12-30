@@ -384,11 +384,11 @@ fn stderr_of(output: &std::process::Output) -> String {
     String::from_utf8_lossy(&output.stderr).trim().to_string()
 }
 
-/// Convert a brokered [`tddy_spawn::brokered_user_runner::UserRunOutput`] into a
+/// Convert a brokered [`tddy_spawn_api::api::user_processes::UserRunOutput`] into a
 /// [`std::process::Output`], encoding the exit code into the Unix wait-status byte and preserving
 /// `stderr` so `reports_no_session` can classify `"no server running"`.
 pub fn output_from_brokered_run(
-    output: tddy_spawn::brokered_user_runner::UserRunOutput,
+    output: tddy_spawn_api::api::user_processes::UserRunOutput,
 ) -> std::process::Output {
     std::process::Output {
         status: exit_status_from_code(output.status),

@@ -670,7 +670,9 @@ no deep type. The kernel's `config` module re-exports the whole library, so ever
 `tddy_daemon_kernel::config::…` path inside the daemon and its subsystems keeps resolving, and the
 kernel keeps what reads this process and maps a value onto a consuming crate: the `TDDY_*`
 override layers, the socket path's `XDG_RUNTIME_DIR` fallback, the `users_file::from_environment`
-source decision, and the `sandbox_cgroup_config` / `agent_warmup_options` / `toolchain()` mappings.
+source decision, and the `sandbox_cgroup_config` / `agent_warmup_options` mappings. The library's
+`toolchain::TddyToolchain` is the value naming where the tddy binaries are, with the pure rule that
+picks the directory; `tddy_spawn::toolchain` reads the process and answers `toolchain(config)`.
 
 The library's sources sit under `packages/tddy-daemon-kernel/config/src/`; `lib.rs` holds
 `DaemonConfig` and the facades, and the modules that were `src/config/` are its siblings:
