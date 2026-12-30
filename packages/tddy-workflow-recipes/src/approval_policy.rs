@@ -1,29 +1,15 @@
 //! Recipe-driven session-document approval policy (F2/F3).
 
+use crate::api::recipe_names::SUPPORTED_RECIPE_NAMES;
+
 /// Returns the CLI names that must appear in [`crate::unknown_workflow_recipe_error`] and
 /// recipe registries (F5).
 pub fn supported_workflow_recipe_cli_names() -> &'static [&'static str] {
     log::debug!(
         "approval_policy::supported_workflow_recipe_cli_names: {:?}",
-        &[
-            "tdd",
-            "bugfix",
-            "free-prompting",
-            "grill-me",
-            "tdd-small",
-            "review",
-            "merge-pr",
-        ]
+        SUPPORTED_RECIPE_NAMES
     );
-    &[
-        "tdd",
-        "bugfix",
-        "free-prompting",
-        "grill-me",
-        "tdd-small",
-        "review",
-        "merge-pr",
-    ]
+    SUPPORTED_RECIPE_NAMES
 }
 
 /// Whether the recipe skips primary session document approval entirely (e.g. free-prompting).

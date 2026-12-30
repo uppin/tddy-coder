@@ -2,7 +2,8 @@
 //! `set-session-context`, `persist-changeset-workflow`.
 //!
 //! Workflow goal names and schema filenames are defined in `packages/tddy-workflow-recipes/goals.json`
-//! (see [`tddy_workflow_recipes::schema`] and [`tddy_workflow_recipes::schema_manifest`]).
+//! (the `tddy_workflow_recipes` crate). The schemas reach these commands through the
+//! [`GoalSchemas`] port, which the binary that wires this library implements.
 
 mod changeset_commands;
 mod relay;
@@ -21,7 +22,7 @@ use tddy_core::toolcall::{
     InvokeActionRelayResponse, ListActionsRelayRequest, ListActionsRelayResponse, SubmitRequest,
     SubmitResponse, TransitionRequest,
 };
-use tddy_workflow_recipes::schema;
+use tddy_workflow_recipes_api::api::goal_schemas::{GoalSchemas, SchemaError};
 
 /// Maximum bytes read from stdin or accepted inline `--data` for `submit` / `ask` (DoS guard).
 const MAX_CLI_INPUT_BYTES: usize = 16 * 1024 * 1024;
@@ -171,7 +172,11 @@ pub struct GetSchemaArgs {
 }
 
 /// Exit codes: 0=success, 1=general failure, 2=usage error, 3=validation error
-pub async fn run_submit(fs: &dyn tddy_fs_contract::Fs, args: SubmitArgs) -> Result<()> {
+pub async fn run_submit(
+    fs: &dyn tddy_fs_contract::Fs,
+    schemas: &dyn GoalSchemas,
+    args: SubmitArgs,
+) -> Result<()> {
     let json_str = read_input(&args.data, args.data_stdin)?;
 
     let data: serde_json::Value = serde_json::from_str(&json_str).map_err(|e| {
@@ -184,9 +189,9 @@ pub async fn run_submit(fs: &dyn tddy_fs_contract::Fs, args: SubmitArgs) -> Resu
         data.get("goal").and_then(|v| v.as_str()),
     );
 
-    if schema::get_schema(&goal).is_some() {
-        if let Err(errors) = schema::validate_output(&goal, &json_str) {
-            let tip = schema::validation_error_tip(&goal);
+    if schemas.schema(&goal).is_some() {
+        if let Err(errors) = schemas.validate_output(&goal, &json_str) {
+            let tip = schemas.validation_error_tip(&goal);
             output_validation_error_with_tip(&errors, &tip);
             std::process::exit(3);
         }
@@ -296,7 +301,7 @@ fn output_validation_error(errors: &[String]) {
     std::process::exit(3);
 }
 
-fn output_validation_error_with_tip(errors: &[schema::SchemaError], tip: &str) {
+fn output_validation_error_with_tip(errors: &[SchemaError], tip: &str) {
     let error_strings: Vec<String> = errors
         .iter()
         .map(|e| {
@@ -406,8 +411,12 @@ pub async fn run_invoke_action(
     Ok(())
 }
 
-pub fn run_get_schema(fs: &dyn tddy_fs_contract::Fs, args: GetSchemaArgs) -> Result<()> {
-    let content = match schema::get_schema(&args.goal) {
+pub fn run_get_schema(
+    fs: &dyn tddy_fs_contract::Fs,
+    schemas: &dyn GoalSchemas,
+    args: GetSchemaArgs,
+) -> Result<()> {
+    let content = match schemas.schema(&args.goal) {
         Some(c) => c,
         None => {
             output_error(&format!("unknown goal: {}", args.goal), 2);
@@ -415,7 +424,7 @@ pub fn run_get_schema(fs: &dyn tddy_fs_contract::Fs, args: GetSchemaArgs) -> Res
         }
     };
     if let Some(ref out_path) = args.output {
-        if let Err(e) = schema::write_schema_to_path_on(fs, &args.goal, out_path) {
+        if let Err(e) = schemas.write_schema_to_path(fs, &args.goal, out_path) {
             output_error(&format!("failed to write schema: {}", e), 1);
         }
     } else {

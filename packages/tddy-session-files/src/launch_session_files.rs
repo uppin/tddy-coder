@@ -7,6 +7,7 @@ use std::sync::Arc;
 use tddy_git_exec_contract::{GitProgram, GitResolver};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::SessionAttachment;
+use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifests;
 
 use crate::api::attachment_progress::AttachmentMaterialization;
 use crate::api::attachment_prompt::AttachmentHome;
@@ -24,6 +25,9 @@ pub struct HostSessionFiles {
     pub fs: Arc<dyn tddy_fs_contract::Fs>,
     pub git: GitResolver,
     pub projects: Arc<dyn tddy_projects_api::api::ProjectStore>,
+    /// Finds each session's recipe manifest, as the program's wiring installed it. `None` refuses
+    /// the context-doc listing.
+    pub manifests: Option<Arc<dyn SessionArtifactManifests>>,
 }
 
 #[async_trait::async_trait]
@@ -50,8 +54,13 @@ impl LaunchSessionFiles for HostSessionFiles {
         git: GitProgram,
         plumbing: Arc<dyn tddy_git_api::api::GitPlumbing>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
-    ) -> Arc<dyn SessionContextDocs> {
-        Arc::new(SessionContextDocsOn::new(git, plumbing, fs))
+    ) -> Result<Arc<dyn SessionContextDocs>, Status> {
+        let manifests = self.manifests.clone().ok_or_else(|| {
+            Status::failed_precondition("no session artifact manifests are installed on this host")
+        })?;
+        Ok(Arc::new(SessionContextDocsOn::new(
+            manifests, git, plumbing, fs,
+        )))
     }
 
     fn context_globs(&self, spec_globs: Option<&[String]>) -> Vec<String> {

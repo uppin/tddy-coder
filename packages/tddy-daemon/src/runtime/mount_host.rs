@@ -323,7 +323,18 @@ impl BuildContext {
         )
         .with_session_reach(session_reach_of(livekit_reach))
         .with_terminal_exposure(Arc::clone(terminal_exposure))
-        .with_demo_vm(Arc::new(tddy_vm::QemuVm))
+        .with_demo_vm(
+            Arc::new(tddy_vm::QemuVm),
+            Arc::new(
+                tddy_workflow_recipes::session_demo_plans::SessionDemoPlans {
+                    fs: Arc::new(tddy_fs::DiskFs),
+                },
+            ),
+        )
+        // The recipe manifests a session listing reads each session's context documents from.
+        .with_artifact_manifests(Arc::new(
+            tddy_workflow_recipes::recipe_resolve::RecipeManifests,
+        ))
         // The worktree service's own calculator, so the project-home worktree tools list the same
         // calculation state the Worktrees screen streams.
         .with_worktree_size_calculator(served.worktree_service_impl.worktree_size_calculator())

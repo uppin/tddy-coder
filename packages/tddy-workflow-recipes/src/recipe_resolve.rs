@@ -8,6 +8,7 @@ use std::sync::Arc;
 use tddy_core::WorkflowRecipe;
 use tddy_git_exec_contract::GitProgram;
 
+use crate::api::artifact_manifest::SessionArtifactManifests;
 use crate::{
     approval_policy, BugfixRecipe, FreePromptingRecipe, GrillMeRecipe, MergePrRecipe, ReviewRecipe,
     SessionArtifactManifest, TddRecipe, TddSmallRecipe,
@@ -121,6 +122,22 @@ pub fn workflow_recipe_and_manifest_from_cli_name(
     }
 }
 
+/// The [`SessionArtifactManifests`] port over the recipes of this crate.
+pub struct RecipeManifests;
+
+impl SessionArtifactManifests for RecipeManifests {
+    fn manifest_of(
+        &self,
+        git: &GitProgram,
+        plumbing: Arc<dyn tddy_git_api::api::GitPlumbing>,
+        recipe_name: &str,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Result<Arc<dyn SessionArtifactManifest>, String> {
+        workflow_recipe_and_manifest_from_cli_name(git, plumbing, recipe_name, fs)
+            .map(|(_, manifest)| manifest)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -203,6 +220,22 @@ mod tests {
         // Then
         assert_eq!(r.name(), "free-prompting");
         assert_eq!(r.start_goal().as_str(), "prompting");
+    }
+
+    #[test]
+    fn every_supported_recipe_name_resolves_to_a_manifest() {
+        for name in crate::api::recipe_names::SUPPORTED_RECIPE_NAMES {
+            // When
+            let manifest = RecipeManifests.manifest_of(
+                &tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
+                name,
+                tddy_fs_testing::disk_fs(),
+            );
+
+            // Then
+            assert!(manifest.is_ok(), "{name} must resolve");
+        }
     }
 
     #[test]

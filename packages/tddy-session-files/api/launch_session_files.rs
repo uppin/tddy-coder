@@ -25,12 +25,14 @@ pub trait LaunchSessionFiles: Send + Sync {
 
     /// The listing of a session's context documents, over `git`, the `plumbing` the caller's
     /// wiring passes, and `fs`.
+    ///
+    /// `FAILED_PRECONDITION` when the implementation was given no source of recipe manifests.
     fn context_docs(
         &self,
         git: GitProgram,
         plumbing: Arc<dyn tddy_git_api::api::GitPlumbing>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
-    ) -> Arc<dyn SessionContextDocs>;
+    ) -> Result<Arc<dyn SessionContextDocs>, Status>;
 
     /// The context globs a session syncs, from the globs its agent's spec declares; `None` for a
     /// session with no agent.

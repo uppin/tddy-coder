@@ -172,7 +172,7 @@ impl DaemonSessionHost {
             user_resolver: Arc::clone(&self.user_resolver),
             rpc_activity: self.registries.rpc_activity.clone(),
             config: self.config.clone(),
-            fs: Arc::clone(&self.fs),
+            demo_plans: self.ports.demo_plans.clone(),
             vm: self.ports.demo_vm.clone(),
         }
     }
@@ -215,6 +215,7 @@ impl DaemonSessionHost {
             fs: Arc::clone(&self.fs),
             git: git_resolver(),
             projects: self.project_store(),
+            manifests: self.ports.artifact_manifests.clone(),
         })
     }
 

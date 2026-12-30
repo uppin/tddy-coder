@@ -53,7 +53,7 @@ tddy_rust_crate(
         "//packages/tddy-tool-engine",
         "//packages/tddy-work-queue",
         "//packages/tddy-workflow",
-        "//packages/tddy-workflow-recipes",
+        "//packages/tddy-workflow-recipes/api",
         "//packages/tddy-worktree-service",
     ],
     dev_deps = [

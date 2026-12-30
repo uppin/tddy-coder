@@ -364,6 +364,7 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
             tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
             tddy_sandbox_testing::a_sandbox_ports(),
         )
+        .with_artifact_manifests(Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes))
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         ))
@@ -519,6 +520,7 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
         ),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
+    .with_artifact_manifests(Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))

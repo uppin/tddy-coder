@@ -9,7 +9,14 @@ description = "Wiring tests of tddy-workflow-recipes that run the real git plumb
 
 [dev-dependencies]
 tempfile = "3"
+# `set_up_managed_workflow`, which the managed-workflow suites drive with the real `tdd` recipe.
+tddy-cli-sessions = { path = "../../../tddy-cli-sessions" }
 tddy-core = { path = "../../../tddy-core" }
+tddy-stdio = { path = "../../../tddy-stdio" }
+tddy-git-testing = { path = "../../../tddy-git/testing" }
+async-trait = "0.1"
+serde_json = "1"
+tokio = { version = "1", features = ["rt", "macros"] }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-git = { path = "../../../tddy-git" }
 tddy-workflow-recipes = { path = "../.." }

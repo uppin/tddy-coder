@@ -7,6 +7,8 @@ use std::path::PathBuf;
 
 use crate::schema_pipeline::generated_manifest_path;
 
+pub use crate::api::goal_schemas::SchemaManifestError;
+
 /// Embedded manifest produced by this crate's `build.rs` (from `goals.json`).
 const SCHEMA_MANIFEST_JSON: &str = include_str!("../generated/schema-manifest.json");
 
@@ -15,21 +17,6 @@ pub fn schema_manifest_path() -> PathBuf {
     debug!(target: "tddy_workflow_recipes::schema_manifest", "schema_manifest_path");
     generated_manifest_path()
 }
-
-#[derive(Debug)]
-pub enum SchemaManifestError {
-    Parse(String),
-}
-
-impl std::fmt::Display for SchemaManifestError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            SchemaManifestError::Parse(s) => write!(f, "schema manifest: {}", s),
-        }
-    }
-}
-
-impl std::error::Error for SchemaManifestError {}
 
 #[derive(Debug, Deserialize)]
 struct SchemaManifest {

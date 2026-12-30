@@ -21,7 +21,7 @@ use tddy_workflow::pr_docs::{
     NODE_CHANGESET_BASENAME, NODE_DOCS_SUBDIR, NODE_PRD_BASENAME, PR_STACK_PLAN_MD_BASENAME,
 };
 use tddy_workflow::{session_artifacts_root, SESSION_ATTACHMENTS_SUBDIR};
-use tddy_workflow_recipes::writer::EXPLORATION_BASENAME;
+use tddy_workflow_recipes_api::api::artifact_manifest::EXPLORATION_BASENAME;
 
 /// The four documents a child is offered, in listing order: the node's own pair, then the shared
 /// stack-level pair.

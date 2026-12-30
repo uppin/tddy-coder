@@ -24,7 +24,9 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_rpc::Status;
 use tddy_workflow::pr_docs::{NODE_CHANGESET_BASENAME, NODE_DOCS_SUBDIR, NODE_PRD_BASENAME};
 use tddy_workflow::{session_artifacts_root, SESSION_ATTACHMENTS_SUBDIR};
-use tddy_workflow_recipes::{workflow_recipe_and_manifest_from_cli_name, SessionArtifactManifest};
+use tddy_workflow_recipes_api::api::artifact_manifest::{
+    SessionArtifactManifest, SessionArtifactManifests,
+};
 
 use crate::session_attachments::list_session_attachments_on;
 
@@ -37,6 +39,7 @@ use crate::api::context_docs::SessionContextDocs;
 /// The context-doc listing over a real checkout: manifest resolution, disk stats and the
 /// attachment scan, behind the [`SessionContextDocs`] port.
 pub struct SessionContextDocsOn {
+    manifests: Arc<dyn SessionArtifactManifests>,
     git: GitProgram,
     plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
     fs: Arc<dyn tddy_fs_contract::Fs>,
@@ -44,17 +47,24 @@ pub struct SessionContextDocsOn {
 
 impl SessionContextDocsOn {
     pub fn new(
+        manifests: Arc<dyn SessionArtifactManifests>,
         git: GitProgram,
         plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
-        Self { git, plumbing, fs }
+        Self {
+            manifests,
+            git,
+            plumbing,
+            fs,
+        }
     }
 }
 
 impl SessionContextDocs for SessionContextDocsOn {
     fn context_docs_for_session(&self, recipe_name: &str, session_dir: &Path) -> Vec<ContextDoc> {
         context_docs_for_session_on(
+            &*self.manifests,
             &self.git,
             &self.plumbing,
             &self.fs,
@@ -69,6 +79,7 @@ impl SessionContextDocs for SessionContextDocsOn {
 /// Docs are surfaced only when the recipe is known — a blank name never falls back to a default
 /// recipe (the resolver maps `""` to tdd, so the blank case is guarded here before calling it).
 fn manifest_for_recipe(
+    manifests: &dyn SessionArtifactManifests,
     git: &GitProgram,
     plumbing: &std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
@@ -78,13 +89,13 @@ fn manifest_for_recipe(
         log::debug!("session_context_docs: blank recipe name — no context docs");
         return None;
     }
-    match workflow_recipe_and_manifest_from_cli_name(
+    match manifests.manifest_of(
         git,
         plumbing.clone(),
         recipe_name,
         std::sync::Arc::clone(fs),
     ) {
-        Ok((_, manifest)) => Some(manifest),
+        Ok(manifest) => Some(manifest),
         Err(e) => {
             log::debug!("session_context_docs: unknown recipe {recipe_name:?}: {e}");
             None
@@ -171,6 +182,7 @@ fn per_pr_context_docs(fs: &dyn tddy_fs_contract::Fs, artifacts_root: &Path) -> 
 /// The manifest half is empty for a blank or unknown recipe (manifest docs are surfaced only when
 /// the recipe is known); attachments are listed either way.
 pub fn context_docs_for_session_on(
+    manifests: &dyn SessionArtifactManifests,
     git: &GitProgram,
     plumbing: &std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
@@ -179,7 +191,7 @@ pub fn context_docs_for_session_on(
 ) -> Vec<ContextDoc> {
     let mut docs: Vec<ContextDoc> = Vec::new();
 
-    if let Some(manifest) = manifest_for_recipe(git, plumbing, fs, recipe_name) {
+    if let Some(manifest) = manifest_for_recipe(manifests, git, plumbing, fs, recipe_name) {
         let artifacts_root = session_artifacts_root(session_dir);
         let descriptions = manifest.artifact_doc_descriptions();
 
@@ -249,6 +261,7 @@ pub fn context_docs_for_session_on(
 /// other non-manifest name; clients render attachments from the listing (name, size, path) until a
 /// type-aware content fetch exists.
 pub fn read_session_context_doc_utf8_on(
+    manifests: &dyn SessionArtifactManifests,
     git: &GitProgram,
     plumbing: &std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
@@ -268,7 +281,7 @@ pub fn read_session_context_doc_utf8_on(
         ));
     }
 
-    let Some(manifest) = manifest_for_recipe(git, plumbing, fs, recipe_name) else {
+    let Some(manifest) = manifest_for_recipe(manifests, git, plumbing, fs, recipe_name) else {
         return Err(Status::permission_denied(
             "no context docs are available for this recipe",
         ));
@@ -335,13 +348,53 @@ mod tests {
     };
     use crate::session_attachments::copy_attachment_into_session_on;
 
+    use std::collections::BTreeMap;
     use std::fs;
     use std::path::{Path, PathBuf};
+    use std::sync::Arc;
+
+    use tddy_git_exec_contract::GitProgram;
+    use tddy_workflow_recipes_api::api::artifact_manifest::{
+        SessionArtifactManifest, SessionArtifactManifests,
+    };
 
     use tddy_rpc::{Code, Status};
     use tddy_workflow::session_attachments_root;
 
     // ---- fluent helpers -------------------------------------------------------------------
+
+    /// Knows one recipe, `bugfix`, and its two documents.
+    struct BugfixManifests;
+
+    struct BugfixManifest;
+
+    impl SessionArtifactManifest for BugfixManifest {
+        fn known_artifacts(&self) -> &[(&'static str, &'static str)] {
+            &[
+                ("fix_plan", "fix-plan.md"),
+                ("exploration", "exploration.md"),
+            ]
+        }
+
+        fn default_artifacts(&self) -> BTreeMap<String, String> {
+            BTreeMap::new()
+        }
+    }
+
+    impl SessionArtifactManifests for BugfixManifests {
+        fn manifest_of(
+            &self,
+            _git: &GitProgram,
+            _plumbing: Arc<dyn tddy_git_api::api::GitPlumbing>,
+            recipe_name: &str,
+            _fs: Arc<dyn tddy_fs_contract::Fs>,
+        ) -> Result<Arc<dyn SessionArtifactManifest>, String> {
+            match recipe_name {
+                "bugfix" => Ok(Arc::new(BugfixManifest)),
+                other => Err(format!("unknown workflow recipe {other:?}")),
+            }
+        }
+    }
 
     /// Creates `session_dir/artifacts/` and returns its path.
     fn artifacts_dir_in(session_dir: &Path) -> PathBuf {
@@ -464,6 +517,7 @@ mod tests {
 
         // When — reading it by its allowlisted basename
         let content = read_session_context_doc_utf8_on(
+            &BugfixManifests,
             &tddy_workspace_bins::git_stub::git_program(),
             &tddy_git_testing::no_git_plumbing(),
             &tddy_fs_testing::disk_fs(),
@@ -486,6 +540,7 @@ mod tests {
 
         // When — attempting to read it through the context-doc surface
         let result = read_session_context_doc_utf8_on(
+            &BugfixManifests,
             &tddy_workspace_bins::git_stub::git_program(),
             &tddy_git_testing::no_git_plumbing(),
             &tddy_fs_testing::disk_fs(),
@@ -506,6 +561,7 @@ mod tests {
 
         // When — a traversal basename tries to escape the artifacts root
         let result = read_session_context_doc_utf8_on(
+            &BugfixManifests,
             &tddy_workspace_bins::git_stub::git_program(),
             &tddy_git_testing::no_git_plumbing(),
             &tddy_fs_testing::disk_fs(),
@@ -529,6 +585,7 @@ mod tests {
 
         // When
         let docs = context_docs_for_session_on(
+            &BugfixManifests,
             &tddy_workspace_bins::git_stub::git_program(),
             &tddy_git_testing::no_git_plumbing(),
             &tddy_fs_testing::disk_fs(),
@@ -556,6 +613,7 @@ mod tests {
 
         // When
         let docs = context_docs_for_session_on(
+            &BugfixManifests,
             &tddy_workspace_bins::git_stub::git_program(),
             &tddy_git_testing::no_git_plumbing(),
             &tddy_fs_testing::disk_fs(),
@@ -582,6 +640,7 @@ mod tests {
 
         // When
         let docs = context_docs_for_session_on(
+            &BugfixManifests,
             &tddy_workspace_bins::git_stub::git_program(),
             &tddy_git_testing::no_git_plumbing(),
             &tddy_fs_testing::disk_fs(),
@@ -605,6 +664,7 @@ mod tests {
 
         // When
         let docs = context_docs_for_session_on(
+            &BugfixManifests,
             &tddy_workspace_bins::git_stub::git_program(),
             &tddy_git_testing::no_git_plumbing(),
             &tddy_fs_testing::disk_fs(),
@@ -628,6 +688,7 @@ mod tests {
 
         // When
         let docs = context_docs_for_session_on(
+            &BugfixManifests,
             &tddy_workspace_bins::git_stub::git_program(),
             &tddy_git_testing::no_git_plumbing(),
             &tddy_fs_testing::disk_fs(),
@@ -649,6 +710,7 @@ mod tests {
 
         // When
         let docs = context_docs_for_session_on(
+            &BugfixManifests,
             &tddy_workspace_bins::git_stub::git_program(),
             &tddy_git_testing::no_git_plumbing(),
             &tddy_fs_testing::disk_fs(),
@@ -671,6 +733,7 @@ mod tests {
 
         // When — the manifest-only reader is asked for it
         let result = read_session_context_doc_utf8_on(
+            &BugfixManifests,
             &tddy_workspace_bins::git_stub::git_program(),
             &tddy_git_testing::no_git_plumbing(),
             &tddy_fs_testing::disk_fs(),

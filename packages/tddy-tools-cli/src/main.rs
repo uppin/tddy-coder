@@ -14,6 +14,7 @@ use tddy_tools::{
     cli, index_client, monitor_cli, notify_cli, pty_relay, remote_cli, rename_session_cli,
     send_cli, session_hook,
 };
+use tddy_workflow_recipes::schema::EmbeddedGoalSchemas;
 
 mod build_engine;
 
@@ -329,7 +330,9 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
     }
 
     match args.subcommand {
-        Some(Subcommand::Submit(s)) => cli::run_submit(&tddy_fs::DiskFs, s).await?,
+        Some(Subcommand::Submit(s)) => {
+            cli::run_submit(&tddy_fs::DiskFs, &EmbeddedGoalSchemas, s).await?
+        }
         Some(Subcommand::Ask(s)) => cli::run_ask(&tddy_fs::DiskFs, s).await?,
         Some(Subcommand::SpawnConversation(s)) => {
             cli::run_spawn_conversation(&tddy_fs::DiskFs, s).await?
@@ -352,13 +355,15 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
             .await?
         }
         Some(Subcommand::Transition(s)) => cli::run_transition(&tddy_fs::DiskFs, s).await?,
-        Some(Subcommand::GetSchema(s)) => cli::run_get_schema(&tddy_fs::DiskFs, s)?,
-        Some(Subcommand::ListSchemas(s)) => cli::run_list_schemas(s)?,
+        Some(Subcommand::GetSchema(s)) => {
+            cli::run_get_schema(&tddy_fs::DiskFs, &EmbeddedGoalSchemas, s)?
+        }
+        Some(Subcommand::ListSchemas(s)) => cli::run_list_schemas(&EmbeddedGoalSchemas, s)?,
         Some(Subcommand::SetSessionContext(s)) => {
             cli::run_set_session_context(&tddy_fs::DiskFs, s)?
         }
         Some(Subcommand::PersistChangesetWorkflow(s)) => {
-            cli::run_persist_changeset_workflow(&tddy_fs::DiskFs, s)?
+            cli::run_persist_changeset_workflow(&tddy_fs::DiskFs, &EmbeddedGoalSchemas, s)?
         }
         Some(Subcommand::ListActions(s)) => cli::run_list_actions(&tddy_fs::DiskFs, s).await?,
         Some(Subcommand::InvokeAction(s)) => cli::run_invoke_action(&tddy_fs::DiskFs, s).await?,
