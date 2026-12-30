@@ -492,12 +492,11 @@ client reads. It moved here from `tddy-discovery` (#flat-ports 6/16): the mappin
 ListAgents vocabulary — its config entries and its model registry's assistants — so the kernel that owns
 both no longer reaches into the discovery implementation for it.
 
-`daemon_hook_urls` holds `advertise_daemon_url`, `local_daemon_hook_url`, `claude_hook_daemon_url` and
-`DEFAULT_WEB_PORT`: where a hook command reaches this daemon (its own web listener on loopback when nothing
-is configured) and the URL it advertises to peers. The port default is defined here and nowhere else, since
-a hook posting to the wrong port fails silently. Each is a function of the config alone.
-
-Both are re-exported at their old `tddy_session_lifecycle::…` paths.
+`daemon_hook_urls` lives in the config library (`tddy_daemon_kernel_config::daemon_hook_urls`,
+#flat-t4 65). It holds `advertise_daemon_url`, `local_daemon_hook_url` and the private
+`DEFAULT_WEB_PORT`: where a hook command reaches this daemon (its own web listener on loopback when
+nothing is configured) and the URL it advertises to peers. The port default is defined here and nowhere
+else, since a hook posting to the wrong port fails silently. Each is a function of the config alone.
 
 ## `os_user_resolution` — a session token to its OS user
 
@@ -597,6 +596,11 @@ The socket acquisition lives in the child module `agent_tool_sockets/bind.rs` (`
 the inherited-socket adoption, `acquire_agent_tool_socket_on`, `bind_embedded_socket_on`), reached
 through the `pub use` facades `agent_tool_sockets.rs` keeps for the callers in `tddy-daemon` and
 `tddy-session-lifecycle`.
+
+A consumer that only needs an OS user's socket bound takes the `AgentToolSocketBinder` port of the
+kernel's interface (`ensure_bound_blocking(os_user, data_dir)`), which `AgentToolSockets` implements
+(#flat-t4 65). Installing the roster, adopting inherited sockets and stopping stay on the concrete type,
+for the composition root.
 
 `AgentToolSockets::new(AgentToolSocketPlacement, Framing, Arc<dyn Fs>)`. The framing is what speaks RPC
 over each accepted connection, chosen by the composition root. The handle holds the filesystem port

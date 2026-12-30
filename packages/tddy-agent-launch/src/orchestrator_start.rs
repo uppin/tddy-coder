@@ -87,6 +87,7 @@ impl LaunchSessions {
         let os_user = self.os_user_of(&req.session_token)?;
         let (_, project) = tddy_session_split::service_util::find_registered_project(
             &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
+            &tddy_daemon_kernel::user_paths::OsUserDirs,
             &self.tddy_data_dir,
             &os_user,
             req.project_id.trim(),
@@ -115,6 +116,7 @@ impl LaunchSessions {
         }
         let (projects_dir, project) = tddy_session_split::service_util::find_registered_project(
             &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
+            &tddy_daemon_kernel::user_paths::OsUserDirs,
             &self.tddy_data_dir,
             os_user,
             &metadata.project_id,

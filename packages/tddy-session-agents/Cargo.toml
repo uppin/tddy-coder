@@ -22,12 +22,14 @@ tddy-changeset = { path = "../tddy-changeset" }
 tddy-session-store = { path = "../tddy-session-store" }
 # `SessionActivityStatus`, which the status mapping reads.
 tddy-session-activity-rules = { path = "../tddy-session-activity/rules" }
-# `AgentActivityHub` and `now_unix_ms`, node 1's. Consumed unchanged: `session_agent_inference`
-# subscribes to the hub, and `session_agent_status` stamps its observations from the same clock.
-# Also `peer_forwarding::{daemon_rpc_identity, session_room_name, CommonRoom}` and `peer_calls`: the
-# clone mirror names the facilitating daemon inside the session room and runs the re-admit handshake
-# over the common room, and provisioning forwards over it.
+# The daemon kernel's interface alone (`tddy_daemon_kernel_api`, `//packages/tddy-daemon-kernel/api`
+# in BUILD.bazel): the activity and conversation-frame ports, the user-directory port, the clock, and
+# the peer surface the clone mirror and provisioning forward over. The interface has no Cargo package,
+# so this manifest keeps the implementation crate.
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
+# `DaemonConfig` and the hook-URL rules over it, and the passwd lookup of a launch's OS user.
+tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
+tddy-daemon-kernel-privilege = { path = "../tddy-daemon-kernel/privilege" }
 # `LiveAgentRoster`, node 5's — the roster as a *client* process sees it.
 tddy-discovery = { path = "../tddy-discovery" }
 # `#fs-port`: session-record checks and the clone mirror marker go through the port.

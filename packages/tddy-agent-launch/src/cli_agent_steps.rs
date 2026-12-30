@@ -295,7 +295,7 @@ fn session_tool_env(
         return Vec::new();
     };
     tddy_session_split::split_session::colocated_jail_tool_env(
-        &tddy_daemon_kernel::daemon_hook_urls::local_daemon_hook_url(config),
+        &tddy_daemon_kernel_config::daemon_hook_urls::local_daemon_hook_url(config),
         session_id,
         &agent_session_token,
         Some(agent_tool_socket.to_string_lossy().into_owned()),

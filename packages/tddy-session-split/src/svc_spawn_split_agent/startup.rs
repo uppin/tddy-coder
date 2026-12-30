@@ -5,7 +5,7 @@ use std::fmt;
 use std::time::Duration;
 
 use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_task_api::api::TaskStatus;
 use tokio::sync::watch;
 

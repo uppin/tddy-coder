@@ -3,7 +3,7 @@ name = "tddy-session-agents-whole-wiring-tests"
 version = "0.1.0"
 edition = "2021"
 publish = false
-description = "Wiring tests of tddy-session-agents that open a conversation through the real headless driver: no product code"
+description = "Wiring tests of tddy-session-agents over the real headless driver and the daemon kernel's activity hub: no product code"
 
 [dependencies]
 
@@ -18,4 +18,10 @@ tddy-coding-subagent = { path = "../../../tddy-coding-subagent" }
 tddy-discovery = { path = "../../../tddy-discovery" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-session-agents = { path = "../.." }
+tddy-changeset = { path = "../../../tddy-changeset" }
+tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
+tddy-service-acp = { path = "../../../tddy-service/acp" }
+tddy-service-interface = { path = "../../../tddy-service-interface" }
+tddy-service-replay = { path = "../../../tddy-service/replay" }
+tddy-session-activity-rules = { path = "../../../tddy-session-activity/rules" }
 tddy-usage = { path = "../../../tddy-usage" }

@@ -5,6 +5,7 @@
 //! no LiveKit bridge is created, and no agent process runs.
 
 use std::path::{Path, PathBuf};
+use tddy_daemon_kernel_api::api::UserDirs;
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::output::SESSIONS_SUBDIR;
@@ -111,8 +112,7 @@ pub async fn start_workspace_session_on(
     branch: &WorkspaceBranchIntent<'_>,
     paired_agent: Option<&PairedAgentSession>,
     sandbox: bool,
-    tddy_data_dir: &Path,
-    projects: &dyn ProjectStore,
+    registry: RegisteredProjects<'_>,
     orchestrator: Option<&crate::service_util::OrchestratorLink>,
 ) -> Result<Response<StartSessionResponse>, Status> {
     let project_id = project_id.trim();
@@ -134,8 +134,9 @@ pub async fn start_workspace_session_on(
                 ));
             }
             let (_, project) = crate::service_util::find_registered_project(
-                projects,
-                tddy_data_dir,
+                registry.projects,
+                registry.user_dirs,
+                registry.tddy_data_dir,
                 os_user,
                 project_id,
             )?;
@@ -314,10 +315,12 @@ pub async fn start_workspace_session_on(
     }))
 }
 
-/// The project registry of this host, and the data root it is kept under.
+/// The project registry of this host, the data root it is kept under, and where a user's projects
+/// live in it.
 pub struct RegisteredProjects<'a> {
     pub tddy_data_dir: &'a Path,
     pub projects: &'a dyn ProjectStore,
+    pub user_dirs: &'a dyn UserDirs,
 }
 
 /// Create the checkout an **agent clone** reads: a detached worktree at the project's current
@@ -349,6 +352,7 @@ pub async fn start_agent_clone_session_on(
     let RegisteredProjects {
         tddy_data_dir,
         projects,
+        user_dirs,
     } = registry;
     let project_id = project_id.trim();
     if project_id.is_empty() {
@@ -356,8 +360,13 @@ pub async fn start_agent_clone_session_on(
             "project_id is required for an agent clone",
         ));
     }
-    let (_, project) =
-        crate::service_util::find_registered_project(projects, tddy_data_dir, os_user, project_id)?;
+    let (_, project) = crate::service_util::find_registered_project(
+        projects,
+        user_dirs,
+        tddy_data_dir,
+        os_user,
+        project_id,
+    )?;
     let repo_root = crate::service_util::project_repo_root_for_user(fs, &project, os_user).await?;
 
     let session_dir = sessions_base.join(SESSIONS_SUBDIR).join(session_id);

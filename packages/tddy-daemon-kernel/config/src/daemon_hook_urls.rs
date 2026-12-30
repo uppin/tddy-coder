@@ -1,4 +1,7 @@
-use crate::config::DaemonConfig;
+//! The URLs a session's hooks and a peer daemon reach this daemon's HTTP surface at, as rules over
+//! [`DaemonConfig`].
+
+use crate::DaemonConfig;
 
 /// Where a hook command reaches this daemon when nothing is configured: its own web listener on
 /// loopback.
@@ -28,11 +31,13 @@ pub fn advertise_daemon_url(config: &DaemonConfig) -> String {
         .listen
         .advertise_url
         .as_deref()
-        .and_then(crate::trim_to_option)
+        .map(str::trim)
+        .filter(|url| !url.is_empty())
+        .map(str::to_string)
         .unwrap_or_else(|| local_daemon_hook_url(config))
 }
 
 /// The web port a hook URL assumes when `listen.web_port` is unset. `startup` refuses to serve
 /// without that setting, so this only covers a config the daemon would not have started from — but
 /// building the URL is not the place to discover it.
-pub(super) const DEFAULT_WEB_PORT: u16 = 8899;
+const DEFAULT_WEB_PORT: u16 = 8899;

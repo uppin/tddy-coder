@@ -3,8 +3,8 @@
 use std::sync::Arc;
 use std::time::{Duration, SystemTime};
 
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_github_session_token::{GitHubUser, SessionTokenSigner};
 use tddy_rpc::Code;
 use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;

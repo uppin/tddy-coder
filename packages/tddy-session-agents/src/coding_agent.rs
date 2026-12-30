@@ -18,7 +18,7 @@ use tddy_coding_subagent::{
     refuse_unless_registry_confinable, transport_of_spec, AgentTransport, CodingAgentDef,
     CodingAgentLaunch, CodingAgentSession, LaunchedAgent, Transport,
 };
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::types::AgentKind;
 use tddy_subagent_worktree::ConversationId;
@@ -417,7 +417,7 @@ impl AgentRoster {
             &self.coding_agents,
             session_dir,
             &launch,
-            tddy_daemon_kernel::user_paths::home_dir_for_user(&launch.session_os_user),
+            tddy_daemon_kernel_privilege::home_dir_for_user(&launch.session_os_user),
             &record.name,
             conversation_id,
         ) {

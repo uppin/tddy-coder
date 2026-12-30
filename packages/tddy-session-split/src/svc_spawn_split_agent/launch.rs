@@ -100,7 +100,9 @@ impl SplitSessions {
         let agent_tool_socket = self.agent_tool_socket_of(os_user).await?;
         let hook_params = tddy_core::HookCommandParams {
             tddy_tools_path: &tddy_tools_path.to_string_lossy(),
-            daemon_url: &tddy_daemon_kernel::daemon_hook_urls::advertise_daemon_url(&self.config),
+            daemon_url: &tddy_daemon_kernel_config::daemon_hook_urls::advertise_daemon_url(
+                &self.config,
+            ),
             session_id,
             os_user,
             hook_token,

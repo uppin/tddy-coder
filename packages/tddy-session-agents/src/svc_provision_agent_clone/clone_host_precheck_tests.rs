@@ -11,9 +11,9 @@ use std::time::Duration;
 
 use tddy_daemon_extensions::{
     NoRoomAdmission, NoRoomBroadcast, NoRoomDirectory, NoRoomTokens, NoSessionRooms, OpenedRoom,
+    WorktreeSnapshot,
 };
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::worktree_snapshot::WorktreeSnapshot;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_host_service_api::api::peer_routing::PeerRouting;
 use tddy_rpc::{Code, Status};
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
@@ -89,6 +89,23 @@ impl AgentRoster {
     }
 }
 
+/// A path layout nothing here reads.
+struct NoUserDirs;
+
+impl tddy_daemon_kernel_api::api::UserDirs for NoUserDirs {
+    fn sessions_base_for_user(&self, _: &str, _: Option<&Path>) -> Option<std::path::PathBuf> {
+        unimplemented!("these tests resolve no user directory")
+    }
+
+    fn projects_path_for_user(&self, _: &str, _: Option<&Path>) -> Option<std::path::PathBuf> {
+        unimplemented!("these tests resolve no user directory")
+    }
+
+    fn repos_base_for_user(&self, _: &str, _: &str) -> Option<std::path::PathBuf> {
+        unimplemented!("these tests resolve no user directory")
+    }
+}
+
 /// A project registry nothing here reads.
 struct NoProjects;
 
@@ -147,6 +164,7 @@ fn a_roster_with_no_common_room() -> AgentRoster {
         fs: tddy_fs_testing::disk_fs(),
         config: config.clone(),
         tddy_data_dir: std::env::temp_dir(),
+        user_dirs: Arc::new(NoUserDirs),
         user_resolver: Arc::new(|_| None),
         peer_routing: PeerRouting::local_only(&config),
         room_directory: Arc::new(NoRoomDirectory),

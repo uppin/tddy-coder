@@ -2,6 +2,8 @@
 //!
 //! PRD: docs/ft/web/1-WIP/PRD-2026-10-24-coagents-conversation-bubble.md
 
+mod support;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -389,10 +391,8 @@ fn a_daemon_serving_with(
         )),
         clones,
         conversations: Arc::new(OpenAgentConversations::new()),
-        conversation_frames: Arc::new(
-            tddy_daemon_kernel::conversation_frames::ConversationFrames::default(),
-        ),
-        activity: Arc::default(),
+        conversation_frames: Arc::new(support::DroppedFrames),
+        activity: Arc::new(support::DroppedActivity),
         admission: Arc::new(NoOtherPort),
         catalog: Arc::new(NoOtherPort),
         broadcast: Arc::new(NoOtherPort),

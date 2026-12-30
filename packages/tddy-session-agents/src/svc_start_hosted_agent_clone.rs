@@ -6,9 +6,7 @@ use std::{path::Path, sync::Arc};
 
 use crate::agent_roster;
 use crate::peer_session_answer;
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
-
-use tddy_daemon_kernel::user_paths::projects_path_for_user;
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 
 use tddy_changeset_api::api::session_agent::{
     AgentId, AgentKindRecord, AgentPlacementRecord, SessionAgentRecord,
@@ -75,14 +73,16 @@ impl AgentRoster {
             codebase_session_id,
         )?;
         // The repository the checkout was cut from, which is where its WIP ref is fetched from.
-        let projects_dir = projects_path_for_user(
-            &self
-                .config
-                .os_user_for_github(&self.session_github_user(session_token)?)
-                .ok_or_else(|| Status::permission_denied("user not mapped to OS user"))?,
-            Some(&self.tddy_data_dir),
-        )
-        .ok_or_else(|| Status::internal("could not resolve projects path"))?;
+        let projects_dir = self
+            .user_dirs
+            .projects_path_for_user(
+                &self
+                    .config
+                    .os_user_for_github(&self.session_github_user(session_token)?)
+                    .ok_or_else(|| Status::permission_denied("user not mapped to OS user"))?,
+                Some(&self.tddy_data_dir),
+            )
+            .ok_or_else(|| Status::internal("could not resolve projects path"))?;
         let state = self.state();
         let git = (self.git)().map_err(|e| Status::internal(e.to_string()))?;
         hosted_clone_start::start_hosted_agent_clone(
@@ -372,6 +372,7 @@ impl AgentRoster {
                     &*service.fs,
                     &service.config,
                     &service.user_resolver,
+                    &*service.user_dirs,
                     &service.tddy_data_dir,
                     &request,
                 ) {
