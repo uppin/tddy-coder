@@ -31,6 +31,7 @@ tddy_rust_crate(
         "//packages/tddy-task",
         "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-tools",
+        "//packages/tddy-workflow-recipes",
         "//packages/tddy-zed-extensions",
     ],
     dev_deps = [
@@ -42,7 +43,6 @@ tddy_rust_crate(
         "//packages/tddy-service",
         "//packages/tddy-testing-commons",
         "//packages/tddy-tool-engine",
-        "//packages/tddy-workflow-recipes",
         "//packages/tddy-workspace-bins",
     ],
     # The tests start the package's own `tddy-tools` and the warm index daemon (`CARGO_BIN_EXE_*`); the target is

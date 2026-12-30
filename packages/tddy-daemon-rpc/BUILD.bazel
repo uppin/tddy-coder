@@ -75,7 +75,7 @@ tddy_rust_crate(
         "//packages/tddy-remote-shell/testing:tddy-remote-shell-testing",
         "//packages/tddy-sandbox/api",
         "//packages/tddy-testing-commons",
-        "//packages/tddy-workflow-recipes",
+        "//packages/tddy-workflow-recipes/api",
         "//packages/tddy-workspace-bins",
         "//packages/tddy-task/contract:tddy-task-contract",
     ],

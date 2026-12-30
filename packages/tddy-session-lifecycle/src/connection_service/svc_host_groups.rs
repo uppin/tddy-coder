@@ -71,6 +71,15 @@ pub(crate) struct HostPorts {
     /// What runs a session's demo VM. `None`, which refuses a start, until the composition root
     /// installs one with [`DaemonSessionHost::with_demo_vm`].
     pub(super) demo_vm: Option<Arc<dyn tddy_vm_api::api::Vm>>,
+    /// What reads a session's demo plan. `None`, which refuses a demo VM start, until
+    /// [`DaemonSessionHost::with_demo_vm`].
+    pub(super) demo_plans: Option<Arc<dyn tddy_workflow_recipes_api::api::demo_plan::DemoPlans>>,
+    /// What finds a session's recipe manifest for its context documents. `None`, which fails
+    /// listing sessions, until the composition root installs one with
+    /// [`DaemonSessionHost::with_artifact_manifests`].
+    pub(super) artifact_manifests: Option<
+        Arc<dyn tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifests>,
+    >,
 }
 impl HostPorts {
     /// The unwired port set: every surface refuses or no-ops until the composition root
@@ -91,6 +100,8 @@ impl HostPorts {
             harness_profiles: Arc::new(tddy_discovery_api::api::harness_profile::NoHarnessProfiles),
             agent_warmup: Arc::new(tddy_discovery_api::api::warmup::NoAgentWarmup),
             demo_vm: None,
+            demo_plans: None,
+            artifact_manifests: None,
         }
     }
 }

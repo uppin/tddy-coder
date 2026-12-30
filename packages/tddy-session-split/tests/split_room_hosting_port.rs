@@ -535,7 +535,7 @@ impl LaunchSessionFiles for NoAttachments {
         _git: tddy_git_exec_contract::GitProgram,
         _plumbing: Arc<dyn tddy_git_api::api::GitPlumbing>,
         _fs: Arc<dyn tddy_fs_contract::Fs>,
-    ) -> Arc<dyn SessionContextDocs> {
+    ) -> Result<Arc<dyn SessionContextDocs>, Status> {
         panic!("no context docs listing is wired")
     }
 

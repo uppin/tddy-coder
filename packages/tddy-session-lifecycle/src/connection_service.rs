@@ -410,6 +410,7 @@ mod stack_child_spawn_agent_tests;
 #[cfg(test)]
 mod stack_child_spawn_tests;
 mod svc_agent_roster_wiring;
+mod svc_artifact_manifest_wiring;
 mod svc_askpass_wiring;
 mod svc_conversation_worktree_wiring;
 mod svc_host_builders;

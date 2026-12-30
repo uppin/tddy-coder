@@ -20,6 +20,7 @@ exists beside it; move the remaining builders there or into per-suite helpers)
 | 2026-12-26 | 560 | unchanged (560 → 560): `#flat-deps` 14/15 (#1384) passed the `Fs` port through a call here and did not grow the file |
 | 2026-12-26 | 561 | **worse** by 1 (560 → 561): `#flat-deps` 15/15 (#1385), signature growth from passing the `Fs` port. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-28 | 561 | unchanged (561 → 561): `#flat-api` 5/9 (#1460) rewrote import paths only (`tddy_actions::testing` → `tddy_actions_testing`); still open |
+| 2026-12-30 | 621 → 625 | **worse** by 4 in #1605 (`#flat-t4` 37): the test hosts install a manifest source and it is declared here; the source itself is in `test_util/no_known_recipes.rs`. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-recipe-port-injection-grew-oversized-files.md) |
 
 ## What the tool found
 

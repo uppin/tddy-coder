@@ -12,7 +12,7 @@ lines in three modules; the longest function, `start_demo_vm_at_coordinate`, is 
 The daemon host builds the state (`DaemonSessionHost::demo_vm_service_state()` in
 `tddy-session-lifecycle`) and hands it to the constructor; the constructor takes the state, not the host, so
 the type lives in this crate. It depends on `tddy-daemon-kernel`, `tddy-session-activity`, `tddy-vm/api` and
-`tddy-workflow-recipes` and on none of the session crates. `tddy_session_lifecycle` re-exports the three
+`tddy-workflow-recipes/api` and on none of the session crates. `tddy_session_lifecycle` re-exports the three
 modules.
 
 ## The VM backend
@@ -20,3 +20,6 @@ modules.
 The handlers boot and shut down through the `Vm` port of `tddy-vm/api`, held as `DemoVmState.vm`. The
 daemon installs `QemuVm` with session-lifecycle's `with_demo_vm`. With none installed a start is refused with
 `FAILED_PRECONDITION`; there is no fallback.
+
+The same call installs the `DemoPlans` port of `tddy-workflow-recipes/api`, which reads the session's
+`demo-plan.md`; the daemon passes `SessionDemoPlans`. A start on a host without one is refused the same way.

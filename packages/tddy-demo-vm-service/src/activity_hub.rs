@@ -33,8 +33,10 @@ pub struct DemoVmState {
     pub user_resolver: tddy_daemon_kernel_api::api::SessionUserResolver,
     pub rpc_activity: tddy_daemon_kernel_api::api::RpcActivity,
     pub config: tddy_daemon_kernel_config::DaemonConfig,
-    /// The filesystem port the session's `demo-plan.md` is read through.
-    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// What reads the session's `demo-plan.md`, as the program's wiring installed it. `None`: a
+    /// start is then refused.
+    pub demo_plans:
+        Option<std::sync::Arc<dyn tddy_workflow_recipes_api::api::demo_plan::DemoPlans>>,
     /// What boots and shuts down the demo VM, as the program's wiring installed it. `None` on a
     /// host with no VM backend: a start is then refused.
     pub vm: Option<std::sync::Arc<dyn tddy_vm_api::api::Vm>>,

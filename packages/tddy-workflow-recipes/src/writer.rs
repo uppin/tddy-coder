@@ -7,6 +7,8 @@ use std::path::{Path, PathBuf};
 use tddy_core::error::WorkflowError;
 use tddy_workflow::session_artifacts_root;
 
+pub use crate::api::artifact_manifest::EXPLORATION_BASENAME;
+
 /// Inject a "Related Documents" section with relative links to peer .md files in `peer_scan_root`.
 pub fn inject_cross_references_on(
     fs: &dyn tddy_fs_contract::Fs,
@@ -136,9 +138,6 @@ pub fn write_artifacts_on(
 
     Ok(())
 }
-
-/// Basename of the persisted code-discovery artifact under `session_dir/artifacts/`.
-pub const EXPLORATION_BASENAME: &str = "exploration.md";
 
 /// Write `exploration.md` into `artifacts_root`, injecting cross-references like the PRD.
 ///

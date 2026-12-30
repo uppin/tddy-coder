@@ -7,9 +7,9 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use tddy_cli_sessions::session_toolcall::{set_up_managed_workflow, ManagedWorkflow};
 use tddy_core::changeset::{write_changeset_on, Changeset};
 use tddy_core::toolcall::{dispatch_toolcall, GithubCredentialHandler};
-use tddy_session_lifecycle::session_toolcall::{set_up_managed_workflow, ManagedWorkflow};
 use tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name;
 
 /// Answers every `github-token` call with a fixed outcome.

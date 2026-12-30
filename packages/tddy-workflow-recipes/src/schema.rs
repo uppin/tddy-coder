@@ -12,6 +12,10 @@ use serde_json::Value;
 use std::path::Path;
 use std::sync::OnceLock;
 
+use crate::api::goal_schemas::{GoalSchemas, SchemaManifestError};
+
+pub use crate::api::goal_schemas::SchemaError;
+
 static SCHEMAS_DIR: Dir<'_> = include_dir!("$CARGO_MANIFEST_DIR/generated");
 
 include!("../generated/goal_registry.rs");
@@ -47,14 +51,6 @@ const COMMON_SCHEMAS: &[(&str, &str)] = &[
 
 static COMMON_SCHEMAS_PARSED: OnceLock<Result<Vec<(&'static str, Value)>, String>> =
     OnceLock::new();
-
-/// A single validation error with instance path and message.
-#[derive(Debug, Clone)]
-pub struct SchemaError {
-    pub instance_path: String,
-    pub schema_path: String,
-    pub message: String,
-}
 
 /// CLI goal names from `goals.json` (same order as registry).
 pub fn goal_cli_names() -> Vec<&'static str> {
@@ -244,6 +240,36 @@ pub fn validation_error_tip(goal: &str) -> String {
         "Tip: Run `tddy-tools get-schema {}` for the expected JSON shape; run `tddy-tools list-schemas` to list all workflow goals.",
         goal
     )
+}
+
+/// The [`GoalSchemas`] port over the schemas this crate embeds.
+pub struct EmbeddedGoalSchemas;
+
+impl GoalSchemas for EmbeddedGoalSchemas {
+    fn schema(&self, goal: &str) -> Option<&'static str> {
+        get_schema(goal)
+    }
+
+    fn validate_output(&self, goal: &str, json_str: &str) -> Result<(), Vec<SchemaError>> {
+        validate_output(goal, json_str)
+    }
+
+    fn validation_error_tip(&self, goal: &str) -> String {
+        validation_error_tip(goal)
+    }
+
+    fn write_schema_to_path(
+        &self,
+        fs: &dyn tddy_fs_contract::Fs,
+        goal: &str,
+        out_path: &Path,
+    ) -> std::io::Result<()> {
+        write_schema_to_path_on(fs, goal, out_path)
+    }
+
+    fn registered_goals(&self) -> Result<Vec<String>, SchemaManifestError> {
+        crate::schema_manifest::list_registered_goals()
+    }
 }
 
 #[cfg(test)]
