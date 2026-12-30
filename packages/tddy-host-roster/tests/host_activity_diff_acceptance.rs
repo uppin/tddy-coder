@@ -14,7 +14,9 @@ use tddy_host_roster::activity::events::DEFAULT_UNREACHABLE_DEBOUNCE_MS;
 use tddy_host_roster::{
     DiskReading, Reachability, RosterEntry, RosterHostKind, RosterHostView, RosterOrigin,
 };
-use tddy_host_service::host_lifecycle::{HostLifecycleCapabilities, HostLifecycleState, HostPower};
+use tddy_host_service_api::api::host_lifecycle::{
+    HostLifecycleCapabilities, HostLifecycleState, HostPower,
+};
 
 const DEVBOX: &str = "laptop/coder/coder-3f1c9a52@coder.example.com/ada/devbox";
 const T0: u64 = 1_796_400_000_000;

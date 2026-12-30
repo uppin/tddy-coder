@@ -2,8 +2,10 @@
 //! state on its cadence (30 s, 5 s while a task runs) and free disk (at most every 5 min,
 //! only while the host runs), kept in the roster's per-host cache.
 
-use tddy_host_service::host_lifecycle::{HostLifecycleError, HostLifecycleState, HostPower};
-use tddy_host_service::host_roster_port::RosterCaller;
+use tddy_host_service_api::api::host_lifecycle::{
+    HostLifecycleError, HostLifecycleState, HostPower,
+};
+use tddy_host_service_api::api::host_roster_port::RosterCaller;
 use tddy_task_api::api::{TaskFilter, TaskState};
 
 use crate::model::{

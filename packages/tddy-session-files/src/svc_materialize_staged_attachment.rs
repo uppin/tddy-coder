@@ -31,7 +31,7 @@ pub struct AttachmentState<'a> {
     pub config: &'a tddy_daemon_kernel_config::DaemonConfig,
     pub tddy_data_dir: &'a Path,
     pub staging_base_dir: &'a Path,
-    pub peer_routing: &'a tddy_host_service::peer_routing::PeerRouting,
+    pub peer_routing: &'a tddy_host_service_api::api::peer_routing::PeerRouting,
     /// The filesystem attachments materialize through — `DiskFs` in production.
     pub fs: &'a dyn tddy_fs_contract::Fs,
     /// The git that lists a session worktree's files, for a document read out of one.

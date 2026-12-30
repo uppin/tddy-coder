@@ -5,8 +5,8 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use tddy_host_service::host_lifecycle::HostLifecycleResolver;
-use tddy_host_service::host_roster_port::RosterCaller;
+use tddy_host_service_api::api::host_lifecycle::HostLifecycleResolver;
+use tddy_host_service_api::api::host_roster_port::RosterCaller;
 use tddy_task_api::api::Tasks;
 use tokio::sync::broadcast;
 

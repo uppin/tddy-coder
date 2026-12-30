@@ -15,7 +15,7 @@ use tddy_daemon_extensions::{
 };
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::SessionUserResolver;
-use tddy_host_service::peer_routing::PeerRouting;
+use tddy_host_service_api::api::peer_routing::PeerRouting;
 use tddy_model_registry::ModelRegistryStore;
 use tddy_projects_api::api::ProjectStore;
 use tddy_room_client::RoomConnector;

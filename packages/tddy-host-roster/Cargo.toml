@@ -19,7 +19,6 @@ tddy-ssh-key-login-run = { path = "../tddy-ssh-key/login-run" }
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 tddy-session-activity = { path = "../tddy-session-activity" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }
-tddy-host-service = { path = "../tddy-host-service" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-task = { path = "../tddy-task" }

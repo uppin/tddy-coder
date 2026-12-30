@@ -14,7 +14,9 @@ use tddy_daemon_kernel_api::api::peer_forwarding::{classify_peer_route, CommonRo
 use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::Status;
 
-use crate::multi_host::{DaemonInstanceId, EligibleDaemonSource};
+use crate::api::multi_host::{
+    DaemonInstanceId, EligibleDaemonSource, LocalOnlyEligibleDaemonSource,
+};
 
 /// This daemon's routing identity, the peers it may route to, and the common-room slot a forward
 /// travels through.
@@ -52,7 +54,7 @@ impl PeerRouting {
     pub fn local_only(config: &DaemonConfig) -> Self {
         Self::new(
             config.clone(),
-            Arc::new(crate::multi_host::LocalOnlyEligibleDaemonSource::for_config(config)),
+            Arc::new(LocalOnlyEligibleDaemonSource::for_config(config)),
             None,
         )
     }

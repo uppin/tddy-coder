@@ -53,7 +53,6 @@ log = "0.4"
 # (`context_sync.rs`), so it is `Serialize`/`Deserialize` and persisted as JSON.
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-tddy-host-service = { path = "../tddy-host-service" }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 
 [dev-dependencies]

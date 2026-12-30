@@ -1,6 +1,6 @@
 use serde::Deserialize;
 use std::collections::HashSet;
-use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo};
+use tddy_host_service_api::api::multi_host::{DaemonInstanceId, EligibleDaemonInfo};
 
 /// Payload published by a daemon so peers can show it in **ListEligibleDaemons**.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]

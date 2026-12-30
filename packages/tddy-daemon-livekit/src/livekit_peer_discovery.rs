@@ -91,12 +91,12 @@ use tddy_daemon_kernel_config::DaemonConfig;
 #[cfg(test)]
 use tddy_daemon_kernel_config::LiveKitConfig;
 #[cfg(test)]
-use tddy_host_service::host_registry::HostRegistry;
+use tddy_host_service_api::api::host_registry::HostRegistry;
 #[cfg(test)]
-use tddy_host_service::host_registry::HostSighting;
+use tddy_host_service_api::api::host_registry::HostSighting;
 #[cfg(test)]
-use tddy_host_service::multi_host::EligibleDaemonInfo;
-use tddy_host_service::multi_host::EligibleDaemonSource;
+use tddy_host_service_api::api::multi_host::EligibleDaemonInfo;
+use tddy_host_service_api::api::multi_host::EligibleDaemonSource;
 
 /// After `RoomEvent::Connected`, yield before the first `set_metadata` attempt.
 const SET_METADATA_AFTER_CONNECTED_SETTLE_MS: u64 = 400;
@@ -169,7 +169,7 @@ mod tests {
     use crate::livekit_peer_discovery::peer_registry::CommonRoomPeerRegistry;
     use crate::livekit_peer_discovery::peer_registry::LiveKitEligibleDaemonSource;
     use std::time::Duration;
-    use tddy_host_service::multi_host::DaemonInstanceId;
+    use tddy_host_service_api::api::multi_host::DaemonInstanceId;
 
     // -----------------------------------------------------------------------
     // What the discovery loop tells the integration status board.
@@ -302,7 +302,7 @@ mod tests {
             _live_roster: &[EligibleDaemonInfo],
             _local: &HostSighting,
             _now_unix_ms: i64,
-        ) -> Vec<tddy_host_service::host_registry::KnownHostView> {
+        ) -> Vec<tddy_host_service_api::api::host_registry::KnownHostView> {
             Vec::new()
         }
     }

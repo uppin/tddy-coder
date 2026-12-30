@@ -11,7 +11,9 @@
 
 ## Rows cut
 
-P19 `tddy-agent-launch` -> `tddy-host-service`, P116 `tddy-daemon-livekit` -> `tddy-host-service`, P138 `tddy-daemon-rpc` -> `tddy-host-service`, P183 `tddy-host-roster` -> `tddy-host-service`, P237 `tddy-screen-sharing` -> `tddy-host-service`, P264 `tddy-session-agents` -> `tddy-host-service`, P274 `tddy-session-files` -> `tddy-host-service`, P295 `tddy-session-lifecycle` -> `tddy-host-service`, P326 `tddy-session-split` -> `tddy-host-service`, P355 `tddy-telegram-control` -> `tddy-host-service`, P388 `tddy-vm` -> `tddy-host-service`.
+P116 `tddy-daemon-livekit` -> `tddy-host-service`, P183 `tddy-host-roster` -> `tddy-host-service`, P264 `tddy-session-agents` -> `tddy-host-service`, P274 `tddy-session-files` -> `tddy-host-service`, P355 `tddy-telegram-control` -> `tddy-host-service`, P388 `tddy-vm` -> `tddy-host-service`.
+
+Planned and left standing: P19, P138, P237, P295, P326 (see `## Decisions`).
 
 ## Boundaries
 
@@ -65,6 +67,15 @@ Pass 1 (this document, commit 1) publishes the plan. Pass 2 (commit 2, stacked o
 ## Decisions
 
 - `test_util` helpers do not enter the api: test support belongs in a `library_for_tests` part, per the classes table.
+- **Six rows are cut, five restored** (`/green`). Cut: P116, P183, P264, P274, P355, P388. Restored byte-identical, each needing a much larger cascade than planned:
+  - P19 (`tddy-agent-launch`): names `GithubCli` (runs `gh`), `AskpassEndpoint` (a server), `WellKnownAgentSockets`, the Coder credential and host-session types, and five vault-unlock suites build the real `HostServiceImpl`.
+  - P138 (`tddy-daemon-rpc`): holds `Arc<HostServiceImpl>` and calls it; `GithubCli` throughout; its shared test support builds the real service for many suites.
+  - P295 (`tddy-session-lifecycle`): the same `GithubCli`, askpass and agent-socket types, and its library `test_util` builds `HostServiceImpl`.
+  - P237 (`tddy-screen-sharing`): the 1,401-line inline suite drives private items with the real keypair, desktop-target store and prompt registry.
+  - P326 (`tddy-session-split`): `git_remote_ssh_env_for` builds `WellKnownAgentSockets`; injecting the lookup runs through `supervised_shell_for_user` and about 30 call sites in agent-launch and session-lifecycle.
+- **`PeerRouting` moved into the api whole**, as a value with its methods over two ports (`EligibleDaemonSource`, the kernel's `CommonRoom`). Alternatives: a port trait (its two generic forwarding methods are not object-safe) or a `library` part (it takes routing decisions, so it is no library). The kernel api already holds `classify_peer_route` and `CommonRoom` the same way. `LocalOnlyEligibleDaemonSource` goes with it, as `PeerRouting::local_only` builds one.
+- The host-service modules re-export what moved (`api/` is the implementation's own interface), so wiring callers and the restored rows' crates are unchanged. `HostLifecycles` and `NoLifecycle` stay in `tddy-host-service`.
+- `ssh_agent::AgentSocketResolver`, the prompt, keypair and desktop-target ports are not moved: no cut row consumes them.
 
 - Draft PRs for this tranche are labelled `ready-for-impl` so an executor session can pick a node up with `/green` (which rebases onto its base and checks `## Dependencies` first).
 - One borderline call, recorded for the orchestrator to overrule: the tranche stays standalone-per-node (the pattern nodes 1-14 landed with) rather than registering a `gh stack`, because no node consumes another tranche node's surface.
@@ -74,5 +85,5 @@ Pass 1 (this document, commit 1) publishes the plan. Pass 2 (commit 2, stacked o
 - [x] Record initial discovery (companion file)
 - [x] Create changeset (this file)
 - [x] Pass 2: delete the row files in `## Rows cut` (stacked contract commit)
-- [ ] `/green`: implement per `## Plan`, guard green, scoped builds + tests quoted in the PR
+- [x] `/green`: six rows cut, five restored, guard green, scoped builds + tests quoted in the PR
 - [ ] `/validate-changes`, then `/pr-wrap` (wrap docs, correct the title, ready the PR)

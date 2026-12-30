@@ -373,6 +373,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-github/api",
     "tddy-github-inbox/api",
     "tddy-github/session-token",
+    "tddy-host-service/api",
     "tddy-ios-emulator/whole",
     "tddy-metrics/api",
     "tddy-metrics-store/whole",
