@@ -1,0 +1,21 @@
+[package]
+name = "tddy-session-agents-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-session-agents that open a conversation through the real headless driver: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+async-trait = "0.1"
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "time"] }
+tddy-agent-backend = { path = "../../../tddy-agent-backend" }
+tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }
+tddy-coding-subagent = { path = "../../../tddy-coding-subagent" }
+tddy-discovery = { path = "../../../tddy-discovery" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-session-agents = { path = "../.." }
+tddy-usage = { path = "../../../tddy-usage" }

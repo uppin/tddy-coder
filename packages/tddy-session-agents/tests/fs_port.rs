@@ -18,7 +18,7 @@ fn a_session_dir_records_a_session_through_the_fs_port() {
 
     // When — the record is written through the port.
     fs.write(
-        &session_dir.join(tddy_core::SESSION_METADATA_FILENAME),
+        &session_dir.join(tddy_changeset_api::api::session_metadata::SESSION_METADATA_FILENAME),
         b"session_id: s-1\n",
     )
     .expect("the session record");

@@ -7,8 +7,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_agent_backend::AcpUpdate;
-use tddy_core::SessionAgentRecord;
+use tddy_agent_backend_api::api::acp_update::AcpUpdate;
+use tddy_changeset_api::api::session_agent::SessionAgentRecord;
 use tddy_discovery::openai::TokenUsage;
 use tddy_discovery::subagent::{
     ContentBlock, PermissionChoice, PermissionRequestView, PermissionToolCall, PromptOutcome,

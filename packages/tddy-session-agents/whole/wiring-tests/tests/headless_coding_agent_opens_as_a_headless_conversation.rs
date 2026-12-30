@@ -18,9 +18,11 @@ use tddy_agent_backend::adapters::{
     HeadlessTurn, CLAUDE_STREAM_JSON,
 };
 
+use tddy_agent_backend::backend::conversation_drivers::LocalConversationDrivers;
 use tddy_agent_backend::{AcpAgentCommand, HeadlessCommand, McpServerSpec};
 use tddy_coding_subagent::{CodingAgentDef, CodingAgentLaunch, CodingAgentLauncher};
 use tddy_discovery::subagent::{PromptOutcome, SubagentError, SubagentSession};
+use tddy_session_agents::agent_host_callbacks::CodingAgentStarter;
 use tddy_session_agents::coding_agent::start_coding_agent_session;
 
 const TURN_DEADLINE: Duration = Duration::from_secs(10);
@@ -66,6 +68,14 @@ impl CodingAgentLauncher for AHeadlessCliLauncher {
         _launch: &CodingAgentLaunch,
     ) -> Result<HeadlessCommand, SubagentError> {
         Ok(self.cli.clone())
+    }
+}
+
+/// What a daemon wires: `launcher`, over the drivers that run on this host.
+fn a_starter(launcher: AHeadlessCliLauncher) -> CodingAgentStarter {
+    CodingAgentStarter {
+        launcher: Arc::new(launcher),
+        drivers: Arc::new(LocalConversationDrivers::new(tddy_fs_testing::disk_fs())),
     }
 }
 
@@ -210,15 +220,14 @@ fn text_of(outcome: &PromptOutcome) -> String {
 async fn a_headless_coding_agent_opens_as_a_headless_conversation() {
     // Given
     let claude = a_fake_claude(&claude_stream("cl-1", "Ran it."));
-    let launcher = AHeadlessCliLauncher {
+    let starter = a_starter(AHeadlessCliLauncher {
         cli: claude.command(),
-    };
+    });
     let launch = a_claude_launch(claude.dir.path().to_path_buf());
 
     // When
     let mut session = start_coding_agent_session(
-        tddy_fs_testing::disk_fs(),
-        &launcher,
+        &starter,
         &launch,
         tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached(),
     )
@@ -267,7 +276,7 @@ async fn a_coding_subagent_the_daemon_opens_reports_its_own_usage_nested_under_t
         .expect("claude is headless")
         .usage_events
         .clone();
-    let launcher = AHeadlessCliLauncher {
+    let starter = a_starter(AHeadlessCliLauncher {
         cli: HeadlessCommand {
             usage_tap: tddy_agent_backend::usage_tap::UsageTapSpec::for_conversation(
                 session_dir.path(),
@@ -276,17 +285,16 @@ async fn a_coding_subagent_the_daemon_opens_reports_its_own_usage_nested_under_t
             ),
             ..claude.command()
         },
-    };
+    });
     let launch = CodingAgentLaunch {
         session_dir: Some(session_dir.path().to_path_buf()),
         ..a_claude_launch(claude.dir.path().to_path_buf())
     };
 
     // When — one turn runs, and the conversation is registered under the main one
-    let mut session =
-        start_coding_agent_session(tddy_fs_testing::disk_fs(), &launcher, &launch, registry)
-            .await
-            .expect("the headless conversation opens");
+    let mut session = start_coding_agent_session(&starter, &launch, registry)
+        .await
+        .expect("the headless conversation opens");
     within_deadline(session.prompt("Run it.")).await;
     tddy_usage::register_conversation_on(
         &tddy_fs_testing::DiskFs,

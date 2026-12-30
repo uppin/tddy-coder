@@ -21,7 +21,10 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use tddy_core::SessionAgentRecord;
+use tddy_changeset_api::api::session_agent::SessionAgentRecord;
+use tddy_changeset_api::api::session_metadata::{
+    read_session_metadata_on, write_session_metadata_on,
+};
 use tddy_rpc::Status;
 use tddy_service::proto::session_agents_svc::{
     AgentCloneState, SessionAgentEntry, SessionAgentRoster,
@@ -354,7 +357,7 @@ fn load_roster(
     session_id: &str,
     session_dir: &Path,
 ) -> Result<SessionRoster, Status> {
-    let meta = tddy_core::read_session_metadata_on(fs, session_dir).map_err(|e| {
+    let meta = read_session_metadata_on(fs, session_dir).map_err(|e| {
         Status::not_found(format!(
             "session '{session_id}' has no readable metadata at {}: {e}",
             session_dir.display()
@@ -369,7 +372,7 @@ fn load_roster(
 
 /// Write the roster into the session's `.session.yaml`.
 ///
-/// Through [`tddy_core::write_session_metadata`], so the file is replaced by rename rather than
+/// Through [`write_session_metadata_on`], so the file is replaced by rename rather than
 /// truncated in place: a session whose `.session.yaml` is empty is invisible to the daemon and the
 /// web even while its agent process is alive
 /// (docs/dev/1-WIP/2026-08-16-atomic-session-file-writes.md).
@@ -379,7 +382,7 @@ fn persist_roster(
     agents: &[SessionAgentRecord],
     rev: u64,
 ) -> Result<(), Status> {
-    let mut meta = tddy_core::read_session_metadata_on(fs, session_dir).map_err(|e| {
+    let mut meta = read_session_metadata_on(fs, session_dir).map_err(|e| {
         Status::internal(format!(
             "could not read {} to record the roster: {e}",
             session_dir.display()
@@ -387,7 +390,7 @@ fn persist_roster(
     })?;
     meta.agents = agents.to_vec();
     meta.agents_rev = rev;
-    tddy_core::write_session_metadata_on(fs, session_dir, &meta).map_err(|e| {
+    write_session_metadata_on(fs, session_dir, &meta).map_err(|e| {
         Status::internal(format!(
             "could not record the roster in {}: {e}",
             session_dir.display()
@@ -462,7 +465,7 @@ mod tests {
     use crate::session_agent_status::ManagedAgentState;
     use tddy_service::proto::types::SessionAgentStatus;
 
-    use tddy_core::session_metadata::{
+    use tddy_changeset_api::api::session_metadata::{
         write_initial_tool_session_metadata_on, InitialToolSessionMetadataOpts,
     };
 

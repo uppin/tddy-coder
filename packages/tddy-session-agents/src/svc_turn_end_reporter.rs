@@ -7,6 +7,7 @@ use tddy_service::proto::catalog::{ListSubagentsRequest, ListSubagentsResponse, 
 use crate::agent_roster;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 
+use tddy_changeset_api::api::session_agent::{AgentId, SessionAgentRecord};
 use tddy_rpc::Status;
 
 use crate::agent_host_callbacks::AgentRoster;
@@ -45,9 +46,8 @@ impl AgentRoster {
     pub async fn roster_record_for_agent_id(
         &self,
         agent_id: &str,
-    ) -> Result<tddy_core::SessionAgentRecord, Status> {
-        let id = tddy_core::AgentId::parse(agent_id)
-            .map_err(|e| Status::invalid_argument(e.to_string()))?;
+    ) -> Result<SessionAgentRecord, Status> {
+        let id = AgentId::parse(agent_id).map_err(|e| Status::invalid_argument(e.to_string()))?;
         self.roster_record_for(&id, agent_id).await
     }
 
@@ -55,9 +55,9 @@ impl AgentRoster {
     /// caller actually sent, so an operator is never sent looking for an id they never typed.
     pub(crate) async fn roster_record_for(
         &self,
-        id: &tddy_core::AgentId,
+        id: &AgentId,
         named_as: &str,
-    ) -> Result<tddy_core::SessionAgentRecord, Status> {
+    ) -> Result<SessionAgentRecord, Status> {
         let local_instance_id = local_instance_id_for_config(&self.config);
         if id.daemon_instance_id != local_instance_id {
             return self.remote_roster_record_for(id, named_as).await;
@@ -99,9 +99,9 @@ impl AgentRoster {
     /// caller mistyped an id, which is a bad request and not a slow one.
     pub(crate) async fn remote_roster_record_for(
         &self,
-        id: &tddy_core::AgentId,
+        id: &AgentId,
         named_as: &str,
-    ) -> Result<tddy_core::SessionAgentRecord, Status> {
+    ) -> Result<SessionAgentRecord, Status> {
         let owning_daemon = id.daemon_instance_id.as_str();
         if !self
             .peer_routing
@@ -121,7 +121,7 @@ impl AgentRoster {
     /// The row the peer owning `id` lists under its name, from that peer's own `ListSubagents`.
     async fn peer_subagent_row(
         &self,
-        id: &tddy_core::AgentId,
+        id: &AgentId,
         named_as: &str,
     ) -> Result<SubagentInfo, Status> {
         let owning_daemon = id.daemon_instance_id.as_str();
@@ -161,7 +161,7 @@ impl AgentRoster {
 fn record_from_peer_row(
     row: SubagentInfo,
     owning_daemon: &str,
-) -> Result<tddy_core::SessionAgentRecord, Status> {
+) -> Result<SessionAgentRecord, Status> {
     // The peer stamps the id it minted, and it is taken verbatim rather than reassembled here:
     // an id the two sides spelled differently routes to a daemon the operator never picked.
     let agent_id = match row.agent_id.trim().is_empty() {
@@ -169,7 +169,7 @@ fn record_from_peer_row(
             .map_err(|e| Status::invalid_argument(e.to_string()))?,
         false => row.agent_id,
     };
-    Ok(tddy_core::SessionAgentRecord {
+    Ok(SessionAgentRecord {
         agent_id,
         kind: crate::coding_agent::agent_kind_from_wire(row.kind)?,
         harness: Some(row.harness).filter(|h| !h.is_empty()),

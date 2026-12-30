@@ -16,8 +16,12 @@ tddy-room-client = { path = "../tddy-room-client" }
 # The room ports the roster broadcasts and admits through.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 # `SessionAgentRecord` and `session_metadata`, which `session_agent_roster` persists a roster
-# through, and `session_activity::SessionActivityStatus`, which the status mapping reads.
-tddy-core = { path = "../tddy-core" }
+# through (`//packages/tddy-changeset/api` in BUILD.bazel).
+tddy-changeset = { path = "../tddy-changeset" }
+# `SESSIONS_SUBDIR`, the session directory layout (`//packages/tddy-session-store/api`).
+tddy-session-store = { path = "../tddy-session-store" }
+# `SessionActivityStatus`, which the status mapping reads.
+tddy-session-activity-rules = { path = "../tddy-session-activity/rules" }
 # `AgentActivityHub` and `now_unix_ms`, node 1's. Consumed unchanged: `session_agent_inference`
 # subscribes to the hub, and `session_agent_status` stamps its observations from the same clock.
 # Also `peer_forwarding::{daemon_rpc_identity, session_room_name, CommonRoom}` and `peer_calls`: the
@@ -78,10 +82,6 @@ rstest = { workspace = true }
 pretty_assertions = { workspace = true }
 # `session_agent_roster`'s tests persist a roster into a real session directory.
 tempfile = "3"
-# `a_session_metadata`: the roster is loaded from a session's `.session.yaml`, so a handler test
-# needs one on disk rather than a hand-written YAML literal per suite.
-# The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.
-tddy-core = { path = "../tddy-core", features = ["testing"] }
 # `#[tokio::test]`: the nine handlers are async. The production dependency above takes only the
 # features the handlers use, and a runtime is not one of them.
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }

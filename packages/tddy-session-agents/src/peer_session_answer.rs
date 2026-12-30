@@ -25,7 +25,10 @@ pub fn peer_does_not_hold_the_session(status: &Status) -> bool {
 
 use crate::exec_tool_caller;
 use std::path::{Path, PathBuf};
-use tddy_core::session_lifecycle::validate_session_id_segment;
+use tddy_changeset_api::api::session_lifecycle::{
+    unified_session_dir_path, validate_session_id_segment,
+};
+use tddy_changeset_api::api::session_metadata::{read_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_rpc::Status;
@@ -37,7 +40,7 @@ use tddy_service::proto::exec_tools::ExecuteToolRequest;
 /// The pairing is the *pair* — a recorded daemon with no session id names a host but nothing on it
 /// to resume, re-wire or delete, so half a pairing is read as none rather than acted on. Every
 /// caller needs both, so the check lives here instead of at each of them.
-pub fn split_pairing(meta: &tddy_core::SessionMetadata) -> Option<(&str, &str)> {
+pub fn split_pairing(meta: &SessionMetadata) -> Option<(&str, &str)> {
     fn non_blank(field: &Option<String>) -> Option<&str> {
         field.as_deref().map(str::trim).filter(|s| !s.is_empty())
     }
@@ -53,10 +56,7 @@ pub fn resolve_worktree_root_for_session(
     sessions_base: &Path,
     session_id: &str,
 ) -> Result<PathBuf, Status> {
-    resolve_worktree_root_in_session_dir(
-        fs,
-        &tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id),
-    )
+    resolve_worktree_root_in_session_dir(fs, &unified_session_dir_path(sessions_base, session_id))
 }
 
 /// Resolve, on this daemon, the sessions base and the worktree an exec tool runs in — for a
@@ -109,7 +109,7 @@ pub fn resolve_worktree_root_in_session_dir(
     fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Result<PathBuf, Status> {
-    let meta = tddy_core::read_session_metadata_on(fs, session_dir)
+    let meta = read_session_metadata_on(fs, session_dir)
         .map_err(|_| Status::failed_precondition("session not found or .session.yaml missing"))?;
     meta.repo_path
         .as_ref()
