@@ -83,8 +83,7 @@ mod livekit_creds_from_config_tests {
     /// A complete LiveKit block whose `public_url` line is `public_url_value` verbatim.
     fn a_daemon_whose_public_url_is(public_url_value: &str) -> DaemonConfig {
         serde_yaml::from_str(&format!(
-            "livekit:\n  enabled: true\n  url: {LIVEKIT_URL}\n  public_url: {public_url_value}\n  \
-             api_key: devkey\n  api_secret: the-secret\n  common_room: tddy-lobby\n"
+            "livekit:\n  enabled: true\n  url: {LIVEKIT_URL}\n  public_url: {public_url_value}\n  api_key: devkey\n  api_secret: the-secret\n  common_room: tddy-lobby\n"
         ))
         .expect("the daemon fixture did not parse")
     }
