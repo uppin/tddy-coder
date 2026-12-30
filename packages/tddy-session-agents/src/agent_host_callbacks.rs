@@ -26,10 +26,10 @@ use crate::session_agent_roster::SessionAgentRosterStore;
 use crate::AgentRosterState;
 use tddy_daemon_extensions::{
     OpenedRoom, RoomAdmission, RoomBroadcast, RoomDirectory, RoomTokenMinter, SessionRooms,
+    WorktreeSnapshot,
 };
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::worktree_snapshot::WorktreeSnapshot;
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::{SessionUserResolver, UserDirs};
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_host_service_api::api::peer_routing::PeerRouting;
 use tddy_model_registry::ModelRegistryStore;
 /// The port a room is joined through and the null object for a build with no transport: the types
@@ -113,6 +113,8 @@ pub struct AgentRoster {
     pub remote_git_repo_path: String,
     pub config: DaemonConfig,
     pub tddy_data_dir: std::path::PathBuf,
+    /// Where a user's sessions and projects live, resolved by the composition root.
+    pub user_dirs: Arc<dyn UserDirs>,
     pub user_resolver: SessionUserResolver,
     pub peer_routing: PeerRouting,
     pub room_directory: Arc<dyn RoomDirectory>,

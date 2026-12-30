@@ -10,7 +10,7 @@ use tddy_coding_agent_specs::{Capability, CodingAgentSpec};
 use tddy_core::SessionMetadata;
 use tddy_daemon_kernel::config::DaemonConfig;
 
-use tddy_daemon_kernel::daemon_hook_urls;
+use tddy_daemon_kernel_config::daemon_hook_urls;
 
 /// The lifecycle hooks a claude-cli start wires its agent to: the relay that reports them, where it
 /// reports, and the per-session token the daemon checks.

@@ -1,4 +1,4 @@
-use tddy_daemon_kernel::trim_to_option;
+use tddy_daemon_kernel_api::api::{trim_to_option, UserDirs};
 use tddy_git_api::api::GitPlumbing as _;
 use tddy_git_exec_contract::GitProgram;
 
@@ -63,13 +63,14 @@ pub async fn index_session_worktree(
 /// project is refused (`failed_precondition`): everything resolved through here is new work.
 pub fn find_registered_project(
     projects: &dyn ProjectStore,
+    user_dirs: &dyn UserDirs,
     tddy_data_dir: &Path,
     os_user: &str,
     project_id: &str,
 ) -> Result<(std::path::PathBuf, ProjectData), Status> {
-    let projects_dir =
-        tddy_daemon_kernel::user_paths::projects_path_for_user(os_user, Some(tddy_data_dir))
-            .ok_or_else(|| Status::internal("could not resolve projects path"))?;
+    let projects_dir = user_dirs
+        .projects_path_for_user(os_user, Some(tddy_data_dir))
+        .ok_or_else(|| Status::internal("could not resolve projects path"))?;
     let project = projects
         .find_project(&projects_dir, project_id)
         .map_err(|e| Status::internal(e.to_string()))?
@@ -92,7 +93,7 @@ pub fn project_repo_root(project: &ProjectData) -> Result<std::path::PathBuf, St
 /// Whether `os_user` differs from this process's own user (so supervised work must
 /// be brokered rather than run in-process).
 fn is_cross_user(os_user: &str) -> bool {
-    match tddy_daemon_kernel::privilege_drop::resolve_target_account(os_user) {
+    match tddy_daemon_kernel_privilege::resolve_target_account(os_user) {
         Ok(account) => !account.is_this_process(),
         Err(_) => true,
     }

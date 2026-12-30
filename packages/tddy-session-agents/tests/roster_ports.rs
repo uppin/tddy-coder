@@ -8,7 +8,7 @@ use std::time::Duration;
 use pretty_assertions::assert_eq;
 use prost::Message;
 use tddy_daemon_extensions::{NoRoomTokens, RoomAdmission, RoomBroadcast, RoomTokenMinter};
-use tddy_daemon_kernel::config::{DaemonConfig, LiveKitConfig};
+use tddy_daemon_kernel_config::{DaemonConfig, LiveKitConfig};
 use tddy_room_client::{RoomAuth, RoomJoin};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session_agents_svc::SessionAgentRoster;

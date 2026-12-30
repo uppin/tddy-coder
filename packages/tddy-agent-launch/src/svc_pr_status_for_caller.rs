@@ -321,6 +321,7 @@ impl LaunchSessions {
 
         let (_, project) = service_util::find_registered_project(
             &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
+            &tddy_daemon_kernel::user_paths::OsUserDirs,
             &self.tddy_data_dir,
             os_user,
             req.project_id.trim(),

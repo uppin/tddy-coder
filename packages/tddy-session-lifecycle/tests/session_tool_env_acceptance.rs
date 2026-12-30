@@ -20,7 +20,7 @@ use project_home_support::{
     a_caller_token, current_os_user, this_daemons_session_tokens, PROJECT_ID,
 };
 use std::path::{Path, PathBuf};
-use tddy_daemon_kernel::daemon_hook_urls;
+use tddy_daemon_kernel_config::daemon_hook_urls;
 use tddy_rpc::Request;
 use tddy_service::proto::session::StartSessionRequest;
 use tddy_service::proto::session::{ResumeSessionRequest, SessionService as SessionServiceTrait};

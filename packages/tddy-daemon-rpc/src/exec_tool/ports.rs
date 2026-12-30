@@ -125,6 +125,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
                         self.fs.as_ref(),
                         &self.config,
                         &self.user_resolver,
+                        &tddy_daemon_kernel::user_paths::OsUserDirs,
                         &self.tddy_data_dir,
                         &req_conn,
                     )?;
@@ -370,6 +371,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
             self.fs.as_ref(),
             &self.config,
             &self.user_resolver,
+            &tddy_daemon_kernel::user_paths::OsUserDirs,
             &self.tddy_data_dir,
             &as_exec_tool,
         )?;
@@ -508,6 +510,7 @@ impl ExecToolRpcHandler {
             self.fs.as_ref(),
             &self.config,
             &self.user_resolver,
+            &tddy_daemon_kernel::user_paths::OsUserDirs,
             &self.tddy_data_dir,
             &req_conn,
         )?;

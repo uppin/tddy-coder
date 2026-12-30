@@ -17,8 +17,8 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
 use tddy_agent_backend_api::api::acp_update::AcpUpdate;
-use tddy_daemon_kernel::conversation_frames::{ConversationFrame, ConversationFrames};
-use tddy_daemon_kernel::AgentActivityHub;
+use tddy_daemon_kernel_api::api::agent_activity::AgentActivitySink;
+use tddy_daemon_kernel_api::api::conversation_frames::{ConversationFrame, ConversationFrameFeed};
 use tddy_discovery::subagent::{PromptOutcome, SubagentError, SubagentSession, TurnRequest};
 use tddy_rpc::Status;
 use tddy_service_acp::proto::AcpAgentMessage;
@@ -43,7 +43,7 @@ pub struct ConversationTranscript {
     session_id: String,
     conversation_id: String,
     session_dir: PathBuf,
-    frames: Arc<ConversationFrames>,
+    frames: Arc<dyn ConversationFrameFeed>,
     fs: Arc<dyn tddy_fs_contract::Fs>,
     next_seq: Mutex<u64>,
 }
@@ -55,7 +55,7 @@ impl ConversationTranscript {
         session_dir: &Path,
         session_id: &str,
         conversation_id: &str,
-        frames: Arc<ConversationFrames>,
+        frames: Arc<dyn ConversationFrameFeed>,
     ) -> io::Result<Self> {
         let existing = read_acp_transcript_on(
             &*fs,
@@ -90,7 +90,7 @@ impl ConversationTranscript {
 pub struct ConversationRecorder {
     transcript: Arc<ConversationTranscript>,
     /// Where the conversation's status rows are published live, beside the session's activity log.
-    activity: Arc<AgentActivityHub>,
+    activity: Arc<dyn AgentActivitySink>,
     /// Set when the session streams its updates; `None` for a conversation recorded whole at each turn's end.
     stream: Option<UpdateStream>,
 }
@@ -113,8 +113,8 @@ impl ConversationRecorder {
         session_dir: &Path,
         session_id: &str,
         conversation_id: &str,
-        frames: Arc<ConversationFrames>,
-        activity: Arc<AgentActivityHub>,
+        frames: Arc<dyn ConversationFrameFeed>,
+        activity: Arc<dyn AgentActivitySink>,
         session: &dyn SubagentSession,
     ) -> io::Result<Self> {
         let transcript = Arc::new(ConversationTranscript::open(
@@ -175,7 +175,7 @@ impl ConversationRecorder {
     pub(crate) fn note_status(&self, status: ConversationStatus) {
         conversation_status::record(
             &*self.transcript.fs,
-            &self.activity,
+            &*self.activity,
             &self.transcript.session_dir,
             &self.transcript.session_id,
             &self.transcript.conversation_id,

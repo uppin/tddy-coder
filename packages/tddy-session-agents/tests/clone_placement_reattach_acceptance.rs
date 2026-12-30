@@ -6,6 +6,8 @@
 //!
 //! Feature doc: docs/ft/coder/managed-codebase-subagents.md § A daemon-run conversation of a `clone`-placed agent
 
+mod support;
+
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
@@ -305,10 +307,8 @@ fn a_daemon_with_a_session() -> ADaemonWithASession {
         broadcast: Arc::new(NoRoomBroadcast),
         sessions: Arc::new(NotReachedByAttach),
         peers: Arc::new(NotReachedByAttach),
-        conversation_frames: Arc::new(
-            tddy_daemon_kernel::conversation_frames::ConversationFrames::default(),
-        ),
-        activity: Arc::default(),
+        conversation_frames: Arc::new(support::DroppedFrames),
+        activity: Arc::new(support::DroppedActivity),
     });
     ADaemonWithASession {
         _sessions: sessions,

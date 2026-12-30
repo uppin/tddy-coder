@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::session_metadata::{is_orchestrator_role, ORCHESTRATOR_ROLE};
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::daemon_hook_urls;
+use tddy_daemon_kernel_config::daemon_hook_urls;
 use tddy_rpc::Status;
 
 use tddy_coding_agent_specs::slots::McpServerCommand;

@@ -152,7 +152,7 @@ test //packages/tddy-session-activity:test-work_queue_activity_acceptance
 test //packages/tddy-session-activity:test-worktree_removal_eligibility
 test //packages/tddy-session-agents:tddy-session-agents-unit
 test //packages/tddy-session-agents:test-agent_conversation_system_prompt
-test //packages/tddy-session-agents:test-agent_session_status_inference_unit
+test //packages/tddy-session-agents/whole/wiring-tests:test-agent_session_status_inference_unit
 test //packages/tddy-session-agents:test-clone_placement_reattach_acceptance
 test //packages/tddy-session-agents:test-conversation_transcript_record
 test //packages/tddy-session-agents:test-fs_port

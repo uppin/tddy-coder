@@ -14,3 +14,4 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-28 | 500 → 500 | #1456 (`#flat-api` 1/9): touched by it and **unchanged by it** — the mechanical `tddy_service::` → `tddy_service_interface::` path rename only (rustfmt reflow on the renamed lines). First recorded here because the gate alerted on this file while the PR touched it; the overage predates the PR |
+| 2026-12-30 | 500 → 501 | **worse** by 1 (#flat-t4 65): the call passes `&OsUserDirs` (or the reflowed feed argument) to a signature that now takes the port. Split deferred: under the 5-line bound |

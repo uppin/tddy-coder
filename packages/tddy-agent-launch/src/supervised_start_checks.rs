@@ -142,8 +142,14 @@ pub async fn the_primary_checkout_via_shell(
     {
         return None;
     }
-    let (_, project) =
-        service_util::find_registered_project(projects, tddy_data_dir, os_user, project_id).ok()?;
+    let (_, project) = service_util::find_registered_project(
+        projects,
+        &tddy_daemon_kernel::user_paths::OsUserDirs,
+        tddy_data_dir,
+        os_user,
+        project_id,
+    )
+    .ok()?;
     let repo_root = service_util::project_repo_root_for_user_via_shell(shell, &project)
         .await
         .ok()?;
@@ -299,8 +305,14 @@ pub(crate) fn the_primary_checkout_of(
     {
         return None;
     }
-    let (_, project) =
-        service_util::find_registered_project(projects, tddy_data_dir, os_user, project_id).ok()?;
+    let (_, project) = service_util::find_registered_project(
+        projects,
+        &tddy_daemon_kernel::user_paths::OsUserDirs,
+        tddy_data_dir,
+        os_user,
+        project_id,
+    )
+    .ok()?;
     let repo_root = service_util::project_repo_root(&project).ok()?;
     let reused = tddy_git::GitCli.worktree_path_for_branch(
         git,

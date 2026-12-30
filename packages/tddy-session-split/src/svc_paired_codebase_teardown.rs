@@ -1,4 +1,4 @@
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 
 use tddy_core::read_session_metadata_on;
 
@@ -26,7 +26,7 @@ impl SplitSessions {
     /// peer's answer proves — see the `peer_has_no_such_session` arm below.
     pub(crate) async fn tear_down_codebase_session(
         &self,
-        slot: &tddy_daemon_kernel::peer_forwarding::CommonRoom,
+        slot: &tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom,
         codebase_instance_id: &str,
         codebase_session_id: &str,
         session_token: &str,
@@ -36,7 +36,7 @@ impl SplitSessions {
             session_token: session_token.to_string(),
             session_id: codebase_session_id.to_string(),
         };
-        match tddy_daemon_kernel::peer_calls::forward_delete_session(
+        match tddy_daemon_kernel_api::api::peer_calls::forward_delete_session(
                 slot,
                 codebase_instance_id,
                 &request,
@@ -175,7 +175,7 @@ impl SplitSessions {
                  delete that session on {codebase_daemon} directly and retry"
                 )));
         }
-        match tddy_daemon_kernel::peer_calls::forward_delete_session(
+        match tddy_daemon_kernel_api::api::peer_calls::forward_delete_session(
                 slot,
                 codebase_daemon,
                 &DeleteSessionRequest {

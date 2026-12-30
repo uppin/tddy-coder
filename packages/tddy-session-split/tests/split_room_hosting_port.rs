@@ -16,12 +16,12 @@ use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory, 
 use tddy_daemon_extensions::{
     NoRoomAdmission, NoRoomBroadcast, NoRoomDirectory, NoRoomTokens, NoSessionRooms, OpenedRoom,
     PeerForwarder, ReachableSessions, ReachedSession, RemoteSnapshotSource, SessionTokenMinter,
-    SplitAgentJoin, SplitRoomHosting,
+    SplitAgentJoin, SplitRoomHosting, WorktreeSnapshot,
 };
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::peer_forwarding::CommonRoom;
-use tddy_daemon_kernel::worktree_snapshot::WorktreeSnapshot;
+use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
+use tddy_daemon_kernel_api::api::{AgentToolSocketBinder, UserDirs};
 use tddy_daemon_kernel_config::toolchain::TddyToolchain;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_daemon_sandbox::workspace_tool_sandbox::{
     JailedWorkspaceSandboxProvisioner, WorkspaceSandboxRegistry,
 };
@@ -342,6 +342,7 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
             toolchain.path(),
         ),
         tddy_data_dir: data_dir.path().to_path_buf(),
+        user_dirs: Arc::new(TheDataDirAsGiven),
         peer_routing: peer_routing.clone(),
         split_rooms: Arc::clone(&split_rooms) as Arc<dyn SplitRoomHosting>,
         reachable_sessions: Arc::clone(&rest_of_the_host) as Arc<dyn ReachableSessions>,
@@ -366,13 +367,7 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
             peer_routing,
             Arc::clone(&rest_of_the_host) as Arc<dyn AgentHostCallbacks>,
         ),
-        agent_tool_sockets: Arc::new(
-            tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
-                tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::PerOsUser,
-                tddy_stdio_testing::framing(),
-                std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            ),
-        ),
+        agent_tool_sockets: Arc::new(NoAgentToolSockets),
         host: rest_of_the_host,
         codebase_connections: None,
     };
@@ -468,6 +463,32 @@ fn a_toolchain_holding_tddy_tools() -> tempfile::TempDir {
     let toolchain = tempfile::tempdir().expect("toolchain dir");
     std::fs::write(toolchain.path().join("tddy-tools"), b"").expect("place tddy-tools");
     toolchain
+}
+
+/// Every user's sessions and projects under the data directory the daemon was given.
+struct TheDataDirAsGiven;
+
+impl UserDirs for TheDataDirAsGiven {
+    fn sessions_base_for_user(&self, _os_user: &str, data_dir: Option<&Path>) -> Option<PathBuf> {
+        data_dir.map(Path::to_path_buf)
+    }
+
+    fn projects_path_for_user(&self, _os_user: &str, data_dir: Option<&Path>) -> Option<PathBuf> {
+        data_dir.map(|dir| dir.join("projects"))
+    }
+
+    fn repos_base_for_user(&self, _os_user: &str, _repos_base_path: &str) -> Option<PathBuf> {
+        not_reached_before_the_room("repos_base_for_user")
+    }
+}
+
+/// No agent-tool socket is bound before a split session's room is hosted.
+struct NoAgentToolSockets;
+
+impl AgentToolSocketBinder for NoAgentToolSockets {
+    fn ensure_bound_blocking(&self, _os_user: &str, _data_dir: &Path) -> anyhow::Result<PathBuf> {
+        not_reached_before_the_room("bind an agent-tool socket")
+    }
 }
 
 /// A worktree removal nothing here reaches: these starts delete no session.
@@ -617,6 +638,7 @@ fn an_agent_roster_with_nothing_attached(
         fs: tddy_fs_testing::disk_fs(),
         config,
         tddy_data_dir: data_dir.to_path_buf(),
+        user_dirs: Arc::new(TheDataDirAsGiven),
         user_resolver: Arc::new(|_| Some(OPERATOR_LOGIN.to_string())),
         peer_routing,
         room_directory: Arc::new(NoRoomDirectory),

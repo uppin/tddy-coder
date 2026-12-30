@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 
 use tddy_rpc::Status;
 

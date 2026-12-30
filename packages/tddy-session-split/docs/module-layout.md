@@ -32,7 +32,7 @@ implements it once.
 | `svc_resume_split_wiring.rs` | the split half of a resume: `resume_split_wiring` and `split_roster_from_codebase_host` (reads the roster through `SplitHost::session_agents`) |
 | `svc_provision_workspace_tool_sandbox.rs` | `provision_workspace_tool_sandbox` |
 | `attached_initial_prompt.rs` | `attached_initial_prompt`, over the `LaunchSessionFiles` port; the split agent and the launch topic's CLI starts call it |
-| `svc_resolve_tddy_tools_path.rs` | `resolve_tddy_tools_path` and `agent_tool_socket_of(os_user)`, both on the handle; the binary is looked for, through the filesystem port, in the `TddyToolchain` that `SplitSessions.toolchain` carries (`resolve_tddy_tools_path(fs, toolchain)` is the same lookup without the handle). `agent_tool_socket_of` is `AgentToolSockets::ensure_bound` for the session's OS user — the socket a split, jailed-codebase or co-located agent reports its hooks and makes its tool calls over (`TDDY_REMOTE_DAEMON_SOCKET`, the hooks' `--daemon-socket`); a user the daemon cannot give one (under the supervisor, one `users.yaml` does not map) fails the start `FAILED_PRECONDITION` naming `users.yaml`. `spawn_split_agent`, `resume_split_wiring` and `start_sandboxed_codebase_session` take the `os_user` for it |
+| `svc_resolve_tddy_tools_path.rs` | `resolve_tddy_tools_path` and `agent_tool_socket_of(os_user)`, both on the handle; the binary is looked for, through the filesystem port, in the `TddyToolchain` that `SplitSessions.toolchain` carries (`resolve_tddy_tools_path(fs, toolchain)` is the same lookup without the handle). `agent_tool_socket_of` is `AgentToolSocketBinder::ensure_bound_blocking` (the port `SplitSessions.agent_tool_sockets` holds) for the session's OS user — the socket a split, jailed-codebase or co-located agent reports its hooks and makes its tool calls over (`TDDY_REMOTE_DAEMON_SOCKET`, the hooks' `--daemon-socket`); a user the daemon cannot give one (under the supervisor, one `users.yaml` does not map) fails the start `FAILED_PRECONDITION` naming `users.yaml`. `spawn_split_agent`, `resume_split_wiring` and `start_sandboxed_codebase_session` take the `os_user` for it |
 | `coding_agent_wiring.rs` | `CodingAgentToolHost { config, toolchain, fs, tddy_data_dir, agent_tool_sockets, tokens }::tool_server(session_id, os_user, caller_token)`: a managed ACP agent's `tddy-tools --mcp` server and its `TDDY_REMOTE_*` env, reaching the daemon over `os_user`'s agent-tool socket (`ensure_bound_blocking`, since the tool-server resolver is synchronous) |
 | `service_util.rs` | the helpers several start, resume and spawn paths share. `supervised_shell_for_user` answers another OS user's shell on a supervised host, from the `UserShells` port `tddy-daemon` installs with `set_user_shells` |
 | `workspace_session.rs` | `workspace_sandbox_spec`, which sandbox provisioning and the jail rebuild both call, and the workspace session's own `.session.yaml` reads |
@@ -50,12 +50,12 @@ is an error, with no unindexed fallback); `spawn_blocking_with_timeout` and `awa
 `resume_agent_and_recipe`; and `write_claude_hooks_settings`. A split agent's `claude` binary is
 `SplitSessions.claude_binary` — the host's `claude` coding agent as it resolves on that host, refused
 when found nowhere (`#agent-tools` 19/19) — so the interactive and sandboxed paths never pick
-differently. The "trim, and treat empty as unset" conversion is `tddy_daemon_kernel::trim_to_option`.
+differently. The "trim, and treat empty as unset" conversion is `tddy_daemon_kernel_api::api::trim_to_option`.
 
 ## Edges
 
 `tddy-session-split` depends on `tddy-cli-sessions`, `tddy-session-agents`, `tddy-session-files/api`,
-`tddy-session-activity`, `tddy-daemon-kernel`, `tddy-daemon-livekit` and `tddy-daemon-sandbox` among the
+`tddy-session-activity`, the daemon kernel's `:api`, config and privilege libraries, `tddy-daemon-livekit` and `tddy-daemon-sandbox` among the
 receivers. It does not depend on `tddy-agent-launch` (that crate depends on it) or on
 `tddy-session-lifecycle`.
 

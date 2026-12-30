@@ -364,6 +364,7 @@ pub use crate::screen_sharing::{
 
 pub mod access;
 pub mod agent_cli;
+pub mod daemon_hook_urls;
 mod daemon_methods;
 pub mod env_overrides;
 pub mod first_login_enrolment;

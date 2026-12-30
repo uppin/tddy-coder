@@ -517,6 +517,7 @@ async fn resume_cli_harness_session(
     let worktree_scripts = if target_shell.is_some() {
         let repo_url = tddy_session_split::service_util::find_registered_project(
             &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
+            &tddy_daemon_kernel::user_paths::OsUserDirs,
             tddy_data_dir,
             os_user,
             &meta.project_id,

@@ -4,13 +4,14 @@
 //!
 //! Feature: docs/ft/web/agent-activity-pane.md § The user answers a deferred permission request
 
+mod support;
+
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
 use async_trait::async_trait;
 use tddy_agent_backend_api::api::acp_update::{AcpToolStatus, AcpUpdate};
-use tddy_daemon_kernel::conversation_frames::ConversationFrames;
 use tddy_discovery::openai::TokenUsage;
 use tddy_discovery::subagent::{PromptOutcome, SubagentError, SubagentSession, TurnRequest};
 use tddy_service_acp::proto::{
@@ -146,8 +147,8 @@ async fn a_streamed_answer_replaces_the_pending_request_and_its_detail_is_the_an
         session_dir.path(),
         "sess-1",
         "conv-1",
-        Arc::new(ConversationFrames::default()),
-        Arc::default(),
+        Arc::new(support::DroppedFrames),
+        Arc::new(support::DroppedActivity),
         &session,
     )
     .expect("the recorder opens");

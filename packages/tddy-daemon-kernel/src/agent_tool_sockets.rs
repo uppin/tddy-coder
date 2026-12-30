@@ -82,6 +82,7 @@ use crate::agent_tool_sockets::bind::InheritedAgentToolSocket;
 
 // The port lives in the kernel's interface (`tddy-daemon-kernel/api`); the roster that serves
 // it per socket stays here, with the sockets themselves.
+use tddy_daemon_kernel_api::api::AgentToolSocketBinder;
 pub use tddy_daemon_kernel_api::api::UserScopedService;
 
 use crate::agent_tool_sockets::bind::acquire_agent_tool_socket_on;
@@ -344,6 +345,12 @@ impl AgentToolSockets {
             path.display()
         );
         Ok(path)
+    }
+}
+
+impl AgentToolSocketBinder for AgentToolSockets {
+    fn ensure_bound_blocking(&self, os_user: &str, data_dir: &Path) -> anyhow::Result<PathBuf> {
+        AgentToolSockets::ensure_bound_blocking(self, os_user, data_dir)
     }
 }
 

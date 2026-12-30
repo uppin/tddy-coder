@@ -18,7 +18,8 @@ use tddy_git_exec_contract::GitResolver;
 use tddy_daemon_extensions::{
     ReachableSessions, RemoteSnapshotSource, SplitRoomHosting, WorktreeSnapshot,
 };
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_api::api::{AgentToolSocketBinder, UserDirs};
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_host_service::peer_routing::PeerRouting;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::session::{
@@ -135,6 +136,8 @@ pub struct SplitSessions {
     /// or jailed-codebase agent's `tddy-tools` is found in.
     pub toolchain: tddy_daemon_kernel_config::toolchain::TddyToolchain,
     pub tddy_data_dir: std::path::PathBuf,
+    /// Where a user's sessions and projects live, resolved by the composition root.
+    pub user_dirs: Arc<dyn UserDirs>,
     pub peer_routing: PeerRouting,
     /// How a split session's room is hosted over a checkout on another daemon, and the join its
     /// agent is spawned with. A host with no room integration refuses split placement here.
@@ -159,7 +162,7 @@ pub struct SplitSessions {
     pub agent_roster: AgentRoster,
     /// The agent-tool socket of each session's OS user (`#agent-tools` 26/28): what a split or
     /// jailed-codebase agent is told to report and call tools over.
-    pub agent_tool_sockets: Arc<tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets>,
+    pub agent_tool_sockets: Arc<dyn AgentToolSocketBinder>,
     /// The watcher of every split session's codebase host, which this start/resume subscribes the
     /// session to and its teardown unsubscribes; `None` on a host with none, which announces
     /// nothing about codebase connections.
@@ -182,11 +185,10 @@ impl SplitSessions {
 
     /// The display label the drawer shows `session_id` as, read the same way.
     pub(crate) fn session_label(&self, os_user: &str, session_id: &str) -> String {
-        let sessions_base = tddy_daemon_kernel::user_paths::sessions_base_for_user(
-            os_user,
-            Some(&self.tddy_data_dir),
-        )
-        .unwrap_or_else(|| self.tddy_data_dir.clone());
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
+            .unwrap_or_else(|| self.tddy_data_dir.clone());
         tddy_session_activity::session_notification_publishing::resolve_session_label(
             &self.fs,
             Some(&self.coding_agents),

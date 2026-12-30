@@ -35,7 +35,8 @@ use tddy_service_interface::proto::types::SessionAgentStatus;
 use tddy_service_replay::acp_replay;
 use tddy_session_activity_rules::hook_status::SessionActivityStatus;
 
-use tddy_daemon_kernel::{now_unix_ms, AgentActivityHub};
+use tddy_daemon_kernel_api::api::agent_activity::AgentActivity as AgentActivityFeed;
+use tddy_daemon_kernel_api::api::now_unix_ms;
 
 use crate::session_agent_status::{
     agent_status, truncate_summary, AgentActivity, ManagedAgentState,
@@ -248,14 +249,14 @@ impl SessionAgentInferenceStore {
     /// writes when nothing has been observed, leaves it alone.
     pub fn ensure_tailing(
         self: &Arc<Self>,
-        hub: &Arc<AgentActivityHub>,
+        feed: &dyn AgentActivityFeed,
         session_id: &str,
         session_dir: &Path,
     ) {
         if !self.mark_tailing(session_id) {
             return;
         }
-        let mut records = hub.subscribe(session_id);
+        let mut records = feed.subscribe(session_id);
         let store = Arc::clone(self);
         let tailed_session = session_id.to_string();
         tokio::spawn(async move {
