@@ -102,6 +102,7 @@ pub(crate) async fn the_git_url_of_a_target_start(
     }
     tddy_session_split::service_util::find_registered_project(
         projects,
+        &tddy_daemon_kernel::user_paths::OsUserDirs,
         tddy_data_dir,
         os_user,
         project_id,

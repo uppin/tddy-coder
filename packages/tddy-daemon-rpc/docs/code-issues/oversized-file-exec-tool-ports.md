@@ -25,3 +25,4 @@ operator-approved guard; its record says so.
 | 2026-12-26 | 515 | **worse** by 1 (514 → 515): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 518 | **worse** by 3 (515 → 518): `#flat-deps` 14/15 (#1384), signature growth from passing the `Fs` port. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 519 | **worse** by 1 (518 → 519): `#flat-deps` 15/15 (#1385), signature growth from passing the `Fs` port. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-30 | 520 → 523 | **worse** by 3 (#flat-t4 65): the call passes `&OsUserDirs` (or the reflowed feed argument) to a signature that now takes the port. Split deferred: under the 5-line bound |

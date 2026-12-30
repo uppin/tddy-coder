@@ -16,8 +16,8 @@ use tddy_service_interface::proto::session::{StartSessionRequest, StartSessionRe
 use uuid::Uuid;
 
 use crate::split_ports::SplitSessions;
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
-use tddy_daemon_kernel::user_paths::{projects_path_for_user, sessions_base_for_user};
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_config::daemon_hook_urls::local_daemon_hook_url;
 use tddy_session_agents::agent_roster;
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
@@ -46,7 +46,9 @@ impl SplitSessions {
             .resolve_specialized_agent_defs(&req.specialized_agents)
             .await?;
 
-        let sessions_base = sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let local_instance_id = local_instance_id_for_config(&self.config);
         let session_id = Uuid::now_v7().to_string();
@@ -138,7 +140,9 @@ impl SplitSessions {
         if let Some(jail) = self.workspace_sandboxes.remove(checkout_session_id).await {
             jail.stop();
         }
-        let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir));
+        let projects_dir = self
+            .user_dirs
+            .projects_path_for_user(os_user, Some(&self.tddy_data_dir));
         let deleted = match (self.git)() {
             Ok(git) => {
                 crate::as_user_session_deletion::delete_session_directory_as_user(
@@ -245,7 +249,7 @@ impl SplitSessions {
             .await?;
 
         let remote = crate::split_session::colocated_jail_tool_env(
-            &tddy_daemon_kernel::daemon_hook_urls::local_daemon_hook_url(&self.config),
+            &local_daemon_hook_url(&self.config),
             checkout_session_id,
             &self.agent_session_token_for(session_token, session_id)?,
             Some(self.agent_tool_socket_of(os_user).await?),

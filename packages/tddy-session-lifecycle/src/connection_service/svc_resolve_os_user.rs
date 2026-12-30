@@ -45,6 +45,7 @@ impl DaemonSessionHost {
             &*self.fs,
             &self.config,
             &self.user_resolver,
+            &tddy_daemon_kernel::user_paths::OsUserDirs,
             &self.tddy_data_dir,
             req,
         )

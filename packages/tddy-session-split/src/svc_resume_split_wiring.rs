@@ -43,7 +43,9 @@ impl SplitSessions {
         // read from. What it does need is its jail back — the registry is in-process, so a daemon
         // restart emptied it while the metadata saying the checkout is sandboxed survived.
         if codebase_daemon
-            == tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(&self.config)
+            == tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config(
+                &self.config,
+            )
         {
             return self
                 .resume_colocated_jail_wiring(

@@ -4,7 +4,7 @@
 
 use std::path::Path;
 
-use tddy_daemon_kernel::daemon_identity::{
+use tddy_daemon_kernel_api::api::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
 use tddy_host_service::peer_forwarding::PeerForwarding;
@@ -84,11 +84,10 @@ impl SplitSessions {
             .config
             .os_user_for_github(&github_user)
             .ok_or_else(|| Status::permission_denied("user not mapped to OS user"))?;
-        let sessions_base = tddy_daemon_kernel::user_paths::sessions_base_for_user(
-            &os_user,
-            Some(&self.tddy_data_dir),
-        )
-        .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))
+            .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let session_dir = sessions_base
             .join(tddy_core::output::SESSIONS_SUBDIR)
             .join(codebase_session_id);

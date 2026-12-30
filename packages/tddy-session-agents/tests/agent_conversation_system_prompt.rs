@@ -11,6 +11,8 @@
 //! *resolves* for a session it facilitates (`open_local`), and the agent this host *owns*, read
 //! out of the clone it holds for a peer's session (`open_owned`).
 
+mod support;
+
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -383,10 +385,8 @@ fn a_daemon_serving(
         )),
         clones,
         conversations: Arc::new(OpenAgentConversations::new()),
-        conversation_frames: Arc::new(
-            tddy_daemon_kernel::conversation_frames::ConversationFrames::default(),
-        ),
-        activity: Arc::default(),
+        conversation_frames: Arc::new(support::DroppedFrames),
+        activity: Arc::new(support::DroppedActivity),
         admission: Arc::new(PortsAnOpenDoesNotUse),
         catalog: Arc::new(PortsAnOpenDoesNotUse),
         broadcast: Arc::new(PortsAnOpenDoesNotUse),

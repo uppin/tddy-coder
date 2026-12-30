@@ -64,7 +64,6 @@ pub mod agent_tool_socket;
 pub mod agent_tool_sockets;
 pub mod config;
 pub mod conversation_frames;
-pub mod daemon_hook_urls;
 /// The daemon's two ids and the peer-forwarding surface (the common room, the `PeerCalls` port,
 /// the routing vocabulary, the relay) moved into the `:api` (`#flat-ports` p16) — the subsystems
 /// that route hold the api, not this implementation; the modules keep their paths here.

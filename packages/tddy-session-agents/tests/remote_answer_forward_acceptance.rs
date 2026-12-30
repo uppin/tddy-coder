@@ -7,6 +7,8 @@
 //!
 //! Feature: docs/ft/web/agent-activity-pane.md § The user answers a deferred permission request
 
+mod support;
+
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
@@ -351,10 +353,8 @@ fn a_daemon_holding_the_conversation(
         )),
         clones,
         conversations: Arc::new(OpenAgentConversations::new()),
-        conversation_frames: Arc::new(
-            tddy_daemon_kernel::conversation_frames::ConversationFrames::default(),
-        ),
-        activity: Arc::default(),
+        conversation_frames: Arc::new(support::DroppedFrames),
+        activity: Arc::new(support::DroppedActivity),
         admission: Arc::new(PortsAnAnswerDoesNotUse),
         catalog: Arc::new(PortsAnAnswerDoesNotUse),
         broadcast: Arc::new(PortsAnAnswerDoesNotUse),

@@ -39,7 +39,7 @@ pub(super) fn write_jail_hooks(
     let daemon_socket = tool_ipc_socket(fs, session_id)
         .to_string_lossy()
         .into_owned();
-    let daemon_url = tddy_daemon_kernel::daemon_hook_urls::advertise_daemon_url(config);
+    let daemon_url = tddy_daemon_kernel_config::daemon_hook_urls::advertise_daemon_url(config);
     let params = HookCommandParams {
         tddy_tools_path: &tddy_tools_path,
         daemon_url: &daemon_url,

@@ -254,6 +254,7 @@ impl LaunchSessions {
             &*self.fs,
             &self.config,
             &self.user_resolver,
+            &tddy_daemon_kernel::user_paths::OsUserDirs,
             &self.tddy_data_dir,
             &ExecuteToolRequest {
                 session_token: req.session_token.clone(),
@@ -523,7 +524,11 @@ fn session_entry_from_listing(
         .and_then(|agents| agents.agents().for_session_type(&entry.session_type))
         .is_some_and(|spec| spec.has(tddy_coding_agent_specs::Capability::Hooks));
     if tails_conversation {
-        session_agent_inference.ensure_tailing(agent_activity_hub, &entry.session_id, &session_dir);
+        session_agent_inference.ensure_tailing(
+            &**agent_activity_hub,
+            &entry.session_id,
+            &session_dir,
+        );
         let inferred = tddy_session_agents::session_agent_inference::inferred_activity(
             tddy_core::SessionActivityStatus::from_wire(&entry.activity_status),
             session_agent_inference.latest(&entry.session_id).as_ref(),

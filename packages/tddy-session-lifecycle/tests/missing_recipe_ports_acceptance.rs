@@ -86,7 +86,7 @@ async fn listing_sessions_without_a_manifest_source_is_a_failed_precondition() {
         .await;
 
     // Then
-    let status = listed.err().expect("the listing must be refused");
+    let status = listed.expect_err("the listing must be refused");
     assert_eq!(status.code, Code::FailedPrecondition);
     assert_names_the_missing_manifests(&status);
 }
@@ -114,7 +114,7 @@ async fn a_session_watch_without_a_manifest_source_ends_with_the_refusal() {
     changes.abort();
 
     // Then
-    let status = first.err().expect("no list may be pushed");
+    let status = first.expect_err("no list may be pushed");
     assert_names_the_missing_manifests(&status);
 }
 
@@ -134,7 +134,7 @@ async fn starting_a_demo_vm_without_a_demo_plan_reader_is_a_failed_precondition(
         .await;
 
     // Then
-    let status = started.err().expect("the start must be refused");
+    let status = started.expect_err("the start must be refused");
     assert_eq!(status.code, Code::FailedPrecondition);
     assert_eq!(
         status.message,

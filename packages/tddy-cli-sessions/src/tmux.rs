@@ -370,10 +370,12 @@ fn exact_target(name: &str) -> String {
 
 /// Whether tmux's error says there is no session to kill. The session is absent, or the server that
 /// would hold it is gone: a server exits with its last session, and the socket it leaves behind is
-/// then reported as "no server running", or is missing altogether.
+/// then reported as "no server running", or is missing altogether. A server still on its way out
+/// after its last session answers "no current target": it holds no session at all.
 fn reports_no_session(stderr: &str) -> bool {
     let lowered = stderr.to_lowercase();
     lowered.contains("no server running")
+        || lowered.contains("no current target")
         || lowered.contains("can't find session")
         || lowered.contains("session not found")
         || (lowered.contains("error connecting") && lowered.contains("no such file"))
@@ -475,6 +477,18 @@ mod tests {
 
         // Then
         assert_eq!(name, "tddy-019a-session-019b-tab");
+    }
+
+    #[test]
+    fn a_server_left_with_no_session_reports_no_session_to_kill() {
+        // Given what tmux answers a kill while it holds no session at all
+        let stderr = "no current target";
+
+        // When
+        let no_session = reports_no_session(stderr);
+
+        // Then
+        assert!(no_session);
     }
 
     #[test]

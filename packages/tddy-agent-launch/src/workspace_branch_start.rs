@@ -99,8 +99,11 @@ impl LaunchSessions {
             },
             paired_agent.as_ref(),
             req.sandbox,
-            &self.tddy_data_dir,
-            &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
+            workspace_session::RegisteredProjects {
+                tddy_data_dir: &self.tddy_data_dir,
+                projects: &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
+                user_dirs: &tddy_daemon_kernel::user_paths::OsUserDirs,
+            },
             self.orchestrator_link_of(req).as_ref(),
         )
         .await?;
@@ -185,6 +188,7 @@ impl LaunchSessions {
             workspace_session::RegisteredProjects {
                 tddy_data_dir: &self.tddy_data_dir,
                 projects: &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
+                user_dirs: &tddy_daemon_kernel::user_paths::OsUserDirs,
             },
         )
         .await?;

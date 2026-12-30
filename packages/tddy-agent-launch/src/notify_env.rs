@@ -16,7 +16,7 @@
 use std::path::{Path, PathBuf};
 
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::daemon_hook_urls;
+use tddy_daemon_kernel_config::daemon_hook_urls;
 use tddy_rpc::Status;
 use tddy_service_interface::session_activity::notify_env;
 

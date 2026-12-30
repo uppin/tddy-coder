@@ -164,7 +164,8 @@ and files.
 While a deferred turn waits, `conversation_status` writes the conversation's status row
 (`subagent-conversation:<id>`, `source = CONVERSATION_ROW_SOURCE` (`"subagent-status"`), running with
 `awaitingUser`, then running, then completed) into the session's activity log, then publishes it on
-`SessionAgentPorts.activity` (the daemon's `AgentActivityHub`, which `StreamSessionActivity` tails);
+`SessionAgentPorts.activity` (an `AgentActivitySink`; the daemon injects its `AgentActivityHub`, which
+`StreamSessionActivity` tails);
 a row that could not be appended is not published. The replay folds it into the conversation's
 bubble, keyed on its source.
 The pending request and its answer reach the conversation's transcript under `permission:<requestId>`

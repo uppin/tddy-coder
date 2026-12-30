@@ -29,8 +29,8 @@ use tddy_changeset_api::api::session_lifecycle::{
     unified_session_dir_path, validate_session_id_segment,
 };
 use tddy_changeset_api::api::session_metadata::{read_session_metadata_on, SessionMetadata};
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::{SessionUserResolver, UserDirs};
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 
@@ -65,11 +65,18 @@ pub fn resolve_exec_tool_worktree(
     fs: &dyn tddy_fs_contract::Fs,
     config: &DaemonConfig,
     user_resolver: &SessionUserResolver,
+    user_dirs: &dyn UserDirs,
     tddy_data_dir: &Path,
     req: &ExecuteToolRequest,
 ) -> Result<(PathBuf, PathBuf), Status> {
-    let (_, sessions_base, worktree_root) =
-        resolve_exec_tool_worktree_for_user(fs, config, user_resolver, tddy_data_dir, req)?;
+    let (_, sessions_base, worktree_root) = resolve_exec_tool_worktree_for_user(
+        fs,
+        config,
+        user_resolver,
+        user_dirs,
+        tddy_data_dir,
+        req,
+    )?;
     Ok((sessions_base, worktree_root))
 }
 
@@ -79,6 +86,7 @@ pub fn resolve_exec_tool_worktree_for_user(
     fs: &dyn tddy_fs_contract::Fs,
     config: &DaemonConfig,
     user_resolver: &SessionUserResolver,
+    user_dirs: &dyn UserDirs,
     tddy_data_dir: &Path,
     req: &ExecuteToolRequest,
 ) -> Result<(String, PathBuf, PathBuf), Status> {
@@ -93,9 +101,9 @@ pub fn resolve_exec_tool_worktree_for_user(
             .map_err(|e| Status::invalid_argument(e.to_string()))?;
     }
 
-    let sessions_base =
-        tddy_daemon_kernel::user_paths::sessions_base_for_user(&os_user, Some(tddy_data_dir))
-            .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
+    let sessions_base = user_dirs
+        .sessions_base_for_user(&os_user, Some(tddy_data_dir))
+        .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
     let worktree_root = crate::peer_session_answer::resolve_worktree_root_for_session(
         fs,
         &sessions_base,
