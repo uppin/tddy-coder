@@ -1,0 +1,23 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-zed-extensions` over the real language-server registry and client: a deep
+# module may not depend on another deep module's implementation (even in tests), while a tests-only
+# wiring part may.
+tddy_rust_crate(
+    name = "tddy-zed-extensions-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-code-restructuring",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-lsp",
+        "//packages/tddy-task/contract:tddy-task-contract",
+        "//packages/tddy-workspace-bins",
+        "//packages/tddy-zed-extensions",
+    ],
+    # The tests start the fake language server through `CARGO_BIN_EXE_fake_lsp`.
+    test_bins = {"fake_lsp": "//packages/tddy-lsp:bin-fake_lsp"},
+    # The fixtures, read through `tddy_zed_extensions::testkit`.
+    test_data = ["//packages/tddy-zed-extensions:tddy-zed-extensions-cargo-files"],
+    test_toolchain = True,
+)

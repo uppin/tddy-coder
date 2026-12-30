@@ -1053,6 +1053,11 @@
       "path": "packages/tddy-zed-extensions",
       "class": "deep_module",
       "note": "Install, list and remove Zed editor extensions under <tddy data dir>/extensions, in Zed's installed layout"
+    },
+    "tddy-zed-extensions/whole/wiring-tests": {
+      "path": "packages/tddy-zed-extensions/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of the Zed extensions' language servers, outline and WASM commands over the real LSP registry (no product code)"
     }
   }
 }

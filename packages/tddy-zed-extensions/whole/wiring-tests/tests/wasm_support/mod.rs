@@ -24,7 +24,7 @@ pub const DOWNLOADING_LS: &str = "downloading-ls";
 pub const LOOPING_LS: &str = "looping-ls";
 
 fn the_fixture_dir() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/wasm-ext")
+    tddy_zed_extensions::testkit::the_fixtures().join("wasm-ext")
 }
 
 /// An extensions dir under a temp data dir, holding `wasm-fixture` installed — its

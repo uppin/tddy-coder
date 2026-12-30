@@ -162,6 +162,7 @@ members = [
     "packages/tddy-ios-emulator/whole",
     "packages/tddy-lsp-executor",
     "packages/tddy-lsp-executor/whole/wiring-tests",
+    "packages/tddy-zed-extensions/whole/wiring-tests",
     "packages/tddy-index-daemon/whole/wiring-tests",
     "packages/tddy-pty",
     "packages/tddy-pty/terminal",

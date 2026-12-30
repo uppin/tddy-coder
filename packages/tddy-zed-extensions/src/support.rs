@@ -17,7 +17,7 @@ use tddy_code_restructuring::{
     Fingerprint, ItemPath, ItemSegment, LanguageBackend, LanguageSupport, Range, RefactorKind,
     RefactorOp, Resolution, RestructureError, ServerHandle, SupportRegistry,
 };
-use tddy_lsp::{LanguageId, LaunchSpec, LspError};
+use tddy_lsp_api::api::{LanguageId, LaunchSpec, LspError};
 use tree_sitter::{Language, Query};
 
 use crate::dir::ExtensionsDir;

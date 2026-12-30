@@ -1,0 +1,21 @@
+[package]
+name = "tddy-zed-extensions-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-zed-extensions over the real language-server registry: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
+tokio-util = "0.7"
+tddy-code-restructuring = { path = "../../../tddy-code-restructuring" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-lsp = { path = "../../../tddy-lsp" }
+tddy-task-contract = { path = "../../../tddy-task/contract" }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
+tddy-zed-extensions = { path = "../..", features = ["testkit"] }

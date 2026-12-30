@@ -6,8 +6,10 @@ use crate::proto::code_index::{VerifyRequest, VerifyResponse};
 use crate::status::status_of;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
+use std::sync::Arc;
 use tddy_code_restructuring::runner::{self, Command, Options};
 use tddy_code_restructuring::LanguageSupport;
+use tddy_lsp::api::DocumentDiagnostics;
 use tddy_rpc::Status;
 
 /// Hold the working tree's statements against a git ref's, as multisets.
@@ -104,7 +106,8 @@ async fn with_extension_verifies(
             launch: Box::new(launch),
         };
         let served = index.client_for_route(root, &route).await?;
-        servers.push((language.id().clone(), served.client));
+        let diagnostics: Arc<dyn DocumentDiagnostics> = served.client;
+        servers.push((language.id().clone(), diagnostics));
     }
     let options = Options {
         verifies: tddy_zed_extensions::ExtensionVerify::for_languages(&languages, &servers),

@@ -18,8 +18,9 @@ pub const APP_TOML: &str = "[server]\nhost = \"localhost\"\nport = 8080\n\n[data
 /// The extension `demo-toml` installs under, inside a data dir.
 const DEMO_TOML: &str = "extensions/installed/demo-toml";
 
-/// This crate's test fixtures: `demo-toml` and the vendored grammars.
-fn the_fixtures() -> PathBuf {
+/// This crate's test fixtures: `demo-toml`, the vendored grammars and the fixture extensions,
+/// found wherever the calling suite lives.
+pub fn the_fixtures() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
 }
 
