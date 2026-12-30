@@ -32,6 +32,8 @@ tddy-bsp = { path = "../tddy-bsp" }
 tddy-build = { path = "../tddy-build" }
 tddy-tui = { path = "../tddy-tui" }
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
+# The `git` plumbing port a run is handed is the :api (Bazel wires `tddy-git/api`), which is no
+# Cargo package of its own, so the implementation's package stands in for it here.
 tddy-git = { path = "../tddy-git" }
 # The agent-def values, the def source and the backend factory the specialized-agent runs go
 # through are the :api (`tddy_discovery_api`); the implementation stays out of this crate's tree.
@@ -75,3 +77,4 @@ rstest = { workspace = true }
 pretty_assertions = { workspace = true }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
+tddy-git-testing = { path = "../tddy-git/testing" }

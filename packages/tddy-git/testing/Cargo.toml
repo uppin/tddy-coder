@@ -9,6 +9,6 @@ name = "tddy_git_testing"
 path = "src/lib.rs"
 
 [dependencies]
-# The port the double implements (`api:api` is no Cargo package of its own; Bazel wires it).
 tddy-fs-contract = { path = "../../tddy-fs/contract" }
+tddy-git-contract = { path = "../contract" }
 tddy-git-exec-contract = { path = "../../tddy-git-exec/contract" }

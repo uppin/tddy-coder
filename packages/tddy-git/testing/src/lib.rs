@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::process::Output;
 use std::sync::Arc;
 
-use tddy_git_api::api::{GitPlumbing, GitRemoteSshEnv, WorktreeInfo};
+use tddy_git_contract::{GitPlumbing, GitRemoteSshEnv, WorktreeInfo};
 use tddy_git_exec_contract::GitProgram;
 
 /// A [`GitPlumbing`] no call is expected on: every method panics with the same message.

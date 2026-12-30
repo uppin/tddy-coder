@@ -379,6 +379,16 @@
       "class": "deep_module",
       "note": "Pure git plumbing: worktrees, branches, refs and remotes"
     },
+    "tddy-git-contract": {
+      "path": "packages/tddy-git/contract",
+      "class": "contract",
+      "note": "The git-plumbing port: the GitPlumbing trait and the values it names (part of tddy-git)"
+    },
+    "tddy-projects-whole-wiring-tests": {
+      "path": "packages/tddy-projects/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-projects that run the real git plumbing (no product code)"
+    },
     "tddy-git-testing": {
       "path": "packages/tddy-git/testing",
       "class": "library_for_tests",

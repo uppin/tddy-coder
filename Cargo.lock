@@ -12738,6 +12738,7 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-git",
  "tddy-git-exec-contract",
+ "tddy-git-testing",
  "tddy-github",
  "tddy-pty",
  "tddy-rpc",
@@ -12800,6 +12801,7 @@ dependencies = [
  "tddy-workspace-bins",
  "tempfile",
  "tokio",
+ "uuid",
 ]
 
 [[package]]
@@ -13488,6 +13490,7 @@ dependencies = [
  "tddy-core",
  "tddy-discovery",
  "tddy-fs",
+ "tddy-git",
  "tddy-git-exec",
  "tddy-stdio",
  "tddy-task",
@@ -13723,6 +13726,7 @@ dependencies = [
  "pretty_assertions",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-git-contract",
  "tddy-git-exec-contract",
  "tddy-remote-shell-testing",
  "tddy-ssh-key-login-run",
@@ -13738,6 +13742,14 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-workspace-bins",
  "tempfile",
+]
+
+[[package]]
+name = "tddy-git-contract"
+version = "0.1.0"
+dependencies = [
+ "tddy-fs-contract",
+ "tddy-git-exec-contract",
 ]
 
 [[package]]
@@ -13771,6 +13783,7 @@ name = "tddy-git-testing"
 version = "0.1.0"
 dependencies = [
  "tddy-fs-contract",
+ "tddy-git-contract",
  "tddy-git-exec-contract",
 ]
 
@@ -14469,6 +14482,17 @@ dependencies = [
  "tempfile",
  "thiserror 2.0.18",
  "uuid",
+]
+
+[[package]]
+name = "tddy-projects-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "tddy-fs-testing",
+ "tddy-git",
+ "tddy-projects",
+ "tddy-workspace-bins",
+ "tempfile",
 ]
 
 [[package]]
@@ -16002,7 +16026,6 @@ dependencies = [
  "tddy-discovery",
  "tddy-fs-contract",
  "tddy-fs-testing",
- "tddy-git",
  "tddy-git-exec-contract",
  "tddy-git-testing",
  "tddy-github-session-token",

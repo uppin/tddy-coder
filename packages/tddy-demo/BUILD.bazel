@@ -13,6 +13,7 @@ tddy_rust_crate(
         "//packages/tddy-coder-cli",
         "//packages/tddy-discovery",
         "//packages/tddy-fs",
+        "//packages/tddy-git",
         "//packages/tddy-git-exec",
         "//packages/tddy-task",
     ],

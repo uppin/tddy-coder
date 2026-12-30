@@ -5,11 +5,6 @@
 /// default a worktree is cut from.
 pub const FALLBACK_DEFAULT_INTEGRATION_BASE_REF: &str = "origin/master";
 
-/// Legacy alias for [`FALLBACK_DEFAULT_INTEGRATION_BASE_REF`]; kept for callers that documented the
-/// old name.
-#[deprecated(note = "use FALLBACK_DEFAULT_INTEGRATION_BASE_REF")]
-pub const DOCUMENTED_DEFAULT_INTEGRATION_BASE_REF: &str = FALLBACK_DEFAULT_INTEGRATION_BASE_REF;
-
 /// The local branch name behind a `<remote>/<branch>` reference: strips one leading
 /// `<remote>/` when present, and leaves any other name (already local, or carrying a different
 /// remote prefix) unchanged.

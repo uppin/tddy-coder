@@ -97,6 +97,8 @@ members = [
     "packages/tddy-telegram-control/whole/wiring-tests",
     "packages/tddy-session-worktree/whole/wiring-tests",
     "packages/tddy-git/testing",
+    "packages/tddy-git/contract",
+    "packages/tddy-projects/whole/wiring-tests",
     "packages/tddy-git-exec",
     "packages/tddy-git-exec/contract",
     "packages/tddy-git-clone",

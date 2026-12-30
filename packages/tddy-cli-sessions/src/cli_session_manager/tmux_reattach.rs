@@ -17,6 +17,7 @@ use super::{
 #[cfg(test)]
 use crate::tmux_location::HostTmux;
 use crate::tmux_location::{SharedTmuxLocation, WatchBackoff};
+use main_exit::FirstHold;
 
 /// How often a detached tmux-run agent is checked for being gone.
 pub const DETACH_WATCH_INTERVAL: Duration = Duration::from_secs(10);
@@ -171,6 +172,25 @@ impl DetachWatch {
         location: SharedTmuxLocation,
         os_user: String,
     ) {
+        self.start_holding(
+            FirstHold::Unreachable,
+            session_id,
+            session,
+            location,
+            os_user,
+        )
+        .await;
+    }
+
+    /// [`Self::start`], holding the session as `first` says until the watcher's first probe.
+    async fn start_holding(
+        self,
+        first: FirstHold,
+        session_id: String,
+        session: String,
+        location: SharedTmuxLocation,
+        os_user: String,
+    ) {
         let key = session_id.clone();
         let terminal_id = self.terminal_id.clone();
         let watchers = Arc::clone(&self.watchers);
@@ -180,11 +200,15 @@ impl DetachWatch {
             return;
         }
         registry.stop(&key, &terminal_id);
-        // A watcher begins unable to say whether its agent lives: until its first probe answers,
-        // the session is unreachable, never live (`#live-truth` 3/5).
-        registry
-            .unreachable
-            .insert((key.clone(), terminal_id.clone()));
+        // A watcher handed an agent nothing has answered for begins unable to say whether it
+        // lives: until its first probe answers, the session is unreachable, never live
+        // (`#live-truth` 3/5). One handed an agent that was just found alive holds it live from
+        // the start, so no listing between the two finds it otherwise.
+        let holds = match first {
+            FirstHold::Live => &mut registry.held,
+            FirstHold::Unreachable => &mut registry.unreachable,
+        };
+        holds.insert((key.clone(), terminal_id.clone()));
         let watcher = tokio::spawn(self.watch_until_gone(session_id, session, location, os_user));
         registry
             .by_session
@@ -364,14 +388,20 @@ impl DetachWatch {
     /// Hand a session whose tmux client ended while its agent lives to a detach watcher. Called
     /// **before** the client's terminal leaves the index, so the session is held by the terminal or
     /// by the watcher at every moment — a listing never finds it held by neither.
-    pub(crate) async fn hold_detached_agent(self, session_id: String, tmux_run: TmuxRun) {
+    pub(crate) async fn hold_detached_agent(
+        self,
+        session_id: String,
+        tmux_run: TmuxRun,
+        first: FirstHold,
+    ) {
         match (tmux_run.session, tmux_run.location, tmux_run.os_user) {
             (Some(session), Some(location), Some(os_user)) => {
                 log::debug!(
                     target: "tddy_cli_sessions::reattach",
                     "{session_id}: client ended, agent alive in tmux session {session}; watcher takes over"
                 );
-                self.start(session_id, session, location, os_user).await;
+                self.start_holding(first, session_id, session, location, os_user)
+                    .await;
             }
             _ => log::debug!(
                 target: "tddy_cli_sessions::reattach",
@@ -654,6 +684,34 @@ mod tests {
             cap_reached_and_held,
             "the cap is reached and held: {gaps:?}"
         );
+        manager.kill_all().await;
+    }
+
+    #[tokio::test]
+    async fn a_client_that_ends_while_its_agent_lives_leaves_the_session_live_at_once() {
+        use crate::cli_session_manager::tmux_reattach::main_exit::classify_ended_main;
+        use crate::tmux_location::FakeTmuxLocation;
+        // Given an ended tmux client whose agent answers alive, and a watcher whose first probe
+        // is an hour away
+        let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_detach_watch_interval(Duration::from_secs(3600));
+        let fake = std::sync::Arc::new(FakeTmuxLocation::new(&["tddy-session"]));
+        let run = TmuxRun::with_location(Some("tddy-session"), Some("user"), Some(fake));
+        let (_, first) = classify_ended_main(run.clone()).await;
+
+        // When the session is handed to a watcher
+        manager
+            .detach_watch()
+            .hold_detached_agent("session-1".into(), run, first)
+            .await;
+
+        // Then it is live before the watcher has probed
+        assert!(manager
+            .detached_watchers
+            .read()
+            .await
+            .watched_sessions()
+            .contains(&"session-1".to_string()));
         manager.kill_all().await;
     }
 

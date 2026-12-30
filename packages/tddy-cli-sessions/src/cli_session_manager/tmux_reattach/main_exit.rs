@@ -47,28 +47,38 @@ impl TmuxRun {
     }
 }
 
-/// How a main terminal's process ended. A probe that cannot be asked keeps the session's state:
-/// nothing is torn down on a guess (D6).
-pub(crate) async fn classify_ended_main(tmux_run: TmuxRun) -> MainExit {
+/// What a detach watcher knows of its agent when it takes a session over, before its own first
+/// probe.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum FirstHold {
+    /// A probe has just found the agent's tmux session alive: the session is live.
+    Live,
+    /// Nothing has answered: the session is unreachable until the first probe does.
+    Unreachable,
+}
+
+/// How a main terminal's process ended, and how a watcher taking it over would hold it. A probe
+/// that cannot be asked keeps the session's state: nothing is torn down on a guess (D6).
+pub(crate) async fn classify_ended_main(tmux_run: TmuxRun) -> (MainExit, FirstHold) {
     let TmuxRun {
         session, location, ..
     } = tmux_run;
     let Some(name) = session else {
-        return MainExit::AgentEnded;
+        return (MainExit::AgentEnded, FirstHold::Unreachable);
     };
     let Some(location) = location else {
-        return MainExit::AgentEnded;
+        return (MainExit::AgentEnded, FirstHold::Unreachable);
     };
     match location.session_lives(&name).await {
-        Ok(true) => MainExit::ClientOnly,
-        Ok(false) => MainExit::AgentEnded,
+        Ok(true) => (MainExit::ClientOnly, FirstHold::Live),
+        Ok(false) => (MainExit::AgentEnded, FirstHold::Unreachable),
         Err(error) => {
             log::warn!(
                 target: "tddy_daemon::claude_cli_session",
                 "could not tell whether a main terminal's agent is still running at {}, so its session is kept: {error}",
                 location.describe()
             );
-            MainExit::ClientOnly
+            (MainExit::ClientOnly, FirstHold::Unreachable)
         }
     }
 }

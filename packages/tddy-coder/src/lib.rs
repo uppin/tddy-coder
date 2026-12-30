@@ -23,7 +23,7 @@ pub mod web_server;
 
 pub use config::{load_config, merge_config_into_args};
 pub use recipe::{
-    default_unspecified_workflow_recipe_cli_name, resolve_workflow_recipe_from_cli_name,
+    default_unspecified_workflow_recipe_cli_name, resolve_workflow_recipe_from_cli_name, RunGit,
     WorkflowRecipeResolver,
 };
 pub use run::{

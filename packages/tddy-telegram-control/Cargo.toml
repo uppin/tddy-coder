@@ -60,8 +60,6 @@ subtle = "2.6"
 tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }
 
 [dev-dependencies]
-# `session_chaining_phase2_unit`: the real git plumbing the chain-base merge resolves through.
-tddy-git = { path = "../tddy-git" }
 # `session_chaining_phase2_acceptance`: the plumbing no call is expected on (explicit override returns first).
 tddy-git-testing = { path = "../tddy-git/testing" }
 tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }

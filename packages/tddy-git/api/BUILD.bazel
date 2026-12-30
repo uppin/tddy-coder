@@ -3,7 +3,6 @@ load("//bazel:rust.bzl", "tddy_rust_api")
 tddy_rust_api(
     crate_name = "tddy_git",
     deps = [
-        "//packages/tddy-fs/contract:tddy-fs-contract",
-        "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-git/contract:tddy-git-contract",
     ],
 )

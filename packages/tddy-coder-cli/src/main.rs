@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use clap::Parser;
 use tddy_coder::{
-    load_config, merge_config_into_args, run_main, Args, CoderArgs, RunEngines,
+    load_config, merge_config_into_args, run_main, Args, CoderArgs, RunEngines, RunGit,
     SpecializedAgentPorts,
 };
 use tddy_coder_cli::LiveKitParticipantHost;
@@ -77,7 +77,10 @@ fn main() {
     };
 
     run_main(
-        git,
+        RunGit {
+            program: git,
+            plumbing: Arc::new(tddy_git::GitCli),
+        },
         &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         args,
         Arc::new(LiveKitParticipantHost),

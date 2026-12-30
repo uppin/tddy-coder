@@ -4,7 +4,7 @@ tddy_rust_crate(
     name = "tddy-git-testing",
     deps = [
         "//packages/tddy-fs/contract:tddy-fs-contract",
-        "//packages/tddy-git/api:api",
+        "//packages/tddy-git/contract:tddy-git-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
     ],
     testonly = True,

@@ -66,6 +66,10 @@ Pass 1 (this document, commit 1) publishes the plan. Pass 2 (commit 2, stacked o
 
 - Extending `GitPlumbing` beats a second port: one git port for the repo, per #1572's GT1 text.
 
+- The `GitPlumbing` trait and its two values live in `tddy-git/contract`; `tddy-git/api` offers them on. A library for tests may name only libraries and contracts, so the port's double (`tddy-git/testing`) cannot name the interface. Alternatives: one double per consumer crate (the same forty methods copied), or a guard rule change (a policy decision, not this PR's).
+- `tddy-coder` takes git from its binaries as `RunGit { program, plumbing }` (`tddy-coder-cli`, `tddy-demo` pass `GitCli`), so the deep crate names the interface only.
+- Suites that run real git moved to wiring parts: `tddy-projects/whole/wiring-tests` (new), `tddy-telegram-control/whole/wiring-tests`, `tddy-coder-cli/tests`.
+- A race on master surfaced by this PR's CI is fixed here: a session whose tmux client ended while its agent lived was listed unreachable until the detach watcher's first probe. The watcher now starts it live when the classifying probe found the agent alive.
 - Draft PRs for this tranche are labelled `ready-for-impl` so an executor session can pick a node up with `/green` (which rebases onto its base and checks `## Dependencies` first).
 - One borderline call, recorded for the orchestrator to overrule: the tranche stays standalone-per-node (the pattern nodes 1-14 landed with) rather than registering a `gh stack`, because no node consumes another tranche node's surface.
 
