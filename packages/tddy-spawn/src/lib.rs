@@ -23,6 +23,7 @@ pub mod clone_run;
 pub mod git_progress;
 pub mod os_user_shell;
 pub mod pre_exec_stages;
+pub mod session_spawner;
 pub mod spawn_as_user;
 pub mod spawn_worker;
 pub mod spawner;

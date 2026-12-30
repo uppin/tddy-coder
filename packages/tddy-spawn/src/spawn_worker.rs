@@ -88,7 +88,9 @@ impl std::io::Write for PipeEnd {
 
 use serde::{Deserialize, Serialize};
 
-use crate::spawner::{self, LiveKitCreds, SpawnOptions, SpawnResult};
+use crate::api::session_spawn::{SpawnOptions, SpawnResult};
+use crate::spawner;
+use tddy_daemon_kernel_config::livekit_creds::LiveKitCreds;
 
 mod clone_request;
 pub use clone_request::CloneRequest;
@@ -321,7 +323,7 @@ fn set_close_on_exec(fds: [std::os::unix::io::RawFd; 2]) {
 }
 
 /// The LiveKit credentials a spawn request carries.
-fn livekit_creds_of(req: &SpawnRequest) -> LiveKitCreds {
+pub(crate) fn livekit_creds_of(req: &SpawnRequest) -> LiveKitCreds {
     LiveKitCreds {
         url: req.livekit_url.clone(),
         api_key: req.livekit_api_key.clone(),
@@ -332,7 +334,7 @@ fn livekit_creds_of(req: &SpawnRequest) -> LiveKitCreds {
 }
 
 /// The spawn options a spawn request carries.
-fn spawn_options_of(req: &SpawnRequest) -> SpawnOptions<'_> {
+pub(crate) fn spawn_options_of(req: &SpawnRequest) -> SpawnOptions<'_> {
     SpawnOptions {
         resume_session_id: req.resume_session_id.as_deref(),
         new_session_id: req.new_session_id.as_deref(),

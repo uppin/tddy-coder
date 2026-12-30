@@ -29,7 +29,7 @@ registry reads and callback codecs of the CLI starts, glob-re-exported from `mod
 | `callbacks.rs` | 682 | the command and `callback_data` vocabulary: the slash commands, the prefixes, and the pure parsers, formatters and chunkers (`parse_*`, `chunk_telegram_text`) with their unit tests |
 | `pickers.rs` | 627 | the CLI agent keyboard and its pick, the project, branch-intent, branch, branch-conflict and model keyboards, the workflow agent keyboard, and `pending_session_agent` (the registry spec of a pending session's session type) |
 | `chaining_and_listing.rs` | 518 | `/chain-workflow` and its parent picker, recipe and plan-review callbacks, the session list with Enter and Delete |
-| `workflow_spawn.rs` | 456 | `TelegramWorkflowSpawn`: the chain integration-base merge, the spawn configuration and inputs, and the branch-name helpers the start paths share |
+| `workflow_spawn.rs` | 418 | `TelegramWorkflowSpawn`: the chain integration-base merge, the spawn inputs and the request made of the session spawner, and the branch-name helpers the start paths share |
 | `elicitation.rs` | 456 | presenter input from Telegram: feature submission, document review, elicitation answers, the changeset writes and recipe keyboard around them |
 | `agent_choices.rs` | 245 | what Telegram offers to start, read from the host's coding-agent registry: the CLI agents (`TelegramAgentChoices`), each agent's spec models (`telegram_model_choices`), the spec-driven new-branch name (`branch_name_required`), the `tsa:` / `tcm:` callbacks by index and `TelegramPickRefusal`. Names no agent |
 | `cli_spawns.rs` | 162 | the model-pick callback of a CLI start and the start it ends in: an `OperatorSessionStart` through the session-starter port (no deadline of its own: the daemon's `session_start_timeout_secs` bounds it, and its `DEADLINE_EXCEEDED` is relayed like any refusal), then the started session replacing the pending one, or the branch-conflict keyboard |
@@ -43,6 +43,14 @@ enforces it (line-budget tests were removed 2026-10-26). The three modules over 
 [code-issues/](code-issues/) naming its seams. Two of them (`pickers.rs` and the production half of
 `callbacks.rs`) cannot reach 500 by moving items alone, because their size is in long functions such
 as the 135-line `handle_telegram_branch_callback`.
+
+## Starting a workflow session's process
+
+`TelegramWorkflowSpawn` holds an `Arc<dyn SessionSpawner>` (`tddy-spawn`'s api), which `tddy-daemon`
+injects. `spawn_session` resolves the LiveKit credentials, project, tool and agent on the blocking
+pool, bounded by `spawn_worker_request_timeout`, then asks the port; which backend starts the process,
+and its deadline, are the spawner's. A refusal reaches the operator in its own words. A daemon with no
+LiveKit configuration is refused before the project is looked up.
 
 ## GitHub account of a Telegram-started session
 
@@ -158,7 +166,8 @@ The 17 suites in `tests/` exercise the crate through its own paths
 `telegram_notification_subscriber_unit` pins the routing matrix and the dedupe;
 `telegram_workflow_launch_acceptance` covers the workflow launch's refusals (a daemon without LiveKit
 is refused with the reason and announces nothing; a chain child of a gone parent is refused at the
-base merge). The Claude and Cursor start suites wait on a PTY with
+base merge); `telegram_workflow_spawn` covers what a workflow start asks the session spawner for and
+what the chat is told of its answer. Both are in `whole/wiring-tests/`. The Claude and Cursor start suites wait on a PTY with
 `tddy_testing_commons::wait::a_capture_showing` and its `PTY_STUB_OUTPUT` ceiling, shared with
 `tddy-session-lifecycle`'s CLI suites.
 

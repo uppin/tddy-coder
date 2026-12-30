@@ -4,8 +4,8 @@ mod started_session_queue;
 pub(crate) use started_session_queue::give_the_session_its_queue;
 
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_config::livekit_creds::livekit_creds_from_config;
 use tddy_session_split::service_util;
-use tddy_spawn::spawner;
 
 use tddy_session_files_api::api::attachment_progress::AttachmentMaterialization;
 
@@ -452,11 +452,9 @@ impl LaunchSessions {
                 .await;
         }
 
-        let livekit = spawner::livekit_creds_from_config(
-            &self.config,
-            &local_instance_id_for_config(&self.config),
-        )
-        .ok_or_else(|| Status::failed_precondition("LiveKit not configured"))?;
+        let livekit =
+            livekit_creds_from_config(&self.config, &local_instance_id_for_config(&self.config))
+                .ok_or_else(|| Status::failed_precondition("LiveKit not configured"))?;
 
         let project_id_req = req.project_id.trim();
         if project_id_req.is_empty() {

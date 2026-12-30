@@ -1,4 +1,5 @@
-use tddy_spawn::spawner::{self, SpawnOptions};
+use tddy_daemon_kernel_config::livekit_creds::LiveKitCreds;
+use tddy_spawn_api::api::session_spawn::SpawnOptions;
 
 /// Why a `tddy-coder` child is spawned. It is all that differs between a start's spawn and a
 /// resume's: the label the deadline and its log lines carry, and whether the forked worker traces
@@ -33,7 +34,7 @@ pub struct ToolSpawnPlan {
     pub os_user: String,
     pub tool_path: String,
     pub repo_path: std::path::PathBuf,
-    pub livekit: spawner::LiveKitCreds,
+    pub livekit: LiveKitCreds,
     pub resume_session_id: Option<String>,
     pub new_session_id: Option<String>,
     pub project_id: Option<String>,

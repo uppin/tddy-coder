@@ -6,7 +6,9 @@
 use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
-use tddy_spawn::spawner::{self, LiveKitCreds, SpawnOptions};
+use tddy_daemon_kernel_config::livekit_creds::LiveKitCreds;
+use tddy_spawn::api::session_spawn::SpawnOptions;
+use tddy_spawn::spawner;
 use tddy_usage::{read_usage_context_on, UsageContextFile};
 
 fn current_username() -> String {

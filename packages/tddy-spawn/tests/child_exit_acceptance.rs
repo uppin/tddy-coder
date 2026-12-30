@@ -15,10 +15,12 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+use tddy_daemon_kernel_config::livekit_creds::LiveKitCreds;
+use tddy_spawn::api::session_spawn::SpawnOptions;
 use tddy_spawn::child_exit::{spawn_tool_as_user, ChildExit, SpawnedTool};
 use tddy_spawn::child_signal::{Signalled, ToolSignal};
 use tddy_spawn::spawn_worker::{build_spawn_request, client_over, spawn_worker_over, SpawnClient};
-use tddy_spawn::spawner::{self, LiveKitCreds, SpawnOptions, StartupWatch};
+use tddy_spawn::spawner::{self, StartupWatch};
 
 /// The code the stand-in exits with once released.
 const EXIT_CODE: i32 = 3;

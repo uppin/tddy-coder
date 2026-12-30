@@ -77,7 +77,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
     async fn announce_started_workflow(
         &self,
         chat_id: i64,
-        result: &tddy_spawn::spawner::SpawnResult,
+        result: &SpawnResult,
         project: &ProjectData,
     ) -> anyhow::Result<()> {
         let sid_short = &result.session_id[..8.min(result.session_id.len())];
@@ -120,7 +120,7 @@ fn explicit_integration_base_ref(
 /// Register the spawned session's gRPC port and start following its presenter stream.
 fn follow_spawned_workflow(
     deps: &TelegramWorkflowSpawn,
-    result: &tddy_spawn::spawner::SpawnResult,
+    result: &SpawnResult,
 ) -> anyhow::Result<()> {
     deps.child_grpc_by_session
         .lock()

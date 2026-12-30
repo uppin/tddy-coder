@@ -7,3 +7,5 @@ The daemon's configuration as a value library: `DaemonConfig` and every section 
 The crate reads no process environment and names no deep type: the `TDDY_*` override layers, the socket path's `XDG_RUNTIME_DIR` fallback, and the config-to-crate mappings (`sandbox_cgroup_config`, `agent_warmup_options`) stay in `tddy-daemon-kernel`, which re-exports this library through its `config` module so every `crate::config::` path in the daemon and its subsystems keeps resolving.
 
 `toolchain::TddyToolchain` is the value naming the directory of this deployment's tddy binaries, with the pure rule that picks it (`resolve_from`). The environment variable, the running executable and the current directory it is fed are read by `tddy_spawn::toolchain`.
+
+`livekit_creds::LiveKitCreds` is what a spawned process is given to reach LiveKit, with the pure readings of the config that make it (`livekit_creds_from_config`, `livekit_spawn_daemon_instance_id`).

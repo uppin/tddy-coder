@@ -41,6 +41,16 @@ happen is an error, never a run as the daemon's own user. `BackendUserRunner` im
 which backend runs a program stays in `tddy-spawn`. A caller that may not depend on `tddy-spawn` takes
 a port and is handed the runner by `tddy-daemon`.
 
+`session_spawn::SessionSpawner` starts the process of a session: one `SessionSpawnRequest` (OS user,
+tool, repository, LiveKit credentials, `SpawnOptions`), answered with a `SpawnResult` once the process
+has outlived the startup watch. `BackendSessionSpawner` (`src/session_spawner.rs`) implements it: a
+supervised daemon goes through `tddy-supervisor`, an unsupervised one through the forked worker, or
+from its own process without one, on the blocking pool. Both are bounded by
+`spawn_worker_request_timeout`; `SessionSpawnError::TimedOut` names `tddy-supervisor` when it was the
+one asked. Nothing falls back to another backend. Telegram starts use the port; dashboard starts and
+resumes pick the backend in `tddy-agent-launch`. Tests: `tests/backend_session_spawner.rs` and
+`tests/backend_session_spawner_supervised.rs`.
+
 `OsUserShell::new(os_user, backend, fs)` and `BackendUserRunner::new(backend, fs)` take the filesystem
 port (`Arc<dyn tddy_fs_contract::Fs>`; `tddy_fs::DiskFs` in production). The shell binds its private
 relay sockets (`os_user_shell/relay_socket.rs`) and reads the user's `spawn_path_extra` through it.

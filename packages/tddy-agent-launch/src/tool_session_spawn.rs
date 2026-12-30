@@ -8,8 +8,10 @@ use crate::svc_start_session_core::ToolSpawnPlan;
 
 use tddy_session_files_api::api::attachment_progress::AttachmentMaterialization;
 
+use tddy_daemon_kernel_config::livekit_creds::LiveKitCreds;
 use tddy_projects::project_storage;
 use tddy_spawn::{spawn_worker, spawner};
+use tddy_spawn_api::api::session_spawn::SpawnResult;
 use uuid::Uuid;
 
 use crate::conversation_spawn::recipe_enables_conversation_spawn;
@@ -35,9 +37,9 @@ impl LaunchSessions {
         progress: &AttachmentProgressSink,
         os_user: &str,
         agent_def: Option<tddy_discovery_api::api::agent_def::SpecializedAgentDef>,
-        livekit: spawner::LiveKitCreds,
+        livekit: LiveKitCreds,
         project: &project_storage::ProjectData,
-    ) -> Result<spawner::SpawnResult, Status> {
+    ) -> Result<SpawnResult, Status> {
         log::debug!("StartSession: entering spawn_blocking session_id=new");
         let os_user = os_user.to_string();
         // The spawn closure below takes ownership; the presenter observer started afterwards needs

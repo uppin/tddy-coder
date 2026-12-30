@@ -19,6 +19,8 @@ use tddy_git_exec_contract::GitProgram;
 
 use uuid::Uuid;
 
+use crate::api::session_spawn::{SpawnOptions, SpawnResult};
+use tddy_daemon_kernel_config::livekit_creds::LiveKitCreds;
 use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_log_config::{level_without_config, LogConfig};
 
@@ -232,19 +234,6 @@ log:
     }
 }
 
-/// LiveKit credentials to pass to spawned process (url, api_key, api_secret).
-/// Optional `common_room` forces all daemon spawns into one LiveKit room (see [`resolve_livekit_room_name`]).
-#[derive(Debug, Clone)]
-pub struct LiveKitCreds {
-    pub url: String,
-    pub api_key: String,
-    pub api_secret: String,
-    /// When set (non-empty after trim), spawned processes use this room instead of `daemon-{session_id}`.
-    pub common_room: Option<String>,
-    /// When set, LiveKit server identity is `daemon-{id}-{session_id}` (multi-host).
-    pub daemon_instance_id: Option<String>,
-}
-
 /// Picks the LiveKit room name for a spawned `tddy-*` process.
 ///
 /// When `common_room` is set (non-empty after trim), every session uses that shared room so all
@@ -428,58 +417,11 @@ fn create_child_log_config_and_streams(
     })
 }
 
-/// Optional flags for [`spawn_as_user`] (session identity, agent, mouse).
-#[derive(Debug, Clone, Copy, Default)]
-pub struct SpawnOptions<'a> {
-    pub resume_session_id: Option<&'a str>,
-    /// When starting a new session (no `resume_session_id`), use this id instead of generating one
-    /// (e.g. Telegram pre-created `~/.tddy/sessions/<id>`).
-    pub new_session_id: Option<&'a str>,
-    pub project_id: Option<&'a str>,
-    pub agent: Option<&'a str>,
-    /// The already-resolved `SpecializedAgentDef` for `agent`, as JSON, when this daemon resolved
-    /// the name against a source the child cannot read for itself — its registry assistants.
-    /// Without it a registry-defined agent would reach the child as a name it cannot resolve.
-    ///
-    /// It does **not** travel on argv: see [`write_agent_def_file`]. The child is passed
-    /// `--agent-def-path <file>`.
-    pub agent_def_json: Option<&'a str>,
-    /// The session's provider route (`tddy_agent_backend::provider_route_file`), as JSON. Like
-    /// `agent_def_json` it carries a credential, so it never travels on argv or in the environment:
-    /// see [`write_provider_route_file`]. The child is passed `--provider-route-path <file>`.
-    pub provider_route_json: Option<&'a str>,
-    pub mouse: bool,
-    /// Passed to spawned `tddy-coder` as `--recipe` when non-empty (e.g. `bugfix`).
-    pub recipe: Option<&'a str>,
-    /// Back-reference to the orchestrating PR-stack session. Passed as `--stack-parent <id>`.
-    pub work_queue_parent: Option<&'a str>,
-    /// The planned node of that orchestrator's stack this session materializes. Passed as
-    /// `--stack-node-id <id>`, and published by the child in its participant metadata — which is
-    /// the only way a PR-Stack view on another host can tell this session apart from any other
-    /// session of the same orchestrator (D37).
-    pub work_item_id: Option<&'a str>,
-    /// Model for tool-session model selection. Passed to spawned `tddy-coder` as `--model` when set.
-    pub model: Option<&'a str>,
-    /// Per-session unix socket path the daemon listens on for the reverse `HostSessionService`
-    /// (used for `spawn_conversation` from a tddy-coder session). Passed to the child as
-    /// `--host-session-socket <path>`. A plain string, so it crosses the `spawn_worker` JSON-IPC
-    /// boundary trivially (unlike OS fds). `None` keeps the legacy wiring with no reverse channel.
-    pub host_session_socket: Option<&'a str>,
-    /// The commit identity the child's agent authors under: the `GIT_AUTHOR_*` /
-    /// `GIT_COMMITTER_*` pairs of the account the session's project acts as, resolved by the daemon
-    /// (empty when the project resolves to none, which leaves the checkout's own identity in force).
-    ///
-    /// **Never a credential.** Only [`SESSION_GIT_ENVIRONMENT_KEYS`] are accepted
-    /// ([`plan_session_child_on`] refuses anything else), because this rides the supervisor wire,
-    /// whose `env` carries arbitrary variables. The account's token reaches a session's tools per
-    /// call, over the toolcall socket — never through the child's environment.
-    pub git_environment: &'a [(String, String)],
-}
-
 /// The only environment variables a session spawn may be given beyond its fixed `HOME` and `PATH`:
 /// the commit identity, the non-secret entry naming where the session's GitHub identity comes from
 /// ([`SpawnOptions::git_environment`]), and the non-secret routing entry that points the agent's
-/// git at its session's ssh wrapper (`#key-unlock` 4/7).
+/// git at its session's ssh wrapper (`#key-unlock` 4/7). [`plan_session_child_on`] refuses any
+/// other key.
 pub const SESSION_GIT_ENVIRONMENT_KEYS: [&str; 6] = [
     "GIT_AUTHOR_NAME",
     "GIT_AUTHOR_EMAIL",
@@ -635,18 +577,6 @@ impl StartupWatch {
             poll: Duration::from_millis(poll_ms.max(1)),
         }
     }
-}
-
-/// Result of spawning a session.
-#[derive(Debug, serde::Serialize, serde::Deserialize)]
-pub struct SpawnResult {
-    pub session_id: String,
-    pub livekit_room: String,
-    pub livekit_server_identity: String,
-    pub livekit_url: String,
-    pub pid: u32,
-    /// gRPC listen port for the spawned `tddy-coder --daemon` child (localhost observer / TddyRemote).
-    pub grpc_port: u16,
 }
 
 /// Clone a git repository as the given OS user. If `destination` already exists, skips clone.
@@ -1378,64 +1308,6 @@ pub(crate) fn spawn_as_user_reporting(
     anyhow::bail!("spawn_as_user is only supported on Unix")
 }
 
-/// True when sessions join a shared LiveKit room (`livekit.common_room`), so participant identities
-/// must be disambiguated per daemon instance (see [`livekit_spawn_daemon_instance_id`]).
-fn livekit_common_room_is_set(config: &DaemonConfig) -> bool {
-    config
-        .livekit
-        .as_ref()
-        .and_then(|l| l.common_room.as_deref())
-        .map(str::trim)
-        .filter(|s| !s.is_empty())
-        .is_some()
-}
-
-/// Instance id segment for **`tddy-coder` LiveKit identity** (`daemon-{instance}-{session}`).
-///
-/// `daemon_instance_id` is the daemon's own routing id, resolved by the caller with
-/// `tddy_daemon_kernel::daemon_identity::local_instance_id_for_config` — the spawn layer does not
-/// re-derive the identity the daemon already knows (`#flat-ports` p10). When
-/// **`livekit.common_room`** is set, every spawned coder joins that shared room; use the same
-/// effective id so identities never collide with another daemon on the same host and match
-/// **ConnectSession** / **ResumeSession**.
-///
-/// When common room is unset, rooms are per-session (`daemon-{session_id}`) and the legacy rule
-/// applies: only honor an explicit `daemon_instance_id` YAML override (no implicit hostname).
-pub fn livekit_spawn_daemon_instance_id(
-    config: &DaemonConfig,
-    daemon_instance_id: &str,
-) -> Option<String> {
-    if livekit_common_room_is_set(config) {
-        Some(daemon_instance_id.to_string())
-    } else {
-        config
-            .daemon_instance_id
-            .as_deref()
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(str::to_string)
-    }
-}
-
-/// Build LiveKitCreds from daemon config. `daemon_instance_id` is the daemon's own routing id —
-/// see [`livekit_spawn_daemon_instance_id`].
-pub fn livekit_creds_from_config(
-    config: &DaemonConfig,
-    daemon_instance_id: &str,
-) -> Option<LiveKitCreds> {
-    let lk = config.livekit.as_ref()?;
-    let url = lk.url.as_ref()?.clone();
-    let api_key = lk.api_key.as_ref()?.clone();
-    let api_secret = lk.api_secret.as_ref()?.clone();
-    Some(LiveKitCreds {
-        url: lk.public_url.as_ref().cloned().unwrap_or(url),
-        api_key,
-        api_secret,
-        common_room: lk.common_room.clone(),
-        daemon_instance_id: livekit_spawn_daemon_instance_id(config, daemon_instance_id),
-    })
-}
-
 #[cfg(test)]
 mod resolve_livekit_room_name_tests {
     use super::resolve_livekit_room_name;
@@ -1465,36 +1337,6 @@ mod resolve_livekit_room_name_tests {
 }
 
 #[cfg(test)]
-mod livekit_creds_from_config_tests {
-    use super::livekit_creds_from_config;
-    use tddy_daemon_kernel_config::DaemonConfig;
-
-    const LIVEKIT_URL: &str = "wss://livekit.example.com:7883";
-
-    /// A complete LiveKit block whose `public_url` line is `public_url_value` verbatim.
-    fn a_daemon_whose_public_url_is(public_url_value: &str) -> DaemonConfig {
-        serde_yaml::from_str(&format!(
-            "livekit:\n  enabled: true\n  url: {LIVEKIT_URL}\n  public_url: {public_url_value}\n  \
-             api_key: devkey\n  api_secret: the-secret\n  common_room: tddy-lobby\n"
-        ))
-        .expect("the daemon fixture did not parse")
-    }
-
-    #[test]
-    fn dials_the_livekit_url_when_the_public_url_was_saved_blank() {
-        // Given a daemon whose Settings screen saved the public URL blank
-        let config = a_daemon_whose_public_url_is("''");
-
-        // When the coordinates a session's terminal is bridged with are derived
-        let creds = livekit_creds_from_config(&config, "daemon-west-1")
-            .expect("the fixture has complete creds");
-
-        // Then the server the daemon itself connects to is dialled, not an empty URL
-        assert_eq!(creds.url, LIVEKIT_URL);
-    }
-}
-
-#[cfg(test)]
 mod livekit_server_identity_multi_host_tests {
     use super::livekit_server_identity_for_session;
 
@@ -1512,50 +1354,6 @@ mod livekit_server_identity_multi_host_tests {
         assert_eq!(
             livekit_server_identity_for_session(None, "sid-9"),
             "daemon-sid-9"
-        );
-    }
-}
-
-#[cfg(test)]
-mod livekit_spawn_instance_id_tests {
-    use super::livekit_spawn_daemon_instance_id;
-    use tddy_daemon_kernel_config::{DaemonConfig, LiveKitConfig};
-
-    #[test]
-    fn without_common_room_only_yaml_instance_id_opt_in() {
-        let base = DaemonConfig {
-            livekit: Some(LiveKitConfig {
-                url: Some("ws://x".into()),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
-        assert_eq!(livekit_spawn_daemon_instance_id(&base, "routing-1"), None);
-        let c = DaemonConfig {
-            livekit: base.livekit.clone(),
-            daemon_instance_id: Some(" west ".into()),
-            ..Default::default()
-        };
-        assert_eq!(
-            livekit_spawn_daemon_instance_id(&c, "routing-1").as_deref(),
-            Some("west")
-        );
-    }
-
-    #[test]
-    fn with_common_room_uses_local_instance_id_even_without_yaml_override() {
-        let c = DaemonConfig {
-            livekit: Some(LiveKitConfig {
-                url: Some("ws://x".into()),
-                common_room: Some("lobby".into()),
-                ..Default::default()
-            }),
-            ..Default::default()
-        };
-        let id = livekit_spawn_daemon_instance_id(&c, "routing-1").expect("some");
-        assert_eq!(
-            id, "routing-1",
-            "the common room shares the daemon's routing id"
         );
     }
 }
