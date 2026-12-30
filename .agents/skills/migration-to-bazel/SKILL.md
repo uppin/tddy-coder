@@ -63,9 +63,11 @@ are a **backlog to burn down**, not a resting state. So:
    itself with features, or another workspace crate enabling a feature, turns it on for the whole
    workspace under cargo's unified resolver.
 
-   ```bash
-   ./dev cargo metadata --format-version 1 | jq -r '.resolve.nodes[] | select(.id | contains("/tddy-foo#")) | .features'
-   ```
+   Read them from the manifests instead — cargo is never run here: the member's own `Cargo.toml`
+   (`[dependencies]` / `[dev-dependencies]` with `features = …`), every other member that names it, and the
+   root `Cargo.toml`'s `[workspace.dependencies]`. The union of the features those declarations switch on is
+   the set `crate_features` lists; the first `scripts/bazel-run.sh build //packages/<pkg>:all` after the edit
+   confirms it, because crate_universe re-resolves from the same manifests.
 
 3. **Targets the macro gives you** — `tddy-foo` (library), `bin-<bin>`, `tddy-foo-unit` (in-crate
    tests, `cargo test --lib`), `test-<stem>` per `tests/<stem>.rs`; files under `tests/<dir>/` are
@@ -103,6 +105,10 @@ Never exclude a test without running it first, and never move a test back withou
   `cargo_lockfile = "//:Cargo.lock"`. crate_universe finds every member from the root and watches
   their manifests, so a crate's move needs **no** `MODULE.bazel` change.
 - No `cargo-bazel-lock.json`: resolution comes from `Cargo.lock`, so Bazel cannot drift from cargo.
+- After any `Cargo.toml` dependency change, repin the lock through Bazel in the same commit:
+  `scripts/bazel-run.sh run --run_under=/usr/bin/env //:crates_repin`. rules_rust 0.75 generates no
+  `@crates//:repin` for `crate.from_cargo` (that runnable form is `crates_vendor`'s), so the root target
+  wraps the extension's `CARGO_BAZEL_REPIN` mechanism; never run cargo or hand-edit the lock for this.
 - A third-party build script that needs help gets a `crate.annotation(crate = "<name>", …)` in
   `MODULE.bazel` (`build_script_env`, `build_script_data`, `gen_build_script = "off"`,
   `crate_features`, …). Record why next to it. More than annotations → exclude and report.

@@ -27,8 +27,8 @@ A crate with a `BUILD.bazel` in a Bazel workspace is captured through Bazel, any
 ### 2. Establish a green baseline
 
 ```bash
-./test -p <crate>                      # a cargo crate
-bazel test //packages/<crate>:all      # a Bazel crate
+./test -p <crate>                      # this repo: every crate is a Bazel crate
+bazel test //packages/<crate>:all      # the same gate, spelled as Bazel targets
 ```
 
 Do not analyze a red tree. Record pass/fail counts.

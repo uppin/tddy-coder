@@ -125,9 +125,11 @@ async fn a_coder_found_only_on_the_daemons_path_carries_the_agents_terminal() {
     let agent = agents.join("acme");
     write_executable(
         &agent,
+        // Renamed into place: a reader must not see the file the redirect has created but not
+        // yet written.
         &format!(
-            "#!/bin/sh\n/bin/pwd -P > '{}'\nexec /bin/cat\n",
-            root.join("agent-cwd").display()
+            "#!/bin/sh\n/bin/pwd -P > '{cwd}.part' && /bin/mv -f '{cwd}.part' '{cwd}'\nexec /bin/cat\n",
+            cwd = root.join("agent-cwd").display()
         ),
     );
     let path = std::env::var_os("PATH").unwrap_or_default();

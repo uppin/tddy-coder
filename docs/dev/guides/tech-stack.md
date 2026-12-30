@@ -5,7 +5,7 @@ This document outlines the technology stack used in this project for consistent 
 ## Core Technologies
 
 1. **Rust** — Primary programming language for systems programming, performance, and memory safety
-2. **Cargo** — Package manager and build system
+2. **Bazel** — Builds, tests and lints the Rust workspace; cargo is never run here (the `Cargo.toml`/`Cargo.lock` files are inputs Bazel's crate_universe reads, not a build system)
 3. **Edition 2021** — Stable Rust edition (or latest stable when available)
 
 ## Development Tools & Build System
@@ -31,7 +31,7 @@ Root `Cargo.toml` defines the workspace. Rust crates live in `packages/`:
 tddy-coder/
 ├── Cargo.toml              # Workspace manifest
 ├── Cargo.lock              # Shared lockfile
-├── flake.nix               # Nix development shell (rustc, cargo, clippy, rust-analyzer)
+├── flake.nix               # Nix development shell (rustc, clippy, rust-analyzer; Bazel needs no shell)
 ├── packages/
 │   ├── tddy-core/          # Core library (Presenter, Workflow, backends, changeset)
 │   ├── tddy-tui/            # TUI View layer (ratatui, key_map, event_loop)
@@ -112,13 +112,13 @@ nix develop
 
 With **direnv**: add `use flake` to `.envrc`, run `direnv allow` once, and the environment loads automatically when you `cd` into the project.
 
-The dev shell provides: `rustc`, `cargo`, `rustfmt`, `clippy`, `rust-analyzer` at the version Bazel pins.
+The dev shell provides: `rustc`, `rustfmt`, `clippy`, `rust-analyzer` at the version Bazel pins. It isn't how this repo's Rust is built — Bazel is, and cargo is never run here.
 
 ### Per-machine Cargo config
 
-The committed `.cargo/config.toml` holds **only project-wide, portable settings** (currently the macOS `-ObjC` rustflags that libwebrtc requires). Anything tied to a specific machine — absolute paths, a local crates.io proxy — must **not** be committed, because it breaks every other clone and OS (a hard-coded `/Users/...` path, for example, makes the libwebrtc native build fail on Linux/CI).
+Bazel doesn't read `~/.cargo/config.toml`, so nothing about this repo's build goes there. The committed `.cargo/config.toml` holds **only project-wide, portable settings** (currently the macOS `-ObjC` rustflags that libwebrtc requires). Anything tied to a specific machine — absolute paths, a local crates.io proxy — must **not** be committed, because it breaks every other clone and OS (a hard-coded `/Users/...` path, for example, makes the libwebrtc native build fail on Linux/CI).
 
-Put machine-specific settings in your **per-machine `~/.cargo/config.toml`** instead. Cargo merges it with the project config automatically and it is never part of the repo. Typical contents:
+Machine-specific settings for tools that do read cargo config (rust-analyzer, and the product's handling of users' cargo projects) belong in your **per-machine `~/.cargo/config.toml`**, never in the repo. Typical contents:
 
 ```toml
 # ~/.cargo/config.toml — never committed
