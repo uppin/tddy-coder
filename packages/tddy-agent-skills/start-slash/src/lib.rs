@@ -1,7 +1,7 @@
 //! `/start-<recipe>` feature-prompt commands and default free-prompting recipe name (PRD).
 //!
-//! Kept in `tddy-core` so the presenter and [`crate::agent_skills::slash_menu_entries`] can use the
-//! same contract as `tddy-workflow-recipes` without a circular dependency.
+//! A library of its own so the presenter, the views, the skills menu and `tddy-workflow-recipes`
+//! read one grammar without depending on each other.
 
 /// CLI name for **free prompting** when no recipe is explicitly selected (matches changeset + resolver).
 pub const DEFAULT_UNSPECIFIED_WORKFLOW_RECIPE_CLI_NAME: &str = "free-prompting";

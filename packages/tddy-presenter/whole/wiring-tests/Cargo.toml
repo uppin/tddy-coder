@@ -1,0 +1,24 @@
+[package]
+name = "tddy-presenter-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-presenter over the real workflow controller: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+async-trait = "0.1"
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+# Bazel wires the interfaces themselves (`api`), which are no Cargo packages of their own, so each
+# implementation's package stands in for its interface here.
+tddy-agent-backend = { path = "../../../tddy-agent-backend" }
+tddy-session-store = { path = "../../../tddy-session-store" }
+tddy-toolcall = { path = "../../../tddy-toolcall" }
+tddy-fs-contract = { path = "../../../tddy-fs/contract" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-graph = { path = "../../../tddy-graph" }
+tddy-log = { path = "../../../tddy-log" }
+tddy-presenter = { path = "../.." }
+tddy-workflow = { path = "../../../tddy-workflow" }
+tddy-workflow-engine = { path = "../../../tddy-workflow-engine" }

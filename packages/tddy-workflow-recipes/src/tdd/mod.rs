@@ -420,7 +420,7 @@ mod planning_intent_tests {
         let current = GoalId::new("interview");
 
         // When
-        let prompt = r.orchestration_system_prompt(&current);
+        let prompt = tddy_core::workflow::orchestration::orchestration_system_prompt(&r, &current);
 
         // Then
         assert!(prompt.contains("tddy-tools transition"), "prompt: {prompt}");

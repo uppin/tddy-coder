@@ -30,6 +30,8 @@ use crate::recipe::RunGit;
 use crate::tty::should_run_tui;
 use tddy_core::Presenter;
 
+use crate::workflow_host::workflow_host;
+
 use crate::disable_raw_mode;
 
 mod web_serving;
@@ -1671,7 +1673,7 @@ fn run_daemon(
                 .unwrap_or_else(|| crate::agent_registry_cli::default_model_for_agent(agent_str)),
             recipe_arc_for_args(git, fs, args)?,
             tddy_data_dir.clone(),
-            fs.clone(),
+            workflow_host(fs.clone()),
         )
         .with_broadcast(event_tx)
         .with_intent_sender(intent_tx)
@@ -3225,7 +3227,7 @@ fn run_full_workflow_tui(
                 m,
                 recipe_arc_for_args(git, fs, args)?,
                 tddy_data_dir.clone(),
-                fs.clone(),
+                workflow_host(fs.clone()),
             )
         }
         None => {
@@ -3238,7 +3240,7 @@ fn run_full_workflow_tui(
                 m,
                 recipe_arc_for_args(git, fs, args)?,
                 tddy_data_dir.clone(),
-                fs.clone(),
+                workflow_host(fs.clone()),
             )
         }
     }

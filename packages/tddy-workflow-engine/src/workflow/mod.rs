@@ -68,7 +68,9 @@ pub mod backend_invoke_task;
 
 pub mod controller;
 pub mod engine;
+pub mod engines;
 pub mod goal_conditions;
+pub mod orchestration;
 mod session_continue;
 
 pub use session_continue::start_goal_for_session_continue;

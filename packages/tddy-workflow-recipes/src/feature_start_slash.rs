@@ -1,6 +1,6 @@
-//! Feature prompt `/start-<recipe>` — re-exported from [`tddy_core::feature_start_slash`] (single impl).
+//! Feature prompt `/start-<recipe>` — re-exported from [`tddy_agent_skills_start_slash`] (single impl).
 
-pub use tddy_core::{
+pub use tddy_agent_skills_start_slash::{
     feature_slash_menu_start_command_labels,
     next_session_recipe_cli_name_after_start_slash_structured_workflow_complete,
     parse_feature_start_slash_line, remainder_after_start_slash_line,

@@ -31,7 +31,11 @@ fn debug_log_written_to_session_dir_when_plan_fails() {
     tddy_core::init_tddy_logger_legacy(std::sync::Arc::new(tddy_fs::DiskFs), false, None, None);
 
     run_workflow(
-        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        &tddy_core::WorkflowHost {
+            fs: std::sync::Arc::new(tddy_fs::DiskFs),
+            engines: Arc::new(tddy_core::RecipeEngines),
+            logs: Arc::new(tddy_core::ProcessLog),
+        },
         Arc::new(TddRecipe::new(
             tddy_workspace_bins::git_stub::git_program(),
             std::sync::Arc::new(tddy_git::GitCli),

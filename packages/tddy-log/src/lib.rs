@@ -4,7 +4,12 @@
 //! Extracted from `tddy-core`, which re-exports every module and root item at its old path.
 
 pub mod log_backend;
+mod process_log;
 pub mod stdio_safety;
+
+pub use tddy_log_api::api;
+
+pub use process_log::ProcessLog;
 
 pub use log_backend::{
     config_has_file_output, default_log_config, find_matching_policy, get_buffered_logs,

@@ -24,6 +24,7 @@ use tddy_core::toolcall::{
 };
 use tddy_core::workflow::controller::WorkflowController;
 use tddy_core::workflow::ids::GoalId;
+use tddy_core::workflow::orchestration::orchestration_system_prompt;
 use tddy_core::workflow::recipe::WorkflowRecipe;
 use tddy_core::StubBackend;
 use tokio::net::UnixListener;
@@ -236,7 +237,7 @@ fn build_managed_workflow(
         Some(event_tx),
         start.clone(),
     ));
-    let orchestration_prompt = recipe.orchestration_system_prompt(&start);
+    let orchestration_prompt = orchestration_system_prompt(recipe.as_ref(), &start);
 
     let listener = start_session_toolcall_listener(
         fs,

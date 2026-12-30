@@ -20,6 +20,7 @@ pub mod spec_backend_build;
 pub mod tool_host_wiring;
 mod tty;
 pub mod web_server;
+mod workflow_host;
 
 pub use config::{load_config, merge_config_into_args};
 pub use recipe::{

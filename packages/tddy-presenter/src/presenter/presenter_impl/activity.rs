@@ -140,7 +140,7 @@ impl Presenter {
             }
             _ => return,
         };
-        if let Err(e) = append_agent_activity_on(&*self.fs, &dir, &record) {
+        if let Err(e) = append_agent_activity_on(&*self.host.fs, &dir, &record) {
             log::warn!(
                 target: "tddy_core::presenter",
                 "agent_activity: failed to persist tool call to {}: {}",

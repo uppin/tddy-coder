@@ -3,8 +3,9 @@
 ## Overview
 
 The tddy log sink — config-driven loggers and policies, multi-output routing and startup rotation
-— and the guards that keep log output off a stdio that a TUI or an RPC relay owns. A leaf: no
-workspace dependencies.
+— and the guards that keep log output off a stdio that a TUI or an RPC relay owns. No deep
+dependency. Its interface (`api/`) holds the `SessionLogs` port; `ProcessLog` implements it over
+`redirect_debug_output` and `resolve_log_defaults`.
 
 `tddy-core` re-exports this crate whole (`pub use tddy_log::*;`), so every `tddy_core::{log_backend, stdio_safety}::…` path consumers name resolves unchanged. New code should name `tddy_log` directly.
 

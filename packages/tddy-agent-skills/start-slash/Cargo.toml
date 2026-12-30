@@ -1,0 +1,12 @@
+[package]
+name = "tddy-agent-skills-start-slash"
+version = "0.1.0"
+edition = "2021"
+description = "The grammar of the /start-<recipe> feature-prompt command (part of tddy-agent-skills)"
+
+[lib]
+name = "tddy_agent_skills_start_slash"
+path = "src/lib.rs"
+
+[dependencies]
+log = "0.4"

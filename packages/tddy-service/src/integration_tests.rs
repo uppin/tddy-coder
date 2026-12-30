@@ -542,6 +542,15 @@ mod tests {
 
     use crate::test_util::spawn_server_and_connect;
 
+    /// What these presenters run their workflows on: the real engines over the disk filesystem.
+    pub(super) fn a_workflow_host() -> tddy_core::WorkflowHost {
+        tddy_core::WorkflowHost {
+            fs: tddy_fs_testing::disk_fs(),
+            engines: Arc::new(tddy_core::RecipeEngines),
+            logs: Arc::new(tddy_core::ProcessLog),
+        }
+    }
+
     #[tokio::test]
     async fn submit_feature_input_triggers_goal_started_and_mode_changed() {
         // Given — a Presenter with StubBackend running in a background thread, wired to a live gRPC server
@@ -564,7 +573,7 @@ mod tests {
                 tddy_fs_testing::disk_fs(),
             )),
             tddy_data_dir,
-            tddy_fs_testing::disk_fs(),
+            a_workflow_host(),
         )
         .with_broadcast(event_tx)
         .with_intent_sender(intent_tx);
@@ -686,6 +695,7 @@ mod tddy_remote_livekit_acceptance {
     use crate::proto::remote::TddyRemoteServer;
     use crate::TddyRemoteService;
 
+    use super::tests::a_workflow_host;
     use tddy_core::{stub_shared_backend, Presenter, PresenterHandle};
     use tddy_workflow_recipes::TddRecipe;
 
@@ -728,7 +738,7 @@ mod tddy_remote_livekit_acceptance {
                 tddy_fs_testing::disk_fs(),
             )),
             tddy_data_dir,
-            tddy_fs_testing::disk_fs(),
+            a_workflow_host(),
         )
         .with_broadcast(event_tx)
         .with_intent_sender(intent_tx);
@@ -869,6 +879,7 @@ mod session_view_adapter_surface_acceptance {
     };
     use crate::session_view_adapter_surface;
 
+    use super::tests::a_workflow_host;
     use tddy_core::{stub_shared_backend, Presenter, PresenterEvent, ViewConnection};
     use tddy_workflow_recipes::TddRecipe;
 
@@ -901,7 +912,7 @@ mod session_view_adapter_surface_acceptance {
                 tddy_fs_testing::disk_fs(),
             )),
             tddy_data_dir,
-            tddy_fs_testing::disk_fs(),
+            a_workflow_host(),
         )
         .with_broadcast(event_tx)
         .with_intent_sender(intent_tx);

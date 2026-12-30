@@ -48,7 +48,7 @@ the parent reaches them by path (`before::before_red(…)`), which is why it dec
 (artifact I/O), `permissions.rs` and `approval_policy.rs` (per-goal tool allowlists),
 `session_artifact_manifest.rs`, `recipe_resolve.rs`, and one module per
 recipe family: `tdd`, `tdd_small`, `bugfix`, `grill_me`, `review`, `free_prompting`, `merge_pr`,
-`feature_start_slash`. No recipe plans or drives a PR stack.
+`feature_start_slash` (which republishes `tddy-agent-skills-start-slash`). No recipe plans or drives a PR stack.
 
 ## The GitHub REST client lives in `tddy-github`
 
