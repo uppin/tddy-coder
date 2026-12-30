@@ -5,6 +5,7 @@ tddy_rust_crate(
     lib = False,
     bins = {"tddy-vnc": "src/main.rs"},
     deps = [
+        "//packages/tddy-livekit",
         "//packages/tddy-screenshare",
         "//packages/tddy-vnc",
     ],

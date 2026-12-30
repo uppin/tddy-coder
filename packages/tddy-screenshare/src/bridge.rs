@@ -5,6 +5,7 @@
 //! RPC over the data channel. Input events arrive via the bidi RPC stream and are injected
 //! into the client; video frames are pushed to the LiveKit track on each timer tick.
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{Context, Result};
@@ -16,13 +17,13 @@ use tokio::signal::unix::{signal, SignalKind};
 use tokio::sync::mpsc;
 use tokio_stream::wrappers::ReceiverStream;
 
-use tddy_livekit::{tddy_room_options, LiveKitParticipant};
 use tddy_rpc::{Request, Response, Status, Streaming};
 use tddy_service_interface::proto::screen_sharing_input::{
     screen_sharing_input_event::Event, ScreenSharingInputAck, ScreenSharingInputEvent,
     ScreenSharingInputService, ScreenSharingInputServiceServer,
 };
 
+use crate::api::ServingRooms;
 use crate::client::{ConnectTarget, Credentials, ScreenSharingClient};
 use crate::streamer::ScreenSharingStreamer;
 use tddy_daemon_extensions::bridge_readiness::{
@@ -175,13 +176,16 @@ impl ScreenSharingInputService for InputForwarder {
 ///
 /// Stdout carries the readiness line the daemon waits on (`crate::readiness`): exactly one, written
 /// once the start has settled, reporting either the desktop's size or why it never came up.
-pub async fn run_bridge<C: ScreenSharingClient>(config: BridgeConfig) -> Result<()> {
+pub async fn run_bridge<C: ScreenSharingClient>(
+    config: BridgeConfig,
+    rooms: &dyn ServingRooms,
+) -> Result<()> {
     info!(
         "bridge starting: target={} host={}:{} room={}",
         config.target_id, config.host, config.port, config.livekit_room
     );
 
-    let started = match start_bridge::<C>(&config).await {
+    let started = match start_bridge::<C>(&config, rooms).await {
         Ok(started) => started,
         Err(failure) => {
             let readiness = BridgeReadiness::Failed {
@@ -279,6 +283,7 @@ fn report_readiness(readiness: &BridgeReadiness) -> std::io::Result<()> {
 /// Sign in to the desktop, publish its track, and request its first frame.
 async fn start_bridge<C: ScreenSharingClient>(
     config: &BridgeConfig,
+    rooms: &dyn ServingRooms,
 ) -> Result<StartedBridge<C>, StartFailure> {
     let credentials = config.credentials();
 
@@ -292,7 +297,7 @@ async fn start_bridge<C: ScreenSharingClient>(
         .map_err(|e| classify(e, FailureKind::Connect))?;
     info!("bridge: framebuffer {}x{}", width, height);
 
-    let (input_rx, streamer) = publish_to_livekit(config, width, height).await?;
+    let (input_rx, streamer) = publish_to_livekit(config, rooms, width, height).await?;
 
     client
         .request_frame_update(false)
@@ -310,6 +315,7 @@ async fn start_bridge<C: ScreenSharingClient>(
 
 async fn publish_to_livekit(
     config: &BridgeConfig,
+    rooms: &dyn ServingRooms,
     width: u32,
     height: u32,
 ) -> Result<(mpsc::Receiver<InputCmd>, ScreenSharingStreamer), StartFailure> {
@@ -318,20 +324,17 @@ async fn publish_to_livekit(
 
     // Single LiveKit connection: serves ScreenSharingInputService over data channel
     let input_svc = ScreenSharingInputServiceServer::new(InputForwarder { tx: input_tx });
-    let participant = LiveKitParticipant::connect(
-        &config.livekit_url,
-        &config.livekit_token,
-        input_svc,
-        tddy_room_options(tddy_livekit::ContinualGatheringPolicy::GatherOnce),
-        None,
-        None,
-    )
-    .await
-    .context("LiveKit connect failed")
-    .map_err(|e| classify(e, FailureKind::LiveKit))?;
+    let local = rooms
+        .join_serving(
+            &config.livekit_url,
+            &config.livekit_token,
+            Arc::new(input_svc),
+        )
+        .await
+        .context("LiveKit connect failed")
+        .map_err(|e| classify(e, FailureKind::LiveKit))?;
 
     // Publish the video track on the same room connection
-    let local = participant.room().local_participant().clone();
     let streamer =
         ScreenSharingStreamer::from_local_participant(local, &config.track_name, width, height)
             .await
@@ -340,8 +343,6 @@ async fn publish_to_livekit(
 
     info!("bridge: LiveKit track '{}' published", config.track_name);
 
-    // Drive the RPC event loop in the background
-    tokio::spawn(async move { participant.run().await });
     Ok((input_rx, streamer))
 }
 

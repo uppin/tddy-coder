@@ -26,6 +26,9 @@ livekit-protocol = "0.7"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "net", "fs", "time"] }
 tokio-stream = "0.1"
 async-trait = "0.1"
+# The `ServingRooms` port `serving_room` implements. The interface has its Bazel form alone
+# (`tddy-screenshare/api`), so this manifest names the crate that re-exports it.
+tddy-screenshare = { path = "../tddy-screenshare" }
 dashmap = "5"
 log = { version = "0.4", features = ["std"] }
 anyhow = "1"

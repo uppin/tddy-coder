@@ -22,6 +22,7 @@ pub mod room_options;
 pub mod room_roster;
 pub mod rpc_log;
 pub mod server_api_url;
+pub mod serving_room;
 #[cfg(test)]
 pub mod test_util;
 pub mod token;
