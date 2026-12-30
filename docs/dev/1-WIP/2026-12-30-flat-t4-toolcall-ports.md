@@ -151,6 +151,6 @@ Guard; `-Dwarnings` builds and tests of `tddy-toolcall` and its api, `tddy-chang
 ## TODO
 
 - [x] Create changeset (this file)
-- [ ] Pass 2: delete the row files in `## Rows cut`
+- [x] Pass 2: delete the row files in `## Rows cut`
 - [ ] `/green`: implement per `## Plan`, guard green, scoped builds and tests quoted in the PR
 - [ ] `/validate-changes`, then `/pr-wrap`
