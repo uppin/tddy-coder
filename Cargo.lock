@@ -13429,6 +13429,7 @@ dependencies = [
  "tddy-coding-agent-specs-files",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
+ "tddy-daemon-kernel-config",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
@@ -15256,6 +15257,29 @@ dependencies = [
  "rstest 0.24.0",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "tddy-session-activity-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "pretty_assertions",
+ "prost 0.13.5",
+ "rstest 0.24.0",
+ "serde_json",
+ "tddy-coding-agent-specs",
+ "tddy-core",
+ "tddy-daemon-kernel",
+ "tddy-discovery",
+ "tddy-fs-testing",
+ "tddy-rpc",
+ "tddy-service",
+ "tddy-session-activity",
+ "tddy-usage",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
