@@ -239,11 +239,26 @@ impl SessionWatchStore {
         log: &ProjectNotificationLog,
         now_unix_ms: u64,
     ) -> WatchDelivery {
+        self.take_delivery_leaving(owner, log, now_unix_ms, &[])
+            .await
+    }
+
+    /// [`Self::take_delivery`], taking nothing from the watches `left` names: the answer of a
+    /// stream's own call, which must leave its watches to the stream even once its lease has
+    /// lapsed.
+    pub async fn take_delivery_leaving(
+        &self,
+        owner: &WatchOwner,
+        log: &ProjectNotificationLog,
+        now_unix_ms: u64,
+        left: &[String],
+    ) -> WatchDelivery {
         let guard = self.delivery_guard(owner);
         let _handing_over = guard.lock().await;
         let project = self.project_of(&owner.project_id);
         let mut state = project.lock().await;
-        let streamed = self.streamed_watch_ids(owner, now_unix_ms);
+        let mut streamed = self.streamed_watch_ids(owner, now_unix_ms);
+        streamed.extend(left.iter().cloned());
         let delivery = apply_delivery(
             &mut state,
             owner,

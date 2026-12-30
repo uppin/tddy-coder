@@ -5,6 +5,10 @@
 //! that is a session of this host holding a live watch; any other answer consumes nothing. A call a
 //! peer forwarded here for a session it holds is that peer's to decorate, and finds no session — so
 //! no watches — here.
+//!
+//! The answer of a `WaitSessionWatchEvents` call takes nothing from the watches that call names:
+//! what its pick left out stays theirs, even when the stream's lease has lapsed before the answer
+//! is decorated.
 
 use serde_json::{json, Map, Value};
 use tddy_core::session_lifecycle::unified_session_dir_path;
@@ -12,6 +16,7 @@ use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity::project_notification_log::record_json_on;
 use tddy_session_activity::session_watches::WatchOwner;
+use tddy_tool_engine::project_home_watch_stream_tools::{request_from, WAIT_SESSION_WATCH_EVENTS};
 
 use super::ExecToolRpcHandler;
 
@@ -43,8 +48,11 @@ impl ExecToolRpcHandler {
         let Some(owner) = self.watch_owner_of(req) else {
             return response;
         };
+        let Some(waited_on) = waited_on_watches(req) else {
+            return response;
+        };
         let delivery = watches
-            .take_delivery(&owner, log, tddy_daemon_kernel::now_unix_ms())
+            .take_delivery_leaving(&owner, log, tddy_daemon_kernel::now_unix_ms(), &waited_on)
             .await;
         if delivery.is_empty() {
             return response;
@@ -76,6 +84,16 @@ impl ExecToolRpcHandler {
             os_user,
         })
     }
+}
+
+/// The watches `req` streams: those a `WaitSessionWatchEvents` call names, none for any other
+/// tool. `None` when that call's arguments cannot be read, so which watches are its own is unknown.
+fn waited_on_watches(req: &ExecuteToolRequest) -> Option<Vec<String>> {
+    if req.tool_name != WAIT_SESSION_WATCH_EVENTS {
+        return Some(Vec::new());
+    }
+    let args = serde_json::from_str::<Value>(&req.args_json).ok()?;
+    request_from(&args).ok().map(|request| request.watch_ids)
 }
 
 /// A delivery as it rides on an answer: the records in the log's own JSON, how many were lost to

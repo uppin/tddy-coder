@@ -691,6 +691,33 @@ async fn a_wait_picking_a_kind_leaves_the_other_kinds_pending_and_hands_nothing_
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_waits_answer_takes_nothing_from_its_watches_when_its_lease_has_already_lapsed() {
+    // Given both children's prompts, and a stream whose lease lapses as soon as it is taken
+    let world = a_world_leasing_streams_for(Duration::ZERO).await;
+    let watch_id = world
+        .a_watch(json!({ "session_ids": [world.child, world.sibling], "kinds": ["permission"] }))
+        .await;
+    world.asks_permission(&world.sibling, "req-sibling").await;
+    world.the_child_asks_permission("req-child").await;
+
+    // When a wait picks the child's events alone
+    let (the_childs, _) = world
+        .waits(
+            &watch_id,
+            json!({ "timeout_ms": 0, "max_events": 10, "session_ids": [world.child] }),
+        )
+        .await;
+
+    // Then its answer carries the pick alone, and both unacknowledged prompts ride on the next one
+    assert_eq!(described(&the_childs), strings(&["req-child"]));
+    assert_eq!(the_childs["watchEvents"], Value::Null);
+    assert_eq!(
+        answered_request_ids(&world.next_answers_watch_events().await),
+        strings(&["req-sibling", "req-child"])
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_wait_picking_a_session_leaves_the_others_pending_for_the_next_answer() {
     // Given a stream over both children's prompts, the sibling asking before the child
     let world = a_world_leasing_streams_for(A_SHORT_LEASE).await;
