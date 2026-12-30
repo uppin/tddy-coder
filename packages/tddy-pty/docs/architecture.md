@@ -4,7 +4,7 @@ Transport-agnostic PTY spawn and I/O pump, in three parts.
 
 - **`tddy_pty_api`** (`api/`, `//packages/tddy-pty/api`) — the interface callers depend on:
   `PtySpawnSpec`, `PtyEnvBase`, `PtyExitHook`, `PtyReady`, the default terminal size,
-  `ExitCodeInOutput`, `PtyRegistry` / `PtyControl` (a side table that stores the master handles
+  `ExitCodeInOutput`, `TERMINAL_VARIABLES` (the terminal a PTY child is told it runs in), `PtyRegistry` / `PtyControl` (a side table that stores the master handles
   the implementation puts in it and dispatches resize to them) and the `PtySpawner` port. It spawns
   nothing. The interface has its Bazel form alone, so a Cargo manifest names `tddy-pty`.
 - **`tddy-pty-terminal`** (`terminal/`, a library) — `strip_resize`, the codec of the in-band OSC

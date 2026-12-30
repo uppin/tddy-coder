@@ -83,7 +83,7 @@ const TARGET_BASE_ENV: &str = r#"HOME="$HOME" PATH="$PATH" TMPDIR="${TMPDIR:-/tm
 
 /// `argv` run through the target's login shell under `env -i`: the target expands its own base
 /// set ([`TARGET_BASE_ENV`]), the agent is told the terminal it draws on
-/// ([`tddy_pty::terminal_variables::TERMINAL_VARIABLES`] — the one the daemon's PTY emulates, as a local agent
+/// ([`tddy_pty_api::api::TERMINAL_VARIABLES`] — the one the daemon's PTY emulates, as a local agent
 /// is told; `env -i` would otherwise leave it none, and an agent with no `TERM` draws without
 /// colour), then exactly `env`, then the agent is found by `argv[0]` on the target's `PATH`.
 ///
@@ -96,7 +96,7 @@ const TARGET_BASE_ENV: &str = r#"HOME="$HOME" PATH="$PATH" TMPDIR="${TMPDIR:-/tm
 /// ```
 pub fn target_login_exec(argv: &[String], env: &[(String, String)]) -> String {
     let mut inner = format!("exec env -i {TARGET_BASE_ENV}");
-    for (name, value) in tddy_pty::terminal_variables::TERMINAL_VARIABLES {
+    for (name, value) in tddy_pty_api::api::TERMINAL_VARIABLES {
         inner.push_str(&format!(" {name}={}", shell_single_quote(value)));
     }
     for (name, value) in env {
@@ -502,7 +502,7 @@ async fn pre_trust_a_claude_clone(
 struct TransportClient {
     argv: Vec<String>,
     env: Vec<(String, String)>,
-    exit_code_in_output: Option<tddy_pty::ExitCodeInOutput>,
+    exit_code_in_output: Option<tddy_pty_api::api::ExitCodeInOutput>,
     call: Option<InteractiveCall>,
 }
 
@@ -611,7 +611,7 @@ fn transport_client_from(
         InteractiveExit::ReportedLast {
             client_code,
             marker,
-        } => Some(tddy_pty::ExitCodeInOutput {
+        } => Some(tddy_pty_api::api::ExitCodeInOutput {
             client_code,
             marker: marker.to_string(),
         }),
@@ -925,7 +925,7 @@ mod tests {
     /// — on 2026-11-22 the Coder probe's terminal had no colour run at all (`ReadSessionTerminal`
     /// `styles: []` on every row) while the local probe's had them: `env -i` leaves the agent no
     /// `TERM`, so Claude Code renders monochrome. The local route's PTY names its terminal
-    /// (`tddy_pty::runtime::set_terminal_variables`); the target's agent must be told the same.
+    /// (`tddy_pty_api::api::TERMINAL_VARIABLES`); the target's agent must be told the same.
     #[test]
     fn the_agent_on_a_target_is_told_the_terminal_it_draws_on() {
         // Given an agent that prints the terminal it was told it runs in

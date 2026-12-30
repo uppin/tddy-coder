@@ -6,6 +6,7 @@ mod exit_status;
 mod registry;
 mod spawn;
 mod spawner;
+mod terminal_variables;
 
 pub use exit_status::ExitCodeInOutput;
 pub use registry::{PtyControl, PtyRegistry};
@@ -13,3 +14,4 @@ pub use spawn::{
     PtyEnvBase, PtyExitHook, PtyReady, PtySpawnSpec, DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS,
 };
 pub use spawner::PtySpawner;
+pub use terminal_variables::TERMINAL_VARIABLES;
