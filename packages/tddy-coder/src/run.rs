@@ -397,6 +397,9 @@ pub fn run_main(
     tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::clone(
         &engines.tasks_factory,
     ));
+    tddy_core::session_actions::runtime::set_action_runtime(std::sync::Arc::new(
+        tddy_actions::ProcessRuntime,
+    ));
 
     // Validate args before any stderr redirect (daemon redirects stderr to a file).
     if args.remote {
@@ -2650,7 +2653,7 @@ mod create_workflow_backend_specialized_agent_tests {
         }
     }
 
-    impl tddy_actions::tool::ToolHost for AHostWithStubAgentTools {
+    impl tddy_actions_contract::ToolHost for AHostWithStubAgentTools {
         fn env_var(&self, _name: &str) -> Option<String> {
             None
         }

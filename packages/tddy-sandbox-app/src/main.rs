@@ -280,7 +280,7 @@ fn agent_home_banner(
     agent: &tddy_sandbox_app::agent_spec::ChosenAgent,
     tddy_home: &std::path::Path,
 ) -> Vec<String> {
-    use tddy_actions::tool::HomeSection;
+    use tddy_actions_tools::HomeSection;
     if mode == CodebaseMode::Sandboxed {
         return Vec::new();
     }
@@ -360,6 +360,9 @@ async fn main() -> Result<()> {
     // session dir, so `wait` / `stop` reuse the one `start` spawned the job on.
     tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::new(
         tddy_task::TaskRegistryFactory,
+    ));
+    tddy_core::session_actions::runtime::set_action_runtime(std::sync::Arc::new(
+        tddy_actions::ProcessRuntime,
     ));
     // The jail is spawned on this host's backend.
     let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
@@ -645,6 +648,10 @@ async fn run_macos(args: Args, cfg: config::SandboxAppConfig) -> Result<()> {
             std::sync::Arc::new(tddy_build::TddyBuildEngine::plain(
                 std::sync::Arc::new(tddy_fs::DiskFs),
                 std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+                std::sync::Arc::new(tddy_actions::ProcessRuntime),
+                std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                    std::sync::Arc::new(tddy_fs::DiskFs),
+                )),
             )),
         ));
         // The relay (which gates the in-jail `Lsp*` tools) and the tool engine (which answers
@@ -1059,7 +1066,7 @@ mod tests {
             id: id.to_string(),
             spec: the_spec_of(id),
             defs: Vec::new(),
-            tool: tddy_actions::tool::ResolvedTool {
+            tool: tddy_actions_tools::ResolvedTool {
                 id: id.to_string(),
                 command: id.to_string(),
                 binary: PathBuf::from("/usr/local/bin").join(id),
@@ -1231,7 +1238,7 @@ mod tests {
             .find(|(path, _)| path.ends_with(&format!("/{id}.yaml")))
             .expect("an embedded spec");
         agent.defs =
-            vec![tddy_actions::tool::ToolDef::parse(Path::new(path), yaml)
+            vec![tddy_actions_tools::ToolDef::parse(Path::new(path), yaml)
                 .expect("a tool definition")];
         agent
     }

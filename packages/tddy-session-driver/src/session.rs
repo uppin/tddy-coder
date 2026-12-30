@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use tddy_actions::tool::TemplateParams;
+use tddy_actions_tools::TemplateParams;
 use tddy_agent_launch::launch_manifest::{
     plan_target_agent, start_script_command, start_via_launch_script, LaunchManifest,
 };

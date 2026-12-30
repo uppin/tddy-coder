@@ -64,6 +64,9 @@ impl Registries {
         tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::new(
             tddy_task::TaskRegistryFactory,
         ));
+        tddy_core::session_actions::runtime::set_action_runtime(std::sync::Arc::new(
+            tddy_actions::ProcessRuntime,
+        ));
         let shared_cli_manager = Arc::new(
             tddy_session_lifecycle::cli_session_manager::CliSessionManager::with_tasks(
                 std::sync::Arc::new(tddy_fs::DiskFs),

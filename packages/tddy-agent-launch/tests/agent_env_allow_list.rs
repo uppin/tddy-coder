@@ -14,7 +14,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Once};
 use std::time::{Duration, Instant};
 
-use tddy_actions::tool::{ResolvedTool, TemplateParams, ToolDef};
+use tddy_actions_tools::{ResolvedTool, TemplateParams, ToolDef};
 use tddy_agent_launch::spec_launch::{launch_host_pty, HostAgent, HostPtySession};
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_coding_agent_specs::slots::RenderedSlots;

@@ -14,7 +14,7 @@
 
 use std::sync::Arc;
 
-use tddy_actions::tool::TemplateParams;
+use tddy_actions_tools::TemplateParams;
 use tddy_coding_agent_specs::{
     is_no_agent_session_type, routed_agent, Capability, CodingAgentRegistry, CodingAgentSpec,
     LaunchKind, Placement,
@@ -450,7 +450,7 @@ mod cli_agent_dispatch_unit_tests;
 mod tests {
     use pretty_assertions::assert_eq;
     use std::path::PathBuf;
-    use tddy_actions::tool::RunSection;
+    use tddy_actions_tools::RunSection;
     use tddy_coding_agent_specs::{CodingAgentSection, WARP_SPEC_YAML};
     use tddy_rpc::Code;
 
@@ -641,7 +641,7 @@ mod tests {
     fn a_host_agent(id: &str) -> HostAgent {
         let spec = tddy_coding_agent_specs::embedded_spec(id).expect("the spec is built in");
         HostAgent {
-            tool: tddy_actions::tool::ResolvedTool {
+            tool: tddy_actions_tools::ResolvedTool {
                 id: id.to_string(),
                 command: id.to_string(),
                 binary: PathBuf::from(format!("/usr/local/bin/{id}")),
@@ -836,7 +836,8 @@ mod tests {
         // Given the built-in agents and one stub binary every `*_BINARY` env names (the host
         // running this test installs no `claude`), and no supervised backend installed
         use std::os::unix::fs::PermissionsExt as _;
-        use tddy_actions::tool::{ProcessToolHost, ToolHost};
+        use tddy_actions::tool::ProcessToolHost;
+        use tddy_actions_contract::ToolHost;
         struct EveryBinaryAt(PathBuf);
         impl ToolHost for EveryBinaryAt {
             fn env_var(&self, name: &str) -> Option<String> {

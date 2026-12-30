@@ -31,6 +31,8 @@ tddy-build-qemu = { path = "../tddy-build-qemu" }
 tddy-task = { path = "../tddy-task" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
+# The action runtime and tool host `build_image_acceptance.rs` builds its engine with.
+tddy-actions = { path = "../tddy-actions" }
 assert_cmd = "2"
 predicates = "3"
 tempfile = "3"

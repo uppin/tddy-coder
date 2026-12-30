@@ -15,7 +15,8 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::{ProcessToolHost, ToolHost};
+use tddy_actions::tool::ProcessToolHost;
+use tddy_actions_contract::ToolHost;
 use tddy_sandbox_app::agent_spec::{
     agent_exec_plan, choose_agent_on, AgentChoiceError, AgentJail, ChosenAgent,
 };

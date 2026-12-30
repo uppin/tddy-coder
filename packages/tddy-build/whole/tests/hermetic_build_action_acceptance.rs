@@ -14,12 +14,15 @@
 //! pass because the action was broken to begin with.
 #![cfg(any(target_os = "macos", target_os = "linux"))]
 
+mod support;
+
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::ToolHost;
+use support::execute_options;
+use tddy_actions_contract::ToolHost;
 use tddy_build::executor::{execute_target_with_tools, ActionOutcome, BuildTools, ExecuteOptions};
 use tddy_build::graph::BuildGraph;
 use tddy_build::plugin::PluginRegistry;
@@ -156,10 +159,7 @@ impl ARepo {
             target,
             &ExecuteOptions {
                 no_cache: true,
-                ..ExecuteOptions::on(
-                    std::sync::Arc::new(tddy_fs_testing::DiskFs),
-                    std::sync::Arc::new(tddy_task::TaskRegistryFactory),
-                )
+                ..execute_options(Arc::new(tddy_task::TaskRegistryFactory))
             },
             BuildMode::Compile,
             &PluginRegistry::new(),

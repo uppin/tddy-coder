@@ -1,6 +1,9 @@
+mod support;
+
 use std::sync::Arc;
 
-use tddy_build::executor::{execute_target, ExecuteOptions};
+use support::execute_options;
+use tddy_build::executor::execute_target;
 use tddy_build::graph::BuildGraph;
 use tddy_build::plugin::PluginRegistry;
 use tddy_build_qemu::QemuPlugin;
@@ -37,10 +40,7 @@ async fn qemu_disk_image_converts_raw_to_qcow2() {
         dir.path(),
         &load_graph(),
         "my-os:qcow2",
-        &ExecuteOptions::on(
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            std::sync::Arc::new(MemTasks::new()),
-        ),
+        &execute_options(Arc::new(MemTasks::new())),
         tddy_build::BuildMode::Compile,
         &registry(),
     )
@@ -68,10 +68,7 @@ async fn qemu_disk_image_converts_raw_to_qcow2() {
 async fn qemu_disk_image_cache_hits_on_rerun() {
     // Given
     let dir = staged();
-    let opts = ExecuteOptions::on(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        std::sync::Arc::new(MemTasks::new()),
-    );
+    let opts = execute_options(Arc::new(MemTasks::new()));
     let reg = registry();
     let graph = load_graph();
     execute_target(
@@ -105,10 +102,7 @@ async fn qemu_disk_image_cache_hits_on_rerun() {
 async fn qemu_disk_image_cache_miss_after_input_change() {
     // Given
     let dir = staged();
-    let opts = ExecuteOptions::on(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        std::sync::Arc::new(MemTasks::new()),
-    );
+    let opts = execute_options(Arc::new(MemTasks::new()));
     let reg = registry();
     let graph = load_graph();
     execute_target(

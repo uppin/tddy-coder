@@ -121,7 +121,7 @@ targets:
 - The legacy `{bin_dir, commands}` shape is refused, with a message naming the target and the
   migration to a tool definition.
 
-`packages/tddy-build/examples/pipeline/app/BUILD.yaml` is the worked example: `tools:stamp-build`
+`packages/tddy-build/whole/examples/pipeline/app/BUILD.yaml` is the worked example: `tools:stamp-build`
 installs `tools/out/stamp`, and the inline `tools:bin` tool's binary is that output.
 
 ### `buildroot_image` config

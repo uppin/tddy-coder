@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{anyhow, Context};
-use tddy_actions::tool::ToolHost;
+use tddy_actions_contract::ToolHost;
 use tddy_coding_agent_specs::{load_agent_registry, package_runner, AgentEnvBase, CodingAgentSpec};
 use tddy_core::adapters::{AcpHooksAdapter, AcpHooksAdapters};
 use tddy_core::AcpAgentCommand;

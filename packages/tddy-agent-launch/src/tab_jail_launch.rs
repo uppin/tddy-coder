@@ -235,7 +235,7 @@ pub(crate) fn tab_route(
     )
 }
 
-fn closure_ids(closure: &[tddy_actions::tool::ResolvedTool]) -> Vec<String> {
+fn closure_ids(closure: &[tddy_actions_tools::ResolvedTool]) -> Vec<String> {
     closure.iter().map(|tool| tool.id.clone()).collect()
 }
 

@@ -184,6 +184,16 @@ fn a_daemon_with_no_common_room(sessions_base: PathBuf) -> TestDaemon {
         let base = sessions_base.clone();
         Arc::new(move |_| Some(base.clone()))
     };
+    let workspace_jails = Arc::new(
+        tddy_daemon_sandbox::workspace_tool_sandbox::JailedWorkspaceSandboxProvisioner::new(
+            tddy_fs_testing::disk_fs(),
+            sessions_base.join("tools"),
+            Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                tddy_fs_testing::disk_fs(),
+            )),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        ),
+    );
     TestDaemon::from_host(
         DaemonSessionHost::new(
             tddy_fs_testing::disk_fs(),
@@ -206,7 +216,8 @@ fn a_daemon_with_no_common_room(sessions_base: PathBuf) -> TestDaemon {
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         ))
-        .with_session_tokens(this_daemons_session_tokens().clone()),
+        .with_session_tokens(this_daemons_session_tokens().clone())
+        .with_workspace_sandbox_provisioner(workspace_jails),
     )
 }
 

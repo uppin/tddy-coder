@@ -16,7 +16,7 @@ use std::sync::Arc;
 use tddy_workspace_bins::git_stub::git_program;
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::ToolHost;
+use tddy_actions_contract::ToolHost;
 use tddy_coder::headless_from_spec::headless_backend_from_spec;
 use tddy_core::{CodingBackend, GoalHints, GoalId, InvokeRequest, PermissionHint, SessionMode};
 

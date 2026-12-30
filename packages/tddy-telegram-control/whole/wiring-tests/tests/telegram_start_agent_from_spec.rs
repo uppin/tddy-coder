@@ -30,7 +30,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
-use tddy_actions_api::api::tool::ToolHost;
+use tddy_actions_contract::ToolHost;
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::load_agent_registry;
 use tddy_core::changeset::Changeset;

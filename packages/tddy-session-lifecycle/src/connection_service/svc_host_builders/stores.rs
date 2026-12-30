@@ -1,5 +1,10 @@
 use std::sync::Arc;
 
+use tddy_daemon_sandbox::workspace_tool_sandbox::{
+    WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxSpec,
+};
+use tddy_sandbox_api::api::SandboxError;
+
 pub(super) fn default_agent_tool_sockets(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 ) -> Arc<tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets> {
@@ -38,9 +43,26 @@ pub(super) fn default_session_agent_rosters(
     ))
 }
 
+/// The workspace sandbox provisioner of a host that was handed none: every sandboxed workspace
+/// start is refused, naming the builder that installs one. The jail's tools are never run on the
+/// host instead.
+pub(super) struct NoWorkspaceSandboxProvisioner;
+
+#[async_trait::async_trait]
+impl WorkspaceSandboxProvisioner for NoWorkspaceSandboxProvisioner {
+    async fn provision(
+        &self,
+        spec: &WorkspaceSandboxSpec,
+    ) -> Result<Arc<dyn WorkspaceSandbox>, SandboxError> {
+        Err(SandboxError::InvalidSpec(format!(
+            "session {}: this host was given no workspace sandbox provisioner; the program that \
+             builds it installs one with `DaemonSessionHost::with_workspace_sandbox_provisioner`",
+            spec.session_id
+        )))
+    }
+}
+
 pub(super) struct HostStores {
-    pub(super) workspace_sandbox_provisioner:
-        tddy_daemon_sandbox::workspace_tool_sandbox::JailedWorkspaceSandboxProvisioner,
     pub(super) demo_vm_state: Arc<
         tokio::sync::Mutex<
             std::collections::HashMap<String, tddy_demo_vm_service::activity_hub::DemoVmHandle>,
@@ -57,14 +79,7 @@ pub(super) struct HostStores {
 pub(super) fn build_host_stores(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: &std::path::Path,
-    sandbox_ports: &tddy_sandbox_api::api::SandboxPorts,
 ) -> HostStores {
-    let workspace_sandbox_provisioner =
-        tddy_daemon_sandbox::workspace_tool_sandbox::JailedWorkspaceSandboxProvisioner::for_tddy_home(
-            std::sync::Arc::clone(&fs),
-            tddy_data_dir,
-            sandbox_ports.clone(),
-        );
     let demo_vm_state = Arc::new(tokio::sync::Mutex::new(std::collections::HashMap::new()));
     let host_session_sockets = Arc::new(
         super::super::host_session_socket::HostSessionSockets::new(tddy_stdio::framing(), &fs),
@@ -81,7 +96,6 @@ pub(super) fn build_host_stores(
         ),
     );
     HostStores {
-        workspace_sandbox_provisioner,
         demo_vm_state,
         host_session_sockets,
         session_agent_clones,

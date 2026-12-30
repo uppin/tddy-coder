@@ -5,10 +5,10 @@ use std::path::PathBuf;
 
 use async_trait::async_trait;
 use serde_json::Value;
-use tddy_actions::{
-    action_spec_from_session_manifest, ActionCatalog, ProcessRuntime, SessionManifestFields,
+use tddy_actions_api::api::{
+    action_spec_from_session_manifest, ActionCatalog, ActionRuntime, SessionManifestFields,
 };
-use tddy_actions::{ActionSpec, ChannelMode};
+use tddy_actions_api::api::{ActionSpec, ChannelMode};
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::actions::{
     ActionKindInfo, ActionService, ActionTaskInfo, GetActionRequest, GetActionResponse,
@@ -28,6 +28,8 @@ pub struct ActionServiceImpl {
     registry: TaskRegistry,
     catalog: ActionCatalog,
     user_resolver: SessionUserResolver,
+    /// What runs an unsandboxed action, injected by the wiring.
+    runtime: std::sync::Arc<dyn ActionRuntime>,
 }
 
 impl ActionServiceImpl {
@@ -37,6 +39,7 @@ impl ActionServiceImpl {
         catalog: ActionCatalog,
         user_resolver: SessionUserResolver,
         ports: tddy_sandbox_api::api::SandboxPorts,
+        runtime: std::sync::Arc<dyn ActionRuntime>,
     ) -> Self {
         Self {
             fs,
@@ -44,6 +47,7 @@ impl ActionServiceImpl {
             catalog,
             user_resolver,
             ports,
+            runtime,
         }
     }
 
@@ -345,7 +349,8 @@ impl ActionService for ActionServiceImpl {
             .await
             .map_err(|e| Status::internal(e.to_string()))?
         } else {
-            ProcessRuntime::spawn(&self.registry, spec, req.session_id)
+            self.runtime
+                .spawn(&self.registry, spec, req.session_id)
                 .await
                 .map_err(|e| Status::internal(e.to_string()))?
         };

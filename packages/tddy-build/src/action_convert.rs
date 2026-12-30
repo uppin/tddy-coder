@@ -1,9 +1,9 @@
-//! Convert [`BuildAction`] proto messages into [`tddy_actions::ActionSpec`].
+//! Convert [`BuildAction`] proto messages into [`tddy_actions_api::api::ActionSpec`].
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use tddy_actions::{build_action_fields_to_spec, BuildActionFields, OutputKind};
+use tddy_actions_api::api::{build_action_fields_to_spec, BuildActionFields, OutputKind};
 
 use crate::proto::{BuildAction, OutputKind as ProtoOutputKind};
 
@@ -14,8 +14,11 @@ fn proto_output_kind(kind: i32) -> OutputKind {
     }
 }
 
-/// Build an [`tddy_actions::ActionSpec`] from a lowered build action.
-pub fn build_action_to_spec(repo_root: &Path, action: &BuildAction) -> tddy_actions::ActionSpec {
+/// Build an [`tddy_actions_api::api::ActionSpec`] from a lowered build action.
+pub fn build_action_to_spec(
+    repo_root: &Path,
+    action: &BuildAction,
+) -> tddy_actions_api::api::ActionSpec {
     let input_globs = action
         .inputs
         .iter()

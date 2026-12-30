@@ -1,67 +1,14 @@
 //! Resolving a tool against a host: which file its binary is, and what it needs readable.
 
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 use tddy_actions_contract::{TargetBinary, ToolHost};
-use tddy_fs_contract::Fs;
 
-use super::{ResolvedTool, ToolBinary, ToolDef, ToolError};
-
-/// The daemon process as a [`ToolHost`]: its environment, its `PATH`, and the filesystem its
-/// caller hands it.
-#[derive(Debug, Clone)]
-pub struct ProcessToolHost {
-    fs: Arc<dyn Fs>,
-}
-
-impl ProcessToolHost {
-    /// The process's environment and `PATH`, answering file questions through `fs`.
-    #[must_use]
-    pub fn new(fs: Arc<dyn Fs>) -> Self {
-        Self { fs }
-    }
-}
-
-impl ToolHost for ProcessToolHost {
-    fn env_var(&self, name: &str) -> Option<String> {
-        std::env::var(name).ok().filter(|value| !value.is_empty())
-    }
-
-    /// Relative and empty `PATH` entries are dropped. They name the daemon's working directory, and
-    /// no jail should be granted a binary from wherever the daemon happened to start.
-    /// An unset `PATH` is an empty search, which refuses the tool — it never falls back to a grant.
-    fn path_dirs(&self) -> Vec<PathBuf> {
-        std::env::var_os("PATH")
-            .map(|path| {
-                std::env::split_paths(&path)
-                    .filter(|dir| dir.is_absolute())
-                    .collect()
-            })
-            .unwrap_or_default()
-    }
-
-    fn is_executable_file(&self, path: &Path) -> bool {
-        is_executable(self.fs.as_ref(), path)
-    }
-
-    fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf> {
-        self.fs.canonicalize(path)
-    }
-}
-
-fn is_executable(fs: &dyn Fs, path: &Path) -> bool {
-    // `metadata_follow`, as before: the question stays about the file itself. Off Unix the
-    // port reports no mode, and the old answer there was simply that the file exists.
-    fs.metadata_follow(path).is_ok_and(|meta| {
-        meta.kind == tddy_fs_contract::FsKind::File
-            && meta.mode.is_none_or(|mode| mode & 0o111 != 0)
-    })
-}
+use crate::{ResolvedTool, ToolBinary, ToolDef, ToolError};
 
 /// Resolve one definition against `host`: the canonical binary it names, and its declared reads.
 /// `resolved` is the closure resolved so far, deps first, so a `sibling_of` dep is in it.
-pub(super) fn resolve_tool(
+pub(crate) fn resolve_tool(
     def: &ToolDef,
     host: &dyn ToolHost,
     resolved: &[ResolvedTool],
@@ -184,7 +131,7 @@ fn join_dirs(dirs: &[PathBuf]) -> String {
 /// [`ToolError::Unresolvable`] when no executable file is there, naming both the path searched and
 /// the dep binary it was searched beside — never a fall back to the `PATH`.
 ///
-/// [`super::ToolRegistry::resolve_closure`] calls it once `dep` is resolved; `binary.env` is tried
+/// [`crate::ToolRegistry::resolve_closure`] calls it once `dep` is resolved; `binary.env` is tried
 /// before it.
 pub fn resolve_sibling(
     tool: &str,

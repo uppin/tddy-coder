@@ -10,7 +10,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::{ResolvedTool, RunSection};
+use tddy_actions_tools::{ResolvedTool, RunSection};
 use tddy_coding_agent_specs::slots::RenderedSlots;
 use tddy_coding_agent_specs::{builtin_specs, AgentEnvBase, CodingAgentSection, CodingAgentSpec};
 use tddy_core::adapters::ConversationMintError;

@@ -10,7 +10,7 @@ use std::collections::BTreeSet;
 use std::path::Path;
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::RunSection;
+use tddy_actions_tools::RunSection;
 use tddy_coding_agent_specs::{
     builtin_specs, Capability, CodingAgentRegistry, CodingAgentSection, CodingAgentSpec,
     ProviderKind, RouteShape, RouteSupport,

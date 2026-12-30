@@ -5,7 +5,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use tddy_actions::tool::ToolHost;
+use tddy_actions_contract::ToolHost;
 
 /// A `<tddyhome>/tools` directory a test writes tool files into.
 pub struct AToolsDir {

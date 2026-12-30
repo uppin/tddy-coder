@@ -12,7 +12,7 @@ use std::sync::Arc;
 use tddy_actions_testing::a_tool_host;
 
 use pretty_assertions::{assert_eq, assert_ne};
-use tddy_actions::tool::ResolvedTool;
+use tddy_actions_tools::ResolvedTool;
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_sandbox::tab_jails::{TabJailAgent, TabJailLaunch, TabJailPaths};
 use tddy_daemon_sandbox::tool_jail::{lower_tool_jail, ToolJailGrants, ToolJailInputs};

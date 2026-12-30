@@ -6,7 +6,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use bytes::Bytes;
-use tddy_actions::{apply_result_kind, ActionSpec, ChannelMode};
+use tddy_actions_api::api::{apply_result_kind, ActionSpec, ChannelMode};
 use tddy_sandbox_api::api::{
     egress_log_path, SandboxHandle, SandboxPlan, SANDBOX_EXEC_STDERR_LOG, SANDBOX_EXEC_STDOUT_LOG,
 };

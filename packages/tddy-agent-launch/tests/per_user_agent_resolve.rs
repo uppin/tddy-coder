@@ -16,7 +16,7 @@ use tddy_remote_shell::{
 /// file, so daemon dependency resolution never consults the machine running the test.
 struct EveryBinaryAt(std::path::PathBuf);
 
-impl tddy_actions::tool::ToolHost for EveryBinaryAt {
+impl tddy_actions_contract::ToolHost for EveryBinaryAt {
     fn env_var(&self, name: &str) -> Option<String> {
         name.ends_with("_BINARY")
             .then(|| self.0.display().to_string())
@@ -150,7 +150,7 @@ async fn resolve_for_user_returns_unresolvable_when_user_shell_cannot_find_the_b
     assert!(
         matches!(
             err,
-            SpecLaunchError::Tool(tddy_actions::tool::ToolError::Unresolvable { .. })
+            SpecLaunchError::Tool(tddy_actions_tools::ToolError::Unresolvable { .. })
         ),
         "expected ToolError::Unresolvable, got: {err:?}"
     );

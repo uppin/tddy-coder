@@ -38,7 +38,7 @@ pub struct ToolDef {
     #[serde(default)]
     pub run: Option<RunSection>,
     /// Owner-validated sections, keyed by owner name (`coding_agent`). `tddy-actions` never reads
-    /// one: the implementation's `ToolRegistry::load_with_owners_on` hands each section to the
+    /// one: [`crate::ToolRegistry::load_with_owners_on`] hands each section to the
     /// [`super::ExtensionOwner`] of that name, and refuses a section no owner claims.
     #[serde(default)]
     pub extensions: BTreeMap<String, serde_yaml::Value>,
@@ -72,7 +72,7 @@ pub struct ToolBinary {
     #[serde(default)]
     pub env: Option<String>,
     /// A `tddy-build` target's declared output that **is** the binary (`#agent-tools 4/12`): the
-    /// tool is built, then used. Resolved through [`super::ToolHost::target_output`] — only a host
+    /// tool is built, then used. Resolved through [`tddy_actions_contract::ToolHost::target_output`] — only a host
     /// that knows a build graph answers it — and it wins over `env` and the `PATH` search.
     #[serde(default)]
     pub target: Option<TargetBinary>,

@@ -16,7 +16,7 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-git/api:api",
         "//packages/tddy-git",
-        "//packages/tddy-actions",
+        "//packages/tddy-actions/contract:tddy-actions-contract",
         "//packages/tddy-agent-backend",
         "//packages/tddy-changeset/fixtures:tddy-changeset-fixtures",
         "//packages/tddy-changeset/format:tddy-changeset-format",

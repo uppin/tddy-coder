@@ -126,6 +126,9 @@ Guard; `-Dwarnings` builds and tests of `tddy-actions` and its parts, `tddy-buil
 - **No host parameter on `DaemonSessionHost::new`** for P464: about 120 files call it. Reading the host from `HostCodingAgents::host()` was also rejected: that host adds `~/.local/bin` and drops wrapper-shim directories, so `rg` could resolve differently.
 - **`LOCKED_ROWS` in `guard_test.py` is not edited.** The file and `allowlist/README.md` both say a cut deletes only the row's file, and the landed cuts (#1580, #1581) did that.
 - **Contract self-review:** the four deleted files are the four rows of `Rows cut`, and P417's is untouched. Every use the four callers make of `tddy-actions` maps to an item in the Plan. The guard result is in the PR.
+- **`tddy-build/tests/example_pipeline.rs` moves whole** (with `examples/pipeline`), its non-executing tests included, so the suite stays one file.
+- **`service::build_json` takes `&ExecuteOptions`** in place of its separate fs and task arguments: adding runtime and host would have made ten parameters. It has no caller outside the crate.
+- **`tddy-coder` injects `ProcessRuntime` itself** in `run.rs`, under P441, which stays.
 
 ## Risks
 
@@ -136,5 +139,5 @@ Guard; `-Dwarnings` builds and tests of `tddy-actions` and its parts, `tddy-buil
 
 - [x] Create changeset (this file)
 - [x] Pass 2: delete the row files in `## Rows cut`
-- [ ] `/green`: implement per `## Plan`, guard green, scoped builds and tests quoted in the PR
+- [x] `/green`: implement per `## Plan`, guard green, scoped builds and tests quoted in the PR (checked off by the `[G]` agent)
 - [ ] `/validate-changes`, then `/pr-wrap`

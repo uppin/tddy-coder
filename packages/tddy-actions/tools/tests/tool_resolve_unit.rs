@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use pretty_assertions::assert_eq;
 use support::{a_host, a_tool_yaml, a_tools_dir};
-use tddy_actions::tool::{resolve_sibling, ResolvedTool, ToolBinary, ToolError, ToolRegistry};
+use tddy_actions_tools::{resolve_sibling, ResolvedTool, ToolBinary, ToolError, ToolRegistry};
 
 fn a_registry_with(tools: &support::AToolsDir) -> ToolRegistry {
     ToolRegistry::load_on(

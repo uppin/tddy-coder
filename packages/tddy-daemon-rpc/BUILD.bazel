@@ -11,7 +11,7 @@ tddy_rust_crate(
     has_api = True,
     deps = [
         "//packages/tddy-accounts",
-        "//packages/tddy-actions/api:api",
+        "//packages/tddy-actions/tools:tddy-actions-tools",
         "//packages/tddy-agent-launch",
         "//packages/tddy-app-debug",
         "//packages/tddy-automations",

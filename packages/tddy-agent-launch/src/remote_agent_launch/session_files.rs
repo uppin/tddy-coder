@@ -2,7 +2,7 @@ use crate::remote_agent_launch::RemoteLaunch;
 use crate::remote_agent_launch::RemoteLaunchError;
 use crate::spec_launch::{plan_host_pty_on, HostAgent, SpecLaunchError};
 use std::path::Path;
-use tddy_actions::tool::TemplateParams;
+use tddy_actions_tools::TemplateParams;
 use tddy_coding_agent_specs::slots::RenderedSlots;
 use tddy_remote_shell::{FileMode, RemoteShell};
 

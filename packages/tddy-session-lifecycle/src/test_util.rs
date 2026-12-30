@@ -128,7 +128,7 @@ pub fn builtin_coding_agents(
 #[must_use]
 pub fn coding_agents_with_binaries(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    host_of: impl FnOnce(Vec<(String, String)>) -> Arc<dyn tddy_actions_api::api::tool::ToolHost>,
+    host_of: impl FnOnce(Vec<(String, String)>) -> Arc<dyn tddy_actions_contract::ToolHost>,
     binaries: &[(&str, &std::path::Path)],
 ) -> Arc<tddy_agent_launch::spec_launch::HostCodingAgents> {
     coding_agents_with_binaries_over(
@@ -147,7 +147,7 @@ pub fn coding_agents_with_binaries(
 #[must_use]
 pub fn coding_agents_with_binaries_over(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    host_of: impl FnOnce(Vec<(String, String)>) -> Arc<dyn tddy_actions_api::api::tool::ToolHost>,
+    host_of: impl FnOnce(Vec<(String, String)>) -> Arc<dyn tddy_actions_contract::ToolHost>,
     overrides_dir: &std::path::Path,
     binaries: &[(&str, &std::path::Path)],
 ) -> Arc<tddy_agent_launch::spec_launch::HostCodingAgents> {

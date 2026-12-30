@@ -128,7 +128,17 @@ async fn a_sandboxed_workspace_session() -> JailedWorkspace {
         tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_workspace_sandbox_provisioner(std::sync::Arc::new(
+        tddy_daemon_sandbox::workspace_tool_sandbox::JailedWorkspaceSandboxProvisioner::new(
+            tddy_fs_testing::disk_fs(),
+            sessions.path().join("tools"),
+            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                tddy_fs_testing::disk_fs(),
+            )),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        ),
+    ));
 
     // A host file that is emphatically not in the worktree, and not under the session directory
     // either — the two trees the jail legitimately holds.

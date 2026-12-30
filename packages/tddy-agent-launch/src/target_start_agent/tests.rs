@@ -13,7 +13,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::{ResolvedTool, ToolHost};
+use tddy_actions_contract::ToolHost;
+use tddy_actions_tools::ResolvedTool;
 use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
 use tddy_rpc::{Code, Status};
 use tddy_ssh_key::KeyPrompting;

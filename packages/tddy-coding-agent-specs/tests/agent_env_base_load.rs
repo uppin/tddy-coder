@@ -8,7 +8,7 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::ToolDef;
+use tddy_actions_tools::ToolDef;
 use tddy_coding_agent_specs::{
     AgentEnvBase, AgentEnvBaseError, CodingAgentRegistry, CodingAgentSpec, RegistryError,
     AGENT_ENV_BASE_OVERRIDE,

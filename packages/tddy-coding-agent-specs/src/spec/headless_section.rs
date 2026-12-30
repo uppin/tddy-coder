@@ -5,12 +5,12 @@ use crate::spec::slot_shapes::McpSlot;
 use crate::spec::CodingAgentSpec;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
-use tddy_actions::tool::{ArgvItem, RunSection, Transport};
+use tddy_actions_tools::{ArgvItem, RunSection, Transport};
 
 /// `coding_agent.headless`: one headless turn's argv template, its static env, the adapter its
 /// output is read through, and whether a non-zero exit with a structured result is a success.
 ///
-/// The argv is rendered with `tddy_actions::tool::render_argv` over [`Self::run_section`], the
+/// The argv is rendered with `tddy_actions_tools::render_argv` over [`Self::run_section`], the
 /// slots spliced in as `slots` — the same grammar and slots as the PTY `run:` section.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]

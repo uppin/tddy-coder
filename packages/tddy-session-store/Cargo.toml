@@ -26,8 +26,9 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread"] }
 # `ClarificationQuestion`, for `WorkflowError`'s one clarification variant, and the session
 # artifact layout `output` writes into.
 tddy-workflow = { path = "../tddy-workflow" }
-# `session_actions/runtime.rs` runs every manifest as a task on the action runtime. Neither crate
-# depends on `tddy-core`, so these add no cycle.
+# `session_actions/runtime.rs` runs every manifest as a task on the action runtime port. The interface
+# (`//packages/tddy-actions/api` in BUILD.bazel) has no package of its own for cargo, so the
+# implementation stands in for it here; neither depends on `tddy-core`, so this adds no cycle.
 tddy-actions = { path = "../tddy-actions" }
 # The interface has its Bazel form alone, so this manifest keeps the implementation crate it
 # re-exports the task values and the `Tasks` port through.

@@ -2,10 +2,10 @@
 //!
 //! Spec: `docs/ft/daemon/claude-cli-session.md` § Launch (`#agent-tools 2/12`).
 //!
-//! An agent is a `tddy_actions::tool::ToolDef`: its `run:` section is the argv template, its
+//! An agent is a `tddy_actions_tools::ToolDef`: its `run:` section is the argv template, its
 //! `deps` name the tools it calls back through (`tddy-tools`), and its `extensions.coding_agent`
 //! section — owned here, by [`CodingAgentExtension`] — declares the tddy **mapping slots**. A
-//! launcher renders the template with `tddy_actions::tool::render_argv` and the slots with
+//! launcher renders the template with `tddy_actions_tools::render_argv` and the slots with
 //! [`slots::render`]; nothing in that path hard-codes an agent.
 
 mod agent_env_base;
@@ -21,7 +21,7 @@ pub mod terminal_keys;
 
 use std::path::Path;
 
-use tddy_actions::tool::{ToolError, ToolRegistry, BUILTIN_SUPPORT_TOOLS, BUILTIN_TOOLS};
+use tddy_actions_tools::{ToolError, ToolRegistry, BUILTIN_SUPPORT_TOOLS, BUILTIN_TOOLS};
 
 pub use crate::spec::acp::package_runner;
 pub use crate::spec::acp::AcpCommandError;
@@ -162,7 +162,7 @@ pub fn embedded_spec(id: &str) -> Result<CodingAgentSpec, SpecError> {
         .ok_or_else(|| SpecError::NotACodingAgent {
             tool: id.to_string(),
         })?;
-    let def = tddy_actions::tool::ToolDef::parse(Path::new(path), yaml).map_err(|e| {
+    let def = tddy_actions_tools::ToolDef::parse(Path::new(path), yaml).map_err(|e| {
         SpecError::Invalid {
             tool: id.to_string(),
             message: e.to_string(),

@@ -1,15 +1,15 @@
-//! The action and tool vocabulary of `tddy-actions`.
+//! The action vocabulary of `tddy-actions`, and the port that runs one.
 //!
-//! An **action** ([`spec::ActionSpec`]) is one invocation of an executable; a **tool**
-//! ([`tool::ToolDef`]) is what an executable is — how its binary is found on a host, which other
-//! tools it depends on, and which host paths it needs. Both are data: this module holds their
-//! types, their errors and the rendering of a tool's argv template, and nothing that runs.
+//! An **action** ([`spec::ActionSpec`]) is one invocation of an executable: data, with its errors
+//! and the conversions into it. [`runtime::ActionRuntime`] is what runs one, implemented by
+//! `tddy-actions`. What an executable *is* (a declared tool) is the library `tddy-actions-tools`.
 
 pub mod catalog;
 pub mod convert;
 pub mod error;
+pub mod result_kind;
+pub mod runtime;
 pub mod spec;
-pub mod tool;
 
 pub use catalog::ActionCatalog;
 pub use convert::{
@@ -17,6 +17,8 @@ pub use convert::{
     SessionManifestFields,
 };
 pub use error::ActionError;
+pub use result_kind::apply_result_kind;
+pub use runtime::ActionRuntime;
 pub use spec::{
     ActionInput, ActionOutput, ActionSpec, ChannelMode, OutputKind, PipelineSpec, PipelineStage,
     SandboxRequest, SessionActionExtras,

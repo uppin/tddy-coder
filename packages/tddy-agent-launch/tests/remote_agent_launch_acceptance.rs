@@ -15,7 +15,7 @@ use std::time::Duration;
 use tddy_testing_commons::remote_target::write_executable;
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::{ResolvedTool, TemplateParams, ToolDef};
+use tddy_actions_tools::{ResolvedTool, TemplateParams, ToolDef};
 use tddy_agent_launch::remote_agent_launch::{
     launch_on_target, RemoteLaunch, RemoteLaunchError, RemoteLaunched,
 };

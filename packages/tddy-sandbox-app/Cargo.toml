@@ -37,6 +37,8 @@ uuid = { version = "1", features = ["v7"] }
 tddy-core = { path = "../tddy-core" }
 # `--agent <spec id>` (`#agent-tools 10/12`): the registry and the spec renderers the daemon uses.
 tddy-actions = { path = "../tddy-actions" }
+tddy-actions-contract = { path = "../tddy-actions/contract" }
+tddy-actions-tools = { path = "../tddy-actions/tools" }
 tddy-build = { path = "../tddy-build" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 # The sandbox subsystem only. `tddy-daemon` itself left this manifest with `#unbundle`

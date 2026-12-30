@@ -10,7 +10,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::ToolError;
+use tddy_actions_tools::ToolError;
 use tddy_coding_agent_specs::slots::conversation::{RotationHook, RotationSlot};
 use tddy_coding_agent_specs::{embedded_spec, load_agent_registry, CODING_AGENT_EXTENSION};
 

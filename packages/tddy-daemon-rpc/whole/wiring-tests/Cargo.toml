@@ -27,6 +27,7 @@ serde_yaml = "0.9"
 tempfile = "3"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "net", "test-util"] }
 tddy-coding-subagent = { path = "../../../tddy-coding-subagent" }
+tddy-actions = { path = "../../../tddy-actions" }
 tddy-actions-testing = { path = "../../../tddy-actions/testing" }
 tddy-connectrpc = { path = "../../../tddy-connectrpc" }
 tddy-daemon-auth = { path = "../../../tddy-daemon-auth" }

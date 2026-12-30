@@ -1017,7 +1017,7 @@ pub struct TargetAgentPlan {
 pub fn plan_target_agent(
     fs: &dyn tddy_fs_contract::Fs,
     agent: &crate::spec_launch::HostAgent,
-    params: &tddy_actions::tool::TemplateParams,
+    params: &tddy_actions_tools::TemplateParams,
     slots: &tddy_coding_agent_specs::slots::RenderedSlots,
     env: Vec<(String, String)>,
     session_dir: &std::path::Path,

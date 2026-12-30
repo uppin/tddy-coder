@@ -6,8 +6,8 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use serde_json::json;
 use tddy_session_actions::session_actions::{
     ensure_action_architecture, list_action_summaries_on, parse_action_manifest_yaml,
-    parse_test_summary_from_process_output, resolve_allowlisted_path_on, run_manifest_command,
-    validate_action_arguments_json, ActionManifest, DiscoveryQuery, TestSummary,
+    parse_test_summary_from_process_output, resolve_allowlisted_path_on,
+    validate_action_arguments_json, DiscoveryQuery, TestSummary,
 };
 
 fn unique_temp_session_dir(label: &str) -> std::path::PathBuf {
@@ -158,38 +158,5 @@ fn validate_arguments_must_reject_integer_for_string_property() {
     assert!(
         msg.contains("string") || msg.contains("type"),
         "expected type-aware validation message; got {err}"
-    );
-}
-
-/// The invocation executor must run the declared command and return a structured JSON record
-/// (stdout/stderr/exit_code).
-#[test]
-fn run_manifest_command_must_return_ok_with_invocation_record() {
-    // Running a command spawns it on the injected task source; the program's wiring injects the
-    // real one, this test the port's fake.
-    tddy_session_actions::session_actions::runtime::set_tasks_factory(std::sync::Arc::new(
-        tddy_task_contract::MemTasks::new(),
-    ));
-    // Given
-    let session = unique_temp_session_dir("invoke");
-    fs::create_dir_all(&session).expect("mkdir session");
-    let manifest: ActionManifest = parse_action_manifest_yaml(
-        r#"
-version: 1
-id: noop
-summary: N
-architecture: native
-command: ["true"]
-"#,
-    )
-    .expect("fixture manifest");
-
-    // When
-    let out = run_manifest_command(session.as_path(), None, &manifest, &json!({}));
-
-    // Then
-    assert!(
-        out.is_ok(),
-        "running the command must return a JSON invocation record; got {out:?}"
     );
 }

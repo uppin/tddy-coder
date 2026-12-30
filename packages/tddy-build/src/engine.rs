@@ -11,7 +11,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use serde_json::Value;
-use tddy_actions::tool::{ProcessToolHost, ToolRegistry};
+use tddy_actions_api::api::ActionRuntime;
+use tddy_actions_contract::ToolHost;
+use tddy_actions_tools::ToolRegistry;
 use tddy_fs_contract::Fs;
 use tddy_task_api::api::TasksFactory;
 
@@ -31,26 +33,43 @@ use crate::proto::BuildAction;
 pub struct TddyBuildEngine {
     fs: Arc<dyn Fs>,
     tasks: Arc<dyn TasksFactory>,
+    runtime: Arc<dyn ActionRuntime>,
+    host: Arc<dyn ToolHost>,
     tools: Option<BuildTools>,
 }
 
 impl TddyBuildEngine {
-    /// The unconfined default: the built-in tools, no sandbox — the engine
-    /// [`service::build_json`] serves. Every action runs as a plain process.
-    pub fn plain(fs: Arc<dyn Fs>, tasks: Arc<dyn TasksFactory>) -> Self {
+    /// The unconfined default: the built-in tools resolved against `host`, no sandbox — the
+    /// engine [`service::build_json`] serves. Every action runs as a plain process, spawned by
+    /// `runtime`.
+    pub fn plain(
+        fs: Arc<dyn Fs>,
+        tasks: Arc<dyn TasksFactory>,
+        runtime: Arc<dyn ActionRuntime>,
+        host: Arc<dyn ToolHost>,
+    ) -> Self {
         Self {
             fs,
             tasks,
+            runtime,
+            host,
             tools: None,
         }
     }
 
     /// The engine over `tools`: the binary's `<tddyhome>/tools` overrides and hermetic
     /// sandbox, resolved and constructed by the wiring that owns the build.
-    pub fn with_tools(fs: Arc<dyn Fs>, tasks: Arc<dyn TasksFactory>, tools: BuildTools) -> Self {
+    pub fn with_tools(
+        fs: Arc<dyn Fs>,
+        tasks: Arc<dyn TasksFactory>,
+        runtime: Arc<dyn ActionRuntime>,
+        tools: BuildTools,
+    ) -> Self {
         Self {
             fs,
             tasks,
+            runtime,
+            host: Arc::clone(&tools.host),
             tools: Some(tools),
         }
     }
@@ -68,7 +87,7 @@ impl TddyBuildEngine {
             None => Ok(BuildToolsOrRef::Owned(BuildTools {
                 registry: ToolRegistry::builtin()
                     .map_err(|e| BuildError::Manifest(e.to_string()))?,
-                host: Arc::new(ProcessToolHost::new(Arc::clone(&self.fs))),
+                host: Arc::clone(&self.host),
                 sandbox: None,
             })),
         }
@@ -121,7 +140,12 @@ impl BuildEngine for TddyBuildEngine {
             no_cache: request.no_cache,
             dry_run: request.dry_run,
             hermetic: request.hermetic,
-            ..ExecuteOptions::on(Arc::clone(&self.fs), Arc::clone(&self.tasks))
+            ..ExecuteOptions::on(
+                Arc::clone(&self.fs),
+                Arc::clone(&self.tasks),
+                Arc::clone(&self.runtime),
+                Arc::clone(&self.host),
+            )
         };
         let tools = self.run_tools()?;
         let record = execute_target_with_tools(

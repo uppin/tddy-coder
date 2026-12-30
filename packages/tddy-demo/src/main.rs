@@ -23,6 +23,10 @@ fn main() {
     let build_engine = std::sync::Arc::new(tddy_build::TddyBuildEngine::plain(
         std::sync::Arc::new(tddy_fs::DiskFs),
         std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+        std::sync::Arc::new(tddy_actions::ProcessRuntime),
+        std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )),
     ));
     tddy_coder_cli::build_executor::register(build_engine.clone());
     let mut cli_args: Vec<String> = env::args().collect();

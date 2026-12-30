@@ -22,7 +22,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use futures_util::{Stream, StreamExt};
-use tddy_actions::tool::{ProcessToolHost, ResolvedTool, ToolError, ToolHost, ToolRegistry};
+use tddy_actions_contract::ToolHost;
+use tddy_actions_tools::{ResolvedTool, ToolError, ToolRegistry};
 use tddy_sandbox_api::api::{CgroupConfig, EgressPolicy, MountSpec, SandboxError, SandboxPlan};
 // The budget both hosts of this exchange keep. Imported rather than restated: the daemon and the
 // standalone app speak the same one-call-at-a-time protocol into the same jail, so a call still
@@ -349,16 +350,6 @@ impl JailedWorkspaceSandboxProvisioner {
             host,
             ports,
         }
-    }
-
-    /// The daemon's provisioner: overrides from `<tddy_home>/tools`, resolved against this process.
-    pub fn for_tddy_home(
-        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-        tddy_home: &Path,
-        ports: tddy_sandbox_api::api::SandboxPorts,
-    ) -> Self {
-        let host = Arc::new(ProcessToolHost::new(fs.clone()));
-        Self::new(fs, tddy_home.join("tools"), host, ports)
     }
 
     /// The jail's declared tools, resolved — or the refusal naming the tool the host lacks.

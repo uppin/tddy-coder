@@ -11,7 +11,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::ToolHost;
+use tddy_actions_contract::ToolHost;
 use tddy_agent_backend::adapters::AdapterRegistry;
 use tddy_coding_agent_specs::headless::{
     FreshSession, GoalParams, HeadlessProtocol, RouteModel, ScratchDir, SpecHeadlessRenderer,

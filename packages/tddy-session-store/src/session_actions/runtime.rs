@@ -1,4 +1,4 @@
-//! ProcessRuntime-backed session action execution, on the `Tasks` port.
+//! Session action execution, on the injected `ActionRuntime` and `Tasks` ports.
 
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -6,8 +6,8 @@ use std::sync::{Arc, OnceLock};
 
 use dashmap::DashMap;
 use serde_json::{json, Value};
-use tddy_actions::{
-    action_spec_from_session_manifest, ActionSpec, ProcessRuntime, SessionManifestFields,
+use tddy_actions_api::api::{
+    action_spec_from_session_manifest, ActionRuntime, ActionSpec, SessionManifestFields,
 };
 use tddy_task_api::api::{TaskHandle, TaskId, TaskStatus, Tasks, TasksFactory};
 
@@ -36,6 +36,22 @@ pub fn block_on<F: Future>(f: F) -> F::Output {
 /// wiring: the daemon, the coder CLI, the tools CLI and the sandbox app each call
 /// [`set_tasks_factory`] at startup, and the tests of the jobs API inject the port's fake.
 static TASKS_FACTORY: OnceLock<Arc<dyn TasksFactory>> = OnceLock::new();
+
+/// What runs a session action, injected by the same programs that inject [`TASKS_FACTORY`].
+static ACTION_RUNTIME: OnceLock<Arc<dyn ActionRuntime>> = OnceLock::new();
+
+/// Inject what runs session actions. The first registration wins, as for [`set_tasks_factory`].
+pub fn set_action_runtime(runtime: Arc<dyn ActionRuntime>) {
+    let _ = ACTION_RUNTIME.set(runtime);
+}
+
+/// The injected action runtime, or an error naming the wiring that was skipped.
+fn action_runtime() -> Result<Arc<dyn ActionRuntime>, SessionActionsError> {
+    ACTION_RUNTIME
+        .get()
+        .cloned()
+        .ok_or(SessionActionsError::ActionRuntimeNotInjected)
+}
 
 /// The per-session task sources, keyed by canonical session dir: `wait` / `stop` reuse the one
 /// `start` spawned the job on.
@@ -90,7 +106,8 @@ pub(crate) async fn spawn_manifest_task(
     spec: ActionSpec,
     session_key: &str,
 ) -> Result<Arc<TaskHandle>, SessionActionsError> {
-    ProcessRuntime::spawn(tasks, spec, session_key)
+    action_runtime()?
+        .spawn(tasks, spec, session_key.to_string())
         .await
         .map_err(|e| SessionActionsError::CommandSpawn {
             program: "session-action".into(),
@@ -152,7 +169,7 @@ pub(crate) fn manifest_record_from_handle(
     Ok(record)
 }
 
-/// Run a manifest synchronously via [`ProcessRuntime`].
+/// Run a manifest synchronously on the injected [`ActionRuntime`].
 pub fn run_manifest_blocking(
     manifest: &ActionManifest,
     working_dir: PathBuf,

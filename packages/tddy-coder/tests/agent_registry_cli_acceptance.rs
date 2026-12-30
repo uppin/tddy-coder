@@ -18,7 +18,7 @@ use std::sync::Arc;
 use tddy_workspace_bins::git_stub::git_program;
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::ToolHost;
+use tddy_actions_contract::ToolHost;
 use tddy_coder::agent_registry_cli::{backend_agent_ids, backend_selection_question_from};
 use tddy_coder::spec_backend_build::{build_spec_backend, SpecBackendRequest};
 use tddy_coding_agent_specs::CodingAgentRegistry;

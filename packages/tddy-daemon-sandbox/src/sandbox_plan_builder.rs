@@ -3,7 +3,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use tddy_actions::{ActionInput, ActionSpec};
+use tddy_actions_api::api::{ActionInput, ActionSpec};
 use tddy_sandbox_api::api::builder::{MountSpec, ReadReason, ReadSpec};
 use tddy_sandbox_api::api::{SandboxError, SandboxPlan};
 use tddy_sandbox_recipes::{
@@ -282,7 +282,7 @@ pub fn build_action_runner_plan(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_actions::{ChannelMode, SandboxRequest};
+    use tddy_actions_api::api::{ChannelMode, SandboxRequest};
 
     fn minimal_spec(output_dir: &Path) -> ActionSpec {
         ActionSpec {

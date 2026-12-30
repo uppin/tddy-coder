@@ -25,7 +25,7 @@ use tddy_workspace_bins::git_stub::git_program;
 
 use pretty_assertions::assert_eq;
 use serial_test::serial;
-use tddy_actions::tool::ToolHost;
+use tddy_actions_contract::ToolHost;
 use tddy_coder::headless_from_spec::headless_backend_from_spec;
 use tddy_core::backend::{BackendModel, BackendModels};
 // `HarnessRoute` is the route body, which `tddy_coding_agent_specs::route` does not re-export.

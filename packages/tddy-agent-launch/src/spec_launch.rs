@@ -10,9 +10,9 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tddy_actions::tool::{
-    render_argv, ResolvedTool, TemplateParams, ToolDef, ToolError, ToolHost, ToolRegistry,
-    Transport,
+use tddy_actions_contract::ToolHost;
+use tddy_actions_tools::{
+    render_argv, ResolvedTool, TemplateParams, ToolDef, ToolError, ToolRegistry, Transport,
 };
 use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
 use tddy_cli_sessions::cli_session_manager::{CliSessionManager, ExitHook};

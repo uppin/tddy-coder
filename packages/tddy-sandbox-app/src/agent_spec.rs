@@ -12,9 +12,10 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::path::{Path, PathBuf};
 
-use tddy_actions::tool::{
-    render_argv, ProcessToolHost, ResolvedTool, TemplateParams, ToolDef, ToolError, ToolHost,
-    Transport,
+use tddy_actions::tool::ProcessToolHost;
+use tddy_actions_contract::ToolHost;
+use tddy_actions_tools::{
+    render_argv, ResolvedTool, TemplateParams, ToolDef, ToolError, Transport,
 };
 use tddy_coding_agent_specs::claude_tools::{
     build_claude_allowlist, build_claude_disallowlist, PERMISSION_PROMPT_TOOL,

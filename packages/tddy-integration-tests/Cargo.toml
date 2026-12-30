@@ -43,7 +43,7 @@ tddy-changeset-fixtures = { path = "../tddy-changeset/fixtures" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 tddy-agent-backend = { path = "../tddy-agent-backend" }
 tddy-coder = { path = "../tddy-coder" }
-tddy-actions = { path = "../tddy-actions" }
+tddy-actions-contract = { path = "../tddy-actions/contract" }
 tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }
 bytes = "1"
 tempfile = "3"

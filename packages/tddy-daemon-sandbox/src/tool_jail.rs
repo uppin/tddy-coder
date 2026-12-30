@@ -13,7 +13,8 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use tddy_actions::tool::{FileItem, PolicySection, ResolvedTool, SecretItem, ToolDef, ToolHost};
+use tddy_actions_contract::ToolHost;
+use tddy_actions_tools::{FileItem, PolicySection, ResolvedTool, SecretItem, ToolDef};
 use tddy_agent_backend_api::api::provider_route::HarnessRoute;
 use tddy_rpc::Status;
 use tddy_sandbox_api::api::builder::MachPolicy;

@@ -62,6 +62,10 @@ fn a_bsp_service_over(build_yaml: &str) -> BspHarness {
         Arc::new(TddyBuildEngine::plain(
             tddy_fs_testing::disk_fs(),
             std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+            std::sync::Arc::new(tddy_actions::ProcessRuntime),
+            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+                tddy_fs_testing::disk_fs(),
+            )),
         ));
     tddy_session_catalog::register_build_catalog_provider(tddy_bsp::build_catalog_provider(
         Arc::clone(&build_engine),

@@ -507,7 +507,7 @@ struct AFixtureHost {
     env: std::collections::BTreeMap<String, String>,
 }
 
-impl tddy_actions::tool::ToolHost for AFixtureHost {
+impl tddy_actions_contract::ToolHost for AFixtureHost {
     fn env_var(&self, name: &str) -> Option<String> {
         self.env.get(name).cloned()
     }
@@ -577,7 +577,7 @@ pub fn a_spec_backend(
         std::fs::set_permissions(&path, std::fs::Permissions::from_mode(0o755)).expect("chmod");
     }
     let bin = |name: &str| root.join("bin").join(name).to_string_lossy().into_owned();
-    let host: Arc<dyn tddy_actions::tool::ToolHost> = Arc::new(AFixtureHost {
+    let host: Arc<dyn tddy_actions_contract::ToolHost> = Arc::new(AFixtureHost {
         env: std::collections::BTreeMap::from([
             ("TDDY_CLAUDE_BINARY".to_string(), bin("claude")),
             ("TDDY_CURSOR_AGENT".to_string(), bin("agent")),
@@ -636,7 +636,7 @@ pub fn a_spec_backend_over_a_missing_binary(
     let missing = root.join("bin").join("definitely-no-such-binary-9f3a2c1b");
     let missing = missing.to_string_lossy().into_owned();
     let tools = tools.to_string_lossy().into_owned();
-    let host: Arc<dyn tddy_actions::tool::ToolHost> = Arc::new(AFixtureHost {
+    let host: Arc<dyn tddy_actions_contract::ToolHost> = Arc::new(AFixtureHost {
         env: std::collections::BTreeMap::from([
             ("TDDY_CLAUDE_BINARY".to_string(), missing.clone()),
             ("TDDY_CURSOR_AGENT".to_string(), missing.clone()),

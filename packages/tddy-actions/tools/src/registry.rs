@@ -3,13 +3,15 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use super::resolve::resolve_tool;
-use super::{ExtensionOwner, ResolvedTool, ToolDef, ToolError, ToolHost};
+use tddy_actions_contract::ToolHost;
+
+use crate::resolve::resolve_tool;
+use crate::{ExtensionOwner, ResolvedTool, ToolDef, ToolError};
 
 /// The built-in tool files, embedded at build time: `(source path, YAML)`.
 pub const BUILTIN_TOOLS: &[(&str, &str)] = &[(
     "packages/tddy-actions/tools/rg.yaml",
-    include_str!("../../tools/rg.yaml"),
+    include_str!("../rg.yaml"),
 )];
 
 /// A tool definition and the file it was loaded from.
@@ -24,7 +26,7 @@ type Entry = (ToolDef, PathBuf);
 /// specs) with [`ToolRegistry::from_embedded`].
 pub const BUILTIN_SUPPORT_TOOLS: &[(&str, &str)] = &[(
     "packages/tddy-actions/tools/tddy-tools.yaml",
-    include_str!("../../tools/tddy-tools.yaml"),
+    include_str!("../tddy-tools.yaml"),
 )];
 
 /// Every tool this host knows, by id, with the file each came from.

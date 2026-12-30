@@ -24,7 +24,11 @@ tempfile = "3"
 uuid = { version = "1", features = ["v7"] }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "process", "fs", "sync", "time", "io-util"] }
 futures = "0.3"
+# The action interface (`//packages/tddy-actions/api` in BUILD.bazel): the `:api` has no package
+# of its own for cargo, so the implementation stands in for it here.
 tddy-actions = { path = "../tddy-actions" }
+tddy-actions-contract = { path = "../tddy-actions/contract" }
+tddy-actions-tools = { path = "../tddy-actions/tools" }
 # The interface has its Bazel form alone, so this manifest keeps the implementation crate it
 # re-exports the task values and the `Tasks` port through.
 tddy-task = { path = "../tddy-task" }

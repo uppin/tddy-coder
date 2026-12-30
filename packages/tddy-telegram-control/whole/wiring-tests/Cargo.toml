@@ -18,7 +18,7 @@ serde_yaml = "0.9"
 serial_test = "3"
 tempfile = "3"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "test-util"] }
-tddy-actions = { path = "../../../tddy-actions" }
+tddy-actions-contract = { path = "../../../tddy-actions/contract" }
 tddy-agent-launch = { path = "../../../tddy-agent-launch" }
 tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }
 tddy-core = { path = "../../../tddy-core", features = ["testing"] }

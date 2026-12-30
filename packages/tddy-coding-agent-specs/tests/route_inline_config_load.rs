@@ -7,7 +7,7 @@
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::ToolError;
+use tddy_actions_tools::ToolError;
 use tddy_coding_agent_specs::{
     load_agent_registry, CodingAgentSpec, RouteShape, CODING_AGENT_EXTENSION, OPENCODE_SPEC_YAML,
 };

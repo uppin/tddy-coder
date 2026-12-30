@@ -38,7 +38,7 @@ test //packages/tddy-session-actions:test-fs_port
 test //packages/tddy-session-actions:test-session_action_input_mapper_unread_input
 test //packages/tddy-session-actions:test-session_action_resolve_unit
 test //packages/tddy-session-actions:test-session_actions_acceptance
-test //packages/tddy-session-actions:test-toolcall_jobs
+test //packages/tddy-session-actions/whole/wiring-tests:test-toolcall_jobs
 test //packages/tddy-session-worktree:tddy-session-worktree-unit
 test //packages/tddy-session-worktree:test-branch_base_sync_acceptance
 test //packages/tddy-session-worktree:test-branch_worktree_intent_acceptance

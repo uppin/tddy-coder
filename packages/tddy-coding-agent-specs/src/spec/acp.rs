@@ -4,16 +4,16 @@ use crate::spec::CodingAgentSpec;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::PathBuf;
-use tddy_actions::tool::{
-    render_argv, ArgvItem, ResolvedTool, RunSection, TemplateParams, ToolDef, ToolError, ToolHost,
-    Transport,
+use tddy_actions_contract::ToolHost;
+use tddy_actions_tools::{
+    render_argv, ArgvItem, ResolvedTool, RunSection, TemplateParams, ToolDef, ToolError, Transport,
 };
 use tddy_agent_backend_api::api::acp::AcpAgentCommand;
 use thiserror::Error;
 
 /// `coding_agent.acp`: one ACP launch of the agent (`#agent-tools 11/12`).
 ///
-/// The command is rendered with `tddy_actions::tool::render_argv` over [`Self::run_section`] —
+/// The command is rendered with `tddy_actions_tools::render_argv` over [`Self::run_section`] —
 /// `{binary}` bound to the resolved binary, `route_args` to the provider route's arguments. The
 /// tool server reaches the agent through the MCP slot (`acp-session`: `session/new`
 /// `mcp_servers`), and a managed launch withdraws [`Self::withdraw_native`] through the deny slot.

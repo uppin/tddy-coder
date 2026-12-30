@@ -118,7 +118,7 @@ test //packages/tddy-tools:test-pr_stack_tool_dispatch_acceptance
 test //packages/tddy-tools:test-relay_conversation_link_acceptance
 test //packages/tddy-tools:test-relay_dispatch_acceptance
 test //packages/tddy-tools:test-remote_mcp_proxy_acceptance
-test //packages/tddy-tools:test-session_action_jobs_acceptance
+test //packages/tddy-tools/whole:test-session_action_jobs_acceptance
 test //packages/tddy-tools:test-session_action_pipeline_integration
 test //packages/tddy-tools:test-session_agent_conversation_client_acceptance
 test //packages/tddy-tools:test-session_agent_roster_client_acceptance

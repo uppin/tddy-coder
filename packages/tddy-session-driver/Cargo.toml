@@ -23,7 +23,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 tokio = { version = "1", features = ["full"] }
 uuid = { version = "1", features = ["v4"] }
-tddy-actions = { path = "../tddy-actions" }
+tddy-actions-tools = { path = "../tddy-actions/tools" }
 tddy-agent-launch = { path = "../tddy-agent-launch" }
 tddy-cli-sessions = { path = "../tddy-cli-sessions" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }

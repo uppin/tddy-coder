@@ -24,3 +24,8 @@ tokio = { version = "1", features = ["macros", "rt", "process", "sync"] }
 
 [dev-dependencies]
 tddy-tools = { path = ".." }
+# `session_action_jobs_acceptance.rs`.
+tddy-actions = { path = "../../tddy-actions" }
+tddy-core = { path = "../../tddy-core" }
+tddy-fs-testing = { path = "../../tddy-fs-testing" }
+tddy-task-contract = { path = "../../tddy-task/contract" }

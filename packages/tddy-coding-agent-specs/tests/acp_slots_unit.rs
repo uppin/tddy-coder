@@ -12,7 +12,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::RunSection;
+use tddy_actions_tools::RunSection;
 use tddy_agent_backend_api::api::acp::McpServerSpec;
 use tddy_coding_agent_specs::slots::acp::{acp_mcp_servers, acp_withdrawal, AcpWithdrawal};
 use tddy_coding_agent_specs::slots::{McpServerCommand, SlotError};

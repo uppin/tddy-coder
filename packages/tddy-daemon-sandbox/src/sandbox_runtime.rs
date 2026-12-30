@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_actions::{ActionSpec, SandboxRequest};
+use tddy_actions_api::api::{ActionSpec, SandboxRequest};
 use tddy_task::{TaskHandle, TaskRegistry};
 
 pub use crate::sandbox_action::spawn_sandbox_action;

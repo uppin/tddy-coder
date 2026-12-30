@@ -17,7 +17,7 @@
 use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_actions_api::api::tool::HomeSection;
+use tddy_actions_tools::HomeSection;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::is_orchestrator_role;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;

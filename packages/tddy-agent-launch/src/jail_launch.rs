@@ -17,9 +17,8 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex as StdMutex};
 
-use tddy_actions::tool::{
-    render_argv, HomeSection, ResolvedTool, TemplateParams, ToolDef, ToolHost,
-};
+use tddy_actions_contract::ToolHost;
+use tddy_actions_tools::{render_argv, HomeSection, ResolvedTool, TemplateParams, ToolDef};
 use tddy_coding_agent_specs::slots::RenderedSlots;
 use tddy_core::provider_route::HarnessRoute;
 use tddy_daemon_sandbox::sandbox_session::{

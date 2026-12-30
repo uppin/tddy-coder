@@ -37,8 +37,8 @@ tddy-fs-testing = { path = "../tddy-fs-testing" }
 pretty_assertions = { workspace = true }
 # `spec_confinement_unit.rs` reads the built-in ACP specs straight from their embedded YAML.
 serde_yaml = "0.9"
-# The RunSection its confinement test names — the interface, re-exported by this crate.
-tddy-actions = { path = "../tddy-actions" }
+# The `RunSection` its confinement test names.
+tddy-actions-tools = { path = "../tddy-actions/tools" }
 serial_test = "3"
 tempfile = "3"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"] }
