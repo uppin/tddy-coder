@@ -7,10 +7,11 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_subagent_worktree_api::api::conversation_call::{
     BoxFuture, ConversationCallRefused, ConversationCalls, PreparedCall,
 };
+use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
+use tddy_subagent_worktree_api::api::worktree_error::WorktreeError;
 
-use crate::conversation_id::ConversationId;
 use crate::run::{call_root, ConversationRun};
-use crate::worktree::{ConversationWorktrees, WorktreeError};
+use crate::worktree::ConversationWorktrees;
 
 /// The [`ConversationCalls`] that keeps each conversation's work in a git worktree.
 pub struct GitConversationCalls {
@@ -81,7 +82,6 @@ impl ConversationCalls for GitConversationCalls {
                     Err(error) => (None, Some(error)),
                 };
             ConversationRun {
-                output: (),
                 change,
                 commit_error,
             }

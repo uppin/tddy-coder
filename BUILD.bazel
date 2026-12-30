@@ -455,6 +455,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-tui/api",
     "tddy-service/whole/wiring-tests",
     "tddy-session-worktree/head",
+    "tddy-session-sync/api",
     "tddy-session-tool-client/api",
     "tddy-ssh-key/api",
     "tddy-ssh-key/login-run",

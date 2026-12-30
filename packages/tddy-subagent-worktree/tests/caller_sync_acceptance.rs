@@ -12,9 +12,10 @@ use support::{
     subject_of, write, CallerWorktree,
 };
 use tddy_subagent_worktree::{
-    ConversationWorktree, FileCounts, LineCounts, PullRange, SyncOutcome,
-    OUTSIDE_A_TOOL_CALL_SUBJECT, SYNC_MERGE_SUBJECT, SYNC_NOTICE_PATHS,
+    ConversationWorktree, FileCounts, LineCounts, SyncOutcome, OUTSIDE_A_TOOL_CALL_SUBJECT,
+    SYNC_MERGE_SUBJECT, SYNC_NOTICE_PATHS,
 };
+use tddy_subagent_worktree_api::api::pull::PullRange;
 
 fn first_parent_subjects(worktree: &ConversationWorktree) -> Vec<String> {
     git(

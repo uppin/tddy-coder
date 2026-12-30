@@ -12,18 +12,36 @@ use std::path::PathBuf;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use support::{a_caller_worktree, conversation, short_head, CallerWorktree};
-use tddy_subagent_worktree::{
-    run_in_conversation, ConversationRun, FileCounts, LineCounts, WorktreeChange,
-    SUBAGENT_WORKTREES_DIR,
-};
+use tddy_subagent_worktree::{FileCounts, LineCounts, WorktreeChange, SUBAGENT_WORKTREES_DIR};
+use tddy_subagent_worktree_api::api::conversation_worktrees::SessionConversations;
 use tddy_task::TaskRegistry;
 use tddy_tool_engine::{execute_tool, ToolOutcome};
 
-/// One conversation's calls, run through [`run_in_conversation`] with the real engine as executor.
+/// One conversation's calls, run through [`SessionConversations::open_call`] with the real engine as
+/// executor.
 struct AConversation<'a> {
     caller: &'a CallerWorktree,
     id: &'static str,
     registry: TaskRegistry,
+}
+
+/// What one call came to: the tool's own outcome, and its result once the call was finished.
+struct Ran {
+    outcome: ToolOutcome,
+    result_json: String,
+}
+
+impl Ran {
+    fn result(&self) -> serde_json::Value {
+        serde_json::from_str(&self.result_json).expect("result JSON")
+    }
+
+    /// The `worktreeChange` the finished result carries, if it carries one.
+    fn change(&self) -> Option<WorktreeChange> {
+        self.result()
+            .get("worktreeChange")
+            .map(|change| serde_json::from_value(change.clone()).expect("a worktree change"))
+    }
 }
 
 fn a_conversation_over(caller: &CallerWorktree) -> AConversation<'_> {
@@ -35,26 +53,27 @@ fn a_conversation_over(caller: &CallerWorktree) -> AConversation<'_> {
 }
 
 impl AConversation<'_> {
-    async fn calls(&self, tool: &str, args: serde_json::Value) -> ConversationRun<ToolOutcome> {
-        let args = args.to_string();
-        run_in_conversation(
-            &self.caller.conversations(),
-            &conversation(self.id),
+    async fn calls(&self, tool: &str, args: serde_json::Value) -> Ran {
+        let conversations = self.caller.conversations();
+        let conversation = conversation(self.id);
+        let call = conversations
+            .open_call(&conversation, tool)
+            .await
+            .expect("the conversation's git steps succeed");
+        let outcome = execute_tool(
+            &tddy_fs_testing::DiskFs,
+            call.root(),
             tool,
-            |root: PathBuf| async move {
-                execute_tool(
-                    &tddy_fs_testing::DiskFs,
-                    &root,
-                    tool,
-                    &args,
-                    &self.registry,
-                    support::SESSION_ID,
-                )
-                .await
-            },
+            &args.to_string(),
+            &self.registry,
+            support::SESSION_ID,
         )
-        .await
-        .expect("the conversation's git steps succeed")
+        .await;
+        let result_json = call.finish(&outcome.result_json).await;
+        Ran {
+            outcome,
+            result_json,
+        }
     }
 
     fn worktree_root(&self) -> PathBuf {
@@ -63,10 +82,6 @@ impl AConversation<'_> {
             .join(SUBAGENT_WORKTREES_DIR)
             .join(self.id)
     }
-}
-
-fn result_of(run: &ConversationRun<ToolOutcome>) -> serde_json::Value {
-    serde_json::from_str(&run.output.result_json).expect("result JSON")
 }
 
 #[tokio::test]
@@ -85,8 +100,8 @@ async fn a_read_before_any_write_reads_the_session_worktree_and_creates_nothing(
     // Then
     assert_eq!(
         (
-            run.output.is_error,
-            run.output.result_json.contains("pub fn a() {}"),
+            run.outcome.is_error,
+            run.result_json.contains("pub fn a() {}"),
             caller.exists(SUBAGENT_WORKTREES_DIR)
         ),
         (false, true, false)
@@ -113,7 +128,7 @@ async fn a_write_lands_in_the_conversation_worktree_and_reports_its_commit() {
         (
             std::fs::read_to_string(root.join("src/new.rs")).unwrap(),
             caller.exists("src/new.rs"),
-            run.change,
+            run.change(),
         ),
         (
             "pub fn new() {}\n".to_string(),
@@ -156,7 +171,7 @@ async fn a_read_after_a_write_sees_the_subagents_own_write() {
     // Then
     assert_eq!(
         (
-            run.output.result_json.contains("after"),
+            run.result_json.contains("after"),
             caller.read("src/lib.rs")
         ),
         (true, "before\n".to_string())
@@ -179,7 +194,7 @@ async fn a_shell_call_that_creates_files_reports_them() {
 
     // Then
     assert_eq!(
-        run.change.map(|change| (change.files, change.lines)),
+        run.change().map(|change| (change.files, change.lines)),
         Some((
             FileCounts {
                 created: 2,
@@ -210,7 +225,7 @@ async fn a_delete_reports_a_removed_file() {
     // Then
     assert_eq!(
         (
-            run.change.map(|change| (change.files, change.lines)),
+            run.change().map(|change| (change.files, change.lines)),
             caller.read("src/old.rs")
         ),
         (
@@ -250,7 +265,7 @@ async fn await_is_treated_as_mutating_and_commits_what_the_background_job_wrote(
             }),
         )
         .await;
-    let job_id = started.output.job_id.clone();
+    let job_id = started.outcome.job_id.clone();
     std::fs::write(&gate, b"").expect("release the job");
 
     // When
@@ -260,7 +275,7 @@ async fn await_is_treated_as_mutating_and_commits_what_the_background_job_wrote(
 
     // Then
     assert_eq!(
-        awaited.change.map(|change| change.files),
+        awaited.change().map(|change| change.files),
         Some(FileCounts {
             created: 1,
             updated: 0,
@@ -284,7 +299,7 @@ async fn a_read_only_call_carries_no_worktree_change() {
     let run = conversation.calls("Grep", json!({ "pattern": "x" })).await;
 
     // Then
-    assert_eq!(run.change, None);
+    assert_eq!(run.change(), None);
 }
 
 #[tokio::test]
@@ -299,7 +314,7 @@ async fn a_mutating_call_that_changed_nothing_reports_zero_counts_without_a_comm
         .await;
 
     // Then
-    assert_eq!(run.change, Some(WorktreeChange::default()));
+    assert_eq!(run.change(), Some(WorktreeChange::default()));
 }
 
 #[tokio::test]
@@ -314,7 +329,7 @@ async fn the_tool_result_itself_is_passed_through_unchanged() {
         .await;
 
     // Then
-    assert_eq!(result_of(&run)["bytes_written"], json!(3));
+    assert_eq!(run.result()["bytes_written"], json!(3));
 }
 
 #[tokio::test]
@@ -322,37 +337,33 @@ async fn a_commit_that_fails_after_the_tool_ran_still_returns_the_tools_output()
     // Given
     let caller = a_caller_worktree().build();
     let registry = &TaskRegistry::new();
+    let conversations = caller.conversations();
+    let explore = conversation("explore");
 
     // When the worktree's git link is severed mid-call, so the commit that follows the write fails
-    let run = run_in_conversation(
-        &caller.conversations(),
-        &conversation("explore"),
+    let call = conversations
+        .open_call(&explore, "Write")
+        .await
+        .expect("the worktree itself was prepared");
+    let args = json!({ "path": "new.rs", "contents": "pub fn new() {}\n" }).to_string();
+    let outcome = execute_tool(
+        &tddy_fs_testing::DiskFs,
+        call.root(),
         "Write",
-        |root: PathBuf| async move {
-            let args = json!({ "path": "new.rs", "contents": "pub fn new() {}\n" }).to_string();
-            let outcome = execute_tool(
-                &tddy_fs_testing::DiskFs,
-                &root,
-                "Write",
-                &args,
-                registry,
-                support::SESSION_ID,
-            )
-            .await;
-            support::sever_git_link(&root);
-            outcome
-        },
+        &args,
+        registry,
+        support::SESSION_ID,
     )
-    .await
-    .expect("the worktree itself was prepared");
+    .await;
+    support::sever_git_link(call.root());
+    let finished = call.finish(&outcome.result_json).await;
 
     // Then
-    let merged: serde_json::Value =
-        serde_json::from_str(&run.merge(&run.output.result_json)).unwrap();
+    let merged: serde_json::Value = serde_json::from_str(&finished).unwrap();
     assert_eq!(
         (
-            run.output.is_error,
-            run.change.is_none(),
+            outcome.is_error,
+            merged["worktreeChange"].get("files").is_none(),
             merged["worktreeChange"]["error"]
                 .as_str()
                 .is_some_and(|error| error.contains("worktree commit failed")),

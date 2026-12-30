@@ -6,19 +6,17 @@ use std::sync::Arc;
 
 use std::collections::BTreeSet;
 use std::ffi::OsStr;
-use std::fmt;
 use std::path::{Path, PathBuf};
 use tddy_fs_contract::{AsyncFs, Fs};
 use tddy_git_exec_contract::GitProgram;
-
-use serde::{Deserialize, Serialize};
+use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
+use tddy_subagent_worktree_api::api::pull::{PullOutcome, PullRange};
+pub(crate) use tddy_subagent_worktree_api::api::worktree_error::WorktreeError;
 
 use crate::change_facts::count_change;
-use crate::change_facts::{FileCounts, LineCounts, WorktreeChange};
-use crate::conversation_id::ConversationId;
+use crate::change_facts::WorktreeChange;
 use crate::git::{git, git_raw};
 use crate::inherit;
-use crate::range_pull::PullRange;
 use crate::serialise;
 
 pub use tddy_subagent_worktree_api::api::layout::SUBAGENT_WORKTREES_DIR;
@@ -49,29 +47,6 @@ pub struct ConversationWorktree {
     /// The ref that keeps `base` findable for a later `existing`, and alive when it is the
     /// inherited-changes commit no branch points at.
     base_ref: String,
-}
-
-/// What a hand-over applied to the caller's worktree.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PullOutcome {
-    pub files: FileCounts,
-    pub lines: LineCounts,
-    /// Paths written with conflict markers because the caller changed the same lines.
-    pub conflicts: Vec<String>,
-}
-
-/// A git or filesystem failure, naming what was attempted.
-#[derive(Debug)]
-pub enum WorktreeError {
-    /// `git <args>` exited unsuccessfully.
-    Git { args: Vec<String>, stderr: String },
-    /// A filesystem operation failed.
-    Io {
-        context: String,
-        source: std::io::Error,
-    },
-    /// The session worktree is not a git checkout.
-    NotARepository(PathBuf),
 }
 
 impl ConversationWorktrees {
@@ -448,29 +423,6 @@ impl ConversationWorktree {
         )
         .await?;
         Ok(())
-    }
-}
-
-impl fmt::Display for WorktreeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::Git { args, stderr } => {
-                write!(f, "git {} failed: {}", args.join(" "), stderr.trim())
-            }
-            Self::Io { context, source } => write!(f, "{context}: {source}"),
-            Self::NotARepository(path) => {
-                write!(f, "{} is not a git worktree", path.display())
-            }
-        }
-    }
-}
-
-impl std::error::Error for WorktreeError {
-    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
-        match self {
-            Self::Io { source, .. } => Some(source),
-            _ => None,
-        }
     }
 }
 

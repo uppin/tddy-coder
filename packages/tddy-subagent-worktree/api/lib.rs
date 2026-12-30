@@ -1,14 +1,15 @@
-//! The interface of `tddy-subagent-worktree`: the values a conversation's worktree reports.
+//! The interface of `tddy-subagent-worktree`: the values a conversation's worktree reports, and
+//! the ports a caller holds it through.
 //!
-//! The [`crate::api`] module holds what a caller of a conversation worktree reads: what one
-//! mutating tool call changed (`WorktreeChange` with its file and line counts), where a reset
-//! goes and what it did (`ResetTarget`, `WorktreeReset`), and what a sync merged
-//! (`WorktreeSync`, `SyncOutcome` with its subjects and path bound). The git work itself —
-//! creating, committing, pulling, resetting, syncing — stays in the implementation;
-//! `tddy-subagent-worktree` re-exports this interface at its old paths.
+//! The [`crate::api`] module holds what a caller of a conversation worktree reads: the id it names
+//! a conversation by (`ConversationId`) and which tools change a worktree (`ToolEffect`), what one
+//! mutating tool call changed (`WorktreeChange`), what a pull, a diff, a reset and a sync
+//! report, and why one failed (`WorktreeError`). `conversation_worktrees` and `conversation_call`
+//! are the ports the implementation is installed behind. The git work itself — creating,
+//! committing, pulling, resetting, syncing — stays in the implementation.
 //!
 //! This file is the crate root of the `tddy_subagent_worktree_api` crate: `mod.rs` beside it
-//! holds the interface, and the implementation re-exports the crate.
+//! holds the interface.
 
 #[path = "mod.rs"]
 pub mod api;

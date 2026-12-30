@@ -8,7 +8,9 @@
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_session_sync::{ApplyOutcome, Delta, Mirror, MirrorError, MirrorMarker, ReconcileReason};
+use tddy_session_sync::Mirror;
+use tddy_session_sync_api::api::delta::{ApplyOutcome, Delta, ReconcileReason};
+use tddy_session_sync_api::api::marker::{MirrorError, MirrorMarker, MARKER_FILENAME};
 
 // ---------------------------------------------------------------------------
 // Builders
@@ -45,7 +47,7 @@ fn a_mirror_this_syncer_owns(root: &Path, marker: MirrorMarker) -> String {
         ..marker
     };
     std::fs::write(
-        root.join(tddy_session_sync::MARKER_FILENAME),
+        root.join(MARKER_FILENAME),
         serde_json::to_vec_pretty(&owned).expect("serialize the marker"),
     )
     .expect("write the marker");
@@ -463,7 +465,7 @@ fn records_progress_in_the_marker_so_a_restart_resumes_rather_than_replays() {
         .expect("must apply");
 
     // When the marker is read back off disk
-    let path: PathBuf = dest.path().join(tddy_session_sync::MARKER_FILENAME);
+    let path: PathBuf = dest.path().join(MARKER_FILENAME);
     let written: MirrorMarker =
         serde_json::from_slice(&std::fs::read(&path).expect("marker must exist"))
             .expect("marker must parse");

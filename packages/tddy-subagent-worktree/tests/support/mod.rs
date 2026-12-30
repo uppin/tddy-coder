@@ -8,9 +8,10 @@ use std::path::{Path, PathBuf};
 use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_subagent_worktree::{
-    ConversationId, ConversationWorktree, ConversationWorktrees, SyncOutcome, WorktreeError,
-    WorktreeSync,
+    ConversationWorktree, ConversationWorktrees, SyncOutcome, WorktreeSync,
 };
+use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
+use tddy_subagent_worktree_api::api::worktree_error::WorktreeError;
 
 pub const SESSION_ID: &str = "sess-1";
 
