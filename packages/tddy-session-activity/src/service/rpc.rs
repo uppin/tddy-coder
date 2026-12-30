@@ -313,7 +313,7 @@ impl tddy_service::proto::activity::ActivityService for ActivityServiceImpl {
             let mode = StreamMode::try_from(req.mode).unwrap_or(StreamMode::SnapshotThenLive);
             return conversation_replay::stream_conversation(
                 &*self.ports.fs,
-                &self.ports.conversation_frames,
+                self.ports.conversation_frames.as_ref(),
                 &session_dir,
                 &req.session_id,
                 &req.conversation_id,

@@ -12,13 +12,13 @@
 //! [`TrunkWatcher::step`] holds no loop and no clock, so every rule is testable with a hand clock;
 //! the daemon drives it from one task.
 //!
-//! [`SessionNotificationSource::TrunkCommit`]: tddy_daemon_kernel::session_notification::SessionNotificationSource::TrunkCommit
+//! [`SessionNotificationSource::TrunkCommit`]: tddy_daemon_kernel_api::api::session_notification::SessionNotificationSource::TrunkCommit
 
 use std::collections::hash_map::Entry;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 use tddy_github_api::api::trunk_feed::{

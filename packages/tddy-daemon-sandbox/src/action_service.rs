@@ -17,7 +17,7 @@ use tddy_service_interface::proto::actions::{
 use tddy_task::{TaskRegistry, TaskStatus};
 
 use crate::sandbox_runtime::{attach_sandbox_request, SandboxRuntime};
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
 
 /// Implementation of the `actions.ActionService` RPC service.
 pub struct ActionServiceImpl {

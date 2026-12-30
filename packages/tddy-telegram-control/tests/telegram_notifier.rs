@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_telegram_control::telegram_notifier::{TelegramSender, TelegramSessionWatcher};
 
 #[derive(Default)]

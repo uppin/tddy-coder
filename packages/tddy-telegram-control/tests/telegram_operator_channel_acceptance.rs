@@ -13,11 +13,11 @@ mod in_memory_sender;
 use in_memory_sender::InMemoryTelegramSender;
 use std::sync::{Arc, Mutex as StdMutex};
 
-use tddy_daemon_kernel::config::{DaemonConfig, TelegramConfig};
-use tddy_daemon_kernel::operator_channel::SharedOperatorChannel;
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::operator_channel::SharedOperatorChannel;
+use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
+use tddy_daemon_kernel_config::{DaemonConfig, TelegramConfig};
 use tddy_telegram_control::active_elicitation::ActiveElicitationCoordinator;
 use tddy_telegram_control::telegram_notifier::{TelegramSender, TelegramSessionWatcher};
 use tddy_telegram_control::telegram_session_subscriber::TelegramDaemonHooks;

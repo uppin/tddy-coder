@@ -108,7 +108,9 @@ pub(super) fn projects_dir_for_telegram_workflow_spawn(
 ) -> anyhow::Result<PathBuf> {
     match &deps.projects_dir_override {
         Some(p) => Ok(p.clone()),
-        None => projects_path_for_user(&deps.os_user, Some(&deps.tddy_data_dir))
+        None => deps
+            .user_dirs
+            .projects_path_for_user(&deps.os_user, Some(&deps.tddy_data_dir))
             .ok_or_else(|| anyhow::anyhow!("could not resolve projects path")),
     }
 }
@@ -150,7 +152,7 @@ pub(super) fn read_recipe_from_changeset_on(
 pub struct TelegramWorkflowSpawn {
     pub config: Arc<DaemonConfig>,
     /// The daemon's own routing id, resolved once by the wiring that builds this struct
-    /// (`tddy_daemon_kernel::daemon_identity::local_instance_id_for_config`) — the LiveKit
+    /// (`tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config`) — the LiveKit
     /// identities a spawned coder takes must match the daemon's (`#flat-ports` p10).
     pub daemon_instance_id: String,
     pub spawn_client: Option<Arc<spawn_worker::SpawnClient>>,
@@ -164,6 +166,8 @@ pub struct TelegramWorkflowSpawn {
     pub plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
     /// tddy home data directory (config is the single source of truth).
     pub tddy_data_dir: PathBuf,
+    /// Where a user's projects directory is, resolved by the wiring's implementation.
+    pub user_dirs: Arc<dyn UserDirs>,
     /// When set (e.g. integration tests), read `projects.yaml` from this directory instead of `~/.tddy/projects`.
     pub projects_dir_override: Option<PathBuf>,
     pub telegram_hooks: Option<Arc<TelegramDaemonHooks>>,
@@ -213,7 +217,9 @@ impl TelegramWorkflowSpawn {
     ) -> anyhow::Result<TelegramSpawnInputs> {
         let livekit = spawner::livekit_creds_from_config(&self.config, &self.daemon_instance_id)
             .ok_or_else(|| anyhow::anyhow!("LiveKit not configured"))?;
-        let projects_dir = projects_path_for_user(&self.os_user, Some(&self.tddy_data_dir))
+        let projects_dir = self
+            .user_dirs
+            .projects_path_for_user(&self.os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| anyhow::anyhow!("could not resolve projects path"))?;
         let project = self
             .projects

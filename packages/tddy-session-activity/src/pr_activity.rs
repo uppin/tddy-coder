@@ -33,7 +33,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 

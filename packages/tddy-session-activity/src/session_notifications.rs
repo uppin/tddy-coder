@@ -27,6 +27,9 @@
 //! enrichment, and `ListSessions` — the family that enrichment serves — stays in the daemon. So
 //! `tddy_daemon::session_notifications` keeps `resolve_session_label` and the
 //! `SessionNotificationPublishing` context built on it, and re-exports everything declared here.
+//!
+//! The notification itself is the kernel interface's
+//! (`tddy_daemon_kernel_api::api::session_notification`); publish sites and subscribers name it there.
 
 use std::sync::{Arc, Mutex as StdMutex};
 
@@ -37,11 +40,8 @@ use tddy_service::gen::server_message::Event;
 use tddy_service::gen::ServerMessage;
 
 use tddy_core::SessionActivityStatus;
-use tddy_daemon_kernel::operator_channel::{awaits_operator, SharedOperatorChannel};
-
-/// The notification itself is the kernel's, so the operator-channel port can name it; it is
-/// re-exported here under the paths every publish site and subscriber already uses.
-pub use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::operator_channel::{awaits_operator, SharedOperatorChannel};
+use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 
@@ -146,7 +146,7 @@ impl
 
 /// An operator channel on the bus: it wants what the channel wants, and delivers through it.
 ///
-/// The channel is the kernel's port ([`tddy_daemon_kernel::operator_channel::OperatorChannel`]), so
+/// The channel is the kernel's port ([`tddy_daemon_kernel_api::api::operator_channel::OperatorChannel`]), so
 /// a chat integration implements one trait for both of its inbound paths — presenter events and
 /// these notifications — and never this crate's subscriber trait.
 pub struct OperatorChannelSubscriber {

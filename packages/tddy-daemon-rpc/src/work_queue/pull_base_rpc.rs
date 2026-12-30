@@ -7,12 +7,12 @@
 use super::branch_legs::{base_sync_unavailable, base_sync_view, worktree_leg};
 use super::project_stacks::{require_a_stack, work_queue_target};
 use super::{wire_same_anyhow, WorkQueueRpcHandler};
+use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::types::BranchSession;
 use tddy_service::proto::work_queue::{PullBaseIntoBranchRequest, PullBaseIntoBranchResponse};
 use tddy_session_lifecycle::connection_service::{spawn_blocking_with_timeout, wire_same};
 use tddy_session_lifecycle::session_reader::DaemonSessionListing;
-use tddy_session_lifecycle::user_sessions_path::sessions_base_for_user;
 use tddy_worktree_service::branch_owner::find_session_owning_branch;
 
 impl WorkQueueRpcHandler {

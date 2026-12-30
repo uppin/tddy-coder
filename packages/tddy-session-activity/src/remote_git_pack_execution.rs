@@ -3,7 +3,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_daemon_kernel::live_sessions::LiveSessions;
+use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
 use tddy_projects_api::api::ProjectStore;
 use tddy_worktree_service::remote_git_service::{
     pack_execution_for_session, PackExecution, PackExecutionResolver, ProjectsDirResolver,

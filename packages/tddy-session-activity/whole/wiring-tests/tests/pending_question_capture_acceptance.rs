@@ -29,12 +29,14 @@ fn the_builtin_agents() -> std::sync::Arc<tddy_coding_agent_specs::CodingAgentRe
             .expect("the built-in specs form a registry"),
     )
 }
+use tddy_daemon_kernel::session_notification::{
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
+};
 use tddy_service::proto::activity::{
     ActivityService as _, ReportSessionStatusRequest, ReportSessionStatusResponse,
 };
 use tddy_session_activity::session_notifications::{
-    RecordingSessionNotificationSubscriber, SessionNotification, SessionNotificationBus,
-    SessionNotificationKind, SessionNotificationSource,
+    RecordingSessionNotificationSubscriber, SessionNotificationBus,
 };
 use tddy_session_activity::{
     ActivityPorts, ActivityServiceImpl, NoSessionDeltaStores, SessionLabels,
@@ -89,6 +91,7 @@ impl AnActivityHost {
             }),
             tddy_data_dir: data_dir.path().to_path_buf(),
             activity: Arc::new(AgentActivityHub::default()),
+            user_dirs: Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
             conversation_frames: Arc::new(
                 tddy_daemon_kernel::conversation_frames::ConversationFrames::default(),
             ),

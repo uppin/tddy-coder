@@ -52,7 +52,7 @@ impl ActivityServiceImpl {
             return Ok(());
         }
 
-        let at = i64::try_from(tddy_daemon_kernel::now_unix_ms()).unwrap_or(i64::MAX);
+        let at = i64::try_from(tddy_daemon_kernel_api::api::now_unix_ms()).unwrap_or(i64::MAX);
         let frame = session_update_frame(super::transcript_lines::spoken_chunk(role, text), at);
         append_acp_frame_on(&*self.ports.fs, session_dir, &frame)
             .map_err(|e| Status::internal(format!("failed to append to the transcript: {e}")))?;

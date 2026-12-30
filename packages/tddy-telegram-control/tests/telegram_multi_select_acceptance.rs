@@ -17,9 +17,9 @@ use tddy_telegram_control::telegram_session_control::parse_elicitation_multi_sel
 
 const AUTHORIZED_CHAT: i64 = 424_242;
 
-fn telegram_config() -> tddy_daemon_kernel::config::DaemonConfig {
-    tddy_daemon_kernel::config::DaemonConfig {
-        telegram: Some(tddy_daemon_kernel::config::TelegramConfig {
+fn telegram_config() -> tddy_daemon_kernel_config::DaemonConfig {
+    tddy_daemon_kernel_config::DaemonConfig {
+        telegram: Some(tddy_daemon_kernel_config::TelegramConfig {
             enabled: true,
             bot_token: "x".to_string(),
             chat_ids: vec![AUTHORIZED_CHAT],

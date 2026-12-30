@@ -19,12 +19,12 @@ use support::{
 };
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::session_notification::{AgentNotification, NotificationLevel};
+use tddy_daemon_kernel::session_notification::{
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
+};
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ListExecToolsRequest};
-use tddy_session_activity::session_notifications::{
-    RecordingSessionNotificationSubscriber, SessionNotification, SessionNotificationKind,
-    SessionNotificationSource,
-};
+use tddy_session_activity::session_notifications::RecordingSessionNotificationSubscriber;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
 const NOTIFY_OPERATOR: &str = "NotifyOperator";

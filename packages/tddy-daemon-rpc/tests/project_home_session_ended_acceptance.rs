@@ -16,11 +16,12 @@ use support::{
     a_host_logging_notifications, a_workspace_in, Host, InProcessPeers, HOST_A, THIS_PROJECT,
 };
 use tddy_daemon_kernel::session_notification::SessionEndNotice;
+use tddy_daemon_kernel::session_notification::{
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
+};
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
-use tddy_session_activity::session_notifications::{
-    SessionNotification, SessionNotificationBus, SessionNotificationKind, SessionNotificationSource,
-};
+use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_lifecycle::test_util::{test_config, TEST_TOKEN, TEST_USER};
 
 const READ_PROJECT_NOTIFICATIONS: &str = "ReadProjectNotifications";

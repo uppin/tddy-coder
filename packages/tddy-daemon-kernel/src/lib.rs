@@ -74,13 +74,14 @@ pub use api::{daemon_identity, peer_calls, peer_forwarding, stream_relay};
 pub use tddy_daemon_kernel_config::{first_login_enrolment, live_users};
 pub mod live_sessions;
 pub mod open_vault_idle_ttl;
-pub mod operator_channel;
 pub mod os_user_resolution;
 pub mod owner_socket;
 pub mod pending_login_ttl;
-pub use tddy_daemon_kernel_privilege as privilege_drop;
-pub mod session_notification;
 pub use agent_tool_socket::next_embedded_socket_path;
+/// The notification values and the operator-channel port are the interface's; the modules keep
+/// their paths here.
+pub use api::{operator_channel, session_notification};
+pub use tddy_daemon_kernel_privilege as privilege_drop;
 pub mod local_token_tonic_adapter;
 pub mod relay_idle;
 pub mod tool_turns;
@@ -113,6 +114,11 @@ pub use api::{
     HOST_DOCUMENT_FRAME_BYTES,
 };
 pub use tddy_daemon_kernel_api::api;
+
+use api::agent_activity::{AgentActivity, AgentActivitySink, ToolTurnPairs};
+use tddy_changeset_api::api::agent_activity::AgentActivityRecord;
+use tddy_service_interface::proto::acp::AcpAgentMessage;
+use tokio::sync::broadcast::Receiver;
 
 /// Per-session live broadcast of agent activity, plus the stack of in-flight tool calls awaiting
 /// their terminal row.
@@ -275,6 +281,42 @@ impl AgentActivityHub {
             .expect("agent activity hub mutex poisoned")
             .get_mut(session_id)
             .and_then(|stack| stack.pop())
+    }
+}
+
+impl AgentActivitySink for AgentActivityHub {
+    fn publish(&self, session_id: &str, record: AgentActivityRecord) {
+        AgentActivityHub::publish(self, session_id, record);
+    }
+}
+
+impl AgentActivity for AgentActivityHub {
+    fn subscribe(&self, session_id: &str) -> Receiver<AgentActivityRecord> {
+        AgentActivityHub::subscribe(self, session_id)
+    }
+
+    fn subscribe_frames(&self, session_id: &str) -> Receiver<AcpAgentMessage> {
+        AgentActivityHub::subscribe_frames(self, session_id)
+    }
+
+    fn publish_frame(&self, session_id: &str, frame: AcpAgentMessage) {
+        AgentActivityHub::publish_frame(self, session_id, frame);
+    }
+
+    fn push_pending(&self, session_id: &str, call_id: &str) {
+        AgentActivityHub::push_pending(self, session_id, call_id);
+    }
+
+    fn pop_pending(&self, session_id: &str) -> Option<String> {
+        AgentActivityHub::pop_pending(self, session_id)
+    }
+
+    fn first_time_spoken(&self, session_id: &str, message: &str) -> bool {
+        AgentActivityHub::first_time_spoken(self, session_id, message)
+    }
+
+    fn tool_turns(&self) -> &dyn ToolTurnPairs {
+        &self.tool_turns
     }
 }
 

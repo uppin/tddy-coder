@@ -1,13 +1,13 @@
 //! A session notification on the wire carries what the bus carried (`#activity-wake` 1/3).
 
 use pretty_assertions::assert_eq;
-use tddy_daemon_kernel::session_notification::SessionEndNotice;
+use tddy_daemon_kernel_api::api::session_notification::SessionEndNotice;
+use tddy_daemon_kernel_api::api::session_notification::{
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
+};
 use tddy_service::proto::activity::{
     SessionEndNotice as ProtoSessionEndNotice,
     SessionNotificationSource as ProtoSessionNotificationSource,
-};
-use tddy_session_activity::session_notifications::{
-    SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 use tddy_session_activity::streams::session_notification_event;
 
@@ -75,13 +75,15 @@ fn a_message_between_sessions() -> SessionNotification {
         source: SessionNotificationSource::Message,
         text: "Tests pass; pushed 3f2a1c.".to_string(),
         ended: None,
-        message: Some(tddy_daemon_kernel::session_notification::SessionMessage {
-            to_session_id: "s-main".to_string(),
-            message_id: "m-1".to_string(),
-            reply_to: None,
-            text: "Tests pass; pushed 3f2a1c.".to_string(),
-            to_daemon_instance_id: None,
-        }),
+        message: Some(
+            tddy_daemon_kernel_api::api::session_notification::SessionMessage {
+                to_session_id: "s-main".to_string(),
+                message_id: "m-1".to_string(),
+                reply_to: None,
+                text: "Tests pass; pushed 3f2a1c.".to_string(),
+                to_daemon_instance_id: None,
+            },
+        ),
         ..a_session_end("unused", None)
     }
 }

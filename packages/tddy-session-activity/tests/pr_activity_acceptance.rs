@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_daemon_kernel::session_notification::SessionNotificationSource;
+use tddy_daemon_kernel_api::api::session_notification::SessionNotificationSource;
 use tddy_session_activity::pr_activity::{
     pr_activity_text, pr_changes, ChecksState, PrChange, PrRepo, PrSnapshot, PrSnapshotSource,
     PrState, PrSubscription, PrWatcher, SubscriberLiveness,
@@ -457,10 +457,8 @@ async fn a_pr_event_is_activity_that_wakes_nobody() {
         .filter(|n| n.source == SessionNotificationSource::GithubPr)
         .collect::<Vec<_>>();
     assert!(!pr_events.is_empty());
-    assert!(pr_events
-        .iter()
-        .all(|n| n.kind
-            == tddy_daemon_kernel::session_notification::SessionNotificationKind::Activity));
+    assert!(pr_events.iter().all(|n| n.kind
+        == tddy_daemon_kernel_api::api::session_notification::SessionNotificationKind::Activity));
 }
 
 // ---- the one-day exclusion (operator decision 1) -----------------------------------------------

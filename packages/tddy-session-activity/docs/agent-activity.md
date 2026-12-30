@@ -64,7 +64,7 @@ earlier turns); `tests/claude_cli_transcript_messages.rs` (hook messages from `c
 ## `AgentActivityHub`
 
 `Mutex<HashMap<sessionId, broadcast::Sender<AgentActivityRecord>>>`, one broadcast channel per
-session. It belongs to `tddy-daemon-kernel` (node 1's) and is consumed here unchanged — the sandbox
+session. It belongs to `tddy-daemon-kernel` and is held here as the `AgentActivity` port — the sandbox
 executor publishes into the same hub, so a second one in this crate would leave an in-jail tool call
 invisible to every stream.
 

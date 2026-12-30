@@ -9,12 +9,12 @@ use super::pr_status::owner_repo_from_repo_root;
 use super::project_stacks::{require_a_stack, work_queue_target};
 use super::WorkQueueRpcHandler;
 use std::sync::Arc;
+use tddy_daemon_kernel::user_paths::{projects_path_for_user, sessions_base_for_user};
 use tddy_projects::project_storage;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::work_queue::{RepointWorkItemRequest, RepointWorkItemResponse};
 use tddy_session_lifecycle::connection_service::{local_gh_github_token, project_github_token};
 use tddy_session_lifecycle::session_list_enrichment;
-use tddy_session_lifecycle::user_sessions_path::{projects_path_for_user, sessions_base_for_user};
 
 impl WorkQueueRpcHandler {
     pub(super) async fn repoint_work_item_rpc(

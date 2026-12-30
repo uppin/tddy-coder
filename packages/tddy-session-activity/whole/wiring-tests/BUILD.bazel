@@ -1,0 +1,25 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-session-activity` that build its `ActivityPorts` over the kernel's real
+# activity hub and conversation frames and assert what they do (pairing, de-duplication, delivery):
+# a deep module may not depend on another deep module's implementation (even in tests), while a
+# tests-only wiring part may.
+tddy_rust_crate(
+    name = "tddy-session-activity-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-coding-agent-specs",
+        "//packages/tddy-core",
+        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-daemon-kernel/api",
+        "//packages/tddy-discovery/api:api",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+        "//packages/tddy-session-activity",
+        "//packages/tddy-usage",
+    ],
+    # The transcript fixture is a sibling package's file.
+    test_data = ["//packages/tddy-coding-agent-specs:tddy-coding-agent-specs-cargo-files"],
+)

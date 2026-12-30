@@ -7,17 +7,17 @@ use std::sync::{Arc, Mutex};
 
 use tauri::Url;
 use tddy_daemon_kernel::session_notification::{
-    AgentNotification, KeyOperation, NotificationLevel, PassphraseKind, PassphraseNotice,
-    QuestionNotice,
+    AgentNotification, NotificationLevel, PassphraseKind, PassphraseNotice, QuestionNotice,
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 use tddy_desktop::native_notifications::{
     DashboardWindow, DesktopContext, DesktopNotice, DesktopNotificationSubscriber, NativeNotifier,
     SessionRoute,
 };
 use tddy_session_lifecycle::session_notifications::{
-    notification_for_activity_status, SessionNotification, SessionNotificationBus,
-    SessionNotificationKind, SessionNotificationSource,
+    notification_for_activity_status, SessionNotificationBus,
 };
+use tddy_ssh_key_api::api::KeyOperation;
 
 /// The OS user this desktop runs as: the only operator whose sessions it shows.
 pub const THE_OPERATOR: &str = "operator";

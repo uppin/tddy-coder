@@ -45,13 +45,14 @@ use tokio::time::Instant;
 
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_core::WorkflowError;
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotificationKind, SessionNotificationSource,
 };
 use tddy_tool_engine_api::api::follow::{page_size, parse_cursor};
 use tddy_tool_engine_api::api::inbox::MAX_WAIT_MS;
 
-use crate::session_notifications::{SessionNotification, SessionNotificationSubscriber};
+use crate::session_notifications::SessionNotificationSubscriber;
+use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
 
 use crate::project_notification_log::paging::lost_after;
 use crate::project_notification_log::paging::page_of;

@@ -14,7 +14,7 @@ node 7, along with the `activity.ActivityService` methods that publish onto them
 
 The event types — `SessionNotification`, `SessionNotificationKind`, `SessionNotificationSource` — are
 defined in `tddy_daemon_kernel::session_notification`, because the kernel's operator-channel port names
-them, and re-exported from `session_notifications` under their usual paths. This crate names no
+them. They live in the kernel's `:api`, and this crate does not re-export them. This crate names no
 Telegram crate.
 
 The crate's reusable surface lives in two parts beside the implementation: `packages/tddy-session-activity/api`

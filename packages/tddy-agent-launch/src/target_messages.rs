@@ -6,9 +6,8 @@
 use serde::Serialize;
 use tddy_remote_shell::{ExecRequest, RemoteShell};
 
-use tddy_session_activity::session_notifications::{
-    SessionNotification, SessionNotificationSubscriber,
-};
+use tddy_daemon_kernel::session_notification::SessionNotification;
+use tddy_session_activity::session_notifications::SessionNotificationSubscriber;
 
 /// One message addressed to a target child, as its monitor prints it.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize)]

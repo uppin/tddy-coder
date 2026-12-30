@@ -32,6 +32,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
+use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_github::{GitHubUser, TokenPrincipal};
 use tddy_rpc::{Request, RequestTransport, Status};
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
@@ -41,7 +42,6 @@ use tddy_session_activity::notification_relay::{
 };
 use tddy_session_activity::project_notification_log::{record_from_json, RelayedBatch};
 use tddy_session_lifecycle::peer_routing::PeerRouting;
-use tddy_session_lifecycle::user_sessions_path::sessions_base_for_user;
 use tddy_tool_engine::EXEC_TOOL_SERVICE;
 use tokio::task::JoinHandle;
 

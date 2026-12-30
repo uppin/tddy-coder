@@ -87,11 +87,9 @@ pub(super) struct Served {
 pub(super) fn build_vm_manager(tddy_data_dir: &std::path::Path) -> Arc<tddy_vm::VmManager> {
     let vm_library = {
         let user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
-        let base = tddy_session_lifecycle::user_sessions_path::tddy_data_root_matching_child(
-            &user,
-            Some(tddy_data_dir),
-        )
-        .unwrap_or_else(|| std::path::PathBuf::from("/tmp"));
+        let base =
+            tddy_daemon_kernel::user_paths::sessions_base_for_user(&user, Some(tddy_data_dir))
+                .unwrap_or_else(|| std::path::PathBuf::from("/tmp"));
         let library = tddy_vm::VmLibrary::with_fs(base, std::sync::Arc::new(tddy_fs::DiskFs));
         if let Err(e) = library.init() {
             log::error!(
@@ -359,7 +357,7 @@ impl BuildContext {
         let sessions_base_resolver: tddy_daemon_kernel::SessionsBaseResolver = {
             let dd = tddy_data_dir.clone();
             Arc::new(move |user: &str| {
-                tddy_session_lifecycle::user_sessions_path::sessions_base_for_user(user, Some(&dd))
+                tddy_daemon_kernel::user_paths::sessions_base_for_user(user, Some(&dd))
             })
         };
         // Every project a daemon serves is resolved against *that OS user's own* registry, so
@@ -367,7 +365,7 @@ impl BuildContext {
         let projects_dir_resolver: tddy_session_lifecycle::remote_git_service::ProjectsDirResolver = {
             let dd = tddy_data_dir.clone();
             Arc::new(move |user: &str| {
-                tddy_session_lifecycle::user_sessions_path::projects_path_for_user(user, Some(&dd))
+                tddy_daemon_kernel::user_paths::projects_path_for_user(user, Some(&dd))
             })
         };
         let bsp_session_resolver =

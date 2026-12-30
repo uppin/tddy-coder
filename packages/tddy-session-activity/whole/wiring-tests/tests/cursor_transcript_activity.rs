@@ -84,7 +84,8 @@ impl ACursorHost {
                 ))
             }),
             tddy_data_dir: self.data_dir.path().to_path_buf(),
-            activity: Arc::clone(&self.hub),
+            activity: self.hub.clone(),
+            user_dirs: Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
             conversation_frames: Arc::new(
                 tddy_daemon_kernel::conversation_frames::ConversationFrames::default(),
             ),
@@ -385,7 +386,7 @@ fn the_cursor_transcript_mapping() -> tddy_coding_agent_specs::TranscriptSource 
 fn the_probe_transcript_lines() -> Vec<(serde_json::Value, u64)> {
     let text = std::fs::read_to_string(
         Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../tddy-coding-agent-specs/tests/fixtures/cursor-agent-transcript.jsonl"),
+            .join("../../../tddy-coding-agent-specs/tests/fixtures/cursor-agent-transcript.jsonl"),
     )
     .expect("the fixture");
     let mut end = 0u64;

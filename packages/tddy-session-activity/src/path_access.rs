@@ -84,7 +84,7 @@ impl Waiting {
     /// Write a grant per requested path into the session's grant store.
     fn grant(&self, fs: Arc<dyn tddy_fs_contract::Fs>) -> Result<(), PathAccessAnswerError> {
         let store = PathGrantStore::open_on(fs, &self.session_dir);
-        let granted_at_unix_ms = tddy_daemon_kernel::now_unix_ms();
+        let granted_at_unix_ms = tddy_daemon_kernel_api::api::now_unix_ms();
         for path in &self.pending.paths {
             store
                 .add(PathGrant {
@@ -153,7 +153,7 @@ impl PathAccessRequests {
             paths,
             mode,
             reason,
-            requested_at_unix_ms: tddy_daemon_kernel::now_unix_ms(),
+            requested_at_unix_ms: tddy_daemon_kernel_api::api::now_unix_ms(),
         };
         let (wake, waiter) = oneshot::channel();
         let mut held = self.held();

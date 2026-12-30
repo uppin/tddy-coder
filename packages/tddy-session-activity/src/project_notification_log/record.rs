@@ -3,7 +3,7 @@
 //! gate (`docs/dev/changesets/2026-11-30-watch-any-activity.md`), and re-exported from there, so
 //! every path that names a record keeps working.
 
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::session_notification::{
     AgentNotification, QuestionNotice, SessionEndNotice, SessionMessage, SessionNotificationKind,
     SessionNotificationSource,
 };

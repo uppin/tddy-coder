@@ -65,6 +65,7 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
+        "//packages/tddy-ssh-key/api:api",
         "//packages/tddy-testing-commons",
     ],
 )

@@ -81,6 +81,7 @@ members = [
     "packages/tddy-e2e/vm",
     "packages/tddy-host-roster/whole/wiring-tests",
     "packages/tddy-session-activity/rules",
+    "packages/tddy-session-activity/whole/wiring-tests",
     "packages/tddy-limits",
     "packages/tddy-metrics-store",
     "packages/tddy-livekit",

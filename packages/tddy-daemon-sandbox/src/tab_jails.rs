@@ -238,9 +238,11 @@ impl TabJails {
     /// The sessions with a jailed **agent** tab whose runner is running now — what a session's
     /// liveness counts beside its main and its host agent tabs (`#session-liveness` 7/8). A jailed
     /// shell never makes its session live.
-    pub async fn live_agent_sessions(&self) -> tddy_daemon_kernel::live_sessions::LiveSessions {
+    pub async fn live_agent_sessions(
+        &self,
+    ) -> tddy_daemon_kernel_api::api::live_sessions::LiveSessions {
         let jails = self.jails.lock().await;
-        tddy_daemon_kernel::live_sessions::LiveSessions::of(
+        tddy_daemon_kernel_api::api::live_sessions::LiveSessions::of(
             jails
                 .iter()
                 .filter(|(_, jail)| jail.agent.is_some() && jail.state.is_running())

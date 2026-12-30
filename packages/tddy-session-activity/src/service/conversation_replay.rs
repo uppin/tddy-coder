@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use tddy_daemon_kernel::conversation_frames::{ConversationFrame, ConversationFrames};
+use tddy_daemon_kernel_api::api::conversation_frames::{ConversationFrame, ConversationFrameFeed};
 use tddy_rpc::{Response, Status};
 use tddy_service::acp_replay::{count_activity_entries, tail_page};
 use tddy_service::proto::acp::AcpAgentMessage;
@@ -46,7 +46,7 @@ pub(crate) fn recorded_transcript(
 /// the replay already covered, so a frame that falls in both is delivered once.
 pub(crate) fn stream_conversation(
     fs: &dyn tddy_fs_contract::Fs,
-    frames: &ConversationFrames,
+    frames: &dyn ConversationFrameFeed,
     session_dir: &Path,
     session_id: &str,
     conversation_id: &str,

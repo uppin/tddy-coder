@@ -177,6 +177,7 @@ impl DaemonSessionHost {
         PresenterObserverDeps {
             fs: std::sync::Arc::clone(&self.fs),
             tddy_data_dir: self.tddy_data_dir.clone(),
+            user_dirs: std::sync::Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
             operator_channel: self.operator_channel.clone(),
             session_notification_bus: self.installs.session_notification_bus.clone(),
         }

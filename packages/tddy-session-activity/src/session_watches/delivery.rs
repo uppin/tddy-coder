@@ -11,7 +11,7 @@ use crate::session_watches::WatchOwner;
 use crate::session_watches::MAX_EVENTS_PER_ANSWER;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
-use tddy_daemon_kernel::session_notification::SessionNotificationSource;
+use tddy_daemon_kernel_api::api::session_notification::SessionNotificationSource;
 
 /// Why a watch ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

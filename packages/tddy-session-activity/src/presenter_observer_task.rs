@@ -3,7 +3,7 @@
 //! daemon that has one) and the session-notification bus.
 //!
 //! [`PresenterObserver`]: tddy_service::gen::presenter_observer_client::PresenterObserverClient
-//! [`OperatorChannel`]: tddy_daemon_kernel::operator_channel::OperatorChannel
+//! [`OperatorChannel`]: tddy_daemon_kernel_api::api::operator_channel::OperatorChannel
 
 pub use crate::presenter_observer_spawn;
 
@@ -11,7 +11,7 @@ use std::time::Duration;
 
 use tonic::transport::Endpoint;
 
-use tddy_daemon_kernel::operator_channel::{OperatorChannel, SharedOperatorChannel};
+use tddy_daemon_kernel_api::api::operator_channel::{OperatorChannel, SharedOperatorChannel};
 use tddy_service::gen::presenter_observer_client::PresenterObserverClient;
 use tddy_service::gen::{ObserveRequest, ServerMessage};
 
@@ -25,7 +25,7 @@ const OBSERVER_RETRY_DELAY_MS: u64 = 100;
 /// session's presenter events.
 ///
 /// The two are independent. `channel` drives the chat surface — elicitation keyboards, state
-/// lines — and is [`NoOperatorChannel`](tddy_daemon_kernel::operator_channel::NoOperatorChannel) on
+/// lines — and is [`NoOperatorChannel`](tddy_daemon_kernel_api::api::operator_channel::NoOperatorChannel) on
 /// a daemon with no `telegram:` block. `notifications`
 /// publishes the same events onto the session-notification bus so the session's drawer row shows a
 /// dot, and is absent only when the caller has no bus.
@@ -166,7 +166,7 @@ async fn deliver_presenter_event(
                     os_user,
                     label,
                     event,
-                    tddy_daemon_kernel::now_unix_ms(),
+                    tddy_daemon_kernel_api::api::now_unix_ms(),
                 )
             })
             .await;
@@ -180,11 +180,13 @@ mod tests {
 
     use super::*;
     use crate::session_notifications::{
-        RecordingSessionNotificationSubscriber, SessionNotificationBus, SessionNotificationKind,
-        SessionNotificationSource,
+        RecordingSessionNotificationSubscriber, SessionNotificationBus,
     };
-    use tddy_daemon_kernel::operator_channel::NoOperatorChannel;
-    use tddy_daemon_kernel::session_notification::SessionNotification;
+    use tddy_daemon_kernel_api::api::operator_channel::NoOperatorChannel;
+    use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
+    use tddy_daemon_kernel_api::api::session_notification::{
+        SessionNotificationKind, SessionNotificationSource,
+    };
     use tddy_service::gen::app_mode_proto::Variant;
     use tddy_service::gen::server_message::Event;
     use tddy_service::gen::{AppModeProto, AppModeSelect, ModeChanged};

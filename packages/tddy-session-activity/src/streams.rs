@@ -26,12 +26,13 @@ use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::mpsc::UnboundedSender;
 
-use tddy_daemon_kernel::session_notification::{
-    KeyOperation, NotificationLevel, PassphraseKind, PassphraseNotice, QuestionNotice,
-    VaultOperation,
+use tddy_accounts_api::api::VaultOperation;
+use tddy_daemon_kernel_api::api::session_notification::{
+    NotificationLevel, PassphraseKind, PassphraseNotice, QuestionNotice,
 };
+use tddy_ssh_key_api::api::KeyOperation;
 
-use crate::session_notifications::{
+use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 

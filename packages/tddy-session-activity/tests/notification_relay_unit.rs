@@ -20,13 +20,14 @@ use tddy_session_activity::notification_relay::{
 };
 /// The relay's own internal name, as a peer that predates it answers it.
 const RELAY_TOOL_NAME: &str = RELAY_SESSION_NOTIFICATIONS;
+use tddy_daemon_kernel_api::api::session_notification::{
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
+};
 use tddy_session_activity::project_notification_log::{
     record_from_json, ProjectNotificationLog, ProjectNotificationScope, RelayedBatch,
     PROJECT_NOTIFICATION_CAPACITY,
 };
-use tddy_session_activity::session_notifications::{
-    SessionNotification, SessionNotificationBus, SessionNotificationKind, SessionNotificationSource,
-};
+use tddy_session_activity::session_notifications::SessionNotificationBus;
 
 const PROJECT: &str = "project-a";
 const ADA: &str = "ada";

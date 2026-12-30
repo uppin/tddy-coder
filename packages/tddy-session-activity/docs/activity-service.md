@@ -111,7 +111,9 @@ point.
 |---|---|
 | `os_users` | which OS user a session token belongs to — the `users[]` mapping is the daemon's config |
 | `tddy_data_dir` | where this host keeps its data; an operator's choice, not a property of this subsystem |
-| `activity` | node 1's `AgentActivityHub`, consumed unchanged — the sandbox subsystem publishes into the same hub, so a second one here would leave an in-jail tool call invisible to every stream |
+| `activity` | the kernel's `AgentActivity` port over the daemon's one `AgentActivityHub` — the sandbox subsystem publishes into the same hub, so a second one here would leave an in-jail tool call invisible to every stream |
+| `conversation_frames` | the kernel's `ConversationFrameFeed` port: the channel the session-agents recorder publishes into, so a conversation's replay tails it |
+| `user_dirs` | the daemon's path layout (`UserDirs`): a user's sessions base under `tddy_data_dir` |
 | `notifications` | an `Option`, because a host with no subscribers and no stream clients raises no bus, and inventing one here would retain events nobody reads |
 | `session_labels` | a session's display name, whose fallback reads `session_list_enrichment` — `ListSessions` is family C and stays in the daemon |
 | `usage_bindings` | each coding agent's `usage:` binding by spec id — the host's registry (`HostCodingAgents::usage_bindings`), handed over as data so this crate never learns one agent from another |

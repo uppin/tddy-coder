@@ -11,7 +11,7 @@
 //! notification.
 
 use crate::agent_notification_telegram::{split_html, TELEGRAM_HTML_MESSAGE_MAX_BYTES};
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::session_notification::{
     QuestionNotice, QuestionNoticeItem, SessionNotification,
 };
 

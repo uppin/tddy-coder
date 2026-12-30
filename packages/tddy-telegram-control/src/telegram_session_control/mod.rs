@@ -34,9 +34,9 @@ use crate::telegram_session_subscriber::TelegramDaemonHooks;
 use crate::telegram_tracked_session::{
     SharedTelegramTrackedSessionCoordinator, TelegramTrackedSessionCoordinator,
 };
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::operator_channel::SharedOperatorChannel;
-use tddy_daemon_kernel::user_paths::projects_path_for_user;
+use tddy_daemon_kernel_api::api::operator_channel::SharedOperatorChannel;
+use tddy_daemon_kernel_api::api::UserDirs;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_projects_api::api::ProjectData;
 
 use crate::api::{
@@ -119,10 +119,10 @@ pub struct TelegramSessionControlHarness<S: TelegramSender + Send + Sync> {
     /// The processes the daemon holds: which sessions are live (what a listing reads `is_active`
     /// from) and what **Delete** stops.
     ///
-    /// Defaults to [`tddy_daemon_kernel::live_sessions::NoHeldSessions`] — a harness built without
+    /// Defaults to [`tddy_daemon_kernel_api::api::live_sessions::NoHeldSessions`] — a harness built without
     /// the daemon's managers holds nothing. `main` injects the daemon's own with
     /// [`Self::with_held_sessions`].
-    held_sessions: Arc<dyn tddy_daemon_kernel::live_sessions::HeldSessions>,
+    held_sessions: Arc<dyn tddy_daemon_kernel_api::api::live_sessions::HeldSessions>,
     /// The session operations the list, delete and branch-owner paths drive: listing and
     /// enriching sessions, deleting one, and finding a branch's owner.
     ///
@@ -246,7 +246,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             session_rooms: Arc::new(tddy_daemon_extensions::NoSessionRooms),
             coding_agents: Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty()),
             session_starter: Arc::new(tddy_daemon_extensions::NoSessionStarter),
-            held_sessions: Arc::new(tddy_daemon_kernel::live_sessions::NoHeldSessions),
+            held_sessions: Arc::new(tddy_daemon_kernel_api::api::live_sessions::NoHeldSessions),
             session_catalog: Arc::new(NoSessionCatalog),
             fs,
         }
@@ -256,7 +256,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
     /// while the daemon holds a live agent for it, and **Delete** stops what it holds.
     pub fn with_held_sessions(
         mut self,
-        held: Arc<dyn tddy_daemon_kernel::live_sessions::HeldSessions>,
+        held: Arc<dyn tddy_daemon_kernel_api::api::live_sessions::HeldSessions>,
     ) -> Self {
         self.held_sessions = held;
         self

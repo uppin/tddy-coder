@@ -11,7 +11,8 @@
 use async_trait::async_trait;
 use tokio::sync::broadcast;
 
-use crate::session_notifications::{SessionNotification, SessionNotificationSubscriber};
+use crate::session_notifications::SessionNotificationSubscriber;
+use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
 
 /// How many notifications a client that has stopped reading may fall behind before its oldest are
 /// dropped. Sized for a burst of tool-call activity across a drawer of sessions while a tab is

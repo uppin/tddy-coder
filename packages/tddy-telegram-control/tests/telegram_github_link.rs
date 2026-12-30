@@ -6,7 +6,7 @@
 mod in_memory_sender;
 
 use in_memory_sender::InMemoryTelegramSender;
-use tddy_daemon_kernel::config::{DaemonConfig, UserMapping};
+use tddy_daemon_kernel_config::{DaemonConfig, UserMapping};
 use tddy_github_api::api::provider::{DeviceLoginPoll, DeviceLoginStart, GitHubOAuthProvider};
 use tddy_github_session_token::GitHubUser;
 use tddy_telegram_control::telegram_github_link::{

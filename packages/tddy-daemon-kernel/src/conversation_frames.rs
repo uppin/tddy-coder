@@ -11,16 +11,10 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use tddy_service_interface::proto::acp::AcpAgentMessage;
 use tokio::sync::broadcast;
 
-/// One frame of a conversation's transcript, and where in it the frame sits.
-#[derive(Clone, Debug, PartialEq)]
-pub struct ConversationFrame {
-    /// The frame's 0-based position in the conversation's transcript.
-    pub seq: u64,
-    pub frame: AcpAgentMessage,
-}
+pub use tddy_daemon_kernel_api::api::conversation_frames::ConversationFrame;
+use tddy_daemon_kernel_api::api::conversation_frames::ConversationFrameFeed;
 
 /// Every conversation's frame broadcast, keyed by session id and conversation id.
 ///
@@ -66,6 +60,20 @@ impl ConversationFrames {
             // `Err` means no live receiver is left; the transcript on disk still holds the frame.
             let _ = sender.send(frame);
         }
+    }
+}
+
+impl ConversationFrameFeed for ConversationFrames {
+    fn subscribe(
+        &self,
+        session_id: &str,
+        conversation_id: &str,
+    ) -> broadcast::Receiver<ConversationFrame> {
+        ConversationFrames::subscribe(self, session_id, conversation_id)
+    }
+
+    fn publish(&self, session_id: &str, conversation_id: &str, frame: ConversationFrame) {
+        ConversationFrames::publish(self, session_id, conversation_id, frame);
     }
 }
 

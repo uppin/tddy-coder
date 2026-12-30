@@ -2,7 +2,9 @@ use crate::session_notifications::SessionNotificationBus;
 use async_trait::async_trait;
 use std::path::PathBuf;
 use std::sync::Arc;
-use tddy_daemon_kernel::AgentActivityHub;
+use tddy_daemon_kernel_api::api::agent_activity::AgentActivity;
+use tddy_daemon_kernel_api::api::conversation_frames::ConversationFrameFeed;
+use tddy_daemon_kernel_api::api::UserDirs;
 use tddy_rpc::Status;
 
 // The label port lives in the crate's interface (`api::session_labels`); `lib.rs` re-exports it
@@ -12,7 +14,7 @@ use crate::SessionLabels;
 /// Resolves a session token to the OS user that owns it, or to the refusal.
 ///
 /// A `Result` rather than the kernel's `Option`-returning
-/// [`tddy_daemon_kernel::SessionUserResolver`], for the reason node 6's
+/// [`tddy_daemon_kernel_api::api::SessionUserResolver`], for the reason node 6's
 /// `tddy_session_files::service::OsUserResolver` gives: the two refusals send a caller to different
 /// remedies and must not collapse into one — an unknown or expired token is `UNAUTHENTICATED` and
 /// the caller re-authenticates, while a known GitHub user with no OS-user mapping is
@@ -67,8 +69,8 @@ pub struct ActivityPorts {
     /// Supplied by the daemon because the `users[]` mapping it draws its two refusals from is the
     /// daemon's config.
     pub os_users: OsUserResolver,
-    /// The daemon's data dir. `user_paths::sessions_base_for_user` derives a user's sessions base
-    /// from it, which is where every transcript, activity log and `.session.yaml` below is read.
+    /// The daemon's data dir. [`Self::user_dirs`] derives a user's sessions base from it, which is
+    /// where every transcript, activity log and `.session.yaml` below is read.
     ///
     /// Supplied by the daemon because where a host keeps its data is an operator's choice, not a
     /// property of this subsystem — and the two hook reports resolve a sessions base from it for an
@@ -77,10 +79,12 @@ pub struct ActivityPorts {
     /// Node 1's per-session live broadcast of agent activity, plus the stack of in-flight
     /// `call_id`s. Consumed unchanged: the sandbox subsystem publishes into this same hub, so a
     /// second one here would leave an in-jail tool call invisible to every stream.
-    pub activity: Arc<AgentActivityHub>,
+    pub activity: Arc<dyn AgentActivity>,
     /// The live frames of every daemon-run subagent conversation, keyed by session and conversation. The
     /// session-agents recorder publishes into the same channel, so a conversation's replay tails it.
-    pub conversation_frames: Arc<tddy_daemon_kernel::conversation_frames::ConversationFrames>,
+    pub conversation_frames: Arc<dyn ConversationFrameFeed>,
+    /// Where a user's sessions live under [`Self::tddy_data_dir`]: the daemon's path layout.
+    pub user_dirs: Arc<dyn UserDirs>,
     /// Where this host publishes its session notifications. `None` means nothing is listening:
     /// the two reports skip publishing, and `StreamSessionNotifications` has no feed to hand a
     /// client and says so.

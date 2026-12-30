@@ -22,8 +22,8 @@
 //! `tests/sandbox_app_dependency_reverses.rs`, not merely described.
 //!
 //! The two symbols this subsystem reached the 23,099-line god module for —
-//! [`tddy_daemon_kernel::AgentActivityHub`] and [`tddy_daemon_kernel::now_unix_ms`] — are node 1's,
-//! and they are the whole reason this can leave.
+//! the activity feed and `now_unix_ms` — are node 1's, and they are the whole reason this can leave:
+//! it publishes into the feed through [`tddy_daemon_kernel_api::api::agent_activity::AgentActivitySink`].
 //!
 //! # The one edge that could not simply move
 //!

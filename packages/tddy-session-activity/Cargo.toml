@@ -21,9 +21,9 @@ tddy-core = { path = "../tddy-core" }
 tddy-github = { path = "../tddy-github" }
 # The coding-agent registry whose capabilities gate the hook-driven RPCs (`#agent-tools 12/12`).
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
-# `AgentActivityHub` and `now_unix_ms`, node 1's. Consumed unchanged: the hub's broadcast semantics
-# belong to the kernel. Also the operator-channel port and its `awaits_operator` rule, and the
-# `SessionNotification` types the port names — re-exported from `session_notifications`.
+# The activity-feed, conversation-frame, `UserDirs` and operator-channel ports, `awaits_operator`,
+# `now_unix_ms` and the `SessionNotification` types. Bazel builds this crate against the :api
+# (`tddy_daemon_kernel_api`) alone.
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 # `AgentActivityRecord`, the activity row an `activity` watch event is made from.
 tddy-changeset = { path = "../tddy-changeset" }

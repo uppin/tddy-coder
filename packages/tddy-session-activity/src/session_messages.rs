@@ -2,7 +2,7 @@
 //! project notification log (`#activity-wake` 5/5).
 //!
 //! A message is stored once, as a `message` record in the project log
-//! ([`crate::session_notifications::SessionNotificationSource::Message`], carrying a
+//! ([`tddy_daemon_kernel_api::api::session_notification::SessionNotificationSource::Message`], carrying a
 //! `SessionMessage`), its `session_id` the sender. Nothing else keeps it. A session receives it
 //! two ways, both reading that record:
 //!
@@ -27,7 +27,7 @@ use crate::project_notification_log::{ProjectNotificationLog, ProjectNotificatio
 use crate::session_watches::matcher::WatchFilter;
 use crate::session_watches::matcher::WatchKind;
 use crate::session_watches::{SessionWatchStore, WatchOwner};
-use tddy_daemon_kernel::session_notification::SessionMessage;
+use tddy_daemon_kernel_api::api::session_notification::SessionMessage;
 
 /// The longest a message's text may be, in bytes: 8 KiB.
 pub const MAX_MESSAGE_BYTES: usize = 8 * 1024;
@@ -57,7 +57,9 @@ pub(crate) fn a_message_to<'a>(
     record: &'a ProjectNotificationRecord,
     session_id: &str,
 ) -> Option<&'a SessionMessage> {
-    if record.source != crate::session_notifications::SessionNotificationSource::Message {
+    if record.source
+        != tddy_daemon_kernel_api::api::session_notification::SessionNotificationSource::Message
+    {
         return None;
     }
     record

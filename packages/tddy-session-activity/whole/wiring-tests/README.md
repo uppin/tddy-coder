@@ -1,0 +1,1 @@
+tddy-session-activity/whole/wiring-tests — the session-activity suites that run over the kernel's real activity hub and conversation frames (class `wiring_tests_only`): a deep module may not depend on another deep module's implementation, even in its tests, while a tests-only wiring part may.

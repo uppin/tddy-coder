@@ -9,13 +9,15 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_daemon_kernel::operator_channel::{OperatorChannel, SharedOperatorChannel};
+use tddy_daemon_kernel_api::api::operator_channel::{OperatorChannel, SharedOperatorChannel};
+use tddy_daemon_kernel_api::api::session_notification::{
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
+};
 use tddy_service::gen::app_mode_proto::Variant;
 use tddy_service::gen::server_message::Event;
 use tddy_service::gen::{AppModeProto, AppModeSelect, ModeChanged, ServerMessage};
 use tddy_session_activity::session_notifications::{
-    notification_for_presenter_event, OperatorChannelSubscriber, SessionNotification,
-    SessionNotificationBus, SessionNotificationKind, SessionNotificationSource,
+    notification_for_presenter_event, OperatorChannelSubscriber, SessionNotificationBus,
     SessionNotificationSubscriber,
 };
 

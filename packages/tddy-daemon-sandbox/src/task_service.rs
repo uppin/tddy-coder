@@ -8,7 +8,7 @@ use crate::task_view::registry_event_to_list_event;
 use crate::task_view::task_state_from_proto;
 use crate::task_view::task_status_to_proto;
 use async_trait::async_trait;
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::tasks::{
     task_list_event, CancelTaskRequest, CancelTaskResponse, GetTaskRequest, GetTaskResponse,
@@ -29,7 +29,7 @@ pub struct TaskServiceImpl {
 
 /// Where a request naming another daemon's task is forwarded, and which daemon this one is.
 struct PeerTasks {
-    room: tddy_daemon_kernel::peer_forwarding::CommonRoom,
+    room: tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom,
     local_instance_id: String,
 }
 
@@ -46,7 +46,7 @@ impl TaskServiceImpl {
     /// `room`; a request naming this daemon (`local_instance_id`), or none, is served here.
     pub fn forwarding_to_peers(
         mut self,
-        room: tddy_daemon_kernel::peer_forwarding::CommonRoom,
+        room: tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom,
         local_instance_id: &str,
     ) -> Self {
         self.peers = Some(PeerTasks {
@@ -246,9 +246,12 @@ impl TaskService for TaskServiceImpl {
                 && req.daemon_instance_id != peers.local_instance_id
             {
                 let peer = req.daemon_instance_id.clone();
-                let answer =
-                    tddy_daemon_kernel::peer_calls::forward_cancel_task(&peers.room, &peer, &req)
-                        .await?;
+                let answer = tddy_daemon_kernel_api::api::peer_calls::forward_cancel_task(
+                    &peers.room,
+                    &peer,
+                    &req,
+                )
+                .await?;
                 return Ok(Response::new(answer));
             }
         }

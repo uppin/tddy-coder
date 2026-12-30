@@ -285,7 +285,7 @@ impl LaunchSessions {
             stdin_rx,
             Arc::new(session.session_env),
             session_dir.to_path_buf(),
-            Arc::clone(&self.agent_activity_hub),
+            self.agent_activity_hub.clone(),
             self.host.sandbox_rpc_handler(session_id, session_dir),
             egress_guard,
         )

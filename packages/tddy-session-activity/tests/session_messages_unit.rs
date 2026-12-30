@@ -16,16 +16,17 @@ use std::time::Duration;
 
 use pretty_assertions::assert_eq;
 use project_notification_log_support::{a_log_over, write_session};
-use tddy_daemon_kernel::session_notification::SessionMessage;
+use tddy_daemon_kernel_api::api::session_notification::SessionMessage;
+use tddy_daemon_kernel_api::api::session_notification::{
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
+};
 use tddy_session_activity::project_notification_log::{
     ProjectNotificationLog, ProjectNotificationRecord, PROJECT_NOTIFICATION_CAPACITY,
 };
 use tddy_session_activity::session_messages::{
     refuse_a_bad_message_text, InboxMessage, InboxRead, MAX_MESSAGE_BYTES,
 };
-use tddy_session_activity::session_notifications::{
-    SessionNotification, SessionNotificationBus, SessionNotificationKind, SessionNotificationSource,
-};
+use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_activity::session_watches::{
     SessionWatchStore, WatchFilter, WatchKind, WatchOptions, WatchOwner,
 };

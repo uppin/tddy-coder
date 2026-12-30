@@ -7,26 +7,12 @@
 use std::collections::{HashMap, VecDeque};
 use std::sync::Mutex;
 
-/// One tool call as the source that reported it first recorded it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct SeenToolCall {
-    pub tool_name: String,
-    /// The id its rows carry.
-    pub call_id: String,
-    /// When that source recorded it starting.
-    pub started_unix_ms: u64,
-}
+use tddy_daemon_kernel_api::api::agent_activity::ToolTurnPairs;
+pub use tddy_daemon_kernel_api::api::agent_activity::{SeenToolCall, ToolCallSource};
 
 /// How many unpaired calls, and unreached turn ends, a session keeps: a session whose other source
 /// never reports (its transcript is not followed) must not grow without bound. The oldest go first.
 pub const UNPAIRED_REMEMBERED: usize = 256;
-
-/// Which source reported a call.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ToolCallSource {
-    Hooks,
-    Transcript,
-}
 
 #[derive(Debug, Default)]
 struct ToolTurn {
@@ -142,6 +128,33 @@ impl ToolTurns {
             ToolCallSource::Hooks => hooks_ended_at.is_some_and(|end| call.started_unix_ms > end),
         });
         turn.adopted.clear();
+    }
+}
+
+impl ToolTurnPairs for ToolTurns {
+    fn saw(
+        &self,
+        session_id: &str,
+        source: ToolCallSource,
+        call: SeenToolCall,
+    ) -> Option<SeenToolCall> {
+        ToolTurns::saw(self, session_id, source, call)
+    }
+
+    fn adopted_id(&self, session_id: &str, call_id: &str) -> Option<String> {
+        ToolTurns::adopted_id(self, session_id, call_id)
+    }
+
+    fn earliest_unreached_hook_call(&self, session_id: &str) -> Option<u64> {
+        ToolTurns::earliest_unreached_hook_call(self, session_id)
+    }
+
+    fn hooks_turn_ended(&self, session_id: &str, at_unix_ms: u64) {
+        ToolTurns::hooks_turn_ended(self, session_id, at_unix_ms);
+    }
+
+    fn transcript_turn_ended(&self, session_id: &str) {
+        ToolTurns::transcript_turn_ended(self, session_id);
     }
 }
 

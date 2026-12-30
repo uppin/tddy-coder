@@ -11,10 +11,12 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use tddy_daemon_kernel::session_notification::{
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
+};
 use tddy_session_lifecycle::session_notifications::{
     notification_for_activity_status, notification_for_agent_tool_call,
-    RecordingSessionNotificationSubscriber, SessionNotification, SessionNotificationBus,
-    SessionNotificationKind, SessionNotificationSource, SessionNotificationSubscriber,
+    RecordingSessionNotificationSubscriber, SessionNotificationBus, SessionNotificationSubscriber,
 };
 
 const SESSION_ID: &str = "01900000-0000-7000-8000-AABB00000001";

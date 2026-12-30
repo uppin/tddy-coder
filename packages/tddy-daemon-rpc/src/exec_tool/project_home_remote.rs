@@ -25,12 +25,12 @@ use std::sync::Arc;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_core::session_metadata::is_orchestrator_role;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_service::proto::session::{ListSessionsRequest, ListSessionsResponse};
 use tddy_session_lifecycle::peer_routing::PeerRouting;
-use tddy_session_lifecycle::user_sessions_path::sessions_base_for_user;
 use tddy_tool_engine::project_home_git_tools::is_project_home_git_tool;
 use tddy_tool_engine::project_home_terminate::TERMINATE_SESSION;
 use tddy_tool_engine::project_home_tools::{

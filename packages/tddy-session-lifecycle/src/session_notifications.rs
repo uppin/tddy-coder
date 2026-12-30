@@ -24,15 +24,14 @@ pub use agent_end_notifications::{forward_agent_ends, notification_for_agent_end
 mod agent_end_notifications {
     use std::sync::Arc;
 
-    use tddy_daemon_kernel::session_notification::SessionEndNotice;
+    use tddy_daemon_kernel::session_notification::{
+        SessionEndNotice, SessionNotification, SessionNotificationKind, SessionNotificationSource,
+    };
     use tddy_daemon_kernel::SessionsBaseResolver;
     use tokio::sync::broadcast;
     use tokio::task::JoinHandle;
 
-    use super::{
-        resolve_session_label, SessionNotification, SessionNotificationBus,
-        SessionNotificationKind, SessionNotificationSource,
-    };
+    use super::{resolve_session_label, SessionNotificationBus};
     use crate::cli_session_manager::AgentEnd;
 
     /// The notification `end` raises: attention required, source

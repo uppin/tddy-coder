@@ -16,11 +16,11 @@ use in_memory_sender::InMemoryTelegramSender;
 use std::sync::{Arc, Mutex as StdMutex};
 
 use async_trait::async_trait;
-use tddy_daemon_kernel::config::{DaemonConfig, TelegramConfig};
-use tddy_daemon_kernel::operator_channel::SharedOperatorChannel;
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::operator_channel::SharedOperatorChannel;
+use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
+use tddy_daemon_kernel_config::{DaemonConfig, TelegramConfig};
 use tddy_telegram_control::telegram_notifier::{
     InlineKeyboardRows, TelegramSender, TelegramSessionWatcher,
 };
@@ -536,13 +536,15 @@ fn a_message_is_never_sent_to_telegram() {
     let message = SessionNotification {
         source: SessionNotificationSource::Message,
         text: "Tests pass; pushed 3f2a1c.".to_string(),
-        message: Some(tddy_daemon_kernel::session_notification::SessionMessage {
-            to_session_id: OTHER_SESSION_ID.to_string(),
-            message_id: "m-1".to_string(),
-            reply_to: None,
-            text: "Tests pass; pushed 3f2a1c.".to_string(),
-            to_daemon_instance_id: None,
-        }),
+        message: Some(
+            tddy_daemon_kernel_api::api::session_notification::SessionMessage {
+                to_session_id: OTHER_SESSION_ID.to_string(),
+                message_id: "m-1".to_string(),
+                reply_to: None,
+                text: "Tests pass; pushed 3f2a1c.".to_string(),
+                to_daemon_instance_id: None,
+            },
+        ),
         ..an_attention_notification()
     };
 

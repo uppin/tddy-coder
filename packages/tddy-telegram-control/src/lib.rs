@@ -16,7 +16,7 @@
 //! ([`api`]: the session catalog, the presenter ports, the project registry and the session
 //! identity), because it needs both and each of them would close a cycle by holding it. No
 //! session crate names this crate or `tddy-telegram`: they reach Telegram only through
-//! `tddy_daemon_kernel::operator_channel::OperatorChannel`, which `tddy-daemon`'s `runtime`
+//! `tddy_daemon_kernel_api::api::operator_channel::OperatorChannel`, which `tddy-daemon`'s `runtime`
 //! installs.
 //!
 //! [`TelegramDaemonHooks`]: telegram_session_subscriber::TelegramDaemonHooks

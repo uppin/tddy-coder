@@ -21,9 +21,9 @@ mod orchestrator_presence;
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::user_sessions_path::sessions_base_for_user;
 use async_trait::async_trait;
 use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::activity::{
     AcpReplayFrame, ActivityService, AgentActivityDeltaChunk, AgentActivityDeltaRequest,
@@ -122,8 +122,9 @@ impl DaemonSessionHost {
             tddy_data_dir: self.tddy_data_dir.clone(),
             // The same `Arc` the sandbox tool handler and the hook path publish into, so an in-jail
             // tool call and a `claude` hook reach one stream.
-            activity: Arc::clone(&self.registries.agent_activity_hub),
-            conversation_frames: Arc::clone(&self.registries.agent_conversation_frames),
+            activity: self.registries.agent_activity_hub.clone(),
+            conversation_frames: self.registries.agent_conversation_frames.clone(),
+            user_dirs: Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
             session_labels: Arc::new(SessionsNamedAsListSessionsNamesThem {
                 fs: Arc::clone(&self.fs),
                 agents: self.coding_agents.agents_shared(),

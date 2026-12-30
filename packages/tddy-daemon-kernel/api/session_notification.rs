@@ -1,7 +1,11 @@
 //! One thing that happened in one session, as the session-notification bus carries it.
 //!
-//! The kernel's rather than the bus's (`tddy_session_activity::session_notifications`, which
-//! re-exports these types) so the operator-channel port can name it.
+//! In the kernel's interface rather than with the bus
+//! (`tddy_session_activity::session_notifications`), so the operator-channel port can name it and
+//! a subsystem can raise or read one without depending on either implementation.
+
+use tddy_accounts_api::api::VaultOperation;
+use tddy_ssh_key_api::api::KeyOperation;
 
 /// Whether a notification asks the operator for something, or merely reports progress.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -16,7 +20,7 @@ pub enum SessionNotificationKind {
 ///
 /// Subscribers filter on this: Telegram's operator channel takes the activity-status path only,
 /// because the presenter's elicitations already reach it through
-/// [`OperatorChannel::on_presenter_event`](crate::operator_channel::OperatorChannel::on_presenter_event)
+/// [`OperatorChannel::on_presenter_event`](crate::api::operator_channel::OperatorChannel::on_presenter_event)
 /// with their inline keyboards attached.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum SessionNotificationSource {
@@ -133,7 +137,7 @@ pub enum NotificationLevel {
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct AgentNotification {
     /// One line, trimmed, 1–200 characters
-    /// ([`crate::agent_notification_limits::validate_agent_notification`]).
+    /// ([`crate::api::agent_notification_limits::validate_agent_notification`]).
     pub title: String,
     /// Markdown, at most 2,000 characters; empty when the agent sent a title alone.
     pub body_markdown: String,
@@ -190,12 +194,6 @@ pub struct SessionEndNotice {
     /// The agent's exit code, when one was seen.
     pub exit_code: Option<i32>,
 }
-
-/// The vault operation a mid-session prompt waits on (`#vault-prompt` 5/5).
-pub use tddy_accounts_api::api::VaultOperation;
-/// What a pending key passphrase is needed for — re-exported so a notification's readers need not
-/// depend on the key loader.
-pub use tddy_ssh_key_api::api::KeyOperation;
 
 /// A key passphrase prompt a session waits on: the structured content of a
 /// [`SessionNotificationSource::PendingPassphrase`] notification (`#key-unlock` 2/7).

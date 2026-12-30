@@ -42,12 +42,12 @@ use tddy_daemon_kernel::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
+use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 use tddy_session_lifecycle::connection_service::start_choices;
-use tddy_session_lifecycle::user_sessions_path::sessions_base_for_user;
 use tddy_tool_engine::app_debug_tools::{app_debug_tool_defs, is_app_debug_tool};
 use tddy_tool_engine::automation_tools::is_automation_tool;
 use tddy_tool_engine::base_freshness_tools::is_base_freshness_tool;

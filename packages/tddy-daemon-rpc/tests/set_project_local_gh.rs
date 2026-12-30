@@ -13,6 +13,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel::user_paths;
 use tddy_daemon_livekit::livekit_peer_discovery::LiveKitDiscoveryHandles;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_host_service::multi_host::{EligibleDaemonSource, LocalOnlyEligibleDaemonSource};
@@ -24,7 +25,6 @@ use tddy_service::proto::project::{
 };
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
-use tddy_session_lifecycle::user_sessions_path;
 
 const PROJECT_ID: &str = "11111111-2222-4333-8444-555555555555";
 
@@ -101,8 +101,7 @@ fn a_daemon_with_a_project_row(
 ) -> World {
     let os_user = std::env::var("USER").expect("USER must be set for passwd-backed projects path");
     let data_dir = tempfile::tempdir().unwrap();
-    let projects_dir =
-        user_sessions_path::projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
+    let projects_dir = user_paths::projects_path_for_user(&os_user, Some(data_dir.path())).unwrap();
     project_storage::add_project_on(
         &tddy_fs_testing::DiskFs,
         &projects_dir,
@@ -207,8 +206,7 @@ impl World {
 
     fn stored_row(&self) -> project_storage::ProjectData {
         let projects_dir =
-            user_sessions_path::projects_path_for_user(&self.os_user, Some(self.data_dir.path()))
-                .unwrap();
+            user_paths::projects_path_for_user(&self.os_user, Some(self.data_dir.path())).unwrap();
         project_storage::find_project_on(&tddy_fs_testing::DiskFs, &projects_dir, PROJECT_ID)
             .expect("read registry")
             .expect("project is registered")

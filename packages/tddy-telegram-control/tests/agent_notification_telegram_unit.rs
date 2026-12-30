@@ -1,7 +1,7 @@
 //! Unit tests: one agent notification as the Telegram HTML messages that carry it
 //! (`AgentNotificationTelegram::render`, `#home-inbox` 1/8).
 
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::session_notification::{
     AgentNotification, NotificationLevel, SessionNotification, SessionNotificationKind,
     SessionNotificationSource,
 };
