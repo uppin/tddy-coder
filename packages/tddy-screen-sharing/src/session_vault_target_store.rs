@@ -2,13 +2,13 @@
 //! subject.
 //!
 //! Nothing here is screen-sharing-specific storage. A target is a `screen-sharing` record
-//! ([`record_for`]) put into, listed from and removed from the same [`SessionVault`] a GitHub token
+//! ([`record_for`]) put into, listed from and removed from the same [`CredentialVault`] a GitHub token
 //! lives in — which is the claim this node exists to demonstrate.
 
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use tddy_credentials::{SessionVault, SessionVaults, VaultError, VaultState};
+use tddy_credentials_api::api::{CredentialVault, CredentialVaults, VaultError, VaultState};
 use tddy_service_interface::proto::screen_sharing::ScreenSharingTarget;
 
 use crate::host_desktop_sign_in::is_remembered_desktop_account;
@@ -24,16 +24,16 @@ pub type SessionSubjectResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sy
 /// What a person is told when the vault could not be read or written. Deliberately path-free.
 const STORE_UNREADABLE: &str = "the credential store could not be read or written on this daemon";
 
-/// A [`ScreenSharingTargetStore`] over the [`SessionVaults`] a daemon keeps open, one per
+/// A [`ScreenSharingTargetStore`] over the [`CredentialVaults`] a daemon keeps open, one per
 /// signed-in subject.
 pub struct SessionVaultTargetStore {
-    vaults: Arc<SessionVaults>,
+    vaults: Arc<dyn CredentialVaults>,
     subject_of: SessionSubjectResolver,
 }
 
 impl SessionVaultTargetStore {
     #[must_use]
-    pub fn new(vaults: Arc<SessionVaults>, subject_of: SessionSubjectResolver) -> Self {
+    pub fn new(vaults: Arc<dyn CredentialVaults>, subject_of: SessionSubjectResolver) -> Self {
         Self { vaults, subject_of }
     }
 
@@ -41,18 +41,21 @@ impl SessionVaultTargetStore {
     ///
     /// A vault that is not open is never an empty listing: a locked one may hold targets its
     /// passphrase would show.
-    fn vault_for(&self, session_token: &str) -> Result<(String, Arc<SessionVault>), TargetError> {
+    fn vault_for(
+        &self,
+        session_token: &str,
+    ) -> Result<(String, Arc<dyn CredentialVault>), TargetError> {
         let subject = (self.subject_of)(session_token).ok_or(TargetError::NoSuchSession)?;
-        let vault = open_vault(&self.vaults, &subject)?;
+        let vault = open_vault(&*self.vaults, &subject)?;
         Ok((subject, vault))
     }
 }
 
 /// `subject`'s open vault, or the refusal that says why it is not open.
 pub(crate) fn open_vault(
-    vaults: &SessionVaults,
+    vaults: &dyn CredentialVaults,
     subject: &str,
-) -> Result<Arc<SessionVault>, TargetError> {
+) -> Result<Arc<dyn CredentialVault>, TargetError> {
     if let Some(refusal) = refusal_for_closed(vaults.state(subject)) {
         return Err(refusal);
     }

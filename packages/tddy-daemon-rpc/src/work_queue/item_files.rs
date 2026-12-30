@@ -300,6 +300,9 @@ impl WorkQueueRpcHandler {
                     os_user: &call.os_user,
                     tddy_data_dir: &self.tddy_data_dir,
                     staging_base_dir: &self.staging_base_dir,
+                    projects: &tddy_projects::project_storage::FileProjectStore::new(
+                        self.fs.clone(),
+                    ),
                 },
                 scope,
                 session_id,

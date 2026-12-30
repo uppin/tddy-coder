@@ -44,7 +44,7 @@ use tddy_service_interface::proto::session::{
     ResumeSessionRequest, SessionEntry, StartSessionRequest,
 };
 use tddy_session_activity::session_reader;
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_worktree_service::home_worktree::fast_forward_home_worktree;
 
 use crate::launch_ports::LaunchSessions;
@@ -185,7 +185,7 @@ impl LaunchSessions {
         )
         .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let (projects_dir, project) = tddy_session_split::service_util::find_registered_project(
-            &*self.fs,
+            &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
             &self.tddy_data_dir,
             &os_user,
             req.project_id.trim(),

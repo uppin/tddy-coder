@@ -127,9 +127,9 @@ The agent's demo step detects the running VM (via daemon state or by querying th
 ### Build plugin registration
 
 `BuildrootPlugin` and `QemuPlugin` (from `tddy-build-buildroot` and `tddy-build-qemu`) must be registered
-in the production plugin registries:
-- `packages/tddy-bsp/src/plugins.rs` `plugin_registry()` — the one registry the `build` CLI uses
-- `packages/tddy-coder/src/build_executor.rs` `plugin_registry()`
+in the production plugin registry:
+- `packages/tddy-build/plugins/src/lib.rs` `plugin_registry()` — the one registry the programs assemble and
+  hand to the build server, the `build` dispatch and the VM image build
 
 This unblocks `tddy-tools build --target <demo-vm:qcow2>`.
 
@@ -137,7 +137,7 @@ This unblocks `tddy-tools build --target <demo-vm:qcow2>`.
 
 When the demo link is ready, call `TelegramSender::send_message(chat_id, link_text)` for every configured
 `chat_id` in `TelegramConfig`. Reuse `send_daemon_lifecycle_message` pattern from
-`packages/tddy-telegram/src/sender.rs:211`.
+`packages/tddy-telegram/src/sender.rs`.
 
 ### Web UI demo link
 

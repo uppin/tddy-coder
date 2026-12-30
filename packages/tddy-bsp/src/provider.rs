@@ -1,4 +1,4 @@
-//! The enriched [`tddy_session_catalog::BuildCatalogProvider`] over the injected build engine.
+//! The enriched [`BuildCatalogProvider`] over the injected build engine.
 //!
 //! `tddy-session-catalog` owns the port and has no build dependency; the concrete provider
 //! lives here and projects each `BUILD.yaml` target into a rich catalog entry. Registered on
@@ -8,23 +8,23 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use tddy_build_api::api::{resolve_target_metadata, BuildAction, BuildEngine, BuildMode};
-use tddy_session_catalog::{
-    register_build_catalog_provider, BuildCatalogProvider, BuildTargetCatalogEntry,
-    CatalogCapabilities,
+use tddy_build_api::api::{
+    resolve_target_metadata, BuildAction, BuildEngine, BuildMode, PluginRegistry,
 };
-
-use crate::plugins::plugin_registry;
+use tddy_session_catalog_api::api::{
+    BuildCatalogProvider, BuildTargetCatalogEntry, CatalogCapabilities,
+};
 
 struct TddyBuildCatalogProvider {
     /// The build engine the host wiring runs: this provider discovers and lowers through it.
     engine: Arc<dyn BuildEngine>,
+    /// The build plugins the host wiring chose.
+    registry: Arc<PluginRegistry>,
 }
 
 impl BuildCatalogProvider for TddyBuildCatalogProvider {
     fn discover(&self, repo_root: &Path) -> Result<Vec<BuildTargetCatalogEntry>, String> {
         let manifests = self.engine.discover(repo_root).map_err(|e| e.to_string())?;
-        let registry = plugin_registry();
         let mut entries = Vec::new();
         for (manifest_path, manifest) in manifests {
             let source_path = manifest_path.display().to_string();
@@ -38,7 +38,10 @@ impl BuildCatalogProvider for TddyBuildCatalogProvider {
                 // lower (e.g. a not-yet-registered type) still lists — with empty sources/outputs —
                 // rather than aborting the whole discovery.
                 let (sources, outputs) =
-                    match self.engine.lower(&target, BuildMode::Compile, &registry) {
+                    match self
+                        .engine
+                        .lower(&target, BuildMode::Compile, &self.registry)
+                    {
                         Ok(actions) => collect_sources_outputs(&actions),
                         Err(_) => (Vec::new(), Vec::new()),
                     };
@@ -102,15 +105,11 @@ fn collect_sources_outputs(actions: &[BuildAction]) -> (Vec<String>, Vec<String>
     (sources, outputs)
 }
 
-/// The provider the wiring registers, exposed for its wiring-level acceptance tests.
+/// The provider the wiring registers with the session catalog, over the build engine and the
+/// build plugins the host's wiring runs.
 pub fn build_catalog_provider(
     engine: Arc<dyn BuildEngine>,
-) -> Arc<dyn tddy_session_catalog::BuildCatalogProvider> {
-    Arc::new(TddyBuildCatalogProvider { engine })
-}
-
-/// Register the build-catalog provider (idempotent — first registration wins), over the build
-/// engine the host's wiring runs.
-pub fn register_catalog_provider(engine: Arc<dyn BuildEngine>) {
-    register_build_catalog_provider(build_catalog_provider(engine));
+    registry: Arc<PluginRegistry>,
+) -> Arc<dyn BuildCatalogProvider> {
+    Arc::new(TddyBuildCatalogProvider { engine, registry })
 }

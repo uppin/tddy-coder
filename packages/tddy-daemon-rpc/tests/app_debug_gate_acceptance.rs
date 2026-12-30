@@ -80,7 +80,9 @@ fn the_app_debug_tools_of(
             ..AppDebugToolsConfig::default()
         },
         projects: Arc::new(RegistryProjectSource::new(
-            tddy_fs_testing::disk_fs(),
+            Arc::new(tddy_projects::project_storage::FileProjectStore::new(
+                tddy_fs_testing::disk_fs(),
+            )),
             Some(data_dir.to_path_buf()),
             users.clone(),
             Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),

@@ -29,6 +29,8 @@ tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 base64 = "0.22"
 # The transport the exec catalog's `RemoteShell` runs its commands through.
 tddy-remote-shell = { path = "../tddy-remote-shell" }
+# How a call is named in the ledger: the command cut short, with no credential in it.
+tddy-remote-shell-redact = { path = "../tddy-remote-shell/redact" }
 # The interface has its Bazel form alone, so this manifest keeps the implementation crate it
 # re-exports the task values and the `Tasks` port through.
 tddy-task = { path = "../tddy-task" }
@@ -67,7 +69,6 @@ tempfile = "3"
 # The remote exec suites drive the port through its in-memory double (the testing part).
 tddy-remote-shell-testing = { path = "../tddy-remote-shell/testing" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "time", "process", "test-util"] }
-tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }
 # The in-memory fake of the `Tasks` port the tests run the tools through.
 tddy-task-contract = { path = "../tddy-task/contract" }
 tddy-testing-commons = { path = "../tddy-testing-commons" }

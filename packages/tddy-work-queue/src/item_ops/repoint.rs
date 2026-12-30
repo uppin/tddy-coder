@@ -1,6 +1,7 @@
 //! Repointing a node onto a new base, and realigning its branch and PR with its recorded parents.
 
 use std::path::Path;
+use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_changeset_api::api::changeset::{GithubPrStatus, WorkItem, WorkQueue};
@@ -41,15 +42,27 @@ use super::SessionWorkQueue;
 /// updated node returned, with no rebase, no force-push and no PR re-target. There is nothing to
 /// rebase and no PR of its own to re-target — and an unstarted node is precisely the one this
 /// recovery exists for.
+/// Which node repoints onto what: the node, the branch its base chain ends at when no parent
+/// remains, and the target base a caller names (see [`repoint_work_item`]).
+pub struct RepointRequest<'a> {
+    pub node_id: &'a str,
+    pub default_branch: &'a str,
+    pub target_base_branch: Option<&'a str>,
+}
+
 pub fn repoint_work_item(
     git: &GitProgram,
+    plumbing: &dyn GitPlumbing,
     session: &SessionWorkQueue<'_>,
     repo_root: &Path,
-    node_id: &str,
-    default_branch: &str,
-    target_base_branch: Option<&str>,
+    request: &RepointRequest<'_>,
     gh: &dyn tddy_github_api::api::pr_api::GithubPrApi,
 ) -> Result<WorkItem, String> {
+    let &RepointRequest {
+        node_id,
+        default_branch,
+        target_base_branch,
+    } = request;
     let session_dir = session.session_dir;
 
     let stack = read_session_stack(session.fs.clone(), session_dir)
@@ -105,6 +118,7 @@ pub fn repoint_work_item(
     if let Some(branch) = node.branch.as_deref() {
         realign_node_to_effective_base(
             git,
+            plumbing,
             "repoint_work_item",
             session,
             repo_root,
@@ -155,6 +169,7 @@ pub(super) struct NodeBranch<'a> {
 /// [`set_work_item_parents`]: super::set_work_item_parents
 pub(super) fn realign_node_to_effective_base(
     git: &GitProgram,
+    plumbing: &dyn GitPlumbing,
     op: &str,
     session: &SessionWorkQueue<'_>,
     repo_root: &Path,
@@ -188,7 +203,7 @@ pub(super) fn realign_node_to_effective_base(
     if local_branch_exists(git, repo_root, branch) {
         let old_base = merge_base(git, repo_root, branch, &effective_base)
             .unwrap_or_else(|_| effective_base.clone());
-        if let Err(e) = rebase_onto(git, repo_root, &effective_base, &old_base, branch) {
+        if let Err(e) = rebase_onto(git, plumbing, repo_root, &effective_base, &old_base, branch) {
             let err_msg = e.to_string();
             record_rebase_error(op, session, node_id, &err_msg)?;
             return Err(format!(
@@ -204,7 +219,8 @@ pub(super) fn realign_node_to_effective_base(
             .filter(|o| o.status.success())
             .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
             .unwrap_or_default();
-        let remote = tddy_git::detect_default_remote_name(git, repo_root)
+        let remote = plumbing
+            .detect_default_remote_name(git, repo_root)
             .unwrap_or_else(|| "origin".to_string());
         if let Err(e) = force_push_with_lease(git, repo_root, &remote, branch, &expected_sha) {
             log::warn!("{op}: force-push failed for {branch}: {e}");

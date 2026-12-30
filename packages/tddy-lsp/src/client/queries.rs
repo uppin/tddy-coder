@@ -2,7 +2,7 @@
 //! Each is one request whose `result` is read into the crate's own domain shapes.
 
 use serde_json::{json, Value};
-use tddy_lsp_api::api::LspQueries;
+use tddy_lsp_api::api::{DocumentDiagnostics, LspQueries};
 
 use super::parse::{
     parse_diagnostics, parse_location, parse_locations, parse_range, position_params,
@@ -173,5 +173,29 @@ impl LspQueries for LspClient {
 
     async fn workspace_symbols(&self, query: &str) -> Result<Vec<SymbolInfo>, LspError> {
         LspClient::workspace_symbols(self, query).await
+    }
+}
+
+#[async_trait::async_trait]
+impl DocumentDiagnostics for LspClient {
+    fn handshake(&self) -> Value {
+        LspClient::handshake(self)
+    }
+
+    async fn sync_document(
+        &self,
+        uri: &str,
+        language_id: &str,
+        text: &str,
+    ) -> Result<(), LspError> {
+        LspClient::sync_document(self, uri, language_id, text).await
+    }
+
+    async fn pull_diagnostics(&self, uri: &str) -> Result<Vec<Diagnostic>, LspError> {
+        LspClient::pull_diagnostics(self, uri).await
+    }
+
+    async fn did_close(&self, uri: &str) -> Result<(), LspError> {
+        LspClient::did_close(self, uri).await
     }
 }

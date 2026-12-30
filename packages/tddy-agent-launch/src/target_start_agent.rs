@@ -86,7 +86,7 @@ pub(crate) async fn require_tmux_on_the_target(shell: &dyn RemoteShell) -> Resul
 /// with an `origin`: a project that is not registered refuses the start at its worktree step, and
 /// a repo without an `origin` has no remote for git to reach.
 pub(crate) async fn the_git_url_of_a_target_start(
-    fs: &dyn tddy_fs_contract::Fs,
+    projects: &dyn tddy_projects::project_storage::ProjectStore,
     tddy_data_dir: &Path,
     req: &StartSessionRequest,
     os_user: &str,
@@ -101,7 +101,7 @@ pub(crate) async fn the_git_url_of_a_target_start(
         return None;
     }
     tddy_session_split::service_util::find_registered_project(
-        fs,
+        projects,
         tddy_data_dir,
         os_user,
         project_id,
@@ -264,7 +264,7 @@ impl LaunchSessions {
         &self,
         req: &StartSessionRequest,
         os_user: &str,
-        progress: &tddy_session_files::attachment_progress::AttachmentProgressSink,
+        progress: &tddy_session_files_api::api::attachment_progress::AttachmentProgressSink,
         bounds: crate::start_key_unlock::StartBounds<'_>,
     ) -> Result<(), Status> {
         let target = crate::remote_agent_launch::session_target_of_proto(req.target.as_ref())
@@ -296,14 +296,14 @@ impl LaunchSessions {
         req: &StartSessionRequest,
         os_user: &str,
         shell: &Option<Arc<dyn RemoteShell>>,
-        progress: &tddy_session_files::attachment_progress::AttachmentProgressSink,
+        progress: &tddy_session_files_api::api::attachment_progress::AttachmentProgressSink,
         bounds: crate::start_key_unlock::StartBounds<'_>,
     ) -> Result<(), Status> {
         let Some(shell) = shell else {
             return Ok(());
         };
         let Some(git_url) = the_git_url_of_a_target_start(
-            &*self.fs,
+            &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
             &self.tddy_data_dir,
             req,
             os_user,
@@ -341,7 +341,7 @@ impl LaunchSessions {
     /// none, where a locked key fails fast.
     fn start_key_asker<'a>(
         &'a self,
-        progress: &'a tddy_session_files::attachment_progress::AttachmentProgressSink,
+        progress: &'a tddy_session_files_api::api::attachment_progress::AttachmentProgressSink,
         bounds: crate::start_key_unlock::StartBounds<'a>,
     ) -> Option<crate::start_key_unlock::StartKeyAsker<'a>> {
         self.askpass.as_deref().map(|endpoint| {

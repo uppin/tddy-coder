@@ -25,7 +25,8 @@ use tddy_credential_sync::{
     Ack, GroupSecret, IdentityVerifier, PeerAdvertisement, PeerId, PeerTransport, RecordKey,
     RefusalReason, SignedAdvertisement, SyncEngine, TransportError, WrappedRecords,
 };
-use tddy_daemon_auth::{DaemonSigningKey, KeyDirectory, SessionVaults};
+use tddy_credentials::SessionVaults;
+use tddy_daemon_auth::{DaemonSigningKey, KeyDirectory};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 use tddy_daemon_livekit::livekit_peer_discovery::CommonRoomPeerRegistry;

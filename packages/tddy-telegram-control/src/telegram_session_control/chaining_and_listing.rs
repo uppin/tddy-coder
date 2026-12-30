@@ -49,8 +49,11 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             session_dir.display()
         );
 
-        let parent_page =
-            parent_candidates_page_for_chain_picker(&*self.fs, &self.sessions_base, &session_id)?;
+        let parent_page = parent_candidates_page_for_chain_picker(
+            &*self.session_catalog,
+            &self.sessions_base,
+            &session_id,
+        )?;
 
         let chain_intro = if parent_page.is_empty() {
             format!(
@@ -142,8 +145,11 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             anyhow::anyhow!("invalid child session id in tcp: callback: {}", e.message())
         })?;
 
-        let parent_page =
-            parent_candidates_page_for_chain_picker(&*self.fs, &self.sessions_base, &child_id)?;
+        let parent_page = parent_candidates_page_for_chain_picker(
+            &*self.session_catalog,
+            &self.sessions_base,
+            &child_id,
+        )?;
 
         let Some(parent_entry) = parent_page
             .iter()
@@ -323,11 +329,10 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         self.ensure_authorized(chat_id)?;
 
         let live = self.held_sessions.live_sessions().await;
-        let mut sessions = tddy_session_lifecycle::session_reader::list_sessions_in_dir_on(
-            &*self.fs,
-            &self.sessions_base,
-            &live,
-        )?;
+        let live_ids: Vec<String> = live.ids().map(str::to_string).collect();
+        let mut sessions = self
+            .session_catalog
+            .list_sessions(&self.sessions_base, &live_ids)?;
         sessions.sort_by(|a, b| b.created_at.cmp(&a.created_at));
 
         let total = sessions.len();
@@ -355,8 +360,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
 
         for se in page_slice {
             let session_dir = sessions_root.join(&se.session_id);
-            let enrich =
-                session_list_status_or_placeholders(&self.fs, &self.coding_agents, &session_dir);
+            let enrich = session_list_status_or_placeholders(&self.session_catalog, &session_dir);
             let label = telegram_label_for_session_id(&se.session_id);
             let entry = TelegramSessionEntry {
                 session_id: se.session_id.clone(),
@@ -412,27 +416,16 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         );
         self.ensure_authorized(chat_id)?;
 
-        // Before the directory goes, as `delete_session_directory` requires: the room's poll loop
+        // Before the directory goes, as the deletion path requires: the room's poll loop
         // measures the checkout on an interval, and this path removes the worktree with it.
-        tddy_session_lifecycle::session_deletion::close_session_room(
-            &*self.session_rooms,
-            session_id,
-        );
+        self.session_rooms.close(session_id.trim());
         // The daemon's own processes for the session — its agent and its tabs — are stopped; the
         // recorded pid is not signalled, since nothing guarantees it still names this session.
         self.held_sessions.stop_session(session_id.trim()).await;
-        let git = (tddy_session_lifecycle::connection_service::git_resolver())()?;
-        tddy_session_lifecycle::session_deletion::delete_session_directory_on(
-            &git,
-            &*self.fs,
-            &self.sessions_base,
-            session_id,
-            None,
-            // The registry this controller holds, so a deleted agent session's worktree goes with
-            // it unless its spec keeps it (`KeepWorktreeOnDelete`).
-            Some(&self.coding_agents),
-        )
-        .map_err(|s| anyhow::anyhow!("{}", s.message))?;
+        // The catalog's deletion, so a deleted agent session's worktree goes with it unless
+        // its spec keeps it (`KeepWorktreeOnDelete`).
+        self.session_catalog
+            .delete_session(&self.sessions_base, session_id)?;
 
         if let Ok(mut g) = self.telegram_tracked.lock() {
             if g.tracked_session_for_chat(chat_id).as_deref() == Some(session_id.trim()) {
@@ -483,8 +476,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             let _replay_scheduled =
                 g.notify_enter_session_elicitation_replay_skeleton(chat_id, session_id);
         }
-        let enrich =
-            session_list_status_or_placeholders(&self.fs, &self.coding_agents, &session_dir);
+        let enrich = session_list_status_or_placeholders(&self.session_catalog, &session_dir);
         let label = telegram_label_for_session_id(session_id);
         let text = format!(
             "Session {} ({}): status {} · workflow {} · elapsed {}",

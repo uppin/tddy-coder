@@ -5,13 +5,24 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Stdio;
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
 use tokio::process::Command;
 
 use crate::{
     AgentForwarding, ExecObserver, ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit,
-    RemoteShell, RemoteShellError, ShellAddress, StreamedExec,
+    RemoteShell, RemoteShellError, ShellAddress, SshShells, StreamedExec,
 };
+
+/// The [`SshShells`] of this host: the [`SshShell`] on the `ssh` on `PATH`.
+pub struct OpenSshShells;
+
+impl SshShells for OpenSshShells {
+    fn ssh_shell(&self, alias: &str) -> Arc<dyn RemoteShell> {
+        Arc::new(SshShell::new(alias))
+    }
+}
 
 /// A shell on the ssh `Host` alias `alias`.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -310,7 +310,7 @@ impl DaemonConfigServiceTrait for DaemonConfigServiceImpl {
             // The same allowlist rows the HTTP `/api/config` snapshot carries: config entries only,
             // because assistants come and go while the daemon runs and `ListAgents` is their live
             // source.
-            allowed_agents: tddy_session_lifecycle::agent_list_mapping::agent_allowlist_rows(
+            allowed_agents: tddy_daemon_kernel_api::api::agent_list_mapping::agent_allowlist_rows(
                 &config,
                 &[],
             )

@@ -1,6 +1,7 @@
 use std::path::{Path, PathBuf};
 use tddy_core::shell_single_quote;
 use tddy_daemon_kernel_privilege::ResolvedPtyUser;
+use tddy_projects_api::api::ProjectStore;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::remote_git::{GitClientFrame, GitOpen};
 
@@ -47,11 +48,12 @@ pub fn resolve_git_verb(verb: &str) -> Result<GitVerb, Status> {
 /// Resolve `project_ref` to the project's `main_repo_path`, matching `project_id` first and `name`
 /// second. The returned path always comes from the registry — never from `project_ref`.
 pub fn resolve_project_repo(
-    fs: &dyn tddy_fs_contract::Fs,
+    projects: &dyn ProjectStore,
     projects_dir: &Path,
     project_ref: &str,
 ) -> Result<PathBuf, Status> {
-    let project = crate::project_storage::find_project_by_ref_on(fs, projects_dir, project_ref)
+    let project = projects
+        .find_project_by_ref(projects_dir, project_ref)
         .map_err(|e| Status::internal(format!("read project registry: {e}")))?
         .ok_or_else(|| Status::not_found(format!("no project '{project_ref}'")))?;
     let repo_path = PathBuf::from(&project.main_repo_path);
@@ -66,9 +68,9 @@ pub fn resolve_project_repo(
 }
 
 /// Where a Serve spawn runs pack verbs. Local is today's `main_repo_path`. Remote streams the
-/// verb through the remote-shell port (`tddy_remote_shell::RemoteShell`, its ssh transport) —
-/// this crate cannot take `tddy_tool_engine::Shell` because that crate already depends on this
-/// one.
+/// verb through the remote-shell port (`tddy_remote_shell_api::api::RemoteShell`, its ssh
+/// transport) — this crate cannot take `tddy_tool_engine::Shell` because that crate already depends
+/// on this one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum PackExecution {
     Local {

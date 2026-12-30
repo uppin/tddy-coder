@@ -24,7 +24,7 @@ use tddy_rpc::Status;
 use tddy_service_interface::proto::types::HostDocumentScope;
 
 use crate::session_file_upload::{contained_canonical_dir_on, validate_segment};
-use tddy_worktree_service::project_storage;
+use tddy_projects_api::api::ProjectStore;
 use tddy_worktree_service::worktree_files::git_listed_files;
 
 /// Hard cap on a single `ReadHostDocument` response. Matches gRPC's default max message size so
@@ -235,13 +235,17 @@ pub fn validate_staged_attachment_relative_path(relative_path: &str) -> Result<(
 
 fn resolve_scope_root(
     fs: &dyn tddy_fs_contract::Fs,
-    os_user: &str,
-    tddy_data_dir: &Path,
-    staging_base_dir: &Path,
+    roots: HostDocumentRoots<'_>,
     scope: HostDocumentScope,
     session_id: &str,
     project_id: &str,
 ) -> Result<PathBuf, Status> {
+    let HostDocumentRoots {
+        os_user,
+        tddy_data_dir,
+        staging_base_dir,
+        projects,
+    } = roots;
     // The config names this daemon's data root, and the sessions base under it is the root itself
     // (`<data root>/sessions`) — what `user_paths::sessions_base_for_user` returned for the root
     // passed as the config dir, so no per-user lookup is needed on this path.
@@ -279,7 +283,8 @@ fn resolve_scope_root(
                 ));
             }
             let projects_dir = tddy_data_dir.join("projects");
-            let project = project_storage::find_project_on(fs, &projects_dir, project_id)
+            let project = projects
+                .find_project(&projects_dir, project_id)
                 .map_err(|e| Status::internal(e.to_string()))?
                 .ok_or_else(|| Status::not_found("project not found"))?;
             Ok(PathBuf::from(project.main_repo_path))
@@ -313,6 +318,8 @@ pub struct HostDocumentRoots<'a> {
     pub os_user: &'a str,
     pub tddy_data_dir: &'a Path,
     pub staging_base_dir: &'a Path,
+    /// This host's project registry.
+    pub projects: &'a dyn ProjectStore,
 }
 
 /// Resolves a `HostDocumentRef` against the caller's `os_user` roots, without reading any bytes.
@@ -333,20 +340,7 @@ pub fn resolve_host_document_on(
     project_id: &str,
     relative_path: &str,
 ) -> Result<ResolvedHostDocument, Status> {
-    let HostDocumentRoots {
-        os_user,
-        tddy_data_dir,
-        staging_base_dir,
-    } = roots;
-    let scope_root = resolve_scope_root(
-        fs,
-        os_user,
-        tddy_data_dir,
-        staging_base_dir,
-        scope,
-        session_id,
-        project_id,
-    )?;
+    let scope_root = resolve_scope_root(fs, roots, scope, session_id, project_id)?;
 
     validate_relative_path(scope, relative_path)?;
 

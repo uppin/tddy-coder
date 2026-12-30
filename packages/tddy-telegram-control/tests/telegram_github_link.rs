@@ -2,13 +2,17 @@
 //!
 //! Integration tests for Telegram ↔ GitHub binding and OS-user resolution.
 
+#[path = "support/in_memory_sender.rs"]
+mod in_memory_sender;
+
+use in_memory_sender::InMemoryTelegramSender;
 use tddy_daemon_kernel::config::{DaemonConfig, UserMapping};
-use tddy_github::{GitHubUser, StubGitHubProvider};
-use tddy_telegram::telegram_github_link::{
+use tddy_github_api::api::provider::{DeviceLoginPoll, DeviceLoginStart, GitHubOAuthProvider};
+use tddy_github_session_token::GitHubUser;
+use tddy_telegram_control::telegram_github_link::{
     complete_telegram_link_via_stub_exchange, resolved_os_user_for_telegram_workflow,
     TelegramGithubMappingStore, TelegramOAuthStateSigner,
 };
-use tddy_telegram_control::telegram_notifier::InMemoryTelegramSender;
 use tddy_telegram_control::telegram_session_control::{
     StartWorkflowCommand, TelegramSessionControlHarness,
 };
@@ -144,22 +148,57 @@ async fn telegram_unlinked_user_receives_explicit_error() {
     }
 }
 
+/// A GitHub completing one code as one fixed user — the stub-exchange path the linking serves,
+/// without `tddy-github`'s own stub provider, whose behaviour is tested in `tddy-github`.
+struct AGitHubCompletingOneCode {
+    code: &'static str,
+    user: GitHubUser,
+}
+
+#[async_trait::async_trait]
+impl GitHubOAuthProvider for AGitHubCompletingOneCode {
+    fn authorize_url(&self) -> Result<(String, String), String> {
+        Ok((
+            "https://github.invalid/authorize".to_string(),
+            "state".to_string(),
+        ))
+    }
+
+    async fn exchange_code(&self, code: &str, state: &str) -> Result<(String, GitHubUser), String> {
+        if code == self.code && state == "state" {
+            Ok(("access-token".to_string(), self.user.clone()))
+        } else {
+            Err(format!("no user registered for code '{code}'"))
+        }
+    }
+
+    async fn start_device_login(&self) -> Result<DeviceLoginStart, String> {
+        Err("AGitHubCompletingOneCode scripts no device login".to_string())
+    }
+
+    async fn poll_device_login(&self, _device_code: &str) -> Result<DeviceLoginPoll, String> {
+        Err("AGitHubCompletingOneCode scripts no device login".to_string())
+    }
+
+    fn issues_usable_access_token(&self) -> bool {
+        false
+    }
+}
+
 /// `stub_github_exchange_maps_stub_login_for_telegram`
 #[test]
 fn stub_github_exchange_maps_stub_login_for_telegram() {
     // Given
-    let callback = "http://127.0.0.1:9/auth/callback";
-    let stub = StubGitHubProvider::new_with_callback(callback, "stub-client-id");
     let login = "stubby-user";
-    stub.register_code(
-        "stub-code-1",
-        GitHubUser {
+    let stub = AGitHubCompletingOneCode {
+        code: "stub-code-1",
+        user: GitHubUser {
             id: 42,
             login: login.to_string(),
             avatar_url: format!("https://github.com/{login}.png"),
             name: login.to_string(),
         },
-    );
+    };
 
     let tmp = tempfile::tempdir().expect("tempdir");
     let path = tmp.path().join("map.json");

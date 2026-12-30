@@ -23,5 +23,5 @@ means for the Rust backend. No fixture language of #679 claims a whole file name
 
 `BackendRegistry` routes a file by the support that claims its path — the same question `SupportRegistry::support_of`
 already answers — or `LanguageBackend` gets a `handles_path(&Path)` with `handles_extension` as its default, so a
-whole-name suffix reaches the outline backend. Then a test in `tddy-zed-extensions/tests/outline_acceptance.rs` with a
+whole-name suffix reaches the outline backend. Then a test in `tddy-zed-extensions/whole/wiring-tests/tests/outline_acceptance.rs` with a
 fixture language claiming a whole file name.

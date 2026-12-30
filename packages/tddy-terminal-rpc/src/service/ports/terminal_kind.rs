@@ -4,6 +4,10 @@
 
 use tddy_rpc::Status;
 
+pub use tddy_terminal_rpc_api::api::{
+    SANDBOX_WRAPPER_KIND, TARGET_WRAPPER_KIND, TMUX_KIND, TMUX_NEW_KIND, TMUX_WRAPPER_KIND,
+};
+
 /// What a started terminal runs, as `StartTerminalSessionRequest.kind` names it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TerminalKind {
@@ -58,22 +62,6 @@ pub enum TerminalKind {
     /// (`#target-tmux` 2/2). Closing the tab kills that tmux session there.
     TargetTmuxAgent { agent: String },
 }
-
-/// The wrapper kind `StartTerminalSessionRequest.wrappers` names for a tmux-wrapped agent.
-pub const TMUX_WRAPPER_KIND: &str = "tmux";
-
-/// The wrapper kind `StartTerminalSessionRequest.wrappers` names for a tab run in a jail of its own.
-pub const SANDBOX_WRAPPER_KIND: &str = "sandbox";
-
-/// The wrapper kind `StartTerminalSessionRequest.wrappers` names for a tab run on the session's
-/// target.
-pub const TARGET_WRAPPER_KIND: &str = "target";
-
-/// The kind `StartTerminalSessionRequest.kind` names for a tmux terminal.
-pub const TMUX_KIND: &str = "tmux";
-
-/// The kind `StartTerminalSessionRequest.kind` names for a tmux terminal on a new tmux session.
-pub const TMUX_NEW_KIND: &str = "tmux-new";
 
 impl TerminalKind {
     /// The kind a request names, with the tmux session it names for a [`TMUX_KIND`] terminal;

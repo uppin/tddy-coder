@@ -17,4 +17,5 @@ env_logger = "0.11"
 tddy-fs = { path = "../../tddy-fs" }
 tddy-fs-contract = { path = "../../tddy-fs/contract" }
 tddy-sandbox-runner = { path = ".." }
+tddy-stdio = { path = "../../tddy-stdio" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }

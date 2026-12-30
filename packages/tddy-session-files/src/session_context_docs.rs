@@ -17,7 +17,7 @@
 //! [`SessionArtifactManifest::known_artifacts`], and nothing else under the session directory is
 //! readable through this surface (mirrors the guard shape in [`crate::session_workflow_files`]).
 
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 
@@ -28,35 +28,29 @@ use tddy_workflow_recipes::{workflow_recipe_and_manifest_from_cli_name, SessionA
 
 use crate::session_attachments::list_session_attachments_on;
 
-/// Whether a context doc is recipe-owned (from the session's recipe manifest) or user-attached.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum ContextDocKind {
-    Manifest,
-    Attachment,
+// The context-doc values and the listing port live in the crate's interface
+// (`api::context_docs`); the listing itself stays here, behind `SessionContextDocsOn`.
+pub use crate::api::context_docs::{ContextDoc, ContextDocKind, ATTACHMENT_DOC_DESCRIPTION};
+
+use crate::api::context_docs::SessionContextDocs;
+
+/// The context-doc listing over a real checkout: manifest resolution, disk stats and the
+/// attachment scan, behind the [`SessionContextDocs`] port.
+pub struct SessionContextDocsOn {
+    git: GitProgram,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 }
 
-/// Human description carried by every attachment row (attachments have no recipe-authored copy).
-pub const ATTACHMENT_DOC_DESCRIPTION: &str = "Attached document";
+impl SessionContextDocsOn {
+    pub fn new(git: GitProgram, fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self { git, fs }
+    }
+}
 
-/// One planning document for a session: its `key` (manifest key for a manifest doc, basename for an
-/// attachment), on-disk `basename`, absolute `path` (not canonicalized — a manifest doc's file may
-/// not exist), its `relative_path` under the artifacts root, a human `description`, whether it
-/// currently `exists` on disk, its `kind`, and its on-disk size in bytes (`0` when it does not
-/// exist).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ContextDoc {
-    pub key: String,
-    pub basename: String,
-    pub path: PathBuf,
-    /// Address under the artifacts root, POSIX-separated: a stack-level artifact's own basename,
-    /// `attachments/<basename>` for an attachment, `prs/<node_id>/<basename>` for a per-PR
-    /// document. This is what a `HostDocumentRef` under `SESSION_ARTIFACT` carries, and it is the
-    /// server's to state — a client cannot tell a nested document from a flat one.
-    pub relative_path: String,
-    pub description: String,
-    pub exists: bool,
-    pub kind: ContextDocKind,
-    pub size_bytes: u64,
+impl SessionContextDocs for SessionContextDocsOn {
+    fn context_docs_for_session(&self, recipe_name: &str, session_dir: &Path) -> Vec<ContextDoc> {
+        context_docs_for_session_on(&self.git, &self.fs, recipe_name, session_dir)
+    }
 }
 
 /// Resolve a recipe's [`SessionArtifactManifest`], or `None` for a blank or unknown recipe.

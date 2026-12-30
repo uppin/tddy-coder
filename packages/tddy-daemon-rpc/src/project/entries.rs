@@ -51,6 +51,7 @@ pub(super) async fn resolve_default_remote_or_empty(
     tddy_session_lifecycle::connection_service::as_user_project_git::effective_remote_name_for_project_as_user(
         git,
         fs,
+        &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
         projects_dir,
         project_id,
         repo_root,

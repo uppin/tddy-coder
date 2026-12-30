@@ -5,12 +5,13 @@ tddy_rust_crate(
     testonly = True,
     deps = [
         "//packages/tddy-fs-testing",
-        "//packages/tddy-sandbox-darwin",
         "//packages/tddy-sandbox-runner",
     ],
     dev_deps = [
         "//packages/tddy-sandbox",
         "//packages/tddy-sandbox-fixtures",
+        "//packages/tddy-sandbox/rules:tddy-sandbox-rules",
+        "//packages/tddy-stdio-testing",
         "//packages/tddy-workspace-bins",
     ],
     test_bins = {

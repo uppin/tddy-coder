@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use serde::Deserialize;
-use tddy_lsp::LanguageId;
+use tddy_lsp_api::api::LanguageId;
 
 use crate::error::ExtensionError;
 use crate::manifest::ExtensionManifest;

@@ -26,14 +26,16 @@
 //! at again. Kept out of `auth.rs` and `runtime.rs`, both over their size budget: each calls one
 //! function.
 
-use std::path::Path;
+use std::path::PathBuf;
 use std::sync::{Arc, Weak};
 use std::time::Duration;
 
-use tddy_credentials::{SessionVaults, PENDING_LOGIN_LIFETIME};
-use tddy_daemon_kernel_config::GitHubConfig;
-use tddy_github::REFRESH_TOKEN_TTL;
+use tddy_credentials_api::api::{CredentialVaults, PENDING_LOGIN_LIFETIME};
+use tddy_daemon_kernel_config::{DaemonConfig, GitHubConfig};
+use tddy_github_api::api::REFRESH_TOKEN_TTL;
 
+use crate::auth::{github_provider_kind, probe_writable_on};
+use crate::signing_key::auth_storage_looser_than_owner_only_on;
 use crate::AUTH_LOG_TARGET;
 
 /// The longest the sweep waits between looks, whatever the lifetimes: a token or a data key
@@ -88,14 +90,50 @@ fn resolved(
     }
 }
 
-/// The vaults over `dir`, holding a pending sign-in's token and an unused open vault for
-/// `lifetimes` — and said so, once, at startup: an `info` naming each lifetime, and a `warn` for
-/// each that is never.
-pub fn credential_vaults_in(
-    dir: &Path,
-    lifetimes: &VaultLifetimes,
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-) -> SessionVaults {
+/// Where the credential vaults live and how long they hold each thing, resolved from the
+/// daemon's config — the wiring builds the vaults themselves from this.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct CredentialVaultStorage {
+    pub dir: PathBuf,
+    pub lifetimes: VaultLifetimes,
+}
+
+/// Resolve the credential-vault storage `config` asks for: `None` when there is no `github:`
+/// block, no `auth_storage`, or no provider on the block. A configured `auth_storage` is probed
+/// before it is trusted and its lifetimes are said once, at startup.
+pub fn credential_vault_storage(
+    fs: &dyn tddy_fs_contract::Fs,
+    config: &DaemonConfig,
+) -> anyhow::Result<Option<CredentialVaultStorage>> {
+    let Some(github) = &config.github else {
+        return Ok(None);
+    };
+    let lifetimes = VaultLifetimes::of(github)?;
+    let Some(dir) = &config.auth_storage else {
+        return Ok(None);
+    };
+    probe_writable_on(fs, dir).map_err(|e| {
+        anyhow::anyhow!(
+            "config.auth_storage ({}) cannot hold credential vaults: {e}. \
+             Every GitHub login fails until it is writable by the daemon user.",
+            dir.display()
+        )
+    })?;
+    if let Some(warning) = auth_storage_looser_than_owner_only_on(fs, dir) {
+        log::warn!(target: AUTH_LOG_TARGET, "{warning}");
+    }
+    log_lifetimes(&lifetimes);
+    if github_provider_kind(github).is_none() {
+        return Ok(None);
+    }
+    Ok(Some(CredentialVaultStorage {
+        dir: dir.clone(),
+        lifetimes,
+    }))
+}
+
+/// Say the lifetimes once, at startup: an `info` naming each, and a `warn` for each that is never.
+fn log_lifetimes(lifetimes: &VaultLifetimes) {
     match lifetimes.pending {
         Some(pending) => log::info!(
             target: AUTH_LOG_TARGET,
@@ -124,9 +162,6 @@ pub fn credential_vaults_in(
              nobody signed in"
         ),
     }
-    SessionVaults::new(fs, dir)
-        .with_pending_lifetime(lifetimes.pending)
-        .with_idle_lifetime(lifetimes.idle)
 }
 
 /// How often the sweep looks: once per shortest lifetime, and at least once a minute — `None`
@@ -146,7 +181,9 @@ pub fn sweep_period(pending: Option<Duration>, idle: Option<Duration>) -> Option
 ///
 /// The task holds the vaults weakly and ends once the daemon drops them, so it keeps nothing
 /// alive. Dropping the returned handle detaches it; it does not stop it.
-pub fn spawn_credential_sweep(vaults: &Arc<SessionVaults>) -> Option<tokio::task::JoinHandle<()>> {
+pub fn spawn_credential_sweep<V: CredentialVaults + ?Sized + 'static>(
+    vaults: &Arc<V>,
+) -> Option<tokio::task::JoinHandle<()>> {
     let period = sweep_period(vaults.pending_lifetime(), vaults.idle_lifetime())?;
     // Scheduled from now, not from whenever the task is first polled, so the first look is one
     // period after the sweep was asked for.
@@ -155,7 +192,10 @@ pub fn spawn_credential_sweep(vaults: &Arc<SessionVaults>) -> Option<tokio::task
     Some(tokio::spawn(sweep(Arc::downgrade(vaults), ticks)))
 }
 
-async fn sweep(vaults: Weak<SessionVaults>, mut ticks: tokio::time::Interval) {
+async fn sweep<V: CredentialVaults + ?Sized + 'static>(
+    vaults: Weak<V>,
+    mut ticks: tokio::time::Interval,
+) {
     loop {
         ticks.tick().await;
         let Some(vaults) = vaults.upgrade() else {

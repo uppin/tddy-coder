@@ -9,9 +9,8 @@ tddy_rust_crate(
         "//packages/tddy-daemon-kernel/config:tddy-daemon-kernel-config",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-github/session-token:tddy-github-session-token",
-        "//packages/tddy-projects",
+        "//packages/tddy-projects/api:api",
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
     ],
-    dev_deps = ["//packages/tddy-fs-testing"],
 )

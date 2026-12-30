@@ -10,6 +10,7 @@
 //! contract. The kernel re-exports every name here, so a caller that already depends on the
 //! kernel changes no path.
 
+pub mod agent_list_mapping;
 pub mod agent_notification_limits;
 mod agent_tool_sockets;
 pub mod daemon_identity;

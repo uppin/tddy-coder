@@ -40,7 +40,9 @@ async fn build_vm_image_produces_qcow2() {
         tddy_fs_testing::disk_fs(),
         std::sync::Arc::new(tddy_task::TaskRegistryFactory),
     ));
-    let result = build_vm_image(engine, repo_root, "qemu-minimal:qcow2").await;
+    let mut registry = tddy_build::PluginRegistry::new();
+    registry.register(Arc::new(tddy_build_qemu::QemuPlugin));
+    let result = build_vm_image(engine, Arc::new(registry), repo_root, "qemu-minimal:qcow2").await;
 
     // Then — a valid qcow2 image is produced
     assert!(

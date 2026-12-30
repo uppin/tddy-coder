@@ -31,7 +31,14 @@ pub enum SessionError {
 /// `tddy-integration-tests`, which now depends on the auth crate directly. A re-export kept for
 /// nobody is an edge that reads as real.
 pub use tddy_daemon_auth::{auth, github_pr_credentials};
-pub use tddy_daemon_sandbox::*;
+// Named one by one rather than globbed: the sandbox crate and `tddy-daemon-kernel` below both carry
+// an `api` module, and two globs would re-export the name twice.
+pub use tddy_daemon_sandbox::{
+    action_service, build_action_sandbox, install_stdio_framing, jail_exit_watch, sandbox_action,
+    sandbox_plan_builder, sandbox_runtime, sandbox_session, stdio_framing, tab_jail_paths,
+    tab_jails, task_service, tool_jail, workspace_tool_sandbox, NoStdioFraming,
+    StdioFramingAlreadyInstalled,
+};
 /// The eight git/worktree modules, which now live in `tddy-worktree-service`.
 ///
 /// Named one by one rather than globbed: both new crates carry a `service` and a `stream`
@@ -48,7 +55,7 @@ pub mod coding_agent_as_user;
 pub mod coding_agent_launcher;
 pub mod coding_agent_relay;
 pub use tddy_cli_sessions::{cli_session_manager, session_toolcall};
-pub use tddy_daemon_kernel::{agent_list_mapping, config};
+pub use tddy_daemon_kernel::config;
 pub mod connection_service;
 pub mod passphrase_notices;
 pub use tddy_agent_launch::cursor_cli_spawn;

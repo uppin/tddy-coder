@@ -5,9 +5,9 @@
 //! run on the port's in-memory fake. The one test that needs the real registry's retention
 //! policy lives in the crate's wiring tests (`whole/wiring-tests`).
 
-use tddy_session_lifecycle::tool_engine::execute_tool;
 use tddy_task_api::api::{TaskStatus, Tasks};
 use tddy_task_contract::MemTasks;
+use tddy_tool_engine::execute_tool;
 use tempfile::tempdir;
 
 // ─── Helpers ─────────────────────────────────────────────────────────────────
@@ -17,7 +17,7 @@ async fn read_file_in_registry(
     registry: &MemTasks,
     filename: &str,
     content: &str,
-) -> tddy_session_lifecycle::tool_engine::ToolOutcome {
+) -> tddy_tool_engine::ToolOutcome {
     let dir = tempdir().unwrap();
     std::fs::write(dir.path().join(filename), content).unwrap();
     execute_tool(

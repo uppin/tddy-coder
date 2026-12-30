@@ -1,0 +1,29 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-daemon-auth` that mint real room tokens through the daemon's minter: a deep
+# module may not depend on another deep module's implementation (even in tests), while a tests-only
+# wiring part may.
+tddy_rust_crate(
+    name = "tddy-daemon-auth-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-accounts",
+        "//packages/tddy-credentials",
+        "//packages/tddy-credentials/api:api",
+        "//packages/tddy-daemon-auth",
+        "//packages/tddy-daemon-kernel/api",
+        "//packages/tddy-daemon-kernel/config:tddy-daemon-kernel-config",
+        "//packages/tddy-daemon-livekit",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-github",
+        "//packages/tddy-rpc",
+        "//packages/tddy-service",
+        "//packages/tddy-ssh-key/api:api",
+    ],
+    test_data = [
+        "//:dev.daemon.yaml",
+        "//:dev.desktop.yaml",
+    ],
+)

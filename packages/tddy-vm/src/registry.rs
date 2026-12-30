@@ -1,7 +1,7 @@
 use crate::library::VmLibrary;
 use crate::qemu::uefi_firmware_for;
 use crate::run_record::{VmRunRecord, RUN_RECORD_FILE};
-use crate::vm::{PortForward, Vm, VmAccel, VmArch, VmConfig, VmError, VmLogin};
+use crate::vm::{PortForward, Vm, VmArch, VmConfig, VmError, VmLogin};
 use crate::vm_manifest::{LoginPolicy, RunPolicy, VmManifest};
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -536,7 +536,7 @@ fn vm_manifest_from_spec(spec: &VmSpec) -> VmManifest {
             ssh_host_port: spec.ssh_host_port,
             port_forwards: spec.port_forwards.clone(),
             arch: VmArch::host(),
-            accel: VmAccel::host_default(),
+            accel: crate::vm::host_default_accel(),
         },
         login: LoginPolicy {
             // A directly-supplied image is not one this library provisioned, so there is no

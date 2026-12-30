@@ -6,6 +6,7 @@ tddy_rust_crate(
     bins = {"tddy-ios-emulator": "src/main.rs"},
     deps = [
         "//packages/tddy-ios-emulator",
+        "//packages/tddy-livekit",
         "//packages/tddy-screenshare",
     ],
     test_bins = {"tddy-ios-emulator": ":tddy-ios-emulator-whole"},

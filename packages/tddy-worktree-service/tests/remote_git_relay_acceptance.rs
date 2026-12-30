@@ -13,9 +13,9 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use pretty_assertions::assert_eq;
+use tddy_daemon_kernel_privilege::ResolvedPtyUser;
 use tddy_rpc::Code;
 use tddy_service_interface::proto::remote_git::GitServerFrame;
-use tddy_session_lifecycle::pty_runtime::ResolvedPtyUser;
 use tddy_worktree_service::remote_git_service::{
     git_argv, git_argv_as_user, git_child_command, GitChildRelay, GitStreamSlots, GitVerb,
     GIT_FRAME_CHANNEL_CAPACITY, MAX_GIT_FRAME_BYTES,
@@ -512,7 +512,7 @@ fn keeps_the_frame_budget_below_the_livekit_chunking_threshold() {
     // and a single lost frame wedges the call with no error
     // When / Then
     assert!(
-        MAX_GIT_FRAME_BYTES < tddy_livekit::chunking::MAX_CHUNK_FRAME_BYTES,
+        MAX_GIT_FRAME_BYTES < tddy_livekit_api::api::MAX_CHUNK_FRAME_BYTES,
         "a git frame must never need chunk framing"
     );
 }

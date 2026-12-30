@@ -6,7 +6,7 @@ use crate::service::link_answers::state_only;
 use crate::service::link_answers::store_link;
 use crate::service::AccountsServiceImpl;
 use crate::service::Linking;
-use tddy_credentials::{AccountId, ProviderId};
+use tddy_credentials_api::api::{AccountId, ProviderId};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::accounts::{
     LinkState, PollLinkAccountRequest, PollLinkAccountResponse,

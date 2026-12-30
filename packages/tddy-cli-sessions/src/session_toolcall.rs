@@ -75,7 +75,7 @@ pub struct ManagedWorkflow {
 /// when the session ends — it never calls into it. `tddy-daemon-sandbox` therefore stores the
 /// carrier type-erased, because naming `ManagedWorkflow` from there would point the sandbox crate
 /// back at this one.
-impl tddy_daemon_sandbox::sandbox_session::SessionScopedResource for ManagedWorkflow {}
+impl tddy_daemon_sandbox_api::api::SessionScopedResource for ManagedWorkflow {}
 
 /// Bind a per-session toolcall listener whose `transition` handler is `controller`.
 ///

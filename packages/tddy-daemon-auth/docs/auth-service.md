@@ -13,11 +13,11 @@ boundary in fact and not only in name.
 | Module | What is in it |
 |---|---|
 | `auth` | `build_auth_entries_with` (a daemon with a signing identity), `build_auth_entries_admitting` (the same, with a `LoginAdmission`) and `build_auth_entries` (one without); `GitHubAuthFlow` and `github_auth_flow`; the `auth.AuthService` and `auth.LiveKitTokenService` handlers, `session_token_authenticator`, `build_token_service_entry` |
-| `auth::entry_parts` | the pieces `build_auth_entries_admitting` assembles: `provider_auth_entry` (the `auth.AuthService` entry for the provider `github_provider_kind` chose), `probed_credential_vaults` (the `auth_storage` probe, the looser-than-`0700` warning and the vaults), `session_user_resolver` and `livekit_token_service_entry`. `build_auth_entries_admitting` takes the web address as one `(host, port)` value, the redirect fallback both providers derive their callback from |
+| `auth::entry_parts` | the pieces `build_auth_entries_admitting` assembles: `provider_auth_entry` (the `auth.AuthService` entry for the provider `github_provider_kind` chose), `session_user_resolver` and `livekit_token_service_entry`. `build_auth_entries_admitting` takes the web address as one `(host, port)` value, the redirect fallback both providers derive their callback from, and the `CredentialVaultPorts` the wiring built (or `None`) |
 | `first_login_admission` | `FirstLoginEnrolment` — a desktop's first-login enrolment, the `LoginAdmission` an embedded host is built with |
 | `signing_key` | `DaemonSigningKey`, `load_signing_key` / `signing_key_path`, the `KeyDirectory` port and `StandaloneKeyDirectory`, `DirectorySessionTokenVerifier`, `SessionTokens`, `auth_storage_looser_than_owner_only_on` |
 | `agent_token_renewal` | `SessionTokens::renew_agent` — re-minting a session agent's still-valid own token for a fresh `tddy_github::AGENT_TOKEN_TTL`, and `AgentTokenRenewalRefusal`, the four ways a renewal is refused (below) |
-| `vault_lifetimes` | `credential_vaults_in` — the credential vaults over `auth_storage`, holding a pending sign-in for `github.pending_login_ttl_seconds` and an unused open vault for `github.open_vault_idle_ttl_seconds`; `spawn_credential_sweep` and `sweep_period` |
+| `vault_lifetimes` | `credential_vault_storage` — where the credential vaults live (`CredentialVaultStorage { dir, lifetimes }`) and how long they hold a pending sign-in (`github.pending_login_ttl_seconds`) and an unused open vault (`github.open_vault_idle_ttl_seconds`), with the `auth_storage` probe and the startup lifetime logs; the generic `spawn_credential_sweep` and `sweep_period` |
 | `account_linking_provider` | `github_account_linking_provider` — the device-flow-only `GitHubOAuthProvider` an account link runs on, built from the login `client_id` (a public-client provider; the secret is never sent), or `None` for a stub or a `github:` block that serves no sign-in. It has no notion of a session, so nothing built on it can mint one. Used by `tddy-daemon`'s `account_linking` — [account-linking.md](../../tddy-accounts/docs/account-linking.md) |
 | `github_pr_credentials` | `PrLookup` / `pr_lookup_for_caller`, the three outcomes a PR list reads by, and `retained_github_token`, the caller's GitHub token read from their open credential vault |
 | `codex_oauth_relay` | authorize-URL validation and callback parsing — [codex-oauth-relay.md](./codex-oauth-relay.md) |
@@ -40,6 +40,8 @@ live in the LiveKit plugin — [oauth-loopback-tunnel.md](../../tddy-daemon-live
 **No wire coordinate changed when this crate was cut out of `tddy-daemon`.** All four were already
 their own protos, so no client migrated — which is why the identity boundary could be drawn early
 without a breaking change riding along.
+
+This crate depends on `tddy-github/api` only, never on the `tddy-github` implementation. The providers and `AuthServiceImpl` construction sit behind the `GitHubAuthPort` port in that api (`api/auth_port.rs`); `tddy-daemon` wiring injects `RealGitHubAuthPort`. The sign-in suites that need the real provider run in `whole/wiring-tests`, and the other suites inject a test double for the port.
 
 ## Which sign-in `github:` registers
 
@@ -88,12 +90,14 @@ unlock slots are `tddy-credentials`'
 ([credential-store.md](../../tddy-credentials/docs/credential-store.md)); the RPCs that act on them
 are `tddy-github`'s `AuthServiceImpl`. This crate builds the registry and reads from it.
 
-**Construction.** When `auth_storage` is set, `build_auth_entries_admitting` probes it (create the
-directory `0700`, write and remove `credentials.probe`), warns once about a directory looser than
-`0700`, and builds one `SessionVaults` through `vault_lifetimes::credential_vaults_in(dir, &lifetimes)`. The
-same `Arc<SessionVaults>` goes to the `auth.AuthService` entry (`with_credential_vaults`) and back in
-`AuthBuildResult::credential_vaults`, which `tddy-daemon`'s runtime hands to the session host for
-PR-status reads. No `auth_storage` → `None`: logins succeed, report the vault `NONE`, and PR status
+**Construction.** This crate builds no vaults. `credential_vault_storage(fs, config)` resolves the
+storage: `None` with no `github:` block, no `auth_storage` or no provider; otherwise it probes the
+directory (create it `0700`, write and remove `credentials.probe`), warns once about a directory
+looser than `0700`, logs the lifetimes, and returns `CredentialVaultStorage { dir, lifetimes }`.
+`tddy-daemon`'s wiring (`runtime/identity.rs`) builds one `SessionVaults` from that, plus the daemon's
+one `UnlockThrottle`, and passes both as `CredentialVaultPorts` to `build_auth_entries_admitting` and
+to the session host for PR-status reads. `build_auth_entries` / `build_auth_entries_with` keep their
+signatures, probe through `credential_vault_storage`, and build no vaults. No `auth_storage` → `None`: logins succeed, report the vault `NONE`, and PR status
 is *unavailable*. A stub provider's logins get a vault too — they report its state and may create,
 unlock and reset it — but their synthetic GitHub token is never retained, and PR lookups in stub mode
 stay *empty* (`github.stub` decides them, not the vault).
@@ -110,14 +114,13 @@ also what permits choosing a first passphrase or a reset. Both expire:
 
 **Where the meaning is decided.** The daemon's config (`tddy-daemon-kernel`) reads both lifetimes
 as a plain `Option<u64>` — a negative or non-numeric value fails the config load, naming the
-setting — and nothing more. `vault_lifetimes::VaultLifetimes::of(github)`, the first thing
-`build_auth_entries_admitting` does once it has a `github:` block, applies the defaults, `0` =
+setting — and nothing more. `vault_lifetimes::VaultLifetimes::of(github)`, applied by `credential_vault_storage` once it has a `github:` block, applies the defaults, `0` =
 never, and the ceiling, `tddy_github::REFRESH_TOKEN_TTL`: a value past it is an `Err` naming the
 setting and its limit (`github.pending_login_ttl_seconds is at most 604800 …`), so **the daemon does
-not start** — with or without `auth_storage`. It lives here because this crate already depends on
-`tddy-github`, and the kernel must not. `tests/vault_lifetime_config_acceptance.rs` pins it from
-yaml through `build_auth_entries`. At startup
-`credential_vaults_in` logs the lifetime at `info` (target `tddy_daemon::auth`).
+not start** — with or without `auth_storage`. It lives here because this crate already names the
+session-token values through `tddy-github/api`, and the kernel must not. `tests/vault_lifetime_config_acceptance.rs` pins it from
+yaml through `build_auth_entries` and `credential_vault_storage`. At startup
+`credential_vault_storage` logs the lifetime at `info` (target `tddy_daemon::auth`).
 `SessionVaults` checks the lifetime on every access.
 
 **`github.open_vault_idle_ttl_seconds`.** An unlocked vault keeps its data key in memory for the
@@ -132,7 +135,7 @@ through `retained_github_token` — is closed, and its data key dropped, after:
 | | `0` | never: held until its last lineage logs out or a restart; a startup `warn` says so |
 | | `1` … `604800` | that many seconds (at most the refresh-token lifetime) |
 
-Resolved by `VaultLifetimes::of` like the pending lifetime; `credential_vaults_in` logs it at
+Resolved by `VaultLifetimes::of` like the pending lifetime; `credential_vault_storage` logs it at
 `info` at startup. A closed vault is exactly
 a restarted daemon's: `LOCKED`, PR status *unavailable* with the reopen reason below, and the next
 refresh presenting an unlock key reopens it. Each closing is logged at `info` by `tddy-credentials`
@@ -184,7 +187,7 @@ under — what is linked into it (provider accounts) is as good as plaintext und
 - `provider_auth_entry` passes it to the stub provider's service only; `AuthServiceImpl` also ignores
   it for any provider whose access tokens are real (`issues_usable_access_token`).
 
-`tests/dev_vault_without_passphrase_acceptance.rs` pins: a stub sign-in finds its vault open; a
+`whole/wiring-tests/tests/dev_vault_without_passphrase_acceptance.rs` pins: a stub sign-in finds its vault open; a
 refresh after a restart reopens it with no unlock key; a session signed in before the vault existed
 gets it at refresh; a real-passphrase vault stays `LOCKED` byte for byte; a real-GitHub daemon does
 not start; both checkout dev configs keep vaults and pass the check.
@@ -392,27 +395,33 @@ note. `tddy-host-service` set the same precedent in node 1.
 
 ```bash
 ./test -p tddy-daemon-auth
+./test -p tddy-daemon-auth-whole-wiring-tests
 ```
+
+The suites that mint real room tokens need `tddy-daemon-livekit`'s minter, and the suites that need a
+real vault, real accounts or the real throttle need those deep crates, so they all live in the tests-only
+part `whole/wiring-tests`.
 
 | Suite | Covers |
 |---|---|
 | `tests/auth_service_acceptance.rs` | `GetAuthUrl`, `ExchangeCode`, `GetAuthStatus`, `RefreshSession` and `Logout` answering from this crate, plus a refusal of a token signed by a key this daemon does not know |
 | `tests/device_login_acceptance.rs` | a daemon holding only a public `client_id` registering `auth.AuthService`, refusing `GetAuthUrl` `failed_precondition` and declaring the `device` flow; a stub daemon declaring `redirect`; a started device login handing out the stub's code, verification URI, expiry and interval; an approved login yielding the session `ExchangeCode` would have, whose token then authenticates `GetAuthStatus` |
 | `first_login_admission.rs` (inline) | every non-`InProcess` transport admitting an unmapped first login and leaving `users.yaml` byte-identical; `InProcess` enrolling into `users.yaml`, in memory and on reload; a deployment whose files have gone refused `failed_precondition` with nobody mapped |
-| `tests/token_service_acceptance.rs` | `MintLiveKitToken` and `token.TokenService` minting room JWTs against `config.livekit.api_secret` (its only job), each verified with `livekit_api::access_token::TokenVerifier` — and a server holding a *different* secret refusing the same JWT, without which the positive cases assert nothing |
-| `tests/cross_crate_session_token_acceptance.rs` | a token signed here authenticating a call to a service in another crate. The far side is `tddy-service` deliberately: this crate cannot reach the daemon's own services, which is exactly the property below |
+| `whole/wiring-tests/tests/token_mint_acceptance.rs` | the two mints this crate serves, over the daemon's real room-token minter: what a minted JWT grants, the refusals, and the common-room switch |
+| `whole/wiring-tests/tests/token_service_acceptance.rs` | `MintLiveKitToken` and `token.TokenService` minting room JWTs against `config.livekit.api_secret` (its only job), each verified with `livekit_api::access_token::TokenVerifier` — and a server holding a *different* secret refusing the same JWT, without which the positive cases assert nothing |
+| `whole/wiring-tests/tests/cross_crate_session_token_acceptance.rs` | a token signed here authenticating a call to a service in another crate. The far side is `tddy-service` deliberately: this crate cannot reach the daemon's own services, which is exactly the property below |
 | `tests/per_daemon_signing_identity_acceptance.rs` | daemon A's token verifying on daemon B once B's directory holds A's key — B's directory is asked for exactly A's key id — and an unseen key id refused with no fallback |
 | `agent_token_renewal.rs` (inline) | an agent token near expiry renewed past its old expiry with the same identity, principal and session; an expired token refused, never revived; a user's token refused; a renewal for another session refused; another daemon's token refused with the unknown-key-id error |
 | `tests/auth_without_livekit_acceptance.rs` | a daemon with no `livekit:` block completing a sign-in through the served `ExchangeCode`, and the token it returns resolving to that login |
 | `tests/auth_storage_posture_warning_acceptance.rs` | exactly one startup warning for a `0755` `auth_storage`, none for `0700` |
 | `signing_key.rs` (inline) | generate once at `0600` and reuse byte-identically across a restart; a group-readable key refused and left unrepaired; the key's location from `auth_storage` or `tddy_data_dir`, and a refusal with neither; a directory lookup that cannot answer on the first poll refused without waiting. The first-boot hard-link race has no dedicated test |
 | `tests/dependency_boundary_unit.rs` | `tddy-daemon` is absent from this crate's dependency closure, read from `WorkspaceGraph` (the graph Cargo resolves, however a manifest spells a dependency) — with a third test asserting the walk actually reaches `tddy-daemon-kernel`, so a walk that silently found nothing cannot pass as a clean result |
-| `tests/login_opens_the_credential_store_acceptance.rs` | a login reporting `OPEN`, `LOCKED` or `UNINITIALIZED` and retaining its token accordingly; after a restart, a fresh login with a **new** token (the fake GitHub in `tests/support/mod.rs` mints one per exchange) `LOCKED`, then opening the same vault with the passphrase; a wrong passphrase `failed_precondition` with the file unchanged; a reset setting the old vault aside; a stub login reporting `UNINITIALIZED` with nothing on disk, then creating its vault with a first passphrase; no passphrase in any log line, file or response |
-| `tests/vault_unlock_across_restart_acceptance.rs` | a restart plus a refresh presenting the unlock key reopening the vault with no passphrase, and PR status performing; the key rotating; another user's key refused; a key that no longer opens still refreshing with `""`; a refresh that cannot read the vault handing the presented key back; no GitHub token in a refresh or device-login response; two tabs refreshing with one key at once |
-| `tests/credential_vault_guard_acceptance.rs` | a create or reset refused without a fresh sign-in's waiting token; a refresh token refused where an access token belongs; a passphrase outside the accepted lengths refused; a reset refused while open; a key-less logout dropping the waiting token; wrong passphrases throttled, with the retry-after named (the set-aside cap is `tddy-credentials`' `sessions.rs` tests) |
-| `tests/pending_login_expiry_acceptance.rs` | past `pending_login_ttl_seconds`, a first passphrase or a reset refused with *sign in to GitHub again* and the state unchanged; the sweep dropping an untouched token; no sweep at `0`; the startup, hold, expiry and refusal logs, none carrying a token or passphrase |
-| `tests/open_vault_idle_expiry_acceptance.rs` | past `open_vault_idle_ttl_seconds` unused, PR status unavailable exactly as after a restart, and a refresh with the unlock key reopening the vault; a PR-status read and a refresh each keeping it open; `0` never closing it; the sweep closing a vault nobody looked at, and its period across both lifetimes; the startup `info` / `warn` and the closing log (login and idle seconds, no secret). Log capture is `tests/support/captured_log.rs` |
-| `tests/vault_lifetime_config_acceptance.rs` | from a yaml config through `build_auth_entries`: both lifetimes' defaults (600 s, `REFRESH_TOKEN_TTL`), `0` as never, explicit values taken; a value past a week refusing to start naming the setting and `604800`, with and without `auth_storage`; a negative value refused by the config load, naming the setting |
+| `whole/wiring-tests/tests/login_opens_the_credential_store_acceptance.rs` | a login reporting `OPEN`, `LOCKED` or `UNINITIALIZED` and retaining its token accordingly; after a restart, a fresh login with a **new** token (the fake GitHub in `whole/wiring-tests/tests/support/mod.rs` mints one per exchange) `LOCKED`, then opening the same vault with the passphrase; a wrong passphrase `failed_precondition` with the file unchanged; a reset setting the old vault aside; a stub login reporting `UNINITIALIZED` with nothing on disk, then creating its vault with a first passphrase; no passphrase in any log line, file or response |
+| `whole/wiring-tests/tests/vault_unlock_across_restart_acceptance.rs` | a restart plus a refresh presenting the unlock key reopening the vault with no passphrase, and PR status performing; the key rotating; another user's key refused; a key that no longer opens still refreshing with `""`; a refresh that cannot read the vault handing the presented key back; no GitHub token in a refresh or device-login response; two tabs refreshing with one key at once |
+| `whole/wiring-tests/tests/credential_vault_guard_acceptance.rs` | a create or reset refused without a fresh sign-in's waiting token; a refresh token refused where an access token belongs; a passphrase outside the accepted lengths refused; a reset refused while open; a key-less logout dropping the waiting token; wrong passphrases throttled, with the retry-after named (the set-aside cap is `tddy-credentials`' `sessions.rs` tests) |
+| `whole/wiring-tests/tests/pending_login_expiry_acceptance.rs` | past `pending_login_ttl_seconds`, a first passphrase or a reset refused with *sign in to GitHub again* and the state unchanged; the sweep dropping an untouched token; no sweep at `0`; the startup, hold, expiry and refusal logs, none carrying a token or passphrase |
+| `whole/wiring-tests/tests/open_vault_idle_expiry_acceptance.rs` | past `open_vault_idle_ttl_seconds` unused, PR status unavailable exactly as after a restart, and a refresh with the unlock key reopening the vault; a PR-status read and a refresh each keeping it open; `0` never closing it; the sweep closing a vault nobody looked at, and its period across both lifetimes; the startup `info` / `warn` and the closing log (login and idle seconds, no secret). Log capture is `whole/wiring-tests/tests/support/captured_log.rs` |
+| `tests/vault_lifetime_config_acceptance.rs` | from a yaml config through `build_auth_entries` and `credential_vault_storage`: both lifetimes' defaults (600 s, `REFRESH_TOKEN_TTL`), `0` as never, explicit values taken; a value past a week refusing to start naming the setting and `604800`, with and without `auth_storage`; a negative value refused by the config load, naming the setting |
 | `tests/pr_lookup_credentials_acceptance.rs` | `pr_lookup_for_caller`'s `Empty`, `Unavailable(reason)` and `Perform(token)` |
 
 ## Related

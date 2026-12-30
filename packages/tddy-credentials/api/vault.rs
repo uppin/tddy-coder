@@ -14,6 +14,12 @@ use super::secret::SecretBytes;
 /// hash a megabyte for every guess.
 pub const MAX_PASSPHRASE_CHARS: usize = 1024;
 
+/// The shortest passphrase a vault is created or reset under, in characters.
+///
+/// The passphrase is the one secret that opens the vault after a restart with no browser key, and
+/// Argon2id only slows guessing down; it cannot make a four-letter word safe.
+pub const MIN_PASSPHRASE_CHARS: usize = 8;
+
 /// Why a vault operation did not happen.
 ///
 /// `Locked` is deliberately distinct from `Crypto`. A wrong key is an ordinary event — a mistyped

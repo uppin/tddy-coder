@@ -58,12 +58,12 @@ tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 
 [dev-dependencies]
 tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
+anyhow = "1"
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `chunking::MAX_CHUNK_FRAME_BYTES`: the frame size is pinned against the transport budget it has to
 # stay beneath rather than against a bare number (`context_file_frames_unit.rs`).
-tddy-livekit = { path = "../tddy-livekit" }
 # Readable diffs on the framing and manifest assertions.
 pretty_assertions = { workspace = true }
 # Table-driven cases in the moved framing and allow-list suites — each case named in the output

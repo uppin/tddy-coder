@@ -10,7 +10,7 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_projects::project_storage::ProjectData;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::start_phase::Step as StartStep;
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
 use crate::work_queue_parent::SpawnWorkQueueParent;
 use crate::worktree_source::{
@@ -86,7 +86,7 @@ pub(crate) async fn provision_cli_worktree(
             }
             let (projects_dir, project) =
                 tddy_session_split::service_util::find_registered_project(
-                    &**fs,
+                    &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
                     start.tddy_data_dir,
                     start.os_user,
                     &pid,
@@ -227,7 +227,7 @@ async fn cut_session_home_worktree(
         )));
     }
     let (projects_dir, project) = tddy_session_split::service_util::find_registered_project(
-        &**fs,
+        &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
         start.tddy_data_dir,
         start.os_user,
         start.project_id,
@@ -301,7 +301,7 @@ async fn cut_session_home_worktree(
         None => tddy_worktree_service::base_freshness::CutBase::of_worktree(git, &worktree)
             .map_err(|e| Status::internal(format!("reading the cut's base commit failed: {e}")))?,
     };
-    progress.worktree_ready(&trunk, &recorded, &base);
+    progress.worktree_ready(&trunk, &recorded, &base.commit, base.behind);
     progress.end_phase(StartStep::Worktree);
     Ok(CliWorktree {
         path: worktree,
@@ -417,14 +417,24 @@ async fn announce_local_cut(
             tddy_git::as_user_worktree::read_worktree_head_and_branch_via_shell(&shell, worktree)
                 .await
                 .map_err(|e| Status::internal(format!("reading the cut's branch failed: {e}")))?;
-        progress.worktree_ready(&branch, &worktree.to_string_lossy(), &base);
+        progress.worktree_ready(
+            &branch,
+            &worktree.to_string_lossy(),
+            &base.commit,
+            base.behind,
+        );
         return Ok(());
     }
     let base = CutBase::of_worktree(git, worktree)
         .map_err(|e| Status::internal(format!("reading the cut's base commit failed: {e}")))?;
     let branch = branch_of_worktree(git, worktree)
         .map_err(|e| Status::internal(format!("reading the cut's branch failed: {e}")))?;
-    progress.worktree_ready(&branch, &worktree.to_string_lossy(), &base);
+    progress.worktree_ready(
+        &branch,
+        &worktree.to_string_lossy(),
+        &base.commit,
+        base.behind,
+    );
     Ok(())
 }
 
@@ -528,7 +538,12 @@ pub(crate) async fn remote_worktree_through(
         &checkout.worktree,
     )
     .await?;
-    progress.worktree_ready(&checkout.branch, &checkout.worktree, &base);
+    progress.worktree_ready(
+        &checkout.branch,
+        &checkout.worktree,
+        &base.commit,
+        base.behind,
+    );
     Ok(PathBuf::from(checkout.worktree))
 }
 
@@ -749,7 +764,7 @@ mod remote_cut_tests {
             QAPE_HQ,
             &workspace,
             Some("origin/main".to_string()),
-            &tddy_session_files::attachment_progress::AttachmentProgressSink::discarding(),
+            &tddy_session_files_api::api::attachment_progress::AttachmentProgressSink::discarding(),
         )
         .await
         .expect("the cut succeeds");
@@ -821,7 +836,7 @@ mod remote_cut_tests {
             QAPE_HQ,
             &workspace,
             Some("origin/master".to_string()),
-            &tddy_session_files::attachment_progress::AttachmentProgressSink::discarding(),
+            &tddy_session_files_api::api::attachment_progress::AttachmentProgressSink::discarding(),
         )
         .await
         .expect("the cut succeeds");
@@ -904,7 +919,7 @@ mod remote_cut_tests {
             QAPE_HQ,
             &workspace,
             Some("origin/master".to_string()),
-            &tddy_session_files::attachment_progress::AttachmentProgressSink::discarding(),
+            &tddy_session_files_api::api::attachment_progress::AttachmentProgressSink::discarding(),
         )
         .await
         .expect("the cut succeeds");
@@ -960,7 +975,9 @@ mod remote_cut_tests {
             QAPE_HQ,
             &workspace,
             Some("origin/main".to_string()),
-            &tddy_session_files::attachment_progress::AttachmentProgressSink::streaming(tx),
+            &tddy_session_files_api::api::attachment_progress::AttachmentProgressSink::streaming(
+                tx,
+            ),
         )
         .await
         .expect("the cut succeeds");
@@ -1036,7 +1053,7 @@ mod remote_cut_tests {
             project_checkout.path(),
             QAPE_HQ,
             None,
-            &tddy_session_files::attachment_progress::AttachmentProgressSink::discarding(),
+            &tddy_session_files_api::api::attachment_progress::AttachmentProgressSink::discarding(),
         )
         .await
         .expect("the cut succeeds");
@@ -1057,7 +1074,7 @@ mod provision_tests {
     use std::path::Path;
     use std::time::Duration;
 
-    use tddy_session_files::attachment_progress::AttachmentProgressSink;
+    use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
     use super::{provision_cli_worktree, CliWorktree, CliWorktreeStart};
     use crate::work_queue_parent::SpawnWorkQueueParent;
@@ -1254,7 +1271,7 @@ mod recorded_start_shell_tests {
     use tddy_remote_shell::{ExecRequest, RemoteShell};
     use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
     use tddy_service_interface::proto::session::start_session_event::Event;
-    use tddy_session_files::attachment_progress::AttachmentProgressSink;
+    use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
     use super::recorded_by;
 

@@ -1,0 +1,15 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring: the one place that chooses the build plugins. The programs hand the registry it
+# assembles to the build server, the build dispatch and the VM image build.
+tddy_rust_crate(
+    name = "tddy-build-plugins",
+    deps = [
+        "//packages/tddy-build/api:api",
+        "//packages/tddy-build-buildroot",
+        "//packages/tddy-build-docker",
+        "//packages/tddy-build-qemu",
+        "//packages/tddy-build-rust",
+        "//packages/tddy-build-typescript",
+    ],
+)

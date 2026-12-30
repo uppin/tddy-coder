@@ -5,7 +5,7 @@
 //! Pure. Inputs: PR commit lists from the inbox (n2's `pr_commits`), the behind count from git
 //! (`tddy_git::count_divergence` over remote tips) and the PR's `mergeable` from the inbox.
 
-use tddy_github_inbox::PrCommit;
+use tddy_github_inbox_api::api::PrCommit;
 
 /// One leaked commit and the ancestor it belongs to.
 #[derive(Debug, Clone, PartialEq, Eq)]

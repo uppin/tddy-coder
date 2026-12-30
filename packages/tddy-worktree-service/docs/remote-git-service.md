@@ -85,6 +85,12 @@ child inherits the daemon's environment (agent, config, `PATH`), not the scrubbe
 `spawn_under_daemon_identity` is named for its one precondition, because the failure it guards
 against is silent.
 
+The ssh shell comes from the `SshShells` port (`tddy_remote_shell_api`):
+`RemoteGitServiceImpl::new_with_pack_execution_resolver` takes it, and the daemon passes
+`OpenSshShells`. A service built with `new` resolves every pack as local and holds no port; a remote
+pack reaching it is refused with `FAILED_PRECONDITION` ("this remote-git service packs locally
+only").
+
 ## Three bounded resources
 
 Each replaces a way the workload could otherwise consume the host:

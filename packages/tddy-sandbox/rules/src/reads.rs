@@ -115,7 +115,7 @@ impl ReadSpec {
 /// Deliberately absent: `/private/var/folders`, the host's per-user temp and cache base. It is
 /// shared by every session on the machine and by every other application the user runs, so a jail
 /// holding it holds far more than the tree its plan declares. A confined process has its `HOME` and
-/// `TMPDIR` pointed inside the plan's own scratch dir (`scratch_runner_env` in the implementation),
+/// `TMPDIR` pointed inside the plan's own scratch dir ([`crate::scratch_runner_env`]),
 /// and the jails this baseline serves — the workspace tool runner, the confined shell, and `claude`
 /// itself — all start and work without it.
 #[cfg(target_os = "macos")]

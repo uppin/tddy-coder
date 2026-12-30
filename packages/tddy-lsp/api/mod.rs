@@ -13,6 +13,6 @@ pub use allowlist::{
 };
 pub use error::LspError;
 pub use root_settings::{RootSettings, RootSettingsSource};
-pub use servers::{LspQueries, LspServers};
+pub use servers::{DocumentDiagnostics, LspQueries, LspServers};
 pub use types::{Diagnostic, Location, Position, Range, ResponseError, SymbolInfo};
 pub use workspace::{workspace_root_for_on, workspace_root_within_on, DocumentSource, LspKey};

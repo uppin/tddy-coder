@@ -18,8 +18,9 @@ through the project stack view and the daemon's `pr_*` tools.
 |---|---|
 | `tddy-changeset` (api) | `changeset::{WorkItem, WorkQueue, Changeset}`, `store::{read_changeset_on, read_session_stack, update_stack_atomic, WorkQueueGraph}`, `work_queue_store::WorkQueueStore` |
 | `tddy-session-store` (api) | `error::WorkflowError` |
-| `tddy-git` | `detect_default_remote_name`, `worktree_path_for_branch`, `local_branch_name_for_remote`, `checked_out_branch_name` |
+| `tddy-git` (api) | the `GitPlumbing` port (`detect_default_remote_name`, `worktree_path_for_branch`, `checked_out_branch_name`, `run_remote_git`, `count_divergence`), passed in by the caller and implemented by `tddy-git`'s `GitCli`; `local_branch_name_for_remote` |
 | `tddy-github` | the PR REST client, `tddy_github::pr_api` (`GithubPrApi`, `GithubPrInsightApi`, `RealGithubPrApi`, `PrState`, `owner_repo_from_remote_url`) |
+| `tddy-github-inbox` (api) | the `GithubInboxReads` port and the inbox's value types, taken as `dyn GithubInboxReads` |
 | `tddy-workflow` | `pr_docs`, the per-PR document paths and checks, re-exported at `docs` |
 | `tddy-rpc` | `Request`, `Response`, `Status`, `ServiceEntry` — the `rpc` module's handler signatures and transport entry |
 | `tddy-service` | the generated `work_queue` proto types and the `WorkQueueService` server trait `WorkQueueServiceImpl` implements. Already reachable through `tddy-github`, so the edge adds no cycle |

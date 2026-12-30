@@ -89,11 +89,60 @@ impl AgentRoster {
     }
 }
 
+/// A project registry nothing here reads.
+struct NoProjects;
+
+impl tddy_projects_api::api::ProjectStore for NoProjects {
+    fn find_project(
+        &self,
+        _projects_dir: &std::path::Path,
+        _project_id: &str,
+    ) -> anyhow::Result<Option<tddy_projects_api::api::ProjectData>> {
+        unimplemented!("these tests read no project")
+    }
+
+    fn find_project_by_ref(
+        &self,
+        _projects_dir: &std::path::Path,
+        _project_ref: &str,
+    ) -> anyhow::Result<Option<tddy_projects_api::api::ProjectData>> {
+        unimplemented!("these tests read no project")
+    }
+
+    fn read_projects(
+        &self,
+        _projects_dir: &std::path::Path,
+    ) -> anyhow::Result<Vec<tddy_projects_api::api::ProjectData>> {
+        unimplemented!("these tests read no project")
+    }
+
+    fn main_repo_path_for_host(
+        &self,
+        _projects_dir: &std::path::Path,
+        _project_id: &str,
+        _host_key: &str,
+    ) -> anyhow::Result<Option<String>> {
+        unimplemented!("these tests read no project")
+    }
+
+    fn effective_remote_name_for_project(
+        &self,
+        _git: &tddy_projects_api::api::GitProgram,
+        _projects_dir: &std::path::Path,
+        _project_id: &str,
+        _repo_root: &std::path::Path,
+    ) -> anyhow::Result<String> {
+        unimplemented!("these tests read no project")
+    }
+}
+
 fn a_roster_with_no_common_room() -> AgentRoster {
     let config = DaemonConfig::default();
     let coding_agents = Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty());
     let clones = Arc::new(SessionAgentCloneStore::new());
     AgentRoster {
+        projects: Arc::new(NoProjects),
+        remote_git_repo_path: "tddy-remote-git-repo".to_string(),
         fs: tddy_fs_testing::disk_fs(),
         config: config.clone(),
         tddy_data_dir: std::env::temp_dir(),

@@ -8,10 +8,9 @@ use async_trait::async_trait;
 use bytes::Bytes;
 use tddy_actions::{apply_result_kind, ActionSpec, ChannelMode};
 use tddy_sandbox_api::api::{
-    egress_log_path, SandboxError, SandboxHandle, SandboxPlan, SANDBOX_EXEC_STDERR_LOG,
-    SANDBOX_EXEC_STDOUT_LOG,
+    egress_log_path, SandboxHandle, SandboxPlan, SANDBOX_EXEC_STDERR_LOG, SANDBOX_EXEC_STDOUT_LOG,
 };
-use tddy_sandbox_runner::{run_host_relay, HostRelayConfig, NullToolHandler};
+use tddy_sandbox_runner_api::api::{HostRelayConfig, NullRpcHandler, NullToolHandler};
 use tddy_task::{
     ChannelKind, TaskBody, TaskChannel, TaskContext, TaskHandle, TaskRegistry, TaskStatus,
 };
@@ -199,14 +198,15 @@ async fn run_pty_confined_action(
     let grpc_socket = artifacts.grpc_socket.clone();
     let egress = artifacts.egress_dir.clone();
 
-    let mut handle = match spawn_confined_plan(fs.clone(), artifacts.plan, ports) {
-        Ok(h) => h,
-        Err(e) => {
-            return TaskStatus::Failed {
-                message: format!("sandbox spawn: {e}"),
-            };
-        }
-    };
+    let mut handle =
+        match crate::sandbox_session::spawn_sandbox_plan(fs.clone(), artifacts.plan, ports) {
+            Ok(h) => h,
+            Err(e) => {
+                return TaskStatus::Failed {
+                    message: format!("sandbox spawn: {e}"),
+                };
+            }
+        };
 
     let pid = handle.pid();
     ctx.register_child_pid(pid);
@@ -258,14 +258,21 @@ async fn run_pty_confined_action(
         rx
     });
 
-    let relay_handle = match run_host_relay(
-        client,
-        NullToolHandler,
-        HostRelayConfig::new(session_id, term_tx),
-        stdin_rx,
-    )
-    .await
-    {
+    let started = match crate::host_relay() {
+        Ok(relay) => {
+            relay
+                .run_host_relay_with_rpc(
+                    Box::new(client),
+                    Arc::new(NullToolHandler),
+                    Arc::new(NullRpcHandler),
+                    HostRelayConfig::new(session_id, term_tx),
+                    stdin_rx,
+                )
+                .await
+        }
+        Err(e) => Err(e.to_string()),
+    };
+    let relay_handle = match started {
         Ok(h) => h,
         Err(e) => {
             terminate_sandbox_process(pid);
@@ -381,8 +388,8 @@ fn run_confined_plan_on(
     pid_slot: std::sync::Arc<std::sync::Mutex<Vec<u32>>>,
     ports: std::sync::Arc<tddy_sandbox_api::api::SandboxPorts>,
 ) -> Result<ConfinedOutcome, String> {
-    let mut handle =
-        spawn_confined_plan(fs.clone(), plan, ports.as_ref()).map_err(|e| e.to_string())?;
+    let mut handle = crate::sandbox_session::spawn_sandbox_plan(fs.clone(), plan, ports.as_ref())
+        .map_err(|e| e.to_string())?;
     let fs = &*fs;
     let pid = handle.pid();
     pid_slot.lock().unwrap().push(pid);
@@ -467,40 +474,4 @@ fn pump_log_tail_on(
 /// Read `path` through the filesystem port; anything unreadable reads as empty, as before.
 fn read_bytes_on(fs: &dyn tddy_fs_contract::Fs, path: &Path) -> Vec<u8> {
     fs.read(path).unwrap_or_default()
-}
-
-#[cfg(target_os = "macos")]
-fn spawn_confined_plan(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    plan: SandboxPlan,
-    ports: &tddy_sandbox_api::api::SandboxPorts,
-) -> Result<SandboxHandle, SandboxError> {
-    if crate::sandbox_session::qemu_backend_requested() {
-        return tddy_sandbox_qemu::spawn_plan(fs, plan);
-    }
-    tddy_sandbox_darwin::spawn_plan(&*fs, plan, ports.materializer.as_ref())
-}
-
-#[cfg(target_os = "linux")]
-fn spawn_confined_plan(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    plan: SandboxPlan,
-    ports: &tddy_sandbox_api::api::SandboxPorts,
-) -> Result<SandboxHandle, SandboxError> {
-    if crate::sandbox_session::qemu_backend_requested() {
-        return tddy_sandbox_qemu::spawn_plan(fs, plan);
-    }
-    tddy_sandbox_cgroups::spawn_plan_on(fs, plan, ports.materializer.as_ref())
-}
-
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-fn spawn_confined_plan(
-    _fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    _plan: SandboxPlan,
-    _ports: &tddy_sandbox_api::api::SandboxPorts,
-) -> Result<SandboxHandle, SandboxError> {
-    Err(SandboxError::Unsupported {
-        platform: std::env::consts::OS.to_string(),
-        message: "sandbox action execution requires macOS or Linux".to_string(),
-    })
 }

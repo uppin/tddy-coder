@@ -1,0 +1,22 @@
+[package]
+name = "tddy-work-queue-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-work-queue that run the real git plumbing or the real GitHub inbox: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+async-trait = "0.1"
+pretty_assertions = { workspace = true }
+rstest = { workspace = true }
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"] }
+tddy-changeset-fixtures = { path = "../../../tddy-changeset/fixtures" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-git = { path = "../../../tddy-git" }
+tddy-github-inbox = { path = "../../../tddy-github-inbox" }
+tddy-sandbox-fixtures = { path = "../../../tddy-sandbox-fixtures" }
+tddy-work-queue = { path = "../.." }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

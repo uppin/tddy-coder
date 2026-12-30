@@ -31,6 +31,8 @@ use tddy_git_exec_contract::GitProgram;
 
 use tokio::sync::{mpsc, oneshot, Mutex, OwnedSemaphorePermit, Semaphore};
 
+use tddy_projects_api::api::ProjectStore;
+use tddy_remote_shell_api::api::SshShells;
 use tddy_rpc::{Code, Status};
 use tddy_service_interface::proto::remote_git::{GitClientFrame, GitOpen, GitServerFrame};
 
@@ -76,7 +78,7 @@ pub fn local_only_pack_execution_resolver() -> PackExecutionResolver {
 }
 
 /// Largest payload carried in one `GitServerFrame`. Kept well under
-/// `tddy_livekit::chunking::MAX_CHUNK_FRAME_BYTES` (60 000) so a git frame is never chunk-framed —
+/// `tddy_livekit_api::api::MAX_CHUNK_FRAME_BYTES` (60 000) so a git frame is never chunk-framed —
 /// a lost chunk wedges the call with no error, and a pack stream is exactly the workload that
 /// would produce oversized frames.
 pub const MAX_GIT_FRAME_BYTES: usize = 32 * 1024;
@@ -179,6 +181,7 @@ pub struct RemoteGitServiceImpl {
     projects_dir_resolver: ProjectsDirResolver,
     config: Arc<DaemonConfig>,
     fs: Arc<dyn tddy_fs_contract::Fs>,
+    projects: Arc<dyn ProjectStore>,
     pack_execution_resolver: PackExecutionResolver,
     pack_spawner: Arc<dyn PackSpawner>,
     held_sessions: Arc<dyn tddy_daemon_kernel_api::api::live_sessions::HeldSessions>,
@@ -193,6 +196,15 @@ struct AdmittedGitStream {
     slot: GitStreamSlot,
 }
 
+/// What the daemon that hosts the service gives it to reach its host, for the SSH-backed
+/// constructor. One struct rather than three more positional arguments because
+/// [`RemoteGitServiceImpl::new_with_pack_execution_resolver`] would otherwise take eight.
+pub struct RemoteGitHostPorts {
+    pub ssh_shells: Arc<dyn SshShells>,
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
+    pub projects: Arc<dyn ProjectStore>,
+}
+
 impl RemoteGitServiceImpl {
     pub fn new(
         git: GitProgram,
@@ -200,14 +212,19 @@ impl RemoteGitServiceImpl {
         projects_dir_resolver: ProjectsDirResolver,
         config: Arc<DaemonConfig>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
+        projects: Arc<dyn ProjectStore>,
     ) -> Self {
-        Self::new_with_pack_execution_resolver(
-            git,
+        Self::assemble(
+            RealPackSpawner {
+                git,
+                ssh_shells: None,
+            },
             user_resolver,
             projects_dir_resolver,
             config,
             local_only_pack_execution_resolver(),
             fs,
+            projects,
         )
     }
 
@@ -217,15 +234,44 @@ impl RemoteGitServiceImpl {
         projects_dir_resolver: ProjectsDirResolver,
         config: Arc<DaemonConfig>,
         pack_execution_resolver: PackExecutionResolver,
+        ports: RemoteGitHostPorts,
+    ) -> Self {
+        let RemoteGitHostPorts {
+            ssh_shells,
+            fs,
+            projects,
+        } = ports;
+        Self::assemble(
+            RealPackSpawner {
+                git,
+                ssh_shells: Some(ssh_shells),
+            },
+            user_resolver,
+            projects_dir_resolver,
+            config,
+            pack_execution_resolver,
+            fs,
+            projects,
+        )
+    }
+
+    fn assemble(
+        pack_spawner: RealPackSpawner,
+        user_resolver: UserResolver,
+        projects_dir_resolver: ProjectsDirResolver,
+        config: Arc<DaemonConfig>,
+        pack_execution_resolver: PackExecutionResolver,
         fs: Arc<dyn tddy_fs_contract::Fs>,
+        projects: Arc<dyn ProjectStore>,
     ) -> Self {
         Self {
             user_resolver,
             projects_dir_resolver,
             config,
             fs,
+            projects,
             pack_execution_resolver,
-            pack_spawner: Arc::new(RealPackSpawner { git }),
+            pack_spawner: Arc::new(pack_spawner),
             held_sessions: Arc::new(tddy_daemon_kernel_api::api::live_sessions::NoHeldSessions),
             stream_slots: GitStreamSlots::new(MAX_CONCURRENT_GIT_STREAMS),
         }
@@ -265,7 +311,8 @@ impl RemoteGitServiceImpl {
                 "cannot resolve the project registry of os_user '{os_user}'"
             ))
         })?;
-        let repo_path = resolve_project_repo(self.fs.as_ref(), &projects_dir, &open.project_ref)?;
+        let repo_path =
+            resolve_project_repo(self.projects.as_ref(), &projects_dir, &open.project_ref)?;
         let verb = resolve_git_verb(&open.verb)?;
         Ok(AuthorizedGitRequest {
             github_user,
@@ -449,7 +496,7 @@ pub struct GitChildRelay {
     pid: u32,
     /// The child's stdin, until the client closes it. Held behind a lock because a `Serve` stream
     /// writes from the task that reads client frames while the pumps run on their own tasks.
-    stdin: Mutex<Option<tddy_remote_shell::ShellStdin>>,
+    stdin: Mutex<Option<tddy_remote_shell_api::api::ShellStdin>>,
     /// Dropped with the relay — that closed channel is what tells the supervisor task the
     /// connection is over and the child must go.
     _connection_alive: oneshot::Sender<()>,

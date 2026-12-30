@@ -234,6 +234,7 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
         "127.0.0.1",
         0,
         std::sync::Arc::new(tddy_fs::DiskFs),
+        &tddy_github::RealGitHubAuthPort,
     )
     .expect("the daemon's auth must build");
     let user_resolver: UserResolver = session.user_resolver.clone();
@@ -712,6 +713,9 @@ async fn a_git_remote_in_the_lobby(
         projects_dir_resolver,
         Arc::new(config.clone()),
         std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_projects::project_storage::FileProjectStore::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        )),
     ));
     let token = testkit
         .generate_token(common_room(), &format!("daemon-{INSTANCE_ID}"))

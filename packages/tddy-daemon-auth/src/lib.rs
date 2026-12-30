@@ -39,6 +39,8 @@ mod local_token;
 pub mod mapped_login;
 pub mod session_identity;
 pub mod signing_key;
+#[cfg(test)]
+pub(crate) mod test_port;
 pub mod token_provider;
 pub mod vault_lifetimes;
 
@@ -73,17 +75,7 @@ pub use signing_key::{
     KeyDirectory, SessionTokens, StandaloneKeyDirectory, SIGNING_KEY_FILE,
 };
 
-/// Where the daemon keeps each user's credentials at rest: their own vault, opened by their passphrase
-/// or by an unlock key one of their browser lineages holds.
-///
-/// The type is `tddy-credentials`', not this crate's — `AuthServiceImpl` writes through it at the
-/// end of an OAuth exchange and `DaemonSessionHost` reads through it when it looks up an
-/// operator's PRs, and neither needs to reach through this crate to do so.
-pub use tddy_credentials::SessionVaults;
-/// The daemon's one throttle over vault passphrases, shared by `UnlockVault` and the vault
-/// passphrase prompt (`#vault-prompt` 3/5). Re-exported for the same reason as [`SessionVaults`]:
-/// the auth service throttles through it and the launch gate does too.
-pub use tddy_credentials::UnlockThrottle;
+pub use vault_lifetimes::{credential_vault_storage, CredentialVaultStorage};
 
 /// The log target every record about the daemon's identity boundary goes out under — signing,
 /// verification, the key file and `auth_storage` — so an operator filters for one string, and the
@@ -102,8 +94,14 @@ mod tests {
         let (config, _dir) = a_daemon_with_no_github_block();
 
         // When the identity is built
-        let built = build_auth_entries(&config, "127.0.0.1", 8080, tddy_fs_testing::disk_fs())
-            .expect("a data directory is all the session identity needs");
+        let built = build_auth_entries(
+            &config,
+            "127.0.0.1",
+            8080,
+            tddy_fs_testing::disk_fs(),
+            &crate::test_port::TestGitHubAuthPort,
+        )
+        .expect("a data directory is all the session identity needs");
 
         // Then the resolver is real — a token the daemon's own key minted resolves through it —
         // while no GitHub sign-in is served
@@ -140,8 +138,8 @@ mod tests {
         )
     }
 
-    fn a_github_user(login: &str) -> tddy_github::GitHubUser {
-        tddy_github::GitHubUser {
+    fn a_github_user(login: &str) -> tddy_github_api::api::GitHubUser {
+        tddy_github_api::api::GitHubUser {
             id: 1,
             login: login.to_string(),
             avatar_url: String::new(),
@@ -154,7 +152,7 @@ mod tests {
 mod unbundle_local_token_tests {
     use std::sync::Arc;
 
-    use tddy_github::SessionTokenSigner;
+    use tddy_github_api::api::SessionTokenSigner;
 
     use super::{build_local_token_entry, mint_local_token, DaemonSigningKey, SIGNING_KEY_FILE};
 

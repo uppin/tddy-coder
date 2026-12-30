@@ -11,16 +11,21 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-fs-testing",
         "//packages/tddy-sandbox",
+        "//packages/tddy-sandbox/api",
         "//packages/tddy-sandbox-darwin",
         "//packages/tddy-sandbox-fixtures",
         "//packages/tddy-sandbox-recipes",
         "//packages/tddy-sandbox-runner",
+        "//packages/tddy-sandbox/rules:tddy-sandbox-rules",
         "//packages/tddy-service-interface",
         "//packages/tddy-session-tool-client",
         "//packages/tddy-stdio-testing",
     ],
-    # The suite applies a seatbelt profile of its own, which macOS refuses inside Bazel's sandbox
+    # These suites apply a seatbelt profile of their own, which macOS refuses inside Bazel's sandbox
     # (`sandbox_apply: Operation not permitted`): `--config=seatbelt`.
-    nonhermetic_tests = {"tests/seatbelt_confinement_acceptance.rs": "seatbelt"},
+    nonhermetic_tests = {
+        "tests/profile_loopback_validity.rs": "seatbelt",
+        "tests/seatbelt_confinement_acceptance.rs": "seatbelt",
+    },
     test_bins = {"tddy-sandbox-runner": "//packages/tddy-sandbox-runner/whole:tddy-sandbox-runner-whole"},
 )

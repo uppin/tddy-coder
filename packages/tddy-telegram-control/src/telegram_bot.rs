@@ -9,7 +9,7 @@ use teloxide::requests::Requester;
 use teloxide::types::{CallbackQuery, CallbackQueryId, ChatId, Message};
 use tokio::sync::Mutex;
 
-use crate::telegram_notifier::TeloxideSender;
+use crate::telegram_notifier::TelegramSender;
 use crate::telegram_session_control::{
     parse_answer_multi_command, parse_answer_text_command, parse_chain_workflow_prompt,
     parse_delete_command, parse_document_review_callback, parse_elicitation_multi_select_shortcut,
@@ -27,7 +27,7 @@ use crate::telegram_session_control::{
 };
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 
-type Harness = Arc<Mutex<TelegramSessionControlHarness<TeloxideSender>>>;
+type Harness<S> = Arc<Mutex<TelegramSessionControlHarness<S>>>;
 
 type HandlerResult = Result<(), Box<dyn std::error::Error + Send + Sync>>;
 
@@ -55,9 +55,9 @@ pub fn chain_phase2_tcp_dispatch_marker_probe() {
 /// `data` is not a chain parent callback.
 ///
 /// Resolves the child session directory and calls [`TelegramSessionControlHarness::handle_chain_parent_callback`].
-async fn maybe_dispatch_tcp_chain_parent_callback(
+async fn maybe_dispatch_tcp_chain_parent_callback<S: TelegramSender + Send + Sync + 'static>(
     bot: &Bot,
-    harness: &Harness,
+    harness: &Harness<S>,
     chat_id: i64,
     user_id: u64,
     data: &str,
@@ -130,9 +130,9 @@ async fn maybe_dispatch_tcp_chain_parent_callback(
 /// Authorize the chat and ensure `session_id` holds the active elicitation token for interactive
 /// surfaces (`eli:s:` / `eli:o:` / `eli:mn:` / `eli:mr:` / document-review). If not, answers `qid` and returns `true` (caller
 /// should return `Ok(())`).
-async fn authorized_elicitation_surface_gate(
+async fn authorized_elicitation_surface_gate<S: TelegramSender + Send + Sync + 'static>(
     bot: &Bot,
-    harness: &Harness,
+    harness: &Harness<S>,
     chat_id: i64,
     session_id: &str,
     qid: CallbackQueryId,
@@ -171,9 +171,9 @@ fn telegram_workflow_error_message(detail: String) -> String {
 }
 
 /// Returns `true` when the chat is not allowlisted — caller should return `Ok(())` after the empty answer.
-async fn workflow_callback_gate_authorized(
+async fn workflow_callback_gate_authorized<S: TelegramSender + Send + Sync + 'static>(
     bot: &Bot,
-    harness: &Harness,
+    harness: &Harness<S>,
     chat_id: i64,
     qid: CallbackQueryId,
 ) -> bool {
@@ -187,7 +187,10 @@ async fn workflow_callback_gate_authorized(
 }
 
 /// Run teloxide long-polling until the process terminates or dispatch ends.
-pub async fn run_telegram_bot(bot: Bot, harness: Harness) -> anyhow::Result<()> {
+pub async fn run_telegram_bot<S: TelegramSender + Send + Sync + 'static>(
+    bot: Bot,
+    harness: Harness<S>,
+) -> anyhow::Result<()> {
     let h_msg = harness.clone();
     let h_cb = harness;
 
@@ -209,7 +212,11 @@ pub async fn run_telegram_bot(bot: Bot, harness: Harness) -> anyhow::Result<()> 
     Ok(())
 }
 
-async fn telegram_message_handler(bot: Bot, harness: Harness, msg: Message) -> HandlerResult {
+async fn telegram_message_handler<S: TelegramSender + Send + Sync + 'static>(
+    bot: Bot,
+    harness: Harness<S>,
+    msg: Message,
+) -> HandlerResult {
     let Some(text) = msg.text().map(|s| s.to_string()) else {
         return Ok(());
     };
@@ -219,13 +226,13 @@ async fn telegram_message_handler(bot: Bot, harness: Harness, msg: Message) -> H
     log::info!(
         target: "tddy_daemon::telegram_bot",
         "{}",
-        tddy_telegram::telegram_tracked_session::format_inbound_message_traffic_log(
+        crate::telegram_tracked_session::format_inbound_message_traffic_log(
             chat_id,
             text.len(),
             None,
         )
     );
-    tddy_telegram::telegram_tracked_session::log_inbound_telegram_message_body(chat_id, &text);
+    crate::telegram_tracked_session::log_inbound_telegram_message_body(chat_id, &text);
 
     if !text.trim_start().starts_with('/') {
         let h = harness.lock().await;
@@ -381,7 +388,11 @@ async fn telegram_message_handler(bot: Bot, harness: Harness, msg: Message) -> H
     Ok(())
 }
 
-async fn telegram_callback_handler(bot: Bot, harness: Harness, q: CallbackQuery) -> HandlerResult {
+async fn telegram_callback_handler<S: TelegramSender + Send + Sync + 'static>(
+    bot: Bot,
+    harness: Harness<S>,
+    q: CallbackQuery,
+) -> HandlerResult {
     let Some(data) = q.data else {
         return Ok(());
     };
@@ -406,7 +417,7 @@ async fn telegram_callback_handler(bot: Bot, harness: Harness, q: CallbackQuery)
     log::info!(
         target: "tddy_daemon::telegram_bot",
         "{}",
-        tddy_telegram::telegram_tracked_session::format_inbound_callback_traffic_log(
+        crate::telegram_tracked_session::format_inbound_callback_traffic_log(
             chat_id,
             data.len(),
             None,

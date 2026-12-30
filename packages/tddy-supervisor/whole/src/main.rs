@@ -91,6 +91,8 @@ fn install_logger() {
 #[tokio::main]
 async fn main() -> anyhow::Result<()> {
     install_logger();
+    tddy_supervisor::install_stdio_framing(tddy_stdio::framing())
+        .expect("the stdio framing is installed once, at startup");
     let args = Args::parse();
     tddy_supervisor::run_on(std::sync::Arc::new(tddy_fs::DiskFs), &args.config).await
 }

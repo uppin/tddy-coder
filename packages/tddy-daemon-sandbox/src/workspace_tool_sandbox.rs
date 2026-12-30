@@ -12,7 +12,7 @@
 //!
 //! The provisioner is a trait rather than a function so the daemon's routing, refusal and ordering
 //! contracts are testable without a kernel — what the jail then *confines* is proven against a real
-//! one (`tests/workspace_tool_sandbox_seatbelt_acceptance.rs`).
+//! one (`workspace_tool_sandbox_seatbelt_acceptance.rs`, in `tddy-daemon-rpc`'s wiring tests).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -27,7 +27,7 @@ use tddy_sandbox_api::api::{CgroupConfig, EgressPolicy, MountSpec, SandboxError,
 // The budget both hosts of this exchange keep. Imported rather than restated: the daemon and the
 // standalone app speak the same one-call-at-a-time protocol into the same jail, so a call still
 // legitimate on one of them must not already have been abandoned on the other.
-use tddy_sandbox_runner::{SessionChannelClient, IN_JAIL_TOOL_TIMEOUT};
+use tddy_sandbox_runner_api::api::{SessionChannelClient, IN_JAIL_TOOL_TIMEOUT};
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_service_interface::proto::sandbox::session_frame::Payload as SessionPayload;
 use tddy_service_interface::proto::sandbox::SessionFrame;
@@ -37,8 +37,7 @@ use tokio_stream::wrappers::ReceiverStream;
 use crate::runner_paths::{canonical_exec, canonical_on};
 use crate::sandbox_session::pick_free_loopback_port;
 
-/// Where the jail runner records its pid so a later daemon can tear down an orphaned process.
-pub const RUNNER_PID_FILE: &str = "runner.pid";
+pub use tddy_daemon_sandbox_api::api::{workspace_sandbox_platform_support, RUNNER_PID_FILE};
 
 /// What became of one tool call sent into a jail.
 ///
@@ -228,7 +227,7 @@ pub fn build_workspace_tool_plan(
         }
     }
 
-    let mut env = tddy_sandbox_runner::scratch_runner_env(
+    let mut env = tddy_sandbox_rules::scratch_runner_env(
         &scratch_home,
         &scratch_tmp,
         &session_id,
@@ -306,24 +305,6 @@ fn worktree_ancestors(worktree: &Path) -> Vec<PathBuf> {
         .skip(1)
         .map(Path::to_path_buf)
         .collect()
-}
-
-/// Whether this host has a sandbox backend that can hold a workspace jail.
-///
-/// Both backends that exist — Seatbelt and cgroups+namespaces — can. Anywhere else the answer is a
-/// refusal rather than a quiet fallback to running the tools on the bare host: a session that came
-/// up unconfined is indistinguishable from the one that was asked for.
-#[cfg(any(target_os = "macos", target_os = "linux"))]
-pub fn workspace_sandbox_platform_support() -> Result<(), SandboxError> {
-    Ok(())
-}
-
-#[cfg(not(any(target_os = "macos", target_os = "linux")))]
-pub fn workspace_sandbox_platform_support() -> Result<(), SandboxError> {
-    Err(SandboxError::Unsupported {
-        platform: std::env::consts::OS.to_string(),
-        message: "platform sandboxes are not available on this OS".to_string(),
-    })
 }
 
 /// How long the jail is given to write its ready marker before the start is failed.
@@ -501,7 +482,9 @@ async fn start_jail_channel(
     .await
     .map_err(SandboxError::Io)?;
     let (out_tx, out_rx) = mpsc::channel::<SessionFrame>(16);
-    let inbound = tddy_sandbox_runner::StdioSandboxClient::new(client)
+    let inbound = crate::host_relay()
+        .map_err(|e| SandboxError::Io(e.to_string()))?
+        .stdio_client(client)
         .open_session_channel(ReceiverStream::new(out_rx))
         .await
         .map_err(SandboxError::Io)?;

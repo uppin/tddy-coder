@@ -3,9 +3,9 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 tddy_rust_crate(
     name = "tddy-coding-subagent",
     deps = [
-        "//packages/tddy-agent-backend",
+        "//packages/tddy-agent-backend/api:api",
         "//packages/tddy-coding-agent-specs",
-        "//packages/tddy-discovery",
+        "//packages/tddy-discovery/api:api",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-usage",
     ],

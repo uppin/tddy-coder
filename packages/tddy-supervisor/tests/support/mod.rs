@@ -406,6 +406,7 @@ impl RunningSupervisor {
     }
 
     pub async fn client(&self) -> SupervisorClient {
+        let _ = tddy_supervisor::install_stdio_framing(tddy_stdio_testing::framing());
         SupervisorClient::connect(&self.socket_path)
             .await
             .expect("connect to the supervisor socket")
@@ -592,6 +593,7 @@ impl RunningSupervisor {
         // Assigned by the failed connect below. The deadline check that reports it is only
         // reachable after an attempt has been made, so there is no "never attempted" state to name.
         let mut last_error;
+        let _ = tddy_supervisor::install_stdio_framing(tddy_stdio_testing::framing());
         loop {
             if let Some(status) = self
                 .process

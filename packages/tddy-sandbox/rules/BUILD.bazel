@@ -1,7 +1,9 @@
 load("//bazel:rust.bzl", "tddy_rust_crate")
 
 # The pure rules of `tddy-sandbox`, a library part: everything below the jail decisions that needs
-# no I/O, so the callers that need only it do not depend on the implementation.
+# no I/O but through the filesystem port, so the callers that need only it do not depend on the implementation.
 tddy_rust_crate(
     name = "tddy-sandbox-rules",
+    deps = ["//packages/tddy-fs/contract:tddy-fs-contract"],
+    dev_deps = ["//packages/tddy-fs-testing"],
 )

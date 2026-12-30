@@ -19,7 +19,7 @@ use tddy_git::as_user_branches::{
 use tddy_git::as_user_worktree::{
     find_existing_worktree_for_branch_via_shell, resolve_default_base_ref_via_shell,
 };
-use tddy_projects::project_storage::ProjectData;
+use tddy_projects::project_storage::{ProjectData, ProjectStore};
 use tddy_remote_shell::RemoteShell;
 use tddy_session_split::service_util;
 use tddy_worktree_service::primary_checkout_claim::{SessionClaim, SessionListing};
@@ -119,7 +119,7 @@ async fn resolve_parent_session_chain_base_via_shell(
 /// inspection and path canonicalization instead of touching the user's checkout in-process.
 #[allow(clippy::too_many_arguments)]
 pub async fn the_primary_checkout_via_shell(
-    fs: &dyn tddy_fs_contract::Fs,
+    projects: &dyn ProjectStore,
     shell: &dyn RemoteShell,
     tddy_data_dir: &Path,
     os_user: &str,
@@ -142,7 +142,7 @@ pub async fn the_primary_checkout_via_shell(
         return None;
     }
     let (_, project) =
-        service_util::find_registered_project(fs, tddy_data_dir, os_user, project_id).ok()?;
+        service_util::find_registered_project(projects, tddy_data_dir, os_user, project_id).ok()?;
     let repo_root = service_util::project_repo_root_for_user_via_shell(shell, &project)
         .await
         .ok()?;
@@ -218,7 +218,7 @@ pub(crate) async fn find_held_primary_checkout_via_shell(
     live: &LiveSessions,
 ) -> Result<Option<(PathBuf, SessionClaim)>, tddy_rpc::Status> {
     let Some(held) = the_primary_checkout_via_shell(
-        &**fs,
+        &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
         shell,
         tddy_data_dir,
         os_user,
@@ -279,6 +279,7 @@ impl SessionListing for DiskSessionListing {
 pub(crate) fn the_primary_checkout_of(
     git: &GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
+    projects: &dyn ProjectStore,
     tddy_data_dir: &Path,
     os_user: &str,
     repo_path: &str,
@@ -298,7 +299,7 @@ pub(crate) fn the_primary_checkout_of(
         return None;
     }
     let (_, project) =
-        service_util::find_registered_project(fs, tddy_data_dir, os_user, project_id).ok()?;
+        service_util::find_registered_project(projects, tddy_data_dir, os_user, project_id).ok()?;
     let repo_root = service_util::project_repo_root(&project).ok()?;
     let reused = tddy_core::worktree_path_for_branch(
         git,
@@ -362,6 +363,7 @@ pub(crate) async fn resolved_spawned_branch(
         tddy_session_split::as_user_project_git::effective_remote_name_for_project_as_user(
             git,
             fs,
+            &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
             projects_dir,
             project_id,
             repo_root,

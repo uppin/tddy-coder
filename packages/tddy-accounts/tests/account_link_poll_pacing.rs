@@ -14,7 +14,7 @@ use tddy_accounts::{
     AccountLinker, AccountStore, AccountsError, AccountsServiceImpl, Clock, LinkChallenge,
     LinkError, LinkProgress, LinkedAccountStore,
 };
-use tddy_credentials::{AccountId, CredentialRecord, ProviderId};
+use tddy_credentials_api::api::{AccountId, CredentialRecord, ProviderId};
 use tddy_rpc::Request;
 use tddy_service_interface::proto::accounts::{
     AccountsService, BeginLinkAccountRequest, LinkState, PollLinkAccountRequest,

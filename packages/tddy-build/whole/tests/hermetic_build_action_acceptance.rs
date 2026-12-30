@@ -138,6 +138,8 @@ impl ARepo {
 
     /// Build `target` with hermetic actions running in a real jail; the outcome of its one action.
     async fn build(&self, target: &str, host: AHost) -> ActionOutcome {
+        // Jails are spawned on this host's backend; the first install in a test process stands.
+        let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
         let yaml = std::fs::read_to_string(self.path("BUILD.yaml")).expect("BUILD.yaml");
         let graph = BuildGraph::from_manifests(vec![load_build_manifest(&yaml).expect("manifest")])
             .expect("graph");

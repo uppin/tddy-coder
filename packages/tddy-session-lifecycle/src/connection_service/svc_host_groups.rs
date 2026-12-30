@@ -68,6 +68,9 @@ pub(crate) struct HostPorts {
     /// [`tddy_discovery_api::api::warmup::NoAgentWarmup`] until
     /// [`DaemonSessionHost::with_agent_warmup`].
     pub(super) agent_warmup: Arc<dyn tddy_discovery_api::api::warmup::AgentWarmup>,
+    /// What runs a session's demo VM. `None`, which refuses a start, until the composition root
+    /// installs one with [`DaemonSessionHost::with_demo_vm`].
+    pub(super) demo_vm: Option<Arc<dyn tddy_vm_api::api::Vm>>,
 }
 impl HostPorts {
     /// The unwired port set: every surface refuses or no-ops until the composition root
@@ -87,6 +90,7 @@ impl HostPorts {
             coder_credentials: Arc::new(tddy_agent_launch::coder_target::NoCoderAccounts),
             harness_profiles: Arc::new(tddy_discovery_api::api::harness_profile::NoHarnessProfiles),
             agent_warmup: Arc::new(tddy_discovery_api::api::warmup::NoAgentWarmup),
+            demo_vm: None,
         }
     }
 }
@@ -96,11 +100,11 @@ pub(crate) struct HostInstalls {
     /// Each operator's open credential vault, where the GitHub access token their login granted is
     /// sealed — the credential the PR-status reads act with. `None` (no `auth_storage` configured)
     /// means a real login's PR status reads as *unavailable*, never as "no PR".
-    pub(super) credential_vaults: Option<Arc<tddy_daemon_auth::SessionVaults>>,
+    pub(super) credential_vaults: Option<Arc<tddy_credentials::SessionVaults>>,
     /// The daemon's one throttle over vault passphrases, shared with `UnlockVault`. `None`
     /// (unwired) means a start settles nothing — the launch gate's vault prompt has nothing to
     /// throttle through — and vault reads fail per-read, as before `#vault-prompt` 3/5.
-    pub(super) unlock_throttle: Option<Arc<tddy_daemon_auth::UnlockThrottle>>,
+    pub(super) unlock_throttle: Option<Arc<tddy_credentials::UnlockThrottle>>,
     /// This daemon's session-token signer and the verifier for every daemon's tokens — the same
     /// value `tddy_daemon_auth::build_auth_entries_with` built the RPC gate from. What mints an
     /// agent's own credential for a split or jailed-codebase session. `None` means this daemon

@@ -12,7 +12,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use tddy_changeset_api::api::changeset::WorkQueue;
 use tddy_github_api::api::pr_api::PrState;
-use tddy_github_inbox::{GithubInbox, RepoSlug};
+use tddy_github_inbox_api::api::{GithubInboxReads, RepoSlug};
 
 /// `to` needs `from`'s behaviour.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -59,7 +59,7 @@ pub struct QueueGraph {
 
 /// The trunk's branch name from the project's integration base ref (`origin/main` → `main`).
 pub fn trunk_branch_of(integration_base_ref: &str) -> &str {
-    tddy_git::local_branch_name_for_remote(integration_base_ref, "origin")
+    tddy_git_api::api::local_branch_name_for_remote(integration_base_ref, "origin")
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -125,7 +125,7 @@ pub fn planned_line_parent(
 ///
 /// An item whose planned base names an unknown item is left out (there is no endpoint to draw).
 pub async fn line_edges_through_inbox(
-    inbox: &GithubInbox,
+    inbox: &dyn GithubInboxReads,
     repo: &RepoSlug,
     queue: &WorkQueue,
     trunk: &str,
@@ -169,7 +169,7 @@ pub fn planned_line_edges(queue: &WorkQueue, trunk: &str) -> Vec<(String, LineEn
 
 /// The queue's lineage: line edges through the inbox, dependency edges as stored.
 pub async fn queue_graph(
-    inbox: &GithubInbox,
+    inbox: &dyn GithubInboxReads,
     repo: &RepoSlug,
     queue: &WorkQueue,
     trunk: &str,

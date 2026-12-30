@@ -27,7 +27,7 @@ use crate::language::ExtensionLanguage;
 use crate::manifest::{ExtensionManifest, LibEntry};
 use crate::server::{client_capabilities, Served, ServerChoice, ServerRefusal};
 use crate::settings::ExtensionSettings;
-use tddy_lsp::LaunchSpec;
+use tddy_lsp_api::api::LaunchSpec;
 
 pub mod host;
 pub mod imports;

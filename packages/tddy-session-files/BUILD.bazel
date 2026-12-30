@@ -2,6 +2,7 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 
 tddy_rust_crate(
     name = "tddy-session-files",
+    has_api = True,
     deps = [
         "//packages/tddy-changeset/api:api",
         "//packages/tddy-session-store/api:api",
@@ -10,6 +11,7 @@ tddy_rust_crate(
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-host-service",
+        "//packages/tddy-projects/api:api",
         "//packages/tddy-rpc",
         "//packages/tddy-sandbox/api",
         "//packages/tddy-service-interface",
@@ -20,7 +22,7 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
         "//packages/tddy-fs-testing",
-        "//packages/tddy-livekit",
+        "//packages/tddy-livekit/api",
         "//packages/tddy-workspace-bins",
     ],
 )

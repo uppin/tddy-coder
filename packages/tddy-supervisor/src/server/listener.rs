@@ -8,7 +8,7 @@ use crate::spawn_broker::accounts;
 use std::os::fd::{AsRawFd, FromRawFd};
 use std::sync::Arc;
 use std::time::Duration;
-use tddy_stdio::StdioEndpoint;
+use tddy_stdio_contract::Framing;
 use tokio::net::UnixListener;
 
 /// Bind the privileged socket, or adopt the one systemd created for us.
@@ -104,7 +104,7 @@ pub(super) fn adopt_activation_listener(fd: std::os::fd::RawFd) -> anyhow::Resul
 ///
 /// Each connection gets its own [`SupervisorServiceImpl`] carrying that connection's peer
 /// credentials, and its own task — a caller that stalls mid-frame cannot hold up anyone else.
-pub async fn serve(listener: UnixListener, surface: Arc<PrivilegedSurface>) {
+pub async fn serve(listener: UnixListener, surface: Arc<PrivilegedSurface>, framing: Framing) {
     let slots = ConnectionSlots::new(MAX_CONCURRENT_CONNECTIONS);
     loop {
         // A slot is taken *before* accepting, not after. At the cap the next caller waits in the
@@ -183,16 +183,16 @@ pub async fn serve(listener: UnixListener, surface: Arc<PrivilegedSurface>) {
         let (reader, writer) = stream.into_split();
         let service =
             SupervisorServiceServer::new(SupervisorServiceImpl::new(Arc::clone(&surface), peer));
-        // The supervisor never calls back into a caller, so the client half of the endpoint is
-        // dropped; the connection is request/response in one direction only.
-        let (_client, endpoint) = StdioEndpoint::from_duplex(
-            reader,
-            writer,
-            service,
+        // The supervisor never calls back into a caller, so the connection's client is dropped;
+        // the connection is request/response in one direction only.
+        let connection = framing.open(
+            Box::new(reader),
+            Box::new(writer),
+            Arc::new(service),
             tddy_rpc::RequestTransport::UnixSocket,
         );
         tokio::spawn(async move {
-            endpoint.run().await;
+            connection.run.await;
             // Held until the connection is finished with, which is what makes the cap a cap on
             // *concurrent* connections rather than on connections ever accepted.
             drop(slot);

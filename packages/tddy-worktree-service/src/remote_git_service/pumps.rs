@@ -154,7 +154,7 @@ pub(super) async fn supervise_child(
 /// kills its client), and the stream closes with a `done` frame carrying `-1`: no exit status was
 /// ever reported for it.
 pub(super) async fn supervise_streamed(
-    exit: tddy_remote_shell::StreamedExit,
+    exit: tddy_remote_shell_api::api::StreamedExit,
     connection_ended: oneshot::Receiver<()>,
     pumps: Pumps,
     frames: FrameSender,

@@ -604,7 +604,7 @@ async fn lists_a_created_assistant_among_the_daemons_selectable_agents() {
         .await
         .expect("list assistants");
     let rows =
-        tddy_session_lifecycle::agent_list_mapping::agent_allowlist_rows(&config, &assistants);
+        tddy_daemon_kernel_api::api::agent_list_mapping::agent_allowlist_rows(&config, &assistants);
     let ids: Vec<String> = rows.iter().map(|r| r.id.clone()).collect();
     assert_eq!(
         ids,

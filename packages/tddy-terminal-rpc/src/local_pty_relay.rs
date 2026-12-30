@@ -1,38 +1,40 @@
-//! Local PTY relay: spawn a command in a PTY (via [`tddy_pty::PtyRuntime`]) and bridge its I/O to
-//! the local stdin/stdout, with raw-mode and SIGWINCH resize handling.
+//! Local PTY relay: spawn a command in a PTY (via the [`PtySpawner`] the caller hands in) and
+//! bridge its I/O to the local stdin/stdout, with raw-mode and SIGWINCH resize handling.
 //!
 //! The task source is the [`TasksFactory`] the caller hands in — the wiring (the `pty-relay`
 //! entry point's CLI) builds the registry, as every run that spawns tasks does.
 //!
 //! This replaces the standalone `portable-pty` usage that previously lived in
 //! `tddy-tools/src/pty_relay.rs::run_local_pty`, so every PTY spawn in the repo now goes through
-//! the shared `tddy-pty` runtime + `tddy-task` capture ring.
+//! the shared `tddy-pty` port + `tddy-task` capture ring.
 
 use std::path::PathBuf;
 
 use anyhow::Result;
 use bytes::Bytes;
 use std::sync::Arc;
-use tddy_pty::{PtyRegistry, PtyRuntime, PtySpawnSpec};
+use tddy_pty_api::api::{PtyEnvBase, PtyReady, PtyRegistry, PtySpawnSpec, PtySpawner};
 use tddy_task_api::api::{TaskHandle, TaskStatus, TasksFactory};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 /// Spawn `argv` in a PTY inside `cwd` (with extra `env`) and relay its I/O to the local
 /// stdin/stdout until the child exits. Resizes the PTY on local `SIGWINCH`.
 ///
-/// `tasks` is the task source of this process, from the [`TasksFactory`] the wiring passes.
+/// `tasks` is the task source of this process, from the [`TasksFactory`] the wiring passes, and
+/// `pty` is what spawns the child on a pseudo-terminal.
 pub async fn run(
     argv: Vec<String>,
     cwd: PathBuf,
     env: Vec<(String, String)>,
     tasks: Arc<dyn TasksFactory>,
+    pty: Arc<dyn PtySpawner>,
 ) -> Result<()> {
     if argv.is_empty() {
         anyhow::bail!("local_pty_relay: empty argv");
     }
     let (rows, cols) = crate::local_terminal::terminal_size();
 
-    let (pty_registry, task, ready) = spawn_local_pty_task(argv, cwd, env, tasks).await?;
+    let (pty_registry, task, ready) = spawn_local_pty_task(argv, cwd, env, tasks, pty).await?;
 
     // Resize the PTY to the local terminal size now that we know it (the runtime spawns at the
     // default 24×220; the local terminal may be larger).
@@ -85,7 +87,8 @@ async fn spawn_local_pty_task(
     cwd: PathBuf,
     env: Vec<(String, String)>,
     tasks: Arc<dyn TasksFactory>,
-) -> Result<(PtyRegistry, Arc<TaskHandle>, tddy_pty::PtyReady)> {
+    pty: Arc<dyn PtySpawner>,
+) -> Result<(PtyRegistry, Arc<TaskHandle>, PtyReady)> {
     let registry = tasks.new_tasks();
     let pty_registry = PtyRegistry::new();
     let spec = PtySpawnSpec {
@@ -95,11 +98,13 @@ async fn spawn_local_pty_task(
         terminal_id: "local".to_string(),
         kind: "local".to_string(),
         env,
-        env_base: tddy_pty::PtyEnvBase::Inherited,
+        env_base: PtyEnvBase::Inherited,
         exit_code_in_output: None,
     };
     let (ready_tx, ready_rx) = tokio::sync::oneshot::channel();
-    let task = PtyRuntime::spawn(&*registry, &pty_registry, spec, ready_tx).await;
+    let task = pty
+        .spawn_with_exit_hook(&*registry, &pty_registry, spec, ready_tx, None)
+        .await;
     let ready = ready_rx
         .await
         .map_err(|e| anyhow::anyhow!("ready signal dropped: {e}"))?

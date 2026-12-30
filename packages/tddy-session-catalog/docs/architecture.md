@@ -35,16 +35,23 @@ are in the tests-only part `whole/wiring-tests/`. It **must not depend on `tddy-
 `packages/tddy-core/tests/session_store_shape.rs` asserts that it owns `sqlx`, depends on
 `tddy-session-store`, and has no edge back to `tddy-core`.
 
-### Consumers
+### Interface (`api/`)
 
-Consumers name `tddy_session_catalog` directly:
+`tddy-session-catalog/api` (`tddy_session_catalog_api`, re-exported as `tddy_session_catalog::api`)
+holds the catalog values (`CatalogCapabilities`, `BuildTargetCatalogEntry`, `BuildTargetSummary`),
+the `BuildCatalogProvider` port, and two ports over the catalog itself: `SessionCatalogs`
+(open and populate a session's catalog) and `BuildTargetListing` (list its build targets). Their
+errors are the catalog's own, as text. The api holds no `sqlx`.
+
+### Consumers
 
 | Crate | Uses |
 |---|---|
 | `tddy-coder` | `run.rs`'s `spawn_session_catalog_populate`: on worktree-open, runs `PopulateCatalogTask` on a local registry to write the catalog, without registering it in the process-global map |
-| `tddy-bsp` | the enriched `BuildCatalogProvider` over `tddy-build` discovery (`provider.rs`), and `bsp.BspService`'s read methods over the `build_targets` table (`service.rs`) |
+| `tddy-bsp` | the interface only: the enriched `BuildCatalogProvider` over `tddy-build` discovery (`provider.rs`), and `bsp.BspService`'s read methods through `SessionCatalogs` and `BuildTargetListing` (`service.rs`) |
+| `tddy-daemon`, `tddy-coder` (wiring) | register `tddy-bsp`'s provider with `register_build_catalog_provider` and hand the BSP service `SqliteSessionCatalogs` |
 
-Through `tddy-bsp` and `tddy-coder`, SQLite also reaches `tddy-tools`, `tddy-session-lifecycle`,
+Through `tddy-coder` and `tddy-daemon`, SQLite also reaches `tddy-tools`, `tddy-session-lifecycle`,
 `tddy-daemon`, `tddy-demo` and `tddy-desktop`. `tddy-model-registry` also has an `sqlx` store of its
 own, which follows this crate's store conventions. `tddy-core`'s other dependents do not compile
 SQLite.
@@ -93,13 +100,15 @@ store in one transaction.
 - **list**, **list_for_package**, **list_build_targets** and **list_build_targets_for_package**
   **block until the populate task is terminal**, then read. Terminal status is sticky, so later
   reads never block again.
+- **SqliteSessionCatalogs** implements `SessionCatalogs` with `open_and_populate_on` and the
+  registered build provider; `SessionCatalog` implements `BuildTargetListing`.
 - **open(db_path)** opens with no populate task attached, so reads never block. Store-level tests
   and cross-process readers use it.
 
 ### Build-target port (`provider`)
 
-**`BuildCatalogProvider`** discovers the repository's `BUILD.yaml` targets as catalog entries. This
-crate defines the port and a process-global registration
+**`BuildCatalogProvider`** (declared in `api/`) discovers the repository's `BUILD.yaml` targets as
+catalog entries. This crate holds a process-global registration
 (**`register_build_catalog_provider`**, first registration wins, and **`build_catalog_provider`**).
 It has no dependency on `tddy-build`. The concrete, enriched provider is `tddy-bsp`'s, registered on
 worktree-open by the session owner.

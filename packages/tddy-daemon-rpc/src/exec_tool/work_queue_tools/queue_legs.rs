@@ -77,7 +77,7 @@ impl DaemonStackTools {
             return;
         };
         let line = tddy_work_queue::lineage::line_edges_through_inbox(
-            &site.inbox,
+            site.inbox.as_ref(),
             &site.repo,
             queue,
             trunk,
@@ -92,7 +92,8 @@ impl DaemonStackTools {
         };
         let found = tddy_work_queue::chain_health_reads::queue_chain_health(
             &git,
-            &site.inbox,
+            &crate::git_plumbing(),
+            &*site.inbox,
             &site.repo,
             queue,
             &line,
@@ -132,9 +133,13 @@ impl DaemonStackTools {
         );
         Ok(match site {
             Ok(site) => {
-                let graph =
-                    tddy_work_queue::lineage::queue_graph(&site.inbox, &site.repo, &queue, trunk)
-                        .await;
+                let graph = tddy_work_queue::lineage::queue_graph(
+                    site.inbox.as_ref(),
+                    &site.repo,
+                    &queue,
+                    trunk,
+                )
+                .await;
                 ops::graph_json(&graph, None)
             }
             Err(status) => {
@@ -370,7 +375,7 @@ impl DaemonStackTools {
             &inputs.planner_dir,
             &env.sessions_base,
             &inputs.stack,
-            &site.inbox,
+            site.inbox.as_ref(),
             &site.repo,
         )
         .await

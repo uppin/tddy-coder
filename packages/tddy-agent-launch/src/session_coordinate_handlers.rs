@@ -2,7 +2,6 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use tddy_git_exec_contract::GitProgram;
 
 use crate::launch_ports::LaunchSessions;
 use crate::peer_session_listing::PeerSessionListing;
@@ -25,7 +24,7 @@ use tddy_service_interface::proto::session::{
 };
 use tddy_session_activity::{session_list_enrichment, session_reader};
 use tddy_session_agents::peer_session_answer::resolve_exec_tool_worktree;
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_session_split::service_util;
 use tddy_spawn::spawner;
 
@@ -280,13 +279,11 @@ impl LaunchSessions {
 
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, &req.session_id);
-        let attachments = tddy_session_files::session_attachments::list_session_attachments_on(
-            &*self.fs,
-            &session_dir,
-        )
-        .into_iter()
-        .map(|a| a.basename)
-        .collect();
+        let attachments =
+            crate::remote_attachments::session_attachment_files(&*self.fs, &session_dir)
+                .into_iter()
+                .map(|a| a.basename)
+                .collect();
 
         Ok(Response::new(GetWorktreeSnapshotResponse {
             head_commit: snapshot.head_commit,
@@ -373,7 +370,7 @@ impl LaunchSessions {
 /// so the seed is paid for on the blocking thread rather than on the reactor.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn read_and_enrich_own_sessions(
-    git: &GitProgram,
+    context_docs: Arc<dyn tddy_session_files_api::api::context_docs::SessionContextDocs>,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     local_daemon_id: String,
@@ -388,7 +385,6 @@ pub(crate) async fn read_and_enrich_own_sessions(
     timeout: std::time::Duration,
 ) -> Result<Vec<SessionEntry>, Status> {
     let sessions_base_blocking = sessions_base;
-    let git = git.clone();
     let fs = fs.clone();
     service_util::spawn_blocking_with_timeout(timeout, "ListSessions: read and enrich", move || {
         let sessions =
@@ -396,7 +392,7 @@ pub(crate) async fn read_and_enrich_own_sessions(
                 .map_err(|e| anyhow::anyhow!(e))?;
         let mut out = Vec::with_capacity(sessions.len());
         let host = ListingHost {
-            git: &git,
+            context_docs: &*context_docs,
             fs: &fs,
             sessions_base: &sessions_base_blocking,
             local_daemon_id: &local_daemon_id,
@@ -467,7 +463,7 @@ fn session_entry_of_listing(
 
 /// What each listed session is enriched against: this daemon, and the user whose sessions they are.
 struct ListingHost<'a> {
-    git: &'a GitProgram,
+    context_docs: &'a dyn tddy_session_files_api::api::context_docs::SessionContextDocs,
     fs: &'a Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &'a Path,
     local_daemon_id: &'a str,
@@ -484,7 +480,7 @@ fn session_entry_from_listing(
     s: session_reader::SessionEntry,
 ) -> Result<ConnSessionEntry, anyhow::Error> {
     let &ListingHost {
-        git,
+        context_docs,
         fs,
         sessions_base: sessions_base_blocking,
         local_daemon_id,
@@ -501,7 +497,7 @@ fn session_entry_from_listing(
     let mut conn_entry: ConnSessionEntry = crate::family_proto_bridge::wire_same(&entry)
         .map_err(|s| anyhow::anyhow!(s.to_string()))?;
     if let Err(e) = session_list_enrichment::apply_session_list_status_to_proto(
-        git,
+        context_docs,
         fs,
         coding_agents.map(|agents| agents.agents()),
         &session_dir,

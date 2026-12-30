@@ -63,6 +63,7 @@ tddy-fs-contract = { path = "../tddy-fs/contract" }
 # `agent-client-protocol` and `tddy-acp` left with it.
 tddy-model-registry = { path = "../tddy-model-registry" }
 tddy-bsp = { path = "../tddy-bsp" }
+tddy-session-catalog = { path = "../tddy-session-catalog" }
 tddy-discovery = { path = "../tddy-discovery" }
 tddy-github = { path = "../tddy-github" }
 tddy-lsp = { path = "../tddy-lsp" }
@@ -77,6 +78,7 @@ tddy-metrics-store = { path = "../tddy-metrics-store" }
 tddy-service = { path = "../tddy-service" }
 tddy-actions = { path = "../tddy-actions" }
 tddy-build = { path = "../tddy-build" }
+tddy-build-plugins = { path = "../tddy-build/plugins" }
 tddy-task = { path = "../tddy-task" }
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }
@@ -84,9 +86,10 @@ tokio-stream = "0.1"
 tddy-vm = { path = "../tddy-vm" }
 tddy-connectrpc = { path = "../tddy-connectrpc" }
 # The extracted spawn subsystem: `spawner`, `spawn_worker`, `supervisor_spawn` and
-# `supervisor_client`. `tddy-supervisor` left with them — the daemon reaches the supervisor only
-# through this crate now.
+# `supervisor_client`. The daemon reaches the supervisor only through this crate; it names
+# `tddy-supervisor` itself for one thing, installing the framing its client opens the socket with.
 tddy-spawn = { path = "../tddy-spawn" }
+tddy-supervisor = { path = "../tddy-supervisor" }
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 # The provider `runtime::build` installs as rustls' process default: the workspace also
 # compiles `aws-lc-rs` in (reqwest, ironrdp), and rustls refuses to choose. `ring` only —
@@ -150,6 +153,7 @@ tddy-telegram-control = { path = "../tddy-telegram-control" }
 tddy-telegram = { path = "../tddy-telegram" }
 # Reached from `src/index_daemon/registry.rs`, not from a top-level source file.
 tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
+tddy-daemon-sandbox-whole = { path = "../tddy-daemon-sandbox/whole" }
 tddy-agent-launch = { path = "../tddy-agent-launch" }
 # The route matrix reads each agent's spec (`provider_route_support.rs`).
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }

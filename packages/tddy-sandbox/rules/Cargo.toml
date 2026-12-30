@@ -8,3 +8,8 @@ description = "The pure rules of the sandbox: context matching, manifests and li
 glob = "0.3"
 log = "0.4"
 sha2 = "0.10"
+tddy-fs-contract = { path = "../../tddy-fs/contract" }
+
+[dev-dependencies]
+tddy-fs-testing = { path = "../../tddy-fs-testing" }
+tempfile = "3"

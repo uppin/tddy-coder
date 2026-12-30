@@ -26,11 +26,12 @@ use tddy_service_interface::tonic_sandbox::sandbox_service_server::{
     SandboxService as TonicSandboxService, SandboxServiceServer as TonicSandboxServiceServer,
 };
 
-use crate::{append_line_on, session_id_from_env};
+use crate::session_id_from_env;
 use tddy_fs_contract::Fs;
 use tddy_sandbox_api::api::{
     egress_log_path, EgressPolicy, SANDBOX_RUNNER_FAILURE, SANDBOX_RUNNER_LOG,
 };
+use tddy_sandbox_rules::append_line_on;
 use tddy_task_api::api::{Tasks, TasksFactory};
 
 /// The filesystem the runner reads and writes through, installed by the run's entry point.
@@ -61,7 +62,7 @@ pub(crate) fn runner_fs() -> Arc<dyn Fs> {
     Arc::clone(RUNNER_FS.get().expect("a run installs its filesystem"))
 }
 // The in-jail PTY decodes the resize escape the same way every other PTY host does.
-use tddy_pty::strip_resize as strip_resize_escape;
+use tddy_pty_terminal::strip_resize as strip_resize_escape;
 
 use crate::egress_policy::EgressGuard;
 
@@ -1177,7 +1178,7 @@ fn run_generic_pty_thread(
     let master_writer = Arc::clone(&master);
     let relay_resize = Arc::clone(&relay);
     std::thread::spawn(move || {
-        let writer = tddy_pty::terminal_writer(master_writer.lock().unwrap().as_ref());
+        let writer = tddy_pty_terminal::terminal_writer(master_writer.lock().unwrap().as_ref());
         let mut w = match writer {
             Ok(w) => w,
             Err(_) => {
@@ -1262,6 +1263,7 @@ pub(crate) fn spawn_generic_pty(
 }
 
 async fn start_tool_ipc_server(path: PathBuf, relay: Arc<SandboxSessionRelay>) -> Result<()> {
+    let framing = crate::stdio_framing()?;
     let _ = runner_fs().remove_file(&path);
     let (ready_tx, ready_rx) = oneshot::channel();
     tokio::spawn(async move {
@@ -1279,16 +1281,17 @@ async fn start_tool_ipc_server(path: PathBuf, relay: Arc<SandboxSessionRelay>) -
                 continue;
             };
             let relay = Arc::clone(&relay);
+            let framing = Arc::clone(&framing);
             tokio::spawn(async move {
                 let (read_half, write_half) = tokio::io::split(stream);
                 let service = ToolExecService { relay };
-                let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-                    read_half,
-                    write_half,
-                    service,
+                let connection = framing.open(
+                    Box::new(read_half),
+                    Box::new(write_half),
+                    Arc::new(service),
                     tddy_rpc::RequestTransport::UnixSocket,
                 );
-                endpoint.run().await;
+                connection.run.await;
             });
         }
     });
@@ -1315,7 +1318,7 @@ const EGRESS_PROXY_BYPASS: &str = "127.0.0.1,localhost";
 ///
 /// The jail's profile denies the network outright, so the shim is the only way out — and a build
 /// only finds it if it is told to. The jail's environment comes from
-/// `tddy_sandbox_runner::scratch_runner_env`, which sets no proxy, so a `cargo` or `bun` left
+/// `tddy_sandbox_rules::scratch_runner_env`, which sets no proxy, so a `cargo` or `bun` left
 /// unconfigured would attempt
 /// a direct connect and be denied. Both casings are set because tooling splits on it (`curl` and
 /// `cargo` read the lowercase names, much of the Node and Go world the uppercase ones) and reading
@@ -1708,10 +1711,14 @@ async fn serve_over_stdio(service: SandboxRunnerService, ready_marker: &Path) ->
         .context("write ready marker")
         .inspect_err(|e| boot_log_error("write_ready_marker", format!("{e:#}")))?;
     sandbox_log_line("INFO", "SandboxService serving over stdio");
-    let (_client, endpoint) = tddy_stdio::StdioEndpoint::from_process_stdio(
-        tddy_service_interface::proto::sandbox::SandboxServiceServer::new(service),
+    let framing = crate::stdio_framing()?;
+    let connection = framing.open(
+        Box::new(tokio::io::stdin()),
+        Box::new(tokio::io::stdout()),
+        Arc::new(tddy_service_interface::proto::sandbox::SandboxServiceServer::new(service)),
+        tddy_rpc::RequestTransport::Pipe,
     );
-    endpoint.run().await;
+    connection.run.await;
     Ok(())
 }
 
@@ -2229,11 +2236,7 @@ async fn serve_over_loopback_grpc(
     Ok(())
 }
 
-/// gRPC client for the in-jail `SandboxService`, over either a TCP or an AF_UNIX `Channel`.
-pub type SandboxClient =
-    tddy_service_interface::tonic_sandbox::sandbox_service_client::SandboxServiceClient<
-        tonic::transport::Channel,
-    >;
+pub use crate::api::SandboxClient;
 
 /// Build a tonic [`Channel`](tonic::transport::Channel) connected over an AF_UNIX socket (Linux;
 /// survives a jail/daemon network namespace). The HTTP authority is a required-but-ignored

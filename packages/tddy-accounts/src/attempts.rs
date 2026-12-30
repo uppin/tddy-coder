@@ -10,7 +10,7 @@ use std::collections::HashMap;
 use std::sync::{Mutex, MutexGuard};
 use std::time::Instant;
 
-use tddy_credentials::ProviderId;
+use tddy_credentials_api::api::ProviderId;
 
 use crate::deadline::{deadline_after, forget_expired, is_past};
 use crate::linking::{LinkChallenge, LinkError};

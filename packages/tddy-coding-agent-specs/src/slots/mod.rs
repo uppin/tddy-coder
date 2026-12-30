@@ -16,7 +16,7 @@ pub mod tools;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use tddy_agent_backend::claude_hooks::HookCommandParams;
+use tddy_agent_backend_hooks::claude_hooks::HookCommandParams;
 use thiserror::Error;
 
 use crate::spec::slot_shapes::McpSlot;
@@ -441,7 +441,7 @@ mod tests {
 
     use pretty_assertions::assert_eq;
     use tddy_actions::tool::{ArgvItem, RunSection, Transport};
-    use tddy_agent_backend::claude_hooks::{build_claude_hooks_settings, HookCommandParams};
+    use tddy_agent_backend_hooks::claude_hooks::{build_claude_hooks_settings, HookCommandParams};
 
     use super::*;
     use crate::spec::argv::ModelsSection;

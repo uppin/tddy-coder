@@ -3,24 +3,14 @@
 //!
 //! # What is here, and what is not
 //!
-//! `#unbundle` node 2 planned to move all nine of the daemon's telegram modules into this crate.
-//! Five could move:
-//!
-//! - [`sender`] — the **transport**: the [`TelegramSender`] port, its teloxide and in-memory
-//!   implementations, and [`send_daemon_lifecycle_message`]. Split out of the daemon's
-//!   `telegram_notifier.rs`, whose *policy* half (`TelegramSessionWatcher`) stayed behind.
-//! - [`active_elicitation`] — the per-chat active-elicitation lease and its ordered queue.
-//! - [`elicitation`] — the chat line a presenter gate asks its operator with.
-//! - [`telegram_tracked_session`] — the per-chat tracked-session gate and traffic logging.
-//! - [`telegram_github_link`] — the Telegram user ↔ GitHub login binding.
+//! - [`sender`] — the **transport**: the [`TelegramSender`] port, its teloxide implementation, and
+//!   [`send_daemon_lifecycle_message`].
 //! - [`status`] — Telegram's entry on the daemon's integration status board, and the token
 //!   redaction every error written there passes through.
 //!
-//! The other four — `telegram_session_control`, `telegram_bot`, `telegram_session_subscriber` and
-//! `telegram_multi_select_shortcuts` — plus `telegram_notifier`'s policy half
-//! (`TelegramSessionWatcher`) did not come here, because they drive the session lifecycle. They
-//! are the **control plane**, and since `#carve` 8/11 they live in `tddy-telegram-control`, which
-//! sits above this crate and `tddy-session-lifecycle` and depends on both.
+//! The control plane — session control, notifications, and the chat-side state (the elicitation
+//! lease, the tracked-session gate, the elicitation line and the GitHub-login binding) — is
+//! `tddy-telegram-control`, which drives the session lifecycle and sits above this crate.
 //!
 //! `teloxide` is therefore used here (the transport) and by `tddy-telegram-control`'s
 //! `telegram_bot`; `tddy-daemon`'s `runtime` still builds the `Bot` itself.
@@ -40,16 +30,12 @@
 // existing callers.
 pub use tddy_telegram_api::api;
 
-pub mod active_elicitation;
-pub mod elicitation;
 pub mod sender;
 pub mod status;
-pub mod telegram_github_link;
-pub mod telegram_tracked_session;
 
 pub use sender::{
     send_daemon_lifecycle_message, send_telegram_via_teloxide, send_telegram_with_inline_keyboard,
-    InMemoryTelegramSender, InlineKeyboardRows, TelegramSender, TeloxideSender,
+    InlineKeyboardRows, TelegramSender, TeloxideSender,
 };
 
 #[cfg(test)]

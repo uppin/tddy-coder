@@ -31,7 +31,7 @@ pub use pty_handle::*;
 /// `tddy-terminal-rpc`'s own type: it is what the `ClaimTerminalControl` handler answers with, and
 /// two structurally identical enums would need a converter between them that could only ever get
 /// the mapping wrong in one direction.
-pub use tddy_terminal_rpc::service::ControlClaim as ClaimOutcome;
+pub use tddy_terminal_rpc_api::api::ControlClaim as ClaimOutcome;
 
 /// Per-session control lease snapshot.
 #[derive(Debug, Clone)]
@@ -45,7 +45,7 @@ pub struct ControlLeaseInfo {
 /// `tddy-terminal-rpc`'s own type, for the same reason as [`ClaimOutcome`] — and here it also means
 /// the lease broadcast can be handed straight to that crate's `TerminalControl` port, rather than
 /// through a relay task that re-broadcasts every event into a second channel of the same shape.
-pub use tddy_terminal_rpc::service::ControlChange as ControlChangeEvent;
+pub use tddy_terminal_rpc_api::api::ControlChange as ControlChangeEvent;
 
 /// Per-terminal metadata: maps a terminal id to its backing task.
 #[derive(Debug, Clone)]

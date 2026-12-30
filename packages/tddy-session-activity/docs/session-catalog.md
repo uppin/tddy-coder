@@ -45,7 +45,7 @@ for `tddy-daemon`, `tddy-daemon-rpc`, `tddy-telegram-control` and `tddy-worktree
 `libc`; in the catalog they would add 85 packages to `tddy-bsp`'s own graph. Every caller is on the
 daemon side, and `session_deletion` needs `is_pid_alive` for a `tool` session, so the four live together here.
 
-They are what this crate's dependencies on `tddy-projects` (`project_storage`), `tddy-session-files`
+They are what this crate's dependencies on the `tddy-projects` api (the `ProjectStore` port), `tddy-session-files`
 (`session_context_docs`), `tddy-daemon-sandbox` (`RUNNER_PID_FILE`), `tddy-daemon-livekit`
 (`SessionRoomRegistry`), `chrono` and, on unix, `libc` are for. Nothing that depends on this crate is
 below it: its dependents are lifecycle, `tddy-daemon-rpc`, `tddy-daemon`, `tddy-desktop` and

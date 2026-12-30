@@ -106,7 +106,7 @@ impl DaemonSessionHost {
     /// The credential vaults an operator's GitHub token is read from when a PR status is looked up
     /// on their behalf, when they are wired.
     #[must_use]
-    pub fn credential_vaults(&self) -> Option<Arc<tddy_daemon_auth::SessionVaults>> {
+    pub fn credential_vaults(&self) -> Option<Arc<tddy_credentials::SessionVaults>> {
         self.installs.credential_vaults.clone()
     }
 
@@ -167,6 +167,7 @@ impl DaemonSessionHost {
             rpc_activity: self.registries.rpc_activity.clone(),
             config: self.config.clone(),
             fs: Arc::clone(&self.fs),
+            vm: self.ports.demo_vm.clone(),
         }
     }
 
@@ -181,6 +182,15 @@ impl DaemonSessionHost {
         }
     }
 
+    /// The project registry this host keeps on its filesystem.
+    pub(crate) fn project_store(
+        &self,
+    ) -> std::sync::Arc<tddy_projects::project_storage::FileProjectStore> {
+        std::sync::Arc::new(tddy_projects::project_storage::FileProjectStore::new(
+            std::sync::Arc::clone(&self.fs),
+        ))
+    }
+
     /// The same fields, owned, plus this host's callbacks: the handle the agent topic's methods
     /// live on, for the places a borrowed state cannot go (a task, a `'static` closure).
     ///
@@ -190,6 +200,8 @@ impl DaemonSessionHost {
         AgentRoster {
             git: git_resolver(),
             fs: std::sync::Arc::clone(&self.fs),
+            projects: self.project_store(),
+            remote_git_repo_path: tddy_projects::project_provision::resolve_remote_git_repo_path(),
             config: self.config.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),
             user_resolver: self.user_resolver.clone(),
@@ -220,6 +232,7 @@ impl DaemonSessionHost {
         SplitSessions {
             git: git_resolver(),
             fs: std::sync::Arc::clone(&self.fs),
+            projects: self.project_store(),
             config: self.config.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),
             staging_base_dir: self.staging_base_dir.clone(),
@@ -287,6 +300,15 @@ impl DaemonSessionHost {
             session_admissions: Arc::clone(&self.ports.session_admissions),
             coding_agents: self.launch_coding_agents(),
             host: Arc::new(self.clone()),
+            session_files: Arc::new(tddy_session_files::launch_session_files::HostSessionFiles {
+                config: self.config.clone(),
+                tddy_data_dir: self.tddy_data_dir.clone(),
+                staging_base_dir: self.staging_base_dir.clone(),
+                peer_routing: self.peer_routing.clone(),
+                fs: Arc::clone(&self.fs),
+                git: git_resolver(),
+                projects: Arc::clone(&self.agent_roster().projects),
+            }),
             session_reach: Arc::clone(&self.ports.session_reach),
             reachable_sessions: Arc::new(self.clone()),
             remote_hook_followers: self.registries.remote_hook_followers.clone(),

@@ -12,8 +12,6 @@
 use std::path::Path;
 
 use tddy_core::toolcall::{request_github_token_from, SessionTokenSource};
-#[cfg(test)]
-use tddy_github::pr_api::RealGithubPrApi;
 
 /// The token of the account the session's project acts as, from the host listening on `socket`.
 ///
@@ -50,18 +48,14 @@ fn github_token_of(source: &SessionTokenSource) -> Result<String, String> {
     })
 }
 
-/// A GitHub client for `repo` against the host listening on `socket`.
+/// What a caller builds from the token of the host listening on `socket`: the client is the
+/// caller's to name, so this asks only for the token and hands it to `client_for`.
 #[cfg(test)]
-pub(crate) fn github_api_for(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    repo: String,
+pub(crate) fn github_api_for<C>(
     socket: Option<&Path>,
-) -> Result<RealGithubPrApi, String> {
-    Ok(RealGithubPrApi::with_token(
-        fs.clone(),
-        repo,
-        github_token_from(socket)?,
-    ))
+    client_for: impl FnOnce(String) -> C,
+) -> Result<C, String> {
+    Ok(client_for(github_token_from(socket)?))
 }
 
 #[cfg(test)]
@@ -157,11 +151,7 @@ mod tests {
         let (_dir, socket) = a_session_host_answering(Err("no account assigned".to_string()));
 
         // When a client for the repository is requested
-        let api = github_api_for(
-            &tddy_fs_testing::disk_fs(),
-            "acme/repo".to_string(),
-            Some(&socket),
-        );
+        let api = github_api_for(Some(&socket), |token| token);
 
         // Then there is none, and the reason is the host's
         assert_eq!(api.err(), Some("no account assigned".to_string()));
@@ -173,14 +163,10 @@ mod tests {
         let (_dir, socket) = a_session_host_answering(Ok("ghp_project_account".to_string()));
 
         // When a client for the repository is requested
-        let api = github_api_for(
-            &tddy_fs_testing::disk_fs(),
-            "acme/repo".to_string(),
-            Some(&socket),
-        );
+        let api = github_api_for(Some(&socket), |token| token);
 
-        // Then a client exists
-        assert!(api.is_ok());
+        // Then the builder was handed the host's token
+        assert_eq!(api, Ok("ghp_project_account".to_string()));
     }
 
     #[test]

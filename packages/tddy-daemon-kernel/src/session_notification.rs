@@ -192,7 +192,7 @@ pub struct SessionEndNotice {
 }
 
 /// The vault operation a mid-session prompt waits on (`#vault-prompt` 5/5).
-pub use tddy_accounts::VaultOperation;
+pub use tddy_accounts_api::api::VaultOperation;
 /// What a pending key passphrase is needed for — re-exported so a notification's readers need not
 /// depend on the key loader.
 pub use tddy_ssh_key_api::api::KeyOperation;

@@ -1,5 +1,6 @@
 //! Git operations for orchestrate-pr-stack: rebase, force-push, merge-base, integration refs.
 
+use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
 use tddy_session_store_api::api::error::WorkflowError;
 
@@ -46,19 +47,23 @@ pub fn local_branch_exists(git: &GitProgram, repo: &std::path::Path, branch: &st
 #[allow(dead_code)]
 pub fn rebase_onto(
     git: &GitProgram,
+    plumbing: &dyn GitPlumbing,
     repo_root: &std::path::Path,
     new_base: &str,
     old_base: &str,
     branch: &str,
 ) -> Result<(), WorkflowError> {
-    let worktree = tddy_git::worktree_path_for_branch(git, repo_root, branch).ok_or_else(|| {
-        WorkflowError::WriteFailed(format!(
+    let worktree = plumbing
+        .worktree_path_for_branch(git, repo_root, branch)
+        .ok_or_else(|| {
+            WorkflowError::WriteFailed(format!(
             "branch '{branch}' has no worktree checked out in {}, so there is nowhere to rebase it",
             repo_root.display()
         ))
-    })?;
-    let checked_out =
-        tddy_git::checked_out_branch_name(git, &worktree).map_err(WorkflowError::WriteFailed)?;
+        })?;
+    let checked_out = plumbing
+        .checked_out_branch_name(git, &worktree)
+        .map_err(WorkflowError::WriteFailed)?;
     if checked_out.as_deref() != Some(branch) {
         return Err(WorkflowError::WriteFailed(format!(
             "the worktree found for '{branch}' ({}) has '{}' checked out, not '{branch}'",
@@ -94,7 +99,7 @@ pub fn rebase_onto(
 /// Force-push `branch` to `remote`, aborting if `remote` no longer matches `expected_sha`.
 ///
 /// `remote` is a parameter rather than a literal `origin` because the caller resolves it with
-/// [`tddy_git::detect_default_remote_name`] and uses it for the fetch and the lease: a
+/// [`GitPlumbing::detect_default_remote_name`] and uses it for the fetch and the lease: a
 /// clone whose default remote is `upstream` would otherwise take its lease against one remote and
 /// push to another.
 #[allow(dead_code)]
@@ -163,15 +168,18 @@ pub enum SyncOutcome {
 /// turn "somebody else pushed while you were rebasing" from a refused push into a clobbering one.
 pub fn fetch_ref(
     git: &GitProgram,
+    plumbing: &dyn GitPlumbing,
     dir: &std::path::Path,
     remote: &str,
     branch: &str,
 ) -> Result<(), WorkflowError> {
     let refspec = format!("refs/heads/{branch}:refs/remotes/{remote}/{branch}");
-    let mut cmd = tddy_git::remote_git_command(git, dir, &tddy_git::GitRemoteSshEnv::ambient())
-        .map_err(WorkflowError::WriteFailed)?;
-    cmd.args(["fetch", "--quiet", remote, refspec.as_str()]);
-    match tddy_git::run_bounded_remote_git(cmd, &format!("git fetch {remote} {refspec}")) {
+    match plumbing.run_remote_git(
+        git,
+        dir,
+        &["fetch", "--quiet", remote, refspec.as_str()],
+        &format!("git fetch {remote} {refspec}"),
+    ) {
         Ok(out) if out.status.success() => Ok(()),
         Ok(out) => Err(WorkflowError::WriteFailed(format!(
             "git fetch {remote} {refspec}: {}",

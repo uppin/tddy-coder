@@ -9,13 +9,10 @@ use std::future::Future;
 use std::pin::Pin;
 use std::sync::{Arc, Mutex};
 
-use tddy_agent_backend::adapters::PreparedAcpHooks;
-use tddy_agent_backend::{
-    AcpAgentCommand, AcpConversation, AcpDriver, AcpTurnEnd, AcpUpdate, AcpUpdateSink,
-    ConversationDriver, HeadlessCommand, HeadlessDriver, OpenSession,
-};
-use tddy_discovery::openai::TokenUsage;
-use tddy_discovery::subagent::{
+use tddy_agent_backend_api::api::acp::{AcpTurnEnd, AcpUpdate, AcpUpdateSink, ConversationDriver};
+use tddy_agent_backend_api::api::adapters::PreparedAcpHooks;
+use tddy_discovery_api::api::openai::TokenUsage;
+use tddy_discovery_api::api::subagent::{
     preview_of, AnsweredBy, ContentBlock, MessageDescriptor, MessageId, PermissionAnswering,
     PermissionRequestView, PromptOutcome, SubagentError, TurnRequest,
 };
@@ -53,9 +50,6 @@ const UPDATE_STREAM_CAPACITY: usize = 1024;
 /// in flight).
 pub struct CodingAgentSession {
     conversation: Arc<dyn ConversationDriver>,
-    /// The ACP conversation `conversation` is, when this session runs over ACP: its driver reports
-    /// the agent process id. `None` for a headless session, whose CLI runs once per turn.
-    acp: Option<Arc<AcpConversation>>,
     permissions: Arc<ParkedPermissions>,
     /// The hooks the agent's launch prepared, held for exactly this session's lifetime: they own
     /// whatever the launch wrote for the agent. `None` for a headless session.
@@ -94,11 +88,11 @@ pub struct UsageReading {
 impl UsageReading {
     /// This conversation's own row, summed over every source of the binding. Zero while no usage has
     /// been written.
-    pub(crate) fn totals(&self) -> tddy_discovery::openai::TokenUsage {
+    pub(crate) fn totals(&self) -> tddy_discovery_api::api::openai::TokenUsage {
         tddy_usage::account_on(&*self.fs, &self.section, &self.ctx)
             .into_iter()
             .find(|row| Some(&row.id) == self.ctx.conversation_id.as_ref())
-            .map(|row| tddy_discovery::openai::TokenUsage {
+            .map(|row| tddy_discovery_api::api::openai::TokenUsage {
                 input_tokens: row.input_tokens,
                 output_tokens: row.output_tokens,
             })
@@ -131,90 +125,20 @@ enum Settled {
 }
 
 impl CodingAgentSession {
-    /// Spawn the agent from `command`, open (or resume) its ACP session, and hold both — and
-    /// `hooks`, the ones its launch prepared ([`crate::LaunchedAgent`]): the driver runs with
-    /// `hooks.hooks`, the open is bracketed by `hooks.opens` (a login that failed during it is the
-    /// error reported), and both are held for exactly the session's lifetime.
-    pub async fn start(
-        fs: Arc<dyn tddy_fs_contract::Fs>,
-        command: AcpAgentCommand,
-        open: OpenSession,
-        model: String,
-        hooks: PreparedAcpHooks,
-    ) -> Result<Self, SubagentError> {
-        let permissions = Arc::new(ParkedPermissions::default());
-        let driver = AcpDriver::spawn(fs, command, permissions.clone(), hooks.hooks.clone())
-            .map_err(|e| SubagentError::from(format!("could not start the coding agent: {e}")))?;
-        Self::opened(driver, permissions, open, model, hooks).await
-    }
-
-    /// [`Self::start`] for an agent already running behind `stream` (started by the supervisor as
-    /// the session's OS user): no process of this session's own; closing the stream ends the agent.
-    pub async fn start_over(
-        fs: Arc<dyn tddy_fs_contract::Fs>,
-        stream: std::os::unix::net::UnixStream,
-        open: OpenSession,
-        model: String,
-        hooks: PreparedAcpHooks,
-    ) -> Result<Self, SubagentError> {
-        let permissions = Arc::new(ParkedPermissions::default());
-        let driver = AcpDriver::spawn_over(fs, stream, permissions.clone(), hooks.hooks.clone())
-            .map_err(|e| SubagentError::from(format!("could not reach the coding agent: {e}")))?;
-        Self::opened(driver, permissions, open, model, hooks).await
-    }
-
-    /// A headless conversation: `command` runs the harness's CLI once per turn, and every turn after
-    /// the first resumes the session the CLI named on the first. Nothing runs until a turn is taken.
-    pub async fn start_headless(
-        fs: Arc<dyn tddy_fs_contract::Fs>,
-        command: HeadlessCommand,
-        model: String,
-    ) -> Result<Self, SubagentError> {
-        let conversation: Arc<dyn ConversationDriver> = Arc::new(HeadlessDriver::new(fs, command));
-        Ok(Self::with_conversation(
-            conversation,
-            None,
-            Arc::new(ParkedPermissions::default()),
-            model,
-            None,
-        ))
-    }
-
-    /// Open the session over `driver`, bracketed by `hooks.opens`: handed the session's directory —
-    /// the one the agent works in, which is where a `codex login` the hooks run writes its authorize
-    /// URL — before the open, and asked afterwards for a failure of their own, which is the error
-    /// reported in place of the session error it followed.
-    async fn opened(
-        driver: AcpDriver,
-        permissions: Arc<ParkedPermissions>,
-        open: OpenSession,
-        model: String,
-        hooks: PreparedAcpHooks,
-    ) -> Result<Self, SubagentError> {
-        let opened = open_under_hooks(&driver, open, &hooks).await?;
-        let acp = Arc::new(AcpConversation {
-            driver,
-            session_id: opened.session_id,
-        });
-        Ok(Self::with_conversation(
-            acp.clone(),
-            Some(acp),
-            permissions,
-            model,
-            Some(hooks),
-        ))
-    }
-
-    fn with_conversation(
+    /// A session over `conversation`, which the caller (the wiring that starts the agent) has
+    /// already opened: over ACP, `tddy_agent_backend::open_acp_conversation` over a spawned
+    /// driver; headless, a `HeadlessDriver`. `permissions` is the handle the conversation's
+    /// driver asks and this session parks on, so the two are the same handle. `launch_hooks`,
+    /// the hooks its launch prepared, are held for exactly this session's lifetime: they own
+    /// whatever the launch wrote for the agent. `None` for a headless session.
+    pub fn with_conversation(
         conversation: Arc<dyn ConversationDriver>,
-        acp: Option<Arc<AcpConversation>>,
         permissions: Arc<ParkedPermissions>,
         model: String,
         launch_hooks: Option<PreparedAcpHooks>,
     ) -> Self {
         Self {
             conversation,
-            acp,
             permissions,
             _launch_hooks: launch_hooks,
             in_flight: Arc::new(AsyncMutex::new(None)),
@@ -225,6 +149,17 @@ impl CodingAgentSession {
             update_stream: broadcast::channel(UPDATE_STREAM_CAPACITY).0,
             usage_reading: None,
         }
+    }
+
+    /// A session over `conversation` with a fresh permission handle of its own: for a
+    /// conversation whose driver asks no permission handler this session must share (headless).
+    pub fn over(conversation: Arc<dyn ConversationDriver>, model: String) -> Self {
+        Self::with_conversation(
+            conversation,
+            Arc::new(ParkedPermissions::default()),
+            model,
+            None,
+        )
     }
 
     /// Report this conversation's totals from `reading` — what its agent's binding finds in the
@@ -268,7 +203,7 @@ impl CodingAgentSession {
     /// The agent process's id, while it runs. `None` for a headless session, whose CLI process
     /// exists only for the length of a turn.
     pub fn agent_pid(&self) -> Option<u32> {
-        self.acp.as_ref().and_then(|acp| acp.driver.agent_pid())
+        self.conversation.agent_pid()
     }
 
     /// One message of this turn, under the next id this conversation mints.
@@ -440,28 +375,6 @@ impl CodingAgentSession {
     }
 }
 
-async fn open_under_hooks(
-    driver: &AcpDriver,
-    open: OpenSession,
-    hooks: &PreparedAcpHooks,
-) -> Result<tddy_agent_backend::AcpSession, SubagentError> {
-    let session_dir = open.cwd.clone();
-    if let Some(scope) = &hooks.opens {
-        scope.begin_open(Some(session_dir)).await;
-    }
-    let opened = driver.open_session(open).await;
-    let hook_failure = match &hooks.opens {
-        Some(scope) => scope.end_open().await,
-        None => None,
-    };
-    let opened = match (opened, hook_failure) {
-        (Err(_), Some(failure)) => Err(failure),
-        (opened, _) => opened,
-    }
-    .map_err(|e| SubagentError::from(format!("could not open the coding agent: {e}")))?;
-    Ok(opened)
-}
-
 /// Wait until the prompt ends, or until the agent asks for a permission request that no caller
 /// has answered yet — the point at which the turn yields it. The request named `deferred` is not
 /// yielded: while it is pending the turn waits for it to be answered, by the user or the caller,
@@ -513,10 +426,10 @@ mod settle_tests {
     //! again. That is how it goes on a busy machine: the agent is faster than the waiting turn.
 
     use super::*;
-    use tddy_agent_backend::{
+    use tddy_agent_backend_api::api::acp::{
         AcpStopReason, AcpToolStatus, PermissionOptionView, PermissionRequest,
     };
-    use tddy_discovery::subagent::PermissionAnswer;
+    use tddy_discovery_api::api::subagent::PermissionAnswer;
 
     /// A turn waits on several things at once and takes any that is ready, so one try proves nothing.
     const TRIES: usize = 50;

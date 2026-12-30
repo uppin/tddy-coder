@@ -9,6 +9,7 @@ pub use tddy_github_session_token::{
     SESSION_TOKEN_TTL,
 };
 
+pub mod auth_port;
 pub mod auth_service;
 pub mod check_runs;
 pub mod conditional;
@@ -24,6 +25,7 @@ pub mod stub;
 pub mod trunk_feed;
 pub mod user_api;
 
+pub use auth_port::RealGitHubAuthPort;
 pub use auth_service::{
     AuthServiceImpl, LoginAdmission, AVATAR_URL_METADATA, FREE_WRONG_PASSPHRASES,
     GITHUB_ID_METADATA, GITHUB_PROVIDER,

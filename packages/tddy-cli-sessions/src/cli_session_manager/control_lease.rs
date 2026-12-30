@@ -1,6 +1,6 @@
 use super::CliSessionManager;
-use tddy_terminal_rpc::service::ControlChange as ControlChangeEvent;
-use tddy_terminal_rpc::service::ControlClaim as ClaimOutcome;
+use tddy_terminal_rpc_api::api::ControlChange as ControlChangeEvent;
+use tddy_terminal_rpc_api::api::ControlClaim as ClaimOutcome;
 use tokio::sync::broadcast;
 
 use super::ControlLeaseInfo;

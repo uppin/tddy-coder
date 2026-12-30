@@ -39,28 +39,14 @@ pub(super) fn telegram_label_for_session_id(session_id: &str) -> String {
 }
 
 pub(super) fn session_list_status_or_placeholders(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    agents: &tddy_coding_agent_specs::CodingAgentRegistry,
+    catalog: &Arc<dyn SessionCatalog>,
     session_dir: &Path,
-) -> SessionListStatusDisplay {
-    match tddy_session_lifecycle::session_list_enrichment::session_list_status_from_session_dir(
-        fs,
-        Some(agents),
-        session_dir,
-    ) {
+) -> ListedSessionStatus {
+    match catalog.session_status(session_dir) {
         Ok(d) => d,
-        Err(_) => SessionListStatusDisplay {
-            workflow_goal: "—".to_string(),
+        Err(_) => ListedSessionStatus {
             workflow_state: "—".to_string(),
             elapsed_display: "—".to_string(),
-            agent: "—".to_string(),
-            model: "—".to_string(),
-            activity_status: String::new(),
-            orchestrator_session_id: String::new(),
-            recipe: String::new(),
-            work_queue_json: String::new(),
-            queue_id: String::new(),
-            branch: String::new(),
         },
     }
 }

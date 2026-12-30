@@ -420,7 +420,7 @@ impl SessionAccountAccess {
             return Err(SessionIdentityRefusal::NoSignIn);
         }
         Ok(SessionVaultAccountStore::new(
-            Arc::clone(vaults),
+            Arc::clone(vaults) as Arc<dyn tddy_credentials::CredentialVaults>,
             Arc::clone(&self.subject_of),
         ))
     }

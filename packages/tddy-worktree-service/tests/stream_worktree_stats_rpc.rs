@@ -8,6 +8,8 @@
 //! tests in `connection_service.rs`. The disk-size walk is injected via `with_worktree_size_calculator`
 //! + `WorktreeSizeCalculator::with_sizer`, so every calculation is deterministic and instant.
 
+mod in_memory_projects;
+
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,9 +17,9 @@ use std::time::Duration;
 use futures_util::{Stream, StreamExt};
 
 use tddy_daemon_kernel_config::DaemonConfig;
+use tddy_projects_api::api::ProjectData;
 use tddy_rpc::{Code, Request, Status};
 use tddy_service_interface::proto::worktree::*;
-use tddy_worktree_service::project_storage::{self, ProjectData};
 use tddy_worktree_service::test_util::TestDataDir;
 use tddy_worktree_service::test_util::TEST_TOKEN;
 use tddy_worktree_service::worktrees::WorktreeSizeCalculator;
@@ -69,8 +71,11 @@ fn test_service(sessions_base: PathBuf, os_user: &str, calc_root: PathBuf) -> Wo
         config,
         tddy_data_dir,
         user_resolver,
-        tddy_fs_testing::disk_fs(),
-        std::sync::Arc::new(TestDataDir),
+        tddy_worktree_service::WorktreeHostPorts {
+            fs: tddy_fs_testing::disk_fs(),
+            projects: in_memory_projects::shared(),
+            user_dirs: std::sync::Arc::new(TestDataDir),
+        },
         "test-daemon".to_string(),
     )
     .with_worktree_size_calculator(calculator)
@@ -138,8 +143,7 @@ fn a_project_with_a_secondary_worktree() -> Fixture {
 
     let main_repo_path = repo.canonicalize().unwrap();
     let project_id = uuid::Uuid::new_v4().to_string();
-    project_storage::add_project_on(
-        &tddy_fs_testing::DiskFs,
+    in_memory_projects::shared().add(
         &projects_dir,
         ProjectData {
             project_id: project_id.clone(),
@@ -155,8 +159,7 @@ fn a_project_with_a_secondary_worktree() -> Fixture {
             orchestrator_defaults: None,
             lifecycle: Default::default(),
         },
-    )
-    .unwrap();
+    );
 
     Fixture {
         service,

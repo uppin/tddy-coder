@@ -171,7 +171,7 @@ impl ScheduleCtx<'_> {
         let site = self.site();
         let line = match &site {
             Ok(site) => {
-                lineage::queue_graph(&site.inbox, &site.repo, queue, self.trunk)
+                lineage::queue_graph(site.inbox.as_ref(), &site.repo, queue, self.trunk)
                     .await
                     .line
             }

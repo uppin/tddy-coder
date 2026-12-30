@@ -41,15 +41,22 @@ tddy-service-interface = { path = "../tddy-service-interface" }
 # `LastDeliveredPerSession`: the per-session dedupe Telegram's channel keeps for bus notifications.
 tddy-session-activity = { path = "../tddy-session-activity" }
 tddy-spawn = { path = "../tddy-spawn" }
-# The two crates this one sits between. `tddy-telegram` is the transport and the chat-side state
-# (`TelegramSender`, the elicitation lease, the tracked-session gate); `tddy-session-lifecycle` is
+# The two crates this one sits between. `tddy-telegram` is the transport (whose interface is Bazel-only, so
+# no manifest names it); `tddy-session-lifecycle` is
 # the session machinery the control plane drives. It cannot live in either: `tddy-telegram` is the
 # transport and drives no session, and no session crate may name a Telegram crate
 # (`tddy-daemon-extensions/tests/telegram_is_a_satellite.rs`).
 # `Status`/`Code`: a Telegram start tells the exposure port's "nothing wired" (`FailedPrecondition`)
 # from a real failure. Already in this crate's graph through `tddy-daemon-extensions`.
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-telegram = { path = "../tddy-telegram" }
+# The config values the chat-side state reads (`DaemonConfig`).
+tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
+# `telegram_github_link`'s OAuth `state`: HMAC-SHA256 over a 9-byte payload, url-safe base64, and a
+# constant-time tag comparison.
+base64 = "0.22"
+hmac = "0.12"
+sha2 = "0.10"
+subtle = "2.6"
 tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }
 
 [dev-dependencies]
@@ -70,8 +77,8 @@ pretty_assertions = { workspace = true }
 tddy-actions = { path = "../tddy-actions" }
 tddy-agent-launch = { path = "../tddy-agent-launch" }
 serial_test = "3"
-tddy-github = { path = "../tddy-github" }
-tddy-projects = { path = "../tddy-projects" }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 # The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.
 tddy-core = { path = "../tddy-core", features = ["testing"] }
+# The GitHub user the link exchange answers with, in the test double of the provider trait.
+tddy-github-session-token = { path = "../tddy-github/session-token" }

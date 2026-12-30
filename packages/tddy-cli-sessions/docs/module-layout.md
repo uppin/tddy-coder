@@ -119,6 +119,21 @@ Tests: `tests/capture_recorder.rs` (a real PTY, a 50 ms interval) —
 `tddy_session_lifecycle` re-exports both modules (`cli_session_manager`, `session_toolcall`) and keeps
 `claude_cli_session` as a historical alias of `cli_session_manager`.
 
+## Spawning for an OS user
+
+`pty_runtime::{PtyRuntime, PtySpawnSpec}` spawns an interactive tool as a registered task for a
+target `os_user`, which `tddy_pty` has no notion of. It resolves uid, gid and home through
+`tddy-daemon-kernel-privilege` (its `plan_privilege_change_from` deciding the change), front-loads a
+`setpriv` launcher when a root daemon drops to another user, refuses with `CannotBecomeUser` before
+any PTY opens when a non-root daemon is asked for another user (the same refusal `ListTmuxSessions`
+makes), and adds the child's `HOME`/`PATH` overrides. It then hands the resolved argv and env, with
+the spec's `exit_code_in_output`, to `tddy_pty::PtyRuntime`. An unresolvable user fails the task and
+reports the reason, without leaking a PTY pair. Its unit tests pin the refusal, the `setpriv`
+wrapping, the untouched same-user spawn and the privilege library's helpers.
+
+The control-lease values, terminal kinds, `TmuxSession` and `snapshot_and_subscribe` come from
+`tddy_terminal_rpc_api`.
+
 ## Process tabs
 
 `cli_session_manager/process_tab.rs` holds a PTY-less `main` tab for a tool session's `tddy-coder`:

@@ -98,7 +98,10 @@ const REMAINING_LOGIC_SUITES: [(&str, &str); 10] = [
         "tddy-session-lifecycle/whole/tools-cli-tests",
         "session_sync_livekit_acceptance.rs",
     ),
-    ("tddy-worktree-service", "remote_git_livekit_acceptance.rs"),
+    (
+        "tddy-worktree-service/whole/wiring-tests",
+        "remote_git_livekit_acceptance.rs",
+    ),
 ];
 
 #[test]

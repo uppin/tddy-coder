@@ -9,7 +9,7 @@ use super::{RecordedTerminal, MAIN_TERMINAL_ID};
 
 use super::pty_handle;
 
-use tddy_terminal_rpc::service::TMUX_KIND;
+use tddy_terminal_rpc_api::api::TMUX_KIND;
 
 use std::sync::Arc;
 

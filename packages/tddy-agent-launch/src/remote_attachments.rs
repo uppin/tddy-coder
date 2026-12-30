@@ -2,14 +2,28 @@
 //! target, under [`TARGET_ATTACHMENTS_DIR`] — the path its first prompt names them by
 //! (`tddy_session_files::attachment_prompt`). The daemon materializes them into the session
 //! directory on its own host, which an agent on a target cannot reach.
+//!
+//! The attachments are what [`session_attachment_files`] finds there.
 
 use std::path::Path;
 
 use tddy_remote_shell::{ExecRequest, FileMode, RemoteShell};
 use tddy_rpc::Status;
-use tddy_session_files::attachment_prompt::TARGET_ATTACHMENTS_DIR;
+use tddy_session_files_api::api::attachment_prompt::TARGET_ATTACHMENTS_DIR;
 
 use crate::remote_hook_follower::shell_quote;
+
+/// The attachment files of the session in `session_dir`: the regular files under its attachments
+/// root.
+pub(crate) fn session_attachment_files(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+) -> Vec<tddy_workflow::SessionAttachmentFile> {
+    tddy_workflow::session_attachments_from(tddy_fs_contract::regular_files_in(
+        fs,
+        &tddy_workflow::session_attachments_root(session_dir),
+    ))
+}
 
 /// Copy every attachment of the session in `session_dir` into `worktree` on `shell`'s target, under
 /// [`TARGET_ATTACHMENTS_DIR`], readable by its owner alone and kept out of the checkout's git status
@@ -20,8 +34,7 @@ pub(crate) async fn copy_attachments_to_target(
     session_dir: &Path,
     worktree: &str,
 ) -> Result<(), Status> {
-    let attachments =
-        tddy_session_files::session_attachments::list_session_attachments_on(fs, session_dir);
+    let attachments = session_attachment_files(fs, session_dir);
     if attachments.is_empty() {
         return Ok(());
     }

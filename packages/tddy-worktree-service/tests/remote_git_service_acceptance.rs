@@ -8,6 +8,8 @@
 //! whitelist is closed and enforced server-side, and the repository path is read from the daemon's
 //! own project registry, never from the request.
 
+mod in_memory_projects;
+
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -15,7 +17,7 @@ use std::sync::Arc;
 use pretty_assertions::assert_eq;
 use rstest::rstest;
 use tddy_daemon_kernel_config::DaemonConfig;
-use tddy_projects::project_storage::{write_projects_on, ProjectData};
+use tddy_projects_api::api::ProjectData;
 use tddy_rpc::Code;
 use tddy_service_interface::proto::remote_git::{GitClientFrame, GitOpen};
 use tddy_worktree_service::remote_git_service::{
@@ -76,12 +78,10 @@ fn a_serving_daemon() -> AServingDaemon {
     let projects_dir = home.path().join(".tddy").join("projects");
     let repo_path = home.path().join("repos").join(PROJECT_NAME);
     std::fs::create_dir_all(&repo_path).expect("create repo dir");
-    write_projects_on(
-        &tddy_fs_testing::DiskFs,
+    in_memory_projects::shared().add(
         &projects_dir,
-        &[a_project(PROJECT_NAME, PROJECT_ID, &repo_path)],
-    )
-    .expect("write projects.yaml");
+        a_project(PROJECT_NAME, PROJECT_ID, &repo_path),
+    );
 
     let (config_dir, config) = a_daemon_config();
     let user_resolver: UserResolver =
@@ -97,6 +97,7 @@ fn a_serving_daemon() -> AServingDaemon {
             projects_dir_resolver,
             Arc::new(config),
             tddy_fs_testing::disk_fs(),
+            in_memory_projects::shared(),
         ),
         repo_path,
         _config_dir: config_dir,
@@ -196,6 +197,7 @@ fn refuses_a_valid_login_that_maps_to_no_os_user() {
             projects_dir_resolver,
             Arc::new(config),
             tddy_fs_testing::disk_fs(),
+            in_memory_projects::shared(),
         ),
         repo_path: home.path().to_path_buf(),
         _config_dir: config_dir,
@@ -273,18 +275,20 @@ fn resolves_a_project_only_against_the_calling_users_own_registry() {
     let projects_dir = home.path().join(".tddy").join("projects");
     let repo_path = home.path().join("repos").join(PROJECT_NAME);
     std::fs::create_dir_all(&repo_path).expect("create repo dir");
-    write_projects_on(
-        &tddy_fs_testing::DiskFs,
+    in_memory_projects::shared().add(
         &projects_dir,
-        &[a_project(PROJECT_NAME, PROJECT_ID, &repo_path)],
-    )
-    .expect("write projects.yaml");
+        a_project(PROJECT_NAME, PROJECT_ID, &repo_path),
+    );
 
     // When another OS user's registry is asked for the same name
     let other_projects_dir = home.path().join("other").join("projects");
     std::fs::create_dir_all(&other_projects_dir).expect("create other projects dir");
-    let status = resolve_project_repo(&tddy_fs_testing::DiskFs, &other_projects_dir, PROJECT_NAME)
-        .expect_err("another user's registry must not resolve it");
+    let status = resolve_project_repo(
+        in_memory_projects::shared().as_ref(),
+        &other_projects_dir,
+        PROJECT_NAME,
+    )
+    .expect_err("another user's registry must not resolve it");
 
     // Then
     assert_eq!(status.code(), Code::NotFound);
@@ -298,16 +302,15 @@ fn refuses_a_registered_project_whose_checkout_is_missing_from_disk() {
     let home = tempfile::tempdir().expect("tempdir");
     let projects_dir = home.path().join(".tddy").join("projects");
     let vanished = home.path().join("repos").join("vanished");
-    write_projects_on(
-        &tddy_fs_testing::DiskFs,
-        &projects_dir,
-        &[a_project("vanished", PROJECT_ID, &vanished)],
-    )
-    .expect("write projects.yaml");
+    in_memory_projects::shared().add(&projects_dir, a_project("vanished", PROJECT_ID, &vanished));
 
     // When
-    let status = resolve_project_repo(&tddy_fs_testing::DiskFs, &projects_dir, "vanished")
-        .expect_err("a missing checkout must be refused");
+    let status = resolve_project_repo(
+        in_memory_projects::shared().as_ref(),
+        &projects_dir,
+        "vanished",
+    )
+    .expect_err("a missing checkout must be refused");
 
     // Then it is a precondition failure, not a lookup failure — the project does exist
     assert_eq!(status.code(), Code::FailedPrecondition);

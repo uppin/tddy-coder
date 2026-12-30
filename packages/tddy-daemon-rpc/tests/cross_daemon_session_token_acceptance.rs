@@ -95,6 +95,7 @@ fn a_peer_daemon(
         0,
         tokens,
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        &tddy_github::RealGitHubAuthPort,
     )
     .expect("auth wiring should build")
     .user_resolver

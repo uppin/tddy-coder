@@ -18,7 +18,7 @@ use crate::bridge_config::session_bridge_key;
 use crate::host_desktop_sign_in::RememberedDesktopCredentials;
 use crate::screen_sharing_records::{ScreenSharingTargetStore, TargetError};
 use crate::session_vault_target_store::SessionVaultTargetStore;
-use tddy_credentials::SessionVaults;
+use tddy_credentials_api::api::CredentialVaults;
 use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_host_service::host_desktop_targets::HostDesktopTargetStore;
 use tddy_host_service::host_keypair::HostKeypair;
@@ -177,7 +177,7 @@ impl ScreenSharingServiceImpl {
 
     /// Keep targets in the user's credential `vaults`; with none, the targets calls refuse.
     #[must_use]
-    pub fn with_credential_vaults(self, vaults: Option<Arc<SessionVaults>>) -> Self {
+    pub fn with_credential_vaults(self, vaults: Option<Arc<dyn CredentialVaults>>) -> Self {
         let Some(vaults) = vaults else { return self };
         let resolver = Arc::clone(&self.user_resolver);
         let mut service = self.with_target_store(Arc::new(SessionVaultTargetStore::new(

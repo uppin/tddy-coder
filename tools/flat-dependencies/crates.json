@@ -88,6 +88,11 @@
       "class": "deep_module",
       "note": "Bazel-inspired, content-addressed build engine + plugin wiring point (open BUILD.yaml config \u2192 BuildPlugin). Depends only on tddy-actions and tddy-task \u2014 no sandbox crates (hermetic actions go through the ActionSandbox port), no target-type knowledge."
     },
+    "tddy-build-plugins": {
+      "path": "packages/tddy-build/plugins",
+      "class": "wiring",
+      "note": "The build-plugin registry: chooses the five tddy-build-* recipes and assembles them; the programs hand it to the build server, the build dispatch and the VM image build."
+    },
     "tddy-build-proto": {
       "path": "packages/tddy-build/proto",
       "class": "contract",
@@ -179,6 +184,16 @@
       "class": "library",
       "note": "The coding-agent spec YAML files, embedded, and the exec tool-name lists: text only, no I/O; the spec crate re-exports it"
     },
+    "tddy-coding-agent-specs-whole-wiring-tests": {
+      "path": "packages/tddy-coding-agent-specs/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-coding-agent-specs that render through the real stream adapters or read a route through its real route bodies: no product code"
+    },
+    "tddy-coding-subagent-whole-wiring-tests": {
+      "path": "packages/tddy-coding-subagent/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-coding-subagent that drive a real ACP or headless driver over the stub ACP agent: no product code"
+    },
     "tddy-coding-subagent": {
       "path": "packages/tddy-coding-subagent",
       "class": "deep_module",
@@ -213,6 +228,11 @@
       "path": "packages/tddy-daemon-auth",
       "class": "deep_module",
       "note": "The daemon's identity boundary \u2014 GitHub OAuth, session tokens, the LiveKit token mint and the OAuth loopback tunnel. Extracted from tddy-daemon"
+    },
+    "tddy-daemon-auth/whole/wiring-tests": {
+      "path": "packages/tddy-daemon-auth/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of the auth token services that mint real room tokens through the daemon's minter, which the auth crate's own tests may not name (no product code)"
     },
     "tddy-daemon-extensions": {
       "path": "packages/tddy-daemon-extensions",
@@ -254,10 +274,15 @@
       "class": "deep_module",
       "note": "The daemon's sandbox orchestration \u2014 jailed session lifecycle, the workspace tool sandbox, and the plans that describe them. Extracted from tddy-daemon"
     },
+    "tddy-daemon-sandbox-whole": {
+      "path": "packages/tddy-daemon-sandbox/whole",
+      "class": "wiring",
+      "note": "The choice between the platform sandbox backends, installed behind tddy-daemon-sandbox's SandboxBackend port"
+    },
     "tddy-daemon-sandbox-whole-wiring-tests": {
       "path": "packages/tddy-daemon-sandbox/whole/wiring-tests",
       "class": "wiring_tests_only",
-      "note": "Tests of tddy-daemon-sandbox that drive tddy-session-tool-client's implementation through a real jail"
+      "note": "The jail suites of tddy-daemon-sandbox that drive tddy-session-tool-client's client or tddy-sandbox-runner's host relay through a real jail; no product code."
     },
     "tddy-demo": {
       "path": "packages/tddy-demo",
@@ -399,6 +424,21 @@
       "class": "deep_module",
       "note": "A session's hosts roster: its own, its children's and its work items' hosts plus manual ones, with live state and free disk"
     },
+    "tddy-github/whole/wiring-tests": {
+      "path": "packages/tddy-github/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Tests of tddy-github's auth service over a real, sealed credential vault, which the auth crate's own tests may not name (no product code)"
+    },
+    "tddy-screen-sharing/whole/wiring-tests": {
+      "path": "packages/tddy-screen-sharing/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Tests of tddy-screen-sharing over a real, sealed credential vault and the real sync engine, which the screen-sharing crate's own tests may not name (no product code)"
+    },
+    "tddy-accounts/whole/wiring-tests": {
+      "path": "packages/tddy-accounts/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Tests of tddy-accounts over a real, sealed credential vault, which the accounts crate's own tests may not name (no product code)"
+    },
     "tddy-host-roster/whole/wiring-tests": {
       "path": "packages/tddy-host-roster/whole/wiring-tests",
       "class": "wiring_tests_only",
@@ -534,6 +574,11 @@
       "class": "deep_module",
       "note": "Transport-agnostic PTY spawn and I/O pump. Corrected from library: it spawns the child on a pseudo-terminal and pumps its bytes, see \u00a7 Corrections"
     },
+    "tddy-pty-terminal": {
+      "path": "packages/tddy-pty/terminal",
+      "class": "library",
+      "note": "The in-band resize codec and the writer a PTY's stdin is pumped through: a descriptor the caller owns, duplicated (part of tddy-pty)"
+    },
     "tddy-rdp": {
       "path": "packages/tddy-rdp",
       "class": "deep_module",
@@ -597,7 +642,7 @@
     "tddy-sandbox-rules": {
       "path": "packages/tddy-sandbox/rules",
       "class": "library",
-      "note": "The sandbox's pure rules: context matching, manifests and links, the managed-codebase preamble, the read baseline, the egress-log path, the session id, and the child-process handle. No I/O of its own and no jail decision."
+      "note": "The sandbox's pure rules: context matching, manifests and links, the managed-codebase preamble, the read baseline, the egress log, the jail environment, the session id, and the child-process handle. File I/O only through the filesystem port, and no jail decision."
     },
     "tddy-sandbox-app": {
       "path": "packages/tddy-sandbox-app",
@@ -739,6 +784,11 @@
       "class": "deep_module",
       "note": "Session lifecycle RPC host and modules extracted from tddy-daemon"
     },
+    "tddy-session-lifecycle-whole-jail-tests": {
+      "path": "packages/tddy-session-lifecycle/whole/jail-tests",
+      "class": "wiring_tests_only",
+      "note": "Suites of tddy-session-lifecycle that start a jailed session on the platform sandbox backend"
+    },
     "tddy-session-lifecycle-whole-tools-cli-tests": {
       "path": "packages/tddy-session-lifecycle/whole/tools-cli-tests",
       "class": "wiring_tests_only",
@@ -793,6 +843,11 @@
       "path": "packages/tddy-agent-backend/spawn-env",
       "class": "library",
       "note": "What the spawn environment said, and what counts as it having said nothing (part of tddy-agent-backend)"
+    },
+    "tddy-agent-backend/hooks": {
+      "path": "packages/tddy-agent-backend/hooks",
+      "class": "library",
+      "note": "The hooks codec of the coding-agent backends: the hook settings and commands an agent is launched with, as pure values (part of tddy-agent-backend)"
     },
     "tddy-ssh-key/login-run": {
       "path": "packages/tddy-ssh-key/login-run",
@@ -884,6 +939,11 @@
       "class": "deep_module",
       "note": "The Telegram control plane: inbound session control, the session watcher, and Telegram's notification and presenter-event sinks"
     },
+    "tddy-telegram-control-whole-wiring-tests": {
+      "path": "packages/tddy-telegram-control/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-telegram-control that build a real DaemonSessionHost or resolve a real session identity, which the control plane's own tests may not name (no product code)"
+    },
     "tddy-terminal-rpc": {
       "path": "packages/tddy-terminal-rpc",
       "class": "deep_module",
@@ -969,6 +1029,11 @@
       "class": "deep_module",
       "note": "The PR-stack data model and its git/GitHub operations"
     },
+    "tddy-work-queue-whole-wiring-tests": {
+      "path": "packages/tddy-work-queue/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-work-queue that run the real git plumbing or the real GitHub inbox (no product code)"
+    },
     "tddy-workflow": {
       "path": "packages/tddy-workflow",
       "class": "contract",
@@ -994,10 +1059,20 @@
       "class": "deep_module",
       "note": "The git worktrees a daemon serves \u2014 listing, cleaning, sizing, restoring and reading them \u2014 served as worktree.WorktreeService"
     },
+    "tddy-worktree-service/whole/wiring-tests": {
+      "path": "packages/tddy-worktree-service/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of the git relay over a real LiveKit room with the real token minter, of tddy-worktree-service over tddy-remote-shell's real transports, and of the PR view through the real GitHub inbox, which the worktree service's own tests may not name (no product code)"
+    },
     "tddy-zed-extensions": {
       "path": "packages/tddy-zed-extensions",
       "class": "deep_module",
       "note": "Install, list and remove Zed editor extensions under <tddy data dir>/extensions, in Zed's installed layout"
+    },
+    "tddy-zed-extensions/whole/wiring-tests": {
+      "path": "packages/tddy-zed-extensions/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of the Zed extensions' language servers, outline and WASM commands over the real LSP registry (no product code)"
     }
   }
 }

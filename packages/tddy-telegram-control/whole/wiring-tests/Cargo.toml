@@ -1,0 +1,40 @@
+[package]
+name = "tddy-telegram-control-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-telegram-control that build a real DaemonSessionHost or resolve a real session identity: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+anyhow = "1"
+async-trait = "0.1"
+log = "0.4"
+serial_test = "3"
+pretty_assertions = { workspace = true }
+serde = { version = "1", features = ["derive"] }
+serde_yaml = "0.9"
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"] }
+tddy-actions = { path = "../../../tddy-actions" }
+tddy-agent-launch = { path = "../../../tddy-agent-launch" }
+tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }
+tddy-core = { path = "../../../tddy-core", features = ["testing"] }
+tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
+tddy-discovery = { path = "../../../tddy-discovery" }
+tddy-fs-contract = { path = "../../../tddy-fs/contract" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-git-exec-contract = { path = "../../../tddy-git-exec/contract" }
+tddy-host-service = { path = "../../../tddy-host-service" }
+tddy-projects = { path = "../../../tddy-projects" }
+tddy-rpc = { path = "../../../tddy-rpc" }
+tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
+tddy-service-interface = { path = "../../../tddy-service-interface" }
+tddy-session-activity = { path = "../../../tddy-session-activity" }
+tddy-session-lifecycle = { path = "../../../tddy-session-lifecycle" }
+tddy-spawn = { path = "../../../tddy-spawn" }
+tddy-telegram-control = { path = "../.." }
+tddy-testing-commons = { path = "../../../tddy-testing-commons" }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
+tddy-worktree-service = { path = "../../../tddy-worktree-service" }

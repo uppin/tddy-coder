@@ -9,10 +9,7 @@
 use livekit_api::access_token::{AccessToken, AccessTokenError, VideoGrants};
 use std::time::Duration;
 
-/// Default JWT TTL (seconds) for API-key–minted tokens in the daemon and coder.
-/// Matches [`livekit_api::access_token::DEFAULT_TTL`] so sessions are not cut short by JWT expiry
-/// under normal use (no application-level reconnect loop).
-pub const DEFAULT_LIVEKIT_JWT_TTL_SECS: u64 = livekit_api::access_token::DEFAULT_TTL.as_secs();
+pub use crate::api::DEFAULT_LIVEKIT_JWT_TTL_SECS;
 
 /// Generates LiveKit JWT access tokens from API key and secret.
 pub struct TokenGenerator {
@@ -80,6 +77,15 @@ impl TokenGenerator {
 mod tests {
     use super::*;
     use crate::test_util::{a_token_generator, a_token_generator_with_ttl};
+
+    #[test]
+    fn the_default_jwt_ttl_is_the_livekit_sdks_own() {
+        // Given the TTL the LiveKit SDK gives a token by default
+        let sdk_default = livekit_api::access_token::DEFAULT_TTL.as_secs();
+
+        // Then the interface's constant is the same number of seconds
+        assert_eq!(DEFAULT_LIVEKIT_JWT_TTL_SECS, sdk_default);
+    }
 
     #[test]
     fn token_generator_generates_valid_jwt() {

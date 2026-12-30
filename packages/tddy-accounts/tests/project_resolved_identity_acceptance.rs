@@ -8,7 +8,9 @@ use tddy_accounts::{
     acting_identity, ActingIdentity, GitIdentity, IdentityError, META_SUBJECT, META_SUBJECT_ID,
     PROVIDER_GITHUB,
 };
-use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION};
+use tddy_credentials_api::api::{
+    AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION,
+};
 
 fn github() -> ProviderId {
     ProviderId::new(PROVIDER_GITHUB)

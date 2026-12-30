@@ -9,21 +9,25 @@
 //! recipient rules survive**: tracked chats first, the configured broadcast list otherwise, and a
 //! status re-reported without a change in between sends nothing a second time.
 
+#[path = "support/in_memory_sender.rs"]
+mod in_memory_sender;
+
+use in_memory_sender::InMemoryTelegramSender;
 use std::sync::{Arc, Mutex as StdMutex};
 
 use async_trait::async_trait;
 use tddy_daemon_kernel::config::{DaemonConfig, TelegramConfig};
 use tddy_daemon_kernel::operator_channel::SharedOperatorChannel;
-use tddy_session_lifecycle::session_notifications::{
+use tddy_daemon_kernel::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_telegram::telegram_tracked_session::{
-    SharedTelegramTrackedSessionCoordinator, TelegramTrackedSessionCoordinator,
-};
 use tddy_telegram_control::telegram_notifier::{
-    InMemoryTelegramSender, InlineKeyboardRows, TelegramSender, TelegramSessionWatcher,
+    InlineKeyboardRows, TelegramSender, TelegramSessionWatcher,
 };
 use tddy_telegram_control::telegram_session_subscriber::TelegramDaemonHooks;
+use tddy_telegram_control::telegram_tracked_session::{
+    SharedTelegramTrackedSessionCoordinator, TelegramTrackedSessionCoordinator,
+};
 
 const SESSION_ID: &str = "01900000-0000-7000-8000-AABB00000001";
 /// The OS user the session belongs to. Every notification names one: it is what the notification
@@ -193,7 +197,7 @@ fn a_telegram_channel_over(
     let watcher = TelegramSessionWatcher::with_elicitation_select_options_coordinator_and_tracked(
         Arc::new(StdMutex::new(std::collections::HashMap::new())),
         Arc::new(StdMutex::new(
-            tddy_telegram::active_elicitation::ActiveElicitationCoordinator::new(),
+            tddy_telegram_control::active_elicitation::ActiveElicitationCoordinator::new(),
         )),
         tracked,
     );

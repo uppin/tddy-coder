@@ -15,4 +15,5 @@ clap = { version = "4", features = ["derive", "env"] }
 log = "0.4"
 tddy-fs = { path = "../../tddy-fs" }
 tddy-supervisor = { path = ".." }
+tddy-stdio = { path = "../../tddy-stdio" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }

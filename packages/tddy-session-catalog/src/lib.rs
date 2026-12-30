@@ -11,6 +11,10 @@
 //!
 //! Feature: `docs/ft/coder/session-catalog.md`.
 
+// The interface: the `tddy_session_catalog_api` crate, built from the `api/` directory beside this
+// one. Its names stay reachable at the paths they had.
+pub use tddy_session_catalog_api::api;
+
 pub mod entry;
 pub mod error;
 pub mod populate;
@@ -24,5 +28,5 @@ pub use entry::{
 pub use error::CatalogError;
 pub use populate::PopulateCatalogTask;
 pub use provider::{build_catalog_provider, register_build_catalog_provider, BuildCatalogProvider};
-pub use read::{session_catalog_on, CatalogSources, SessionCatalog};
+pub use read::{session_catalog_on, CatalogSources, SessionCatalog, SqliteSessionCatalogs};
 pub use store::{list_build_targets, list_build_targets_for_package, BuildTargetSummary};

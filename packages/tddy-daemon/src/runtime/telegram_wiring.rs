@@ -1,11 +1,15 @@
 use crate::config::DaemonConfig;
 use crate::runtime::integrations::{Plugins, Registries};
 use crate::runtime::tasks::{TelegramIdentityCheck, TelegramInbound};
+use crate::runtime::telegram_ports::{
+    DaemonPresenterIntent, DaemonPresenterObserver, DaemonProjectRegistry, DaemonSessionCatalog,
+    DaemonSessionIdentity,
+};
 use crate::runtime::RuntimeOptions;
 use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex as StdMutex};
-use tddy_telegram_control::telegram_notifier::TelegramSender;
+use tddy_telegram::TelegramSender;
 use teloxide::prelude::Bot;
 use tokio::sync::Mutex;
 
@@ -39,7 +43,7 @@ fn reporting_sender(
     telegram_status: &tddy_daemon_extensions::IntegrationReporter,
 ) -> Arc<dyn TelegramSender + Send + Sync> {
     Arc::new(tddy_telegram::status::ReportingSender::new(
-        tddy_telegram_control::telegram_notifier::TeloxideSender::new(bot.clone()),
+        tddy_telegram::TeloxideSender::new(bot.clone()),
         telegram_status.clone(),
         bot_token,
     ))
@@ -99,8 +103,7 @@ pub(super) fn build_telegram(
     };
 
     let bot = Bot::new(tg.bot_token.clone());
-    let teloxide_sender =
-        Arc::new(tddy_telegram_control::telegram_notifier::TeloxideSender::new(bot.clone()));
+    let teloxide_sender = Arc::new(tddy_telegram::TeloxideSender::new(bot.clone()));
     let user = std::env::var("USER").unwrap_or_else(|_| "root".to_string());
     let sender = reporting_sender(&bot, &tg.bot_token, &plugins.telegram_status);
     let identity_check = Some(TelegramIdentityCheck::new(
@@ -113,10 +116,10 @@ pub(super) fn build_telegram(
     let elicitation_multi_select_meta: tddy_telegram_control::telegram_notifier::ElicitationMultiSelectMetaCache =
         Arc::new(StdMutex::new(HashMap::new()));
     let active_elicitation = Arc::new(StdMutex::new(
-        tddy_telegram::active_elicitation::ActiveElicitationCoordinator::new(),
+        tddy_telegram_control::active_elicitation::ActiveElicitationCoordinator::new(),
     ));
     let telegram_tracked = Arc::new(StdMutex::new(
-        tddy_telegram::telegram_tracked_session::TelegramTrackedSessionCoordinator::new(),
+        tddy_telegram_control::telegram_tracked_session::TelegramTrackedSessionCoordinator::new(),
     ));
     let watcher = Arc::new(Mutex::new(
         tddy_telegram_control::telegram_notifier::TelegramSessionWatcher::with_elicitation_caches_coordinator_and_tracked(
@@ -135,7 +138,7 @@ pub(super) fn build_telegram(
     );
 
     let sessions_base =
-        match tddy_session_lifecycle::user_sessions_path::tddy_data_root_matching_child(
+        match tddy_session_activity::user_sessions_path::tddy_data_root_matching_child(
             &user,
             Some(tddy_data_dir),
         ) {
@@ -185,7 +188,14 @@ pub(super) fn build_telegram(
             elicitation_select_options: elicitation_select_options.clone(),
             elicitation_multi_select_meta: elicitation_multi_select_meta.clone(),
             pending_elicitation_other: Arc::new(StdMutex::new(HashMap::new())),
-            cli_manager: Arc::clone(&registries.shared_cli_manager),
+            projects: Arc::new(DaemonProjectRegistry::new(std::sync::Arc::new(
+                tddy_fs::DiskFs,
+            ))),
+            identity: Arc::new(DaemonSessionIdentity::new(std::sync::Arc::new(
+                tddy_fs::DiskFs,
+            ))),
+            presenter_intent: Arc::new(DaemonPresenterIntent),
+            presenter_observer: Arc::new(DaemonPresenterObserver),
             fs: std::sync::Arc::new(tddy_fs::DiskFs),
         },
     ));
@@ -199,6 +209,10 @@ pub(super) fn build_telegram(
             Some(telegram_tracked),
             std::sync::Arc::new(tddy_fs::DiskFs),
         )
+        .with_session_catalog(Arc::new(DaemonSessionCatalog::new(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+            Arc::clone(&coding_agents),
+        )))
         .with_session_rooms(registries.shared_session_rooms.clone())
         // Late-bound: the host owns the sandbox manager and is built after this harness, so the
         // live set (terminals and sandboxed runners) is bound in `install_session_host`.

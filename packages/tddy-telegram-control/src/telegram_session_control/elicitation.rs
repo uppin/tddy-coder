@@ -23,7 +23,9 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                 .map_err(|e| anyhow::anyhow!("grpc registry lock: {e}"))?;
             resolve_child_grpc_port(&map, session_key)?
         };
-        presenter_intent_client::submit_feature_text_localhost(port, text).await?;
+        deps.presenter_intent
+            .submit_feature_text(port, text)
+            .await?;
         let short = &session_id[..8.min(session_id.len())];
         self.sender
             .send_message(
@@ -54,11 +56,11 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             resolve_child_grpc_port(&map, session_key)?
         };
         match action {
-            'a' => presenter_intent_client::approve_session_document_localhost(port).await,
-            'r' => presenter_intent_client::refine_session_document_localhost(port).await,
-            'v' => presenter_intent_client::view_session_document_localhost(port).await,
-            'd' => presenter_intent_client::dismiss_viewer_localhost(port).await,
-            'j' => presenter_intent_client::reject_session_document_localhost(port).await,
+            'a' => deps.presenter_intent.approve_session_document(port).await,
+            'r' => deps.presenter_intent.refine_session_document(port).await,
+            'v' => deps.presenter_intent.view_session_document(port).await,
+            'd' => deps.presenter_intent.dismiss_viewer(port).await,
+            'j' => deps.presenter_intent.reject_session_document(port).await,
             _ => anyhow::bail!("unknown document action {action:?}"),
         }?;
         Ok(())
@@ -86,7 +88,8 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                 .map_err(|e| anyhow::anyhow!("grpc registry lock: {e}"))?;
             resolve_child_grpc_port(&map, session_key)?
         };
-        presenter_intent_client::answer_clarification_select_localhost(port, option_index as u32)
+        deps.presenter_intent
+            .answer_clarification_select(port, option_index as u32)
             .await?;
         let confirmation = {
             let guard = deps
@@ -190,8 +193,10 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                 .map_err(|e| anyhow::anyhow!("pending elicitation other lock: {e}"))?;
             g.remove(&chat_id);
         }
-        if let Err(e) =
-            presenter_intent_client::answer_clarification_text_localhost(port, trimmed).await
+        if let Err(e) = deps
+            .presenter_intent
+            .answer_clarification_text(port, trimmed)
+            .await
         {
             deps.pending_elicitation_other
                 .lock()
@@ -231,7 +236,9 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                 "That session is not the active elicitation for this chat. Finish the current prompt or use the web UI."
             );
         }
-        presenter_intent_client::answer_clarification_text_localhost(port, text).await?;
+        deps.presenter_intent
+            .answer_clarification_text(port, text)
+            .await?;
         Ok(())
     }
 
@@ -260,12 +267,9 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             );
         }
         let u32s: Vec<u32> = indices.iter().map(|&i| i as u32).collect();
-        presenter_intent_client::answer_clarification_multi_select_localhost(
-            port,
-            u32s,
-            String::new(),
-        )
-        .await?;
+        deps.presenter_intent
+            .answer_clarification_multi_select(port, u32s, String::new())
+            .await?;
         Ok(())
     }
 
@@ -313,12 +317,9 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                     "shortcut ChooseNone → presenter empty indices session_id={}",
                     session_id,
                 );
-                presenter_intent_client::answer_clarification_multi_select_localhost(
-                    port,
-                    Vec::new(),
-                    String::new(),
-                )
-                .await?;
+                deps.presenter_intent
+                    .answer_clarification_multi_select(port, Vec::new(), String::new())
+                    .await?;
             }
             ElicitationMultiSelectShortcutKind::ChooseRecommended => {
                 let meta = {
@@ -355,12 +356,9 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                     trimmed.len(),
                 );
 
-                presenter_intent_client::answer_clarification_multi_select_localhost(
-                    port,
-                    Vec::new(),
-                    trimmed.to_string(),
-                )
-                .await?;
+                deps.presenter_intent
+                    .answer_clarification_multi_select(port, Vec::new(), trimmed.to_string())
+                    .await?;
             }
         }
 

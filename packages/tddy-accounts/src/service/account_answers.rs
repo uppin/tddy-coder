@@ -5,7 +5,7 @@ use crate::provider_account::{
 use crate::store::AccountsError;
 use crate::sync_status::SyncStatusSource;
 use tddy_credential_sync_api::api::AccountSyncSummary;
-use tddy_credentials::{CredentialRecord, SecretString};
+use tddy_credentials_api::api::{CredentialRecord, SecretString};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::accounts::{
     AccountSummary, ConnectProviderAccountRequest, ProviderAccounts, SyncStatus,

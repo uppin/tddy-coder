@@ -3,6 +3,10 @@
 //! Custom protobuf-based RPC over LiveKit data channels.
 //! Thin transport adapter — delegates to tddy-rpc for generic dispatch.
 
+// The interface: the `tddy_livekit_api` crate, built from the `api/` directory beside this
+// one. Its names stay reachable at the paths they had.
+pub use tddy_livekit_api::api;
+
 pub mod bridge;
 pub mod broadcast;
 pub mod chunking;
@@ -18,6 +22,7 @@ pub mod room_options;
 pub mod room_roster;
 pub mod rpc_log;
 pub mod server_api_url;
+pub mod serving_room;
 #[cfg(test)]
 pub mod test_util;
 pub mod token;

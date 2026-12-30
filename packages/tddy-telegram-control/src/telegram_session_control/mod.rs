@@ -2,7 +2,7 @@
 //!
 //! Bridges Telegram-style commands/callbacks to session directories (`changeset.yaml`) and the same
 //! presenter input encodings as the web client. The daemon binary's [`crate::telegram_bot`] module
-//! dispatches inbound updates to [`TelegramSessionControlHarness`]; integration tests use [`InMemoryTelegramSender`].
+//! dispatches inbound updates to [`TelegramSessionControlHarness`]; integration tests use a recording [`TelegramSender`].
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
@@ -23,27 +23,28 @@ use tddy_core::{
 };
 use uuid::Uuid;
 
+use crate::active_elicitation::{ActiveElicitationCoordinator, SharedActiveElicitationCoordinator};
+use crate::telegram_github_link::TelegramGithubMappingStore;
 use crate::telegram_multi_select_shortcuts::{CHOOSE_NONE_CB_PREFIX, CHOOSE_RECOMMENDED_CB_PREFIX};
 use crate::telegram_notifier::{
     session_telegram_label, ElicitationMultiSelectMetaCache, ElicitationSelectOptionsCache,
-    InMemoryTelegramSender, InlineKeyboardRows, TelegramSender,
+    InlineKeyboardRows, TelegramSender,
 };
 use crate::telegram_session_subscriber::TelegramDaemonHooks;
-use tddy_daemon_kernel::operator_channel::SharedOperatorChannel;
-use tddy_session_lifecycle::config::DaemonConfig;
-use tddy_session_lifecycle::presenter_intent_client;
-use tddy_session_lifecycle::project_storage::{self, ProjectData};
-use tddy_session_lifecycle::session_list_enrichment::SessionListStatusDisplay;
-use tddy_session_lifecycle::user_sessions_path::projects_path_for_user;
-use tddy_spawn::spawn_worker;
-use tddy_spawn::spawner::{self, SpawnOptions};
-use tddy_telegram::active_elicitation::{
-    ActiveElicitationCoordinator, SharedActiveElicitationCoordinator,
-};
-use tddy_telegram::telegram_github_link::TelegramGithubMappingStore;
-use tddy_telegram::telegram_tracked_session::{
+use crate::telegram_tracked_session::{
     SharedTelegramTrackedSessionCoordinator, TelegramTrackedSessionCoordinator,
 };
+use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel::operator_channel::SharedOperatorChannel;
+use tddy_daemon_kernel::user_paths::projects_path_for_user;
+use tddy_projects_api::api::ProjectData;
+
+use crate::api::{
+    BranchOwner, ListedSession, ListedSessionStatus, NoSessionCatalog, PresenterIntent,
+    PresenterObserver, ProjectRegistry, SessionCatalog, SessionIdentityPort,
+};
+use tddy_spawn::spawn_worker;
+use tddy_spawn::spawner::{self, SpawnOptions};
 
 // ---------------------------------------------------------------------------
 // Public types (contract under test)
@@ -122,6 +123,13 @@ pub struct TelegramSessionControlHarness<S: TelegramSender + Send + Sync> {
     /// the daemon's managers holds nothing. `main` injects the daemon's own with
     /// [`Self::with_held_sessions`].
     held_sessions: Arc<dyn tddy_daemon_kernel::live_sessions::HeldSessions>,
+    /// The session operations the list, delete and branch-owner paths drive: listing and
+    /// enriching sessions, deleting one, and finding a branch's owner.
+    ///
+    /// Defaults to [`NoSessionCatalog`] — a harness built without the daemon's session
+    /// machinery (every test fixture) lists nothing and owns no branch. `main` injects the
+    /// daemon's own with [`Self::with_session_catalog`].
+    session_catalog: Arc<dyn SessionCatalog>,
     /// The filesystem port session-directory and changeset-marker I/O runs through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
@@ -239,6 +247,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             coding_agents: Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty()),
             session_starter: Arc::new(tddy_daemon_extensions::NoSessionStarter),
             held_sessions: Arc::new(tddy_daemon_kernel::live_sessions::NoHeldSessions),
+            session_catalog: Arc::new(NoSessionCatalog),
             fs,
         }
     }
@@ -280,6 +289,13 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         rooms: Arc<dyn tddy_daemon_extensions::SessionRooms>,
     ) -> Self {
         self.session_rooms = rooms;
+        self
+    }
+
+    /// Share the daemon's session catalog (builder): the listing, enrichment, deletion and
+    /// branch-ownership the session list, **Delete** and the branch-conflict flow drive.
+    pub fn with_session_catalog(mut self, catalog: Arc<dyn SessionCatalog>) -> Self {
+        self.session_catalog = catalog;
         self
     }
 
@@ -442,25 +458,4 @@ pub fn read_changeset_routing_snapshot_on(
     let raw = fs.read_to_string(&path)?;
     let snap: ChangesetRoutingSnapshot = serde_yaml::from_str(&raw)?;
     Ok(snap)
-}
-
-pub fn collect_outbound_messages(
-    sender: &InMemoryTelegramSender,
-    chat_id: i64,
-) -> Vec<CapturedTelegramMessage> {
-    log::debug!(
-        target: "tddy_daemon::telegram_session_control",
-        "collect_outbound_messages: chat_id={}",
-        chat_id
-    );
-    sender
-        .recorded_with_keyboards()
-        .into_iter()
-        .filter(|(cid, _, _)| *cid == chat_id)
-        .map(|(chat_id, text, inline_keyboard)| CapturedTelegramMessage {
-            chat_id,
-            text,
-            inline_keyboard,
-        })
-        .collect()
 }

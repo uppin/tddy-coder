@@ -12,7 +12,6 @@ tddy_rust_crate(
         "//packages/tddy-lsp/api",
     ],
     dev_deps = [
-        "//packages/tddy-code-restructuring",
         "//packages/tddy-fs-testing",
         "//packages/tddy-rpc",
     ],

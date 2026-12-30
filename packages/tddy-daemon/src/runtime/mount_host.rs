@@ -201,8 +201,15 @@ impl BuildContext {
                 config.clone(),
                 tddy_data_dir.clone(),
                 Arc::clone(user_resolver),
-                std::sync::Arc::new(tddy_fs::DiskFs),
-                Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
+                tddy_worktree_service::WorktreeHostPorts {
+                    fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                    projects: std::sync::Arc::new(
+                        tddy_projects::project_storage::FileProjectStore::new(std::sync::Arc::new(
+                            tddy_fs::DiskFs,
+                        )),
+                    ),
+                    user_dirs: Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
+                },
                 tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(config),
             )
             .with_session_rooms(
@@ -309,6 +316,7 @@ impl BuildContext {
         )
         .with_session_reach(session_reach_of(livekit_reach))
         .with_terminal_exposure(Arc::clone(terminal_exposure))
+        .with_demo_vm(Arc::new(tddy_vm::QemuVm))
         // The worktree service's own calculator, so the project-home worktree tools list the same
         // calculation state the Worktrees screen streams.
         .with_worktree_size_calculator(served.worktree_service_impl.worktree_size_calculator())
@@ -432,7 +440,7 @@ impl BuildContext {
             tddy_daemon_livekit::peer_routing::peer_routing_over_with(
                 config,
                 livekit_discovery,
-                Some(Arc::clone(codebase_connections)),
+                Some(Arc::clone(codebase_connections) as _),
             ),
             self.operator_channel(),
             Arc::clone(shared_cli_manager),
@@ -524,12 +532,13 @@ impl BuildContext {
         let index_daemon_registry = &self.index_daemon_registry;
         // Register the build-catalog provider so a populated session catalog includes the
         // repository's `BUILD.yaml` targets (discovery through the engine the daemon runs;
-        // `tddy-core` owns only the port).
-        tddy_bsp::register_catalog_provider(std::sync::Arc::new(
-            tddy_build::TddyBuildEngine::plain(
+        // `tddy-session-catalog` owns only the port).
+        tddy_session_catalog::register_build_catalog_provider(tddy_bsp::build_catalog_provider(
+            std::sync::Arc::new(tddy_build::TddyBuildEngine::plain(
                 std::sync::Arc::new(tddy_fs::DiskFs),
                 std::sync::Arc::new(tddy_task::TaskRegistryFactory),
-            ),
+            )),
+            std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
         ));
 
         // Reusable-LSP executor: a Rust-only executor sharing this daemon's task registry,

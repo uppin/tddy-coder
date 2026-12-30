@@ -59,14 +59,11 @@ pub mod trunk_watch;
 pub mod user_sessions_path;
 pub mod work_queue_activity;
 
+pub use crate::api::session_deltas::{DeltaLookup, DeltaScope, MeasuredDelta, SessionDeltaStores};
 pub use crate::api::session_labels::SessionLabels;
 pub use crate::service::ports::ActivityPorts;
-pub use crate::service::ports::DeltaLookup;
-pub use crate::service::ports::DeltaScope;
-pub use crate::service::ports::MeasuredDelta;
 pub use crate::service::ports::NoSessionDeltaStores;
 pub use crate::service::ports::OsUserResolver;
-pub use crate::service::ports::SessionDeltaStores;
 pub use service::{
     ActivityServiceImpl, AnswerWaitPorts, TranscriptLine, SESSION_NOT_REGISTERED_YET,
 };

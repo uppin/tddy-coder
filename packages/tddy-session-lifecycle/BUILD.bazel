@@ -18,6 +18,7 @@ tddy_rust_crate(
         "//packages/tddy-daemon-kernel",
         "//packages/tddy-daemon-sandbox",
         "//packages/tddy-demo-vm-service",
+        "//packages/tddy-vm/api",
         "//packages/tddy-discovery/api:api",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec",
@@ -69,10 +70,7 @@ tddy_rust_crate(
         "//packages/tddy-testing-commons",
         "//packages/tddy-usage",
         "//packages/tddy-workspace-bins",
-    ] + select({
-        "@platforms//os:linux": ["//packages/tddy-sandbox-cgroups"],
-        "//conditions:default": [],
-    }),
+    ],
     # Two kinds of test Bazel's sandbox cannot host, one capability per file (a list: one per platform).
     #
     # Host tools Bazel does not deliver: `tmux` (on macOS off the sandbox's `PATH`), `ssh` and `ssh-keygen` (a target reached
@@ -80,9 +78,6 @@ tddy_rust_crate(
     #
     # A LiveKit server (`LIVEKIT_TESTKIT_WS_URL`): `bazel test --config=livekit`, through
     # `scripts/bazel-livekit.sh`.
-    #
-    # A real jail: on Linux it needs user namespaces and a delegated cgroup v2 subtree (`--config=cgroups`); macOS refuses a
-    # Seatbelt profile inside Bazel's own (`--config=seatbelt`, lesson 51). A file with both halves takes both.
     nonhermetic_tests = {
         # A LiveKit server
         "tests/session_room_acceptance.rs": "livekit",
@@ -112,17 +107,6 @@ tddy_rust_crate(
         "tests/ssh_exec_start_acceptance.rs": "host-tools",
         # ssh-keygen
         "tests/target_git_key_session_acceptance.rs": "host-tools",
-        # A jail on Linux and on macOS.
-        "tests/sandboxed_claude_cli_acceptance.rs": ["cgroups", "seatbelt"],
-        "tests/sandboxed_cli_harness_acceptance.rs": ["cgroups", "seatbelt"],
-        "tests/sandboxed_cursor_cli_acceptance.rs": ["cgroups", "seatbelt"],
-        # Linux only.
-        "tests/sandbox_shell_tab_jail_linux.rs": "cgroups",
-        # macOS only.
-        "tests/claude_cli_jail_from_spec_acceptance.rs": "seatbelt",
-        "tests/sandbox_behavior_acceptance.rs": "seatbelt",
-        "tests/sandboxed_claude_launch_baseline.rs": "seatbelt",
-        "tests/sandboxed_session_lifecycle_acceptance.rs": "seatbelt",
     },
     per_test_data = {
         "tests/launcher_names_no_agent.rs": ["//packages/tddy-coding-agent-specs/files:specs"],

@@ -300,6 +300,8 @@ fn main() {
 
 async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
     let connector = room_connector();
+    // Once, before a build action spawns its jail on this host's backend.
+    let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
     // Once, before anything dispatches: the toolcall relay speaks this framing over its socket.
     tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing())
         .expect("the stdio framing is installed once, at startup");
@@ -360,14 +362,20 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
             tddy_bsp::build_cli::run_build_list(local_build_engine()?, s).await?
         }
         Some(Subcommand::Build(s)) => {
-            tddy_bsp::build_cli::run_build(local_build_engine()?, s).await?
+            tddy_bsp::build_cli::run_build(
+                local_build_engine()?,
+                std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
+                s,
+            )
+            .await?
         }
         Some(Subcommand::PtyRelay(s)) => {
-            pty_relay::run_pty_relay(
-                *s,
+            tddy_terminal_rpc::pty_relay::run_pty_relay(
+                s.into_config(),
                 connector,
                 std::sync::Arc::new(tddy_task::TaskRegistryFactory)
                     as std::sync::Arc<dyn tddy_task_contract::TasksFactory>,
+                std::sync::Arc::new(tddy_pty::NativePtySpawner),
             )
             .await?
         }

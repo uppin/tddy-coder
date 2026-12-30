@@ -7,6 +7,7 @@
 //! With `--inspect` it instead reads an `InspectTarget` from stdin, writes one line naming the
 //! sign-in methods the desktop advertises, and exits without signing in.
 
+use tddy_livekit::serving_room::LiveKitServingRooms;
 use tddy_screenshare::{run_bridge, run_inspect, BridgeConfig, BridgeMode, InspectTarget};
 use tddy_vnc::vnc_client::VncClientState;
 
@@ -17,7 +18,7 @@ async fn main() -> anyhow::Result<()> {
     match BridgeMode::from_args(std::env::args().skip(1))? {
         BridgeMode::Bridge => {
             let config: BridgeConfig = serde_json::from_reader(std::io::stdin())?;
-            run_bridge::<VncClientState>(config).await
+            run_bridge::<VncClientState>(config, &LiveKitServingRooms).await
         }
         BridgeMode::Inspect => {
             let target: InspectTarget = serde_json::from_reader(std::io::stdin())?;

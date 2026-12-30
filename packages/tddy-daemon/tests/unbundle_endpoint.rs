@@ -229,6 +229,13 @@ fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
         "runtime/mount_socket.rs",
         "runtime/last_run_sweep.rs",
         "runtime/tasks.rs",
+        // `#flat-t4` 15's daemon adapters for `tddy-telegram-control`'s session ports
+        // (catalog, presenter, registry and identity): thin delegations to the modules that
+        // own each operation. Wiring by the same criterion as `telegram_wiring.rs` — no RPC
+        // method, no session state, built only by `telegram_wiring::build_telegram` — and
+        // they live here because only the crate that depends on both the control plane's
+        // ports and the session modules can join them.
+        "runtime/telegram_ports.rs",
         "runtime/telegram_wiring.rs",
     ];
 

@@ -98,6 +98,10 @@ pub trait AgentHostCallbacks: Send + Sync {
 /// the host holds, so a clone of this talks to the stores, rooms and peers the host does.
 #[derive(Clone)]
 pub struct AgentRoster {
+    /// This host's project registry.
+    pub projects: Arc<dyn tddy_projects_api::api::ProjectStore>,
+    /// The `tddy-remote-git-repo` binary, as the wiring resolved it.
+    pub remote_git_repo_path: String,
     pub config: DaemonConfig,
     pub tddy_data_dir: std::path::PathBuf,
     pub user_resolver: SessionUserResolver,
@@ -132,6 +136,8 @@ impl AgentRoster {
     pub(crate) fn state(&self) -> AgentRosterState<'_> {
         AgentRosterState {
             fs: &self.fs,
+            projects: &self.projects,
+            remote_git_repo_path: &self.remote_git_repo_path,
             config: &self.config,
             tddy_data_dir: &self.tddy_data_dir,
             user_resolver: &self.user_resolver,

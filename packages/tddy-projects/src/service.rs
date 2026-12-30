@@ -19,7 +19,7 @@ use tddy_service_interface::proto::project::{
     UpdateProjectRequest, UpdateProjectResponse,
 };
 
-use crate::handler::ProjectHandler;
+use crate::api::ProjectHandler;
 
 /// Thin `ProjectService` adapter over a [`ProjectHandler`].
 pub struct ProjectServiceImpl<H> {

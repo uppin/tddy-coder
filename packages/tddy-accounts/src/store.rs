@@ -6,7 +6,7 @@
 //! `session_token` to the vault it unlocks is the daemon's job, not this crate's — the port is the
 //! seam where that resolution happens.
 
-use tddy_credentials::{AccountId, CredentialRecord, ProviderId};
+use tddy_credentials_api::api::{AccountId, CredentialRecord, ProviderId};
 
 /// Why the store could not answer.
 ///

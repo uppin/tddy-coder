@@ -18,7 +18,7 @@
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex as StdMutex};
 
-use tddy_credentials::{CredentialRecord, SecretString};
+use tddy_credentials_api::api::{CredentialRecord, SecretString};
 use tddy_rpc::{Code, Request};
 use tddy_screen_sharing::screen_sharing_records::{
     account_for, record_for, screen_sharing_provider, target_from, ScreenSharingTargetStore,

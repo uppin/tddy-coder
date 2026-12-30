@@ -1,0 +1,23 @@
+[package]
+name = "tddy-coding-subagent-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-coding-subagent that drive a real ACP or headless driver over the stub ACP agent: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+async-trait = "0.1"
+log = "0.4"
+pretty_assertions = { workspace = true }
+serde_json = "1"
+serial_test = "3"
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"] }
+tddy-agent-backend = { path = "../../../tddy-agent-backend" }
+tddy-coding-subagent = { path = "../.." }
+tddy-discovery = { path = "../../../tddy-discovery" }
+tddy-fs-contract = { path = "../../../tddy-fs/contract" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

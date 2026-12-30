@@ -47,7 +47,7 @@ impl BuildExecutor for TddyBuildExecutor {
                 // relay the flag.
                 hermetic: false,
                 mode: BuildMode::Compile,
-                registry: Arc::new(tddy_bsp::plugin_registry()),
+                registry: Arc::new(tddy_build_plugins::plugin_registry()),
             }))
             .map_err(|e| e.to_string())
     }

@@ -65,7 +65,7 @@ use tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES;
 /// Defined *as* [`HOST_DOCUMENT_FRAME_BYTES`] rather than as the same number, for the reason
 /// `EXEC_TOOL_FRAME_BYTES` gives: the budget is a property of the transport, not of what rides on
 /// it, and two constants free to drift would be two answers to one question. Staying under
-/// `tddy_livekit::chunking::MAX_CHUNK_FRAME_BYTES` is what keeps a context read off the chunking
+/// `tddy_livekit_api::api::MAX_CHUNK_FRAME_BYTES` is what keeps a context read off the chunking
 /// codec entirely — one fewer layer between an agent and its `CLAUDE.md`.
 pub const CONTEXT_FILE_FRAME_BYTES: usize = HOST_DOCUMENT_FRAME_BYTES;
 

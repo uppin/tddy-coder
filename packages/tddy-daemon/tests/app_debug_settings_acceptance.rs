@@ -112,7 +112,9 @@ impl ADaemon {
         let tools = Arc::new(AppDebug::new(AppDebugParts {
             settings: config.app_debug_tools.clone().unwrap_or_default(),
             projects: Arc::new(RegistryProjectSource::new(
-                tddy_fs_testing::disk_fs(),
+                Arc::new(tddy_projects::project_storage::FileProjectStore::new(
+                    tddy_fs_testing::disk_fs(),
+                )),
                 Some(data_dir.clone()),
                 users,
                 Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),

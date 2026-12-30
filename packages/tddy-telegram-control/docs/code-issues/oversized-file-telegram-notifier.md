@@ -18,6 +18,7 @@
 | 2026-10-22 | 1,245 | `2026-10-22-telegram-satellite`: **−1**. Its green phase put the notification dedupe on `TelegramSessionWatcher` (+10, to 1,256); `/pr-wrap` moved it onto `TelegramDaemonHooks` instead. Net: +1 import (`awaits_operator`), −1 for the gate call becoming one line, −1 in the `chats_tracking_session` doc. Still over 500 |
 | 2026-10-26 | 1,245 | #766 (`#home-inbox` 1/8): **unchanged** — the only edit is in the `#[cfg(test)]` module (its recording sender implements the new `TelegramSender::send_html_message`); agent-notification rendering went in the new `agent_notification_telegram.rs`. Still over 500 |
 | 2026-12-28 | 1239 → 1243 | #1456 (`#flat-api` 1/9): touched by it and grown by 4 — rustfmt reflow of the mechanical `tddy_service::` → `tddy_service_interface::` rename, no content added. Not split: a no-behaviour-change refactor node may not restructure its callers, and dependent #1478 shares files of this streak. Still over budget, stays open |
+| 2026-12-28 | 1243 → 1232 | #1546 (`#flat-t4` 7): **better, not clean** by 11, the transport re-export list and shorter `crate::` paths. Still over budget, stays open |
 
 ## What the tool found
 

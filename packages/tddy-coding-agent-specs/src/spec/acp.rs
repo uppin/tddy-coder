@@ -8,7 +8,7 @@ use tddy_actions::tool::{
     render_argv, ArgvItem, ResolvedTool, RunSection, TemplateParams, ToolDef, ToolError, ToolHost,
     Transport,
 };
-use tddy_agent_backend::AcpAgentCommand;
+use tddy_agent_backend_api::api::acp::AcpAgentCommand;
 use thiserror::Error;
 
 /// `coding_agent.acp`: one ACP launch of the agent (`#agent-tools 11/12`).
@@ -25,7 +25,7 @@ pub struct AcpSection {
     /// Set on the process on top of what the launcher passes. Values are literal.
     #[serde(default)]
     pub env: BTreeMap<String, String>,
-    /// The hooks adapter (`tddy_agent_backend::adapters::AcpHooksAdapters`) the driver runs with —
+    /// The hooks adapter (`the ACP hooks registry port`) the driver runs with —
     /// `codex-acp-login`; `None` runs it with no hooks. A name the registry does not hold is
     /// refused at load.
     #[serde(default, skip_serializing_if = "Option::is_none")]

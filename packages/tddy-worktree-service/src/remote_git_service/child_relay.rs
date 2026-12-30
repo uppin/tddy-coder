@@ -12,6 +12,7 @@ use std::path::PathBuf;
 use std::process::Stdio;
 use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
+use tddy_remote_shell_api::api::{RemoteShell, ShellStdin, SshShells, StreamedExec};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::remote_git::GitServerFrame;
 use tokio::io::AsyncWriteExt;
@@ -36,6 +37,8 @@ pub trait PackSpawner: Send + Sync {
 pub struct RealPackSpawner {
     /// The git a local pack verb runs.
     pub git: GitProgram,
+    /// What opens the ssh shell a remote pack runs through; `None` packs on this host only.
+    pub ssh_shells: Option<Arc<dyn SshShells>>,
 }
 
 #[async_trait::async_trait]
@@ -46,7 +49,8 @@ impl PackSpawner for RealPackSpawner {
         argv: Vec<String>,
         env: Vec<(String, String)>,
     ) -> Result<(GitChildRelay, GitServerFrames), Status> {
-        GitChildRelay::spawn_pack_verb(&self.git, execution, argv, env).await
+        GitChildRelay::spawn_pack_verb(&self.git, self.ssh_shells.as_deref(), execution, argv, env)
+            .await
     }
 }
 
@@ -80,9 +84,11 @@ impl GitChildRelay {
     }
 
     /// Spawn a pack verb through [`PackExecution`]. Local is [`spawn_with_env`]. Remote streams
-    /// it through the remote-shell port's ssh transport to the session's Host alias.
+    /// it through the remote-shell port's ssh transport (`ssh_shells`) to the session's Host alias,
+    /// and is refused with `FAILED_PRECONDITION` when none was given.
     pub async fn spawn_pack_verb(
         git: &GitProgram,
+        ssh_shells: Option<&dyn SshShells>,
         execution: &PackExecution,
         argv: Vec<String>,
         env: Vec<(String, String)>,
@@ -98,8 +104,11 @@ impl GitChildRelay {
             } => {
                 // The port's ssh transport runs as the daemon and keeps agent, config, and PATH —
                 // not the constructed env passed for a local `setpriv` git child.
+                let ssh = ssh_shells.ok_or_else(|| {
+                    Status::failed_precondition("this remote-git service packs locally only")
+                })?;
                 Self::spawn_remote_pack_verb(
-                    &tddy_remote_shell::SshShell::new(ssh_config_host),
+                    ssh.ssh_shell(ssh_config_host).as_ref(),
                     argv,
                     remote_repo_path,
                 )
@@ -114,7 +123,7 @@ impl GitChildRelay {
     /// status. The repo path in `argv` is replaced with `remote_repo_path`, so the target never
     /// packs a path the session did not authorize.
     pub async fn spawn_remote_pack_verb(
-        shell: &dyn tddy_remote_shell::RemoteShell,
+        shell: &dyn RemoteShell,
         argv: Vec<String>,
         remote_repo_path: &str,
     ) -> Result<(GitChildRelay, GitServerFrames), Status> {
@@ -142,18 +151,14 @@ impl GitChildRelay {
 
     /// Relay a streamed remote command as a local child is relayed: its pipes become frames, and
     /// its exit becomes the one final `done` frame. It has no local pid (`0`).
-    pub fn from_streamed(
-        streamed: tddy_remote_shell::StreamedExec,
-    ) -> (GitChildRelay, GitServerFrames) {
+    pub fn from_streamed(streamed: StreamedExec) -> (GitChildRelay, GitServerFrames) {
         Self::spawn_streamed(streamed)
     }
 
     /// Relay a streamed remote command as a local child is relayed: its pipes become frames, and
     /// its exit becomes the one final `done` frame. It has no local pid (`0`).
-    fn spawn_streamed(
-        streamed: tddy_remote_shell::StreamedExec,
-    ) -> (GitChildRelay, GitServerFrames) {
-        let tddy_remote_shell::StreamedExec {
+    fn spawn_streamed(streamed: StreamedExec) -> (GitChildRelay, GitServerFrames) {
+        let StreamedExec {
             stdin,
             stdout,
             stderr,
@@ -263,9 +268,7 @@ impl GitChildRelay {
         Ok((
             GitChildRelay {
                 pid,
-                stdin: Mutex::new(
-                    stdin.map(|stdin| Box::new(stdin) as tddy_remote_shell::ShellStdin),
-                ),
+                stdin: Mutex::new(stdin.map(|stdin| Box::new(stdin) as ShellStdin)),
                 _connection_alive: connection_alive,
             },
             rx,

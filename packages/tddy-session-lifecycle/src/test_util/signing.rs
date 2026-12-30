@@ -81,6 +81,7 @@ pub fn signing_test_host_as(
         0,
         &tokens,
         std::sync::Arc::clone(&fs),
+        &tddy_github::RealGitHubAuthPort,
     )
     .expect("the auth wiring builds")
     .user_resolver

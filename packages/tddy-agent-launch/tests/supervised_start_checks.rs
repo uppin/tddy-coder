@@ -164,7 +164,7 @@ async fn identifies_primary_checkout_reuse_and_live_holder_through_the_users_she
 
     // When — checking a start that works on `origin/master`
     let held = the_primary_checkout_via_shell(
-        &tddy_fs_testing::DiskFs,
+        &tddy_projects::project_storage::FileProjectStore::new(tddy_fs_testing::disk_fs()),
         &shell,
         data_dir.path(),
         "alice",
@@ -233,7 +233,7 @@ async fn returns_none_when_selected_branch_worktree_is_a_linked_worktree_via_use
 
     // When
     let held = the_primary_checkout_via_shell(
-        &tddy_fs_testing::DiskFs,
+        &tddy_projects::project_storage::FileProjectStore::new(tddy_fs_testing::disk_fs()),
         &shell,
         data_dir.path(),
         "alice",

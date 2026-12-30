@@ -311,6 +311,9 @@ async fn another_users_watch_of_the_session_is_refused_and_shows_no_progress() {
             others_sessions.path().to_path_buf(),
             "another-user",
             tddy_fs_testing::disk_fs(),
+            std::sync::Arc::new(tddy_projects::project_storage::FileProjectStore::new(
+                tddy_fs_testing::disk_fs(),
+            )),
         ),
         Some(host.registry()),
     );

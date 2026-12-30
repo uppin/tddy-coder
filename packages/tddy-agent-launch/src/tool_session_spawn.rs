@@ -6,7 +6,7 @@ use crate::svc_start_session_core::ToolSpawnPurpose;
 
 use crate::svc_start_session_core::ToolSpawnPlan;
 
-use tddy_session_files::attachment_progress::AttachmentMaterialization;
+use tddy_session_files_api::api::attachment_progress::AttachmentMaterialization;
 
 use tddy_projects::project_storage;
 use tddy_spawn::{spawn_worker, spawner};
@@ -20,7 +20,7 @@ use std::path::Path;
 
 use tddy_rpc::Status;
 
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
 use crate::launch_ports::LaunchSessions;
 use crate::session_provider_route::session_route_sources;

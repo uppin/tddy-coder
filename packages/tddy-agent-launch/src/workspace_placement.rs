@@ -17,7 +17,7 @@ use tddy_coding_agent_specs::is_no_agent_session_type;
 use tddy_daemon_kernel::user_paths::home_dir_for_user;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::StartSessionRequest;
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_session_split::workspace_session::{OnTarget, RemoteWorkspaceCut, WorkspacePlacement};
 
 use crate::cli_session_worktree::{remote_worktree_through, CliWorktreeStart};

@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 use tddy_sandbox::{ExecReadProbe, SandboxEffects};
 use tddy_sandbox_api::api::builder::{CopySpec, MachPolicy, PolicySpec};
 use tddy_sandbox_api::api::{system_baseline_reads, NetworkSpec, SandboxBuilder, SandboxPlan};
-use tddy_sandbox_runner::format_egress_logs_on;
+use tddy_sandbox_rules::format_egress_logs_on;
 
 /// Policy of an interactive Node/V8 CLI with a PTY: JIT, fork, every Mach service, and the system
 /// and package-manager directories it shells into.

@@ -2,6 +2,15 @@
 //! (`#agent-tools 18/19`). The launch itself — argv, hooks, the minted chat — is
 //! `telegram_start_agent_from_spec.rs`'s.
 
+#[path = "support/in_memory_sender.rs"]
+mod in_memory_sender;
+#[path = "support/outbound_messages.rs"]
+mod outbound_messages;
+#[path = "support/session_ports.rs"]
+mod session_ports;
+
+use in_memory_sender::InMemoryTelegramSender;
+use outbound_messages::collect_outbound_messages;
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
@@ -9,11 +18,9 @@ use tddy_coding_agent_specs::CodingAgentRegistry;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_extensions::{OperatorSessionStart, OperatorStartOutcome, SessionStarter};
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
-use tddy_telegram_control::telegram_notifier::InMemoryTelegramSender;
 use tddy_telegram_control::telegram_session_control::{
-    collect_outbound_messages, read_changeset_routing_snapshot_on, telegram_model_choices,
-    StartCursorCommand, TelegramSessionControlHarness, TelegramWorkflowSpawn,
+    read_changeset_routing_snapshot_on, telegram_model_choices, StartCursorCommand,
+    TelegramSessionControlHarness, TelegramWorkflowSpawn,
 };
 
 const AUTHORIZED_CHAT: i64 = 777_002;
@@ -101,7 +108,12 @@ fn build_harness(
         elicitation_select_options: Arc::new(Mutex::new(HashMap::new())),
         elicitation_multi_select_meta: Arc::new(Mutex::new(HashMap::new())),
         pending_elicitation_other: Arc::new(Mutex::new(HashMap::new())),
-        cli_manager: Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
+        projects: session_ports::YamlProjectRegistry::new(tddy_fs_testing::disk_fs()),
+        identity: Arc::new(tddy_telegram_control::api::NoSessionIdentity),
+        presenter_intent: Arc::new(session_ports::RecordingPresenterIntent::default()),
+        presenter_observer: Arc::new(session_ports::RecordingPresenterObserver::<
+            tddy_daemon_kernel::operator_channel::SharedOperatorChannel,
+        >::default()),
         fs: tddy_fs_testing::disk_fs(),
     });
     let harness = TelegramSessionControlHarness::with_workflow_spawn(

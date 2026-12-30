@@ -8,7 +8,7 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use anyhow::{anyhow, Result};
-use tddy_vm::vm::{VmAccel, VmArch};
+use tddy_vm::vm::VmArch;
 use tddy_vm::vm_manifest::{LoginPolicy, RunPolicy, VmManifest};
 
 use crate::bake::{ensure_prepared_base, BakeSpec};
@@ -131,7 +131,7 @@ impl TestHostVm {
                 ssh_host_port: TEST_HOST_RUN_PORT,
                 port_forwards: vec![],
                 arch: VmArch::host(),
-                accel: VmAccel::host_default(),
+                accel: tddy_vm::host_default_accel(),
             },
             login: LoginPolicy {
                 username: TDDY_SERVICE_USERNAME.to_string(),

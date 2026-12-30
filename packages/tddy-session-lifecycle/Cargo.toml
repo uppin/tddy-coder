@@ -115,6 +115,7 @@ thiserror = "2"
 tddy-cli-sessions = { path = "../tddy-cli-sessions" }
 tddy-session-split = { path = "../tddy-session-split" }
 tddy-demo-vm-service = { path = "../tddy-demo-vm-service" }
+tddy-vm = { path = "../tddy-vm" }
 tddy-agent-launch = { path = "../tddy-agent-launch" }
 # The key-lifetime and site config the session's `ssh-key` handler is built from (`#key-unlock`
 # 4/7) — now the key crate's interface (`tddy_ssh_key_api`, the `api/` subpackage Bazel builds);
@@ -177,10 +178,3 @@ serial_test = "3"
 pretty_assertions = { workspace = true }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json"] }
 scopeguard = "1"
-
-# Dev-only since the sandbox subsystem left: the four suites that stayed here mount a
-# `ConnectionServiceImpl`, and each guards its jailed case on
-# `unprivileged_userns_available()`. No daemon source reaches the per-OS backends any more —
-# `tddy-daemon-sandbox` owns them, and `tddy-sandbox-darwin` and `tddy-sandbox-qemu` left outright.
-[target.'cfg(target_os = "linux")'.dev-dependencies]
-tddy-sandbox-cgroups = { path = "../tddy-sandbox-cgroups" }

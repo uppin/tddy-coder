@@ -444,6 +444,8 @@ pub struct CloneMirrorSpec {
     /// The git the mirror fetches and restores the checkout with.
     pub git: GitProgram,
     pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// The `tddy-remote-git-repo` binary the mirror's `GIT_SSH_COMMAND` names.
+    pub remote_git_repo_path: String,
     /// The facilitating daemon's session this checkout mirrors.
     pub session_id: String,
     pub facilitating_daemon_instance_id: String,
@@ -879,8 +881,7 @@ impl CloneMirror {
         let ssh_command = spec.facilitating_daemon_url.as_ref().map(|url| {
             format!(
                 "{} --daemon-url {url} --session-token {}",
-                tddy_worktree_service::project_provision::resolve_remote_git_repo_path(),
-                spec.session_token
+                spec.remote_git_repo_path, spec.session_token
             )
         });
         Ok(Self {

@@ -3,9 +3,6 @@
 
 use super::*;
 use tddy_git_exec_contract::GitProgram;
-use tddy_session_lifecycle::connection_service::session_acting_identity::{
-    ProjectGithub, SessionAccountAccess,
-};
 
 // ---------------------------------------------------------------------------
 // Session chaining Phase 2 — chain integration base merge
@@ -116,11 +113,12 @@ pub(super) fn sorted_projects_for_workflow_spawn(
 ) -> anyhow::Result<Vec<ProjectData>> {
     let projects_dir = projects_dir_for_telegram_workflow_spawn(deps)?;
     // A soft-deleted project is offered by no picker.
-    let mut projects: Vec<ProjectData> =
-        project_storage::read_projects_on(&*deps.fs, &projects_dir)?
-            .into_iter()
-            .filter(|p| !p.is_deleted())
-            .collect();
+    let mut projects: Vec<ProjectData> = deps
+        .projects
+        .read_projects(&projects_dir)?
+        .into_iter()
+        .filter(|p| !p.is_deleted())
+        .collect();
     projects.sort_by(|a, b| a.project_id.cmp(&b.project_id));
     Ok(projects)
 }
@@ -161,7 +159,15 @@ pub struct TelegramWorkflowSpawn {
     /// When set (e.g. integration tests), read `projects.yaml` from this directory instead of `~/.tddy/projects`.
     pub projects_dir_override: Option<PathBuf>,
     pub telegram_hooks: Option<Arc<TelegramDaemonHooks>>,
-    /// Full session id → child gRPC port (for [`tddy_session_lifecycle::presenter_intent_client`]).
+    /// This host's project registry, read by the pickers and the spawn resolution.
+    pub projects: Arc<dyn ProjectRegistry>,
+    /// The commit identity a Local gh project's Telegram start carries.
+    pub identity: Arc<dyn SessionIdentityPort>,
+    /// What an operator's chats send into a spawned session's presenter.
+    pub presenter_intent: Arc<dyn PresenterIntent>,
+    /// Starting the presenter observer of a spawned session.
+    pub presenter_observer: Arc<dyn PresenterObserver<SharedOperatorChannel>>,
+    /// Full session id → child gRPC port (for the presenter intent port).
     pub child_grpc_by_session: Arc<Mutex<HashMap<String, u16>>>,
     /// Same cache as [`crate::telegram_notifier::TelegramSessionWatcher`] — full strings for select confirmations.
     pub elicitation_select_options: ElicitationSelectOptionsCache,
@@ -172,9 +178,6 @@ pub struct TelegramWorkflowSpawn {
     /// The filesystem port every project-registry and spawn-file read of this workflow runs through,
     /// resolved once by the wiring that built this spawn.
     pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    /// Shared registry of active Claude Code CLI sessions, injected so Telegram-launched sessions
-    /// are attachable via the terminal-stream RPCs (same `Arc` as `DaemonSessionHost`).
-    pub cli_manager: Arc<tddy_session_lifecycle::cli_session_manager::CliSessionManager>,
 }
 
 /// What a Telegram-started workflow session runs, resolved from config and the project registry
@@ -204,9 +207,12 @@ impl TelegramWorkflowSpawn {
             .ok_or_else(|| anyhow::anyhow!("LiveKit not configured"))?;
         let projects_dir = projects_path_for_user(&self.os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| anyhow::anyhow!("could not resolve projects path"))?;
-        let project = project_storage::find_project_on(&*self.fs, &projects_dir, project_id)?
+        let project = self
+            .projects
+            .find_project(&projects_dir, project_id)?
             .ok_or_else(|| anyhow::anyhow!("project not found"))?;
-        project_storage::refuse_if_deleted(&project).map_err(|s| anyhow::anyhow!(s.message))?;
+        tddy_projects_api::api::refuse_if_deleted(&project)
+            .map_err(|s| anyhow::anyhow!(s.message))?;
         let repo_path = PathBuf::from(&project.main_repo_path);
         if !repo_path.exists() {
             anyhow::bail!("project main repo path does not exist");
@@ -236,12 +242,7 @@ impl TelegramWorkflowSpawn {
                 .map(|s| s.trim().to_string())
                 .filter(|s| !s.is_empty()),
             mouse: self.config.spawn_mouse,
-            git_environment: telegram_git_environment(
-                &project,
-                &self.os_user,
-                &tddy_host_service::GithubCli::on_spawn_child_path(std::sync::Arc::clone(&self.fs)),
-                &self.fs,
-            ),
+            git_environment: telegram_git_environment(&project, &self.os_user, &*self.identity),
         })
     }
 
@@ -407,24 +408,12 @@ fn telegram_spawn_options<'a>(
 pub(super) fn telegram_git_environment(
     project: &ProjectData,
     os_user: &str,
-    github_cli: &tddy_host_service::GithubCli,
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    identity: &dyn SessionIdentityPort,
 ) -> Vec<(String, String)> {
     if !project.local_gh {
         return Vec::new();
     }
-    SessionAccountAccess::none(fs)
-        .with_github_cli(github_cli.clone())
-        .project_session_identity(
-            // Names the start in the log lines the resolution writes; a Telegram start has no
-            // session id yet.
-            &format!("telegram start of project {}", project.project_id),
-            Some(ProjectGithub::LocalGh {
-                os_user,
-                git_url: &project.git_url,
-            }),
-        )
-        .git_environment
+    identity.local_gh_git_environment(project, os_user)
 }
 
 /// What a Telegram-started session's chat is told when its project acts as a GitHub account: that
@@ -497,9 +486,10 @@ pub(super) async fn first_free_suffixed_branch_name_off_reactor(
 mod local_gh_tests {
     use std::collections::HashMap;
 
-    use tddy_projects::project_storage::{AccountAssignment, ProjectData};
+    use tddy_projects_api::api::{AccountAssignment, ProjectData};
 
     use super::{account_identity_unavailable_notice, telegram_git_environment};
+    use crate::api::SessionIdentityPort;
 
     fn a_local_gh_project_assigned_cloudflare() -> ProjectData {
         ProjectData {
@@ -521,40 +511,47 @@ mod local_gh_tests {
         }
     }
 
+    /// The identity port double: what a Local gh resolution hands back, recorded.
+    struct ARecordedIdentity;
+
+    impl SessionIdentityPort for ARecordedIdentity {
+        fn local_gh_git_environment(
+            &self,
+            _project: &ProjectData,
+            _os_user: &str,
+        ) -> Vec<(String, String)> {
+            vec![("GIT_AUTHOR_NAME".to_string(), "ada".to_string())]
+        }
+    }
+
     #[test]
-    fn a_telegram_start_of_a_local_gh_project_commits_as_the_hosts_gh_login() {
-        // Given a Local gh project, and gh logged in to github.com as ada
-        let dir = tempfile::tempdir().unwrap();
-        let gh = tddy_testing_commons::gh_cli::a_gh_cli(dir.path())
-            .logged_in_as("ada", 101)
-            .build();
-        let os_user = std::env::var("USER").expect("USER must be set");
+    fn a_telegram_start_of_a_local_gh_project_takes_its_identity_from_the_port() {
+        // Given a Local gh project
+        let project = a_local_gh_project_assigned_cloudflare();
 
         // When a Telegram start's identity is resolved
-        let mut environment = telegram_git_environment(
-            &a_local_gh_project_assigned_cloudflare(),
-            &os_user,
-            &tddy_host_service::GithubCli::at(gh),
-            &tddy_fs_testing::disk_fs(),
-        )
-        .into_iter()
-        .map(|(k, v)| format!("{k}={v}"))
-        .collect::<Vec<_>>();
-        environment.sort_unstable();
+        let environment = telegram_git_environment(&project, "ada", &ARecordedIdentity);
 
-        // Then it acts as ada, told to ask gh, exactly as a dashboard start would — git's ssh
-        // routed through the session's wrapper like any other daemon start
+        // Then it is the port's pairs, exactly as the resolution hands them back. The real
+        // resolution over a host's `gh` login is exercised in
+        // `packages/tddy-telegram-control/whole/wiring-tests`.
         assert_eq!(
             environment,
-            [
-                "GIT_AUTHOR_EMAIL=101+ada@users.noreply.github.com",
-                "GIT_AUTHOR_NAME=ada",
-                "GIT_COMMITTER_EMAIL=101+ada@users.noreply.github.com",
-                "GIT_COMMITTER_NAME=ada",
-                "GIT_SSH_COMMAND=tddy-tools git-ssh",
-                "TDDY_GITHUB_SOURCE=local-gh:github.com",
-            ]
+            [("GIT_AUTHOR_NAME".to_string(), "ada".to_string())]
         );
+    }
+
+    #[test]
+    fn a_telegram_start_of_a_vault_project_takes_no_identity_from_the_port() {
+        // Given a project that is not Local gh
+        let mut project = a_local_gh_project_assigned_cloudflare();
+        project.local_gh = false;
+
+        // When
+        let environment = telegram_git_environment(&project, "ada", &ARecordedIdentity);
+
+        // Then the checkout's own identity stays in force
+        assert!(environment.is_empty());
     }
 
     #[test]

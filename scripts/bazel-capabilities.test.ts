@@ -475,9 +475,10 @@ describe("the acceptance lists", () => {
       "packages/tddy-tool-engine/tests/grep_context_acceptance.rs",
       "packages/tddy-tool-engine/tests/remote_shell_exec_acceptance.rs",
       "packages/tddy-tool-engine/tests/search_window_engine.rs",
+      "packages/tddy-tool-engine/whole/wiring-tests/tests/remote_shell_over_ssh_acceptance.rs",
       "packages/tddy-worktree-service/tests/remote_git_ssh_serve_acceptance.rs",
-      "packages/tddy-worktree-service/tests/target_worktree_actions_acceptance.rs",
-      "packages/tddy-worktree-service/tests/target_worktree_stats_acceptance.rs",
+      "packages/tddy-worktree-service/whole/wiring-tests/tests/target_worktree_actions_acceptance.rs",
+      "packages/tddy-worktree-service/whole/wiring-tests/tests/target_worktree_stats_acceptance.rs",
     );
 
     // Then

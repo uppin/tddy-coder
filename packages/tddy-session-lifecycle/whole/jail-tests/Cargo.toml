@@ -1,0 +1,51 @@
+[package]
+name = "tddy-session-lifecycle-whole-jail-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Tests of tddy-session-lifecycle that start a jailed session on the platform sandbox backend: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+async-trait = "0.1"
+bytes = "1"
+futures-util = "0.3"
+libc = "0.2"
+pretty_assertions = { workspace = true }
+serde_json = "1"
+serde_yaml = "0.9"
+serial_test = "3"
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "signal", "process", "io-util", "test-util"] }
+tddy-accounts = { path = "../../../tddy-accounts" }
+tddy-actions = { path = "../../../tddy-actions" }
+tddy-actions-testing = { path = "../../../tddy-actions/testing" }
+tddy-agent-launch = { path = "../../../tddy-agent-launch" }
+tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }
+tddy-core = { path = "../../../tddy-core", features = ["testing"] }
+tddy-credentials = { path = "../../../tddy-credentials" }
+tddy-daemon-auth = { path = "../../../tddy-daemon-auth" }
+tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
+tddy-daemon-livekit = { path = "../../../tddy-daemon-livekit" }
+tddy-daemon-sandbox = { path = "../../../tddy-daemon-sandbox" }
+tddy-daemon-sandbox-whole = { path = "../../../tddy-daemon-sandbox/whole" }
+tddy-discovery = { path = "../../../tddy-discovery" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-github = { path = "../../../tddy-github" }
+tddy-host-service = { path = "../../../tddy-host-service" }
+tddy-projects = { path = "../../../tddy-projects" }
+tddy-rpc = { path = "../../../tddy-rpc" }
+tddy-sandbox = { path = "../../../tddy-sandbox" }
+tddy-sandbox-cgroups = { path = "../../../tddy-sandbox-cgroups" }
+tddy-sandbox-fixtures = { path = "../../../tddy-sandbox-fixtures" }
+tddy-sandbox-runner = { path = "../../../tddy-sandbox-runner" }
+tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
+tddy-service = { path = "../../../tddy-service" }
+tddy-session-lifecycle = { path = "../.." }
+tddy-session-tool-client = { path = "../../../tddy-session-tool-client" }
+tddy-spawn = { path = "../../../tddy-spawn" }
+tddy-stdio = { path = "../../../tddy-stdio" }
+tddy-terminal-rpc = { path = "../../../tddy-terminal-rpc" }
+tddy-testing-commons = { path = "../../../tddy-testing-commons" }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

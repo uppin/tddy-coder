@@ -15,7 +15,7 @@ use tddy_telegram::status::{
     configured_state, redact_bot_token, report_bot_identity, BotIdentity, ReportingSender,
     TELEGRAM_INTEGRATION_ID,
 };
-use tddy_telegram::{InMemoryTelegramSender, InlineKeyboardRows, TelegramSender};
+use tddy_telegram::{InlineKeyboardRows, TelegramSender};
 
 const BOT_TOKEN: &str = "123456789:AAF-secret-bot-token-value";
 const CHAT_ID: i64 = 424242;
@@ -173,6 +173,34 @@ fn a_configured_telegram_reports_connecting_until_the_bot_is_checked() {
     assert_eq!(state, IntegrationState::Connecting);
 }
 
+/// A Telegram API that accepts every message.
+struct AWorkingApi;
+
+#[async_trait]
+impl TelegramSender for AWorkingApi {
+    async fn send_message(&self, _chat_id: i64, _text: &str) -> anyhow::Result<()> {
+        Ok(())
+    }
+
+    async fn send_message_with_keyboard(
+        &self,
+        _chat_id: i64,
+        _text: &str,
+        _inline_keyboard: InlineKeyboardRows,
+    ) -> anyhow::Result<()> {
+        Ok(())
+    }
+
+    async fn send_html_message(
+        &self,
+        _chat_id: i64,
+        _html: &str,
+        _silent: bool,
+    ) -> anyhow::Result<()> {
+        Ok(())
+    }
+}
+
 // ---------------------------------------------------------------------------
 // What the bot's traffic says
 // ---------------------------------------------------------------------------
@@ -181,7 +209,7 @@ fn a_configured_telegram_reports_connecting_until_the_bot_is_checked() {
 async fn a_successful_send_reports_connected() {
     // Given
     let (board, reporter) = a_board_with_telegram();
-    let sender = ReportingSender::new(InMemoryTelegramSender::new(), reporter, BOT_TOKEN);
+    let sender = ReportingSender::new(AWorkingApi, reporter, BOT_TOKEN);
 
     // When
     sender

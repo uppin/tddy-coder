@@ -2,7 +2,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 
-use tddy_credentials::{SessionVaults, UnlockThrottle};
+use tddy_credentials_api::api::CredentialVaultPorts;
 use tddy_rpc::{Request, RequestTransport, Response, Status};
 
 use crate::provider::{DeviceLoginPoll, GitHubOAuthProvider, GitHubUser};
@@ -21,7 +21,7 @@ use tddy_service_interface::proto::auth::{
 
 mod vault;
 
-pub use tddy_credentials::FREE_WRONG_PASSPHRASES;
+pub use tddy_credentials_api::api::FREE_WRONG_PASSPHRASES;
 pub use tddy_github_api::api::auth_service::LoginAdmission;
 pub use vault::{AVATAR_URL_METADATA, GITHUB_ID_METADATA};
 
@@ -57,24 +57,23 @@ pub struct AuthServiceImpl<P: GitHubOAuthProvider> {
     /// that opens the vault is handed an unlock key its refreshes reopen it with after a restart.
     /// Separate from `signing` on purpose: the GitHub token never enters the session token and is
     /// never returned to the client.
-    credential_vaults: Option<Arc<SessionVaults>>,
+    ///
+    /// The vaults come with the daemon's one throttle over passphrases, which bounds what
+    /// `UnlockVault` / `ResetVault` cost: concurrent key derivations, and each user's backoff after
+    /// wrong passphrases. The vault passphrase prompt shares it, so a wrong passphrase typed into
+    /// either counts against the same backoff (`#vault-prompt` 3/5).
+    credential_vaults: Option<CredentialVaultPorts>,
     /// When set, asked whether each completed login is admitted before it is retained or minted.
     /// Unset admits every login GitHub vouches for, and leaves authorization to the RPCs that
     /// resolve the caller's OS user.
     admission: Option<Arc<dyn LoginAdmission>>,
-    /// Bounds what `UnlockVault` / `ResetVault` passphrases cost this daemon: concurrent key
-    /// derivations, and each user's backoff after wrong passphrases. Shared with the vault
-    /// passphrase prompt, so a wrong passphrase typed into either counts against the same backoff
-    /// (`#vault-prompt` 3/5).
-    unlock_throttle: Arc<UnlockThrottle>,
     /// Development only (`github.dev_vault_without_passphrase`): every closed vault is created or
     /// opened under the empty passphrase by the service itself, at sign-in and at refresh, so no
     /// prompt is ever needed. Honoured only for a provider whose access tokens are synthetic.
     vaults_without_passphrase: bool,
 }
 
-/// The provider a GitHub login's access token is filed under in the credential vault.
-pub const GITHUB_PROVIDER: &str = "github";
+pub use tddy_github_api::api::auth_service::GITHUB_PROVIDER;
 
 /// What a signed service mints with and verifies through.
 struct Signing {
@@ -95,7 +94,6 @@ impl<P: GitHubOAuthProvider> AuthServiceImpl<P> {
             signing: None,
             credential_vaults: None,
             admission: None,
-            unlock_throttle: Arc::new(UnlockThrottle::default()),
             vaults_without_passphrase: false,
         }
     }
@@ -114,25 +112,16 @@ impl<P: GitHubOAuthProvider> AuthServiceImpl<P> {
             signing: Some(Signing { signer, authority }),
             credential_vaults: None,
             admission: None,
-            unlock_throttle: Arc::new(UnlockThrottle::default()),
             vaults_without_passphrase: false,
         }
     }
 
-    /// Retain each real login's GitHub access token in that operator's vault in `vaults`
-    /// (builder), and serve `UnlockVault` / `ResetVault` over them. Without vaults the token is
-    /// dropped at the end of the exchange, and GitHub-backed reads report themselves unavailable.
-    pub fn with_credential_vaults(mut self, vaults: Arc<SessionVaults>) -> Self {
-        self.credential_vaults = Some(vaults);
-        self
-    }
-
-    /// Throttle `UnlockVault` through `throttle` (builder): the daemon's one
-    /// [`tddy_credentials::UnlockThrottle`], which the vault passphrase prompt shares, so a wrong
-    /// passphrase typed into either counts against the same backoff (`#vault-prompt` 3/5). Without
-    /// it the service keeps a throttle of its own.
-    pub fn with_unlock_throttle(mut self, throttle: Arc<UnlockThrottle>) -> Self {
-        self.unlock_throttle = throttle;
+    /// Retain each real login's GitHub access token in that operator's vault (builder), and serve
+    /// `UnlockVault` / `ResetVault` over the vaults, throttled by the gate they come with. Without
+    /// vaults the token is dropped at the end of the exchange, and GitHub-backed reads report
+    /// themselves unavailable.
+    pub fn with_credential_vaults(mut self, ports: CredentialVaultPorts) -> Self {
+        self.credential_vaults = Some(ports);
         self
     }
 

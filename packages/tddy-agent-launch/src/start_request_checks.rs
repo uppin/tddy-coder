@@ -15,7 +15,7 @@ use tddy_service_interface::proto::session::{GithubSource, StartSessionRequest};
 use crate::launch_ports::LaunchSessions;
 use crate::start_keepalive::{with_keepalive, START_KEEPALIVE_INTERVAL};
 use tddy_projects::project_storage::ProjectData;
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
 /// The request a start is forwarded to a peer with: a request that names no GitHub source names
 /// this host's own project setting (`local_row`), so the peer acts the same way even if its copy of
@@ -455,7 +455,7 @@ impl LaunchSessions {
         peer_instance_id: String,
     ) -> Result<StartSessionResponse, Status> {
         let local_row = service_util::find_registered_project(
-            &*self.fs,
+            &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
             &self.tddy_data_dir,
             os_user,
             req.project_id.trim(),

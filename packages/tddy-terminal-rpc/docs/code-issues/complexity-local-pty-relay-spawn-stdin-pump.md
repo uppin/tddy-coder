@@ -1,6 +1,6 @@
 # complexity: spawn_stdin_pump
 
-**Location:** `packages/tddy-terminal-rpc/src/local_pty_relay.rs:101` — `spawn_stdin_pump`
+**Location:** `packages/tddy-terminal-rpc/src/local_pty_relay.rs:115` — `spawn_stdin_pump`
 **Category:** complexity
 **Detected:** 2026-11-10, `#agent-tools` sweep (#876) wrap re-measurement (brace matching, fn line to closing brace; nesting read by hand as control-flow depth)
 **Metrics:** **65 lines** (2026-11-10) · nesting depth 4 (loop > select > match > if)

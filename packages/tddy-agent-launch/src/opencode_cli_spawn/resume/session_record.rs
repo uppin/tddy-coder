@@ -8,7 +8,7 @@ use tddy_daemon_kernel::user_paths::home_dir_for_user;
 use tddy_rpc::Response;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::ResumeSessionResponse;
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
 pub(super) fn resumed_worktree(
     session_dir: &Path,

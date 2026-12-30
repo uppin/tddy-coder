@@ -8,6 +8,7 @@
 use serde::{Deserialize, Serialize};
 
 mod hex;
+mod ports;
 mod record;
 mod secret;
 mod sessions;
@@ -15,11 +16,12 @@ mod throttle;
 mod vault;
 
 pub use hex::{from_hex, to_hex};
+pub use ports::{CredentialVault, CredentialVaultPorts, CredentialVaults, UnlockGate, UnlockTurn};
 pub use record::{CredentialRecord, Tombstone, VaultEntry, FIRST_VERSION};
 pub use secret::{SecretBytes, SecretString};
 pub use sessions::{Clock, Reset, Retained, VaultState, PENDING_LOGIN_LIFETIME};
 pub use throttle::{ThrottleStopped, Throttled, FREE_WRONG_PASSPHRASES};
-pub use vault::{UnlockKey, VaultError, MAX_PASSPHRASE_CHARS};
+pub use vault::{UnlockKey, VaultError, MAX_PASSPHRASE_CHARS, MIN_PASSPHRASE_CHARS};
 
 /// Which service a credential authenticates against — `github`, `cloudflare`, `screen-sharing`.
 ///

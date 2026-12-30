@@ -1,7 +1,7 @@
 //! A remote shell whose commands are reported to the start's progress.
 
 use tddy_rpc::Status;
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
 /// `shell`, reporting each command it runs to the start's progress, which is how the start's record
 /// comes to list them.

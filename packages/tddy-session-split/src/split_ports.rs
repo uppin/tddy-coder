@@ -33,7 +33,7 @@ use tddy_service_interface::proto::session_files::{
     SessionFilesService,
 };
 use tddy_session_activity::codebase_connection::CodebaseHostSubscription;
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files::api::attachment_progress::AttachmentProgressSink;
 use tddy_worktree_service::stream::MpscResultStream;
 
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
@@ -121,6 +121,8 @@ pub struct SplitSessions {
     /// The sandbox's host effects: the context tree a split's context sync walks and writes
     /// through. Injected by the composition root.
     pub sandbox_ports: tddy_sandbox_api::api::SandboxPorts,
+    /// This host's project registry.
+    pub projects: Arc<dyn tddy_projects_api::api::ProjectStore>,
     pub config: DaemonConfig,
     pub tddy_data_dir: std::path::PathBuf,
     pub staging_base_dir: std::path::PathBuf,
@@ -213,6 +215,7 @@ impl SplitSessions {
             peer_routing: &self.peer_routing,
             fs: &*self.fs,
             git: &self.git,
+            projects: &*self.projects,
         }
     }
 

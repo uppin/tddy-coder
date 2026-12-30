@@ -1,6 +1,7 @@
 //! Taking a base branch's commits into a node's branch, inside that node's own worktree.
 
 use std::path::Path;
+use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
 
 use super::SessionWorkQueue;
@@ -95,6 +96,7 @@ pub struct PullBaseRequest<'a> {
 ///    than saying so.
 pub fn pull_base_into_node_branch(
     git: &GitProgram,
+    plumbing: &dyn GitPlumbing,
     session: &SessionWorkQueue<'_>,
     repo_root: &Path,
     request: &PullBaseRequest<'_>,
@@ -130,14 +132,16 @@ pub fn pull_base_into_node_branch(
         )
     })?;
 
-    let remote = tddy_git::detect_default_remote_name(git, repo_root)
+    let remote = plumbing
+        .detect_default_remote_name(git, repo_root)
         .unwrap_or_else(|| "origin".to_string());
-    let base_branch = tddy_git::local_branch_name_for_remote(base_branch, &remote);
+    let base_branch = tddy_git_api::api::local_branch_name_for_remote(base_branch, &remote);
 
     // The pull runs in the node's own worktree. Checking the branch out anywhere else would move a
     // checkout the operator did not ask about.
-    let worktree =
-        tddy_git::worktree_path_for_branch(git, repo_root, &branch).ok_or_else(|| {
+    let worktree = plumbing
+        .worktree_path_for_branch(git, repo_root, &branch)
+        .ok_or_else(|| {
             format!(
                 "{OP}: branch '{branch}' has no worktree checked out, so there is nowhere to pull \
                  '{base_branch}' into — start or resume the session that owns it first"
@@ -148,12 +152,14 @@ pub fn pull_base_into_node_branch(
     // Displaying such a worktree is harmless; merging into it would land this node's base on the
     // sibling's branch and then push this branch, which never moved, so git says "Everything
     // up-to-date" and the operator is told a pull happened that did not.
-    let checked_out = tddy_git::checked_out_branch_name(git, &worktree).map_err(|e| {
-        format!(
-            "{OP}: could not read what '{}' has checked out: {e}",
-            worktree.display()
-        )
-    })?;
+    let checked_out = plumbing
+        .checked_out_branch_name(git, &worktree)
+        .map_err(|e| {
+            format!(
+                "{OP}: could not read what '{}' has checked out: {e}",
+                worktree.display()
+            )
+        })?;
     if checked_out.as_deref() != Some(branch.as_str()) {
         return Err(format!(
             "{OP}: the worktree found for '{branch}' ({}) has '{}' checked out, not '{branch}' — \
@@ -179,7 +185,7 @@ pub fn pull_base_into_node_branch(
         commit_outstanding_work(git, OP, &worktree, &remote, &branch, commit_message)?;
     }
 
-    git_ops::fetch_ref(git, &worktree, &remote, base_branch)
+    git_ops::fetch_ref(git, plumbing, &worktree, &remote, base_branch)
         .map_err(|e| format!("{OP}: could not fetch '{base_branch}' from '{remote}': {e}"))?;
     let base_ref = format!("{remote}/{base_branch}");
     if git_ops::ref_sha(git, &worktree, &base_ref).is_none() {

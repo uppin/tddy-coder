@@ -33,3 +33,10 @@ pub use work_queue::WorkQueueRpcHandler;
 pub(crate) fn resolved_git() -> Result<tddy_git_exec_contract::GitProgram, tddy_rpc::Status> {
     tddy_git_exec::resolved_git_program().map_err(|e| tddy_rpc::Status::internal(e.to_string()))
 }
+
+/// The git plumbing the work-queue operations run through: the real `git` command line, built
+/// here — through the still-concrete `tddy-git` edge this crate keeps — and passed into the
+/// operations that take the port.
+pub(crate) fn git_plumbing() -> std::sync::Arc<dyn tddy_git_api::api::GitPlumbing> {
+    std::sync::Arc::new(tddy_git::GitCli)
+}

@@ -106,7 +106,7 @@ pub(crate) struct DaemonToolHandler {
 }
 
 #[async_trait]
-impl tddy_sandbox_runner::HostToolHandler for DaemonToolHandler {
+impl tddy_sandbox_runner_api::api::HostToolHandler for DaemonToolHandler {
     async fn execute(
         &self,
         session_id: &str,
@@ -232,9 +232,10 @@ pub async fn connect_sandbox_session_client(
     _ready_marker: &Path,
     grpc_socket: &Path,
 ) -> Result<SandboxServiceClient<tonic::transport::Channel>, String> {
-    tddy_sandbox_runner::connect_sandbox_client_uds(grpc_socket)
+    crate::host_relay()
+        .map_err(|e| e.to_string())?
+        .connect_uds(grpc_socket)
         .await
-        .map_err(|e| e.to_string())
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -287,7 +288,7 @@ pub async fn dial_and_bridge(
     session_env: Arc<Vec<(String, String)>>,
     session_dir: PathBuf,
     agent_activity_hub: Arc<tddy_daemon_kernel::AgentActivityHub>,
-    rpc_handler: Arc<dyn tddy_sandbox_runner::HostRpcHandler>,
+    rpc_handler: Arc<dyn tddy_sandbox_runner_api::api::HostRpcHandler>,
 ) -> Result<crate::jail_exit_watch::JailBridge, String> {
     dial_and_bridge_with_egress(
         session_id,
@@ -303,7 +304,7 @@ pub async fn dial_and_bridge(
         session_dir,
         agent_activity_hub,
         rpc_handler,
-        tddy_sandbox_runner::EgressGuard::unrestricted(session_id),
+        tddy_sandbox_runner_api::api::EgressGuard::unrestricted(session_id),
     )
     .await
 }
@@ -325,8 +326,8 @@ pub async fn dial_and_bridge_with_egress(
     session_env: Arc<Vec<(String, String)>>,
     session_dir: PathBuf,
     agent_activity_hub: Arc<tddy_daemon_kernel::AgentActivityHub>,
-    rpc_handler: Arc<dyn tddy_sandbox_runner::HostRpcHandler>,
-    egress: tddy_sandbox_runner::EgressGuard,
+    rpc_handler: Arc<dyn tddy_sandbox_runner_api::api::HostRpcHandler>,
+    egress: tddy_sandbox_runner_api::api::EgressGuard,
 ) -> Result<crate::jail_exit_watch::JailBridge, String> {
     log::info!(
         target: "tddy_daemon_sandbox::sandbox_session",
@@ -334,7 +335,8 @@ pub async fn dial_and_bridge_with_egress(
     );
 
     let (client, endpoint) = bridge_sandbox_stdio(handle, NoCallbackSandboxService).await?;
-    let stdio_client = tddy_sandbox_runner::StdioSandboxClient::new(client);
+    let host_relay = crate::host_relay().map_err(|e| e.to_string())?;
+    let stdio_client = host_relay.stdio_client(client);
 
     // Output and the jail's size changes arrive on one channel, in order: a size change read apart
     // from the output around it would reinterpret that output at the wrong grid.
@@ -353,16 +355,17 @@ pub async fn dial_and_bridge_with_egress(
         session_dir,
         agent_activity_hub,
     };
-    let relay = tddy_sandbox_runner::run_host_relay_with_rpc(
-        stdio_client,
-        handler,
-        rpc_handler,
-        tddy_sandbox_runner::HostRelayConfig::new(session_id, term_tx)
-            .with_terminal_events(events_tx)
-            .with_egress(egress),
-        stdin_rx,
-    )
-    .await?;
+    let relay = host_relay
+        .run_host_relay_with_rpc(
+            stdio_client,
+            Arc::new(handler),
+            rpc_handler,
+            tddy_sandbox_runner_api::api::HostRelayConfig::new(session_id, term_tx)
+                .with_terminal_events(events_tx)
+                .with_egress(egress),
+            stdin_rx,
+        )
+        .await?;
     Ok(crate::jail_exit_watch::JailBridge::new(
         endpoint, relay, forwarder,
     ))
@@ -373,20 +376,20 @@ pub async fn dial_and_bridge_with_egress(
 /// change resizes the capture's screen model at the same point in the stream, so snapshots of a
 /// jailed terminal are serialized at the jail's real grid. Runs until `events` closes.
 pub fn forward_jail_terminal_events(
-    mut events: mpsc::UnboundedReceiver<tddy_sandbox_runner::HostTerminalEvent>,
+    mut events: mpsc::UnboundedReceiver<tddy_sandbox_runner_api::api::HostTerminalEvent>,
     capture: Arc<StdMutex<TerminalCapture>>,
     stdout_tx: broadcast::Sender<Bytes>,
 ) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         while let Some(event) = events.recv().await {
             match event {
-                tddy_sandbox_runner::HostTerminalEvent::Output(chunk) => {
+                tddy_sandbox_runner_api::api::HostTerminalEvent::Output(chunk) => {
                     if let Ok(mut cap) = capture.lock() {
                         cap.append(&chunk);
                         let _ = stdout_tx.send(chunk);
                     }
                 }
-                tddy_sandbox_runner::HostTerminalEvent::Resized { cols, rows } => {
+                tddy_sandbox_runner_api::api::HostTerminalEvent::Resized { cols, rows } => {
                     if let Ok(mut cap) = capture.lock() {
                         cap.resize(rows, cols);
                     }

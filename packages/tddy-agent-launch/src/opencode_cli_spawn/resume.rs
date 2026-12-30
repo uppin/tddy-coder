@@ -52,7 +52,7 @@ use tddy_service_interface::proto::session::start_phase::Step as StartStep;
 use tddy_service_interface::proto::session::{
     ResumeMode, ResumeSessionRequest, ResumeSessionResponse,
 };
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
 impl crate::launch_ports::LaunchSessions {
     /// The resume of a CLI harness session: a split session's re-derived wiring, the session's
@@ -520,7 +520,7 @@ async fn resume_cli_harness_session(
     // from, as its registered project names it; an unregistered project carries none.
     let worktree_scripts = if target_shell.is_some() {
         let repo_url = tddy_session_split::service_util::find_registered_project(
-            &**fs,
+            &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
             tddy_data_dir,
             os_user,
             &meta.project_id,

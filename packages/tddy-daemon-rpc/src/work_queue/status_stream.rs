@@ -100,16 +100,22 @@ impl WorkQueueRpcHandler {
                         return;
                     }
                 };
-                let mut view = work_queue_status_view(&site.inbox, &site.repo, &record.stack).await;
+                let mut view =
+                    work_queue_status_view(site.inbox.as_ref(), &site.repo, &record.stack).await;
                 if let Some(trunk) = &trunk {
-                    let line =
-                        line_edges_through_inbox(&site.inbox, &site.repo, &record.stack, trunk)
-                            .await;
+                    let line = line_edges_through_inbox(
+                        site.inbox.as_ref(),
+                        &site.repo,
+                        &record.stack,
+                        trunk,
+                    )
+                    .await;
                     let health = match crate::resolved_git() {
                         Ok(git) => {
                             queue_chain_health(
                                 &git,
-                                &site.inbox,
+                                &crate::git_plumbing(),
+                                &*site.inbox,
                                 &site.repo,
                                 &record.stack,
                                 &line,

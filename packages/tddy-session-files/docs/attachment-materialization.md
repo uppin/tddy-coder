@@ -7,11 +7,14 @@ to. About 5.1k production lines in the crate.
 |---|---|
 | `svc_materialize_staged_attachment.rs` | `AttachmentState<'a>` and the staged-file and host-document materializers |
 | `session_attachment_materialization.rs` | `impl AttachmentState`: `prepare_session_attachments` and `materialize_session_attachments` |
-| `attachment_progress` | the progress sink and reporter, `AttachmentMaterialization` and the cleanup |
+| `attachment_progress` | the progress reporter and the cleanup |
+| `launch_session_files.rs` | `HostSessionFiles`, the owned form a launch is given as its `LaunchSessionFiles` port |
+| `api/` | what a caller needs without the handling: `AttachmentProgressSink`, `AttachmentMaterialization`, `TARGET_ATTACHMENTS_DIR`, the context-doc values and the `SessionContextDocs` and `LaunchSessionFiles` ports |
 
 `AttachmentState<'a>` is borrowed for one call and carries `config`, `tddy_data_dir`, `staging_base_dir`
-and `peer_routing`; no hand-off to a task needs an owned form. The daemon host builds it
-(`DaemonSessionHost::attachment_state()` in `tddy-session-lifecycle`). The module names the peer routing
+and `peer_routing`. The split start borrows it from its own handle (`tddy-session-split`
+`attachment_state`). The launch topic (`tddy-agent-launch`) names only `api/`: `tddy-session-lifecycle`
+builds a `HostSessionFiles` in `launch_sessions()` and hands it over as `LaunchSessions::session_files`. The module names the peer routing
 and local-instance helpers of `tddy-daemon-livekit` (`PeerRoute`, `local_instance_id_for_config`), so this
 crate depends on it.
 
@@ -25,6 +28,6 @@ once (`HostDocumentScope`), which `connection.proto` and `session_files.proto` b
 under `<session dir>/artifacts/attachments/` — for an agent on this host, and
 `AttachmentHome::TargetWorktree` — `.tddy/attachments/<basename>` (`TARGET_ATTACHMENTS_DIR`),
 relative to the worktree — for one on a target, whose start copies the files there
-(`tddy-agent-launch` `remote_attachments`). `tddy_session_split::attached_initial_prompt` appends the
-line to a CLI start's first prompt, after the stack changeset line. Before it, nothing told an agent
+(`tddy-agent-launch` `remote_attachments`). `tddy_session_split::attached_initial_prompt` takes the
+materialized attachments and appends the line to a CLI start's first prompt, after the stack changeset line. Before it, nothing told an agent
 its attachments existed.

@@ -9,8 +9,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use prost::Message;
-use tddy_rpc::{RpcClientTransport, RpcMessage, RpcResult, RpcService, Status};
-use tddy_stdio::{StdioEndpoint, StdioRpcClient};
+use tddy_rpc::{RpcMessage, RpcResult, RpcService, Status};
+use tddy_stdio_contract::StdioClient;
 use tokio::task::JoinHandle;
 
 use crate::error::SupervisorError;
@@ -37,7 +37,7 @@ pub const SUPERVISOR_CLONE_PROGRESS_DEADLINE: Duration = Duration::from_secs(300
 /// A connection to a running supervisor's unix socket.
 pub struct SupervisorClient {
     socket_path: PathBuf,
-    transport: Arc<StdioRpcClient>,
+    transport: Arc<dyn StdioClient>,
     /// [`SUPERVISOR_CALL_DEADLINE`] unless a test shortened it ([`Self::with_call_deadline`]).
     call_deadline: Duration,
     /// [`SUPERVISOR_CLONE_PROGRESS_DEADLINE`] unless a test shortened it
@@ -82,18 +82,23 @@ impl SupervisorClient {
         let (reader, writer) = stream.into_split();
         // The supervisor never calls back into its callers, so the service hosted for the inbound
         // direction refuses everything rather than pretending to offer a surface.
-        let (transport, endpoint) = StdioEndpoint::from_duplex(
-            reader,
-            writer,
-            NoInboundService,
+        // Looked up only once the socket has answered, so a missing supervisor is reported as
+        // itself.
+        let framing = crate::stdio_framing().map_err(|error| SupervisorError::Unavailable {
+            message: format!("{}: {error}", socket_path.display()),
+        })?;
+        let connection = framing.open(
+            Box::new(reader),
+            Box::new(writer),
+            Arc::new(NoInboundService),
             tddy_rpc::RequestTransport::UnixSocket,
         );
         Ok(SupervisorClient {
             socket_path: socket_path.to_path_buf(),
-            transport,
+            transport: connection.client,
             call_deadline: SUPERVISOR_CALL_DEADLINE,
             clone_progress_deadline: SUPERVISOR_CLONE_PROGRESS_DEADLINE,
-            connection: Arc::new(Connection(tokio::spawn(endpoint.run()))),
+            connection: Arc::new(Connection(tokio::spawn(connection.run))),
         })
     }
 
@@ -383,7 +388,7 @@ fn forward_frames<E>(
     first: E,
     events: tokio::sync::mpsc::Sender<Result<E, SupervisorError>>,
     connection: Arc<Connection>,
-    transport: Arc<StdioRpcClient>,
+    transport: Arc<dyn StdioClient>,
 ) -> JoinHandle<()>
 where
     E: Message + Default + Send + 'static,

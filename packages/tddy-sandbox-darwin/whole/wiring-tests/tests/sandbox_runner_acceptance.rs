@@ -4,9 +4,9 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use futures_util::StreamExt;
-use tddy_sandbox_darwin::{connect_sandbox_client, SandboxRunnerArgs};
 use tddy_sandbox_fixtures::write_exec_plan;
-use tddy_sandbox_runner::{format_egress_logs_on, run_exec_plan};
+use tddy_sandbox_rules::format_egress_logs_on;
+use tddy_sandbox_runner::{connect_sandbox_client, run_exec_plan, SandboxRunnerArgs};
 use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 use tddy_service_interface::proto::sandbox::session_frame::Payload as SessionPayload;
 use tddy_service_interface::proto::sandbox::{
@@ -54,6 +54,8 @@ async fn wait_for_ready(ready_marker: &Path, egress: &Path, timeout: Duration) {
 
 /// The runner's args and egress dir, and the exec plan that runs `stub_agent` in its PTY.
 fn runner_args(tmp: &Path, stub_agent: &Path) -> (SandboxRunnerArgs, PathBuf, PathBuf) {
+    // Every suite here runs the runner in this process.
+    let _ = tddy_sandbox_runner::install_stdio_framing(tddy_stdio_testing::framing());
     let context_dir = tmp.join("context");
     let egress = tmp.join("egress");
     std::fs::create_dir_all(&context_dir).unwrap();

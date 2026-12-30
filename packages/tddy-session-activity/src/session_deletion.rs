@@ -11,6 +11,7 @@ use std::time::Duration;
 
 use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
+use tddy_projects_api::api::ProjectStore;
 use tddy_rpc::Status;
 
 use crate::session_reader::is_pid_alive;
@@ -141,7 +142,7 @@ fn teardown_workspace_sandbox(
     }
     let pid_path = session_dir
         .join("sandbox")
-        .join(tddy_daemon_sandbox::workspace_tool_sandbox::RUNNER_PID_FILE);
+        .join(tddy_daemon_sandbox_api::api::RUNNER_PID_FILE);
     let Ok(contents) = fs.read_to_string(&pid_path) else {
         return;
     };
@@ -277,7 +278,7 @@ pub fn delete_session_directory_on(
     fs: &dyn tddy_fs_contract::Fs,
     sessions_base: &Path,
     session_id: &str,
-    projects_dir: Option<&Path>,
+    projects: Option<(&dyn ProjectStore, &Path)>,
     agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
 ) -> Result<(), Status> {
     let session_id = session_id.trim();
@@ -329,7 +330,7 @@ pub fn delete_session_directory_on(
     worktree_cleanup::remove_session_worktree(
         git,
         fs,
-        projects_dir,
+        projects,
         session_id,
         &metadata,
         &session_worktree,
@@ -359,8 +360,7 @@ pub fn delete_session_directory_on(
     {
         worktree_cleanup::prune_worktree_registration(
             git,
-            fs,
-            projects_dir,
+            projects,
             metadata.as_ref(),
             &worktree,
             session_id,
@@ -670,7 +670,7 @@ mod tests {
         let child = Command::new("sleep").arg("120").spawn().unwrap();
         let pid = child.id();
         std::fs::write(
-            sandbox_dir.join(tddy_daemon_sandbox::workspace_tool_sandbox::RUNNER_PID_FILE),
+            sandbox_dir.join(tddy_daemon_sandbox_api::api::RUNNER_PID_FILE),
             pid.to_string(),
         )
         .unwrap();

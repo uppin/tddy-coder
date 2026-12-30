@@ -15,11 +15,7 @@ use std::sync::Arc;
 use livekit::prelude::*;
 use tokio::sync::mpsc;
 
-/// Largest payload a single broadcast may carry.
-///
-/// Well under the ~64 KB the SCTP data channel negotiates (see [`crate::chunking`]), because the
-/// budget here is not "what fits on the wire" but "what a snapshot-shaped event should ever be".
-pub const MAX_BROADCAST_PAYLOAD_BYTES: usize = 8 * 1024;
+pub use crate::api::MAX_BROADCAST_PAYLOAD_BYTES;
 
 /// Why a broadcast did not go out.
 #[derive(Debug, Clone, PartialEq, Eq)]

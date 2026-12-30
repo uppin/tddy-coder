@@ -17,7 +17,7 @@ impl super::DaemonSessionHost {
             return None;
         }
         match super::service_util::find_registered_project(
-            self.fs.as_ref(),
+            &*self.project_store(),
             &self.tddy_data_dir,
             os_user,
             project_id,

@@ -22,7 +22,7 @@ use tddy_vm::cloud_init::{
 };
 use tddy_vm::library::is_sealed_file_on;
 use tddy_vm::qemu::uefi_firmware_for;
-use tddy_vm::vm::{VmAccel, VmArch};
+use tddy_vm::vm::VmArch;
 use tddy_vm::vm_manifest::{LoginPolicy, RunPolicy, VmManifest};
 
 use crate::guest::BootedGuest;
@@ -150,7 +150,7 @@ pub async fn ensure_prepared_base(
         iso_tool: IsoTool::Xorriso,
         ssh_public_key: None,
         arch,
-        accel: VmAccel::host_default(),
+        accel: tddy_vm::host_default_accel(),
         firmware: uefi_firmware_for(&tddy_fs_testing::DiskFs, arch, &scratch_dir, &spec.name)
             .map_err(|e| anyhow!("preparing the bake's UEFI firmware: {e}"))?,
         nine_p_shares: spec.nine_p_shares,
@@ -224,7 +224,7 @@ pub async fn boot_probe_of_prepared_base(
             ssh_host_port,
             port_forwards: vec![],
             arch: VmArch::host(),
-            accel: VmAccel::host_default(),
+            accel: tddy_vm::host_default_accel(),
         },
         login: LoginPolicy {
             username: TDDY_SERVICE_USERNAME.to_string(),

@@ -29,9 +29,17 @@
 # THE ONLY FILE a release build of the application reads — see
 # packages/tddy-desktop/src-tauri/src/config_source.rs.
 #
-# Usage: sudo ./install --systemd [--build] [--headless] [--update-systemd-unit]
-#        ./install --systemd --user [--build] [--headless] [--update-systemd-unit]
-#        ./install --desktop [--build]
+# Usage: sudo ./install --systemd [--from-build] [--build] [--headless] [--update-systemd-unit]
+#        ./install --systemd --user [--from-build] [--build] [--headless] [--update-systemd-unit]
+#        ./install --desktop [--from-build] [--build]
+#
+#   By default the binaries (and, unless --headless, the tddy-web bundle) are downloaded from
+#   this repository's GitHub release — the rolling `snapshot` pre-release CI publishes from
+#   green master — verified against its SHA256SUMS, and staged in a temp directory that is
+#   removed when install exits. Nothing is built and no local target/release is required.
+#   --from-build retains the previous behaviour: install from this checkout's own build
+#   (target/release + packages/tddy-web/dist), which must already exist unless --build runs
+#   ./release first. See INSTALL_RELEASE_TAG / INSTALL_GITHUB_REPO / INSTALL_RELEASE_DIR below.
 #
 #   --systemd   Install release binaries, config templates, unit files; enable+start service.
 #               Exactly one of --systemd / --desktop is required.
@@ -42,7 +50,11 @@
 #               daemon spawns are installed too, ~/.tddy/desktop.yaml is rendered from
 #               desktop.yaml.production if it does not exist, and nothing already there is
 #               overwritten. See "desktop install" below for its own environment overrides.
-#   --build     Optional. Run ./release before copying binaries. With --systemd it runs
+#   --from-build  Optional. Install from this checkout's build instead of downloading the
+#               GitHub release: binaries from target/release, the web bundle from
+#               packages/tddy-web/dist. Without --build those must already exist (run
+#               ./release first). --build implies --from-build.
+#   --build     Optional. Run ./release before copying binaries; implies --from-build. With --systemd it runs
 #               ./release, which builds the tddy-web bundle alongside the binaries — or
 #               ./release --headless when --headless is given, so no bundle is built for an
 #               install that ships none. With --desktop it runs
@@ -127,6 +139,16 @@
 #   INSTALL_BUNDLE_CODEX_ACP=1  Always install ${BIN_DIR}/codex-acp from node_modules; fail if the
 #                        platform package or native binary is missing.
 #
+# Environment (binary source — the GitHub download the default installs from):
+#   INSTALL_GITHUB_REPO  owner/repo to download the release from (default: this checkout's
+#                        origin when it is a GitHub remote, else uppin/tddy-coder).
+#   INSTALL_RELEASE_TAG  Release tag to download (default: snapshot, the rolling pre-release
+#                        CI publishes from green master; its asset names never change).
+#   INSTALL_RELEASE_DIR  Test/offline seam: a directory already holding the extracted release
+#                        (the snapshot tarball's binaries flat, the web bundle under web/)
+#                        to install from instead of downloading. Implies the GitHub source;
+#                        combined with --from-build it is an error.
+#
 # Environment (desktop install — --desktop only). INSTALL_PREFIX / INSTALL_BIN_DIR apply as above and
 # default to the per-user locations ($HOME/.local, $HOME/.local/bin); the systemd-only variables
 # (INSTALL_CONFIG_DIR, INSTALL_SYSTEMD_DIR, INSTALL_WEB_BUNDLE_DIR, both socket paths) are unused.
@@ -160,18 +182,20 @@ ROOT_DIR="$(pwd)"
 want_systemd=false
 want_desktop=false
 want_build=false
+want_from_build=false
 want_user=false
 want_headless=false
 want_update_unit=false
 usage() {
-  echo "Usage: $0 --systemd [--build] [--user] [--headless] [--update-systemd-unit]" >&2
-  echo "       $0 --desktop [--build]" >&2
+  echo "Usage: $0 --systemd [--from-build] [--build] [--user] [--headless] [--update-systemd-unit]" >&2
+  echo "       $0 --desktop [--from-build] [--build]" >&2
 }
 for arg in "$@"; do
   case "$arg" in
     --systemd) want_systemd=true ;;
     --desktop) want_desktop=true ;;
     --build) want_build=true ;;
+    --from-build) want_from_build=true ;;
     --user) want_user=true ;;
     --headless) want_headless=true ;;
     --update-systemd-unit) want_update_unit=true ;;
@@ -217,6 +241,20 @@ if "$want_desktop"; then
       exit 1
     fi
   done
+fi
+
+# --build builds this checkout and installs what it built, so it implies --from-build: building
+# and then downloading someone else's binaries would install neither what was asked for.
+if "$want_build"; then
+  want_from_build=true
+fi
+
+# The offline seam names the same source the download stages, so it cannot also name the build.
+if [[ -n "${INSTALL_RELEASE_DIR:-}" ]] && "$want_from_build"; then
+  echo "install: INSTALL_RELEASE_DIR and --from-build name two different binary sources." >&2
+  echo "install: Drop one: INSTALL_RELEASE_DIR installs the extracted GitHub release it points" >&2
+  echo "install: at, --from-build installs this checkout's target/release." >&2
+  exit 1
 fi
 
 # The single switch for "is this the supervised deployment": everything supervisor-shaped below hangs
@@ -283,7 +321,189 @@ fi
 # crash-looped until its restart budget ran out.
 AUTH_STORAGE_PATH="${AUTH_STORAGE_DIR}/auth"
 
+# --- binary source ------------------------------------------------------------------------------
+#
+# Where this run's binaries and web bundle come from. --from-build (the previous behaviour, and
+# what --build implies) reads this checkout's build; the default downloads the GitHub release
+# into RELEASE_STAGE_DIR (fetch_github_release below) and reads that. Every copy below names
+# BINARY_SRC_DIR / WEB_DIST_SRC, never a source's own layout, so the two cannot drift in what
+# they ship. The config templates follow the same rule, with the staged release's copies as the
+# fallback for a run whose checkout carries none.
+BINARY_SRC_DIR="${ROOT_DIR}/target/release"
 WEB_DIST_SRC="${ROOT_DIR}/packages/tddy-web/dist"
+DAEMON_YAML_TEMPLATE="${ROOT_DIR}/daemon.yaml.production"
+SUPERVISOR_YAML_TEMPLATE="${ROOT_DIR}/supervisor.yaml.production"
+RELEASE_STAGE_DIR=""
+RELEASE_TAG="${INSTALL_RELEASE_TAG:-snapshot}"
+
+# github_repo — the owner/repo the release is downloaded from.
+github_repo() {
+  if [[ -n "${INSTALL_GITHUB_REPO:-}" ]]; then
+    printf '%s\n' "$INSTALL_GITHUB_REPO"
+    return 0
+  fi
+  local url path
+  if url="$(git -C "$ROOT_DIR" remote get-url origin 2>/dev/null)"; then
+    case "$url" in
+      git@github.com:*) path="${url#git@github.com:}" ;;
+      ssh://git@github.com/*) path="${url#ssh://git@github.com/}" ;;
+      https://github.com/*) path="${url#https://github.com/}" ;;
+      *) path="" ;;
+    esac
+    if [[ -n "$path" ]]; then
+      printf '%s\n' "${path%.git}"
+      return 0
+    fi
+  fi
+  printf '%s\n' "uppin/tddy-coder"
+}
+
+# no_github_binary WHAT — the error for a host the GitHub release holds no binary for (macOS,
+# another OS, or a CPU with no published asset). One wording for every such case: what is
+# missing, what the release does publish, and the exact --from-build commands that install
+# this checkout's build instead. Everything goes to stderr, so release_triple's stdout stays
+# a bare triple for its caller to capture.
+no_github_binary() {
+  local what="$1" os arch mode build_hint
+  os="$(uname -s)"
+  arch="$(uname -m)"
+  if "$want_desktop"; then
+    mode="--desktop"
+    build_hint="./release --desktop"
+  elif "$want_user"; then
+    mode="--systemd --user"
+    build_hint="./release"
+  else
+    mode="--systemd"
+    build_hint="./release"
+  fi
+  echo "install: error: no GitHub release binary available for this platform (${os}/${arch}): ${what}." >&2
+  echo "install: the '${RELEASE_TAG}' release publishes Linux binaries for x86_64 and arm64 only" >&2
+  echo "install: and ships no macOS or other-platform build (docs/ft/build/snapshot-release.md)." >&2
+  echo "install: help: build this checkout and install that instead:" >&2
+  echo "install:   ./install ${mode} --from-build --build" >&2
+  echo "install: or, after ${build_hint} has run:" >&2
+  echo "install:   ./install ${mode} --from-build" >&2
+}
+
+# release_triple — the snapshot asset triple for this host; the snapshot publishes Linux only.
+release_triple() {
+  if [[ "$(uname -s)" != "Linux" ]]; then
+    no_github_binary "the GitHub release publishes Linux binaries only, and this host is $(uname -s)"
+    return 1
+  fi
+  case "$(uname -m)" in
+    x86_64|amd64) printf '%s\n' "x86_64-unknown-linux-gnu" ;;
+    aarch64|arm64) printf '%s\n' "aarch64-unknown-linux-gnu" ;;
+    *)
+      no_github_binary "the GitHub release holds no asset for this CPU"
+      return 1
+      ;;
+  esac
+}
+
+# download_release_asset REPO ASSET DEST — fetch one release asset, via gh when present.
+download_release_asset() {
+  local repo="$1" asset="$2" dest="$3"
+  if command -v gh >/dev/null 2>&1; then
+    gh release download "$RELEASE_TAG" --repo "$repo" --pattern "$asset" --dir "$(dirname "$dest")" --clobber || return 1
+    [[ -f "$dest" ]] || return 1
+  else
+    curl -fL --retry 3 -o "$dest" "https://github.com/${repo}/releases/download/${RELEASE_TAG}/${asset}" || return 1
+  fi
+}
+
+# fetch_github_release — stage the release this run installs from into RELEASE_STAGE_DIR and
+# point BINARY_SRC_DIR / WEB_DIST_SRC (and the template fallbacks) at it. Fails closed: a
+# checksum mismatch or a missing asset installs nothing.
+fetch_github_release() {
+  if [[ -n "${INSTALL_RELEASE_DIR:-}" ]]; then
+    if [[ ! -d "$INSTALL_RELEASE_DIR" ]]; then
+      echo "install: INSTALL_RELEASE_DIR is not a directory: ${INSTALL_RELEASE_DIR}" >&2
+      exit 1
+    fi
+    BINARY_SRC_DIR="$INSTALL_RELEASE_DIR"
+    WEB_DIST_SRC="${INSTALL_RELEASE_DIR}/web"
+    echo "install: installing from the extracted release in ${INSTALL_RELEASE_DIR} (INSTALL_RELEASE_DIR; no download)"
+  else
+    local repo triple stage
+    repo="$(github_repo)"
+    triple="$(release_triple)" || exit 1
+    stage="$(mktemp -d "${TMPDIR:-/tmp}/tddy-install-release.XXXXXX")" || {
+      echo "install: cannot create a staging directory for the downloaded release" >&2
+      exit 1
+    }
+    RELEASE_STAGE_DIR="$stage"
+    echo "install: downloading the GitHub release '${RELEASE_TAG}' from ${repo} (${triple})"
+    mkdir -p "${stage}/download" "${stage}/binaries" "${stage}/web"
+    local bin_asset="tddy-snapshot-${triple}.tar.gz"
+    if ! download_release_asset "$repo" "$bin_asset" "${stage}/download/${bin_asset}"; then
+      echo "install: could not download ${bin_asset} from ${repo} release '${RELEASE_TAG}'" >&2
+      echo "install: check the network and the release, or use --from-build to install this checkout's build." >&2
+      exit 1
+    fi
+    if ! "$want_headless" || [[ "$want_desktop" == true ]]; then
+      if ! download_release_asset "$repo" "tddy-web-snapshot.tar.gz" "${stage}/download/tddy-web-snapshot.tar.gz"; then
+        echo "install: could not download tddy-web-snapshot.tar.gz from ${repo} release '${RELEASE_TAG}'" >&2
+        echo "install: check the network and the release, or use --from-build to install this checkout's build." >&2
+        exit 1
+      fi
+    fi
+    # The desktop application ships only as a Linux .deb beside the snapshot tarballs; it is
+    # downloaded with them so the one SHA256SUMS below verifies it too.
+    if [[ "$want_desktop" == true && "$(uname -s)" == "Linux" ]]; then
+      local deb_arch deb_asset
+      case "$(uname -m)" in
+        x86_64|amd64) deb_arch="amd64" ;;
+        aarch64|arm64) deb_arch="arm64" ;;
+        *) deb_arch="" ;;
+      esac
+      if [[ -n "$deb_arch" ]]; then
+        deb_asset="tddy-desktop-snapshot-${deb_arch}.deb"
+        if ! download_release_asset "$repo" "$deb_asset" "${stage}/download/${deb_asset}"; then
+          echo "install: could not download ${deb_asset} from ${repo} release '${RELEASE_TAG}'" >&2
+          echo "install: check the network and the release, or use --from-build to install this checkout's build." >&2
+          exit 1
+        fi
+      fi
+    fi
+    if ! download_release_asset "$repo" "SHA256SUMS" "${stage}/download/SHA256SUMS"; then
+      echo "install: could not download SHA256SUMS from ${repo} release '${RELEASE_TAG}'; refusing an unverified install" >&2
+      exit 1
+    fi
+    if ! (cd "${stage}/download" && sha256sum --check --quiet --ignore-missing SHA256SUMS); then
+      echo "install: SHA256SUMS verification failed for the downloaded release; installing nothing" >&2
+      exit 1
+    fi
+    echo "install:   checksums verified (SHA256SUMS)"
+    tar -xzf "${stage}/download/${bin_asset}" -C "${stage}/binaries"
+    if [[ -f "${stage}/download/tddy-web-snapshot.tar.gz" ]]; then
+      tar -xzf "${stage}/download/tddy-web-snapshot.tar.gz" -C "${stage}/web"
+    fi
+    BINARY_SRC_DIR="${stage}/binaries"
+    WEB_DIST_SRC="${stage}/web"
+    echo "install:   staged the release in ${stage} (removed when install exits)"
+  fi
+  # The snapshot tarball carries the config templates beside its binaries; they are the fallback
+  # when this checkout has none of its own (a standalone run of the staged install script).
+  if [[ ! -f "$DAEMON_YAML_TEMPLATE" && -f "${BINARY_SRC_DIR}/daemon.yaml.production" ]]; then
+    DAEMON_YAML_TEMPLATE="${BINARY_SRC_DIR}/daemon.yaml.production"
+  fi
+  if [[ ! -f "$SUPERVISOR_YAML_TEMPLATE" && -f "${BINARY_SRC_DIR}/supervisor.yaml.production" ]]; then
+    SUPERVISOR_YAML_TEMPLATE="${BINARY_SRC_DIR}/supervisor.yaml.production"
+  fi
+  if [[ ! -f "$APPARMOR_PROFILE_SRC" && -f "${BINARY_SRC_DIR}/apparmor-tddy-daemon" ]]; then
+    APPARMOR_PROFILE_SRC="${BINARY_SRC_DIR}/apparmor-tddy-daemon"
+  fi
+}
+
+cleanup_release_stage() {
+  if [[ -n "$RELEASE_STAGE_DIR" && -d "$RELEASE_STAGE_DIR" ]]; then
+    rm -rf "$RELEASE_STAGE_DIR"
+  fi
+}
+trap cleanup_release_stage EXIT
+
 CONFIG_FILE="${CONFIG_DIR}/daemon.yaml"
 SUPERVISOR_CONFIG_FILE="${CONFIG_DIR}/supervisor.yaml"
 NO_SYSTEMCTL="${INSTALL_NO_SYSTEMCTL:-0}"
@@ -1130,7 +1350,7 @@ desktop_install_binaries() {
   local dir="$1" name
   mkdir -p "$dir"
   for name in "${DESKTOP_BINARIES[@]}"; do
-    install -m 0755 "${ROOT_DIR}/target/release/${name}" "${dir}/${name}"
+    install -m 0755 "${BINARY_SRC_DIR}/${name}" "${dir}/${name}"
     echo "install:   updated ${dir}/${name}"
   done
 }
@@ -1249,24 +1469,72 @@ install_desktop() {
     exit 1
   fi
 
-  if "$want_build"; then
-    # ./release --desktop owns the three builds and their order: the CLI binaries the embedded
-    # daemon spawns, the web bundle the application EMBEDS, and then the application itself. The
-    # sequence lives there rather than here so that building without installing produces exactly
-    # what this install pre-flights for, with no second copy of the order to drift.
-    # Deliberately without --installers: this script copies the .app (macOS) or the binary
-    # (Linux) and never a dmg/deb/appimage, so building them here could only fail for an artifact
-    # nobody asked for — which is exactly what it did, after producing everything it would install.
-    echo "install: --build — running ${ROOT_DIR}/release --desktop"
-    "${ROOT_DIR}/release" --desktop
+  if "$want_from_build"; then
+    if "$want_build"; then
+      # ./release --desktop owns the three builds and their order: the CLI binaries the embedded
+      # daemon spawns, the web bundle the application EMBEDS, and then the application itself. The
+      # sequence lives there rather than here so that building without installing produces exactly
+      # what this install pre-flights for, with no second copy of the order to drift.
+      # Deliberately without --installers: this script copies the .app (macOS) or the binary
+      # (Linux) and never a dmg/deb/appimage, so building them here could only fail for an artifact
+      # nobody asked for — which is exactly what it did, after producing everything it would install.
+      echo "install: --build — running ${ROOT_DIR}/release --desktop"
+      "${ROOT_DIR}/release" --desktop
+    fi
+  else
+    # The GitHub release publishes no macOS snapshot (docs/ft/build/snapshot-release.md), so a
+    # downloaded desktop install exists on Linux only; the CLI binaries come from the snapshot
+    # tarball and the application binary out of its .deb.
+    if [[ "$os" == "Darwin" ]]; then
+      no_github_binary "the GitHub release publishes no macOS desktop build"
+      exit 1
+    fi
+    fetch_github_release
+    if [[ -n "${INSTALL_RELEASE_DIR:-}" ]]; then
+      DESKTOP_LINUX_BINARY_SRC="${BINARY_SRC_DIR}/tddy-desktop"
+    else
+      local deb_arch deb_file deb_stage found
+      case "$(uname -m)" in
+        x86_64|amd64) deb_arch="amd64" ;;
+        aarch64|arm64) deb_arch="arm64" ;;
+        *)
+          no_github_binary "the GitHub release holds no desktop asset for this CPU"
+          exit 1
+          ;;
+      esac
+      deb_file="${RELEASE_STAGE_DIR}/download/tddy-desktop-snapshot-${deb_arch}.deb"
+      deb_stage="${RELEASE_STAGE_DIR}/desktop-deb"
+      mkdir -p "$deb_stage"
+      if command -v dpkg-deb >/dev/null 2>&1; then
+        dpkg-deb -x "$deb_file" "$deb_stage" || {
+          echo "install: could not extract ${deb_file}" >&2
+          exit 1
+        }
+      else
+        (cd "$deb_stage" && ar x "$deb_file" && tar -xzf data.tar.gz) || {
+          echo "install: could not extract ${deb_file} (no dpkg-deb, and ar/tar failed)" >&2
+          exit 1
+        }
+      fi
+      found="$(find "$deb_stage" -type f -name tddy-desktop | head -n 1)"
+      if [[ -z "$found" ]]; then
+        echo "install: the downloaded desktop package holds no tddy-desktop binary" >&2
+        exit 1
+      fi
+      DESKTOP_LINUX_BINARY_SRC="$found"
+    fi
   fi
 
   local name src
   for name in "${DESKTOP_BINARIES[@]}"; do
-    src="${ROOT_DIR}/target/release/${name}"
+    src="${BINARY_SRC_DIR}/${name}"
     if [[ ! -f "$src" ]]; then
       echo "install: missing release binary: ${src}" >&2
-      echo "install: run ./release first or use --build" >&2
+      if "$want_from_build"; then
+        echo "install: run ./release first or use --build" >&2
+      else
+        echo "install: the downloaded GitHub release does not hold it; use --from-build for this checkout's build" >&2
+      fi
       exit 1
     fi
   done
@@ -1280,8 +1548,12 @@ install_desktop() {
     fi
   elif [[ ! -f "$DESKTOP_LINUX_BINARY_SRC" ]]; then
     echo "install: missing the built application binary: ${DESKTOP_LINUX_BINARY_SRC}" >&2
-    echo "install: build it first, or pass --build:" >&2
-    echo "install:   ./release --desktop" >&2
+    if "$want_from_build"; then
+      echo "install: build it first, or pass --build:" >&2
+      echo "install:   ./release --desktop" >&2
+    else
+      echo "install: the downloaded GitHub release does not hold it; use --from-build for this checkout's build" >&2
+    fi
     exit 1
   fi
 
@@ -1430,14 +1702,19 @@ if [[ "$NO_SYSTEMCTL" != "1" ]] && ! "$want_user"; then
   fi
 fi
 
-if "$want_build"; then
-  if "$want_headless"; then
-    echo "install: running ${ROOT_DIR}/release --headless"
-    "${ROOT_DIR}/release" --headless
-  else
-    echo "install: running ${ROOT_DIR}/release"
-    "${ROOT_DIR}/release"
+if "$want_from_build"; then
+  echo "install: installing from this checkout's build (--from-build): ${BINARY_SRC_DIR}"
+  if "$want_build"; then
+    if "$want_headless"; then
+      echo "install: running ${ROOT_DIR}/release --headless"
+      "${ROOT_DIR}/release" --headless
+    else
+      echo "install: running ${ROOT_DIR}/release"
+      "${ROOT_DIR}/release"
+    fi
   fi
+else
+  fetch_github_release
 fi
 
 # tddy-supervisor is required only where it is installed: a --user install runs the daemon directly.
@@ -1477,10 +1754,14 @@ if "$want_supervisor"; then
 fi
 
 for name in "${INSTALLED_BINARIES[@]}"; do
-  src="${ROOT_DIR}/target/release/${name}"
+  src="${BINARY_SRC_DIR}/${name}"
   if [[ ! -f "$src" ]]; then
     echo "install: missing release binary: ${src}" >&2
-    echo "install: run ./release first or use --build" >&2
+    if "$want_from_build"; then
+      echo "install: run ./release first or use --build" >&2
+    else
+      echo "install: the downloaded GitHub release does not hold it; use --from-build for this checkout's build" >&2
+    fi
     exit 1
   fi
 done
@@ -1489,7 +1770,11 @@ if "$want_headless"; then
   echo "install: --headless — skipping tddy-web bundle requirement (no web UI will be served)"
 elif [[ ! -f "${WEB_DIST_SRC}/index.html" ]]; then
   echo "install: missing built tddy-web bundle: ${WEB_DIST_SRC}/index.html" >&2
-  echo "install: run ./release from repo root (it builds the bundle), or use --build" >&2
+  if "$want_from_build"; then
+    echo "install: run ./release from repo root (it builds the bundle), or use --build" >&2
+  else
+    echo "install: the downloaded GitHub release does not hold it; use --from-build for this checkout's build" >&2
+  fi
   echo "install: or pass --headless to install without the web UI" >&2
   exit 1
 fi
@@ -1520,7 +1805,7 @@ codex_acp_bundling_mandatory() {
   if [[ -f "$CONFIG_FILE" ]]; then
     cfg="$CONFIG_FILE"
   else
-    cfg="${ROOT_DIR}/daemon.yaml.production"
+    cfg="$DAEMON_YAML_TEMPLATE"
   fi
   [[ -f "$cfg" ]] || return 1
   # Agent id line under allowed_agents (YAML: optional quotes).
@@ -1610,7 +1895,7 @@ fi
 
 echo "install: installing binaries -> ${BIN_DIR}/"
 for name in "${INSTALLED_BINARIES[@]}"; do
-  install -m 0755 "${ROOT_DIR}/target/release/${name}" "${BIN_DIR}/${name}"
+  install -m 0755 "${BINARY_SRC_DIR}/${name}" "${BIN_DIR}/${name}"
   echo "install:   updated ${BIN_DIR}/${name}"
 done
 install_codex_acp_from_node_modules
@@ -1629,12 +1914,12 @@ else
 fi
 
 if [[ ! -f "$CONFIG_FILE" ]]; then
-  if [[ ! -f "${ROOT_DIR}/daemon.yaml.production" ]]; then
-    echo "install: missing ${ROOT_DIR}/daemon.yaml.production" >&2
+  if [[ ! -f "$DAEMON_YAML_TEMPLATE" ]]; then
+    echo "install: missing ${DAEMON_YAML_TEMPLATE}" >&2
     exit 1
   fi
   echo "install: creating ${CONFIG_FILE} from daemon.yaml.production (placeholders: __INSTALL_BIN_DIR__, __WEB_BUNDLE_PATH__, __DAEMON_LOG_DIR__, __AUTH_STORAGE_DIR__, __DAEMON_SOCKET_PATH__)"
-  render_template "${ROOT_DIR}/daemon.yaml.production" "$CONFIG_FILE" \
+  render_template "$DAEMON_YAML_TEMPLATE" "$CONFIG_FILE" \
     "__INSTALL_BIN_DIR__=${BIN_DIR}" \
     "__WEB_BUNDLE_PATH__=${WEB_BUNDLE_DIR}" \
     "__DAEMON_LOG_DIR__=${DAEMON_LOG_DIR}" \
@@ -1682,8 +1967,8 @@ fi
 
 if "$want_supervisor"; then
   if [[ ! -f "$SUPERVISOR_CONFIG_FILE" ]]; then
-    if [[ ! -f "${ROOT_DIR}/supervisor.yaml.production" ]]; then
-      echo "install: missing ${ROOT_DIR}/supervisor.yaml.production" >&2
+    if [[ ! -f "$SUPERVISOR_YAML_TEMPLATE" ]]; then
+      echo "install: missing ${SUPERVISOR_YAML_TEMPLATE}" >&2
       exit 1
     fi
     resolved_git="$(resolved_tool_path git)" || {
@@ -1719,7 +2004,7 @@ if "$want_supervisor"; then
       esac
     done
     echo "install: creating ${SUPERVISOR_CONFIG_FILE} from supervisor.yaml.production (declares tddy-daemon as user ${DAEMON_USER})"
-    render_template "${ROOT_DIR}/supervisor.yaml.production" "$SUPERVISOR_CONFIG_FILE" \
+    render_template "$SUPERVISOR_YAML_TEMPLATE" "$SUPERVISOR_CONFIG_FILE" \
       "__INSTALL_BIN_DIR__=${BIN_DIR}" \
       "__RESOLVED_GIT_PATH__=${resolved_git}" \
       "__RESOLVED_SSH_ADD_PATH__=${resolved_ssh_add}" \

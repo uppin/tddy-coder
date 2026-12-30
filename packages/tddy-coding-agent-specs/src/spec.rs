@@ -16,11 +16,13 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use serde::{Deserialize, Serialize};
 use tddy_actions::tool::{ExtensionOwner, RunSection, ToolDef};
-use tddy_agent_backend::adapters::{AcpHooksAdapters, AdapterRegistry, LaunchAdapters};
+use tddy_agent_backend_api::api::adapters::{
+    ACP_HOOKS_ADAPTER_NAMES, CONVERSATION_ID_ADAPTER_NAMES, MODELS_ADAPTER_NAMES,
+    RESUME_TOKEN_ADAPTER_NAMES, STREAM_ADAPTER_NAMES,
+};
 use thiserror::Error;
 
 use crate::capability::Capability;
-use crate::headless::validate_headless;
 use crate::route::RouteSupport;
 use crate::slots::conversation::ConversationSlot;
 use crate::slots::hooks;
@@ -59,15 +61,14 @@ impl ExtensionOwner for CodingAgentExtension {
             .as_ref()
             .and_then(|acp| acp.hooks_adapter.as_ref())
         {
-            if !AcpHooksAdapters::builtin().contains(name) {
+            if !ACP_HOOKS_ADAPTER_NAMES.contains(&name.as_str()) {
                 return Err(format!(
                     "acp.hooks_adapter {name} is not an ACP hooks adapter this build has"
                 ));
             }
         }
-        let launch_adapters = LaunchAdapters::builtin();
         if let Some(name) = &agent.models.adapter {
-            if launch_adapters.models(name).is_none() {
+            if !MODELS_ADAPTER_NAMES.contains(&name.as_str()) {
                 return Err(format!(
                     "models.adapter {name} is not a launch adapter this build has"
                 ));
@@ -80,7 +81,7 @@ impl ExtensionOwner for CodingAgentExtension {
             );
         }
         if let Some(resume) = &agent.resume {
-            if launch_adapters.resume_token(&resume.adapter).is_none() {
+            if !RESUME_TOKEN_ADAPTER_NAMES.contains(&resume.adapter.as_str()) {
                 return Err(format!(
                     "resume.adapter {} is not a launch adapter this build has",
                     resume.adapter
@@ -89,7 +90,7 @@ impl ExtensionOwner for CodingAgentExtension {
         }
         match &agent.conversation {
             Some(ConversationSlot::Minted { adapter, .. })
-                if launch_adapters.conversation_id(adapter).is_none() =>
+                if !CONVERSATION_ID_ADAPTER_NAMES.contains(&adapter.as_str()) =>
             {
                 return Err(format!(
                     "conversation.adapter {adapter} is not a launch adapter this build has"
@@ -109,8 +110,14 @@ impl ExtensionOwner for CodingAgentExtension {
             );
         }
         if let Some(headless) = &agent.headless {
-            validate_headless(tool_id, headless, &AdapterRegistry::builtin())
-                .map_err(|error| error.to_string())?;
+            if !STREAM_ADAPTER_NAMES.contains(&headless.adapter.as_str()) {
+                return Err(crate::headless::HeadlessSpecError::UnknownAdapter {
+                    agent: tool_id.to_string(),
+                    adapter: headless.adapter.clone(),
+                    registered: STREAM_ADAPTER_NAMES.join(", "),
+                }
+                .to_string());
+            }
         }
         Ok(())
     }

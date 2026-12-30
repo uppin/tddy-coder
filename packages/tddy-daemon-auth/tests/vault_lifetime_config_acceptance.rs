@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use tddy_daemon_auth::build_auth_entries;
 use tddy_daemon_kernel_config::DaemonConfig;
-use tddy_github::REFRESH_TOKEN_TTL;
+use tddy_github_api::api::REFRESH_TOKEN_TTL;
 
 const SEVEN_DAYS_AND_A_SECOND: u64 = 7 * 24 * 60 * 60 + 1;
 
@@ -192,17 +192,114 @@ fn a_config_file(dir: &Path, github_lines: &str, keeps_vaults: bool) -> std::pat
 
 /// How long the built vaults hold a pending sign-in, and an open vault nobody uses.
 fn the_vault_lifetimes_of(daemon: &AConfiguredDaemon) -> (Option<Duration>, Option<Duration>) {
-    let vaults = build_auth_entries(&daemon.config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
-        .expect("the daemon starts")
-        .credential_vaults
-        .expect("an auth_storage builds the credential vaults");
-    (vaults.pending_lifetime(), vaults.idle_lifetime())
+    let storage =
+        tddy_daemon_auth::credential_vault_storage(&tddy_fs_testing::DiskFs, &daemon.config)
+            .expect("the daemon starts")
+            .expect("an auth_storage builds the credential vault storage");
+    (storage.lifetimes.pending, storage.lifetimes.idle)
 }
 
 /// Why wiring auth refused to start the daemon — `""` when it started.
 fn startup_error_of(daemon: &AConfiguredDaemon) -> String {
-    build_auth_entries(&daemon.config, "127.0.0.1", 0, tddy_fs_testing::disk_fs())
-        .err()
-        .map(|e| format!("{e:#}"))
-        .unwrap_or_default()
+    build_auth_entries(
+        &daemon.config,
+        "127.0.0.1",
+        0,
+        tddy_fs_testing::disk_fs(),
+        &test_port::TestGitHubAuthPort,
+    )
+    .err()
+    .map(|e| format!("{e:#}"))
+    .unwrap_or_default()
+}
+
+/// A GitHub auth port double: a provider that completes no flow and an entry that serves
+/// nothing. These suites observe the resolver and the storage probe, never a sign-in.
+mod test_port {
+    use std::sync::Arc;
+
+    use async_trait::async_trait;
+    use tddy_credentials_api::api::CredentialVaultPorts;
+    use tddy_github_api::api::provider::{DeviceLoginPoll, DeviceLoginStart};
+    use tddy_github_api::api::{
+        GitHubAuthPort, GitHubOAuthProvider, GitHubProviderChoice, GitHubUser, LoginAdmission,
+        SessionTokenAuthority, SessionTokenSigner,
+    };
+    use tddy_rpc::{RpcMessage, RpcResult, ServiceEntry, Status};
+
+    pub struct TestGitHubAuthPort;
+
+    struct NoProvider;
+
+    #[async_trait]
+    impl GitHubOAuthProvider for NoProvider {
+        fn authorize_url(&self) -> Result<(String, String), String> {
+            Err("the test double serves no redirect flow".to_string())
+        }
+
+        async fn exchange_code(
+            &self,
+            _code: &str,
+            _state: &str,
+        ) -> Result<(String, GitHubUser), String> {
+            Err("the test double completes no sign-in".to_string())
+        }
+
+        async fn start_device_login(&self) -> Result<DeviceLoginStart, String> {
+            Err("the test double serves no device flow".to_string())
+        }
+
+        async fn poll_device_login(&self, _device_code: &str) -> Result<DeviceLoginPoll, String> {
+            Err("the test double serves no device flow".to_string())
+        }
+
+        fn issues_usable_access_token(&self) -> bool {
+            false
+        }
+    }
+
+    struct NoService;
+
+    #[async_trait]
+    impl tddy_rpc::RpcService for NoService {
+        async fn handle_rpc(
+            &self,
+            _service: &str,
+            _method: &str,
+            _message: &RpcMessage,
+        ) -> RpcResult {
+            RpcResult::Unary(Err(Status::unimplemented(
+                "the test double serves no auth service",
+            )))
+        }
+    }
+
+    impl GitHubAuthPort for TestGitHubAuthPort {
+        fn provider(
+            &self,
+            _choice: GitHubProviderChoice<'_>,
+            _redirect_uri: &str,
+        ) -> Arc<dyn GitHubOAuthProvider> {
+            Arc::new(NoProvider)
+        }
+
+        fn public_provider(&self, _client_id: &str) -> Arc<dyn GitHubOAuthProvider> {
+            Arc::new(NoProvider)
+        }
+
+        fn auth_service_entry(
+            &self,
+            _provider: Arc<dyn GitHubOAuthProvider>,
+            _signer: SessionTokenSigner,
+            _authority: Arc<dyn SessionTokenAuthority>,
+            _vaults: Option<CredentialVaultPorts>,
+            _admission: Option<Arc<dyn LoginAdmission>>,
+            _vaults_without_passphrase: bool,
+        ) -> ServiceEntry {
+            ServiceEntry {
+                name: "auth.AuthService",
+                service: Arc::new(NoService),
+            }
+        }
+    }
 }

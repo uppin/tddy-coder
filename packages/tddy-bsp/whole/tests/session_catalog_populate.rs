@@ -24,7 +24,10 @@ async fn populating_with_the_real_build_provider_unifies_manifests_and_build_yam
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
             std::sync::Arc::new(tddy_task::TaskRegistryFactory),
         ));
-    tddy_bsp::register_catalog_provider(build_engine);
+    tddy_session_catalog::register_build_catalog_provider(tddy_bsp::build_catalog_provider(
+        build_engine,
+        std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
+    ));
 
     let base = tempfile::tempdir().expect("tempdir");
     let session_dir = base.path().join("session");

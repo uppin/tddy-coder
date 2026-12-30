@@ -11,7 +11,7 @@
 
 use tddy_daemon_kernel::notification_markdown::{escape_html, to_telegram_html};
 use tddy_daemon_kernel::session_notification::SessionNotification;
-use tddy_telegram::sender::TelegramSender;
+use tddy_telegram_api::api::TelegramSender;
 
 pub use crate::api::TELEGRAM_HTML_MESSAGE_MAX_BYTES;
 

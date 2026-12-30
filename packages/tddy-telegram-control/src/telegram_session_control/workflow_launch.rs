@@ -16,7 +16,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         let deps = self.workflow_spawn_deps()?;
         let session_dir = unified_session_dir_path(&self.sessions_base, session_id);
         let recipe = read_recipe_from_changeset_on(&*self.fs, &session_dir)?;
-        let project = project_for_workflow_spawn(&deps, &*self.fs, project_id)?;
+        let project = project_for_workflow_spawn(&deps, project_id)?;
         self.merge_chain_child_integration_base(&session_dir, Path::new(&project.main_repo_path))
             .await?;
         let result = deps
@@ -94,13 +94,14 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
 /// The project `project_id` names in the registry the workflow spawn reads.
 fn project_for_workflow_spawn(
     deps: &TelegramWorkflowSpawn,
-    fs: &dyn tddy_fs_contract::Fs,
     project_id: &str,
 ) -> anyhow::Result<ProjectData> {
     let projects_dir = projects_dir_for_telegram_workflow_spawn(deps)?;
-    let project = project_storage::find_project_on(fs, &projects_dir, project_id)?
+    let project = deps
+        .projects
+        .find_project(&projects_dir, project_id)?
         .ok_or_else(|| anyhow::anyhow!("project not found"))?;
-    project_storage::refuse_if_deleted(&project).map_err(|s| anyhow::anyhow!(s.message))?;
+    tddy_projects_api::api::refuse_if_deleted(&project).map_err(|s| anyhow::anyhow!(s.message))?;
     Ok(project)
 }
 
@@ -132,9 +133,8 @@ fn follow_spawned_workflow(
         // is read from) on `TelegramWorkflowSpawn`, which every inbound-control harness
         // constructs by hand; adding it is a change of its own. The Telegram surface for these
         // sessions is unaffected — it never went through the bus.
-        tddy_session_lifecycle::presenter_observer_task::spawn_presenter_observer_task(
+        deps.presenter_observer.spawn_presenter_observer(
             Arc::clone(hooks) as SharedOperatorChannel,
-            None,
             &result.session_id,
             result.grpc_port,
         );

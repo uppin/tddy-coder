@@ -16,11 +16,11 @@ use super::tmux_reattach::TmuxRun;
 use crate::cli_session_manager::tmux_reattach::main_exit::classify_ended_main;
 use crate::cli_session_manager::tmux_reattach::main_exit::MainExit;
 
-use tddy_terminal_rpc::pty_runtime::PtyRuntime;
+use crate::pty_runtime::PtyRuntime;
 
-use tddy_terminal_rpc::service::TMUX_KIND;
+use tddy_terminal_rpc_api::api::TMUX_KIND;
 
-use tddy_terminal_rpc::pty_runtime::PtySpawnSpec;
+use crate::pty_runtime::PtySpawnSpec;
 
 use std::sync::Arc;
 

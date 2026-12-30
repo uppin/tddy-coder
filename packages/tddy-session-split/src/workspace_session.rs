@@ -112,6 +112,7 @@ pub async fn start_workspace_session_on(
     paired_agent: Option<&PairedAgentSession>,
     sandbox: bool,
     tddy_data_dir: &Path,
+    projects: &dyn ProjectStore,
     orchestrator: Option<&crate::service_util::OrchestratorLink>,
 ) -> Result<Response<StartSessionResponse>, Status> {
     let project_id = project_id.trim();
@@ -133,7 +134,7 @@ pub async fn start_workspace_session_on(
                 ));
             }
             let (_, project) = crate::service_util::find_registered_project(
-                &**fs,
+                projects,
                 tddy_data_dir,
                 os_user,
                 project_id,
@@ -312,6 +313,12 @@ pub async fn start_workspace_session_on(
     }))
 }
 
+/// The project registry of this host, and the data root it is kept under.
+pub struct RegisteredProjects<'a> {
+    pub tddy_data_dir: &'a Path,
+    pub projects: &'a dyn ProjectStore,
+}
+
 /// Create the checkout an **agent clone** reads: a detached worktree at the project's current
 /// `HEAD`, under the session directory (`docs/ft/daemon/session-agent-roster.md` § Clones).
 ///
@@ -336,8 +343,12 @@ pub async fn start_agent_clone_session_on(
     session_id: &str,
     sessions_base: PathBuf,
     project_id: &str,
-    tddy_data_dir: &Path,
+    registry: RegisteredProjects<'_>,
 ) -> Result<Response<StartSessionResponse>, Status> {
+    let RegisteredProjects {
+        tddy_data_dir,
+        projects,
+    } = registry;
     let project_id = project_id.trim();
     if project_id.is_empty() {
         return Err(Status::invalid_argument(
@@ -345,7 +356,7 @@ pub async fn start_agent_clone_session_on(
         ));
     }
     let (_, project) =
-        crate::service_util::find_registered_project(&**fs, tddy_data_dir, os_user, project_id)?;
+        crate::service_util::find_registered_project(projects, tddy_data_dir, os_user, project_id)?;
     let repo_root = crate::service_util::project_repo_root_for_user(fs, &project, os_user).await?;
 
     let session_dir = sessions_base.join(SESSIONS_SUBDIR).join(session_id);
@@ -417,6 +428,7 @@ pub async fn start_agent_clone_session_on(
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxSpec;
+use tddy_projects_api::api::ProjectStore;
 pub use tddy_session_agents::peer_session_answer::resolve_worktree_root_for_session;
 
 /// What `session_id`'s jail is built over: the session's own directory, and the checkout that is

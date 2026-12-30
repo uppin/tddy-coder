@@ -10,19 +10,19 @@
 pub mod adopted;
 pub mod exit_status;
 pub mod registry;
-pub mod resize;
 pub mod runtime;
+pub mod spawner;
 pub mod terminal_variables;
-pub mod terminal_writer;
+
+pub use tddy_pty_api::api;
+pub use tddy_pty_terminal::{resize, strip_resize, terminal_writer};
 
 #[cfg(unix)]
 pub use adopted::{AdoptedPtyMaster, AdoptedPtySpec};
-pub use bytes::{self, Bytes};
-pub use exit_status::ExitCodeInOutput;
-pub use registry::{PtyControl, PtyRegistry};
-pub use resize::strip_resize;
-pub use runtime::{
-    PtyEnvBase, PtyExitHook, PtyReady, PtyRuntime, PtySpawnSpec, DEFAULT_TERM_COLS,
-    DEFAULT_TERM_ROWS,
+pub use api::{
+    ExitCodeInOutput, PtyControl, PtyEnvBase, PtyExitHook, PtyReady, PtyRegistry, PtySpawnSpec,
+    PtySpawner, DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS,
 };
-pub use terminal_writer::terminal_writer;
+pub use bytes::{self, Bytes};
+pub use runtime::PtyRuntime;
+pub use spawner::NativePtySpawner;

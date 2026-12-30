@@ -85,7 +85,7 @@ pub struct RuntimeTasks {
 /// [`RuntimeTasks::spawn`] like every other background loop here.
 pub(super) struct CredentialSyncPublishWatch {
     pub(super) registry: Arc<tddy_daemon_livekit::livekit_peer_discovery::CommonRoomPeerRegistry>,
-    pub(super) vaults: Arc<tddy_daemon_auth::SessionVaults>,
+    pub(super) vaults: Arc<tddy_credentials::SessionVaults>,
     pub(super) config: DaemonConfig,
     pub(super) engine: Arc<std::sync::Mutex<tddy_credential_sync::SyncEngine>>,
 }
@@ -131,7 +131,7 @@ pub fn spawn_common_room_discovery_task(
         room_slot,
         signing_key,
         status,
-        codebase_connections,
+        codebase_connections.map(|w| w as _),
         metrics.map(|metrics| metrics as _),
     );
 }
@@ -177,7 +177,7 @@ pub(super) struct TelegramInbound {
     pub(super) harness: Arc<
         Mutex<
             tddy_telegram_control::telegram_session_control::TelegramSessionControlHarness<
-                tddy_telegram_control::telegram_notifier::TeloxideSender,
+                tddy_telegram::TeloxideSender,
             >,
         >,
     >,

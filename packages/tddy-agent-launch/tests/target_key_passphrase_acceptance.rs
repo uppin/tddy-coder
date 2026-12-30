@@ -465,14 +465,14 @@ fn a_target_without_an_agent() -> ATargetLogin {
 
 /// The progress of a start, and what it reported.
 fn a_start_progress() -> (
-    tddy_session_files::attachment_progress::AttachmentProgressSink,
+    tddy_session_files_api::api::attachment_progress::AttachmentProgressSink,
     tokio::sync::mpsc::UnboundedReceiver<
         Result<tddy_service_interface::proto::session::StartSessionEvent, tddy_rpc::Status>,
     >,
 ) {
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
     (
-        tddy_session_files::attachment_progress::AttachmentProgressSink::streaming(tx),
+        tddy_session_files_api::api::attachment_progress::AttachmentProgressSink::streaming(tx),
         rx,
     )
 }

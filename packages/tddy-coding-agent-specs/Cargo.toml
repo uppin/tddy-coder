@@ -21,9 +21,15 @@ tddy-fs-contract = { path = "../tddy-fs/contract" }
 # `NO_AGENT_SESSION_TYPE`: the one session type no tool file declares, re-exported beside the
 # declared ones.
 tddy-workflow = { path = "../tddy-workflow" }
-# `HookCommandParams` and `build_claude_hooks_settings`: the hook protocol stays in Rust, and the
-# `claude-settings-local` adapter names it.
+# The agent-backend interface (`//packages/tddy-agent-backend/api` in BUILD.bazel): the
+# stream-adapter and headless-renderer ports, the ACP conversation values and the provider-route
+# values; this stands in for cargo, where the `:api` has no package of its own.
 tddy-agent-backend = { path = "../tddy-agent-backend" }
+# `HookCommandParams` and `build_claude_hooks_settings`: the hooks codec, in its own library
+# part of `tddy-agent-backend`.
+tddy-agent-backend-hooks = { path = "../tddy-agent-backend/hooks" }
+# `agent_env`: the whole environment an agent child starts from, in the `spawn-env` part.
+tddy-agent-backend-spawn-env = { path = "../tddy-agent-backend/spawn-env" }
 # The usage binding model and its agent-agnostic evaluation (`#usage-binding`).
 tddy-usage = { path = "../tddy-usage" }
 

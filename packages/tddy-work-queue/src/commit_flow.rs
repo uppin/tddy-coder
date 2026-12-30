@@ -13,7 +13,8 @@
 use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::Mutex;
+use std::sync::{Arc, Mutex};
+use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
 
 use crate::lineage::LineEndpoint;
@@ -75,6 +76,7 @@ impl std::error::Error for CommitFlowError {}
 /// Commit analysis over one clone (the queue owner's worktree), cached by remote tips.
 pub struct CommitFlow {
     git: GitProgram,
+    plumbing: Arc<dyn GitPlumbing>,
     repo_dir: PathBuf,
     /// Per item: the tips its inbox was read at and the answer — replaced when the tips move, so
     /// the cache holds one entry per item for the daemon's lifetime.
@@ -90,9 +92,14 @@ struct Chain<'a> {
 }
 
 impl CommitFlow {
-    pub fn new(git: GitProgram, repo_dir: impl Into<PathBuf>) -> Self {
+    pub fn new(
+        git: GitProgram,
+        plumbing: Arc<dyn GitPlumbing>,
+        repo_dir: impl Into<PathBuf>,
+    ) -> Self {
         Self {
             git,
+            plumbing,
             repo_dir: repo_dir.into(),
             inbox_cache: Mutex::new(HashMap::new()),
             hits: AtomicU64::new(0),
@@ -102,14 +109,12 @@ impl CommitFlow {
     /// `git fetch origin --prune` — remote-tracking refs only, through the bounded
     /// remote-git runner so a remote that never answers fails at the bound instead of hanging.
     pub fn fetch(&self) -> Result<(), CommitFlowError> {
-        let mut cmd = tddy_git::remote_git_command(
+        match self.plumbing.run_remote_git(
             &self.git,
             &self.repo_dir,
-            &tddy_git::GitRemoteSshEnv::ambient(),
-        )
-        .map_err(CommitFlowError)?;
-        cmd.args(["fetch", "origin", "--prune", "--quiet"]);
-        match tddy_git::run_bounded_remote_git(cmd, "git fetch origin") {
+            &["fetch", "origin", "--prune", "--quiet"],
+            "git fetch origin",
+        ) {
             Ok(out) if out.status.success() => Ok(()),
             Ok(out) => Err(CommitFlowError(format!(
                 "git fetch origin: {}",
@@ -409,16 +414,20 @@ impl CommitFlow {
 }
 
 /// The one [`CommitFlow`] of a clone, so its cache outlives a request.
-pub fn shared_for(git: &GitProgram, repo_dir: &std::path::Path) -> std::sync::Arc<CommitFlow> {
-    use std::sync::{Arc, OnceLock};
+pub fn shared_for(
+    git: &GitProgram,
+    plumbing: &Arc<dyn GitPlumbing>,
+    repo_dir: &std::path::Path,
+) -> std::sync::Arc<CommitFlow> {
+    use std::sync::OnceLock;
     static FLOWS: OnceLock<Mutex<HashMap<PathBuf, Arc<CommitFlow>>>> = OnceLock::new();
     let mut flows = FLOWS
         .get_or_init(|| Mutex::new(HashMap::new()))
         .lock()
         .expect("flows lock");
     Arc::clone(
-        flows
-            .entry(repo_dir.to_path_buf())
-            .or_insert_with(|| Arc::new(CommitFlow::new(git.clone(), repo_dir))),
+        flows.entry(repo_dir.to_path_buf()).or_insert_with(|| {
+            Arc::new(CommitFlow::new(git.clone(), Arc::clone(plumbing), repo_dir))
+        }),
     )
 }

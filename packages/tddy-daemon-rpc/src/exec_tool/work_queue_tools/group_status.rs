@@ -38,7 +38,7 @@ impl DaemonStackTools {
         let rows = match site {
             Some(site) => {
                 tddy_work_queue::inbox_reads::work_queue_status_view(
-                    &site.inbox,
+                    site.inbox.as_ref(),
                     &site.repo,
                     &queue,
                 )

@@ -11,9 +11,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use crate::BspServiceImpl;
+use crate::{BspServiceDeps, BspServiceImpl};
 use async_trait::async_trait;
-use tddy_build_api::api::BuildEngine;
+use tddy_build_api::api::{BuildEngine, PluginRegistry};
 use tddy_fs_contract::Fs;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::bsp::{
@@ -22,6 +22,7 @@ use tddy_service_interface::proto::bsp::{
     WorkspaceBuildTargetsRequest, WorkspaceBuildTargetsResponse, WorkspaceReloadRequest,
     WorkspaceReloadResponse,
 };
+use tddy_session_catalog_api::api::SessionCatalogs;
 use tddy_task_api::api::TasksFactory;
 
 /// Resolves a `(session_token, session_id)` to that session's `(session_dir, repo_root)`, or a
@@ -36,40 +37,50 @@ pub struct DaemonBspService {
     fs: Arc<dyn Fs>,
     /// The build engine the daemon's wiring runs; each session's service executes through it.
     engine: Arc<dyn BuildEngine>,
+    /// The build plugins the daemon's wiring chose.
+    registry: Arc<PluginRegistry>,
     resolver: SessionPathsResolver,
     tddy_data_dir: PathBuf,
     /// The source of the task registry each session's populate scan runs on.
     tasks: Arc<dyn TasksFactory>,
+    /// The session catalogs each session's service reads its build targets from.
+    catalogs: Arc<dyn SessionCatalogs>,
 }
 
 impl DaemonBspService {
     pub fn new(
         fs: Arc<dyn Fs>,
         engine: Arc<dyn BuildEngine>,
+        registry: Arc<PluginRegistry>,
         resolver: SessionPathsResolver,
         tddy_data_dir: PathBuf,
         tasks: Arc<dyn TasksFactory>,
+        catalogs: Arc<dyn SessionCatalogs>,
     ) -> Self {
         Self {
             fs,
             engine,
+            registry,
             resolver,
             tddy_data_dir,
             tasks,
+            catalogs,
         }
     }
 
     /// Resolve the request's session and build a `BspServiceImpl` scoped to it.
     fn session_impl(&self, token: &str, session_id: &str) -> Result<BspServiceImpl, Status> {
         let (session_dir, repo_root) = (self.resolver)(token, session_id)?;
-        Ok(BspServiceImpl::new(
-            Arc::clone(&self.fs),
-            Arc::clone(&self.engine),
+        Ok(BspServiceImpl::new(BspServiceDeps {
+            fs: Arc::clone(&self.fs),
+            engine: Arc::clone(&self.engine),
+            registry: Arc::clone(&self.registry),
             session_dir,
             repo_root,
-            self.tddy_data_dir.clone(),
-            Arc::clone(&self.tasks),
-        ))
+            tddy_data_dir: self.tddy_data_dir.clone(),
+            tasks: Arc::clone(&self.tasks),
+            catalogs: Arc::clone(&self.catalogs),
+        }))
     }
 }
 

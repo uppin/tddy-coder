@@ -1,5 +1,5 @@
 //! The daemon follows every group's registered GitHub stack (`#pr-groups` 4/5): one follower per
-//! queue, subscribed to the inbox's stack events and holding a [`StackWatch`] guard per followed
+//! queue, subscribed to the inbox's stack events and holding a [`StackWatchGuard`] guard per followed
 //! stack — the poll list the events feed cannot carry. On each stack event, and once when it
 //! starts, a follower compares GitHub's member PRs with the group's and applies the difference
 //! through the membership ops (`item_ops::group_stack_sync`), never editing the group directly:
@@ -21,7 +21,9 @@ use tddy_core::changeset::{BadgeTone, WorkQueue};
 use tddy_core::work_queue_store::WorkQueueStore;
 use tddy_github::pr_api::{PrDetail, PrState};
 use tddy_github::stacks::GithubStack;
-use tddy_github_inbox::{EventKind, GithubInbox, InboxError, RepoSlug, StackWatch};
+use tddy_github_inbox_api::api::{
+    EventKind, GithubInboxReads, InboxError, RepoSlug, StackWatchGuard,
+};
 use tddy_service::proto::work_queue::WorkQueueAddress;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_activity::work_queue_activity::{Actor, WorkQueueChange};
@@ -170,7 +172,7 @@ async fn follow(inputs: &StackFollowInputs, key: &str, nudge: Arc<Notify>) {
     let site = &inputs.site;
     // Subscribed before the first sync, so a change landing during it is not missed.
     let mut events = site.inbox.subscribe(&site.repo, &[EventKind::Stack]);
-    let mut watches: HashMap<u64, StackWatch> = HashMap::new();
+    let mut watches: HashMap<u64, StackWatchGuard> = HashMap::new();
     loop {
         let followed = followed_of(&inputs.queue).await;
         if followed.is_empty() {
@@ -250,7 +252,7 @@ async fn followed_of(queue: &FollowedQueue) -> Vec<(String, usize, u64)> {
 /// Watch every followed stack; a watch whose stack is no longer followed is dropped, which takes
 /// the stack off the inbox's poll list.
 fn retake_watches(
-    watches: &mut HashMap<u64, StackWatch>,
+    watches: &mut HashMap<u64, StackWatchGuard>,
     site: &PullRequestSite,
     followed: &[(String, usize, u64)],
     now_ms: u64,
@@ -267,7 +269,7 @@ fn retake_watches(
 /// The inbox reads a sync's GitHub: a stack row's value, `None` when GitHub answered that the stack
 /// is gone (404), and a PR's detail for adoption.
 struct ThroughInbox {
-    inbox: Arc<GithubInbox>,
+    inbox: Arc<dyn GithubInboxReads>,
     repo: RepoSlug,
 }
 
@@ -682,7 +684,7 @@ mod tests {
     use tddy_core::changeset::{AssignedPr, GroupStack, WorkItem, WorkItemGroup};
     use tddy_core::session_work_queue::SessionWorkQueues;
     use tddy_github::conditional::{ConditionalAnswer, ConditionalRead, GithubReadError};
-    use tddy_github_inbox::paths;
+    use tddy_github_inbox::{paths, GithubInbox};
     use tddy_session_activity::session_notifications::{
         RecordingSessionNotificationSubscriber, SessionNotificationBus,
     };
@@ -903,7 +905,7 @@ mod tests {
                     now_ms: Arc::new(|| T0),
                 },
                 site: PullRequestSite {
-                    inbox: Arc::clone(&self.inbox),
+                    inbox: self.inbox.clone(),
                     repo: repo(),
                 },
             })

@@ -18,7 +18,7 @@ use tddy_service_interface::proto::session::start_session_event::Event as StartE
 use tddy_service_interface::proto::session::{
     StartSessionRequest, StartSessionResponse, StartTaskStarted,
 };
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files::api::attachment_progress::AttachmentProgressSink;
 
 /// The task the codebase host runs its half of a split start as, once it has said so.
 #[derive(Default)]

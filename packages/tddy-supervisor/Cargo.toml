@@ -23,12 +23,12 @@ serde_yaml = "0.9"
 # internal crate depending on serde/serde_yaml only: nothing new in Cargo.lock but itself.
 tddy-users-file = { path = "../tddy-users-file" }
 # The wire protocol: `supervisor.proto` is owned by this crate (see build.rs) and rides tddy-rpc's
-# frame codec over AF_UNIX via tddy-stdio's duplex endpoint.
+# frame codec over AF_UNIX via the framing port in tddy-stdio-contract.
 tddy-rpc = { path = "../tddy-rpc" }
 # `CloneRepository` is server-streaming, and the generated server's stream type is a
 # `futures_util::Stream` (the developer approved the dependency, 2026-10-24).
 futures-util = "0.3"
-tddy-stdio = { path = "../tddy-stdio" }
+tddy-stdio-contract = { path = "../tddy-stdio/contract" }
 # Multi-thread runtime for the socket server only. Deliberately no `process` feature: every fork/exec
 # goes through `spawn_broker::ForkBroker`'s own thread with `std::process::Command`, because a fork
 # must not happen on a runtime worker that may hold an allocator lock.
@@ -48,6 +48,7 @@ libc = "0.2"
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
+tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 # `os_user::this_os_user`: the one, thread-safe passwd lookup the tests share.
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 libc = "0.2"

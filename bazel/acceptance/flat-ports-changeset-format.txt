@@ -440,7 +440,8 @@ test //packages/tddy-session-lifecycle:test-workspace_session_deletion_acceptanc
 test //packages/tddy-session-lifecycle:test-workspace_session_placement_acceptance
 test //packages/tddy-session-lifecycle:test-workspace_session_start_acceptance
 test //packages/tddy-tool-engine:nonhermetic-test-grep_context_acceptance
-test //packages/tddy-tool-engine:nonhermetic-test-remote_shell_exec_acceptance
+test //packages/tddy-tool-engine:test-remote_shell_exec_acceptance
+test //packages/tddy-tool-engine/whole/wiring-tests:nonhermetic-test-remote_shell_over_ssh_acceptance
 test //packages/tddy-tool-engine:nonhermetic-test-search_window_engine
 test //packages/tddy-tool-engine:tddy-tool-engine-unit
 test //packages/tddy-tool-engine:test-automation_event_tools

@@ -16,6 +16,7 @@ name = "tddy-sandbox-app"
 path = "src/main.rs"
 
 [dependencies]
+tddy-sandbox-rules = { path = "../tddy-sandbox/rules" }
 tddy-git-exec = { path = "../tddy-git-exec" }
 # `#fs-port`: production disk I/O goes through the port.
 tddy-fs = { path = "../tddy-fs" }
@@ -42,6 +43,7 @@ tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 # node 3: the Linux path talks to a running daemon over gRPC and never linked it, and the
 # macOS path needed `sandbox_session`, which is now its own crate.
 tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
+tddy-daemon-sandbox-whole = { path = "../tddy-daemon-sandbox/whole" }
 tddy-discovery = { path = "../tddy-discovery" }
 tddy-lsp = { path = "../tddy-lsp" }
 tddy-lsp-executor = { path = "../tddy-lsp-executor" }

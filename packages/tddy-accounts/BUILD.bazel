@@ -4,10 +4,11 @@ tddy_rust_crate(
     name = "tddy-accounts",
     deps = [
         "//packages/tddy-credential-sync/api:api",
-        "//packages/tddy-credentials",
+        "//packages/tddy-credentials/api:api",
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
         "//packages/tddy-ssh-key/api:api",
     ],
     dev_deps = ["//packages/tddy-fs-testing"],
+    has_api = True,
 )

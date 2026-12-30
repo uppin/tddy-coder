@@ -405,6 +405,7 @@ impl GitEnv {
         .unwrap_or_else(|_| base_ref.to_string());
         tddy_work_queue::git_ops::rebase_onto(
             &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+            &*crate::git_plumbing(),
             &repo_root,
             base_ref,
             &old_base,

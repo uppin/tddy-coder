@@ -4,27 +4,27 @@
 //! message is split (`#home-inbox` 3/8).
 //!
 //! PRD `docs/ft/daemon/1-WIP/PRD-2026-10-25-elicitation-content.md`. The path under test is the real
-//! one from the bus onwards: notifications are published onto a `SessionNotificationBus` that has
-//! Telegram's operator channel registered, and the assertions read what an in-memory Bot API was
+//! one from the operator channel onwards: notifications are offered to Telegram's channel as the
+//! bus's subscriber would offer them, and the assertions read what an in-memory Bot API was
 //! asked to send.
 
+#[path = "support/in_memory_sender.rs"]
+mod in_memory_sender;
+
+use in_memory_sender::InMemoryTelegramSender;
 use std::sync::{Arc, Mutex as StdMutex};
 
 use tddy_daemon_kernel::config::{DaemonConfig, TelegramConfig};
+use tddy_daemon_kernel::operator_channel::OperatorChannel;
 use tddy_daemon_kernel::session_notification::{
     QuestionNotice, QuestionNoticeItem, QuestionNoticeOption, SessionNotification,
     SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_session_activity::session_notifications::{
-    OperatorChannelSubscriber, SessionNotificationBus,
-};
-use tddy_telegram::active_elicitation::ActiveElicitationCoordinator;
-use tddy_telegram::sender::RecordedHtmlMessage;
-use tddy_telegram::telegram_tracked_session::TelegramTrackedSessionCoordinator;
-use tddy_telegram_control::telegram_notifier::{
-    InMemoryTelegramSender, TelegramSender, TelegramSessionWatcher,
-};
+use tddy_telegram_api::api::RecordedHtmlMessage;
+use tddy_telegram_control::active_elicitation::ActiveElicitationCoordinator;
+use tddy_telegram_control::telegram_notifier::{TelegramSender, TelegramSessionWatcher};
 use tddy_telegram_control::telegram_session_subscriber::TelegramDaemonHooks;
+use tddy_telegram_control::telegram_tracked_session::TelegramTrackedSessionCoordinator;
 
 const SESSION_ID: &str = "01900000-0000-7000-8000-AABB00000601";
 const LABEL: &str = "my-feature-branch";
@@ -142,10 +142,10 @@ impl QuestionNotificationBuilder {
     }
 }
 
-/// A daemon whose bus has Telegram's operator channel on it, broadcasting to one configured chat —
+/// A daemon whose operator channel is Telegram's, broadcasting to one configured chat —
 /// no chat tracks the session, so the configured list is who receives it.
 struct ADaemonWithTelegram {
-    bus: SessionNotificationBus,
+    channel: Arc<TelegramDaemonHooks>,
     bot_api: Arc<InMemoryTelegramSender>,
 }
 
@@ -171,13 +171,14 @@ impl ADaemonWithTelegram {
             Arc::clone(&bot_api) as Arc<dyn TelegramSender + Send + Sync>,
             Arc::new(tokio::sync::Mutex::new(watcher)),
         ));
-        let bus = SessionNotificationBus::new()
-            .with_subscriber(Arc::new(OperatorChannelSubscriber::new(channel)));
-        Self { bus, bot_api }
+        Self { channel, bot_api }
     }
 
     async fn publish(&self, notification: SessionNotification) {
-        self.bus.publish(notification).await;
+        // The channel as the bus's subscriber would offer it: wanted, then delivered.
+        if self.channel.wants_notification(&notification) {
+            let _ = self.channel.on_notification(&notification).await;
+        }
     }
 
     fn html_sent(&self) -> Vec<RecordedHtmlMessage> {
@@ -219,7 +220,7 @@ fn an_alert_reading(html: &str) -> RecordedHtmlMessage {
 
 #[tokio::test(start_paused = true)]
 async fn a_permission_alert_names_the_tool_and_its_input_summary_once_per_request() {
-    // Given a daemon with Telegram on its bus
+    // Given a daemon with Telegram as its operator channel
     let daemon = ADaemonWithTelegram::broadcasting_to_one_chat();
 
     // When a permission to run a command is published, re-published unchanged as the bus does to
@@ -269,7 +270,7 @@ async fn a_permission_alert_names_the_tool_and_its_input_summary_once_per_reques
 /// about is already running, so nothing is waiting on a person.
 #[tokio::test(start_paused = true)]
 async fn a_permission_settled_before_the_grace_period_sends_no_alert() {
-    // Given a daemon with Telegram on its bus
+    // Given a daemon with Telegram as its operator channel
     let daemon = ADaemonWithTelegram::broadcasting_to_one_chat();
 
     // When a permission is published and its tool is running well within the grace period
@@ -288,7 +289,7 @@ async fn a_permission_settled_before_the_grace_period_sends_no_alert() {
 /// exactly once, as before — the grace period delays the alert, it does not swallow it.
 #[tokio::test(start_paused = true)]
 async fn a_permission_still_pending_after_the_grace_period_sends_one_alert() {
-    // Given a daemon with Telegram on its bus
+    // Given a daemon with Telegram as its operator channel
     let daemon = ADaemonWithTelegram::broadcasting_to_one_chat();
 
     // When a permission is published and nothing settles it before the grace period ends
@@ -307,7 +308,7 @@ async fn a_permission_still_pending_after_the_grace_period_sends_one_alert() {
 
 #[tokio::test(start_paused = true)]
 async fn a_question_alert_lists_the_question_and_its_options() {
-    // Given a daemon with Telegram on its bus
+    // Given a daemon with Telegram as its operator channel
     let daemon = ADaemonWithTelegram::broadcasting_to_one_chat();
 
     // When a session asks which language to use, offering two options
@@ -329,7 +330,7 @@ async fn a_question_alert_lists_the_question_and_its_options() {
 
 #[tokio::test(start_paused = true)]
 async fn no_needs_your_input_alert_follows_while_the_same_prompt_is_pending() {
-    // Given a daemon with Telegram on its bus, which has told its chat about a permission request
+    // Given a daemon with Telegram as its operator channel, which has told its chat about a permission request
     let daemon = ADaemonWithTelegram::broadcasting_to_one_chat();
     daemon.publish(a_permission_request().build()).await;
 
@@ -373,7 +374,7 @@ fn a_question_set_over_the_telegram_limit() -> QuestionNotificationBuilder {
 
 #[tokio::test(start_paused = true)]
 async fn a_question_set_over_the_telegram_limit_is_sent_as_several_well_formed_messages() {
-    // Given a daemon with Telegram on its bus
+    // Given a daemon with Telegram as its operator channel
     let daemon = ADaemonWithTelegram::broadcasting_to_one_chat();
 
     // When a session asks a question set too long for one Telegram message

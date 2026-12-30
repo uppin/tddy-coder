@@ -15,6 +15,7 @@
 | 2026-12-26 | 1305 | **better** by 18 (1323 → 1305): `#flat-deps` 12/15 (#1382) passes the filesystem port in. Still over budget, not split |
 | 2026-12-28 | 1305 → 1305 | #1456 (`#flat-api` 1/9): touched by it and **unchanged by it** — the mechanical `tddy_service::` → `tddy_service_interface::` path rename only (rustfmt reflow on the renamed lines). Still over budget, stays open |
 | 2026-12-28 | 1305 → 1306 | **worse** by 1 in #1484 (`#flat-ports 12/16`): `build_vm_image` takes the injected engine and drives discover → find → lower → build through the port. Still over budget, stays open |
+| 2026-12-28 | 1324 → 1321 | **better, not closed** — #1544 (`#flat-t4`): values moved to the crate's `:api` and wiring; nothing else split |
 
 ## What the tool found
 

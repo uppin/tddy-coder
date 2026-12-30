@@ -73,7 +73,9 @@ async fn a_daemon_with_an_attached_page(operator: TheOperator, runtime: ThePageR
             ..AppDebugToolsConfig::default()
         },
         projects: Arc::new(RegistryProjectSource::new(
-            tddy_fs_testing::disk_fs(),
+            Arc::new(tddy_projects::project_storage::FileProjectStore::new(
+                tddy_fs_testing::disk_fs(),
+            )),
             Some(data_dir.clone()),
             users.clone(),
             Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),

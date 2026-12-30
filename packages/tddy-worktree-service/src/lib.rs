@@ -15,7 +15,6 @@ pub mod git_key_gate;
 pub mod home_worktree;
 pub mod primary_checkout_claim;
 pub mod pull_request_view;
-pub use tddy_projects::{project_provision, project_storage};
 pub mod remote_git_service;
 pub mod session_git_ops;
 pub mod session_target;
@@ -38,5 +37,5 @@ mod worktree_diff;
 mod worktree_sizes;
 mod worktree_stats_cache;
 
-pub use service::{NoSessionRooms, WorktreeRoomCloser, WorktreeServiceImpl};
+pub use service::{NoSessionRooms, WorktreeHostPorts, WorktreeRoomCloser, WorktreeServiceImpl};
 pub use stream::{worktree_file_frames, MpscResultStream, MpscWorktreeStatsStream};

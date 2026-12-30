@@ -80,7 +80,7 @@ pub(crate) fn session_user_resolver(tokens: &SessionTokens) -> SessionUserResolv
         verifier
             .verify_now(token)
             .ok()
-            .filter(|c| c.kind == tddy_github::TokenKind::Access)
+            .filter(|c| c.kind == tddy_github_api::api::TokenKind::Access)
             .map(|c| c.login)
     });
     user_resolver
@@ -99,13 +99,13 @@ pub(crate) fn session_caller_resolver(tokens: &SessionTokens) -> SessionCallerRe
         verifier
             .verify_now(token)
             .ok()
-            .filter(|c| c.kind == tddy_github::TokenKind::Access)
+            .filter(|c| c.kind == tddy_github_api::api::TokenKind::Access)
             .map(|c| SessionCaller {
                 login: c.login,
                 principal: match c.principal {
                     None => CallerPrincipal::Operator,
-                    Some(tddy_github::TokenPrincipal::Agent) => CallerPrincipal::Agent,
-                    Some(tddy_github::TokenPrincipal::Relay) => CallerPrincipal::Relay,
+                    Some(tddy_github_api::api::TokenPrincipal::Agent) => CallerPrincipal::Agent,
+                    Some(tddy_github_api::api::TokenPrincipal::Relay) => CallerPrincipal::Relay,
                 },
             })
     });
@@ -148,7 +148,7 @@ mod tests {
     /// A room-token minter over no LiveKit block — the identity is built with one regardless,
     /// and `auth.LiveKitTokenService` is what refuses to mint from it.
     fn a_minter() -> Arc<dyn RoomTokenMinter> {
-        tddy_daemon_livekit::room_tokens::room_token_minter(None)
+        Arc::new(tddy_daemon_extensions::NoRoomTokens)
     }
 
     #[test]
@@ -365,8 +365,8 @@ mod tests {
         );
     }
 
-    fn an_operator(login: &str) -> tddy_github::GitHubUser {
-        tddy_github::GitHubUser {
+    fn an_operator(login: &str) -> tddy_github_api::api::GitHubUser {
+        tddy_github_api::api::GitHubUser {
             id: 1,
             login: login.to_string(),
             avatar_url: String::new(),

@@ -14,6 +14,13 @@ at the root, so every item is `tddy_git::<item>` regardless of which module hold
 
 ## Modules
 
+### The port (`api/`, `plumbing.rs`)
+
+The crate's interface (`tddy-git/api`) holds the `GitPlumbing` port — the five plumbing
+operations that spawn `git`, which a caller takes as `dyn GitPlumbing` and the wiring fills —
+and the pure `local_branch_name_for_remote` rule. `GitCli`, a unit struct in `plumbing.rs`,
+implements the port over the free functions below; no state moves.
+
 ### Refs (`refs.rs`) — branch and ref names
 
 Pure string rules; no `git` probe unless stated.

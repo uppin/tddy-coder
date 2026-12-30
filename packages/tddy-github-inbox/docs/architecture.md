@@ -4,6 +4,11 @@
 request state. One `GithubInbox` serves every repository; each repository it reads has its own
 `RepoInbox` inside (rows, subscribers, schedule, feed memory).
 
+The crate's interface (`tddy-github-inbox/api`) holds the value types (`Cached`, `RowKey`,
+`InboxEvent`, …) and the `GithubInboxReads` port; `GithubInbox` implements the port (in
+`reads.rs`), and readers take `dyn GithubInboxReads`. The watch a stack read returns is the
+opaque `StackWatchGuard` — the concrete `StackWatch` stays here, since it holds a `RepoInbox`.
+
 ## Rows
 
 A **row** is one cached GitHub resource, keyed by `RowKey`:

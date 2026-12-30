@@ -14,9 +14,9 @@ use std::sync::Arc;
 use prost::Message;
 use tddy_accounts::{CoderAccount, CoderDeploymentUrl, CoderUser};
 use tddy_credentials::SecretString;
+use tddy_credentials::SessionVaults;
 use tddy_daemon::config::DaemonConfig;
 use tddy_daemon::runtime::{self, RuntimeOptions};
-use tddy_daemon_auth::SessionVaults;
 use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_rpc::{MultiRpcService, RequestMetadata, RequestTransport, RpcBridge, RpcMessage, Status};
 use tddy_service::proto::auth::{

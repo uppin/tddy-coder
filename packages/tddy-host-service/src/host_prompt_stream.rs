@@ -251,7 +251,7 @@ pub(crate) fn wire_operation(
     operation: crate::host_prompts::PromptOperation,
 ) -> HostPromptOperation {
     use crate::host_prompts::PromptOperation;
-    use tddy_accounts::VaultOperation;
+    use tddy_accounts_api::api::VaultOperation;
     match operation {
         PromptOperation::Key(tddy_ssh_key_api::api::KeyOperation::Clone) => {
             HostPromptOperation::Clone

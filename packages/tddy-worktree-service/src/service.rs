@@ -13,6 +13,7 @@ use tddy_git_exec_contract::GitProgram;
 
 use tddy_daemon_kernel_api::api::{SessionUserResolver, UserDirs};
 use tddy_daemon_kernel_config::DaemonConfig;
+use tddy_projects_api::api::ProjectStore;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::worktree::{
     CalculateWorktreeSizeRequest, CalculateWorktreeSizeResponse, CleanWorktreeRequest,
@@ -25,7 +26,6 @@ use tddy_service_interface::proto::worktree::{
 };
 use tddy_task_idle::IdleTimeoutTracker;
 
-use crate::project_storage;
 use crate::pull_request_view::SessionPullRequests;
 use crate::service_helpers::{
     blocking_within, forget_a_recorded_removal, map_clean_worktree_error,
@@ -72,6 +72,8 @@ pub struct WorktreeServiceImpl {
     /// The filesystem the readers, listings and measurements go through — `DiskFs` in
     /// production, injected at the composition root below so tests can substitute `MemFs`.
     fs: Arc<dyn tddy_fs_contract::Fs>,
+    /// This host's project registry.
+    projects: Arc<dyn ProjectStore>,
     /// The eager per-project stats walk behind `ListWorktreesForProject`.
     worktree_stats_cache: Arc<WorktreeStatsCache>,
     /// The lazy, semaphore-bounded per-worktree disk-size calculator behind `StreamWorktreeStats`
@@ -102,6 +104,7 @@ pub struct WorktreeServiceImpl {
 
 mod git_key_gate;
 mod host;
+pub use host::WorktreeHostPorts;
 
 /// The project's main repository on host `local_id`, read from `os_user`'s projects directory under
 /// `tddy_data_dir`, or the refusal that says why not.
@@ -110,7 +113,7 @@ mod host;
 /// on the daemon: an unknown project is `NotFound` before any directory is read, and a registered
 /// project whose checkout is missing on disk is `InvalidArgument`.
 pub fn project_main_repo_on_host(
-    fs: &dyn tddy_fs_contract::Fs,
+    projects: &dyn ProjectStore,
     user_dirs: &dyn UserDirs,
     tddy_data_dir: &std::path::Path,
     os_user: &str,
@@ -123,14 +126,15 @@ pub fn project_main_repo_on_host(
     let projects_dir = user_dirs
         .projects_path_for_user(os_user, Some(tddy_data_dir))
         .ok_or_else(|| Status::internal("could not resolve projects path"))?;
-    project_storage::find_project_on(fs, &projects_dir, project_id)
+    projects
+        .find_project(&projects_dir, project_id)
         .map_err(|e| Status::internal(e.to_string()))?
         .ok_or_else(|| Status::not_found("project not found"))?;
 
-    let main_repo_str =
-        project_storage::main_repo_path_for_host(fs, &projects_dir, project_id, local_id)
-            .map_err(|e| Status::internal(e.to_string()))?
-            .ok_or_else(|| Status::not_found("project not found"))?;
+    let main_repo_str = projects
+        .main_repo_path_for_host(&projects_dir, project_id, local_id)
+        .map_err(|e| Status::internal(e.to_string()))?
+        .ok_or_else(|| Status::not_found("project not found"))?;
 
     let main_repo = PathBuf::from(&main_repo_str);
     if !main_repo.exists() {

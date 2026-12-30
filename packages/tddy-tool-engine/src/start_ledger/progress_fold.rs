@@ -48,7 +48,7 @@ pub(super) fn apply_progress(record: &mut StartLedgerRecord, event: StartSession
                     record.in_flight_remote_calls.push(InFlightRemoteCall {
                         call_id: activity.call_id,
                         host: started.host.clone(),
-                        command: tddy_remote_shell::command_head(&started.command),
+                        command: tddy_remote_shell_redact::command_head(&started.command),
                         last_stderr: String::new(),
                     })
                 }
@@ -58,9 +58,9 @@ pub(super) fn apply_progress(record: &mut StartLedgerRecord, event: StartSession
                         .iter_mut()
                         .find(|call| call.call_id == activity.call_id)
                     {
-                        call.last_stderr = tddy_remote_shell::tail(
-                            &tddy_remote_shell::scrub_credentials(line),
-                            tddy_remote_shell::STDERR_TAIL_CHARS,
+                        call.last_stderr = tddy_remote_shell_redact::tail(
+                            &tddy_remote_shell_redact::scrub_credentials(line),
+                            tddy_remote_shell_redact::STDERR_TAIL_CHARS,
                         );
                     }
                 }

@@ -3,7 +3,7 @@
 //!
 //! A daemon generates an Ed25519 keypair for itself the first time it boots and keeps it at
 //! `<auth dir>/signing_key.pem`, mode `0600` (see [`signing_key_path`] for which directory). That
-//! key is what signs session tokens ([`tddy_github::session_token_v2`]), so a daemon can
+//! key is what signs session tokens ([`tddy_github_api::api::session_token_v2`]), so a daemon can
 //! authenticate its own users with no `livekit.api_secret` configured and no secret shared with
 //! anybody.
 //!
@@ -27,7 +27,7 @@ use ed25519_dalek::pkcs8::spki::der::pem::LineEnding;
 use ed25519_dalek::pkcs8::{DecodePrivateKey, EncodePrivateKey};
 use ed25519_dalek::{Signer, SigningKey, VerifyingKey};
 use tddy_daemon_kernel_config::DaemonConfig;
-use tddy_github::session_token_v2::{
+use tddy_github_api::api::session_token_v2::{
     spki_der, KeyId, SessionClaims, SessionTokenAuthority, SessionTokenError, SessionTokenSigner,
     SessionTokenVerifier,
 };
@@ -326,7 +326,7 @@ pub fn auth_storage_looser_than_owner_only_on(
 ///
 /// Resolving is all a directory does. How a daemon's own key reaches its peers is the transport's
 /// business, not this port's: on a LiveKit fleet the key rides in the common-room advertisement the
-/// discovery loop publishes on every connection (`tddy_daemon_livekit::AdvertisedSigningKey`), and
+/// discovery loop publishes on every connection (`tddy_daemon_livekit_api::api::AdvertisedSigningKey`), and
 /// that loop lives in a crate this one may not depend on.
 ///
 /// **An implementation answers from what it already holds.** Every token-gated RPC on the daemon
@@ -739,8 +739,8 @@ mod tests {
         }
     }
 
-    fn an_operator() -> tddy_github::GitHubUser {
-        tddy_github::GitHubUser {
+    fn an_operator() -> tddy_github_api::api::GitHubUser {
+        tddy_github_api::api::GitHubUser {
             id: 1,
             login: "operator".to_string(),
             avatar_url: String::new(),

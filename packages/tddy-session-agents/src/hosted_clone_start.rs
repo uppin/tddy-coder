@@ -4,7 +4,6 @@ use tddy_git_exec_contract::GitProgram;
 
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 
-use tddy_projects::project_storage;
 use tddy_rpc::Status;
 
 use std::path::PathBuf;
@@ -23,7 +22,9 @@ pub fn start_hosted_agent_clone(
     projects_dir: PathBuf,
     state: crate::AgentRosterState<'_>,
 ) -> Result<(), Status> {
-    let project = project_storage::find_project_on(&**state.fs, &projects_dir, project_id)
+    let project = state
+        .projects
+        .find_project(&projects_dir, project_id)
         .map_err(|e| Status::internal(e.to_string()))?
         .ok_or_else(|| {
             Status::not_found(format!(
@@ -44,6 +45,7 @@ pub fn start_hosted_agent_clone(
     let spec = crate::session_agent_clone::CloneMirrorSpec {
         git,
         fs: state.fs.clone(),
+        remote_git_repo_path: state.remote_git_repo_path.to_string(),
         session_id: session_id.to_string(),
         facilitating_daemon_instance_id: facilitating.to_string(),
         owning_daemon_instance_id: local_instance_id_for_config(state.config),

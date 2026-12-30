@@ -19,7 +19,7 @@ use crate::split_ports::SplitSessions;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_daemon_kernel::user_paths::{projects_path_for_user, sessions_base_for_user};
 use tddy_session_agents::agent_roster;
-use tddy_session_files::attachment_progress::AttachmentProgressSink;
+use tddy_session_files::api::attachment_progress::AttachmentProgressSink;
 
 impl SplitSessions {
     /// Start a session whose **codebase** is jailed on this daemon and whose **agent** is not.
@@ -147,7 +147,7 @@ impl SplitSessions {
                     os_user,
                     sessions_base,
                     checkout_session_id,
-                    projects_dir.as_deref(),
+                    projects_dir.as_deref().map(|dir| (&*self.projects, dir)),
                     // The checkout is a `workspace` session: it owns its worktree whatever agents
                     // the host has.
                     None,

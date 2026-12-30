@@ -1,0 +1,22 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# Wiring tests of `tddy-coding-subagent` that drive a real ACP or headless driver of
+# `tddy-agent-backend` (over the stub ACP agent): the driver is an implementation a deep
+# module's own tests may not depend on. The suites keep every assertion they had.
+tddy_rust_crate(
+    name = "tddy-coding-subagent-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    deps = [
+        "//packages/tddy-coding-subagent",
+    ],
+    dev_deps = [
+        "//packages/tddy-agent-backend",
+        "//packages/tddy-discovery",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-workspace-bins",
+    ],
+    # the tests start the stub ACP agent
+    test_bins = {"tddy-acp-stub": "//packages/tddy-acp-stub"},
+)

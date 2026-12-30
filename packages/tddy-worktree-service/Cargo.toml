@@ -24,10 +24,9 @@ serde_json = "1"
 serde_yaml = "0.9"
 tokio = { version = "1", features = ["rt", "macros", "fs", "sync", "time", "process", "io-util"] }
 tddy-core = { path = "../tddy-core" }
-# The PR tab reads GitHub only through the daemon's inbox (`#workqueue` 4/14).
-tddy-github-inbox = { path = "../tddy-github-inbox" }
-# The PR, check-run and state types the inbox's rows are made of.
-tddy-github = { path = "../tddy-github" }
+# The PR tab reads GitHub only through the daemon's inbox (`#workqueue` 4/14), named by its
+# interface (`tddy_github_inbox_api`, the `api/` subpackage Bazel builds); a Cargo manifest
+# names no interface, so none is listed here.
 # The kernel's interface values (`SessionUserResolver`, `HeldSessions`, the frame constant, the
 # `UserDirs` port — Bazel-only target, no manifest), the config values, and the account/privilege
 # layer the git relay impersonates through (`#flat-ports` p10). All library material, so this
@@ -41,7 +40,6 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-task-idle = { path = "../tddy-task/idle" }
 tokio-stream = "0.1"
 tddy-service-interface = { path = "../tddy-service-interface" }
-tddy-projects = { path = "../tddy-projects" }
 # The port a pack verb on a remote checkout is streamed through.
 tddy-remote-shell = { path = "../tddy-remote-shell" }
 # `SessionRooms`: the port a removal closes the checkout's rooms through.
@@ -58,7 +56,6 @@ tddy-fs-testing = { path = "../tddy-fs-testing" }
 uuid = { version = "1", features = ["v4", "v7"] }
 rstest = { workspace = true }
 pretty_assertions = { workspace = true }
-tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 # The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.
 tddy-core = { path = "../tddy-core", features = ["testing"] }
@@ -66,11 +63,3 @@ serial_test = "3"
 # `InMemoryShell`: the remote-shell port a remote pack verb is streamed through in tests.
 # The remote-git suites drive the port through its in-memory double (the testing part).
 tddy-remote-shell-testing = { path = "../tddy-remote-shell/testing" }
-tddy-daemon-auth = { path = "../tddy-daemon-auth" }
-# The test daemon composes its roster the way `runtime::build` does, which needs the room-token
-# minter the session identity's `auth.LiveKitTokenService` serves.
-tddy-daemon-livekit = { path = "../tddy-daemon-livekit" }
-tddy-livekit = { path = "../tddy-livekit" }
-tddy-livekit-testkit = { path = "../tddy-livekit-testkit" }
-axum = "0.8"
-tddy-connectrpc = { path = "../tddy-connectrpc" }

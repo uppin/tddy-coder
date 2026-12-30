@@ -1,6 +1,6 @@
 # complexity: spawn_child_and_pump
 
-**Location:** `packages/tddy-pty/src/runtime.rs:304` — `spawn_child_and_pump`
+**Location:** `packages/tddy-pty/src/runtime.rs:426` — `spawn_child_and_pump`
 **Category:** complexity
 **Detected:** 2026-11-10, `#agent-tools` sweep (#876) wrap re-measurement (brace matching, fn line to closing brace; nesting read by hand as control-flow depth)
 **Metrics:** **67 lines** (2026-11-10) · nesting depth 3

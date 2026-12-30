@@ -3,7 +3,7 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 tddy_rust_crate(
     name = "tddy-host-service",
     deps = [
-        "//packages/tddy-accounts",
+        "//packages/tddy-accounts/api:api",
         "//packages/tddy-askpass",
         "//packages/tddy-core",
         "//packages/tddy-daemon-kernel/api",

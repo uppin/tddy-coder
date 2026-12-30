@@ -290,7 +290,9 @@ the same handle the host would. Lifecycle's `AgentRoster::state()` builds it. Th
 trait in this crate: nothing here calls back into the host.
 
 `agent_def_for_spawn` is why this crate depends on `tddy-model-registry`, and `start_hosted_agent_clone`
-why it depends on `tddy-projects`. The rest of the roster's code — claiming, seeding,
+why it depends on the `tddy-projects` api: it reads the registry through the `projects` field, a
+`ProjectStore` port. `remote_git_repo_path`, also a field, is the `tddy-remote-git-repo` binary the
+host's wiring resolved, which a clone provisioned from another daemon fetches through. The rest of the roster's code — claiming, seeding,
 provisioning, tearing down and unwinding clones, and the roster records — runs in lifecycle over
 `AgentRoster` and its `AgentHostCallbacks` port (the host's exec-tool, session-room and
 worktree-snapshot capabilities).

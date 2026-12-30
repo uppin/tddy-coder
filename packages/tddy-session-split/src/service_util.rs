@@ -6,6 +6,7 @@ use std::sync::OnceLock;
 
 use tddy_core::BranchWorktreeIntent;
 
+use tddy_projects_api::api::{refuse_if_deleted, ProjectData, ProjectStore};
 use tddy_rpc::Status;
 
 use std::time::Duration;
@@ -68,31 +69,24 @@ pub async fn index_session_worktree(
 /// A project registered for `os_user`, and the projects directory it was found in. A soft-deleted
 /// project is refused (`failed_precondition`): everything resolved through here is new work.
 pub fn find_registered_project(
-    fs: &dyn tddy_fs_contract::Fs,
+    projects: &dyn ProjectStore,
     tddy_data_dir: &Path,
     os_user: &str,
     project_id: &str,
-) -> Result<
-    (
-        std::path::PathBuf,
-        tddy_projects::project_storage::ProjectData,
-    ),
-    Status,
-> {
+) -> Result<(std::path::PathBuf, ProjectData), Status> {
     let projects_dir =
         tddy_daemon_kernel::user_paths::projects_path_for_user(os_user, Some(tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
-    let project = tddy_projects::project_storage::find_project_on(fs, &projects_dir, project_id)
+    let project = projects
+        .find_project(&projects_dir, project_id)
         .map_err(|e| Status::internal(e.to_string()))?
         .ok_or_else(|| Status::not_found("project not found"))?;
-    tddy_projects::project_storage::refuse_if_deleted(&project)?;
+    refuse_if_deleted(&project)?;
     Ok((projects_dir, project))
 }
 
 /// A registered project's main checkout, which must exist on this host.
-pub fn project_repo_root(
-    project: &tddy_projects::project_storage::ProjectData,
-) -> Result<std::path::PathBuf, Status> {
+pub fn project_repo_root(project: &ProjectData) -> Result<std::path::PathBuf, Status> {
     let repo_root = std::path::PathBuf::from(&project.main_repo_path);
     if !repo_root.exists() {
         return Err(Status::invalid_argument(
@@ -132,7 +126,7 @@ pub fn supervised_shell_for_user(
 /// in-process as the daemon user).
 pub async fn project_repo_root_for_user_via_shell(
     shell: &dyn tddy_remote_shell_api::api::RemoteShell,
-    project: &tddy_projects::project_storage::ProjectData,
+    project: &ProjectData,
 ) -> Result<std::path::PathBuf, Status> {
     let repo_root = std::path::PathBuf::from(&project.main_repo_path);
     let exists = tddy_git::as_user_worktree::check_repo_dir_exists(shell, &repo_root)
@@ -150,7 +144,7 @@ pub async fn project_repo_root_for_user_via_shell(
 /// supervised and `os_user != daemon_user`, otherwise checks in-process via [`project_repo_root`].
 pub async fn project_repo_root_for_user(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    project: &tddy_projects::project_storage::ProjectData,
+    project: &ProjectData,
     os_user: &str,
 ) -> Result<std::path::PathBuf, Status> {
     match supervised_shell_for_user(fs, os_user) {
