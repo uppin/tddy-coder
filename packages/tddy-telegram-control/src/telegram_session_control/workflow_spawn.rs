@@ -9,7 +9,7 @@ use tddy_git_exec_contract::GitProgram;
 // ---------------------------------------------------------------------------
 
 /// **Phase 2**: `true` when Telegram spawn applies [`merge_chain_integration_base_with_explicit_operator_overrides`]
-/// for chained children before [`TelegramWorkflowSpawn::spawn_blocking`].
+/// for chained children before [`TelegramWorkflowSpawn::spawn_session`].
 pub fn session_chaining_phase2_chain_base_merge_ready() -> bool {
     true
 }
@@ -137,9 +137,8 @@ pub struct TelegramWorkflowSpawn {
     /// (`tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config`) — the LiveKit
     /// identities a spawned coder takes must match the daemon's (`#flat-ports` p10).
     pub daemon_instance_id: String,
-    pub spawn_client: Option<Arc<spawn_worker::SpawnClient>>,
-    /// Chosen once at startup, beside `spawn_client`. Never re-derived from config.
-    pub spawn_backend: tddy_spawn::supervisor_client::SpawnBackendChoice,
+    /// Starts the session's process through whichever backend this host uses.
+    pub session_spawner: Arc<dyn SessionSpawner>,
     pub os_user: String,
     /// The git that branch listings and chain bases are read with, resolved once by the wiring.
     pub git: GitProgram,
@@ -179,7 +178,7 @@ pub struct TelegramWorkflowSpawn {
 /// What a Telegram-started workflow session runs, resolved from config and the project registry
 /// before any spawn backend is involved.
 struct TelegramSpawnInputs {
-    livekit: spawner::LiveKitCreds,
+    livekit: LiveKitCreds,
     tool_path: String,
     repo_path: PathBuf,
     agent: Option<String>,
@@ -199,7 +198,7 @@ impl TelegramWorkflowSpawn {
         agent: Option<&str>,
         recipe: Option<&str>,
     ) -> anyhow::Result<TelegramSpawnInputs> {
-        let livekit = spawner::livekit_creds_from_config(&self.config, &self.daemon_instance_id)
+        let livekit = livekit_creds_from_config(&self.config, &self.daemon_instance_id)
             .ok_or_else(|| anyhow::anyhow!("LiveKit not configured"))?;
         let projects_dir = self
             .user_dirs
@@ -244,115 +243,51 @@ impl TelegramWorkflowSpawn {
         })
     }
 
-    /// Blocking spawn (call from [`tokio::task::spawn_blocking`]).
-    pub fn spawn_blocking(
-        &self,
-        project_id: &str,
-        agent: Option<&str>,
-        recipe: Option<&str>,
-        new_session_id: &str,
-    ) -> anyhow::Result<spawner::SpawnResult> {
-        let inputs = self.resolve_spawn_inputs(project_id, agent, recipe)?;
-        let opts = telegram_spawn_options(&inputs, project_id, new_session_id);
-        let coder_log_yaml =
-            spawner::coder_log_config_yaml_on(&*self.fs, self.config.coder_config_path.as_deref());
-        if let Some(ref client) = self.spawn_client {
-            let req = spawn_worker::build_spawn_request(
-                &self.os_user,
-                &inputs.tool_path,
-                &self.tddy_data_dir,
-                &inputs.repo_path,
-                &inputs.livekit,
-                opts,
-                self.config.log.as_ref(),
-                coder_log_yaml,
-                spawner::StartupWatch::from_config(&self.config),
-            );
-            client.spawn(req)
-        } else {
-            let (child_log_level, child_log_format) =
-                spawner::child_log_yaml_tuning(self.config.log.as_ref());
-            spawner::spawn_as_user(
-                &*self.fs,
-                &self.os_user,
-                &inputs.tool_path,
-                &self.tddy_data_dir,
-                &inputs.repo_path,
-                &inputs.livekit,
-                opts,
-                child_log_level.as_str(),
-                child_log_format.as_str(),
-                coder_log_yaml.as_deref(),
-                spawner::StartupWatch::from_config(&self.config),
-            )
-        }
-    }
-
-    /// Spawn through whichever backend this host uses, bounded by `spawn_worker_request_timeout`.
+    /// Resolve what to spawn, then ask this host's [`SessionSpawner`] to start it.
     ///
-    /// With a supervisor configured, the session is started by it — an unreachable supervisor fails
-    /// the start rather than spawning the session as the daemon's own user.
+    /// The inputs are resolved on the blocking pool (they read the registry and may ask `gh`),
+    /// bounded by `spawn_worker_request_timeout`; the spawner then bounds the spawn itself.
     pub async fn spawn_session(
         &self,
         project_id: &str,
         agent: Option<&str>,
         recipe: Option<&str>,
         new_session_id: &str,
-    ) -> anyhow::Result<spawner::SpawnResult> {
+    ) -> anyhow::Result<SpawnResult> {
+        let inputs = self
+            .resolve_spawn_inputs_off_reactor(project_id, agent, recipe)
+            .await?;
+        let spawned = self
+            .session_spawner
+            .spawn_session(SessionSpawnRequest {
+                os_user: &self.os_user,
+                tool_path: &inputs.tool_path,
+                repo_path: &inputs.repo_path,
+                livekit: &inputs.livekit,
+                options: telegram_spawn_options(&inputs, project_id, new_session_id),
+            })
+            .await?;
+        Ok(spawned)
+    }
+
+    async fn resolve_spawn_inputs_off_reactor(
+        &self,
+        project_id: &str,
+        agent: Option<&str>,
+        recipe: Option<&str>,
+    ) -> anyhow::Result<TelegramSpawnInputs> {
         let timeout = self.config.spawn_worker_request_timeout();
-        match self.spawn_backend.clone() {
-            tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor { socket_path } => {
-                let inputs = self.resolve_spawn_inputs(project_id, agent, recipe)?;
-                let req = spawn_worker::build_spawn_request(
-                    &self.os_user,
-                    &inputs.tool_path,
-                    &self.tddy_data_dir,
-                    &inputs.repo_path,
-                    &inputs.livekit,
-                    telegram_spawn_options(&inputs, project_id, new_session_id),
-                    self.config.log.as_ref(),
-                    spawner::coder_log_config_yaml_on(
-                        &*self.fs,
-                        self.config.coder_config_path.as_deref(),
-                    ),
-                    spawner::StartupWatch::from_config(&self.config),
-                );
-                match tokio::time::timeout(
-                    timeout,
-                    tddy_spawn::supervisor_spawn::spawn_session_via_supervisor(
-                        &*self.fs,
-                        &socket_path,
-                        &req,
-                    ),
-                )
-                .await
-                {
-                    Ok(result) => result,
-                    Err(_elapsed) => {
-                        anyhow::bail!("spawn via tddy-supervisor timed out after {:?}", timeout)
-                    }
-                }
-            }
-            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker => {
-                let deps = self.clone();
-                let project_id = project_id.to_string();
-                let agent = agent.map(str::to_string);
-                let recipe = recipe.map(str::to_string);
-                let new_session_id = new_session_id.to_string();
-                let join = tokio::task::spawn_blocking(move || {
-                    deps.spawn_blocking(
-                        &project_id,
-                        agent.as_deref(),
-                        recipe.as_deref(),
-                        &new_session_id,
-                    )
-                });
-                match tokio::time::timeout(timeout, join).await {
-                    Ok(Ok(result)) => result,
-                    Ok(Err(join_e)) => anyhow::bail!("spawn task join: {join_e}"),
-                    Err(_elapsed) => anyhow::bail!("spawn timed out after {:?}", timeout),
-                }
-            }
+        let deps = self.clone();
+        let project_id = project_id.to_string();
+        let agent = agent.map(str::to_string);
+        let recipe = recipe.map(str::to_string);
+        let join = tokio::task::spawn_blocking(move || {
+            deps.resolve_spawn_inputs(&project_id, agent.as_deref(), recipe.as_deref())
+        });
+        match tokio::time::timeout(timeout, join).await {
+            Ok(Ok(inputs)) => inputs,
+            Ok(Err(join_e)) => anyhow::bail!("spawn task join: {join_e}"),
+            Err(_elapsed) => anyhow::bail!("spawn timed out after {:?}", timeout),
         }
     }
 }

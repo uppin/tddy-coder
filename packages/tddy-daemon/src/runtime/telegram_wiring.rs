@@ -170,14 +170,21 @@ pub(super) fn build_telegram(
         }
     };
 
+    let spawn_config = Arc::new(config.clone());
+    let session_spawner = Arc::new(tddy_spawn::session_spawner::BackendSessionSpawner::new(
+        options.spawn_backend.clone(),
+        spawn_client_for_telegram(options),
+        Arc::clone(&spawn_config),
+        tddy_data_dir.to_path_buf(),
+        Arc::new(tddy_fs::DiskFs),
+    ));
     let workflow_spawn = Some(Arc::new(
         tddy_telegram_control::telegram_session_control::TelegramWorkflowSpawn {
             daemon_instance_id: tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(
                 config,
             ),
-            config: Arc::new(config.clone()),
-            spawn_client: spawn_client_for_telegram(options),
-            spawn_backend: options.spawn_backend.clone(),
+            config: spawn_config,
+            session_spawner,
             os_user: user.clone(),
             session_worktrees: Arc::new(tddy_session_worktree::GitSessionWorktrees {
                 git: git.clone(),

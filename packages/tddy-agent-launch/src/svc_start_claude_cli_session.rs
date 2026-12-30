@@ -163,7 +163,7 @@ impl LaunchSessions {
         &self,
         session_id: &str,
         spawned: Result<SpawnedToolChild, Status>,
-    ) -> Result<tddy_spawn::spawner::SpawnResult, Status> {
+    ) -> Result<tddy_spawn_api::api::session_spawn::SpawnResult, Status> {
         let child = match spawned {
             Ok(child) => child,
             Err(status) => {

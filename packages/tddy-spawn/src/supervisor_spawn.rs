@@ -35,11 +35,11 @@ use tddy_supervisor_api::api::streamed::{SpawnStreamedRequest, StreamedEvent, St
 use crate::clone_run::CloneHandle;
 use crate::git_progress::{parse, GitProgress, ProgressThrottle};
 
+use crate::api::session_spawn::{SpawnOptions, SpawnResult};
 use crate::spawn_worker::SpawnRequest;
-use crate::spawner::{
-    self, LiveKitCreds, SessionChildPlan, SpawnOptions, SpawnResult, StartupWatch,
-};
+use crate::spawner::{self, SessionChildPlan, StartupWatch};
 use crate::supervisor_client::connect_supervisor;
+use tddy_daemon_kernel_config::livekit_creds::LiveKitCreds;
 
 /// The `SpawnSession` request that starts a planned session child.
 ///

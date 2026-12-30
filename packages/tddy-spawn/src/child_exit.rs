@@ -22,9 +22,11 @@ use tddy_supervisor_api::api::request::{SessionState, SessionStatus};
 
 pub use tddy_task_api::api::{exit_channel, ChildExit, ExitReceiver, ExitSender, HolderGone};
 
+use crate::api::session_spawn::{SpawnOptions, SpawnResult};
 use crate::child_signal::{ReapGate, ToolSignal};
 use crate::spawn_worker::{SpawnClient, SpawnRequest, WorkerRequest, WorkerResponse};
-use crate::spawner::{self, LiveKitCreds, SpawnOptions, SpawnResult, StartupWatch};
+use crate::spawner::{self, StartupWatch};
+use tddy_daemon_kernel_config::livekit_creds::LiveKitCreds;
 
 /// How often the daemon asks the supervisor whether a tool child it holds has ended.
 const SUPERVISOR_EXIT_POLL: Duration = Duration::from_millis(500);

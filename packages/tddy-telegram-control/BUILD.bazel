@@ -18,7 +18,7 @@ tddy_rust_crate(
         "//packages/tddy-projects/api:api",
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
-        "//packages/tddy-spawn",
+        "//packages/tddy-spawn/api:api",
         "//packages/tddy-telegram/api",
     ],
     dev_deps = [
