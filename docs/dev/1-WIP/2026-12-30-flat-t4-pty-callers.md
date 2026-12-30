@@ -96,6 +96,7 @@ Guard; `-Dwarnings` builds of `//packages/tddy-pty/api`, `//packages/tddy-pty` a
   - #1548 restored the row for the same reason.
 - **Follow-up node n46b cli-sessions-pty-port** (P434): `PtySpawner` gains `adopt_with_exit_hook`, wiring injects `NativePtySpawner`, and the suites that run real terminals move to wiring tests. Best after n71 (the `CliSessionManager` port), when the suites of the crates above can hold a fake.
 - **The port does not gain `adopt_with_exit_hook` here.** With P434 standing it would have no caller.
+- **Contract self-review:** the one deleted file is the one row of `Rows cut`; P434's and P443's are untouched. `guard_test` fails on `tddy-agent-launch` -> `tddy-pty` and nothing else, and the other three targets of `//tools/flat-dependencies:all` pass. Each use of `tddy_pty` in `tddy-agent-launch` has a line in the Plan. `LOCKED_ROWS` is not edited.
 - **`TERMINAL_VARIABLES` is an api value, not a library's.** `tddy-pty` owns the terminal it emulates, and an interface holds a module's protocol constants. Rejected: `tddy-pty-terminal`, which is a codec and a descriptor helper.
 
 ## Risks
