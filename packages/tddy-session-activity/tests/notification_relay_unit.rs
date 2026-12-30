@@ -108,10 +108,16 @@ fn a_world() -> World {
     write_session(dir, ADA, LOCAL_SESSION, PROJECT);
     let child_dir = sessions_of(dir, ADA).join("sessions").join(CHILD);
     let mut changeset =
-        tddy_core::read_changeset_on(&tddy_fs_testing::DiskFs, &child_dir).unwrap_or_default();
+        tddy_changeset_api::api::store::read_changeset_on(&tddy_fs_testing::DiskFs, &child_dir)
+            .unwrap_or_default();
     changeset.orchestrator_session_id = Some(ORCHESTRATOR.to_string());
     changeset.orchestrator_daemon_instance_id = Some(ORCHESTRATORS_HOST.to_string());
-    tddy_core::write_changeset_on(&tddy_fs_testing::DiskFs, &child_dir, &changeset).unwrap();
+    tddy_changeset_api::api::store::write_changeset_on(
+        &tddy_fs_testing::DiskFs,
+        &child_dir,
+        &changeset,
+    )
+    .unwrap();
     let (log, bus) = a_log_over(dir);
     World {
         data_dir,

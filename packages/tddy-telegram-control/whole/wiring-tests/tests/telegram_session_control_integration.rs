@@ -86,6 +86,11 @@ fn harness_with_workflow_projects(
         os_user: "n/a".to_string(),
         git: tddy_workspace_bins::git_stub::git_program(),
         plumbing: std::sync::Arc::new(tddy_git::GitCli),
+        session_worktrees: std::sync::Arc::new(tddy_session_worktree::GitSessionWorktrees {
+            git: tddy_workspace_bins::git_stub::git_program(),
+            plumbing: std::sync::Arc::new(tddy_git::GitCli),
+            fs: tddy_fs_testing::disk_fs(),
+        }),
         tddy_data_dir: sessions_base.clone(),
         user_dirs: Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
         projects_dir_override: Some(projects_dir),
@@ -1406,6 +1411,11 @@ fn harness_with_workflow_projects_and_agents(
         os_user: "n/a".to_string(),
         git: tddy_workspace_bins::git_stub::git_program(),
         plumbing: std::sync::Arc::new(tddy_git::GitCli),
+        session_worktrees: std::sync::Arc::new(tddy_session_worktree::GitSessionWorktrees {
+            git: tddy_workspace_bins::git_stub::git_program(),
+            plumbing: std::sync::Arc::new(tddy_git::GitCli),
+            fs: tddy_fs_testing::disk_fs(),
+        }),
         tddy_data_dir: sessions_base.clone(),
         user_dirs: Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
         projects_dir_override: Some(projects_dir),

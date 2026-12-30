@@ -242,7 +242,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             } else {
                 None
             };
-            let workflow = Some(tddy_core::ChangesetWorkflow {
+            let workflow = Some(tddy_changeset_api::api::changeset::ChangesetWorkflow {
                 branch_worktree_intent: Some(BranchWorktreeIntent::NewBranchFromBase),
                 ..Default::default()
             });

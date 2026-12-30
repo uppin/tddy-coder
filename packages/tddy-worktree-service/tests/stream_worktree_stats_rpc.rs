@@ -68,7 +68,7 @@ fn test_service(sessions_base: PathBuf, os_user: &str, calc_root: PathBuf) -> Wo
     ));
     WorktreeServiceImpl::new(
         tddy_workspace_bins::git_stub::git_program(),
-        tddy_worktree_service::test_util::test_plumbing(),
+        tddy_worktree_service::test_util::test_session_worktrees(),
         config,
         tddy_data_dir,
         user_resolver,

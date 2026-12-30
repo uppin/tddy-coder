@@ -77,7 +77,9 @@ pub fn target_sessions_of_project(
             )
         })
         .filter_map(|dir| {
-            let metadata = tddy_core::read_session_metadata_on(fs, &dir).ok()?;
+            let metadata =
+                tddy_changeset_api::api::session_metadata::read_session_metadata_on(fs, &dir)
+                    .ok()?;
             (metadata.project_id == project_id)
                 .then(|| target_session_from(&dir, metadata))
                 .flatten()
@@ -105,7 +107,7 @@ fn stale_row(worktree: &str) -> WorktreeRow {
 }
 
 fn quoted(text: &str) -> String {
-    tddy_core::ssh_exec::shell_single_quote(text)
+    tddy_ssh_key_login_run::shell_single_quote(text)
 }
 
 fn text_of(stdout: Vec<u8>) -> String {

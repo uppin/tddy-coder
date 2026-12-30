@@ -25,7 +25,7 @@ const COLLECT_INTERVAL: Duration = Duration::from_secs(60 * 60);
 pub async fn release_via_shell(shell: &dyn RemoteShell, worktree: &str) {
     let command = format!(
         "sh -s -- release {}",
-        tddy_core::ssh_exec::shell_single_quote(worktree)
+        tddy_ssh_key_login_run::shell_single_quote(worktree)
     );
     let released = shell
         .exec(ExecRequest::new(command).with_stdin(SCRIPT))

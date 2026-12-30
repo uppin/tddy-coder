@@ -33,7 +33,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_api::api::session_lifecycle::unified_session_dir_path;
 
 use crate::project_notification_log::{HeldRecord, ProjectNotificationLog};
 
@@ -412,7 +412,7 @@ impl NotificationRelay {
             }
         }
         let found = self.ports.sessions_base_for(os_user).and_then(|base| {
-            let changeset = tddy_core::read_changeset_on(
+            let changeset = tddy_changeset_api::api::store::read_changeset_on(
                 &*self.fs,
                 &unified_session_dir_path(&base, session_id),
             )

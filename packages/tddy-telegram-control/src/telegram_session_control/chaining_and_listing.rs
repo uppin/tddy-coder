@@ -126,7 +126,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
     }
 
     /// Handle `tcp:` parent picker callback: resolve the parent session and record
-    /// [`tddy_core::SessionMetadata::previous_session_id`] on the child session directory.
+    /// [`tddy_changeset_api::api::session_metadata::SessionMetadata::previous_session_id`] on the child session directory.
     ///
     /// Wired from [`crate::telegram_bot`] during the session-chaining follow-up when the operator
     /// picks a parent row after [`Self::handle_chain_workflow`].

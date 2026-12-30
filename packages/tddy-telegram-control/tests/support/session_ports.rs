@@ -2,8 +2,8 @@
 //!
 //! The production implementations live in `tddy-daemon`'s wiring over the session reader,
 //! enrichment, deletion and branch rule; a suite here may name none of those, so these
-//! doubles stand in: the catalog reads session directories through `tddy_core` (the one
-//! session vocabulary this crate already names), the presenter ports record what they were
+//! doubles stand in: the catalog reads session directories through the changeset interface
+//! this crate already names, the presenter ports record what they were
 //! asked to send, and the registry reads `projects.yaml` the way the file store does.
 #![allow(dead_code)]
 
@@ -11,8 +11,9 @@ use std::collections::HashMap;
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 
-use tddy_core::output::SESSIONS_SUBDIR;
-use tddy_core::{read_changeset_on, read_session_metadata_on};
+use tddy_changeset_api::api::session_metadata::read_session_metadata_on;
+use tddy_changeset_api::api::store::read_changeset_on;
+use tddy_session_store_api::api::output::SESSIONS_SUBDIR;
 use tddy_telegram_control::api::{
     BranchOwner, ListedSession, ListedSessionStatus, PresenterIntent, PresenterObserver,
     ProjectRegistry, SessionCatalog, SessionIdentityPort,

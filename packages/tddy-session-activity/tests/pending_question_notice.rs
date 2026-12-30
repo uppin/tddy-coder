@@ -1,7 +1,9 @@
 //! The notice a notification carries for a session's pending question: a field-for-field mirror of
 //! the record, with the one-line summary the kernel's `QuestionNotice` names (`#home-inbox` 3/8).
 
-use tddy_core::pending_question::{PendingQuestion, PendingQuestionItem, PendingQuestionOption};
+use tddy_changeset_api::api::pending_question::{
+    PendingQuestion, PendingQuestionItem, PendingQuestionOption,
+};
 use tddy_daemon_kernel_api::api::session_notification::{
     QuestionNotice, QuestionNoticeItem, QuestionNoticeOption,
 };

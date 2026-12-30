@@ -36,7 +36,7 @@ pub struct ProjectNotificationRecord {
     /// The tool call that ended, for an `AgentToolCall` record published while a watch asks for
     /// `activity` on its session; `None` for every other source, and for a record written before
     /// records carried it.
-    pub activity: Option<tddy_core::agent_activity::ActivityItemNotice>,
+    pub activity: Option<tddy_changeset_api::api::agent_activity::ActivityItemNotice>,
     pub at_unix_ms: u64,
     /// The orchestrator that started the session — the `orchestrator_session_id` its changeset
     /// names when the record is appended — or `None` for a session no orchestrator started

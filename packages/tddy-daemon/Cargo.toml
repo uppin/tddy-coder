@@ -51,6 +51,7 @@ livekit = "0.12"
 prost = "0.13"
 tddy-coder = { path = "../tddy-coder" }
 tddy-core = { path = "../tddy-core" }
+tddy-session-worktree = { path = "../tddy-session-worktree" }
 # The symbols every daemon subsystem shares — `AgentActivityHub`, `now_unix_ms`,
 # `HOST_DOCUMENT_FRAME_BYTES`, the two session resolvers, `trim_to_option`. They live in their own
 # crate because `pub(crate)` does not cross a crate boundary, so a subsystem leaving this crate

@@ -24,4 +24,5 @@ tddy-fs-contract = { path = "../../tddy-fs/contract" }
 # `#fs-port`: the direct-disk-io guard and `DiskFs` for this crate's tests.
 tddy-fs-testing = { path = "../../tddy-fs-testing" }
 pretty_assertions = { workspace = true }
+rstest = { workspace = true }
 tempfile = "3"

@@ -2,9 +2,13 @@
 
 use std::path::Path;
 
-use tddy_core::output::SESSIONS_SUBDIR;
-use tddy_core::{read_session_metadata_on, SessionMetadata};
+use tddy_changeset_api::api::session_metadata::{
+    read_session_metadata_on, SessionMetadata, SESSION_METADATA_FILENAME,
+};
+use tddy_changeset_format::agent_run_record::{agent_run_on, AgentRun};
+use tddy_changeset_format::session_metadata::reads_host_paths;
 use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
+use tddy_session_store_api::api::output::SESSIONS_SUBDIR;
 
 /// How live a listed session is (`#live-truth` 3/5,
 /// docs/ft/daemon/1-WIP/PRD-2026-12-07-liveness-states.md).
@@ -48,7 +52,7 @@ pub struct SessionEntry {
     pub ssh_config_host: String,
     /// Where this session's agent runs when that is not this daemon's host (`.session.yaml`'s
     /// `target`); `None` for a session whose agent runs here.
-    pub target: Option<tddy_core::SessionTarget>,
+    pub target: Option<tddy_changeset_api::api::session_target::SessionTarget>,
     /// Whether the session was started in managed-codebase mode (`.session.yaml`).
     pub managed_codebase: bool,
     /// Whether the session's main agent runs in a jail (`.session.yaml`'s `sandbox: true`).
@@ -56,10 +60,10 @@ pub struct SessionEntry {
     /// The session's standing role (`.session.yaml`); empty for an ordinary session.
     pub session_role: String,
     /// Whether the session's agent reads this host's filesystem directly
-    /// ([`tddy_core::reads_host_paths`]).
+    /// ([`reads_host_paths`]).
     pub reads_host_paths: bool,
     /// The mark an orchestrator put on this session, from `.session.yaml`.
-    pub orchestration_mark: Option<tddy_core::OrchestrationMark>,
+    pub orchestration_mark: Option<tddy_changeset_api::api::orchestration_mark::OrchestrationMark>,
     /// The name the session was given (`.session.yaml`'s `display_name`); empty when it has none.
     pub display_name: String,
 }
@@ -92,7 +96,7 @@ pub fn list_sessions_in_dir_on(
             continue;
         }
         let session_dir = path;
-        let metadata_path = session_dir.join(tddy_core::SESSION_METADATA_FILENAME);
+        let metadata_path = session_dir.join(SESSION_METADATA_FILENAME);
         if !fs.exists(&metadata_path) {
             continue;
         }
@@ -102,7 +106,7 @@ pub fn list_sessions_in_dir_on(
         };
         let is_active = live.contains(&metadata.session_id);
         let liveness = liveness_of(fs, &session_dir, &metadata.session_id, live);
-        let reads_host_paths = tddy_core::reads_host_paths(&metadata);
+        let reads_host_paths = reads_host_paths(&metadata);
         result.push(SessionEntry {
             session_id: metadata.session_id,
             created_at: metadata.created_at,
@@ -141,7 +145,6 @@ pub fn liveness_of(
     session_id: &str,
     live: &LiveSessions,
 ) -> SessionLiveness {
-    use tddy_core::agent_run_record::{agent_run_on, AgentRun};
     if live.contains(session_id) {
         return SessionLiveness::Live;
     }
@@ -199,10 +202,11 @@ impl tddy_worktree_service::branch_owner::SessionListing for DaemonSessionListin
 mod tests {
     use super::*;
     use std::fs;
-    use tddy_core::output::SESSIONS_SUBDIR;
-    use tddy_core::testing::a_session_metadata;
-    use tddy_core::{write_session_metadata_on, SessionMetadata};
+    use tddy_changeset_api::api::session_metadata::{
+        write_session_metadata_on, InitialToolSessionMetadataOpts, SessionMetadata,
+    };
     use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
+    use tddy_session_store_api::api::output::SESSIONS_SUBDIR;
     // The probe under test, through the interface it moved into (`api::process_probe`).
     use tddy_session_activity_api::api::process_probe::is_pid_alive_from_kill_result;
 
@@ -210,11 +214,14 @@ mod tests {
     fn a_recorded_session(sessions_base: &std::path::Path, session_id: &str, pid: Option<u32>) {
         let dir = sessions_base.join(SESSIONS_SUBDIR).join(session_id);
         fs::create_dir_all(&dir).unwrap();
-        let builder = a_session_metadata().with_session_id(session_id);
-        let metadata = match pid {
-            Some(pid) => builder.with_pid(pid).build(),
-            None => builder.without_pid().build(),
-        };
+        let metadata = SessionMetadata::initial_tool(
+            session_id.to_string(),
+            InitialToolSessionMetadataOpts {
+                project_id: "proj-1".to_string(),
+                pid,
+                ..InitialToolSessionMetadataOpts::default()
+            },
+        );
         write_session_metadata_on(&tddy_fs_testing::DiskFs, &dir, &metadata).unwrap();
     }
 

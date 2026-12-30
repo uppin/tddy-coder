@@ -29,7 +29,7 @@ use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::{Mutex, OnceLock};
 
-use tddy_core::base_sync::{BaseSyncRefs, BranchBaseSync};
+use tddy_session_worktree_api::api::base_sync::{BaseSyncRefs, BranchBaseSync};
 
 /// A comparison, keyed by the two refs it was made between — names and commits alike — inside one
 /// repository.

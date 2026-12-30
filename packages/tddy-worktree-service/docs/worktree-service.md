@@ -32,7 +32,7 @@ and the user directories.
 | `StreamWorktreeStats` | Lazy, semaphore-bounded per-worktree disk usage: a full snapshot frame, then one frame per worktree as its size flips `Calculating → Cached` |
 | `CalculateWorktreeSize` | (Re)triggers one worktree, membership-gated; the result surfaces on any open stream rather than in the reply |
 | `CleanWorktree` | `git clean -fdx` in a **secondary** session worktree. The primary (first-listed) worktree is refused |
-| `RestoreSessionWorktree` | Recreates a missing session worktree from its persisted changeset, reusing `tddy-core`'s session-worktree setup. It keeps suffixing on a branch conflict — only a surface that can prompt an operator asks to be rejected |
+| `RestoreSessionWorktree` | Recreates a missing session worktree from its persisted changeset, reusing the session-worktree setup through the `SessionWorktrees` port (`tddy-session-worktree`'s `:api`), which the daemon's wiring hands over. It keeps suffixing on a branch conflict — only a surface that can prompt an operator asks to be rejected |
 | `ListWorktreeDirectory` | One directory level at `rel_path` (empty = root), `.gitignore`-aware and `.git`-excluded |
 | `ReadWorktreeFile` | UTF-8 read of a path the listing surfaced, capped at `MAX_WORKTREE_FILE_BYTES` (1 MiB) with a `truncated` flag and the full `byte_size` |
 | `GetWorktreeSyncState` | A session worktree's dirty files and its branch's relation to its upstream (`worktree_sync::read_sync_state`). A target session answers `unavailable_reason` |
