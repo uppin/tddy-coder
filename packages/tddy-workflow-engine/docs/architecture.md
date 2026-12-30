@@ -7,9 +7,14 @@ transitions through the controller, caches actions, and chooses the goal a conti
 resumes at.
 
 Workspace dependencies: `tddy-workflow`, `tddy-graph`, `tddy-session-store`, the changeset store's
-`:api`, the `:api`s of `tddy-toolcall` and `tddy-agent-backend`. The graph primitives (`Task`, `Context`, `Graph`,
-`FlowRunner`, `SessionStorage`, `RunnerHooks`) physically live in `tddy-graph`; `workflow::{context,
-graph, hooks, runner, session, task}` are inline re-export modules over it, and
+`:api`, the `:api`s of `tddy-toolcall` and `tddy-agent-backend`, and the filesystem port `tddy-fs-contract`.
+
+The graph vocabulary and its ports (`Task`, `Context`, `Graph`, `Session`, `SessionStorage`, `RunnerHooks`)
+live in the contract `tddy-graph`, which does no I/O. What runs a graph lives here: `FlowRunner`
+(`workflow/flow_runner.rs`, the load, execute and save cycle of one step) and `FileSessionStorage`
+(`workflow/file_session_storage.rs`, the `SessionStorage` port over `<id>.session.json` files).
+`workflow::{context, graph, hooks, task}` are inline re-export modules over `tddy-graph`,
+`workflow::session` adds `FileSessionStorage` to its re-export, `workflow::runner` names `FlowRunner`, and
 `workflow::task` also re-exports `BackendInvokeTask`.
 
 `tddy-core` re-exports this crate whole (`pub use tddy_workflow_engine::*;`), so every `tddy_core::workflow::…` path consumers name resolves unchanged. New code should name `tddy_workflow_engine` directly.

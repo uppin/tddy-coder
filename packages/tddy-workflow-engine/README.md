@@ -16,7 +16,8 @@ scripts/bazel-run.sh build //packages/tddy-workflow-engine:all
 | `tddy-agent-backend` | `CodingBackend`, the backends a task invokes |
 | `tddy-toolcall` | submit results and transitions |
 | the changeset store's `:api` | the stored changeset a run reads and updates |
-| `tddy-graph` | the graph primitives |
+| `tddy-graph` | the graph vocabulary and its ports (`Task`, `RunnerHooks`, `SessionStorage`) |
+| `tddy-fs-contract` | the filesystem port the session files are written through |
 | `tddy-workflow`, `tddy-session-store` | vocabulary, errors, atomic writes |
 
 It never depends on `tddy-core`. `packages/tddy-core/tests/core_facade_shape.rs` pins the
@@ -27,7 +28,7 @@ production lines.
 
 | Module | Owns |
 |---|---|
-| `workflow` | `WorkflowEngine`, `WorkflowRecipe`, `BackendInvokeTask`, `controller`, `action_cache`, `goal_conditions`, `session_continue`, and the `context`/`graph`/`hooks`/`runner`/`session`/`task` re-exports of `tddy-graph` |
+| `workflow` | `WorkflowEngine`, `WorkflowRecipe`, `BackendInvokeTask`, `controller`, `action_cache`, `goal_conditions`, `session_continue`, the step runner (`FlowRunner`, under `runner`), the JSON session files (`FileSessionStorage`, under `session`), and the `context`/`graph`/`hooks`/`session`/`task` re-exports of `tddy-graph` |
 
 ## Relationship to `tddy-core`
 

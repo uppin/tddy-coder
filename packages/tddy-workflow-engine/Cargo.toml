@@ -25,7 +25,7 @@ tddy-toolcall = { path = "../tddy-toolcall" }
 # The `CodingBackend` port and its values (`//packages/tddy-agent-backend/api` in BUILD.bazel); this stands
 # in for cargo, where the `:api` has no package of its own.
 tddy-agent-backend = { path = "../tddy-agent-backend" }
-tddy-fs-contract = { path = "../tddy-fs/contract" }
+tddy-fs-contract = { path = "../tddy-fs/contract", features = ["tokio"] }
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
@@ -35,3 +35,4 @@ tddy-changeset-fixtures = { path = "../tddy-changeset/fixtures" }
 serde_yaml = "0.9"
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 tempfile = "3"
+tokio = { version = "1", features = ["rt-multi-thread", "macros"] }

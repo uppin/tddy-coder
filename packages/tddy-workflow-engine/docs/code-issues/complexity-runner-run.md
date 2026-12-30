@@ -1,7 +1,8 @@
 # complexity: run
 
-**Location:** `packages/tddy-graph/src/runner.rs:39` — `run`
+**Location:** `packages/tddy-workflow-engine/src/workflow/flow_runner.rs:39` — `run` (moved from `tddy-graph`)
 **Category:** complexity
+**Moved:** 2026-12-30 from `packages/tddy-graph/src/runner.rs`, body unchanged
 **Detected:** 2026-09-18 — targeted by `/jev-restructuring` sweep, measured by structural scan
 **Metrics:** **116 lines** · **nesting depth 7** · 1 parameters · 9 branch/match lines · 14 early exits
 **Thresholds breached:** length 116 > 60; nesting 7 > 4 (`/analyze-clean-code`)
@@ -14,6 +15,7 @@
 | Run | Lines | Nesting | Branches | Early exits | Note |
 |---|---|---|---|---|---|
 | 2026-09-18 | 116 | 7 | 9 | 14 | first detection |
+| 2026-12-30 | 116 | 7 | 9 | 14 | unchanged; moved to `tddy-workflow-engine` with the runner (`#flat-t4` 36) |
 
 ## What the tool found
 

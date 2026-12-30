@@ -3706,7 +3706,7 @@ fn run_full_workflow_tui(
 }
 
 /// Distinguishes a genuine clarification pause (backend/recipe explicitly asked a question) from
-/// `tddy-graph`'s `FlowRunner` synthesizing `ExecutionStatus::WaitingForInput` because a task
+/// `tddy-workflow-engine`'s `FlowRunner` synthesizing `ExecutionStatus::WaitingForInput` because a task
 /// returned `Continue`/`ContinueAndExecute` with no outgoing graph edge (e.g. `FreePromptingRecipe`'s
 /// single `prompting` task, by design, so interactive sessions can keep chatting). Only the former
 /// carries a non-empty `pending_questions` context value.

@@ -2,11 +2,11 @@
 //!
 //! Mirrors [graph-flow runner.rs](https://github.com/a-agmon/rs-graph-llm/blob/main/graph-flow/src/runner.rs).
 
-use crate::graph::{ExecutionResult, ExecutionStatus, Graph};
-use crate::hooks::RunnerHooks;
-use crate::session::SessionStorage;
-use crate::task::NextAction;
 use std::sync::Arc;
+use tddy_graph::graph::{ExecutionResult, ExecutionStatus, Graph};
+use tddy_graph::hooks::RunnerHooks;
+use tddy_graph::session::SessionStorage;
+use tddy_graph::task::NextAction;
 
 /// Orchestrates load → execute → save cycle for workflow sessions.
 pub struct FlowRunner {
@@ -159,18 +159,16 @@ mod tests {
     //! Unit tests: `FlowRunner` lifecycle hooks fire on every execution path.
     //!
     //! Feature: docs/ft/coder/discovery-agent.md (Phase A criteria 5)
-    //! Changeset: docs/dev/1-WIP/2026-06-24-changeset-tddy-graph-extraction.md
-
     use std::error::Error;
     use std::sync::{Arc, Mutex};
 
-    use crate::context::Context;
-    use crate::graph::{ExecutionStatus, GraphBuilder};
-    use crate::hooks::RunnerHooks;
-    use crate::session::FileSessionStorage;
-    use crate::task::{EchoTask, EndTask, FailingTask, TaskResult, WaitingTask};
+    use tddy_graph::context::Context;
+    use tddy_graph::graph::{ExecutionStatus, GraphBuilder};
+    use tddy_graph::hooks::RunnerHooks;
+    use tddy_graph::task::{EchoTask, EndTask, FailingTask, TaskResult, WaitingTask};
 
     use super::FlowRunner;
+    use crate::workflow::file_session_storage::FileSessionStorage;
 
     /// Test double: records which lifecycle-hook calls were made and in what order.
     #[derive(Debug)]
@@ -225,33 +223,36 @@ mod tests {
 
     fn temp_storage() -> Arc<FileSessionStorage> {
         let dir =
-            std::env::temp_dir().join(format!("tddy-graph-runner-test-{}", uuid::Uuid::new_v4()));
+            std::env::temp_dir().join(format!("tddy-flow-runner-test-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).unwrap();
         Arc::new(FileSessionStorage::with_fs(dir, tddy_fs_testing::disk_fs()))
     }
 
     async fn make_runner_with_hooks(
-        graph: Arc<crate::graph::Graph>,
+        graph: Arc<tddy_graph::graph::Graph>,
         hooks: Arc<RecordingHooks>,
     ) -> (FlowRunner, String) {
-        use crate::session::SessionStorage;
+        use tddy_graph::session::SessionStorage;
         let storage = temp_storage();
         let first_task_id = graph.task_ids().next().unwrap().clone();
         let graph_id = graph.id.clone();
         let session_id = uuid::Uuid::new_v4().to_string();
-        let session =
-            crate::session::Session::new_from_task(session_id.clone(), graph_id, first_task_id);
+        let session = tddy_graph::session::Session::new_from_task(
+            session_id.clone(),
+            graph_id,
+            first_task_id,
+        );
         storage.save(&session).await.unwrap();
         let runner = FlowRunner::new_with_hooks(
             graph,
-            storage as Arc<dyn crate::session::SessionStorage>,
+            storage as Arc<dyn tddy_graph::session::SessionStorage>,
             Some(hooks as Arc<dyn RunnerHooks>),
         );
         (runner, session_id)
     }
 
-    /// `tddy-graph` is a standalone crate: `FlowRunner` can run a graph built from `tddy-graph`
-    /// types alone, with no `tddy-core` dependency.
+    /// `FlowRunner` can run a graph built from `tddy-graph` types alone, with no `tddy-core`
+    /// dependency.
     #[tokio::test]
     async fn flow_runner_runs_a_graph_built_from_tddy_graph_types() {
         // Given

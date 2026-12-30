@@ -1,19 +1,20 @@
-//! Session and SessionStorage — workflow state persistence.
+//! Session and SessionStorage — the workflow state and the port that persists it.
 //!
 //! Mirrors graph-flow session concepts.
 //!
-//! JSON snapshots (`*.session.json`) live under [`workflow_engine_storage_dir`] — typically
-//! `<session_dir>/.workflow/` so they stay with session documents/changeset/logs under one artifact tree.
+//! The implementation belongs to whoever runs the graph. The workflow engine keeps JSON snapshots
+//! (`*.session.json`) under [`workflow_engine_storage_dir`] — typically `<session_dir>/.workflow/`
+//! so they stay with session documents/changeset/logs under one artifact tree.
 
 use crate::context::Context;
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// Subdirectory of the artifact session directory used only for workflow engine JSON
-/// (`FileSessionStorage`). Not for user-facing session markdown, changeset, or agent files.
+/// (session snapshots). Not for user-facing session markdown, changeset, or agent files.
 pub const WORKFLOW_ENGINE_STORAGE_SUBDIR: &str = ".workflow";
 
-/// Directory for [`FileSessionStorage`] under the given artifact session directory.
+/// Directory for the engine's session snapshots under the given artifact session directory.
 #[inline]
 pub fn workflow_engine_storage_dir(session_dir: &Path) -> PathBuf {
     session_dir.join(WORKFLOW_ENGINE_STORAGE_SUBDIR)
@@ -54,62 +55,4 @@ pub trait SessionStorage: Send + Sync {
         &self,
         session_id: &str,
     ) -> Result<(), Box<dyn std::error::Error + Send + Sync>>;
-}
-
-/// File-based session storage (JSON on disk).
-pub struct FileSessionStorage {
-    base_dir: PathBuf,
-    fs: tddy_fs_contract::AsyncFs,
-}
-
-impl FileSessionStorage {
-    /// Sessions stored as JSON files under `base_dir`, through the filesystem port `fs`.
-    pub fn with_fs(base_dir: PathBuf, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
-        Self {
-            base_dir,
-            fs: tddy_fs_contract::AsyncFs::new(fs),
-        }
-    }
-
-    fn path(&self, session_id: &str) -> PathBuf {
-        self.base_dir.join(format!("{}.session.json", session_id))
-    }
-}
-
-#[async_trait::async_trait]
-impl SessionStorage for FileSessionStorage {
-    async fn save(
-        &self,
-        session: &Session,
-    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let path = self.path(&session.id);
-        self.fs.create_dir_all(path.parent().unwrap()).await?;
-        let json = serde_json::to_string_pretty(session)?;
-        self.fs.write(path, json.into_bytes()).await?;
-        Ok(())
-    }
-
-    async fn get(
-        &self,
-        session_id: &str,
-    ) -> Result<Option<Session>, Box<dyn std::error::Error + Send + Sync>> {
-        let path = self.path(session_id);
-        if !self.fs.exists(&path).await {
-            return Ok(None);
-        }
-        let json = self.fs.read_to_string(path).await?;
-        let session: Session = serde_json::from_str(&json)?;
-        Ok(Some(session))
-    }
-
-    async fn delete(
-        &self,
-        session_id: &str,
-    ) -> Result<(), Box<dyn std::error::Error + Send + Sync>> {
-        let path = self.path(session_id);
-        if self.fs.exists(&path).await {
-            self.fs.remove_file(path).await?;
-        }
-        Ok(())
-    }
 }

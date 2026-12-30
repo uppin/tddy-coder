@@ -13869,10 +13869,7 @@ dependencies = [
  "log",
  "serde",
  "serde_json",
- "tddy-fs-contract",
  "tddy-fs-testing",
- "tokio",
- "uuid",
 ]
 
 [[package]]
@@ -16607,6 +16604,7 @@ dependencies = [
  "tddy-toolcall",
  "tddy-workflow",
  "tempfile",
+ "tokio",
  "uuid",
 ]
 
