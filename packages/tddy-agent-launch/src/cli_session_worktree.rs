@@ -159,9 +159,10 @@ pub(crate) async fn provision_cli_worktree(
             if let Some(shell) =
                 tddy_session_split::service_util::supervised_shell_for_user(fs, start.os_user)
             {
-                let exists = tddy_git::as_user_worktree::check_repo_dir_exists(&shell, &path)
-                    .await
-                    .map_err(Status::internal)?;
+                let exists =
+                    tddy_git::as_user_worktree::check_repo_dir_exists(shell.as_ref(), &path)
+                        .await
+                        .map_err(Status::internal)?;
                 if !exists {
                     return Err(Status::invalid_argument(format!(
                         "repo_path {} is not a directory",
@@ -253,7 +254,7 @@ async fn cut_session_home_worktree(
         tddy_session_split::service_util::supervised_shell_for_user(fs, start.os_user);
     let worktree = if let Some(shell) = &supervised_shell {
         tddy_git::as_user_worktree::ensure_home_worktree_via_shell(
-            shell,
+            shell.as_ref(),
             &repo_root,
             &project.project_id,
             start.session_id,
@@ -298,7 +299,7 @@ async fn cut_session_home_worktree(
     // Detached, the worktree is on no branch: the start's progress names the trunk ref it was
     // cut at, and the commit it was cut from.
     let base = match &supervised_shell {
-        Some(shell) => cut_base_via_shell(shell, &worktree).await?,
+        Some(shell) => cut_base_via_shell(shell.as_ref(), &worktree).await?,
         None => tddy_worktree_service::base_freshness::CutBase::of_worktree(git, &worktree)
             .map_err(|e| Status::internal(format!("reading the cut's base commit failed: {e}")))?,
     };
@@ -413,11 +414,13 @@ async fn announce_local_cut(
 ) -> Result<(), Status> {
     use tddy_worktree_service::base_freshness::{branch_of_worktree, CutBase};
     if let Some(shell) = tddy_session_split::service_util::supervised_shell_for_user(fs, os_user) {
-        let base = cut_base_via_shell(&shell, worktree).await?;
-        let (_, branch) =
-            tddy_git::as_user_worktree::read_worktree_head_and_branch_via_shell(&shell, worktree)
-                .await
-                .map_err(|e| Status::internal(format!("reading the cut's branch failed: {e}")))?;
+        let base = cut_base_via_shell(shell.as_ref(), worktree).await?;
+        let (_, branch) = tddy_git::as_user_worktree::read_worktree_head_and_branch_via_shell(
+            shell.as_ref(),
+            worktree,
+        )
+        .await
+        .map_err(|e| Status::internal(format!("reading the cut's branch failed: {e}")))?;
         progress.worktree_ready(
             &branch,
             &worktree.to_string_lossy(),

@@ -1,28 +1,29 @@
 //! Brokered SSH-agent discovery & probing contract (`#supervised-rpi5 3/5`):
 //! cross-user supervised hosts discover `/run/user/<uid>/*` sockets and list keys through
-//! `BrokeredUserRunner` without touching `/run/user/<uid>` in-process.
+//! `UserProcesses` without touching `/run/user/<uid>` in-process.
 
 #![cfg(unix)]
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use async_trait::async_trait;
 use tddy_host_service::host_tooling::ProbeOutcome;
 use tddy_host_service::ssh_agent::brokered::{
     BrokeredAgentSockets, AGENT_KEYS_BEGIN, AGENT_KEYS_END, AGENT_NONE_SENTINEL,
     AGENT_SOCKET_SENTINEL,
 };
 use tddy_host_service::ssh_agent::{AgentKey, AgentSocketResolver, SshAgentProbe};
-use tddy_spawn::brokered_user_runner::{BrokeredUserRunner, UserRunOutput};
+use tddy_spawn_api::api::user_processes::{SpawnedAsUser, UserProcesses, UserRunOutput};
 
-/// Deterministic fake `BrokeredUserRunner` returning a canned stdout/stderr/exit or transport Err.
+/// Deterministic fake supervised `UserProcesses` returning a canned stdout/stderr/exit or transport
+/// Err.
+#[derive(Debug)]
 struct StubUserRunner {
     response: Result<UserRunOutput, String>,
 }
 
 impl StubUserRunner {
-    fn returning_stdout(stdout: String) -> Arc<dyn BrokeredUserRunner> {
+    fn returning_stdout(stdout: String) -> Arc<dyn UserProcesses> {
         Arc::new(Self {
             response: Ok(UserRunOutput {
                 status: 0,
@@ -32,22 +33,43 @@ impl StubUserRunner {
         })
     }
 
-    fn failing_with(message: &str) -> Arc<dyn BrokeredUserRunner> {
+    fn failing_with(message: &str) -> Arc<dyn UserProcesses> {
         Arc::new(Self {
             response: Err(message.to_string()),
         })
     }
 }
 
-#[async_trait]
-impl BrokeredUserRunner for StubUserRunner {
-    async fn run_as_user(
+impl UserProcesses for StubUserRunner {
+    fn is_supervised(&self) -> bool {
+        true
+    }
+
+    fn run_blocking(
         &self,
         _os_user: &str,
         _program: &Path,
         _args: &[String],
     ) -> Result<UserRunOutput, String> {
         self.response.clone()
+    }
+
+    fn start_output_as_user(
+        &self,
+        _os_user: &str,
+        program: &Path,
+        _args: &[String],
+    ) -> Result<SpawnedAsUser, String> {
+        unreachable!("{} was started without the broker", program.display())
+    }
+
+    fn run_capture_as_user(
+        &self,
+        _os_user: &str,
+        program: &Path,
+        _args: &[String],
+    ) -> Result<String, String> {
+        unreachable!("{} was run without the broker", program.display())
     }
 }
 

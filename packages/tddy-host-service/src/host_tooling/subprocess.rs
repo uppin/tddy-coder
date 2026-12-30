@@ -1,3 +1,9 @@
+#[cfg(unix)]
+use std::sync::Arc;
+
+#[cfg(unix)]
+use tddy_spawn_api::api::user_processes::{UserProcesses, UserRunOutput};
+
 use crate::host_tooling::PROBE_TIMEOUT;
 
 /// What one probe command produced: how it exited, and everything it wrote.
@@ -44,7 +50,7 @@ pub(super) struct RunningProbe {
     written: std::sync::mpsc::Receiver<Written>,
 }
 
-/// Start one probe command as `os_user` without waiting for it.
+/// Start one probe command as `os_user`, from this process, without waiting for it.
 ///
 /// `program` is an **absolute** path — see `probe`: `start_output_as_user` would resolve a relative
 /// one against the daemon's own cwd rather than searching `PATH`.
@@ -52,37 +58,39 @@ pub(super) struct RunningProbe {
 /// Starting is not waiting: this returns as soon as the child exists, so `probe` can start all
 /// three commands before collecting any of them and spend one deadline on the lot.
 #[cfg(unix)]
-pub(crate) fn start_probe(os_user: &str, program: &std::path::Path, args: &[&str]) -> StartedProbe {
+pub(crate) fn start_probe(
+    os_user: &str,
+    program: &std::path::Path,
+    args: &[&str],
+    processes: &dyn UserProcesses,
+) -> StartedProbe {
     let owned_args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
     let command = format!("{} {}", program.display(), args.join(" "));
     StartedProbe {
-        running: start_running(os_user, program, &owned_args)
+        running: start_running(os_user, program, &owned_args, processes)
             .map_err(|e| format!("could not run {command}: {e}")),
         command,
     }
 }
 
-/// [`start_probe`], brokered through `runner` when one is given and supervised: the run
-/// happens on its own thread (the supervisor owns the child; the runner's deadline is
-/// `PROBE_TIMEOUT`), and its stderr is the supervisor's log, as every relayed run's is.
+/// [`start_probe`], brokered through `processes` on a supervised host: the run happens on its own
+/// thread (the supervisor owns the child; the runner's deadline is `PROBE_TIMEOUT`), and its
+/// stderr is the supervisor's log, as every relayed run's is.
 #[cfg(unix)]
 pub(crate) fn start_probe_with_runner(
     os_user: &str,
     program: &std::path::Path,
     args: &[&str],
-    runner: Option<&tddy_spawn::brokered_user_runner::BackendUserRunner>,
+    processes: &Arc<dyn UserProcesses>,
 ) -> StartedProbe {
-    match runner {
-        Some(runner) if runner.is_supervised() => {
-            let owned_args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
-            let command = format!("{} {}", program.display(), args.join(" "));
-            StartedProbe {
-                running: start_brokered(runner, os_user, program, &owned_args)
-                    .map_err(|e| format!("could not run {command}: {e}")),
-                command,
-            }
-        }
-        _ => start_probe(os_user, program, args),
+    if !processes.is_supervised() {
+        return start_probe(os_user, program, args, processes.as_ref());
+    }
+    let owned_args: Vec<String> = args.iter().map(|arg| arg.to_string()).collect();
+    let command = format!("{} {}", program.display(), args.join(" "));
+    StartedProbe {
+        running: Ok(start_brokered(processes, os_user, program, &owned_args)),
+        command,
     }
 }
 
@@ -92,8 +100,9 @@ fn start_running(
     os_user: &str,
     program: &std::path::Path,
     args: &[String],
-) -> anyhow::Result<RunningProbe> {
-    let spawned = tddy_spawn::spawn_as_user::start_output_as_user(os_user, program, args)?;
+    processes: &dyn UserProcesses,
+) -> Result<RunningProbe, String> {
+    let spawned = processes.start_output_as_user(os_user, program, args)?;
     Ok(RunningProbe {
         written: read_both_pipes(spawned.stdout, spawned.stderr),
         child: Some(spawned.child),
@@ -120,7 +129,7 @@ pub fn exit_status_from_code(code: i32) -> std::process::ExitStatus {
 /// and surfacing transport/runner errors instead of collapsing them into `-1`.
 #[cfg(unix)]
 pub fn probe_output_from_user_run(
-    result: Result<tddy_spawn::brokered_user_runner::UserRunOutput, String>,
+    result: Result<UserRunOutput, String>,
 ) -> Result<ProbeOutput, String> {
     let output = result?;
     Ok(ProbeOutput {
@@ -134,12 +143,12 @@ pub fn probe_output_from_user_run(
 /// code over the same channels a local child's pipes feed.
 #[cfg(unix)]
 fn start_brokered(
-    runner: &tddy_spawn::brokered_user_runner::BackendUserRunner,
+    processes: &Arc<dyn UserProcesses>,
     os_user: &str,
     program: &std::path::Path,
     args: &[String],
-) -> anyhow::Result<RunningProbe> {
-    let runner = runner.clone();
+) -> RunningProbe {
+    let runner = Arc::clone(processes);
     let os_user = os_user.to_string();
     let program = program.to_path_buf();
     let args = args.to_vec();
@@ -164,11 +173,11 @@ fn start_brokered(
         let _ = written_tx.send(written);
         let _ = status_tx.send(status);
     });
-    Ok(RunningProbe {
+    RunningProbe {
         written,
         child: None,
         brokered_status: Some(brokered_status),
-    })
+    }
 }
 
 /// Read a child's two pipes to EOF on a thread, and report the bytes on a channel.

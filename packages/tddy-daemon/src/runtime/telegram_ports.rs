@@ -217,8 +217,13 @@ impl SessionIdentityPort for DaemonSessionIdentity {
         use tddy_agent_launch::session_acting_identity::{ProjectGithub, SessionAccountAccess};
 
         SessionAccountAccess::none(&self.fs)
+            // A Telegram start runs `gh` as this daemon forks it, not through a supervisor.
             .with_github_cli(tddy_host_service::GithubCli::on_spawn_child_path(
                 Arc::clone(&self.fs),
+                Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
+                    tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+                    Arc::clone(&self.fs),
+                )),
             ))
             .project_session_identity(
                 // Names the start in the log lines the resolution writes; a Telegram start

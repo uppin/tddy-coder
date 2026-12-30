@@ -76,9 +76,11 @@ impl HostServiceImpl {
             // Given this daemon's own configuration, not a default one: the desktop block's
             // bridge-availability flag is an existence check on the path `screen_sharing` resolves
             // to, and an operator who set that path explicitly must have it checked.
+            // The daemon replaces this reader and `host_user_files` with ones that run programs.
             host_tooling: Arc::new(SubprocessHostToolingProbe::for_config(
                 &config,
                 Arc::clone(&fs),
+                Arc::new(crate::no_user_processes::NoUserProcesses),
             )),
             host_tooling_cache: Arc::new(ToolingCache::new(
                 HOST_TOOLING_CACHE_TTL,
@@ -104,6 +106,7 @@ impl HostServiceImpl {
             )),
             host_user_files: Arc::new(crate::host_private_key::SpawnedHostUserFiles::new(
                 Arc::clone(&fs),
+                Arc::new(crate::no_user_processes::NoUserProcesses),
             )),
             prompt_pumps: Arc::new(AtomicUsize::new(0)),
             host_stats: Arc::new(SysinfoHostStats::new(

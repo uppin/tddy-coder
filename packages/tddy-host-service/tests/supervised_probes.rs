@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use tddy_host_service::host_private_key::{format_brokered_capture_output, HostUserFiles};
 use tddy_host_service::host_tooling::{exit_status_from_code, probe_output_from_user_run};
 use tddy_host_service::ssh_config::list_ssh_config_hosts;
-use tddy_spawn::brokered_user_runner::UserRunOutput;
+use tddy_spawn_api::api::user_processes::UserRunOutput;
 
 /// An in-memory `HostUserFiles` serving paths under a home directory that does not exist on the
 /// daemon's own filesystem (simulating `0700 /home/mantas/.ssh` invisible to `tddy`).

@@ -438,6 +438,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-work-queue/whole/wiring-tests",
     "tddy-session-catalog/whole/wiring-tests",
     "tddy-subagent-worktree/whole/wiring-tests",
+    "tddy-spawn/api",
     "tddy-spawn/whole/wiring-tests",
     "tddy-supervisor/api",
     "tddy-supervisor/whole",

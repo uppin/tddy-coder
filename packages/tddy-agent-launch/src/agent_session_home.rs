@@ -179,9 +179,7 @@ pub fn agent_session_home_for(
         ))
     })?;
     Ok(AgentSessionHome::User(UserSessionHome::new(
-        Arc::new(shell),
-        &user_home,
-        session_id,
+        shell, &user_home, session_id,
     )))
 }
 

@@ -242,9 +242,9 @@ pub async fn clone_repo_via_supervisor(
 /// contract `./install`, `./release` and the `dev` set of `bazel/binaries.tsv` keep. Not found is a
 /// refusal naming where it looked: a bare name could never pass the supervisor's exec gate, which
 /// takes only an absolute path under `exec_roots`.
-fn clone_helper_path() -> anyhow::Result<PathBuf> {
-    crate::toolchain::TddyToolchain::resolve(None)
-        .binary(CLONE_HELPER)
+fn clone_helper_path(fs: &dyn tddy_fs_contract::Fs) -> anyhow::Result<PathBuf> {
+    crate::toolchain::toolchain_of_this_process(None)
+        .binary(fs, CLONE_HELPER)
         .map_err(|missing| {
             anyhow::anyhow!(
                 "failed precondition: a supervised clone runs the clone helper, and {missing}"
@@ -333,7 +333,7 @@ fn supervised_clone_request(
         git_for_supervised_clone(crate::spawner::find_program_on_spawn_child_path(fs, "git"))?;
     plan_supervised_clone(
         os_user,
-        &clone_helper_path()?,
+        &clone_helper_path(fs)?,
         &git,
         git_url,
         destination,

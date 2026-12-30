@@ -86,7 +86,7 @@ pub(super) async fn read_host_worktree_for_user(
     os_user: &str,
 ) -> (CloseSessionWorktree, bool) {
     if let Some(shell) = supervised_shell_for_user(fs, os_user) {
-        return read_host_worktree_via_shell(&shell, fs, path, base, session_dir).await;
+        return read_host_worktree_via_shell(shell.as_ref(), fs, path, base, session_dir).await;
     }
     // Only "no such file" is gone: a worktree that cannot be looked at is never read as one
     // that holds nothing.
@@ -152,7 +152,7 @@ pub(super) async fn remove_conversation_worktree_without_base_for_user(
         let root_str = root
             .to_str()
             .ok_or_else(|| format!("{} is not valid UTF-8", root.display()))?;
-        force_remove_worktree_via_shell(&shell, repo_str, root_str)
+        force_remove_worktree_via_shell(shell.as_ref(), repo_str, root_str)
             .await
             .map(|()| "removed; it recorded no base ref".to_string())
             .map_err(|refusal| refusal.message().to_string())

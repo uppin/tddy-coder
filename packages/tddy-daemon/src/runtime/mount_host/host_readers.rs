@@ -18,11 +18,13 @@ pub(super) fn with_user_readers(
     user_runner: &Arc<BackendUserRunner>,
 ) -> HostServiceImpl {
     host_service
-        .with_host_tooling(Arc::new(
-            SubprocessHostToolingProbe::for_config(config, Arc::new(DiskFs))
-                .with_user_runner(Arc::clone(user_runner)),
-        ))
-        .with_host_user_files(Arc::new(
-            SpawnedHostUserFiles::new(Arc::new(DiskFs)).with_user_runner(Arc::clone(user_runner)),
-        ))
+        .with_host_tooling(Arc::new(SubprocessHostToolingProbe::for_config(
+            config,
+            Arc::new(DiskFs),
+            user_runner.clone(),
+        )))
+        .with_host_user_files(Arc::new(SpawnedHostUserFiles::new(
+            Arc::new(DiskFs),
+            user_runner.clone(),
+        )))
 }

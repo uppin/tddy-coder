@@ -48,7 +48,7 @@ use tddy_host_service::multi_host::{EligibleDaemonSource, LocalOnlyEligibleDaemo
 /// already holds for the host service it is mounting.
 pub struct HostRosterWiring {
     /// The brokered runner as-user reads go through on a supervised host.
-    pub user_runner: Option<Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>>,
+    pub user_runner: Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>,
     pub config: tddy_daemon_kernel::config::DaemonConfig,
     pub tddy_data_dir: PathBuf,
     pub user_resolver: tddy_daemon_kernel::SessionUserResolver,
@@ -140,7 +140,7 @@ fn build_roster_directory(
     eligible_daemon_source: Option<Arc<dyn EligibleDaemonSource>>,
     coder: Option<CoderDerivedParts>,
     vm_manager: Arc<tddy_vm::VmManager>,
-    user_runner: Option<Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>>,
+    user_runner: Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>,
 ) -> Arc<RosterHostDirectory> {
     Arc::new(RosterHostDirectory {
         user_runner,

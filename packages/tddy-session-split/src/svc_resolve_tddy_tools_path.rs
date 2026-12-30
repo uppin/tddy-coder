@@ -1,7 +1,6 @@
-use tddy_daemon_kernel::config::DaemonConfig;
-
 use std::path::PathBuf;
 
+use tddy_daemon_kernel_config::toolchain::TddyToolchain;
 use tddy_rpc::Status;
 
 use crate::split_ports::SplitSessions;
@@ -20,7 +19,7 @@ impl SplitSessions {
     }
 
     /// Resolve the `tddy-tools` binary from this deployment's **toolchain** — the directory its
-    /// tddy binaries are installed in ([`tddy_spawn::toolchain`]).
+    /// tddy binaries are installed in ([`TddyToolchain`]).
     ///
     /// This used to derive the path from `allowed_tools[0].path` by swapping the filename, which
     /// made two mistakes at once. It took the toolchain's location from a *UI menu* of
@@ -33,18 +32,19 @@ impl SplitSessions {
     /// A path that does not exist is **refused here**, naming it, rather than written into a
     /// config for something downstream to fail on silently.
     pub(crate) fn resolve_tddy_tools_path(&self) -> Result<PathBuf, Status> {
-        resolve_tddy_tools_path(&self.config)
+        resolve_tddy_tools_path(self.fs.as_ref(), &self.toolchain)
     }
 }
 
-/// [`DaemonSessionHost::resolve_tddy_tools_path`] over the one field it reads, so a family handler
-/// above this crate (`tddy-daemon-rpc`'s catalogue, probing an agent's models) resolves the binary
+/// [`DaemonSessionHost::resolve_tddy_tools_path`] over what it reads, so a family handler above
+/// this crate (`tddy-daemon-rpc`'s catalogue, probing an agent's models) resolves the binary
 /// exactly the way session start does, without holding the host.
-pub fn resolve_tddy_tools_path(config: &DaemonConfig) -> Result<PathBuf, Status> {
-    tddy_spawn::toolchain::toolchain(config)
-        .binary("tddy-tools")
-        .map_err(|e| {
-            log::error!("resolve_tddy_tools_path: {e}");
-            Status::failed_precondition(e.to_string())
-        })
+pub fn resolve_tddy_tools_path(
+    fs: &dyn tddy_fs_contract::Fs,
+    toolchain: &TddyToolchain,
+) -> Result<PathBuf, Status> {
+    toolchain.binary(fs, "tddy-tools").map_err(|e| {
+        log::error!("resolve_tddy_tools_path: {e}");
+        Status::failed_precondition(e.to_string())
+    })
 }

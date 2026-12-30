@@ -167,7 +167,7 @@ impl DaemonSessionHost {
             tddy_session_split::service_util::supervised_shell_for_user(&self.fs, &ctx.os_user)
         {
             return worktree_reads::remove_local_worktree_via_shell(
-                &shell,
+                shell.as_ref(),
                 &repo,
                 &worktree,
                 planned_present,

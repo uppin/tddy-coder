@@ -848,9 +848,20 @@ pub fn a_host_as_current_user_with_gh_and_git_op_runner_at(
         peers,
         config_mapping_test_user_to(&current_os_user()),
         move |host, _sessions| {
-            host.with_github_cli(tddy_host_service::GithubCli::at(gh))
+            host.with_github_cli(the_gh_at(gh))
                 .with_session_git_op_runner(runner)
         },
+    )
+}
+
+/// The `gh` at `program`, run as this daemon forks it.
+fn the_gh_at(program: PathBuf) -> tddy_host_service::GithubCli {
+    tddy_host_service::GithubCli::at(
+        program,
+        Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
+            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            tddy_fs_testing::disk_fs(),
+        )),
     )
 }
 
@@ -866,7 +877,7 @@ pub fn a_host_as_current_user_with_gh_at(
         instance_id,
         peers,
         config_mapping_test_user_to(&current_os_user()),
-        move |host, _sessions| host.with_github_cli(tddy_host_service::GithubCli::at(gh)),
+        move |host, _sessions| host.with_github_cli(the_gh_at(gh)),
     )
 }
 
@@ -883,10 +894,7 @@ pub fn a_host_as_current_user_with_gh_and_key_gate_at(
         instance_id,
         peers,
         config_mapping_test_user_to(&current_os_user()),
-        move |host, _sessions| {
-            host.with_github_cli(tddy_host_service::GithubCli::at(gh))
-                .with_git_key_gate(gate)
-        },
+        move |host, _sessions| host.with_github_cli(the_gh_at(gh)).with_git_key_gate(gate),
     )
 }
 
@@ -905,7 +913,7 @@ pub fn a_host_as_current_user_with_gh_and_vault_settle_at(
         peers,
         config_mapping_test_user_to(&current_os_user()),
         move |host, _sessions| {
-            host.with_github_cli(tddy_host_service::GithubCli::at(gh))
+            host.with_github_cli(the_gh_at(gh))
                 .with_credential_vaults(vaults)
                 .with_session_vault_settle(settle)
         },
@@ -932,7 +940,7 @@ pub fn a_host_running_claude_as_with_gh_at(
         config_mapping_test_user_to(&current_os_user()),
         move |host, _sessions| {
             host.with_coding_agents(agents)
-                .with_github_cli(tddy_host_service::GithubCli::at(gh))
+                .with_github_cli(the_gh_at(gh))
         },
     )
 }

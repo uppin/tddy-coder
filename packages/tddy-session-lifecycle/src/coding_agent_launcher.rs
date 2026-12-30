@@ -210,6 +210,8 @@ impl DaemonCodingAgentLauncher {
             coding_agents.as_ref().ok().cloned(),
         );
         let tool_host = tddy_session_split::coding_agent_wiring::CodingAgentToolHost {
+            toolchain: tddy_spawn::toolchain::toolchain(&config),
+            fs: std::sync::Arc::clone(&fs),
             config,
             tddy_data_dir,
             agent_tool_sockets,

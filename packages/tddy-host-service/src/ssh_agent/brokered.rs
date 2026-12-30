@@ -4,14 +4,12 @@
 //! On a default supervised install (`DAEMON_USER=tddy` != mapped `os_user=mantas`), `/run/user/<uid>`
 //! is `0700` owned by `mantas`. In-process `stat` and `UnixStream::connect` fail with `EACCES`.
 //! This module brokers discovery and `ssh-add -l` key listing as `os_user` through
-//! [`tddy_spawn::brokered_user_runner::BrokeredUserRunner`] in a single `/bin/sh` invocation.
+//! [`UserProcesses`] in a single `/bin/sh` invocation.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 
-use tddy_spawn::brokered_user_runner::{
-    block_on_run, BackendUserRunner, BrokeredUserRunner, UserRunOutput,
-};
+use tddy_spawn_api::api::user_processes::UserProcesses;
 
 use super::{AgentKey, AgentSocketResolver, AgentStatus, SshAgentProbe};
 
@@ -26,16 +24,19 @@ pub const AGENT_KEYS_END: &str = "TDDY_AGENT_KEYS_END";
 
 /// The process-global brokered runner set once by `tddy-daemon` at startup, matching
 /// `tddy_cli_sessions::tmux::set_user_runner`.
-static USER_RUNNER: OnceLock<BackendUserRunner> = OnceLock::new();
+static USER_RUNNER: OnceLock<Arc<dyn UserProcesses>> = OnceLock::new();
 
 /// Install the daemon's brokered runner for cross-user ssh-agent probes. First call wins.
-pub fn set_user_runner(runner: BackendUserRunner) {
+pub fn set_user_runner(runner: Arc<dyn UserProcesses>) {
     let _ = USER_RUNNER.set(runner);
 }
 
 /// The installed brokered runner, when one was configured and supervises this host.
-pub(crate) fn brokered_runner() -> Option<&'static BackendUserRunner> {
-    USER_RUNNER.get().filter(|runner| runner.is_supervised())
+pub(crate) fn brokered_runner() -> Option<&'static dyn UserProcesses> {
+    USER_RUNNER
+        .get()
+        .map(Arc::as_ref)
+        .filter(|runner| runner.is_supervised())
 }
 
 /// The five fixed candidate paths under `/run/user/<uid>`, in priority order.
@@ -196,15 +197,15 @@ fn parse_agent_key_line(line: &str) -> Result<AgentKey, String> {
     })
 }
 
-/// Injectable brokered ssh-agent resolver & probe backed by any [`BrokeredUserRunner`].
+/// Injectable brokered ssh-agent resolver & probe backed by any [`UserProcesses`].
 pub struct BrokeredAgentSockets {
-    runner: Arc<dyn BrokeredUserRunner>,
+    runner: Arc<dyn UserProcesses>,
 }
 
 impl BrokeredAgentSockets {
     /// Create a brokered agent resolver/probe delegating every lookup to `runner`.
     #[must_use]
-    pub fn new(runner: Arc<dyn BrokeredUserRunner>) -> Self {
+    pub fn new(runner: Arc<dyn UserProcesses>) -> Self {
         Self { runner }
     }
 
@@ -227,19 +228,16 @@ impl AgentSocketResolver for BrokeredAgentSockets {
 /// established about this user's agent); the run's own refusal and a non-zero script exit
 /// travel verbatim so the operator sees what actually refused.
 pub(crate) fn brokered_probe_as_user(
-    runner: &dyn BrokeredUserRunner,
+    runner: &dyn UserProcesses,
     os_user: &str,
 ) -> Result<BrokeredAgentProbeResult, String> {
     let uid = tddy_daemon_kernel_privilege::resolve_pty_os_user(os_user)
         .map_err(|reason| format!("could not look for {os_user}'s ssh-agent socket: {reason}"))?
         .uid;
     let script = agent_probe_shell_script(&well_known_agent_candidates(uid));
-    let output = run_as_user_blocking(
-        runner,
-        os_user,
-        Path::new("/bin/sh"),
-        &["-c".to_string(), script],
-    )?;
+    // Not every caller is on a blocking thread: the daemon's key gate resolves the agent socket
+    // straight from an RPC handler's task, which `run_blocking` allows.
+    let output = runner.run_blocking(os_user, Path::new("/bin/sh"), &["-c".to_string(), script])?;
     if output.status != 0 {
         let stderr = String::from_utf8_lossy(&output.stderr);
         let stderr = stderr.trim();
@@ -260,20 +258,6 @@ pub(crate) fn brokered_probe_as_user(
     parse_brokered_agent_probe(&stdout)
 }
 
-/// Drive the async [`BrokeredUserRunner::run_as_user`] from the synchronous probe path.
-///
-/// Not every caller is on a blocking thread: `SshAgentProbe::identities` is, but the daemon's
-/// key gate resolves the agent socket straight from an RPC handler's task. [`block_on_run`]
-/// drives the run safely from either.
-fn run_as_user_blocking(
-    runner: &dyn BrokeredUserRunner,
-    os_user: &str,
-    program: &Path,
-    args: &[String],
-) -> Result<UserRunOutput, String> {
-    block_on_run(runner.run_as_user(os_user, program, args))
-}
-
 impl SshAgentProbe for BrokeredAgentSockets {
     fn identities(&self, os_user: &str) -> AgentStatus {
         match self.probe_user(os_user) {
@@ -290,73 +274,6 @@ impl SshAgentProbe for BrokeredAgentSockets {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    /// A runner that answers every run, after yielding once so the answer is truly asynchronous,
-    /// with probe output naming `socket` and holding no keys.
-    struct AnsweringRunner {
-        socket: &'static str,
-    }
-
-    #[async_trait::async_trait]
-    impl BrokeredUserRunner for AnsweringRunner {
-        async fn run_as_user(
-            &self,
-            _os_user: &str,
-            _program: &Path,
-            _args: &[String],
-        ) -> Result<UserRunOutput, String> {
-            tokio::task::yield_now().await;
-            Ok(UserRunOutput {
-                status: 0,
-                stdout: format!(
-                    "{AGENT_SOCKET_SENTINEL}{}\n{AGENT_KEYS_BEGIN}\n{AGENT_KEYS_END}\n",
-                    self.socket
-                )
-                .into_bytes(),
-                stderr: Vec::new(),
-            })
-        }
-    }
-
-    /// The OS user this test process runs as — a name the probe's passwd lookup resolves.
-    fn the_current_os_user() -> String {
-        std::env::var("USER").expect("USER must be set to run this test")
-    }
-
-    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
-    async fn a_brokered_probe_called_from_an_async_task_on_the_daemons_runtime_answers() {
-        // Given a brokered runner, and a caller on a multi-thread runtime's worker — where the
-        // daemon's key gate resolves an OS user's agent socket, inside an RPC handler
-        let runner = AnsweringRunner {
-            socket: "/run/user/1002/ssh-agent.socket",
-        };
-
-        // When the probe runs from that async task, without `spawn_blocking`
-        let probed = brokered_probe_as_user(&runner, &the_current_os_user());
-
-        // Then it answers with the runner's socket instead of panicking the worker
-        assert_eq!(
-            probed.expect("the probe answers").socket,
-            Some(PathBuf::from("/run/user/1002/ssh-agent.socket"))
-        );
-    }
-
-    #[tokio::test(flavor = "current_thread")]
-    async fn a_brokered_probe_called_from_a_current_thread_runtime_answers() {
-        // Given a brokered runner, and a caller on a current-thread runtime's only thread
-        let runner = AnsweringRunner {
-            socket: "/run/user/1002/openssh_agent",
-        };
-
-        // When the probe runs from that async task
-        let probed = brokered_probe_as_user(&runner, &the_current_os_user());
-
-        // Then it answers instead of panicking or parking the runtime on its own work
-        assert_eq!(
-            probed.expect("the probe answers").socket,
-            Some(PathBuf::from("/run/user/1002/openssh_agent"))
-        );
-    }
 
     #[test]
     fn parse_brokered_agent_probe_extracts_socket_and_keys_including_spaces_in_comment() {

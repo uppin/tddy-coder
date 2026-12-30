@@ -237,6 +237,7 @@ impl DaemonSessionHost {
             fs: std::sync::Arc::clone(&self.fs),
             projects: self.project_store(),
             config: self.config.clone(),
+            toolchain: tddy_spawn::toolchain::toolchain(&self.config),
             tddy_data_dir: self.tddy_data_dir.clone(),
             staging_base_dir: self.staging_base_dir.clone(),
             peer_routing: self.peer_routing.clone(),

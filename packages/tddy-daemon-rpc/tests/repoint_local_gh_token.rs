@@ -205,7 +205,13 @@ impl World {
             .with_harness_profiles(std::sync::Arc::new(
                 tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
             ))
-            .with_github_cli(GithubCli::at(gh)),
+            .with_github_cli(GithubCli::at(
+                gh,
+                Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
+                    tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+                    tddy_fs_testing::disk_fs(),
+                )),
+            )),
         )
     }
 }

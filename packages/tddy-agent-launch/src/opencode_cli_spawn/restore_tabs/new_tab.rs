@@ -81,9 +81,7 @@ pub async fn new_agent_tab(
     os_user: &str,
 ) -> Result<NewAgentTab, Status> {
     let users_shell = session_user_shell(fs, os_user);
-    let as_user = users_shell
-        .as_ref()
-        .map(|shell| (os_user, shell as &dyn RemoteShell));
+    let as_user = users_shell.as_deref().map(|shell| (os_user, shell));
     new_agent_tab_as(coding_agents, kind, worktree, as_user).await
 }
 

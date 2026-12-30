@@ -3,7 +3,11 @@
 //!
 //! It sets process-wide variables, so it is the only test in this binary.
 
+use std::sync::Arc;
+
 use tddy_host_service::GithubCli;
+use tddy_spawn::brokered_user_runner::BackendUserRunner;
+use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_testing_commons::gh_cli::a_gh_cli;
 
 fn the_current_os_user() -> String {
@@ -28,8 +32,12 @@ fn the_gh_asked_as_a_user_is_given_none_of_the_daemons_github_tokens() {
         .recording_env_to(&record)
         .build();
 
-    // When gh is asked who it is logged in as
-    GithubCli::at(gh)
+    // When gh is asked who it is logged in as, through the runner an unsupervised host uses
+    let processes = Arc::new(BackendUserRunner::new(
+        SpawnBackendChoice::ForkedWorker,
+        tddy_fs_testing::disk_fs(),
+    ));
+    GithubCli::at(gh, processes)
         .logged_in_user(&the_current_os_user(), "github.com")
         .expect("gh answers");
 

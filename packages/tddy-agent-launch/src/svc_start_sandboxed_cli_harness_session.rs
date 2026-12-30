@@ -328,9 +328,7 @@ impl LaunchSessions {
             env: &[],
             session_id,
             target: None,
-            as_user: as_user
-                .as_ref()
-                .map(|shell| shell as &dyn tddy_remote_shell::RemoteShell),
+            as_user: as_user.as_deref(),
         })
         .await?;
         let launcher = node_launcher_of_on(&*self.fs, &session_agent.agent.tool.binary);

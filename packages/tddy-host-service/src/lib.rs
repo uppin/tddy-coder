@@ -29,6 +29,7 @@ pub mod host_stats;
 pub mod host_tooling;
 pub mod host_tooling_cache;
 pub mod ios_simulators;
+mod no_user_processes;
 pub mod operator_prompt_store;
 pub mod peer_forwarding;
 mod peer_prompt_follow;
@@ -71,3 +72,5 @@ mod known_hosts_handler_unit_tests;
 mod ssh_agent_block_handler_tests;
 #[cfg(test)]
 mod ssh_config_handler_tests;
+#[cfg(all(test, unix))]
+mod test_user_processes;

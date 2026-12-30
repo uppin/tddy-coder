@@ -6,7 +6,7 @@
 //!
 //! Both are **per-OS-user**: `git config --global` reads `$HOME/.gitconfig` and `gh auth status`
 //! reads `$HOME/.config/gh/hosts.yml`. A probe run as the daemon's own user would report a
-//! different machine's answer, so both go through [`tddy_spawn::spawn_as_user::start_output_as_user`].
+//! different machine's answer, so both go through [`UserProcesses`].
 //!
 //! # Absence is an answer
 //!
@@ -28,6 +28,8 @@ pub use subprocess::{exit_status_from_code, probe_output_from_user_run, ProbeOut
 
 use std::sync::Arc;
 use std::time::Duration;
+
+use tddy_spawn_api::api::user_processes::UserProcesses;
 
 use crate::host_tooling::desktop_probes::desktop_readings_of;
 use crate::host_tooling::desktop_probes::start_desktop_probes;
@@ -284,8 +286,9 @@ const PROBED_PROTOCOLS: [DesktopProtocol; 2] = [DesktopProtocol::Vnc, DesktopPro
 pub struct SubprocessHostToolingProbe {
     /// The filesystem port programs, sockets and displays are looked up through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    /// The brokered runner probes go through on a supervised host; `None` spawns directly.
-    user_runner: Option<Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>>,
+    /// What runs the probes as an OS user: brokered on a supervised host, started directly
+    /// otherwise.
+    processes: Arc<dyn UserProcesses>,
     remote_desktop: Arc<dyn RemoteDesktopProbe>,
     /// Where X11 displays are listed from and how x11vnc resolves; `None` lists no X11 channels.
     x11_channels: Option<tddy_daemon_kernel_config::ScreenSharingConfig>,
@@ -308,10 +311,11 @@ impl SubprocessHostToolingProbe {
     pub fn for_config(
         config: &tddy_daemon_kernel_config::DaemonConfig,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        processes: Arc<dyn UserProcesses>,
     ) -> Self {
         Self {
             fs,
-            user_runner: None,
+            processes,
             remote_desktop: Arc::new(
                 crate::remote_desktop_probe::TcpRemoteDesktopProbe::for_config(config),
             ),
@@ -329,25 +333,15 @@ impl SubprocessHostToolingProbe {
     pub fn probing_desktops_with(
         remote_desktop: Arc<dyn RemoteDesktopProbe>,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        processes: Arc<dyn UserProcesses>,
     ) -> Self {
         Self {
             fs,
-            user_runner: None,
+            processes,
             remote_desktop,
             x11_channels: None,
             ios_simulators: None,
         }
-    }
-
-    /// Run this probe's as-user commands through `runner` — the supervisor's brokered
-    /// spawn on a supervised host — instead of spawning them in-process.
-    #[must_use]
-    pub fn with_user_runner(
-        mut self,
-        runner: Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>,
-    ) -> Self {
-        self.user_runner = Some(runner);
-        self
     }
 
     /// Also report one channel per booted iOS Simulator, listed by the `tddy-ios-emulator` binary
@@ -417,7 +411,7 @@ impl HostToolingProbe for SubprocessHostToolingProbe {
         // `start_output_as_user` deliberately anchors a relative program to the daemon's own
         // toolchain root and never consults `PATH` (see `spawner::resolve_tool_path`), so a bare
         // "git" would exec `<daemon-cwd>/git` and every host would report a probe failure.
-        use tddy_spawn::spawn_as_user::find_program_on_spawn_child_path as find_program;
+        use tddy_daemon_kernel_privilege::find_program_on_spawn_child_path as find_program;
         let find = |name| find_program(self.fs.as_ref(), name);
         let (git_program, gh_program, coder_program) = (find("git"), find("gh"), find("coder"));
 
@@ -440,7 +434,7 @@ impl HostToolingProbe for SubprocessHostToolingProbe {
                 os_user,
                 git,
                 &["config", "--global", "--get", "user.name"],
-                self.user_runner.as_deref(),
+                &self.processes,
             )
         });
         let email = git_program.as_deref().map(|git| {
@@ -448,17 +442,17 @@ impl HostToolingProbe for SubprocessHostToolingProbe {
                 os_user,
                 git,
                 &["config", "--global", "--get", "user.email"],
-                self.user_runner.as_deref(),
+                &self.processes,
             )
         });
         let gh_args = gh_auth_status_args(github_hostname);
         let github_cli = gh_program.as_deref().map(|gh| {
             let gh_args: Vec<&str> = gh_args.iter().map(String::as_str).collect();
-            start_probe_with_runner(os_user, gh, &gh_args, self.user_runner.as_deref())
+            start_probe_with_runner(os_user, gh, &gh_args, &self.processes)
         });
-        let coder_cli = coder_program.as_deref().map(|coder| {
-            start_probe_with_runner(os_user, coder, &["version"], self.user_runner.as_deref())
-        });
+        let coder_cli = coder_program
+            .as_deref()
+            .map(|coder| start_probe_with_runner(os_user, coder, &["version"], &self.processes));
 
         // Collected before the two commands for the reason it was started before them: a struct
         // literal evaluates its fields in order, and a probe still in flight when it is collected is
@@ -554,6 +548,8 @@ mod tests {
     use crate::host_tooling::subprocess::start_probe;
     #[cfg(unix)]
     use crate::host_tooling::subprocess::StartedProbe;
+    #[cfg(unix)]
+    use crate::test_user_processes::processes_of_the_test_user;
 
     #[test]
     fn the_gh_probe_for_a_named_host_asks_gh_about_that_host() {
@@ -586,8 +582,11 @@ mod tests {
     /// spawned child, resolved to the absolute path `start_probe` requires.
     #[cfg(unix)]
     fn a_program_on_the_spawn_child_path(name: &str) -> std::path::PathBuf {
-        tddy_spawn::spawn_as_user::find_program_on_spawn_child_path(&tddy_fs_testing::DiskFs, name)
-            .unwrap_or_else(|| panic!("`{name}` must be on the PATH a spawned child is given"))
+        tddy_daemon_kernel_privilege::find_program_on_spawn_child_path(
+            &tddy_fs_testing::DiskFs,
+            name,
+        )
+        .unwrap_or_else(|| panic!("`{name}` must be on the PATH a spawned child is given"))
     }
 
     /// The pid of a probe that started — read before it is collected, since collecting consumes it.
@@ -692,21 +691,55 @@ mod tests {
         );
     }
 
+    /// A supervised host whose supervisor refuses every run, and which fails the test if a program
+    /// is started from this process instead.
+    #[cfg(unix)]
+    #[derive(Debug)]
+    struct RefusingSupervisedHost;
+
+    #[cfg(unix)]
+    impl UserProcesses for RefusingSupervisedHost {
+        fn is_supervised(&self) -> bool {
+            true
+        }
+
+        fn run_blocking(
+            &self,
+            _os_user: &str,
+            _program: &std::path::Path,
+            _args: &[String],
+        ) -> Result<tddy_spawn_api::api::user_processes::UserRunOutput, String> {
+            Err("the supervisor refuses the run".to_string())
+        }
+
+        fn start_output_as_user(
+            &self,
+            _os_user: &str,
+            program: &std::path::Path,
+            _args: &[String],
+        ) -> Result<tddy_spawn_api::api::user_processes::SpawnedAsUser, String> {
+            panic!("{} was started without the broker", program.display())
+        }
+
+        fn run_capture_as_user(
+            &self,
+            _os_user: &str,
+            program: &std::path::Path,
+            _args: &[String],
+        ) -> Result<String, String> {
+            panic!("{} was run without the broker", program.display())
+        }
+    }
+
     #[cfg(unix)]
     #[test]
     fn a_tooling_probe_runs_through_the_brokered_runner() {
-        // Given a supervised runner whose supervisor socket does not exist, probing root
-        let runner = std::sync::Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
-            tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor {
-                socket_path: "/nonexistent/tddy-supervisor.sock".into(),
-            },
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        ));
+        // Given a supervised host whose supervisor refuses, probing root
         let probe = SubprocessHostToolingProbe::probing_desktops_with(
             a_desktop_probe_reporting(vec![]),
             tddy_fs_testing::disk_fs(),
-        )
-        .with_user_runner(runner);
+            Arc::new(RefusingSupervisedHost),
+        );
 
         // When the probe runs as another user
         let tooling = probe.probe("root", None);
@@ -714,7 +747,7 @@ mod tests {
         // Then every as-user reading failed through the broker — none was spawned locally
         assert!(
             matches!(tooling.git.outcome, ProbeOutcome::Failed(_)),
-            "the git reading should fail through the unreachable supervisor: {:?}",
+            "the git reading should fail through the refusing supervisor: {:?}",
             tooling.git.outcome
         );
     }
@@ -734,6 +767,7 @@ mod tests {
                 bridgeable_with_no_desktop(DesktopProtocol::Rdp),
             ]),
             tddy_fs_testing::disk_fs(),
+            processes_of_the_test_user(),
         );
 
         // When
@@ -778,6 +812,7 @@ mod tests {
                 bridgeable_with_no_desktop(DesktopProtocol::Rdp),
             ]),
             tddy_fs_testing::disk_fs(),
+            processes_of_the_test_user(),
         );
 
         // When
@@ -871,6 +906,7 @@ mod tests {
         let probe = SubprocessHostToolingProbe::probing_desktops_with(
             a_vnc_server_listening_on(&[5900]),
             tddy_fs_testing::disk_fs(),
+            processes_of_the_test_user(),
         )
         .listing_x11_displays_for(&a_config_listing_x11_displays_in(
             sockets.path(),
@@ -902,6 +938,7 @@ mod tests {
         let probe = SubprocessHostToolingProbe::probing_desktops_with(
             a_vnc_server_listening_on(&[]),
             tddy_fs_testing::disk_fs(),
+            processes_of_the_test_user(),
         )
         .listing_x11_displays_for(&a_config_listing_x11_displays_in(
             sockets.path(),
@@ -1012,7 +1049,13 @@ mod tests {
     fn reports_a_probe_failure_when_the_lookup_exceeds_its_timeout() {
         // Given — a probe command that cannot answer in time, started as this machine's own user
         let sleep = a_program_on_the_spawn_child_path("sleep");
-        let started = start_probe(&the_current_os_user(), &sleep, &["3600"]);
+        let processes = processes_of_the_test_user();
+        let started = start_probe(
+            &the_current_os_user(),
+            &sleep,
+            &["3600"],
+            processes.as_ref(),
+        );
         let child_pid = the_pid_of(&started);
 
         // When — it is collected against a deadline a quarter of a second away
@@ -1123,6 +1166,7 @@ mod tests {
                 bridgeable_with_no_desktop(DesktopProtocol::Rdp),
             ]),
             tddy_fs_testing::disk_fs(),
+            processes_of_the_test_user(),
         )
         .listing_ios_simulators_from(Arc::new(ListingOneIphone), bridge.path().to_path_buf());
 
@@ -1146,6 +1190,7 @@ mod tests {
                 bridgeable_with_no_desktop(DesktopProtocol::Rdp),
             ]),
             tddy_fs_testing::disk_fs(),
+            processes_of_the_test_user(),
         )
         .listing_ios_simulators_from(
             Arc::new(ListingOneIphone),

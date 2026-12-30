@@ -21,6 +21,7 @@ use tddy_daemon_extensions::{
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 use tddy_daemon_kernel::worktree_snapshot::WorktreeSnapshot;
+use tddy_daemon_kernel_config::toolchain::TddyToolchain;
 use tddy_daemon_sandbox::workspace_tool_sandbox::{
     JailedWorkspaceSandboxProvisioner, WorkspaceSandboxRegistry,
 };
@@ -329,6 +330,12 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
         fs: tddy_fs_testing::disk_fs(),
         sandbox_ports: tddy_sandbox_testing::a_sandbox_ports(),
         config: config.clone(),
+        toolchain: TddyToolchain::resolve_from(
+            None,
+            config.toolchain_dir.as_deref(),
+            None,
+            toolchain.path(),
+        ),
         tddy_data_dir: data_dir.path().to_path_buf(),
         staging_base_dir: staging.path().to_path_buf(),
         peer_routing: peer_routing.clone(),

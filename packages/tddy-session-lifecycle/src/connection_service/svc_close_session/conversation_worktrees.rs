@@ -20,7 +20,7 @@ pub(super) async fn conversation_worktrees_in(
 ) -> Vec<PlannedWorktree> {
     let directory = session_worktree.join(SUBAGENT_WORKTREES_DIR);
     let names = if let Some(shell) = supervised_shell_for_user(fs, os_user) {
-        match conversation_directory_names_via_shell(&shell, &directory).await {
+        match conversation_directory_names_via_shell(shell.as_ref(), &directory).await {
             Ok(names) => names,
             Err(error) => return vec![unlistable_conversations(&directory, &error)],
         }

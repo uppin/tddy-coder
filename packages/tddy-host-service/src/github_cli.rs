@@ -3,8 +3,7 @@
 //! A project set to **Local gh** takes its GitHub identity from this, instead of from a vault
 //! account (docs/ft/daemon/github-identity.md). `gh` keeps its login per OS user
 //! (`$HOME/.config/gh/hosts.yml`, or the keyring), so every question goes through
-//! [`tddy_spawn::spawn_as_user`], exactly as the tooling probe does
-//! ([`crate::host_tooling`]).
+//! [`UserProcesses`], exactly as the tooling probe does ([`crate::host_tooling`]).
 //!
 //! Every question names the GitHub **host** (`--hostname`): a person logged in to `github.com` and
 //! to an Enterprise host is two logins, and the project's git URL says which one it means.
@@ -14,8 +13,10 @@
 //! this exists to read.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-#[cfg(unix)]
+use tddy_spawn_api::api::user_processes::UserProcesses;
+
 #[cfg(unix)]
 use crate::host_tooling::subprocess::ProbeOutput;
 #[cfg(unix)]
@@ -25,8 +26,8 @@ use crate::host_tooling::{summarise, PROBE_TIMEOUT};
 #[derive(Debug, Clone)]
 pub struct GithubCli {
     program: GhProgram,
-    /// The brokered runner `gh` runs through on a supervised host; `None` spawns directly.
-    user_runner: Option<std::sync::Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>>,
+    /// What runs `gh` as an OS user: brokered on a supervised host, started directly otherwise.
+    processes: Arc<dyn UserProcesses>,
 }
 
 #[derive(Debug, Clone)]
@@ -99,29 +100,23 @@ fn refusal_for_exit(
 }
 
 impl GithubCli {
-    /// The `gh` on the `PATH` a spawned child runs with, looked up at each call.
-    pub fn on_spawn_child_path(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+    /// The `gh` on the `PATH` a spawned child runs with, looked up at each call and run through
+    /// `processes`.
+    pub fn on_spawn_child_path(
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+        processes: Arc<dyn UserProcesses>,
+    ) -> Self {
         Self {
             program: GhProgram::OnSpawnChildPath(fs),
-            user_runner: None,
+            processes,
         }
     }
 
-    /// Run `gh` through `runner` — the supervisor's brokered spawn on a supervised host.
-    #[must_use]
-    pub fn with_user_runner(
-        mut self,
-        runner: std::sync::Arc<tddy_spawn::brokered_user_runner::BackendUserRunner>,
-    ) -> Self {
-        self.user_runner = Some(runner);
-        self
-    }
-
-    /// The `gh` at `program`.
-    pub fn at(program: PathBuf) -> Self {
+    /// The `gh` at `program`, run through `processes`.
+    pub fn at(program: PathBuf, processes: Arc<dyn UserProcesses>) -> Self {
         Self {
             program: GhProgram::At(program),
-            user_runner: None,
+            processes,
         }
     }
 
@@ -196,7 +191,7 @@ impl GithubCli {
     /// Run `gh <args>` as `os_user` and return what it wrote to stdout.
     ///
     /// Bounded by [`PROBE_TIMEOUT`]; the child is ended when it overruns. The token variables are
-    /// removed by `spawn_as_user`, so `gh` answers from its own login.
+    /// removed by the spawn layer, so `gh` answers from its own login.
     #[cfg(unix)]
     fn ask(
         &self,
@@ -221,7 +216,7 @@ impl GithubCli {
     fn run(&self, os_user: &str, args: &[&str]) -> Result<ProbeOutput, GithubCliRefusal> {
         let program = match &self.program {
             GhProgram::OnSpawnChildPath(fs) => {
-                tddy_spawn::spawn_as_user::find_program_on_spawn_child_path(fs.as_ref(), "gh")
+                tddy_daemon_kernel_privilege::find_program_on_spawn_child_path(fs.as_ref(), "gh")
             }
             GhProgram::At(path) => Path::new(path).is_file().then(|| path.clone()),
         }
@@ -232,7 +227,7 @@ impl GithubCli {
             os_user,
             &program,
             args,
-            self.user_runner.as_deref(),
+            &self.processes,
         )
         .collect(deadline)
         .map_err(GithubCliRefusal::Failed)

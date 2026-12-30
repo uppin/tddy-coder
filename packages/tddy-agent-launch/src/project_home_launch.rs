@@ -186,7 +186,8 @@ impl MainLaunchPlan<'_> {
                 agent_session_token: &self.agent_session_token,
                 tddy_tools_path:
                     &tddy_session_split::svc_resolve_tddy_tools_path::resolve_tddy_tools_path(
-                        self.config,
+                        fs,
+                        &tddy_spawn::toolchain::toolchain(self.config),
                     )?,
             },
         )

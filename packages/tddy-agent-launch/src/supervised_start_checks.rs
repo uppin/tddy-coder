@@ -322,7 +322,7 @@ pub(crate) async fn resolve_local_chain_base_ref(
     if let Some(shell) = service_util::supervised_shell_for_user(fs, lookup.os_user) {
         return resolve_chain_base_ref_via_shell(
             fs,
-            &shell,
+            shell.as_ref(),
             lookup.sessions_base,
             lookup.work_queue_parent,
             lookup.repo_root,

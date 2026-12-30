@@ -705,21 +705,30 @@ fn lines_of(pairs: &[(String, String)]) -> Vec<String> {
     lines
 }
 
+/// The `gh` at `program`, run as this daemon forks it.
+fn the_gh_at(program: std::path::PathBuf) -> tddy_host_service::GithubCli {
+    tddy_host_service::GithubCli::at(
+        program,
+        Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
+            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            tddy_fs_testing::disk_fs(),
+        )),
+    )
+}
+
 /// Session access whose `gh` is logged in to github.com as ada (GitHub user 101).
 fn access_where_gh_is_logged_in_as_ada(dir: &std::path::Path) -> SessionAccountAccess {
     let gh = tddy_testing_commons::gh_cli::a_gh_cli(dir)
         .logged_in_as("ada", 101)
         .with_token("gho_ada_from_the_hosts_gh")
         .build();
-    SessionAccountAccess::none(&tddy_fs_testing::disk_fs())
-        .with_github_cli(tddy_host_service::GithubCli::at(gh))
+    SessionAccountAccess::none(&tddy_fs_testing::disk_fs()).with_github_cli(the_gh_at(gh))
 }
 
 /// Session access whose `gh` is logged in to nothing.
 fn access_where_gh_is_logged_out(dir: &std::path::Path) -> SessionAccountAccess {
     let gh = tddy_testing_commons::gh_cli::a_gh_cli(dir).build();
-    SessionAccountAccess::none(&tddy_fs_testing::disk_fs())
-        .with_github_cli(tddy_host_service::GithubCli::at(gh))
+    SessionAccountAccess::none(&tddy_fs_testing::disk_fs()).with_github_cli(the_gh_at(gh))
 }
 
 fn a_local_gh_project_at<'a>(os_user: &'a str, git_url: &'a str) -> Option<ProjectGithub<'a>> {
@@ -893,11 +902,7 @@ fn a_daemon_side_operation_on_a_local_gh_session_reads_the_token_from_gh() {
         .build();
 
     // When the daemon asks for a Local gh project's token as the session's OS user
-    let token = local_gh_github_token(
-        &tddy_host_service::GithubCli::at(gh),
-        &the_current_os_user(),
-        GITHUB_COM_URL,
-    );
+    let token = local_gh_github_token(&the_gh_at(gh), &the_current_os_user(), GITHUB_COM_URL);
 
     // Then it is gh's
     assert_eq!(token, Ok("gho_ada_from_the_hosts_gh".to_string()));
@@ -1103,11 +1108,7 @@ fn a_daemon_side_operation_on_a_local_gh_project_naming_no_host_is_refused_namin
         .build();
 
     // When the daemon asks for its token
-    let token = local_gh_github_token(
-        &tddy_host_service::GithubCli::at(gh),
-        &the_current_os_user(),
-        "/srv/git/alpha.git",
-    );
+    let token = local_gh_github_token(&the_gh_at(gh), &the_current_os_user(), "/srv/git/alpha.git");
 
     // Then it is refused, naming the URL
     let refusal = token.expect_err("a path names no GitHub host");

@@ -371,7 +371,7 @@ pub(crate) async fn resolve_session_agent_for_user(
     if let Some(shell) = tddy_session_split::service_util::supervised_shell_for_user(fs, os_user) {
         let agents = Arc::clone(agents);
         let agent = agents
-            .resolve_for_user(kind.spec_id, None, os_user, &shell)
+            .resolve_for_user(kind.spec_id, None, os_user, shell.as_ref())
             .await
             .map_err(|e| Status::failed_precondition(e.to_string()))?;
         return Ok(CliSessionAgent {

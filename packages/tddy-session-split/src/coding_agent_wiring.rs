@@ -11,19 +11,22 @@ use std::sync::Arc;
 use tddy_daemon_auth::SessionTokens;
 use tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets;
 use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::toolchain::TddyToolchain;
 use tddy_rpc::Status;
 
 use crate::agent_credentials::mint_agent_session_token;
 use crate::split_session::colocated_jail_tool_env;
 use crate::svc_resolve_tddy_tools_path::resolve_tddy_tools_path;
 
-/// What of this daemon a coding agent's `tddy-tools --mcp` server is wired to: its config (the
-/// `tddy-tools` binary, its hook URL), the agent-tool sockets it serves each session's OS user over
-/// (bound under its data directory) and the tokens it mints the agent's credential with — `None` for
-/// a daemon that signs none.
+/// What of this daemon a coding agent's `tddy-tools --mcp` server is wired to: its config (its
+/// hook URL), the toolchain its `tddy-tools` binary is found in (through `fs`), the agent-tool
+/// sockets it serves each session's OS user over (bound under its data directory) and the tokens it
+/// mints the agent's credential with — `None` for a daemon that signs none.
 #[derive(Clone)]
 pub struct CodingAgentToolHost {
     pub config: DaemonConfig,
+    pub toolchain: TddyToolchain,
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
     pub tddy_data_dir: PathBuf,
     pub agent_tool_sockets: Arc<AgentToolSockets>,
     pub tokens: Option<SessionTokens>,
@@ -47,7 +50,7 @@ impl CodingAgentToolHost {
                  authenticated",
             )
         })?;
-        let tddy_tools = resolve_tddy_tools_path(&self.config)?;
+        let tddy_tools = resolve_tddy_tools_path(self.fs.as_ref(), &self.toolchain)?;
         let agent_tool_socket = self
             .agent_tool_sockets
             .ensure_bound_blocking(os_user, &self.tddy_data_dir)
