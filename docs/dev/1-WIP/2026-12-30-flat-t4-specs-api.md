@@ -62,10 +62,10 @@ Overlap with open PRs; whoever lands second rebases:
 | PR | Shared files |
 |---|---|
 | #1612 (n63, ready) | `tddy-telegram-control`: `BUILD.bazel`, `Cargo.toml`, `docs/architecture.md`, `telegram_session_control/mod.rs`, `whole/wiring-tests/tests/telegram_start_agent_from_spec.rs`; `tddy-daemon/src/runtime/telegram_wiring.rs` |
-| #1610 (n32, draft; planned edits) | `tddy-agent-launch`: the `remote_agent_launch` suite; `Cargo.lock` |
+| #1610 (n32, draft; planned edits) | `tddy-agent-launch/src/remote_agent_launch.rs`: one line here, import paths there; root `BUILD.bazel`, `Cargo.lock`, `crates.json`, `bazel/acceptance/daemon-kernel.txt` |
 | #1611 (n39, draft; planned edits) | `Cargo.lock` |
-| #1615 (n40, draft; planned edits) | root `BUILD.bazel`, `Cargo.lock` |
-| #1616 (n38, draft; planned edits) | root `BUILD.bazel`, `Cargo.lock` |
+| #1615 (n40, draft; planned edits) | root `BUILD.bazel`, `Cargo.lock`, `crates.json`; the `flat-api-actions-api.txt` and `flat-api-fs-entry-points.txt` lists |
+| #1616 (n38, draft; planned edits) | root `BUILD.bazel`, `Cargo.lock`, `crates.json` |
 
 **Land after #1612.** With the others the shared lines are lists. The operator's own change to the daemon, the
 supervisor and the per-user service may meet this node in `runtime/telegram_wiring.rs`: one line here.
@@ -287,8 +287,8 @@ paths change. `delivery_route.rs` keeps its no-agent test. No assertion changes.
 ## Decisions
 
 - **Split: P246 is not cut here.** The four rows already change well over a hundred files, most of them by an import or a
-  call form. `tddy-session-activity` adds the largest single caller: the tests of `session_list_enrichment.rs`, three suites, and an
-  `Option<&CodingAgentRegistry>` in functions that `tddy-agent-launch`, `tddy-session-lifecycle`, `tddy-session-split`,
+  call form. `tddy-session-activity` adds the largest single caller: the tests of `session_list_enrichment.rs`, three
+  suites, and an `Option<&CodingAgentRegistry>` in functions that `tddy-agent-launch`, `tddy-session-lifecycle`, `tddy-session-split`,
   `tddy-daemon-rpc`, `tddy-daemon` and `tddy-desktop` call. Follow-up **n55b session-activity-off-specs** (P246, needs n55).
   The api here already has every value and all four lookups it needs.
 - **An api with the values, and a port for the registry.** Rejected: the specs as a library, as #1592 did with
