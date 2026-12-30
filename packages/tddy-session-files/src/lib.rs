@@ -35,6 +35,7 @@ pub mod attachment_prompt;
 pub mod context_files;
 pub mod context_sync;
 pub mod host_documents;
+pub mod host_files;
 pub mod launch_session_files;
 pub mod service;
 pub mod session_attachment_materialization;
@@ -54,7 +55,7 @@ pub mod svc_materialize_staged_attachment;
 /// Re-exported from [`context_sync`] rather than declared here: `split_session` (which stays in
 /// `tddy-daemon`) implements the decision procedure against it, and two declarations of one trait is
 /// how the split half and the co-located half would stop being obliged to sync identically.
-pub use context_sync::{ContextSource, ContextSyncer, LocalWorktreeSource, PrefetchedContext};
+pub use context_sync::{ContextSource, ContextSyncer, LocalWorktreeSource};
 
 /// Where a document being read lives — the generated `types.HostDocumentScope`, not a Rust mirror
 /// of it.

@@ -1,5 +1,4 @@
-//! The two places a context directory's bytes come from: the worktree beside it, or bytes already
-//! fetched from the host holding it.
+//! The co-located source of a context directory's bytes: the worktree beside it.
 
 use crate::context_files::{read_context_file_bytes_on, read_context_file_bytes_within_on};
 use crate::context_sync::ContextSource;
@@ -7,7 +6,7 @@ use std::path::PathBuf;
 use std::sync::PoisonError;
 use tddy_git_exec_contract::GitProgram;
 use tddy_rpc::Status;
-use tddy_sandbox_api::api::{ContextEntry, ContextManifest, ContextReach};
+use tddy_sandbox_api::api::{ContextManifest, ContextReach};
 
 /// The co-located half's source: the worktree beside the agent, read directly.
 ///
@@ -130,51 +129,5 @@ impl ContextSource for LocalWorktreeSource {
                 self.max_bytes,
             ),
         }
-    }
-}
-
-/// A source whose bytes are already in hand.
-///
-/// The setup fetch reads *every* allow-listed path — that is what populating an empty directory
-/// means — so materializing the whole set first and handing it to the synchronous builder costs
-/// nothing extra and keeps the transport out of [`ContextSource`]. That matters because the split
-/// half's transport is async and this trait is not: bridging the two inside a `manifest()` call
-/// would mean blocking a runtime worker on a peer round trip.
-pub struct PrefetchedContext {
-    entries: Vec<ContextEntry>,
-    files: std::collections::BTreeMap<String, Vec<u8>>,
-}
-
-impl PrefetchedContext {
-    /// Fails rather than serving a partial set: an entry the manifest advertised but whose bytes
-    /// never arrived is a context dir missing a rule, and nothing downstream could tell. A link
-    /// entry has no bytes to arrive, so it is not asked for any.
-    pub fn new(
-        entries: Vec<ContextEntry>,
-        files: std::collections::BTreeMap<String, Vec<u8>>,
-    ) -> Result<Self, Status> {
-        if let Some(missing) = entries
-            .iter()
-            .find(|entry| entry.symlink_target.is_none() && !files.contains_key(&entry.rel_path))
-        {
-            return Err(Status::internal(format!(
-                "the context manifest advertised {:?} but its bytes were never fetched",
-                missing.rel_path
-            )));
-        }
-        Ok(Self { entries, files })
-    }
-}
-
-impl ContextSource for PrefetchedContext {
-    fn manifest(&self) -> Result<ContextManifest, Status> {
-        Ok(ContextManifest::from_entries(self.entries.clone()))
-    }
-
-    fn read(&self, rel_path: &str) -> Result<Vec<u8>, Status> {
-        self.files
-            .get(rel_path)
-            .cloned()
-            .ok_or_else(|| Status::not_found(format!("no fetched context file at {rel_path}")))
     }
 }

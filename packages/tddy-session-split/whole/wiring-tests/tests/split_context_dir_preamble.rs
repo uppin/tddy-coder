@@ -8,6 +8,7 @@ use std::sync::Arc;
 use tddy_coding_agent_specs::CodingAgentSpec;
 use tddy_fs_testing::DiskFs;
 use tddy_service_interface::proto::session_agents_svc::SessionAgentEntry;
+use tddy_session_files::context_sync::HostContextDirs;
 
 use tddy_session_split::agent_argv;
 use tddy_session_split::split_session::build_split_context_dir_on;
@@ -21,6 +22,16 @@ const CLAUDE_GLOBS: &[&str] = &[
 ];
 
 const A_GENEROUS_CONTEXT_CAP: u64 = 64 * 1024 * 1024;
+
+/// The context directories as the host fills them: over the real disk and the real context walk.
+fn disk_context_dirs() -> HostContextDirs {
+    HostContextDirs {
+        fs: tddy_fs_testing::disk_fs(),
+        tree: std::sync::Arc::new(tddy_sandbox::SandboxEffects)
+            .ports()
+            .context_tree,
+    }
+}
 
 /// A repository holding no agent guidance at all — the case that proves the notice is written
 /// even when there is nothing to write it in front of.
@@ -87,10 +98,7 @@ fn the_context_dir_tells_the_agent_its_codebase_is_elsewhere() {
     // When
     let context = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
-        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
-            .ports()
-            .context_tree
-            .as_ref(),
+        &disk_context_dirs(),
         &the_builtin_split_agent(),
         tmp.path(),
         &[],
@@ -116,10 +124,7 @@ fn the_context_dir_names_the_agent_a_withdrawn_tool_went_to() {
     let (_repo, source) = a_repo_with_no_guidance();
     let context = build_split_context_dir_on(
         &tddy_fs_testing::DiskFs,
-        std::sync::Arc::new(tddy_sandbox::SandboxEffects)
-            .ports()
-            .context_tree
-            .as_ref(),
+        &disk_context_dirs(),
         &the_builtin_split_agent(),
         tmp.path(),
         &agent_argv::wire_roster_withdrawals(&[an_agent_on_the_roster("explorer", &["Grep"])]),

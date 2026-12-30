@@ -33,21 +33,36 @@ use crate::context_sync::manifest_gate::is_syncable_rel_path;
 use crate::context_sync::manifest_gate::refuse_unlisted_paths;
 use tddy_worktree_service::worktree_files::validate_rel_path_shape;
 
-/// Where the agent's guidance is read from, for one session.
-///
-/// A trait rather than two syncers because the *decision* — what to fetch, what to delete, what to
-/// leave alone — must be identical on both halves, and the only thing that differs is where the
-/// bytes come from.
-pub trait ContextSource: Send + Sync {
-    /// Every allow-listed path the repository currently serves, with its hash.
-    fn manifest(&self) -> Result<ContextManifest, Status>;
+pub use crate::api::context_sync::{ContextDirs, ContextSource};
+pub use crate::context_sync::sources::LocalWorktreeSource;
 
-    /// The raw bytes of one allow-listed path. Never asked of a link entry: a link carries no
-    /// bytes, and is recreated from the target its manifest entry names.
-    fn read(&self, rel_path: &str) -> Result<Vec<u8>, Status>;
+/// The host's [`ContextDirs`]: [`ContextSyncer::populate`] over the filesystem and context tree
+/// the wiring lends it.
+pub struct HostContextDirs {
+    pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    pub tree: std::sync::Arc<dyn ContextTree>,
 }
 
-pub use crate::context_sync::sources::{LocalWorktreeSource, PrefetchedContext};
+impl ContextDirs for HostContextDirs {
+    fn populate(
+        &self,
+        context_dir: &Path,
+        preamble: &str,
+        globs: &[String],
+        guidance_files: &[PathBuf],
+        source: &dyn ContextSource,
+    ) -> Result<(), Status> {
+        ContextSyncer::populate(
+            self.fs.as_ref(),
+            self.tree.as_ref(),
+            context_dir,
+            preamble,
+            globs,
+            guidance_files,
+            source,
+        )
+    }
+}
 
 /// Brings a context directory back in line with its source, and no further.
 ///

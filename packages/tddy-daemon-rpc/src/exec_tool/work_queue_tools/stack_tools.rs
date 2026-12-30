@@ -14,6 +14,7 @@ use tddy_core::work_queue_store::WorkQueueRecord;
 use tddy_core::work_queue_store::WorkQueueStore;
 use tddy_host_service::GithubCli;
 use tddy_service::proto::exec_tools::ExecuteToolRequest;
+use tddy_session_files_api::api::host_documents::HostDocuments;
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 use tddy_tool_engine::work_queue_access::WorkQueueAccess;
 use tddy_tool_engine::work_queue_tools::{
@@ -85,6 +86,8 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     /// The daemon's data root and staging base — where a work item file's sources are resolved.
     pub(super) tddy_data_dir: PathBuf,
     pub(super) staging_base_dir: PathBuf,
+    /// This host's documents, a work item file's sources among them.
+    pub(super) host_documents: Arc<dyn HostDocuments>,
     /// The host's policy cap a work item file may not exceed.
     pub(super) max_attachment_bytes: u64,
 }
@@ -156,6 +159,7 @@ impl WorkQueueToolPort for DaemonStackTools {
                 tddy_data_dir: self.tddy_data_dir.clone(),
                 staging_base_dir: self.staging_base_dir.clone(),
                 max_attachment_bytes: self.max_attachment_bytes,
+                host_documents: Arc::clone(&self.host_documents),
             };
             let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
             return item_file_ops::run(&self.fs, &git, &env, &files, op).await;
@@ -258,6 +262,7 @@ impl ExecToolRpcHandler {
             },
             tddy_data_dir: self.tddy_data_dir.clone(),
             staging_base_dir: self.staging_base_dir.clone(),
+            host_documents: Arc::clone(&self.host_documents),
             max_attachment_bytes: self.config.max_attachment_bytes,
             settle: self.session_vault_settle.clone(),
         }
