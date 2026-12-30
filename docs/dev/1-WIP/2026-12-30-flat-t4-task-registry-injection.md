@@ -179,7 +179,7 @@ pub(crate) async fn semantic_index_env(fs, tddy_data_dir, task_registry: &dyn Ta
 // opencode_cli_spawn/session_start.rs: `pub task_registry: &'a dyn Tasks`
 ```
 
-- Uses of the field: `session_start_dismiss` (`get_by_str`, `forget`), `session_coordinate_handlers`
+- `launch_ports.rs` holds the field. Its uses: `session_start_dismiss` (`get_by_str`, `forget`), `session_coordinate_handlers`
   (`spawn_with`, the lister), `start_request_checks` (`cancel_task`), `session_list_feed_ports`,
   `agent_token_renewal`, `cli_branch_starts`, `opencode_cli_spawn`, `jail_launch`, `tab_jail_launch`,
   `svc_index_workspace_worktree`, `svc_signal_delete_session`, `svc_start_sandboxed_cli_harness_session`.
