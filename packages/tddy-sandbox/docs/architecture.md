@@ -35,7 +35,7 @@ Each platform crate exposes `spawn(SandboxSpec) -> Result<SandboxHandle, Sandbox
 both backends launch the same `tddy-sandbox-runner` binary inside their jail, and tests run it
 in-process. The **host-side relay** (`run_host_relay`, parameterized by a `HostToolHandler`) is the
 single implementation consumed by the daemon (real `tool_engine` exec), the standalone app, and tests
-(stub handler). A library that may not depend on the runner is handed a `HostRelay`: `tddy-daemon-sandbox` reads it from the slot the daemon fills with `install_host_relay` (reaching a jail before that fails with `NoHostRelay`), and `tddy-sandbox-qemu` takes it as a parameter from its `whole/` binary. Building a hermetic action jails a command without the relay. The relay answers `HostPoll`, relays CONNECT tunnels (host owns the outbound socket; TLS
+(stub handler). A library that may not depend on the runner is handed a `HostRelay`: `tddy-daemon-sandbox` reads it from the slot the daemon fills with `install_host_relay` (reaching a jail before that fails with `NoHostRelay`), and `tddy-sandbox-qemu` takes it as a parameter from its `whole/` binary. The bridge runs a jailed session's tool calls through the `ExecTools` port (`tddy-tool-engine`'s api), filled the same way with `install_exec_tools`; a dial without it fails with `NoExecTools`. Building a hermetic action jails a command without the relay. The relay answers `HostPoll`, relays CONNECT tunnels (host owns the outbound socket; TLS
 stays end-to-end), and forwards PTY output.
 
 **Session-end signaling:** when the jailed PTY command exits, the runner records the exit code but

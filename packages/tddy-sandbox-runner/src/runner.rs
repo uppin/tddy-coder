@@ -75,9 +75,10 @@ const MAIN_TERMINAL_ID: &str = "main";
 
 /// Whether the in-jail tool-IPC socket relays `service`/`method` to the facilitating daemon: the
 /// roster and conversation RPCs (`tddy_service_interface::session_agents::IN_JAIL_RELAYABLE`), the
-/// conversation-worktree exec tools (`tddy_tool_engine_api::api::exec_tool::IN_JAIL_RELAYABLE_EXEC_TOOLS`), and the
-/// hook reports (`tddy_service_interface::session_activity::IN_JAIL_RELAYABLE_HOOK_REPORTS`,
-/// `#agent-tools 7/12`). Anything else is answered `not_found` in the jail.
+/// conversation-worktree exec tools
+/// (`tddy_tool_engine_api::api::exec_tool::IN_JAIL_RELAYABLE_EXEC_TOOLS`), and the hook reports
+/// (`tddy_service_interface::session_activity::IN_JAIL_RELAYABLE_HOOK_REPORTS`, `#agent-tools 7/12`).
+/// Anything else is answered `not_found` in the jail.
 pub fn relays_to_the_host(service: &str, method: &str) -> bool {
     tddy_service_interface::session_agents::IN_JAIL_RELAYABLE
         .iter()
