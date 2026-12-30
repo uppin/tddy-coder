@@ -27,7 +27,7 @@ impl SessionAgentInferenceStore {
     pub fn latest(&self, session_id) -> Option<AgentActivity>
     pub fn seed_from_transcript(&self, session_id, session_dir) -> io::Result<()>
     pub fn forget(&self, session_id)
-    pub fn ensure_tailing(self: &Arc<Self>, hub: &Arc<AgentActivityHub>, session_id, session_dir)
+    pub fn ensure_tailing(self: &Arc<Self>, feed: &dyn AgentActivity, session_id, session_dir)
 }
 ```
 
@@ -39,7 +39,7 @@ already broadcasts each activity record as it is recorded:
 | Source | Read by | Carries |
 |---|---|---|
 | `acp-transcript.jsonl` + `agent-activity.jsonl`, resolved by `acp_replay::read_session_transcript` | `seed_from_transcript`, once per session | everything written before this daemon started tailing |
-| `AgentActivityHub`, the per-session broadcast | the consumer task `ensure_tailing` spawns | everything recorded after |
+| `AgentActivity`, the per-session feed (the daemon's `AgentActivityHub`) | the consumer task `ensure_tailing` spawns | everything recorded after |
 | `.session.yaml` `activity_status`, the hook word | `list_sessions`, off the entry it just enriched | the state, where hooks are wired |
 
 ## Three properties this module exists to hold
@@ -117,9 +117,9 @@ life.
 
 ## Tests
 
-`packages/tddy-session-agents/tests/agent_session_status_inference_unit.rs` and
-`…_acceptance.rs` stayed in `tddy-daemon` and drive the store through the daemon's re-export, which
-is also the path production takes. Nothing exercises this module from inside `tddy-session-agents`.
+`packages/tddy-session-agents/whole/wiring-tests/tests/agent_session_status_inference_unit.rs` drives the
+store over the daemon kernel's real `AgentActivityHub`. The roster crate holds only the activity ports,
+so the suite is a wiring part (#flat-t4 65).
 
 ## Related
 
