@@ -80,7 +80,9 @@ impl ADaemonWithOneProject {
     fn whose_spawner_answers(refusal: Option<&'static str>) -> Self {
         let root = tempfile::tempdir().unwrap();
         let sessions_base = root.path().join("sessions");
-        let projects_dir = root.path().join("projects");
+        // Where a spawn looks the project up: `<data dir>/projects`. The pickers' override does
+        // not reach that lookup.
+        let projects_dir = sessions_base.join("projects");
         let repo = root.path().join("repo");
         let session_dir = unified_session_dir_path(&sessions_base, SESSION_ID);
         for dir in [&session_dir, &projects_dir, &repo] {
