@@ -16,12 +16,12 @@ use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_core::session_work_queue::SessionWorkQueues;
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::session::StagedAttachmentRef;
+use tddy_service::proto::session_files::{SessionFilesService, UploadStagedAttachmentChunkRequest};
 use tddy_service::proto::work_queue::work_queue_file_source::Origin;
 use tddy_service::proto::work_queue::{
     AttachWorkItemFileRequest, DetachWorkItemFileRequest, WorkQueueAddress, WorkQueueFileSource,
     WorkQueueService,
 };
-use tddy_session_files::session_attachment_staging::{staging_root_for, write_staged_chunk_on};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
 const OWNER: &str = "queue-owner-files";
@@ -63,24 +63,34 @@ fn queue_address(host: &Host) -> WorkQueueAddress {
     }
 }
 
-/// A staged upload exactly as the final chunk of `UploadStagedAttachmentChunk` leaves it —
-/// bytes and `.staged-complete` marker — under a staging batch id this test alone uses, and
-/// answers that id.
-fn a_completed_staged_upload(_host: &Host, file_name: &str, bytes: &[u8]) -> String {
+/// One chunk sent to the host's `UploadStagedAttachmentChunk`, as the browser sends it.
+async fn upload_a_staged_chunk(
+    host: &Host,
+    staging_id: &str,
+    file_name: &str,
+    bytes: &[u8],
+    last: bool,
+) {
+    host.daemon
+        .as_arc()
+        .session_files_service()
+        .upload_staged_attachment_chunk(Request::direct(UploadStagedAttachmentChunkRequest {
+            session_token: TEST_TOKEN.to_string(),
+            daemon_instance_id: String::new(),
+            staging_id: staging_id.to_string(),
+            file_name: file_name.to_string(),
+            data: bytes.to_vec(),
+            last,
+        }))
+        .await
+        .expect("the chunk is staged");
+}
+
+/// A staged upload as its final chunk leaves it — bytes and `.staged-complete` marker — under a
+/// staging batch id this test alone uses, and answers that id.
+async fn a_completed_staged_upload(host: &Host, file_name: &str, bytes: &[u8]) -> String {
     let staging_id = format!("staging-{}", uuid::Uuid::new_v4());
-    let root = staging_root_for(
-        OS_USER,
-        &tddy_session_files::session_attachment_staging::default_staging_base_dir(),
-    );
-    write_staged_chunk_on(
-        &tddy_fs_testing::DiskFs,
-        &root,
-        &staging_id,
-        file_name,
-        bytes,
-        true,
-    )
-    .expect("the final chunk writes the file and its marker");
+    upload_a_staged_chunk(host, &staging_id, file_name, bytes, true).await;
     staging_id
 }
 
@@ -153,14 +163,13 @@ fn stored_bytes(host: &Host, item: &str, basename: &str) -> Option<Vec<u8>> {
     .ok()
 }
 
-fn staged_copy(staging_id: &str, file_name: &str) -> Option<Vec<u8>> {
+fn staged_copy(host: &Host, staging_id: &str, file_name: &str) -> Option<Vec<u8>> {
     std::fs::read(
-        staging_root_for(
-            OS_USER,
-            &tddy_session_files::session_attachment_staging::default_staging_base_dir(),
-        )
-        .join(staging_id)
-        .join(file_name),
+        host.daemon
+            .staging_base_dir()
+            .join(OS_USER)
+            .join(staging_id)
+            .join(file_name),
     )
     .ok()
 }
@@ -180,7 +189,7 @@ fn project_repo_of(host: &Host) -> std::path::PathBuf {
 async fn attaching_a_completed_staged_upload_records_the_file_and_consumes_the_staged_copy() {
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
-    let staging_id = a_completed_staged_upload(&host, "failure.log", b"# failure log\n");
+    let staging_id = a_completed_staged_upload(&host, "failure.log", b"# failure log\n").await;
 
     // When
     let answered = attach(
@@ -205,7 +214,7 @@ async fn attaching_a_completed_staged_upload_records_the_file_and_consumes_the_s
         b"# failure log\n".to_vec()
     );
     assert!(
-        staged_copy(&staging_id, "failure.log").is_none(),
+        staged_copy(&host, &staging_id, "failure.log").is_none(),
         "the consumed staged upload is deleted, not left to leak"
     );
 }
@@ -214,7 +223,7 @@ async fn attaching_a_completed_staged_upload_records_the_file_and_consumes_the_s
 async fn attaching_a_basename_the_item_already_carries_is_refused_and_writes_nothing() {
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
-    let first = a_completed_staged_upload(&host, "spec.md", b"first");
+    let first = a_completed_staged_upload(&host, "spec.md", b"first").await;
     attach(
         &host,
         &address,
@@ -225,7 +234,7 @@ async fn attaching_a_basename_the_item_already_carries_is_refused_and_writes_not
     )
     .await
     .expect("first attach");
-    let second = a_completed_staged_upload(&host, "spec.md", b"second");
+    let second = a_completed_staged_upload(&host, "spec.md", b"second").await;
 
     // When
     let refusal = attach(
@@ -252,7 +261,7 @@ async fn attaching_a_basename_the_item_already_carries_is_refused_and_writes_not
 async fn attaching_to_an_unknown_item_is_refused() {
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
-    let staging_id = a_completed_staged_upload(&host, "spec.md", b"x");
+    let staging_id = a_completed_staged_upload(&host, "spec.md", b"x").await;
 
     // When
     let refusal = attach(
@@ -275,20 +284,8 @@ async fn attaching_to_an_unknown_item_is_refused() {
 async fn an_upload_that_never_completed_is_refused_and_nothing_is_written() {
     // Given — chunks arrived but no final one: no `.staged-complete` marker
     let (host, address) = a_host_holding_a_queue_with_one_item();
-    let root = staging_root_for(
-        OS_USER,
-        &tddy_session_files::session_attachment_staging::default_staging_base_dir(),
-    );
     let staging_id = format!("staging-{}", uuid::Uuid::new_v4());
-    write_staged_chunk_on(
-        &tddy_fs_testing::DiskFs,
-        &root,
-        &staging_id,
-        "partial.md",
-        b"half",
-        false,
-    )
-    .expect("chunk");
+    upload_a_staged_chunk(&host, &staging_id, "partial.md", b"half", false).await;
 
     // When
     let refusal = attach(
@@ -311,7 +308,7 @@ async fn an_upload_that_never_completed_is_refused_and_nothing_is_written() {
 async fn detaching_removes_the_entry_and_the_bytes() {
     // Given
     let (host, address) = a_host_holding_a_queue_with_one_item();
-    let staging_id = a_completed_staged_upload(&host, "spec.md", b"# the spec\n");
+    let staging_id = a_completed_staged_upload(&host, "spec.md", b"# the spec\n").await;
     attach(
         &host,
         &address,
@@ -355,7 +352,8 @@ async fn the_file_after_the_cap_is_refused_naming_the_cap() {
     let (host, address) = a_host_holding_a_queue_with_one_item();
     for i in 0..20 {
         let name = format!("file-{i}.md");
-        let staging_id = a_completed_staged_upload(&host, &name, format!("file {i}").as_bytes());
+        let staging_id =
+            a_completed_staged_upload(&host, &name, format!("file {i}").as_bytes()).await;
         attach(
             &host,
             &address,
@@ -367,7 +365,7 @@ async fn the_file_after_the_cap_is_refused_naming_the_cap() {
         .await
         .expect("within the cap");
     }
-    let staging_id = a_completed_staged_upload(&host, "one-too-many.md", b"x");
+    let staging_id = a_completed_staged_upload(&host, "one-too-many.md", b"x").await;
 
     // When
     let refusal = attach(

@@ -15,7 +15,10 @@ impl DaemonSessionHost {
         codebase_daemon: &str,
         agent: &str,
         verb: &str,
-    ) -> Result<crate::context_sync::PrefetchedContext, tddy_rpc::Status> {
+    ) -> Result<
+        tddy_session_split::svc_split_context_from_codebase_host::PrefetchedContext,
+        tddy_rpc::Status,
+    > {
         self.split_sessions()
             .split_context_from_codebase_host(
                 session_token,

@@ -50,6 +50,8 @@ use tddy_daemon_kernel::SessionUserResolver;
 use tddy_host_service::{GithubCli, HostServiceImpl};
 use tddy_rpc::Status;
 use tddy_session_activity::project_notification_log::ProjectNotificationLog;
+use tddy_session_files_api::api::host_documents::HostDocuments;
+use tddy_session_files_api::api::session_files::SessionFileStores;
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_session_lifecycle::connection_service::{DaemonSessionHost, LocalExecTools};
 use tddy_session_lifecycle::peer_routing::PeerRouting;
@@ -74,6 +76,10 @@ pub struct ExecToolRpcHandler {
     /// Where this host stages pre-session uploads — a work item file tool's host-document
     /// resolution reads the staged arm from it.
     staging_base_dir: PathBuf,
+    /// This host's documents, which a work item file tool resolves its source through.
+    host_documents: Arc<dyn HostDocuments>,
+    /// The session files the session-file tools write and list.
+    session_file_stores: Arc<dyn SessionFileStores>,
     peer_routing: PeerRouting,
     rpc_activity: RpcActivity,
     local_exec_tools: LocalExecTools,
@@ -215,6 +221,8 @@ impl ExecToolRpcHandler {
             tddy_data_dir: host.tddy_data_dir().to_path_buf(),
             fs: host.fs(),
             staging_base_dir: host.staging_base_dir(),
+            host_documents: host.host_documents(),
+            session_file_stores: host.session_file_stores(),
             peer_routing: host.peer_routing(),
             rpc_activity: host.rpc_activity(),
             local_exec_tools: host.local_exec_tools(),

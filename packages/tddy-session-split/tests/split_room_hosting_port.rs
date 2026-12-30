@@ -33,8 +33,8 @@ use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolR
 use tddy_service_interface::proto::session::start_phase::{Boundary, Step};
 use tddy_service_interface::proto::session::start_session_event::Event;
 use tddy_service_interface::proto::session::{
-    DeleteSessionRequest, DeleteSessionResponse, StartKeepAlive, StartPhase, StartSessionEvent,
-    StartSessionRequest, StartSessionResponse, StartTaskStarted,
+    DeleteSessionRequest, DeleteSessionResponse, SessionAttachment, StartKeepAlive, StartPhase,
+    StartSessionEvent, StartSessionRequest, StartSessionResponse, StartTaskStarted,
 };
 use tddy_service_interface::proto::tasks::{CancelTaskRequest, CancelTaskResponse};
 use tddy_session_agents::agent_host_callbacks::{AgentHostCallbacks, AgentRoster};
@@ -43,7 +43,13 @@ use tddy_session_agents::session_agent_clone::{
 };
 use tddy_session_agents::session_agent_roster::SessionAgentRosterStore;
 use tddy_session_agents::session_agent_status::SessionAgentActivityStore;
-use tddy_session_files::api::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::{
+    AttachmentMaterialization, AttachmentProgressSink,
+};
+use tddy_session_files_api::api::attachment_prompt::AttachmentHome;
+use tddy_session_files_api::api::context_docs::SessionContextDocs;
+use tddy_session_files_api::api::context_sync::{ContextDirs, ContextSource};
+use tddy_session_files_api::api::launch_session_files::LaunchSessionFiles;
 use tddy_session_split::split_ports::{
     SplitHost, SplitSessionAgents, SplitSessionFiles, SplitSessions,
 };
@@ -288,7 +294,6 @@ struct AFacilitatingDaemon {
     data_dir: tempfile::TempDir,
     _identity: tempfile::TempDir,
     _toolchain: tempfile::TempDir,
-    _staging: tempfile::TempDir,
 }
 
 fn a_facilitating_daemon() -> AFacilitatingDaemon {
@@ -297,7 +302,6 @@ fn a_facilitating_daemon() -> AFacilitatingDaemon {
 
 fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AFacilitatingDaemon {
     let data_dir = tempfile::tempdir().expect("data dir");
-    let staging = tempfile::tempdir().expect("staging dir");
     let toolchain = a_toolchain_holding_tddy_tools();
     let identity = tempfile::tempdir().expect("identity dir");
     let key = DaemonSigningKey::load_or_generate_on(
@@ -328,7 +332,8 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
         git: Arc::new(|| Ok(tddy_workspace_bins::git_stub::git_program())),
         worktree_removal: Arc::new(NoWorktreeRemoval),
         fs: tddy_fs_testing::disk_fs(),
-        sandbox_ports: tddy_sandbox_testing::a_sandbox_ports(),
+        context_dirs: Arc::new(NoContextDirs),
+        session_files: Arc::new(NoAttachments),
         config: config.clone(),
         toolchain: TddyToolchain::resolve_from(
             None,
@@ -337,7 +342,6 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
             toolchain.path(),
         ),
         tddy_data_dir: data_dir.path().to_path_buf(),
-        staging_base_dir: staging.path().to_path_buf(),
         peer_routing: peer_routing.clone(),
         split_rooms: Arc::clone(&split_rooms) as Arc<dyn SplitRoomHosting>,
         reachable_sessions: Arc::clone(&rest_of_the_host) as Arc<dyn ReachableSessions>,
@@ -382,7 +386,6 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
         data_dir,
         _identity: identity,
         _toolchain: toolchain,
-        _staging: staging,
     }
 }
 
@@ -488,6 +491,67 @@ impl SessionWorktreeRemoval for NoWorktreeRemoval {
         repo: &str,
     ) -> Result<(), String> {
         Err(format!("no worktree removal is wired: {repo}"))
+    }
+}
+
+/// Session files for a start that attaches nothing: anything else is refused.
+struct NoAttachments;
+
+#[async_trait::async_trait]
+impl LaunchSessionFiles for NoAttachments {
+    async fn prepare_session_attachments(
+        &self,
+        ctx: &AttachmentMaterialization<'_>,
+    ) -> Result<Vec<SessionAttachment>, Status> {
+        if ctx.attachments.is_empty() {
+            return Ok(Vec::new());
+        }
+        Err(Status::internal("no attachment materialization is wired"))
+    }
+
+    fn context_docs(
+        &self,
+        _git: tddy_git_exec_contract::GitProgram,
+        _plumbing: Arc<dyn tddy_git_api::api::GitPlumbing>,
+        _fs: Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Arc<dyn SessionContextDocs> {
+        panic!("no context docs listing is wired")
+    }
+
+    fn context_globs(&self, _spec_globs: Option<&[String]>) -> Vec<String> {
+        panic!("no context allow-list is wired")
+    }
+
+    fn prompt_with_attached_changeset(
+        &self,
+        initial_prompt: &str,
+        _materialized: &[SessionAttachment],
+    ) -> String {
+        initial_prompt.to_string()
+    }
+
+    fn attachments_prompt_line(
+        &self,
+        _materialized: &[SessionAttachment],
+        _home: AttachmentHome<'_>,
+    ) -> Option<String> {
+        None
+    }
+}
+
+/// Context directories for a start that stops before one: every call is refused.
+struct NoContextDirs;
+
+impl ContextDirs for NoContextDirs {
+    fn populate(
+        &self,
+        _context_dir: &Path,
+        _preamble: &str,
+        _globs: &[String],
+        _guidance_files: &[PathBuf],
+        _source: &dyn ContextSource,
+    ) -> Result<(), Status> {
+        Err(Status::internal("no context directory is wired"))
     }
 }
 

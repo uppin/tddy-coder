@@ -7,7 +7,7 @@ use uuid::Uuid;
 
 use tddy_rpc::Status;
 
-use tddy_session_files::api::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
 use crate::agent_host_callbacks::AgentRoster;
 

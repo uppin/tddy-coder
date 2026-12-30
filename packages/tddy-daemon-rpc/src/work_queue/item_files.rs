@@ -21,9 +21,7 @@ use tddy_service::proto::work_queue::{
     AttachWorkItemFileRequest, DetachWorkItemFileRequest, WorkItemLinksResponse,
     WorkQueueFileSource,
 };
-use tddy_session_files::session_attachment_staging::{
-    delete_staged_attachment_on, staging_root_for,
-};
+use tddy_session_files_api::api::host_documents::{HostDocumentAddress, HostDocumentRoots};
 use tddy_work_queue::item_ops::item_files::{self, WorkItemFileError};
 
 fn file_refusal(error: WorkItemFileError) -> Status {
@@ -114,10 +112,9 @@ impl WorkQueueRpcHandler {
             let local = staged.daemon_instance_id.trim().is_empty()
                 || staged.daemon_instance_id.trim() == self.local_instance_id();
             if local {
-                let root = staging_root_for(&call.os_user, &self.staging_base_dir);
-                let _ = delete_staged_attachment_on(
-                    self.fs.as_ref(),
-                    &root,
+                let _ = self.host_documents.delete_staged(
+                    &call.os_user,
+                    &self.staging_base_dir,
                     &staged.staging_id,
                     &staged.file_name,
                 );
@@ -293,10 +290,9 @@ impl WorkQueueRpcHandler {
         let ref_daemon = read.ref_daemon.trim();
         let local = ref_daemon.is_empty() || ref_daemon == self.local_instance_id();
         if local {
-            let resolved = tddy_session_files::host_documents::resolve_host_document_on(
+            let resolved = self.host_documents.resolve(
                 &crate::resolved_git()?,
-                self.fs.as_ref(),
-                tddy_session_files::host_documents::HostDocumentRoots {
+                HostDocumentRoots {
                     os_user: &call.os_user,
                     tddy_data_dir: &self.tddy_data_dir,
                     staging_base_dir: &self.staging_base_dir,
@@ -304,10 +300,12 @@ impl WorkQueueRpcHandler {
                         self.fs.clone(),
                     ),
                 },
-                scope,
-                session_id,
-                project_id,
-                relative_path,
+                HostDocumentAddress {
+                    scope,
+                    session_id,
+                    project_id,
+                    relative_path,
+                },
             )?;
             let cap = self.config.max_attachment_bytes;
             if resolved.byte_size > cap {

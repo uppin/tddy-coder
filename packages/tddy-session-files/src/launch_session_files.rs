@@ -9,6 +9,7 @@ use tddy_rpc::Status;
 use tddy_service_interface::proto::session::SessionAttachment;
 
 use crate::api::attachment_progress::AttachmentMaterialization;
+use crate::api::attachment_prompt::AttachmentHome;
 use crate::api::context_docs::SessionContextDocs;
 use crate::api::launch_session_files::LaunchSessionFiles;
 use crate::session_context_docs::SessionContextDocsOn;
@@ -55,5 +56,21 @@ impl LaunchSessionFiles for HostSessionFiles {
 
     fn context_globs(&self, spec_globs: Option<&[String]>) -> Vec<String> {
         crate::context_files::context_globs(spec_globs)
+    }
+
+    fn prompt_with_attached_changeset(
+        &self,
+        initial_prompt: &str,
+        materialized: &[SessionAttachment],
+    ) -> String {
+        crate::stack_doc_attachments::prompt_with_attached_changeset(initial_prompt, materialized)
+    }
+
+    fn attachments_prompt_line(
+        &self,
+        materialized: &[SessionAttachment],
+        home: AttachmentHome<'_>,
+    ) -> Option<String> {
+        crate::attachment_prompt::attachments_prompt_line(materialized, home)
     }
 }

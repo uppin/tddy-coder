@@ -180,24 +180,15 @@ pub fn context_manifest(
 /// One manifest entry as `ContextManifestEntry` carries it.
 ///
 /// The wire spells "an ordinary file" as an empty `symlink_target`; this and
-/// [`context_entry_from_wire`] are the only two places that spelling is written and read, so the
-/// codebase host and the split client cannot disagree about which entries are links.
+/// `context_entry_from_wire` in `tddy-session-split` are the only two places that spelling is
+/// written and read, so the codebase host and the split client cannot disagree about which entries
+/// are links.
 pub fn context_entry_to_wire(entry: &ContextEntry) -> ContextManifestEntry {
     ContextManifestEntry {
         rel_path: entry.rel_path.clone(),
         sha256: entry.sha256.clone(),
         size_bytes: entry.size_bytes,
         symlink_target: entry.symlink_target.clone().unwrap_or_default(),
-    }
-}
-
-/// The inverse of [`context_entry_to_wire`]: an empty `symlink_target` is an ordinary file.
-pub fn context_entry_from_wire(entry: ContextManifestEntry) -> ContextEntry {
-    ContextEntry {
-        rel_path: entry.rel_path,
-        sha256: entry.sha256,
-        size_bytes: entry.size_bytes,
-        symlink_target: (!entry.symlink_target.is_empty()).then_some(entry.symlink_target),
     }
 }
 

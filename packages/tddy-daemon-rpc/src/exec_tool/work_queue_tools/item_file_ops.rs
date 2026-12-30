@@ -12,7 +12,9 @@ use std::path::PathBuf;
 use tddy_core::changeset::WorkItemFile;
 use tddy_git_exec_contract::GitProgram;
 use tddy_service::proto::types::HostDocumentScope;
-use tddy_session_files::host_documents::resolve_host_document_on;
+use tddy_session_files_api::api::host_documents::{
+    HostDocumentAddress, HostDocumentRoots, HostDocuments,
+};
 use tddy_tool_engine::work_queue_tools::{FileSource, WorkQueueOp};
 use tddy_work_queue::item_ops::item_files;
 
@@ -25,6 +27,7 @@ pub(super) struct FileEnv {
     pub(super) tddy_data_dir: PathBuf,
     pub(super) staging_base_dir: PathBuf,
     pub(super) max_attachment_bytes: u64,
+    pub(super) host_documents: std::sync::Arc<dyn HostDocuments>,
 }
 
 /// Run one file op against `env`'s queue. The queue id is the owner session's, which is what roots
@@ -181,21 +184,24 @@ fn read_source(
             relative_path.clone(),
         ),
     };
-    let resolved = resolve_host_document_on(
-        git,
-        fs.as_ref(),
-        tddy_session_files::host_documents::HostDocumentRoots {
-            os_user: &files.os_user,
-            tddy_data_dir: &files.tddy_data_dir,
-            staging_base_dir: &files.staging_base_dir,
-            projects: &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
-        },
-        scope,
-        &session_id,
-        &project_id,
-        &relative_path,
-    )
-    .map_err(|e| e.message().to_string())?;
+    let resolved = files
+        .host_documents
+        .resolve(
+            git,
+            HostDocumentRoots {
+                os_user: &files.os_user,
+                tddy_data_dir: &files.tddy_data_dir,
+                staging_base_dir: &files.staging_base_dir,
+                projects: &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
+            },
+            HostDocumentAddress {
+                scope,
+                session_id: &session_id,
+                project_id: &project_id,
+                relative_path: &relative_path,
+            },
+        )
+        .map_err(|e| e.message().to_string())?;
     if resolved.byte_size > files.max_attachment_bytes {
         return Err(format!(
             "the file is {} bytes; a work item file is at most {}",

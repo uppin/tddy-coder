@@ -11,7 +11,7 @@ use async_trait::async_trait;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_session_files::session_files::{SessionFile, SessionFileStore};
+use tddy_session_files_api::api::session_files::{SessionFile, SessionFileStores};
 use tddy_tool_engine::session_file_tools::{
     execute_session_file_tool, SessionFileEntry, SessionFilePort, WriteSessionFileArgs,
 };
@@ -22,17 +22,17 @@ use super::ExecToolRpcHandler;
 
 /// [`SessionFilePort`] over one session directory of this host.
 struct DaemonSessionFiles {
-    fs: Arc<dyn tddy_fs_contract::Fs>,
+    stores: Arc<dyn SessionFileStores>,
     sessions_base: PathBuf,
     daemon_instance_id: String,
 }
 
 impl DaemonSessionFiles {
-    fn store_of(&self, caller: &HomeCaller) -> SessionFileStore {
-        SessionFileStore::open(&tddy_core::session_lifecycle::unified_session_dir_path(
+    fn session_dir_of(&self, caller: &HomeCaller) -> PathBuf {
+        tddy_core::session_lifecycle::unified_session_dir_path(
             &self.sessions_base,
             &caller.session_id,
-        ))
+        )
     }
 }
 
@@ -51,8 +51,8 @@ impl SessionFilePort for DaemonSessionFiles {
         caller: &HomeCaller,
         args: WriteSessionFileArgs,
     ) -> Result<SessionFileEntry, String> {
-        self.store_of(caller)
-            .write_on(self.fs.as_ref(), &args.name, &args.content)
+        self.stores
+            .write(&self.session_dir_of(caller), &args.name, &args.content)
             .map(entry_of)
             .map_err(|e| e.to_string())
     }
@@ -61,8 +61,8 @@ impl SessionFilePort for DaemonSessionFiles {
         &self,
         caller: &HomeCaller,
     ) -> Result<Vec<SessionFileEntry>, String> {
-        self.store_of(caller)
-            .list_on(self.fs.as_ref())
+        self.stores
+            .list(&self.session_dir_of(caller))
             .map(|files| files.into_iter().map(entry_of).collect())
             .map_err(|e| format!("session files could not be listed: {e}"))
     }
@@ -81,7 +81,7 @@ impl ExecToolRpcHandler {
     ) -> Result<ExecuteToolResponse, Status> {
         let caller = orchestrator_caller(&self.fs, sessions_base, &req.session_id, &req.tool_name)?;
         let port = DaemonSessionFiles {
-            fs: std::sync::Arc::clone(&self.fs),
+            stores: Arc::clone(&self.session_file_stores),
             sessions_base: sessions_base.to_path_buf(),
             daemon_instance_id: local_instance_id_for_config(&self.config),
         };

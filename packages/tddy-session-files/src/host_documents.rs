@@ -24,8 +24,9 @@ use tddy_rpc::Status;
 use tddy_service_interface::proto::types::HostDocumentScope;
 
 use crate::session_file_upload::{contained_canonical_dir_on, validate_segment};
-use tddy_projects_api::api::ProjectStore;
 use tddy_worktree_service::worktree_files::git_listed_files;
+
+pub use crate::api::host_documents::{HostDocumentRoots, ResolvedHostDocument};
 
 /// Hard cap on a single `ReadHostDocument` response. Matches gRPC's default max message size so
 /// the unary response stays within transport limits. Larger documents must be staged (chunked,
@@ -301,25 +302,6 @@ fn resolve_scope_root(
         }
         HostDocumentScope::Unspecified => Err(Status::invalid_argument(UNSPECIFIED_SCOPE_ERR)),
     }
-}
-
-/// A host document resolved to a real file on disk: its canonical path and on-disk size, with
-/// every scope, containment and completeness guard already applied. Split out from the byte read
-/// so the streaming reader applies its own (larger) cap without duplicating a single guard.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ResolvedHostDocument {
-    pub path: PathBuf,
-    pub byte_size: u64,
-}
-
-/// Where a host document is looked for: whose home, and the daemon's data and staging directories.
-#[derive(Clone, Copy)]
-pub struct HostDocumentRoots<'a> {
-    pub os_user: &'a str,
-    pub tddy_data_dir: &'a Path,
-    pub staging_base_dir: &'a Path,
-    /// This host's project registry.
-    pub projects: &'a dyn ProjectStore,
 }
 
 /// Resolves a `HostDocumentRef` against the caller's `os_user` roots, without reading any bytes.
