@@ -1,6 +1,6 @@
 load("//bazel:rust.bzl", "tddy_rust_crate")
 
-# Wiring tests of `tddy-lsp-executor` that drive the real LSP registry: a deep module may not depend
+# Wiring tests of `tddy-lsp-executor` that drive the real LSP registry or the engine: a deep module may not depend
 # on another deep module's implementation (even in tests), while a tests-only wiring part may.
 tddy_rust_crate(
     name = "tddy-lsp-executor-whole-wiring-tests",
@@ -8,6 +8,7 @@ tddy_rust_crate(
     lib = False,
     dev_deps = [
         "//packages/tddy-build/api:api",
+        "//packages/tddy-code-restructuring",
         "//packages/tddy-fs-testing",
         "//packages/tddy-lsp",
         "//packages/tddy-lsp-executor",

@@ -10,6 +10,9 @@ description = "Wiring tests of tddy-lsp-executor that drive the real LSP registr
 [dev-dependencies]
 serde_json = "1"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+async-trait = "0.1"
+tempfile = "3"
+tddy-code-restructuring = { path = "../../../tddy-code-restructuring" }
 tddy-build = { path = "../../../tddy-build" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-lsp = { path = "../../../tddy-lsp" }
@@ -17,3 +20,5 @@ tddy-lsp-executor = { path = "../.." }
 tddy-task = { path = "../../../tddy-task" }
 tddy-task-contract = { path = "../../../tddy-task/contract" }
 tddy-toolcall = { path = "../../../tddy-toolcall" }
+# The channel type `IndexChannel::connect` hands out.
+tonic = "0.12"
