@@ -11,7 +11,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex, Once};
 
 use log::{LevelFilter, Log, Metadata, Record};
-use tddy_core::SessionMetadata;
+use tddy_changeset_api::api::session_metadata::SessionMetadata;
 use tddy_daemon_kernel_config::{DaemonConfig, TelegramConfig};
 use tddy_service_interface::gen::app_mode_proto::Variant;
 use tddy_service_interface::gen::server_message::Event;
@@ -141,8 +141,12 @@ fn write_minimal_running_session(sessions_base: &std::path::Path, session_id: &s
         orchestration_mark: None,
         agent_conversations: Vec::new(),
     };
-    tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &metadata)
-        .unwrap();
+    tddy_changeset_api::api::session_metadata::write_session_metadata_on(
+        &tddy_fs_testing::DiskFs,
+        &session_dir,
+        &metadata,
+    )
+    .unwrap();
 }
 
 // ---------------------------------------------------------------------------

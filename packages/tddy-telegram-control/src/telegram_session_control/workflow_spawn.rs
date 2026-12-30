@@ -20,23 +20,18 @@ pub fn session_chaining_phase2_chain_base_merge_ready() -> bool {
 /// **Merge rules (PRD):**
 /// 1. If the operator set a non-empty `worktree_integration_base_ref` on the child changeset (remote branch
 ///    pick), validate it as a chain PR ref and **return it unchanged** — explicit choice wins.
-/// 2. Otherwise resolve `origin/<parent-branch>` via [`resolve_chain_integration_base_ref_from_parent_session`]
+/// 2. Otherwise resolve `origin/<parent-branch>` via [`SessionWorktrees::chain_base_of_parent`]
 ///    (parent must have branch + `repo_path` aligned with `child_project_repo`).
 /// 3. When the child session directory and project repo exist on disk, apply the resolved ref through
-///    [`integrate_chain_base_into_session_worktree_bootstrap`] so worktree bootstrap matches [`session_chain_acceptance`].
+///    [`SessionWorktrees::integrate_chain_base`] so worktree bootstrap matches [`session_chain_acceptance`].
 pub fn merge_chain_integration_base_with_explicit_operator_overrides(
-    git: &GitProgram,
-    plumbing: &dyn tddy_git_api::api::GitPlumbing,
-    fs: &dyn tddy_fs_contract::Fs,
+    worktrees: &dyn SessionWorktrees,
     parent: ChainParent<'_>,
     child_session_dir: &Path,
     child_project_repo: &Path,
     explicit_worktree_integration_base_ref: Option<&str>,
 ) -> anyhow::Result<String> {
-    let ChainParent {
-        sessions_root,
-        parent_session_id,
-    } = parent;
+    let parent_session_id = parent.parent_session_id;
     log::info!(
         target: "tddy_daemon::telegram_session_control",
         "merge_chain_integration_base_with_explicit_operator_overrides: parent={} child_dir={} child_repo={} explicit={:?}",
@@ -59,15 +54,9 @@ pub fn merge_chain_integration_base_with_explicit_operator_overrides(
         }
     }
 
-    let resolved = resolve_chain_integration_base_ref_from_parent_session_on(
-        git,
-        plumbing,
-        fs,
-        sessions_root,
-        parent_session_id,
-        child_project_repo,
-    )
-    .map_err(|e| anyhow::anyhow!("{e}"))?;
+    let resolved = worktrees
+        .chain_base_of_parent(parent, child_project_repo)
+        .map_err(|e| anyhow::anyhow!("{e}"))?;
 
     log::debug!(
         target: "tddy_daemon::telegram_session_control",
@@ -76,16 +65,9 @@ pub fn merge_chain_integration_base_with_explicit_operator_overrides(
     );
 
     if child_session_dir.is_dir() && child_project_repo.exists() {
-        integrate_chain_base_into_session_worktree_bootstrap(
-            git,
-            plumbing,
-            fs,
-            parent,
-            child_session_dir,
-            child_project_repo,
-            &resolved,
-        )
-        .map_err(|e| anyhow::anyhow!("{e}"))?;
+        worktrees
+            .integrate_chain_base(parent, child_session_dir, child_project_repo, &resolved)
+            .map_err(|e| anyhow::anyhow!("{e}"))?;
         log::info!(
             target: "tddy_daemon::telegram_session_control",
             "merge_chain_integration_base: integrated chain base into worktree bootstrap child_dir={}",
@@ -161,9 +143,11 @@ pub struct TelegramWorkflowSpawn {
     pub os_user: String,
     /// The git that branch listings and chain bases are read with, resolved once by the wiring.
     pub git: GitProgram,
-    /// The git plumbing branch listings, chain bases and worktree setups run through, resolved
-    /// once by the wiring beside [`Self::git`].
+    /// The git plumbing branch listings run through, resolved once by the wiring beside
+    /// [`Self::git`].
     pub plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+    /// Where chain bases are resolved and integrated, built by the wiring.
+    pub session_worktrees: std::sync::Arc<dyn SessionWorktrees>,
     /// tddy home data directory (config is the single source of truth).
     pub tddy_data_dir: PathBuf,
     /// Where a user's projects directory is, resolved by the wiring's implementation.

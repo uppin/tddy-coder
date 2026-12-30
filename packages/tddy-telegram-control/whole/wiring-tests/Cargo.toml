@@ -22,6 +22,7 @@ tddy-actions-contract = { path = "../../../tddy-actions/contract" }
 tddy-agent-launch = { path = "../../../tddy-agent-launch" }
 tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }
 tddy-core = { path = "../../../tddy-core", features = ["testing"] }
+tddy-session-worktree = { path = "../../../tddy-session-worktree" }
 tddy-daemon-extensions = { path = "../../../tddy-daemon-extensions" }
 tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
 tddy-daemon-kernel-config = { path = "../../../tddy-daemon-kernel/config" }

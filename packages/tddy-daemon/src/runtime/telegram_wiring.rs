@@ -179,6 +179,11 @@ pub(super) fn build_telegram(
             spawn_client: spawn_client_for_telegram(options),
             spawn_backend: options.spawn_backend.clone(),
             os_user: user.clone(),
+            session_worktrees: Arc::new(tddy_session_worktree::GitSessionWorktrees {
+                git: git.clone(),
+                plumbing: std::sync::Arc::new(tddy_git::GitCli),
+                fs: std::sync::Arc::new(tddy_fs::DiskFs),
+            }),
             git,
             plumbing: std::sync::Arc::new(tddy_git::GitCli),
             tddy_data_dir: tddy_data_dir.to_path_buf(),

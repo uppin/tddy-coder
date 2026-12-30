@@ -21,9 +21,11 @@ use std::collections::HashSet;
 use std::path::Path;
 
 use serde_json::{json, Value};
-use tddy_core::agent_activity::{append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED};
-use tddy_core::pending_question::{read_pending_question_on, PendingQuestion};
-use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_api::api::agent_activity::{
+    append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED,
+};
+use tddy_changeset_api::api::pending_question::{read_pending_question_on, PendingQuestion};
+use tddy_changeset_api::api::session_lifecycle::unified_session_dir_path;
 use tddy_discovery_api::api::subagent::AnsweredBy;
 
 use super::{

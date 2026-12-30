@@ -15,7 +15,9 @@ pub use chain_base_off_worker::resolve_chain_base_ref_off_worker;
 pub mod git_head;
 mod persisted_integration_base;
 pub mod session_chain;
+mod session_worktrees;
 pub mod worktree;
+pub use session_worktrees::GitSessionWorktrees;
 
 // The changeset and session layout a worktree is recorded in, named at the `crate::` paths these
 // modules used inside `tddy-core`.

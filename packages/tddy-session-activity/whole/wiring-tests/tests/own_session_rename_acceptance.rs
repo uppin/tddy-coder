@@ -75,6 +75,11 @@ impl AnActivityHost {
         .with_agents(Arc::new(
             tddy_coding_agent_specs::CodingAgentRegistry::builtin()
                 .expect("the built-in specs form a registry"),
+        ))
+        .with_session_names(Arc::new(
+            tddy_changeset::session_display_name::RecordedSessionNames {
+                fs: tddy_fs_testing::disk_fs(),
+            },
         ));
         Self { data_dir, service }
     }

@@ -16,16 +16,25 @@ use crate::session_notifications::{
 };
 use std::fmt::Display;
 use std::path::{Path, PathBuf};
-use tddy_coding_agent_specs::Capability;
-use tddy_core::pending_question::{
+use tddy_changeset_api::api::agent_activity::{
+    append_agent_activity_on, declared_paths, parse_activity_json, AgentActivityRecord,
+    STATUS_COMPLETED, STATUS_ERROR, STATUS_RUNNING,
+};
+use tddy_changeset_api::api::pending_question::{
     clear_pending_question_on, read_pending_question_on, write_pending_question_on, PendingQuestion,
 };
+use tddy_changeset_api::api::session_metadata::{
+    set_pending_elicitation_on, update_activity_status_on,
+};
+use tddy_coding_agent_specs::Capability;
 use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
 use tddy_rpc::{Response, Status};
 use tddy_service_interface::proto::activity::{
     ReportAgentActivityRequest, ReportAgentActivityResponse, ReportSessionStatusRequest,
     ReportSessionStatusResponse,
 };
+use tddy_session_activity_rules::hook_status::SessionActivityStatus;
+use tddy_session_worktree_head::read_head_commit_on;
 
 /// The provenance label a hook row carries for a session that recorded no type of its
 /// own: the label hook rows have always carried.
@@ -93,9 +102,7 @@ fn question_asked_by(
     req: &ReportSessionStatusRequest,
     now: u64,
 ) -> Result<Option<PendingQuestion>, Status> {
-    if req.status != tddy_core::SessionActivityStatus::WaitingForInput.as_wire()
-        || req.tool_name.is_empty()
-    {
+    if req.status != SessionActivityStatus::WaitingForInput.as_wire() || req.tool_name.is_empty() {
         return Ok(None);
     }
     pending_question_for_hook(
@@ -129,7 +136,7 @@ fn record_pending_question(
         return Ok(PendingChange::Recorded(question));
     }
 
-    let waiting = req.status == tddy_core::SessionActivityStatus::WaitingForInput.as_wire();
+    let waiting = req.status == SessionActivityStatus::WaitingForInput.as_wire();
     if waiting {
         let pending =
             read_pending_question_on(fs, session_dir).map_err(pending_question_failure)?;
@@ -158,7 +165,7 @@ fn set_pending_elicitation(
     session_dir: &Path,
     pending: bool,
 ) -> Result<(), Status> {
-    tddy_core::set_pending_elicitation_on(fs, session_dir, pending)
+    set_pending_elicitation_on(fs, session_dir, pending)
         .map_err(|e| Status::internal(format!("failed to record pending_elicitation: {e}")))
 }
 
@@ -173,7 +180,7 @@ impl ActivityServiceImpl {
     ) -> Result<Response<ReportSessionStatusResponse>, Status> {
         // The status string is checked before the path is resolved: an unknown status is a bad
         // request whatever session it names.
-        tddy_core::SessionActivityStatus::from_wire(&req.status)
+        SessionActivityStatus::from_wire(&req.status)
             .ok_or_else(|| Status::invalid_argument(format!("unknown status: {}", req.status)))?;
 
         let (sessions_base, session_dir) = self.hook_session_dir(&req.os_user, &req.session_id)?;
@@ -206,7 +213,7 @@ impl ActivityServiceImpl {
         let now = tddy_daemon_kernel_api::api::now_unix_ms();
         let asked = question_asked_by(&req, now)?;
 
-        tddy_core::update_activity_status_on(&*self.ports.fs, &session_dir, &req.status)
+        update_activity_status_on(&*self.ports.fs, &session_dir, &req.status)
             .map_err(|e| Status::internal(format!("failed to update activity status: {}", e)))?;
 
         self.follow_conversation_rotation(&session_dir, &req)?;
@@ -215,7 +222,7 @@ impl ActivityServiceImpl {
         // The hooks' end of a turn: the transcript's own end of the same turn closes the pairing
         // of the two sources' tool calls ([`super::transcript_lines`]).
         if spec.activity().followed_transcript().is_some()
-            && req.status == tddy_core::SessionActivityStatus::Done.as_wire()
+            && req.status == SessionActivityStatus::Done.as_wire()
         {
             self.ports
                 .activity
@@ -296,12 +303,12 @@ impl ActivityServiceImpl {
         let worktree_root = meta.repo_path.as_deref().map(PathBuf::from);
         let head_commit = worktree_root
             .as_deref()
-            .map(|root| tddy_core::git_head::read_head_commit_on(&*self.ports.fs, root))
+            .map(|root| read_head_commit_on(&*self.ports.fs, root))
             .unwrap_or_default();
-        let input = tddy_core::agent_activity::parse_activity_json(&req.input_json);
+        let input = parse_activity_json(&req.input_json);
         let changed_paths = worktree_root
             .as_deref()
-            .map(|root| tddy_core::agent_activity::declared_paths(&req.tool_name, &input, root))
+            .map(|root| declared_paths(&req.tool_name, &input, root))
             .unwrap_or_default();
 
         // The provenance the rows carry: the session's own type names the agent that
@@ -354,11 +361,11 @@ impl ActivityServiceImpl {
                         call_id = transcript_call.call_id;
                     }
                 }
-                tddy_core::agent_activity::AgentActivityRecord {
+                AgentActivityRecord {
                     call_id,
                     tool_name: req.tool_name,
                     input,
-                    status: tddy_core::agent_activity::STATUS_RUNNING.to_string(),
+                    status: STATUS_RUNNING.to_string(),
                     result: serde_json::Value::Null,
                     error_message: String::new(),
                     started_unix_ms,
@@ -392,16 +399,16 @@ impl ActivityServiceImpl {
                     tool_use_id
                 };
                 let status = if req.is_error {
-                    tddy_core::agent_activity::STATUS_ERROR
+                    STATUS_ERROR
                 } else {
-                    tddy_core::agent_activity::STATUS_COMPLETED
+                    STATUS_COMPLETED
                 };
-                tddy_core::agent_activity::AgentActivityRecord {
+                AgentActivityRecord {
                     call_id,
                     tool_name: req.tool_name,
                     input,
                     status: status.to_string(),
-                    result: tddy_core::agent_activity::parse_activity_json(&req.result_json),
+                    result: parse_activity_json(&req.result_json),
                     error_message: req.error_message,
                     started_unix_ms: 0,
                     completed_unix_ms: tddy_daemon_kernel_api::api::now_unix_ms(),
@@ -420,11 +427,7 @@ impl ActivityServiceImpl {
         };
 
         // The durable log is the source of truth; a write failure must not fail the hook call.
-        if let Err(e) = tddy_core::agent_activity::append_agent_activity_on(
-            &*self.ports.fs,
-            &session_dir,
-            &record,
-        ) {
+        if let Err(e) = append_agent_activity_on(&*self.ports.fs, &session_dir, &record) {
             log::warn!(
                 target: "tddy_daemon::connection_service",
                 "agent_activity: failed to persist {} for session {}: {}",

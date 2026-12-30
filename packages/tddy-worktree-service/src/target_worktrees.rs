@@ -16,7 +16,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_core::SessionTarget;
+use tddy_changeset_api::api::session_metadata::{read_session_metadata_on, SessionMetadata};
+use tddy_changeset_api::api::session_target::SessionTarget;
+use tddy_changeset_api::api::store::read_changeset_on;
 use tddy_remote_shell_api::api::RemoteShell;
 use tddy_rpc::Status;
 
@@ -95,15 +97,12 @@ pub fn target_session_in(
     fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
 ) -> Option<TargetSession> {
-    target_session_from(
-        session_dir,
-        tddy_core::read_session_metadata_on(fs, session_dir).ok()?,
-    )
+    target_session_from(session_dir, read_session_metadata_on(fs, session_dir).ok()?)
 }
 
 pub(crate) fn target_session_from(
     session_dir: &Path,
-    metadata: tddy_core::SessionMetadata,
+    metadata: SessionMetadata,
 ) -> Option<TargetSession> {
     Some(TargetSession {
         session_dir: session_dir.to_path_buf(),
@@ -133,7 +132,7 @@ pub fn target_session_of_worktree(
             )
         })
         .filter_map(|dir| {
-            let metadata = tddy_core::read_session_metadata_on(fs, &dir).ok()?;
+            let metadata = read_session_metadata_on(fs, &dir).ok()?;
             (metadata.project_id == project_id)
                 .then(|| target_session_from(&dir, metadata))
                 .flatten()
@@ -162,7 +161,7 @@ fn checkout_root_of(worktree: &str) -> Result<String, Status> {
 }
 
 fn quoted(text: &str) -> String {
-    tddy_core::ssh_exec::shell_single_quote(text)
+    tddy_ssh_key_login_run::shell_single_quote(text)
 }
 
 /// Whether `command` exits zero on the target. Only a failure to run it at all is an error.
@@ -415,7 +414,7 @@ pub async fn restore_target_worktree(
 ) -> Result<String, Status> {
     let worktree = session.worktree.as_str();
     let root = checkout_root_of(worktree)?;
-    let changeset = tddy_core::read_changeset_on(fs, &session.session_dir)
+    let changeset = read_changeset_on(fs, &session.session_dir)
         .map_err(|e| Status::internal(format!("the session's changeset does not read: {e}")))?;
     let branch = recorded(changeset.branch.as_deref())
         .ok_or_else(|| Status::failed_precondition("the session records no branch to restore"))?;

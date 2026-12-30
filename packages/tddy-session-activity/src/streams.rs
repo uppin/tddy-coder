@@ -11,7 +11,7 @@
 use std::collections::{HashMap, HashSet, VecDeque};
 
 use prost::Message as _;
-use tddy_core::agent_activity::AgentActivityRecord;
+use tddy_changeset_api::api::agent_activity::AgentActivityRecord;
 use tddy_service_acp::proto::AcpAgentMessage;
 use tddy_service_interface::proto::activity::{
     AcpReplayFrame, AgentActivityRecord as ProtoAgentActivityRecord,

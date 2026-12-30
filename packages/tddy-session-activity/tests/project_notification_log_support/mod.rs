@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
+use tddy_changeset_api::api::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 
