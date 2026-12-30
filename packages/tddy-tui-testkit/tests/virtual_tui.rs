@@ -6,7 +6,7 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_service::start_virtual_tui_session;
+use tddy_tui::start_virtual_tui_session;
 use tddy_tui_testkit::TuiTestkit;
 use tddy_workflow_recipes::{BugfixRecipe, FreePromptingRecipe};
 

@@ -3,7 +3,7 @@
 **Location:** `packages/tddy-tui/src/virtual_tui.rs`
 **Category:** oversized-file
 **Detected:** 2026-10-25 — `/pr-wrap` file length gate on PR #763 (`#term-snapshot` 4/4)
-**Metrics:** **962 production lines** (2026-12-27) (counted to the first `#[cfg(test)]`; 1,416 total) · budget 500 · **1.9× over**
+**Metrics:** **958 production lines** (2026-12-30) (counted to the first `#[cfg(test)]`; 1,416 total) · budget 500 · **1.9× over**
 **Thresholds breached:** length 962 > 500
 **Restructure:** not designed
 **Status:** Open — **unclaimed**
@@ -16,6 +16,7 @@
 | 2026-11-11 | 961 | 963 → 961 in #891 (`#usage-binding 2/5`): the ignored `TokenUsageUpdated` arm and its comment deleted with the event; not otherwise touched |
 | 2026-12-26 | 963 | **worse** by 2 (961 → 963): `#flat-deps` 1/15 (#1371) threads `Arc<dyn Fs>` into `run_virtual_tui`. Split deferred, see the PR |
 | 2026-12-27 | 962 | 963 → 962: the full-repaint fix puts its backend in `headless_backend.rs`; not otherwise touched |
+| 2026-12-30 | 958 | 962 -> 958 in #1619 (`#flat-t4` 51): `VIRTUAL_TUI_REPAINT_REQUEST` moves to `tddy-tui/api`; the new session code is its own file. Still over budget, stays open |
 
 ## What the tool found
 

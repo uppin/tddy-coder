@@ -33,6 +33,7 @@
 | 2026-12-28 | 2302 → 2301 | **better, not clean** by 1 in #1484 (`#flat-ports 12/16`): `run_main`, `run_with_args`, `run_daemon` and `run_full_workflow_tui` take the injected build engine (parameter lines), and the two build-executor registrations left for the binary's wiring. Still over budget, stays open |
 | 2026-12-28 | 2338 → 2341 | #1546 (`#flat-t4` 7): **+3**, the two build-catalog registrations now call `register_build_catalog_provider` and the BSP service is handed `SqliteSessionCatalogs`. Still over budget, stays open |
 | 2026-12-30 | 2356 → 2358 | #1609 (`#flat-t4` 56): **+2**, the `use` of the `workflow_host` helper; its three call sites replace a parameter. Still over budget, stays open |
+| 2026-12-30 | 2,358 -> 2,360 | **worse** by 2 in #1619 (`#flat-t4` 51): `run_daemon` wraps the view factory in `PresenterVirtualTuis` (the second site, below the first `#[cfg(test)]`, is 2 lines shorter). Split deferred, under the 5-line bound |
 
 ## What would close it — designed seams
 
