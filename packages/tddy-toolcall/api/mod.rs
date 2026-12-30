@@ -18,9 +18,9 @@ pub use host_session::{
     CONVERSATION_START_CANCEL_METHOD, CONVERSATION_START_STATUS_METHOD, GITHUB_TOKEN_METHOD,
     HOST_SESSION_SERVICE, SPAWN_CONVERSATION_METHOD, SSH_KEY_METHOD, START_CONVERSATION_METHOD,
 };
-pub use lsp::{lsp_executor, register_lsp_executor, LspExecutor, LspQuery};
+pub use lsp::{LspExecutor, LspQuery};
 pub use request::{RedactedToken, ToolCallRequest, ToolCallResponse};
-pub use restructure::{register_restructure_executor, restructure_executor, RestructureExecutor};
+pub use restructure::RestructureExecutor;
 pub use ssh_key::{SshKeyHandler, SshKeyRequest, SshKeyResponse};
 pub use submit::{store_submit_result, take_submit_result_for_goal, SubmitResultChannel};
 pub use transition::{

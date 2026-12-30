@@ -13,6 +13,8 @@ mod framing;
 mod github_token_client;
 mod listener;
 mod log_file;
+pub mod lsp;
+pub mod restructure;
 pub mod ssh_key;
 pub mod transition;
 
@@ -37,19 +39,19 @@ pub use listener::{
     start_toolcall_listener_with_handlers, ListenerHandlers, ToolcallRpcService,
 };
 pub use log_file::set_toolcall_log_dir;
+pub use lsp::{lsp_executor, register_lsp_executor, LspExecutor, LspQuery};
+pub use restructure::{register_restructure_executor, restructure_executor, RestructureExecutor};
 pub use ssh_key::{request_ssh_key, SshKeyHandler, SshKeyRequest, SshKeyResponse};
 pub use transition::{
     clear_transition_handler, register_transition_handler, transition_handler, TransitionHandler,
     TransitionRelayOutcome,
 };
 
-pub use crate::api::{lsp, restructure};
 pub use crate::api::{
-    lsp_executor, register_lsp_executor, register_restructure_executor, restructure_executor,
     store_submit_result, take_submit_result_for_goal, ConversationSpawnHandler,
-    ConversationStartRequestWire, GithubCredentialHandler, LspExecutor, LspQuery, RedactedToken,
-    RestructureExecutor, SpawnConversationRequestWire, StartConversationRequestWire,
-    SubmitResultChannel, ToolCallRequest, ToolCallResponse, CONVERSATION_START_CANCEL_METHOD,
+    ConversationStartRequestWire, GithubCredentialHandler, RedactedToken,
+    SpawnConversationRequestWire, StartConversationRequestWire, SubmitResultChannel,
+    ToolCallRequest, ToolCallResponse, CONVERSATION_START_CANCEL_METHOD,
     CONVERSATION_START_STATUS_METHOD, GITHUB_TOKEN_METHOD, HOST_SESSION_SERVICE,
     SPAWN_CONVERSATION_METHOD, SSH_KEY_METHOD, START_CONVERSATION_METHOD,
 };
