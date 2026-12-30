@@ -365,10 +365,10 @@ impl SandboxedTabDaemon {
     /// The main has recorded the session's usage context beside its `.session.yaml`, as its launch
     /// does.
     pub fn has_a_main_usage_context(&self) {
-        tddy_usage::write_usage_context_on(
+        tddy_usage_records::write_usage_context_on(
             &tddy_fs_testing::DiskFs,
             &self.session_dir(),
-            &tddy_usage::UsageContextFile {
+            &tddy_usage_records::UsageContextFile {
                 spec_id: "claude".to_string(),
                 agent_home: Some(self.sessions_base.join("homes").join("claude")),
                 conversation_id: Some(JAILED_SESSION_ID.to_string()),
@@ -385,7 +385,10 @@ impl SandboxedTabDaemon {
             std::fs::read_to_string(self.session_dir().join(name))
                 .unwrap_or_else(|e| panic!("the session's {name} reads: {e}"))
         };
-        (read(".session.yaml"), read(tddy_usage::USAGE_CONTEXT_FILE))
+        (
+            read(".session.yaml"),
+            read(tddy_usage_records::USAGE_CONTEXT_FILE),
+        )
     }
 
     /// Open a shell tab "On host": the session user's login shell, unjailed.

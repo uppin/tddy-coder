@@ -112,7 +112,7 @@ pub fn transcript_path(
     session_dir: &Path,
     agent_home: Option<String>,
 ) -> Result<String, TranscriptFollowError> {
-    let context = tddy_usage::read_usage_context_on(fs, session_dir)
+    let context = tddy_usage_records::read_usage_context_on(fs, session_dir)
         .ok_or(TranscriptFollowError::NoContext)?;
     let agent_home = agent_home
         .or_else(|| {

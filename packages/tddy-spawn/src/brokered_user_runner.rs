@@ -15,7 +15,7 @@ use std::sync::Arc;
 use tddy_remote_shell::RemoteShell;
 
 #[cfg(unix)]
-use crate::api::user_processes::SpawnedAsUser;
+use crate::api::user_processes::{CaptureAsUser, SpawnedAsUser, UserRunRefused};
 use crate::api::user_processes::{UserProcesses, UserRunOutput};
 use crate::api::user_shells::UserShells;
 use crate::supervisor_client::SpawnBackendChoice;
@@ -106,6 +106,21 @@ impl UserProcesses for BackendUserRunner {
     ) -> Result<SpawnedAsUser, String> {
         crate::spawn_as_user::start_output_as_user(os_user, program, args)
             .map_err(|e| e.to_string())
+    }
+
+    #[cfg(unix)]
+    fn run_output_as_user(
+        &self,
+        os_user: &str,
+        program: &Path,
+        args: &[String],
+    ) -> Result<CaptureAsUser, UserRunRefused> {
+        crate::spawn_as_user::run_output_as_user(os_user, program, args).map_err(|e| {
+            match e.downcast_ref::<tddy_daemon_kernel_privilege::CannotBecomeUser>() {
+                Some(refusal) => UserRunRefused::CannotBecomeUser(refusal.to_string()),
+                None => UserRunRefused::NotPrepared(e.to_string()),
+            }
+        })
     }
 
     #[cfg(unix)]

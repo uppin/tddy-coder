@@ -13,6 +13,9 @@ path = "src/lib.rs"
 local-model = ["tddy-agent-launch/local-model"]
 
 [dependencies]
+# The usage binding model and port (`//packages/tddy-usage/api` in BUILD.bazel); this stands in for
+# cargo, where the `:api` has no package of its own.
+tddy-usage = { path = "../tddy-usage" }
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 anyhow = "1"
@@ -150,7 +153,7 @@ tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `work_queue_fixtures`: the sessions layout a PR stack lives in.
 tddy-changeset-fixtures = { path = "../tddy-changeset/fixtures" }
 # `usage_context_acceptance` reads back the context a launch records (`#usage-binding 2/5`).
-tddy-usage = { path = "../tddy-usage" }
+tddy-usage-records = { path = "../tddy-usage/records" }
 # `test-util`: a paused clock drives the split-start keep-alive test past the old 300 s budget.
 tokio = { version = "1", features = ["test-util"] }
 # The acceptance suites dispatch through the very client the in-jail MCP server uses, over the same

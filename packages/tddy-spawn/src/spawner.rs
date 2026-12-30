@@ -8,7 +8,7 @@
 pub use crate::spawn_as_user::{
     find_program_on_spawn_child_path, merge_spawn_child_path,
     resolve_relative_to_daemon_toolchain_root, resolve_tool_path, run_capture_as_user,
-    run_output_as_user, start_output_as_user, CaptureAsUser,
+    run_output_as_user, start_output_as_user,
 };
 
 use std::io::ErrorKind;
@@ -1101,10 +1101,10 @@ fn record_workflow_usage_context(
             e
         )
     })?;
-    tddy_usage::write_usage_context_on(
+    tddy_usage_records::write_usage_context_on(
         fs,
         &session_dir,
-        &tddy_usage::UsageContextFile {
+        &tddy_usage_records::UsageContextFile {
             spec_id: spec_id.to_string(),
             agent_home: Some(home.to_path_buf()),
             conversation_id: None,

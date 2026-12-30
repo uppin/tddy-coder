@@ -37,7 +37,8 @@ obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mec
 | 2026-12-30 | 598 → 602 | **worse** by 4 in #1595 (`#flat-t4` 58): the LSP and restructure executors are registered with the tool engine as well as the relay. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-engine-executor-registration-grew-oversized-files.md) |
 | 2026-12-30 | 602 → 622 | **worse** by 20 in #1592 (`#flat-t4` 27): the composition root builds the workspace sandbox provisioner and hands each build engine its runtime and tool host. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-flat-t4-actions-injection-grew-oversized-files.md) |
 | 2026-12-30 | 621 | **better** by 1 (622 → 621): `#flat-t4` 28 (#1593), a use-path change. Still over budget; stays open |
-| 2026-12-30 | 621 → 632 | **worse** by 11 in #1605 (`#flat-t4` 37): the composition root passes the demo-plan reader and the recipe manifests. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-recipe-port-injection-grew-oversized-files.md) |
+| 2026-12-30 | 621 → 625 | **worse** by 4 in #1598 (`#flat-t4` 26): the composition root injects the usage accounting. Split deferred, see the PR |
+| 2026-12-30 | 634 → 645 | **worse** by 11 in #1605 (`#flat-t4` 37): the composition root passes the demo-plan reader and the recipe manifests. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-recipe-port-injection-grew-oversized-files.md) |
 
 ## What would close it
 

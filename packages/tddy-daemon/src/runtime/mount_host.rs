@@ -352,6 +352,10 @@ impl BuildContext {
             )
             .with_approval_routes(Arc::clone(&approval_routes)),
         ))
+        // Sessions' usage is evaluated over the files their agents write, on this host's disk.
+        .with_usage_accounting(Arc::new(tddy_usage::FileUsage::new(Arc::new(
+            tddy_fs::DiskFs,
+        ))))
         .with_session_notification_bus(session_notification_bus)
         .with_remote_hook_followers(shared.target_hook_followers.clone())
         .with_project_notification_log(Arc::clone(&shared.project_notification_log))
@@ -443,10 +447,15 @@ impl BuildContext {
         let config = &self.config;
         let options = &self.options;
         let tddy_data_dir = &self.identity.keys.tddy_data_dir;
-        // Cross-user PTY spawns go through the supervisor: the manager learns the backend here,
-        // beside every other surface that already carries it, so a supervised session starts as
-        // its OS user instead of refusing with `CannotBecomeUser`.
-        shared_cli_manager.set_spawn_backend(options.spawn_backend.clone());
+        // Cross-user PTY spawns go through the supervisor: the manager is handed what opens them
+        // here, beside every other surface that already carries the backend, so a supervised
+        // session starts as its OS user instead of refusing with `CannotBecomeUser`.
+        shared_cli_manager.set_user_terminals(std::sync::Arc::new(
+            tddy_spawn::supervisor_pty::SupervisorTerminals::new(
+                options.spawn_backend.clone(),
+                std::sync::Arc::new(tddy_fs::DiskFs),
+            ),
+        ));
         let sandbox_ports = std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports();
         // Declared tools resolve from `<tddyhome>/tools`, against this process, at each jail start.
         let workspace_sandboxes =

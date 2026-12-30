@@ -197,7 +197,7 @@ impl tddy_service_interface::proto::activity::ActivityService for ActivityServic
         // here: the daemon's `PeerRoutedActivity` refuses it, as it does for the activity stream.
         let session_dir = self.session_dir(&req.session_token, &req.session_id)?;
         Ok(Response::new(self.usage_pollers.stream(
-            &self.ports.fs,
+            &self.usage_accounting()?,
             &session_dir,
             &self.ports.usage_bindings,
         )))

@@ -4,22 +4,16 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use crate::jsonl::{fold_files, Folded};
-use crate::template::TemplateError;
-use crate::token_accounting::ConversationRecord;
-use crate::{ChildrenSpec, FieldPath, IdentitySpec, JsonlSource, PathTemplate, UsageContext};
+use crate::{
+    ChildrenSpec, ConversationRecord, FieldPath, IdentitySpec, JsonlSource, PathTemplate,
+    TemplateError, UsageContext, FILE_VARIABLES, MAIN_VARIABLES,
+};
 
 /// How many levels of children below the main conversation are followed.
 pub(crate) const MAX_DEPTH: usize = 16;
 
 /// How many leading lines of a file are searched for its identity and match fields.
 const HEADER_LINES: usize = 50;
-
-/// The variables a children template binds: the parent or child file's directory and stem.
-pub(crate) const FILE_VARIABLES: &[&str] = &["dir", "stem"];
-
-/// The main conversation's variables.
-pub(crate) const MAIN_VARIABLES: &[&str] =
-    &["agent_home", "session_dir", "conversation_id", "worktree"];
 
 /// The rows `source` yields for the session `ctx` describes: the main conversation (every file
 /// matching `main.path` merged into one row), then its children depth-first, siblings by id.

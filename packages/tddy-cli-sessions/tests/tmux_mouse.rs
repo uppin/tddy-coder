@@ -6,6 +6,9 @@
 //! A private tmux server per test (`TMUX_TMPDIR`), as the current OS user. The tests set the
 //! process-wide `TMUX_TMPDIR`, so they hold one lock for their whole run.
 
+#[path = "support/own_user_processes.rs"]
+mod own_user_processes;
+
 use std::path::Path;
 use std::process::{Command, Output};
 use std::sync::Arc;
@@ -46,6 +49,7 @@ impl PrivateTmux {
         std::env::set_var("TMUX_TMPDIR", tmux.socket_dir.path());
         std::env::remove_var("TMUX");
         std::env::remove_var("TDDY_TMUX_BINARY");
+        own_user_processes::install();
         tmux
     }
 

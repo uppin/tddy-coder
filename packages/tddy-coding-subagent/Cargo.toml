@@ -27,7 +27,8 @@ tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 # The discovery interface (`//packages/tddy-discovery/api` in BUILD.bazel): the subagent
 # vocabulary; this stands in for cargo, where the `:api` has no package of its own.
 tddy-discovery = { path = "../tddy-discovery" }
-# `account`: a conversation's totals are read through its agent's `usage:` binding (`#usage-binding 3/5`).
+# The usage binding model and port (`//packages/tddy-usage/api` in BUILD.bazel); this stands in for
+# cargo, where the `:api` has no package of its own.
 tddy-usage = { path = "../tddy-usage" }
 
 [dev-dependencies]

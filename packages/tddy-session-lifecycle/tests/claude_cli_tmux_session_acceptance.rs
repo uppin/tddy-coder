@@ -412,7 +412,14 @@ async fn daemon_shutdown_detaches_a_tmux_run_sessions_main_and_leaves_its_agent_
 fn a_tmux_session_reads_alive_while_it_runs_and_not_alive_once_killed() {
     use tddy_cli_sessions::tmux::{kill_tmux_session, tmux_session_alive};
 
-    // Given a running tmux session of this user — the liveness probe a re-attach decides on
+    // Given a running tmux session of this user — the liveness probe a re-attach decides on — and,
+    // with no session host here, the runner a host installs
+    tddy_cli_sessions::tmux::set_user_runner(std::sync::Arc::new(
+        tddy_spawn::brokered_user_runner::BackendUserRunner::new(
+            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            tddy_fs_testing::disk_fs(),
+        ),
+    ));
     let tmux = PrivateTmux::started().with_session("alpha", 1);
     let user = this_os_user();
     assert!(tmux_session_alive(&user, "alpha"));

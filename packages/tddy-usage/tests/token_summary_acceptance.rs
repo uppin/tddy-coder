@@ -4,7 +4,8 @@
 //! PRD: docs/ft/coder/1-WIP/PRD-2026-11-10-usage-binding-claude-transcript.md
 
 use pretty_assertions::assert_eq;
-use tddy_usage::token_accounting::{format_token_summary, ConversationRecord};
+use tddy_usage::token_accounting::format_token_summary;
+use tddy_usage::ConversationRecord;
 
 /// A conversation row with every counter set, and nothing else that matters to the summary.
 fn a_conversation(

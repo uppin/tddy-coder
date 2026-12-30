@@ -25,3 +25,4 @@ tddy-service-interface = { path = "../../../tddy-service-interface" }
 tddy-service-replay = { path = "../../../tddy-service/replay" }
 tddy-session-activity-rules = { path = "../../../tddy-session-activity/rules" }
 tddy-usage = { path = "../../../tddy-usage" }
+tddy-usage-records = { path = "../../../tddy-usage/records" }

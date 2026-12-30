@@ -7,7 +7,7 @@ use std::os::unix::fs::PermissionsExt as _;
 use std::path::Path;
 
 use tddy_spawn::spawner::{self, LiveKitCreds, SpawnOptions};
-use tddy_usage::{read_usage_context_on, UsageContextFile};
+use tddy_usage_records::{read_usage_context_on, UsageContextFile};
 
 fn current_username() -> String {
     std::env::var("USER").expect("USER must be set to resolve the target account")

@@ -1,12 +1,12 @@
 //! Recording the usage context of a launched session: the facts the daemon later evaluates the
 //! agent's `usage:` binding against, written next to the session's `.session.yaml`
-//! (`tddy_usage::write_usage_context`). Every launch, resume and relaunch of a coding agent calls
+//! (`tddy_usage_records::write_usage_context_on`). Every launch, resume and relaunch of a coding agent calls
 //! it once the agent's home is known; nothing here names an agent.
 
 use std::path::{Path, PathBuf};
 
 use tddy_rpc::Status;
-use tddy_usage::{write_usage_context_on, UsageContextFile};
+use tddy_usage_records::{write_usage_context_on, UsageContextFile};
 
 /// What a launch knows about a session's main conversation, beyond where its agent lives.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]

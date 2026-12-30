@@ -9,57 +9,11 @@ use rusqlite::{Connection, OpenFlags};
 use serde_json::{Map, Number, Value};
 
 use crate::jsonl::Folded;
-use crate::token_accounting::ConversationRecord;
 use crate::tree::{record_of, render_main, MAX_DEPTH};
-use crate::{SqliteSource, UsageContext};
+use crate::{ConversationRecord, SqliteSource, UsageContext};
 
 /// How long a reader waits on a writer before reporting the store unavailable.
 const BUSY_TIMEOUT: Duration = Duration::from_millis(200);
-
-/// A plain SQL identifier: the only shape a table or column name may take in a binding.
-pub(crate) fn is_identifier(name: &str) -> bool {
-    let mut chars = name.chars();
-    chars
-        .next()
-        .is_some_and(|c| c.is_ascii_alphabetic() || c == '_')
-        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_')
-}
-
-/// Every table and column name `source` puts into SQL, with the binding position it was written
-/// at, so a refusal can say where.
-pub(crate) fn named_identifiers(source: &SqliteSource) -> Vec<(&'static str, &str)> {
-    let mut names = vec![
-        ("table", source.table.as_str()),
-        ("id", source.id.as_str()),
-        ("root.column", source.root.column.as_str()),
-        ("root.newest_by", source.root.newest_by.as_str()),
-    ];
-    if let Some(parent) = &source.parent {
-        names.push(("parent", parent.as_str()));
-    }
-    for (position, field) in [
-        ("cost", &source.cost),
-        ("model", &source.model),
-        ("name", &source.name),
-    ] {
-        if let Some(field) = field {
-            names.push((position, field.as_str()));
-        }
-    }
-    let tokens = &source.tokens;
-    for (position, expr) in [
-        ("tokens.input", &tokens.input),
-        ("tokens.cache_read", &tokens.cache_read),
-        ("tokens.cache_write", &tokens.cache_write),
-        ("tokens.output", &tokens.output),
-        ("tokens.reasoning", &tokens.reasoning),
-    ] {
-        if let Some(expr) = expr {
-            names.extend(expr.paths().map(|path| (position, path.as_str())));
-        }
-    }
-    names
-}
 
 /// The rows `source` yields for the session `ctx` describes: the main conversation (the newest root
 /// row matching `root`, or a zero row when the store or the row is absent), then its children
@@ -142,7 +96,8 @@ struct Queries {
 impl Queries {
     fn of(source: &SqliteSource) -> Self {
         let mut columns: Vec<String> = Vec::new();
-        let selected = named_identifiers(source)
+        let selected = source
+            .named_identifiers()
             .into_iter()
             .filter(|(position, _)| {
                 !matches!(*position, "table" | "root.column" | "root.newest_by")

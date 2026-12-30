@@ -84,6 +84,8 @@ tddy-build-plugins = { path = "../tddy-build/plugins" }
 tddy-task = { path = "../tddy-task" }
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }
+# `FileUsage`, the usage accounting this daemon installs in its session host.
+tddy-usage = { path = "../tddy-usage" }
 tokio-stream = "0.1"
 tddy-vm = { path = "../tddy-vm" }
 tddy-connectrpc = { path = "../tddy-connectrpc" }

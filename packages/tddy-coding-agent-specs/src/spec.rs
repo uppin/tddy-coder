@@ -178,7 +178,8 @@ fn parse_section(
             .map_err(invalid)?;
     }
     if let Some(usage) = &agent.usage {
-        tddy_usage::validate_usage_section(usage)
+        usage
+            .validate()
             .map_err(|e| format!("usage: {e}"))
             .map_err(invalid)?;
     }
@@ -346,7 +347,7 @@ pub struct CodingAgentSection {
     /// session's usage snapshot is evaluated from by the agent-agnostic `tddy-usage` engine. `None`
     /// for an agent that declares none — its sessions report only their tddy subagents.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub usage: Option<tddy_usage::UsageSection>,
+    pub usage: Option<tddy_usage_api::api::UsageSection>,
     /// The daemon's variables this agent's process is also started with, on top of the base set
     /// ([`crate::AgentEnvBase`]) — its provider keys and the agent-specific
     /// variables it reads (`#agent-tools 28/28`). Each entry is a name or a `PREFIX_*` pattern; one

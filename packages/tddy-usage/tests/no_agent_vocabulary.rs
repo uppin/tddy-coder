@@ -95,10 +95,15 @@ fn a_node_tag_is_not_an_agent_mention_but_the_text_beside_it_is() {
 #[test]
 fn the_usage_engine_names_no_agent() {
     // Given
-    let sources = rust_sources_under(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"));
+    let sources: Vec<PathBuf> = ["src", "api", "records/src"]
+        .iter()
+        .flat_map(|dir| rust_sources_under(&Path::new(env!("CARGO_MANIFEST_DIR")).join(dir)))
+        .collect();
     assert!(
-        sources.iter().any(|f| f.ends_with("src/lib.rs")),
-        "the scan must cover the crate, but it read {sources:#?}"
+        ["src/lib.rs", "api/mod.rs", "records/src/lib.rs"]
+            .iter()
+            .all(|root| sources.iter().any(|f| f.ends_with(root))),
+        "the scan must cover the crate, its interface and its records part, but it read {sources:#?}"
     );
 
     // When

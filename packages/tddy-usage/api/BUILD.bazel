@@ -3,6 +3,7 @@ load("//bazel:rust.bzl", "tddy_rust_api")
 tddy_rust_api(
     crate_name = "tddy_usage",
     crates = [
+        "log",
         "serde",
         "serde_json",
     ],

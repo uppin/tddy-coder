@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use pretty_assertions::assert_eq;
 use tddy_actions_tools::ToolError;
 use tddy_coding_agent_specs::{load_agent_registry, CodingAgentSpec, CODING_AGENT_EXTENSION};
-use tddy_usage::UsageSource;
+use tddy_usage_api::api::UsageSource;
 
 /// A `<tddyhome>/tools` directory.
 struct AToolsDir {
@@ -297,7 +297,7 @@ fn the_builtin_claude_spec_taps_its_headless_results_for_their_cost() {
         (
             "{session_dir}/usage/{conversation_id}.jsonl",
             Some("total_cost_usd"),
-            tddy_usage::CounterMap::default(),
+            tddy_usage_api::api::CounterMap::default(),
         )
     );
 }
@@ -379,7 +379,7 @@ fn the_builtin_codex_specs_bind_their_rollouts() {
             (source.main.path.as_str(), source.record.aggregate),
             (
                 "{agent_home}/.codex/sessions/*/*/*/rollout-*.jsonl",
-                tddy_usage::Aggregate::Last
+                tddy_usage_api::api::Aggregate::Last
             ),
             "{id}"
         );

@@ -185,6 +185,7 @@ fn a_roster_with_no_common_room() -> AgentRoster {
         session_admissions: Arc::new(NoRoomAdmission),
         model_registry: None,
         coding_agent_launcher: None,
+        usage: None,
         coding_agents,
         host: Arc::new(AHostAPreCheckNeverCalls),
     }
