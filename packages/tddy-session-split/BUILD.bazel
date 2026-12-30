@@ -8,8 +8,9 @@ tddy_rust_crate(
         "//packages/tddy-core",
         "//packages/tddy-daemon-auth",
         "//packages/tddy-daemon-extensions",
-        "//packages/tddy-daemon-kernel",
+        "//packages/tddy-daemon-kernel/api:api",
         "//packages/tddy-daemon-kernel/config:tddy-daemon-kernel-config",
+        "//packages/tddy-daemon-kernel/privilege:tddy-daemon-kernel-privilege",
         "//packages/tddy-daemon-sandbox",
         "//packages/tddy-discovery/api:api",
         "//packages/tddy-discovery/roster-seed:tddy-discovery-roster-seed",
@@ -34,7 +35,6 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
-        "//packages/tddy-stdio-testing",
         "//packages/tddy-workspace-bins",
         "//packages/tddy-fs-testing",
         "//packages/tddy-room-client",

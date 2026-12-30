@@ -3,8 +3,8 @@
 //! from the registry.
 
 use tddy_daemon_extensions::{RoomAdmission, RoomTokenMinter, ADMISSION_TOKEN_TTL};
-use tddy_daemon_kernel::config::{DaemonConfig, LiveKitConfig};
-use tddy_daemon_kernel::peer_forwarding::{daemon_rpc_identity, session_room_name};
+use tddy_daemon_kernel_api::api::peer_forwarding::{daemon_rpc_identity, session_room_name};
+use tddy_daemon_kernel_config::{DaemonConfig, LiveKitConfig};
 use tddy_room_client::{RoomAuth, RoomJoin};
 use tddy_rpc::Status;
 

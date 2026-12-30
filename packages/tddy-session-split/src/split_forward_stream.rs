@@ -12,8 +12,8 @@
 
 use std::sync::Mutex;
 
-use tddy_daemon_kernel::peer_calls::{self, ForwardedStartFailure};
-use tddy_daemon_kernel::peer_forwarding::CommonRoom;
+use tddy_daemon_kernel_api::api::peer_calls::{self, ForwardedStartFailure};
+use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
 use tddy_service_interface::proto::session::start_session_event::Event as StartEvent;
 use tddy_service_interface::proto::session::{
     StartSessionRequest, StartSessionResponse, StartTaskStarted,

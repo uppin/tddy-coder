@@ -2,7 +2,7 @@
 // because only its methods are used.
 use prost::Message as _;
 
-use tddy_daemon_kernel::peer_forwarding::CommonRoom;
+use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session_agents_svc::{
     AnswerAgentPermissionRequest, AnswerAgentPermissionResponse,

@@ -12,8 +12,7 @@ impl SplitSessions {
     /// fails the start `FAILED_PRECONDITION`, naming the setting.
     pub(crate) async fn agent_tool_socket_of(&self, os_user: &str) -> Result<String, Status> {
         self.agent_tool_sockets
-            .ensure_bound(os_user, &self.tddy_data_dir)
-            .await
+            .ensure_bound_blocking(os_user, &self.tddy_data_dir)
             .map(|path| path.to_string_lossy().into_owned())
             .map_err(|e| Status::failed_precondition(format!("{e:#}")))
     }

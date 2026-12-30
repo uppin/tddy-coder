@@ -13,8 +13,8 @@ use std::time::Duration;
 use tddy_daemon_extensions::{
     RoomAdmission, RoomBroadcast, RoomDirectory, RoomTokenMinter, SessionRooms,
 };
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_host_service_api::api::peer_routing::PeerRouting;
 use tddy_model_registry::ModelRegistryStore;
 use tddy_projects_api::api::ProjectStore;

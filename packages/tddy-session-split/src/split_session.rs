@@ -85,13 +85,10 @@ pub fn split_session_pointer(
     }
 }
 
-/// Identity prefix reserved for split sessions' agent participants.
-///
-/// Derived in [`tddy_daemon_kernel::daemon_identity`] rather than here because the module that
-/// *refuses* a participant carrying it — `livekit_peer_discovery` — now lives in
-/// `tddy-daemon-livekit`, while the one that *mints* it is this one. Re-exported so every caller's
-/// path is unchanged, and so there stays exactly one definition.
-pub use tddy_daemon_kernel::daemon_identity::SPLIT_AGENT_IDENTITY_PREFIX;
+/// The identity prefix reserved for split sessions' agent participants: this module mints it and
+/// `tddy-daemon-livekit` refuses a participant carrying it, so its one definition is the service
+/// interface's.
+use tddy_service_interface::SPLIT_AGENT_IDENTITY_PREFIX;
 
 /// The LiveKit participant identity a split session's agent joins the common room under.
 ///
@@ -308,18 +305,18 @@ impl SplitAgentRoom {
     /// at.
     pub fn issued_by(
         split_rooms: &dyn tddy_daemon_extensions::SplitRoomHosting,
-        config: &tddy_daemon_kernel::config::DaemonConfig,
+        config: &tddy_daemon_kernel_config::DaemonConfig,
         session_id: &str,
     ) -> Result<Self, Status> {
         let join = split_rooms.agent_join(
-            &tddy_daemon_kernel::peer_forwarding::session_room_name(session_id),
+            &tddy_daemon_kernel_api::api::peer_forwarding::session_room_name(session_id),
             &split_agent_participant_identity(session_id),
             SPLIT_AGENT_TOKEN_TTL,
         )?;
         Ok(Self {
             join,
-            host_identity: tddy_daemon_kernel::peer_forwarding::daemon_rpc_identity(
-                &tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(config),
+            host_identity: tddy_daemon_kernel_api::api::peer_forwarding::daemon_rpc_identity(
+                &tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config(config),
             ),
         })
     }
@@ -361,7 +358,7 @@ pub fn prepare_split_agent_wiring(
     context_dirs: &dyn ContextDirs,
     spec: &tddy_coding_agent_specs::CodingAgentSpec,
     split_rooms: &dyn tddy_daemon_extensions::SplitRoomHosting,
-    config: &tddy_daemon_kernel::config::DaemonConfig,
+    config: &tddy_daemon_kernel_config::DaemonConfig,
     tokens: &SessionTokens,
     session_dir: &Path,
     tddy_tools_path: &str,

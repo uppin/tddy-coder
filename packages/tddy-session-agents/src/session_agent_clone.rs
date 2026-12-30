@@ -26,7 +26,9 @@ use tddy_git_exec_contract::GitProgram;
 
 use prost::Message as _;
 use tddy_daemon_extensions::RoomTokenMinter;
-use tddy_daemon_kernel::peer_forwarding::{daemon_rpc_identity, session_room_name, CommonRoom};
+use tddy_daemon_kernel_api::api::peer_forwarding::{
+    daemon_rpc_identity, session_room_name, CommonRoom,
+};
 use tddy_room_client::{RoomConnector, RoomSession};
 
 use crate::room_access::clone_room_join;

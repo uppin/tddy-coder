@@ -9,9 +9,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tddy_daemon_auth::SessionTokens;
-use tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets;
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_api::api::AgentToolSocketBinder;
+use tddy_daemon_kernel_config::daemon_hook_urls::local_daemon_hook_url;
 use tddy_daemon_kernel_config::toolchain::TddyToolchain;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::Status;
 
 use crate::agent_credentials::mint_agent_session_token;
@@ -28,7 +29,7 @@ pub struct CodingAgentToolHost {
     pub toolchain: TddyToolchain,
     pub fs: Arc<dyn tddy_fs_contract::Fs>,
     pub tddy_data_dir: PathBuf,
-    pub agent_tool_sockets: Arc<AgentToolSockets>,
+    pub agent_tool_sockets: Arc<dyn AgentToolSocketBinder>,
     pub tokens: Option<SessionTokens>,
 }
 
@@ -56,7 +57,7 @@ impl CodingAgentToolHost {
             .ensure_bound_blocking(os_user, &self.tddy_data_dir)
             .map_err(|e| Status::failed_precondition(format!("{e:#}")))?;
         let env = colocated_jail_tool_env(
-            &tddy_daemon_kernel::daemon_hook_urls::local_daemon_hook_url(&self.config),
+            &local_daemon_hook_url(&self.config),
             session_id,
             &mint_agent_session_token(tokens, caller_token, session_id)?,
             Some(agent_tool_socket.to_string_lossy().into_owned()),

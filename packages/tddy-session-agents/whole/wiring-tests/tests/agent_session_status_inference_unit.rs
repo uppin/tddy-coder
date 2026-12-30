@@ -487,7 +487,7 @@ async fn a_record_published_after_tailing_starts_becomes_the_sessions_latest_act
     let session_dir = a_session_dir(temp.path(), "tailed-1");
     let hub = Arc::new(AgentActivityHub::default());
     let store = Arc::new(SessionAgentInferenceStore::new(tddy_fs_testing::disk_fs()));
-    store.ensure_tailing(&hub, "tailed-1", &session_dir);
+    store.ensure_tailing(&*hub, "tailed-1", &session_dir);
 
     // When the daemon records a call for it
     hub.publish("tailed-1", a_read_record("call-1", STATUS_RUNNING));
@@ -520,14 +520,14 @@ async fn tailing_a_session_twice_does_not_replace_what_the_first_tail_observed()
     .unwrap();
     let hub = Arc::new(AgentActivityHub::default());
     let store = Arc::new(SessionAgentInferenceStore::new(tddy_fs_testing::disk_fs()));
-    store.ensure_tailing(&hub, "twice-1", &session_dir);
+    store.ensure_tailing(&*hub, "twice-1", &session_dir);
     store.observe(
         "twice-1",
         an_observed(ManagedAgentState::Prompting, "newer"),
     );
 
     // When a second listing tails it again
-    store.ensure_tailing(&hub, "twice-1", &session_dir);
+    store.ensure_tailing(&*hub, "twice-1", &session_dir);
 
     // Then the second call re-reads nothing — every listing would otherwise cost a file read
     assert_eq!(

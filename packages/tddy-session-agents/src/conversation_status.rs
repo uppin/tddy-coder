@@ -11,7 +11,7 @@
 
 use std::path::Path;
 
-use tddy_daemon_kernel::AgentActivityHub;
+use tddy_daemon_kernel_api::api::agent_activity::AgentActivitySink;
 
 use tddy_changeset_api::api::agent_activity::{
     append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING,
@@ -43,7 +43,7 @@ pub(crate) enum ConversationStatus {
 /// while a turn waits, and the turn itself is not affected by it, so no caller treats it as fatal.
 pub(crate) fn record(
     fs: &dyn tddy_fs_contract::Fs,
-    activity: &AgentActivityHub,
+    activity: &dyn AgentActivitySink,
     session_dir: &Path,
     session_id: &str,
     conversation_id: &str,

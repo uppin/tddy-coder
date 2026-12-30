@@ -22,7 +22,7 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES;
+use tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::session_agents_svc::{
     AgentConversationChunk, AnswerAgentPermissionRequest, AnswerAgentPermissionResponse,
@@ -245,7 +245,7 @@ impl SessionAgentServiceImpl {
             ) => Some(claim_for_answer(session, &**answering, answer, || {
                 conversation_status::record(
                     &*self.ports.fs,
-                    &self.ports.activity,
+                    &*self.ports.activity,
                     &session_dir,
                     turn.session_id(),
                     turn.conversation_id(),
@@ -1357,7 +1357,7 @@ impl tddy_service_interface::proto::session_agents_svc::SessionAgentService
         // The turn holding the request is no longer waiting on the user: its status row says so.
         conversation_status::record(
             &*self.ports.fs,
-            &self.ports.activity,
+            &*self.ports.activity,
             &session_dir,
             &req.session_id,
             &req.conversation_id,

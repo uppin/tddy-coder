@@ -87,6 +87,7 @@ pub(crate) async fn provision_cli_worktree(
             let (projects_dir, project) =
                 tddy_session_split::service_util::find_registered_project(
                     &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
+                    &tddy_daemon_kernel::user_paths::OsUserDirs,
                     start.tddy_data_dir,
                     start.os_user,
                     &pid,
@@ -229,6 +230,7 @@ async fn cut_session_home_worktree(
     }
     let (projects_dir, project) = tddy_session_split::service_util::find_registered_project(
         &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
+        &tddy_daemon_kernel::user_paths::OsUserDirs,
         start.tddy_data_dir,
         start.os_user,
         start.project_id,
