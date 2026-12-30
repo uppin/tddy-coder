@@ -3,14 +3,14 @@
 ## Overview
 
 Session actions run against **one session**: listing and invoking them from a session directory,
-the background jobs that run them, and the pipeline that validates and chains their results. Each
-of these reads the session's `changeset.yaml`, which is why they sit **above** the changeset store's
-[`:api`](../../tddy-changeset/docs/architecture.md). The declarative action store itself
-lives in [`tddy-session-store`](../../tddy-session-store/docs/architecture.md), beneath both.
+the background jobs that run them, and the pipeline that validates and chains their results. The
+engine of the declarative action store is here too. Reading a session's `changeset.yaml` goes
+through the changeset store's [`:api`](../../tddy-changeset/docs/architecture.md). The action values
+and ports are the [session store's `:api`](../../tddy-session-store/docs/architecture.md).
 
-Workspace dependencies: the changeset store's `:api`, `tddy-session-store`, and `tddy-task`'s `:api`
-(`tddy-task/api`, for the `TaskStatus` a job reports). `jsonschema` is a
-dependency here because of `session_action_pipeline`'s output transforms.
+Workspace dependencies: the changeset store's `:api`, the session store's `:api`, `tddy-actions`'
+`:api` (the action runtime port), `tddy-task`'s `:api` (the task ports and `TaskStatus`) and the
+filesystem port. `jsonschema` validates action arguments and pipeline transforms.
 
 `tddy-core` re-exports this crate whole (`pub use tddy_session_actions::*;`), so every `tddy_core::{session_actions, session_action_jobs, session_action_pipeline}::…` path consumers name resolves unchanged. New code should name `tddy_session_actions` directly.
 Log targets keep their `tddy_core::session_actions::…`, `tddy_core::session_action_jobs` and
@@ -18,21 +18,101 @@ Log targets keep their `tddy_core::session_actions::…`, `tddy_core::session_ac
 
 ## Session actions (`session_actions`)
 
-- **Glob over the store**: `pub use tddy_session_store::session_actions::*;`. Manifest parsing,
-  discovery, validation, authoring rules, invocation, test-summary parsing and the `tool_gate` all
-  live in
-  [`tddy-session-store`](../../tddy-session-store/docs/architecture.md#session-actions-session_actions),
-  and every `tddy_core::session_actions::…` path resolves through this module.
+Library support for declarative **`actions/*.yaml`** manifests (see
+[session-actions.md](../../../docs/ft/coder/session-actions.md)). **`tddy-tools`** wires
+**`list-actions`**, **`invoke-action`** and their JSON output on top of this module.
+
+- **ActionManifest**: versioned YAML (**`serde`**, **`deny_unknown_fields`**).
+  **`parse_action_manifest_file_on`** / **`parse_action_manifest_yaml`** load a single manifest.
+- **list_action_summaries_on**: discovers, filters and pages manifests across two roots. The first is
+  the per-repo store, **`<tddy_data_dir>/actions/<repo_key>/`**. The second is the session overlay,
+  **`<session_dir>/actions/`**. Overlay entries win when both roots share a relative path, and
+  manifests that fail to parse are skipped with a warning. **`derive_repo_key`** /
+  **`repo_actions_root`** compute the store root.
+- **ActionSummaryLister** / **SessionActionEngine** (the session store's interface,
+  `api/session_actions.rs`): the ports over discovery and invocation, for a caller that depends on
+  the `:api` only. **FsActionSummaryLister** implements the first and **FsSessionActionEngine**
+  both, over the `Fs` port. The programs that host a tool-call relay (`tddy-coder` and
+  `tddy-daemon`) register an `FsSessionActionEngine` with `register_session_action_engine`.
+- **resolve_action_manifest_path**: resolves an action id to its manifest across the same roots.
+  A mismatch surfaces as **`UnknownActionId`**, which callers map to tool exit semantics
+  (**`classify_session_actions_exit_code`**).
+- **validate_action_arguments_json**: compiles **`input_schema`** when present and validates the
+  **`--data`** JSON (**`jsonschema`**) before any subprocess runs.
+- **validate_authored_manifest**: field checks on a subagent-*authored* manifest before it is
+  established as an action file: non-empty argv, a filename-safe **`id`** (letters, digits, `-` and
+  `_` only) and a compilable **`input_schema`**. Both the in-jail `request_action` retry loop
+  (**`tddy-tools`**) and the host-side `EstablishAction` handler (**`tddy-sandbox-app`**) call it,
+  so the two cannot drift (see [no-bash-mode.md](../../../docs/ft/coder/no-bash-mode.md)).
+- **`authoring`** (**`author_prompt`**, **`extract_manifest_yaml`**, **`prevalidate_manifest_yaml`**,
+  **`MAX_AUTHOR_ATTEMPTS`**, **`MAX_MANIFEST_BYTES`**): the rules an authored manifest must satisfy,
+  and the retry guidance returned when it does not. The rules live here, not in the crate that
+  advertises `request_action` or the one that establishes it, so those two cannot drift.
+- **resolve_allowlisted_path_on**: resolves **`output_path_arg`** string fields inside the canonical
+  session directory, or inside the optional repo root. Traversal outside those roots fails closed.
+- **ensure_action_architecture**: enforces **`architecture`** (**`native`**, or a rustc-style
+  prefix match on **`std::env::consts::ARCH`**) before spawn.
+- **invoke_action_core**: the whole invocation, shared by the `tddy-tools` CLI's local path and, through
+  **FsSessionActionEngine**, the `TDDY_SOCKET` relay listener. It resolves the manifest, validates arguments, checks the output
+  binding and architecture, then calls **run_manifest_command**. That function runs the manifest's
+  **`command`** verbatim on the action runtime, in the repo root when there is one and the session
+  directory otherwise. **`finalize_invocation_record`** merges a **`summary`** object into the
+  returned JSON when **`result_kind`** is **`test_summary`**.
+- **parse_test_summary_from_process_output** / **`TestSummary`**: parse cargo-style
+  **`test result:`** totals from combined stdout/stderr.
+- **`tool_gate`** (**`SESSION_ACTION_TOOLS_ENV`** = `TDDY_SESSION_ACTION_TOOLS`,
+  **`session_action_tools_enabled`**): whether this session's host actually serves the three
+  session-action tools. `request_action`, `list_actions` and `invoke_action` are host round-trips
+  against a session directory that exists only on the host, and **the transport cannot say whether
+  they are served**. The in-jail socket carries both `tddy-sandbox-app`'s handler, which implements
+  all three, and `tddy-daemon`'s, which implements none and answered
+  `{"error":"unknown tool: ListActions","is_error":true}` to every call. So the **host declares
+  it**, the same way it declares an available language server with `TDDY_LSP_TOOLS`. Only a host
+  that routes the three somewhere that answers them sets the variable. Every other placement stays
+  silent, and the tools are not advertised. The gate lives in the crate that owns session actions,
+  because that is the only one both the advertiser and the implementer already name.
+
+### Runtime (`session_actions::runtime`) — `#[doc(hidden)]`, not API
+
+Every manifest runs as a task, started by the injected `ActionRuntime` port
+(`//packages/tddy-actions/api`; `ProcessRuntime` is the implementation) and registered through the
+`Tasks` port (#1471). The program's wiring calls **`set_action_runtime`** beside `set_tasks_factory`;
+running without it is **`SessionActionsError::ActionRuntimeNotInjected`**. The module holds one `TasksFactory` injected by the program's wiring
+(**`set_tasks_factory`** — the daemon, the coder CLI, the tools CLI and the sandbox app each call
+it at startup; the first registration wins) and one `Arc<dyn Tasks>` per canonical session
+directory, so `wait` / `stop` reuse the one `start` spawned the job on. Running without an
+injection is a structured **`SessionActionsError::TasksNotInjected`**, never a silent registry.
+The re-exported entry points are **`action_manifest_to_spec`** and
+**`run_manifest_blocking`**.
+
+The module itself is `#[doc(hidden)] pub mod runtime`. `session_action_jobs::runner` calls it, and `tddy_core` re-exports it. It exposes these functions,
+also through the facade glob as `tddy_core::session_actions::runtime::…`:
+
+- `set_tasks_factory`
+- `session_tasks`
+- `start_manifest_async`
+- `schedule_async_log_mirror`
+- `task_status_for_job`
+- `cancel_task_on`
+- `block_on`
+- `write_channel_logs`
+
+None of it is API. **`block_on` panics when called from inside a current-thread runtime**: it uses
+`block_in_place` when a runtime is already current, and falls back to a private multi-thread
+runtime otherwise.
+
+### Listing and invoking from a session directory
+
 - **`session_dir`**: **`list_actions_in_session_dir`**,
   **`invoke_action_in_session_dir_on`** and **`ListActionsResponse`** list and invoke a session's
   actions from a session directory alone. They take the repo root from the session's
   `changeset.yaml` through **`read_changeset_on`** (matching **`WorkflowError::ChangesetMissing`**),
   and the action store from the tddy data directory. The result has the same JSON shape a relayed
   `list-actions` answers with. `tddy_tools::session_actions_cli` wraps them in the CLI's argument
-  parsing, stdout and exit codes. Logs go under **`tddy_core::session_actions::session_dir`**. This
-  file cannot live in the store: it reads the changeset, and `tddy-changeset` itself depends on
-  `tddy-session-store`.
-- **Tests**: **`session_actions_acceptance`**.
+  parsing, stdout and exit codes. Logs go under **`tddy_core::session_actions::session_dir`**.
+- **Tests**: **`session_actions_acceptance`** and **`fs_port`** here, the in-module tests of
+  `authoring` and `tool_gate`, and in `whole/wiring-tests` **`run_manifest_command_acceptance`**
+  and **`toolcall_stdio_relay_list_invoke_action_acceptance`** (the relay over the real engine).
 
 ## Session action jobs (`session_action_jobs/`)
 
@@ -42,7 +122,7 @@ Log targets keep their `tddy_core::session_actions::…`, `tddy_core::session_ac
 - **wait_session_action_job**: Polls subprocess exit via **`waitpid`** (**`WNOHANG`**) while **`job.json`** reflects **`running`**; **`timeout_ms: None`** or **`0`** means unbounded wait; a positive bound yields **`TimedOut { still_running }`** when the deadline elapses first.
 - **stop_session_action_job**: Sends **`SIGKILL`** to the process group on Unix, reaps the child, persists **`cancelled`** state, returns **`UnknownJob`** when the job directory is absent, and **`AlreadyFinished`** when the job is already terminal. **`stable_code`** on **`SessionActionJobsError::UnknownJob`** is **`unknown_job`**.
 - **Platform notes**: Async **`wait` / `stop` / `reap`** use **`libc`** on Unix targets; non-Unix builds surface **`JobState`** errors for those entry points.
-- **Runtime access**: the runner drives manifests through `tddy_session_store::session_actions::runtime` (`block_on`, `write_channel_logs`, the per-session task registry). That module is `#[doc(hidden)] pub` only so this runner can cross the crate boundary. It is not API. The runner lives here, not in the store, because it needs `read_changeset_on`.
+- **Runtime access**: the runner drives manifests through [`session_actions::runtime`](#runtime-session_actionsruntime--dochidden-not-api) (`block_on`, `write_channel_logs`, the per-session task registry).
 - **Tests**: **`toolcall_jobs`** (this crate), **`session_action_jobs_acceptance`** (tddy-tools).
 
 ## Session action pipeline (`session_action_pipeline`)

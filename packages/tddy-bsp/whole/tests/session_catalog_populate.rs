@@ -66,7 +66,7 @@ async fn populating_with_the_real_build_provider_unifies_manifests_and_build_yam
         .expect("open pool");
     let task = PopulateCatalogTask {
         actions: std::sync::Arc::new(
-            tddy_session_store::session_actions::FsActionSummaryLister::new(
+            tddy_session_actions::session_actions::FsActionSummaryLister::new(
                 tddy_fs_testing::disk_fs(),
             ),
         ),

@@ -10,11 +10,15 @@ use std::path::{Path, PathBuf};
 use log::debug;
 use serde::Serialize;
 
+use tddy_session_store_api::api::error::WorkflowError;
+use tddy_session_store_api::api::output::default_tddy_data_dir;
+
+use super::engine::repo_store_root;
 use super::{
-    derive_repo_key, invoke_action_core, list_action_summaries_on, repo_actions_root,
-    ActionSummary, DiscoveryQuery, SessionActionsError,
+    invoke_action_core, list_action_summaries_on, ActionSummary, DiscoveryQuery,
+    SessionActionsError,
 };
-use crate::{read_changeset_on, WorkflowError};
+use crate::read_changeset_on;
 
 /// The `list-actions` JSON response: a page of summaries plus the paging coordinates it answers.
 #[derive(Debug, Serialize)]
@@ -58,11 +62,7 @@ pub fn invoke_action_in_session_dir_on(
 ) -> Result<serde_json::Value, SessionActionsError> {
     let repo_root = load_repo_root(fs, session_dir)?;
     let tddy_data_dir = resolve_tddy_data_dir();
-    let store_root = repo_root.as_ref().map(|r| {
-        let canon = fs.canonicalize(r).unwrap_or_else(|_| r.clone());
-        let key = derive_repo_key(&canon);
-        repo_actions_root(&tddy_data_dir, &key)
-    });
+    let store_root = repo_store_root(fs, &tddy_data_dir, repo_root.as_deref());
 
     invoke_action_core(
         fs,
@@ -76,7 +76,7 @@ pub fn invoke_action_in_session_dir_on(
 
 /// Resolve the tddy data directory using the profile default or `$HOME/.tddy`.
 fn resolve_tddy_data_dir() -> PathBuf {
-    crate::output::default_tddy_data_dir().unwrap_or_else(|| {
+    default_tddy_data_dir().unwrap_or_else(|| {
         let home = std::env::var("HOME").unwrap_or_default();
         PathBuf::from(home).join(".tddy")
     })

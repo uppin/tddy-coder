@@ -9,14 +9,13 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+use tddy_session_actions::session_actions::FsActionSummaryLister;
 use tddy_session_catalog::read::catalog_db_path;
 use tddy_session_catalog::{
     BuildCatalogProvider, BuildTargetCatalogEntry, CatalogEntry, CatalogEntryKind, CatalogSources,
     SessionCatalog,
 };
-use tddy_session_store::session_actions::{
-    ActionListResult, ActionSummary, DiscoveryQuery, FsActionSummaryLister,
-};
+use tddy_session_store::api::session_actions::{ActionListResult, ActionSummary, DiscoveryQuery};
 use tddy_task_api::api::TaskStatus;
 use tddy_task_contract::MemTasks;
 use tempfile::TempDir;

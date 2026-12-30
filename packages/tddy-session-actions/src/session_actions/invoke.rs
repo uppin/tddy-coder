@@ -5,7 +5,8 @@ use std::path::Path;
 use log::{debug, info};
 use serde_json::Value;
 
-use super::error::SessionActionsError;
+use tddy_session_store_api::api::session_actions::SessionActionsError;
+
 use super::manifest::{parse_action_manifest_file_on, ActionManifest};
 use super::paths::resolve_action_manifest_path;
 use super::runtime::run_manifest_blocking;

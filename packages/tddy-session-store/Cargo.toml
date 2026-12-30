@@ -2,7 +2,7 @@
 name = "tddy-session-store"
 version = "0.1.0"
 edition = "2021"
-description = "Session storage on disk: atomic writes, session directories, the workflow error type and declarative session actions"
+description = "Session storage on disk: atomic writes, session directories and the workflow error type"
 
 [lib]
 name = "tddy_session_store"
@@ -14,28 +14,15 @@ tddy-fs-contract = { path = "../tddy-fs/contract" }
 # The interface's `slugify_directory_name` stamps today's date; Bazel reads it from here for the
 # `api/` target too (`tddy_rust_api` names it).
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
-dashmap = "6"
-jsonschema = { version = "0.44", default-features = false }
-log = "0.4"
-regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml = "0.9"
 thiserror = "2"
-tokio = { version = "1", features = ["rt", "rt-multi-thread"] }
 # `ClarificationQuestion`, for `WorkflowError`'s one clarification variant, and the session
 # artifact layout `output` writes into.
 tddy-workflow = { path = "../tddy-workflow" }
-# `session_actions/runtime.rs` runs every manifest as a task on the action runtime port. The interface
-# (`//packages/tddy-actions/api` in BUILD.bazel) has no package of its own for cargo, so the
-# implementation stands in for it here; neither depends on `tddy-core`, so this adds no cycle.
-tddy-actions = { path = "../tddy-actions" }
-# The interface has its Bazel form alone, so this manifest keeps the implementation crate it
-# re-exports the task values and the `Tasks` port through.
-tddy-task = { path = "../tddy-task" }
 
 [dev-dependencies]
-serial_test = "3"
 tempfile = "3"
 # The port guard this crate's `tests/fs_port.rs` runs over its own `src/`.
 tddy-fs-testing = { path = "../tddy-fs-testing" }

@@ -49,7 +49,7 @@ fn a_service(session_dir: PathBuf, repo_root: PathBuf) -> DaemonBspService {
         tasks: Arc::new(tddy_task_contract::MemTasks::new()),
         catalogs: Arc::new(tddy_session_catalog::SqliteSessionCatalogs),
         actions: Arc::new(
-            tddy_session_store::session_actions::FsActionSummaryLister::new(
+            tddy_session_actions::session_actions::FsActionSummaryLister::new(
                 tddy_fs_testing::disk_fs(),
             ),
         ),

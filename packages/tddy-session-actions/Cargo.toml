@@ -5,12 +5,16 @@ edition = "2021"
 description = "Session actions run against one session: session-directory listing and invocation, action jobs and the action pipeline"
 
 [dependencies]
+dashmap = "6"
 glob = "0.3"
 jsonschema = { version = "0.44", default-features = false }
 log = "0.4"
+regex = "1"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+serde_yaml = "0.9"
 thiserror = "2"
+tokio = { version = "1", features = ["rt", "rt-multi-thread"] }
 # `open(2)` for a child process's capture files, without naming `std::fs` (see `open_truncate_for_child`).
 libc = "0.2"
 # The changeset reader the actions run against; the interface itself (`api:api`) is no Cargo
@@ -18,7 +22,11 @@ libc = "0.2"
 tddy-changeset = { path = "../tddy-changeset" }
 # `#fs-port`: job layout, job records and channel manifests go through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
+# The session-action values and ports (`//packages/tddy-session-store/api` in BUILD.bazel); the
+# implementation stands in for the interface here.
 tddy-session-store = { path = "../tddy-session-store" }
+# The action runtime port every manifest runs on; the interface stands in the same way.
+tddy-actions = { path = "../tddy-actions" }
 # The task registry an action job is tracked in. Depends on no crate above this one; the
 # job's status type is `tddy-task`'s interface value, reached through this crate's re-export.
 tddy-task = { path = "../tddy-task" }
@@ -28,5 +36,6 @@ tddy-task = { path = "../tddy-task" }
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # The in-memory fake of the `Tasks` port the jobs tests start their jobs through.
 tddy-task-contract = { path = "../tddy-task/contract" }
+serial_test = "3"
 tempfile = "3"
 tddy-testing-commons = { path = "../tddy-testing-commons" }

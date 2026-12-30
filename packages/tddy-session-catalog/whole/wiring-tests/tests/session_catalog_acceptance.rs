@@ -9,10 +9,11 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
+use tddy_session_actions::session_actions::FsActionSummaryLister;
 use tddy_session_catalog::{
     BuildCatalogProvider, BuildTargetCatalogEntry, CatalogSources, SessionCatalog,
 };
-use tddy_session_store::session_actions::{ActionSummary, DiscoveryQuery, FsActionSummaryLister};
+use tddy_session_store::api::session_actions::{ActionSummary, DiscoveryQuery};
 use tddy_task_contract::MemTasks;
 use tokio::time::timeout;
 

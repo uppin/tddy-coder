@@ -842,7 +842,7 @@
     "tddy-session-store": {
       "path": "packages/tddy-session-store",
       "class": "deep_module",
-      "note": "Session directory on-disk storage primitives and workflow error type. Corrected from library: it reads and writes the session directory and runs session actions over TaskRegistry, see \u00a7 Corrections"
+      "note": "Session directory on-disk storage primitives and workflow error type. Corrected from library: it reads and writes the session directory, see \u00a7 Corrections"
     },
     "tddy-session-sync": {
       "path": "packages/tddy-session-sync",

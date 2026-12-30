@@ -370,7 +370,7 @@ only.
   - `tddy-git-exec`: reads `TDDY_GIT_BIN` and `PATH`, and builds the git process.
   - `tddy-sandbox`: spawns child processes (`Command::new`) and manages their pipes.
   - `tddy-stdio`: owns child-process pipes.
-  - `tddy-session-store`: reads and writes session directories through `DiskFs` and runs actions over `TaskRegistry`.
+  - `tddy-session-store`: reads and writes session directories through `DiskFs`.
   - `tddy-actions`: runs processes through `tokio::process`.
   - `tddy-metrics`: serves `/metrics` on a `TcpListener`, holds mutex counters, and reads `/proc/{pid}/stat`.
   - `tddy-pty`: calls `openpty` and runs mutex-held I/O pumps.

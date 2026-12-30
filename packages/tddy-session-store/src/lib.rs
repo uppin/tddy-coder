@@ -1,5 +1,6 @@
-//! Session storage on disk: session directories, the workflow error type and
-//! declarative session actions.
+//! Session storage on disk: session directories and the workflow error type. The values and ports
+//! of declarative session actions are in its interface; the engine over them is
+//! `tddy-session-actions`.
 //!
 //! Extracted from `tddy-core`, which re-exports every module at its old path.
 //!
@@ -9,4 +10,3 @@ pub use tddy_session_store_api::api;
 
 pub mod error;
 pub mod output;
-pub mod session_actions;

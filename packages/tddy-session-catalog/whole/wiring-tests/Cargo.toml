@@ -13,6 +13,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time"] }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-session-catalog = { path = "../.." }
 tddy-session-store = { path = "../../../tddy-session-store" }
+tddy-session-actions = { path = "../../../tddy-session-actions" }
 # `TaskStatus`; Bazel wires the interface itself (`api`), so the implementation's package stands in
 # for it here.
 tddy-task = { path = "../../../tddy-task" }

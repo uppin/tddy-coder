@@ -2,8 +2,8 @@
 //! and its paginated result, the summary of a run's test output, and the errors manifest
 //! parsing and invocation helpers report.
 //!
-//! The engine over them — parsing from disk, discovery walks, invocation — stays in the
-//! implementation ([`tddy_session_store::session_actions`]).
+//! The engine over them — parsing from disk, discovery walks, invocation — is
+//! `tddy_session_actions::session_actions`, reached through [`SessionActionEngine`].
 
 use std::path::{Path, PathBuf};
 
@@ -85,6 +85,20 @@ pub trait ActionSummaryLister: Send + Sync {
         tddy_data_dir: &Path,
         query: &DiscoveryQuery,
     ) -> Result<ActionListResult, SessionActionsError>;
+}
+
+/// Lists and runs the actions of a repository and a session.
+pub trait SessionActionEngine: ActionSummaryLister {
+    /// Resolve `action_id` in the per-repo store under `tddy_data_dir` (keyed by `repo_root`), then
+    /// in the session overlay under `session_dir`; validate `data_json`; run it; return its record.
+    fn invoke_action(
+        &self,
+        session_dir: Option<&Path>,
+        repo_root: Option<&Path>,
+        tddy_data_dir: &Path,
+        action_id: &str,
+        data_json: &str,
+    ) -> Result<Value, SessionActionsError>;
 }
 
 /// Parsed quantitative test summary aligned with cargo's "test result: …" line.
