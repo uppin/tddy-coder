@@ -16606,16 +16606,30 @@ dependencies = [
  "tddy-git-exec-contract",
  "tddy-lsp",
  "tddy-session-store",
- "tddy-task-contract",
- "tddy-workspace-bins",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
- "tokio-util",
  "toml 0.9.12+spec-1.1.0",
  "tree-sitter",
  "wasmtime",
  "wiremock",
+]
+
+[[package]]
+name = "tddy-zed-extensions-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "pretty_assertions",
+ "serde_json",
+ "tddy-code-restructuring",
+ "tddy-fs-testing",
+ "tddy-lsp",
+ "tddy-task-contract",
+ "tddy-workspace-bins",
+ "tddy-zed-extensions",
+ "tempfile",
+ "tokio",
+ "tokio-util",
 ]
 
 [[package]]

@@ -9,7 +9,7 @@
 use std::path::{Path, PathBuf};
 
 use serde_json::{json, Value};
-use tddy_lsp::LaunchSpec;
+use tddy_lsp_api::api::LaunchSpec;
 
 use crate::dir::ExtensionsDir;
 use crate::error::ExtensionError;

@@ -44,3 +44,21 @@ pub trait LspServers: Send + Sync {
         srcs: &[DocumentSource],
     ) -> Result<Arc<dyn LspQueries>, LspError>;
 }
+
+/// What a caller does with a running server to read the diagnostics of a text it announces itself,
+/// rather than the text on disk.
+#[async_trait::async_trait]
+pub trait DocumentDiagnostics: Send + Sync {
+    /// The server's `initialize` result, as it answered the handshake.
+    fn handshake(&self) -> serde_json::Value;
+
+    /// Announce `text` as the current contents of `uri`, opening the document if need be.
+    async fn sync_document(&self, uri: &str, language_id: &str, text: &str)
+        -> Result<(), LspError>;
+
+    /// Ask the server for a document's diagnostics, so the answer is for the text last announced.
+    async fn pull_diagnostics(&self, uri: &str) -> Result<Vec<Diagnostic>, LspError>;
+
+    /// Close an open document.
+    async fn did_close(&self, uri: &str) -> Result<(), LspError>;
+}

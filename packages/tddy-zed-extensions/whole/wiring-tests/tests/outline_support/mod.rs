@@ -9,9 +9,10 @@
 )]
 
 use std::fs;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
 use tddy_code_restructuring::{BackendRegistry, Fingerprint, LanguageSupport, Position, Range};
+use tddy_zed_extensions::testkit::the_fixtures;
 use tddy_zed_extensions::{ExtensionsDir, InstalledLanguages};
 use tempfile::TempDir;
 
@@ -33,10 +34,6 @@ pub const APP: &str = "config/app.toml";
 /// 10 level = "info"
 /// ```
 pub const APP_TOML: &str = "[server]\nhost = \"localhost\"\nport = 8080\n\n[database]\nurl = \"postgres://localhost/app\"\npool = 4\n\n[logging]\nlevel = \"info\"\n";
-
-fn fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures")
-}
 
 /// A fixture extension under `tests/fixtures/`.
 #[derive(Debug, Clone, Copy)]
@@ -70,11 +67,11 @@ pub fn an_extensions_dir_with(installed: &[AFixtureExtension]) -> AnExtensionsDi
     let extensions = ExtensionsDir::under_data_dir(tmp.path());
     for fixture in installed {
         let target = extensions.extension(fixture.id());
-        copy_tree(&fixtures().join(fixture.id()), &target);
+        copy_tree(&the_fixtures().join(fixture.id()), &target);
         if let AFixtureExtension::DemoToml = fixture {
             fs::create_dir_all(target.join("grammars")).expect("grammars dir");
             fs::copy(
-                fixtures().join("grammars/tree-sitter-toml/toml.wasm"),
+                the_fixtures().join("grammars/tree-sitter-toml/toml.wasm"),
                 target.join("grammars/toml.wasm"),
             )
             .expect("copy the vendored grammar");

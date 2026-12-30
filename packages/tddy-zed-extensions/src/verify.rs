@@ -11,7 +11,9 @@ use std::sync::Arc;
 use tddy_code_restructuring::backends::server::file_uri_under;
 use tddy_code_restructuring::verify::{ParseNode, SourceChange, SourceFinding, SourceVerify};
 use tddy_code_restructuring::{LanguageSupport, Position, RestructureError};
-use tddy_lsp::{Diagnostic, LanguageId, LspClient, Range};
+use tddy_lsp_api::api::{
+    Diagnostic, DocumentDiagnostics, LanguageId, LspError, Position as LspPosition, Range,
+};
 use tree_sitter::{Node, Tree};
 
 use crate::support::ExtensionSupport;
@@ -21,12 +23,12 @@ pub struct ExtensionVerify {
     support: ExtensionSupport,
     /// The language's running server, whose diagnostics are compared; `None` for a language that
     /// runs no server, whose verify is the parse alone (there are no diagnostics to compare).
-    server: Option<Arc<LspClient>>,
+    server: Option<Arc<dyn DocumentDiagnostics>>,
 }
 
 impl ExtensionVerify {
     /// The verify of `support`'s language, comparing the diagnostics of `server` when it runs one.
-    pub fn new(support: ExtensionSupport, server: Option<Arc<LspClient>>) -> Self {
+    pub fn new(support: ExtensionSupport, server: Option<Arc<dyn DocumentDiagnostics>>) -> Self {
         Self { support, server }
     }
 }
@@ -36,7 +38,7 @@ impl ExtensionVerify {
     /// language and judging by the parse alone when it holds none.
     pub fn for_languages(
         supports: &[ExtensionSupport],
-        servers: &[(LanguageId, Arc<LspClient>)],
+        servers: &[(LanguageId, Arc<dyn DocumentDiagnostics>)],
     ) -> Vec<Arc<dyn SourceVerify>> {
         supports
             .iter()
@@ -70,7 +72,7 @@ impl SourceVerify for ExtensionVerify {
     ) -> tddy_code_restructuring::Result<Vec<SourceFinding>> {
         let mut findings = Vec::new();
         if let Some(server) = &self.server {
-            let diagnostics = self.new_diagnostics(server, root, change)?;
+            let diagnostics = self.new_diagnostics(server.as_ref(), root, change)?;
             findings.extend(diagnostics.into_iter().map(|diagnostic| {
                 SourceFinding::NewErrorDiagnostic {
                     path: change.path.clone(),
@@ -108,7 +110,7 @@ impl ExtensionVerify {
     /// whatever the reads answered, handing the file back to what is on disk.
     fn new_diagnostics(
         &self,
-        server: &LspClient,
+        server: &dyn DocumentDiagnostics,
         root: &Path,
         change: &SourceChange,
     ) -> tddy_code_restructuring::Result<Vec<Diagnostic>> {
@@ -136,7 +138,10 @@ impl ExtensionVerify {
 
     /// Refuses a server that cannot be asked for the diagnostics of the text last sent to it: the
     /// publish cache says nothing about that text, so a verify reading it would hold unchecked.
-    fn require_pull_diagnostics(&self, server: &LspClient) -> tddy_code_restructuring::Result<()> {
+    fn require_pull_diagnostics(
+        &self,
+        server: &dyn DocumentDiagnostics,
+    ) -> tddy_code_restructuring::Result<()> {
         if server
             .handshake()
             .pointer(PULL_DIAGNOSTICS_CAPABILITY)
@@ -172,11 +177,11 @@ impl ExtensionVerify {
 /// `change.before`, then `change.after`, announced as the text of `uri` and the diagnostics of each
 /// pulled back. Leaves the document open; the caller closes it.
 async fn diagnostics_before_and_after(
-    server: &LspClient,
+    server: &dyn DocumentDiagnostics,
     uri: &str,
     language_id: &str,
     change: &SourceChange,
-) -> Result<(Vec<Diagnostic>, Vec<Diagnostic>), tddy_lsp::LspError> {
+) -> Result<(Vec<Diagnostic>, Vec<Diagnostic>), LspError> {
     server
         .sync_document(uri, language_id, &change.before)
         .await?;
@@ -277,9 +282,7 @@ impl LineCarry {
     /// `range` of the text before, carried to the text after; `None` when either end is on a line
     /// the change touched.
     fn range(&self, range: Range) -> Option<Range> {
-        let carried = |at: tddy_lsp::Position| {
-            Some(tddy_lsp::Position::at(self.line(at.line)?, at.character))
-        };
+        let carried = |at: LspPosition| Some(LspPosition::at(self.line(at.line)?, at.character));
         Some(Range {
             start: carried(range.start)?,
             end: carried(range.end)?,
@@ -334,8 +337,8 @@ mod tests {
     fn a_diagnostic(severity: u8, line: u32, from: u32, to: u32, message: &str) -> Diagnostic {
         Diagnostic {
             range: Range {
-                start: tddy_lsp::Position::at(line, from),
-                end: tddy_lsp::Position::at(line, to),
+                start: LspPosition::at(line, from),
+                end: LspPosition::at(line, to),
             },
             severity,
             message: message.to_string(),
