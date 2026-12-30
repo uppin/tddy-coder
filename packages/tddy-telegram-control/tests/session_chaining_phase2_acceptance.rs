@@ -82,8 +82,10 @@ fn telegram_chain_explicit_branch_choice_not_silently_dropped() {
             &tddy_workspace_bins::git_stub::git_program(),
             tddy_git_testing::no_git_plumbing().as_ref(),
             &tddy_fs_testing::DiskFs,
-            std::path::Path::new("/nonexistent-sessions-root"),
-            "parent-id",
+            tddy_core::ChainParent {
+                sessions_root: std::path::Path::new("/nonexistent-sessions-root"),
+                parent_session_id: "parent-id",
+            },
             std::path::Path::new("/nonexistent-child"),
             std::path::Path::new("/nonexistent-repo"),
             Some("origin/explicit-override"),

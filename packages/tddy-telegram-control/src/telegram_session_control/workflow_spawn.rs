@@ -24,17 +24,19 @@ pub fn session_chaining_phase2_chain_base_merge_ready() -> bool {
 ///    (parent must have branch + `repo_path` aligned with `child_project_repo`).
 /// 3. When the child session directory and project repo exist on disk, apply the resolved ref through
 ///    [`integrate_chain_base_into_session_worktree_bootstrap`] so worktree bootstrap matches [`session_chain_acceptance`].
-#[allow(clippy::too_many_arguments)] // Spawn context: git port, fs port, session dirs and the explicit override
 pub fn merge_chain_integration_base_with_explicit_operator_overrides(
     git: &GitProgram,
     plumbing: &dyn tddy_git_api::api::GitPlumbing,
     fs: &dyn tddy_fs_contract::Fs,
-    sessions_root: &Path,
-    parent_session_id: &str,
+    parent: ChainParent<'_>,
     child_session_dir: &Path,
     child_project_repo: &Path,
     explicit_worktree_integration_base_ref: Option<&str>,
 ) -> anyhow::Result<String> {
+    let ChainParent {
+        sessions_root,
+        parent_session_id,
+    } = parent;
     log::info!(
         target: "tddy_daemon::telegram_session_control",
         "merge_chain_integration_base_with_explicit_operator_overrides: parent={} child_dir={} child_repo={} explicit={:?}",
@@ -78,8 +80,7 @@ pub fn merge_chain_integration_base_with_explicit_operator_overrides(
             git,
             plumbing,
             fs,
-            sessions_root,
-            parent_session_id,
+            parent,
             child_session_dir,
             child_project_repo,
             &resolved,

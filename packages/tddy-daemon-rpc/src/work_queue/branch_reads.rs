@@ -300,9 +300,11 @@ impl WorkQueueRpcHandler {
             std::sync::Arc::clone(&self.fs),
             sessions_base,
             Some(work_queue_parent.to_string()),
-            repo_root,
-            req.work_item_id.trim().to_string(),
-            req.new_branch_name.trim().to_string(),
+            tddy_core::SpawnedBranch {
+                repo_root: &repo_root,
+                work_item_id: req.work_item_id.trim(),
+                new_branch_name: req.new_branch_name.trim(),
+            },
         )
         .await
         .map_err(Status::failed_precondition)?;

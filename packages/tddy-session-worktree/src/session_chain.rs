@@ -203,17 +203,19 @@ pub fn work_item_for_spawn(
 /// and the ordering gate `base_ref_for_spawn` performs never runs at all — so a renamed branch would
 /// cut the child's worktree from `origin/<default>` for a node whose non-merged parent owns no
 /// branch, and nothing would say so.
-#[allow(clippy::too_many_arguments)] // Spawn context: git port, fs port, roots and the node it materializes
 pub fn resolve_chain_base_ref(
     git: &GitProgram,
     plumbing: &dyn GitPlumbing,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
     work_queue_parent: Option<&str>,
-    repo_root: &Path,
-    work_item_id: &str,
-    new_branch_name: &str,
+    spawned: SpawnedBranch<'_>,
 ) -> Result<Option<String>, String> {
+    let SpawnedBranch {
+        repo_root,
+        work_item_id,
+        new_branch_name,
+    } = spawned;
     let Some(sp) = work_queue_parent else {
         return Ok(None);
     };
@@ -316,6 +318,7 @@ pub fn select_worktree_base_ref(
 }
 
 /// The branch a session is being spawned on: the repository, the work item, and the new branch's name.
+#[derive(Debug, Clone, Copy)]
 pub struct SpawnedBranch<'a> {
     pub repo_root: &'a Path,
     pub work_item_id: &'a str,
@@ -333,11 +336,6 @@ pub fn resolve_chain_base_for_session_spawn(
     spawned: SpawnedBranch<'_>,
     persisted_worktree_integration_base_ref: Option<&str>,
 ) -> Result<Option<String>, String> {
-    let SpawnedBranch {
-        repo_root,
-        work_item_id,
-        new_branch_name,
-    } = spawned;
     if let Some(sp) = work_queue_parent {
         return resolve_chain_base_ref(
             git,
@@ -345,9 +343,7 @@ pub fn resolve_chain_base_for_session_spawn(
             std::sync::Arc::clone(&fs),
             sessions_base,
             Some(sp),
-            repo_root,
-            work_item_id,
-            new_branch_name,
+            spawned,
         );
     }
     if let Some(persisted) = persisted_worktree_integration_base_ref {
@@ -375,25 +371,30 @@ pub fn spawn_chain_child_worktree(
     unimplemented!("spawn_chain_child_worktree: not yet implemented")
 }
 
+/// The parent session a child is chained onto: the sessions tree that holds it, and its id.
+#[derive(Debug, Clone, Copy)]
+pub struct ChainParent<'a> {
+    pub sessions_root: &'a Path,
+    pub parent_session_id: &'a str,
+}
+
 /// Integrates a resolved chain base ref into session worktree bootstrap by delegating to
 /// [`crate::setup_worktree_for_session_with_optional_chain_base`].
 ///
-/// `sessions_root` and `parent_session_id` are retained for logging and future validation hooks.
-#[allow(clippy::too_many_arguments)] // Bootstrap context: git port, fs port, session and repo roots plus the resolved ref
+/// `parent` is retained for logging and future validation hooks.
 pub fn integrate_chain_base_into_session_worktree_bootstrap(
     git: &GitProgram,
     plumbing: &dyn GitPlumbing,
     fs: &dyn tddy_fs_contract::Fs,
-    sessions_root: &Path,
-    parent_session_id: &str,
+    parent: ChainParent<'_>,
     child_session_dir: &Path,
     child_project_repo: &Path,
     resolved_origin_ref: &str,
 ) -> Result<(), WorkflowError> {
     log::info!(
         "integrate_chain_base_into_session_worktree_bootstrap: sessions_root={} parent_session_id={} child_session_dir={} child_repo={} resolved_ref={}",
-        sessions_root.display(),
-        parent_session_id,
+        parent.sessions_root.display(),
+        parent.parent_session_id,
         child_session_dir.display(),
         child_project_repo.display(),
         resolved_origin_ref

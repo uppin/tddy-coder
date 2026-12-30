@@ -150,9 +150,11 @@ fn resolve_chain_base_ref_returns_stack_node_base_for_pr_stack_orchestrator_pare
         tddy_fs_testing::disk_fs(),
         &sessions_base,
         Some(orchestrator_id),
-        &repo,
-        "",
-        child_branch,
+        SpawnedBranch {
+            repo_root: &repo,
+            work_item_id: "",
+            new_branch_name: child_branch,
+        },
     );
 
     // Then
@@ -199,9 +201,11 @@ fn resolve_chain_base_ref_returns_none_for_branchless_pr_stack_orchestrator() {
         tddy_fs_testing::disk_fs(),
         &sessions_base,
         Some("orchestrator-1"),
-        &repo,
-        "",
-        "feature/unmatched",
+        SpawnedBranch {
+            repo_root: &repo,
+            work_item_id: "",
+            new_branch_name: "feature/unmatched",
+        },
     );
 
     // Then
@@ -244,9 +248,11 @@ fn resolve_chain_base_ref_errors_for_branchless_code_session_parent() {
         tddy_fs_testing::disk_fs(),
         &sessions_base,
         Some("code-session-1"),
-        &repo,
-        "",
-        "feature/some-branch",
+        SpawnedBranch {
+            repo_root: &repo,
+            work_item_id: "",
+            new_branch_name: "feature/some-branch",
+        },
     );
 
     // Then
@@ -435,9 +441,11 @@ fn bases_a_child_on_the_node_named_by_id_when_the_operator_renamed_its_branch() 
         tddy_fs_testing::disk_fs(),
         &sessions_base,
         Some("orchestrator-1"),
-        &repo,
-        "child",
-        "feature/renamed-in-the-dialog",
+        SpawnedBranch {
+            repo_root: &repo,
+            work_item_id: "child",
+            new_branch_name: "feature/renamed-in-the-dialog",
+        },
     );
 
     // Then — the gate runs on the node the operator started, not on the name they typed
@@ -489,9 +497,11 @@ fn bases_a_child_on_the_node_named_by_id_when_the_branch_still_matches_it() {
         tddy_fs_testing::disk_fs(),
         &sessions_base,
         Some("orchestrator-1"),
-        &repo,
-        "child",
-        child_branch,
+        SpawnedBranch {
+            repo_root: &repo,
+            work_item_id: "child",
+            new_branch_name: child_branch,
+        },
     );
 
     // Then
@@ -544,9 +554,11 @@ fn resolves_no_base_for_a_node_id_the_plan_does_not_hold() {
         tddy_fs_testing::disk_fs(),
         &sessions_base,
         Some("orchestrator-1"),
-        &repo,
-        "no-such-node",
-        child_branch,
+        SpawnedBranch {
+            repo_root: &repo,
+            work_item_id: "no-such-node",
+            new_branch_name: child_branch,
+        },
     );
 
     // Then

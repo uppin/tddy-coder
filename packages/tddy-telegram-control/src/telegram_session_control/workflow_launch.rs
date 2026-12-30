@@ -64,8 +64,10 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                 &git,
                 plumbing.as_ref(),
                 &*fs,
-                &sessions_base,
-                parent_id.as_str(),
+                tddy_core::ChainParent {
+                    sessions_root: &sessions_base,
+                    parent_session_id: parent_id.as_str(),
+                },
                 &session_dir,
                 &repo_path,
                 explicit.as_deref(),

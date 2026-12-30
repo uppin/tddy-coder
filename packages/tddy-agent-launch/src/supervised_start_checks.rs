@@ -338,9 +338,11 @@ pub(crate) async fn resolve_local_chain_base_ref(
         fs.clone(),
         lookup.sessions_base.to_path_buf(),
         lookup.work_queue_parent.map(str::to_string),
-        lookup.repo_root.to_path_buf(),
-        lookup.work_item_id.to_string(),
-        lookup.new_branch_name.to_string(),
+        tddy_core::SpawnedBranch {
+            repo_root: lookup.repo_root,
+            work_item_id: lookup.work_item_id,
+            new_branch_name: lookup.new_branch_name,
+        },
     )
     .await
     .map_err(tddy_rpc::Status::failed_precondition)

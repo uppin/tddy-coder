@@ -5,21 +5,23 @@
 Pure `git` plumbing. Every function shells out to the `git` command line (or to `ssh` for the
 remote-host variant) and returns `Result<_, String>` carrying the command's own stderr. Nothing here
 knows what a session, changeset or workflow is — the session-aware layer built on top of it is
-[`tddy_session_worktree::worktree`](../../tddy-session-worktree/docs/architecture.md) (also
-`tddy_core::worktree`), which re-exports this crate with `pub use tddy_git::*;`.
+[`tddy_session_worktree::worktree`](../../tddy-session-worktree/docs/architecture.md), which takes
+this crate's operations through the port below and does not re-export it.
 
-The crate depends on no workspace crate but the `tddy-remote-shell` port (below), plus `log`
-and `async-trait`. All modules are private and glob re-exported
-at the root, so every item is `tddy_git::<item>` regardless of which module holds it.
+All modules are private and glob re-exported at the root, so every item is `tddy_git::<item>`
+regardless of which module holds it.
 
 ## Modules
 
-### The port (`api/`, `plumbing.rs`)
+### The port (`contract/`, `api/`, `testing/`, `plumbing.rs`)
 
-The crate's interface (`tddy-git/api`) holds the `GitPlumbing` port — the five plumbing
-operations that spawn `git`, which a caller takes as `dyn GitPlumbing` and the wiring fills —
-and the pure `local_branch_name_for_remote` rule. `GitCli`, a unit struct in `plumbing.rs`,
-implements the port over the free functions below; no state moves.
+The `GitPlumbing` trait and the two values it names (`GitRemoteSshEnv`, `WorktreeInfo`) live in the
+contract `tddy-git/contract`; the crate's interface (`tddy-git/api`) offers them to callers, who
+take `dyn GitPlumbing` and have the wiring fill it. The interface also holds the pure rules that
+spawn no `git`: ref-name derivation and validation, slugs, and the `.worktrees/` path rules.
+`GitCli`, a unit struct in `plumbing.rs`, implements the port over the free functions below; no
+state moves. `tddy-git/testing` holds `NoGitPlumbing`, a double that panics on every call, for
+suites whose workflows never reach git; it names the contract only, as a library for tests must.
 
 ### Refs (`refs.rs`) — branch and ref names
 

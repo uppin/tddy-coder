@@ -10,7 +10,7 @@ use tddy_changeset_api::api::session_lifecycle::unified_session_dir_path;
 use tddy_changeset_api::api::store::write_changeset_on;
 use tddy_session_worktree::{
     integrate_chain_base_into_session_worktree_bootstrap,
-    resolve_chain_integration_base_ref_from_parent_session_on,
+    resolve_chain_integration_base_ref_from_parent_session_on, ChainParent,
 };
 use tddy_workflow::ids::WorkflowState;
 use tddy_workspace_bins::git_stub::git_program;
@@ -164,8 +164,10 @@ fn unit_integrate_chain_bootstrap_skeleton_succeeds() {
         &git_program(),
         &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
-        base.join("sessions-home").as_path(),
-        "parent-sid",
+        ChainParent {
+            sessions_root: base.join("sessions-home").as_path(),
+            parent_session_id: "parent-sid",
+        },
         &child_session_dir,
         &repo_canon,
         "origin/feature/x",

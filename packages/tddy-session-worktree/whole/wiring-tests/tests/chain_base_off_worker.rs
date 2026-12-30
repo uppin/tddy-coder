@@ -17,7 +17,7 @@ use tddy_changeset_api::api::changeset::Changeset;
 use tddy_changeset_api::api::changeset::{WorkItem, WorkQueue};
 use tddy_changeset_api::api::session_lifecycle::unified_session_dir_path;
 use tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack;
-use tddy_session_worktree::resolve_chain_base_ref_off_worker;
+use tddy_session_worktree::{resolve_chain_base_ref_off_worker, SpawnedBranch};
 
 const THE_BOUND: Duration = Duration::from_secs(2);
 const AN_UNBOUNDED_FETCH: Duration = Duration::from_secs(30);
@@ -154,9 +154,11 @@ async fn resolving_a_chain_base_off_the_worker_leaves_the_runtime_free_while_its
             tddy_fs_testing::disk_fs(),
             stack.sessions_base.clone(),
             Some(ORCHESTRATOR.to_string()),
-            stack.repo.clone(),
-            String::new(),
-            CHILD_BRANCH.to_string(),
+            SpawnedBranch {
+                repo_root: &stack.repo,
+                work_item_id: "",
+                new_branch_name: CHILD_BRANCH,
+            },
         )
         .await;
         (resolved, Instant::now())

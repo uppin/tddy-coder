@@ -17,7 +17,7 @@ use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id
 use tddy_core::{
     integrate_chain_base_into_session_worktree_bootstrap, read_session_metadata_on,
     resolve_chain_integration_base_ref_from_parent_session_on,
-    write_initial_tool_session_metadata_on, write_session_metadata_on,
+    write_initial_tool_session_metadata_on, write_session_metadata_on, ChainParent,
     InitialToolSessionMetadataOpts, WorkflowError, SESSION_METADATA_FILENAME,
 };
 use tddy_git_api::api::validate_chain_pr_integration_base_ref;

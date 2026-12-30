@@ -75,8 +75,10 @@ fn merge_chain_integration_base_returns_ok_for_placeholder_paths_in_green() {
         &tddy_workspace_bins::git_stub::git_program(),
         &tddy_git::GitCli,
         &tddy_fs_testing::DiskFs,
-        session_base,
-        parent_id,
+        tddy_core::ChainParent {
+            sessions_root: session_base,
+            parent_session_id: parent_id,
+        },
         &child_dir,
         &repo_canon,
         None,
