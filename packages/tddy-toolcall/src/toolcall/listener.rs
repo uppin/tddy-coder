@@ -31,8 +31,7 @@ const TOOLCALL_SERVICE_NAME: &str = "tddy.toolcall.ToolcallService";
 /// Why an action verb is refused in a process whose wiring registered no engine.
 fn no_session_action_engine(verb: &str) -> String {
     format!(
-        "{verb}: no session-action engine registered — the program's wiring must call \
-         register_session_action_engine before the relay answers {verb}"
+        "{verb}: no session-action engine registered — the program's wiring must call register_session_action_engine before the relay answers {verb}"
     )
 }
 
