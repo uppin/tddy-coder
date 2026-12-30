@@ -15,6 +15,7 @@
 //!
 //! Feature: docs/ft/daemon/project-concept.md § Watching sessions; session messages.
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::PathBuf;

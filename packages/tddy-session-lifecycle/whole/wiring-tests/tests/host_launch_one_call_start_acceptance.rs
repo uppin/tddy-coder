@@ -14,9 +14,12 @@
 //!
 //! PRD: docs/ft/daemon/changelog/2026-12-13-host-launch-one-call-start.md
 
+#[path = "../../../tests/agent_registry_support/mod.rs"]
 mod agent_registry_support;
 #[allow(dead_code)] // the resume and liveness checks are the target-session suites'
+#[path = "../../../tests/agent_run_support/mod.rs"]
 mod agent_run_support;
+#[path = "../../../tests/cli_harness_support/mod.rs"]
 mod cli_harness_support;
 
 use std::path::{Path, PathBuf};

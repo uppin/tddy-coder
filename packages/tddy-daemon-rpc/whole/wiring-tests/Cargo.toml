@@ -16,8 +16,10 @@ tddy-sandbox-runner = { path = "../../../tddy-sandbox-runner" }
 tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
 tddy-sandbox-fixtures = { path = "../../../tddy-sandbox-fixtures" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+anyhow = "1"
 async-trait = "0.1"
 axum = "0.8"
+futures-util = "0.3"
 pretty_assertions = { workspace = true }
 prost = "0.13"
 serde_json = "1"
@@ -50,3 +52,12 @@ tddy-spawn = { path = "../../../tddy-spawn" }
 tddy-subagent-worktree = { path = "../../../tddy-subagent-worktree" }
 tddy-tool-engine = { path = "../../../tddy-tool-engine" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
+tddy-agent-launch = { path = "../../../tddy-agent-launch" }
+tddy-automations = { path = "../../../tddy-automations" }
+tddy-changeset-fixtures = { path = "../../../tddy-changeset/fixtures" }
+tddy-credentials = { path = "../../../tddy-credentials" }
+tddy-metrics-store = { path = "../../../tddy-metrics-store" }
+tddy-session-activity = { path = "../../../tddy-session-activity" }
+tddy-ssh-key = { path = "../../../tddy-ssh-key" }
+tddy-task = { path = "../../../tddy-task" }
+tddy-worktree-service = { path = "../../../tddy-worktree-service" }

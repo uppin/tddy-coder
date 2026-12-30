@@ -11,7 +11,7 @@ relay's 30 s idle timeout never fires on a live start. What is pinned:
   `with_activity_keepalive`);
 - keep-alives relayed across the split hop (`tddy-session-split/tests/split_room_hosting_port.rs`) and a
   forward that outlives the old 330 s budget while the peer keeps it alive
-  (`tddy-session-lifecycle/tests/remote_managed_worktree_acceptance.rs`).
+  (`tddy-session-lifecycle/whole/wiring-tests/tests/remote_managed_worktree_acceptance.rs`).
 
 What is not: that `start_session_core` actually emits keep-alives *while* its worktree cut is slow.
 

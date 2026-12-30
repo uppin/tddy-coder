@@ -6,7 +6,7 @@
 - Two planned acceptance tests were not written:
   `a_start_clone_outlives_the_spawn_worker_request_timeout` (`tddy-session-lifecycle`,
   `tests/start_phase_acceptance.rs`) and `create_project_clones_past_the_spawn_worker_request_timeout`
-  (`tddy-daemon-rpc`, `tests/create_project_acceptance.rs`). Each needs a clone slower than a 1 s
+  (`tddy-daemon-rpc`, `whole/wiring-tests/tests/create_project_acceptance.rs`). Each needs a clone slower than a 1 s
   `spawn_worker_request_timeout_secs`.
 - **Why deferred:** a slow clone needs a fake `git` on the clone child's `PATH`, and neither path lets a
   test put one there. The session-start clone's environment comes from `ClonePlanner` (the transport

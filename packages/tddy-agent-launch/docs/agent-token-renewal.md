@@ -84,14 +84,15 @@ Both are recorded in [the expired-token todo](../../../docs/dev/todo/2026-11-28-
 ## Duplicated constants
 
 `tddy-agent-launch` does not depend on `tddy-session-tool-client`, so `SESSION_TOKEN_FILE_ENV` and
-`RENEWAL_MARGIN` exist in both crates; `tddy-session-lifecycle`'s `token_renewal_constants_agree`
-test pins them equal.
+`RENEWAL_MARGIN` exist in both crates; the `token_renewal_constants_agree` test of
+`tddy-session-lifecycle/whole/wiring-tests` pins them equal.
 
 ## Tests
 
 ```bash
 ./test -p tddy-agent-launch --test agent_token_file_renewal
-./test -p tddy-session-lifecycle --test session_tool_env_acceptance --test ensure_project_home_session_acceptance --test token_renewal_constants_agree
+./test -p tddy-session-lifecycle --test session_tool_env_acceptance --test ensure_project_home_session_acceptance
+./test -p tddy-session-lifecycle-whole-wiring-tests --test token_renewal_constants_agree
 ```
 
 `tests/agent_token_file_renewal.rs` — real `SessionTokens` and a temp session directory: the file is

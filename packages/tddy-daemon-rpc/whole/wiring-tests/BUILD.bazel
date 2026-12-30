@@ -2,13 +2,24 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 
 # Wiring tests of `tddy-daemon-rpc` that exercise `tddy-session-tool-client`'s real client transport
 # against `tddy-daemon-rpc`'s handlers: a deep module may not depend on another deep module's
-# implementation (even in tests), while a tests-only wiring part may.
+# implementation (even in tests), while a tests-only wiring part may. So too the suites that install
+# `tddy-daemon-livekit`'s peer routing.
 tddy_rust_crate(
     name = "tddy-daemon-rpc-whole-wiring-tests",
     testonly = True,
     lib = False,
     dev_deps = [
         "//packages/tddy-actions",
+        "//packages/tddy-agent-launch",
+        "//packages/tddy-automations",
+        "//packages/tddy-changeset/fixtures:tddy-changeset-fixtures",
+        "//packages/tddy-credentials",
+        "//packages/tddy-daemon-kernel/api",
+        "//packages/tddy-metrics-store",
+        "//packages/tddy-session-activity",
+        "//packages/tddy-ssh-key/api:api",
+        "//packages/tddy-task/api",
+        "//packages/tddy-worktree-service",
         "//packages/tddy-daemon-sandbox",
         "//packages/tddy-daemon-sandbox/whole:tddy-daemon-sandbox-whole",
         "//packages/tddy-discovery/api:api",
@@ -49,6 +60,9 @@ tddy_rust_crate(
         "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
     },
     stage_test_bins = True,
+    # `cross_host_back_channel_after_restart` shares `tddy-daemon-rpc`'s daemon fixtures with `#[path]`, so its tests
+    # directory compiles into the test.
+    test_compile_data = ["//packages/tddy-daemon-rpc:tddy-daemon-rpc-cargo-files"],
     # The ripgrep a workspace jail's `Grep` runs comes from Bazel (`TDDY_RG_BINARY`), not the host's `PATH`.
     test_data = ["//bazel:ripgrep"],
     # The jailed runner is found in its toolchain directory, the sibling of the daemon binary under

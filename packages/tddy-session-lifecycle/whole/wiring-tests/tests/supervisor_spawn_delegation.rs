@@ -14,7 +14,7 @@
 //! session actually runs as another user. That stays operator smoke.
 //!
 //! The same fail-closed rule for a project *clone* is pinned beside the project handlers, in
-//! `tddy-daemon-rpc/tests/supervisor_clone_delegation.rs`.
+//! `tddy-daemon-rpc/whole/wiring-tests/tests/supervisor_clone_delegation.rs`.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
