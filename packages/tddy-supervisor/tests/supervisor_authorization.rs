@@ -12,7 +12,7 @@ use support::{
 // Only the spawning test below looks at a live child, and that test is Linux-only.
 #[cfg(target_os = "linux")]
 use support::process_is_alive;
-use tddy_supervisor::SpawnSessionRequest;
+use tddy_supervisor_api::api::request::SpawnSessionRequest;
 
 fn a_session_spawn(os_user: &str, tool_path: &std::path::Path) -> SpawnSessionRequest {
     SpawnSessionRequest {

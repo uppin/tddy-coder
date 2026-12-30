@@ -11,6 +11,7 @@ use async_trait::async_trait;
 use prost::Message;
 use tddy_rpc::{RpcMessage, RpcResult, RpcService, Status};
 use tddy_stdio_contract::StdioClient;
+use tddy_supervisor_api::api::streamed::{SpawnStreamedRequest, StreamedEvent, StreamedEvents};
 use tokio::task::JoinHandle;
 
 use crate::error::SupervisorError;
@@ -266,25 +267,19 @@ impl SupervisorClient {
     /// receiver closes the connection, which stops the child.
     pub async fn spawn_streamed(
         &self,
-        request: wire::SpawnStreamedRequest,
-    ) -> Result<
-        tokio::sync::mpsc::Receiver<Result<wire::StreamedEvent, SupervisorError>>,
-        SupervisorError,
-    > {
-        self.open_event_stream("SpawnStreamed", request.encode_to_vec())
-            .await
+        request: SpawnStreamedRequest,
+    ) -> Result<StreamedEvents, SupervisorError> {
+        let payload = protocol::spawn_streamed_to_wire(request)?.encode_to_vec();
+        self.open_event_stream("SpawnStreamed", payload).await
     }
 
     /// Open a server stream and hand back its events, bounded by the progress deadline: opening it
     /// and its first event share one deadline, and every later gap gets one of its own.
-    async fn open_event_stream<E>(
+    async fn open_event_stream(
         &self,
         method: &'static str,
         payload: Vec<u8>,
-    ) -> Result<tokio::sync::mpsc::Receiver<Result<E, SupervisorError>>, SupervisorError>
-    where
-        E: Message + Default + Send + 'static,
-    {
+    ) -> Result<StreamedEvents, SupervisorError> {
         let deadline = self.clone_progress_deadline;
         // Opening the stream and receiving its first event share one deadline: a clone that has not
         // produced its first event within it is not going to.
@@ -300,7 +295,7 @@ impl SupervisorClient {
         // A refusal is the stream's first and only item, so it is read here rather than handed to
         // the caller as an event it might forget to look at.
         let first = match tokio::time::timeout_at(first_event_by, frames.recv()).await {
-            Ok(Some(Ok(bytes))) => decode_event::<E>(method, &bytes)?,
+            Ok(Some(Ok(bytes))) => decode_event(method, &bytes)?,
             Ok(Some(Err(status))) => return Err(protocol::error_from_status(status)),
             Ok(None) => {
                 return Err(SupervisorError::Unavailable {
@@ -381,22 +376,21 @@ impl SupervisorClient {
     }
 }
 
-fn forward_frames<E>(
+fn forward_frames(
     method: &'static str,
     deadline: Duration,
     mut frames: tokio::sync::mpsc::Receiver<Result<Vec<u8>, Status>>,
-    first: E,
-    events: tokio::sync::mpsc::Sender<Result<E, SupervisorError>>,
+    first: Option<StreamedEvent>,
+    events: tokio::sync::mpsc::Sender<Result<StreamedEvent, SupervisorError>>,
     connection: Arc<Connection>,
     transport: Arc<dyn StdioClient>,
-) -> JoinHandle<()>
-where
-    E: Message + Default + Send + 'static,
-{
+) -> JoinHandle<()> {
     tokio::spawn(async move {
         let _keep_alive = (connection, transport);
-        if events.send(Ok(first)).await.is_err() {
-            return;
+        if let Some(first) = first {
+            if events.send(Ok(first)).await.is_err() {
+                return;
+            }
         }
         loop {
             let frame = match tokio::time::timeout(deadline, frames.recv()).await {
@@ -409,9 +403,13 @@ where
                     break;
                 }
             };
-            let event = match frame {
-                Ok(bytes) => decode_event::<E>(method, &bytes),
+            let decoded = match frame {
+                Ok(bytes) => decode_event(method, &bytes),
                 Err(status) => Err(protocol::error_from_status(status)),
+            };
+            // A frame that reports nothing still arrived in time; it is just not passed on.
+            let Some(event) = decoded.transpose() else {
+                continue;
             };
             if events.send(event).await.is_err() {
                 break;
@@ -427,10 +425,13 @@ fn went_silent(method: &str, deadline: Duration) -> SupervisorError {
     }
 }
 
-fn decode_event<E: Message + Default>(method: &str, bytes: &[u8]) -> Result<E, SupervisorError> {
-    E::decode(bytes).map_err(|error| SupervisorError::OperationFailed {
-        message: format!("could not decode the supervisor's {method} event: {error}"),
-    })
+/// One frame of an event stream; `None` for a frame that reports no event.
+fn decode_event(method: &str, bytes: &[u8]) -> Result<Option<StreamedEvent>, SupervisorError> {
+    wire::StreamedEvent::decode(bytes)
+        .map(protocol::streamed_event_from_wire)
+        .map_err(|error| SupervisorError::OperationFailed {
+            message: format!("could not decode the supervisor's {method} event: {error}"),
+        })
 }
 
 /// The inbound half of a client connection. The supervisor issues no requests to its callers, so

@@ -509,19 +509,9 @@ unsafe fn bring_loopback_up() -> std::io::Result<()> {
     ))
 }
 
-/// The variable a managed service is told the supervisor's privileged socket in.
-///
-/// Set by `ChildEnvironment::build` for a declared managed service, after the service's own
-/// `env:` overlay, so `supervisor.yaml` can neither set nor forge it; never set for a session or a
-/// sandbox. Its presence is how `tddy-daemon` knows it was started by a supervisor.
-pub const SUPERVISOR_SOCKET_ENV: &str = "TDDY_SUPERVISOR_SOCKET";
-
-/// The variable a managed service that declares `serves_users: true` is told the path of
-/// `users.yaml` in (`#agent-tools` 31/32): the supervisor→daemon handover of the mapping, beside
-/// `LISTEN_FDNAMES`. Set after the service's `env:` overlay, like [`SUPERVISOR_SOCKET_ENV`], so
-/// `supervisor.yaml` can neither set nor forge it. The daemon spells it again
-/// (`tddy_daemon_kernel::users_file::USERS_FILE_ENV`); a test pins the two.
-pub const USERS_FILE_ENV: &str = "TDDY_USERS_FILE";
+// Set by `ChildEnvironment::build`; the processes that read them name them from the interface
+// (`tddy-supervisor/api`).
+pub(crate) use tddy_supervisor_api::api::handover::{SUPERVISOR_SOCKET_ENV, USERS_FILE_ENV};
 
 pub(crate) fn path_to_c_string(path: &Path) -> std::io::Result<CString> {
     CString::new(path.as_os_str().as_bytes()).map_err(|_| {

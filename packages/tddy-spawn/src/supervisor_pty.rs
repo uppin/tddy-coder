@@ -1,6 +1,6 @@
 //! Supervisor-brokered PTY spawning (`#supervised-rpi5 5/5`): wraps arbitrary user-space argv
 //! under `/bin/sh -c 'exec "$@"'` (permitted by root's `exec_roots`), calls
-//! `SupervisorClient::spawn_pty`, and receives the PTY master descriptor via `SCM_RIGHTS`.
+//! `SupervisorCalls::spawn_pty`, and receives the PTY master descriptor via `SCM_RIGHTS`.
 
 #![cfg(unix)]
 
@@ -9,7 +9,9 @@ use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use tddy_supervisor::{SessionState, SpawnPtyRequest, SupervisorClient};
+use tddy_supervisor_api::api::request::{SessionState, SpawnPtyRequest};
+
+use crate::supervisor_client::connect_supervisor;
 
 /// Wrap `argv` as `["-c", "exec \"$@\"", "sh", argv[0], argv[1], ...]` for `/bin/sh`, preserving
 /// every argument verbatim (including spaces, quotes, and metacharacters) while keeping
@@ -55,9 +57,7 @@ pub async fn spawn_pty_via_supervisor(
     let pty_socket = pty_dir.join("pty.sock");
     let listener = tokio::net::UnixListener::bind(&pty_socket)
         .map_err(|error| anyhow::anyhow!("listen for the PTY handover: {error}"))?;
-    let client = SupervisorClient::connect(supervisor_socket)
-        .await
-        .map_err(|error| anyhow::anyhow!("reach tddy-supervisor: {error}"))?;
+    let client = connect_supervisor(supervisor_socket).await?;
     let spawned = client
         .spawn_pty(SpawnPtyRequest {
             os_user: os_user.to_string(),
@@ -84,7 +84,8 @@ pub async fn spawn_pty_via_supervisor(
     let std_stream = stream
         .into_std()
         .map_err(|error| anyhow::anyhow!("take the PTY handover socket: {error}"))?;
-    let master_fd = tddy_supervisor::pty_broker::recv_fd_over_socket(&std_stream)
+    let master_fd = client
+        .receive_pty_master(&std_stream)
         .map_err(|error| anyhow::anyhow!("receive the PTY master: {error}"))?;
     Ok(SupervisedPtySpawn {
         pid: spawned.pid,
@@ -100,11 +101,11 @@ pub async fn wait_for_supervised_pty_exit(
     pid: u32,
 ) -> tddy_task_api::api::TaskStatus {
     use tddy_task_api::api::TaskStatus;
-    let client = match SupervisorClient::connect(supervisor_socket).await {
+    let client = match connect_supervisor(supervisor_socket).await {
         Ok(client) => client,
         Err(error) => {
             return TaskStatus::Failed {
-                message: format!("the supervisor could not be reached for PTY {pid}: {error}"),
+                message: format!("the supervisor could not be reached for PTY {pid}: {error:#}"),
             };
         }
     };
@@ -132,7 +133,7 @@ pub async fn wait_for_supervised_pty_exit(
 
 /// Ask the supervisor to stop `pid`: the cancel half of an adopted supervised PTY.
 pub async fn stop_supervised_pty(supervisor_socket: &Path, pid: u32) {
-    if let Ok(client) = SupervisorClient::connect(supervisor_socket).await {
+    if let Ok(client) = connect_supervisor(supervisor_socket).await {
         let _ = client.stop_session(pid).await;
     }
 }

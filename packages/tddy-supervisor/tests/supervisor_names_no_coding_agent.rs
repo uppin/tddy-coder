@@ -90,6 +90,7 @@ fn the_supervisor_names_no_coding_agent() {
     let names = coding_agent_names();
     let mut shipped = Vec::new();
     rust_sources_under(&crate_dir().join("src"), &mut shipped);
+    rust_sources_under(&crate_dir().join("api"), &mut shipped);
     shipped.push(crate_dir().join("proto/supervisor.proto"));
     shipped.push(repo_root().join("supervisor.yaml.production"));
     shipped.push(repo_root().join("dev.supervisor.yaml"));

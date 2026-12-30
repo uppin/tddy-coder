@@ -8,12 +8,12 @@
 mod support;
 
 use support::{a_service, a_supervisor, a_trusted_tool, current_username};
-use tddy_supervisor::proto::supervisor::SpawnStreamedRequest;
+use tddy_supervisor_api::api::streamed::SpawnStreamedRequest;
 
 fn a_streamed_spawn_of(tool: &std::path::Path) -> SpawnStreamedRequest {
     SpawnStreamedRequest {
         os_user: current_username(),
-        tool_path: tool.display().to_string(),
+        tool_path: tool.to_path_buf(),
         args: Vec::new(),
         env: Default::default(),
         working_dir: None,
@@ -52,9 +52,8 @@ mod live {
     use super::support::{
         a_service, a_supervisor, a_trusted_tool, RunningSupervisor, ScopeAssertions,
     };
-    use tddy_supervisor::proto::supervisor::streamed_event::Event;
-    use tddy_supervisor::proto::supervisor::{SpawnStreamedRequest, StreamedExited};
     use tddy_supervisor::CreateScopeRequest;
+    use tddy_supervisor_api::api::streamed::{SpawnStreamedRequest, StreamedEvent, StreamedExit};
 
     /// How long any one event may take to arrive.
     const EVENT_DEADLINE: Duration = Duration::from_secs(30);
@@ -63,7 +62,7 @@ mod live {
     async fn stream_of(
         supervisor: &RunningSupervisor,
         request: SpawnStreamedRequest,
-    ) -> (u32, Vec<String>, StreamedExited) {
+    ) -> (u32, Vec<String>, StreamedExit) {
         let mut events = supervisor
             .client()
             .await
@@ -76,10 +75,10 @@ mod live {
             .await
             .expect("an event within the deadline")
         {
-            match event.expect("a streamed event").event.expect("a variant") {
-                Event::Started(started) => pid = started.pid,
-                Event::Line(line) => lines.push(line.line),
-                Event::Exited(exited) => return (pid, lines, exited),
+            match event.expect("a streamed event") {
+                StreamedEvent::Started { pid: started } => pid = started,
+                StreamedEvent::Line { line } => lines.push(line),
+                StreamedEvent::Exited(exited) => return (pid, lines, exited),
             }
         }
         panic!("the stream ended without saying how the child exited; lines: {lines:?}");
@@ -153,9 +152,8 @@ mod live {
             .expect("the first event within the deadline")
             .expect("the stream is open")
             .expect("a streamed event")
-            .event
         {
-            Some(Event::Started(started)) => started.pid,
+            StreamedEvent::Started { pid } => pid,
             other => panic!("the first event is Started, got {other:?}"),
         };
 

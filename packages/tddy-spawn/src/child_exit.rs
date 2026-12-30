@@ -18,7 +18,7 @@
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-use tddy_supervisor::request::{SessionState, SessionStatus};
+use tddy_supervisor_api::api::request::{SessionState, SessionStatus};
 
 pub use tddy_task_api::api::{exit_channel, ChildExit, ExitReceiver, ExitSender, HolderGone};
 
@@ -274,7 +274,7 @@ pub fn exit_of(status: &SessionStatus) -> Option<ChildExit> {
 
 #[cfg(test)]
 mod tests {
-    use tddy_supervisor::request::{SessionState, SessionStatus};
+    use tddy_supervisor_api::api::request::{SessionState, SessionStatus};
 
     use super::*;
 

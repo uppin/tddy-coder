@@ -15,20 +15,9 @@ pub const SD_LISTEN_FDS_START: RawFd = 3;
 /// slot a child's listener is about to be copied onto.
 pub const MAX_HANDED_OVER_LISTENERS: usize = 16;
 
-/// `LISTEN_FDNAMES` entry of descriptor 3, the service's own socket.
-pub const SERVICE_SOCKET_FD_NAME: &str = "connection";
-
-/// Prefix of the `LISTEN_FDNAMES` entry of a mapped OS user's one daemon socket (`#agent-tools`
-/// 31/32): `user.<os user>`, the only per-user name the supervisor hands over. Descriptor `3 + i`
-/// is the one named by the `i`th entry; names are colon-separated, which is why `users.yaml`
-/// refuses an OS user that is not one plain segment. The daemon spells it again
-/// (`tddy_daemon_kernel::agent_tool_sockets::USER_SOCKET_FD_NAME_PREFIX`) and a test pins the two.
-pub const USER_SOCKET_FD_NAME_PREFIX: &str = "user.";
-
-/// The `LISTEN_FDNAMES` entry of `os_user`'s daemon socket.
-pub fn user_socket_fd_name(os_user: &str) -> String {
-    format!("{USER_SOCKET_FD_NAME_PREFIX}{os_user}")
-}
+// The `LISTEN_FDNAMES` entries are the handover's spelling, which the processes on the other side
+// of it read too: they are in the interface (`tddy-supervisor/api`).
+pub(crate) use tddy_supervisor_api::api::handover::{user_socket_fd_name, SERVICE_SOCKET_FD_NAME};
 
 /// Where the supervisor's listening socket comes from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -99,14 +88,6 @@ mod tests {
 
         // Then
         assert_eq!(source, SocketSource::SelfBind(the_configured_path()));
-    }
-
-    #[test]
-    fn names_a_users_one_daemon_socket_by_the_generic_prefix() {
-        assert_eq!(
-            (USER_SOCKET_FD_NAME_PREFIX, user_socket_fd_name("alice")),
-            ("user.", "user.alice".to_string())
-        );
     }
 
     #[test]

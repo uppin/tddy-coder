@@ -22,7 +22,7 @@ use support::{
 };
 // Used only by the spawning tests below, which are Linux-only.
 #[cfg(target_os = "linux")]
-use tddy_supervisor::{SessionState, SpawnSessionRequest};
+use tddy_supervisor_api::api::request::{SessionState, SpawnSessionRequest};
 
 // Used only by the spawning tests below, which are Linux-only.
 #[cfg(target_os = "linux")]

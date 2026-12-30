@@ -126,7 +126,7 @@ The seven calls have the signatures of `SupervisorClient`'s methods, except `spa
 
 ### 2. `tddy-supervisor`
 
-- `src/request.rs`, `error.rs`, `socket.rs`, `spawn_broker.rs` re-export the moved names from the api, so the crate's own code, its suites and `tddy-e2e/install-config` keep their paths.
+- `src/request.rs`, `error.rs`, `socket.rs`, `spawn_broker.rs` import the moved names from the api for the crate's own code (`pub(crate) use`). `lib.rs` re-exports none of them: no compatibility re-export, so the crate's suites import from `tddy_supervisor_api`. `tddy-e2e/install-config` names none of them.
 - New `src/socket_supervisors.rs`: `pub struct SocketSupervisors;` implements `Supervisors` with `SupervisorClient::connect`; `impl SupervisorCalls for SupervisorClient` delegates to the inherent methods, and `receive_pty_master` calls `pty_broker::recv_fd_over_socket`.
 - `src/protocol.rs` gains `spawn_streamed_to_wire(SpawnStreamedRequest) -> Result<wire::SpawnStreamedRequest, SupervisorError>` (through `path_to_wire`, like its siblings) and `streamed_event_from_wire(wire::StreamedEvent) -> Option<StreamedEvent>`.
 - `src/client.rs`: `spawn_streamed` takes and yields the api values. An event whose `oneof` is unset is not forwarded; `follow_clone_events` ignores it today. It still counts as the supervisor being alive for the progress deadline.

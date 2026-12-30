@@ -18,7 +18,8 @@ use std::time::Duration;
 
 use tddy_core::AcpAgentCommand;
 use tddy_discovery_api::api::subagent::SubagentError;
-use tddy_supervisor::{SpawnRelayedRequest, SpawnedProcess, SupervisorError};
+use tddy_supervisor_api::api::error::SupervisorError;
+use tddy_supervisor_api::api::request::{SpawnRelayedRequest, SpawnedProcess};
 
 /// How long the supervisor gets to connect to the daemon's socket once it accepted the request.
 const ACCEPT_DEADLINE: Duration = Duration::from_secs(15);

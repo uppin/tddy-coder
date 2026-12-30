@@ -198,7 +198,7 @@ fn asks_the_supervisor_to_run_the_planned_program_and_argv_as_the_session_user()
     // Then the supervisor decides nothing about the child except that it may run
     assert_eq!(
         request,
-        tddy_supervisor::request::SpawnSessionRequest {
+        tddy_supervisor_api::api::request::SpawnSessionRequest {
             os_user: "alice".to_string(),
             tool_path: program,
             args,

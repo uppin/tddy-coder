@@ -494,6 +494,8 @@ mod tests {
     use std::path::Path;
     use tddy_coding_subagent::CodingAgentDef;
     use tddy_core::provider_route::RouteSecret;
+    use tddy_supervisor_api::api::error::SupervisorError;
+    use tddy_supervisor_api::api::request::{SpawnRelayedRequest, SpawnedProcess};
 
     /// The variable a routed launch carries its inline configuration in, as its spec names it.
     const OPENCODE_CONFIG_CONTENT: &str = "OPENCODE_CONFIG_CONTENT";
@@ -939,24 +941,24 @@ mod tests {
     }
 
     struct RecordingSupervisor {
-        asked: std::sync::Mutex<Vec<tddy_supervisor::SpawnRelayedRequest>>,
+        asked: std::sync::Mutex<Vec<SpawnRelayedRequest>>,
     }
 
     #[async_trait::async_trait]
     impl crate::coding_agent_relay::RelaySpawner for RecordingSupervisor {
         async fn spawn_relayed(
             &self,
-            request: tddy_supervisor::SpawnRelayedRequest,
-        ) -> Result<tddy_supervisor::SpawnedProcess, tddy_supervisor::SupervisorError> {
+            request: SpawnRelayedRequest,
+        ) -> Result<SpawnedProcess, SupervisorError> {
             self.asked.lock().expect("asked").push(request.clone());
             let _stream = std::os::unix::net::UnixStream::connect(&request.relay_socket)
                 .expect("the supervisor connects");
-            Ok(tddy_supervisor::SpawnedProcess { pid: 7 })
+            Ok(SpawnedProcess { pid: 7 })
         }
     }
 
     impl RecordingSupervisor {
-        fn asked(&self) -> Vec<tddy_supervisor::SpawnRelayedRequest> {
+        fn asked(&self) -> Vec<SpawnRelayedRequest> {
             self.asked.lock().expect("asked").clone()
         }
     }

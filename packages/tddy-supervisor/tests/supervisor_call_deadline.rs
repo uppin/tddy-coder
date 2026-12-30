@@ -17,8 +17,11 @@ use async_trait::async_trait;
 use prost::Message;
 use tddy_rpc::{RpcMessage, RpcResult, RpcService};
 use tddy_supervisor::proto::supervisor::streamed_event::Event;
-use tddy_supervisor::proto::supervisor::{SpawnStreamedRequest, StreamedEvent, StreamedStarted};
-use tddy_supervisor::{SpawnRelayedRequest, SupervisorClient, SupervisorError};
+use tddy_supervisor::proto::supervisor::{StreamedEvent, StreamedStarted};
+use tddy_supervisor::SupervisorClient;
+use tddy_supervisor_api::api::error::SupervisorError;
+use tddy_supervisor_api::api::request::SpawnRelayedRequest;
+use tddy_supervisor_api::api::streamed::{SpawnStreamedRequest, StreamedEvent as ReportedEvent};
 use tokio::net::UnixListener;
 
 /// The deadline the client under test is given.
@@ -129,9 +132,11 @@ fn a_relayed_spawn() -> SpawnRelayedRequest {
 fn a_clone() -> SpawnStreamedRequest {
     SpawnStreamedRequest {
         os_user: "ada".to_string(),
-        tool_path: "/usr/bin/a-streamed-tool".to_string(),
+        tool_path: PathBuf::from("/usr/bin/a-streamed-tool"),
         args: vec!["file:///nowhere".to_string(), "/tmp/nowhere".to_string()],
-        ..Default::default()
+        env: Default::default(),
+        working_dir: None,
+        scope: None,
     }
 }
 
@@ -211,7 +216,7 @@ async fn a_supervisor_streamed_spawn_that_goes_quiet_after_starting_ends_its_str
         .await
         .expect("the stream is open")
         .expect("a streamed event");
-    assert!(matches!(first.event, Some(Event::Started(_))), "{first:?}");
+    assert_eq!(first, ReportedEvent::Started { pid: 4242 });
 
     // When the caller waits for its next event
     let next = tokio::time::timeout(A_CALL_THAT_HANGS, events.recv())
