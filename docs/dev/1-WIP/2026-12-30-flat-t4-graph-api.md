@@ -162,5 +162,5 @@ Guard; `-Dwarnings` builds and all tests of `tddy-graph` and `tddy-workflow-engi
 
 - [x] Create changeset (this file)
 - [x] Pass 2: delete the row files in `## Rows cut`
-- [ ] `/green`: implement per `## Plan`, guard green, scoped builds and tests quoted in the PR
+- [x] `/green`: implement per `## Plan`, guard green, scoped builds and tests passed (guard 4/4; all tests of `tddy-graph` and `tddy-workflow-engine`; the `tddy-changeset`, `tddy-presenter`, `tddy-core` and `tddy-integration-tests` targets of `## Plan` § 5). `scripts/cargo-lock.ts` was not run on the host (no `bun`)
 - [ ] `/validate-changes`, then `/pr-wrap`
