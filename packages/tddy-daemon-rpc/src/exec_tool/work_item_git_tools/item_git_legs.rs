@@ -96,6 +96,7 @@ impl DaemonStackGitTools {
             .map_err(|e| format!("{e:#}"))?;
         let env = git_work::GitEnv {
             fs: std::sync::Arc::clone(&self.fs),
+            git: std::sync::Arc::clone(&self.stacks.git),
             store: self.store.clone(),
             projects_dir: self.projects_dir.clone(),
             project_id: caller.project_id.clone(),

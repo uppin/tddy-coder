@@ -83,22 +83,19 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
     async fn clear_worktree(&self, project_id: &str, path: &Path) -> Result<(), String> {
         let main_repo = self.main_repo(project_id)?;
         let path = path.to_path_buf();
+        let git = std::sync::Arc::clone(&self.launch.git);
         tokio::task::spawn_blocking(move || {
-            clean_worktree_under_repo(
-                &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
-                &main_repo,
-                &path,
-            )
-            .map_err(|e| match e {
-                CleanWorktreeError::GitFailed { message } => message,
-                CleanWorktreeError::NotListed => {
-                    format!("{} is not a worktree of this project", path.display())
-                }
-                CleanWorktreeError::CannotCleanPrimary => {
-                    format!("{} is the project's main checkout", path.display())
-                }
-                CleanWorktreeError::Io(message) => message,
-            })
+            clean_worktree_under_repo(&git().map_err(|e| e.to_string())?, &main_repo, &path)
+                .map_err(|e| match e {
+                    CleanWorktreeError::GitFailed { message } => message,
+                    CleanWorktreeError::NotListed => {
+                        format!("{} is not a worktree of this project", path.display())
+                    }
+                    CleanWorktreeError::CannotCleanPrimary => {
+                        format!("{} is the project's main checkout", path.display())
+                    }
+                    CleanWorktreeError::Io(message) => message,
+                })
         })
         .await
         .map_err(|e| format!("clearing the worktree failed: {e}"))?
@@ -107,14 +104,15 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
     async fn delete_worktree(&self, project_id: &str, path: &Path) -> Result<(), String> {
         let main_repo = self.main_repo(project_id)?;
         let path = path.to_path_buf();
+        let git = std::sync::Arc::clone(&self.launch.git);
         tokio::task::spawn_blocking(move || {
-            if worktree_is_dirty(&path) {
+            if worktree_is_dirty(&git, &path) {
                 return Err(format!(
                     "worktree {} has uncommitted changes: commit them with CommitSessionWorktree or set them aside with StashSessionWorktree first",
                     path.display()
                 ));
             }
-            remove_worktree_under_repo(&tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?, &main_repo, &path).map_err(|e| match e {
+            remove_worktree_under_repo(&git().map_err(|e| e.to_string())?, &main_repo, &path).map_err(|e| match e {
                 RemoveWorktreeError::GitFailed { message } => {
                     if message.contains("modified or untracked")
                         || message.contains("contains modified")
@@ -178,6 +176,7 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         // slow one must not park a runtime worker.
         let os_user = self.os_user.clone();
         let fs = std::sync::Arc::clone(&self.fs);
+        let git = std::sync::Arc::clone(&self.launch.git);
         tokio::task::spawn_blocking(move || {
             use tddy_host_service::ssh_agent::AgentSocketResolver as _;
             let ssh_env = match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(
@@ -197,7 +196,7 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
                     tddy_git_api::api::GitRemoteSshEnv::ambient()
                 }
             };
-            let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
+            let git = git().map_err(|e| e.to_string())?;
             let plumbing = crate::git_plumbing();
             tddy_core::resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
                 &git,
@@ -239,11 +238,11 @@ impl DaemonProjectHome {
 }
 
 /// Whether `path` holds uncommitted changes (tracked or untracked), as `git status` reports them.
-fn worktree_is_dirty(path: &Path) -> bool {
-    tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.current_dir(path)
+fn worktree_is_dirty(git: &tddy_git_exec_contract::GitResolver, path: &Path) -> bool {
+    git()
+        .and_then(|git| {
+            git.command()
+                .current_dir(path)
                 .args(["status", "--porcelain"])
                 .output()
         })

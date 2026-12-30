@@ -13,3 +13,4 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-26 | 503 | first record; 502 before #1385, +1 (the filesystem port). Split deferred: under the 5-line bound this streak restores |
+| 2026-12-30 | 513 | **worse** by 1 (512 → 513): #1611 (`#flat-t4` 39), the git resolver passed to the clone. Split deferred, same todo |

@@ -260,9 +260,11 @@ impl WorkQueueRpcHandler {
         let item_id = req.item_id.trim().to_string();
         let (queue, site) = self.commit_flow_site(&call, &req.session_token).await?;
         check_item(&queue, &site, &item_id).map_err(Status::not_found)?;
-        let entries = read_flow(&crate::resolved_git()?, &site, move |flow, items| {
-            flow.inbox(items, &item_id)
-        })
+        let entries = read_flow(
+            &crate::resolved_git(&self.git)?,
+            &site,
+            move |flow, items| flow.inbox(items, &item_id),
+        )
         .await
         .map_err(Status::failed_precondition)?;
         Ok(Response::new(WorkItemInboxResponse {
@@ -290,9 +292,11 @@ impl WorkQueueRpcHandler {
         let item_id = req.item_id.trim().to_string();
         let (queue, site) = self.commit_flow_site(&call, &req.session_token).await?;
         check_item(&queue, &site, &item_id).map_err(Status::not_found)?;
-        let entries = read_flow(&crate::resolved_git()?, &site, move |flow, items| {
-            flow.outbox(items, &item_id)
-        })
+        let entries = read_flow(
+            &crate::resolved_git(&self.git)?,
+            &site,
+            move |flow, items| flow.outbox(items, &item_id),
+        )
         .await
         .map_err(Status::failed_precondition)?;
         Ok(Response::new(WorkItemOutboxResponse {
@@ -318,7 +322,7 @@ impl WorkQueueRpcHandler {
             return Ok(Response::new(answered));
         }
         let (_, site) = self.commit_flow_site(&call, &req.session_token).await?;
-        let counts = read_flow(&crate::resolved_git()?, &site, |flow, items| {
+        let counts = read_flow(&crate::resolved_git(&self.git)?, &site, |flow, items| {
             flow.counts(items)
         })
         .await

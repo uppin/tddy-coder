@@ -230,6 +230,7 @@ impl VaultBackedHost {
     fn github(&self) -> GithubSource {
         GithubSource {
             fs: self.host.fs(),
+            git: tddy_workspace_bins::git_stub::git_resolver(),
             projects_dir: self.host.projects_dir(),
             project_id: A_PROJECT.to_string(),
             os_user: "somebody".to_string(),

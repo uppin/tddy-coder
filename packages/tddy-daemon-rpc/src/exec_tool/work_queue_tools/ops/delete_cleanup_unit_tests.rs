@@ -70,6 +70,7 @@ fn an_env_with_a_deleted_item_pending() -> (tempfile::TempDir, OpEnv, PathBuf) {
 fn github_source(_env: &OpEnv) -> GithubSource {
     GithubSource {
         fs: std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        git: tddy_workspace_bins::git_stub::git_resolver(),
         projects_dir: PathBuf::from("/nonexistent-projects"),
         project_id: PROJECT.to_string(),
         os_user: "testdev".to_string(),

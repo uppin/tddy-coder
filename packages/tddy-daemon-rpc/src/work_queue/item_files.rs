@@ -291,7 +291,7 @@ impl WorkQueueRpcHandler {
         let local = ref_daemon.is_empty() || ref_daemon == self.local_instance_id();
         if local {
             let resolved = self.host_documents.resolve(
-                &crate::resolved_git()?,
+                &crate::resolved_git(&self.git)?,
                 HostDocumentRoots {
                     os_user: &call.os_user,
                     tddy_data_dir: &self.tddy_data_dir,

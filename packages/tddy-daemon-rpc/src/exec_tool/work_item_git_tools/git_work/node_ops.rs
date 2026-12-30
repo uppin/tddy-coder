@@ -136,7 +136,7 @@ pub(crate) fn resolve_conflicts(env: &GitEnv, node_id: &str) -> Result<Value, St
     let default_branch = env.default_branch(&project);
     let (_, base_ref) = env.effective_base(&stack, node_id, &remote, &default_branch);
     let worktree = env.worktree_for(&node, &repo_root)?;
-    let conflicts = merge_tree_conflicts(&worktree, &branch, &base_ref)?;
+    let conflicts = merge_tree_conflicts(&env.git, &worktree, &branch, &base_ref)?;
     env.store
         .update(&env.project_id, &env.queue_id, |stack| {
             if let Some(node) = stack.nodes.iter_mut().find(|n| n.node_id == node_id) {
@@ -164,12 +164,14 @@ pub(crate) fn resolve_conflicts(env: &GitEnv, node_id: &str) -> Result<Value, St
 /// The paths `branch` and `base_ref` conflict on, probed with `git merge-tree --write-tree`:
 /// no merge is started, so the worktree's HEAD, index and files are left exactly as they were.
 pub(super) fn merge_tree_conflicts(
+    git: &tddy_git_exec_contract::GitResolver,
     worktree: &Path,
     branch: &str,
     base_ref: &str,
 ) -> Result<Vec<String>, String> {
-    let output = tddy_git_exec::git_command()
+    let output = git()
         .map_err(|e| e.to_string())?
+        .command()
         .args([
             "merge-tree",
             "--write-tree",

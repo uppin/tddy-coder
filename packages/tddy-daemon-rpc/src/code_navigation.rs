@@ -64,6 +64,8 @@ pub struct CodeNavigationServiceImpl {
     /// The filesystem port the session worktrees and index supports are resolved through,
     /// shared with the daemon that serves this entry.
     fs: Arc<dyn tddy_fs_contract::Fs>,
+    /// The git a plan's rows are read with, resolved at each read.
+    git: tddy_git_exec_contract::GitResolver,
     /// Whose `resolve_listed_worktree` gates every request, so this service can never reach a path
     /// the worktree service would refuse to read.
     worktrees: Arc<WorktreeServiceImpl>,
@@ -101,11 +103,13 @@ impl CodeNavigationServiceImpl {
     #[must_use]
     pub fn new(
         fs: Arc<dyn tddy_fs_contract::Fs>,
+        git: tddy_git_exec_contract::GitResolver,
         worktrees: Arc<WorktreeServiceImpl>,
         index_daemon: Option<Arc<dyn IndexChannelSource>>,
     ) -> Self {
         Self {
             fs,
+            git,
             worktrees,
             index_daemon,
             supports: None,
@@ -307,7 +311,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
             )
             .await?;
         let rows = plan::read_plan_rows(
-            &crate::resolved_git()?,
+            &crate::resolved_git(&self.git)?,
             &self.fs,
             Path::new(&forward.workspace_root),
             &forward.file,
@@ -340,7 +344,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
             )
             .await?;
         let rows = plan::read_plan_rows(
-            &crate::resolved_git()?,
+            &crate::resolved_git(&self.git)?,
             &self.fs,
             Path::new(&forward.workspace_root),
             &forward.file,
@@ -382,7 +386,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
             )
             .await?;
         let rows = plan::read_plan_rows(
-            &crate::resolved_git()?,
+            &crate::resolved_git(&self.git)?,
             &self.fs,
             Path::new(&forward.workspace_root),
             &forward.file,

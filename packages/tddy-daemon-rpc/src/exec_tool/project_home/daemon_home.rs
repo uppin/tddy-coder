@@ -160,7 +160,7 @@ impl DaemonProjectHome {
         } else if is_project_home_terminal_tool(&req.tool_name) {
             execute_project_home_terminal_tool(self, home, &req.tool_name, &req.args_json).await
         } else {
-            match crate::resolved_git() {
+            match crate::resolved_git(&self.launch.git) {
                 Ok(git) => {
                     execute_project_home_tool(
                         &git,

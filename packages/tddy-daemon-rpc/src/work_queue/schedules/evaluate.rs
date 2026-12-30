@@ -193,7 +193,7 @@ impl ScheduleCtx<'_> {
         )
         .await;
         let wanted: Vec<String> = queue.schedules.iter().map(|s| s.item_id.clone()).collect();
-        let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string());
+        let git = (self.git)().map_err(|e| e.to_string());
         let inboxes: Result<HashMap<String, Result<Vec<InboxEntry>, String>>, String> =
             match flow.as_ref().and_then(|flow| Ok((flow, git.as_ref()?))) {
                 Ok((flow, git)) => {
@@ -328,7 +328,7 @@ impl ScheduleCtx<'_> {
         } else {
             worktree_of(
                 self.fs,
-                &tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?,
+                &(self.git)().map_err(|e| e.to_string())?,
                 item,
                 self.sessions_base,
             )?

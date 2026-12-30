@@ -73,6 +73,8 @@ pub struct ExecToolRpcHandler {
     /// The filesystem port every session-directory, changeset and project-registry read of the
     /// exec tools runs through, shared with the host.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// The git the exec tools run, resolved at each use, shared with the host.
+    git: tddy_git_exec_contract::GitResolver,
     /// Where this host stages pre-session uploads — a work item file tool's host-document
     /// resolution reads the staged arm from it.
     staging_base_dir: PathBuf,
@@ -220,6 +222,7 @@ impl ExecToolRpcHandler {
             user_resolver: host.user_resolver(),
             tddy_data_dir: host.tddy_data_dir().to_path_buf(),
             fs: host.fs(),
+            git: host.git(),
             staging_base_dir: host.staging_base_dir(),
             host_documents: host.host_documents(),
             session_file_stores: host.session_file_stores(),

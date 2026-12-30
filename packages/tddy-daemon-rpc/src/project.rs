@@ -38,6 +38,8 @@ pub struct ProjectRpcHandler {
     /// The filesystem port every project-registry and session-directory read of the project RPCs
     /// runs through, shared with the host.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// The git the project RPCs run, resolved at each use, shared with the host.
+    git: tddy_git_exec_contract::GitResolver,
     eligible_daemon_source: Arc<dyn EligibleDaemonSource>,
     clone_backend: CloneBackend,
     common_room_livekit_room: Option<CommonRoom>,
@@ -71,6 +73,7 @@ impl ProjectRpcHandler {
             user_resolver: host.user_resolver(),
             tddy_data_dir: host.tddy_data_dir().to_path_buf(),
             fs: host.fs(),
+            git: host.git(),
             eligible_daemon_source: host.eligible_daemon_source(),
             clone_backend: CloneBackend {
                 choice: host.spawn_backend(),
