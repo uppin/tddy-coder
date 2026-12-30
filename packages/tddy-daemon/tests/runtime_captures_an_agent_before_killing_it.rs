@@ -48,12 +48,14 @@ fn a_recorded_session(data_dir: &Path) -> std::path::PathBuf {
     std::fs::write(
         session_dir.join(".session.yaml"),
         format!(
-            "session_id: {SESSION}\n\
-             project_id: a-project\n\
-             created_at: 2026-12-30T00:00:00Z\n\
-             updated_at: 2026-12-30T00:00:00Z\n\
-             status: active\n\
-             session_type: claude-cli\n"
+            r#"
+session_id: {SESSION}
+project_id: a-project
+created_at: 2026-12-30T00:00:00Z
+updated_at: 2026-12-30T00:00:00Z
+status: active
+session_type: claude-cli
+"#
         ),
     )
     .expect("the session metadata is written");
