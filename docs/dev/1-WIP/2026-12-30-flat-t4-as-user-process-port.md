@@ -9,7 +9,7 @@
 - New `packages/tddy-spawn/api` (`tddy_spawn_api`): two ports, `UserProcesses` (run a program as an OS user) and `UserShells` (that user's shell), and the two values a run yields.
 - `tddy-spawn`'s `BackendUserRunner` implements both. `SpawnBackendChoice` and `OsUserShell` stay inside.
 - `tddy-host-service` and `tddy-session-split` name the api only. `tddy-daemon` injects the runner.
-- The toolchain lookup (`TddyToolchain`) moves to the library `tddy-daemon-kernel-config`, which holds the setting it answers.
+- The toolchain value (`TddyToolchain`) and its pure rule move to the library `tddy-daemon-kernel-config`. The reads that feed the rule stay in `tddy-spawn`, once, and `tddy-session-split` is handed the result.
 
 ## Rows cut
 
@@ -22,7 +22,7 @@ P193 `tddy-host-service` -> `tddy-spawn`, P334 `tddy-session-split` -> `tddy-spa
 - Classes: `tddy-spawn`, `tddy-host-service`, `tddy-session-split`, `tddy-cli-sessions`, `tddy-agent-launch`, `tddy-session-lifecycle` and `tddy-daemon-rpc` are deep modules, `tddy-daemon` is wiring, `tddy-daemon-kernel-config` is a library. An `:api` needs no row in `crates.json`; no class changes.
 - New edges: `tddy-host-service`, `tddy-session-split` and `tddy-cli-sessions` -> `tddy-spawn/api`; `tddy-session-split` -> `tddy-daemon-kernel/config`; `tddy-spawn/api` -> `tddy-remote-shell/contract`; `tddy-spawn/whole/wiring-tests` -> `tddy-host-service`.
 - **No edge from a deep module to another's implementation, and no allowlist row, is added.** No new external crate: the api takes `std` alone.
-- Size (`lines.py`, production): `tddy-spawn` 4,762, about 150 leave; `tddy-daemon-kernel/config` 1,548, about 130 arrive; `tddy-session-split` 4,183. Over the limit already: `tddy-host-service` 11,039, `tddy-agent-launch` 35,996, `tddy-session-lifecycle` 19,733, `tddy-daemon-rpc` 25,559. Each gets type and path changes, `tddy-host-service` also a refusing default of about 40 lines. Treatment: none.
+- Size (`lines.py`, production): `tddy-spawn` 4,762, about 130 leave; `tddy-daemon-kernel/config` 1,548, about 120 arrive; `tddy-session-split` 4,183. Over the limit already: `tddy-host-service` 11,039, `tddy-agent-launch` 35,996, `tddy-session-lifecycle` 19,733, `tddy-daemon-rpc` 25,559. Each gets type and path changes, `tddy-host-service` also a refusing default of about 40 lines. Treatment: none.
 - `Cargo.toml` of the two callers keeps `tddy-spawn`: an api has its Bazel form alone. The comment says so, as in `tddy-spawn` for the supervisor.
 
 ## Placement
@@ -39,8 +39,8 @@ No behaviour need on an open node. Shared files:
 
 | PR | Shared files | Order |
 |---|---|---|
-| #1592 (n27, draft) | `mount_host.rs`, `svc_host_builders.rs`, `harness_from_spec.rs`; manifests of `tddy-session-split` and of `tddy-telegram-control/whole/wiring-tests`; root manifests | neighbouring lines; whoever lands second rebases |
-| #1593 (n28, draft) | `mount_host.rs`, `svc_pr_status_for_caller.rs`; root manifests | the same |
+| #1592 (n27, draft) | `mount_host.rs`, `svc_host_builders.rs`, `harness_from_spec.rs`, `split_room_hosting_port.rs`; manifests of `tddy-session-split` and of `tddy-telegram-control/whole/wiring-tests`; root manifests | neighbouring lines; whoever lands second rebases |
+| #1593 (n28, draft) | `mount_host.rs`, `svc_pr_status_for_caller.rs`, `handler_state.rs`; root manifests | the same |
 | #1598 (n26, draft) | `mount_host.rs`, `svc_host_builders.rs`; manifests of `tddy-spawn`; root manifests | the same |
 | #1595 (n58, draft), #1597 (n36) | none beyond root manifests | whoever lands second rebases |
 | #1564 (not flat-t4) | none: it edits a suite that #1596 moved, and this node leaves that suite alone | - |
@@ -107,7 +107,7 @@ Today's signatures: `BackendUserRunner::{is_supervised, run_blocking}` are taken
 - `src/lib.rs` gains `pub use tddy_spawn_api::api;`, as the guide asks. No moved name is re-exported anywhere else: `spawner.rs` drops `SpawnedAsUser` from its `pub use`.
 - `src/brokered_user_runner.rs`: `trait BrokeredUserRunner` goes, and its `run_as_user` becomes an inherent `pub async fn` of `BackendUserRunner`. The type implements both ports. Its inherent `is_supervised` and `run_blocking` stay, so `tddy-cli-sessions` and `tddy-daemon-rpc` keep their calls. `block_on_run` becomes private.
 - `shell_for` builds `OsUserShell::new(os_user, backend, fs)` and applies `with_agent_socket`.
-- `src/toolchain.rs` moves (§ 5); `src/supervisor_spawn.rs`, its one user here, imports it from the library.
+- `src/toolchain.rs` keeps the reads and loses the value and its rule (§ 5).
 
 ### 3. Every use the two callers make
 
@@ -134,7 +134,7 @@ From a grep of `tddy_spawn` over both packages, tests included; the hits not lis
 |---|---|
 | `SpawnBackendChoice` in `service_util.rs`: the slot, `set_spawn_backend`, `supervised_spawn_backend` | the slot holds `Arc<dyn UserShells>`, set by `set_user_shells(shells: Arc<dyn UserShells>)`. `supervised_spawn_backend` has no other caller and goes |
 | `OsUserShell` in `supervised_shell_for_user(fs, os_user) -> Option<OsUserShell>` | `-> Option<Arc<dyn RemoteShell>>`, in today's order: supervised, then another user, then the agent socket, then `shell_for` |
-| `toolchain::toolchain(config)` in `svc_resolve_tddy_tools_path.rs` and `svc_start_sandboxed_codebase_session.rs` | `tddy_daemon_kernel_config::toolchain` (§ 5) |
+| `toolchain::toolchain(config)` in `svc_resolve_tddy_tools_path.rs` and `svc_start_sandboxed_codebase_session.rs` | a `TddyToolchain` value it is handed (§ 5) |
 
 ### 4. Callers of the changed signatures
 
@@ -161,7 +161,27 @@ From a grep of `tddy_spawn` over both packages, tests included; the hits not lis
 
 ### 5. The toolchain lookup
 
-`packages/tddy-spawn/src/toolchain.rs` moves whole, its unit tests included, to `packages/tddy-daemon-kernel/config/src/toolchain.rs`: `TOOLCHAIN_DIR_ENV`, `ToolchainSource`, `ToolchainBinaryMissing`, `TddyToolchain` with `resolve_from`, `resolve`, `dir`, `source`, `binary`, `describe`, and `toolchain(config: &DaemonConfig) -> TddyToolchain`. The library's crate docs and `README.md`, and the comment in the kernel's `config.rs`, say today that the resolver lives elsewhere and are corrected.
+**The value and the rule** go to `packages/tddy-daemon-kernel/config/src/toolchain.rs`, with the seven unit tests. Nothing in it reads the process or the disk by itself:
+
+- `ToolchainSource`, `ToolchainBinaryMissing`, `TddyToolchain` with `dir`, `source` and `describe`, unchanged.
+- `TddyToolchain::resolve_from(env_dir: Option<&str>, configured_dir: Option<&str>, exe_dir: Option<&Path>, cwd: &Path) -> Self`, unchanged: it is pure today.
+- `TddyToolchain::binary(&self, fs: &dyn Fs, name: &str) -> Result<PathBuf, ToolchainBinaryMissing>`. It asks `fs.metadata_follow` where it calls `Path::is_file` today, so a symlinked binary still counts.
+
+**The reads** stay in `packages/tddy-spawn/src/toolchain.rs`, the one place that has them:
+
+- `TOOLCHAIN_DIR_ENV`.
+- `toolchain_of_this_process(configured_dir: Option<&str>) -> TddyToolchain`, today's `TddyToolchain::resolve`: the variable, `current_exe` with `deps` folded, `current_dir`.
+- `toolchain(config: &DaemonConfig) -> TddyToolchain`, unchanged. `clone_helper_path` in `supervisor_spawn.rs` takes the `fs` its caller holds.
+
+**`tddy-session-split` is handed the value:**
+
+| Takes it | Given by |
+|---|---|
+| `SplitSessions.toolchain: TddyToolchain`, a new field | `tddy-session-lifecycle` `handler_state.rs` (`split_sessions`, built per call, so the reads happen as often as today); `tests/split_room_hosting_port.rs`, with `resolve_from` over its temporary directory |
+| `CodingAgentToolHost.{toolchain: TddyToolchain, fs: Arc<dyn Fs>}`, new fields | `tddy-session-lifecycle` `coding_agent_launcher.rs`, its one builder. The directory is then settled when the launcher is built; the binary is still looked for at each call |
+| `resolve_tddy_tools_path(fs: &dyn Fs, toolchain: &TddyToolchain) -> Result<PathBuf, Status>`, today `(config: &DaemonConfig)` | `tddy-agent-launch` `project_home_launch.rs`; `tddy-daemon-rpc` `catalog/ports.rs` |
+
+Each giver calls `tddy_spawn::toolchain::toolchain(config)`. The three crates depend on `tddy-spawn` already (P30, P148, P308), so no edge is added. The comment in the kernel's `config.rs` and the crate docs of the library, which place the whole resolver elsewhere, are corrected.
 
 ### 6. Tests
 
@@ -189,7 +209,8 @@ Guard; `-Dwarnings` builds and tests of `tddy-spawn`, its api and its `whole/wir
 - **The ports are synchronous, and `block_on_run` goes behind them.** Every use in both callers is synchronous, and a function that builds a runtime may not stand in an api.
 - **The runner is a constructor argument of the readers, not a process slot.** A missing one is then a compile error. Rejected: a slot as in #1596, which would make about ten suites of other crates fail at run time until each installs it. `HostServiceImpl::new` is the exception, with a default that refuses by name.
 - **The two slots that exist stay** (`ssh_agent::set_user_runner`, `service_util`'s). An empty one reads as "not supervised", as today. Rejected: an error, because dozens of suites start sessions on an unsupervised host and install neither. `tddy-daemon` fills both unconditionally.
-- **The toolchain lookup goes to a library, not behind a port. This is the call most open to challenge**, because it reads an environment variable, the path of the running program and whether a file exists. Reasons: it resolves one setting of `DaemonConfig`, and the same library already resolves its neighbours in the same way (`resolve_vnc_binary_path` through `current_exe`, `resolve_sandbox_config_path` through an environment variable and `is_file`), although its `README.md` says it reads no environment. Rejected: a port, which every suite that starts a session would have to install; and a library part of its own, a package for 130 lines with the same reads.
+- **The toolchain's value and pure rule go to a library; its reads do not (decided by the coordinator).** A library does no I/O, and the reads `tddy-daemon-kernel-config` already has are no reason to add more. Handing the value in needs no port, no slot and no second copy of the reads, and costs the suites one fixture (`split_room_hosting_port.rs`). Rejected: a port that the daemon installs once, which every suite that starts a session would have to install as well; and reads inside `tddy-session-split`, a second copy of `tddy-spawn`'s.
+- **Whether a binary exists is asked of the `Fs` port.** Production and every suite that starts a session use the disk, so the answer does not change. A suite that gave such a host an in-memory filesystem would have to place `tddy-tools` in it.
 - **`tddy-daemon` keeps reaching `service_util` through `tddy-session-lifecycle`'s re-export.** The path exists today; n81 owns those re-exports.
 - **Observed, not changed: a Telegram start asks `gh` directly even on a supervised host.** `telegram_ports.rs` gives `GithubCli` no runner today, and this node keeps that. Follow-up for the owner of that file: pass the daemon's runner.
-- **For later nodes:** n62 adds `run_output_as_user` to `UserProcesses` when it needs it, and n77 finds `UserShells::shell_for` ready for its `OsUserShell` uses. When P30, P148 and P308 are cut, the `GithubCli` suites of those crates need a double of the port that several crates can share. A library for tests may not depend on an api, so the traits would then move to a `tddy-spawn/contract`.
+- **For later nodes:** n62 adds `run_output_as_user` to `UserProcesses` when it needs it, and n77 finds `UserShells::shell_for` ready for its `OsUserShell` uses. The nodes that cut P30, P148 and P308 have the toolchain value come from `tddy-daemon`, which may do the reads through `tddy-spawn`. When P30, P148 and P308 are cut, the `GithubCli` suites of those crates need a double of the port that several crates can share. A library for tests may not depend on an api, so the traits would then move to a `tddy-spawn/contract`.
