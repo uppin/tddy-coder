@@ -32,7 +32,7 @@ pub use framing::{
 };
 pub use github_token_client::{
     local_gh_source_value, parse_github_source, request_github_token, request_github_token_from,
-    request_github_token_from_session, SessionTokenSource, GITHUB_SOURCE_ENV,
+    request_github_token_from_session, SessionTokenSource,
 };
 pub use listener::{
     start_toolcall_listener, start_toolcall_listener_with_conversation_handler,

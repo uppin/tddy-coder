@@ -14,6 +14,15 @@ use serde::{Deserialize, Serialize};
 // Log config types (YAML-deserializable)
 // -----------------------------------------------------------------------------
 
+/// The level a process with no `log:` section logs at: what `rust_log` names, in any case, else
+/// `Info`. The caller reads the variable.
+#[must_use]
+pub fn level_without_config(rust_log: Option<&str>) -> log::LevelFilter {
+    rust_log
+        .and_then(|name| name.parse().ok())
+        .unwrap_or(log::LevelFilter::Info)
+}
+
 /// Top-level log configuration.
 #[derive(Debug, Clone, Deserialize, Serialize)]
 #[serde(deny_unknown_fields)]
@@ -226,5 +235,52 @@ pub fn paths_equal_for_rotation(a: &Path, b: &Path) -> bool {
     match (a.canonicalize(), b.canonicalize()) {
         (Ok(ca), Ok(cb)) => ca == cb,
         _ => false,
+    }
+}
+
+#[cfg(test)]
+mod level_without_config_tests {
+    use super::level_without_config;
+    use log::LevelFilter;
+
+    #[test]
+    fn answers_the_level_that_rust_log_names() {
+        for (name, level) in [
+            ("off", LevelFilter::Off),
+            ("error", LevelFilter::Error),
+            ("warn", LevelFilter::Warn),
+            ("info", LevelFilter::Info),
+            ("debug", LevelFilter::Debug),
+            ("trace", LevelFilter::Trace),
+        ] {
+            assert_eq!(level_without_config(Some(name)), level, "{name}");
+        }
+    }
+
+    #[test]
+    fn ignores_the_case_of_the_name() {
+        // When
+        let level = level_without_config(Some("DeBuG"));
+
+        // Then
+        assert_eq!(level, LevelFilter::Debug);
+    }
+
+    #[test]
+    fn answers_info_for_a_word_that_names_no_level() {
+        // When
+        let level = level_without_config(Some("loud"));
+
+        // Then
+        assert_eq!(level, LevelFilter::Info);
+    }
+
+    #[test]
+    fn answers_info_without_rust_log() {
+        // When
+        let level = level_without_config(None);
+
+        // Then
+        assert_eq!(level, LevelFilter::Info);
     }
 }

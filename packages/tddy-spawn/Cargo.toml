@@ -16,7 +16,14 @@ log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 serde_yaml = "0.9"
-tddy-core = { path = "../tddy-core" }
+# The session directory layout, and the daemon's `log:` section values: both libraries.
+tddy-changeset-format = { path = "../tddy-changeset/format" }
+tddy-log-config = { path = "../tddy-log/config" }
+# `GITHUB_SOURCE_ENV` and `PROVIDER_ROUTE_FILENAME`, from their owners' interfaces
+# (`//packages/tddy-toolcall/api` and `//packages/tddy-agent-backend/api` in BUILD.bazel; these stand
+# in for cargo, where an `:api` has no package of its own).
+tddy-toolcall = { path = "../tddy-toolcall" }
+tddy-agent-backend = { path = "../tddy-agent-backend" }
 # `DaemonConfig` (the config value library) and the account/privilege layer the run-as-user
 # machinery resolves through (`#flat-ports` p10). Both libraries, so the spawn subsystem names no
 # deep module's implementation.

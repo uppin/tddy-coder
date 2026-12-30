@@ -25,13 +25,14 @@ use tddy_accounts::{
     ActingToken, IdentityError, LinkedIdentity, SessionSubjectResolver, SessionVaultAccountStore,
     PROVIDER_GITHUB,
 };
-use tddy_core::toolcall::{local_gh_source_value, GITHUB_SOURCE_ENV};
+use tddy_core::toolcall::local_gh_source_value;
 use tddy_core::{read_session_github_source_on, SessionGithubSource};
 use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SessionVaults};
 use tddy_github::github_rest_common::GITHUB_API_BASE;
 use tddy_github::user_api::fetch_authenticated_user;
 use tddy_host_service::GithubCli;
 use tddy_projects::project_storage::{AccountAssignment, ProjectData};
+use tddy_toolcall_api::api::github_source::GITHUB_SOURCE_ENV;
 
 mod local_gh;
 pub use local_gh::local_gh_github_token;

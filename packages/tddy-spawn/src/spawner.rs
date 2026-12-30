@@ -19,9 +19,8 @@ use tddy_git_exec_contract::GitProgram;
 
 use uuid::Uuid;
 
-use tddy_core::{default_log_config, resolve_logger, LogConfig};
-
 use tddy_daemon_kernel_config::DaemonConfig;
+use tddy_log_config::{level_without_config, LogConfig};
 
 #[cfg(unix)]
 use crate::pre_exec_stages::StagedCommand;
@@ -29,7 +28,7 @@ use tddy_daemon_kernel_privilege::spawn_path_extra_for_home;
 #[cfg(unix)]
 use tddy_daemon_kernel_privilege::{plan_privilege_change, PrivilegeChange, TargetAccount};
 
-/// Same default line format as `tddy_core` and typical `dev.desktop.yaml` `log.loggers.*.format`.
+/// Same default line format as `tddy-log` and typical `dev.desktop.yaml` `log.loggers.*.format`.
 pub const CHILD_LOG_FORMAT_FALLBACK: &str = "{timestamp} [{level}] [{target}] {message}";
 
 fn level_filter_to_yaml(level: log::LevelFilter) -> &'static str {
@@ -44,7 +43,7 @@ fn level_filter_to_yaml(level: log::LevelFilter) -> &'static str {
 }
 
 /// Resolve `tddy_data_dir` (already-parsed `DaemonConfig::tddy_data_dir` / `ConnectionService::tddy_data_dir`,
-/// e.g. `tddy_core::output::default_tddy_data_dir()`'s relative debug-build default `"tmp/.tddy"`)
+/// e.g. `default_tddy_data_dir()`'s relative debug-build default `"tmp/.tddy"`)
 /// to an absolute path anchored to the **daemon's own toolchain root** — never to the target
 /// session's `repo_path`.
 ///
@@ -89,16 +88,17 @@ fn yaml_double_quote_scalar(s: &str) -> String {
 
 /// Level + format string for the per-session `tddy-coder` `--config` snippet, matching the daemon's
 /// effective `log:` (e.g. from `dev.desktop.yaml`). When the daemon omits `log:`, matches
-/// `main.rs` (`default_log_config` / `RUST_LOG`).
+/// `main.rs` (`RUST_LOG`, read by the rule `tddy-log` reads it by: [`level_without_config`]).
 pub fn child_log_yaml_tuning(daemon_log: Option<&LogConfig>) -> (String, String) {
-    let cfg = daemon_log
-        .cloned()
-        .unwrap_or_else(|| default_log_config(None, None));
-    let level = level_filter_to_yaml(cfg.default.level).to_string();
-    let format = resolve_logger(&cfg, None, &cfg.default.logger)
+    let level = match daemon_log {
+        Some(cfg) => cfg.default.level,
+        None => level_without_config(std::env::var("RUST_LOG").ok().as_deref()),
+    };
+    let format = daemon_log
+        .and_then(|cfg| cfg.loggers.get(&cfg.default.logger))
         .and_then(|logger| logger.format.clone())
         .unwrap_or_else(|| CHILD_LOG_FORMAT_FALLBACK.to_string());
-    (level, format)
+    (level_filter_to_yaml(level).to_string(), format)
 }
 
 /// Extract the `log:` block from a `tddy-coder` config file (e.g. `dev.config.yaml`, referenced by
@@ -318,8 +318,11 @@ pub fn child_logs_base_dir(
     if same_user {
         repo_path.join("tmp").join("logs")
     } else {
-        tddy_core::session_lifecycle::unified_session_dir_path(tddy_data_dir, session_id)
-            .join("logs")
+        tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+            tddy_data_dir,
+            session_id,
+        )
+        .join("logs")
     }
 }
 
@@ -441,7 +444,7 @@ pub struct SpawnOptions<'a> {
     /// It does **not** travel on argv: see [`write_agent_def_file`]. The child is passed
     /// `--agent-def-path <file>`.
     pub agent_def_json: Option<&'a str>,
-    /// The session's provider route (`tddy_core::provider_route_file`), as JSON. Like
+    /// The session's provider route (`tddy_agent_backend::provider_route_file`), as JSON. Like
     /// `agent_def_json` it carries a credential, so it never travels on argv or in the environment:
     /// see [`write_provider_route_file`]. The child is passed `--provider-route-path <file>`.
     pub provider_route_json: Option<&'a str>,
@@ -482,7 +485,7 @@ pub const SESSION_GIT_ENVIRONMENT_KEYS: [&str; 6] = [
     "GIT_AUTHOR_EMAIL",
     "GIT_COMMITTER_NAME",
     "GIT_COMMITTER_EMAIL",
-    tddy_core::toolcall::GITHUB_SOURCE_ENV,
+    tddy_toolcall_api::api::github_source::GITHUB_SOURCE_ENV,
     "GIT_SSH_COMMAND",
 ];
 
@@ -768,7 +771,7 @@ pub struct SessionChildPlan {
 #[cfg(unix)]
 pub const AGENT_DEF_FILENAME: &str = "agent-def.json";
 
-/// Write a tool session's provider route (`tddy_core::provider_route_file`) to
+/// Write a tool session's provider route (`tddy_agent_backend::provider_route_file`) to
 /// `<session_dir>/provider-route.json`, owner-only and owned by `os_user`, and return its path —
 /// the same treatment the agent definition's file gets, because it carries a credential too.
 pub fn write_provider_route_file_on(
@@ -781,7 +784,7 @@ pub fn write_provider_route_file_on(
     write_owner_only_session_file(
         fs,
         session_dir,
-        tddy_core::provider_route_file::PROVIDER_ROUTE_FILENAME,
+        tddy_agent_backend_api::api::provider_route::PROVIDER_ROUTE_FILENAME,
         route_json,
         &target,
         "provider route",
@@ -986,7 +989,7 @@ pub fn plan_session_child_on(
     if let Some(def) = opts.agent_def_json {
         let def = def.trim();
         if !def.is_empty() {
-            let session_dir = tddy_core::session_lifecycle::unified_session_dir_path(
+            let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
                 &resolved_tddy_data_dir,
                 &session_id,
             );
@@ -998,7 +1001,7 @@ pub fn plan_session_child_on(
     // A route is never dropped when it is present: an empty or unwritable one fails the spawn
     // rather than starting the session on the harness's vendor.
     if let Some(route_json) = opts.provider_route_json {
-        let session_dir = tddy_core::session_lifecycle::unified_session_dir_path(
+        let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
             &resolved_tddy_data_dir,
             &session_id,
         );
@@ -1087,8 +1090,10 @@ fn record_workflow_usage_context(
     let Some(spec_id) = opts.agent.map(str::trim).filter(|a| !a.is_empty()) else {
         return Ok(());
     };
-    let session_dir =
-        tddy_core::session_lifecycle::unified_session_dir_path(tddy_data_dir, session_id);
+    let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+        tddy_data_dir,
+        session_id,
+    );
     fs.create_dir_all(&session_dir).map_err(|e| {
         anyhow::anyhow!(
             "failed to create session dir {}: {}",
@@ -1558,7 +1563,7 @@ mod livekit_spawn_instance_id_tests {
 #[cfg(test)]
 mod child_log_yaml_tuning_tests {
     use super::child_log_yaml_tuning;
-    use tddy_core::LogConfig;
+    use tddy_log_config::LogConfig;
 
     #[test]
     fn uses_daemon_default_level_and_logger_format() {

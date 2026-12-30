@@ -1722,7 +1722,7 @@ fn run_daemon(
             args.session_id.as_deref(),
         )
         .with_github_source(
-            std::env::var(tddy_core::toolcall::GITHUB_SOURCE_ENV)
+            std::env::var(tddy_toolcall_api::api::github_source::GITHUB_SOURCE_ENV)
                 .ok()
                 .as_deref(),
         );

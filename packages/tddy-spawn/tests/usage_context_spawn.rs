@@ -50,8 +50,10 @@ fn recorded_context(opts: SpawnOptions<'_>, session_id: &str) -> Option<UsageCon
     )
     .expect("plan the session child");
     assert_eq!(plan.session_id, session_id);
-    let session_dir =
-        tddy_core::session_lifecycle::unified_session_dir_path(data_dir.path(), session_id);
+    let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
+        data_dir.path(),
+        session_id,
+    );
     read_usage_context_on(&tddy_fs_testing::DiskFs, &session_dir)
 }
 
