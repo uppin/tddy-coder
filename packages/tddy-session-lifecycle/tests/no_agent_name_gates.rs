@@ -37,24 +37,33 @@ struct AgentNameGate {
     text: String,
 }
 
-/// The crates that held the gates (changeset § State A), relative to the workspace's `packages/`.
-fn the_gate_crates() -> Vec<PathBuf> {
+/// The source directories of the crates that held the gates (changeset § State A), relative to the
+/// workspace's `packages/`: each crate's `src`, and its `api` where it has one, since code that
+/// moves into a contract must stay under the scan.
+const GATE_SOURCE_DIRS: &[&str] = &[
+    "tddy-agent-backend/src",
+    "tddy-agent-backend/api",
+    "tddy-agent-launch/src",
+    "tddy-coder/src",
+    "tddy-daemon-rpc/src",
+    "tddy-daemon-rpc/api",
+    "tddy-session-activity/src",
+    "tddy-session-activity/api",
+    "tddy-session-lifecycle/src",
+    "tddy-worktree-service/src",
+    "tddy-worktree-service/api",
+];
+
+/// [`GATE_SOURCE_DIRS`] as paths.
+fn the_gate_source_dirs() -> Vec<PathBuf> {
     let packages = Path::new(env!("CARGO_MANIFEST_DIR"))
         .parent()
         .expect("tddy-session-lifecycle lives under packages/")
         .to_path_buf();
-    [
-        "tddy-agent-backend",
-        "tddy-agent-launch",
-        "tddy-coder",
-        "tddy-daemon-rpc",
-        "tddy-session-activity",
-        "tddy-session-lifecycle",
-        "tddy-worktree-service",
-    ]
-    .iter()
-    .map(|name| packages.join(name).join("src"))
-    .collect()
+    GATE_SOURCE_DIRS
+        .iter()
+        .map(|dir| packages.join(dir))
+        .collect()
 }
 
 /// Every `.rs` file under `dir`, recursively.
@@ -145,12 +154,13 @@ fn the_scan_finds_a_gate_in_each_shape_and_skips_comments_values_and_tests() {
 #[test]
 fn no_gate_in_the_session_crates_compares_a_session_type_with_an_agents_name() {
     // Given
-    let sources = rust_sources_under(&the_gate_crates());
+    let sources = rust_sources_under(&the_gate_source_dirs());
     let covers = |suffix: &str| sources.iter().any(|file| file.ends_with(suffix));
     assert!(
         covers("tddy-session-activity/src/service/hook_reports.rs")
             && covers("tddy-agent-launch/src/svc_start_session_core.rs")
-            && covers("tddy-worktree-service/src/branch_intent.rs"),
+            && covers("tddy-worktree-service/src/branch_owner.rs")
+            && covers("tddy-worktree-service/api/branch_intent.rs"),
         "the scan must cover every gate crate, but it read {sources:#?}"
     );
 
