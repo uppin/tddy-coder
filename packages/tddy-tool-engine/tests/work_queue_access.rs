@@ -3,7 +3,7 @@
 //! functions take no role at all.
 
 use pretty_assertions::assert_eq;
-use tddy_core::changeset::{WorkItem, WorkQueue};
+use tddy_changeset_format::changeset::{WorkItem, WorkQueue};
 use tddy_tool_engine::work_item_annotation_tools::WORK_ITEM_ANNOTATION_TOOL_NAMES;
 use tddy_tool_engine::work_item_file_tools::WORK_ITEM_FILE_TOOL_NAMES;
 use tddy_tool_engine::work_item_git_tools::WORK_ITEM_GIT_TOOL_NAMES;

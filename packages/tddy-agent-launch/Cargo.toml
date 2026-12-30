@@ -24,6 +24,7 @@ serde_json = "1"
 base64 = "0.22"
 tddy-accounts = { path = "../tddy-accounts" }
 tddy-actions = { path = "../tddy-actions" }
+tddy-changeset-format = { path = "../tddy-changeset/format" }
 tddy-cli-sessions = { path = "../tddy-cli-sessions" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 tddy-core = { path = "../tddy-core" }

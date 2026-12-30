@@ -14,6 +14,7 @@ pub(crate) mod contained_shell;
 pub mod delivery_route;
 pub(crate) mod edited_region;
 mod engine_exec_tools;
+mod executors;
 pub mod host_tools;
 pub mod lsp_root_tools;
 pub mod metrics_tools;
@@ -69,6 +70,7 @@ pub use tddy_tool_engine_api::api::outcome::ToolOutcome;
 pub use catalog::{tool_catalog, ToolDef};
 pub use edited_region::EDITED_REGION_CONTEXT_LINES;
 pub use engine_exec_tools::EngineExecTools;
+pub use executors::{register_lsp_executor, register_restructure_executor};
 pub use shell::{
     execute_tool_on_shell, session_shell, LocalShell, RemoteShell, Shell, ShellError, ShellKind,
 };
@@ -76,6 +78,7 @@ pub use shell::{
 use std::path::{Component, Path, PathBuf};
 
 use tddy_task_api::api::Tasks;
+use tddy_toolcall_api::api::restructure::RESTRUCTURE_TOOL_NAMES;
 
 /// Validate and resolve a path argument, ensuring it stays within `worktree_root`.
 ///
@@ -185,7 +188,7 @@ pub async fn execute_tool_with_env(
             tool_lsp(worktree_root, tool_name, &args).await
         }
         "ReadLints" => tool_read_lints(worktree_root).await,
-        name if tddy_core::toolcall::restructure::is_restructure_tool(name) => {
+        name if RESTRUCTURE_TOOL_NAMES.contains(&name) => {
             restructure_tools::tool_restructure(worktree_root, tool_name, &args).await
         }
         _ => {

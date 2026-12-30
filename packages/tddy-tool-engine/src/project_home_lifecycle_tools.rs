@@ -34,7 +34,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::{json, Value};
-use tddy_core::orchestration_mark::{OrchestrationMark, OrchestrationMarkKind};
+use tddy_changeset_format::orchestration_mark::{OrchestrationMark, OrchestrationMarkKind};
 use tddy_worktree_service::session_target::{HomeCaller, SessionTarget};
 
 use crate::catalog::ToolDef;

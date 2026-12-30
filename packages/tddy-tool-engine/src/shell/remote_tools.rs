@@ -4,9 +4,11 @@
 //! (`OsUserShell`): every file and shell operation travels through the `Shell` port rather than
 //! touching the daemon's own process or filesystem.
 
-use tddy_core::{contain_remote_path, shell_single_quote};
+use tddy_ssh_key_login_run::shell_single_quote;
 use tddy_task_api::api::Tasks;
+use tddy_toolcall_api::api::restructure::RESTRUCTURE_TOOL_NAMES;
 
+use super::remote_path::contain_remote_path;
 use super::Shell;
 use crate::ToolOutcome;
 
@@ -38,7 +40,7 @@ pub(super) async fn execute_tool_on_remote_shell(
             ToolOutcome::err(format!("{tool_name}: not available over RemoteShell"))
         }
         "SemanticSearch" => ToolOutcome::err("SemanticSearch: not available over RemoteShell"),
-        name if tddy_core::toolcall::restructure::is_restructure_tool(name) => {
+        name if RESTRUCTURE_TOOL_NAMES.contains(&name) => {
             ToolOutcome::err(format!("{tool_name}: not available over RemoteShell"))
         }
         other => ToolOutcome::err(format!("unknown tool: {other}")),

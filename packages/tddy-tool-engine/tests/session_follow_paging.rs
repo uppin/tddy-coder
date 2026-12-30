@@ -2,7 +2,7 @@
 //! cursor returns exactly what is new (`#start-parity` 6/9).
 
 use pretty_assertions::assert_eq;
-use tddy_core::agent_activity::{
+use tddy_changeset_format::agent_activity::{
     append_agent_activity_on, read_all_sequenced_agent_activity_on, AgentActivityRecord,
     SequencedActivity,
 };

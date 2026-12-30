@@ -25,7 +25,7 @@ pub mod ssh_exec;
 pub mod testing;
 
 pub use error::{BackendError, ParseError, WorkflowError};
-pub use ssh_exec::{contain_remote_path, shell_single_quote};
+pub use ssh_exec::shell_single_quote;
 pub use tddy_workflow::{
     canonical_artifact_write_path, canonical_attachment_write_path, session_artifacts_root,
     session_attachments_root, SESSION_ARTIFACT_READ_PLACEHOLDER, SESSION_ATTACHMENTS_SUBDIR,

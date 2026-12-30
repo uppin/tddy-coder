@@ -2,13 +2,12 @@
 //! ([`tddy_github_api::api::pr_api`]); this path is kept so existing callers keep working. The
 //! real client and the search-qualifier builder below are the implementation.
 
-use tddy_core::WorkflowError;
 use tddy_fs_contract::Fs;
+use tddy_session_store_api::api::error::WorkflowError;
 
 pub use tddy_github_api::api::pr_api::*;
 
 use crate::github_rest_common;
-use tddy_core::toolcall::request_github_token_from_session;
 
 /// Where a [`RealGithubPrApi`] gets its credential. There is no environment variant, and there must
 /// never be one: a caller acting for a project must not silently authenticate as whoever exported
@@ -26,22 +25,6 @@ enum TokenSource {
         ask: Box<dyn Fn() -> Result<String, String> + Send + Sync>,
         answered: std::sync::OnceLock<String>,
     },
-}
-
-/// `tddy_core::toolcall::request_github_token_from_session`, from a synchronous caller.
-fn ask_the_session_host(fs: &dyn Fs) -> Result<String, String> {
-    std::thread::scope(|scope| {
-        scope
-            .spawn(|| {
-                tokio::runtime::Builder::new_current_thread()
-                    .enable_all()
-                    .build()
-                    .map_err(|e| format!("could not ask the session host for a GitHub token: {e}"))?
-                    .block_on(request_github_token_from_session(fs))
-            })
-            .join()
-            .map_err(|_| "asking the session host for a GitHub token panicked".to_string())?
-    })
 }
 
 /// Real implementation using GitHub REST API via `curl`.
@@ -111,17 +94,6 @@ impl RealGithubPrApi {
     pub fn with_api_base(mut self, api_base: impl Into<String>) -> Self {
         self.api_base = api_base.into();
         self
-    }
-
-    /// [`Self::asking`] the host of the calling process's own session — the `github-token` request
-    /// over the socket `TDDY_SOCKET` names, the one `tddy-tools` makes.
-    ///
-    /// The ask is sync, so it runs on a thread and runtime of its own: it is safe to be reached from
-    /// an async task (and from a runtime thread), and it never depends on the caller's runtime
-    /// making progress while the caller waits.
-    pub fn asking_the_session_host(fs: std::sync::Arc<dyn Fs>, repo: impl Into<String>) -> Self {
-        let asked_through = std::sync::Arc::clone(&fs);
-        Self::asking(fs, repo, move || ask_the_session_host(&*asked_through))
     }
 
     /// Resolve the credential for one call, or an operator-facing reason why there is none.

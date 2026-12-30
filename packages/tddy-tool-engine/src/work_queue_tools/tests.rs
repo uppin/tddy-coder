@@ -1,7 +1,7 @@
 use std::sync::Mutex;
 
 use pretty_assertions::assert_eq;
-use tddy_core::changeset::WorkQueue;
+use tddy_changeset_format::changeset::WorkQueue;
 
 use super::*;
 
@@ -193,7 +193,7 @@ fn a_record(queue_id: &str, nodes: usize) -> WorkQueueRecord {
         stack: WorkQueue {
             version: 1,
             nodes: (0..nodes)
-                .map(|i| tddy_core::changeset::WorkItem {
+                .map(|i| tddy_changeset_format::changeset::WorkItem {
                     node_id: format!("n{}", i + 1),
                     ..Default::default()
                 })

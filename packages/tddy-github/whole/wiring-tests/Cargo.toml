@@ -12,7 +12,12 @@ async-trait = "0.1"
 base64 = "0.22"
 ed25519-dalek = { version = "2.2", features = ["pkcs8"] }
 tempfile = "3"
-tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "net", "macros"] }
+# `github_rest_call_carries_the_session_hosts_token` plays the session host on a socket, over the
+# real toolcall relay.
+serial_test = "3"
+tddy-stdio-testing = { path = "../../../tddy-stdio-testing" }
+tddy-toolcall = { path = "../../../tddy-toolcall" }
 tddy-credentials = { path = "../../../tddy-credentials" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-github = { path = "../.." }

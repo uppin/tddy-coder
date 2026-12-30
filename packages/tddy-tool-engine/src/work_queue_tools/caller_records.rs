@@ -11,9 +11,10 @@
 
 use std::path::Path;
 
-use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_core::session_work_queue::{SessionWorkQueueError, SessionWorkQueues};
-use tddy_core::work_queue_store::{WorkQueueStore, WorkQueueStoreError};
+use tddy_changeset_api::api::session_metadata::read_session_metadata_on;
+use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
+use tddy_changeset_format::session_work_queue::{SessionWorkQueueError, SessionWorkQueues};
+use tddy_changeset_format::work_queue_store::{WorkQueueStore, WorkQueueStoreError};
 
 use super::WorkQueueCaller;
 use crate::catalog::ToolDef;
@@ -56,7 +57,7 @@ pub fn work_queue_caller_from_records(
         why,
     };
     let session_dir = unified_session_dir_path(sessions_base, session_id);
-    let metadata = tddy_core::read_session_metadata_on(fs.as_ref(), &session_dir)
+    let metadata = read_session_metadata_on(fs.as_ref(), &session_dir)
         .map_err(|e| unreadable("record", e.to_string()))?;
     let caller = WorkQueueCaller {
         session_id: session_id.to_string(),
@@ -191,7 +192,7 @@ pub fn with_work_and_group_session_tools_offered_to(
 mod tests {
     use pretty_assertions::assert_eq;
     use tddy_changeset_fixtures::work_queue_fixtures::{a_stack_host, AStackHost, A_PROJECT};
-    use tddy_core::changeset::{Changeset, WorkItem, WorkQueue};
+    use tddy_changeset_format::changeset::{Changeset, WorkItem, WorkQueue};
 
     use super::*;
     use crate::work_item_git_tools::WORK_ITEM_GIT_TOOL_NAMES;
@@ -316,7 +317,7 @@ mod tests {
             refusal,
             format!(
                 "session plain has no work queue — {}",
-                tddy_core::session_work_queue::NO_WORK_QUEUE_HINT
+                tddy_changeset_format::session_work_queue::NO_WORK_QUEUE_HINT
             )
         );
     }

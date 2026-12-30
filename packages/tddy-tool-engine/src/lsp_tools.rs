@@ -1,15 +1,17 @@
+use crate::executors::lsp_executor;
 use crate::ToolOutcome;
 use std::path::Path;
+use tddy_toolcall_api::api::lsp::LspQuery;
 
 /// Dispatch one of the five language-agnostic LSP tools to the registered
-/// [`tddy_core::toolcall::lsp::LspExecutor`]. The executor's methods are synchronous and
+/// [`tddy_toolcall_api::api::lsp::LspExecutor`]. The executor's methods are synchronous and
 /// block on an internal runtime, so they are run on a blocking thread via `spawn_blocking`.
 pub(crate) async fn tool_lsp(
     worktree_root: &Path,
     tool_name: &str,
     args: &serde_json::Value,
 ) -> ToolOutcome {
-    let Some(executor) = tddy_core::toolcall::lsp::lsp_executor() else {
+    let Some(executor) = lsp_executor() else {
         return ToolOutcome::err(format!("{tool_name}: no language server available"));
     };
     let query = match parse_lsp_query(args) {
@@ -34,7 +36,7 @@ pub(crate) async fn tool_lsp(
     }
 }
 
-fn parse_lsp_query(args: &serde_json::Value) -> Result<tddy_core::toolcall::lsp::LspQuery, String> {
+fn parse_lsp_query(args: &serde_json::Value) -> Result<LspQuery, String> {
     let target = args
         .get("target")
         .and_then(|v| v.as_str())
@@ -51,7 +53,7 @@ fn parse_lsp_query(args: &serde_json::Value) -> Result<tddy_core::toolcall::lsp:
         .get("query")
         .and_then(|v| v.as_str())
         .map(|s| s.to_string());
-    Ok(tddy_core::toolcall::lsp::LspQuery {
+    Ok(LspQuery {
         target,
         file,
         line,
@@ -63,7 +65,7 @@ fn parse_lsp_query(args: &serde_json::Value) -> Result<tddy_core::toolcall::lsp:
 /// Workspace-level diagnostics. Routes to the registered language-server executor when one
 /// is available for the repo (`{"lints":[…]}`); otherwise returns the no-linter stub.
 pub(crate) async fn tool_read_lints(worktree_root: &Path) -> ToolOutcome {
-    if let Some(executor) = tddy_core::toolcall::lsp::lsp_executor() {
+    if let Some(executor) = lsp_executor() {
         if executor.is_available(worktree_root) {
             let root = worktree_root.to_path_buf();
             let result =

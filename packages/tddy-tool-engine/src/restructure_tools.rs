@@ -1,5 +1,5 @@
 //! Dispatch of the six `restructure_*` session tools to the registered
-//! [`tddy_core::toolcall::restructure::RestructureExecutor`].
+//! [`tddy_toolcall_api::api::restructure::RestructureExecutor`].
 //!
 //! The executor — `tddy_lsp_executor::restructure_via_index::IndexRestructureExecutor` on a host
 //! that manages a warm index — binds every path to `worktree_root` and asks the index; this module
@@ -9,6 +9,7 @@
 
 use std::path::Path;
 
+use crate::executors::restructure_executor;
 use crate::ToolOutcome;
 
 pub(crate) async fn tool_restructure(
@@ -16,7 +17,7 @@ pub(crate) async fn tool_restructure(
     tool_name: &str,
     args: &serde_json::Value,
 ) -> ToolOutcome {
-    let Some(executor) = tddy_core::toolcall::restructure::restructure_executor() else {
+    let Some(executor) = restructure_executor() else {
         return ToolOutcome::err(format!("{tool_name}: no warm index available"));
     };
     match executor.execute(worktree_root, tool_name, args).await {

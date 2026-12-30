@@ -7,6 +7,7 @@
 //! production, a local listener where a test stands in for GitHub — never from the environment.
 
 use serde_json::Value;
+use tddy_session_store_api::api::error::WorkflowError;
 
 use crate::github_rest_common::curl_github_get_json_absolute_path;
 use crate::provider::GitHubUser;
@@ -59,9 +60,9 @@ pub fn fetch_authenticated_user(
 
 /// The curl failure's own sentence. The transport wraps every one as `WriteFailed`, whose
 /// `Display` prefixes "artifact write failed" — the wording of a write, not of this read.
-fn transport_reason(error: tddy_core::WorkflowError) -> String {
+fn transport_reason(error: WorkflowError) -> String {
     match error {
-        tddy_core::WorkflowError::WriteFailed(reason) => reason,
+        WorkflowError::WriteFailed(reason) => reason,
         other => other.to_string(),
     }
 }

@@ -14,8 +14,11 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use serial_test::serial;
-use tddy_core::toolcall::{GithubCredentialHandler, ToolcallRpcService};
 use tddy_github::pr_api::{GithubPrApi, RealGithubPrApi};
+use tddy_toolcall::toolcall::{
+    install_stdio_framing, request_github_token_from_session, GithubCredentialHandler,
+    ToolcallRpcService,
+};
 
 const PULLS_ANSWER: &str = r#"[{"number":7,"html_url":"https://github.example/acme/repo/pull/7","head":{"sha":"abc123"},"base":{"ref":"master"}}]"#;
 
@@ -32,7 +35,7 @@ impl GithubCredentialHandler for HostAnswering {
 /// A session host on its own socket and runtime, as in production a different process, with
 /// `TDDY_SOCKET` pointing at it.
 fn a_session_host_answering(outcome: Result<String, String>) -> tempfile::TempDir {
-    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
+    let _ = install_stdio_framing(tddy_stdio_testing::framing());
     let dir = tempfile::tempdir().expect("a temporary directory");
     let socket: PathBuf = dir.path().join("host.sock");
     let handler: Arc<dyn GithubCredentialHandler> = Arc::new(HostAnswering(outcome));
@@ -68,6 +71,24 @@ fn a_session_host_answering(outcome: Result<String, String>) -> tempfile::TempDi
     });
     std::env::set_var("TDDY_SOCKET", &socket);
     dir
+}
+
+/// A client for `acme/repo` that asks the host `TDDY_SOCKET` names for its token the first time it
+/// needs one. The ask is sync, so it runs on a thread and runtime of its own.
+fn a_client_asking_the_session_host() -> RealGithubPrApi {
+    RealGithubPrApi::asking(tddy_fs_testing::disk_fs(), "acme/repo", || {
+        std::thread::spawn(|| {
+            tokio::runtime::Builder::new_current_thread()
+                .enable_all()
+                .build()
+                .expect("the asking runtime")
+                .block_on(request_github_token_from_session(
+                    &*tddy_fs_testing::disk_fs(),
+                ))
+        })
+        .join()
+        .expect("asking the host")
+    })
 }
 
 /// A stand-in for the GitHub API on loopback: records the raw text of each request it receives and
@@ -127,8 +148,7 @@ fn a_rest_call_carries_the_token_the_session_host_returned() {
     // Given a session host answering one account's token, and the API on loopback
     let _host = a_session_host_answering(Ok("ghp_the_hosts_token".to_string()));
     let api = FakeGithubApi::started();
-    let client = RealGithubPrApi::asking_the_session_host(tddy_fs_testing::disk_fs(), "acme/repo")
-        .with_api_base(&api.base_url);
+    let client = a_client_asking_the_session_host().with_api_base(&api.base_url);
 
     // When the client looks a pull request up
     let found = client.get_open_pr("feature/auth");
@@ -159,8 +179,7 @@ fn a_refusing_host_means_no_request_reaches_the_api() {
         "this project has no github account assigned".to_string()
     ));
     let api = FakeGithubApi::started();
-    let client = RealGithubPrApi::asking_the_session_host(tddy_fs_testing::disk_fs(), "acme/repo")
-        .with_api_base(&api.base_url);
+    let client = a_client_asking_the_session_host().with_api_base(&api.base_url);
 
     // When the client looks a pull request up
     let refusal = client
@@ -184,8 +203,7 @@ fn a_github_token_in_the_environment_authenticates_no_call() {
     std::env::set_var("GH_TOKEN", "ghp_from_the_environment");
     let _host = a_session_host_answering(Ok("ghp_the_hosts_token".to_string()));
     let api = FakeGithubApi::started();
-    let client = RealGithubPrApi::asking_the_session_host(tddy_fs_testing::disk_fs(), "acme/repo")
-        .with_api_base(&api.base_url);
+    let client = a_client_asking_the_session_host().with_api_base(&api.base_url);
 
     // When the client looks a pull request up
     client
@@ -207,8 +225,7 @@ fn the_token_travels_in_the_header_alone_not_in_the_url() {
     // Given a session host answering a token, and the API on loopback
     let _host = a_session_host_answering(Ok("ghp_the_hosts_token".to_string()));
     let api = FakeGithubApi::started();
-    let client = RealGithubPrApi::asking_the_session_host(tddy_fs_testing::disk_fs(), "acme/repo")
-        .with_api_base(&api.base_url);
+    let client = a_client_asking_the_session_host().with_api_base(&api.base_url);
 
     // When a call is made
     client

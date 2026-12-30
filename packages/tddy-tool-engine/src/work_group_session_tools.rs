@@ -8,7 +8,7 @@
 //! Feature doc: docs/ft/coder/pr-stacking.md § Work item groups.
 
 use serde_json::json;
-use tddy_core::changeset::{WorkItem, WorkQueue};
+use tddy_changeset_format::changeset::{WorkItem, WorkQueue};
 
 use crate::catalog::ToolDef;
 use crate::project_home_tools::{tool_def, TARGET_DAEMON_INSTANCE_ID};
@@ -36,7 +36,7 @@ fn settled(member: &WorkItem) -> bool {
 }
 
 /// The branch to work the member on: its own, else its PR's head branch.
-fn branch_of(member: &tddy_core::changeset::WorkItem) -> Option<String> {
+fn branch_of(member: &WorkItem) -> Option<String> {
     member
         .branch
         .clone()

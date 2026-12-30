@@ -5,7 +5,7 @@
 //!
 //! There is no creation tool — a queue is created only at session start.
 
-use tddy_core::changeset::WorkQueue;
+use tddy_changeset_format::changeset::WorkQueue;
 
 use crate::catalog::ToolDef;
 use crate::work_item_git_tools::{is_stack_git_tool_offered_to, stack_git_tool_defs};

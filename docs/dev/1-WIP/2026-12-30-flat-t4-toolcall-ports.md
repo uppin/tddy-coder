@@ -6,7 +6,7 @@
 
 ## Responsibility
 
-- `tddy-toolcall/api` gains the two executor ports the tool engine calls, `LspExecutor` and `RestructureExecutor`, with their query value, tool names and process slots.
+- `tddy-tool-engine` takes the executors it answers `Lsp*`, `ReadLints` and `restructure_*` with from its host (`register_lsp_executor`, `register_restructure_executor`), through the ports `tddy-toolcall/api` already holds since #1590.
 - The session display-name rule moves to the `tddy-changeset/format` library, and `contain_remote_path` moves into `tddy-tool-engine`, its only caller.
 - `tddy-tool-engine` and `tddy-github` name the owners' apis and libraries. `tddy-github` no longer knows the session's toolcall socket.
 
@@ -22,7 +22,7 @@ P177 `tddy-github` -> `tddy-core`, P365 `tddy-tool-engine` -> `tddy-core`.
 - New edges: `tddy-tool-engine` -> `tddy-toolcall/api`, `tddy-changeset/api`, `tddy-changeset/format` (today a dev edge), `tddy-ssh-key/login-run`; `tddy-github` -> `tddy-session-store/api`; `tddy-agent-launch` -> `tddy-changeset/format` (today a dev edge); `tddy-github/whole/wiring-tests` -> `tddy-toolcall`, `tddy-stdio-testing`.
 - **No edge from a deep module to another's implementation, and no allowlist row, is added.** No external crate is added; `serial_test` is already in the workspace.
 - Size (`lines.py`, production): `tddy-tool-engine` 11,869, over the limit, grows by about 25 lines (`contain_remote_path`). `tddy-github` 2,330, `tddy-toolcall` 1,310, `tddy-changeset` 2,164 and its format 2,172, `tddy-git` 2,160. Treatment: none here; the engine's split is separate planned work, and n31 takes about 200 lines out of it.
-- Out of scope: the other callers of the executor slots (`tddy-agent-launch`, `tddy-daemon-rpc`, `tddy-lsp-executor`, `tddy-sandbox-app`, `tddy-daemon`), which keep their paths, and `tddy-tools` (n69).
+- Out of scope: the other callers of the relay's executor slots (`tddy-agent-launch`, `tddy-daemon-rpc`, `tddy-sandbox-app`), which keep their paths, and `tddy-tools` (n69). `tddy-toolcall` is not changed.
 
 ## Placement
 
@@ -34,14 +34,7 @@ P177 `tddy-github` -> `tddy-core`, P365 `tddy-tool-engine` -> `tddy-core`.
 
 ## Dependencies
 
-No behaviour need on an open node. Shared files with open PRs:
-
-| Node | Shared files | Order |
-|---|---|---|
-| #1594 (n31) | `tddy-tool-engine/src/lib.rs`, `src/session_follow.rs`, `BUILD.bazel` | **This node lands second**: its edits there are import paths only |
-| #1587 | `tddy-agent-launch/src/start_request_checks.rs`, `BUILD.bazel`, `Cargo.toml` | #1587 is ready, so this node lands second; one call and one manifest line |
-| #1582 | `tddy-agent-launch/BUILD.bazel`; other files of `tddy-git` | whoever lands second rebases |
-| #1590 | P206 `tddy-lsp-executor` -> `tddy-core`, per its plan | No shared file. `LspExecutor` and `RestructureExecutor` have no api on master, so #1590 can only cut P206 after this node lands |
+No behaviour need on an open node. #1594, #1587 and #1590 are on master; #1590 had already moved `LspExecutor`, `LspQuery`, `RestructureExecutor` and `RESTRUCTURE_TOOL_NAMES` into `tddy-toolcall/api` and cut P206.
 
 Needed by: n69 (`tddy-tools`), n76 (P10), n84 (P128).
 
@@ -57,40 +50,14 @@ Commit 1 is this plan. Commit 2 deletes the two row files, so `//tools/flat-depe
 
 ## Plan
 
-### 1. `tddy-toolcall/api`: `lsp` and `restructure`
-
-Moved from `src/toolcall/{lsp,restructure}.rs`, signatures unchanged. The source files become `pub use crate::api::lsp::*;` and `pub use crate::api::restructure::*;`, which is what `src/toolcall/transition.rs` already is.
+### 1. `tddy-tool-engine`: `src/executors.rs`
 
 ```rust
-// api/lsp.rs, with its unit test
-#[derive(Debug, Clone)]
-pub struct LspQuery { pub target: String, pub file: String, pub line: u32, pub character: u32, pub symbol_query: Option<String> }
-pub trait LspExecutor: Send + Sync {
-    fn is_available(&self, repo_dir: &Path) -> bool;
-    fn diagnostics(&self, repo_dir: &Path, query: &LspQuery) -> Result<serde_json::Value, String>;
-    fn definition(&self, repo_dir: &Path, query: &LspQuery) -> Result<serde_json::Value, String>;
-    fn references(&self, repo_dir: &Path, query: &LspQuery) -> Result<serde_json::Value, String>;
-    fn hover(&self, repo_dir: &Path, query: &LspQuery) -> Result<serde_json::Value, String>;
-    fn symbols(&self, repo_dir: &Path, query: &LspQuery) -> Result<serde_json::Value, String>;
-    fn workspace_diagnostics(&self, repo_dir: &Path) -> Result<serde_json::Value, String>;
-}
-pub fn register_lsp_executor(executor: Arc<dyn LspExecutor>);
-pub fn lsp_executor() -> Option<Arc<dyn LspExecutor>>;
-
-// api/restructure.rs
-pub const RESTRUCTURE_TOOL_NAMES: [&str; 6];
-pub fn is_restructure_tool(tool_name: &str) -> bool;
-#[async_trait::async_trait]
-pub trait RestructureExecutor: Send + Sync {
-    async fn execute(&self, worktree: &Path, tool_name: &str, args: &serde_json::Value) -> Result<serde_json::Value, String>;
-}
+pub fn register_lsp_executor(executor: Arc<dyn LspExecutor>);            // first registration wins
 pub fn register_restructure_executor(executor: Arc<dyn RestructureExecutor>);
-pub fn restructure_executor() -> Option<Arc<dyn RestructureExecutor>>;
 ```
 
-`RESTRUCTURE_TOOLS_ENV` and `restructure_tools_enabled` stay in `src/toolcall/restructure.rs`, because the second reads the environment. The api's `BUILD.bazel` already has `serde_json` and `async-trait`.
-
-The registrations do not change: `tddy-daemon/src/runtime/mount_host.rs:574` and `:580`, and `tddy_lsp_executor::register`, called by `tddy-sandbox-app/src/main.rs:639`.
+The two hosts that register with the relay give the engine the same `Arc` at the same place: `tddy-daemon/src/runtime/mount_host.rs` (both) and `tddy-sandbox-app/src/main.rs` (LSP).
 
 ### 2. `tddy-changeset/format`: `session_display_name`
 
@@ -103,8 +70,8 @@ Moves from `tddy-changeset/src/session_display_name.rs`: `pub const DISPLAY_NAME
 
 | Use | Goes to |
 |---|---|
-| `src/lsp_tools.rs` `lsp_executor`, `LspQuery`; `tests/lsp_dispatch_test.rs` `register_lsp_executor`, `LspExecutor`, `LspQuery` | `tddy_toolcall_api::api::lsp` |
-| `src/restructure_tools.rs` `restructure_executor`; `src/lib.rs:235`, `src/shell/remote_tools.rs:41` `is_restructure_tool` | `tddy_toolcall_api::api::restructure` |
+| `src/lsp_tools.rs` `lsp_executor`, `LspQuery`; `tests/lsp_dispatch_test.rs` `register_lsp_executor`, `LspExecutor`, `LspQuery` | the engine's own slot; `tddy_toolcall_api::api::lsp` |
+| `src/restructure_tools.rs` `restructure_executor`; `src/lib.rs`, `src/shell/remote_tools.rs` `is_restructure_tool` | the engine's own slot; `tddy_toolcall_api::api::restructure::RESTRUCTURE_TOOL_NAMES` |
 | `src/shell.rs`, `src/shell/remote_tools.rs` `contain_remote_path(remote_root: &str, arg_path: &str) -> Result<String, String>` | new private module `src/shell/remote_path.rs`, moved from `tddy-git/src/ssh_exec.rs` |
 | the same two files, `shell_single_quote` | `tddy_ssh_key_login_run::shell_single_quote`, the function `tddy-core` re-exports |
 | `src/project_home_lifecycle_tools/rename_session.rs` `normalize_display_name` | `tddy_changeset_format::session_display_name` |
@@ -132,15 +99,16 @@ Moves from `tddy-changeset/src/session_display_name.rs`: `pub const DISPLAY_NAME
 
 ### 5. Gates
 
-Guard; `-Dwarnings` builds and tests of `tddy-toolcall` and its api, `tddy-changeset` and its format, `tddy-git`, `tddy-github` and its wiring tests, `tddy-tool-engine`; builds of `tddy-core`, `tddy-lsp-executor` and `tddy-agent-launch`.
+Guard; a full-repo `-Dwarnings` `bazel build //...`, which compiles the test targets. Tests run on CI (operator rule, 2026-12-30).
 
 ## Decisions
 
-- **The executor slots move into the api with their traits, and are not replaced by a parameter** (the fork in the node map). `tddy-toolcall/api` already holds the `transition` slot and the submit-result slot, by #1543. A parameter on `execute_tool` would reach its callers in several packages and most of the engine's suites, and `tddy-agent-launch`, `tddy-daemon-rpc` and `tddy-sandbox-app` read the same slots. A second slot inside the engine was rejected too: a host that filled one and not the other would report "no language server" while it has one.
+- **The engine holds its own executor slots; the relay's stay where they are.** The plan moved the relay's slots into `tddy-toolcall/api`, which an api may not hold (no statics, no process registries). Alternatives: a parameter on `execute_tool` (reaches its callers in several packages and most of the engine's suites); a new slots package (a library keeps nothing between calls, so it would be misclassed). The risk the plan named, a host filling one slot and not the other, is met by registering one `Arc` in both at each of the two registration sites.
 - **An empty slot keeps today's answers**: "no language server available", "no warm index available", and the `ReadLints` note. This node changes no behaviour.
 - **`contain_remote_path` goes to its only caller**, not to a library. It is the engine's containment rule for a remote worktree.
 - **`GithubCredentialHandler` and the conversation-spawn handler stay in `tddy-toolcall`**, although the node map gives them to the api here. Neither row needs them once the socket suite is a wiring test. Their deep callers (`tddy-agent-launch`, `tddy-cli-sessions`, `tddy-coder`, `tddy-host-service`) can take them to the api with their own rows.
 - **`asking_the_session_host` is deleted, not turned into a port.** A port for a constructor nobody calls would be new surface for a test.
+- **Tests are left to CI** (operator rule, 2026-12-30: this node is not the active builder). Locally: the flat-dependency tests and a full-repo compile check.
 - **Contract self-review:** the two deleted files are the two rows of `Rows cut`. The tables come from a grep of `tddy_core` over both packages' `src` and `tests`; every hit that is not a comment is in one. The guard result is in the PR.
 
 ## Risks
@@ -152,5 +120,5 @@ Guard; `-Dwarnings` builds and tests of `tddy-toolcall` and its api, `tddy-chang
 
 - [x] Create changeset (this file)
 - [x] Pass 2: delete the row files in `## Rows cut`
-- [ ] `/green`: implement per `## Plan`, guard green, scoped builds and tests quoted in the PR
+- [x] `/green`: implement per `## Plan`, guard green, compile check quoted in the PR, tests on CI
 - [ ] `/validate-changes`, then `/pr-wrap`

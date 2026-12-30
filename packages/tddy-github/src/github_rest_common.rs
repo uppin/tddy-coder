@@ -8,8 +8,8 @@
 //!
 //! Keep `Accept` and `X-GitHub-Api-Version` in sync across merge-pr curl and tddy-tools GitHub PR helpers.
 
-use tddy_core::WorkflowError;
 use tddy_fs_contract::Fs;
+use tddy_session_store_api::api::error::WorkflowError;
 
 pub use tddy_github_api::api::github_rest_common::{
     GITHUB_ACCEPT, GITHUB_API_BASE, GITHUB_API_VERSION, USER_AGENT_MERGE_PR, USER_AGENT_TDDY_TOOLS,
