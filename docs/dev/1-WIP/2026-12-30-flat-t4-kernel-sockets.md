@@ -53,8 +53,8 @@ No row of the node is left out.
 | n28 #1593 (merged) | `AgentActivitySink`, `AgentActivity`, `ConversationFrameFeed` in the kernel api | injects them | change the ports |
 | n64 #1607 (open, ready) | the two crates off `tddy-session-files` | nothing; text overlap only | touch `tddy-session-files` |
 
-Overlap with #1607, which should land first: both `BUILD.bazel` files, `svc_provision_agent_clone.rs`,
-`split_ports.rs`, `split_session.rs`, `split_claude_cli_start.rs`, `split_forward_stream.rs`,
+Overlap with #1607, which should land first: both `BUILD.bazel` files,
+`svc_ensure_session_room_for_agents.rs`, `svc_provision_agent_clone.rs`, `split_ports.rs`, `split_session.rs`, `split_claude_cli_start.rs`, `split_forward_stream.rs`,
 `svc_resume_split_wiring.rs`, `svc_spawn_split_agent.rs`, `svc_start_sandboxed_codebase_session.rs`,
 `split_room_hosting_port.rs` and the lifecycle's `handler_state.rs`.
 
