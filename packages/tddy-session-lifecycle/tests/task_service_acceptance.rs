@@ -13,7 +13,10 @@ use tddy_service::proto::tasks::{
     ListTasksRequest, ListTasksResponse, SendInputRequest, SendInputResponse, TaskListEvent,
     TaskOutputEvent, TaskServiceServer, TaskStatusProto, WatchTaskListRequest, WatchTaskRequest,
 };
-use tddy_task::{ChannelKind, TaskBody, TaskChannel, TaskContext, TaskRegistry, TaskStatus};
+use tddy_task_api::api::{
+    ChannelKind, TaskBody, TaskChannel, TaskContext, TaskHandle, TaskSpec, TaskStatus, Tasks,
+};
+use tddy_task_contract::MemTasks;
 
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_session_lifecycle::task_service::TaskServiceImpl;
@@ -31,9 +34,40 @@ fn test_resolver() -> SessionUserResolver {
     })
 }
 
-fn test_bridge(registry: TaskRegistry) -> RpcBridge<TaskServiceServer<TaskServiceImpl>> {
-    let svc = TaskServiceImpl::new(registry, test_resolver());
+fn test_bridge(registry: MemTasks) -> RpcBridge<TaskServiceServer<TaskServiceImpl>> {
+    let svc = TaskServiceImpl::new(Arc::new(registry), test_resolver());
     RpcBridge::new(TaskServiceServer::new(svc))
+}
+
+/// Spawning a plain task: a body, its kind, its session and its channels.
+#[async_trait]
+trait SpawnsPlainTasks {
+    async fn spawn<B: TaskBody>(
+        &self,
+        body: B,
+        kind: &str,
+        session_id: &str,
+        channels: Vec<Arc<TaskChannel>>,
+    ) -> Arc<TaskHandle>;
+}
+
+#[async_trait]
+impl SpawnsPlainTasks for MemTasks {
+    async fn spawn<B: TaskBody>(
+        &self,
+        body: B,
+        kind: &str,
+        session_id: &str,
+        channels: Vec<Arc<TaskChannel>>,
+    ) -> Arc<TaskHandle> {
+        let spec = TaskSpec {
+            kind: kind.to_string(),
+            session_id: session_id.to_string(),
+            channels,
+            ..TaskSpec::default()
+        };
+        self.spawn_with(Box::new(body), spec).await
+    }
 }
 
 async fn call<Req: Message, Resp: Message + Default>(
@@ -153,7 +187,7 @@ async fn assert_unauthenticated(
 #[tokio::test]
 async fn list_tasks_with_bad_token_returns_unauthenticated() {
     // Given
-    let bridge = test_bridge(TaskRegistry::new());
+    let bridge = test_bridge(MemTasks::new());
     // When / Then
     assert_unauthenticated(
         &bridge,
@@ -171,7 +205,7 @@ async fn list_tasks_with_bad_token_returns_unauthenticated() {
 #[tokio::test]
 async fn get_task_with_bad_token_returns_unauthenticated() {
     // Given
-    let bridge = test_bridge(TaskRegistry::new());
+    let bridge = test_bridge(MemTasks::new());
     // When / Then
     assert_unauthenticated(
         &bridge,
@@ -189,7 +223,7 @@ async fn get_task_with_bad_token_returns_unauthenticated() {
 #[tokio::test]
 async fn cancel_task_with_bad_token_returns_unauthenticated() {
     // Given
-    let bridge = test_bridge(TaskRegistry::new());
+    let bridge = test_bridge(MemTasks::new());
     // When / Then
     assert_unauthenticated(
         &bridge,
@@ -207,7 +241,7 @@ async fn cancel_task_with_bad_token_returns_unauthenticated() {
 #[tokio::test]
 async fn send_input_with_bad_token_returns_unauthenticated() {
     // Given
-    let bridge = test_bridge(TaskRegistry::new());
+    let bridge = test_bridge(MemTasks::new());
     // When / Then
     assert_unauthenticated(
         &bridge,
@@ -229,7 +263,7 @@ async fn send_input_with_bad_token_returns_unauthenticated() {
 #[tokio::test]
 async fn list_and_get_reflect_registered_task() {
     // Given — a task registered directly in the registry
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let ch = TaskChannel::output_only("0", "combined", ChannelKind::Combined);
     let handle = registry
         .spawn(
@@ -291,7 +325,7 @@ async fn list_and_get_reflect_registered_task() {
 #[tokio::test]
 async fn watch_task_replays_then_streams_live() {
     // Given — a channel with pre-existing capture and a pending task
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let ch = TaskChannel::output_only("0", "combined", ChannelKind::Combined);
 
     // Write some bytes before the task is even running (simulates replay)
@@ -351,7 +385,7 @@ async fn watch_task_replays_then_streams_live() {
 #[tokio::test]
 async fn watch_task_with_remote_daemon_instance_id_returns_failed_precondition() {
     // Given
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let handle = registry
         .spawn(
             ImmediateBody {
@@ -398,7 +432,7 @@ async fn watch_task_with_remote_daemon_instance_id_returns_failed_precondition()
 #[tokio::test]
 async fn cancel_task_flips_status_to_cancelled() {
     // Given — a task that only completes on cancel signal
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let handle = registry
         .spawn(WaitForCancelBody, "test", "session", vec![])
         .await;
@@ -432,7 +466,7 @@ async fn cancel_task_flips_status_to_cancelled() {
 #[tokio::test]
 async fn cancel_nonexistent_task_returns_not_found() {
     // Given
-    let bridge = test_bridge(TaskRegistry::new());
+    let bridge = test_bridge(MemTasks::new());
     // When
     let payload = CancelTaskRequest {
         session_token: GOOD_TOKEN.to_string(),
@@ -459,7 +493,7 @@ async fn cancel_nonexistent_task_returns_not_found() {
 #[tokio::test]
 async fn send_input_to_input_channel_returns_ok() {
     // Given — a task with an input-capable channel that stays Running until cancelled
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let (ch, _stdin_rx) = TaskChannel::new("0", "stdin", ChannelKind::Combined);
     let handle = registry
         .spawn(
@@ -496,7 +530,7 @@ async fn send_input_to_input_channel_returns_ok() {
 #[tokio::test]
 async fn send_input_to_output_only_channel_returns_failed_precondition() {
     // Given — a task with an output-only channel (no stdin)
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let ch = TaskChannel::output_only("0", "combined", ChannelKind::Combined);
     let handle = registry
         .spawn(
@@ -544,7 +578,7 @@ async fn send_input_to_output_only_channel_returns_failed_precondition() {
 #[tokio::test]
 async fn watch_task_list_with_bad_token_returns_unauthenticated() {
     // Given
-    let bridge = test_bridge(TaskRegistry::new());
+    let bridge = test_bridge(MemTasks::new());
     // When / Then
     assert_unauthenticated(
         &bridge,
@@ -561,7 +595,7 @@ async fn watch_task_list_with_bad_token_returns_unauthenticated() {
 #[tokio::test]
 async fn watch_task_list_initial_snapshot_includes_existing_tasks() {
     // Given — a task already in the registry before the stream is opened
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let handle = registry
         .spawn(
             ImmediateBody {
@@ -613,7 +647,7 @@ async fn watch_task_list_initial_snapshot_includes_existing_tasks() {
 #[tokio::test]
 async fn watch_task_list_streams_task_added_for_newly_spawned_task() {
     // Given — empty registry, stream opened first
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let bridge = test_bridge(registry.clone());
 
     // Spawn a task after opening the stream (in a concurrent task)
@@ -666,7 +700,7 @@ async fn watch_task_list_streams_task_added_for_newly_spawned_task() {
 #[tokio::test]
 async fn watch_task_list_streams_task_updated_on_status_transition() {
     // Given — a long-running task
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let handle = registry
         .spawn(WaitForCancelBody, "test", "test-session", vec![])
         .await;
@@ -716,7 +750,7 @@ async fn watch_task_list_streams_task_updated_on_status_transition() {
 #[tokio::test]
 async fn watch_task_list_with_remote_daemon_instance_id_returns_failed_precondition() {
     // Given
-    let bridge = test_bridge(TaskRegistry::new());
+    let bridge = test_bridge(MemTasks::new());
     // When — request with a non-empty daemon_instance_id
     let payload = WatchTaskListRequest {
         session_token: GOOD_TOKEN.to_string(),
@@ -744,9 +778,9 @@ async fn watch_task_list_with_remote_daemon_instance_id_returns_failed_precondit
 #[tokio::test]
 #[cfg(unix)]
 async fn bash_pty_terminal_appears_in_list_tasks_with_pty_channel() {
-    // Given — shared TaskRegistry wired like ConnectionService: the manager's terminals and the
+    // Given — a shared task registry wired like ConnectionService: the manager's terminals and the
     // task service's registry are one
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let manager = tddy_session_lifecycle::claude_cli_session::CliSessionManager::with_tasks(
         tddy_fs_testing::disk_fs(),
         std::sync::Arc::new(registry.clone()),
@@ -797,7 +831,7 @@ async fn bash_pty_terminal_appears_in_list_tasks_with_pty_channel() {
 #[cfg(unix)]
 async fn list_tasks_includes_a_running_claude_cli_and_bash_task() {
     // Given — main claude-cli PTY plus an auxiliary bash terminal on the same session
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let manager = tddy_session_lifecycle::claude_cli_session::CliSessionManager::with_tasks(
         tddy_fs_testing::disk_fs(),
         std::sync::Arc::new(registry.clone()),
@@ -868,7 +902,7 @@ async fn list_tasks_includes_a_running_claude_cli_and_bash_task() {
 async fn cancel_task_cancels_a_bash_pty_task() {
     // Given — a long-lived bash PTY tool: `cat` reading its terminal stays up until cancelled
     // (`/bin/sleep` with no operand exits 1 at once, so the task could complete before the cancel)
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let manager = tddy_session_lifecycle::claude_cli_session::CliSessionManager::with_tasks(
         tddy_fs_testing::disk_fs(),
         std::sync::Arc::new(registry.clone()),
@@ -988,7 +1022,7 @@ impl TaskBody for WriteThenCompleteBody {
 
 // ─── Helper: wait until terminal ─────────────────────────────────────────────
 
-async fn wait_terminal(handle: &tddy_task::TaskHandle) {
+async fn wait_terminal(handle: &TaskHandle) {
     let mut rx = handle.status_watch();
     loop {
         if rx.borrow().is_terminal() {

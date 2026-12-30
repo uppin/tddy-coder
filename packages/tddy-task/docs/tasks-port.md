@@ -42,15 +42,20 @@ The crates that run terminals hold the port too: `tddy-pty`, `tddy-terminal-rpc`
 So do the crates that report on, list or cancel tasks: `tddy-daemon-rpc` (task and host tools),
 `tddy-host-service` (`HostLifecycle::start` / `stop`), `tddy-host-roster` (roster and activity
 publisher), `tddy-model-registry` (model chats' tool calls) and `tddy-session-split` (worktree
-indexing) take the port, and `tddy-daemon` passes its registry in. The jailed tool runner of
+indexing) take the port, and `tddy-daemon` passes its registry in. `tddy-agent-launch`,
+`tddy-daemon-sandbox` and `tddy-session-lifecycle` hold it too; the session host takes the
+registry of its `CliSessionManager`. A program run as a task goes through the `LoggedProcesses`
+port, which `tddy-daemon` fills with `OsLoggedProcesses`.
+
+`Tasks::forget` removes a task and, for a kept task, its stored record. The jailed tool runner of
 `tddy-sandbox-runner` takes an `Arc<dyn TasksFactory>`, which the program in its `whole/` part
 fills with `TaskRegistryFactory`.
 
 A suite that needs the registry's own behaviour lives in a wiring-tests part, as
 `tddy-tool-engine/whole/wiring-tests` does for the retention cap and its eviction.
 
-A test may use the real registry only where the package already holds it (for example
-`tddy-session-lifecycle`, or a wiring-tests part). `tddy-index-daemon`'s suites run against
+A test may use the real registry only in a package that already holds it, such as a
+wiring-tests part. `tddy-index-daemon`'s suites run against
 `MemTasks`, and only the program in its `whole/` part builds the registry.
 
 ## Related

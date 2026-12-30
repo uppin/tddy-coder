@@ -19,7 +19,7 @@ use tddy_rpc::{Code, Request};
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::session_dir_recorded_history::main_capture_recording_path;
-use tddy_task::CaptureRecording;
+use tddy_task_terminal::CaptureRecording;
 use tddy_terminal_rpc::proto::terminal_session::{
     GetTerminalHistoryRequest, StreamTerminalOutputRequest, TerminalHistoryChunk,
     TerminalSessionService as TerminalSessionServiceTrait,

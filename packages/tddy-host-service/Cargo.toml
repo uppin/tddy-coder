@@ -39,7 +39,9 @@ tddy-spawn = { path = "../tddy-spawn" }
 tddy-rpc = { path = "../tddy-rpc" }
 # `CoderCredentials`: what `ListCoderWorkspaces` reads from the vault is what a `CoderShell` is
 # built from, so it is that crate's type rather than a second one here.
+# `tddy-task` stands in for cargo for its `:api`, which Bazel builds against.
 tddy-task = { path = "../tddy-task" }
+tddy-task-idle = { path = "../tddy-task/idle" }
 # The Coder lifecycle REST client (`coder_rest`); approved by the operator 2026-12-04 (#host-roster).
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 tokio-stream = "0.1"
@@ -71,6 +73,8 @@ uuid = { version = "1", features = ["v4", "v7"] }
 libc = "0.2"
 
 [dev-dependencies]
+# `MemTasks`, the in-memory fake of the `Tasks` port.
+tddy-task-contract = { path = "../tddy-task/contract" }
 # `fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `SecretString`: the token of the stand-in Coder account the listing's tests read. It is the

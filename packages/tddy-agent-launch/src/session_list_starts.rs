@@ -12,7 +12,7 @@ use std::time::{Duration, Instant};
 
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::{SessionEntry, SessionStartEntry, SessionStartState};
-use tddy_task::{TaskHandle, TaskRegistry, TaskRegistryEvent, TaskStatus};
+use tddy_task_api::api::{TaskHandle, TaskRegistryEvent, TaskStatus, Tasks};
 use tokio::sync::broadcast::error::RecvError;
 
 use crate::session_list_feed::SessionListFeed;
@@ -34,7 +34,7 @@ pub trait StartLister: Send + Sync {
 /// The starts in a task registry: its tasks of the start kind labelled with `os_user`, each as
 /// [`start_entry_of`] reads it, oldest first.
 pub struct RegistryStartLister {
-    pub registry: Arc<TaskRegistry>,
+    pub registry: Arc<dyn Tasks>,
     pub os_user: String,
     pub daemon_instance_id: String,
 }
@@ -106,7 +106,10 @@ pub fn start_entry_of(handle: &TaskHandle, daemon_instance_id: &str) -> SessionS
 
 /// The session a succeeded start created: its result names it; its `start.end` log line is the
 /// fallback for a task whose result was not recorded.
-fn session_id_of(handle: &TaskHandle, last_line: Option<&tddy_task::LogLine>) -> String {
+fn session_id_of(
+    handle: &TaskHandle,
+    last_line: Option<&tddy_task_handle::task_log::LogLine>,
+) -> String {
     if let Some(json) = handle
         .result_json
         .lock()
@@ -182,7 +185,7 @@ pub fn starts_still_becoming_sessions(
 
 /// Nudges `feed` whenever `registry` gains or loses a task, and while a start runs, whenever its log
 /// gains a line — at most once a second per start.
-pub fn spawn_start_nudger(feed: &Arc<SessionListFeed>, registry: Arc<TaskRegistry>) {
+pub fn spawn_start_nudger(feed: &Arc<SessionListFeed>, registry: Arc<dyn Tasks>) {
     let weak = Arc::downgrade(feed);
     tokio::spawn(async move {
         let mut events = registry.subscribe_list();

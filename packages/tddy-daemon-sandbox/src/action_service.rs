@@ -5,6 +5,7 @@ use std::path::PathBuf;
 
 use async_trait::async_trait;
 use serde_json::Value;
+use std::sync::Arc;
 use tddy_actions_api::api::{
     action_spec_from_session_manifest, ActionCatalog, ActionRuntime, SessionManifestFields,
 };
@@ -14,7 +15,7 @@ use tddy_service_interface::proto::actions::{
     ActionKindInfo, ActionService, ActionTaskInfo, GetActionRequest, GetActionResponse,
     ListActionKindsRequest, ListActionKindsResponse, StartActionRequest, StartActionResponse,
 };
-use tddy_task::{TaskRegistry, TaskStatus};
+use tddy_task_api::api::{TaskHandle, TaskId, TaskStatus, Tasks};
 
 use crate::sandbox_runtime::{attach_sandbox_request, SandboxRuntime};
 use tddy_daemon_kernel_api::api::SessionUserResolver;
@@ -25,7 +26,7 @@ pub struct ActionServiceImpl {
     ports: tddy_sandbox_api::api::SandboxPorts,
     /// The filesystem sandboxed actions go through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    registry: TaskRegistry,
+    registry: Arc<dyn Tasks>,
     catalog: ActionCatalog,
     user_resolver: SessionUserResolver,
     /// What runs an unsandboxed action, injected by the wiring.
@@ -35,7 +36,7 @@ pub struct ActionServiceImpl {
 impl ActionServiceImpl {
     pub fn new(
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-        registry: TaskRegistry,
+        registry: Arc<dyn Tasks>,
         catalog: ActionCatalog,
         user_resolver: SessionUserResolver,
         ports: tddy_sandbox_api::api::SandboxPorts,
@@ -92,7 +93,7 @@ fn task_status_to_proto(status: &TaskStatus) -> i32 {
     }
 }
 
-fn handle_to_action_info(handle: &tddy_task::TaskHandle) -> ActionTaskInfo {
+fn handle_to_action_info(handle: &TaskHandle) -> ActionTaskInfo {
     let status = handle.status();
     let exit_code = match &status {
         TaskStatus::Completed { exit_code } => exit_code.unwrap_or(0),
@@ -341,7 +342,7 @@ impl ActionService for ActionServiceImpl {
         let handle = if req.sandbox {
             SandboxRuntime::spawn(
                 self.fs.clone(),
-                &self.registry,
+                &*self.registry,
                 spec,
                 req.session_id,
                 &self.ports,
@@ -350,7 +351,7 @@ impl ActionService for ActionServiceImpl {
             .map_err(|e| Status::internal(e.to_string()))?
         } else {
             self.runtime
-                .spawn(&self.registry, spec, req.session_id)
+                .spawn(&*self.registry, spec, req.session_id)
                 .await
                 .map_err(|e| Status::internal(e.to_string()))?
         };
@@ -367,7 +368,7 @@ impl ActionService for ActionServiceImpl {
     ) -> Result<Response<GetActionResponse>, Status> {
         let req = request.into_inner();
         let _user = self.authenticate(&req.session_token)?;
-        let task_id = tddy_task::TaskId(req.task_id);
+        let task_id = TaskId(req.task_id);
         let handle = self
             .registry
             .get(&task_id)

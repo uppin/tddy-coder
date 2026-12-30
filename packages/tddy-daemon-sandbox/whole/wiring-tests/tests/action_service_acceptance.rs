@@ -43,14 +43,14 @@ impl ActionTaskHarness {
         let resolver = test_resolver();
         let action_bridge = RpcBridge::new(ActionServiceServer::new(ActionServiceImpl::new(
             tddy_fs_testing::disk_fs(),
-            registry.clone(),
+            Arc::new(registry.clone()),
             ActionCatalog::new(),
             resolver.clone(),
             tddy_sandbox_testing::a_sandbox_ports(),
             Arc::new(tddy_actions::ProcessRuntime),
         )));
         let task_bridge = RpcBridge::new(TaskServiceServer::new(TaskServiceImpl::new(
-            registry.clone(),
+            Arc::new(registry.clone()),
             resolver,
         )));
         Self {

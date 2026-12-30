@@ -25,7 +25,8 @@ use tddy_daemon_kernel::config::{FreezeWatchdogConfig, FREEZE_WATCHDOG_TICK};
 use tddy_process_capture::{capture_process, CaptureRequest, CaptureTrigger, DEFAULT_TOOL_TIMEOUT};
 use tddy_session_activity::freeze_watchdog::{FreezeVerdict, FreezeWatchdog, Observation};
 use tddy_session_activity::idle_transitions::phase_of;
-use tddy_task::{LogStream, Retention, TaskBody, TaskContext, TaskHandle, TaskSpec, TaskStatus};
+use tddy_task_api::api::{Retention, TaskBody, TaskContext, TaskHandle, TaskSpec, TaskStatus};
+use tddy_task_handle::task_log::LogStream;
 use tokio::task::JoinHandle;
 
 use super::DaemonSessionHost;
@@ -294,14 +295,14 @@ impl DaemonSessionHost {
         }
         self.task_registry
             .spawn_with(
-                QuietCapture {
+                Box::new(QuietCapture {
                     sessions: self.terminal_sessions(),
                     data_dir: self.tddy_data_dir.clone(),
                     session_id: verdict.session_id.clone(),
                     into: freeze_captures_dir(&session_dir),
                     budget: self.config.session_stop.capture_budget(),
                     announce,
-                },
+                }),
                 TaskSpec {
                     kind: CAPTURE_TASK_KIND.to_string(),
                     session_id: verdict.session_id.clone(),

@@ -23,9 +23,10 @@ use tddy_service_interface::proto::session::{
     StartSessionEvent, StartSessionRequest, StartSessionResponse, StartTaskStarted,
 };
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
-use tddy_task::{
-    LogStream, Retention, TaskBody, TaskContext, TaskLabels, TaskLog, TaskSpec, TaskStatus,
+use tddy_task_api::api::{
+    Retention, TaskBody, TaskContext, TaskLabels, TaskLog, TaskSpec, TaskStatus,
 };
+use tddy_task_handle::task_log::LogStream;
 use tokio::sync::mpsc::UnboundedSender;
 
 use crate::launch_ports::LaunchSessions;
@@ -329,7 +330,7 @@ async fn run_start(
     service: &LaunchSessions,
     req: StartSessionRequest,
     tx: &StartEvents,
-    cancel: &tddy_task::CancellationToken,
+    cancel: &tokio_util::sync::CancellationToken,
     log: Option<Arc<TaskLog>>,
 ) -> Result<StartSessionResponse, Status> {
     let (conn_progress_tx, mut conn_progress_rx) =
@@ -376,7 +377,7 @@ pub(crate) const START_CANCELLED: &str = "start cancelled";
 
 /// Ends a start whose task was cancelled before its next step.
 pub(crate) fn refuse_a_cancelled_start(
-    cancel: &tddy_task::CancellationToken,
+    cancel: &tokio_util::sync::CancellationToken,
 ) -> Result<(), Status> {
     if cancel.is_cancelled() {
         return Err(Status::cancelled(START_CANCELLED));

@@ -40,7 +40,7 @@ use tddy_service_interface::proto::host::{
     CancelHostShutdownRequest, ExtendHostShutdownRequest, HostShutdownResponse,
     SetHostShutdownRequest,
 };
-use tddy_task::IdleTimeoutTracker;
+use tddy_task_idle::IdleTimeoutTracker;
 
 use crate::coder_workspaces::{CoderCredentialSource, CoderWorkspaceSource};
 use crate::host_key_pins::HostKeyPins;
@@ -149,7 +149,7 @@ pub struct HostServiceImpl {
     /// `None` until the daemon wires one: every lifecycle call is then refused, saying so.
     host_lifecycles: Option<Arc<dyn crate::host_lifecycle::HostLifecycleResolver>>,
     /// The registry start/stop tasks are spawned into (the daemon's shared one).
-    tasks: Option<std::sync::Arc<dyn tddy_task::Tasks>>,
+    tasks: Option<std::sync::Arc<dyn tddy_task_api::api::Tasks>>,
     /// The hosts rosters this daemon keeps, behind the roster RPCs.
     host_roster: Arc<dyn crate::host_roster_port::HostRosterPort>,
     /// Measures this host's filesystem, behind `GetHostDisk`. `None` until the daemon wires one:

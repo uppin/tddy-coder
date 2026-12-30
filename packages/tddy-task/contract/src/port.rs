@@ -101,6 +101,10 @@ pub trait Tasks: Send + Sync {
     /// when it does not terminate in time.
     async fn cancel_task(&self, id: &TaskId) -> bool;
 
+    /// Remove a task and, for a kept task, its stored record and log, so a restart does not
+    /// restore it.
+    async fn forget(&self, id: &TaskId) -> Result<(), tddy_task_handle::task_log::TaskLogError>;
+
     /// Subscribe to task list events (added / updated / removed).
     fn subscribe_list(&self) -> broadcast::Receiver<TaskRegistryEvent>;
 

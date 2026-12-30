@@ -10,7 +10,7 @@ use std::time::Duration;
 use tddy_daemon_sandbox::sandbox_session::{
     SandboxSessionManager, SandboxSessionState, SandboxSessionStateInit,
 };
-use tddy_task::{CaptureRecording, TerminalCapture};
+use tddy_task_terminal::{CaptureRecording, TerminalCapture};
 use tddy_testing_commons::wait::eventually;
 use tokio::sync::{broadcast, mpsc};
 

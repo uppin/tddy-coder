@@ -24,7 +24,7 @@ use tddy_session_lifecycle::connection_service::svc_freeze_watchdog::CAPTURE_TAS
 use tddy_session_lifecycle::test_util::{
     test_config, test_host_with_config, HeldMain, StandInTemperament, TestDaemon,
 };
-use tddy_task::TaskHandle;
+use tddy_task_api::api::TaskHandle;
 
 const SESSION: &str = "hard-stop-quiet-session";
 
@@ -139,7 +139,7 @@ async fn a_session_quiet_mid_turn_for_the_configured_time_is_captured_and_the_op
     let task = &started[0];
     assert_eq!(task.kind, CAPTURE_TASK_KIND);
     assert_eq!(task.session_id, SESSION);
-    assert_eq!(task.retention(), tddy_task::Retention::Kept);
+    assert_eq!(task.retention(), tddy_task_api::api::Retention::Kept);
     ends(task).await;
     let captures = world.captures();
     assert_eq!(captures.len(), 1, "{captures:?}");

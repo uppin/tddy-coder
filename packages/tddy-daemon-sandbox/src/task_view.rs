@@ -3,15 +3,18 @@ use tddy_service_interface::proto::tasks::{
     task_list_event, ChannelKindProto, LogStreamProto, TaskChannelInfo, TaskInfo, TaskListEvent,
     TaskLogLine, TaskLogTag, TaskOutputEvent, TaskStatusProto,
 };
-use tddy_task::{LogLine, LogStream, Retention, TaskState, MAX_READ_LINES};
+use tddy_task_api::api::{
+    ChannelKind, Retention, TaskHandle, TaskLog, TaskRegistryEvent, TaskState, TaskStatus,
+};
+use tddy_task_handle::task_log::{LogLine, LogStream, MAX_READ_LINES};
 
-pub(crate) fn task_status_to_proto(status: &tddy_task::TaskStatus) -> i32 {
+pub(crate) fn task_status_to_proto(status: &TaskStatus) -> i32 {
     match status {
-        tddy_task::TaskStatus::Pending => TaskStatusProto::TaskStatusPending as i32,
-        tddy_task::TaskStatus::Running => TaskStatusProto::TaskStatusRunning as i32,
-        tddy_task::TaskStatus::Completed { .. } => TaskStatusProto::TaskStatusCompleted as i32,
-        tddy_task::TaskStatus::Failed { .. } => TaskStatusProto::TaskStatusFailed as i32,
-        tddy_task::TaskStatus::Cancelled => TaskStatusProto::TaskStatusCancelled as i32,
+        TaskStatus::Pending => TaskStatusProto::TaskStatusPending as i32,
+        TaskStatus::Running => TaskStatusProto::TaskStatusRunning as i32,
+        TaskStatus::Completed { .. } => TaskStatusProto::TaskStatusCompleted as i32,
+        TaskStatus::Failed { .. } => TaskStatusProto::TaskStatusFailed as i32,
+        TaskStatus::Cancelled => TaskStatusProto::TaskStatusCancelled as i32,
     }
 }
 
@@ -51,14 +54,14 @@ pub(crate) fn log_line_to_proto(line: &LogLine) -> TaskLogLine {
     }
 }
 
-pub(crate) fn handle_to_proto(handle: &tddy_task::TaskHandle) -> TaskInfo {
+pub(crate) fn handle_to_proto(handle: &TaskHandle) -> TaskInfo {
     let status = handle.status();
     let exit_code = match &status {
-        tddy_task::TaskStatus::Completed { exit_code } => exit_code.unwrap_or(0),
+        TaskStatus::Completed { exit_code } => exit_code.unwrap_or(0),
         _ => 0,
     };
     let error_message = match &status {
-        tddy_task::TaskStatus::Failed { message } => message.clone(),
+        TaskStatus::Failed { message } => message.clone(),
         _ => String::new(),
     };
     let channels = handle
@@ -68,11 +71,11 @@ pub(crate) fn handle_to_proto(handle: &tddy_task::TaskHandle) -> TaskInfo {
             channel_id: ch.channel_id.clone(),
             name: ch.name.clone(),
             kind: match ch.kind {
-                tddy_task::ChannelKind::Stdout => ChannelKindProto::ChannelKindStdout as i32,
-                tddy_task::ChannelKind::Stderr => ChannelKindProto::ChannelKindStderr as i32,
-                tddy_task::ChannelKind::Combined => ChannelKindProto::ChannelKindCombined as i32,
-                tddy_task::ChannelKind::Pty => ChannelKindProto::ChannelKindPty as i32,
-                tddy_task::ChannelKind::Log => ChannelKindProto::ChannelKindLog as i32,
+                ChannelKind::Stdout => ChannelKindProto::ChannelKindStdout as i32,
+                ChannelKind::Stderr => ChannelKindProto::ChannelKindStderr as i32,
+                ChannelKind::Combined => ChannelKindProto::ChannelKindCombined as i32,
+                ChannelKind::Pty => ChannelKindProto::ChannelKindPty as i32,
+                ChannelKind::Log => ChannelKindProto::ChannelKindLog as i32,
             },
             accepts_input: ch.accepts_input(),
         })
@@ -106,17 +109,17 @@ pub(crate) fn handle_to_proto(handle: &tddy_task::TaskHandle) -> TaskInfo {
     }
 }
 
-pub(crate) fn registry_event_to_list_event(event: tddy_task::TaskRegistryEvent) -> TaskListEvent {
+pub(crate) fn registry_event_to_list_event(event: TaskRegistryEvent) -> TaskListEvent {
     match event {
-        tddy_task::TaskRegistryEvent::Added(h) => TaskListEvent {
+        TaskRegistryEvent::Added(h) => TaskListEvent {
             is_snapshot: false,
             event: Some(task_list_event::Event::TaskAdded(handle_to_proto(&h))),
         },
-        tddy_task::TaskRegistryEvent::Updated(h) => TaskListEvent {
+        TaskRegistryEvent::Updated(h) => TaskListEvent {
             is_snapshot: false,
             event: Some(task_list_event::Event::TaskUpdated(handle_to_proto(&h))),
         },
-        tddy_task::TaskRegistryEvent::Removed(id) => TaskListEvent {
+        TaskRegistryEvent::Removed(id) => TaskListEvent {
             is_snapshot: false,
             event: Some(task_list_event::Event::TaskRemoved(id.0)),
         },
@@ -138,8 +141,8 @@ pub(crate) fn non_empty(field: String) -> Option<String> {
 /// The broadcast is subscribed before the replay is read, so no live line is missed; a line that
 /// arrives while the replay is being sent (already inside it) is filtered by offset.
 pub(crate) async fn follow_log(
-    handle: std::sync::Arc<tddy_task::TaskHandle>,
-    log: std::sync::Arc<tddy_task::TaskLog>,
+    handle: std::sync::Arc<TaskHandle>,
+    log: std::sync::Arc<TaskLog>,
     channel_id: String,
     from_offset: Option<u64>,
     tx: tokio::sync::mpsc::Sender<Result<TaskOutputEvent, Status>>,
@@ -203,7 +206,7 @@ pub(crate) async fn follow_log(
 /// `read(from_offset, ∞)` — paging at the read limit so a log longer than one page is answered
 /// whole. Answers the offset live following resumes at, or `None` when the client went away.
 async fn replay_held_lines(
-    log: &std::sync::Arc<tddy_task::TaskLog>,
+    log: &std::sync::Arc<TaskLog>,
     channel_id: &str,
     from_offset: Option<u64>,
     tx: &tokio::sync::mpsc::Sender<Result<TaskOutputEvent, Status>>,
@@ -239,7 +242,7 @@ async fn replay_held_lines(
 async fn send_final_status(
     tx: &tokio::sync::mpsc::Sender<Result<TaskOutputEvent, Status>>,
     channel_id: &str,
-    status: &tddy_task::TaskStatus,
+    status: &TaskStatus,
 ) {
     let _ = tx
         .send(Ok(TaskOutputEvent {

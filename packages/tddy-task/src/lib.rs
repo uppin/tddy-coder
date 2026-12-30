@@ -15,7 +15,7 @@ mod registry_restore;
 pub mod task_store;
 // The interface: the `tddy_task_api` crate, built from the `api/` directory beside this file. The
 // implementation depends on it and re-exports it.
-pub use crate::logged_process::LoggedProcess;
+pub use crate::logged_process::OsLoggedProcesses;
 pub use crate::registry::{TaskRegistry, TaskRegistryFactory};
 pub use crate::task_store::{TaskStore, DAEMON_RESTARTED, KEPT_TASK_TTL};
 pub use tddy_task_api::api;

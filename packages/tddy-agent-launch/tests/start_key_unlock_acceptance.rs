@@ -27,9 +27,9 @@ use tddy_ssh_key::{
     AskpassOutcome, KeyLifetime, KeyLoading, KeyOperation, KeyPrompting, KeySite,
     OperatorPassphrase, PassphraseRequest, PromptContext, PromptWait,
 };
-use tddy_task::CancellationToken;
 use tokio::sync::mpsc::{unbounded_channel, UnboundedReceiver};
 use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
 
 /// The daemon's default session start deadline.
 const DEADLINE: Duration = Duration::from_secs(600);

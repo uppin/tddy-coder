@@ -140,6 +140,7 @@ pub fn wire_coder(
                     )),
                     // The CLI on PATH, as `CoderShell` resolves it.
                     PathBuf::from("coder"),
+                    Arc::new(tddy_task::OsLoggedProcesses),
                     daemon_instance_id,
                 ),
             )),

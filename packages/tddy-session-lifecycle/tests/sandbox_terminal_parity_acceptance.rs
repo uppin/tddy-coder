@@ -39,7 +39,7 @@ use tddy_rpc::{Request, Status};
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
-use tddy_task::TerminalCapture;
+use tddy_task_terminal::TerminalCapture;
 use tddy_terminal_rpc::proto::terminal_session::{
     ClaimTerminalControlRequest, GetTerminalHistoryRequest, SessionTerminalInput,
     SessionTerminalOutput, StreamReplayMode, StreamTerminalOutputRequest, TerminalHistoryChunk,

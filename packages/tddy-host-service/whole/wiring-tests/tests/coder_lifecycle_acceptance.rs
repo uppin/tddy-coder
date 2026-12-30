@@ -22,7 +22,10 @@ use tddy_host_service::host_lifecycle::{
     HOST_START_TASK_KIND,
 };
 use tddy_remote_shell_api::api::CoderWorkspaceRef;
-use tddy_task::{LogStream, Retention, TaskHandle, TaskRegistry, TaskStatus, LABEL_HOST};
+use tddy_task::{
+    LogStream, OsLoggedProcesses, Retention, TaskHandle, TaskId, TaskRegistry, TaskStatus,
+    LABEL_HOST,
+};
 
 const DEVBOX: &str = "laptop/coder/coder-3f1c9a52@coder.example.com/ada/devbox";
 const DEADLINE: u64 = 1_796_409_000_000;
@@ -92,11 +95,12 @@ fn the_devbox(api: Arc<AWorkspaceThatIs>, coder_cli: PathBuf) -> CoderHostLifecy
         ),
         api,
         coder_cli,
+        Arc::new(OsLoggedProcesses),
         "laptop",
     )
 }
 
-async fn the_task(registry: &TaskRegistry, task_id: &tddy_task::TaskId) -> Arc<TaskHandle> {
+async fn the_task(registry: &TaskRegistry, task_id: &TaskId) -> Arc<TaskHandle> {
     registry.get(task_id).await.expect("the task is registered")
 }
 

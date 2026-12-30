@@ -16,7 +16,7 @@ use tddy_service_interface::proto::session::start_remote_call::Outcome;
 use tddy_service_interface::proto::session::start_remote_call_activity::Activity;
 use tddy_service_interface::proto::session::start_session_event::Event;
 use tddy_service_interface::proto::session::{StartSessionEvent, StartSessionResponse};
-use tddy_task::{LogStream, LogTag};
+use tddy_task_handle::task_log::{LogStream, LogTag};
 
 /// A step of the start began or ended: `step`, `boundary` (`begin`|`end`), `detail` when waiting.
 pub const START_STEP_TAG: &str = "start.step";

@@ -8,7 +8,8 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
 use tddy_fs_testing::DiskFs;
 use tddy_github::{GitHubUser, AGENT_TOKEN_TTL};
-use tddy_task::{TaskFilter, TaskRegistry, TaskState};
+use tddy_task_api::api::{TaskFilter, TaskState};
+use tddy_task_contract::MemTasks;
 
 use tddy_remote_shell::RemoteShell;
 use tddy_remote_shell_testing::{ExecOutput, FileMode, InMemoryShell};
@@ -84,7 +85,7 @@ fn a_daemons_tokens() -> (SessionTokens, tempfile::TempDir) {
 
 fn a_site(tokens: &SessionTokens) -> TokenRenewalSite {
     TokenRenewalSite {
-        registry: TaskRegistry::new(),
+        registry: Arc::new(MemTasks::new()),
         fs: Arc::new(DiskFs),
         tokens: Some(tokens.clone()),
     }
@@ -120,7 +121,7 @@ async fn the_renewal_ends(site: &TokenRenewalSite) -> TaskState {
         .expect("the status channel stays open")
         .clone();
     match ended {
-        tddy_task::TaskStatus::Cancelled => TaskState::Cancelled,
+        tddy_task_api::api::TaskStatus::Cancelled => TaskState::Cancelled,
         other => panic!("expected a cancelled renewal, got {other:?}"),
     }
 }
@@ -264,7 +265,10 @@ async fn the_exit_hook_cancels_the_renewal_and_still_runs_the_wrapped_hook() {
     SessionTokenRenewal::keep_running(renewal);
 
     // When the agent exits
-    hook(Arc::new(Mutex::new(tddy_task::TerminalCapture::new()))).await;
+    hook(Arc::new(Mutex::new(
+        tddy_task_terminal::TerminalCapture::new(),
+    )))
+    .await;
 
     // Then the renewal ended and the wrapped hook ran
     assert_eq!(the_renewal_ends(&site).await, TaskState::Cancelled);

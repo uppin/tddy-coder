@@ -151,7 +151,7 @@ fn a_daemon_with_a_home_and_a_target() -> ADaemonWithAHomeAndATarget {
         sessions: Arc::new(TheHomeSessionListsTheMachine),
         directory: Arc::new(NoDirectory),
         lifecycles: Arc::new(NoLifecycles),
-        tasks: Arc::new(tddy_task::TaskRegistry::new()),
+        tasks: Arc::new(tddy_task_contract::MemTasks::new()),
         disk: Arc::new(NoDisk),
         shells: Arc::new(TheMachineOverSsh),
         clock: Arc::new(TheWallClock),

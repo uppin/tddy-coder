@@ -17,7 +17,7 @@ use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_session_lifecycle::test_util::{
     test_config, test_service_with_config, StandInTemperament, TestDaemon,
 };
-use tddy_task::TaskHandle;
+use tddy_task_api::api::TaskHandle;
 use tmux_agent_support::{a_daemon_with_a_private_tmux, a_process_is_alive};
 
 /// Record `session_id` in `sessions_base`, as a started session is.

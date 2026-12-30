@@ -26,7 +26,7 @@ use tddy_remote_shell::{
 use tddy_sandbox_api::api::SandboxError;
 use tddy_service::proto::exec_tools::ExecuteToolRequest;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
-use tddy_task::TaskRegistry;
+use tddy_task_contract::MemTasks;
 
 use super::jail_relaunch::JailRelaunch;
 use super::local_exec_tools::{BackendUserToolShells, LocalExecTools, UserToolShells};
@@ -164,7 +164,7 @@ impl Harness {
             .expect("write session metadata");
 
         let tools = LocalExecTools::new(
-            TaskRegistry::new(),
+            Arc::new(MemTasks::new()),
             Arc::new(WorkspaceSandboxRegistry::new()),
             Arc::new(UnusedProvisioner),
             Arc::new(JailRelaunch::default()),

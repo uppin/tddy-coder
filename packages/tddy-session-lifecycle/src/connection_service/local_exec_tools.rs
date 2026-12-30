@@ -19,7 +19,7 @@ use tddy_daemon_sandbox::workspace_tool_sandbox::{
 use tddy_sandbox_runner::ExecuteToolResponse;
 use tddy_service::proto::exec_tools::ExecuteToolRequest;
 use tddy_subagent_worktree::{run_in_conversation, ConversationId, ConversationWorktrees};
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
 
 use super::agent_roster;
 use super::jail_relaunch::JailRelaunch;
@@ -33,7 +33,7 @@ use tddy_tool_engine as tool_engine;
 /// tool run through a clone of this is one the rest of the daemon can see and cancel.
 #[derive(Clone)]
 pub struct LocalExecTools {
-    task_registry: TaskRegistry,
+    task_registry: Arc<dyn Tasks>,
     workspace_sandboxes: Arc<WorkspaceSandboxRegistry>,
     /// What builds a jail, held here so a session whose jail died mid-call can be given a new one
     /// on the spot — this is the only layer beneath all three ways a tool call arrives.
@@ -51,7 +51,7 @@ pub struct LocalExecTools {
 impl LocalExecTools {
     #[must_use]
     pub(crate) fn new(
-        task_registry: TaskRegistry,
+        task_registry: Arc<dyn Tasks>,
         workspace_sandboxes: Arc<WorkspaceSandboxRegistry>,
         workspace_sandbox_provisioner: Arc<dyn WorkspaceSandboxProvisioner>,
         jail_relaunch: Arc<JailRelaunch>,
@@ -212,7 +212,7 @@ impl LocalExecTools {
                     shell.as_ref(),
                     &req.tool_name,
                     &req.args_json,
-                    &self.task_registry,
+                    &*self.task_registry,
                     &req.session_id,
                 )
                 .await;
@@ -404,7 +404,7 @@ impl LocalExecTools {
             &clone.worktree_path,
             &req.tool_name,
             &req.args_json,
-            &self.task_registry,
+            &*self.task_registry,
             &req.session_id,
         )
         .await;

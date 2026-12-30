@@ -271,7 +271,7 @@ mod tests {
             tmux_on,
         );
         on_exit(Arc::new(std::sync::Mutex::new(
-            tddy_task::TerminalCapture::new(),
+            tddy_task_terminal::TerminalCapture::new(),
         )))
         .await;
     }

@@ -7,36 +7,37 @@
 //! Exit status `n` → `Completed { exit_code: Some(n) }`; a spawn failure → `Failed`; a cancel →
 //! the process is terminated and the task ends `Cancelled`.
 
-use std::ffi::OsString;
-use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
 use tokio::io::{AsyncBufReadExt, BufReader};
 
+use tddy_task_api::api::{LoggedProcess, LoggedProcesses};
 use tddy_task_contract::TaskBody;
 use tddy_task_handle::task_log::{LogStream, TaskLog};
 use tddy_task_handle::{TaskContext, TaskStatus};
 
-/// One program to run as a task.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct LoggedProcess {
-    pub program: PathBuf,
-    pub args: Vec<OsString>,
-    /// Start from an empty environment.
-    pub env_clear: bool,
-    pub env: Vec<(OsString, OsString)>,
-    pub cwd: Option<PathBuf>,
+/// Runs programs as operating-system child processes.
+pub struct OsLoggedProcesses;
+
+impl LoggedProcesses for OsLoggedProcesses {
+    fn body_of(&self, process: LoggedProcess) -> Box<dyn TaskBody> {
+        Box::new(OsProcessBody(process))
+    }
 }
 
+/// The task body that runs one [`LoggedProcess`].
+struct OsProcessBody(LoggedProcess);
+
 #[async_trait]
-impl TaskBody for LoggedProcess {
+impl TaskBody for OsProcessBody {
     async fn run(self: Box<Self>, ctx: TaskContext) -> TaskStatus {
-        let mut child = match self.build_command().spawn() {
+        let program = &self.0.program;
+        let mut child = match build_command(&self.0).spawn() {
             Ok(child) => child,
             Err(error) => {
                 return TaskStatus::Failed {
-                    message: format!("{}: {error}", self.program.display()),
+                    message: format!("{}: {error}", program.display()),
                 }
             }
         };
@@ -67,7 +68,7 @@ impl TaskBody for LoggedProcess {
                         }
                     }
                     Err(error) => TaskStatus::Failed {
-                        message: format!("{}: {error}", self.program.display()),
+                        message: format!("{}: {error}", program.display()),
                     },
                 }
             }
@@ -85,26 +86,24 @@ impl TaskBody for LoggedProcess {
     }
 }
 
-impl LoggedProcess {
-    /// The command to spawn, with both pipes piped. The environment is exactly what the caller
-    /// asked for — `env_clear` plus the explicit `env` — never the daemon's inherited one.
-    fn build_command(&self) -> tokio::process::Command {
-        let mut command = tokio::process::Command::new(&self.program);
-        command.args(&self.args);
-        if self.env_clear {
-            command.env_clear();
-        }
-        for (name, value) in &self.env {
-            command.env(name, value);
-        }
-        if let Some(cwd) = &self.cwd {
-            command.current_dir(cwd);
-        }
-        command
-            .stdout(std::process::Stdio::piped())
-            .stderr(std::process::Stdio::piped());
-        command
+/// The command to spawn, with both pipes piped. The environment is exactly what the caller
+/// asked for — `env_clear` plus the explicit `env` — never the daemon's inherited one.
+fn build_command(process: &LoggedProcess) -> tokio::process::Command {
+    let mut command = tokio::process::Command::new(&process.program);
+    command.args(&process.args);
+    if process.env_clear {
+        command.env_clear();
     }
+    for (name, value) in &process.env {
+        command.env(name, value);
+    }
+    if let Some(cwd) = &process.cwd {
+        command.current_dir(cwd);
+    }
+    command
+        .stdout(std::process::Stdio::piped())
+        .stderr(std::process::Stdio::piped());
+    command
 }
 
 /// Append every line of `stream` to `log` as it arrives; a partial trailing line is appended when

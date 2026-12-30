@@ -114,7 +114,7 @@ async fn dial_and_bridge_drives_run_host_relay_over_a_stdio_sandbox_client() {
     let (stdout_tx, mut stdout_rx) = broadcast::channel(16);
     let capture = Arc::new(StdMutex::new(TerminalCapture::new()));
     let (_stdin_tx, stdin_rx) = mpsc::unbounded_channel();
-    let task_registry = tddy_task::TaskRegistry::default();
+    let task_registry = Arc::new(tddy_task::TaskRegistry::default());
 
     // No wall-clock budget: the call ends when the bridge is up, and a dead runner ends
     // it faster — its stdio EOF makes the dial fail with an error. Under heavy parallel

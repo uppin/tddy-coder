@@ -2,7 +2,7 @@
 //!
 //! The jailed counterpart of the CLI session manager's recorder. A session registers where its
 //! `main` capture is recorded; the retained window is rewritten there every
-//! [`tddy_task::RECORDING_INTERVAL`] while the jail runs, and once more when the session's sandbox
+//! [`tddy_task_terminal::RECORDING_INTERVAL`] while the jail runs, and once more when the session's sandbox
 //! state is removed — at delete, or when a resume replaces it.
 
 use std::collections::HashMap;
@@ -10,7 +10,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex as StdMutex};
 use std::time::Duration;
 
-use tddy_task::{CaptureRecording, TerminalCapture, RECORDING_INTERVAL};
+use tddy_task_terminal::{CaptureRecording, TerminalCapture, RECORDING_INTERVAL};
 use tokio::sync::Mutex;
 
 use crate::sandbox_session::SandboxSessionManager;

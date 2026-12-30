@@ -1,4 +1,4 @@
-//! TaskServiceImpl — maps the `tasks.TaskService` RPC trait to the shared `TaskRegistry`.
+//! TaskServiceImpl — maps the `tasks.TaskService` RPC trait to the shared task registry.
 
 use crate::task_view::follow_log;
 use crate::task_view::handle_to_proto;
@@ -8,6 +8,7 @@ use crate::task_view::registry_event_to_list_event;
 use crate::task_view::task_state_from_proto;
 use crate::task_view::task_status_to_proto;
 use async_trait::async_trait;
+use std::sync::Arc;
 use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::tasks::{
@@ -17,12 +18,13 @@ use tddy_service_interface::proto::tasks::{
     TaskGrepMatch, TaskListEvent, TaskOutputEvent, TaskService, WatchTaskListRequest,
     WatchTaskRequest,
 };
-use tddy_task::{TaskFilter, TaskId, TaskRegistry};
+use tddy_task_api::api::{ChannelKind, TaskFilter, TaskId, Tasks};
+use tddy_task_handle::task_log::{GrepQuery, TaskLogError};
 use tokio_stream::wrappers::ReceiverStream;
 
 /// Implementation of the `tasks.TaskService` RPC service.
 pub struct TaskServiceImpl {
-    registry: TaskRegistry,
+    registry: Arc<dyn Tasks>,
     user_resolver: SessionUserResolver,
     peers: Option<PeerTasks>,
 }
@@ -34,7 +36,7 @@ struct PeerTasks {
 }
 
 impl TaskServiceImpl {
-    pub fn new(registry: TaskRegistry, user_resolver: SessionUserResolver) -> Self {
+    pub fn new(registry: Arc<dyn Tasks>, user_resolver: SessionUserResolver) -> Self {
         Self {
             registry,
             user_resolver,
@@ -96,7 +98,7 @@ impl TaskService for TaskServiceImpl {
     ) -> Result<Response<GetTaskResponse>, Status> {
         let req = request.into_inner();
         let _user = self.authenticate(&req.session_token)?;
-        let task_id = tddy_task::TaskId(req.task_id);
+        let task_id = TaskId(req.task_id);
         let handle = self
             .registry
             .get(&task_id)
@@ -121,7 +123,7 @@ impl TaskService for TaskServiceImpl {
             ));
         }
 
-        let task_id = tddy_task::TaskId(req.task_id.clone());
+        let task_id = TaskId(req.task_id.clone());
         let handle = self
             .registry
             .get(&task_id)
@@ -138,7 +140,7 @@ impl TaskService for TaskServiceImpl {
 
         let (tx, rx) = tokio::sync::mpsc::channel(256);
         let channel_id = channel.channel_id.clone();
-        let log = if channel.kind == tddy_task::ChannelKind::Log {
+        let log = if channel.kind == ChannelKind::Log {
             Some(
                 handle
                     .log()
@@ -255,7 +257,7 @@ impl TaskService for TaskServiceImpl {
                 return Ok(Response::new(answer));
             }
         }
-        let task_id = tddy_task::TaskId(req.task_id);
+        let task_id = TaskId(req.task_id);
         let found = self.registry.cancel_task(&task_id).await;
         if found {
             Ok(Response::new(CancelTaskResponse {
@@ -321,16 +323,14 @@ impl TaskService for TaskServiceImpl {
         let log = handle
             .log()
             .ok_or_else(|| Status::failed_precondition("task has no line log"))?;
-        let query = tddy_task::GrepQuery {
+        let query = GrepQuery {
             pattern: req.pattern.clone(),
             case_insensitive: req.case_insensitive,
             context_lines: req.context_lines,
             max_matches: req.max_matches,
         };
         let result = log.grep(&query).map_err(|error| match error {
-            tddy_task::TaskLogError::InvalidPattern(_) => {
-                Status::invalid_argument(error.to_string())
-            }
+            TaskLogError::InvalidPattern(_) => Status::invalid_argument(error.to_string()),
             other => Status::internal(other.to_string()),
         })?;
         let matches = result
@@ -354,7 +354,7 @@ impl TaskService for TaskServiceImpl {
     ) -> Result<Response<SendInputResponse>, Status> {
         let req = request.into_inner();
         let _user = self.authenticate(&req.session_token)?;
-        let task_id = tddy_task::TaskId(req.task_id);
+        let task_id = TaskId(req.task_id);
         let handle = self
             .registry
             .get(&task_id)

@@ -16,7 +16,7 @@ use tddy_spawn::spawn_worker;
 #[derive(Clone, Copy)]
 pub(crate) struct StartHandles<'a> {
     pub(crate) progress: &'a AttachmentProgressSink,
-    pub(crate) cancel: &'a tddy_task::CancellationToken,
+    pub(crate) cancel: &'a tokio_util::sync::CancellationToken,
 }
 
 /// What provisioning a project's working copy on the blocking pool needs: the clone backend, and
@@ -35,7 +35,7 @@ pub(super) struct ProjectClone {
     project_cloner: Option<std::sync::Arc<dyn crate::project_cloner::ProjectCloner>>,
     facilitating_remote_url: Option<String>,
     progress: AttachmentProgressSink,
-    cancel: tddy_task::CancellationToken,
+    cancel: tokio_util::sync::CancellationToken,
 }
 
 pub(super) fn spawn_project_clone(
@@ -123,7 +123,7 @@ struct CloneStep<'a> {
     project_cloner: Option<&'a std::sync::Arc<dyn crate::project_cloner::ProjectCloner>>,
     planner: &'a ClonePlanner,
     progress: &'a AttachmentProgressSink,
-    cancel: &'a tddy_task::CancellationToken,
+    cancel: &'a tokio_util::sync::CancellationToken,
 }
 
 /// Clone `git_url` into `dest` as the start's `STEP_CLONE`, feeding git's progress into `progress`.

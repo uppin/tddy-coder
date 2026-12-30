@@ -34,7 +34,7 @@ impl LaunchSessions {
         tddy_session_split::service_util::index_session_worktree(
             &self.fs,
             &self.tddy_data_dir,
-            &self.task_registry,
+            &*self.task_registry,
             session_id,
             &worktree_path,
             &session_dir,

@@ -20,6 +20,7 @@ use tddy_host_service::coder_workspaces::CoderCredentials;
 use tddy_host_service::host_lifecycle::{HostLifecycle, HostLifecycleError, LifecycleOp};
 use tddy_host_service::test_util::{a_deadline, now_unix_ms};
 use tddy_remote_shell_api::api::CoderWorkspaceRef;
+use tddy_task_api::api::{LoggedProcess, LoggedProcesses, TaskBody};
 
 const DEVBOX: &str = "laptop/coder/coder-3f1c9a52@coder.example.com/ada/devbox";
 const WS_ID: &str = "0f7e2b8c-1b7a-4b6e-9a11-3c2d1e0f9a88";
@@ -112,8 +113,18 @@ fn the_devbox(deployment: Arc<ADeployment>) -> CoderHostLifecycle {
         ),
         deployment,
         PathBuf::from("/usr/local/bin/coder"),
+        Arc::new(NoProgramsRun),
         "laptop",
     )
+}
+
+/// A schedule change runs no program.
+struct NoProgramsRun;
+
+impl LoggedProcesses for NoProgramsRun {
+    fn body_of(&self, process: LoggedProcess) -> Box<dyn TaskBody> {
+        panic!("a schedule change runs no program, but {process:?} was asked for")
+    }
 }
 
 #[tokio::test]

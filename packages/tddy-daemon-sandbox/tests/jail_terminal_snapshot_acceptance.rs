@@ -10,7 +10,7 @@ use std::time::Duration;
 use bytes::Bytes;
 use tddy_daemon_sandbox::sandbox_session::forward_jail_terminal_events;
 use tddy_sandbox_runner_api::api::HostTerminalEvent;
-use tddy_task::TerminalCapture;
+use tddy_task_terminal::TerminalCapture;
 use tokio::sync::{broadcast, mpsc};
 
 const STARTUP: &[u8] = b"\x1b[?1049h\x1b[2J\x1b[H\x1b[1mjailed\x1b[0m";

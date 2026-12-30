@@ -11,7 +11,7 @@ use tddy_session_files_api::api::attachment_progress::AttachmentMaterialization;
 
 use uuid::Uuid;
 
-use tddy_task::CancellationToken;
+use tokio_util::sync::CancellationToken;
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
 

@@ -23,6 +23,7 @@ use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::host::{
     CancelHostShutdownRequest, ExtendHostShutdownRequest, HostService, SetHostShutdownRequest,
 };
+use tddy_task_api::api::{LoggedProcess, LoggedProcesses, TaskBody};
 
 const DEVBOX: &str = "laptop/coder/coder-3f1c9a52@coder.example.com/ada/devbox";
 const HOUR: u64 = 60 * 60 * 1000;
@@ -78,6 +79,15 @@ impl CoderWorkspaceApi for ARunningDevbox {
     }
 }
 
+/// A schedule change runs no program.
+struct NoProgramsRun;
+
+impl LoggedProcesses for NoProgramsRun {
+    fn body_of(&self, process: LoggedProcess) -> Box<dyn TaskBody> {
+        panic!("a schedule change runs no program, but {process:?} was asked for")
+    }
+}
+
 struct TheDevboxKind(Arc<ARunningDevbox>);
 
 #[async_trait]
@@ -100,6 +110,7 @@ impl HostLifecycleKind for TheDevboxKind {
             ),
             self.0.clone(),
             PathBuf::from("/usr/local/bin/coder"),
+            Arc::new(NoProgramsRun),
             "laptop",
         )))
     }

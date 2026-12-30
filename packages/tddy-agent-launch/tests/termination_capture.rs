@@ -21,7 +21,8 @@ use tddy_agent_launch::terminate_task::{
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_cli_sessions::process_start::process_start;
 use tddy_process_capture::{CaptureReport, CaptureRequest};
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
+use tddy_task_contract::MemTasks;
 use tokio::io::{AsyncBufReadExt, BufReader};
 use tokio::process::{Child, Command};
 use tokio::sync::Notify;
@@ -86,7 +87,7 @@ async fn cancelling_a_termination_task_during_its_capture_kills_the_agent_at_onc
     // never finishes, under a budget of a minute
     let (mut agent, pid) = an_agent_that_ignores_sigterm().await;
     let started = Arc::new(Notify::new());
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let task = spawn_termination(
         &registry,
         "s-1",
@@ -141,7 +142,7 @@ async fn a_capture_that_outlasts_its_budget_is_abandoned_and_the_agent_killed_an
     // Given an agent that ignores SIGTERM, a capture that never finishes and a budget of half a
     // second
     let (mut agent, pid) = an_agent_that_ignores_sigterm().await;
-    let registry = TaskRegistry::new();
+    let registry = MemTasks::new();
     let task = spawn_termination(
         &registry,
         "s-1",

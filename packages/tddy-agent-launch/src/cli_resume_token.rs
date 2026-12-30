@@ -22,7 +22,7 @@ use tddy_cli_sessions::cli_session_manager::{CliSessionManager, ExitHook};
 use tddy_core::adapters::ResumeTokenAdapter;
 use tddy_core::{read_session_metadata_on, write_session_metadata_on};
 use tddy_rpc::Status;
-use tddy_task::TerminalCapture;
+use tddy_task_terminal::TerminalCapture;
 use tokio::sync::oneshot;
 
 /// Releases the recorder built by [`resume_token_recorder`] once the session's metadata is on disk.

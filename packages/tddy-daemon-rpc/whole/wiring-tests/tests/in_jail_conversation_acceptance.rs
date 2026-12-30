@@ -355,7 +355,7 @@ async fn a_seatbelt_jail_bridged_to(daemon: &DaemonServingOneAgent) -> BridgedJa
             )),
             tddy_fs_testing::disk_fs(),
             &mut handle,
-            tddy_task::TaskRegistry::default(),
+            Arc::new(tddy_task::TaskRegistry::default()),
             stdout_tx,
             Arc::new(StdMutex::new(tddy_task::TerminalCapture::new())),
             stdin_rx,

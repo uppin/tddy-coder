@@ -39,6 +39,10 @@ impl Tasks for TaskRegistry {
         TaskRegistry::cancel_task(self, id).await
     }
 
+    async fn forget(&self, id: &TaskId) -> Result<(), tddy_task_handle::task_log::TaskLogError> {
+        TaskRegistry::forget(self, id).await
+    }
+
     fn subscribe_list(&self) -> broadcast::Receiver<TaskRegistryEvent> {
         TaskRegistry::subscribe_list(self)
     }

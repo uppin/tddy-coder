@@ -486,10 +486,6 @@ impl BuildContext {
             sandbox_ports,
         )
         .with_workspace_sandbox_provisioner(std::sync::Arc::new(workspace_sandboxes))
-        // The daemon's one shared task registry — the same one the session manager holds as its
-        // `Tasks` port, handed to the host concretely for what only the registry does (the
-        // kept-task store, a start's `forget`).
-        .with_task_registry(self.registries.task_registry.clone())
     }
 
     pub(super) fn install_session_host(

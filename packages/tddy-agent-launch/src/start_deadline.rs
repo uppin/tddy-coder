@@ -22,9 +22,9 @@ use tddy_service_interface::proto::session::start_phase::{Boundary, Step as Star
 use tddy_service_interface::proto::session::start_session_event::Event;
 use tddy_service_interface::proto::session::{StartPhase, StartSessionEvent};
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
-use tddy_task::CancellationToken;
 use tokio::sync::mpsc::UnboundedReceiver;
 use tokio::time::Instant;
+use tokio_util::sync::CancellationToken;
 
 /// How long a start whose deadline expired is given, once cancelled, to come back with what it
 /// created so it can be undone. A start still running after this is dropped.

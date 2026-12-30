@@ -4,7 +4,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tddy_actions_api::api::{ActionSpec, SandboxRequest};
-use tddy_task::{TaskHandle, TaskRegistry};
+use tddy_task_api::api::{TaskHandle, Tasks};
 
 pub use crate::sandbox_action::spawn_sandbox_action;
 
@@ -42,7 +42,7 @@ pub struct SandboxRuntime;
 impl SandboxRuntime {
     pub async fn spawn(
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-        registry: &TaskRegistry,
+        registry: &dyn Tasks,
         spec: ActionSpec,
         session_id: impl Into<String>,
         ports: &tddy_sandbox_api::api::SandboxPorts,

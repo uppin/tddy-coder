@@ -7,7 +7,7 @@ use std::time::Duration;
 use crate::cli_session_manager::CliSessionManager;
 use crate::config::DaemonConfig;
 use tddy_spawn::spawn_worker;
-use tddy_task::TaskRegistry;
+use tddy_task_api::api::Tasks;
 
 // Bound for the extracted test modules, which reach the code under test through `use super::*`.
 // The lib itself no longer names any of these — every user moved into `connection_service/` — so a
@@ -101,7 +101,7 @@ pub struct DaemonSessionHost {
     /// this host spawns is built and spawned with. Injected by the composition root.
     sandbox_ports: tddy_sandbox_api::api::SandboxPorts,
     /// Registry for Tasks created by tool invocations (every ExecuteTool call).
-    task_registry: TaskRegistry,
+    task_registry: Arc<dyn Tasks>,
     /// Cadence at which a `StreamSessionAgents` subscription re-sends an unchanged roster
     /// (overridable for tests).
     roster_keepalive_interval: Duration,

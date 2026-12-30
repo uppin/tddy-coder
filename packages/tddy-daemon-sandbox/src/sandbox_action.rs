@@ -11,8 +11,8 @@ use tddy_sandbox_api::api::{
     egress_log_path, SandboxHandle, SandboxPlan, SANDBOX_EXEC_STDERR_LOG, SANDBOX_EXEC_STDOUT_LOG,
 };
 use tddy_sandbox_runner_api::api::{HostRelayConfig, NullRpcHandler, NullToolHandler};
-use tddy_task::{
-    ChannelKind, TaskBody, TaskChannel, TaskContext, TaskHandle, TaskRegistry, TaskStatus,
+use tddy_task_api::api::{
+    ChannelKind, TaskBody, TaskChannel, TaskContext, TaskHandle, TaskSpec, TaskStatus, Tasks,
 };
 use tokio::sync::mpsc;
 
@@ -26,7 +26,7 @@ use crate::sandbox_session::{
 /// Spawn a sandboxed action as a registered task using platform `spawn_plan`.
 pub async fn spawn_sandbox_action(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    registry: &TaskRegistry,
+    registry: &dyn Tasks,
     spec: ActionSpec,
     session_id: impl Into<String>,
     ports: &tddy_sandbox_api::api::SandboxPorts,
@@ -46,7 +46,13 @@ pub async fn spawn_sandbox_action(
         ports: std::sync::Arc::new(ports.clone()),
     };
     let kind = body.spec.kind.clone();
-    Ok(registry.spawn(body, kind, session_id, channels).await)
+    let task = TaskSpec {
+        kind,
+        session_id,
+        channels,
+        ..Default::default()
+    };
+    Ok(registry.spawn_with(Box::new(body), task).await)
 }
 
 fn build_channels(

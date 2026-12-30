@@ -7,7 +7,7 @@
 use std::sync::{Arc, Mutex};
 
 use tddy_spawn::clone_run::CloneHandle;
-use tddy_task::CancellationToken;
+use tokio_util::sync::CancellationToken;
 
 /// Stops the clone it was given when `cancel` is signalled, before or after the clone started.
 pub(crate) struct CloneStopper {
