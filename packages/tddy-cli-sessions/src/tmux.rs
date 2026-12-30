@@ -18,26 +18,29 @@
 use std::path::{Path, PathBuf};
 
 use tddy_daemon_kernel_privilege::{
-    plan_privilege_change_from, pty_user_env_overrides, resolve_target_account, CannotBecomeUser,
-    EffectiveIdentity, ResolvedPtyUser,
+    plan_privilege_change_from, pty_user_env_overrides, resolve_target_account, EffectiveIdentity,
+    ResolvedPtyUser,
 };
-use tddy_spawn::spawner::run_output_as_user;
+use tddy_spawn_api::api::user_processes::{UserProcesses, UserRunRefused};
 
-/// The brokered runner tmux runs go through on a supervised host, set once by the daemon
-/// when it adopts its spawn backend (the backend is process-global, decided at startup).
-/// Unset — every non-daemon context, and every unsupervised daemon — runs direct.
-static USER_RUNNER: std::sync::OnceLock<tddy_spawn::brokered_user_runner::BackendUserRunner> =
+/// What runs tmux as an OS user, installed once by the session host when it is built (the spawn
+/// backend behind it is process-global, decided at startup). With none installed a tmux run is an
+/// error.
+static USER_RUNNER: std::sync::OnceLock<std::sync::Arc<dyn UserProcesses>> =
     std::sync::OnceLock::new();
 
-/// Set the brokered runner tmux runs use when supervised. First call wins: the backend
-/// never changes under a running daemon.
-pub fn set_user_runner(runner: tddy_spawn::brokered_user_runner::BackendUserRunner) {
+/// Set what tmux runs go through. First call wins: the backend never changes under a running
+/// daemon.
+pub fn set_user_runner(runner: std::sync::Arc<dyn UserProcesses>) {
     let _ = USER_RUNNER.set(runner);
 }
 
-/// The brokered runner, when one was set and it supervises this host.
-fn brokered_runner() -> Option<&'static tddy_spawn::brokered_user_runner::BackendUserRunner> {
-    USER_RUNNER.get().filter(|runner| runner.is_supervised())
+/// The installed runner, when one was set and it supervises this host.
+fn brokered_runner() -> Option<&'static dyn UserProcesses> {
+    USER_RUNNER
+        .get()
+        .map(AsRef::as_ref)
+        .filter(|runner| runner.is_supervised())
 }
 use tddy_daemon_kernel_privilege::spawn_path_extra_for_home;
 use tddy_rpc::Status;
@@ -189,18 +192,14 @@ pub(crate) fn listing_failure(stderr: &str) -> Result<Vec<TmuxSession>, Status> 
     }
 }
 
-/// Run `tmux list-sessions` as `os_user`. Blocking — an async caller wraps it in `spawn_blocking`.
+/// Run `tmux list-sessions` as `os_user`, through `runner`. Blocking — an async caller wraps it in
+/// `spawn_blocking`.
 ///
-/// The child inherits the daemon's environment, `TMUX_TMPDIR` included, so the daemon's own
-/// setting decides where tmux looks for the user's socket.
-pub fn list_tmux_sessions(os_user: &str) -> Result<Vec<TmuxSession>, Status> {
-    list_tmux_sessions_with_runner(os_user, None)
-}
-
-/// [`list_tmux_sessions`], brokered through `runner` when one is given and supervised.
+/// On an unsupervised host the child inherits the daemon's environment, `TMUX_TMPDIR` included, so
+/// the daemon's own setting decides where tmux looks for the user's socket.
 pub fn list_tmux_sessions_with_runner(
     os_user: &str,
-    runner: Option<&tddy_spawn::brokered_user_runner::BackendUserRunner>,
+    runner: &dyn UserProcesses,
 ) -> Result<Vec<TmuxSession>, Status> {
     let binary = absolute_tmux(&tmux_binary())?;
     let args = vec![
@@ -209,7 +208,7 @@ pub fn list_tmux_sessions_with_runner(
         "-F".to_string(),
         LIST_SESSIONS_FORMAT.to_string(),
     ];
-    if let Some(runner) = runner.filter(|runner| runner.is_supervised()) {
+    if runner.is_supervised() {
         let output = runner.run_blocking(os_user, &binary, &args).map_err(|e| {
             Status::failed_precondition(format!("cannot run tmux as {os_user}: {e}"))
         })?;
@@ -221,12 +220,9 @@ pub fn list_tmux_sessions_with_runner(
             listing_failure("")
         };
     }
-    let run = run_output_as_user(os_user, &binary, &args).map_err(|e| {
-        match e.downcast_ref::<CannotBecomeUser>() {
-            Some(refusal) => Status::failed_precondition(refusal.to_string()),
-            None => Status::failed_precondition(format!("cannot run tmux as {os_user}: {e}")),
-        }
-    })?;
+    let run = runner
+        .run_output_as_user(os_user, &binary, &args)
+        .map_err(|refusal| Status::failed_precondition(refusal_text(os_user, refusal)))?;
     let output = run.result.map_err(|e| {
         Status::failed_precondition(format!(
             "tmux ({}) could not be run: {e}",
@@ -418,18 +414,38 @@ fn exit_status_from_code(code: i32) -> std::process::ExitStatus {
 fn run_tmux_as_user(os_user: &str, args: &[String]) -> Result<std::process::Output, TmuxError> {
     let binary =
         absolute_tmux(&tmux_binary()).map_err(|refusal| TmuxError::new(refusal.message()))?;
-    if let Some(runner) = brokered_runner() {
+    run_tmux_through(USER_RUNNER.get().map(AsRef::as_ref), &binary, os_user, args)
+}
+
+/// Why `runner` did not start tmux as `os_user`, as the caller reads it.
+fn refusal_text(os_user: &str, refusal: UserRunRefused) -> String {
+    match refusal {
+        UserRunRefused::CannotBecomeUser(text) => text,
+        UserRunRefused::NotPrepared(text) => format!("cannot run tmux as {os_user}: {text}"),
+    }
+}
+
+/// [`run_tmux_as_user`] with the tmux at `binary`, through `runner`.
+fn run_tmux_through(
+    runner: Option<&dyn UserProcesses>,
+    binary: &Path,
+    os_user: &str,
+    args: &[String],
+) -> Result<std::process::Output, TmuxError> {
+    let runner = runner.ok_or_else(|| {
+        TmuxError::new(format!(
+            "cannot run tmux as {os_user}: no runner for user processes was installed"
+        ))
+    })?;
+    if runner.is_supervised() {
         let output = runner
-            .run_blocking(os_user, &binary, args)
+            .run_blocking(os_user, binary, args)
             .map_err(|e| TmuxError::new(format!("cannot run tmux as {os_user}: {e}")))?;
         return Ok(output_from_brokered_run(output));
     }
-    let run = run_output_as_user(os_user, &binary, args).map_err(|e| {
-        match e.downcast_ref::<CannotBecomeUser>() {
-            Some(refusal) => TmuxError::new(refusal.to_string()),
-            None => TmuxError::new(format!("cannot run tmux as {os_user}: {e}")),
-        }
-    })?;
+    let run = runner
+        .run_output_as_user(os_user, binary, args)
+        .map_err(|refusal| TmuxError::new(refusal_text(os_user, refusal)))?;
     run.result.map_err(|e| {
         TmuxError::new(format!(
             "tmux ({}) could not be run: {e}",
@@ -525,7 +541,7 @@ mod tests {
         let path = pane_path_of(&pane);
         assert!(path.starts_with("/sessions/s1/bin:"), "{path}");
         assert!(
-            path.ends_with(&tddy_spawn::spawner::merge_spawn_child_path(None)),
+            path.ends_with(&tddy_daemon_kernel_privilege::merge_spawn_child_path(None)),
             "{path}"
         );
         assert_eq!(pane.iter().filter(|(key, _)| key == "PATH").count(), 1);
@@ -546,7 +562,20 @@ mod tests {
         // Then the pane default stands alone
         assert_eq!(
             pane_path_of(&pane),
-            tddy_spawn::spawner::merge_spawn_child_path(None),
+            tddy_daemon_kernel_privilege::merge_spawn_child_path(None),
+        );
+    }
+
+    #[test]
+    fn a_tmux_run_with_no_runner_installed_is_refused_and_says_why() {
+        // When
+        let refused = run_tmux_through(None, Path::new("/usr/bin/tmux"), "ada", &[])
+            .expect_err("a run with no runner is refused");
+
+        // Then
+        assert_eq!(
+            refused.to_string(),
+            "cannot run tmux as ada: no runner for user processes was installed"
         );
     }
 

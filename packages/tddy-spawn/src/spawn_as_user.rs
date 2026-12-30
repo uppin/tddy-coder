@@ -27,26 +27,12 @@ pub use tddy_daemon_kernel_privilege::{
 use std::path::{Path, PathBuf};
 
 #[cfg(unix)]
-use crate::api::user_processes::SpawnedAsUser;
+use crate::api::user_processes::{CaptureAsUser, SpawnedAsUser};
 #[cfg(unix)]
 use crate::pre_exec_stages::StagedCommand;
 use std::process::Stdio;
 #[cfg(unix)]
 use tddy_daemon_kernel_privilege::{plan_privilege_change, resolve_target_account};
-
-/// What [`run_output_as_user`] made of an attempt to run a program as another user.
-///
-/// The three outcomes stay separate because callers act on them differently: a program that never
-/// started is not installed, one that exited non-zero ran and disagreed, and a setup failure says
-/// nothing about the program at all.
-#[cfg(unix)]
-pub struct CaptureAsUser {
-    /// The path actually executed, after [`resolve_tool_path`] — what an error message should name.
-    pub resolved_program: PathBuf,
-    /// `Err` when the program could not be started (not on `PATH`, not executable, or the
-    /// privilege drop failed), which is *not* the same as a program that ran and exited non-zero.
-    pub result: std::io::Result<std::process::Output>,
-}
 
 /// A command built to run as another OS user, and not yet started.
 ///

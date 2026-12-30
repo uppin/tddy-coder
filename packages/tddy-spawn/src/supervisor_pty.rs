@@ -1,17 +1,20 @@
 //! Supervisor-brokered PTY spawning (`#supervised-rpi5 5/5`): wraps arbitrary user-space argv
 //! under `/bin/sh -c 'exec "$@"'` (permitted by root's `exec_roots`), calls
 //! `SupervisorCalls::spawn_pty`, and receives the PTY master descriptor via `SCM_RIGHTS`.
+//! Callers hold it as the [`UserTerminals`] port, implemented by [`SupervisorTerminals`].
 
 #![cfg(unix)]
 
-use std::collections::BTreeMap;
-use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
+use async_trait::async_trait;
 use tddy_supervisor_api::api::request::{SessionState, SpawnPtyRequest};
+use tddy_task_api::api::TaskStatus;
 
-use crate::supervisor_client::connect_supervisor;
+use crate::api::user_terminals::{UserTerminal, UserTerminalRequest, UserTerminals};
+use crate::supervisor_client::{connect_supervisor, SpawnBackendChoice};
 
 /// Wrap `argv` as `["-c", "exec \"$@\"", "sh", argv[0], argv[1], ...]` for `/bin/sh`, preserving
 /// every argument verbatim (including spaces, quotes, and metacharacters) while keeping
@@ -26,25 +29,66 @@ pub fn wrap_argv_for_sh_exec(argv: &[String]) -> Vec<String> {
     wrapped
 }
 
-/// A live PTY process spawned through `tddy-supervisor::SpawnPty`.
-pub struct SupervisedPtySpawn {
-    pub pid: u32,
-    pub master_fd: OwnedFd,
-    pub supervisor_socket: PathBuf,
+/// The [`UserTerminals`] of a supervised host, over the daemon's adopted spawn backend.
+///
+/// An unsupervised backend opens none: a terminal is then spawned by the caller's own process.
+#[derive(Debug, Clone)]
+pub struct SupervisorTerminals {
+    backend: SpawnBackendChoice,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
 }
+
+impl SupervisorTerminals {
+    /// Terminals over the daemon's adopted spawn backend.
+    #[must_use]
+    pub fn new(backend: SpawnBackendChoice, fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self { backend, fs }
+    }
+}
+
+#[async_trait]
+impl UserTerminals for SupervisorTerminals {
+    fn supervisor_socket(&self) -> Option<PathBuf> {
+        match &self.backend {
+            SpawnBackendChoice::Supervisor { socket_path } => Some(socket_path.clone()),
+            SpawnBackendChoice::ForkedWorker => None,
+        }
+    }
+
+    async fn open(&self, request: UserTerminalRequest) -> anyhow::Result<UserTerminal> {
+        let socket = self
+            .supervisor_socket()
+            .ok_or_else(|| anyhow::anyhow!(NO_SUPERVISOR))?;
+        spawn_pty_via_supervisor(&*self.fs, &socket, request).await
+    }
+
+    async fn wait_for_exit(&self, pid: u32) -> TaskStatus {
+        match self.supervisor_socket() {
+            Some(socket) => wait_for_supervised_pty_exit(&socket, pid).await,
+            None => TaskStatus::Failed {
+                message: format!("{NO_SUPERVISOR}: PTY {pid} cannot be waited for"),
+            },
+        }
+    }
+
+    async fn stop(&self, pid: u32) {
+        match self.supervisor_socket() {
+            Some(socket) => stop_supervised_pty(&socket, pid).await,
+            None => log::warn!("{NO_SUPERVISOR}: PTY {pid} is not stopped"),
+        }
+    }
+}
+
+const NO_SUPERVISOR: &str = "this host has no supervisor";
 
 /// Request `tddy-supervisor` at `supervisor_socket` to spawn `argv` in a fresh PTY as `os_user`,
 /// receiving the PTY master descriptor back over a private caller-owned Unix socket via `SCM_RIGHTS`.
 /// The terminal opens at `(rows, cols)`.
-pub async fn spawn_pty_via_supervisor(
+async fn spawn_pty_via_supervisor(
     fs: &dyn tddy_fs_contract::Fs,
     supervisor_socket: &Path,
-    os_user: &str,
-    argv: &[String],
-    env: BTreeMap<String, String>,
-    working_dir: Option<PathBuf>,
-    (rows, cols): (u16, u16),
-) -> anyhow::Result<SupervisedPtySpawn> {
+    request: UserTerminalRequest,
+) -> anyhow::Result<UserTerminal> {
     let pty_dir = std::env::temp_dir().join(format!(
         "tddy-pty-{}-{}",
         std::process::id(),
@@ -60,14 +104,14 @@ pub async fn spawn_pty_via_supervisor(
     let client = connect_supervisor(supervisor_socket).await?;
     let spawned = client
         .spawn_pty(SpawnPtyRequest {
-            os_user: os_user.to_string(),
+            os_user: request.os_user,
             tool_path: PathBuf::from("/bin/sh"),
-            args: wrap_argv_for_sh_exec(argv),
-            env,
-            working_dir,
+            args: wrap_argv_for_sh_exec(&request.argv),
+            env: request.env,
+            working_dir: request.working_dir,
             pty_socket: pty_socket.clone(),
-            rows,
-            cols,
+            rows: request.rows,
+            cols: request.cols,
             scope: None,
         })
         .await
@@ -87,20 +131,15 @@ pub async fn spawn_pty_via_supervisor(
     let master_fd = client
         .receive_pty_master(&std_stream)
         .map_err(|error| anyhow::anyhow!("receive the PTY master: {error}"))?;
-    Ok(SupervisedPtySpawn {
+    Ok(UserTerminal {
         pid: spawned.pid,
         master_fd,
-        supervisor_socket: supervisor_socket.to_path_buf(),
     })
 }
 
 /// Wait until the supervisor reports `pid` exited, polling `SessionStatus`: the exit half of an
 /// adopted supervised PTY, whose child the supervisor reaps.
-pub async fn wait_for_supervised_pty_exit(
-    supervisor_socket: &Path,
-    pid: u32,
-) -> tddy_task_api::api::TaskStatus {
-    use tddy_task_api::api::TaskStatus;
+async fn wait_for_supervised_pty_exit(supervisor_socket: &Path, pid: u32) -> TaskStatus {
     let client = match connect_supervisor(supervisor_socket).await {
         Ok(client) => client,
         Err(error) => {
@@ -132,7 +171,7 @@ pub async fn wait_for_supervised_pty_exit(
 }
 
 /// Ask the supervisor to stop `pid`: the cancel half of an adopted supervised PTY.
-pub async fn stop_supervised_pty(supervisor_socket: &Path, pid: u32) {
+async fn stop_supervised_pty(supervisor_socket: &Path, pid: u32) {
     if let Ok(client) = connect_supervisor(supervisor_socket).await {
         let _ = client.stop_session(pid).await;
     }

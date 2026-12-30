@@ -1,6 +1,9 @@
 //! A tmux-run main's exit is classified by whether its tmux session lives, and a daemon shutdown
 //! ends the tmux *client* only (`#tmux-agent` 2/3).
 
+#[path = "support/own_user_processes.rs"]
+mod own_user_processes;
+
 use std::cell::Cell;
 use std::process::Command;
 
@@ -54,6 +57,7 @@ async fn kill_all_ends_a_tmux_run_mains_client_but_not_its_tmux_session() {
     let socket_dir = tempfile::tempdir().unwrap();
     std::env::set_var("TMUX_TMPDIR", socket_dir.path());
     std::env::remove_var("TMUX");
+    own_user_processes::install();
     let tmux = |args: &[&str]| {
         Command::new("tmux")
             .env("TMUX_TMPDIR", socket_dir.path())

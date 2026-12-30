@@ -721,6 +721,18 @@ mod tests {
             panic!("{} was started without the broker", program.display())
         }
 
+        fn run_output_as_user(
+            &self,
+            _os_user: &str,
+            program: &std::path::Path,
+            _args: &[String],
+        ) -> Result<
+            tddy_spawn_api::api::user_processes::CaptureAsUser,
+            tddy_spawn_api::api::user_processes::UserRunRefused,
+        > {
+            panic!("{} was run without the broker", program.display())
+        }
+
         fn run_capture_as_user(
             &self,
             _os_user: &str,

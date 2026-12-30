@@ -13,7 +13,9 @@ use tddy_host_service::ssh_agent::brokered::{
     AGENT_SOCKET_SENTINEL,
 };
 use tddy_host_service::ssh_agent::{AgentKey, AgentSocketResolver, SshAgentProbe};
-use tddy_spawn_api::api::user_processes::{SpawnedAsUser, UserProcesses, UserRunOutput};
+use tddy_spawn_api::api::user_processes::{
+    CaptureAsUser, SpawnedAsUser, UserProcesses, UserRunOutput, UserRunRefused,
+};
 
 /// Deterministic fake supervised `UserProcesses` returning a canned stdout/stderr/exit or transport
 /// Err.
@@ -61,6 +63,15 @@ impl UserProcesses for StubUserRunner {
         _args: &[String],
     ) -> Result<SpawnedAsUser, String> {
         unreachable!("{} was started without the broker", program.display())
+    }
+
+    fn run_output_as_user(
+        &self,
+        _os_user: &str,
+        program: &Path,
+        _args: &[String],
+    ) -> Result<CaptureAsUser, UserRunRefused> {
+        unreachable!("{} was run without the broker", program.display())
     }
 
     fn run_capture_as_user(
