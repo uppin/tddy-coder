@@ -14,7 +14,7 @@ use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
-use tddy_core::agent_activity::AgentActivityRecord;
+use tddy_changeset_api::api::agent_activity::AgentActivityRecord;
 use tddy_daemon_extensions::split_rooms::WorktreeSnapshot;
 use tddy_git_exec_contract::GitProgram;
 use tddy_livekit::{BroadcastPublisher, RoomMetadataClient};

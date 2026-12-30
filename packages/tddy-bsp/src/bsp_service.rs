@@ -23,6 +23,7 @@ use tddy_service_interface::proto::bsp::{
     WorkspaceReloadResponse,
 };
 use tddy_session_catalog_api::api::SessionCatalogs;
+use tddy_session_store_api::api::session_actions::ActionSummaryLister;
 use tddy_task_api::api::TasksFactory;
 
 /// Resolves a `(session_token, session_id)` to that session's `(session_dir, repo_root)`, or a
@@ -32,54 +33,48 @@ use tddy_task_api::api::TasksFactory;
 pub type SessionPathsResolver =
     Arc<dyn Fn(&str, &str) -> Result<(PathBuf, PathBuf), Status> + Send + Sync>;
 
+/// What [`DaemonBspService::new`] is built from: the ports the daemon's wiring chose.
+pub struct DaemonBspDeps {
+    pub fs: Arc<dyn Fs>,
+    /// The build engine the daemon's wiring runs; each session's service executes through it.
+    pub engine: Arc<dyn BuildEngine>,
+    /// The build plugins the daemon's wiring chose.
+    pub registry: Arc<PluginRegistry>,
+    /// Resolves a request's session to its worktree and catalog directory.
+    pub resolver: SessionPathsResolver,
+    pub tddy_data_dir: PathBuf,
+    /// The source of the task registry each session's populate scan runs on.
+    pub tasks: Arc<dyn TasksFactory>,
+    /// The session catalogs each session's service reads its build targets from.
+    pub catalogs: Arc<dyn SessionCatalogs>,
+    /// Discovers the action manifests each populate scan lists.
+    pub actions: Arc<dyn ActionSummaryLister>,
+}
+
 /// A `bsp.BspService` that dispatches each request to the session it names.
 pub struct DaemonBspService {
-    fs: Arc<dyn Fs>,
-    /// The build engine the daemon's wiring runs; each session's service executes through it.
-    engine: Arc<dyn BuildEngine>,
-    /// The build plugins the daemon's wiring chose.
-    registry: Arc<PluginRegistry>,
-    resolver: SessionPathsResolver,
-    tddy_data_dir: PathBuf,
-    /// The source of the task registry each session's populate scan runs on.
-    tasks: Arc<dyn TasksFactory>,
-    /// The session catalogs each session's service reads its build targets from.
-    catalogs: Arc<dyn SessionCatalogs>,
+    deps: DaemonBspDeps,
 }
 
 impl DaemonBspService {
-    pub fn new(
-        fs: Arc<dyn Fs>,
-        engine: Arc<dyn BuildEngine>,
-        registry: Arc<PluginRegistry>,
-        resolver: SessionPathsResolver,
-        tddy_data_dir: PathBuf,
-        tasks: Arc<dyn TasksFactory>,
-        catalogs: Arc<dyn SessionCatalogs>,
-    ) -> Self {
-        Self {
-            fs,
-            engine,
-            registry,
-            resolver,
-            tddy_data_dir,
-            tasks,
-            catalogs,
-        }
+    pub fn new(deps: DaemonBspDeps) -> Self {
+        Self { deps }
     }
 
     /// Resolve the request's session and build a `BspServiceImpl` scoped to it.
     fn session_impl(&self, token: &str, session_id: &str) -> Result<BspServiceImpl, Status> {
-        let (session_dir, repo_root) = (self.resolver)(token, session_id)?;
+        let deps = &self.deps;
+        let (session_dir, repo_root) = (deps.resolver)(token, session_id)?;
         Ok(BspServiceImpl::new(BspServiceDeps {
-            fs: Arc::clone(&self.fs),
-            engine: Arc::clone(&self.engine),
-            registry: Arc::clone(&self.registry),
+            fs: Arc::clone(&deps.fs),
+            engine: Arc::clone(&deps.engine),
+            registry: Arc::clone(&deps.registry),
             session_dir,
             repo_root,
-            tddy_data_dir: self.tddy_data_dir.clone(),
-            tasks: Arc::clone(&self.tasks),
-            catalogs: Arc::clone(&self.catalogs),
+            tddy_data_dir: deps.tddy_data_dir.clone(),
+            tasks: Arc::clone(&deps.tasks),
+            catalogs: Arc::clone(&deps.catalogs),
+            actions: Arc::clone(&deps.actions),
         }))
     }
 }

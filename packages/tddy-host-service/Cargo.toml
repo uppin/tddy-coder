@@ -22,7 +22,9 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 sysinfo = { workspace = true }
 tokio = { version = "1", features = ["rt", "macros", "fs", "sync", "time", "process", "io-util", "net"] }
-tddy-core = { path = "../tddy-core" }
+# `toolcall`, from the relay interface (`//packages/tddy-toolcall/api` in BUILD.bazel); this stands in for cargo,
+# where the `:api` has no package of its own.
+tddy-toolcall = { path = "../tddy-toolcall" }
 # The kernel's interface values (the resolvers, `CallerPrincipal`, the two daemon ids, the common
 # room and the routing vocabulary) are its `:api` — a Bazel-only target with no manifest of its
 # own, which the kernel re-exports (`#flat-ports` p16). The config values and the

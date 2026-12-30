@@ -57,3 +57,5 @@ decomposition.
 
 2026-09-26 — Confirmed the +1 is comment-only by reading the diff. Confirmed the count is to the
 module-level `#[cfg(test)]`. No seam analysis performed.
+
+2026-12-30 (#1590, `#flat-t4` 25): 2,294 -> 2,296 production lines (+2): the stderr redirect is taken from an installed port. Split deferred.

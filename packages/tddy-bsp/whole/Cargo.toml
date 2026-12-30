@@ -15,7 +15,7 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "time"] 
 tddy-bsp = { path = ".." }
 tddy-build = { path = "../../tddy-build" }
 tddy-build-plugins = { path = "../../tddy-build/plugins" }
-tddy-core = { path = "../../tddy-core" }
+tddy-session-store = { path = "../../tddy-session-store" }
 # `#fs-port`: the disk adapter the tests hand to the engine and the catalog.
 tddy-fs-testing = { path = "../../tddy-fs-testing" }
 tddy-rpc = { path = "../../tddy-rpc" }

@@ -1,8 +1,8 @@
 //! Concrete [`LspExecutor`] that binds `tddy-build` target discovery to the `tddy-lsp`
-//! registry. It is registered process-globally by the daemon and the sandbox-app (the
-//! hosts that run `tddy-tool-engine`), so relayed `Lsp*` tool calls resolve to a real,
-//! reused language server. `tddy-core` deliberately owns only the trait; this crate owns
-//! the impl (mirroring how `tddy-coder` owns the concrete `BuildExecutor`).
+//! registry. The daemon and the sandbox-app (the hosts that run `tddy-tool-engine`) register
+//! it process-globally, so relayed `Lsp*` tool calls resolve to a real, reused language
+//! server. The relay deliberately owns only the port and the slot; this crate owns the impl
+//! (mirroring how `tddy-coder` owns the concrete `BuildExecutor`).
 
 pub mod index_backed;
 pub mod restructure_via_index;
@@ -15,24 +15,11 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 use tddy_build_api::api::{BuildListQuery, BuildTargetLister};
-use tddy_core::toolcall::lsp::{register_lsp_executor, LspExecutor, LspQuery};
 use tddy_lsp_api::api::{
     language_for_target_type, workspace_root_for_on, Diagnostic, DocumentSource, LanguageId,
     Location, LspAllowList, LspKey, LspQueries, LspServers, Position, Range, SymbolInfo,
 };
-
-/// Register a process-global executor over `allow`, asking `servers` for the running servers.
-/// Build targets are listed through the injected `build_lister` — the engine the host
-/// wiring runs. The host owns the registry behind `servers`, and reaps it.
-pub fn register(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    allow: LspAllowList,
-    servers: std::sync::Arc<dyn LspServers>,
-    build_lister: std::sync::Arc<dyn BuildTargetLister>,
-) {
-    let executor = TddyLspExecutor::with_fs(allow, servers, fs, build_lister);
-    register_lsp_executor(Arc::new(executor));
-}
+use tddy_toolcall_api::api::lsp::{LspExecutor, LspQuery};
 
 /// Resolves a build target to its language server and serves LSP queries against a shared,
 /// reused server per (workspace root, language).

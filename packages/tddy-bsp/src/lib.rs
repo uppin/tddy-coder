@@ -29,27 +29,12 @@ pub use service::{BspServiceDeps, BspServiceImpl};
 /// `#unbundle` node 3 moved this service out of `tddy-daemon` and into the crate that already owns
 /// the BSP implementation. The plugin `registry` is injected beside the engine.
 ///
-/// `session_paths` stays injected: resolving a `(session_token, session_id)` to a worktree needs
+/// The resolver stays injected: resolving a `(session_token, session_id)` to a worktree needs
 /// the daemon's token/user/sessions-base machinery, which is wiring rather than build-server
 /// behaviour.
-pub fn build_bsp_service_entry(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
-    registry: std::sync::Arc<tddy_build_api::api::PluginRegistry>,
-    session_paths: bsp_service::SessionPathsResolver,
-    tddy_data_dir: std::path::PathBuf,
-    tasks: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
-    catalogs: std::sync::Arc<dyn tddy_session_catalog_api::api::SessionCatalogs>,
-) -> tddy_rpc::ServiceEntry {
-    let server = tddy_service_interface::BspServiceServer::new(bsp_service::DaemonBspService::new(
-        fs,
-        engine,
-        registry,
-        session_paths,
-        tddy_data_dir,
-        tasks,
-        catalogs,
-    ));
+pub fn build_bsp_service_entry(deps: bsp_service::DaemonBspDeps) -> tddy_rpc::ServiceEntry {
+    let server =
+        tddy_service_interface::BspServiceServer::new(bsp_service::DaemonBspService::new(deps));
     tddy_rpc::ServiceEntry {
         name: "bsp.BspService",
         service: std::sync::Arc::new(server) as std::sync::Arc<dyn tddy_rpc::RpcService>,
@@ -130,15 +115,33 @@ mod unbundle_service_entry_tests {
             }
         }
 
-        let entry = super::build_bsp_service_entry(
-            tddy_fs_testing::disk_fs(),
-            Arc::new(AnUnusedEngine),
-            Arc::new(tddy_build_api::api::PluginRegistry::new()),
-            an_unused_session_path_resolver(),
-            std::path::PathBuf::from("/unused"),
-            std::sync::Arc::new(tddy_task_contract::MemTasks::new()),
-            Arc::new(UnusedCatalogs),
-        );
+        struct UnusedActions;
+
+        impl tddy_session_store_api::api::session_actions::ActionSummaryLister for UnusedActions {
+            fn list_action_summaries(
+                &self,
+                _session_dir: Option<&Path>,
+                _repo_root: Option<&Path>,
+                _tddy_data_dir: &Path,
+                _query: &tddy_session_store_api::api::session_actions::DiscoveryQuery,
+            ) -> Result<
+                tddy_session_store_api::api::session_actions::ActionListResult,
+                tddy_session_store_api::api::session_actions::SessionActionsError,
+            > {
+                unreachable!("the entry's name is decided at construction")
+            }
+        }
+
+        let entry = super::build_bsp_service_entry(super::bsp_service::DaemonBspDeps {
+            fs: tddy_fs_testing::disk_fs(),
+            engine: Arc::new(AnUnusedEngine),
+            registry: Arc::new(tddy_build_api::api::PluginRegistry::new()),
+            resolver: an_unused_session_path_resolver(),
+            tddy_data_dir: std::path::PathBuf::from("/unused"),
+            tasks: std::sync::Arc::new(tddy_task_contract::MemTasks::new()),
+            catalogs: Arc::new(UnusedCatalogs),
+            actions: Arc::new(UnusedActions),
+        });
 
         // Then
         assert_eq!(entry.name, "bsp.BspService");

@@ -10,8 +10,9 @@ use std::time::Duration;
 
 use pretty_assertions::assert_eq;
 use tddy_daemon_livekit::session_room::{
-    read_head_commit_on, snapshot_worktree, tick_delta, write_wip_tree_within, WorktreeSnapshot,
+    snapshot_worktree, tick_delta, write_wip_tree_within, WorktreeSnapshot,
 };
+use tddy_session_worktree_head::read_head_commit_on;
 
 const A_GENEROUS_BUDGET: Duration = Duration::from_secs(30);
 

@@ -9,7 +9,9 @@ name = "tddy_bsp"
 path = "src/lib.rs"
 
 [dependencies]
-tddy-core = { path = "../tddy-core" }
+# `ActionSummaryLister`, from the store interface (`//packages/tddy-session-store/api` in BUILD.bazel); this stands in
+# for cargo, where the `:api` has no package of its own.
+tddy-session-store = { path = "../tddy-session-store" }
 # `#fs-port`: the filesystem port the builds and the catalog scan are handed.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 # The build-engine port the provider, the service and the build dispatch go through.

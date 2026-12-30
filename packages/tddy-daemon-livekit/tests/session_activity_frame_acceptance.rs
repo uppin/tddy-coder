@@ -4,7 +4,9 @@
 use std::path::Path;
 
 use prost::Message as _;
-use tddy_core::agent_activity::{AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING};
+use tddy_changeset_api::api::agent_activity::{
+    AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING,
+};
 use tddy_daemon_livekit::session_activity_feed::{activity_frame, ActivityTail};
 use tddy_fs_testing::{Fs as _, MemFs};
 use tddy_livekit::broadcast::MAX_BROADCAST_PAYLOAD_BYTES;
@@ -72,7 +74,7 @@ fn appending(fs: &MemFs, text: &str) {
 }
 
 fn log_path() -> std::path::PathBuf {
-    Path::new(SESSION_DIR).join(tddy_core::agent_activity::AGENT_ACTIVITY_FILENAME)
+    Path::new(SESSION_DIR).join(tddy_changeset_api::api::agent_activity::AGENT_ACTIVITY_FILENAME)
 }
 
 fn call_ids(calls: &[AgentActivityRecord]) -> Vec<&str> {

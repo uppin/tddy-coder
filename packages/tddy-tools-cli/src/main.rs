@@ -18,6 +18,7 @@ use tddy_tools::{
 mod build_engine;
 
 use build_engine::local_build_engine;
+use build_engine::SocketToolcallRelay;
 
 #[derive(Parser)]
 #[command(name = "tddy-tools")]
@@ -359,12 +360,14 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
         Some(Subcommand::ListActions(s)) => cli::run_list_actions(&tddy_fs::DiskFs, s).await?,
         Some(Subcommand::InvokeAction(s)) => cli::run_invoke_action(&tddy_fs::DiskFs, s).await?,
         Some(Subcommand::BuildList(s)) => {
-            tddy_bsp::build_cli::run_build_list(local_build_engine()?, s).await?
+            tddy_bsp::build_cli::run_build_list(local_build_engine()?, &SocketToolcallRelay, s)
+                .await?
         }
         Some(Subcommand::Build(s)) => {
             tddy_bsp::build_cli::run_build(
                 local_build_engine()?,
                 std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
+                &SocketToolcallRelay,
                 s,
             )
             .await?

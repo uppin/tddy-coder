@@ -2096,6 +2096,9 @@ fn run_daemon(
                         tddy_data_dir: tddy_data_dir.clone(),
                         tasks: std::sync::Arc::clone(&tasks_factory),
                         catalogs: std::sync::Arc::new(tddy_session_catalog::SqliteSessionCatalogs),
+                        actions: std::sync::Arc::new(
+                            tddy_core::session_actions::FsActionSummaryLister::new(fs.clone()),
+                        ),
                     }),
                 )) as std::sync::Arc<dyn tddy_rpc::RpcService>,
             });

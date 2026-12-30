@@ -6,6 +6,7 @@ description = "A session's git worktree: setup and reuse, integration and chain 
 
 [dependencies]
 log = "0.4"
+tddy-session-worktree-head = { path = "head" }
 # The changeset record values and the store's reads and writes the worktree names; the interface
 # itself (`api:api`) is no Cargo package of its own, so the implementation's package stands in
 # for it in this manifest.

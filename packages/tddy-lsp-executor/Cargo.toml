@@ -12,7 +12,9 @@ path = "src/lib.rs"
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 # `index_backed::IndexChannel` is an async port (the daemon's registry dials asynchronously).
 async-trait = "0.1"
-tddy-core = { path = "../tddy-core" }
+# `LspExecutor` and `RestructureExecutor`, from the relay interface (`//packages/tddy-toolcall/api` in BUILD.bazel); this stands in for cargo,
+# where the `:api` has no package of its own.
+tddy-toolcall = { path = "../tddy-toolcall" }
 # The `code_index` client the index-backed executor asks. No cycle: `tddy-index-daemon` depends on
 # `tddy-lsp`, never on this crate.
 tddy-index-daemon = { path = "../tddy-index-daemon" }

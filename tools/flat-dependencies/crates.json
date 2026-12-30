@@ -869,6 +869,11 @@
       "class": "library",
       "note": "The hooks codec of the coding-agent backends: the hook settings and commands an agent is launched with, as pure values (part of tddy-agent-backend)"
     },
+    "tddy-session-worktree/head": {
+      "path": "packages/tddy-session-worktree/head",
+      "class": "library",
+      "note": "A worktree's HEAD, read through the filesystem port (part of tddy-session-worktree)"
+    },
     "tddy-ssh-key/login-run": {
       "path": "packages/tddy-ssh-key/login-run",
       "class": "library",

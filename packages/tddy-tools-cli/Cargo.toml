@@ -13,6 +13,8 @@ path = "src/main.rs"
 
 [dependencies]
 tddy-core = { path = "../tddy-core" }
+# The toolcall client behind the `build` relay port.
+tddy-toolcall = { path = "../tddy-toolcall" }
 tddy-stdio = { path = "../tddy-stdio" }
 tddy-fs = { path = "../tddy-fs" }
 # The build dispatch hands `SandboxEffects`' ports to the action sandbox.
@@ -21,6 +23,8 @@ tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-git-exec = { path = "../tddy-git-exec" }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 anyhow = "1"
+async-trait = "0.1"
+serde_json = "1"
 clap = { version = "4", features = ["derive"] }
 env_logger = "0.11"
 log = "0.4"
@@ -66,10 +70,8 @@ tddy-fs-testing = { path = "../tddy-fs-testing" }
 # The `demo-toml` fixture builders the extension-verify suite shares with the other dependents.
 tddy-zed-extensions = { path = "../tddy-zed-extensions", features = ["testkit"] }
 assert_cmd = "2"
-async-trait = "0.1"
 predicates = "3"
 prost = { version = "0.13" }
-serde_json = "1"
 tempfile = "3"
 tddy-core = { path = "../tddy-core" }
 tddy-rpc = { path = "../tddy-rpc" }

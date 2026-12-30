@@ -286,17 +286,24 @@ impl BuildContext {
         self.identity
             .rpc_entries
             .push(tddy_bsp::build_bsp_service_entry(
-                std::sync::Arc::new(tddy_fs::DiskFs),
-                std::sync::Arc::new(tddy_build::TddyBuildEngine::plain(
-                    std::sync::Arc::new(tddy_fs::DiskFs),
-                    std::sync::Arc::new(tddy_task::TaskRegistryFactory),
-                )),
-                std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
-                bsp_session_resolver,
-                tddy_data_dir.clone(),
-                std::sync::Arc::new(tddy_task::TaskRegistryFactory)
-                    as std::sync::Arc<dyn tddy_task::TasksFactory>,
-                std::sync::Arc::new(tddy_session_catalog::SqliteSessionCatalogs),
+                tddy_bsp::bsp_service::DaemonBspDeps {
+                    fs: std::sync::Arc::new(tddy_fs::DiskFs),
+                    engine: std::sync::Arc::new(tddy_build::TddyBuildEngine::plain(
+                        std::sync::Arc::new(tddy_fs::DiskFs),
+                        std::sync::Arc::new(tddy_task::TaskRegistryFactory),
+                    )),
+                    registry: std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
+                    resolver: bsp_session_resolver,
+                    tddy_data_dir: tddy_data_dir.clone(),
+                    tasks: std::sync::Arc::new(tddy_task::TaskRegistryFactory)
+                        as std::sync::Arc<dyn tddy_task::TasksFactory>,
+                    catalogs: std::sync::Arc::new(tddy_session_catalog::SqliteSessionCatalogs),
+                    actions: std::sync::Arc::new(
+                        tddy_core::session_actions::FsActionSummaryLister::new(
+                            std::sync::Arc::new(tddy_fs::DiskFs),
+                        ),
+                    ),
+                },
             ));
     }
 

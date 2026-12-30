@@ -4,7 +4,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_bsp::bsp_service::{DaemonBspService, SessionPathsResolver};
+use tddy_bsp::bsp_service::{DaemonBspDeps, DaemonBspService, SessionPathsResolver};
 use tddy_build::TddyBuildEngine;
 use tddy_rpc::{Request, Status};
 use tddy_service_interface::proto::bsp::{BspService as _, WorkspaceBuildTargetsRequest};
@@ -36,15 +36,20 @@ fn a_resolver_for(session_dir: PathBuf, repo_root: PathBuf) -> SessionPathsResol
 }
 
 fn a_service(session_dir: PathBuf, repo_root: PathBuf) -> DaemonBspService {
-    DaemonBspService::new(
-        tddy_fs_testing::disk_fs(),
-        a_build_engine(),
-        std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
-        a_resolver_for(session_dir, repo_root),
-        PathBuf::from("/unused"),
-        Arc::new(tddy_task_contract::MemTasks::new()),
-        Arc::new(tddy_session_catalog::SqliteSessionCatalogs),
-    )
+    DaemonBspService::new(DaemonBspDeps {
+        fs: tddy_fs_testing::disk_fs(),
+        engine: a_build_engine(),
+        registry: std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
+        resolver: a_resolver_for(session_dir, repo_root),
+        tddy_data_dir: PathBuf::from("/unused"),
+        tasks: Arc::new(tddy_task_contract::MemTasks::new()),
+        catalogs: Arc::new(tddy_session_catalog::SqliteSessionCatalogs),
+        actions: Arc::new(
+            tddy_session_store::session_actions::FsActionSummaryLister::new(
+                tddy_fs_testing::disk_fs(),
+            ),
+        ),
+    })
 }
 
 #[tokio::test]

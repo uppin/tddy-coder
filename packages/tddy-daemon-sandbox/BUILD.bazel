@@ -7,7 +7,9 @@ tddy_rust_crate(
         "//packages/tddy-actions",
         # The hermetic-action port this crate's `DaemonActionSandbox` implements.
         "//packages/tddy-build/api:api",
-        "//packages/tddy-core",
+        "//packages/tddy-agent-backend/api:api",
+        "//packages/tddy-changeset/api:api",
+        "//packages/tddy-session-worktree/head:tddy-session-worktree-head",
         "//packages/tddy-daemon-kernel",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",

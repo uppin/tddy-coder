@@ -547,17 +547,23 @@ mod tests {
 
         // Then two rows were appended — a running row then a completed row for the same call.
         let raw = std::fs::read_to_string(
-            session_dir.join(tddy_core::agent_activity::AGENT_ACTIVITY_FILENAME),
+            session_dir.join(tddy_changeset_api::api::agent_activity::AGENT_ACTIVITY_FILENAME),
         )
         .unwrap();
-        let rows: Vec<tddy_core::agent_activity::AgentActivityRecord> = raw
+        let rows: Vec<tddy_changeset_api::api::agent_activity::AgentActivityRecord> = raw
             .lines()
             .map(|l| serde_json::from_str(l).unwrap())
             .collect();
         assert_eq!(rows.len(), 2, "one running row and one terminal row");
-        assert_eq!(rows[0].status, tddy_core::agent_activity::STATUS_RUNNING);
+        assert_eq!(
+            rows[0].status,
+            tddy_changeset_api::api::agent_activity::STATUS_RUNNING
+        );
         assert_eq!(rows[0].source, "sandbox");
-        assert_eq!(rows[1].status, tddy_core::agent_activity::STATUS_COMPLETED);
+        assert_eq!(
+            rows[1].status,
+            tddy_changeset_api::api::agent_activity::STATUS_COMPLETED
+        );
         assert_eq!(
             rows[0].call_id, rows[1].call_id,
             "both rows must share one call_id so they coalesce"
@@ -630,12 +636,15 @@ mod tests {
         assert!(outcome.is_error, "reading a missing file must be an error");
 
         // Then the coalesced call is in the error state.
-        let records = tddy_core::agent_activity::read_agent_activity_on(
+        let records = tddy_changeset_api::api::agent_activity::read_agent_activity_on(
             &tddy_fs_testing::DiskFs,
             &session_dir,
         )
         .unwrap();
         assert_eq!(records.len(), 1);
-        assert_eq!(records[0].status, tddy_core::agent_activity::STATUS_ERROR);
+        assert_eq!(
+            records[0].status,
+            tddy_changeset_api::api::agent_activity::STATUS_ERROR
+        );
     }
 }

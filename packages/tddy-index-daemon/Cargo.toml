@@ -33,7 +33,6 @@ serde_json = "1"
 # Stands in for `tddy-code-analysis/api`, which has its Bazel form alone.
 tddy-code-analysis = { path = "../tddy-code-analysis" }
 tddy-code-restructuring = { path = "../tddy-code-restructuring" }
-tddy-core = { path = "../tddy-core" }
 tddy-lsp = { path = "../tddy-lsp" }
 tddy-rpc = { path = "../tddy-rpc" }
 # The shared refusal conversion every generated tonic adapter routes through. Not incidental
