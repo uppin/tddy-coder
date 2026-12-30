@@ -1059,7 +1059,7 @@ const EXEC_CATALOG_NAMES: [&str; 10] = [
 
 /// The names of the tools the engine actually dispatches, in catalog order.
 fn exec_catalog_names() -> Vec<String> {
-    tddy_tool_engine::catalog::tool_catalog()
+    tddy_tool_engine_api::api::catalog::tool_catalog()
         .into_iter()
         .map(|t| t.name)
         .collect()

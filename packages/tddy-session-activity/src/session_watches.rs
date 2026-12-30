@@ -42,9 +42,8 @@ pub const MAX_LIVE_WATCHES: usize = 16;
 pub const MAX_EVENTS_PER_ANSWER: usize = 50;
 
 // A `WaitSessionWatchEvents` call's `max_events` is bounded by the tool before it reaches the store.
-const _: () = assert!(
-    MAX_EVENTS_PER_ANSWER == tddy_tool_engine::project_home_watch_stream_tools::MAX_EVENTS_PER_WAIT
-);
+const _: () =
+    assert!(MAX_EVENTS_PER_ANSWER == tddy_tool_engine_api::api::watch::MAX_EVENTS_PER_WAIT);
 
 /// What a store keeps per project, under the project's directory.
 pub const SESSION_WATCHES_FILE: &str = "session-watches.json";

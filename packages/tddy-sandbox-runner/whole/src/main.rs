@@ -45,7 +45,8 @@ async fn main() -> Result<()> {
     let result = match (cli.workspace_tools, cli.exec_plan) {
         (Some(worktree), _) => {
             let tasks = Arc::new(tddy_task::TaskRegistryFactory);
-            run_workspace_tool_runner(cli.runner, worktree, fs, tasks).await
+            let tools = Arc::new(tddy_tool_engine::EngineExecTools);
+            run_workspace_tool_runner(cli.runner, worktree, fs, tasks, tools).await
         }
         (None, Some(plan)) => run_exec_plan(cli.runner, plan, fs).await,
         (None, None) => run_sandbox_runner(cli.runner, fs).await,

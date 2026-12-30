@@ -84,6 +84,9 @@ async fn real_daemon_session_drives_a_seatbelt_jailed_sandbox_runner_entirely_ov
     let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
         tddy_sandbox_runner::RunnerHostRelay,
     ));
+    let _ = tddy_daemon_sandbox::install_exec_tools(std::sync::Arc::new(
+        tddy_tool_engine::EngineExecTools,
+    ));
     // Given a worktree with a real file, and a Seatbelt-jailed sandbox-runner spawned with only
     // `--stdio` — no `--grpc-socket`/`--grpc-listen-port`/`--grpc-uds` anywhere in its argv
     let tmp = tempfile::tempdir().unwrap();

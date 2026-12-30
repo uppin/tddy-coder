@@ -19,8 +19,9 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-stdio-contract = { path = "../tddy-stdio/contract" }
-# The in-jail half of a sandboxed `workspace` session's tool call: `--workspace-tools` runs the
-# same engine the daemon would have run on the host, but from inside the jail.
+# The `ExecTools` port of the in-jail half of a sandboxed `workspace` session's tool call; Bazel
+# wires the interface itself (`api:api`), which is no Cargo package of its own, so the
+# implementation's package stands in for it in this manifest.
 tddy-tool-engine = { path = "../tddy-tool-engine" }
 tddy-task = { path = "../tddy-task" }
 tddy-pty-terminal = { path = "../tddy-pty/terminal" }

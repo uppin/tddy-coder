@@ -153,6 +153,10 @@ impl BuildContext {
         let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
             tddy_sandbox_runner::RunnerHostRelay,
         ));
+        // A jailed session's tool calls run on the tool engine.
+        let _ = tddy_daemon_sandbox::install_exec_tools(std::sync::Arc::new(
+            tddy_tool_engine::EngineExecTools,
+        ));
         let agent_tool_sockets = agent_tool_sockets_for_host(&options);
         if let Some(metrics) = &metrics {
             agent_tool_sockets.install_metrics(metrics.clone());

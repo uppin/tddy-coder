@@ -11,6 +11,10 @@ pub(super) fn default_agent_tool_sockets(
     let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
         tddy_sandbox_runner::RunnerHostRelay,
     ));
+    // A jailed session's tool calls run on the tool engine.
+    let _ = tddy_daemon_sandbox::install_exec_tools(std::sync::Arc::new(
+        tddy_tool_engine::EngineExecTools,
+    ));
     Arc::new(
         tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
             tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::PerOsUser,

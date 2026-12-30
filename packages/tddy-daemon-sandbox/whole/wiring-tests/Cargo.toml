@@ -39,5 +39,7 @@ tddy-stdio-testing = { path = "../../../tddy-stdio-testing" }
 tddy-subagent-worktree = { path = "../../../tddy-subagent-worktree" }
 tddy-task = { path = "../../../tddy-task" }
 tddy-testing-commons = { path = "../../../tddy-testing-commons" }
+# The engine behind the bridge's `ExecTools` port, installed by the suites that dial a jail.
+tddy-tool-engine = { path = "../../../tddy-tool-engine" }
 tddy-tools = { path = "../../../tddy-tools" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

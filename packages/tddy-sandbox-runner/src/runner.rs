@@ -33,6 +33,8 @@ use tddy_sandbox_api::api::{
 };
 use tddy_sandbox_rules::append_line_on;
 use tddy_task_api::api::{Tasks, TasksFactory};
+use tddy_tool_engine_api::api::exec_tool::{EXEC_TOOL_SERVICE, IN_JAIL_RELAYABLE_EXEC_TOOLS};
+use tddy_tool_engine_api::api::exec_tools::{ExecToolCall, ExecTools};
 
 /// The filesystem the runner reads and writes through, installed by the run's entry point.
 static RUNNER_FS: std::sync::OnceLock<Arc<dyn Fs>> = std::sync::OnceLock::new();
@@ -73,13 +75,13 @@ const MAIN_TERMINAL_ID: &str = "main";
 
 /// Whether the in-jail tool-IPC socket relays `service`/`method` to the facilitating daemon: the
 /// roster and conversation RPCs (`tddy_service_interface::session_agents::IN_JAIL_RELAYABLE`), the
-/// conversation-worktree exec tools (`tddy_tool_engine::IN_JAIL_RELAYABLE_EXEC_TOOLS`), and the
+/// conversation-worktree exec tools (`tddy_tool_engine_api::api::exec_tool::IN_JAIL_RELAYABLE_EXEC_TOOLS`), and the
 /// hook reports (`tddy_service_interface::session_activity::IN_JAIL_RELAYABLE_HOOK_REPORTS`,
 /// `#agent-tools 7/12`). Anything else is answered `not_found` in the jail.
 pub fn relays_to_the_host(service: &str, method: &str) -> bool {
     tddy_service_interface::session_agents::IN_JAIL_RELAYABLE
         .iter()
-        .chain(tddy_tool_engine::IN_JAIL_RELAYABLE_EXEC_TOOLS.iter())
+        .chain(IN_JAIL_RELAYABLE_EXEC_TOOLS.iter())
         .chain(tddy_service_interface::session_activity::IN_JAIL_RELAYABLE_HOOK_REPORTS.iter())
         .any(|(s, m)| *s == service && *m == method)
 }
@@ -114,7 +116,7 @@ impl tddy_rpc::RpcService for ToolExecService {
         use prost::Message;
         // `ExecuteTool` rides the poll-gated `ToolRequest`/`ToolResponse` pair, unchanged — the
         // one call at a time it was built for.
-        if service == tddy_tool_engine::EXEC_TOOL_SERVICE && method == "ExecuteTool" {
+        if service == EXEC_TOOL_SERVICE && method == "ExecuteTool" {
             let req = match ExecuteToolRequest::decode(message.payload.as_ref()) {
                 Ok(r) => r,
                 Err(e) => {
@@ -1775,6 +1777,7 @@ async fn run_workspace_tool_runner_inner(
     args: &SandboxRunnerArgs,
     worktree: PathBuf,
     tasks: &dyn TasksFactory,
+    tools: Arc<dyn ExecTools>,
 ) -> Result<()> {
     let transport = resolve_workspace_tools_transport(args.stdio, args.grpc_listen_port)
         .map_err(|message| anyhow::anyhow!(message))
@@ -1811,6 +1814,7 @@ async fn run_workspace_tool_runner_inner(
             session_id: args.session_id.clone(),
             registry: tasks.new_tasks(),
             tool_env: egress_proxy_env(shim_port),
+            tools,
         })),
     };
     match transport {
@@ -1846,6 +1850,8 @@ struct InJailToolExecutor {
     /// because the shim belongs to this jail's tool calls and nothing else here: an overlay says
     /// exactly that, and says it without mutating global state underneath a running runtime.
     tool_env: Vec<(String, String)>,
+    /// What runs a tool call; the runner binary's wiring injects it.
+    tools: Arc<dyn ExecTools>,
 }
 
 impl InJailToolExecutor {
@@ -1861,16 +1867,18 @@ impl InJailToolExecutor {
                 }
             }
         };
-        let outcome = tddy_tool_engine::execute_tool_with_env(
-            runner_fs().as_ref(),
-            &root,
-            &req.tool_name,
-            &req.args_json,
-            self.registry.as_ref(),
-            &self.session_id,
-            &self.tool_env,
-        )
-        .await;
+        let outcome = self
+            .tools
+            .execute(ExecToolCall {
+                fs: runner_fs().as_ref(),
+                worktree_root: &root,
+                tool_name: &req.tool_name,
+                args_json: &req.args_json,
+                tasks: self.registry.as_ref(),
+                session_id: &self.session_id,
+                extra_env: &self.tool_env,
+            })
+            .await;
         ExecuteToolResponse {
             result_json: outcome.result_json,
             is_error: outcome.is_error,
@@ -1982,10 +1990,11 @@ pub async fn run_workspace_tool_runner(
     worktree: PathBuf,
     fs: Arc<dyn Fs>,
     tasks: Arc<dyn TasksFactory>,
+    tools: Arc<dyn ExecTools>,
 ) -> Result<()> {
     set_runner_fs(fs);
     prepare_runner_boot("run_workspace_tool_runner", &args);
-    let result = run_workspace_tool_runner_inner(&args, worktree, tasks.as_ref()).await;
+    let result = run_workspace_tool_runner_inner(&args, worktree, tasks.as_ref(), tools).await;
     finish_runner_run("run_workspace_tool_runner", result)
 }
 
@@ -3212,7 +3221,7 @@ mod tests {
         let service = ToolExecService {
             relay: Arc::clone(&relay),
         };
-        let (allowed_service, allowed_method) = tddy_tool_engine::IN_JAIL_RELAYABLE_EXEC_TOOLS[0];
+        let (allowed_service, allowed_method) = IN_JAIL_RELAYABLE_EXEC_TOOLS[0];
 
         // When
         let _stream = service

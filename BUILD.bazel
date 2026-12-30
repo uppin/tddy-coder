@@ -435,6 +435,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-telegram-control/api",
     "tddy-telegram-control/whole/wiring-tests",
     "tddy-terminal-rpc/api",
+    "tddy-tool-engine/api",
     "tddy-tool-engine/whole/wiring-tests",
     "tddy-toolcall/api",
     "tddy-telegram/api",

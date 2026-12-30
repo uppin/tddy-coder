@@ -37,6 +37,7 @@ use tddy_service_interface::proto::acp::{
     ToolCall, ToolCallId, ToolCallStatus, ToolCallUpdate, ToolCallUpdateFields,
 };
 use tddy_task_api::api::Tasks;
+use tddy_tool_engine_api::api::exec_tools::ExecTools;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
 use crate::error::ModelRegistryError;
@@ -61,6 +62,8 @@ pub struct ModelAcpService {
     /// composition root's, so the chat reaches the provider the same way every other provider
     /// call in this daemon does.
     chat_completions: Arc<dyn ChatCompletionsFactory>,
+    /// What runs an assistant's assigned tools — the composition root's.
+    tools: Arc<dyn ExecTools>,
 }
 
 impl ModelAcpService {
@@ -70,6 +73,7 @@ impl ModelAcpService {
         user_resolver: SessionUserResolver,
         workspace_roots: ChatWorkspaceRoots,
         chat_completions: Arc<dyn ChatCompletionsFactory>,
+        tools: Arc<dyn ExecTools>,
     ) -> Self {
         Self {
             store,
@@ -78,6 +82,7 @@ impl ModelAcpService {
             workspace_roots,
             http_config: ProviderHttp::default(),
             chat_completions,
+            tools,
         }
     }
 
@@ -107,6 +112,7 @@ impl AcpServiceTrait for ModelAcpService {
             workspace_roots: Arc::clone(&self.workspace_roots),
             http_config: self.http_config,
             chat_completions: Arc::clone(&self.chat_completions),
+            tools: Arc::clone(&self.tools),
         };
 
         std::thread::Builder::new()
@@ -142,6 +148,7 @@ struct StreamContext {
     workspace_roots: ChatWorkspaceRoots,
     http_config: ProviderHttp,
     chat_completions: Arc<dyn ChatCompletionsFactory>,
+    tools: Arc<dyn ExecTools>,
 }
 
 /// The whole ACP conversation for one stream, on the thread that owns the agent.
@@ -335,6 +342,7 @@ async fn open_session(
         context.tasks.clone(),
         chat_id,
         context.store.fs(),
+        Arc::clone(&context.tools),
     )?;
 
     let sink_session_id = Rc::clone(&session_id);

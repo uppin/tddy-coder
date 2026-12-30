@@ -11,6 +11,9 @@ path = "src/main.rs"
 
 [dependencies]
 tddy-task = { path = "../../tddy-task" }
+# The engine behind the runner's `ExecTools` port: `--workspace-tools` runs the same engine the daemon
+# would have run on the host, but from inside the jail.
+tddy-tool-engine = { path = "../../tddy-tool-engine" }
 anyhow = "1"
 clap = { version = "4", features = ["derive"] }
 env_logger = "0.11"

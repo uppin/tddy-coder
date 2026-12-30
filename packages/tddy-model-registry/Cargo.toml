@@ -38,6 +38,8 @@ tddy-discovery = { path = "../tddy-discovery" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-task = { path = "../tddy-task" }
+# The `ExecTools` port and the catalog; Bazel wires the interface itself (`api:api`), which is no
+# Cargo package of its own, so the implementation's package stands in for it in this manifest.
 tddy-tool-engine = { path = "../tddy-tool-engine" }
 
 [dev-dependencies]

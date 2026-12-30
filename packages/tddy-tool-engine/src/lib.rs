@@ -10,10 +10,10 @@ pub(crate) use tddy_automations_api::api as automations_api;
 pub mod app_debug_tools;
 pub mod automation_tools;
 pub mod base_freshness_tools;
-pub mod catalog;
 pub(crate) mod contained_shell;
 pub mod delivery_route;
 pub(crate) mod edited_region;
+mod engine_exec_tools;
 pub mod host_tools;
 pub mod lsp_root_tools;
 pub mod metrics_tools;
@@ -60,8 +60,15 @@ pub mod work_queue_schedule_tools;
 pub mod work_queue_tools;
 pub mod work_queue_waves_tools;
 
+// The interface: the `tddy_tool_engine_api` crate, built from the `api/` directory beside this
+// one. Each moved name stays at its module path.
+pub use tddy_tool_engine_api::api;
+pub use tddy_tool_engine_api::api::catalog;
+pub use tddy_tool_engine_api::api::outcome::ToolOutcome;
+
 pub use catalog::{tool_catalog, ToolDef};
 pub use edited_region::EDITED_REGION_CONTEXT_LINES;
+pub use engine_exec_tools::EngineExecTools;
 pub use shell::{
     execute_tool_on_shell, session_shell, LocalShell, RemoteShell, Shell, ShellError, ShellKind,
 };
@@ -69,60 +76,6 @@ pub use shell::{
 use std::path::{Component, Path, PathBuf};
 
 use tddy_task_api::api::Tasks;
-
-/// Outcome of a tool execution.
-pub struct ToolOutcome {
-    pub result_json: String,
-    pub is_error: bool,
-    pub error_message: String,
-    /// The task ID for this invocation (equals `job_id` when `job_running`, otherwise the
-    /// task_id of the completed task).
-    pub job_id: String,
-    /// True immediately after a background shell job is launched.
-    pub job_running: bool,
-}
-
-impl ToolOutcome {
-    pub(crate) fn ok(result_json: impl Into<String>) -> Self {
-        Self {
-            result_json: result_json.into(),
-            is_error: false,
-            error_message: String::new(),
-            job_id: String::new(),
-            job_running: false,
-        }
-    }
-
-    pub(crate) fn err(msg: impl Into<String>) -> Self {
-        let m = msg.into();
-        Self {
-            result_json: serde_json::json!({ "error": m }).to_string(),
-            is_error: true,
-            error_message: m,
-            job_id: String::new(),
-            job_running: false,
-        }
-    }
-
-    /// Like [`Self::err`], but the result JSON is already built — the caller pinned a shape the
-    /// plain `{ "error": msg }` wrapper cannot carry (e.g. an occurrence count beside the
-    /// error). The message still comes from the JSON's `"error"` key, so `error_message` says
-    /// what the result says.
-    pub(crate) fn err_json(result: serde_json::Value) -> Self {
-        let msg = result
-            .get("error")
-            .and_then(serde_json::Value::as_str)
-            .unwrap_or_default()
-            .to_string();
-        Self {
-            result_json: result.to_string(),
-            is_error: true,
-            error_message: msg,
-            job_id: String::new(),
-            job_running: false,
-        }
-    }
-}
 
 /// Validate and resolve a path argument, ensuring it stays within `worktree_root`.
 ///
