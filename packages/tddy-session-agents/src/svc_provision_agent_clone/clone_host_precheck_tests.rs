@@ -14,7 +14,7 @@ use tddy_daemon_extensions::{
 };
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::worktree_snapshot::WorktreeSnapshot;
-use tddy_host_service::peer_routing::PeerRouting;
+use tddy_host_service_api::api::peer_routing::PeerRouting;
 use tddy_rpc::{Code, Status};
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 

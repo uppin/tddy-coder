@@ -15,7 +15,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use tddy_daemon_kernel::session_notification::SessionNotification;
-use tddy_host_service::host_lifecycle::{HOST_START_TASK_KIND, HOST_STOP_TASK_KIND};
+use tddy_host_service_api::api::host_lifecycle::{HOST_START_TASK_KIND, HOST_STOP_TASK_KIND};
 use tddy_session_activity_api::api::notification_publisher::NotificationPublisher;
 use tddy_task_api::api::{TaskRegistryEvent, TaskStatus, Tasks, LABEL_HOST};
 

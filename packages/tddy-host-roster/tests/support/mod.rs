@@ -15,11 +15,11 @@ use tddy_host_roster::{
     HostRosterDeps, HostRosterStore, RosterClock, RosterError, RosterHostKind, RosterSessionSource,
     ShellForHost,
 };
-use tddy_host_service::host_lifecycle::{
+use tddy_host_service_api::api::host_lifecycle::{
     HostLifecycle, HostLifecycleCapabilities, HostLifecycleError, HostLifecycleResolver,
     HostLifecycleState, HostPower, StartedTask,
 };
-use tddy_host_service::host_roster_port::RosterCaller;
+use tddy_host_service_api::api::host_roster_port::RosterCaller;
 use tddy_remote_shell_testing::{InMemoryShell, RemoteShell};
 use tddy_task_api::api::Tasks;
 use tddy_task_contract::MemTasks;

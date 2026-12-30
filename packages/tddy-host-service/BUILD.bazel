@@ -2,6 +2,8 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 
 tddy_rust_crate(
     name = "tddy-host-service",
+    has_api = True,
+    # `tddy_host_service_api` is the `api/` subpackage (`tddy_rust_api`), which `has_api` adds.
     deps = [
         "//packages/tddy-accounts/api:api",
         "//packages/tddy-askpass",

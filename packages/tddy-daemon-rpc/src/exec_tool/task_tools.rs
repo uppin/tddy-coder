@@ -8,6 +8,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
+use tddy_host_service::peer_forwarding::PeerForwarding;
 
 use async_trait::async_trait;
 use serde_json::{json, Value};

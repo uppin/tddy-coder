@@ -50,8 +50,6 @@ tddy-session-files = { path = "../tddy-session-files" }
 tddy-service = { path = "../tddy-service" }
 # `Mirror`, `MirrorMarker` and the record/reassembly rules the clone checkout is kept equal by.
 tddy-session-sync = { path = "../tddy-session-sync" }
-# `PeerRouting` — which daemon serves an addressed request, and the common room a forward travels.
-tddy-host-service = { path = "../tddy-host-service" }
 # `async_trait` on the generated `SessionAgentService` trait and on the five host ports — three of
 # them forward over a network, so they are async by necessity rather than by style.
 async-trait = "0.1"

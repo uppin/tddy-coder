@@ -7,6 +7,7 @@
 use super::project_stacks::{require_a_stack, work_queue_target, WorkQueueTarget};
 use super::WorkQueueRpcHandler;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
+use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::work_queue::{
     AddWorkItemRequest, AddWorkItemResponse, LinkWorkItemRequest, LinkWorkItemResponse,

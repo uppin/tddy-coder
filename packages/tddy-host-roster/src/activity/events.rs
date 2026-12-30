@@ -3,7 +3,7 @@ use std::collections::{BTreeMap, HashSet};
 use tddy_daemon_kernel::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_host_service::host_lifecycle::HostPower;
+use tddy_host_service_api::api::host_lifecycle::HostPower;
 
 /// How long a host must stay unreachable before `unreachable` is told (as `codebase_connection`).
 pub const DEFAULT_UNREACHABLE_DEBOUNCE_MS: u64 = 15_000;

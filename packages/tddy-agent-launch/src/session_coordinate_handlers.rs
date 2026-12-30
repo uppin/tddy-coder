@@ -2,6 +2,7 @@
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use tddy_host_service::peer_forwarding::PeerForwarding;
 
 use crate::launch_ports::LaunchSessions;
 use crate::peer_session_listing::PeerSessionListing;

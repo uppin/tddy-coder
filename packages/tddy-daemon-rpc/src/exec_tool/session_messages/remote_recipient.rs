@@ -10,6 +10,7 @@
 //! the room does not list, or a named host that cannot be asked, is an explicit refusal — a message
 //! is never queued for a host nobody can confirm.
 
+use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_rpc::Status;
 use tddy_service::proto::session::{ListSessionsRequest, ListSessionsResponse};
 use tddy_session_activity::session_messages::InboxMessage;
