@@ -41,7 +41,12 @@ pub fn a_first_login_waits_until_a_passphrase_creates_the_vault(vaults: &dyn Cre
         .expect("a first passphrase creates the vault");
 
     assert_eq!(
-        (before, retained.state, retained.unlock_key.is_none(), waiting),
+        (
+            before,
+            retained.state,
+            retained.unlock_key.is_none(),
+            waiting
+        ),
         (
             VaultState::Uninitialized,
             VaultState::Uninitialized,
@@ -62,10 +67,7 @@ pub fn a_first_login_waits_until_a_passphrase_creates_the_vault(vaults: &dyn Cre
 /// `vaults` holds [`SUBJECT`]'s vault under [`PASSPHRASE`], locked, with one GitHub record of
 /// `ada`'s: a wrong passphrase changes nothing, and the right one opens it.
 pub fn a_locked_vault_opens_by_its_passphrase_alone(vaults: &dyn CredentialVaults) {
-    let before = (
-        vaults.state(SUBJECT),
-        vaults.use_open(SUBJECT).is_some(),
-    );
+    let before = (vaults.state(SUBJECT), vaults.use_open(SUBJECT).is_some());
     let wrong = SecretString::new(A_WRONG_PASSPHRASE);
 
     let refused = (
@@ -102,10 +104,7 @@ pub fn records_are_listed_by_provider_then_account(vaults: &dyn CredentialVaults
     }
 
     assert_eq!(
-        (
-            vault.list(None),
-            vault.list(Some(&ProviderId::new("meta")))
-        ),
+        (vault.list(None), vault.list(Some(&ProviderId::new("meta")))),
         (
             Ok(vec![
                 a_record("github", "ada"),
@@ -127,10 +126,7 @@ pub fn a_put_replaces_and_removing_what_is_not_held_is_ok(vaults: &dyn Credentia
     vault.put(renamed.clone()).expect("stored");
     let absent = vault.remove(&ProviderId::new("github"), &AccountId::new("nobody"));
 
-    assert_eq!(
-        (absent, vault.list(None)),
-        (Ok(()), Ok(vec![renamed]))
-    );
+    assert_eq!((absent, vault.list(None)), (Ok(()), Ok(vec![renamed])));
 }
 
 /// A recorded GitHub refusal is answered until a new login is retained.

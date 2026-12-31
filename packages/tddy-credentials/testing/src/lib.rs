@@ -90,9 +90,7 @@ impl InMemoryVaults {
     /// Open `subject`'s vault with `passphrase` and seal what was waiting.
     fn open_with(&self, subject: &str, passphrase: &SecretString) -> Result<(), VaultError> {
         let mut subjects = held(&self.subjects);
-        let entry = subjects
-            .get_mut(subject)
-            .ok_or(VaultError::Uninitialized)?;
+        let entry = subjects.get_mut(subject).ok_or(VaultError::Uninitialized)?;
         let vault = entry.vault.as_mut().ok_or(VaultError::Uninitialized)?;
         if vault.passphrase.as_ref() != Some(passphrase) {
             return Err(VaultError::Locked);
