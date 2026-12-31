@@ -1,5 +1,0 @@
-{
-  "row": "P314",
-  "from": "tddy-session-lifecycle",
-  "to": "tddy-work-queue"
-}
