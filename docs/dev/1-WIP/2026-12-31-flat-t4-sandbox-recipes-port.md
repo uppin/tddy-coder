@@ -28,7 +28,7 @@ By grep on `5cff3c985`:
   the recipes (`tool_grants.rs`) and one suite (`persistent_home_unit`). Seven Rust files change in all.
 - `jail_home`, the function in agent launch that calls it, has one caller. Its signature stays.
 - Files that build a session host: 142 call `DaemonSessionHost::new`. **None changes.**
-- **A compile-only implementer can do it.** Locally: the moved suite, which takes a second, and the guard. CI runs the rest.
+- **A compile-only implementer can do it.** Locally: the moved suite and the guard. CI runs the rest.
 
 ## Boundaries
 
@@ -64,13 +64,13 @@ It needs no open PR. Expected overlap: `BUILD.bazel` and `Cargo.toml` of `tddy-a
 
 ## Draft PR contract
 
-- [ ] Commit 1: this changeset.
-- [ ] Commit 2: `P22.json` is deleted. `guard_test` then fails on exactly that edge.
+- [x] Commit 1: this changeset.
+- [x] Commit 2: `P22.json` is deleted. `guard_test` was run and fails on exactly that edge.
 - No stubs are pushed.
 
 ## Green wave
 
-Any time. One lane, less than an hour of an implementer's work.
+Any time. One lane.
 
 ## Plan
 
@@ -104,7 +104,7 @@ what it needs there: `tddy-fs-testing`, `tempfile`, `pretty_assertions`. The rec
 ### 4. Manifests and docs
 
 - `BUILD.bazel` and `Cargo.toml` of `tddy-agent-launch` lose `tddy-sandbox-recipes`; `Cargo.lock`.
-- If nothing else in `tddy-sandbox-recipes` uses `thiserror`, it leaves that `Cargo.toml`.
+- `thiserror` leaves the `Cargo.toml` of `tddy-sandbox-recipes`: only `homes.rs` uses it.
 - `bazel/acceptance/{core-crates,flat-api-actions-api,flat-deps-fs-agent-backend-crates,flat-ports-sandbox-ports}.txt`: the label of
   the suite.
 - `docs/ft/coder/sandbox-builder.md`: the crate of `persistent_home_on`. `packages/tddy-daemon-sandbox/docs/architecture.md`,
