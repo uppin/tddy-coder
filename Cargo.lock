@@ -12312,6 +12312,7 @@ dependencies = [
  "tddy-git-exec-contract",
  "tddy-github-session-token",
  "tddy-host-roster",
+ "tddy-host-roster-scripts",
  "tddy-host-service",
  "tddy-limits",
  "tddy-metrics",
@@ -14131,20 +14132,27 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
- "sha2 0.10.9",
  "tddy-daemon-kernel",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-host-roster-scripts",
  "tddy-remote-shell-testing",
  "tddy-rpc",
  "tddy-sandbox-fixtures",
  "tddy-service-interface",
  "tddy-session-activity",
- "tddy-ssh-key-login-run",
  "tddy-task",
  "tddy-task-contract",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "tddy-host-roster-scripts"
+version = "0.1.0"
+dependencies = [
+ "sha2 0.10.9",
+ "tddy-ssh-key-login-run",
 ]
 
 [[package]]
@@ -15874,6 +15882,7 @@ dependencies = [
  "tddy-github",
  "tddy-github-inbox",
  "tddy-github-session-token",
+ "tddy-host-roster",
  "tddy-host-service",
  "tddy-metrics",
  "tddy-metrics-store",
@@ -16077,6 +16086,7 @@ dependencies = [
  "tddy-github",
  "tddy-github-session-token",
  "tddy-host-roster",
+ "tddy-host-roster-scripts",
  "tddy-host-service",
  "tddy-livekit",
  "tddy-livekit-testkit",
@@ -16142,6 +16152,7 @@ dependencies = [
  "tddy-git",
  "tddy-git-testing",
  "tddy-github-session-token",
+ "tddy-host-roster",
  "tddy-host-service",
  "tddy-projects",
  "tddy-rpc",

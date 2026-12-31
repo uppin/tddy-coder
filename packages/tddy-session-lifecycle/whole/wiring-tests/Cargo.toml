@@ -39,6 +39,7 @@ tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-github = { path = "../../../tddy-github" }
 tddy-github-session-token = { path = "../../../tddy-github/session-token" }
 tddy-host-roster = { path = "../../../tddy-host-roster" }
+tddy-host-roster-scripts = { path = "../../../tddy-host-roster/scripts" }
 tddy-host-service = { path = "../../../tddy-host-service" }
 tddy-livekit = { path = "../../../tddy-livekit" }
 tddy-livekit-testkit = { path = "../../../tddy-livekit-testkit" }

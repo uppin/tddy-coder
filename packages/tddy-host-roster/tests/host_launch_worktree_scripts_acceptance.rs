@@ -6,7 +6,8 @@
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
-use tddy_host_roster::{repo_key_for, LaunchScriptStore};
+use tddy_host_roster::LaunchScriptStore;
+use tddy_host_roster_scripts::repo_key_for;
 
 fn a_store() -> (tempfile::TempDir, LaunchScriptStore) {
     let dir = tempfile::tempdir().expect("a tddy home");
@@ -65,7 +66,7 @@ fn a_worktree_script_is_stored_for_its_host_and_repository_and_no_other() {
     assert_eq!(own.scripts[0].name, "repo-tool");
     assert_eq!(
         own.scripts[0].sha256,
-        tddy_host_roster::launch_script_sha256("#!/bin/bash\necho repo")
+        tddy_host_roster_scripts::launch_script_sha256("#!/bin/bash\necho repo")
     );
     assert!(other_repo.scripts.is_empty());
     assert!(other_host.scripts.is_empty());

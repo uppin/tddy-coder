@@ -407,6 +407,7 @@ impl DaemonSessionHost {
                 host: self.clone(),
             })),
             coder_credentials: self.coder_credentials(),
+            launch_scripts: self.ports.launch_scripts.clone(),
             harness_profiles: Arc::clone(&self.ports.harness_profiles),
             agent_warmup: Arc::clone(&self.ports.agent_warmup),
             semantic_indexer: Arc::clone(&self.ports.semantic_indexer),

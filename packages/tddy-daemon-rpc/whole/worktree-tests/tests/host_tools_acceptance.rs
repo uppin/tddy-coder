@@ -16,10 +16,10 @@ use serde_json::{json, Value};
 use tddy_daemon_rpc::exec_tool::host_tools::DaemonHostTools;
 use tddy_daemon_rpc::exec_tool::task_tools::{DaemonTaskTools, RosterHostIds, SessionTaskScope};
 use tddy_host_roster::{
-    AutoHost, DiskProbe, DiskProbeFailure, HostDescription, HostDirectory, HostDisk, HostRoster,
-    HostRosterDeps, HostRosterStore, RosterClock, RosterError, RosterHostKind, RosterSessionSource,
-    ShellForHost,
+    AutoHost, DiskProbe, DiskProbeFailure, HostDescription, HostDirectory, HostRoster,
+    HostRosterDeps, HostRosterStore, RosterClock, RosterSessionSource, ShellForHost,
 };
+use tddy_host_roster_api::api::roster_values::{HostDisk, RosterError, RosterHostKind};
 use tddy_host_service::host_lifecycle::{
     HostLifecycle, HostLifecycleCapabilities, HostLifecycleError, HostLifecycleResolver,
     HostLifecycleState, HostPower, LifecycleOp, NoLifecycle, StartedTask, HOST_START_TASK_KIND,

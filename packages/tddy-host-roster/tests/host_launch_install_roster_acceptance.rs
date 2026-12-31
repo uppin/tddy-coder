@@ -8,7 +8,7 @@ mod support;
 
 use pretty_assertions::assert_eq;
 use support::*;
-use tddy_host_roster::RosterHostKind;
+use tddy_host_roster_api::api::roster_values::RosterHostKind;
 use tddy_remote_shell_testing::{ExecOutput, ShellCall};
 
 fn a_world_with_build_box() -> ARoster {

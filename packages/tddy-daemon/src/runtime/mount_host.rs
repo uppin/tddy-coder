@@ -335,6 +335,10 @@ impl BuildContext {
         .with_artifact_manifests(Arc::new(
             tddy_workflow_recipes::recipe_resolve::RecipeManifests,
         ))
+        // The launch scripts a start or resume on a target reads from the tddy home.
+        .with_launch_scripts(Arc::new(tddy_host_roster::LaunchScriptStore::new(
+            Arc::new(tddy_fs::DiskFs),
+        )))
         // The worktree service's own calculator, so the project-home worktree tools list the same
         // calculation state the Worktrees screen streams.
         .with_worktree_size_calculator(served.worktree_service_impl.worktree_size_calculator())

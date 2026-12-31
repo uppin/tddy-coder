@@ -31,12 +31,12 @@ use tddy_host_roster::activity::HostActivityPublisher;
 use tddy_host_roster::DaemonDiskSource;
 #[cfg(test)]
 use tddy_host_roster::DiskProbeFailure;
-#[cfg(test)]
-use tddy_host_roster::HostDisk;
 use tddy_host_roster::{
     ConfiguredSessionOwners, HostRoster, HostRosterDeps, HostRosterStore, OsUsersOf, RosterPoller,
     RosterPort, SessionDirRosterSource, ShellForHost,
 };
+#[cfg(test)]
+use tddy_host_roster_api::api::roster_values::HostDisk;
 use tddy_host_service::coder_lifecycle::CoderLifecycleKind;
 use tddy_host_service::coder_rest::CoderRestClient;
 use tddy_host_service::coder_workspaces::CoderCredentialSource;

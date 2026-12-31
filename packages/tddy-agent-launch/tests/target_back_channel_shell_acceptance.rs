@@ -97,12 +97,12 @@ fn a_target_worktree() -> tempfile::TempDir {
     std::fs::write(&log, b"").unwrap();
     let bin = worktree.path().join(".tddy/bin");
     std::fs::create_dir_all(&bin).unwrap();
-    let script = tddy_host_roster::tddy_tools_shim(
+    let script = tddy_host_roster_scripts::tddy_tools_shim(
         HOOK_TOKEN,
         &tddy_core::remote_hook_log_in(worktree.path()),
         &tddy_core::remote_messages_file_in(worktree.path()),
     );
-    let shim = bin.join(tddy_host_roster::TDDY_TOOLS_SHIM_NAME);
+    let shim = bin.join(tddy_host_roster_scripts::TDDY_TOOLS_SHIM_NAME);
     std::fs::write(&shim, script).unwrap();
     #[cfg(unix)]
     {

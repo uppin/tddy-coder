@@ -34,7 +34,7 @@ tddy_rust_crate(
         "//packages/tddy-github/api:api",
         "//packages/tddy-github/session-token:tddy-github-session-token",
         "//packages/tddy-github-inbox/api:api",
-        "//packages/tddy-host-roster",
+        "//packages/tddy-host-roster/api:api",
         "//packages/tddy-host-service",
         "//packages/tddy-index-daemon-interface",
         "//packages/tddy-limits",

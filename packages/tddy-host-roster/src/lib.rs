@@ -17,23 +17,15 @@ pub mod ports;
 mod probe;
 pub mod roster;
 pub mod session_owners;
+mod session_roster_port;
 pub mod session_source;
-pub mod shim;
 pub mod store;
 
 pub use disk::{peer_disk_failure, RemoteShellDiskProbe};
 pub use examples::example_launch_script;
-pub use install::{
-    install_launch_scripts, probe_launch_scripts, LaunchInstallOutcome, LAUNCH_BIN_DIR,
-    START_SCRIPT_NAME,
-};
+pub use install::{install_launch_scripts, probe_launch_scripts, LaunchInstallOutcome};
 pub use launch_script_store::{LaunchScriptRecord, LaunchScriptStore, LAUNCH_SCRIPTS_FILE};
-pub use model::{
-    launch_script_sha256, repo_key_for, AutoHost, DiskReading, HostDescription, HostDisk,
-    HostLaunchScript, HostLaunchScriptSet, ManualHost, Reachability, RosterEntry, RosterError,
-    RosterHostKind, RosterHostView, RosterOrigin, RosterRecord, RosterUpdate, RunningTaskRef,
-    WorktreeLaunchScriptSet,
-};
+pub use model::{AutoHost, HostDescription, ManualHost, RosterRecord, RosterUpdate};
 pub use poller::RosterPoller;
 pub use port_adapter::{roster_host_of, RosterPort};
 pub use ports::{
@@ -43,7 +35,6 @@ pub use ports::{
 pub use roster::{HostRoster, HostRosterDeps, SessionsBaseOf};
 pub use session_owners::{ConfiguredSessionOwners, OsUsersOf};
 pub use session_source::SessionDirRosterSource;
-pub use shim::{shim_dir_in_worktree, tddy_tools_shim, TDDY_TOOLS_SHIM_NAME};
 pub use store::{HostRosterStore, ROSTER_FILE};
 
 /// How often a watched host's state is read.

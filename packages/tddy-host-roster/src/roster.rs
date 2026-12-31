@@ -5,16 +5,20 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use tddy_host_roster_api::api::launch_scripts::{
+    HostLaunchScript, HostLaunchScriptSet, WorktreeLaunchScriptSet,
+};
+use tddy_host_roster_api::api::roster_values::{
+    RosterEntry, RosterError, RosterHostKind, RosterHostView, RosterOrigin,
+};
+use tddy_host_roster_scripts::repo_key_for;
 use tddy_host_service_api::api::host_lifecycle::HostLifecycleResolver;
 use tddy_host_service_api::api::host_roster_port::RosterCaller;
 use tddy_task_api::api::Tasks;
 use tokio::sync::broadcast;
 
 use crate::launch_script_store::LaunchScriptStore;
-use crate::model::{
-    HostLaunchScript, ManualHost, RosterEntry, RosterError, RosterHostKind, RosterHostView,
-    RosterOrigin, RosterUpdate,
-};
+use crate::model::{ManualHost, RosterUpdate};
 use crate::ports::{DiskProbe, HostDirectory, RosterClock, RosterSessionSource, ShellForHost};
 use crate::probe::HostCache;
 use crate::store::HostRosterStore;
@@ -270,7 +274,7 @@ impl HostRoster {
         host_id: &str,
         name: &str,
         body: &str,
-    ) -> Result<crate::model::HostLaunchScript, RosterError> {
+    ) -> Result<HostLaunchScript, RosterError> {
         let resolved = self.resolve(caller, session_id)?;
         let on_roster = self
             .merged_entries(&resolved.base, session_id, &resolved.dir)
@@ -293,7 +297,7 @@ impl HostRoster {
         caller: &RosterCaller,
         session_id: &str,
         host_id: &str,
-    ) -> Result<crate::model::HostLaunchScriptSet, RosterError> {
+    ) -> Result<HostLaunchScriptSet, RosterError> {
         let resolved = self.resolve(caller, session_id)?;
         let on_roster = self
             .merged_entries(&resolved.base, session_id, &resolved.dir)
@@ -319,7 +323,7 @@ impl HostRoster {
         repo: &str,
         name: &str,
         body: &str,
-    ) -> Result<(crate::model::HostLaunchScript, String), RosterError> {
+    ) -> Result<(HostLaunchScript, String), RosterError> {
         let resolved = self.resolve(caller, session_id)?;
         let on_roster = self
             .merged_entries(&resolved.base, session_id, &resolved.dir)
@@ -329,7 +333,7 @@ impl HostRoster {
         if !on_roster {
             return Err(RosterError::UnknownHost(host_id.to_string()));
         }
-        let repo_key = crate::model::repo_key_for(repo);
+        let repo_key = repo_key_for(repo);
         let now = self.deps.clock.now_unix_ms();
         let stored = self.deps.launch_scripts.put_worktree_launch_script(
             &resolved.base,
@@ -351,7 +355,7 @@ impl HostRoster {
         session_id: &str,
         host_id: &str,
         repo: &str,
-    ) -> Result<crate::model::WorktreeLaunchScriptSet, RosterError> {
+    ) -> Result<WorktreeLaunchScriptSet, RosterError> {
         let resolved = self.resolve(caller, session_id)?;
         let on_roster = self
             .merged_entries(&resolved.base, session_id, &resolved.dir)
@@ -361,7 +365,7 @@ impl HostRoster {
         if !on_roster {
             return Err(RosterError::UnknownHost(host_id.to_string()));
         }
-        let repo_key = crate::model::repo_key_for(repo);
+        let repo_key = repo_key_for(repo);
         self.deps
             .launch_scripts
             .worktree_launch_scripts(&resolved.base, host_id, &repo_key)

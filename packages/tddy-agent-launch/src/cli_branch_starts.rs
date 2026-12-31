@@ -226,6 +226,7 @@ impl LaunchSessions {
             &self.git_program()?,
             crate::opencode_cli_spawn::session_start::CliSessionStart {
                 fs: std::sync::Arc::clone(&self.fs),
+                launch_scripts: self.launch_scripts.clone(),
                 answer_waits: &*self.session_records,
                 kind: session_agent.kind.clone(),
                 agent: &session_agent.agent,
@@ -348,6 +349,7 @@ impl LaunchSessions {
             &self.git_program()?,
             crate::opencode_cli_spawn::session_start::CliSessionStart {
                 fs: std::sync::Arc::clone(&self.fs),
+                launch_scripts: self.launch_scripts.clone(),
                 answer_waits: &*self.session_records,
                 kind: session_agent.kind.clone(),
                 agent: &session_agent.agent,

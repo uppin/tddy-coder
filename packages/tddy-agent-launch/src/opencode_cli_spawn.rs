@@ -113,6 +113,7 @@ pub(crate) async fn start_cli_harness_session(
         legacy_connect,
         worktree_cut,
         answer_waits,
+        launch_scripts,
     } = start;
     let fs = &fs;
     let project_id = project_id.trim();
@@ -349,9 +350,8 @@ pub(crate) async fn start_cli_harness_session(
     // script places them all from the manifest. Anything else takes the many-call path,
     // exactly as today. The script is the host's, cached in this tddy home whichever session
     // put it; a launch scripts file that cannot be read fails the start.
-    let launch_scripts = tddy_host_roster::LaunchScriptStore::new(std::sync::Arc::clone(fs));
     let launch_gate = crate::launch_manifest::gate_for_launch(
-        &launch_scripts,
+        launch_scripts.as_deref(),
         &sessions_base,
         session_id,
         target.as_ref(),
@@ -430,7 +430,7 @@ pub(crate) async fn start_cli_harness_session(
     // to node 3's. The repository is what this session's worktree was cut from; a
     // client-supplied checkout belongs to no project, so it carries none.
     let worktree_scripts = crate::launch_manifest::worktree_scripts_for_launch(
-        &launch_scripts,
+        launch_scripts.as_deref(),
         &sessions_base,
         target.as_ref(),
         project

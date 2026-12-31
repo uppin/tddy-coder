@@ -7,6 +7,7 @@
 
 mod github_doubles;
 mod held_agents;
+mod no_cached_launch_scripts;
 mod no_known_recipes;
 mod signing;
 
@@ -59,6 +60,7 @@ impl tddy_discovery_api::api::warmup::AgentWarmup for AnAnsweringWarmup {
 }
 
 pub use crate::test_util::github_doubles::{a_github_never_read, NoSignInGitHub};
+pub use crate::test_util::no_cached_launch_scripts::NoCachedLaunchScripts;
 pub use crate::test_util::no_known_recipes::NoKnownRecipes;
 
 const CONFIG_YAML: &str = "";
@@ -234,6 +236,7 @@ pub fn test_host_with_config(
     ))
     .with_agent_warmup(std::sync::Arc::new(AnAnsweringWarmup))
     .with_artifact_manifests(std::sync::Arc::new(NoKnownRecipes))
+    .with_launch_scripts(std::sync::Arc::new(NoCachedLaunchScripts))
 }
 
 pub use crate::test_util::signing::{

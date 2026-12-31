@@ -12,7 +12,9 @@ use std::time::Duration;
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use support::*;
-use tddy_host_roster::{DiskReading, HostDisk, Reachability, RosterHostKind, RunningTaskRef};
+use tddy_host_roster_api::api::roster_values::{
+    DiskReading, HostDisk, Reachability, RosterHostKind, RunningTaskRef,
+};
 use tddy_host_service_api::api::host_lifecycle::{HostPower, HOST_START_TASK_KIND};
 use tddy_task_api::api::{
     Retention, TaskBody, TaskContext, TaskLabels, TaskSpec, TaskStatus, Tasks, LABEL_HOST,

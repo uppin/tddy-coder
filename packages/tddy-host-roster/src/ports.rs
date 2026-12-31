@@ -3,9 +3,10 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use tddy_host_roster_api::api::roster_values::{HostDisk, RosterError, RosterHostKind};
 use tddy_remote_shell_api::api::RemoteShell;
 
-use crate::model::{AutoHost, HostDescription, HostDisk, RosterError, RosterHostKind};
+use crate::model::{AutoHost, HostDescription};
 
 /// The automatic hosts of a session.
 #[async_trait]

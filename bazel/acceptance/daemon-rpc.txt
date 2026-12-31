@@ -41,7 +41,7 @@ test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-group_stack_follow_acce
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-headless_failed_open_leaves_nothing_behind
 test  //packages/tddy-daemon-rpc:test-headless_listing_acceptance
 test  //packages/tddy-daemon-rpc:test-home_terminal_leases
-test  //packages/tddy-daemon-rpc:test-host_tools_acceptance
+test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-host_tools_acceptance
 test  //packages/tddy-daemon-rpc:test-link_stack_node_rpc_acceptance
 test  //packages/tddy-daemon-rpc:test-list_agents_allowlist_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-list_project_branches_acceptance

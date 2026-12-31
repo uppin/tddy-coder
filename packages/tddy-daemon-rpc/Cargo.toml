@@ -86,7 +86,8 @@ tddy-git-contract = { path = "../tddy-git/contract" }
 # reads its screen as `TextGrid`s (`#home-inbox` 2/8).
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tddy-task = { path = "../tddy-task" }
-# The hosts roster the host tools work (#host-roster 9/10).
+# The hosts roster the host tools work (#host-roster 9/10): only its interface, which Bazel wires
+# (`api:api`); the implementation's package stands in for it here.
 tddy-host-roster = { path = "../tddy-host-roster" }
 # The base-sync cache's refs and answer (Bazel wires the `api:api` target; the implementation's
 # package stands in for it here).

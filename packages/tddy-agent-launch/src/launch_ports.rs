@@ -205,6 +205,10 @@ pub struct LaunchSessions {
     /// Reads a Coder account's credentials from its owner's vault, for a session whose target
     /// is a Coder workspace (`coder_target::shell_for_coder_target`).
     pub coder_credentials: Arc<dyn tddy_host_service::coder_workspaces::CoderCredentialSource>,
+    /// The launch scripts cached in the tddy home, which a CLI agent's launch on a target reads.
+    /// `None` on a host the composition root gave none, which refuses such a launch.
+    pub launch_scripts:
+        Option<Arc<dyn tddy_host_roster_api::api::launch_scripts::CachedLaunchScripts>>,
     /// The jails of the host's jailed shell tabs (`#session-liveness` 5/8): a restored
     /// `sandbox` → `shell` tab is registered here, and a delete stops its session's.
     pub tab_jails: Arc<tddy_daemon_sandbox::tab_jails::TabJails>,

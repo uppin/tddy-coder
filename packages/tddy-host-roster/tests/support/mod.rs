@@ -11,10 +11,10 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use tddy_host_roster::{
-    AutoHost, DiskProbe, DiskProbeFailure, HostDescription, HostDirectory, HostDisk, HostRoster,
-    HostRosterDeps, HostRosterStore, RosterClock, RosterError, RosterHostKind, RosterSessionSource,
-    ShellForHost,
+    AutoHost, DiskProbe, DiskProbeFailure, HostDescription, HostDirectory, HostRoster,
+    HostRosterDeps, HostRosterStore, RosterClock, RosterSessionSource, ShellForHost,
 };
+use tddy_host_roster_api::api::roster_values::{HostDisk, RosterError, RosterHostKind};
 use tddy_host_service_api::api::host_lifecycle::{
     HostLifecycle, HostLifecycleCapabilities, HostLifecycleError, HostLifecycleResolver,
     HostLifecycleState, HostPower, StartedTask,

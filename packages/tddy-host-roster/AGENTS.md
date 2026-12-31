@@ -16,6 +16,8 @@ no network.
 - `tddy-task` — the running lifecycle task, by `host` label.
 - `tddy_changeset::api` — session metadata, changesets, work queues.
 - `tddy-remote-shell` — `df` over an SSH / Coder host's shell.
+- `tddy-host-roster:api` (`api/`) — the values and the two ports callers name; `tddy-host-roster-scripts`
+  (`scripts/`) — the keys and hashes of launch scripts, the shim, the examples.
 
 ## Architecture
 

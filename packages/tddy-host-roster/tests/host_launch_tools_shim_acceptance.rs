@@ -7,7 +7,7 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 use pretty_assertions::assert_eq;
-use tddy_host_roster::tddy_tools_shim;
+use tddy_host_roster_scripts::tddy_tools_shim;
 use tddy_sandbox_fixtures::executable_script::write_executable_script;
 
 /// One installed shim in a scratch target home, with its worktree paths.

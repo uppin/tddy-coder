@@ -8,7 +8,10 @@ mod support;
 
 use pretty_assertions::assert_eq;
 use support::*;
-use tddy_host_roster::{RosterEntry, RosterError, RosterHostKind, RosterOrigin};
+use tddy_host_roster_api::api::roster_values::{
+    RosterEntry, RosterError, RosterHostKind, RosterOrigin,
+};
+use tddy_host_roster_api::api::session_roster::SessionHostsRoster;
 
 fn ids(entries: &[RosterEntry]) -> Vec<&str> {
     entries.iter().map(|e| e.host_id.as_str()).collect()
@@ -171,6 +174,37 @@ async fn adding_a_removed_automatic_host_manually_brings_it_back() {
         entries[0].origin,
         RosterOrigin::Manual { added_unix_ms: T0 }
     );
+}
+
+#[tokio::test]
+async fn the_roster_port_answers_what_the_roster_itself_answers() {
+    // Given a roster with a host added by hand
+    let world = a_roster_world(
+        TheSessions::default(),
+        TheDirectory::default().knowing(BUILD_BOX, "build-box", RosterHostKind::Ssh),
+        TheLifecycles::default(),
+        TheDisks::default(),
+    );
+    let roster = world.roster();
+    roster
+        .add(&ada(), SESSION, BUILD_BOX)
+        .await
+        .expect("the host is added");
+
+    // When the entries are read through the port the host tools work the roster by
+    let port: &dyn SessionHostsRoster = &roster;
+    let through_the_port = port
+        .entries(&ada(), SESSION)
+        .await
+        .expect("the port lists the roster");
+
+    // Then they are what the roster's own method answers
+    let own = roster
+        .entries(&ada(), SESSION)
+        .await
+        .expect("the roster is listed");
+    assert_eq!(through_the_port.len(), 1);
+    assert_eq!(through_the_port, own);
 }
 
 #[tokio::test]

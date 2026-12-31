@@ -80,6 +80,11 @@ pub(crate) struct HostPorts {
     pub(super) artifact_manifests: Option<
         Arc<dyn tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifests>,
     >,
+    /// What reads the launch scripts cached in the tddy home, for a start or resume on a target.
+    /// `None`, which refuses such a launch, until the composition root installs one with
+    /// [`DaemonSessionHost::with_launch_scripts`].
+    pub(super) launch_scripts:
+        Option<Arc<dyn tddy_host_roster_api::api::launch_scripts::CachedLaunchScripts>>,
     /// What captures an agent that outlives its stop grace or goes quiet mid-turn. One that
     /// refuses every capture until [`DaemonSessionHost::with_agent_capturer`].
     pub(super) agent_capturer: Arc<dyn tddy_process_capture_api::api::AgentCapturer>,
@@ -108,6 +113,7 @@ impl HostPorts {
             demo_vm: None,
             demo_plans: None,
             artifact_manifests: None,
+            launch_scripts: None,
             agent_capturer: Arc::new(super::svc_agent_capture_wiring::NoAgentCapturer),
             semantic_indexer: Arc::new(super::svc_semantic_index_wiring::NoSemanticIndexer),
         }
