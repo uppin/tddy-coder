@@ -6,8 +6,13 @@
 //! identity maps to the OS user running the test, and the agent is a stub `claude` that records how
 //! it was launched. Serial — the tmux socket directory is process-wide environment.
 
+#[path = "../../../tests/agent_registry_support/mod.rs"]
 mod agent_registry_support;
+#[path = "real_worktrees/mod.rs"]
+mod real_worktrees;
+#[path = "../../../tests/support/mod.rs"]
 mod support;
+#[path = "../../../tests/tmux_agent_support/mod.rs"]
 mod tmux_agent_support;
 
 use tddy_rpc::{Code, Request};
@@ -18,8 +23,14 @@ use tddy_service::proto::session::{
 use tddy_testing_commons::stub_scripts::{read_last_appended_argv, read_recorded_env};
 use tddy_testing_commons::wait::{eventually, eventually_awaiting};
 
+use real_worktrees::with_real_worktrees;
 use support::{this_os_user, until_attached, PrivateTmux, OBSERVE, VALID_TOKEN};
 use tmux_agent_support::*;
+
+/// The suite's daemon, working its worktrees with git.
+async fn a_daemon_with_a_private_tmux() -> TmuxAgentDaemon {
+    a_daemon_with_a_private_tmux_installing(with_real_worktrees).await
+}
 
 // ---------------------------------------------------------------------------
 // Acceptance

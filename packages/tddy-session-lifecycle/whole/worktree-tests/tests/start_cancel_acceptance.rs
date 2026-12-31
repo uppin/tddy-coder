@@ -9,6 +9,10 @@
 //!
 //! Feature docs: docs/ft/daemon/background-tasks.md (§ Session starts run as tasks)
 
+#[path = "real_worktrees/mod.rs"]
+mod real_worktrees;
+
+use real_worktrees::with_real_worktrees;
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -61,7 +65,7 @@ fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSession
     let user = current_os_user();
     let user_resolver: UserResolver =
         Arc::new(move |token| (token == VALID_TOKEN).then(|| user.clone()));
-    DaemonSessionHost::new(
+    with_real_worktrees(DaemonSessionHost::new(
         tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
@@ -81,7 +85,7 @@ fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSession
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
-    ))
+    )))
 }
 
 /// A [`ProjectCloner`] that reports it began and blocks until the start's token is cancelled.

@@ -33,6 +33,9 @@ fn a_dirty(path: &str, change: &str) -> CloseSessionDirtyFile {
 async fn a_daemon_with_git_conversation_worktrees() -> TmuxAgentDaemon {
     a_daemon_with_a_private_tmux_installing(|host| {
         host.with_conversation_worktrees(Arc::new(GitConversationWorktrees))
+            .with_host_worktrees(Arc::new(
+                tddy_worktree_service::host_worktrees::GitHostWorktrees,
+            ))
     })
     .await
 }

@@ -1,7 +1,12 @@
 //! A session host built with nothing wired — every extension port at its null object — still
 //! serves a local session end to end (`docs/ft/daemon/session-room.md` § Configuration):
 //! the daemon's wiring may leave the LiveKit plugin out, and what is left is a working daemon.
+//! Worktree operations are not an integration: a daemon always installs them.
 
+#[path = "real_worktrees/mod.rs"]
+mod real_worktrees;
+
+use real_worktrees::with_real_worktrees;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -130,6 +135,7 @@ fn a_host_with_nothing_wired() -> AHostWithNothingWired {
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ));
+    let host = with_real_worktrees(host);
     AHostWithNothingWired {
         host,
         manager,

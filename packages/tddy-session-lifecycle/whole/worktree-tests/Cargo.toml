@@ -18,6 +18,7 @@ serde_json = "1"
 serde_yaml = "0.9"
 serial_test = "3"
 tempfile = "3"
+tokio-util = "0.7"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "signal", "process", "io-util", "test-util"] }
 tddy-accounts = { path = "../../../tddy-accounts" }
 tddy-actions-contract = { path = "../../../tddy-actions/contract" }
@@ -48,6 +49,7 @@ tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
 tddy-service = { path = "../../../tddy-service" }
 tddy-session-activity = { path = "../../../tddy-session-activity" }
 tddy-session-lifecycle = { path = "../.." }
+tddy-session-split = { path = "../../../tddy-session-split" }
 tddy-spawn = { path = "../../../tddy-spawn" }
 tddy-subagent-worktree = { path = "../../../tddy-subagent-worktree" }
 tddy-task = { path = "../../../tddy-task" }

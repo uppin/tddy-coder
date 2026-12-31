@@ -16,7 +16,7 @@ run against one shared server.
 | Test | Host tool |
 |---|---|
 | `tests/claude_cli_tmux_reattach_acceptance.rs` | `tmux` |
-| `tests/claude_cli_tmux_session_acceptance.rs` | `tmux` |
+| `whole/worktree-tests/tests/claude_cli_tmux_session_acceptance.rs` | `tmux` |
 | `tests/cli_harness_tmux_acceptance.rs` | `tmux` |
 | `tests/close_session.rs` | `tmux` |
 | `tests/coder_target_session_acceptance.rs` | `tmux` (on the target, which is this host) |

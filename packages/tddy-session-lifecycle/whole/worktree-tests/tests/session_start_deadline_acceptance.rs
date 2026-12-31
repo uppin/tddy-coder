@@ -18,6 +18,10 @@
 
 #![cfg(unix)]
 
+#[path = "real_worktrees/mod.rs"]
+mod real_worktrees;
+
+use real_worktrees::with_real_worktrees;
 use std::collections::BTreeMap;
 use std::future::Future;
 use std::path::{Path, PathBuf};
@@ -80,7 +84,7 @@ fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSession
     let user = current_os_user();
     let user_resolver: UserResolver =
         Arc::new(move |token| (token == VALID_TOKEN).then(|| user.clone()));
-    DaemonSessionHost::new(
+    with_real_worktrees(DaemonSessionHost::new(
         tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base_resolver,
@@ -100,7 +104,7 @@ fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSession
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
-    ))
+    )))
 }
 
 /// A daemon with one registered project, and the repository the project is served from.

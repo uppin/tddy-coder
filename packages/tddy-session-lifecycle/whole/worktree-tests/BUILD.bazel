@@ -38,6 +38,7 @@ tddy_rust_crate(
         "//packages/tddy-service",
         "//packages/tddy-session-activity",
         "//packages/tddy-session-lifecycle",
+        "//packages/tddy-session-split",
         "//packages/tddy-spawn",
         "//packages/tddy-subagent-worktree/api:api",
         "//packages/tddy-task/api:api",
@@ -51,6 +52,7 @@ tddy_rust_crate(
     # `PATH`.
     nonhermetic_tests = {
         # tmux
+        "tests/claude_cli_tmux_session_acceptance.rs": "host-tools",
         "tests/close_session.rs": "host-tools",
         "tests/coder_target_session_acceptance.rs": "host-tools",
         "tests/delete_session.rs": "host-tools",

@@ -15978,6 +15978,7 @@ dependencies = [
  "tddy-service",
  "tddy-session-activity",
  "tddy-session-lifecycle",
+ "tddy-session-split",
  "tddy-spawn",
  "tddy-subagent-worktree",
  "tddy-task",
@@ -15988,6 +15989,7 @@ dependencies = [
  "tddy-worktree-service-rules",
  "tempfile",
  "tokio",
+ "tokio-util",
 ]
 
 [[package]]
