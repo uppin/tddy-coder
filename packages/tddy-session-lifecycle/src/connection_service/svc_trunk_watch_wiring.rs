@@ -40,10 +40,13 @@ const SHORTEST_STEP_WAIT: Duration = Duration::from_secs(1);
 /// How long a just-started session counts as live before the host's own snapshot must show it.
 const START_GRACE: Duration = Duration::from_secs(60);
 
+/// Builds the host's inbox over the readers the host registers.
+pub type InboxOverReaders =
+    Box<dyn FnOnce(Arc<dyn RepoReaders>) -> Arc<dyn GithubInboxFeed> + Send>;
+
 /// What the trunk and pull-request watches reach GitHub through.
 pub struct TrunkGithub {
-    /// Builds the host's inbox over the readers the host registers.
-    pub inbox_over: Box<dyn FnOnce(Arc<dyn RepoReaders>) -> Arc<dyn GithubInboxFeed> + Send>,
+    pub inbox_over: InboxOverReaders,
     pub transports: Arc<dyn ConditionalTransports>,
 }
 
