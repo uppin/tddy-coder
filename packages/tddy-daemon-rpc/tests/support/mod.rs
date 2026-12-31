@@ -1467,7 +1467,7 @@ pub fn a_host_running_automations(
 pub fn a_host_recording_metrics(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
-    store: Arc<tddy_metrics_store::MetricsStore>,
+    store: Arc<dyn tddy_metrics_store_api::api::MetricHistory>,
 ) -> Host {
     host_built_with(
         instance_id,
@@ -1475,4 +1475,17 @@ pub fn a_host_recording_metrics(
         test_config(tddy_fs_testing::disk_fs()),
         move |host, _sessions| host.with_metrics_store(store),
     )
+}
+
+/// [`a_host_configured`], whose daemon captures an agent that outlives its grace with `capturer`
+/// (`#hard-stop` 2/5).
+pub fn a_host_capturing_with(
+    instance_id: &str,
+    peers: &Arc<InProcessPeers>,
+    config: tddy_daemon_kernel::config::DaemonConfig,
+    capturer: Arc<dyn tddy_process_capture_api::api::AgentCapturer>,
+) -> Host {
+    host_built_with(instance_id, peers, config, move |host, _sessions| {
+        host.with_agent_capturer(capturer)
+    })
 }

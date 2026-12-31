@@ -15,7 +15,7 @@ use std::time::Duration;
 use futures_util::future::join_all;
 
 use tddy_agent_launch::stop_target::StopTarget;
-use tddy_agent_launch::terminate_capture::{freeze_captures_dir, CaptureStep, OsCapturer};
+use tddy_agent_launch::terminate_capture::{freeze_captures_dir, CaptureStep};
 use tddy_agent_launch::terminate_task::{spawn_termination, StopCause, TerminateAgent};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 
@@ -188,6 +188,7 @@ impl DaemonSessionHost {
             .map(|(session_id, session_dir, target)| {
                 let cli = Arc::clone(&self.cli_manager);
                 let fs = std::sync::Arc::clone(&self.fs);
+                let capturer = Arc::clone(&self.ports.agent_capturer);
                 async move {
                     spawn_termination(
                         registry,
@@ -200,9 +201,7 @@ impl DaemonSessionHost {
                             cli,
                             session_id: session_id.clone(),
                             capture: Some(CaptureStep {
-                                capturer: Arc::new(OsCapturer {
-                                    processes: Arc::new(tddy_metrics::OsProcesses),
-                                }),
+                                capturer,
                                 into: freeze_captures_dir(&session_dir),
                                 budget,
                                 // This host publishes no session notifications: a stop without one

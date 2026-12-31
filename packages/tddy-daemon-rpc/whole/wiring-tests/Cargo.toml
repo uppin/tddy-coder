@@ -29,6 +29,15 @@ serde_yaml = "0.9"
 tempfile = "3"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "net", "test-util"] }
 tddy-coding-subagent = { path = "../../../tddy-coding-subagent" }
+tddy-agent-launch = { path = "../../../tddy-agent-launch" }
+tddy-automations = { path = "../../../tddy-automations" }
+tddy-credentials = { path = "../../../tddy-credentials" }
+tddy-metrics = { path = "../../../tddy-metrics" }
+tddy-metrics-store = { path = "../../../tddy-metrics-store" }
+tddy-process-capture = { path = "../../../tddy-process-capture" }
+tddy-session-activity = { path = "../../../tddy-session-activity" }
+tddy-task = { path = "../../../tddy-task" }
+tddy-worktree-service = { path = "../../../tddy-worktree-service" }
 tddy-actions = { path = "../../../tddy-actions" }
 tddy-actions-testing = { path = "../../../tddy-actions/testing" }
 tddy-connectrpc = { path = "../../../tddy-connectrpc" }
@@ -52,12 +61,5 @@ tddy-spawn = { path = "../../../tddy-spawn" }
 tddy-subagent-worktree = { path = "../../../tddy-subagent-worktree" }
 tddy-tool-engine = { path = "../../../tddy-tool-engine" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
-tddy-agent-launch = { path = "../../../tddy-agent-launch" }
-tddy-automations = { path = "../../../tddy-automations" }
 tddy-changeset-fixtures = { path = "../../../tddy-changeset/fixtures" }
-tddy-credentials = { path = "../../../tddy-credentials" }
-tddy-metrics-store = { path = "../../../tddy-metrics-store" }
-tddy-session-activity = { path = "../../../tddy-session-activity" }
 tddy-ssh-key = { path = "../../../tddy-ssh-key" }
-tddy-task = { path = "../../../tddy-task" }
-tddy-worktree-service = { path = "../../../tddy-worktree-service" }

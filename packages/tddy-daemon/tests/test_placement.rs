@@ -138,6 +138,9 @@ const BELONGS_HERE: &[&str] = &[
     // Names `tddy_daemon::SettlingGitKeyGate`, which this crate defines since `#flat-api` 8/9 moved
     // the daemon's key gate here from `tddy-daemon-rpc`, and drives it against a real ssh-agent.
     "settling_git_key_gate_acceptance.rs",
+    // Mounts `runtime::build` and reads the agent capturer it gave the session host, which only this
+    // crate's composition root does.
+    "runtime_captures_an_agent_before_killing_it.rs",
 ];
 
 /// AC5 — only the suites that exercise this crate remain.

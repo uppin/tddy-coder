@@ -312,7 +312,9 @@ impl RuntimeTasks {
         );
         let freeze_watchdog = self.freeze_watchdog.and_then(|(host, config)| {
             tddy_session_lifecycle::connection_service::svc_freeze_watchdog::spawn_freeze_watchdog(
-                host, &config,
+                host,
+                &config,
+                Arc::new(tddy_metrics::OsProcesses),
             )
         });
         handles.extend(spawn_telegram(

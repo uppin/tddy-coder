@@ -1,12 +1,12 @@
 //! The two metrics tools answered on this host (`#bounds` 12/13), over the daemon's
-//! `MetricsStore`. The role gate is upstream ([`super::caller::project_home_caller`]): every caller
+//! `MetricHistory`.The role gate is upstream ([`super::caller::project_home_caller`]): every caller
 //! here is an orchestrator.
 
 use std::time::{Duration, SystemTime};
 
 use async_trait::async_trait;
 use serde_json::{json, Value};
-use tddy_metrics_store::{Aggregate, SeriesQuery, StoreError, TimeRange};
+use tddy_metrics_store_api::api::{Aggregate, SeriesKind, SeriesQuery, StoreError, TimeRange};
 use tddy_tool_engine::metrics_tools::{
     MetricAggregate, MetricQuery, MetricsToolPort, SeriesListing, NO_METRICS,
 };
@@ -49,8 +49,8 @@ impl MetricsToolPort for DaemonProjectHome {
                     "name": info.name,
                     "labels": info.labels,
                     "kind": match info.kind {
-                        tddy_metrics_store::SeriesKind::Gauge => "gauge",
-                        tddy_metrics_store::SeriesKind::Counter => "counter",
+                        SeriesKind::Gauge => "gauge",
+                        SeriesKind::Counter => "counter",
                     },
                     "unit": info.unit,
                     "first": format_rfc3339(info.first),

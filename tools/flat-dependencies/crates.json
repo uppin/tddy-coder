@@ -862,7 +862,7 @@
     "tddy-session-lifecycle-whole-wiring-tests": {
       "path": "packages/tddy-session-lifecycle/whole/wiring-tests",
       "class": "wiring_tests_only",
-      "note": "Suites of tddy-session-lifecycle that wire it to the LiveKit plugin, the hosts roster or the session tool client"
+      "note": "Suites of tddy-session-lifecycle that wire it to the LiveKit plugin, the hosts roster, the session tool client or the OS's real agent capturer"
     },
     "tddy-session-split": {
       "path": "packages/tddy-session-split",

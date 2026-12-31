@@ -15,7 +15,7 @@ use std::time::Duration;
 
 use crate::launch_ports::LaunchSessions;
 use crate::stop_target::StopTarget;
-use crate::terminate_capture::{freeze_captures_dir, CaptureAnnouncer, CaptureStep, OsCapturer};
+use crate::terminate_capture::{freeze_captures_dir, CaptureAnnouncer, CaptureStep};
 
 /// What a stop of a session through [`LaunchSessions::terminate_session_dir`] ended as: the
 /// line for the answer, the `terminate_session` task it ran as, and how the agent ended.
@@ -132,9 +132,7 @@ impl LaunchSessions {
             }
         });
         Some(CaptureStep {
-            capturer: Arc::new(OsCapturer {
-                processes: Arc::clone(&self.processes),
-            }),
+            capturer: Arc::clone(&self.capturer),
             into: freeze_captures_dir(session_dir),
             budget: self.config.session_stop.capture_budget(),
             announce,

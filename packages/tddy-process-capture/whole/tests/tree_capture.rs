@@ -6,7 +6,8 @@ mod support;
 
 use support::{a_request, read, StandInTree};
 use tddy_metrics::OsProcesses;
-use tddy_process_capture::{capture_process, read_summary, ToolStatus, PS_FILE};
+use tddy_process_capture::api::ToolStatus;
+use tddy_process_capture::{capture_process, read_summary, PS_FILE};
 
 #[tokio::test]
 async fn every_process_of_the_tree_has_a_ps_line() {

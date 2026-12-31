@@ -14,7 +14,7 @@
 
 use std::path::Path;
 
-use tddy_metrics_store::SessionProcessRoots;
+use tddy_metrics_store_api::api::SessionProcessRoots;
 
 use super::DaemonTerminalSessionStore;
 

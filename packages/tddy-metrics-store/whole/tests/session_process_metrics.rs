@@ -15,10 +15,10 @@ use support::{
 };
 use tddy_limits::LimitRegistry;
 use tddy_metrics::OsProcesses;
+use tddy_metrics_store::api::{Aggregate, SeriesQuery, SessionProcessRoots, TimeRange};
 use tddy_metrics_store::{
-    daemon_store, Aggregate, MetricsSampler, MetricsStore, SampledSources, SeriesQuery,
-    SessionProcessMetrics, SessionProcessRoots, SessionProcessSource, SessionRootsProvider,
-    StoreConfig, TaskCounts, TimeRange,
+    daemon_store, MetricsSampler, MetricsStore, SampledSources, SessionProcessMetrics,
+    SessionProcessSource, SessionRootsProvider, StoreConfig, TaskCounts,
 };
 
 const SESSION_SERIES: [&str; 6] = [

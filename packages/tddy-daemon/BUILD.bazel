@@ -56,6 +56,7 @@ tddy_rust_crate(
         "//packages/tddy-metrics",
         "//packages/tddy-metrics-store",
         "//packages/tddy-model-registry",
+        "//packages/tddy-process-capture",
         "//packages/tddy-projects",
         "//packages/tddy-projects/api:api",
         "//packages/tddy-remote-shell",

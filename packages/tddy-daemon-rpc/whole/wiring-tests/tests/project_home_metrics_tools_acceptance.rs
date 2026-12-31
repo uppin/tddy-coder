@@ -2,6 +2,7 @@
 //! aggregated per step, as a rate for a counter, capped at a thousand points — through the exec-tool
 //! surface, over the daemon's real metrics store (`#bounds` 12/13).
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::collections::BTreeMap;
@@ -12,7 +13,8 @@ use serde_json::{json, Value};
 use support::{
     a_host_recording_metrics, a_workspace_in, Host, InProcessPeers, HOST_A, THIS_PROJECT,
 };
-use tddy_metrics_store::{MetricsStore, Sample, SeriesKind, StoreConfig};
+use tddy_metrics_store::api::SeriesKind;
+use tddy_metrics_store::{MetricsStore, Sample, StoreConfig};
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
@@ -40,7 +42,7 @@ async fn a_world() -> World {
         .expect("the store opens"),
     );
     let peers = Arc::new(InProcessPeers::default());
-    let a = a_host_recording_metrics(HOST_A, &peers, Arc::clone(&store));
+    let a = a_host_recording_metrics(HOST_A, &peers, Arc::<MetricsStore>::clone(&store));
     let main = a_workspace_in(&a.daemon, THIS_PROJECT).await;
     a.make_project_home(&main);
     let child = a_workspace_in(&a.daemon, THIS_PROJECT).await;

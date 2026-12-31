@@ -164,7 +164,7 @@ test //packages/tddy-daemon-rpc:test-project_home_automation_events_acceptance
 test //packages/tddy-daemon-rpc:test-project_home_automation_tools_acceptance
 test //packages/tddy-daemon-rpc:test-project_home_git_tools_acceptance
 test //packages/tddy-daemon-rpc:test-project_home_lifecycle_tools_acceptance
-test //packages/tddy-daemon-rpc:test-project_home_metrics_tools_acceptance
+test //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_home_metrics_tools_acceptance
 test //packages/tddy-daemon-rpc:test-project_home_pending_waits_acceptance
 test //packages/tddy-daemon-rpc:test-project_home_read_only_exec_tools_acceptance
 test //packages/tddy-daemon-rpc:test-project_home_remote_targets_acceptance
@@ -332,7 +332,7 @@ test //packages/tddy-session-lifecycle:tddy-session-lifecycle-unit
 test //packages/tddy-session-lifecycle:test-acceptance_daemon
 test //packages/tddy-session-lifecycle:test-acp_agents_from_spec_acceptance
 test //packages/tddy-session-lifecycle:test-agent_activity_stamping_acceptance
-test //packages/tddy-session-lifecycle:test-agent_capture_notification
+test //packages/tddy-session-lifecycle/whole/wiring-tests:test-agent_capture_notification
 test //packages/tddy-session-lifecycle:test-agent_run_record_acceptance
 test //packages/tddy-session-lifecycle:test-agent_session_status_inference_acceptance
 test //packages/tddy-session-lifecycle:test-agent_terminal_history_recording_acceptance
@@ -361,7 +361,7 @@ test //packages/tddy-session-lifecycle:test-dormant_session_tabs_acceptance
 test //packages/tddy-session-lifecycle:test-effective_spawn_branch_acceptance
 test //packages/tddy-session-lifecycle:test-ensure_project_home_session_acceptance
 test //packages/tddy-session-lifecycle:test-ensure_project_home_session_replace_edges
-test //packages/tddy-session-lifecycle:test-freeze_watchdog
+test //packages/tddy-session-lifecycle/whole/wiring-tests:test-freeze_watchdog
 test //packages/tddy-session-lifecycle:test-fs_port
 test //packages/tddy-session-lifecycle:test-harness_clis_from_spec_acceptance
 test //packages/tddy-session-lifecycle:test-headless_claude_subagent_from_spec_acceptance
