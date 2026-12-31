@@ -41,9 +41,8 @@ tddy-git = { path = "../tddy-git" }
 # through are the :api (`tddy_discovery_api`); the implementation stays out of this crate's tree.
 tddy-discovery = { path = "../tddy-discovery" }
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-connectrpc = { path = "../tddy-connectrpc" }
-tddy-github = { path = "../tddy-github" }
 # The interface has its Bazel form alone, so this manifest keeps the implementation crate it
 # re-exports the task values and the `Tasks` port through.
 tddy-task = { path = "../tddy-task" }
@@ -77,7 +76,6 @@ tokio-util = { version = "0.7", features = ["compat"] }
 libc = "0.2"
 
 [dev-dependencies]
-tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }

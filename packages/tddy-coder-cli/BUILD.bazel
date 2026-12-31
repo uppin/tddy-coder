@@ -16,6 +16,8 @@ tddy_rust_crate(
         "//packages/tddy-fs",
         "//packages/tddy-git",
         "//packages/tddy-git-exec",
+        "//packages/tddy-github",
+        "//packages/tddy-tui",
         "//packages/tddy-livekit",
         "//packages/tddy-pty",
         "//packages/tddy-rpc",

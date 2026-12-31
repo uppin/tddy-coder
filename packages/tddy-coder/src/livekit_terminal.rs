@@ -1,19 +1,18 @@
-//! The virtual terminal a LiveKit participant serves, with the Codex OAuth prompt it publishes.
+//! The Codex OAuth prompt a LiveKit participant publishes, read off the terminal it serves.
 
 use std::sync::Arc;
 
-/// Virtual terminal + in-memory Codex OAuth state and LiveKit metadata channel for `codex_oauth` JSON.
-pub(crate) fn terminal_and_codex_oauth_for_livekit(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    view_factory: Arc<dyn Fn() -> Option<tddy_core::ViewConnection> + Send + Sync>,
-    mouse: bool,
-) -> (
-    tddy_service::TerminalServiceVirtualTui,
+use crate::rpc_surfaces::TerminalOutputHook;
+
+/// The served terminal's output hook, over in-memory Codex OAuth state, and the LiveKit metadata
+/// channel it writes the `codex_oauth` JSON to.
+pub(crate) fn codex_oauth_hook_for_livekit() -> (
+    TerminalOutputHook,
     tokio::sync::watch::Sender<String>,
     tokio::sync::watch::Receiver<String>,
 ) {
-    let oauth_session: tddy_service::CodexOAuthSession = Arc::new(std::sync::Mutex::new(
-        tddy_service::CodexOAuthSessionState::default(),
+    let oauth_session: tddy_service_interface::CodexOAuthSession = Arc::new(std::sync::Mutex::new(
+        tddy_service_interface::CodexOAuthSessionState::default(),
     ));
     let (metadata_tx, metadata_rx) = tokio::sync::watch::channel(String::new());
     let scan_buf = Arc::new(std::sync::Mutex::new(String::new()));
@@ -25,8 +24,11 @@ pub(crate) fn terminal_and_codex_oauth_for_livekit(
             Ok(g) => g,
             Err(_) => return,
         };
-        tddy_service::codex_oauth_scan::append_terminal_scan_buffer(&mut b, chunk, 65_536);
-        let Some(detected) = tddy_service::codex_oauth_scan::scan_codex_oauth_from_buffer(&b)
+        tddy_service_interface::codex_oauth_scan::append_terminal_scan_buffer(
+            &mut b, chunk, 65_536,
+        );
+        let Some(detected) =
+            tddy_service_interface::codex_oauth_scan::scan_codex_oauth_from_buffer(&b)
         else {
             return;
         };
@@ -45,7 +47,7 @@ pub(crate) fn terminal_and_codex_oauth_for_livekit(
         if !update {
             return;
         }
-        g.pending = Some(tddy_service::CodexOAuthPending {
+        g.pending = Some(tddy_service_interface::CodexOAuthPending {
             detected: detected.clone(),
         });
         drop(g);
@@ -60,13 +62,5 @@ pub(crate) fn terminal_and_codex_oauth_for_livekit(
         .to_string();
         let _ = meta_cl.send(json);
     });
-    let terminal_service = tddy_service::TerminalServiceVirtualTui::with_output_hook(
-        std::sync::Arc::new(tddy_tui::PresenterVirtualTuis::new(
-            fs.clone(),
-            view_factory,
-            mouse,
-        )),
-        hook,
-    );
-    (terminal_service, metadata_tx, metadata_rx)
+    (hook, metadata_tx, metadata_rx)
 }

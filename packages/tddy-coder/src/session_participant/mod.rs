@@ -66,6 +66,8 @@ pub struct SessionParticipantOptions {
     pub tasks: std::sync::Arc<dyn tddy_task_api::api::Tasks>,
     /// What spawns those terminals.
     pub pty: std::sync::Arc<dyn tddy_pty_api::api::PtySpawner>,
+    /// What builds the surface it serves.
+    pub surfaces: std::sync::Arc<dyn crate::rpc_surfaces::RpcSurfaces>,
 }
 
 /// Handle returned by [`spawn_session_participant_with`]. Dropping it does **not** cancel the
@@ -112,10 +114,7 @@ pub async fn spawn_session_participant_with(
         // (the production coder participant) wires the live presenter channel directly.
         presenter_events: None,
     });
-    let mut entries = session_service_entries_from(svc);
-    let names: Vec<&str> = entries.iter().map(|e| e.name).collect();
-    entries.push(tddy_service::reflection_entry_from(&names));
-    let multi = tddy_rpc::MultiRpcService::new(entries);
+    let multi = opts.surfaces.session(session_service_entries_from(svc));
 
     let served = host
         .serve(

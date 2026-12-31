@@ -30,7 +30,7 @@ use async_trait::async_trait;
 use prost::Message;
 
 use tddy_rpc::{RpcMessage, RpcResult, RpcService, ServiceEntry, Status};
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     AcpReplayFrame, GetAcpReplayPageRequest, GetAcpReplayPageResponse, GetAcpToolCallDetailRequest,
     GetAcpToolCallDetailResponse, StreamAcpReplayRequest, StreamMode, StreamSessionActivityRequest,
 };
@@ -47,7 +47,7 @@ use super::AGENT_ACTIVITY_CHANNEL_CAPACITY;
 #[must_use]
 pub fn coder_activity_entry(svc: Arc<SessionConnectionService>) -> ServiceEntry {
     ServiceEntry {
-        name: tddy_service::session_activity::ACTIVITY_SERVICE,
+        name: tddy_service_interface::session_activity::ACTIVITY_SERVICE,
         service: Arc::new(CoderActivityRpc { svc }) as Arc<dyn RpcService>,
     }
 }
@@ -102,8 +102,10 @@ impl RpcService for CoderActivityRpc {
                     .unwrap_or_default();
                     for record in snapshot {
                         let frame =
-                            tddy_service::proto::activity::AgentActivityRecord::from(record)
-                                .encode_to_vec();
+                            tddy_service_interface::proto::activity::AgentActivityRecord::from(
+                                record,
+                            )
+                            .encode_to_vec();
                         if tx.try_send(Ok(frame)).is_err() {
                             // Receiver already gone — return the (now-closed) stream.
                             return RpcResult::ServerStream(Ok(rx));
@@ -120,7 +122,7 @@ impl RpcService for CoderActivityRpc {
                             match live_rx.recv().await {
                                 Ok(tddy_core::PresenterEvent::AgentActivity(record)) => {
                                     let frame =
-                                        tddy_service::proto::activity::AgentActivityRecord::from(
+                                        tddy_service_interface::proto::activity::AgentActivityRecord::from(
                                             record,
                                         )
                                         .encode_to_vec();
@@ -432,7 +434,7 @@ mod tests {
     use tokio::sync::broadcast;
 
     use tddy_core::PresenterEvent;
-    use tddy_service::session_activity::ACTIVITY_SERVICE;
+    use tddy_service_interface::session_activity::ACTIVITY_SERVICE;
 
     use crate::session_participant::connection_service_participant::{ToolExecutor, ToolOutcome};
     use crate::session_participant::terminal_manager;
@@ -440,7 +442,7 @@ mod tests {
     use tddy_core::agent_activity::{
         append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED, STATUS_RUNNING,
     };
-    use tddy_service::proto::activity::AgentActivityRecord as ProtoAgentActivityRecord;
+    use tddy_service_interface::proto::activity::AgentActivityRecord as ProtoAgentActivityRecord;
 
     /// Executor that is never invoked by the `StreamSessionActivity` path.
     struct UnusedExecutor;
@@ -629,7 +631,7 @@ mod tests {
             session_token: "caller-token".to_string(),
             session_id: session_id.to_string(),
             daemon_instance_id: String::new(),
-            mode: tddy_service::proto::activity::StreamMode::LiveOnly as i32,
+            mode: tddy_service_interface::proto::activity::StreamMode::LiveOnly as i32,
         };
         RpcMessage::new(
             req.encode_to_vec(),
