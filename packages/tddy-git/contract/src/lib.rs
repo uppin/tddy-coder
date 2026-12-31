@@ -7,8 +7,12 @@ use std::process::Output;
 
 use tddy_git_exec_contract::GitProgram;
 
+mod checkout;
+pub use checkout::*;
 mod home;
 pub use home::*;
+mod host;
+pub use host::*;
 
 /// The ssh environment a daemon-run git operation contacts its remote with, once the key it
 /// needs has been settled into an agent (`#key-unlock`): the agent's socket, reached in batch

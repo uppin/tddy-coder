@@ -13998,9 +13998,11 @@ dependencies = [
 name = "tddy-git-contract"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "serde",
  "tddy-fs-contract",
  "tddy-git-exec-contract",
+ "tddy-remote-shell-contract",
 ]
 
 [[package]]
@@ -14033,9 +14035,11 @@ dependencies = [
 name = "tddy-git-testing"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "tddy-fs-contract",
  "tddy-git-contract",
  "tddy-git-exec-contract",
+ "tddy-remote-shell-contract",
 ]
 
 [[package]]

@@ -464,7 +464,7 @@ async fn remote_worktree(
 /// user's home, on the branch the start asked for — a new branch from its base, or the existing
 /// branch it named — as the local cut honours both. A new branch is cut from `base_ref` when the
 /// start or its stack parent named one, and otherwise from the clone's own default integration
-/// base, resolved on the target after its fetch (`tddy_git::DEFAULT_BASE_REFS`) — never
+/// base, resolved on the target after its fetch (`tddy_git_api::api::DEFAULT_BASE_REFS`) — never
 /// from the clone's `HEAD`, which nothing moves after the clone.
 pub(crate) async fn remote_worktree_through(
     fs: &dyn tddy_fs_contract::Fs,
@@ -497,7 +497,7 @@ pub(crate) async fn remote_worktree_through(
                     "selected_branch_to_work_on is required when branch_worktree_intent is work_on_selected_branch",
                 ));
             }
-            tddy_git::RemoteBranch::Existing { name }
+            tddy_git_api::api::RemoteBranch::Existing { name }
         }
         tddy_core::BranchWorktreeIntent::NewBranchFromBase => {
             let name = resolved_name(
@@ -509,18 +509,18 @@ pub(crate) async fn remote_worktree_through(
                     "new_branch_name is required when branch_worktree_intent is new_branch_from_base",
                 ));
             }
-            tddy_git::RemoteBranch::NewFrom {
+            tddy_git_api::api::RemoteBranch::NewFrom {
                 name,
                 base_ref: base_ref.filter(|base| !base.trim().is_empty()),
             }
         }
     };
-    let request = tddy_git::RemoteWorktreeRequest {
+    let request = tddy_git_api::api::RemoteWorktreeRequest {
         git_url: git_url.to_string(),
         session_id: start.session_id.to_string(),
         branch,
     };
-    let budget = tddy_git::remote_worktree_setup_budget(start.timeout);
+    let budget = tddy_git_api::api::remote_worktree_setup_budget(start.timeout);
     let checkout = tokio::time::timeout(budget, tddy_git::setup_remote_worktree(shell, &request))
         .await
         .map_err(|_| {

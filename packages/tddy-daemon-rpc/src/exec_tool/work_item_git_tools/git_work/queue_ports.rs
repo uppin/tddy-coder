@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use async_trait::async_trait;
 use std::sync::Arc;
 use tddy_core::changeset::{WorkItem, WorkQueue};
-use tddy_git::batch_mode_ssh_command;
+use tddy_git_api::api::batch_mode_ssh_command;
 use tddy_projects::project_storage::ProjectData;
 use tddy_work_queue_api::api::engine::WorkQueueEngine;
 use tddy_work_queue_api::api::landing::{EngineError, LocalBranchState, QueueGit, QueueGithub};

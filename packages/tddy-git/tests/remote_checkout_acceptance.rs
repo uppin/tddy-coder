@@ -9,11 +9,11 @@
 
 use pretty_assertions::assert_eq;
 use std::time::Duration;
-use tddy_git::{
-    remote_checkout_root, remote_worktree_setup_budget, repository_name_of, setup_remote_worktree,
-    RemoteBranch, RemoteCheckout, RemoteCheckoutError, RemoteWorktreeRequest,
-    REMOTE_GIT_TRANSFER_DEADLINE,
+use tddy_git::api::{
+    remote_worktree_setup_budget, RemoteBranch, RemoteCheckout, RemoteCheckoutError,
+    RemoteWorktreeRequest, REMOTE_GIT_TRANSFER_DEADLINE,
 };
+use tddy_git::{remote_checkout_root, repository_name_of, setup_remote_worktree};
 use tddy_remote_shell_testing::{ExecOutput, InMemoryShell, RemoteShellError, ShellCall};
 
 /// The project, as its registry names it.

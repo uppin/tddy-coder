@@ -234,7 +234,20 @@ They keep every assertion. A host in a suite now needs git given to it. Three ki
 ## TODO
 
 - [ ] Rebase onto `master` after #1637 and #1641; repeat the greps of steps 3 to 5.
-- [ ] Contract, api, `GitCli`, fixtures; host injection.
+- [x] Contract, api, `GitCli`, `NoGitPlumbing` as a `HostGit` (`no_host_git()`).
+- [ ] `RepoGit` fixture; host injection.
+
+### State on 2026-12-31: the foundation is done, no caller is cut
+
+No row is cut: `guard_test` fails on exactly the three edges. What the next run has to know:
+
+- `SplitSessions` needs no `host_git` field: none of its methods runs git, and an unused `host_git()` fails `-Dwarnings`.
+- `WorktreePorts` carries `host_git`; `run_worktree_cut`, `start_workspace_session_on` and
+  `start_agent_clone_session_on` take `WorktreePorts`. `no_git_operations()` is in `session-split`'s `service_util`.
+- Past seven parameters: `effective_remote_name_for_project_as_user` takes a `RemoteNameQuery`; the `_via_shell` start
+  checks of `agent-launch` should take one `UserShell { git, shell }` in place of `shell`.
+- Sizing: 94 `session-lifecycle`, 57 `daemon-rpc`, 13 `daemon` and 3 `telegram-control` files construct hosts or test hosts.
+  Which of them need `RepoGit`, and which methods it needs, is only shown by running them.
 - [ ] `tddy-session-split`, `tddy-agent-launch`, then `tddy-daemon-rpc`, a commit each.
 - [ ] Suites moved; refusal tests.
 - [ ] `lines.py`; numbers corrected here.
