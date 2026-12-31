@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
+use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::exec_tools::{
@@ -140,6 +140,22 @@ async fn a_workspace_in(service: &TestDaemon, project_id: &str) -> String {
         .expect("workspace session starts")
         .into_inner()
         .session_id
+}
+
+/// The test daemon over `sessions_base`, with the worktree operations the daemon's runtime installs.
+fn test_service(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    sessions_base: PathBuf,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+) -> TestDaemon {
+    let daemon = TestDaemon::from_host(
+        tddy_session_lifecycle::test_util::test_host(fs, sessions_base, sandbox_ports)
+            .with_host_worktrees(std::sync::Arc::new(
+                tddy_worktree_service::host_worktrees::GitHostWorktrees,
+            )),
+    );
+    daemon.as_arc().install_sandbox_rpc_bridge();
+    daemon
 }
 
 async fn a_project_home_world() -> World {
