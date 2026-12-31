@@ -271,85 +271,47 @@ export function WorkItemRow({
       }`}
     >
       <WorkItemBehindBadge itemId={node.itemId} baseSync={baseSync} />
-      <div className="flex flex-nowrap items-center justify-between gap-x-2">
+      {/* Line 1: the title in full, wrapping as it needs, with the PR at its tail, and the row's one
+          call to action on the right. */}
+      <div className="flex items-start gap-x-2">
         {dragHandle}
-        <button
-          type="button"
-          data-testid={`work-item-toggle-${node.itemId}`}
-          aria-expanded={expanded}
-          aria-controls={detailsId}
-          title={node.title}
-          onClick={() => onToggleExpanded?.(node.itemId)}
-          className="flex min-w-[120px] flex-[1_1_120px] items-center gap-1 text-left"
+        <div
+          data-testid={`work-item-title-${node.itemId}`}
+          className="min-w-0 flex-1 text-sm font-medium leading-6 [overflow-wrap:anywhere]"
         >
-          {expanded ? (
-            <ChevronDown className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
-          ) : (
-            <ChevronRight className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
-          )}
-          <span className="truncate text-sm font-medium">{node.title}</span>
-        </button>
-        {/* Everything the row states about its branch without the operator having to expand it —
-            a sibling of the toggle above, never a child of it. */}
-        <WorkItemFilesBadge itemId={node.itemId} files={node.files} />
-        <WorkItemRowBadges
-          node={node}
-          inProgress={inProgressEffective}
-          pr={resolution?.pr}
-          workItem={workItem}
-          baseSync={baseSync}
-        />
-        <WorkItemStatusControl
-          itemId={node.itemId}
-          status={node.internalStatus}
-          started={Boolean(node.branch)}
-          onSetStatus={onSetStatus}
-        />
-        <WorkItemCommitCounts itemId={node.itemId} />
-        {node.branch && <PropagateControl itemId={node.itemId} />}
-        {canRepoint && (
-          <Button
-            data-testid={`work-item-repoint-${node.itemId}`}
-            size="sm"
-            variant="outline"
-            disabled={branchMutating}
-            onClick={() => onRepoint?.(node.itemId)}
+          {/* A button lays out as one unbreakable box, which would leave the PR no room on the
+              title's last line; a `role="button"` span flows as text, so the title wraps like a
+              sentence and the PR stays glued to its last word. Keyboard parity: Enter and Space. */}
+          <span
+            role="button"
+            tabIndex={0}
+            data-testid={`work-item-toggle-${node.itemId}`}
+            aria-expanded={expanded}
+            aria-controls={detailsId}
+            title={node.title}
+            onClick={() => onToggleExpanded?.(node.itemId)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onToggleExpanded?.(node.itemId);
+              }
+            }}
+            className="cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            {/* The target is named so the operator knows where the node lands before clicking, and it
-                is the same value sent as `target_base_branch` (D18). An empty target means the project
-                records no default branch — only the label degrades (D20). */}
-            {repointTarget ? `Repoint to ${repointTarget}` : "Repoint to default branch"}
-          </Button>
-        )}
-        {inProgressMarker}
-        <WorkItemPrBadge
-          node={node}
-          pr={foundPr ? { number: foundPr.number, url: foundPr.url, state: foundPr.state } : undefined}
-        />
-        {/* Waiting on a parent's branch is the normal state of a planned child, not an alarm — the
-            wait is explained beside Start in a popover that opens on click and closes on Escape,
-            outside click or a second click. Anchored under its own trigger, clear of the row's
-            title. */}
-        {waitingOn.length > 0 && (
-          <Popover>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                data-testid={`work-item-start-waiting-${node.itemId}`}
-                aria-label={`Waiting on ${waitingOn.join(", ")} to create its branch`}
-                title={`Waiting on ${waitingOn.join(", ")} to create its branch`}
-                className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:bg-muted"
-              >
-                <Hourglass className="h-3.5 w-3.5" />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent data-testid={`work-item-start-waiting-popover-${node.itemId}`} side="bottom">
-              {waitingOn.length === 1
-                ? `waits on ${waitingOn[0]} to create its branch`
-                : `waits on ${waitingOn.join(", ")} to create their branches`}
-            </PopoverContent>
-          </Popover>
-        )}
+            {expanded ? (
+              <ChevronDown className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-muted-foreground" />
+            ) : (
+              <ChevronRight className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-muted-foreground" />
+            )}
+            {node.title}
+          </span>
+          {/* A word joiner: the PR wraps together with the title's last word, never alone. */}
+          {"\u2060"}
+          <WorkItemPrBadge
+            node={node}
+            pr={foundPr ? { number: foundPr.number, url: foundPr.url, state: foundPr.state } : undefined}
+          />
+        </div>
         {/* One CTA slot, two occupants: the live child's status chip, or the Start-session button —
             marked when blocked rather than replaced or disabled, since it is the control that
             recovers a node the blockers may only *believe* is unstartable. */}
@@ -397,6 +359,69 @@ export function WorkItemRow({
               <Play />
             )}
           </Button>
+        )}
+      </div>
+      {/* Line 2: everything else the row states about its branch, and the controls that change it. */}
+      <div
+        data-testid={`work-item-meta-${node.itemId}`}
+        className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1"
+      >
+        {/* Everything the row states about its branch without the operator having to expand it —
+            a sibling of the toggle above, never a child of it. */}
+        <WorkItemFilesBadge itemId={node.itemId} files={node.files} />
+        <WorkItemRowBadges
+          node={node}
+          inProgress={inProgressEffective}
+          pr={resolution?.pr}
+          workItem={workItem}
+          baseSync={baseSync}
+        />
+        <WorkItemStatusControl
+          itemId={node.itemId}
+          status={node.internalStatus}
+          started={Boolean(node.branch)}
+          onSetStatus={onSetStatus}
+        />
+        <WorkItemCommitCounts itemId={node.itemId} />
+        {node.branch && <PropagateControl itemId={node.itemId} />}
+        {canRepoint && (
+          <Button
+            data-testid={`work-item-repoint-${node.itemId}`}
+            size="sm"
+            variant="outline"
+            disabled={branchMutating}
+            onClick={() => onRepoint?.(node.itemId)}
+          >
+            {/* The target is named so the operator knows where the node lands before clicking, and it
+                is the same value sent as `target_base_branch` (D18). An empty target means the project
+                records no default branch — only the label degrades (D20). */}
+            {repointTarget ? `Repoint to ${repointTarget}` : "Repoint to default branch"}
+          </Button>
+        )}
+        {inProgressMarker}
+        {/* Waiting on a parent's branch is the normal state of a planned child, not an alarm — the
+            wait is explained under Start, at the end of the second line, in a popover that opens on
+            click and closes on Escape, outside click or a second click. Anchored under its own
+            trigger, which sits below the title, so it never covers the title however it wraps. */}
+        {waitingOn.length > 0 && (
+          <Popover>
+            <PopoverTrigger asChild>
+              <button
+                type="button"
+                data-testid={`work-item-start-waiting-${node.itemId}`}
+                aria-label={`Waiting on ${waitingOn.join(", ")} to create its branch`}
+                title={`Waiting on ${waitingOn.join(", ")} to create its branch`}
+                className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:bg-muted"
+              >
+                <Hourglass className="h-3.5 w-3.5" />
+              </button>
+            </PopoverTrigger>
+            <PopoverContent data-testid={`work-item-start-waiting-popover-${node.itemId}`} side="bottom">
+              {waitingOn.length === 1
+                ? `waits on ${waitingOn[0]} to create its branch`
+                : `waits on ${waitingOn.join(", ")} to create their branches`}
+            </PopoverContent>
+          </Popover>
         )}
       </div>
       <WorkItemRowDetails

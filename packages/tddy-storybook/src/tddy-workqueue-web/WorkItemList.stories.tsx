@@ -315,7 +315,7 @@ const STATUS_RESOLUTIONS = {
 } as never;
 
 /**
- * Rows with the most status the queue can put on them, still one line each: PR status unavailable
+ * Rows with the most status the queue can put on them, the status on one line under the title: PR status unavailable
  * (one compact `?` — a row whose base comparison failed too shares it, both reasons in its tooltip),
  * base sync as the design's count badge on the box's corner (`conflicts` as `!`, `9` behind — the full
  * text, base branch included, in its tooltip), Propagate as an icon button and the internal status.

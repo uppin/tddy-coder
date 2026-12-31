@@ -10,10 +10,12 @@ import {
   LandPropagateContext,
   LandWaves,
   PendingWaitsIndicator,
+  WorkItemLinksContext,
   WorkItemList,
   WorkQueueStatusBar,
   type RosterHostRowView,
   type WorkItem,
+  type WorkItemLinks,
 } from "tddy-workqueue-web";
 
 /**
@@ -137,6 +139,49 @@ const renderSessionIndicator = (sessionId: string) => {
   return session ? <SessionIndicatorDot session={session} sizeClassName="h-3 w-3" /> : null;
 };
 
+/** The PR each build item opened: most merged, the last two still open — one ready with checks
+ * running, one a draft with a failing check. */
+const PR_BY_ITEM: Record<string, { number: number; state: string }> = {
+  b1: { number: 1581, state: "merged" },
+  b2: { number: 1584, state: "merged" },
+  b3: { number: 1590, state: "merged" },
+  b4: { number: 1597, state: "merged" },
+  b5: { number: 1602, state: "merged" },
+  b6: { number: 1611, state: "open" },
+  b7: { number: 1619, state: "draft" },
+};
+const PR_RESOLUTIONS = Object.fromEntries(
+  NODES.filter((n) => PR_BY_ITEM[n.itemId]).map((n) => [
+    n.branch!,
+    {
+      branch: n.branch!,
+      pr: {
+        exists: true,
+        number: BigInt(PR_BY_ITEM[n.itemId].number),
+        url: `https://github.com/example/repo/pull/${PR_BY_ITEM[n.itemId].number}`,
+        state: PR_BY_ITEM[n.itemId].state,
+      },
+      session: { exists: true, sessionId: n.sessionId, isActive: false },
+    },
+  ]),
+) as never;
+const noopLink = () => undefined;
+const PR_LINKS: WorkItemLinks = {
+  sessions: [],
+  errorByItemId: {},
+  onAssignPr: noopLink,
+  onUnassignPr: noopLink,
+  onLinkSession: noopLink,
+  onUnlinkSession: noopLink,
+  onSetLabels: noopLink,
+  onClearBadge: noopLink,
+  checksByItemId: {
+    b5: { running: 0, failed: 0, succeeded: 9, runs: [] },
+    b6: { running: 2, failed: 0, succeeded: 7, runs: [] },
+    b7: { running: 0, failed: 1, succeeded: 8, runs: [] },
+  },
+};
+
 const LAND_PROPAGATE = { propagate: () => undefined, refusals: {}, propagating: new Set<string>() };
 const noop = () => undefined;
 
@@ -165,9 +210,11 @@ interface PaneProps {
   /** `current` is the pane as it reads today; `revamp` is the design being iterated on. */
   variant: "current" | "revamp";
   hosts?: RosterHostRowView[];
+  /** Whether the items' PRs and checks are known — the screenshot's rows showed none. */
+  prs?: boolean;
 }
 
-function WorkQueuePane({ variant, hosts = HOSTS }: PaneProps) {
+function WorkQueuePane({ variant, hosts = HOSTS, prs = false }: PaneProps) {
   return (
     <div className="flex h-svh w-full flex-col bg-background">
       <style>{SESSION_INDICATOR_DOT_STYLES}</style>
@@ -215,8 +262,10 @@ function WorkQueuePane({ variant, hosts = HOSTS }: PaneProps) {
             + New planned PR
           </Button>
         </div>
+        <WorkItemLinksContext.Provider value={prs ? PR_LINKS : null}>
         <LandPropagateContext.Provider value={LAND_PROPAGATE}>
           <WorkItemList
+            branchResolutionByBranch={prs ? PR_RESOLUTIONS : undefined}
             nodes={NODES}
             onStartSession={noop}
             startingNodeId={null}
@@ -226,6 +275,7 @@ function WorkQueuePane({ variant, hosts = HOSTS }: PaneProps) {
             onMove={noop}
           />
         </LandPropagateContext.Provider>
+        </WorkItemLinksContext.Provider>
       </div>
       <LandWaves waveCount={3} onLand={noop} results={[]} />
     </div>
@@ -265,7 +315,7 @@ const onDevice = (value: keyof typeof MOBILE_VIEWPORTS, args: Partial<PaneProps>
   globals: { viewport: { value, isRotated: false } },
 });
 
-const REVAMP = { variant: "revamp" as const };
+const REVAMP = { variant: "revamp" as const, prs: true };
 
 /** Revamp: Hosts, pending waits and Automations collapsed into one top bar; each opens on hover or tap. */
 export const Revamp: Story = { args: REVAMP };

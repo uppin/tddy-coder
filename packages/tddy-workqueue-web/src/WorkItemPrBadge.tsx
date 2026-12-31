@@ -20,12 +20,10 @@ const STATE_CLASS: Record<string, string> = {
 const STATE_LABEL: Record<string, string> = { open: "ready for review", draft: "draft" };
 
 /**
- * The PR of a task, inline in its box's header just before the Start/session control: the PR number
- * as a link — green when the PR is ready for review, grey when it is a draft — with its checks
- * (`WorkItemChecksSummary`: failed and succeeded counts) as a small round-cornered pill wedged into the
- * box's top edge, above the number, and an arc running along the number's bubble border while any check
- * is still running. A PR'ed task is the same box as any other, so this adds no height; nothing renders for a
- * task without a PR.
+ * The PR of a task, at the tail of its title: the PR number as a link — green when the PR is ready
+ * for review, grey when it is a draft — then its checks (`WorkItemChecksSummary`: failed and
+ * succeeded counts) as a small round-cornered pill beside it, and an arc running along the number's
+ * bubble border while any check is still running. Nothing renders for a task without a PR.
  *
  * Test ids: `work-item-pr-link-${itemId}` (text `#<number>`, `data-state`), `work-item-checks-*`.
  */
@@ -36,17 +34,10 @@ export function WorkItemPrBadge({ node, pr }: { node: WorkItem; pr?: PrBadgeSour
   const state = found.state;
   const label = STATE_LABEL[state] ?? (state || "state unknown");
   return (
-    <span className="relative flex flex-shrink-0 items-center">
-      {checks && (checks.failed > 0 || checks.succeeded > 0) && (
-        <span
-          data-testid={`work-item-checks-pill-${node.itemId}`}
-          className="absolute left-1/2 -translate-x-1/2 rounded-full border border-border bg-background px-1.5 py-px shadow-sm"
-          style={{ bottom: "calc(100% + 7px)" }}
-        >
-          <WorkItemChecksSummary itemId={node.itemId} running={checks.running} failed={checks.failed} succeeded={checks.succeeded} />
-        </span>
-      )}
-      <span className="relative flex items-center">
+    // Inline at the tail of the row's title: plain inline flow (not a flex box), so with the word
+    // joiner before it, it wraps together with the title's last word.
+    <span className="relative ml-1 whitespace-nowrap font-normal">
+      <span className="relative inline-flex align-middle">
         {checks && checks.running > 0 && (
           <svg
             data-testid={`work-item-checks-running-${node.itemId}`}
@@ -72,6 +63,14 @@ export function WorkItemPrBadge({ node, pr }: { node: WorkItem; pr?: PrBadgeSour
           #{found.number.toString()}
         </a>
       </span>
+      {checks && (checks.failed > 0 || checks.succeeded > 0) && (
+        <span
+          data-testid={`work-item-checks-pill-${node.itemId}`}
+          className="ml-1 inline-flex items-center rounded-full border border-border bg-background px-1.5 py-px align-middle"
+        >
+          <WorkItemChecksSummary itemId={node.itemId} running={checks.running} failed={checks.failed} succeeded={checks.succeeded} />
+        </span>
+      )}
       {state && (
         <span data-testid={`work-item-pr-state-${node.itemId}`} className="sr-only">
           {state}
