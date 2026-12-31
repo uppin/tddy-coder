@@ -6,9 +6,7 @@
 use tddy_agent_backend_api::api::acp::McpServerSpec;
 
 use super::{McpServerCommand, SlotError};
-use crate::spec::slot_shapes::McpSlot;
-use crate::spec::slot_shapes::ToolSlot;
-use crate::CodingAgentSpec;
+use crate::{CodingAgentSpec, McpSlot, ToolSlot};
 
 /// How an ACP launch withdraws an agent's native tools.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -241,7 +241,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         session_id: &str,
     ) -> anyhow::Result<()> {
         self.ensure_authorized(chat_id)?;
-        let offered = TelegramAgentChoices::of(&self.coding_agents);
+        let offered = TelegramAgentChoices::of(&*self.coding_agents);
         let choice = offered.at(agent_idx)?;
         let session_dir = unified_session_dir_path(&self.sessions_base, session_id);
         self.persist_changeset_session_type_marker(&session_dir, &choice.session_type)?;
@@ -255,7 +255,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
         chat_id: i64,
         session_id: &str,
     ) -> anyhow::Result<()> {
-        let offered = TelegramAgentChoices::of(&self.coding_agents);
+        let offered = TelegramAgentChoices::of(&*self.coding_agents);
         let rows: InlineKeyboardRows = offered
             .choices()
             .iter()
@@ -468,7 +468,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
     pub(super) fn pending_session_agent(
         &self,
         session_dir: &Path,
-    ) -> anyhow::Result<&tddy_coding_agent_specs::CodingAgentSpec> {
+    ) -> anyhow::Result<&tddy_coding_agent_specs_api::api::CodingAgentSpec> {
         let session_type = read_changeset_routing_snapshot_on(&*self.fs, session_dir)?
             .session_type
             .unwrap_or_default();

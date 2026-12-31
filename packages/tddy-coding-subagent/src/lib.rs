@@ -15,7 +15,7 @@ pub mod user_permission_answers;
 
 pub use crate::session::cancel::CancelHandle;
 pub use approval_routes::ApprovalRoutes;
-pub use catalog::{coding_agent_defs, coding_agent_defs_from, CodingAgentDef};
+pub use catalog::{coding_agent_defs_from, CodingAgentDef};
 pub use confinement::{
     confinable_acp_agents, confinement_of_spec, refuse_unless_registry_confinable,
     refuse_unless_spec_confinable, Confinement,
@@ -28,8 +28,7 @@ pub use parked_permissions::ParkedPermissions;
 pub use permissions::DenyAndRecord;
 pub use session::{CodingAgentSession, UsageReading};
 pub use transports::{
-    permission_policy_of, permission_policy_of_spec, transport_and_policy_wire,
-    transport_and_policy_wire_of_spec, transport_of, transport_of_spec, PermissionPolicy,
-    Transport,
+    permission_policy_of_spec, transport_and_policy_wire_of_spec, transport_of_spec,
+    PermissionPolicy, Transport,
 };
 pub use user_permission_answers::{AnsweredBy, PermissionAnswering};

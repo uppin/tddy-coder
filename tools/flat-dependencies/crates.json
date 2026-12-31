@@ -192,7 +192,7 @@
     "tddy-coding-agent-specs-files": {
       "path": "packages/tddy-coding-agent-specs/files",
       "class": "library",
-      "note": "The coding-agent spec YAML files, embedded, and the exec tool-name lists: text only, no I/O; the spec crate re-exports it"
+      "note": "The coding-agent spec YAML files, embedded, and the exec tool-name lists and the terminal key-name table: text and values only, no I/O; the spec crate re-exports the files"
     },
     "tddy-coding-agent-specs-whole-wiring-tests": {
       "path": "packages/tddy-coding-agent-specs/whole/wiring-tests",

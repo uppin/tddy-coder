@@ -11,7 +11,9 @@ use std::sync::Arc;
 
 use anyhow::{anyhow, Context};
 use tddy_actions_contract::ToolHost;
-use tddy_coding_agent_specs::{load_agent_registry, package_runner, AgentEnvBase, CodingAgentSpec};
+use tddy_coding_agent_specs::{
+    acp_command, coding_agent_spec_of, load_agent_registry, package_runner, AgentEnvBase,
+};
 use tddy_core::adapters::{AcpHooksAdapter, AcpHooksAdapters};
 use tddy_core::AcpAgentCommand;
 
@@ -45,13 +47,13 @@ pub(crate) fn acp_launch(
     let def = registry
         .get(id)
         .ok_or_else(|| anyhow!("no `{id}` tool is declared"))?;
-    let spec = CodingAgentSpec::of(def)?;
+    let spec = coding_agent_spec_of(def)?;
     // The closure lists deps before their dependents, so the agent's own tool comes last.
     let mut closure = registry.resolve_closure(&[id], host)?;
     let tool = closure
         .pop()
         .ok_or_else(|| anyhow!("`{id}` resolved to no tool"))?;
-    let mut command = spec.acp_command(&tool, package_runner(def, host), Vec::new())?;
+    let mut command = acp_command(&spec, &tool, package_runner(def, host), Vec::new())?;
     command.env =
         AgentEnvBase::load_on(fs, tools_dir)?.agent_env(&spec, std::env::vars_os(), &command.env);
     let hooks = match spec.acp().and_then(|acp| acp.hooks_adapter.as_deref()) {

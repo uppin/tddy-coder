@@ -21,7 +21,7 @@ and [§ Sending a session a turn](../../../docs/ft/daemon/project-concept.md#sen
 - **`encode_keys(text, keys, bracketed_paste) -> Result<Vec<u8>, String>`** — the bytes, in one
   buffer. `text` goes first: wrapped in `ESC[200~` … `ESC[201~` when the terminal enabled bracketed
   paste, otherwise raw, each line break (`\n` or `\r\n`) typed as `\r`. Each key name is then
-  resolved through `tddy_coding_agent_specs::terminal_keys::named_key_bytes`, the one key-name table
+  resolved through `tddy_coding_agent_specs_files::terminal_keys::named_key_bytes`, the one key-name table
   (an agent spec's `turn_input.submit_key` is validated at load against the same list). Refused,
   with nothing produced: no text and no keys; an unknown key name (named in the message); a text
   holding the paste-end sequence `ESC[201~` while pasting. An empty `text` counts as none.

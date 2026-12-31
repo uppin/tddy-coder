@@ -179,12 +179,15 @@ pub fn split_claude_extra_args(
 }
 
 fn host_variant_args(spec: &CodingAgentSpec, session_dir: &Path) -> Result<Vec<String>, Status> {
-    let mut args = spec
-        .variant_args(HOST_AGENT_VARIANT)
+    let mut args = tddy_coding_agent_specs::variant_args(spec, HOST_AGENT_VARIANT)
         .map_err(|e| Status::internal(e.to_string()))?;
     args.extend(
-        spec.variant_hooks_args(HOST_AGENT_VARIANT, &split_hooks_file(session_dir))
-            .map_err(|e| Status::internal(e.to_string()))?,
+        tddy_coding_agent_specs::variant_hooks_args(
+            spec,
+            HOST_AGENT_VARIANT,
+            &split_hooks_file(session_dir),
+        )
+        .map_err(|e| Status::internal(e.to_string()))?,
     );
     Ok(args)
 }

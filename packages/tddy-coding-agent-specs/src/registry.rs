@@ -13,7 +13,9 @@ use tddy_actions_tools::{ToolError, ToolRegistry};
 use thiserror::Error;
 
 use crate::session::{parse_session_section, DeclaredSessionType, LaunchKind, SESSION_EXTENSION};
-use crate::{CodingAgentSpec, SpecError, NO_AGENT_SESSION_TYPE};
+use crate::{
+    coding_agent_spec_of, CodingAgentSpec, CodingAgents, SpecError, NO_AGENT_SESSION_TYPE,
+};
 
 /// Every coding agent a host knows, by id, and every session type its tool files declare, over the
 /// tool registry they were loaded from.
@@ -83,7 +85,7 @@ impl CodingAgentRegistry {
     }
 
     /// The coding agents among `tools`: every tool with a `coding_agent` extension, viewed through
-    /// [`CodingAgentSpec::of`]. A tool whose extension does not validate refuses the whole
+    /// [`coding_agent_spec_of`]. A tool whose extension does not validate refuses the whole
     /// registry, naming it; a tool without one (`tddy-tools`, `git`) is not an agent and is skipped.
     ///
     /// Every tool's `session` extension is read too ([`Self::session_types`]). Refused: a section
@@ -96,7 +98,7 @@ impl CodingAgentRegistry {
             if !def.extensions.contains_key(crate::CODING_AGENT_EXTENSION) {
                 continue;
             }
-            agents.insert(id.to_string(), CodingAgentSpec::of(def)?);
+            agents.insert(id.to_string(), coding_agent_spec_of(def)?);
         }
         let session_types = declared_session_types(&tools, &agents)?;
         Ok(Self {
@@ -184,6 +186,24 @@ impl CodingAgentRegistry {
             "session_type {session_type:?} is not a session type this host declares; it offers {}",
             self.offered_session_types()
         )
+    }
+}
+
+impl CodingAgents for CodingAgentRegistry {
+    fn all(&self) -> Vec<&CodingAgentSpec> {
+        self.all()
+    }
+
+    fn get(&self, id: &str) -> Option<&CodingAgentSpec> {
+        self.get(id)
+    }
+
+    fn for_session_type(&self, session_type: &str) -> Option<&CodingAgentSpec> {
+        self.for_session_type(session_type)
+    }
+
+    fn session_type_of(&self, id: &str) -> Option<&str> {
+        self.session_type_of(id)
     }
 }
 

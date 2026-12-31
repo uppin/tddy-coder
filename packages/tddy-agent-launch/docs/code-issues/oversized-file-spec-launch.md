@@ -14,6 +14,7 @@
 |---|---|---|
 | 2026-12-19 | 434 → 520 | #1253: `HostCodingAgents::resolve_for_user` (+86) resolving daemon deps on the daemon host and the agent binary in `os_user`'s environment via `OsUserShell`. First detection, at the gate; this PR pushed the file past the budget |
 | 2026-12-26 | 518 | **better** by 4 (522 → 518): `#flat-deps` 15/15 (#1385) passes the `Fs` port here and moves a block into a child module. Still over budget |
+| 2026-12-30 | 516 → 518 | **worse** by 2: `#flat-t4` 55 (#1618) calls `coding_agent_spec_of` in place of `CodingAgentSpec::of`, which rustfmt wraps. Not split: a call-form change, no concern moved in |
 
 ## What the tool found
 

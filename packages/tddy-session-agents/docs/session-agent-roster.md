@@ -50,7 +50,8 @@ activity store knows. `roster_entry` reads all three, which is why an entry's `c
 
 The two live stores are passed together as `SnapshotSources { clones, activity, coding_agents }`, so
 neither can be consulted without the other — an entry carrying a fresh `clone_state` and a stale
-`status` is two different accounts of one agent. `coding_agents` is the host's `CodingAgentRegistry`:
+`status` is two different accounts of one agent. `coding_agents` is the host's specs, behind the `CodingAgents` port of
+`tddy-coding-agent-specs/api`:
 a coding agent's `transport` and `permission_policy` are read from its spec there
 (`SessionAgentRosterStore::new(clones, activity, coding_agents)`).
 

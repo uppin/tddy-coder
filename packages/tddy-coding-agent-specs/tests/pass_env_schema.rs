@@ -71,7 +71,7 @@ extensions:
 fn an_agent_spec(id: &str, pass_env: &str) -> Result<CodingAgentSpec, SpecError> {
     let def: ToolDef =
         serde_yaml::from_str(&an_agent_file(id, pass_env)).expect("the tool file deserializes");
-    CodingAgentSpec::of(&def)
+    tddy_coding_agent_specs::coding_agent_spec_of(&def)
 }
 
 /// The rejection `load_agent_registry` answers for `tools`, which must be a `coding_agent` one.
@@ -176,7 +176,7 @@ fn passed_env_is_the_daemon_variables_pass_env_names_by_name_and_by_prefix() {
     ]);
 
     // When
-    let passed = spec.passed_env(daemon);
+    let passed = tddy_coding_agent_specs::passed_env(&spec, daemon);
 
     // Then
     assert_eq!(
@@ -194,7 +194,8 @@ fn passed_env_is_empty_for_a_spec_declaring_none() {
     let spec = an_agent_spec("lark", "[]").expect("valid");
 
     // When
-    let passed = spec.passed_env(a_daemon_env(&[("LARK_API_KEY", "sk-lark")]));
+    let passed =
+        tddy_coding_agent_specs::passed_env(&spec, a_daemon_env(&[("LARK_API_KEY", "sk-lark")]));
 
     // Then — guard
     assert_eq!(passed, Vec::<(String, String)>::new());

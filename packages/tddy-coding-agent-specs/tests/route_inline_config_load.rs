@@ -9,7 +9,7 @@ use std::path::{Path, PathBuf};
 use pretty_assertions::assert_eq;
 use tddy_actions_tools::ToolError;
 use tddy_coding_agent_specs::{
-    load_agent_registry, CodingAgentSpec, RouteShape, CODING_AGENT_EXTENSION, OPENCODE_SPEC_YAML,
+    load_agent_registry, RouteShape, CODING_AGENT_EXTENSION, OPENCODE_SPEC_YAML,
 };
 
 /// OpenCode's built-in route slot, as `opencode.yaml` declares it.
@@ -78,8 +78,10 @@ fn opencode_declares_its_route_inline_in_opencode_config_content() {
     // When
     let registry =
         load_agent_registry(&tddy_fs_testing::DiskFs, tools.path()).expect("the built-ins load");
-    let opencode =
-        CodingAgentSpec::of(registry.get("opencode").expect("opencode is built in")).expect("spec");
+    let opencode = tddy_coding_agent_specs::coding_agent_spec_of(
+        registry.get("opencode").expect("opencode is built in"),
+    )
+    .expect("spec");
 
     // Then — guard: the shape and the variable; no file directory, no route-file adapter
     let route = opencode.agent.route.as_ref().expect("opencode is routable");
@@ -154,6 +156,8 @@ fn a_json_config_file_route_still_loads_with_its_variable_and_directory() {
         load_agent_registry(&tddy_fs_testing::DiskFs, tools.path()).expect("a file route loads");
 
     // Then
-    let opencode = CodingAgentSpec::of(registry.get("opencode").expect("opencode")).expect("spec");
+    let opencode =
+        tddy_coding_agent_specs::coding_agent_spec_of(registry.get("opencode").expect("opencode"))
+            .expect("spec");
     assert_eq!(opencode.route_support().shape, RouteShape::JsonConfigFile);
 }

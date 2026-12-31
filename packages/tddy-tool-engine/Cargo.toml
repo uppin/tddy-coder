@@ -32,8 +32,10 @@ tddy-ssh-key-login-run = { path = "../tddy-ssh-key/login-run" }
 tddy-toolcall = { path = "../tddy-toolcall" }
 # `NO_AGENT_SESSION_TYPE`: the one session type the schema offers that no tool file declares.
 tddy-workflow = { path = "../tddy-workflow" }
-# The terminal key-name table, shared with the agent specs' `turn_input.submit_key` check.
+# `CodingAgentSpec` (`//packages/tddy-coding-agent-specs/api` in BUILD.bazel).
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
+# The terminal key-name table, shared with the agent specs' `turn_input.submit_key` check.
+tddy-coding-agent-specs-files = { path = "../tddy-coding-agent-specs/files" }
 base64 = "0.22"
 # The transport the exec catalog's `RemoteShell` runs its commands through.
 tddy-remote-shell = { path = "../tddy-remote-shell" }

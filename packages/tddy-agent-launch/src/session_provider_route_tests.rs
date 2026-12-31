@@ -116,7 +116,8 @@ fn the_spec(id: &str) -> CodingAgentSpec {
     let tools = tempfile::tempdir().expect("a tools directory");
     let registry = load_agent_registry(&tddy_fs_testing::DiskFs, tools.path())
         .expect("the built-in agents load");
-    CodingAgentSpec::of(registry.get(id).expect("registered")).expect("a coding agent")
+    tddy_coding_agent_specs::coding_agent_spec_of(registry.get(id).expect("registered"))
+        .expect("a coding agent")
 }
 
 /// What a route is built from for the built-in agent `id`, as a host's registry gives it.

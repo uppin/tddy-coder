@@ -43,15 +43,14 @@ fn muse_yaml_renders_no_hooks_flag_on_start_and_resume() {
     let binary = Path::new("/usr/local/bin/muse");
 
     // When
-    let start = spec
-        .render_run_argv(
-            binary,
-            &[("model", "muse-wonder-1.0"), ("prompt", "fix bug")],
-            &[],
-        )
-        .expect("start renders");
-    let resume = spec
-        .render_run_argv(binary, &[], &["resume"])
+    let start = tddy_coding_agent_specs::render_run_argv(
+        spec,
+        binary,
+        &[("model", "muse-wonder-1.0"), ("prompt", "fix bug")],
+        &[],
+    )
+    .expect("start renders");
+    let resume = tddy_coding_agent_specs::render_run_argv(spec, binary, &[], &["resume"])
         .expect("resume renders");
 
     // Then a start is model + prompt, and a resume is the `resume --last` subcommand —

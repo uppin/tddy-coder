@@ -1,9 +1,10 @@
 //! The coding-agent spec files, embedded (`#agent-tools`).
 //!
 //! Every `specs/*.yaml` tool file as an [`include_str!`] constant, the base agent-env set beside
-//! it, and the tool-name lists a Claude launch pairs with them. Text only: this crate reads and
+//! it, the tool-name lists a Claude launch pairs with them, and the terminal key-name table an
+//! agent's `turn_input.submit_key` is checked against. Text and tables only: this crate reads and
 //! writes nothing, and depends on nothing — the spec machinery that parses these files stays in
-//! `tddy-coding-agent-specs`, which re-exports everything here.
+//! `tddy-coding-agent-specs`, which re-exports the spec files and tool names.
 //!
 //! A caller that may not depend on the spec crate — its codec pulls the deep modules in — takes
 //! the files and the tool names from this crate directly.
@@ -47,3 +48,4 @@ pub const AGENT_ENV_BASE_EMBEDDED_PATH: &str =
     "packages/tddy-coding-agent-specs/specs/agent-env.yaml";
 
 pub mod claude_tools;
+pub mod terminal_keys;

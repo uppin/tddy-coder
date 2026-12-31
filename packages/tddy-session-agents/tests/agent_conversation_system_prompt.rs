@@ -380,7 +380,7 @@ fn a_daemon_serving(
         rosters: Arc::new(SessionAgentRosterStore::new(
             Arc::clone(&clones),
             Arc::new(SessionAgentActivityStore::new()),
-            Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty()),
+            Arc::new(tddy_coding_agent_specs_api::api::NoCodingAgents),
             tddy_fs_testing::disk_fs(),
         )),
         clones,

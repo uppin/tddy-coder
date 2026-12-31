@@ -33,7 +33,7 @@ registry reads and callback codecs of the CLI starts, glob-re-exported from `mod
 | `elicitation.rs` | 456 | presenter input from Telegram: feature submission, document review, elicitation answers, the changeset writes and recipe keyboard around them |
 | `agent_choices.rs` | 245 | what Telegram offers to start, read from the host's coding-agent registry: the CLI agents (`TelegramAgentChoices`), each agent's spec models (`telegram_model_choices`), the spec-driven new-branch name (`branch_name_required`), the `tsa:` / `tcm:` callbacks by index and `TelegramPickRefusal`. Names no agent |
 | `cli_spawns.rs` | 162 | the model-pick callback of a CLI start and the start it ends in: an `OperatorSessionStart` through the session-starter port (no deadline of its own: the daemon's `session_start_timeout_secs` bounds it, and its `DEADLINE_EXCEEDED` is relayed like any refusal), then the started session replacing the pending one, or the branch-conflict keyboard |
-| `mod.rs` | 429 | the harness (with its coding-agent registry and session starter) and the shared helpers |
+| `mod.rs` | 429 | the harness (with its `CodingAgents` port and session starter) and the shared helpers |
 | `session_start.rs` | 299 | `/start-workflow`, `/start-agent`, `/start-claude`, `/start-cursor`: the pending session up to the agent or project keyboard |
 | `types.rs` | 168 | the harness's DTOs |
 | `workflow_launch.rs` | 133 | `spawn_telegram_workflow`: from the session's recorded recipe and chain parent to the "Workflow started" message — the spawn deps, the project lookup, the chain child's integration-base merge, the spawn, following the spawned session's presenter stream, and the announcement |

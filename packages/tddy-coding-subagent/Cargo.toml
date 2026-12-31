@@ -38,6 +38,8 @@ tddy-fs-testing = { path = "../tddy-fs-testing" }
 pretty_assertions = { workspace = true }
 # `spec_confinement_unit.rs` reads the built-in ACP specs straight from their embedded YAML.
 serde_yaml = "0.9"
+# The embedded YAML of the shipped specs `spec_confinement_unit.rs` reads.
+tddy-coding-agent-specs-files = { path = "../tddy-coding-agent-specs/files" }
 # The `RunSection` its confinement test names.
 tddy-actions-tools = { path = "../tddy-actions/tools" }
 serial_test = "3"

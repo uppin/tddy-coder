@@ -78,7 +78,7 @@ extensions:
 fn an_agent_spec(id: &str, effort_line: &str) -> Result<CodingAgentSpec, SpecError> {
     let def: ToolDef =
         serde_yaml::from_str(&an_agent_file(id, effort_line)).expect("the tool file deserializes");
-    CodingAgentSpec::of(&def)
+    tddy_coding_agent_specs::coding_agent_spec_of(&def)
 }
 
 /// The rejection `load_agent_registry` answers for `tools`, which must be a `coding_agent` one.

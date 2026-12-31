@@ -25,7 +25,6 @@ use tddy_agent_launch::remote_agent_launch::{launch_on_target, RemoteLaunch};
 use tddy_agent_launch::spec_launch::{HostAgent, HostPtySession};
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_coding_agent_specs::slots::RenderedSlots;
-use tddy_coding_agent_specs::CodingAgentSpec;
 use tddy_remote_shell::SshShell;
 
 const TARGET_ALIAS: &str = "buildbox";
@@ -181,7 +180,7 @@ extensions:
     ))
     .expect("the tool file deserializes");
     HostAgent {
-        spec: CodingAgentSpec::of(&def).expect("a valid coding agent"),
+        spec: tddy_coding_agent_specs::coding_agent_spec_of(&def).expect("a valid coding agent"),
         tool: ResolvedTool {
             id: "acme".to_string(),
             command: "acme".to_string(),

@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use super::SlotError;
-use crate::spec::slot_shapes::InstructionsSlot;
+use crate::InstructionsSlot;
 
 /// The instruction files `slot` names under `workdir`, each led by `preamble`; a file that does not
 /// exist is skipped.

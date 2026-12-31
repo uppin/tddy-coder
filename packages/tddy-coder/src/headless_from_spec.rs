@@ -12,7 +12,9 @@ use anyhow::{anyhow, Context};
 use tddy_actions_contract::ToolHost;
 use tddy_actions_tools::ResolvedTool;
 use tddy_coding_agent_specs::headless::SpecHeadlessRenderer;
-use tddy_coding_agent_specs::{load_agent_registry, routed_agent, AgentEnvBase, CodingAgentSpec};
+use tddy_coding_agent_specs::{
+    coding_agent_spec_of, load_agent_registry, routed_agent, AgentEnvBase, CodingAgentSpec,
+};
 use tddy_core::adapters::{AdapterRegistry, LaunchAdapters};
 use tddy_core::SpecHeadlessBackend;
 
@@ -83,7 +85,7 @@ fn renderer_and_spec_for(
     let def = registry
         .get(agent)
         .ok_or_else(|| anyhow!("no `{agent}` tool is declared"))?;
-    let spec = CodingAgentSpec::of(def)?;
+    let spec = coding_agent_spec_of(def)?;
     // The closure lists deps before their dependents, so the agent's own tool comes last.
     let mut closure = registry.resolve_closure(&[agent], host)?;
     let tool: ResolvedTool = closure

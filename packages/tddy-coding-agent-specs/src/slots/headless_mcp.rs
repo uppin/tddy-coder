@@ -13,8 +13,7 @@ use std::path::{Path, PathBuf};
 use super::cursor::placed_path;
 use super::mcp::{antigravity_mcp_servers_json, mcp_servers_json, MCP_CONFIG_FILENAME};
 use super::{McpServerCommand, SlotError};
-use crate::spec::slot_shapes::McpFormat;
-use crate::spec::slot_shapes::McpSlot;
+use crate::{McpFormat, McpSlot};
 
 /// The file an [`McpSlot::Argv`] registration is written as, under the launch's scratch directory
 /// — the name the hand-built Oz launch gives it today.

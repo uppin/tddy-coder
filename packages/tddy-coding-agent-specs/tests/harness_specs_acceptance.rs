@@ -20,7 +20,7 @@ fn the_builtin_registry() -> (tempfile::TempDir, ToolRegistry) {
 }
 
 fn the_spec(registry: &ToolRegistry, id: &str) -> CodingAgentSpec {
-    CodingAgentSpec::of(
+    tddy_coding_agent_specs::coding_agent_spec_of(
         registry
             .get(id)
             .unwrap_or_else(|| panic!("{id} is built in")),
@@ -142,7 +142,7 @@ fn the_builtin_registry_holds_opencode_muse_and_warp_beside_claude_and_cursor() 
     let ids: Vec<String> = ["claude", "cursor", "opencode", "muse", "warp"]
         .iter()
         .filter_map(|id| registry.get(id))
-        .filter_map(|def| CodingAgentSpec::of(def).ok())
+        .filter_map(|def| tddy_coding_agent_specs::coding_agent_spec_of(def).ok())
         .map(|spec| spec.id)
         .collect();
 

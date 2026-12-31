@@ -52,19 +52,19 @@ pub fn target_agent_tab(
     } else {
         &["on_target"]
     };
-    let argv = spec
-        .render_run_argv(
-            Path::new(&command),
-            &[
-                ("session_id", conversation_id),
-                ("chat_id", conversation_id),
-            ],
-            flags,
-        )
-        .map_err(|e| Status::failed_precondition(e.to_string()))?;
+    let argv = tddy_coding_agent_specs::render_run_argv(
+        spec,
+        Path::new(&command),
+        &[
+            ("session_id", conversation_id),
+            ("chat_id", conversation_id),
+        ],
+        flags,
+    )
+    .map_err(|e| Status::failed_precondition(e.to_string()))?;
     // A remote shell forwards no environment: what the agent needs travels in its command, as a
     // start on a target carries it — the `pass_env` values this daemon holds, then `run.env`.
-    let mut env = spec.passed_env(std::env::vars_os());
+    let mut env = tddy_coding_agent_specs::passed_env(spec, std::env::vars_os());
     env.extend(
         spec.run
             .env

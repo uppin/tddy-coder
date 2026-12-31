@@ -8,7 +8,7 @@ use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::package_runner;
 use tddy_coding_agent_specs::slots::acp::{acp_mcp_servers, acp_withdrawal, AcpWithdrawal};
 use tddy_coding_agent_specs::slots::McpServerCommand;
-use tddy_coding_agent_specs::{CodingAgentSpec, RouteShape};
+use tddy_coding_agent_specs::{acp_command, coding_agent_spec_of, CodingAgentSpec, RouteShape};
 use tddy_coding_subagent::{
     confinable_acp_agents, no_launch_hooks, refuse_unless_spec_confinable, transport_of_spec,
     CodingAgentLaunch, Transport,
@@ -55,10 +55,13 @@ impl DaemonCodingAgentLauncher {
             .registry()
             .get(harness)
             .ok_or_else(|| Self::refuse(launch, "no tool of that id is declared"))?;
-        let mut command = agent
-            .spec
-            .acp_command(&agent.tool, package_runner(def, agents.host()), route_args)
-            .map_err(|e| Self::refuse(launch, &e.to_string()))?;
+        let mut command = acp_command(
+            &agent.spec,
+            &agent.tool,
+            package_runner(def, agents.host()),
+            route_args,
+        )
+        .map_err(|e| Self::refuse(launch, &e.to_string()))?;
         command.env = agent
             .env_base
             .agent_env(&agent.spec, std::env::vars_os(), &command.env);
@@ -132,7 +135,7 @@ impl DaemonCodingAgentLauncher {
             .registry()
             .get(&launch.def.harness)
             .ok_or_else(|| Self::refuse(launch, "no tool of that id is declared"))?;
-        let spec = CodingAgentSpec::of(def).map_err(|e| Self::refuse(launch, &e.to_string()))?;
+        let spec = coding_agent_spec_of(def).map_err(|e| Self::refuse(launch, &e.to_string()))?;
         Self::confine(launch, agents, &spec)?;
         Ok(spec)
     }

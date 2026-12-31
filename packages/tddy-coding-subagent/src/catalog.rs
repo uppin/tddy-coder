@@ -2,7 +2,7 @@
 
 use tddy_discovery_api::api::harness_profile::HarnessProfile;
 
-use tddy_coding_agent_specs::CodingAgentRegistry;
+use tddy_coding_agent_specs_api::api::CodingAgents;
 
 use crate::transports::{transport_of_spec, Transport};
 
@@ -21,18 +21,6 @@ pub struct CodingAgentDef {
     pub provider_account: Option<String>,
 }
 
-/// [`coding_agent_defs_from`] over the built-in agents' specs: for a caller with no host registry.
-pub fn coding_agent_defs(
-    profiles: &[HarnessProfile],
-    allowed_agent_ids: &[(String, Option<String>)],
-) -> Vec<CodingAgentDef> {
-    coding_agent_defs_from(
-        CodingAgentRegistry::builtin_cached(),
-        profiles,
-        allowed_agent_ids,
-    )
-}
-
 /// The coding agents offered from `profiles` and `allowed_agent_ids` (`(id, label)` pairs), profiles
 /// first, read from `registry` (`#agent-tools 27/28`): a profile is offered when the registry
 /// declares its harness an agent with a transport ([`transport_of_spec`]); a bare `allowed_agents`
@@ -43,7 +31,7 @@ pub fn coding_agent_defs(
 /// A name is offered once: an allowed id that a profile of the same name already took is skipped,
 /// since two defs under one name would attach as whichever resolved first.
 pub fn coding_agent_defs_from(
-    registry: &CodingAgentRegistry,
+    registry: &dyn CodingAgents,
     profiles: &[HarnessProfile],
     allowed_agent_ids: &[(String, Option<String>)],
 ) -> Vec<CodingAgentDef> {
