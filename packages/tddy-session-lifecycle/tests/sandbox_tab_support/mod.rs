@@ -32,6 +32,7 @@ use tddy_service::proto::session::{
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_task_terminal::TerminalCapture;
+use tddy_terminal_rpc::api::TerminalSessionStore;
 use tddy_terminal_rpc::bridge::DEFAULT_INITIAL_FRAME_BYTES;
 use tddy_terminal_rpc::proto::terminal_session::{
     LaunchNode as WireLaunchNode, ListTerminalSessionsRequest, StartTerminalSessionRequest,
@@ -39,7 +40,6 @@ use tddy_terminal_rpc::proto::terminal_session::{
     TerminalSessionService as TerminalSessionServiceTrait,
 };
 use tddy_terminal_rpc::serve_stream_terminal_output_with;
-use tddy_terminal_rpc::session::TerminalSessionStore;
 use tddy_testing_commons::stub_scripts::a_stub_agent_script;
 use tddy_testing_commons::wait::eventually_awaiting;
 use tokio::sync::{broadcast, mpsc};

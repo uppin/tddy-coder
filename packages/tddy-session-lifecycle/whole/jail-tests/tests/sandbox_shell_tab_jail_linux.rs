@@ -25,13 +25,13 @@ use tddy_rpc::Request;
 use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
+use tddy_terminal_rpc::api::TerminalSessionStore;
 use tddy_terminal_rpc::bridge::DEFAULT_INITIAL_FRAME_BYTES;
 use tddy_terminal_rpc::proto::terminal_session::{
     LaunchNode, StartTerminalSessionRequest, StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
 use tddy_terminal_rpc::serve_stream_terminal_output_with;
-use tddy_terminal_rpc::session::TerminalSessionStore;
 
 const VALID_TOKEN: &str = "valid-token";
 const TEST_MODEL: &str = "composer-2.5";

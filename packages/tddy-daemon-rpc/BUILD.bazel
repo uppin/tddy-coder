@@ -48,7 +48,7 @@ tddy_rust_crate(
         "//packages/tddy-session-tool-client/api:api",
         "//packages/tddy-spawn",
         "//packages/tddy-ssh-key/api:api",
-        "//packages/tddy-terminal-rpc",
+        "//packages/tddy-terminal-rpc/api:api",
         "//packages/tddy-tool-engine",
         "//packages/tddy-work-queue",
         "//packages/tddy-worktree-service",

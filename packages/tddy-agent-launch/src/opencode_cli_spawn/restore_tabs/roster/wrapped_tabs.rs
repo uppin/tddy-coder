@@ -21,7 +21,7 @@ pub(super) async fn restore_jailed_shell(
     restore: &RosterRestore<'_>,
     tab: &TabEntry,
 ) -> anyhow::Result<()> {
-    let login_shell = tddy_terminal_rpc::login_shell_for(restore.os_user);
+    let login_shell = restore.login_shell()?;
     let launch = TabJailLaunch::for_tab(
         fs,
         restore.session_id,
@@ -54,7 +54,7 @@ pub(super) async fn restore_jailed_agent(
     harness: String,
     resume_conversation: Option<String>,
 ) -> anyhow::Result<Restored> {
-    let login_shell = tddy_terminal_rpc::login_shell_for(restore.os_user);
+    let login_shell = restore.login_shell()?;
     let launch = TabJailLaunch::for_tab(
         fs,
         restore.session_id,

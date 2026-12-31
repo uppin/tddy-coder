@@ -18,10 +18,10 @@ use async_trait::async_trait;
 use bytes::Bytes;
 use prost::Message;
 use tddy_task_terminal::TerminalCapture;
+use tddy_terminal_rpc::api::{TerminalSession, TerminalSessionStore};
 use tddy_terminal_rpc::proto::terminal_session::{
     SessionTerminalInput, SessionTerminalOutput, StreamReplayMode, StreamTerminalOutputRequest,
 };
-use tddy_terminal_rpc::session::{TerminalSession, TerminalSessionStore};
 use tokio::sync::{broadcast, mpsc, watch};
 use tokio::time::timeout;
 
@@ -297,7 +297,7 @@ impl InMemoryControl {
 }
 
 #[async_trait]
-impl tddy_terminal_rpc::TerminalControl for InMemoryControl {
+impl tddy_terminal_rpc::api::TerminalControl for InMemoryControl {
     async fn claim(
         &self,
         _session_id: &str,
@@ -372,7 +372,7 @@ impl InMemoryRoster {
     pub fn with_main_terminal() -> Self {
         InMemoryRoster {
             terminals: Mutex::new(vec![tddy_terminal_rpc::TerminalDescriptor {
-                terminal_id: tddy_terminal_rpc::bridge::MAIN_TERMINAL_ID.to_string(),
+                terminal_id: tddy_terminal_rpc::api::MAIN_TERMINAL_ID.to_string(),
                 kind: "claude-cli".to_string(),
                 pid: 4242,
                 tmux_session: None,
@@ -603,8 +603,13 @@ impl TerminalServiceHost {
     /// Put `screen_id` in control of the session's terminals and return the token it must present.
     pub async fn control_held_by(&self, screen_id: &str) -> String {
         use tddy_terminal_rpc::ControlClaim;
-        match tddy_terminal_rpc::TerminalControl::claim(&*self.control, SESSION_ID, screen_id, true)
-            .await
+        match tddy_terminal_rpc::api::TerminalControl::claim(
+            &*self.control,
+            SESSION_ID,
+            screen_id,
+            true,
+        )
+        .await
         {
             ControlClaim::Granted { control_token } => control_token,
             ControlClaim::Denied { holder_screen_id } => {

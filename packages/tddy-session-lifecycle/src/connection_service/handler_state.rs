@@ -377,6 +377,7 @@ impl DaemonSessionHost {
             tab_jails: Arc::clone(&self.registries.tab_jails),
             tab_jail_spawn: self.installs.tab_jail_spawn.clone(),
             tab_target_shell: self.installs.tab_target_shell.clone(),
+            login_shells: self.installs.login_shells.clone(),
             project_cloner: self.installs.project_cloner.clone(),
             worktree_cut: self.installs.worktree_cut.clone(),
             session_git_op_runner: self.installs.session_git_op_runner.clone(),

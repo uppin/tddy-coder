@@ -90,7 +90,8 @@ tddy-subagent-worktree = { path = "../tddy-subagent-worktree" }
 tddy-task = { path = "../tddy-task" }
 tddy-task-handle = { path = "../tddy-task/handle" }
 tddy-task-terminal = { path = "../tddy-task/terminal" }
-# `login_shell_for`, `TMUX_KIND`: a restored shell tab and a re-attached tmux tab.
+# The `LoginShells` port and `TMUX_KIND`: a restored shell tab and a re-attached tmux tab. Bazel
+# builds against `//packages/tddy-terminal-rpc/api`, which has no package of its own here.
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 # `GITHUB_SOURCE_ENV`, from the relay's interface (`//packages/tddy-toolcall/api` in BUILD.bazel;
 # this stands in for cargo, where the `:api` has no package of its own).

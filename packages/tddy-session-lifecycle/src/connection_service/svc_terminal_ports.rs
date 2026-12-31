@@ -12,9 +12,10 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_rpc::Status;
+use tddy_terminal_rpc::api::{LoginShells, TerminalControl};
 use tddy_terminal_rpc::service::{
-    ControlChange, ControlClaim, MainReattach, TerminalControl, TerminalDescriptor, TerminalLaunch,
-    TerminalRoster, TerminalSessionPorts, TmuxHost,
+    ControlChange, ControlClaim, MainReattach, TerminalDescriptor, TerminalLaunch, TerminalRoster,
+    TerminalSessionPorts, TmuxHost,
 };
 use tokio::sync::broadcast;
 
@@ -39,7 +40,7 @@ impl DaemonSessionHost {
     }
 
     /// Every terminal this daemon serves, behind one
-    /// [`TerminalSessionStore`](tddy_terminal_rpc::session::TerminalSessionStore).
+    /// [`TerminalSessionStore`](tddy_terminal_rpc::api::TerminalSessionStore).
     ///
     /// Composite over both owners so a *sandboxed* session's PTY is an ordinary terminal to the
     /// bridge. Before `#unbundle` node 6 each terminal RPC branched on the sandbox registry itself,
@@ -80,6 +81,13 @@ impl DaemonSessionHost {
         shells: Arc<dyn tddy_agent_launch::tab_target_shell::TabTargetShell>,
     ) -> Self {
         self.installs.tab_target_shell = Some(shells);
+        self
+    }
+
+    /// Ask `login_shells` which shell a restored shell or jailed tab runs (builder pattern). A host
+    /// without one drops those tabs on resume, naming this builder.
+    pub fn with_login_shells(mut self, login_shells: Arc<dyn LoginShells>) -> Self {
+        self.installs.login_shells = Some(login_shells);
         self
     }
 

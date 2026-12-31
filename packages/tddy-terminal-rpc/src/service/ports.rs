@@ -2,11 +2,10 @@
 //! control lease, the terminal roster and the launch request it receives, gathered in
 //! [`TerminalSessionPorts`]. Re-exported from [`crate::service`], so their paths are unchanged.
 
-use crate::session::TerminalSessionStore;
+use crate::api::{TerminalControl, TerminalSessionStore};
 use async_trait::async_trait;
 use std::sync::Arc;
 use tddy_rpc::Status;
-use tokio::sync::broadcast;
 
 mod terminal_kind;
 pub use terminal_kind::*;
@@ -21,34 +20,6 @@ pub type GithubUserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 /// the identity has no mapping (`PERMISSION_DENIED` — only an operator can fix that, which is why
 /// it is a different refusal from an unknown token).
 pub type OsUserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
-
-/// The single-screen terminal control mutex: at most one screen drives a session's terminals.
-///
-/// A port rather than state this crate keeps, because the lease is per *host*: the same session is
-/// served by exactly one daemon, and that daemon's other surfaces (session deletion, the LiveKit
-/// bridge) read and clear the same lease.
-#[async_trait]
-pub trait TerminalControl: Send + Sync {
-    /// Issue the lease, or refuse and name the holder. `steal` evicts the current holder.
-    async fn claim(&self, session_id: &str, screen_id: &str, steal: bool) -> ControlClaim;
-
-    /// Whether `control_token` may drive `session_id`'s terminals. A session with no lease is
-    /// uncontrolled and accepts any token, including the empty one.
-    async fn verify(&self, session_id: &str, control_token: &str) -> bool;
-
-    /// The screen holding the lease, or `None` when the session is uncontrolled.
-    async fn holder_screen_id(&self, session_id: &str) -> Option<String>;
-
-    /// Give the lease up: `true` when `control_token` was the session's current lease and the
-    /// session is now uncontrolled, `false` when it was not — another screen took it since, or it
-    /// was never held — and nothing changed (`#orchestra` 7/9).
-    async fn release(&self, session_id: &str, control_token: &str) -> bool;
-
-    /// Lease changes across all sessions; [`watch_terminal_control`] filters to its own.
-    ///
-    /// [`watch_terminal_control`]: TerminalSessionService::watch_terminal_control
-    fn subscribe(&self) -> broadcast::Receiver<ControlChange>;
-}
 
 /// One running terminal as `ListTerminalSessions` reports it.
 #[derive(Debug, Clone, PartialEq, Eq)]

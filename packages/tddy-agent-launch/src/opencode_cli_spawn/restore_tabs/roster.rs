@@ -19,6 +19,7 @@ use tddy_core::tab_roster::{
 };
 use tddy_daemon_sandbox::tab_jails::{TabJailSpawn, TabJails};
 use tddy_service_interface::proto::session::{RestoredTab, RestoredTabOutcome};
+use tddy_terminal_rpc_api::api::LoginShells;
 
 use super::new_tab::agent_tab_argv;
 use super::plan::{restore_plan, tmux_names, LiveTabs, TabRestore};
@@ -55,6 +56,20 @@ pub struct RosterRestore<'a> {
     /// What resolves the session's target a `target` → `shell` tab reopens on
     /// (`#session-liveness` 6/8).
     pub tab_target_shell: std::sync::Arc<dyn TabTargetShell>,
+    /// Which shell a restored shell or jailed tab runs; `None` on a host with no lookup installed,
+    /// whose tabs that need one are dropped.
+    pub login_shells: Option<&'a dyn LoginShells>,
+}
+
+impl RosterRestore<'_> {
+    /// The login shell of the session's OS user, as the installed lookup answers.
+    fn login_shell(&self) -> anyhow::Result<String> {
+        let login_shells = self.login_shells.context(
+            "this host has no login-shell lookup: install one with \
+             `DaemonSessionHost::with_login_shells`",
+        )?;
+        Ok(login_shells.login_shell_for(self.os_user))
+    }
 }
 
 /// Restore every entry of the session's roster other than main, in roster order, each under its
@@ -216,7 +231,7 @@ async fn carry_out(
             Ok(Restored::Fresh(reason))
         }
         TabRestore::FreshShell => {
-            let shell_path = tddy_terminal_rpc::login_shell_for(restore.os_user);
+            let shell_path = restore.login_shell()?;
             recorded(start_under_id(restore, tab, RecordedTerminal::Shell { shell_path }).await)
         }
         TabRestore::JailedShell => recorded(restore_jailed_shell(&**fs, restore, tab).await),
@@ -235,7 +250,7 @@ async fn carry_out(
             Ok(Restored::AsRecorded)
         }
         TabRestore::ReattachTmuxAttach { session, os_user } => {
-            let kind = tddy_terminal_rpc::service::TMUX_KIND;
+            let kind = tddy_terminal_rpc_api::api::TMUX_KIND;
             reattach(restore, tab, kind, &os_user, &session).await?;
             Ok(Restored::AsRecorded)
         }

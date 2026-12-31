@@ -1,4 +1,7 @@
-//! The kind strings a `StartTerminalSessionRequest` names.
+//! The reserved terminal id, and the kind strings a `StartTerminalSessionRequest` names.
+
+/// The terminal id of a session's main tool terminal.
+pub const MAIN_TERMINAL_ID: &str = "main";
 
 /// The wrapper kind `StartTerminalSessionRequest.wrappers` names for a tmux-wrapped agent.
 pub const TMUX_WRAPPER_KIND: &str = "tmux";

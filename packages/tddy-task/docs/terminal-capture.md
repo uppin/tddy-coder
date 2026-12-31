@@ -139,7 +139,7 @@ capture lock is that sequence point:
 - **Producers append and broadcast under the lock.** `TaskChannel::write` locks the capture, calls
   `append`, sends the chunk on the stdout broadcast, then unlocks. `tddy-daemon-sandbox`'s stdio loop
   does the same.
-- **Readers snapshot and subscribe under the lock.** `tddy_terminal_rpc::session::snapshot_and_subscribe`
+- **Readers snapshot and subscribe under the lock.** `tddy_terminal_rpc::api::snapshot_and_subscribe`
   (behind `TerminalSession::snapshot_and_subscribe`, and called directly by the room wire's
   `PtyTerminalService`) locks the capture, takes `snapshot()`, subscribes to the broadcast, then
   unlocks.
@@ -248,7 +248,7 @@ can be bypassed.
 session's PTY output arrives over a stdio bridge, not through a `TaskChannel`). It calls `append` on
 every chunk and broadcasts it while still holding the lock (the [sequence point](#the-sequence-point)),
 and `tddy-daemon`'s `terminal_session_adapter.rs` binds that capture to
-`tddy_terminal_rpc::session::TerminalSession`, so a jailed terminal replays through the same
+`tddy_terminal_rpc::api::TerminalSession`, so a jailed terminal replays through the same
 `tddy_terminal_rpc::bridge` arm as every other attach path — bounded, prologue first, anchored on the
 same absolute offsets.
 

@@ -195,6 +195,9 @@ pub(crate) struct HostInstalls {
     /// `#session-liveness` 6/8).
     pub(super) tab_target_shell:
         Option<Arc<dyn tddy_agent_launch::tab_target_shell::TabTargetShell>>,
+    /// Which shell a restored shell or jailed tab runs; `None` until the composition root installs
+    /// one with [`DaemonSessionHost::with_login_shells`].
+    pub(super) login_shells: Option<Arc<dyn tddy_terminal_rpc::api::LoginShells>>,
     /// What clones a project during `STEP_CLONE` in place of the host's clone backend; `None`
     /// except when a test installs a double ([`DaemonSessionHost::with_project_cloner`]).
     pub(super) project_cloner: Option<Arc<dyn tddy_agent_launch::project_cloner::ProjectCloner>>,

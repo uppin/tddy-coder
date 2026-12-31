@@ -26,6 +26,9 @@ pub use roster::{restore_tab_roster, RosterRestore};
 mod tests;
 
 #[cfg(test)]
+mod login_shell_tests;
+
+#[cfg(test)]
 mod sandbox_tests;
 
 #[cfg(test)]

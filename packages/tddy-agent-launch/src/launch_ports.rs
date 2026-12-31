@@ -209,6 +209,9 @@ pub struct LaunchSessions {
     /// ([`crate::tab_target_shell`], `#session-liveness` 6/8); `None` on every host but one a test
     /// gave a double.
     pub tab_target_shell: Option<Arc<dyn crate::tab_target_shell::TabTargetShell>>,
+    /// Which shell a restored shell or jailed tab runs; `None` on a host with no lookup installed,
+    /// whose restores drop those tabs.
+    pub login_shells: Option<Arc<dyn tddy_terminal_rpc_api::api::LoginShells>>,
     /// What clones a project during `STEP_CLONE` in place of [`crate::clone_backend::CloneBackend`];
     /// `None` in production.
     pub project_cloner: Option<Arc<dyn crate::project_cloner::ProjectCloner>>,

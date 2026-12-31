@@ -23,11 +23,11 @@ use tddy_task_terminal::{CaptureChunk, ScreenSnapshot};
 use tokio::sync::{mpsc, Notify};
 use tokio_stream::Stream;
 
+use crate::api::{unsized_screen_refusal, TerminalSession, TerminalSessionStore, MAIN_TERMINAL_ID};
 use crate::proto::terminal_session::{
     GetTerminalHistoryRequest, SessionTerminalInput, SessionTerminalOutput, StreamReplayMode,
     StreamTerminalOutputRequest, TerminalHistoryChunk,
 };
-use crate::session::{TerminalSession, TerminalSessionStore};
 
 /// Default size of the "current last frame" sent on reconnect — roughly a few screens of output,
 /// large enough to show the user what is on screen now without dumping the whole ring.
@@ -51,11 +51,8 @@ const INPUT_REFUSED: &str = "terminal controlled by another screen";
 /// Capacity of the mpsc channel bridging broadcast output to the RPC stream.
 pub const TERMINAL_OUTPUT_CHANNEL_CAPACITY: usize = 64;
 
-/// The reserved terminal id for a session's original (agent) terminal; an empty `terminal_id`
-/// in a request resolves to this.
-pub const MAIN_TERMINAL_ID: &str = "main";
-
-/// Resolve an empty `terminal_id` to the reserved main terminal id.
+/// Resolve an empty `terminal_id` to the reserved main terminal id ([`MAIN_TERMINAL_ID`], a
+/// session's original agent terminal).
 pub fn resolved_terminal_id(terminal_id: &str) -> &str {
     if terminal_id.is_empty() {
         MAIN_TERMINAL_ID
@@ -409,7 +406,7 @@ async fn open_snapshot(
 ) -> Result<(), Status> {
     let grid = session.capture().lock().ok().and_then(|cap| cap.grid());
     let Some(grid) = grid else {
-        return Err(crate::session::unsized_screen_refusal());
+        return Err(unsized_screen_refusal());
     };
     let wanted = (
         req_initial_rows_as_u16(open.initial_rows),

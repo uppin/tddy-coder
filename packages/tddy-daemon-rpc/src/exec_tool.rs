@@ -57,7 +57,7 @@ use tddy_session_lifecycle::connection_service::{DaemonSessionHost, LocalExecToo
 use tddy_session_lifecycle::peer_routing::PeerRouting;
 use tddy_session_lifecycle::relay_idle::RpcActivity;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
-use tddy_terminal_rpc::TerminalControl;
+use tddy_terminal_rpc_api::api::TerminalControl;
 use tddy_worktree_service::worktrees::WorktreeSizeCalculator;
 
 use crate::families::ProviderAccountsPort;

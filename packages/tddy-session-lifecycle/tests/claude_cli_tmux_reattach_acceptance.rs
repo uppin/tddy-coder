@@ -20,7 +20,7 @@ use tddy_service::proto::session::{
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_terminal_rpc::bridge::MAIN_TERMINAL_ID;
+use tddy_terminal_rpc::api::MAIN_TERMINAL_ID;
 use tddy_terminal_rpc::proto::terminal_session::{
     StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
@@ -29,7 +29,7 @@ use tddy_testing_commons::stub_scripts::{a_stub_agent_script, read_last_appended
 use tddy_testing_commons::wait::{eventually, eventually_awaiting};
 
 use support::{this_os_user, until_attached, PrivateTmux, OBSERVE, VALID_TOKEN};
-use tddy_terminal_rpc::session::TerminalSessionStore;
+use tddy_terminal_rpc::api::TerminalSessionStore;
 
 const TEST_MODEL: &str = "claude-opus-4-8";
 const TEST_PROJECT_ID: &str = "tmux-agent-project";

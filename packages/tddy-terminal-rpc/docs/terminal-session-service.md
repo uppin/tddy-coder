@@ -50,7 +50,12 @@ bidi `SNAPSHOT` open (`both_wirings_open_one_terminal_with_the_same_snapshot_ove
 ## The four ports
 
 The crate owns terminal *behaviour*; a host owns the terminals. Four traits carry the difference, so
-a handler has no per-host branch in it.
+a handler has no per-host branch in it. `TerminalSession`, `TerminalSessionStore` and
+`TerminalControl` are declared in the crate's interface (`api/`,
+`//packages/tddy-terminal-rpc/api`), with the reserved id `MAIN_TERMINAL_ID`, so a caller of them
+needs no implementation; `TerminalRoster` is declared in `src/service/ports.rs`. The interface also
+declares `LoginShells` (which shell a login terminal of an OS user runs): a daemon installs
+`login_shell::OsLoginShells` on its session host, which the tab-roster restore asks.
 
 | Port | The host's answer |
 |---|---|
@@ -400,6 +405,10 @@ A `Bash` terminal runs the user's login shell in the session's checkout.
 falling back to `DEFAULT_LOGIN_SHELL`. That last resort is a named constant rather than an inline
 literal so a host without it — a minimal Nix closure, Alpine — fails the spawn with the assumption
 named.
+
+The tab-roster restore on Resume asks the same lookup through the interface's `LoginShells` port
+(`DaemonSessionHost::with_login_shells`, which `tddy-daemon` gives `login_shell::OsLoginShells`). A
+host without it drops each shell or jailed tab that needs a shell, with a reason naming that builder.
 
 ## Tests
 

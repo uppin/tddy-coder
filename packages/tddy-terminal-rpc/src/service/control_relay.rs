@@ -3,10 +3,10 @@ use std::sync::Arc;
 use tddy_rpc::Status;
 use tokio::sync::broadcast;
 
+use crate::api::{ControlChange, TerminalControl};
 use crate::bridge::resolved_terminal_id;
 use crate::proto::terminal_session::TerminalControlEvent;
 use crate::service::TerminalSessionServiceImpl;
-use crate::service::{ControlChange, TerminalControl};
 
 /// Forward the lease changes of one session as `TerminalControlEvent`s.
 ///

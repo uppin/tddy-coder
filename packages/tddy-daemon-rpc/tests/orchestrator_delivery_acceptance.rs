@@ -13,7 +13,7 @@ use support::{a_host, a_workspace_in, Host, InProcessPeers, HOST_A, THIS_PROJECT
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
-use tddy_terminal_rpc::service::ControlClaim;
+use tddy_terminal_rpc_api::api::ControlClaim;
 
 const BROWSER_SCREEN: &str = "browser-screen-1";
 

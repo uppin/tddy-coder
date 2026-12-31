@@ -269,7 +269,8 @@ fn a_session_host(
     ))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
-    ));
+    ))
+    .with_login_shells(Arc::new(tddy_terminal_rpc::login_shell::OsLoginShells));
     let host = match tab_jails {
         Some(spawn) => host.with_tab_jail_spawn(spawn),
         None => host,
