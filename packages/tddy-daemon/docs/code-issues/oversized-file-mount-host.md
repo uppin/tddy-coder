@@ -42,6 +42,7 @@ obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mec
 | 2026-12-30 | 645 → 641 | **better** by 4: #1610 (`#flat-t4` 32), the registry is no longer handed to the session host. Both figures count to the first `#[cfg(test)]` on master and here. Still over budget |
 | 2026-12-30 | 641 → 645 | **worse** by 4 (#flat-t4 49): the composition root installs the conversation worktrees and session mirrors. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-conversation-worktree-injection-grew-oversized-files.md) |
 | 2026-12-31 | 649 → 654 | **worse** by 5 in #1635 (`#flat-t4` 23b): installs the worktree operations on the session host. Split not done: the node adds only injection |
+| 2026-12-31 | 672 → 676 | **worse** by 4 in #1656 (`#flat-t4` 53): installs the launch scripts on the session host. Split not done: the node adds only injection |
 
 ## What would close it
 
