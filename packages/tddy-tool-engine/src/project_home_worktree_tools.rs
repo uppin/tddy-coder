@@ -2,7 +2,7 @@
 //! them, for an orchestrator agent (`#start-parity` 3/9).
 //!
 //! A row is `worktree.WorktreeRow` under its own field names, read from the snapshot the screen's
-//! `StreamWorktreeStats` opens with ([`tddy_worktree_service::worktrees::project_worktree_snapshot`]).
+//! `StreamWorktreeStats` opens with (the worktree service's `project_worktree_snapshot`).
 //! The list is in the screen's order (`tddy-web/src/lib/worktreeList.ts` `sortWorktreesBySize`):
 //! biggest first, never-sized last, ties by name. `tests/worktree_tools_parity.rs` holds the field
 //! list to the proto descriptor, and the web's `worktreeToolParity.cy.ts` holds the order to the
