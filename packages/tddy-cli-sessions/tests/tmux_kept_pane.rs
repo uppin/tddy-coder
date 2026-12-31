@@ -140,11 +140,12 @@ async fn until_gone(pid: u32) {
     .await;
 }
 
-/// Until `pane` reads the terminal's answer: the state it stays in until tmux has caught up.
+/// Until `pane`, whose processes are all of its own group, reads the terminal's answer: the state it
+/// stays in until tmux has caught up.
 async fn until_waiting_for_the_terminal(pane: u32) {
     eventually("the pane to wait for the terminal", OBSERVE, || {
         let reading = Command::new("pgrep")
-            .args(["-P", &pane.to_string(), "-x", "dd"])
+            .args(["-g", &pane.to_string(), "-x", "dd"])
             .output()
             .expect("pgrep runs");
         reading

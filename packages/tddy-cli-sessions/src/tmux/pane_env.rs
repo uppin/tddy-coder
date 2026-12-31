@@ -17,7 +17,7 @@ use super::TmuxError;
 pub const PANE_ENV_DIR: &str = "tmux-env";
 
 /// The shell a pane's command runs: absolute, so it does not depend on the pane's `PATH`.
-const PANE_SHELL: &str = "/bin/sh";
+pub(super) const PANE_SHELL: &str = "/bin/sh";
 
 /// What the pane runs, as `sh -c PANE_SCRIPT sh <env file> <argv…>`: source the environment file,
 /// delete it, then `exec` the agent's argv in its place.

@@ -190,6 +190,37 @@ async fn deleting_a_tmux_run_session_whose_agent_ignores_sighup_leaves_no_agent(
     .await;
 }
 
+/// Acceptance: so does deleting a tmux-run session whose pane is kept after its agent exits, where the
+/// pane's process is a shell and the agent its child.
+#[tokio::test]
+#[serial_test::serial]
+async fn deleting_a_warp_session_in_tmux_whose_agent_ignores_sighup_leaves_no_agent() {
+    // Given a running warp session in tmux whose agent survives its tmux session's end
+    let daemon = a_daemon_whose_agent(AgentTemperament::IgnoresHangupAndNeverReadsItsPane).await;
+    let (session_id, name) = daemon.a_running_warp_tmux_session().await;
+    let agent = daemon.agent_pid_of(&session_id);
+    let pane_process = daemon.tmux.pane_process(&name);
+    assert_ne!(agent, pane_process);
+
+    // When it is deleted
+    daemon.deletes(&session_id).await;
+
+    // Then neither the agent, nor the pane's shell, nor its tmux session is left
+    eventually(
+        "the agent, its pane's shell and its tmux session to be gone",
+        OBSERVE,
+        || match (
+            a_process_is_alive(agent),
+            a_process_is_alive(pane_process),
+            daemon.tmux.has_session(&name),
+        ) {
+            (false, false, false) => Ok(()),
+            alive => Err(format!("agent, shell, tmux session alive: {alive:?}")),
+        },
+    )
+    .await;
+}
+
 /// Acceptance: a delete never signals a pane pid whose process did not start when the session's
 /// agent did — a pid the kernel may have handed to another process.
 #[tokio::test]

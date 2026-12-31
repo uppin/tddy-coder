@@ -20,8 +20,8 @@ use tddy_cli_sessions::process_start::live_process_start;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
-    DeleteSessionRequest, ResumeSessionRequest, SessionService as SessionServiceTrait,
-    StartSessionRequest,
+    ResumeSessionRequest, SessionService as SessionServiceTrait, Signal, SignalSessionRequest,
+    StartSessionRequest, StopOutcome,
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
@@ -321,13 +321,13 @@ impl HarnessTmuxDaemon {
     }
 
     /// Every harness is from here on an agent that writes its own pid to the returned file and then
-    /// runs until it is killed: it ignores a hangup and SIGTERM.
+    /// runs until it is killed: it ignores a hangup and SIGTERM, also across its `exec`.
     fn whose_agents_only_end_when_killed(&self) -> PathBuf {
         let pid_file = self.launches.with_file_name("agent.pid");
         write_executable_script(
             &self.stub,
             &format!(
-                "#!/bin/sh\ntrap '' HUP TERM\necho $$ > '{0}.part'\nmv '{0}.part' '{0}'\nwhile :; do sleep 1; done\n",
+                "#!/bin/sh\ntrap '' HUP TERM\necho $$ > '{0}.part'\nmv '{0}.part' '{0}'\nexec sleep 120\n",
                 pid_file.display()
             ),
         );
@@ -547,7 +547,7 @@ async fn a_warp_session_in_tmux_records_its_resume_token_from_the_final_screen()
 
 #[tokio::test]
 #[serial_test::serial]
-async fn deleting_a_warp_session_in_tmux_kills_the_agent_itself() {
+async fn a_hard_stop_of_a_warp_session_in_tmux_kills_the_agent_itself() {
     // Given a warp session in tmux whose agent ignores the hangup and SIGTERM
     let daemon = a_daemon_with_a_private_tmux(false).await;
     let pid_file = daemon.whose_agents_only_end_when_killed();
@@ -562,24 +562,22 @@ async fn deleting_a_warp_session_in_tmux_kills_the_agent_itself() {
     // The session's record names that process, not the shell its pane runs it under
     assert_eq!(daemon.metadata_of(&session_id).pid, Some(agent));
 
-    // When the session is deleted
-    daemon
+    // When the session is stopped with SIGKILL
+    let stopped = daemon
         .host
-        .delete_session(Request::direct(DeleteSessionRequest {
+        .signal_session(Request::direct(SignalSessionRequest {
             session_token: VALID_TOKEN.to_string(),
-            session_id: session_id.clone(),
+            session_id,
+            signal: Signal::Sigkill as i32,
+            control_token: String::new(),
         }))
         .await
-        .expect("DeleteSession");
+        .expect("SignalSession")
+        .into_inner();
 
-    // Then the agent is gone
-    eventually("the agent to be gone", OBSERVE, || {
-        live_process_start(agent)
-            .is_none()
-            .then_some(())
-            .ok_or_else(|| format!("agent {agent} still runs"))
-    })
-    .await;
+    // Then the stop answers that it killed the agent, and the agent is gone
+    assert_eq!(stopped.outcome(), StopOutcome::KilledAfterGrace);
+    assert_eq!(live_process_start(agent), None);
 }
 
 #[tokio::test]
