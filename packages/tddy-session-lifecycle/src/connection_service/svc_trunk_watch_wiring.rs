@@ -261,7 +261,7 @@ impl HostTrunkSource {
         repo: &RepoSlug,
     ) -> Result<Arc<dyn TrunkFeed>, String> {
         let reader: Arc<dyn ConditionalRead> = if row.local_gh {
-            let hostname = tddy_accounts::local_gh::github_hostname_of(&row.git_url)
+            let hostname = tddy_accounts_records::local_gh::github_hostname_of(&row.git_url)
                 .map_err(|e| e.to_string())?;
             self.transports.over_gh(Arc::new(HostGh {
                 cli: self.host.github_cli.clone(),

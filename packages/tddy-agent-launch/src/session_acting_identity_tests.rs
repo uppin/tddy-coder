@@ -6,8 +6,9 @@
 use super::session_acting_identity::*;
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use tddy_accounts::{
-    AccountsError, IdentityError, LinkedIdentity, META_SUBJECT, META_SUBJECT_ID, PROVIDER_GITHUB,
+use tddy_accounts::AccountsError;
+use tddy_accounts_records::{
+    IdentityError, LinkedIdentity, META_SUBJECT, META_SUBJECT_ID, PROVIDER_GITHUB,
 };
 use tddy_credentials_api::api::{
     AccountId, CredentialRecord, CredentialVaults, ProviderId, SecretString, FIRST_VERSION,

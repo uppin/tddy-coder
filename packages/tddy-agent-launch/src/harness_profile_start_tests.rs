@@ -73,7 +73,7 @@ mod through_the_tool_session_route {
 
     use std::sync::Arc;
 
-    use tddy_accounts::{endpoints_for, preset, ProviderAccount};
+    use tddy_accounts_records::{endpoints_for, preset, ProviderAccount};
     use tddy_core::provider_route::RouteSources;
     use tddy_core::provider_route_file::route_from_json;
     use tddy_credentials_api::api::{AccountId, SecretString};

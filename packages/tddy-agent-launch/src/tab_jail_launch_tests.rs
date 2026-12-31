@@ -75,7 +75,9 @@ fn the_claude_session_agent() -> CliSessionAgent {
 
 /// Access to the vault of Ada, the session's owner, by her subject alone: a tab is opened with no
 /// session token in hand, only the GitHub user the token resolved to.
-fn adas_vault_by_subject(accounts: &[tddy_accounts::ProviderAccount]) -> SessionAccountAccess {
+fn adas_vault_by_subject(
+    accounts: &[tddy_accounts_records::ProviderAccount],
+) -> SessionAccountAccess {
     let vaults = adas_vaults_holding(accounts, true);
     SessionAccountAccess::for_subject(&tddy_fs_testing::disk_fs(), Some(vaults), ADA)
 }

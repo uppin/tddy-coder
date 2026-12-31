@@ -4,9 +4,56 @@
 use super::build_context::BuildContext;
 use super::mount::Mounted;
 use super::*;
+use async_trait::async_trait;
+use tddy_accounts::{AccountStore, AccountsServiceImpl};
 use tddy_credentials::SessionVaults;
+use tddy_daemon_rpc::families::ProviderAccountsPort;
+use tddy_rpc::{Request, Status};
+use tddy_service::proto::accounts::{
+    AccountsService as _, ListProviderAccountModelsRequest, ListProviderRoutesRequest,
+    ProviderRouteOption,
+};
 
 type AccountsService = tddy_accounts::AccountsServiceImpl<tddy_accounts::SessionVaultAccountStore>;
+
+/// The accounts service a host's `accounts.AccountsService` RPC serves, as the RPC families'
+/// [`ProviderAccountsPort`]: the two answers are that service's own `ListProviderRoutes` /
+/// `ListProviderAccountModels`, called in process with the caller's token, so the tool and the
+/// Accounts screen read the same vault and route matrix. Wrap the very instance the RPC serves.
+struct ServedProviderAccounts<S>(Arc<AccountsServiceImpl<S>>);
+
+#[async_trait]
+impl<S: AccountStore + 'static> ProviderAccountsPort for ServedProviderAccounts<S> {
+    async fn provider_routes(
+        &self,
+        session_token: &str,
+        harness: &str,
+    ) -> Result<Vec<ProviderRouteOption>, Status> {
+        let answer = self
+            .0
+            .list_provider_routes(Request::direct(ListProviderRoutesRequest {
+                session_token: session_token.to_string(),
+                harness: harness.to_string(),
+            }))
+            .await?;
+        Ok(answer.into_inner().options)
+    }
+
+    async fn provider_account_models(
+        &self,
+        session_token: &str,
+        account_id: &str,
+    ) -> Result<Vec<String>, Status> {
+        let answer = self
+            .0
+            .list_provider_account_models(Request::direct(ListProviderAccountModelsRequest {
+                session_token: session_token.to_string(),
+                account_id: account_id.to_string(),
+            }))
+            .await?;
+        Ok(answer.into_inner().model_ids)
+    }
+}
 
 impl BuildContext {
     pub(super) fn mount_screen_sharing_entry(&mut self, m: &Mounted) {
@@ -85,7 +132,9 @@ impl BuildContext {
             self.identity
                 .rpc_entries
                 .push(tddy_accounts::build_accounts_entry(Arc::clone(&accounts)));
-            m.hosted.rpc_handlers.attach_provider_accounts(accounts);
+            m.hosted
+                .rpc_handlers
+                .attach_provider_accounts(Arc::new(ServedProviderAccounts(accounts)));
         }
     }
 
@@ -135,5 +184,142 @@ impl BuildContext {
             }
         }
         accounts_service
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use pretty_assertions::assert_eq;
+    use tddy_accounts::{AccountsError, ProviderAccountStore, ProviderModelProbe, RouteSupport};
+    use tddy_accounts_records::{endpoints_for, preset, ProviderAccount, ProviderEndpoints};
+    use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SecretString};
+
+    use super::*;
+
+    const ADAS_SESSION: &str = "adas-session";
+
+    /// Ada's vault, holding one Meta account.
+    struct AdasVault;
+
+    fn adas_meta_account() -> ProviderAccount {
+        let meta = preset("meta").expect("the meta preset");
+        ProviderAccount {
+            account: AccountId::new("meta-hackathon"),
+            preset: meta,
+            label: "Meta hackathon".to_string(),
+            endpoints: endpoints_for(meta, None, None).expect("meta endpoints"),
+            api_key: SecretString::new("a-meta-key"),
+        }
+    }
+
+    impl AccountStore for AdasVault {
+        fn list(&self, session_token: &str) -> Result<Vec<CredentialRecord>, AccountsError> {
+            if session_token == ADAS_SESSION {
+                Ok(vec![adas_meta_account().to_record(1_760_000_000)])
+            } else {
+                Err(AccountsError::NoSuchSession)
+            }
+        }
+
+        fn set_label(
+            &self,
+            _: &str,
+            provider: &ProviderId,
+            account: &AccountId,
+            _: &str,
+        ) -> Result<CredentialRecord, AccountsError> {
+            Err(AccountsError::NotFound {
+                provider: provider.clone(),
+                account: account.clone(),
+            })
+        }
+
+        fn remove(&self, _: &str, _: &ProviderId, _: &AccountId) -> Result<(), AccountsError> {
+            Ok(())
+        }
+    }
+
+    impl ProviderAccountStore for AdasVault {
+        fn put_provider_account(
+            &self,
+            _: &str,
+            account: &ProviderAccount,
+        ) -> Result<CredentialRecord, AccountsError> {
+            Ok(account.to_record(1_760_000_000))
+        }
+
+        fn provider_account(
+            &self,
+            _: &str,
+            _: &AccountId,
+        ) -> Result<ProviderAccount, AccountsError> {
+            Ok(adas_meta_account())
+        }
+    }
+
+    struct OneModel;
+
+    #[async_trait]
+    impl ProviderModelProbe for OneModel {
+        async fn list_models(
+            &self,
+            _: &ProviderEndpoints,
+            _: &SecretString,
+        ) -> Result<Vec<String>, String> {
+            Ok(vec!["llama-4".to_string()])
+        }
+    }
+
+    struct EveryAccountRuns;
+
+    impl RouteSupport for EveryAccountRuns {
+        fn harness_routable(&self, _: &str) -> Result<(), String> {
+            Ok(())
+        }
+
+        fn supports(&self, _: &str, _: &str, _: &[&str]) -> Result<(), String> {
+            Ok(())
+        }
+    }
+
+    fn the_served_accounts() -> ServedProviderAccounts<AdasVault> {
+        ServedProviderAccounts(Arc::new(
+            AccountsServiceImpl::new(Arc::new(AdasVault))
+                .with_provider_accounts(Arc::new(AdasVault), Arc::new(OneModel))
+                .with_route_support(Arc::new(EveryAccountRuns)),
+        ))
+    }
+
+    #[tokio::test]
+    async fn the_port_answers_the_provider_routes_of_the_service_it_wraps() {
+        // When
+        let routes = the_served_accounts()
+            .provider_routes(ADAS_SESSION, "claude-cli")
+            .await
+            .expect("routes");
+
+        // Then
+        assert_eq!(
+            routes,
+            vec![ProviderRouteOption {
+                account_id: "meta-hackathon".to_string(),
+                label: "Meta hackathon".to_string(),
+                preset: "meta".to_string(),
+                supported: true,
+                reason: String::new(),
+            }]
+        );
+    }
+
+    #[tokio::test]
+    async fn the_port_answers_the_account_models_of_the_service_it_wraps() {
+        // When
+        let models = the_served_accounts()
+            .provider_account_models(ADAS_SESSION, "meta-hackathon")
+            .await
+            .expect("models");
+
+        // Then
+        assert_eq!(models, vec!["llama-4".to_string()]);
     }
 }

@@ -6,8 +6,10 @@
 use std::sync::{Arc, Mutex};
 
 use tddy_accounts::{
-    default_account_for, defaults_of, endpoints_for, preset, AccountStore, AccountsError,
-    AccountsServiceImpl, ProviderAccount, ProviderAccountDefaults, RouteSupport, META_DEFAULT_FOR,
+    AccountStore, AccountsError, AccountsServiceImpl, ProviderAccountDefaults, RouteSupport,
+};
+use tddy_accounts_records::{
+    default_account_for, defaults_of, endpoints_for, preset, ProviderAccount, META_DEFAULT_FOR,
 };
 use tddy_credentials_api::api::{AccountId, CredentialRecord, ProviderId, SecretString};
 use tddy_rpc::{Code, Request};

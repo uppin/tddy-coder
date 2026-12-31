@@ -14,7 +14,8 @@ use axum::routing::get;
 use axum::{Json, Router};
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
-use tddy_accounts::{ProviderEndpoints, ProviderModelProbe};
+use tddy_accounts::ProviderModelProbe;
+use tddy_accounts_records::ProviderEndpoints;
 use tddy_credentials::SecretString;
 use tddy_daemon::provider_model_probe::HttpProviderModelProbe;
 

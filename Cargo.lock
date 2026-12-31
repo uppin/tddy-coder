@@ -12124,6 +12124,7 @@ dependencies = [
  "log",
  "pretty_assertions",
  "prost 0.13.5",
+ "tddy-accounts-records",
  "tddy-credential-sync",
  "tddy-fs-testing",
  "tddy-rpc",
@@ -12133,12 +12134,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-accounts-records"
+version = "0.1.0"
+dependencies = [
+ "pretty_assertions",
+ "tddy-credentials-contract",
+]
+
+[[package]]
 name = "tddy-accounts-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
  "async-trait",
  "pretty_assertions",
  "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-credentials",
  "tddy-fs-testing",
  "tddy-rpc",
@@ -12289,6 +12299,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-actions",
  "tddy-actions-contract",
  "tddy-actions-testing",
@@ -13077,6 +13088,7 @@ dependencies = [
  "serde_yaml",
  "serial_test",
  "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-actions",
  "tddy-actions-testing",
  "tddy-agent-launch",
@@ -13390,6 +13402,7 @@ dependencies = [
  "serde_json",
  "serial_test",
  "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-actions-testing",
  "tddy-actions-tools",
  "tddy-agent-launch",
@@ -13474,7 +13487,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "serial_test",
- "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-actions",
  "tddy-actions-testing",
  "tddy-agent-launch",
@@ -15852,6 +15865,7 @@ dependencies = [
  "serial_test",
  "sha2 0.10.9",
  "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-actions-contract",
  "tddy-actions-testing",
  "tddy-actions-tools",
@@ -15946,7 +15960,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "serial_test",
- "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-actions",
  "tddy-actions-contract",
  "tddy-actions-testing",
@@ -16003,7 +16017,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "serial_test",
- "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-actions-testing",
  "tddy-actions-tools",
  "tddy-agent-launch",
@@ -16064,6 +16078,7 @@ dependencies = [
  "serde_yaml",
  "serial_test",
  "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-actions-testing",
  "tddy-actions-tools",
  "tddy-agent-launch",

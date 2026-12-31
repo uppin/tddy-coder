@@ -6,8 +6,8 @@
 //! `NotAssigned`.
 
 use pretty_assertions::assert_eq;
-use tddy_accounts::{resolve_account, AccountResolution};
-use tddy_credentials_api::api::{
+use tddy_accounts_records::{resolve_account, AccountResolution};
+use tddy_credentials_contract::{
     AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION,
 };
 

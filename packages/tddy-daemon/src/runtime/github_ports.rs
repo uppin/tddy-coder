@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_accounts::LinkedIdentity;
+use tddy_accounts_records::LinkedIdentity;
 use tddy_daemon_rpc::exec_tool::work_queue_tools::{WorkQueueGithub, WorkQueueGithubClients};
 use tddy_github::conditional::GithubConditionalTransports;
 use tddy_github::github_rest_common::GITHUB_API_BASE;

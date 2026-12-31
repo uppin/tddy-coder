@@ -76,7 +76,7 @@ tddy-sandbox-contract = { path = "../../../tddy-sandbox/contract" }
 tddy-fs-contract = { path = "../../../tddy-fs/contract" }
 tddy-tool-engine = { path = "../../../tddy-tool-engine" }
 tddy-work-queue = { path = "../../../tddy-work-queue" }
-tddy-accounts = { path = "../../../tddy-accounts" }
+tddy-accounts-records = { path = "../../../tddy-accounts/records" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
 tddy-changeset-fixtures = { path = "../../../tddy-changeset/fixtures" }
 tddy-ssh-key = { path = "../../../tddy-ssh-key" }

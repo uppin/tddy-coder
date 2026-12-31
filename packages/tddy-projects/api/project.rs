@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 /// An account id is minted by the daemon holding the credential and is unique only **within its
 /// provider**, so an assignment names both. It is a reference, never a credential: nothing here is
 /// secret, and a row that names an account this host has never seen is a legible state rather than
-/// a corrupt one — see `tddy_accounts::AccountResolution`.
+/// a corrupt one — see `tddy_accounts_records::AccountResolution`.
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct AccountAssignment {
     pub provider: String,

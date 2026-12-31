@@ -5,7 +5,7 @@
 //! seen" look identical from a call site that only asks *"do I have a token?"*, and they need
 //! different words in front of a person.
 
-use tddy_credentials_api::api::{AccountId, CredentialRecord, ProviderId};
+use tddy_credentials_contract::{AccountId, CredentialRecord, ProviderId};
 
 /// What resolving a project's account at one provider produced.
 #[derive(Debug, Clone, PartialEq, Eq)]

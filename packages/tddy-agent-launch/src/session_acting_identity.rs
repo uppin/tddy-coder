@@ -19,11 +19,13 @@ use std::sync::Arc;
 
 use crate::provider_account_lookup::find_provider_account;
 use crate::session_git::{session_git_environment, session_git_environment_of};
-use tddy_accounts::local_gh::{github_hostname_of, local_gh_git_identity};
 use tddy_accounts::{
-    acting_identity, acting_token, git_identity_of, AccountStore, AccountsError, ActingIdentity,
-    ActingToken, IdentityError, LinkedIdentity, SessionSubjectResolver, SessionVaultAccountStore,
-    PROVIDER_GITHUB,
+    AccountStore, AccountsError, SessionSubjectResolver, SessionVaultAccountStore,
+};
+use tddy_accounts_records::local_gh::{github_hostname_of, local_gh_git_identity};
+use tddy_accounts_records::{
+    acting_identity, acting_token, git_identity_of, ActingIdentity, ActingToken, IdentityError,
+    LinkedIdentity, PROVIDER_GITHUB,
 };
 use tddy_core::toolcall::local_gh_source_value;
 use tddy_core::{read_session_github_source_on, SessionGithubSource};
@@ -369,7 +371,7 @@ impl SessionAccountAccess {
     pub fn provider_account(
         &self,
         id_or_label: &str,
-    ) -> Result<tddy_accounts::ProviderAccount, SessionIdentityRefusal> {
+    ) -> Result<tddy_accounts_records::ProviderAccount, SessionIdentityRefusal> {
         find_provider_account(&self.held_accounts()?, id_or_label)
     }
 
@@ -388,7 +390,7 @@ impl SessionAccountAccess {
             | Err(SessionIdentityRefusal::Vault(AccountsError::Uninitialized)) => return Ok(None),
             Err(refusal) => return Err(refusal),
         };
-        Ok(tddy_accounts::default_account_for(&held, harness)
+        Ok(tddy_accounts_records::default_account_for(&held, harness)
             .map(|account| account.as_str().to_string()))
     }
 
