@@ -14,7 +14,9 @@ use tddy_agent_launch::agent_token_renewal::{
 };
 use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
 use tddy_fs_testing::DiskFs;
-use tddy_github::{GitHubUser, SessionTokenVerifier, TokenPrincipal, AGENT_TOKEN_TTL};
+use tddy_github_session_token::{
+    GitHubUser, SessionTokenVerifier, TokenPrincipal, AGENT_TOKEN_TTL,
+};
 use tddy_task_api::api::{TaskBody, TaskContext, TaskSpec, TaskStatus, Tasks};
 use tddy_task_contract::MemTasks;
 use tokio_util::sync::CancellationToken;

@@ -434,4 +434,4 @@ mod svc_session_watches_wiring;
 mod svc_trunk_watch_wiring;
 
 pub use svc_codebase_watch_wiring::a_codebase_connection_watcher;
-pub use svc_trunk_watch_wiring::HostLiveness;
+pub use svc_trunk_watch_wiring::{HostLiveness, TrunkGithub};

@@ -19,7 +19,7 @@ pub struct SignedTestCredentials {
     /// [`SignedTestCredentials::agent_token_for`].
     pub agent_token: String,
     tokens: tddy_daemon_auth::SessionTokens,
-    operator: tddy_github::GitHubUser,
+    operator: tddy_github_session_token::GitHubUser,
     /// Owns the host's signing key on disk.
     _key_home: tempfile::TempDir,
 }
@@ -81,12 +81,12 @@ pub fn signing_test_host_as(
         0,
         &tokens,
         std::sync::Arc::clone(&fs),
-        &tddy_github::RealGitHubAuthPort,
+        &crate::test_util::NoSignInGitHub,
     )
     .expect("the auth wiring builds")
     .user_resolver
     .expect("the auth wiring resolves session tokens");
-    let operator = tddy_github::GitHubUser {
+    let operator = tddy_github_session_token::GitHubUser {
         id: 7,
         login: TEST_USER.to_string(),
         avatar_url: String::new(),

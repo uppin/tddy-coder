@@ -167,6 +167,7 @@ impl BuildContext {
                 Arc::clone(&shared.session_notification_bus),
                 Arc::clone(&shared.session_liveness),
                 Arc::new(tddy_git::GitCli),
+                super::github_ports::trunk_github(),
             )
             .with_codebase_watch(
                 Arc::clone(&shared.codebase_connections),
@@ -207,6 +208,11 @@ impl BuildContext {
         hosted
             .rpc_handlers
             .attach_host_service(Arc::clone(&served.host_service_impl));
+        // The stack tools and the work-queue family reach GitHub's REST API. Attached before the
+        // followers and watchers below start, which read it.
+        hosted.rpc_handlers.attach_stack_github(Arc::new(
+            super::github_ports::RealWorkQueueGithubClients::on(Arc::new(tddy_fs::DiskFs)),
+        ));
         // The orchestrator task tools over the shared registry, scoped to what the caller may
         // follow (`#host-roster` 5/10): its own tasks, its children's, and the start/stop tasks
         // of hosts on its roster. The sessions base is the daemon's data dir — the

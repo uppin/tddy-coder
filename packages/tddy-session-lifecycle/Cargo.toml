@@ -46,6 +46,7 @@ tddy-model-registry = { path = "../tddy-model-registry" }
 tddy-discovery = { path = "../tddy-discovery" }
 tddy-coding-subagent = { path = "../tddy-coding-subagent" }
 tddy-github = { path = "../tddy-github" }
+tddy-github-session-token = { path = "../tddy-github/session-token" }
 tddy-github-inbox = { path = "../tddy-github-inbox" }
 # Defines `WorkQueueHandler`, which session start names for the stack paths it serves.
 tddy-work-queue = { path = "../tddy-work-queue" }

@@ -7,7 +7,18 @@ use tddy_github_api::api::trunk_feed::{
     Conditional, RepoSlug, TrunkCommit, TrunkFeed, TrunkReadError,
 };
 
-use crate::GithubInbox;
+use crate::{GithubInbox, GithubInboxFeed, StepReport};
+
+#[async_trait]
+impl GithubInboxFeed for GithubInbox {
+    async fn step(&self, now_unix_ms: u64) -> StepReport {
+        GithubInbox::step(self, now_unix_ms).await
+    }
+
+    fn trunk_feed(self: Arc<Self>) -> Arc<dyn TrunkFeed> {
+        Arc::new(InboxTrunkFeed::new(self))
+    }
+}
 
 /// A [`TrunkFeed`] that reads `branch_commits` through the inbox, so every trunk watcher of a
 /// repository shares one cached, conditional row.

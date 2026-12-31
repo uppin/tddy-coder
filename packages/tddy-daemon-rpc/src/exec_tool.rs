@@ -108,7 +108,12 @@ pub struct ExecToolRpcHandler {
 /// its field budget.
 pub(crate) struct ProjectHomeHost {
     /// What an armed schedule's watcher signs its own short-lived tokens with (`#workqueue` 14/14).
-    pub(crate) session_token_signer: Option<tddy_github::SessionTokenSigner>,
+    pub(crate) session_token_signer: Option<tddy_github_session_token::SessionTokenSigner>,
+    /// What asks GitHub who a token belongs to, for a git tool's commit identity; `None` on a host
+    /// that was given none.
+    pub(crate) account_identity_probe: Option<
+        tddy_session_lifecycle::connection_service::session_acting_identity::AccountIdentityProbe,
+    >,
     /// The tokens this daemon signs and verifies with: a relay call to a peer is minted with them,
     /// and a peer's relay call verified (n5). `None` on a daemon that signs nothing, which neither
     /// relays nor takes relayed records.
@@ -187,8 +192,8 @@ pub(crate) struct ProjectHomeHost {
     /// as before.
     pub(crate) git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
     /// How the stack tools reach GitHub (`#orchestrators` 7/11), late-bound by
-    /// [`RpcHandlers::attach_stack_github`](crate::RpcHandlers::attach_stack_github); the GitHub REST
-    /// API itself when nothing is attached.
+    /// [`RpcHandlers::attach_stack_github`](crate::RpcHandlers::attach_stack_github); a call that
+    /// needs GitHub is refused when nothing is attached.
     pub(crate) work_queue_github: Arc<OnceLock<Arc<dyn work_queue_tools::WorkQueueGithubClients>>>,
     /// How the group session spawn starts the session (`#pr-groups` 5/5), late-bound by
     /// [`RpcHandlers::attach_group_session_start`](crate::families::RpcHandlers::attach_group_session_start);
@@ -233,6 +238,7 @@ impl ExecToolRpcHandler {
             approval_routes: host.approval_routes(),
             session_vault_settle: host.session_vault_settle(),
             project_home_host: ProjectHomeHost {
+                account_identity_probe: host.account_identity_probe(),
                 credential_vaults: host.credential_vaults(),
                 github_cli: host.github_cli(),
                 worktree_sizes: host.worktree_size_calculator(),

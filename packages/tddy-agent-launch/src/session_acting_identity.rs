@@ -28,8 +28,6 @@ use tddy_accounts::{
 use tddy_core::toolcall::local_gh_source_value;
 use tddy_core::{read_session_github_source_on, SessionGithubSource};
 use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SessionVaults};
-use tddy_github::github_rest_common::GITHUB_API_BASE;
-use tddy_github::user_api::fetch_authenticated_user;
 use tddy_host_service::GithubCli;
 use tddy_projects::project_storage::{AccountAssignment, ProjectData};
 use tddy_toolcall_api::api::github_source::GITHUB_SOURCE_ENV;
@@ -128,22 +126,13 @@ fn acting_token_for(
 
 /// Ask GitHub who `token` belongs to — the question a missing commit identity is derived from.
 ///
-/// A value, defaulting to the real `GET /user` and overridable per access
-/// ([`SessionAccountAccess::with_user_probe`]) so tests stand a fake in for GitHub. The shape
-/// mirrors [`SessionSubjectResolver`]: what varies is where the answer comes from, not what is
-/// asked.
+/// A value the host gives each access ([`SessionAccountAccess::with_user_probe`]): the daemon's
+/// asks GitHub's `GET /user`, a test's stands a fake in. The shape mirrors
+/// [`SessionSubjectResolver`]: what varies is where the answer comes from, not what is asked.
 pub type AccountIdentityProbe = Arc<dyn Fn(&str) -> Result<LinkedIdentity, String> + Send + Sync>;
 
-/// The production probe: `GET /user` at GitHub's own API root, asked with the account's token.
-fn default_account_identity_probe(
-    fs: &dyn tddy_fs_contract::Fs,
-    token: &str,
-) -> Result<LinkedIdentity, String> {
-    fetch_authenticated_user(fs, GITHUB_API_BASE, token).map(|user| LinkedIdentity {
-        subject_id: user.id.to_string(),
-        login: user.login,
-    })
-}
+/// What a derivation is refused with on an access that was given no [`AccountIdentityProbe`].
+const NO_PROBE: &str = "this access was given nothing to ask GitHub with";
 
 /// The `GIT_*` pairs of the GitHub account `assignments` name, from one `acting_identity`
 /// resolution over `held` — the pure half the unit tests drive without a vault.
@@ -198,10 +187,10 @@ pub struct SessionAccountAccess {
     /// The `gh` a Local gh project's identity is asked of; the one on a spawned child's `PATH`
     /// unless [`Self::with_github_cli`] names another.
     github_cli: GithubCli,
-    /// Who a missing commit identity is asked of; the real `GET /user` unless
-    /// [`Self::with_user_probe`] names another. Asked only when a record the vault holds carries
-    /// no provider identifiers — never for a read, never when they are present.
-    user_probe: AccountIdentityProbe,
+    /// Who a missing commit identity is asked of, given with [`Self::with_user_probe`]; `None`
+    /// refuses a derivation. Asked only when a record the vault holds carries no provider
+    /// identifiers — never for a read, never when they are present.
+    user_probe: Option<AccountIdentityProbe>,
 }
 
 impl SessionAccountAccess {
@@ -226,10 +215,7 @@ impl SessionAccountAccess {
                     fs.clone(),
                 )),
             ),
-            user_probe: {
-                let fs = fs.clone();
-                Arc::new(move |token: &str| default_account_identity_probe(&*fs, token))
-            },
+            user_probe: None,
         }
     }
 
@@ -345,7 +331,11 @@ impl SessionAccountAccess {
         let held = self.held_github_accounts()?;
         let token =
             acting_token_for(&assignments, &held).map_err(SessionIdentityRefusal::Identity)?;
-        let probed = (self.user_probe)(&token.token).map_err(|reason| {
+        let probed = match &self.user_probe {
+            Some(probe) => probe(&token.token),
+            None => Err(NO_PROBE.to_string()),
+        }
+        .map_err(|reason| {
             SessionIdentityRefusal::Identity(IdentityError::DerivationFailed {
                 provider: provider.clone(),
                 account: account.clone(),
@@ -585,10 +575,16 @@ impl SessionAccountAccess {
         self
     }
 
-    /// Ask `probe` who a token belongs to when a commit identity must be derived (builder;
-    /// tests). Production asks the real `GET /user`.
-    pub fn with_user_probe(mut self, probe: AccountIdentityProbe) -> Self {
+    /// [`Self::with_user_probe`] with what a host holds: `None` leaves derivation refused
+    /// (builder).
+    pub fn with_host_user_probe(mut self, probe: Option<AccountIdentityProbe>) -> Self {
         self.user_probe = probe;
+        self
+    }
+
+    /// Ask `probe` who a token belongs to when a commit identity must be derived (builder).
+    pub fn with_user_probe(mut self, probe: AccountIdentityProbe) -> Self {
+        self.user_probe = Some(probe);
         self
     }
 

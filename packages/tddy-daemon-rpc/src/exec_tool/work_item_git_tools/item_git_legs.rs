@@ -10,8 +10,6 @@ use tddy_worktree_service::session_target::resolve_session_target;
 
 use tddy_worktree_service::session_target::HomeCaller;
 
-use std::sync::Arc;
-
 use tddy_tool_engine::project_home_tools::ProjectHomePort;
 use tddy_tool_engine::project_home_turn_tools::ProjectHomeTurnPort;
 
@@ -105,7 +103,7 @@ impl DaemonStackGitTools {
             os_user: self.os_user.clone(),
             identity: self.identity.clone(),
             github_cli: self.github_cli.clone(),
-            clients: Arc::clone(&self.github),
+            clients: self.github.clone(),
             activity: crate::work_queue::move_activity::ActivitySink::on(
                 self.notification_bus.as_ref(),
                 tddy_session_activity::work_queue_activity::Actor::Agent {

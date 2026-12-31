@@ -151,6 +151,7 @@ fn a_host_with_a_vault_settle(
         Arc::new(SessionNotificationBus::new()),
         Arc::new(HostLiveness::new()),
         tddy_git_testing::no_git_plumbing(),
+        tddy_session_lifecycle::test_util::a_github_never_read(),
     )
     .with_credential_vaults(vaults)
     .with_session_vault_settle(settle)

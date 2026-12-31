@@ -44,6 +44,7 @@ tddy-connectrpc = { path = "../../../tddy-connectrpc" }
 tddy-daemon-auth = { path = "../../../tddy-daemon-auth" }
 tddy-daemon-livekit = { path = "../../../tddy-daemon-livekit" }
 tddy-github = { path = "../../../tddy-github" }
+tddy-github-session-token = { path = "../../../tddy-github/session-token" }
 tddy-projects = { path = "../../../tddy-projects" }
 tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 tddy-core = { path = "../../../tddy-core" }

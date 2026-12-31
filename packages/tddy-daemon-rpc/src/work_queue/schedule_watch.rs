@@ -20,7 +20,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex, OnceLock};
 
 use tddy_core::work_queue_store::WorkQueueStore;
-use tddy_github_inbox::EventKind;
+use tddy_github_inbox_api::api::EventKind;
 use tddy_service::proto::work_queue::WorkQueueAddress;
 use tddy_work_queue::lineage::trunk_branch_of;
 use tddy_worktree_service::pull_request_view::SessionPullRequests;
@@ -35,17 +35,20 @@ pub(crate) enum Armer {
     Caller(String),
     /// A GitHub user this daemon signs a fresh short-lived token for at every use.
     Signed {
-        signer: Box<tddy_github::SessionTokenSigner>,
-        user: tddy_github::GitHubUser,
+        signer: Box<tddy_github_session_token::SessionTokenSigner>,
+        user: tddy_github_session_token::GitHubUser,
     },
 }
 
 impl Armer {
     /// `login` as this daemon signs for it.
-    pub(crate) fn signed(signer: tddy_github::SessionTokenSigner, login: &str) -> Self {
+    pub(crate) fn signed(
+        signer: tddy_github_session_token::SessionTokenSigner,
+        login: &str,
+    ) -> Self {
         Self::Signed {
             signer: Box::new(signer),
-            user: tddy_github::GitHubUser {
+            user: tddy_github_session_token::GitHubUser {
                 id: 0,
                 login: login.to_string(),
                 avatar_url: String::new(),
@@ -61,6 +64,9 @@ impl Armer {
         fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
         vaults: Option<Arc<tddy_credentials::SessionVaults>>,
         resolver: tddy_daemon_kernel::SessionUserResolver,
+        probe: Option<
+            tddy_session_lifecycle::connection_service::session_acting_identity::AccountIdentityProbe,
+        >,
     ) -> tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess
     {
         use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
@@ -68,6 +74,7 @@ impl Armer {
             Self::Caller(token) => SessionAccountAccess::new(fs, vaults, resolver, token),
             Self::Signed { user, .. } => SessionAccountAccess::for_subject(fs, vaults, &user.login),
         }
+        .with_host_user_probe(probe)
     }
 
     /// A token to present now.

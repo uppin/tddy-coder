@@ -5,6 +5,7 @@
 //! use tddy_daemon::test_util::{test_config, test_service, TEST_TOKEN, TEST_USER};
 //! ```
 
+mod github_doubles;
 mod held_agents;
 mod no_known_recipes;
 mod signing;
@@ -56,6 +57,7 @@ impl tddy_discovery_api::api::warmup::AgentWarmup for AnAnsweringWarmup {
     }
 }
 
+pub use crate::test_util::github_doubles::{a_github_never_read, NoSignInGitHub};
 pub use crate::test_util::no_known_recipes::NoKnownRecipes;
 
 const CONFIG_YAML: &str = "";

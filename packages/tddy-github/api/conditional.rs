@@ -6,7 +6,19 @@
 //! these answers — a token over REST, and the host's `gh` login (`gh api -i`, where a `304` exits
 //! non-zero and is still a success) — stay in `tddy-github`.
 
+use std::sync::Arc;
+
 use async_trait::async_trait;
+
+use super::trunk_feed::{GhApi, TokenSource};
+
+/// How GitHub is read conditionally: the two transports, each built for one credential.
+pub trait ConditionalTransports: Send + Sync {
+    /// [`GITHUB_API_BASE`] over REST, asking `token` on every read.
+    fn over_rest(&self, token: TokenSource) -> Arc<dyn ConditionalRead>;
+    /// The host's `gh` login.
+    fn over_gh(&self, gh: Arc<dyn GhApi>) -> Arc<dyn ConditionalRead>;
+}
 
 /// The REST API root the daemon reads (github.com only — see the trunk watch's recorded gap).
 pub const GITHUB_API_BASE: &str = "https://api.github.com";

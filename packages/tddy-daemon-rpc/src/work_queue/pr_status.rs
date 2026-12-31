@@ -178,7 +178,7 @@ pub(crate) fn owner_repo_from_repo_root(
         return None;
     }
     let remote_url = String::from_utf8_lossy(&out.stdout).trim().to_string();
-    tddy_github::pr_api::owner_repo_from_remote_url(&remote_url)
+    tddy_github_api::api::pr_api::owner_repo_from_remote_url(&remote_url)
 }
 
 /// A PR status the daemon could not look up: *unavailable* with an operator-facing `reason`, never
