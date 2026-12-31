@@ -13,6 +13,11 @@ this crate supplies the `H`.
 | `ExecToolRpcHandler` | `exec_tools.ExecToolService` (family L) | `ExecToolHandler` (`tddy-tool-engine`) | `ExecuteTool`, `StreamExecuteTool`, `ListExecTools`, `ListSessionToolCalls` |
 | `WorkQueueRpcHandler` | `work_queue.WorkQueueService` (family P) | `WorkQueueHandler` (`tddy-work-queue`) | `AddWorkItem`, `GetPrStatus`, `QueryBranch`, `ResolveWorkItemBase`, `LinkWorkItem`, `RepointWorkItem`, `ReorderWorkItem`, `PullBaseIntoBranch` |
 
+The stack tools, the work-queue family and the schedule watchers run a stack's operations through
+the `WorkQueueEngine` port (`tddy-work-queue/api`), which the composition root injects with
+`RpcHandlers::attach_work_queue_engine`; this crate does not depend on the implementation. With none
+attached a stack operation is refused, naming the missing engine.
+
 The session family (`session.SessionService`), the session-files, session-agents, activity,
 terminal and demo-VM families, and the dispatch layer (`daemon_rpc_handler`, `family_proto_bridge`)
 are served from `tddy-session-lifecycle`.
