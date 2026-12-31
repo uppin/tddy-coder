@@ -315,7 +315,9 @@ async fn a_daemon(
             tddy_actions_testing::a_tool_host_with_envs_on(std::sync::Arc::new(tddy_fs::DiskFs)),
             &[("claude", Path::new(claude_binary))],
         ),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        // The real context walk: these suites assert that a repository's links travel to the
+        // agent's context dir, which the fixture ports do not answer.
+        std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
     )
     .with_artifact_manifests(Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes))
     .with_harness_profiles(std::sync::Arc::new(
