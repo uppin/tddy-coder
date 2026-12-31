@@ -118,11 +118,11 @@ test  //packages/tddy-terminal-rpc:test-terminal_kind_wrappers_unit
 test  //packages/tddy-terminal-rpc:test-terminal_session_bidi_acceptance
 test  //packages/tddy-terminal-rpc:test-terminal_session_service_acceptance
 build //packages/tddy-worktree-service:tddy-worktree-service
-test  //packages/tddy-worktree-service:test-base_freshness_acceptance
+test  //packages/tddy-git:test-base_freshness_acceptance
 test  //packages/tddy-worktree-service:test-base_sync_cache_unit
 test  //packages/tddy-worktree-service:test-bazel_cache_gc_acceptance
 test  //packages/tddy-worktree-service:test-bazel_cache_release_acceptance
-test  //packages/tddy-worktree-service:test-cut_base_acceptance
+test  //packages/tddy-git:test-cut_base_acceptance
 test  //packages/tddy-worktree-service:test-filesystem_space_unit
 test  //packages/tddy-worktree-service:test-fs_port
 test  //packages/tddy-worktree-service:test-pull_request_view_acceptance
@@ -136,6 +136,9 @@ test  //packages/tddy-worktree-service:test-user_session_spawn_guard
 test  //packages/tddy-worktree-service:test-worktree_files_rpc
 test  //packages/tddy-worktree-service:test-worktree_key_gate_acceptance
 test  //packages/tddy-worktree-service/whole/wiring-tests:test-worktree_loss
+test  //packages/tddy-worktree-service/whole/wiring-tests:test-host_worktrees_target_commands
+build //packages/tddy-worktree-service/rules:tddy-worktree-service-rules
+test  //packages/tddy-worktree-service/rules:tddy-worktree-service-rules-unit
 test  //packages/tddy-worktree-service:test-worktree_session_actions_acceptance
 test  //packages/tddy-worktree-service:test-worktree_size_calculator_acceptance
 test  //packages/tddy-worktree-service:test-worktree_sync_acceptance
