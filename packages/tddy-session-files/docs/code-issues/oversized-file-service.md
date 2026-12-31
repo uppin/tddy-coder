@@ -16,6 +16,7 @@
 | 2026-12-28 | 605 → 605 | #1456 (`#flat-api` 1/9): touched by it and **unchanged by it** — the mechanical `tddy_service::` → `tddy_service_interface::` path rename only (rustfmt reflow on the renamed lines). Still over budget, stays open |
 | 2026-12-28 | 604 | **better** by 1 (605 → 604): #1488 (`#flat-ports` 16/16) — the sessions base is the configured data root, so the per-user `sessions_base_for_user` derivation went from `sessions_base`. Still over budget, stays open |
 | 2026-12-28 | 604 → 606 | **worse** by 2: #1539 (`#flat-t4` 1), rustfmt wraps the longer `tddy_changeset_api::api::session_lifecycle` import; no content added. Still over budget, stays open |
+| 2026-12-31 | 622 → 628 | **worse** by 6: #1636 (`#flat-t4` 23c), the `worktree_files` port and its two uses. Split deferred (`docs/dev/todo/2026-12-31-flat-t4-n23c-oversized-files.md`) |
 
 ## What the tool found
 
