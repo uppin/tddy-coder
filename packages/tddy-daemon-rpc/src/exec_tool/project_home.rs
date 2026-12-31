@@ -222,7 +222,8 @@ impl ExecToolRpcHandler {
                 self.user_resolver.clone(),
                 &req.session_token,
             )
-            .with_github_cli(self.project_home_host.github_cli.clone()),
+            .with_github_cli(self.project_home_host.github_cli.clone())
+            .with_host_user_probe(self.project_home_host.account_identity_probe.clone()),
             daemon_instance_id: local_instance_id_for_config(&self.config),
             durable_instance_id: local_base_instance_id_for_config(&self.config),
             github_cli: self.project_home_host.github_cli.clone(),

@@ -7,7 +7,7 @@ use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
 use tddy_fs_testing::DiskFs;
-use tddy_github::{GitHubUser, AGENT_TOKEN_TTL};
+use tddy_github_session_token::{GitHubUser, AGENT_TOKEN_TTL};
 use tddy_task_api::api::{TaskFilter, TaskState};
 use tddy_task_contract::MemTasks;
 

@@ -42,7 +42,7 @@ use tddy_core::session_work_queue::SessionWorkQueues;
 use tddy_core::work_queue_store::{WorkQueueRecord, WorkQueueStore};
 use tddy_core::WorkflowError;
 use tddy_daemon_rpc::exec_tool::work_queue_tools::{WorkQueueGithub, WorkQueueGithubClients};
-use tddy_github::pr_api::{
+use tddy_github_api::api::pr_api::{
     CheckRun, GithubPrApi, GithubPrInsightApi, PrDetail, PrFile, PrIssueComment, PrLookupOutcome,
     PrRef, PrReview, PrReviewComment, PrSearchHit, PrSearchQuery,
 };
@@ -87,7 +87,20 @@ impl RecordingGithub {
     }
 }
 
+#[async_trait::async_trait]
 impl WorkQueueGithubClients for RecordingGithub {
+    fn client_without_credential(&self, _repo: &str) -> Box<dyn WorkQueueGithub> {
+        Box::new(self.clone())
+    }
+
+    async fn stack_membership(
+        &self,
+        _repo_dir: &std::path::Path,
+        _branch: &str,
+    ) -> Option<Vec<String>> {
+        None
+    }
+
     fn client_for(&self, repo: &str, token: &str) -> Box<dyn WorkQueueGithub> {
         self.0
             .lock()

@@ -2,8 +2,7 @@ use crate::exec_tool::work_queue_tools::github::GithubSource;
 use crate::exec_tool::work_queue_tools::item_file_ops;
 use crate::exec_tool::work_queue_tools::ops;
 use crate::exec_tool::work_queue_tools::ops::OpEnv;
-use crate::exec_tool::work_queue_tools::RealWorkQueueGithubClients;
-use crate::exec_tool::work_queue_tools::WorkQueueGithubClients;
+use crate::exec_tool::work_queue_tools::AttachedGithub;
 use crate::exec_tool::ExecToolRpcHandler;
 use async_trait::async_trait;
 use serde_json::Value;
@@ -62,7 +61,11 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     pub(super) identity: SessionAccountAccess,
     /// The `gh` a Local gh project's token is asked of.
     pub(super) github_cli: GithubCli,
-    pub(super) github: Arc<dyn WorkQueueGithubClients>,
+    pub(super) github: AttachedGithub,
+    /// What asks GitHub who a token belongs to, for a schedule's commit identity.
+    pub(super) identity_probe: Option<
+        tddy_session_lifecycle::connection_service::session_acting_identity::AccountIdentityProbe,
+    >,
     /// The inbox and project credentials a queue's status is read through (`#workqueue` 6/14).
     pub(super) pull_requests: Arc<dyn SessionPullRequests>,
     /// The PR watcher — a PR assigned to an item is watched for the queue's owner; `None`
@@ -132,7 +135,7 @@ impl WorkQueueToolPort for DaemonStackTools {
             os_user: self.os_user.clone(),
             identity: self.identity.clone(),
             github_cli: self.github_cli.clone(),
-            clients: Arc::clone(&self.github),
+            clients: self.github.clone(),
         };
         if matches!(op, WorkQueueOp::Status) {
             return self.status_through_inbox(env, github).await;
@@ -235,18 +238,11 @@ impl ExecToolRpcHandler {
                 self.project_home_host.credential_vaults.clone(),
                 self.user_resolver.clone(),
                 &req.session_token,
-            ),
+            )
+            .with_host_user_probe(self.project_home_host.account_identity_probe.clone()),
             github_cli: self.project_home_host.github_cli.clone(),
-            github: self
-                .project_home_host
-                .work_queue_github
-                .get()
-                .cloned()
-                .unwrap_or_else(|| {
-                    Arc::new(RealWorkQueueGithubClients::on(std::sync::Arc::clone(
-                        &self.fs,
-                    )))
-                }),
+            github: self.project_home_host.work_queue_github.get().cloned(),
+            identity_probe: self.project_home_host.account_identity_probe.clone(),
             pull_requests: Arc::clone(&self.project_home_host.pull_requests),
             pr_watcher: self.project_home_host.pr_watcher.clone(),
             caller_session_id: req.session_id.clone(),

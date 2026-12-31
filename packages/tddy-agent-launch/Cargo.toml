@@ -41,7 +41,7 @@ tddy-discovery = { path = "../tddy-discovery" }
 # `user_api::fetch_authenticated_user`: what a missing commit identity is derived from.
 # Workspace-internal; nothing in its tree names this crate, so the edge is acyclic.
 tddy-git = { path = "../tddy-git" }
-tddy-github = { path = "../tddy-github" }
+tddy-github-session-token = { path = "../tddy-github/session-token" }
 # The filesystem port session state, attachments and worktrees are read through (fs-port n5).
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-host-service = { path = "../tddy-host-service" }

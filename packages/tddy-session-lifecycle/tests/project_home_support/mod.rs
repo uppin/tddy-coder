@@ -10,7 +10,7 @@ use std::sync::{Arc, OnceLock};
 
 use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_github::GitHubUser;
+use tddy_github_session_token::GitHubUser;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
     EnsureProjectHomeSessionRequest, EnsureProjectHomeSessionResponse,
@@ -200,6 +200,7 @@ pub fn a_home_daemon_watching_trunks(repo: &Path) -> HomeDaemon {
                 ),
                 Arc::new(tddy_session_lifecycle::connection_service::HostLiveness::new()),
                 tddy_git_testing::no_git_plumbing(),
+                tddy_session_lifecycle::test_util::a_github_never_read(),
             )
         },
     )

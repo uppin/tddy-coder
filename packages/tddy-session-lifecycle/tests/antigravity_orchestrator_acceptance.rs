@@ -9,7 +9,7 @@ use pretty_assertions::assert_eq;
 use tddy_core::session_metadata::{read_session_metadata_on, write_session_metadata_on};
 use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_github::GitHubUser;
+use tddy_github_session_token::GitHubUser;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
     EnsureProjectHomeSessionRequest, SessionService as SessionServiceTrait, StartSessionRequest,

@@ -34,6 +34,7 @@ tddy-daemon-sandbox-whole = { path = "../../../tddy-daemon-sandbox/whole" }
 tddy-discovery = { path = "../../../tddy-discovery" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-github = { path = "../../../tddy-github" }
+tddy-github-session-token = { path = "../../../tddy-github/session-token" }
 tddy-host-service = { path = "../../../tddy-host-service" }
 tddy-projects = { path = "../../../tddy-projects" }
 tddy-rpc = { path = "../../../tddy-rpc" }

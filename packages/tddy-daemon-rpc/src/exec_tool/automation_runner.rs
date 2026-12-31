@@ -158,7 +158,7 @@ pub(super) struct AutomationDelivery {
     config: tddy_daemon_kernel::config::DaemonConfig,
     /// Signs the token a stop or resume acts under, as the work-queue schedules do after a restart;
     /// `None` on a daemon that signs none, which refuses both.
-    session_token_signer: Option<tddy_github::SessionTokenSigner>,
+    session_token_signer: Option<tddy_github_session_token::SessionTokenSigner>,
 }
 
 impl AutomationDelivery {
@@ -204,7 +204,7 @@ impl AutomationDelivery {
                 )
             })?;
         let login = mapping.github_user;
-        Ok(signer.mint_access(&tddy_github::GitHubUser {
+        Ok(signer.mint_access(&tddy_github_session_token::GitHubUser {
             id: 0,
             avatar_url: String::new(),
             name: login.clone(),

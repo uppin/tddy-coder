@@ -1,6 +1,6 @@
 use serde_json::Value;
 
-use tddy_github::pr_api::owner_repo_from_remote_url;
+use tddy_github_api::api::pr_api::owner_repo_from_remote_url;
 use tddy_worktree_service::session_git_ops::GitOp;
 
 use tddy_worktree_service::session_git_ops::PushIdentity;
@@ -22,7 +22,7 @@ use tddy_projects::project_storage::ProjectData;
 use std::path::Path;
 
 use super::super::work_queue_tools::RecordingGithubClient;
-use super::super::work_queue_tools::WorkQueueGithubClients;
+use super::super::work_queue_tools::{attached_github, AttachedGithub};
 
 use std::sync::Arc;
 
@@ -76,7 +76,7 @@ pub(crate) struct GitEnv {
     pub(crate) os_user: String,
     pub(crate) identity: SessionAccountAccess,
     pub(crate) github_cli: GithubCli,
-    pub(crate) clients: Arc<dyn WorkQueueGithubClients>,
+    pub(crate) clients: AttachedGithub,
     /// Where landings, propagations and refusals are published for the queue's owner, and by whom
     /// (`#workqueue` 14/14); `None` publishes nothing.
     pub(crate) activity: Option<crate::work_queue::move_activity::ActivitySink>,
@@ -188,7 +188,7 @@ impl GitEnv {
             )
         })?;
         let token = project_token(&project, &self.identity, &self.github_cli, &self.os_user)?;
-        let client = self.clients.client_for(&repo, &token);
+        let client = attached_github(&self.clients)?.client_for(&repo, &token);
         Ok(if project.local_gh {
             // The host's `gh` token, not the vault's: its 401 says nothing about the sign-in.
             client

@@ -25,8 +25,13 @@ mod shape;
 use std::path::Path;
 use std::sync::Arc;
 
-use tddy_github::pr_api::{GithubPrApi, GithubPrInsightApi, RealGithubPrApi};
-use tddy_github::stacks::{GithubStack, GithubStackApi};
+use async_trait::async_trait;
+use tddy_github_api::api::github_rest_common::REJECTED_CREDENTIAL_ANSWER;
+use tddy_github_api::api::pr_api::{
+    CheckRun, GithubPrApi, GithubPrInsightApi, PrDetail, PrFile, PrIssueComment, PrLookupOutcome,
+    PrRef, PrReview, PrReviewComment, PrSearchHit, PrSearchQuery,
+};
+use tddy_github_api::api::stacks::{GithubStack, GithubStackApi};
 #[cfg(test)]
 use tddy_host_service::GithubCli;
 use tddy_rpc::Status;
@@ -52,11 +57,20 @@ pub trait WorkQueueGithub: GithubPrApi + GithubPrInsightApi {}
 impl<T: GithubPrApi + GithubPrInsightApi + ?Sized> WorkQueueGithub for T {}
 
 /// How the stack tools reach GitHub: a client for a project's repository, authenticated as the
-/// project account's token. The daemon's own is [`RealWorkQueueGithubClients`]; a suite attaches
-/// another with [`RpcHandlers::attach_stack_github`](crate::RpcHandlers::attach_stack_github).
+/// project account's token. They are attached to the daemon with
+/// [`RpcHandlers::attach_stack_github`](crate::RpcHandlers::attach_stack_github); with nothing
+/// attached, a call that needs GitHub is refused ([`attached_github`]).
+#[async_trait]
 pub trait WorkQueueGithubClients: Send + Sync {
     /// A client for `repo` (`owner/repo`) sending `token` — the project account's.
     fn client_for(&self, repo: &str, token: &str) -> Box<dyn WorkQueueGithub>;
+
+    /// A client for `repo` that holds no credential, for a repoint that only plans.
+    fn client_without_credential(&self, repo: &str) -> Box<dyn WorkQueueGithub>;
+
+    /// The branches of the GitHub stack `branch` is in, bottom first, as `gh` in `repo_dir` tracks
+    /// it; `None` for any miss.
+    async fn stack_membership(&self, repo_dir: &Path, branch: &str) -> Option<Vec<String>>;
 
     /// `#pr-groups` 1/5: a reader of `repo`'s registered stacks sending `token`. A suite that does
     /// not script stacks keeps the default, which refuses every read.
@@ -88,34 +102,49 @@ impl GithubStackApi for NoStacks {
     }
 }
 
-/// The GitHub REST API itself.
-pub struct RealWorkQueueGithubClients {
-    /// The filesystem port the client's session-directory reads run through.
-    fs: Arc<dyn tddy_fs_contract::Fs>,
+/// What the daemon was given to reach GitHub with, or `None` on a host with nothing attached.
+pub(crate) type AttachedGithub = Option<Arc<dyn WorkQueueGithubClients>>;
+
+/// What a call that needs GitHub is refused with on a host nothing was attached to.
+pub(crate) const NO_GITHUB_ATTACHED: &str =
+    "this host was given no GitHub: nothing is attached to reach it with";
+
+/// The clients of `github`, or the refusal of a host that has none.
+pub(crate) fn attached_github(
+    github: &AttachedGithub,
+) -> Result<&Arc<dyn WorkQueueGithubClients>, String> {
+    github
+        .as_ref()
+        .ok_or_else(|| NO_GITHUB_ATTACHED.to_string())
 }
 
-impl RealWorkQueueGithubClients {
-    /// The real clients over `fs`.
-    pub fn on(fs: Arc<dyn tddy_fs_contract::Fs>) -> Self {
-        Self { fs }
-    }
+/// Whether `error` (a GitHub REST failure as the client words it) is GitHub refusing the token —
+/// HTTP 401 — rather than any other failure. What the daemon records as a rejected credential.
+///
+/// Changeset: docs/dev/1-WIP/2026-11-30-expired-github-login-indicator.md (D3)
+fn is_rejected_credential(error: &str) -> bool {
+    error.contains(REJECTED_CREDENTIAL_ANSWER)
 }
 
-impl WorkQueueGithubClients for RealWorkQueueGithubClients {
-    fn client_for(&self, repo: &str, token: &str) -> Box<dyn WorkQueueGithub> {
-        Box::new(RealGithubPrApi::with_token(
-            std::sync::Arc::clone(&self.fs),
-            repo,
-            token,
-        ))
+#[cfg(test)]
+mod rejected_credential_unit_tests {
+    use super::is_rejected_credential;
+
+    #[test]
+    fn a_401_is_a_rejected_credential() {
+        assert!(is_rejected_credential(
+            "GitHub API GET https://api.github.com/user returned HTTP 401: Bad credentials"
+        ));
     }
 
-    fn stacks_for(&self, repo: &str, token: &str) -> Box<dyn GithubStackApi> {
-        Box::new(RealGithubPrApi::with_token(
-            std::sync::Arc::clone(&self.fs),
-            repo,
-            token,
-        ))
+    #[test]
+    fn a_404_or_a_403_is_not() {
+        assert!(!is_rejected_credential(
+            "GitHub API GET https://api.github.com/repos/o/r returned HTTP 404: Not Found"
+        ));
+        assert!(!is_rejected_credential(
+            "GitHub API GET https://api.github.com/repos/o/r returned HTTP 403: rate limit"
+        ));
     }
 }
 
@@ -146,7 +175,7 @@ impl RecordingGithubClient {
     /// Record `error` against the vault owner when it is GitHub refusing the token.
     fn note_rejection(&self, error: &tddy_core::WorkflowError) {
         let problem = error.to_string();
-        if tddy_github::github_rest_common::is_rejected_credential(&problem) {
+        if is_rejected_credential(&problem) {
             self.identity.report_github_rejection(&problem);
         }
     }
@@ -165,13 +194,10 @@ impl RecordingGithubClient {
 }
 
 impl GithubPrApi for RecordingGithubClient {
-    fn get_open_pr(
-        &self,
-        head_branch: &str,
-    ) -> Result<Option<tddy_github::pr_api::PrRef>, tddy_core::WorkflowError> {
+    fn get_open_pr(&self, head_branch: &str) -> Result<Option<PrRef>, tddy_core::WorkflowError> {
         self.checked(|client| client.get_open_pr(head_branch))
     }
-    fn get_pr_by_head(&self, head_branch: &str) -> tddy_github::pr_api::PrLookupOutcome {
+    fn get_pr_by_head(&self, head_branch: &str) -> PrLookupOutcome {
         self.inner.get_pr_by_head(head_branch)
     }
     fn merge_pr(&self, number: u64) -> Result<String, tddy_core::WorkflowError> {
@@ -198,46 +224,34 @@ impl GithubPrApi for RecordingGithubClient {
 }
 
 impl GithubPrInsightApi for RecordingGithubClient {
-    fn get_pr(
-        &self,
-        number: u64,
-    ) -> Result<tddy_github::pr_api::PrDetail, tddy_core::WorkflowError> {
+    fn get_pr(&self, number: u64) -> Result<PrDetail, tddy_core::WorkflowError> {
         self.checked(|client| client.get_pr(number))
     }
-    fn list_pr_files(
-        &self,
-        number: u64,
-    ) -> Result<Vec<tddy_github::pr_api::PrFile>, tddy_core::WorkflowError> {
+    fn list_pr_files(&self, number: u64) -> Result<Vec<PrFile>, tddy_core::WorkflowError> {
         self.checked(|client| client.list_pr_files(number))
     }
-    fn list_check_runs(
-        &self,
-        head_sha: &str,
-    ) -> Result<Vec<tddy_github::pr_api::CheckRun>, tddy_core::WorkflowError> {
+    fn list_check_runs(&self, head_sha: &str) -> Result<Vec<CheckRun>, tddy_core::WorkflowError> {
         self.checked(|client| client.list_check_runs(head_sha))
     }
-    fn list_reviews(
-        &self,
-        number: u64,
-    ) -> Result<Vec<tddy_github::pr_api::PrReview>, tddy_core::WorkflowError> {
+    fn list_reviews(&self, number: u64) -> Result<Vec<PrReview>, tddy_core::WorkflowError> {
         self.checked(|client| client.list_reviews(number))
     }
     fn list_review_comments(
         &self,
         number: u64,
-    ) -> Result<Vec<tddy_github::pr_api::PrReviewComment>, tddy_core::WorkflowError> {
+    ) -> Result<Vec<PrReviewComment>, tddy_core::WorkflowError> {
         self.checked(|client| client.list_review_comments(number))
     }
     fn list_issue_comments(
         &self,
         number: u64,
-    ) -> Result<Vec<tddy_github::pr_api::PrIssueComment>, tddy_core::WorkflowError> {
+    ) -> Result<Vec<PrIssueComment>, tddy_core::WorkflowError> {
         self.checked(|client| client.list_issue_comments(number))
     }
     fn search_prs(
         &self,
-        query: &tddy_github::pr_api::PrSearchQuery,
-    ) -> Result<Vec<tddy_github::pr_api::PrSearchHit>, tddy_core::WorkflowError> {
+        query: &PrSearchQuery,
+    ) -> Result<Vec<PrSearchHit>, tddy_core::WorkflowError> {
         self.checked(|client| client.search_prs(query))
     }
     fn patch_pr_title_body(

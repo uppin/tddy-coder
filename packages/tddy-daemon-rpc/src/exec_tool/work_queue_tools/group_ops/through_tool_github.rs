@@ -1,6 +1,6 @@
-use tddy_github::pr_api::PrDetail;
+use tddy_github_api::api::pr_api::PrDetail;
 
-use tddy_github::stacks::GithubStack;
+use tddy_github_api::api::stacks::GithubStack;
 
 use crate::work_queue::stack_follow::StackFollowGithub;
 
@@ -32,7 +32,7 @@ impl ThroughToolGithub {
             os_user: self.github.os_user.clone(),
             identity: self.github.identity.clone(),
             github_cli: self.github.github_cli.clone(),
-            clients: Arc::clone(&self.github.clients),
+            clients: self.github.clients.clone(),
         }
     }
 }

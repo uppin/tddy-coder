@@ -43,7 +43,7 @@ use tddy_tool_engine::work_queue_tools::{addressed_stack_id, WorkQueueCaller, Wo
 use tddy_tool_engine::ToolOutcome;
 
 use super::project_home::caller::record_call;
-use super::work_queue_tools::{work_queue_caller_of, WorkQueueGithubClients};
+use super::work_queue_tools::{work_queue_caller_of, AttachedGithub};
 use super::ExecToolRpcHandler;
 use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 use crate::exec_tool::work_queue_tools::stack_tools::DaemonStackTools;
@@ -232,18 +232,10 @@ impl ExecToolRpcHandler {
                 self.project_home_host.credential_vaults.clone(),
                 self.user_resolver.clone(),
                 &req.session_token,
-            ),
+            )
+            .with_host_user_probe(self.project_home_host.account_identity_probe.clone()),
             github_cli: self.project_home_host.github_cli.clone(),
-            github: self
-                .project_home_host
-                .work_queue_github
-                .get()
-                .cloned()
-                .unwrap_or_else(|| {
-                    Arc::new(super::work_queue_tools::RealWorkQueueGithubClients::on(
-                        std::sync::Arc::clone(&self.fs),
-                    ))
-                }),
+            github: self.project_home_host.work_queue_github.get().cloned(),
             notification_bus: self.project_home_host.notification_bus.clone(),
             git_key_gate: self.project_home_host.git_key_gate.clone(),
             github_user: (self.user_resolver)(&req.session_token)
@@ -343,7 +335,7 @@ pub(super) struct DaemonStackGitTools {
     os_user: String,
     identity: SessionAccountAccess,
     github_cli: GithubCli,
-    github: Arc<dyn WorkQueueGithubClients>,
+    github: AttachedGithub,
     /// Where a change of a work item is published for its queue's owner (`#workqueue` 8/14, 14/14).
     notification_bus:
         Option<Arc<tddy_session_activity::session_notifications::SessionNotificationBus>>,

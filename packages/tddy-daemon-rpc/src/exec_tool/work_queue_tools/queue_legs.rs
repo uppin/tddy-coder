@@ -227,7 +227,7 @@ impl DaemonStackTools {
             os_user: self.os_user.clone(),
             identity: self.identity.clone(),
             github_cli: self.github_cli.clone(),
-            clients: Arc::clone(&self.github),
+            clients: self.github.clone(),
         };
         let trunk_ref = tokio::task::spawn_blocking(move || github.default_branch())
             .await
@@ -325,9 +325,10 @@ impl DaemonStackTools {
                             &self.fs,
                             self.vaults.clone(),
                             self.user_resolver.clone(),
+                            self.identity_probe.clone(),
                         ),
                         github_cli: self.github_cli.clone(),
-                        clients: Arc::clone(&self.github),
+                        clients: self.github.clone(),
                         terminals: self.terminals.clone(),
                         notification_bus: self.notification_bus.clone(),
                         // TODO(daemon-git-key): the key gate does not reach this port — the

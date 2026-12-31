@@ -8,9 +8,23 @@ use std::sync::Arc;
 use async_trait::async_trait;
 
 pub use tddy_github_api::api::conditional::{
-    ConditionalAnswer, ConditionalRead, GithubReadError, RateLimit, GITHUB_API_BASE,
+    ConditionalAnswer, ConditionalRead, ConditionalTransports, GithubReadError, RateLimit,
+    GITHUB_API_BASE,
 };
 use tddy_github_api::api::trunk_feed::{GhApi, TokenSource};
+
+/// The two real transports.
+pub struct GithubConditionalTransports;
+
+impl ConditionalTransports for GithubConditionalTransports {
+    fn over_rest(&self, token: TokenSource) -> Arc<dyn ConditionalRead> {
+        Arc::new(RestConditionalRead::new(GITHUB_API_BASE, token))
+    }
+
+    fn over_gh(&self, gh: Arc<dyn GhApi>) -> Arc<dyn ConditionalRead> {
+        Arc::new(GhCliConditionalRead::new(gh))
+    }
+}
 
 fn transport_error(message: impl Into<String>) -> GithubReadError {
     GithubReadError {

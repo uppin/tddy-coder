@@ -94,10 +94,7 @@ pub struct InProcessPeers {
     /// The public keys the daemons announced: the fleet's key directory, which the common-room
     /// advertisement fills for real.
     announced_keys: RwLock<
-        HashMap<
-            tddy_github::session_token_v2::KeyId,
-            tddy_github::session_token_v2::Ed25519VerifyingKey,
-        >,
+        HashMap<tddy_github_session_token::KeyId, tddy_github_session_token::Ed25519VerifyingKey>,
     >,
 }
 
@@ -105,8 +102,8 @@ pub struct InProcessPeers {
 impl tddy_daemon_auth::KeyDirectory for InProcessPeers {
     async fn public_key_for(
         &self,
-        key_id: &tddy_github::session_token_v2::KeyId,
-    ) -> anyhow::Result<Option<tddy_github::session_token_v2::Ed25519VerifyingKey>> {
+        key_id: &tddy_github_session_token::KeyId,
+    ) -> anyhow::Result<Option<tddy_github_session_token::Ed25519VerifyingKey>> {
         Ok(self.announced_keys.read().unwrap().get(key_id).copied())
     }
 }
