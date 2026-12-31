@@ -2,8 +2,14 @@
 //! scope a read or a wait is answered in, the two answers, what another host relays, and the JSON
 //! form of a record. The log itself stays in the implementation's `project_notification_log`.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
+
+use async_trait::async_trait;
+use tddy_session_activity_rules::codebase_connection::CodebaseHostSubscription;
+
+use crate::api::notification_relay::{NotificationRelaying, RelayPorts};
 
 use tddy_daemon_kernel_api::api::session_notification::{
     AgentNotification, QuestionNotice, SessionEndNotice, SessionMessage, SessionNotification,
@@ -21,6 +27,60 @@ pub const PROJECT_NOTIFICATION_CAPACITY: usize = 1_000;
 /// Resolves an OS user to the sessions directory its sessions live in, to read a notifying
 /// session's project from its metadata. `None` for a user that does not resolve.
 pub type SessionsBaseFor = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
+
+/// This host's project notification log, as the daemon's tools and relay use it.
+#[async_trait]
+pub trait ProjectNotifications: Send + Sync {
+    /// Up to `limit` records of `scope` after `cursor`, oldest first, without waiting. An empty
+    /// `cursor` returns the newest page.
+    fn read(
+        &self,
+        scope: &ProjectNotificationScope,
+        cursor: &str,
+        limit: Option<usize>,
+    ) -> Result<NotificationRead, String>;
+
+    /// The records of `scope` after `cursor`, holding the call until one arrives or `timeout`
+    /// passes. An empty `cursor` waits for the next new record.
+    async fn wait(
+        &self,
+        scope: &ProjectNotificationScope,
+        cursor: &str,
+        timeout: Duration,
+    ) -> Result<NotificationWait, String>;
+
+    /// The newest `seq` of `project_id`'s log.
+    fn head_seq(&self, project_id: &str) -> u64;
+
+    /// Append what another host relayed, leaving out what the log already holds.
+    fn append_relayed(&self, batch: RelayedBatch) -> anyhow::Result<RelayedAppend>;
+
+    /// Record that the follow of `follow`'s session could not be made on its codebase host, for
+    /// `reason`. A refusal the log already holds, with no success since, is not recorded again.
+    fn record_unreachable_follow(
+        &self,
+        project_id: &str,
+        follow: &CodebaseHostSubscription,
+        reason: &str,
+        now_unix_ms: u64,
+    ) -> anyhow::Result<()>;
+
+    /// Record that `follow`'s codebase host answered again, where the log holds a refusal of it.
+    fn record_follow_recovery(
+        &self,
+        project_id: &str,
+        follow: &CodebaseHostSubscription,
+        now_unix_ms: u64,
+    ) -> anyhow::Result<()>;
+
+    /// The relay of this log's records over `ports`, its state kept under `state_dir`. An
+    /// unreadable state file is an error.
+    fn open_relay(
+        self: Arc<Self>,
+        ports: Arc<dyn RelayPorts>,
+        state_dir: &Path,
+    ) -> anyhow::Result<Arc<dyn NotificationRelaying>>;
+}
 
 /// What another host relayed for one project and one OS user.
 #[derive(Debug, Clone, PartialEq, Eq)]

@@ -5,6 +5,11 @@
 //! Feature: docs/ft/daemon/project-concept.md#watching-sessions
 
 use std::collections::BTreeSet;
+use std::future::Future;
+use std::pin::Pin;
+use std::time::Duration;
+
+use async_trait::async_trait;
 
 use serde::{Deserialize, Serialize};
 use tddy_daemon_kernel_api::api::session_notification::{
@@ -18,6 +23,84 @@ use crate::api::project_notifications::ProjectNotificationRecord;
 pub const MAX_WATCH_TTL_SECS: u64 = 86_400;
 /// How many matched events one delivery carries; the rest wait for the next.
 pub const MAX_EVENTS_PER_ANSWER: usize = 50;
+
+/// What a wake does with the delivery it is handed: `Ok` once the owner has it, `Err` to leave the
+/// events owed.
+pub type WakeDelivery = Box<
+    dyn FnOnce(WatchDelivery) -> Pin<Box<dyn Future<Output = Result<(), String>> + Send>> + Send,
+>;
+
+/// The session watches of this host's orchestrators, matched against its notification log.
+#[async_trait]
+pub trait SessionWatches: Send + Sync {
+    /// Keep a watch of `owner` for `ttl`.
+    async fn create(
+        &self,
+        owner: &WatchOwner,
+        filter: WatchFilter,
+        options: WatchOptions,
+        ttl: Duration,
+        now_unix_ms: u64,
+    ) -> Result<SessionWatch, String>;
+
+    /// `owner`'s watches, with what each owes.
+    async fn list(&self, owner: &WatchOwner, now_unix_ms: u64) -> Vec<ListedWatch>;
+
+    /// Extend `owner`'s watch `watch_id` to `ttl` from now.
+    async fn renew(
+        &self,
+        owner: &WatchOwner,
+        watch_id: &str,
+        ttl: Duration,
+        wake_when_idle: Option<bool>,
+        now_unix_ms: u64,
+    ) -> Result<SessionWatch, String>;
+
+    /// End `owner`'s watch `watch_id`.
+    async fn cancel(&self, owner: &WatchOwner, watch_id: &str) -> Result<(), String>;
+
+    /// Hand `owner` what its watches owe, leaving the watches `left` to their stream.
+    async fn take_delivery_leaving(
+        &self,
+        owner: &WatchOwner,
+        now_unix_ms: u64,
+        left: &[String],
+    ) -> WatchDelivery;
+
+    /// Hand what `owner`'s waking watches owe to `deliver`, keeping it only if that succeeds.
+    async fn deliver_wake(
+        &self,
+        owner: &WatchOwner,
+        now_unix_ms: u64,
+        deliver: WakeDelivery,
+    ) -> Result<bool, String>;
+
+    /// Whether `owner` holds a live watch that wakes it.
+    async fn has_live_waking_watches(&self, owner: &WatchOwner, now_unix_ms: u64) -> bool;
+
+    /// The next batch of the watches `watch_ids` for the stream `stream_id`, after it
+    /// acknowledges `ack_seq`.
+    async fn take_stream_batch_picking(
+        &self,
+        owner: &WatchOwner,
+        stream_id: Option<&str>,
+        watch_ids: &[String],
+        ack_seq: Option<u64>,
+        pick: &StreamPick,
+        now_unix_ms: u64,
+    ) -> Result<StreamBatch, StreamRefusal>;
+
+    /// Whether some watch of `project_id` asks for activity events.
+    async fn has_activity_watch(&self, project_id: &str) -> bool;
+
+    /// Whether some watch asks for the activity events of this session.
+    async fn wants_activity(
+        &self,
+        project_id: &str,
+        session_id: &str,
+        orchestrator_session_id: Option<&str>,
+    ) -> bool;
+}
 
 /// One kind of event a watch can ask for, over the log's records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]

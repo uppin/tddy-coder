@@ -26,6 +26,7 @@ use crate::api::session_watches::{
 };
 
 mod delivery;
+pub mod logged;
 pub(crate) mod matcher;
 mod relay_gaps;
 mod store;

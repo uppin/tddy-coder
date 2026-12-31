@@ -5,6 +5,46 @@
 
 use crate::api::session_watches::{WatchKind, WatchOwner};
 
+/// The pending waits of this host's orchestrators, as their tools and the operator see them.
+pub trait SessionWaits: Send + Sync {
+    /// Register `owner`'s wait `wait_id`, replacing the waits whose watches it takes over.
+    fn register_wait(
+        &self,
+        owner: &WatchOwner,
+        wait_id: &str,
+        scope: WaitScope,
+        deadline_unix_ms: u64,
+        now_unix_ms: u64,
+    ) -> WaitRegistration;
+
+    /// `owner`'s pending waits.
+    fn pending_waits_of(&self, owner: &WatchOwner, now_unix_ms: u64) -> Vec<PendingWait>;
+
+    /// The pending waits of `project_id`.
+    fn pending_waits_in_project(&self, project_id: &str, now_unix_ms: u64) -> Vec<PendingWait>;
+
+    /// Stop `owner`'s own wait `wait_id`.
+    fn stop_own_wait(
+        &self,
+        owner: &WatchOwner,
+        wait_id: &str,
+        now_unix_ms: u64,
+    ) -> Result<WaitStopped, WaitStopRefusal>;
+
+    /// Cancel `project_id`'s wait `wait_id` for the operator `os_user`.
+    fn cancel_wait(
+        &self,
+        project_id: &str,
+        wait_id: &str,
+        os_user: &str,
+        now_unix_ms: u64,
+    ) -> Result<WaitStopped, WaitStopRefusal>;
+
+    /// Follow why `wait_id` ends: `None` until it does.
+    fn watch_wait_stop(&self, wait_id: &str)
+        -> tokio::sync::watch::Receiver<Option<WaitStopCause>>;
+}
+
 /// What one wait covers: the watches its call named and the call's pick.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct WaitScope {

@@ -14,6 +14,7 @@ pub mod codebase_host_reports;
 pub mod hook_decision;
 pub mod hook_request;
 pub mod notification_publisher;
+pub mod notification_relay;
 pub mod notification_subscriber;
 pub mod own_session_ssh_keys;
 pub mod path_access;

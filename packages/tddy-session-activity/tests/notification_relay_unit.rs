@@ -15,7 +15,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use project_notification_log_support::{a_log_over, sessions_of, write_session};
-use tddy_session_activity::notification_relay::{NotificationRelay, RelayPorts};
+use tddy_session_activity::api::notification_relay::RelayPorts;
+use tddy_session_activity::notification_relay::NotificationRelay;
 use tddy_session_activity_rules::notification_relay::{
     RelayAck, RelayRequest, RELAY_SESSION_NOTIFICATIONS,
 };
