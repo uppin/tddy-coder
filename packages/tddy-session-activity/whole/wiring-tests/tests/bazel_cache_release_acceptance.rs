@@ -66,6 +66,7 @@ fn deleting_a_session_deletes_the_bazel_output_base_of_a_worktree_no_repository_
         SESSION,
         None,
         None,
+        Some(&tddy_worktree_service::host_worktrees::GitHostWorktrees),
     )
     .expect("the session is deleted");
 

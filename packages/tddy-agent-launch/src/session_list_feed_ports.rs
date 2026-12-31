@@ -19,7 +19,7 @@ use tddy_rpc::Status;
 use tddy_service_interface::proto::session::{
     ListSessionsRequest, ListSessionsResponse, SessionEntry,
 };
-use tddy_worktree_service::pull_request_view::SessionPullRequests;
+use tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests;
 
 use crate::launch_ports::LaunchSessions;
 use crate::session_coordinate_handlers::{read_and_enrich_own_sessions, SESSION_SERVICE};

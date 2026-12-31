@@ -15,6 +15,8 @@ use tddy_changeset_api::api::session_lifecycle::{
 use tddy_changeset_api::api::session_metadata::read_session_metadata_on;
 use tddy_projects_api::api::ProjectStore;
 use tddy_rpc::Status;
+use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
+use tddy_worktree_service_rules::removal::no_worktree_operations;
 
 use crate::session_reader::is_pid_alive;
 
@@ -267,6 +269,36 @@ pub fn close_session_room(rooms: &dyn tddy_daemon_extensions::SessionRooms, sess
     rooms.close(session_id.trim());
 }
 
+/// The worktree a delete of this session removes: its `repo_path`, when its kind owns one and its
+/// changeset records it as the worktree the daemon cut for it. A client-supplied `repo_path`
+/// records none, and wiping one would destroy a checkout the session never owned
+/// ([`records_its_own_worktree`]).
+fn removable_worktree(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+    metadata: &tddy_changeset_api::api::session_metadata::SessionMetadata,
+    agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
+) -> Option<String> {
+    if !worktree_removal_applies_to(agents, metadata.session_type.as_deref().unwrap_or_default()) {
+        return None;
+    }
+    metadata
+        .repo_path
+        .clone()
+        .filter(|worktree| records_its_own_worktree(fs, session_dir, Path::new(worktree)))
+}
+
+/// [`removable_worktree`] of the session recorded in `session_dir`; `None` when it has no readable
+/// record.
+pub fn own_worktree_of(
+    fs: &dyn tddy_fs_contract::Fs,
+    session_dir: &Path,
+    agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
+) -> Option<String> {
+    let metadata = read_session_metadata_on(fs, session_dir).ok()?;
+    removable_worktree(fs, session_dir, &metadata, agents)
+}
+
 /// Deletes a session directory. It signals no process: the caller stops the session's processes first.
 ///
 /// `projects_dir` is optional but recommended for sessions that own a worktree
@@ -274,7 +306,8 @@ pub fn close_session_room(rooms: &dyn tddy_daemon_extensions::SessionRooms, sess
 /// `git worktree remove` (git-aware). When absent, the directory is removed with
 /// `std::fs::remove_dir_all` (leaving a dangling git worktree registration). `agents` says which
 /// agent sessions own a worktree; `None` for a caller with no registry, whose agent sessions are then
-/// treated as owning none.
+/// treated as owning none. `worktrees` removes the worktree: a session that records one of its own
+/// is refused without it, before anything is removed.
 pub fn delete_session_directory_on(
     git: &GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
@@ -282,6 +315,7 @@ pub fn delete_session_directory_on(
     session_id: &str,
     projects: Option<(&dyn ProjectStore, &Path)>,
     agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
+    worktrees: Option<&dyn HostWorktrees>,
 ) -> Result<(), Status> {
     let session_id = session_id.trim();
     let session_dir = resolve_session_directory_for_delete(sessions_base, session_id)?;
@@ -316,27 +350,32 @@ pub fn delete_session_directory_on(
         }
     };
 
-    // Extract the session-owned worktree path before the cfg blocks consume or shadow `metadata`:
-    // only one the session's changeset records as the worktree the daemon cut for it — a
-    // client-supplied `repo_path` records none, and wiping one would destroy a checkout this
-    // session never owned (`records_its_own_worktree`).
+    // Extract the session-owned worktree path before the cfg blocks consume or shadow `metadata`.
     let session_worktree = metadata
         .as_ref()
-        .filter(|m| {
-            worktree_removal_applies_to(agents, m.session_type.as_deref().unwrap_or_default())
-        })
-        .and_then(|m| m.repo_path.clone())
-        .filter(|worktree| records_its_own_worktree(fs, &session_dir, Path::new(worktree)));
+        .and_then(|m| removable_worktree(fs, &session_dir, m, agents));
 
     // For session types that own their worktree, remove the linked git worktree.
-    worktree_cleanup::remove_session_worktree(
-        git,
-        fs,
-        projects,
-        session_id,
-        &metadata,
-        &session_worktree,
-    );
+    let owned = match (session_worktree.as_deref(), worktrees) {
+        (None, _) => None,
+        (Some(_), Some(worktrees)) => Some(worktrees),
+        (Some(worktree), None) => {
+            return Err(no_worktree_operations(&format!(
+                "the delete of session {session_id}, whose worktree {worktree} would be left behind,"
+            )));
+        }
+    };
+    if let Some(worktrees) = owned {
+        worktree_cleanup::remove_session_worktree(
+            git,
+            fs,
+            worktrees,
+            projects,
+            session_id,
+            &metadata,
+            &session_worktree,
+        );
+    }
 
     if let Some(ref m) = metadata {
         teardown_workspace_sandbox(fs, &session_dir, m);
@@ -491,6 +530,7 @@ mod tests {
             sid,
             None,
             None,
+            None,
         );
         assert!(r.is_ok(), "expected delete to succeed without metadata");
         assert!(!dir.exists(), "directory should be removed");
@@ -515,6 +555,7 @@ mod tests {
             &tddy_fs_testing::DiskFs,
             &base,
             sid,
+            None,
             None,
             None,
         );
@@ -545,6 +586,7 @@ mod tests {
             &tddy_fs_testing::DiskFs,
             &base,
             "session-owned-on-another-daemon",
+            None,
             None,
             None,
         )
@@ -735,6 +777,7 @@ mod tests {
             sid,
             None,
             None,
+            None,
         );
         assert!(r.is_ok(), "delete should succeed: {r:?}");
         assert!(!dir.exists(), "session directory should be removed");
@@ -813,6 +856,7 @@ mod tests {
             &tddy_fs_testing::DiskFs,
             &base,
             sid,
+            None,
             None,
             None,
         );

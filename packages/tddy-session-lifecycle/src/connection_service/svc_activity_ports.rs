@@ -37,7 +37,7 @@ use tddy_service::proto::activity::{
 };
 use tddy_session_activity::service::WantsSessionActivity;
 use tddy_session_activity::{ActivityPorts, ActivityServiceImpl, AnswerWaitPorts, SessionLabels};
-use tddy_worktree_service::stream::MpscResultStream;
+use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 use super::DaemonSessionHost;
 use crate::connection_service::svc_activity_ports::orchestrator_presence::ServedTerminalPresence;

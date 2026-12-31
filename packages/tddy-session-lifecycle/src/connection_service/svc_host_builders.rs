@@ -12,6 +12,8 @@ use crate::{
     CliSessionManager,
 };
 use tddy_daemon_extensions::SessionRooms;
+use tddy_worktree_service_api::api::host_worktrees::{HostWorktrees, ProjectWorktreeSizes};
+use tddy_worktree_service_rules::removal::no_worktree_operations;
 
 use std::sync::Arc;
 
@@ -52,8 +54,7 @@ impl DaemonSessionHost {
             demo_vm_state,
             host_session_sockets,
             session_agent_clones,
-            worktree_size_calculator,
-        } = build_host_stores(std::sync::Arc::clone(&fs), &tddy_data_dir);
+        } = build_host_stores(std::sync::Arc::clone(&fs));
         let user_runner =
             std::sync::Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
                 spawn_backend.clone(),
@@ -88,7 +89,8 @@ impl DaemonSessionHost {
             // A server daemon's placement; `runtime::build` replaces it on an embedded host
             // (`with_agent_tool_sockets`).
             agent_tool_sockets: default_agent_tool_sockets(std::sync::Arc::clone(&fs)),
-            worktree_size_calculator,
+            // None until the program installs one (`with_worktree_size_calculator`).
+            worktree_size_calculator: None,
             github_cli: tddy_host_service::GithubCli::on_spawn_child_path(
                 std::sync::Arc::clone(&fs),
                 user_runner,
@@ -145,20 +147,39 @@ impl DaemonSessionHost {
     #[must_use]
     pub fn with_worktree_size_calculator(
         mut self,
-        calculator: Arc<tddy_worktree_service::worktrees::WorktreeSizeCalculator>,
+        calculator: Arc<dyn ProjectWorktreeSizes>,
     ) -> Self {
         self.debug_assert_rpc_families_not_installed("with_worktree_size_calculator");
-        self.worktree_size_calculator = calculator;
+        self.worktree_size_calculator = Some(calculator);
         self
     }
 
     /// The worktree size calculator this host reads, shared rather than copied, so a handler that
-    /// lists worktrees agrees with the Worktrees screen on what is being calculated.
+    /// lists worktrees agrees with the Worktrees screen on what is being calculated. `None` on a
+    /// host given none, whose worktree listings are refused.
     #[must_use]
-    pub fn worktree_size_calculator(
+    pub fn worktree_size_calculator(&self) -> Option<Arc<dyn ProjectWorktreeSizes>> {
+        self.worktree_size_calculator.clone()
+    }
+
+    /// Install what starts git and drives a target on behalf of a session's worktree (builder).
+    /// A host given none refuses the work that needs it, by name.
+    #[must_use]
+    pub fn with_host_worktrees(mut self, worktrees: Arc<dyn HostWorktrees>) -> Self {
+        self.debug_assert_rpc_families_not_installed("with_host_worktrees");
+        self.installs.host_worktrees = Some(worktrees);
+        self
+    }
+
+    /// The worktree operations this host was given, or the refusal naming `what` was not done.
+    pub(crate) fn host_worktrees(
         &self,
-    ) -> Arc<tddy_worktree_service::worktrees::WorktreeSizeCalculator> {
-        Arc::clone(&self.worktree_size_calculator)
+        what: &str,
+    ) -> Result<Arc<dyn HostWorktrees>, tddy_rpc::Status> {
+        self.installs
+            .host_worktrees
+            .clone()
+            .ok_or_else(|| no_worktree_operations(what))
     }
 
     /// Share this daemon's model registry (builder), so an assistant defined in it is listed by

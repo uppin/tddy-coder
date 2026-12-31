@@ -303,8 +303,7 @@ impl LaunchSessions {
             self.config.spawn_worker_request_timeout(),
             "StartSession: scan sessions by branch",
             move || {
-                tddy_worktree_service::branch_owner::find_session_owning_branch(
-                    &*fs,
+                tddy_worktree_service_rules::branch_owner::find_session_owning_branch(
                     &tddy_session_activity::session_reader::DaemonSessionListing::new(
                         fs.clone(),
                         live,
@@ -444,9 +443,17 @@ impl LaunchSessions {
                             fs: fs.clone(),
                             sessions_base,
                         };
+                        let main_repo_paths: Vec<&Path> = projects
+                            .iter()
+                            .map(|project| Path::new(&project.main_repo_path))
+                            .collect();
                         Ok(
-                            tddy_worktree_service::primary_checkout_claim::primary_checkout_holder(
-                                &*fs, &projects, &live, &listing, &held,
+                            tddy_worktree_service_rules::primary_checkout_claim::primary_checkout_holder(
+                                &*fs,
+                                &main_repo_paths,
+                                &|session_id: &str| live.contains(session_id),
+                                &listing,
+                                &held,
                             )
                             .map(|holder| (held, holder)),
                         )
@@ -460,7 +467,7 @@ impl LaunchSessions {
                 held.display(),
                 holder.session_id
             );
-            return Err(tddy_worktree_service::primary_checkout_claim::refusal(
+            return Err(tddy_worktree_service_rules::primary_checkout_claim::refusal(
                 &held, &holder,
             ));
         }

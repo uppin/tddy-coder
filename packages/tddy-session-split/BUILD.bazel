@@ -31,6 +31,7 @@ tddy_rust_crate(
         "//packages/tddy-session-files/api",
         "//packages/tddy-spawn/api:api",
         "//packages/tddy-worktree-service/api",
+        "//packages/tddy-worktree-service/rules:tddy-worktree-service-rules",
         "//packages/tddy-task/api",
     ],
     dev_deps = [

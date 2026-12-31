@@ -136,7 +136,7 @@ impl LaunchHost for DaemonSessionHost {
 
     fn pull_requests(
         &self,
-    ) -> Arc<dyn tddy_worktree_service::pull_request_view::SessionPullRequests> {
+    ) -> Arc<dyn tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests> {
         Arc::new(self.clone())
     }
 

@@ -16,7 +16,7 @@ use tddy_changeset_api::api::store::write_changeset_on;
 use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
 use tddy_session_activity::session_reader::DaemonSessionListing;
 use tddy_session_store_api::api::output::SESSIONS_SUBDIR;
-use tddy_worktree_service::branch_owner::find_session_owning_branch;
+use tddy_worktree_service_rules::branch_owner::find_session_owning_branch;
 
 const BRANCH: &str = "feat/auth";
 const FIRST_SESSION: &str = "019d6392-3cff-0001-aaaa-000000000001";
@@ -90,7 +90,6 @@ fn finds_the_session_whose_changeset_names_the_branch() {
 
     // When
     let owner = find_session_owning_branch(
-        &tddy_fs_testing::DiskFs,
         &DaemonSessionListing::new(tddy_fs_testing::disk_fs(), LiveSessions::none()),
         temp.path(),
         BRANCH,
@@ -115,7 +114,6 @@ fn finds_no_owner_when_no_session_names_the_branch() {
 
     // When
     let owner = find_session_owning_branch(
-        &tddy_fs_testing::DiskFs,
         &DaemonSessionListing::new(tddy_fs_testing::disk_fs(), LiveSessions::none()),
         temp.path(),
         BRANCH,
@@ -147,7 +145,6 @@ fn prefers_the_active_owner_over_a_more_recently_updated_idle_one() {
 
     // When
     let owner = find_session_owning_branch(
-        &tddy_fs_testing::DiskFs,
         &DaemonSessionListing::new(
             tddy_fs_testing::disk_fs(),
             LiveSessions::of([FIRST_SESSION]),
@@ -182,7 +179,6 @@ fn prefers_the_most_recently_updated_owner_when_neither_is_active() {
 
     // When
     let owner = find_session_owning_branch(
-        &tddy_fs_testing::DiskFs,
         &DaemonSessionListing::new(tddy_fs_testing::disk_fs(), LiveSessions::none()),
         temp.path(),
         BRANCH,
@@ -211,7 +207,6 @@ fn skips_a_session_whose_changeset_cannot_be_read() {
 
     // When
     let owner = find_session_owning_branch(
-        &tddy_fs_testing::DiskFs,
         &DaemonSessionListing::new(tddy_fs_testing::disk_fs(), LiveSessions::none()),
         temp.path(),
         BRANCH,

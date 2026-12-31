@@ -204,7 +204,7 @@ impl CloseRun {
     /// The fresh preview to ask with, when `plan` is not what the caller confirmed: a worktree that
     /// could not be read, a loss nobody confirmed, or a confirmation of another preview.
     fn unconfirmed(&self, plan: &ClosePlan) -> Option<CloseSessionPreview> {
-        let unconfirmed = plan.has_an_unreadable_worktree()
+        let unconfirmed = plan.has_an_unreadable_worktree_a_confirmation_answers()
             || if self.confirmed {
                 plan.fingerprint != self.confirmed_fingerprint
             } else {
@@ -397,23 +397,23 @@ impl CloseRun {
                     .await
             }
             Removal::Target { worktree, present } => {
+                let host_worktrees = self
+                    .host
+                    .host_worktrees("the removal of the target worktree")
+                    .map_err(|refusal| refusal.message().to_string())?;
                 let shell = self.host.target_shell_of(&self.ctx)?;
-                let there = tddy_worktree_service::target_worktrees::target_path_is_present(
-                    shell.as_ref(),
-                    worktree,
-                )
-                .await
-                .map_err(|refusal| refusal.message().to_string())?;
+                let there = host_worktrees
+                    .target_path_is_present(shell.as_ref(), worktree)
+                    .await
+                    .map_err(|refusal| refusal.message().to_string())?;
                 if there && !present {
                     return Err(reappeared());
                 }
-                tddy_worktree_service::target_worktrees::remove_target_worktree(
-                    shell.as_ref(),
-                    worktree,
-                )
-                .await
-                .map(|()| "removed on the target".to_string())
-                .map_err(|refusal| refusal.message().to_string())
+                host_worktrees
+                    .remove_target_worktree(shell.as_ref(), worktree)
+                    .await
+                    .map(|()| "removed on the target".to_string())
+                    .map_err(|refusal| refusal.message().to_string())
             }
             Removal::Conversation(conversation) => conversation
                 .remove()
@@ -424,7 +424,12 @@ impl CloseRun {
                 session_worktree,
                 root,
             } => {
+                let host_worktrees = self
+                    .host
+                    .host_worktrees("the removal of the conversation worktree")
+                    .map_err(|refusal| refusal.message().to_string())?;
                 super::worktree_reads::remove_conversation_worktree_without_base_for_user(
+                    &host_worktrees,
                     &self.fs,
                     &self.ctx.os_user,
                     session_worktree,
@@ -538,7 +543,7 @@ impl CloseRun {
     /// Record in the session directory that its worktrees were removed.
     fn record_the_removal(&mut self) {
         let session_id = self.ctx.session_id.clone();
-        match tddy_worktree_service::worktree_removed_marker::record_worktree_removed_on(
+        match tddy_worktree_service_rules::removed_marker::record_worktree_removed_on(
             &*self.fs,
             &self.ctx.session_dir,
         ) {

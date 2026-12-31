@@ -17,7 +17,7 @@ use tddy_session_activity::session_reader::{
     list_sessions_in_dir_on, DaemonSessionListing, SessionLiveness,
 };
 use tddy_session_store_api::api::output::SESSIONS_SUBDIR;
-use tddy_worktree_service::branch_owner::SessionListing;
+use tddy_worktree_service_rules::branch_owner::SessionListing;
 
 const SESSION: &str = "01a25130-9e1e-7c80-ba91-9973c42d9130";
 

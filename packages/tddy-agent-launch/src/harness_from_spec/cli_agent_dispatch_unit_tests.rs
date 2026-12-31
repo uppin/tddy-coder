@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
 use tddy_rpc::{Code, Status};
-use tddy_worktree_service::branch_intent::{BlankNewBranchName, BranchIntentPolicy};
+use tddy_worktree_service_api::api::branch_intent::{BlankNewBranchName, BranchIntentPolicy};
 
 use super::*;
 

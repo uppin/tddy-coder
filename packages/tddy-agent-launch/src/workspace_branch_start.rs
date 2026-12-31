@@ -142,8 +142,7 @@ impl LaunchSessions {
                     tddy_session_split::as_user_session_deletion::AsUserDeletion {
                         git: &git,
                         fs: &self.fs,
-                        removal:
-                            &tddy_worktree_service::target_worktrees::ShellSessionWorktreeRemoval,
+                        worktrees: self.worktrees.as_deref(),
                     },
                     os_user,
                     sessions_base,

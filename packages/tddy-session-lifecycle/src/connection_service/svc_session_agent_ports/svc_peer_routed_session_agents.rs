@@ -23,7 +23,7 @@ use tddy_service::proto::session_agents_svc::OpenAgentConversationResponse;
 
 use tddy_service::proto::session_agents_svc::OpenAgentConversationRequest;
 
-use tddy_worktree_service::stream::MpscResultStream;
+use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 use tddy_service::proto::session_agents_svc::ListSessionAgentsRequest;
 

@@ -55,6 +55,7 @@ tddy-task = { path = "../tddy-task" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "signal", "process", "io-util"] }
 uuid = { version = "1", features = ["v4", "v7"] }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
+tddy-worktree-service-rules = { path = "../tddy-worktree-service/rules" }
 
 [dev-dependencies]
 # The in-memory fake of the `Tasks` port `index_session_worktree.rs` hands the indexer.

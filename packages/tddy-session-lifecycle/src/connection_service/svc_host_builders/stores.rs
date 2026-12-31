@@ -68,14 +68,9 @@ pub(super) struct HostStores {
         Arc<tddy_agent_launch::host_session_socket::HostSessionSockets>,
     pub(super) session_agent_clones:
         Arc<tddy_session_agents::session_agent_clone::SessionAgentCloneStore>,
-    pub(super) worktree_size_calculator:
-        Arc<tddy_worktree_service::worktrees::WorktreeSizeCalculator>,
 }
 
-pub(super) fn build_host_stores(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    tddy_data_dir: &std::path::Path,
-) -> HostStores {
+pub(super) fn build_host_stores(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> HostStores {
     let demo_vm_state = Arc::new(tokio::sync::Mutex::new(std::collections::HashMap::new()));
     let host_session_sockets = Arc::new(
         super::super::host_session_socket::HostSessionSockets::new(tddy_stdio::framing(), &fs),
@@ -84,17 +79,9 @@ pub(super) fn build_host_stores(
     // `clone_state` is the state of the checkout serving it, and two stores would let a roster
     // report READY for a clone nobody built.
     let session_agent_clones = Arc::new(crate::session_agent_clone::SessionAgentCloneStore::new());
-    let worktree_size_calculator = Arc::new(
-        tddy_worktree_service::worktrees::WorktreeSizeCalculator::new(
-            tddy_worktree_service::worktrees::projects_stats_cache_root(tddy_data_dir),
-            tddy_worktree_service::worktrees::DAEMON_SIZE_WALK_PERMITS,
-            std::sync::Arc::clone(&fs),
-        ),
-    );
     HostStores {
         demo_vm_state,
         host_session_sockets,
         session_agent_clones,
-        worktree_size_calculator,
     }
 }

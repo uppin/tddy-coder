@@ -134,6 +134,7 @@ tddy-host-roster = { path = "../tddy-host-roster" }
 # `host_roster_wiring` names the remote shell in its `ShellForHost` port.
 tddy-remote-shell = { path = "../tddy-remote-shell" }
 tddy-worktree-service = { path = "../tddy-worktree-service" }
+tddy-worktree-service-rules = { path = "../tddy-worktree-service/rules" }
 # The recipes behind the session host's manifest and demo-plan ports.
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
 # The moved screen-sharing subsystem: `runtime.rs` builds its service and registers the entry it

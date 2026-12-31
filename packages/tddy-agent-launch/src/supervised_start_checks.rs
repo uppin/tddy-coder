@@ -23,7 +23,7 @@ use tddy_git::as_user_worktree::{
 use tddy_projects::project_storage::{ProjectData, ProjectStore};
 use tddy_remote_shell::RemoteShell;
 use tddy_session_split::service_util;
-use tddy_worktree_service::primary_checkout_claim::{SessionClaim, SessionListing};
+use tddy_worktree_service_rules::primary_checkout_claim::{SessionClaim, SessionListing};
 
 const NO_BRANCH_CHAIN_MSG: &str = "PRD acceptance copy: parent session must record a branch before chaining (operators: push or persist branch name)";
 const NO_REPO_PATH_CHAIN_MSG: &str = "Parent session changeset must record repo_path for repository alignment when chaining (operators: persist the workspace repository path in changeset.yaml)";
@@ -167,7 +167,7 @@ pub async fn the_primary_checkout_via_shell(
     (reused == primary).then_some(reused)
 }
 
-/// Supervised counterpart of `tddy_worktree_service::primary_checkout_claim::primary_checkout_holder`
+/// Supervised counterpart of `tddy_worktree_service_rules::primary_checkout_claim::primary_checkout_holder`
 /// that canonicalizes project and session paths through `shell`.
 pub async fn primary_checkout_holder_via_shell(
     shell: &dyn RemoteShell,

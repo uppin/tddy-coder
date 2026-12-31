@@ -91,10 +91,10 @@ tddy-remote-shell = { path = "../tddy-remote-shell" }
 # `tddy-github` already take from the same crate.
 sha2 = "0.10"
 
-# The moved host and worktree services. A runtime dependency, not a dev one: `runtime.rs` builds
-# and registers both, and `session_reader` implements the worktree crate's session-listing port.
+# The moved host service, a runtime dependency (`runtime.rs` builds and registers it), and the
+# worktree service's process-free rules.
 tddy-host-service = { path = "../tddy-host-service" }
-tddy-worktree-service = { path = "../tddy-worktree-service" }
+tddy-worktree-service-rules = { path = "../tddy-worktree-service/rules" }
 # A daemon's session tokens: the signing and verifying a session host mints agent tokens with.
 tddy-daemon-auth-session-tokens = { path = "../tddy-daemon-auth/session-tokens" }
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }

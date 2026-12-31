@@ -273,7 +273,7 @@ async fn cut_session_home_worktree(
         let git = git.clone();
         let fs = fs.clone();
         tokio::task::spawn_blocking(move || {
-            tddy_worktree_service::home_worktree::ensure_session_home_worktree(
+            tddy_git::ensure_session_home_worktree(
                 &git,
                 &*fs,
                 &repo_root,
@@ -303,7 +303,7 @@ async fn cut_session_home_worktree(
     // cut at, and the commit it was cut from.
     let base = match &supervised_shell {
         Some(shell) => cut_base_via_shell(shell.as_ref(), &worktree).await?,
-        None => tddy_worktree_service::base_freshness::CutBase::of_worktree(git, &worktree)
+        None => tddy_git::cut_base_of_worktree(git, &worktree)
             .map_err(|e| Status::internal(format!("reading the cut's base commit failed: {e}")))?,
     };
     progress.worktree_ready(&trunk, &recorded, &base.commit, base.behind);
@@ -384,7 +384,7 @@ async fn cut_worktree(
 async fn cut_base_via_shell(
     shell: &dyn tddy_remote_shell::RemoteShell,
     worktree: &Path,
-) -> Result<tddy_worktree_service::base_freshness::CutBase, Status> {
+) -> Result<tddy_git::api::CutBase, Status> {
     use tddy_remote_shell::ExecRequest;
     let (commit, _) =
         tddy_git::as_user_worktree::read_worktree_head_and_branch_via_shell(shell, worktree)
@@ -403,7 +403,7 @@ async fn cut_base_via_shell(
             .unwrap_or(0),
         _ => 0,
     };
-    Ok(tddy_worktree_service::base_freshness::CutBase { commit, behind })
+    Ok(tddy_git::api::CutBase { commit, behind })
 }
 
 /// Report the local cut at `worktree` — its branch, and the commit it was cut from — to the start's
@@ -415,7 +415,7 @@ async fn announce_local_cut(
     progress: &AttachmentProgressSink,
     os_user: &str,
 ) -> Result<(), Status> {
-    use tddy_worktree_service::base_freshness::{branch_of_worktree, CutBase};
+    use tddy_git::{branch_of_worktree, cut_base_of_worktree};
     if let Some(shell) = tddy_session_split::service_util::supervised_shell_for_user(fs, os_user) {
         let base = cut_base_via_shell(shell.as_ref(), worktree).await?;
         let (_, branch) = tddy_git::as_user_worktree::read_worktree_head_and_branch_via_shell(
@@ -432,7 +432,7 @@ async fn announce_local_cut(
         );
         return Ok(());
     }
-    let base = CutBase::of_worktree(git, worktree)
+    let base = cut_base_of_worktree(git, worktree)
         .map_err(|e| Status::internal(format!("reading the cut's base commit failed: {e}")))?;
     let branch = branch_of_worktree(git, worktree)
         .map_err(|e| Status::internal(format!("reading the cut's branch failed: {e}")))?;
@@ -578,8 +578,8 @@ fn record_the_cut_branch(
 async fn remote_cut_base(
     shell: &dyn tddy_remote_shell::RemoteShell,
     worktree: &str,
-) -> Result<tddy_worktree_service::base_freshness::CutBase, Status> {
-    use tddy_worktree_service::base_freshness::{CUT_BASE_BEHIND_ARGS, CUT_BASE_COMMIT_ARGS};
+) -> Result<tddy_git::api::CutBase, Status> {
+    use tddy_git::api::{CUT_BASE_BEHIND_ARGS, CUT_BASE_COMMIT_ARGS};
     let quote = |value: &str| format!("'{}'", value.replace('\'', "'\\''"));
     let quoted = quote(worktree);
     let run = |args: &[&str]| {
@@ -608,7 +608,7 @@ async fn remote_cut_base(
         }
         _no_upstream => 0,
     };
-    Ok(tddy_worktree_service::base_freshness::CutBase {
+    Ok(tddy_git::api::CutBase {
         commit: String::from_utf8_lossy(&head.stdout).trim().to_string(),
         behind,
     })

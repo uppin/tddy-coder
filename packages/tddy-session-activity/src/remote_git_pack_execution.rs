@@ -5,10 +5,10 @@ use std::sync::Arc;
 
 use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
 use tddy_projects_api::api::ProjectStore;
-use tddy_worktree_service::remote_git_service::{
-    pack_execution_for_session, PackExecution, PackExecutionResolver, ProjectsDirResolver,
-    SessionsBaseResolver,
+use tddy_worktree_service_api::api::remote_git::{
+    PackExecutionResolver, ProjectsDirResolver, SessionsBaseResolver,
 };
+use tddy_worktree_service_rules::pack_execution::{pack_execution_for_session, PackExecution};
 
 use crate::session_reader::{list_sessions_in_dir_on, SessionEntry};
 
@@ -112,7 +112,7 @@ mod tests {
 
     use tddy_changeset_api::api::session_metadata::{write_session_metadata_on, SessionMetadata};
     use tddy_projects_api::api::ProjectData;
-    use tddy_worktree_service::remote_git_service::{PackExecution, PackExecutionContext};
+    use tddy_worktree_service_api::api::remote_git::PackExecutionContext;
 
     use super::*;
 

@@ -15,7 +15,8 @@ use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::StartSessionRequest;
 use tddy_session_split::split_ports::TokenBearer;
-use tddy_worktree_service::home_worktree::{ensure_session_home_worktree, home_worktree_path};
+use tddy_git::api::home_worktree_path;
+use tddy_git::ensure_session_home_worktree;
 
 use crate::harness_profile_request::{admit_a_requested_role, RoleRequester};
 use crate::launch_ports::LaunchSessions;

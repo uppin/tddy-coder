@@ -32,7 +32,7 @@ use tddy_daemon_kernel::user_paths::home_dir_for_user;
 use tddy_rpc::{Response, Status};
 use tddy_service_interface::proto::session::start_phase::Step as StartStep;
 use tddy_service_interface::proto::session::StartSessionResponse;
-use tddy_worktree_service::branch_intent::BranchIntentRequest;
+use tddy_worktree_service_api::api::branch_intent::BranchIntentRequest;
 
 use crate::agent_token_renewal::{begin_session_token_renewal, SessionTokenRenewal};
 use crate::cli_agent_steps::conversation::{

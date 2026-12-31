@@ -9,7 +9,7 @@ use async_trait::async_trait;
 use tddy_core::SessionTarget;
 use tddy_remote_shell::RemoteShell;
 use tddy_rpc::Status;
-use tddy_worktree_service::target_worktrees::TargetShells;
+use tddy_worktree_service_api::api::target_shells::TargetShells;
 
 pub use crate::tab_target_shell::SessionTargetShells;
 

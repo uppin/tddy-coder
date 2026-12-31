@@ -18,7 +18,7 @@ use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
 use tddy_daemon_livekit::common_room_supervisor::PeerDiscoveryHandles;
 use tddy_daemon_livekit::livekit_peer_discovery::{AdvertisedSigningKey, LiveKitDiscoveryHandles};
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_session_lifecycle::remote_git_service::ProjectsDirResolver;
+use tddy_worktree_service::api::remote_git::ProjectsDirResolver;
 
 /// What every service mounted below is built from.
 pub(super) struct Mount {
@@ -73,7 +73,7 @@ pub(super) struct Served {
     pub(super) askpass_endpoint: Arc<tddy_host_service::askpass::AskpassEndpoint>,
     /// The gate that settles the daemon-run git's SSH key before it runs (`#key-unlock` 5/7),
     /// shared by the worktree service, the session host and the queue fetch.
-    pub(super) git_key_gate: Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>,
+    pub(super) git_key_gate: Arc<dyn tddy_worktree_service::api::git_key_gate::GitKeyGate>,
     /// The session host roster behind the host service, for the task tools' `RosterHostIds`.
     pub(super) host_roster: Arc<tddy_host_roster::HostRoster>,
     /// The lifecycles the roster was wired with, which the host tools resolve a host's
@@ -204,7 +204,7 @@ impl BuildContext {
         served
             .worktree_service_impl
             .attach_pull_requests(Arc::clone(&hosted.connection_arc)
-                as Arc<dyn tddy_worktree_service::pull_request_view::SessionPullRequests>);
+                as Arc<dyn tddy_worktree_service::api::session_pull_requests::SessionPullRequests>);
         // The project-home tools answer host questions from the daemon's wired host
         // service — the one `HostService` is served from, with its Coder vaults — so an
         // orchestrator's start lists and resolves the derived hosts this daemon reaches
@@ -382,7 +382,7 @@ impl BuildContext {
         };
         // Every project a daemon serves is resolved against *that OS user's own* registry, so
         // this mirrors `sessions_base_resolver` one directory down.
-        let projects_dir_resolver: tddy_session_lifecycle::remote_git_service::ProjectsDirResolver = {
+        let projects_dir_resolver: ProjectsDirResolver = {
             let dd = tddy_data_dir.clone();
             Arc::new(move |user: &str| {
                 tddy_daemon_kernel::user_paths::projects_path_for_user(user, Some(&dd))

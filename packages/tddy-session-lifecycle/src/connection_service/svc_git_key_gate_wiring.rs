@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use tddy_worktree_service::git_key_gate::GitKeyGate;
+use tddy_worktree_service_api::api::git_key_gate::GitKeyGate;
 
 use super::DaemonSessionHost;
 

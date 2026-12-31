@@ -31,16 +31,8 @@ pub use tddy_daemon_sandbox::{
     tab_jails, task_service, tool_jail, workspace_tool_sandbox, NoStdioFraming,
     StdioFramingAlreadyInstalled,
 };
-/// The eight git/worktree modules, which now live in `tddy-worktree-service`.
-///
-/// Named one by one rather than globbed: both new crates carry a `service` and a `stream`
-/// module, and two globs would re-export each name twice under one path. Every module keeps its
-/// own name in the crate it moved to, so `crate::worktrees::X` goes on resolving here and no
-/// caller in this crate changed.
+/// The project registry modules, which live in `tddy-projects` and keep their names here.
 pub use tddy_projects::{project_provision, project_storage};
-pub use tddy_worktree_service::{
-    base_sync_cache, branch_intent, branch_owner, remote_git_service, worktree_files, worktrees,
-};
 pub mod agent_run_records;
 pub mod claude_cli_session;
 pub mod coding_agent_as_user;
@@ -54,8 +46,8 @@ pub use tddy_agent_launch::cursor_cli_spawn;
 pub use tddy_daemon_kernel::*;
 /// The ten session-file-I/O modules, which now live in `tddy-session-files`.
 ///
-/// Named one by one rather than globbed, for the reason the worktree, host and LiveKit facades
-/// above give: every module keeps its own name in the crate it moved to, so `crate::context_files::X`
+/// Named one by one rather than globbed, so that two crates' modules of one name never collide:
+/// every module keeps its own name in the crate it moved to, so `crate::context_files::X`
 /// goes on resolving here and no caller in this crate changed.
 ///
 /// The edge runs `tddy-daemon` → `tddy-session-files`, which is the direction the extraction needed:
@@ -78,7 +70,7 @@ pub mod host_tonic_adapter {
 pub use tddy_host_service::peer_routing;
 /// The nine host modules and the four host-key ones, which now live in `tddy-host-service`.
 ///
-/// Named one by one for the reason above; see `tddy_worktree_service`'s facade.
+/// Named one by one for the reason above.
 pub use tddy_host_service::{
     host_desktop_targets, host_keypair, host_messages, host_private_key, host_prompt_stream,
     host_prompts, host_registry, host_session_service, host_stats, host_tooling, multi_host,

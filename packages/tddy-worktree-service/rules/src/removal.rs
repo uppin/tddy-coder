@@ -31,6 +31,15 @@ pub enum CleanWorktreeError {
     Io(String),
 }
 
+/// The refusal of a host that was given no worktree operations: `what` names the work it therefore
+/// did not do.
+#[must_use]
+pub fn no_worktree_operations(what: &str) -> tddy_rpc::Status {
+    tddy_rpc::Status::failed_precondition(format!(
+        "this daemon was given no worktree operations, so {what} was not done"
+    ))
+}
+
 /// Whether `path` is on disk. Only "no such file" is absence: a path that cannot be looked at (a
 /// parent that cannot be searched) is the error, never read as gone.
 pub fn path_is_present_on(

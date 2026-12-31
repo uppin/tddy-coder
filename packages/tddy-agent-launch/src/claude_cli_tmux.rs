@@ -226,7 +226,7 @@ fn skip_of_records(fs: &dyn tddy_fs_contract::Fs, session_dir: &Path) -> Option<
     ) {
         return Some(ReattachSkip::AgentEnded);
     }
-    tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded_on(fs, session_dir)
+    tddy_worktree_service_rules::removed_marker::worktree_removal_recorded_on(fs, session_dir)
         .then_some(ReattachSkip::Closed)
 }
 

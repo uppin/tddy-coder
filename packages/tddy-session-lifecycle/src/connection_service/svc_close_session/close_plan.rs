@@ -19,8 +19,8 @@ use tddy_service::proto::session::{
 use tddy_session_activity::session_deletion::records_its_own_worktree;
 use tddy_session_activity::session_deletion::worktree_removal_applies_to;
 use tddy_subagent_worktree_api::api::conversation_worktrees::ConversationCheckout;
-use tddy_worktree_service::target_worktrees::target_path_is_present;
-use tddy_worktree_service::worktree_loss::read_target_worktree_loss;
+use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
+use tddy_worktree_service_rules::removal::no_worktree_operations;
 
 use super::super::DaemonSessionHost;
 use super::CloseContext;
@@ -31,6 +31,9 @@ use crate::connection_service::svc_close_session::worktree_reads::recorded_branc
 use crate::connection_service::svc_close_session::worktree_reads::target_branch;
 use crate::connection_service::svc_close_session::worktree_reads::unavailable;
 use crate::connection_service::svc_close_session::worktree_reads::with_loss;
+
+/// What a host with no worktree operations says it did not do when a close reads a worktree.
+const THE_READ_OF_THE_WORKTREE: &str = "the read of the session's worktree";
 
 /// One worktree a close removes: what the operator is shown, and how it is removed.
 pub(super) struct PlannedWorktree {
@@ -86,6 +89,17 @@ impl ClosePlan {
             .any(|worktree| !worktree.view.unavailable_reason.is_empty())
     }
 
+    /// Whether a worktree could not be read for a reason asking again can answer. One this host
+    /// has no worktree operations to read is not among them: no step of the close can remove it,
+    /// so the close goes on and reports that removal as failed.
+    pub fn has_an_unreadable_worktree_a_confirmation_answers(&self) -> bool {
+        let unwired = no_worktree_operations(THE_READ_OF_THE_WORKTREE);
+        self.worktrees.iter().any(|worktree| {
+            let reason = worktree.view.unavailable_reason.as_str();
+            !reason.is_empty() && reason != unwired.message()
+        })
+    }
+
     /// Whether removing any worktree would lose something.
     pub fn loses_something(&self) -> bool {
         self.worktrees.iter().any(|worktree| loses(&worktree.view))
@@ -118,13 +132,19 @@ impl DaemonSessionHost {
         if let Some(own) = self.own_worktree_of(ctx).await {
             // Conversation worktrees are cut in a worktree on this host only: a conversation of a
             // remote agent works in that agent's clone, which the clone teardown removes.
-            if let Removal::Local {
-                path,
-                present: true,
-            } = &own.removal
+            // A worktree is read present only through the host's worktree operations, so a host
+            // with none never reaches the conversation worktrees inside one.
+            if let (
+                Removal::Local {
+                    path,
+                    present: true,
+                },
+                Some(host_worktrees),
+            ) = (&own.removal, &self.installs.host_worktrees)
             {
                 worktrees.extend(
                     conversation_worktrees_in(
+                        host_worktrees,
                         self.installs.conversation_worktrees.as_deref(),
                         &self.fs,
                         path,
@@ -186,14 +206,20 @@ impl DaemonSessionHost {
         if self.another_live_session_works_in(ctx, &path).await {
             return None;
         }
-        let (view, present) = read_host_worktree_for_user(
-            &self.fs,
-            &path,
-            base.as_deref(),
-            &ctx.session_dir,
-            &ctx.os_user,
-        )
-        .await;
+        let (view, present) = match self.worktrees_a_close_reads_with() {
+            Ok(host_worktrees) => {
+                read_host_worktree_for_user(
+                    &host_worktrees,
+                    &self.fs,
+                    &path,
+                    base.as_deref(),
+                    &ctx.session_dir,
+                    &ctx.os_user,
+                )
+                .await
+            }
+            Err(reason) => (unavailable(CloseSessionWorktree::default(), reason), false),
+        };
         Some(PlannedWorktree {
             view: CloseSessionWorktree {
                 path: recorded,
@@ -244,11 +270,18 @@ impl DaemonSessionHost {
             owner: CloseSessionWorktreeOwner::Session as i32,
             ..CloseSessionWorktree::default()
         };
+        let host_worktrees = match self.worktrees_a_close_reads_with() {
+            Ok(host_worktrees) => host_worktrees,
+            Err(reason) => return (unavailable(view, reason), false),
+        };
         let shell = match self.target_shell_of(ctx) {
             Ok(shell) => shell,
             Err(reason) => return (unavailable(view, reason), false),
         };
-        match target_path_is_present(shell.as_ref(), worktree).await {
+        match host_worktrees
+            .target_path_is_present(shell.as_ref(), worktree)
+            .await
+        {
             Err(refusal) => (unavailable(view, refusal.message().to_string()), false),
             Ok(false) => (
                 CloseSessionWorktree {
@@ -257,7 +290,10 @@ impl DaemonSessionHost {
                 },
                 false,
             ),
-            Ok(true) => match read_target_worktree_loss(shell.as_ref(), worktree, base).await {
+            Ok(true) => match host_worktrees
+                .read_target_worktree_loss(shell.as_ref(), worktree, base)
+                .await
+            {
                 Ok(loss) => (
                     CloseSessionWorktree {
                         branch: target_branch(shell.as_ref(), worktree).await,
@@ -268,6 +304,12 @@ impl DaemonSessionHost {
                 Err(refusal) => (unavailable(view, refusal.message().to_string()), true),
             },
         }
+    }
+
+    /// The operations a close reads its worktrees with, or why they cannot be read.
+    fn worktrees_a_close_reads_with(&self) -> Result<std::sync::Arc<dyn HostWorktrees>, String> {
+        self.host_worktrees(THE_READ_OF_THE_WORKTREE)
+            .map_err(|refusal| refusal.message().to_string())
     }
 
     /// The shell the session's target is reached through, as its caller.

@@ -12,7 +12,7 @@ use tddy_core::{write_changeset_on, write_session_metadata_on, Changeset, Sessio
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
 use tddy_session_split::as_user_session_deletion::delete_session_directory_via_shell;
-use tddy_worktree_service::target_worktrees::ShellSessionWorktreeRemoval;
+use tddy_worktree_service::host_worktrees::GitHostWorktrees;
 
 fn write_project_and_session(
     sessions_base: &Path,
@@ -136,7 +136,7 @@ async fn delete_session_directory_via_shell_removes_owned_worktree_via_shell_and
     delete_session_directory_via_shell(
         &tddy_fs_testing::DiskFs,
         &shell,
-        &ShellSessionWorktreeRemoval,
+        Some(&GitHostWorktrees),
         &sessions_base,
         "sess-a3",
         Some((
@@ -183,7 +183,7 @@ async fn delete_session_directory_via_shell_leaves_non_owned_checkout_untouched(
     delete_session_directory_via_shell(
         &tddy_fs_testing::DiskFs,
         &shell,
-        &ShellSessionWorktreeRemoval,
+        Some(&GitHostWorktrees),
         &sessions_base,
         "sess-client",
         Some((
@@ -227,7 +227,7 @@ async fn delete_session_directory_via_shell_prunes_registration_when_checkout_li
     delete_session_directory_via_shell(
         &tddy_fs_testing::DiskFs,
         &shell,
-        &ShellSessionWorktreeRemoval,
+        Some(&GitHostWorktrees),
         &sessions_base,
         "sess-inside",
         Some((

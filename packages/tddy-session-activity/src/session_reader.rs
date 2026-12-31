@@ -161,7 +161,7 @@ pub fn liveness_of(
 ///
 /// The branch-ownership rule lives with worktrees; what claims a branch is a session, which is this
 /// crate's. Implementing the port here rather than moving the reader is what keeps that boundary a
-/// boundary — see [`tddy_worktree_service::branch_owner`].
+/// boundary — see [`tddy_worktree_service_rules::branch_owner`].
 pub struct DaemonSessionListing {
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     live: LiveSessions,
@@ -174,11 +174,22 @@ impl DaemonSessionListing {
     }
 }
 
-impl tddy_worktree_service::branch_owner::SessionListing for DaemonSessionListing {
+impl tddy_worktree_service_rules::branch_owner::SessionListing for DaemonSessionListing {
+    fn recorded_branch(
+        &self,
+        sessions_base: &std::path::Path,
+        session_id: &str,
+    ) -> Option<String> {
+        let session_dir = sessions_base.join(SESSIONS_SUBDIR).join(session_id);
+        tddy_changeset_api::api::store::read_changeset_on(&*self.fs, &session_dir)
+            .ok()
+            .and_then(|changeset| changeset.branch)
+    }
+
     fn sessions_under(
         &self,
         sessions_base: &std::path::Path,
-    ) -> anyhow::Result<Vec<tddy_worktree_service::branch_owner::SessionClaim>> {
+    ) -> anyhow::Result<Vec<tddy_worktree_service_rules::branch_owner::SessionClaim>> {
         Ok(
             list_sessions_in_dir_on(&*self.fs, sessions_base, &self.live)?
                 .into_iter()
@@ -186,7 +197,7 @@ impl tddy_worktree_service::branch_owner::SessionListing for DaemonSessionListin
                     // A session held while its location cannot be asked claims its branch as an
                     // active owner would: its agent may still run there (`#live-truth` 3/5).
                     let possibly_running = self.live.may_be_running(&s.session_id);
-                    tddy_worktree_service::branch_owner::SessionClaim {
+                    tddy_worktree_service_rules::branch_owner::SessionClaim {
                         session_id: s.session_id,
                         is_active: possibly_running,
                         status: s.status,

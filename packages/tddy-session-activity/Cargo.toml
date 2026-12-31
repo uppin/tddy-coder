@@ -49,7 +49,7 @@ tddy-usage-records = { path = "../tddy-usage/records" }
 # `stream::MpscResultStream` — the one server-stream adapter node 6 established for a
 # `Result`-carrying stream. Re-declaring a fifth copy of it here would be a fifth thing to keep
 # equal to the four already in the workspace.
-tddy-worktree-service = { path = "../tddy-worktree-service" }
+tddy-worktree-service-rules = { path = "../tddy-worktree-service/rules" }
 # `async_trait` on `SessionNotificationSubscriber` — a subscriber delivers over a network.
 async-trait = "0.1"
 # A subscriber's delivery failure is reported as an `anyhow::Error` and logged by the bus, never

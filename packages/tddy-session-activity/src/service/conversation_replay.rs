@@ -13,7 +13,7 @@ use tddy_service_acp::proto::AcpAgentMessage;
 use tddy_service_interface::proto::activity::{AcpReplayFrame, StreamMode};
 use tddy_service_replay::acp_replay::{count_activity_entries, tail_page};
 use tddy_service_replay::subagent_conversation_replay::read_conversation_transcript;
-use tddy_worktree_service::stream::MpscResultStream;
+use tddy_worktree_service_api::api::stream::MpscResultStream;
 use tokio::sync::broadcast::error::RecvError;
 use tokio::sync::broadcast::Receiver;
 use tokio::sync::mpsc::UnboundedSender;

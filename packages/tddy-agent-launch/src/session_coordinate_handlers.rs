@@ -30,8 +30,10 @@ use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_session_split::service_util;
 use tddy_spawn::spawner;
 
-use tddy_worktree_service::pull_request_view::{apply_cached_pull_request, SessionPullRequests};
-use tddy_worktree_service::stream::MpscResultStream;
+use tddy_worktree_service_api::api::session_pull_requests::{
+    apply_cached_pull_request, SessionPullRequests,
+};
+use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 /// The coordinate a forwarded call from the legacy connection service is addressed at on the peer.
 pub(crate) const SESSION_SERVICE: &str = "session.SessionService";
@@ -270,12 +272,9 @@ impl LaunchSessions {
         let budget = self.config.session_room_git_timeout();
         let measured_root = worktree_root.clone();
         let git = self.git_program()?;
+        let worktrees = self.host_worktrees("the worktree snapshot")?;
         let snapshot = tokio::task::spawn_blocking(move || {
-            tddy_worktree_service::worktree_measurement::snapshot_worktree_within(
-                &git,
-                &measured_root,
-                budget,
-            )
+            worktrees.snapshot_worktree_within(&git, &measured_root, budget)
         })
         .await
         .map_err(|e| Status::internal(format!("measuring {worktree_root:?} panicked: {e}")))?;

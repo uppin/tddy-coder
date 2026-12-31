@@ -169,7 +169,13 @@ pub(crate) struct HostInstalls {
         Option<Arc<dyn tddy_automations_api::api::host_automations::HostAutomations>>,
     /// Settles the SSH key of the daemon's own git — the add-project clone, the work-queue fetch
     /// (`#key-unlock` 5/7); `None` runs that git as before.
-    pub(super) git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
+    pub(super) git_key_gate:
+        Option<Arc<dyn tddy_worktree_service_api::api::git_key_gate::GitKeyGate>>,
+    /// What starts git and drives a target on behalf of a session's worktree, installed by the
+    /// composition root ([`DaemonSessionHost::with_host_worktrees`]). `None` refuses, by name, the
+    /// work that needs it.
+    pub(super) host_worktrees:
+        Option<Arc<dyn tddy_worktree_service_api::api::host_worktrees::HostWorktrees>>,
     /// What a running session settles its owner's locked vault with — the agent's GitHub token, a
     /// resume, the work-item and work-queue tools (`#vault-prompt` 5/5); `None` refuses a locked
     /// vault at once, as before.
@@ -230,7 +236,7 @@ pub(crate) struct HostInstalls {
     /// What runs project-home session git ops in place of `run_git_op`; `None` except when a test
     /// installs a double ([`DaemonSessionHost::with_session_git_op_runner`]).
     pub(super) session_git_op_runner:
-        Option<Arc<dyn tddy_worktree_service::session_git_ops::SessionGitOpRunner>>,
+        Option<Arc<dyn tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner>>,
     /// The clock session-start deadlines are measured on; `None` uses `RuntimeStartClock`
     /// ([`DaemonSessionHost::with_start_clock`]).
     pub(super) start_clock: Option<Arc<dyn tddy_agent_launch::start_deadline::StartClock>>,
