@@ -48,8 +48,9 @@ tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 tddy-workflow = { path = "../tddy-workflow" }
 # `AcpUpdate`: the stream a streaming conversation's recorder writes from as it arrives.
 tddy-agent-backend = { path = "../tddy-agent-backend" }
-# `ModelRegistryStore` and `registry_agent_def_with_credential`: a registry assistant is an agent def
-# like a `<tddyhome>/agents` one, and `spawn_agent_def` resolves a session's agent against both.
+# `RegistryAssistants`: a registry assistant is an agent def like a `<tddyhome>/agents` one, and
+# `spawn_agent_def` resolves a session's agent against both. Bazel wires the `:api` itself
+# (`//packages/tddy-model-registry/api`), which is no Cargo package; this stands in for cargo.
 tddy-model-registry = { path = "../tddy-model-registry" }
 # `ServiceEntry` and `Status`: this crate answers RPCs, so `Status` is its error type at the edge.
 tddy-rpc = { path = "../tddy-rpc" }

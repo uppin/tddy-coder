@@ -2,7 +2,7 @@
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/daemon-kernel.txt
 build //packages/tddy-acp:tddy-acp
 test  //packages/tddy-acp:tddy-acp-unit
-test  //packages/tddy-acp:test-provider_agent_acceptance
+test  //packages/tddy-model-registry:test-provider_agent_acceptance
 build //packages/tddy-coding-subagent:tddy-coding-subagent
 test  //packages/tddy-coding-subagent:tddy-coding-subagent-unit
 test  //packages/tddy-coding-subagent:test-cancel_request_targets_one_parked_request

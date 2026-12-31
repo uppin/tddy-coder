@@ -4,7 +4,7 @@
  *
  * The agent reports each call twice: a `tool_call` announcing it, then a `tool_call_update` carrying
  * its terminal status and, as `raw_output`, whatever the tool answered
- * (`tddy-acp::provider_agent::dispatch`). Rendering only the first leaves a call that ran, one still
+ * (`tddy-model-registry::provider_agent::dispatch`). Rendering only the first leaves a call that ran, one still
  * running and one that failed reading identically.
  *
  * PRD: docs/ft/web/1-WIP/PRD-2026-08-16-models-and-assistants.md (§ ACP chat — tool calls surface as

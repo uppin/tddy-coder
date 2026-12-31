@@ -31,7 +31,7 @@ use tddy_daemon_extensions::{
 use tddy_daemon_kernel_api::api::{SessionUserResolver, UserDirs};
 use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_host_service_api::api::peer_routing::PeerRouting;
-use tddy_model_registry::ModelRegistryStore;
+use tddy_model_registry_api::api::assistants::RegistryAssistants;
 /// The port a room is joined through and the null object for a build with no transport: the types
 /// of [`AgentRoster::room_connector`], named here so the session host that fills it does not need
 /// a dependency of its own on the room client.
@@ -129,7 +129,7 @@ pub struct AgentRoster {
     pub hosted_agent_clones: Arc<HostedAgentClones>,
     pub roster_keepalive_interval: Duration,
     pub session_admissions: Arc<dyn RoomAdmission>,
-    pub model_registry: Option<Arc<ModelRegistryStore>>,
+    pub model_registry: Option<Arc<dyn RegistryAssistants>>,
     /// What starts a coding agent for a conversation. `None` on a daemon with no launcher wired —
     /// a coding-agent conversation is then refused naming that, never started some other way.
     pub coding_agent_launcher: Option<CodingAgentStarter>,

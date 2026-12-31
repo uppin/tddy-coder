@@ -165,7 +165,7 @@ impl DaemonSessionHost {
     /// `ListAgents` as a selectable agent.
     pub fn with_model_registry(
         mut self,
-        registry: Arc<tddy_model_registry::ModelRegistryStore>,
+        registry: Arc<dyn tddy_model_registry_api::api::assistants::RegistryAssistants>,
     ) -> Self {
         self.debug_assert_rpc_families_not_installed("with_model_registry");
         self.installs.model_registry = Some(registry);

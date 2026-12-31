@@ -14,8 +14,10 @@
 //! own protos**. Nothing about the wire changes here and no client migrates; only the crate the
 //! implementation lives in.
 //!
-//! `sqlx`, `agent-client-protocol` and `tddy-acp` are attributable to this subsystem alone and
-//! leave `tddy-daemon` with it.
+//! `sqlx` and `agent-client-protocol` are attributable to this subsystem alone and leave
+//! `tddy-daemon` with it.
+//!
+//! What other modules read of the registry is its interface, [`api`].
 //!
 //! See docs/ft/web/1-WIP/PRD-2026-08-16-models-and-assistants.md.
 
@@ -31,12 +33,15 @@ pub mod error;
 pub mod labels;
 pub mod ollama;
 pub mod openai_compatible;
+pub mod provider_agent;
 pub mod provider_client;
 pub mod provider_http;
 pub mod service;
 pub mod store;
 pub mod tool_dispatcher;
 pub mod workspace;
+
+pub use tddy_model_registry_api::api;
 
 pub use acp_service::ModelAcpService;
 pub use assistant_def::{

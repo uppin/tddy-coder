@@ -343,7 +343,7 @@ impl BuildContext {
         // a hosted agent clone equal to its session.
         .with_conversation_worktrees(Arc::new(tddy_subagent_worktree::GitConversationWorktrees))
         .with_session_mirrors(Arc::new(tddy_session_sync::GitSessionMirrors))
-        .with_model_registry(Arc::clone(model_registry))
+        .with_model_registry(model_registry.clone())
         // The discovery ports a start resolves its harness profiles and runs its warm-up gate
         // through: the canonical `<tddyhome>/agents` read and the implementation's probes.
         .with_harness_profiles(Arc::new(

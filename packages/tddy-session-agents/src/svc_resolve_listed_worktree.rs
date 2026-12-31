@@ -175,6 +175,7 @@ impl AgentRoster {
 
 use crate::session_dir_lookup;
 use crate::spawn_agent_def;
+use tddy_model_registry_api::api::assistants::RegistryAssistants;
 
 /// [`DaemonSessionHost::resolvable_agent_defs`] over the two fields it reads: the YAML defs under
 /// `<tddy_data_dir>/agents` and `model_registry`'s assistants, the registry winning a name tie.
@@ -185,7 +186,7 @@ use crate::spawn_agent_def;
 pub async fn resolvable_agent_defs(
     fs: &dyn tddy_fs_contract::Fs,
     tddy_data_dir: &std::path::Path,
-    model_registry: Option<&tddy_model_registry::ModelRegistryStore>,
+    model_registry: Option<&dyn RegistryAssistants>,
 ) -> Result<Vec<tddy_discovery::agent_def::SpecializedAgentDef>, Status> {
     let agents_dir = tddy_data_dir.join("agents");
     let mut defs = tddy_discovery::agent_def::resolve_agent_defs(fs, &agents_dir);
@@ -205,12 +206,10 @@ pub async fn resolvable_agent_defs(
 /// fixture); a registry that is wired but unreadable is an error, never "no assistants" — a
 /// session started against a name that silently stopped resolving runs as something else.
 async fn registry_agent_defs(
-    model_registry: Option<&tddy_model_registry::ModelRegistryStore>,
+    model_registry: Option<&dyn RegistryAssistants>,
 ) -> Result<Vec<tddy_discovery::agent_def::SpecializedAgentDef>, Status> {
     match model_registry {
-        Some(registry) => tddy_model_registry::registry_agent_defs(registry)
-            .await
-            .map_err(Status::from),
+        Some(registry) => registry.agent_defs().await,
         None => Ok(Vec::new()),
     }
 }

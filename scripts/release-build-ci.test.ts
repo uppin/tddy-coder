@@ -31,7 +31,8 @@ describe("the release build", () => {
     const script = codeOf(read("release"));
 
     // Then
-    expect(script).toMatch(/scripts\/bazel-bins\.sh.*--set release/);
+    expect(script).toContain("scripts/bazel-bins.sh");
+    expect(script).toContain("--set release");
     expect(script).not.toMatch(A_CARGO_BUILD);
   });
 

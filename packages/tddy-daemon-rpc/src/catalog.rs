@@ -11,7 +11,7 @@ use std::sync::Arc;
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::SessionUserResolver;
-use tddy_model_registry::ModelRegistryStore;
+use tddy_model_registry_api::api::assistants::RegistryAssistants;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::relay_idle::RpcActivity;
 
@@ -34,7 +34,7 @@ pub struct CatalogRpcHandler {
 /// probe resolves an agent's binary exactly as that agent's launch would (`#agent-tools 19/19`).
 struct CatalogAgentSources {
     tddy_data_dir: PathBuf,
-    model_registry: Option<Arc<ModelRegistryStore>>,
+    model_registry: Option<Arc<dyn RegistryAssistants>>,
     coding_agents: Arc<HostCodingAgents>,
 }
 
