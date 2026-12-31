@@ -11,6 +11,7 @@ import {
   LandWaves,
   PendingWaitsIndicator,
   WorkItemList,
+  WorkQueueStatusBar,
   type RosterHostRowView,
   type WorkItem,
 } from "tddy-workqueue-web";
@@ -139,7 +140,34 @@ const renderSessionIndicator = (sessionId: string) => {
 const LAND_PROPAGATE = { propagate: () => undefined, refusals: {}, propagating: new Set<string>() };
 const noop = () => undefined;
 
-function WorkQueuePane() {
+const HOSTS_SECTION = {
+  hosts: HOSTS,
+  candidates: [],
+  nowUnixMs: NOW,
+  error: null,
+  onAdd: noop,
+  onRemove: noop,
+  onStart: noop,
+  onStop: noop,
+  onExtend: noop,
+  onCancelShutdown: noop,
+  renderTaskOutput: () => null,
+};
+
+/** A roster with a host coming up and one powered down: the bar's yellow indicator and stopped count. */
+const HOSTS_WITH_A_START: RosterHostRowView[] = [
+  ...HOSTS.slice(0, 3),
+  { ...HOSTS[3], power: "starting", shutdownAtUnixMs: null, runningTask: { taskId: "t-1", daemonInstanceId: "laptop-01", kind: "host_start" } },
+  daemonHost("ci-runner", "ci-runner (VM)", { kind: "vm", power: "stopped", operations: ALL_OPS }),
+];
+
+interface PaneProps {
+  /** `current` is the pane as it reads today; `revamp` is the design being iterated on. */
+  variant: "current" | "revamp";
+  hosts?: RosterHostRowView[];
+}
+
+function WorkQueuePane({ variant, hosts = HOSTS }: PaneProps) {
   return (
     <div className="flex h-svh w-full flex-col bg-background">
       <style>{SESSION_INDICATOR_DOT_STYLES}</style>
@@ -149,10 +177,19 @@ function WorkQueuePane() {
           <X className="h-4 w-4" />
         </Button>
       </div>
+      {variant === "revamp" && (
+        <WorkQueueStatusBar
+          hosts={{ ...HOSTS_SECTION, hosts }}
+          automations={{ automations: [], nowUnixMs: NOW, error: null }}
+          waits={{ waits: WAITS, nowUnixMs: NOW, onCancel: noop }}
+        />
+      )}
       <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        {variant === "current" && (
+          <>
         <div className="px-2">
           <HostsRosterSection
-            hosts={HOSTS}
+            hosts={hosts}
             candidates={[]}
             nowUnixMs={NOW}
             error={null}
@@ -171,6 +208,8 @@ function WorkQueuePane() {
         <div className="px-2">
           <AutomationsSection automations={[]} nowUnixMs={NOW} error={null} />
         </div>
+          </>
+        )}
         <div className="flex flex-shrink-0 justify-end gap-2 p-3 pb-0">
           <Button size="sm" variant="outline">
             + New planned PR
@@ -208,6 +247,7 @@ const MOBILE_VIEWPORTS = {
 const meta: Meta<typeof WorkQueuePane> = {
   title: "WorkQueue/WorkQueuePane",
   component: WorkQueuePane,
+  args: { variant: "current" },
   // The Work Queue is being optimised for phones: the pane fills the viewport, and the story opens
   // in a phone-sized one. The toolbar's viewport menu switches between these sizes.
   parameters: {
@@ -220,9 +260,19 @@ export default meta;
 
 type Story = StoryObj<typeof WorkQueuePane>;
 
-const onDevice = (value: keyof typeof MOBILE_VIEWPORTS): Story => ({
+const onDevice = (value: keyof typeof MOBILE_VIEWPORTS, args: Partial<PaneProps> = {}): Story => ({
+  args,
   globals: { viewport: { value, isRotated: false } },
 });
+
+const REVAMP = { variant: "revamp" as const };
+
+/** Revamp: Hosts, pending waits and Automations collapsed into one top bar; each opens on hover or tap. */
+export const Revamp: Story = { args: REVAMP };
+export const RevampOnGalaxyS3: Story = onDevice("galaxyS3", REVAMP);
+export const RevampOnPixel7: Story = onDevice("pixel7", REVAMP);
+/** A host starting (yellow indicator) and a VM powered down (stopped count). */
+export const RevampWithAHostStarting: Story = { args: { ...REVAMP, hosts: HOSTS_WITH_A_START } };
 
 /** The pane as it reads today (operator's screenshot, 2026-12-31), host names anonymised. */
 export const Current: Story = {};
