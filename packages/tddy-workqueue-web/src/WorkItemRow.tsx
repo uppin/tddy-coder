@@ -1,6 +1,7 @@
 import React from "react";
-import { PropagateControl } from "./landPropagate";
-import { ChevronDown, ChevronRight, Hourglass, MonitorPlay, Play, TriangleAlert } from "lucide-react";
+import { LandPropagateContext, PropagateMenuItem, PropagationNotice } from "./landPropagate";
+import { OverflowMenu } from "./OverflowMenu";
+import { ChevronDown, ChevronRight, Hourglass, Play, TriangleAlert } from "lucide-react";
 import { Button, Popover, PopoverContent, PopoverTrigger } from "tddy-ui-web";
 import type { BranchResolution } from "tddy-client-web/gen/work_queue_pb";
 import { baseSyncView, canPullFromBase } from "./baseSyncStatus";
@@ -12,7 +13,7 @@ import { WorkItemCommitCounts } from "./workItemCommitCounts";
 import { WorkItemPrBadge } from "./WorkItemPrBadge";
 import { WorkItemRowBadges, isFinishedStatus } from "./WorkItemRowBadges";
 import { WorkItemRowDetails } from "./WorkItemRowDetails";
-import { WorkItemStatusControl } from "./WorkItemStatusControl";
+import { WorkItemStatusIcon, taskStatusOf, type SessionActivity } from "./WorkItemStatusIcon";
 import type { StartBlocker } from "./startBlockers";
 import type { WorkItem } from "./workQueue";
 
@@ -137,10 +138,14 @@ export interface WorkItemRowProps {
    * child it no longer has, with no control left to start a new one.
    */
   identityChildSession?: StackChildSession;
-  /** The drag handle at the row's left edge, rendered by the list that owns the drag. */
+  /** The drag handle at the row's right edge, rendered by the list that owns the drag. */
   dragHandle?: React.ReactNode;
-  /** The activity indicator of the attached session, shown in place of Start (the drawer's dot). */
-  sessionIndicator?: React.ReactNode;
+  /**
+   * Paints the attached session's status icon in its activity colour: the host reads the session's
+   * activity and calls `paint` with it (`null` when it does not know the session). Absent: the icon
+   * is painted with no activity.
+   */
+  renderActivity?: (paint: (activity: SessionActivity | null) => React.ReactNode) => React.ReactNode;
   /**
    * Set this item's explicit lifecycle status (a `blocked` one carries its reason), or clear it
    * with kind `derived`. Absent: the row offers no status menu.
@@ -195,8 +200,7 @@ export function WorkItemRow({
   childSession,
   identityChildSession,
   dragHandle,
-  sessionIndicator,
-  onSetStatus,
+  renderActivity,
 }: WorkItemRowProps) {
   // A node whose recorded child session has been deleted is workable again, so it shows the CTA
   // rather than a status chip for a session that no longer exists.
@@ -239,6 +243,8 @@ export function WorkItemRow({
   // The detail body's own id, so the header toggle can name what it reveals (`aria-controls`) rather
   // than leaving a screen reader to infer the relationship from document order.
   const detailsId = `work-item-details-${node.itemId}`;
+  // The "⋯" menu holds Propagate, which needs a branch to rebase and the daemon's calls to do it.
+  const hasMenu = Boolean(node.branch) && React.useContext(LandPropagateContext) !== null;
 
   // The attached session in the Start control's own box, the activity dot where Play's arrow was; the
   // phase is its tooltip and its accessible text.
@@ -248,16 +254,20 @@ export function WorkItemRow({
       in progress
     </span>
   ) : null;
+  // The task's standing and its session's activity in one icon, in the Start control's place: the
+  // shape is the task's status, the colour is what its session is doing.
+  const taskStatus = taskStatusOf(node, foundPr?.state);
+  const paintStatusIcon = (activity: SessionActivity | null) => (
+    <WorkItemStatusIcon status={taskStatus} activity={activity} testId={`work-item-status-icon-${node.itemId}`} />
+  );
   const statusChip = (
     <span
       data-testid={`work-item-status-chip-${node.itemId}`}
       data-active={inProgressEffective || undefined}
       title={`Session attached — ${phaseText}`}
-      className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md border border-border bg-background hover:bg-muted ${
-        sessionIndicator ? "" : inProgressEffective ? "text-green-700 dark:text-green-300" : "text-muted-foreground"
-      }`}
+      className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md hover:bg-muted"
     >
-      {sessionIndicator ?? <MonitorPlay className="h-4 w-4" />}
+      {renderActivity ? renderActivity(paintStatusIcon) : paintStatusIcon(null)}
       <span className="sr-only">{phaseText}</span>
     </span>
   );
@@ -271,47 +281,10 @@ export function WorkItemRow({
       }`}
     >
       <WorkItemBehindBadge itemId={node.itemId} baseSync={baseSync} />
-      {/* Line 1: the title in full, wrapping as it needs, with the PR at its tail, and the row's one
-          call to action on the right. */}
+      {/* Line 1: the row's one call to action in front — the status icon of its session, or Start —
+          then the title in full, wrapping as it needs, with the PR at its tail, and the drag handle
+          at the end. */}
       <div className="flex items-start gap-x-2">
-        {dragHandle}
-        <div
-          data-testid={`work-item-title-${node.itemId}`}
-          className="min-w-0 flex-1 text-sm font-medium leading-6 [overflow-wrap:anywhere]"
-        >
-          {/* A button lays out as one unbreakable box, which would leave the PR no room on the
-              title's last line; a `role="button"` span flows as text, so the title wraps like a
-              sentence and the PR stays glued to its last word. Keyboard parity: Enter and Space. */}
-          <span
-            role="button"
-            tabIndex={0}
-            data-testid={`work-item-toggle-${node.itemId}`}
-            aria-expanded={expanded}
-            aria-controls={detailsId}
-            title={node.title}
-            onClick={() => onToggleExpanded?.(node.itemId)}
-            onKeyDown={(event) => {
-              if (event.key === "Enter" || event.key === " ") {
-                event.preventDefault();
-                onToggleExpanded?.(node.itemId);
-              }
-            }}
-            className="cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            {expanded ? (
-              <ChevronDown className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-muted-foreground" />
-            ) : (
-              <ChevronRight className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-muted-foreground" />
-            )}
-            {node.title}
-          </span>
-          {/* A word joiner: the PR wraps together with the title's last word, never alone. */}
-          {"\u2060"}
-          <WorkItemPrBadge
-            node={node}
-            pr={foundPr ? { number: foundPr.number, url: foundPr.url, state: foundPr.state } : undefined}
-          />
-        </div>
         {/* One CTA slot, two occupants: the live child's status chip, or the Start-session button —
             marked when blocked rather than replaced or disabled, since it is the control that
             recovers a node the blockers may only *believe* is unstartable. */}
@@ -360,6 +333,44 @@ export function WorkItemRow({
             )}
           </Button>
         )}
+        <div
+          data-testid={`work-item-title-${node.itemId}`}
+          className="min-w-0 flex-1 text-sm font-medium leading-6 [overflow-wrap:anywhere]"
+        >
+          {/* A button lays out as one unbreakable box, which would leave the PR no room on the
+              title's last line; a `role="button"` span flows as text, so the title wraps like a
+              sentence and the PR stays glued to its last word. Keyboard parity: Enter and Space. */}
+          <span
+            role="button"
+            tabIndex={0}
+            data-testid={`work-item-toggle-${node.itemId}`}
+            aria-expanded={expanded}
+            aria-controls={detailsId}
+            title={node.title}
+            onClick={() => onToggleExpanded?.(node.itemId)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onToggleExpanded?.(node.itemId);
+              }
+            }}
+            className="cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {expanded ? (
+              <ChevronDown className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-muted-foreground" />
+            ) : (
+              <ChevronRight className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-muted-foreground" />
+            )}
+            {node.title}
+          </span>
+          {/* A word joiner: the PR wraps together with the title's last word, never alone. */}
+          {"\u2060"}
+          <WorkItemPrBadge
+            node={node}
+            pr={foundPr ? { number: foundPr.number, url: foundPr.url, state: foundPr.state } : undefined}
+          />
+        </div>
+        {dragHandle}
       </div>
       {/* Line 2: everything else the row states about its branch, and the controls that change it. */}
       <div
@@ -376,14 +387,9 @@ export function WorkItemRow({
           workItem={workItem}
           baseSync={baseSync}
         />
-        <WorkItemStatusControl
-          itemId={node.itemId}
-          status={node.internalStatus}
-          started={Boolean(node.branch)}
-          onSetStatus={onSetStatus}
-        />
+        {/* TODO(workqueue-revamp): the status menu is hidden while the revamp decides where status is
+            set; `WorkItemStatusControl` and `onSetStatus` stay wired for that decision. */}
         <WorkItemCommitCounts itemId={node.itemId} />
-        {node.branch && <PropagateControl itemId={node.itemId} />}
         {canRepoint && (
           <Button
             data-testid={`work-item-repoint-${node.itemId}`}
@@ -423,7 +429,14 @@ export function WorkItemRow({
             </PopoverContent>
           </Popover>
         )}
+        {/* The occasional actions, off the surface until asked for. */}
+        {hasMenu && (
+          <OverflowMenu testId={`work-item-menu-${node.itemId}`} label={`More actions for ${node.title}`}>
+            <PropagateMenuItem itemId={node.itemId} />
+          </OverflowMenu>
+        )}
       </div>
+      <PropagationNotice itemId={node.itemId} />
       <WorkItemRowDetails
         node={node}
         id={detailsId}

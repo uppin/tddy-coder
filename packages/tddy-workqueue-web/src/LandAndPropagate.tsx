@@ -7,6 +7,7 @@
  * `work-item-propagation-refusal-${itemId}` (state and actions as text).
  */
 import React, { useState } from "react";
+import { PlaneLanding } from "lucide-react";
 
 export interface LandResultView {
   itemId: string;
@@ -28,31 +29,48 @@ export function LandWaves(props: {
       {w}
     </option>
   ));
+  const select = "rounded border border-border bg-background px-1.5 py-0.5 text-xs";
   return (
-    <div data-testid="work-queue-land">
-      <button type="button" data-testid="work-queue-land-btn" onClick={() => setAsking((open) => !open)}>
-        Land wave
+    <div data-testid="work-queue-land" className="flex flex-col gap-1">
+      <button
+        type="button"
+        data-testid="work-queue-land-btn"
+        aria-expanded={asking}
+        onClick={() => setAsking((open) => !open)}
+        className="flex w-full items-center gap-2 rounded px-2 py-1.5 text-left text-xs hover:bg-muted"
+      >
+        <PlaneLanding className="h-4 w-4" aria-hidden />
+        Land waves…
       </button>
       {asking && (
-        <span>
-          <select data-testid="work-queue-land-from" value={from} onChange={(e) => setFrom(Number(e.target.value))}>
+        <span className="flex flex-wrap items-center gap-1.5 px-2 pb-1 text-xs text-muted-foreground">
+          from
+          <select data-testid="work-queue-land-from" aria-label="First wave" className={select} value={from} onChange={(e) => setFrom(Number(e.target.value))}>
             {options}
           </select>
-          <select data-testid="work-queue-land-to" value={to} onChange={(e) => setTo(Number(e.target.value))}>
+          to
+          <select data-testid="work-queue-land-to" aria-label="Last wave" className={select} value={to} onChange={(e) => setTo(Number(e.target.value))}>
             {options}
           </select>
-          <button type="button" data-testid="work-queue-land-submit" onClick={() => props.onLand(from, to)}>
+          <button
+            type="button"
+            data-testid="work-queue-land-submit"
+            className="ml-auto rounded-md bg-primary px-2 py-0.5 font-medium text-primary-foreground hover:bg-primary/90"
+            onClick={() => props.onLand(from, to)}
+          >
             Land
           </button>
         </span>
       )}
-      <ul>
-        {props.results.map((r) => (
-          <li key={`${r.itemId}-${r.outcome}`} data-testid={`work-queue-land-result-${r.itemId}`} data-outcome={r.outcome}>
-            {r.itemId}: {r.outcome} — {r.detail}
-          </li>
-        ))}
-      </ul>
+      {props.results.length > 0 && (
+        <ul className="flex flex-col gap-0.5 px-2 pb-1 text-xs">
+          {props.results.map((r) => (
+            <li key={`${r.itemId}-${r.outcome}`} data-testid={`work-queue-land-result-${r.itemId}`} data-outcome={r.outcome}>
+              {r.itemId}: {r.outcome} — {r.detail}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

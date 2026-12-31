@@ -1,19 +1,20 @@
+import type React from "react";
 import type { Meta, StoryObj } from "@storybook/react";
 import { create } from "@bufbuild/protobuf";
-import { X } from "lucide-react";
 import { SessionEntrySchema } from "tddy-client-web/gen/session_pb";
-import { SESSION_INDICATOR_DOT_STYLES, SessionIndicatorDot } from "tddy-session-web";
+import { SESSION_INDICATOR_DOT_STYLES, SessionIndicatorState, sessionNotificationRegistry } from "tddy-session-web";
 import { Button } from "tddy-ui-web";
 import {
   AutomationsSection,
   HostsRosterSection,
   LandPropagateContext,
-  LandWaves,
   PendingWaitsIndicator,
   WorkItemLinksContext,
   WorkItemList,
   WorkQueueStatusBar,
+  WorkQueueToolbar,
   type RosterHostRowView,
+  type SessionActivity,
   type WorkItem,
   type WorkItemLinks,
 } from "tddy-workqueue-web";
@@ -127,16 +128,31 @@ const CONNECTORS = [
   { kind: "dependency" as const, from: "b1", to: "b7" },
 ];
 
-// Every member's session has exited: the drawer's grey dot, where Play's arrow was.
+// The sessions behind the items: finished items' sessions have exited (grey); with PRs known, the
+// open PR's session is working (green, pulsing) and the draft's needs input (yellow).
+const LIVE: Record<string, { working?: boolean; needsInput?: boolean }> = {
+  "sess-b6": { working: true },
+  "sess-b7": { needsInput: true },
+};
 const SESSIONS = Object.fromEntries(
-  NODES.map((n) => [
-    `sess-${n.itemId}`,
-    create(SessionEntrySchema, { sessionId: `sess-${n.itemId}`, isActive: false, status: "exited" }),
-  ]),
+  NODES.map((n) => {
+    const live = LIVE[`sess-${n.itemId}`];
+    return [
+      `sess-${n.itemId}`,
+      create(SessionEntrySchema, {
+        sessionId: `sess-${n.itemId}`,
+        isActive: Boolean(live),
+        pendingElicitation: Boolean(live?.needsInput),
+        status: live ? "active" : "exited",
+      }),
+    ];
+  }),
 );
-const renderSessionIndicator = (sessionId: string) => {
+const renderSessionActivity = (sessionId: string, paint: (activity: SessionActivity | null) => React.ReactNode) => {
   const session = SESSIONS[sessionId];
-  return session ? <SessionIndicatorDot session={session} sizeClassName="h-3 w-3" /> : null;
+  if (!session) return paint(null);
+  if (LIVE[sessionId]?.working) sessionNotificationRegistry.recordActivity(sessionId, Date.now());
+  return <SessionIndicatorState session={session}>{paint}</SessionIndicatorState>;
 };
 
 /** The PR each build item opened: most merged, the last two still open — one ready with checks
@@ -226,7 +242,7 @@ function WorkQueuePane({ variant, hosts = HOSTS, prs = false }: PaneProps) {
       <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-3 py-2">
         <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Work queue</span>
         <Button variant="ghost" size="icon-sm" aria-label="Close">
-          <X className="h-4 w-4" />
+          <span aria-hidden className="text-base leading-none">×</span>
         </Button>
       </div>
       {variant === "revamp" && (
@@ -262,11 +278,7 @@ function WorkQueuePane({ variant, hosts = HOSTS, prs = false }: PaneProps) {
         </div>
           </>
         )}
-        <div className="flex flex-shrink-0 justify-end gap-2 p-3 pb-0">
-          <Button size="sm" variant="outline">
-            + New planned PR
-          </Button>
-        </div>
+        <WorkQueueToolbar onNewTask={noop} land={{ waveCount: 3, onLand: noop, results: [] }} />
         <WorkItemLinksContext.Provider value={prs ? PR_LINKS : null}>
         <LandPropagateContext.Provider value={LAND_PROPAGATE}>
           <WorkItemList
@@ -275,14 +287,13 @@ function WorkQueuePane({ variant, hosts = HOSTS, prs = false }: PaneProps) {
             onStartSession={noop}
             startingNodeId={null}
             connectors={CONNECTORS}
-            renderSessionIndicator={renderSessionIndicator}
+            renderSessionActivity={renderSessionActivity}
             onSetStatus={noop}
             onMove={noop}
           />
         </LandPropagateContext.Provider>
         </WorkItemLinksContext.Provider>
       </div>
-      <LandWaves waveCount={3} onLand={noop} results={[]} />
     </div>
   );
 }

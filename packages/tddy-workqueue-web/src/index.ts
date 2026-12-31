@@ -22,8 +22,17 @@ export { SchedulesPanel, toScheduleViewModel, type ScheduleViewModel, type Sched
 export { LandWaves, PropagationRefusal, type LandResultView } from "./LandAndPropagate";
 export { LandPropagateContext, type LandPropagate } from "./landPropagate";
 export { WorkQueueStatusBar, type WorkQueueStatusBarProps } from "./WorkQueueStatusBar";
+export { WorkQueueToolbar, type WorkQueueToolbarProps } from "./WorkQueueToolbar";
+export { OverflowMenu, OverflowMenuItem } from "./OverflowMenu";
 export { HoverPopover, type HoverPopoverProps } from "./HoverPopover";
 export { hostsSummary, type HostsSummary } from "./hostsSummary";
+export {
+  WorkItemStatusIcon,
+  SessionActivityDot,
+  taskStatusOf,
+  type SessionActivity,
+  type TaskStatusView,
+} from "./WorkItemStatusIcon";
 export type { WorkItem, WorkItemGroup, GroupStack } from "./workQueue";
 export { WorkItemGroupRow, type WorkItemGroupRowProps } from "./WorkItemGroupRow";
 export { groupedRows, type GroupSection, type GroupedRows } from "./groupedRows";

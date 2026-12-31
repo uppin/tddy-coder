@@ -7,6 +7,7 @@ import type { BranchResolution } from "tddy-client-web/gen/work_queue_pb";
 import { resolveNodeSession } from "./resolveNodeSession";
 import { WorkItemRow } from "./WorkItemRow";
 import { isFinishedStatus } from "./WorkItemRowBadges";
+import { SessionActivityDot, type SessionActivity } from "./WorkItemStatusIcon";
 import { boundChildSession } from "./boundChildSession";
 import { plannedNameBranches, type BranchQuery } from "./branchQueries";
 import { resolveWorkItemBase } from "./deriveStackBaseBranch";
@@ -96,8 +97,15 @@ export interface WorkItemListProps {
    * task can be dragged. A task bound to a PR stack never calls it; its handle is disabled.
    */
   onMove?: (itemId: string, delta: number) => void;
-  /** The activity indicator for an attached session (the drawer's dot); absent: a plain session icon. */
-  renderSessionIndicator?: (sessionId: string) => React.ReactNode;
+  /**
+   * Reads an attached session's activity and paints it: called with the session id and a `paint`
+   * that draws the row's status icon (or a group's dot) in that activity's colour. The host calls
+   * `paint(null)` for a session it does not know. Absent: icons are painted with no activity.
+   */
+  renderSessionActivity?: (
+    sessionId: string,
+    paint: (activity: SessionActivity | null) => React.ReactNode,
+  ) => React.ReactNode;
   /**
    * The groups the viewer has expanded, owned by the view (`#pr-groups` 2/5) — the same state that
    * decides which members' branches are polled. Absent: every group renders collapsed.
@@ -150,15 +158,18 @@ export function WorkItemList({
   groupExpansion,
   onStartGroupSession,
   startGroupBlockerByGroupId,
-  renderSessionIndicator,
+  renderSessionActivity,
   onSetStatus,
 }: WorkItemListProps) {
   const ordered = orderWorkItems(nodes);
   // Finished items (`done`, `merged`, `closed`) are work nobody needs to do again, so they are out of
-  // the way by default; "Show finished" at the tail of the remaining queue brings them back. The drag
-  // then works on what is rendered — the positions it measures are the visible rows'.
-  const [showFinished, setShowFinished] = useState(false);
+  // the way by default; "Show finished" at the tail of the remaining queue brings them back. A queue
+  // with nothing unfinished left shows them anyway — hiding everything would read as an empty queue.
+  // The drag then works on what is rendered — the positions it measures are the visible rows'.
+  const [showFinishedChosen, setShowFinished] = useState(false);
   const finishedCount = ordered.filter((node) => isFinishedStatus(node.internalStatus)).length;
+  const unfinishedCount = ordered.length - finishedCount;
+  const showFinished = showFinishedChosen || unfinishedCount === 0;
   const shown = showFinished
     ? ordered
     : ordered.filter((node) => !isFinishedStatus(node.internalStatus));
@@ -303,9 +314,11 @@ export function WorkItemList({
         onSetStatus={onSetStatus}
         childSession={childSession}
         identityChildSession={identityChildSession}
-        sessionIndicator={(() => {
+        renderActivity={(() => {
           const sessionId = childSession?.sessionId || boundChildSession(node, resolution, sessions) || node.sessionId;
-          return sessionId ? renderSessionIndicator?.(sessionId) : undefined;
+          return sessionId && renderSessionActivity
+            ? (paint: (activity: SessionActivity | null) => React.ReactNode) => renderSessionActivity(sessionId, paint)
+            : undefined;
         })()}
         dragHandle={
           <WorkItemDragHandle
@@ -329,10 +342,6 @@ export function WorkItemList({
     >
       {ordered.length === 0 ? (
         <p className="text-sm text-muted-foreground">No planned PRs yet.</p>
-      ) : shown.length === 0 ? (
-        <p data-testid="work-queue-all-finished" className="text-sm text-muted-foreground">
-          Everything here is finished.
-        </p>
       ) : (
         topRows.map((node, index) => {
           if (!node.group) return renderWorkItemRow(node, true, index, topRows.length);
@@ -354,7 +363,12 @@ export function WorkItemList({
               startGroupBlocker={startGroupBlockerByGroupId?.get(node.itemId) ?? null}
               groupSession={
                 isLive && sessionId
-                  ? { sessionId, indicator: renderSessionIndicator?.(sessionId) }
+                  ? {
+                      sessionId,
+                      indicator: renderSessionActivity?.(sessionId, (activity) => (
+                        <SessionActivityDot activity={activity} />
+                      )),
+                    }
                   : undefined
               }
               onOpenSession={onOpenSession}
@@ -365,12 +379,12 @@ export function WorkItemList({
           );
         })
       )}
-      {finishedCount > 0 && (
+      {finishedCount > 0 && unfinishedCount > 0 && (
         <button
           type="button"
           data-testid="work-queue-show-finished"
           aria-pressed={showFinished}
-          onClick={() => setShowFinished((shownNow) => !shownNow)}
+          onClick={() => setShowFinished(!showFinished)}
           className="self-start rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
         >
           {showFinished ? "Hide finished" : `Show finished (${finishedCount})`}

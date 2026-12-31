@@ -117,8 +117,8 @@ describe("work queue row overflow", () => {
     });
   });
 
-  it("states the row's status and controls on a line below the title, Propagate included", () => {
-    cy.get('[data-testid="work-item-propagate-a"]').should("exist");
+  it("states the row's status and controls on a line below the title, its ⋯ menu included", () => {
+    cy.get('[data-testid="work-item-menu-a"]').should("exist");
     ["a", "b", "c", "d"].forEach((id) => {
       cy.get(`[data-testid="work-item-title-${id}"]`).then(($title) => {
         cy.get(`[data-testid="work-item-meta-${id}"]`).then(($meta) => {
@@ -127,6 +127,12 @@ describe("work queue row overflow", () => {
         });
       });
     });
+  });
+
+  it("keeps Propagate in the row's ⋯ menu, off the surface until asked for", () => {
+    cy.get('[data-testid="work-item-propagate-a"]').should("not.exist");
+    cy.get('[data-testid="work-item-menu-a"]').click();
+    cy.get('[data-testid="work-item-propagate-a"]').should("be.visible").and("contain.text", "Propagate");
   });
 
   it("shows at most two status chips per row", () => {

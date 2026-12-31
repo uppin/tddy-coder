@@ -84,22 +84,54 @@ describe("work item lifecycle status", () => {
     byId("work-item-row-d").should("not.exist");
   });
 
-  it("sets an explicit status from the row's menu", () => {
+  it("shows finished items, with no toggle, when nothing unfinished is left", () => {
+    mountList({ nodes: NODES.filter((n) => ["d", "m"].includes(n.itemId)) });
+    byId("work-item-row-d").should("exist");
+    byId("work-item-row-m").should("exist");
+    byId("work-queue-show-finished").should("not.exist");
+  });
+
+  it("leads a task with a session with its status icon, coloured by what the session is doing", () => {
+    mountList({
+      nodes: [{ ...NODES[4], sessionId: "sess-x", branch: "feat/x" }],
+      renderSessionActivity: (_sessionId, paint) => paint("needs-input"),
+    });
+    byId("work-item-status-icon-x")
+      .should("have.attr", "data-status", "branch")
+      .and("have.attr", "data-activity", "needs-input")
+      .then(($icon) => {
+        byId("work-item-toggle-x").then(($title) => {
+          expect($icon[0].getBoundingClientRect().right, "in front of the title").to.be.at.most(
+            $title[0].getBoundingClientRect().left,
+          );
+        });
+      });
+  });
+
+  // TODO(workqueue-revamp): the row's status menu is hidden while the revamp decides where status is
+  // set (operator, 2026-12-31). Re-enable with that decision.
+  it.skip("sets an explicit status from the row's menu", () => {
     byId("work-item-status-select-x").select("done").then(() => expect(calls).to.deep.equal([["x", "done", undefined]]));
   });
 
-  it("asks for a reason before setting blocked", () => {
+  // TODO(workqueue-revamp): the row's status menu is hidden while the revamp decides where status is
+  // set (operator, 2026-12-31). Re-enable with that decision.
+  it.skip("asks for a reason before setting blocked", () => {
     byId("work-item-status-select-x").select("blocked");
     byId("work-item-status-apply-x").should("be.disabled");
     byId("work-item-status-note-x").type("needs #7");
     byId("work-item-status-apply-x").click().then(() => expect(calls).to.deep.equal([["x", "blocked", "needs #7"]]));
   });
 
-  it("clears an explicit status back to derived", () => {
+  // TODO(workqueue-revamp): the row's status menu is hidden while the revamp decides where status is
+  // set (operator, 2026-12-31). Re-enable with that decision.
+  it.skip("clears an explicit status back to derived", () => {
     byId("work-item-status-select-h").select("derived").then(() => expect(calls).to.deep.equal([["h", "derived", undefined]]));
   });
 
-  it("offers exactly the settable kinds plus derived", () => {
+  // TODO(workqueue-revamp): the row's status menu is hidden while the revamp decides where status is
+  // set (operator, 2026-12-31). Re-enable with that decision.
+  it.skip("offers exactly the settable kinds plus derived", () => {
     byId("work-item-status-select-x").find("option").then(($o) =>
       expect([...$o].map((o) => (o as HTMLOptionElement).value).filter(Boolean)).to.deep.equal(
         ["done", "on-hold", "blocked", "merged", "closed", "derived"],

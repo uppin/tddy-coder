@@ -85,7 +85,9 @@ describe("work queue row readability", () => {
     });
   });
 
-  describe("the status control", () => {
+  // TODO(workqueue-revamp): the row's status menu is hidden while the revamp decides where status is
+  // set (operator, 2026-12-31). Re-enable with that decision.
+  describe.skip("the status control", () => {
     it("shows the derived status as its value when no explicit status is set", () => {
       cy.get('[data-testid="work-item-status-select-n18"] option:selected')
         .invoke("text")

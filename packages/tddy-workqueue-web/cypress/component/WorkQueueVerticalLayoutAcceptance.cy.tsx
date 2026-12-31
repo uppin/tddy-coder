@@ -112,7 +112,7 @@ it("a small gap separates the task boxes", () => {
   }));
 });
 
-it("every task has a drag handle at its left edge", () => {
+it("every task has a drag handle at its right edge", () => {
   // When
   theQueue();
 
@@ -121,8 +121,8 @@ it("every task has a drag handle at its left edge", () => {
     handle(id).then(($h) => row(id).then(($r) => {
       const h = $h[0].getBoundingClientRect();
       const r = $r[0].getBoundingClientRect();
-      expect(h.left - r.left, `handle of ${id} is at the left edge`).to.be.within(0, 24);
-      expect(h.right).to.be.at.most(r.left + 40);
+      expect(r.right - h.right, `handle of ${id} is at the right edge`).to.be.within(0, 24);
+      expect(h.left).to.be.at.least(r.right - 40);
     }));
   }
 });

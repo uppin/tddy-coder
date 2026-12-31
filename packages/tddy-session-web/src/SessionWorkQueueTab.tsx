@@ -16,7 +16,7 @@ import { TaskLogView } from "tddy-workspace-web";
 import { cancelPendingWait, usePendingWaits } from "./usePendingWaits";
 import { useAutomations } from "./useAutomations";
 import { useHostRoster } from "./useHostRoster";
-import { SessionIndicatorDot } from "./SessionIndicatorDot";
+import { SessionIndicatorState } from "./SessionIndicatorDot";
 import { SESSION_INDICATOR_DOT_STYLES } from "./sessionIndicatorDotStyles";
 
 type WorkQueueViewProps = React.ComponentProps<typeof WorkQueueView>;
@@ -126,17 +126,15 @@ export function SessionWorkQueueTab({
       }
       sessions={[...sessions]}
       watchClient={watchClient}
-      // An attached session shows the activity dot the drawer paints for it: green and breathing while
-      // it works, green when idle, yellow when it needs input, grey when disconnected.
-      renderSessionIndicator={(sessionId) => {
+      // An attached session paints its task's status icon in the colour the drawer paints its dot:
+      // green (pulsing while it works) when live, yellow when it needs input, grey when disconnected.
+      renderSessionActivity={(sessionId, paint) => {
         const attached = sessions.find((candidate) => candidate.sessionId === sessionId);
         return attached ? (
-          <SessionIndicatorDot
-            session={attached}
-            sizeClassName="h-3 w-3"
-            testId={`work-item-session-indicator-${sessionId}`}
-          />
-        ) : null;
+          <SessionIndicatorState session={attached}>{paint}</SessionIndicatorState>
+        ) : (
+          paint(null)
+        );
       }}
       {...rest}
     />
