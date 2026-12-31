@@ -352,6 +352,7 @@ async fn a_daemon(
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
+    .with_artifact_manifests(Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes))
     .with_session_tokens(tokens);
     let rooms = Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new(
         tddy_workspace_bins::git_stub::git_program(),
