@@ -223,8 +223,11 @@ mod tests {
             }]
         );
         assert_eq!(
-            std::fs::read_to_string(dir.path().join("scratch/provider-route/opencode.json"))
-                .expect("the route file is written"),
+            tddy_fs_testing::Fs::read_to_string(
+                &tddy_fs_testing::DiskFs,
+                &dir.path().join("scratch/provider-route/opencode.json"),
+            )
+            .expect("the route file is written"),
             "{}"
         );
     }
