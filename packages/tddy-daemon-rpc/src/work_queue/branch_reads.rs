@@ -8,6 +8,7 @@ use super::branch_legs::worktree_leg;
 use super::project_stacks::work_queue_target;
 use super::{wire_same_anyhow, WorkQueueRpcHandler};
 use std::path::PathBuf;
+use std::sync::Arc;
 use tddy_daemon_kernel::user_paths::{projects_path_for_user, sessions_base_for_user};
 use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_projects::project_storage;
@@ -19,6 +20,7 @@ use tddy_service::proto::work_queue::{
 };
 use tddy_session_lifecycle::connection_service::{resolve_os_user, wire_same};
 use tddy_session_lifecycle::session_reader::DaemonSessionListing;
+use tddy_work_queue_api::api::engine::WorkQueueEngine;
 use tddy_worktree_service::branch_owner::find_session_owning_branch;
 
 /// What a `QueryBranch` leg's lane answered, as the leg reports it: a **refusal** — the lane was
@@ -75,8 +77,16 @@ impl WorkQueueRpcHandler {
         let repo_root = self.repo_root_for_target(&sessions_base, os_user, &target)?;
         let branch = req.branch.trim().to_string();
 
+        // Asked before the legs start: a worktree nobody could inspect must not read as clean.
+        let engine = self
+            .work_queue_engine
+            .get()
+            .map_err(Status::failed_precondition)?;
+
         let session = self.branch_session_leg(&sessions_base, &branch).await?;
-        let worktree = self.branch_worktree_leg(repo_root.clone(), &branch).await?;
+        let worktree = self
+            .branch_worktree_leg(engine, repo_root.clone(), &branch)
+            .await?;
         let remote = self.branch_remote_leg(repo_root.clone(), &branch).await?;
 
         // Base sync — how the branch stands against the base the caller named. Like every other leg
@@ -157,6 +167,7 @@ impl WorkQueueRpcHandler {
     /// full lane fails the call ([`degrade_unless_refused`]).
     async fn branch_worktree_leg(
         &self,
+        engine: Arc<dyn WorkQueueEngine>,
         repo_root: Option<PathBuf>,
         branch: &str,
     ) -> Result<tddy_service::proto::work_queue::BranchWorktree, Status> {
@@ -172,6 +183,7 @@ impl WorkQueueRpcHandler {
                 "QueryBranch: read the branch's worktree",
                 move || {
                     wire_same_anyhow(&worktree_leg(
+                        engine.as_ref(),
                         &git,
                         repo_root.as_deref(),
                         &branch_for_worktree,

@@ -6,12 +6,14 @@
 //! that holds the items' branches. The analysis itself is proved on real repositories by
 //! `tddy-work-queue`'s `commit_flow_acceptance`; here the wire: who is addressed, what is refused.
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
-use support::{a_host, Host, InProcessPeers, HOST_A, THIS_PROJECT};
+use support::{Host, InProcessPeers, HOST_A, THIS_PROJECT};
 use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_core::session_work_queue::SessionWorkQueues;
 use tddy_rpc::{Code, Request};
@@ -19,8 +21,18 @@ use tddy_service::proto::work_queue::{
     GetWorkItemCommitFlowRequest, GetWorkQueueGraphRequest, WorkQueueAddress, WorkQueueService,
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
+use tddy_work_queue::port::LocalWorkQueueEngine;
 
 const OWNER: &str = "queue-owner-commit-flow";
+
+/// [`support::a_host`] with the work queue engine attached, as the daemon attaches it.
+fn a_host(instance_id: &str, peers: &Arc<InProcessPeers>) -> Host {
+    let host = support::a_host(instance_id, peers);
+    host.daemon
+        .handlers()
+        .attach_work_queue_engine(Arc::new(LocalWorkQueueEngine));
+    host
+}
 
 fn git(dir: &Path, args: &[&str]) {
     let out = tddy_workspace_bins::git_stub::command()

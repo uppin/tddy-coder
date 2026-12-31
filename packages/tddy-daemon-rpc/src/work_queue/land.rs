@@ -14,15 +14,17 @@ use tddy_service::proto::work_queue::{
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_activity::work_queue_activity::{Actor, WorkQueueChange};
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
-use tddy_work_queue::engine::EngineRefusal;
+use tddy_work_queue_api::api::landing::EngineRefusal;
 use tddy_worktree_service::session_target::TargetRecord;
 
 use super::links::LinkCall;
 use super::move_activity::{ActivitySink, MovedQueue};
+use super::schedule_runner::{FireSchedule, ScheduleRunner};
 use super::schedule_watch::Armer;
 use super::schedules::ScheduleCtx;
 use super::WorkQueueRpcHandler;
 use crate::exec_tool::work_item_git_tools::git_work::{land_ops, GitEnv};
+use crate::exec_tool::work_queue_tools::AttachedEngine;
 
 /// One record per item that has a session, the worktree its metadata names and whether it is live.
 fn records_of(
@@ -93,6 +95,8 @@ pub(crate) struct GitEnvSource {
     pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The git the queue's git steps run, resolved at each use.
     pub(crate) git: tddy_git_exec_contract::GitResolver,
+    /// What runs the engines' operations.
+    pub(crate) engine: AttachedEngine,
 }
 
 impl GitEnvSource {
@@ -138,6 +142,7 @@ impl GitEnvSource {
             git_key_gate: self.git_key_gate.clone(),
             key_asking,
             configured_ssh: self.configured_ssh.clone(),
+            engine: self.engine.clone(),
         })
     }
 }
@@ -154,8 +159,7 @@ pub(crate) fn fire_met_in_background(
         return;
     }
     tokio::spawn(async move {
-        let runner =
-            tddy_work_queue::schedule_runner::ScheduleRunner::new(std::sync::Arc::new(fire));
+        let runner = ScheduleRunner::new(std::sync::Arc::new(fire));
         let fired = runner.on_change(&views).await;
         if !fired.is_empty() {
             log::info!("fired armed schedules of {fired:?}");
@@ -272,7 +276,7 @@ impl DaemonFireSchedule {
 }
 
 #[async_trait::async_trait]
-impl tddy_work_queue::schedule_runner::FireSchedule for DaemonFireSchedule {
+impl FireSchedule for DaemonFireSchedule {
     async fn fire(
         &self,
         view: &tddy_work_queue_rules::schedule::ScheduleView,
@@ -319,6 +323,7 @@ impl WorkQueueRpcHandler {
             fs: std::sync::Arc::clone(&self.fs),
             git: std::sync::Arc::clone(&self.git),
             clients: self.work_queue_github.get().cloned(),
+            engine: self.work_queue_engine.clone(),
             terminals: self.terminals.clone(),
             notification_bus: self.notification_bus.clone(),
             git_key_gate: self.git_key_gate.clone(),
@@ -450,6 +455,7 @@ impl WorkQueueRpcHandler {
             session_token: &req.session_token,
             trunk: &trunk,
             armed_by: &call.os_user,
+            engine: &self.work_queue_engine,
         }
         .merge_holdups(&queue)
         .await;

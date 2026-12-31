@@ -2,14 +2,16 @@
 //! item is missing, what it owes, and the counts a queue row shows.
 //!
 //! Read from remote tips in the queue owner's checkout after a fetch (the analysis is
-//! `tddy_work_queue::commit_flow`; nothing local is touched). Each item's line parent comes from its
+//! the work queue engine's commit flow; nothing local is touched). Each item's line parent comes from its
 //! PR's base through the GitHub inbox; when the inbox cannot be read the planned bases stand in and the
 //! answer says so (`unavailable_reason`).
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 
 use super::WorkQueueRpcHandler;
+use crate::exec_tool::work_queue_tools::AttachedEngine;
 use tddy_core::changeset::WorkQueue;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::work_queue::{
@@ -17,11 +19,10 @@ use tddy_service::proto::work_queue::{
     OutboxCommitView, OutboxSuccessorView, WorkItemInboxResponse, WorkItemOutboxResponse,
     WorkQueueCommitCountsResponse,
 };
-use tddy_work_queue::commit_flow::{
-    self, CommitFlow, CommitFlowError, CommitSource, InboxEntry, ItemCounts, OutboxEntry,
-    Prediction,
+use tddy_work_queue_api::api::commit_flow::{
+    CommitFlowError, CommitSource, InboxEntry, ItemCounts, OutboxEntry, Prediction,
 };
-use tddy_work_queue::lineage::queue_graph;
+use tddy_work_queue_api::api::engine::{CommitFlowReads, WorkQueueEngine};
 use tddy_work_queue_rules::line_branches::{item_branches, ItemBranch};
 use tddy_work_queue_rules::lineage::planned_line_edges;
 use tddy_worktree_service::pull_request_view::SessionPullRequests;
@@ -32,6 +33,8 @@ pub(crate) struct FlowSite {
     pub items: Vec<ItemBranch>,
     pub repo_root: PathBuf,
     pub unavailable_reason: String,
+    /// What reads the commit flow of `repo_root`.
+    pub engine: Arc<dyn WorkQueueEngine>,
 }
 
 /// Where the line edges and the checkout come from, for the queue `queue_id` (its owning session).
@@ -46,12 +49,14 @@ pub(crate) struct FlowInputs<'a> {
     pub session_token: &'a str,
     pub queue: &'a WorkQueue,
     pub trunk: &'a str,
+    pub engine: &'a AttachedEngine,
 }
 
 pub(crate) async fn flow_site(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     inputs: FlowInputs<'_>,
 ) -> Result<FlowSite, String> {
+    let engine = inputs.engine.get()?;
     let site = inputs.pull_requests.site_for_session(
         inputs.os_user,
         inputs.caller_session_id,
@@ -60,7 +65,8 @@ pub(crate) async fn flow_site(
     );
     let (line, unavailable_reason) = match site {
         Ok(site) => (
-            queue_graph(site.inbox.as_ref(), &site.repo, inputs.queue, inputs.trunk)
+            engine
+                .queue_graph(site.inbox.as_ref(), &site.repo, inputs.queue, inputs.trunk)
                 .await
                 .line,
             String::new(),
@@ -82,6 +88,7 @@ pub(crate) async fn flow_site(
         items: item_branches(inputs.queue, &line),
         repo_root,
         unavailable_reason,
+        engine,
     })
 }
 
@@ -90,13 +97,17 @@ pub(crate) async fn flow_site(
 pub(crate) async fn read_flow<T: Send + 'static>(
     git: &GitProgram,
     site: &FlowSite,
-    read: impl FnOnce(&CommitFlow, &[ItemBranch]) -> Result<T, CommitFlowError> + Send + 'static,
+    read: impl FnOnce(&dyn CommitFlowReads, &[ItemBranch]) -> Result<T, CommitFlowError>
+        + Send
+        + 'static,
 ) -> Result<T, String> {
-    let flow = commit_flow::shared_for(git, &crate::git_plumbing(), &site.repo_root);
+    let flow = site
+        .engine
+        .commit_flow(git, &crate::git_plumbing(), &site.repo_root);
     let items = site.items.clone();
     tokio::task::spawn_blocking(move || {
         flow.fetch()?;
-        read(&flow, &items)
+        read(flow.as_ref(), &items)
     })
     .await
     .map_err(|e| format!("the commit flow read failed to finish: {e}"))?
@@ -236,6 +247,7 @@ impl WorkQueueRpcHandler {
                 session_token,
                 queue: &queue,
                 trunk: &trunk,
+                engine: &self.work_queue_engine,
             },
         )
         .await

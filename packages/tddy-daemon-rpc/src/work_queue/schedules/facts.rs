@@ -9,8 +9,7 @@ use tddy_changeset_format::changeset::{Schedule, ScheduleKind};
 use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_github_api::api::pr_api::{CheckStatus, PrDetail, PrState};
 use tddy_service::proto::work_queue::{ScheduleConditionView, ScheduleStatusView};
-use tddy_work_queue::commit_flow::{InboxEntry, Prediction};
-use tddy_work_queue::inbox_reads::inbox_error_reason;
+use tddy_work_queue_api::api::commit_flow::{InboxEntry, Prediction};
 use tddy_work_queue_rules::schedule::{
     self, checks_verdict, ChecksVerdict, Condition, ConditionState, RunOutcome, ScheduleView,
     WorktreeVerdict,
@@ -155,7 +154,7 @@ pub(super) async fn item_pr(
             .map(|c| c.value),
         (None, None) => return Ok(None),
     };
-    read.map_err(|e| inbox_error_reason(&e))
+    read.map_err(|e| e.reason())
 }
 
 pub(super) fn is_open(pr: &PrDetail) -> bool {
@@ -171,7 +170,7 @@ pub(super) async fn checks_of_pr(
         .inbox
         .checks_at(&site.repo, &pr.head_sha)
         .await
-        .map_err(|e| inbox_error_reason(&e))?;
+        .map_err(|e| e.reason())?;
     Ok(checks_of(&runs.value))
 }
 

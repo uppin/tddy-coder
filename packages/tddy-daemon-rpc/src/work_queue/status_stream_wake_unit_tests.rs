@@ -20,8 +20,10 @@ use tddy_worktree_service::pull_request_view::{
 };
 
 use super::add_work_item_unit_tests::make_unit_connection;
+use super::scripted_engine::ScriptedEngine;
 use super::scripted_inbox::ScriptedInbox;
 use super::WorkQueueRpcHandler;
+use crate::exec_tool::work_queue_tools::AttachedEngine;
 
 const PROJECT: &str = "proj-wake";
 const OWNER: &str = "queue-owner-wake";
@@ -80,6 +82,7 @@ async fn the_status_stream_sends_a_new_snapshot_when_its_queue_changes() {
     handler.pull_requests = Arc::new(ASite {
         inbox: Arc::new(ScriptedInbox::default()),
     });
+    handler.work_queue_engine = AttachedEngine::holding(Arc::new(ScriptedEngine));
     let queues = SessionWorkQueues::with_fs(
         handler.sessions_base("u").unwrap().join("sessions"),
         std::sync::Arc::new(tddy_fs_testing::DiskFs),

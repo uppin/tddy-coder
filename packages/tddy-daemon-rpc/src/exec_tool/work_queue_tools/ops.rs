@@ -12,16 +12,15 @@ use tddy_core::changeset::{resolve_stack_node_branch, WorkQueue};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::work_queue_store::{WorkQueueRecord, WorkQueueStore};
 use tddy_tool_engine::work_queue_tools::{PrAddress, WorkQueueOp};
-use tddy_work_queue::item_ops::{
-    add_work_item, adopt_pr_as_work_item, delete_work_item, AddWorkItemInput, StoredWorkQueue,
-    WorkQueueHome,
-};
-use tddy_work_queue::pr_insight::{self, PrSearchInput};
+use tddy_work_queue_api::api::engine::QueueHome;
+use tddy_work_queue_api::api::items::{AddWorkItemInput, StoredWorkQueue};
+use tddy_work_queue_api::api::pull_requests::PrSearchInput;
 use tddy_work_queue_rules::internal_status::{derive_internal_status, reconcile_internal_status};
 use tddy_work_queue_rules::{item_annotations, item_links};
 
 use super::github::GithubSource;
 use super::shape::{work_pr_comments_json, work_pr_read_json, work_pr_search_json};
+use super::AttachedEngine;
 
 #[cfg(test)]
 mod delete_cleanup_unit_tests;
@@ -41,6 +40,8 @@ pub(super) struct OpEnv {
     pub(super) queue_id: Option<String>,
     /// The caller's sessions, where a node's child session is read.
     pub(super) sessions_base: PathBuf,
+    /// What runs the stack's operations.
+    pub(super) engine: AttachedEngine,
 }
 
 impl OpEnv {
@@ -56,6 +57,21 @@ impl OpEnv {
             project_id: &self.project_id,
             queue_id: self.queue_id()?,
         })
+    }
+
+    /// Apply `edit` to the stack under its record lock. A failed write is `<context>: <why>`.
+    pub(super) fn update_queue(
+        &self,
+        context: &str,
+        edit: impl FnOnce(&mut WorkQueue),
+    ) -> Result<(), String> {
+        self.store
+            .update(&self.project_id, self.queue_id()?, edit)
+            .map(drop)
+            .map_err(|e| {
+                let why = tddy_core::WorkflowError::ChangesetInvalid(e.to_string());
+                format!("{context}: {why}")
+            })
     }
 
     fn record(&self) -> Result<WorkQueueRecord, String> {
@@ -95,14 +111,20 @@ pub(super) fn run(
         WorkQueueOp::ReadPr { pr, include_files } => {
             let number = env.pull_number(&pr)?;
             let gh = github.client()?;
-            let view = pr_insight::read_pr(&*gh, number, include_files)
+            let view = env
+                .engine
+                .get()?
+                .read_pr(&*gh, number, include_files)
                 .map_err(|e| format!("read pr: {e}"))?;
             Ok(work_pr_read_json(&view))
         }
         WorkQueueOp::PrComments { pr } => {
             let number = env.pull_number(&pr)?;
             let gh = github.client()?;
-            let view = pr_insight::read_pr_comments(&*gh, number)
+            let view = env
+                .engine
+                .get()?
+                .read_pr_comments(&*gh, number)
                 .map_err(|e| format!("read pr comments: {e}"))?;
             Ok(work_pr_comments_json(&view))
         }
@@ -117,20 +139,23 @@ pub(super) fn run(
             // search can never reach another one.
             let repo = github.repo()?;
             let gh = github.client()?;
-            let hits = pr_insight::search_repository_prs(
-                &*gh,
-                &repo,
-                PrSearchInput {
-                    text: query,
-                    state,
-                    author,
-                    base,
-                    // `0` is "no preference" to `search_repository_prs`, which owns the default
-                    // and the cap.
-                    limit,
-                },
-            )
-            .map_err(|e| format!("search prs: {e}"))?;
+            let hits = env
+                .engine
+                .get()?
+                .search_repository_prs(
+                    &*gh,
+                    &repo,
+                    PrSearchInput {
+                        text: query,
+                        state,
+                        author,
+                        base,
+                        // `0` is "no preference" to `search_repository_prs`, which owns the
+                        // default and the cap.
+                        limit,
+                    },
+                )
+                .map_err(|e| format!("search prs: {e}"))?;
             Ok(work_pr_search_json(&hits))
         }
         WorkQueueOp::AddPlanned {
@@ -139,8 +164,9 @@ pub(super) fn run(
             branch_suggestion,
             parents,
         } => {
-            let node = add_work_item(
-                &env.home()?,
+            let home = env.home()?;
+            let node = env.engine.get()?.add_work_item(
+                QueueHome::Stored(home),
                 AddWorkItemInput {
                     title,
                     description,
@@ -167,7 +193,8 @@ pub(super) fn run(
             sync_pr,
         ),
         WorkQueueOp::DeletePlanned { node_id } => {
-            let deleted = delete_work_item(&env.home()?, &node_id)?;
+            let home = env.home()?;
+            let deleted = env.engine.get()?.delete_work_item(&home, &node_id)?;
             // The deleted item's files go with it: an item gone while its bytes remain is the leak
             // the staged path taught us to avoid. The queue id is the owner session's, whose
             // directory holds the files.
@@ -198,7 +225,11 @@ pub(super) fn run(
             parents,
         } => {
             let gh = github.client()?;
-            let node = adopt_pr_as_work_item(&env.home()?, pull_number, parents, &*gh)?;
+            let home = env.home()?;
+            let node =
+                env.engine
+                    .get()?
+                    .adopt_pr_as_work_item(&home, pull_number, parents, &*gh)?;
             Ok(json!({
                 "node_id": node.node_id,
                 "branch": node.branch,
@@ -379,18 +410,16 @@ pub(super) fn persist_derived_statuses(
     default_branch: &str,
 ) -> Result<(), String> {
     let derived = derive_internal_status(views, default_branch);
-    env.home()?
-        .update_stack(|stack| {
-            for (node_id, derived) in &derived {
-                if let Some(node) = stack.nodes.iter_mut().find(|n| &n.node_id == node_id) {
-                    node.internal_status = Some(reconcile_internal_status(
-                        node.internal_status.as_ref(),
-                        derived.clone(),
-                    ));
-                }
+    env.update_queue("persist derived statuses", |stack| {
+        for (node_id, derived) in &derived {
+            if let Some(node) = stack.nodes.iter_mut().find(|n| &n.node_id == node_id) {
+                node.internal_status = Some(reconcile_internal_status(
+                    node.internal_status.as_ref(),
+                    derived.clone(),
+                ));
             }
-        })
-        .map_err(|e| format!("persist derived statuses: {e}"))
+        }
+    })
 }
 
 mod item_edits;

@@ -22,7 +22,7 @@ use tddy_projects::project_storage::ProjectData;
 use std::path::Path;
 
 use super::super::work_queue_tools::RecordingGithubClient;
-use super::super::work_queue_tools::{attached_github, AttachedGithub};
+use super::super::work_queue_tools::{attached_github, AttachedEngine, AttachedGithub};
 
 use std::sync::Arc;
 
@@ -87,6 +87,8 @@ pub(crate) struct GitEnv {
     pub(crate) key_asking: tddy_worktree_service::git_key_gate::KeyAsking,
     /// The daemon's configured `git.ssh_command`, which the settled fetch's batch-mode ssh keeps.
     pub(crate) configured_ssh: Option<String>,
+    /// What runs the engines' operations.
+    pub(crate) engine: AttachedEngine,
 }
 
 pub(super) fn git(
@@ -403,22 +405,25 @@ impl GitEnv {
             .ok_or_else(|| format!("node '{}' owns no branch yet", node.node_id))?;
         let worktree = self.worktree_for(node, &repo_root)?;
         self.refuse_dirty_or_running(node, &worktree)?;
-        let old_base = tddy_work_queue::git_ops::merge_base(
-            &(self.git)().map_err(|e| e.to_string())?,
-            &worktree,
-            branch,
-            base_ref,
-        )
-        .unwrap_or_else(|_| base_ref.to_string());
-        tddy_work_queue::git_ops::rebase_onto(
-            &(self.git)().map_err(|e| e.to_string())?,
-            &*crate::git_plumbing(),
-            &repo_root,
-            base_ref,
-            &old_base,
-            branch,
-        )
-        .map_err(|e| format!("rebase of {branch} onto {base_branch} failed: {e}"))?;
+        let engine = self.engine.get()?;
+        let old_base = engine
+            .merge_base(
+                &(self.git)().map_err(|e| e.to_string())?,
+                &worktree,
+                branch,
+                base_ref,
+            )
+            .unwrap_or_else(|_| base_ref.to_string());
+        engine
+            .rebase_onto(
+                &(self.git)().map_err(|e| e.to_string())?,
+                &*crate::git_plumbing(),
+                &repo_root,
+                base_ref,
+                &old_base,
+                branch,
+            )
+            .map_err(|e| format!("rebase of {branch} onto {base_branch} failed: {e}"))?;
         let token =
             project_push_token(&project, &self.identity, &self.github_cli, &self.os_user).ok();
         let identity = PushIdentity {

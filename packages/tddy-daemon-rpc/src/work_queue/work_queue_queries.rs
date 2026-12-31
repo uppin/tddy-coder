@@ -311,15 +311,20 @@ impl WorkQueueRpcHandler {
             tddy_core::changeset::read_session_stack(std::sync::Arc::clone(&self.fs), &session_dir)
                 .ok()
                 .flatten();
-        let moved = tddy_work_queue::item_ops::move_work_item(
-            &tddy_work_queue::item_ops::SessionWorkQueue {
-                fs: std::sync::Arc::clone(&self.fs),
-                session_dir: &session_dir,
-            },
-            req.item_id.trim(),
-            req.direction.trim(),
-        )
-        .map_err(Status::invalid_argument)?;
+        let engine = self
+            .work_queue_engine
+            .get()
+            .map_err(Status::failed_precondition)?;
+        let moved = engine
+            .move_work_item(
+                &tddy_work_queue_api::api::items::SessionWorkQueue {
+                    fs: std::sync::Arc::clone(&self.fs),
+                    session_dir: &session_dir,
+                },
+                req.item_id.trim(),
+                req.direction.trim(),
+            )
+            .map_err(Status::invalid_argument)?;
         if let (Some(before), Ok(metadata)) = (
             before,
             tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir),

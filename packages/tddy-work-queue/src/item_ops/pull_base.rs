@@ -4,66 +4,19 @@ use std::path::Path;
 use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
 
-use super::SessionWorkQueue;
+use crate::api::items::{BaseSyncStrategy, PullBaseReport, PullBaseRequest, SessionWorkQueue};
 
-/// How a node's branch takes its base's commits.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum BaseSyncStrategy {
-    /// Add a merge commit. The default: it rewrites no history, needs no force-push, and disturbs
-    /// none of the review anchors on the node's open pull request.
-    #[default]
-    Merge,
-    /// Replay the branch's own commits on top of the base. Rewrites history, so it force-pushes
-    /// with a lease — the right trade only when the operator chooses it.
-    Rebase,
-}
-
-impl BaseSyncStrategy {
-    /// The wire vocabulary: `"merge"` (also what an unnamed strategy means) or `"rebase"`.
-    #[must_use]
-    pub fn from_wire(strategy: &str) -> Self {
-        match strategy.trim() {
-            "rebase" => Self::Rebase,
-            _ => Self::Merge,
-        }
-    }
-
-    fn name(self) -> &'static str {
-        match self {
-            Self::Merge => "merge",
-            Self::Rebase => "rebase",
-        }
+/// The word a strategy is reported by.
+fn strategy_name(strategy: BaseSyncStrategy) -> &'static str {
+    match strategy {
+        BaseSyncStrategy::Merge => "merge",
+        BaseSyncStrategy::Rebase => "rebase",
     }
 }
 
 /// The `dirty_worktree_action` that commits and pushes outstanding tracked changes before pulling.
 /// Anything else — including the empty default — refuses a dirty worktree instead.
 const COMMIT_DIRTY_WORKTREE: &str = "commit";
-
-/// What a pull did.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PullBaseReport {
-    /// `"merge"` or `"rebase"` — the strategy that actually ran.
-    pub strategy: &'static str,
-    /// False when the branch already contained every commit on its base, in which case nothing was
-    /// committed and nothing was pushed.
-    pub changed: bool,
-    /// The branch's tip after the pull.
-    pub head_sha: String,
-    pub pushed: bool,
-    /// Why the push failed, when it did. The local work landed regardless — see
-    /// [`pull_base_into_node_branch`].
-    pub push_error: Option<String>,
-}
-
-/// Which node pulls which base, and how: the strategy, and what to do with a dirty worktree.
-pub struct PullBaseRequest<'a> {
-    pub node_id: &'a str,
-    pub base_branch: &'a str,
-    pub strategy: BaseSyncStrategy,
-    pub dirty_worktree_action: &'a str,
-    pub commit_message: &'a str,
-}
 
 /// Take a base branch's commits into a node's branch, inside that node's **own worktree**, and push
 /// the result.
@@ -219,7 +172,7 @@ pub fn pull_base_into_node_branch(
     .map_err(|e| {
         format!(
             "{OP}: could not {} '{base_ref}' into '{branch}': {e}",
-            strategy.name()
+            strategy_name(strategy)
         )
     })?;
 
@@ -230,12 +183,12 @@ pub fn pull_base_into_node_branch(
                 "{OP}: '{branch}' conflicts with '{base_ref}' in {} — resolve them in the worktree \
                  (the {} was aborted and nothing was left half-applied)",
                 paths.join(", "),
-                strategy.name()
+                strategy_name(strategy)
             ))
         }
         git_ops::SyncOutcome::AlreadyUpToDate => {
             return Ok(PullBaseReport {
-                strategy: strategy.name(),
+                strategy: strategy_name(strategy),
                 changed: false,
                 head_sha: git_ops::head_sha(git, &worktree)
                     .map_err(|e| format!("{OP}: could not read the tip of '{branch}': {e}"))?,
@@ -257,7 +210,7 @@ pub fn pull_base_into_node_branch(
     let push_error = push.err().map(|e| e.to_string());
 
     Ok(PullBaseReport {
-        strategy: strategy.name(),
+        strategy: strategy_name(strategy),
         changed: true,
         head_sha,
         pushed: push_error.is_none(),

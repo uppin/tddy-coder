@@ -196,6 +196,10 @@ pub(crate) struct ProjectHomeHost {
     /// [`RpcHandlers::attach_stack_github`](crate::RpcHandlers::attach_stack_github); a call that
     /// needs GitHub is refused when nothing is attached.
     pub(crate) work_queue_github: Arc<OnceLock<Arc<dyn work_queue_tools::WorkQueueGithubClients>>>,
+    /// What runs a stack's operations, late-bound by
+    /// [`RpcHandlers::attach_work_queue_engine`](crate::RpcHandlers::attach_work_queue_engine); a
+    /// call that runs one is refused when nothing is attached.
+    pub(crate) work_queue_engine: work_queue_tools::AttachedEngine,
     /// How the group session spawn starts the session (`#pr-groups` 5/5), late-bound by
     /// [`RpcHandlers::attach_group_session_start`](crate::families::RpcHandlers::attach_group_session_start);
     /// this host's start path when nothing is attached.
@@ -262,6 +266,7 @@ impl ExecToolRpcHandler {
                 metrics_store: host.metrics_store(),
                 git_key_gate: host.git_key_gate(),
                 work_queue_github: Arc::new(OnceLock::new()),
+                work_queue_engine: work_queue_tools::AttachedEngine::default(),
                 group_session_start: Arc::new(OnceLock::new()),
                 worktree_free_space: Arc::new(OnceLock::new()),
                 pull_requests: Arc::new(host.clone()),
@@ -368,6 +373,11 @@ impl ExecToolRpcHandler {
         &self,
     ) -> Arc<OnceLock<Arc<dyn work_queue_tools::WorkQueueGithubClients>>> {
         Arc::clone(&self.project_home_host.work_queue_github)
+    }
+
+    /// The late-bound work queue engine cell, shared with the families that attach it.
+    pub(crate) fn work_queue_engine_cell(&self) -> work_queue_tools::AttachedEngine {
+        self.project_home_host.work_queue_engine.clone()
     }
 
     /// The late-bound group-session start cell, shared with the families that attach it

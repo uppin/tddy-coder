@@ -14,7 +14,6 @@ use tddy_service::proto::work_queue::{
     DependencyEdgeView, GetWorkQueueGraphRequest, LineEdgeView, SetWorkQueueDependenciesRequest,
     WorkItemLinksResponse, WorkQueueGraphResponse,
 };
-use tddy_work_queue::lineage::queue_graph;
 use tddy_work_queue_rules::lineage::{self, LineageError, QueueGraph};
 
 /// The trunk's branch name from the project's integration base ref (`origin/main` → `main`).
@@ -110,7 +109,12 @@ impl WorkQueueRpcHandler {
         );
         let response = match site {
             Ok(site) => {
-                let graph = queue_graph(site.inbox.as_ref(), &site.repo, &queue, trunk).await;
+                let graph = self
+                    .work_queue_engine
+                    .get()
+                    .map_err(Status::failed_precondition)?
+                    .queue_graph(site.inbox.as_ref(), &site.repo, &queue, trunk)
+                    .await;
                 let gh_stack = self
                     .gh_stack_of(&sessions_base, &call.address.queue_id, &queue)
                     .await;

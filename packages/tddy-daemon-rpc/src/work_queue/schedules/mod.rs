@@ -81,4 +81,6 @@ pub(crate) struct ScheduleCtx<'a> {
     pub trunk: &'a str,
     /// Who arms: stamped as `armed_by`.
     pub armed_by: &'a str,
+    /// What reads the queue's lines and commits.
+    pub engine: &'a crate::exec_tool::work_queue_tools::AttachedEngine,
 }

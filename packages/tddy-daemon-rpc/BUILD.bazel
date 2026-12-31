@@ -50,7 +50,6 @@ tddy_rust_crate(
         "//packages/tddy-ssh-key/api:api",
         "//packages/tddy-terminal-rpc/api:api",
         "//packages/tddy-tool-engine",
-        "//packages/tddy-work-queue",
         "//packages/tddy-work-queue/api:api",
         "//packages/tddy-work-queue/rules:tddy-work-queue-rules",
         "//packages/tddy-changeset/format:tddy-changeset-format",

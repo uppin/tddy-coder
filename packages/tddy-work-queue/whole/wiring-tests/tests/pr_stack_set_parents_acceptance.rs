@@ -26,7 +26,8 @@ use common::{
     A_STACK_PR, DEFAULT_BRANCH,
 };
 use std::path::Path;
-use tddy_work_queue::item_ops::{set_work_item_parents, SessionWorkQueue};
+use tddy_work_queue::api::items::SessionWorkQueue;
+use tddy_work_queue::item_ops::set_work_item_parents;
 
 /// The session stack at `dir`, read and written on disk.
 fn session(dir: &Path) -> SessionWorkQueue<'_> {

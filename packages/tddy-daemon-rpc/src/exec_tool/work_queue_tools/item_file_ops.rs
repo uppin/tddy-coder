@@ -19,7 +19,6 @@ use tddy_tool_engine::work_queue_tools::{FileSource, WorkQueueOp};
 use tddy_work_queue_rules::item_files;
 
 use super::OpEnv;
-use tddy_work_queue::item_ops::WorkQueueHome;
 
 /// What the file ops need beyond the queue itself: the gates and caps of the host that holds it.
 pub(super) struct FileEnv {
@@ -77,21 +76,20 @@ pub(super) async fn run(
                 .store(&queue_id, &item_id, &basename, &bytes)
                 .map_err(|e| format!("attach: {e}"))?;
             let mut refused = None;
-            env.home()?.update_stack(|queue: &mut tddy_core::changeset::WorkQueue| {
-                    let mut edited = queue.clone();
-                    match item_files::record_attached_file(
-                        &mut edited,
-                        &item_id,
-                        WorkItemFile {
-                            basename: basename.clone(),
-                            size_bytes,
-                        },
-                    ) {
-                        Ok(()) => *queue = edited,
-                        Err(error) => refused = Some(error),
-                    }
-                })
-                .map_err(|e| format!("attach: {e}"))?;
+            env.update_queue("attach", |queue| {
+                let mut edited = queue.clone();
+                match item_files::record_attached_file(
+                    &mut edited,
+                    &item_id,
+                    WorkItemFile {
+                        basename: basename.clone(),
+                        size_bytes,
+                    },
+                ) {
+                    Ok(()) => *queue = edited,
+                    Err(error) => refused = Some(error),
+                }
+            })?;
             if let Some(error) = refused {
                 // The bytes were written for an entry that was never recorded — remove them, so a
                 // retry is not blocked and no orphan outlives the refusal.
@@ -108,14 +106,13 @@ pub(super) async fn run(
                 .remove(&queue_id, &item_id, &basename)
                 .map_err(|e| format!("detach: {e}"))?;
             let mut refused = None;
-            env.home()?.update_stack(|queue: &mut tddy_core::changeset::WorkQueue| {
-                    let mut edited = queue.clone();
-                    match item_files::record_detached_file(&mut edited, &item_id, &basename) {
-                        Ok(()) => *queue = edited,
-                        Err(error) => refused = Some(error),
-                    }
-                })
-                .map_err(|e| format!("detach: {e}"))?;
+            env.update_queue("detach", |queue| {
+                let mut edited = queue.clone();
+                match item_files::record_detached_file(&mut edited, &item_id, &basename) {
+                    Ok(()) => *queue = edited,
+                    Err(error) => refused = Some(error),
+                }
+            })?;
             if let Some(error) = refused {
                 return Err(format!("detach: {error}"));
             }

@@ -118,6 +118,7 @@ impl DaemonStackGitTools {
                 wait: tddy_ssh_key_api::api::PromptWait::MidSession,
             },
             configured_ssh: self.configured_ssh.clone(),
+            engine: self.stacks.engine.clone(),
         };
         let fs = std::sync::Arc::clone(&self.fs);
         tokio::task::spawn_blocking(move || git_work::run_git_work(&fs, &env, work))

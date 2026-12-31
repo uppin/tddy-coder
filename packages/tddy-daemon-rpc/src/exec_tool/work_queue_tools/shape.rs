@@ -6,14 +6,14 @@
 
 use serde_json::{json, Value};
 use tddy_github_api::api::pr_api::{PrSearchHit, PrState};
-use tddy_work_queue::pr_insight;
+use tddy_work_queue_api::api::pull_requests;
 
-/// Shape a [`pr_insight::PrReadView`] for the wire.
+/// Shape a [`pull_requests::PrReadView`] for the wire.
 ///
 /// Owned by the tool rather than by a `Serialize` derive on the view, so the agent-facing shape is a
 /// deliberate contract instead of whatever field list the Rust type happens to carry. `files` is
 /// absent (not `null`) when the caller did not ask for it, matching "neither fetched nor returned".
-pub(super) fn work_pr_read_json(view: &pr_insight::PrReadView) -> Value {
+pub(super) fn work_pr_read_json(view: &pull_requests::PrReadView) -> Value {
     let mut out = json!({
         "number": view.number,
         "url": view.url,
@@ -58,12 +58,12 @@ fn pr_state_name(state: PrState) -> &'static str {
     }
 }
 
-/// Shape a [`pr_insight::PrCommentsView`] for the wire.
+/// Shape a [`pull_requests::PrCommentsView`] for the wire.
 ///
 /// The three sections stay
 /// separate keys because a verdict, a diff-anchored conversation and a PR-wide comment answer
 /// different questions.
-pub(super) fn work_pr_comments_json(view: &pr_insight::PrCommentsView) -> Value {
+pub(super) fn work_pr_comments_json(view: &pull_requests::PrCommentsView) -> Value {
     json!({
         "reviews": view.reviews.iter().map(|r| json!({
             "author": r.author,
@@ -118,8 +118,8 @@ mod tests {
 
     /// A read view with one review, one check run and no file list — the shape `work_pr_read` returns when
     /// the caller did not ask for files.
-    fn a_pr_read_view() -> pr_insight::PrReadView {
-        pr_insight::PrReadView {
+    fn a_pr_read_view() -> pull_requests::PrReadView {
+        pull_requests::PrReadView {
             number: 42,
             url: "https://github.com/acme/repo/pull/42".to_string(),
             title: "Add the token store".to_string(),
@@ -133,7 +133,7 @@ mod tests {
             additions: 10,
             deletions: 2,
             changed_files: 3,
-            reviews: vec![pr_insight::ReviewerState {
+            reviews: vec![pull_requests::ReviewerState {
                 author: "alice".to_string(),
                 state: "APPROVED".to_string(),
             }],
@@ -162,7 +162,7 @@ mod tests {
     #[test]
     fn a_pr_read_puts_the_prs_branches_on_the_wire_as_base_and_head() {
         // Given — a PR whose file list the caller did ask for
-        let view = pr_insight::PrReadView {
+        let view = pull_requests::PrReadView {
             files: Some(vec![PrFile {
                 path: "src/token_store.rs".to_string(),
                 status: "added".to_string(),
@@ -216,7 +216,7 @@ mod tests {
     #[test]
     fn work_pr_comments_puts_reviews_threads_and_conversation_on_the_wire_as_three_sections() {
         // Given — one verdict, one two-comment thread anchored to a diff line, one PR-wide comment
-        let view = pr_insight::PrCommentsView {
+        let view = pull_requests::PrCommentsView {
             reviews: vec![PrReview {
                 id: 1,
                 author: "alice".to_string(),
@@ -224,17 +224,17 @@ mod tests {
                 body: "Name the timeout.".to_string(),
                 submitted_at: "2026-07-30T10:00:00Z".to_string(),
             }],
-            threads: vec![pr_insight::PrReviewThread {
+            threads: vec![pull_requests::PrReviewThread {
                 path: "src/token_store.rs".to_string(),
                 line: Some(17),
                 diff_hunk: "@@ -1,3 +1,4 @@".to_string(),
                 comments: vec![
-                    pr_insight::PrThreadComment {
+                    pull_requests::PrThreadComment {
                         author: "alice".to_string(),
                         body: "Why 30?".to_string(),
                         created_at: "2026-07-30T10:01:00Z".to_string(),
                     },
-                    pr_insight::PrThreadComment {
+                    pull_requests::PrThreadComment {
                         author: "bob".to_string(),
                         body: "The provider's own p99.".to_string(),
                         created_at: "2026-07-30T10:02:00Z".to_string(),

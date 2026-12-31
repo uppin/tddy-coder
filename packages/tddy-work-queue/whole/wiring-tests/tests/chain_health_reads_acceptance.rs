@@ -11,7 +11,7 @@ use pretty_assertions::assert_eq;
 use tddy_changeset_api::api::changeset::{WorkItem, WorkQueue};
 use tddy_github_api::api::conditional::{ConditionalAnswer, ConditionalRead, GithubReadError};
 use tddy_github_inbox::{paths, GithubInbox, InboxError, RepoReaders, RepoSlug};
-use tddy_work_queue::chain_health::{Leak, LineState};
+use tddy_work_queue::api::chain_health::{Leak, LineState};
 use tddy_work_queue::chain_health_reads::queue_chain_health;
 use tddy_work_queue::lineage::line_edges_through_inbox;
 

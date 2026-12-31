@@ -1,6 +1,7 @@
 use std::sync::Arc;
 
 use crate::work_queue::schedules::ScheduleCtx;
+use tddy_work_queue_api::api::engine::ChainHealthSite;
 
 use tddy_tool_engine::work_queue_tools::WorkQueueOp;
 
@@ -76,13 +77,16 @@ impl DaemonStackTools {
         ) else {
             return;
         };
-        let line = tddy_work_queue::lineage::line_edges_through_inbox(
-            site.inbox.as_ref(),
-            &site.repo,
-            queue,
-            trunk,
-        )
-        .await;
+        let engine = match self.engine.get() {
+            Ok(engine) => engine,
+            Err(refusal) => {
+                log::error!("the queue's chain health is not read: {refusal}");
+                return;
+            }
+        };
+        let line = engine
+            .line_edges_through_inbox(site.inbox.as_ref(), &site.repo, queue, trunk)
+            .await;
         let repo_root = tddy_core::repo_root_for_session(
             self.fs.as_ref(),
             &tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, queue_id),
@@ -90,16 +94,15 @@ impl DaemonStackTools {
         let Ok(git) = crate::resolved_git(&self.git) else {
             return;
         };
-        let found = tddy_work_queue::chain_health_reads::queue_chain_health(
-            &git,
-            &crate::git_plumbing(),
-            &*site.inbox,
-            &site.repo,
-            queue,
-            &line,
+        let plumbing = crate::git_plumbing();
+        let health_site = ChainHealthSite {
+            git: &git,
+            plumbing: &plumbing,
+            inbox: &*site.inbox,
+            repo: &site.repo,
             repo_root,
-        )
-        .await;
+        };
+        let found = engine.queue_chain_health(health_site, queue, &line).await;
         if let Some(nodes) = answer.get_mut("nodes").and_then(Value::as_array_mut) {
             for node in nodes {
                 let id = node.get("node_id").and_then(Value::as_str).unwrap_or("");
@@ -133,13 +136,11 @@ impl DaemonStackTools {
         );
         Ok(match site {
             Ok(site) => {
-                let graph = tddy_work_queue::lineage::queue_graph(
-                    site.inbox.as_ref(),
-                    &site.repo,
-                    &queue,
-                    trunk,
-                )
-                .await;
+                let graph = self
+                    .engine
+                    .get()?
+                    .queue_graph(site.inbox.as_ref(), &site.repo, &queue, trunk)
+                    .await;
                 ops::graph_json(&graph, None)
             }
             Err(status) => {
@@ -182,6 +183,7 @@ impl DaemonStackTools {
                 session_token: &self.session_token,
                 queue: &queue,
                 trunk,
+                engine: &self.engine,
             },
         )
         .await?;
@@ -251,6 +253,7 @@ impl DaemonStackTools {
             session_token: &self.session_token,
             trunk,
             armed_by: &self.os_user,
+            engine: &self.engine,
         };
         Ok(ctx.merge_holdups(&queue).await)
     }
@@ -282,6 +285,7 @@ impl DaemonStackTools {
             session_token: &self.session_token,
             trunk,
             armed_by: &self.os_user,
+            engine: &self.engine,
         };
         let changes_schedules = matches!(
             op,
@@ -337,6 +341,7 @@ impl DaemonStackTools {
                         // recorded in docs/dev/todo/.
                         git_key_gate: None,
                         configured_ssh: None,
+                        engine: self.engine.clone(),
                     },
                     pull_requests: Arc::clone(&self.pull_requests),
                     store: self.store.clone(),
@@ -375,16 +380,19 @@ impl DaemonStackTools {
                 &self.session_token,
             )
             .map_err(|status| status.message().to_string())?;
-        let views = tddy_work_queue::inbox_reads::assemble_views_through_inbox(
-            self.fs.as_ref(),
-            &inputs.planner_dir,
-            &env.sessions_base,
-            &inputs.stack,
-            site.inbox.as_ref(),
-            &site.repo,
-        )
-        .await
-        .map_err(|e| format!("assemble views: {e}"))?;
+        let views = self
+            .engine
+            .get()?
+            .assemble_views_through_inbox(
+                self.fs.as_ref(),
+                &inputs.planner_dir,
+                &env.sessions_base,
+                &inputs.stack,
+                site.inbox.as_ref(),
+                &site.repo,
+            )
+            .await
+            .map_err(|e| format!("assemble views: {e}"))?;
         let persist_env = env.clone();
         let default_branch = inputs.default_branch;
         tokio::task::spawn_blocking(move || {

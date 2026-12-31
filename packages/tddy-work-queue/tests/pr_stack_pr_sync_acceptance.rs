@@ -18,7 +18,8 @@ mod common;
 
 use common::{a_planned_node, an_insight_github, an_open_node, assert_rejected, write_stack};
 use std::path::Path;
-use tddy_work_queue::item_ops::{sync_node_to_github_pr, SessionWorkQueue};
+use tddy_work_queue::api::items::SessionWorkQueue;
+use tddy_work_queue::item_ops::sync_node_to_github_pr;
 
 /// The session stack at `dir`, read and written on disk.
 fn session(dir: &Path) -> SessionWorkQueue<'_> {

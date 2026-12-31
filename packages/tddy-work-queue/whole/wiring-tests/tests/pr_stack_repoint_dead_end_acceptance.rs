@@ -25,7 +25,8 @@ use std::sync::Mutex;
 
 use tddy_changeset_api::api::changeset::{Changeset, GithubPrStatus, WorkItem, WorkQueue};
 use tddy_github_api::api::pr_api::{GithubPrApi, PrLookupOutcome, PrRef, PrState, PrView};
-use tddy_work_queue::item_ops::{repoint_work_item, SessionWorkQueue};
+use tddy_work_queue::api::items::SessionWorkQueue;
+use tddy_work_queue::item_ops::repoint_work_item;
 
 /// The session stack at `dir`, read and written on disk.
 fn session(dir: &Path) -> SessionWorkQueue<'_> {
@@ -223,7 +224,7 @@ fn repointing_a_branchless_node_to_the_default_branch_drops_its_stranded_parent(
         &tddy_git::GitCli,
         &session(dir),
         dir,
-        &tddy_work_queue::item_ops::RepointRequest {
+        &tddy_work_queue::api::items::RepointRequest {
             node_id: "n2",
             default_branch: DEFAULT_BRANCH,
             target_base_branch: Some(DEFAULT_BRANCH),
@@ -258,7 +259,7 @@ fn repointing_a_branchless_node_makes_no_github_call() {
         &tddy_git::GitCli,
         &session(dir),
         dir,
-        &tddy_work_queue::item_ops::RepointRequest {
+        &tddy_work_queue::api::items::RepointRequest {
             node_id: "n2",
             default_branch: DEFAULT_BRANCH,
             target_base_branch: Some(DEFAULT_BRANCH),
@@ -296,7 +297,7 @@ fn repointing_retains_the_parent_that_owns_the_target_base_branch() {
         &tddy_git::GitCli,
         &session(dir),
         dir,
-        &tddy_work_queue::item_ops::RepointRequest {
+        &tddy_work_queue::api::items::RepointRequest {
             node_id: "n3",
             default_branch: DEFAULT_BRANCH,
             target_base_branch: Some(LIVE_BASE_BRANCH),
@@ -334,7 +335,7 @@ fn repointing_collapses_a_multi_parent_node_onto_the_single_target_parent() {
         &tddy_git::GitCli,
         &session(dir),
         dir,
-        &tddy_work_queue::item_ops::RepointRequest {
+        &tddy_work_queue::api::items::RepointRequest {
             node_id: "n4",
             default_branch: DEFAULT_BRANCH,
             target_base_branch: Some(LIVE_BASE_BRANCH),
@@ -372,7 +373,7 @@ fn repointing_drops_a_parent_whose_pull_request_is_not_recorded_as_merged() {
         &tddy_git::GitCli,
         &session(dir),
         dir,
-        &tddy_work_queue::item_ops::RepointRequest {
+        &tddy_work_queue::api::items::RepointRequest {
             node_id: "n2",
             default_branch: DEFAULT_BRANCH,
             target_base_branch: Some(DEFAULT_BRANCH),
@@ -408,7 +409,7 @@ fn repointing_onto_an_explicit_target_re_targets_the_nodes_own_open_pull_request
         &tddy_git::GitCli,
         &session(dir),
         dir,
-        &tddy_work_queue::item_ops::RepointRequest {
+        &tddy_work_queue::api::items::RepointRequest {
             node_id: "n2",
             default_branch: DEFAULT_BRANCH,
             target_base_branch: Some(DEFAULT_BRANCH),
@@ -444,7 +445,7 @@ fn repointing_without_a_target_drops_merged_parents_only() {
         &tddy_git::GitCli,
         &session(dir),
         dir,
-        &tddy_work_queue::item_ops::RepointRequest {
+        &tddy_work_queue::api::items::RepointRequest {
             node_id: "n2",
             default_branch: DEFAULT_BRANCH,
             target_base_branch: None,

@@ -77,6 +77,7 @@ impl WorkQueueRpcHandler {
             session_token,
             trunk: &trunk,
             armed_by: &call.os_user,
+            engine: &self.work_queue_engine,
         };
         act(ctx).await.map_err(ScheduleOpError::into_status)
     }

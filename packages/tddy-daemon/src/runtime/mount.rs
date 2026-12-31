@@ -212,6 +212,10 @@ impl BuildContext {
         hosted
             .rpc_handlers
             .attach_host_service(Arc::clone(&served.host_service_impl));
+        // Their stack operations run in the work queue engine of this process.
+        hosted
+            .rpc_handlers
+            .attach_work_queue_engine(Arc::new(tddy_work_queue::port::LocalWorkQueueEngine));
         // The stack tools and the work-queue family reach GitHub's REST API. Attached before the
         // followers and watchers below start, which read it.
         hosted.rpc_handlers.attach_stack_github(Arc::new(

@@ -87,6 +87,7 @@ tddy_rust_crate(
         "//packages/tddy-usage",
         "//packages/tddy-tool-engine",
         "//packages/tddy-vm",
+        "//packages/tddy-work-queue",
         "//packages/tddy-workflow-recipes",
         "//packages/tddy-worktree-service",
     ],

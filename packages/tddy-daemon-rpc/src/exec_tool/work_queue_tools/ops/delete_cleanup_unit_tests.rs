@@ -17,7 +17,9 @@ use tddy_tool_engine::work_queue_tools::WorkQueueOp;
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 
 use super::super::github::GithubSource;
+use super::super::AttachedEngine;
 use super::OpEnv;
+use crate::work_queue::scripted_engine::ScriptedEngine;
 
 const PROJECT: &str = "proj-delete-files";
 const OWNER: &str = "queue-owner-delete";
@@ -62,6 +64,7 @@ fn an_env_with_a_deleted_item_pending() -> (tempfile::TempDir, OpEnv, PathBuf) {
         project_id: PROJECT.to_string(),
         queue_id: Some(OWNER.to_string()),
         sessions_base: data.path().to_path_buf(),
+        engine: AttachedEngine::holding(Arc::new(ScriptedEngine)),
     };
     (data, env, sessions_dir)
 }

@@ -1,6 +1,8 @@
 //! The base-sync and worktree legs of a branch resolution: what `QueryBranch` and
 //! `PullBaseIntoBranch` report about a branch beside its session, remote and PR.
 
+use tddy_work_queue_api::api::engine::WorkQueueEngine;
+
 /// Compare `branch` against `base_branch`, reading through the process-wide cache.
 ///
 /// Resolving the two refs is a pair of `rev-parse`s and runs every time — it is what produces the
@@ -67,6 +69,7 @@ pub(crate) fn base_sync_unavailable(
 /// Two git subprocesses — a `git worktree list` walk and a `git status --porcelain` — so every caller
 /// runs this on the blocking pool, never on a runtime thread.
 pub(crate) fn worktree_leg(
+    engine: &dyn WorkQueueEngine,
     git: &tddy_git_exec_contract::GitResolver,
     repo_root: Option<&std::path::Path>,
     branch: &str,
@@ -82,7 +85,7 @@ pub(crate) fn worktree_leg(
     else {
         return BranchWorktree::default();
     };
-    let dirty_paths = worktree_dirty_paths(&git, &path);
+    let dirty_paths = worktree_dirty_paths(engine, &git, &path);
     BranchWorktree {
         exists: true,
         path: path.to_string_lossy().into_owned(),
@@ -97,10 +100,11 @@ pub(crate) fn worktree_leg(
 /// Untracked files are deliberately excluded: git refuses loudly rather than clobbering one, and
 /// counting them would leave the pull control permanently blocked in any worktree an agent works in.
 fn worktree_dirty_paths(
+    engine: &dyn WorkQueueEngine,
     git: &tddy_git_exec_contract::GitProgram,
     worktree: &std::path::Path,
 ) -> Vec<String> {
-    tddy_work_queue::git_ops::worktree_is_clean(git, worktree).unwrap_or_else(|e| {
+    engine.worktree_is_clean(git, worktree).unwrap_or_else(|e| {
         log::warn!(
             "QueryBranch: could not read the state of the worktree at {}: {e}",
             worktree.display()

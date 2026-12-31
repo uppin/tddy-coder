@@ -67,20 +67,27 @@ impl WorkQueueRpcHandler {
         // The appended node, so the response can *name* what this call created. The caller must not
         // infer it by diffing the returned plan: the orchestrator agent appends nodes to the same
         // stack, so a plan can come back holding several nodes the caller has never seen.
-        let added = tddy_work_queue::item_ops::add_work_item(
-            &tddy_work_queue::item_ops::SessionWorkQueue {
-                fs: std::sync::Arc::clone(&self.fs),
-                session_dir: &session_dir,
-            },
-            tddy_work_queue::item_ops::AddWorkItemInput {
-                title: req.title.clone(),
-                description: req.description.clone(),
-                branch_suggestion,
-                parents: req.parents.clone(),
-                child_recipe,
-            },
-        )
-        .map_err(Status::invalid_argument)?;
+        let engine = self
+            .work_queue_engine
+            .get()
+            .map_err(Status::failed_precondition)?;
+        let added = engine
+            .add_work_item(
+                tddy_work_queue_api::api::engine::QueueHome::Session(
+                    tddy_work_queue_api::api::items::SessionWorkQueue {
+                        fs: std::sync::Arc::clone(&self.fs),
+                        session_dir: &session_dir,
+                    },
+                ),
+                tddy_work_queue_api::api::items::AddWorkItemInput {
+                    title: req.title.clone(),
+                    description: req.description.clone(),
+                    branch_suggestion,
+                    parents: req.parents.clone(),
+                    child_recipe,
+                },
+            )
+            .map_err(Status::invalid_argument)?;
 
         // Re-read the just-updated changeset and reuse the same serializer as `ListSessions`
         // enrichment so the response's `work_queue_json` is byte-for-byte the same wire shape

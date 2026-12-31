@@ -5,7 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_work_queue::commit_flow::{CommitFlow, CommitSource, Prediction};
+use tddy_work_queue::api::commit_flow::{CommitSource, Prediction};
+use tddy_work_queue::commit_flow::CommitFlow;
 use tddy_work_queue_rules::line_branches::ItemBranch;
 use tddy_work_queue_rules::lineage::LineEndpoint;
 

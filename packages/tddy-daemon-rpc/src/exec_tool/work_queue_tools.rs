@@ -23,7 +23,7 @@ mod ops;
 mod shape;
 
 use std::path::Path;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use tddy_github_api::api::github_rest_common::REJECTED_CREDENTIAL_ANSWER;
@@ -44,6 +44,7 @@ use tddy_tool_engine::work_queue_tools::{
     execute_stack_tool, is_stack_tool_offered_to, WorkQueueCaller,
 };
 use tddy_tool_engine::ToolOutcome;
+use tddy_work_queue_api::api::engine::WorkQueueEngine;
 
 use super::project_home::caller::record_call;
 use super::ExecToolRpcHandler;
@@ -116,6 +117,39 @@ pub(crate) fn attached_github(
     github
         .as_ref()
         .ok_or_else(|| NO_GITHUB_ATTACHED.to_string())
+}
+
+/// What a call that needs the work queue engine is refused with on a host nothing was attached to.
+pub(crate) const NO_WORK_QUEUE_ENGINE_ATTACHED: &str =
+    "this host was given no work queue engine: nothing is attached to run a stack's operations with";
+
+/// The work queue engine this host was given, shared by everything that runs a stack operation and
+/// filled after the families are built
+/// ([`RpcHandlers::attach_work_queue_engine`](crate::RpcHandlers::attach_work_queue_engine)).
+#[derive(Clone, Default)]
+pub(crate) struct AttachedEngine(Arc<OnceLock<Arc<dyn WorkQueueEngine>>>);
+
+impl AttachedEngine {
+    /// The attached engine, or the refusal of a host that has none.
+    pub(crate) fn get(&self) -> Result<Arc<dyn WorkQueueEngine>, String> {
+        self.0
+            .get()
+            .cloned()
+            .ok_or_else(|| NO_WORK_QUEUE_ENGINE_ATTACHED.to_string())
+    }
+
+    /// A cell already holding `engine`.
+    #[cfg(test)]
+    pub(crate) fn holding(engine: Arc<dyn WorkQueueEngine>) -> Self {
+        let cell = Self::default();
+        cell.attach(engine);
+        cell
+    }
+
+    /// Attach `engine`; `false` when one is already attached, which is kept.
+    pub(crate) fn attach(&self, engine: Arc<dyn WorkQueueEngine>) -> bool {
+        self.0.set(engine).is_ok()
+    }
 }
 
 /// Whether `error` (a GitHub REST failure as the client words it) is GitHub refusing the token —

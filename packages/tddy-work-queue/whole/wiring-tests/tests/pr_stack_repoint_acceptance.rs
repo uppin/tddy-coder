@@ -15,7 +15,8 @@ use std::sync::Mutex;
 
 use tddy_changeset_api::api::changeset::{Changeset, GithubPrStatus, WorkItem, WorkQueue};
 use tddy_github_api::api::pr_api::{GithubPrApi, PrLookupOutcome, PrRef, PrState, PrView};
-use tddy_work_queue::item_ops::{repoint_work_item, SessionWorkQueue};
+use tddy_work_queue::api::items::SessionWorkQueue;
+use tddy_work_queue::item_ops::repoint_work_item;
 
 /// The session stack at `dir`, read and written on disk.
 fn session(dir: &Path) -> SessionWorkQueue<'_> {
@@ -175,7 +176,7 @@ fn repoint_work_item_drops_a_merged_parent_from_the_node_parents() {
         &tddy_git::GitCli,
         &session(dir),
         dir,
-        &tddy_work_queue::item_ops::RepointRequest {
+        &tddy_work_queue::api::items::RepointRequest {
             node_id: "n2",
             default_branch: "master",
             target_base_branch: None,
@@ -214,7 +215,7 @@ fn repoint_work_item_retargets_the_open_pr_base_to_the_effective_base() {
         &tddy_git::GitCli,
         &session(dir),
         dir,
-        &tddy_work_queue::item_ops::RepointRequest {
+        &tddy_work_queue::api::items::RepointRequest {
             node_id: "n2",
             default_branch: "master",
             target_base_branch: None,

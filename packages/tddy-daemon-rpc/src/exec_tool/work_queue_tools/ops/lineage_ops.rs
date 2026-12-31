@@ -2,7 +2,6 @@
 //! stored dependency edges; `work_queue_graph`'s JSON is shaped here.
 
 use serde_json::{json, Value};
-use tddy_work_queue::item_ops::WorkQueueHome;
 use tddy_work_queue_rules::lineage;
 
 use super::OpEnv;
@@ -15,15 +14,13 @@ pub(super) fn set_dependencies(
     needs: Vec<String>,
 ) -> Result<Value, String> {
     let mut refused = None;
-    env.home()?
-        .update_stack(|queue| {
-            let mut edited = queue.clone();
-            match lineage::set_dependencies(&mut edited, item_id, needs) {
-                Ok(()) => *queue = edited,
-                Err(error) => refused = Some(error),
-            }
-        })
-        .map_err(|e| format!("set dependencies: {e}"))?;
+    env.update_queue("set dependencies", |queue| {
+        let mut edited = queue.clone();
+        match lineage::set_dependencies(&mut edited, item_id, needs) {
+            Ok(()) => *queue = edited,
+            Err(error) => refused = Some(error),
+        }
+    })?;
     if let Some(error) = refused {
         return Err(error.to_string());
     }

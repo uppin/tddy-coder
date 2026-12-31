@@ -7,9 +7,7 @@ use tddy_changeset_format::changeset::{Schedule, ScheduleKind};
 use tddy_core::changeset::WorkQueue;
 use tddy_github_inbox_api::api::InboxError;
 use tddy_service::proto::work_queue::ScheduleStatusView;
-use tddy_work_queue::commit_flow::InboxEntry;
-use tddy_work_queue::inbox_reads::inbox_error_reason;
-use tddy_work_queue::lineage::queue_graph;
+use tddy_work_queue_api::api::commit_flow::InboxEntry;
 use tddy_work_queue_rules::lineage::{self, LineEndpoint};
 use tddy_work_queue_rules::schedule::{
     self, review_verdict, ChecksVerdict, ReviewVerdict, ScheduleError, ScheduleSnapshot,
@@ -170,10 +168,22 @@ impl ScheduleCtx<'_> {
         if queue.schedules.is_empty() {
             return (Vec::new(), String::new());
         }
+        let engine = match self.engine.get() {
+            Ok(engine) => engine,
+            Err(reason) => {
+                let views = queue
+                    .schedules
+                    .iter()
+                    .map(|armed| unreadable(armed.clone(), reason.clone()))
+                    .collect();
+                return (views, reason);
+            }
+        };
         let site = self.site();
         let line = match &site {
             Ok(site) => {
-                queue_graph(site.inbox.as_ref(), &site.repo, queue, self.trunk)
+                engine
+                    .queue_graph(site.inbox.as_ref(), &site.repo, queue, self.trunk)
                     .await
                     .line
             }
@@ -191,6 +201,7 @@ impl ScheduleCtx<'_> {
                 session_token: self.session_token,
                 queue,
                 trunk: self.trunk,
+                engine: self.engine,
             },
         )
         .await;
@@ -301,7 +312,7 @@ impl ScheduleCtx<'_> {
                 .inbox
                 .conversation(&site.repo, pr.number)
                 .await
-                .map_err(|e: InboxError| inbox_error_reason(&e))?;
+                .map_err(|e: InboxError| e.reason())?;
             let review = review_verdict(
                 conversation
                     .value

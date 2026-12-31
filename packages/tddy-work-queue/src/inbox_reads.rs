@@ -10,7 +10,7 @@ use tddy_changeset_api::api::changeset::WorkQueue;
 use tddy_changeset_api::api::store::resolve_stack_node_branch;
 use tddy_fs_contract::Fs;
 use tddy_github_api::api::pr_api::{CheckRun, CheckStatus, PrState};
-use tddy_github_inbox_api::api::{GithubInboxReads, InboxError, RepoSlug};
+use tddy_github_inbox_api::api::{GithubInboxReads, RepoSlug};
 use tddy_service_interface::proto::work_queue::{
     PrStatusView, WorkItemCheck, WorkItemStatus, WorkQueueStatusView,
 };
@@ -39,7 +39,7 @@ pub async fn pr_status_view_through_inbox(
         },
         Err(error) => PrStatusView {
             unavailable: true,
-            unavailable_reason: inbox_error_reason(&error),
+            unavailable_reason: error.reason(),
             ..Default::default()
         },
     }
@@ -71,7 +71,7 @@ pub async fn assemble_views_through_inbox(
             tddy_session_store_api::api::error::WorkflowError::Backend(
                 tddy_session_store_api::api::error::BackendError::InvocationFailed(format!(
                     "reading the PR of branch {branch} through the inbox: {}",
-                    inbox_error_reason(&error)
+                    error.reason()
                 )),
             )
         })?;
@@ -237,16 +237,5 @@ fn pr_state_label(state: PrState) -> &'static str {
         PrState::Merged => "merged",
         PrState::Closed => "closed",
         PrState::Draft => "draft",
-    }
-}
-
-/// What an operator reads when the inbox could not produce a row.
-pub fn inbox_error_reason(error: &InboxError) -> String {
-    match error {
-        InboxError::Unavailable(reason) => reason.clone(),
-        InboxError::RateLimited { reset_at_unix_s } => {
-            format!("GitHub's rate limit is spent until {reset_at_unix_s} (unix seconds)")
-        }
-        InboxError::NotFound => "GitHub answered 404".to_string(),
     }
 }

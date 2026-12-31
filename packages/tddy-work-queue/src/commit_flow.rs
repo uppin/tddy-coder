@@ -19,51 +19,9 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_work_queue_rules::line_branches::ItemBranch;
 use tddy_work_queue_rules::lineage::LineEndpoint;
 
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FlowCommit {
-    pub sha: String,
-    pub subject: String,
-}
-
-/// Where an inbox commit comes from.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum CommitSource {
-    /// The nearest line ancestor item whose branch carries it.
-    Item(String),
-    Trunk(String),
-    External(String),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Prediction {
-    Clean,
-    /// The files it would conflict in.
-    Conflicts(Vec<String>),
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InboxEntry {
-    pub commit: FlowCommit,
-    pub source: CommitSource,
-    pub prediction: Prediction,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OutboxEntry {
-    pub successor: String,
-    pub commit: FlowCommit,
-}
-
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CommitFlowError(pub String);
-
-impl std::fmt::Display for CommitFlowError {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(&self.0)
-    }
-}
-
-impl std::error::Error for CommitFlowError {}
+use crate::api::commit_flow::{
+    CommitFlowError, CommitSource, FlowCommit, InboxEntry, ItemCounts, OutboxEntry, Prediction,
+};
 
 /// Commit analysis over one clone (the queue owner's worktree), cached by remote tips.
 pub struct CommitFlow {
@@ -351,16 +309,6 @@ fn chain_of<'a>(queue: &'a [ItemBranch], item_id: &str) -> Result<Chain<'a>, Com
             }
         }
     }
-}
-
-/// One item's counts for its queue row.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ItemCounts {
-    pub item_id: String,
-    pub inbox: usize,
-    pub outbox: usize,
-    /// Inbox commits predicted to conflict.
-    pub conflicts: usize,
 }
 
 impl CommitFlow {

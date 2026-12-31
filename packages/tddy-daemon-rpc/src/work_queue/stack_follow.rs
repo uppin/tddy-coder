@@ -28,7 +28,7 @@ use tddy_github_inbox_api::api::{
 use tddy_service::proto::work_queue::WorkQueueAddress;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_activity::work_queue_activity::{Actor, WorkQueueChange};
-use tddy_work_queue::item_ops::{adopt_pr_as_stack_node, AdoptedPrFacts};
+use tddy_work_queue_api::api::items::{AdoptedPrFacts, StoredWorkQueue};
 use tddy_work_queue_rules::group_stack_sync::{
     apply_stack_change, followed_stacks, stack_change, stack_sync_badge_text, PullOnStack,
     StackChange, StackOnGithub,
@@ -40,6 +40,7 @@ use tddy_worktree_service::pull_request_view::PullRequestSite;
 use tokio::sync::Notify;
 
 use super::move_activity::{publish, MovedQueue};
+use crate::exec_tool::work_queue_tools::AttachedEngine;
 
 /// The badge a group carries naming its last applied stack change (`#pr-groups` 4/5).
 const STACK_SYNC_BADGE_KEY: &str = "stack-sync";
@@ -68,6 +69,8 @@ pub(crate) struct FollowedQueue {
     /// The frame's now, as the inbox's stack cadence is anchored against it — the real clock in
     /// production, the test frame's in tests.
     pub(crate) now_ms: NowMs,
+    /// What adopts an added PR as a new item.
+    pub(crate) engine: AttachedEngine,
 }
 
 /// The clock a follower reads the frame's now from.
@@ -570,13 +573,17 @@ async fn adopt(queue: &FollowedQueue, pr: &PrDetail) -> Result<String, String> {
         url: pr.url.clone(),
         phase: pr_phase(pr.state).to_string(),
     };
+    let engine = queue
+        .engine
+        .get()
+        .map_err(|e| format!("adopting PR #{pull_number}: {e}"))?;
     let adopted = tokio::task::spawn_blocking(move || {
-        let home = tddy_work_queue::item_ops::StoredWorkQueue {
+        let home = StoredWorkQueue {
             store: &store,
             project_id: &project_id,
             queue_id: &queue_id,
         };
-        adopt_pr_as_stack_node(&home, facts, vec![])
+        engine.adopt_pr_as_stack_node(&home, facts, vec![])
     })
     .await
     .map_err(|e| format!("adopting PR #{pull_number} failed to finish: {e}"))?
@@ -661,6 +668,7 @@ impl super::WorkQueueRpcHandler {
                         bus: self.notification_bus.clone(),
                         actor: Actor::StackFollower,
                         now_ms: real_now_ms(),
+                        engine: self.work_queue_engine.clone(),
                     },
                     site,
                 });
@@ -705,6 +713,7 @@ mod tests {
         RecordingSessionNotificationSubscriber, SessionNotificationBus,
     };
 
+    use super::super::scripted_engine::ScriptedEngine;
     use super::super::scripted_inbox::ScriptedInbox;
     use super::*;
 
@@ -847,6 +856,7 @@ mod tests {
                     actor: Actor::StackFollower,
                     // The test frame's clock, fixed at `T0`.
                     now_ms: Arc::new(|| T0),
+                    engine: AttachedEngine::holding(Arc::new(ScriptedEngine)),
                 },
                 site: PullRequestSite {
                     inbox: self.inbox.clone(),

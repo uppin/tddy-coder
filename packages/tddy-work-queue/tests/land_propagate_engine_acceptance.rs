@@ -6,10 +6,10 @@ use std::sync::Mutex;
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_work_queue::engine::{
-    land, propagate, EngineError, EngineRefusal, LandItem, LocalBranchState, PropagateRequest,
-    QueueGit, QueueGithub,
+use tddy_work_queue::api::landing::{
+    EngineError, EngineRefusal, LandItem, LocalBranchState, PropagateRequest, QueueGit, QueueGithub,
 };
+use tddy_work_queue::engine::{land, propagate};
 
 #[derive(Default)]
 struct ARecordingWorld {

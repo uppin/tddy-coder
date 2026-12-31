@@ -5,16 +5,16 @@
 //! mutation RPCs, and an agent's tool call through `ExecuteTool`. The first snapshot is the queue as
 //! it stands, so a reconnect resyncs; revisions only grow; a removed queue ends the watch.
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::StreamExt;
 use pretty_assertions::assert_eq;
 use serde_json::json;
-use support::{
-    a_host, a_host_as_current_user, a_workspace_in, Host, InProcessPeers, HOST_A, THIS_PROJECT,
-};
+use support::{a_workspace_in, Host, InProcessPeers, HOST_A, THIS_PROJECT};
 use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_core::session_work_queue::{SessionWorkQueues, WORK_QUEUE_FILE};
 use tddy_rpc::{Code, Request, Status};
@@ -24,7 +24,24 @@ use tddy_service::proto::work_queue::{
     WorkQueueSnapshot,
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
+use tddy_work_queue::port::LocalWorkQueueEngine;
 use tddy_work_queue_api::api::rpc::WorkQueueWatchStream;
+
+/// [`support::a_host`] with the work queue engine attached, as the daemon attaches it.
+fn a_host(instance_id: &str, peers: &Arc<InProcessPeers>) -> Host {
+    with_the_engine(support::a_host(instance_id, peers))
+}
+
+fn a_host_as_current_user(instance_id: &str, peers: &Arc<InProcessPeers>) -> Host {
+    with_the_engine(support::a_host_as_current_user(instance_id, peers))
+}
+
+fn with_the_engine(host: Host) -> Host {
+    host.daemon
+        .handlers()
+        .attach_work_queue_engine(Arc::new(LocalWorkQueueEngine));
+    host
+}
 
 const OWNER: &str = "queue-owner-watch";
 

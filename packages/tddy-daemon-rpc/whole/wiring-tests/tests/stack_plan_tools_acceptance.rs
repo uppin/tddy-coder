@@ -22,6 +22,7 @@
 //! PRD: docs/ft/coder/1-WIP/PRD-2026-11-14-stack-node-reads.md
 //! Changeset: docs/dev/1-WIP/2026-11-14-stack-node-reads.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::PathBuf;
@@ -57,6 +58,7 @@ use tddy_session_lifecycle::test_util::TEST_TOKEN;
 use tddy_testing_commons::gh_cli::a_gh_cli;
 use tddy_tool_engine::work_queue_tools::is_stack_tool;
 use tddy_tool_engine::EXEC_TOOL_SERVICE;
+use tddy_work_queue::port::LocalWorkQueueEngine;
 
 /// The token the project's account resolves to: what the host's `gh` stub answers.
 const PROJECTS_ACCOUNT_TOKEN: &str = "gho_the_projects_account";
@@ -211,6 +213,9 @@ async fn a_world() -> World {
         host.daemon
             .handlers()
             .attach_stack_github(Arc::new(github.clone()));
+        host.daemon
+            .handlers()
+            .attach_work_queue_engine(Arc::new(LocalWorkQueueEngine));
     }
     let main = a_workspace_in(&a.daemon, THIS_PROJECT).await;
     a.make_project_home(&main);

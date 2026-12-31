@@ -1,14 +1,14 @@
-//! Acceptance (`#pr-groups` 4/5): `work_group_sync_stack` re-reads a group's registered GitHub stack
-//! and applies what changed — a PR added upstream is adopted at its position, the order follows
-//! GitHub's — sets the group's `stack-sync` badge and answers the change; an unchanged stack answers
-//! no change and sets no badge.
+//! Acceptance: the work item group tools (`#pr-groups` 1/5) on the daemon. An orchestrator groups a
+//! registered GitHub stack by its number (its PRs adopted bottom first, an item already holding one
+//! reused) and reads the group's roll-up beside its members, in group order.
 //!
-//! GitHub is a stand-in attached to the daemon whose stack #1100 holds #1096, #1110 and #1097, in that
-//! order, while the queue's group still holds only #1096 under #1097.
+//! GitHub is a stand-in attached to the daemon (`RpcHandlers::attach_stack_github`) that serves two
+//! PRs and one stack; the project is a Local gh one. The queue is read back through the real store.
 //!
-//! PRD: docs/ft/coder/1-WIP/PRD-2026-12-03-work-item-group-stack-follow.md
-//! Changeset: docs/dev/1-WIP/2026-12-03-work-item-group-stack-follow.md
+//! PRD: docs/ft/coder/1-WIP/PRD-2026-12-03-work-item-groups.md
+//! Changeset: docs/dev/1-WIP/2026-12-03-work-item-groups-core.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::sync::Arc;
@@ -18,7 +18,7 @@ use serde_json::{json, Value};
 use support::{
     a_host_as_current_user_with_gh_at, a_workspace_in, Host, InProcessPeers, HOST_A, THIS_PROJECT,
 };
-use tddy_core::changeset::{AssignedPr, GroupStack, WorkItem, WorkItemGroup, WorkQueue};
+use tddy_core::changeset::{AssignedPr, WorkItem, WorkQueue};
 use tddy_core::session_work_queue::SessionWorkQueues;
 use tddy_core::work_queue_store::WorkQueueStore;
 use tddy_core::WorkflowError;
@@ -33,23 +33,21 @@ use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 use tddy_testing_commons::gh_cli::a_gh_cli;
+use tddy_work_queue::port::LocalWorkQueueEngine;
 
 const REPO: &str = "acme/alpha";
 
 // ── GitHub ───────────────────────────────────────────────────────────────────────────────────
 
-/// GitHub serving PRs #1096, #1110 and #1097 (all open) and stack #1100 holding them in that order —
-/// or, `unchanged`, holding only #1096 under #1097 as the queue does.
+/// GitHub serving PRs #1096 (`feat/automations-1`) and #1097 (`feat/automations-2`), both open,
+/// and stack #1100 holding them bottom first.
 #[derive(Clone, Default)]
-struct AutomationsGithub {
-    unchanged: bool,
-}
+struct AutomationsGithub;
 
 fn the_pull(number: u64) -> Option<(&'static str, &'static str)> {
     match number {
         1096 => Some(("feat/automations-1", "sessions report idle/active")),
         1097 => Some(("feat/automations-2", "the automations engine")),
-        1110 => Some(("feat/automations-1b", "automation tools")),
         _ => None,
     }
 }
@@ -90,25 +88,21 @@ impl GithubStackApi for AutomationsGithub {
             number: 1100,
             base_ref: "master".to_string(),
             open: true,
-            pulls: (if self.unchanged {
-                vec![1096, 1097]
-            } else {
-                vec![1096, 1110, 1097]
-            })
-            .into_iter()
-            .map(|n| StackPull {
-                number: n,
-                head_branch: the_pull(n).unwrap().0.to_string(),
-                head_sha: format!("sha-{n}"),
-                url: format!("https://github.com/{REPO}/pull/{n}"),
-            })
-            .collect(),
+            pulls: [1096, 1097]
+                .into_iter()
+                .map(|n| StackPull {
+                    number: n,
+                    head_branch: the_pull(n).unwrap().0.to_string(),
+                    head_sha: format!("sha-{n}"),
+                    url: format!("https://github.com/{REPO}/pull/{n}"),
+                })
+                .collect(),
         })
     }
 
     fn stack_of_pr(&self, pull_number: u64) -> Result<Option<GithubStack>, WorkflowError> {
         match pull_number {
-            1096 | 1097 | 1110 => self.get_stack(1100).map(Some),
+            1096 | 1097 => self.get_stack(1100).map(Some),
             _ => Ok(None),
         }
     }
@@ -196,7 +190,7 @@ struct World {
     _gh: tempfile::TempDir,
 }
 
-async fn a_world_whose_queue_holds(items: Vec<WorkItem>, github: AutomationsGithub) -> World {
+async fn a_world_whose_queue_holds(items: Vec<WorkItem>) -> World {
     let gh_dir = tempfile::tempdir().unwrap();
     let gh = a_gh_cli(gh_dir.path())
         .logged_in_as("acme-bot", 7)
@@ -217,7 +211,12 @@ async fn a_world_whose_queue_holds(items: Vec<WorkItem>, github: AutomationsGith
         })
         .collect::<Vec<_>>();
     write_projects_on(&tddy_fs_testing::DiskFs, &projects_dir, &rows).unwrap();
-    host.daemon.handlers().attach_stack_github(Arc::new(github));
+    host.daemon
+        .handlers()
+        .attach_stack_github(Arc::new(AutomationsGithub));
+    host.daemon
+        .handlers()
+        .attach_work_queue_engine(Arc::new(LocalWorkQueueEngine));
     let orchestrator = a_workspace_in(&host.daemon, THIS_PROJECT).await;
     let queues = SessionWorkQueues::with_fs(
         host.sessions.path().join("sessions"),
@@ -281,95 +280,110 @@ fn an_item(id: &str, title: &str) -> WorkItem {
     }
 }
 
-// ── tests ────────────────────────────────────────────────────────────────────────────────────
-
-fn an_item_on_pr(id: &str, number: u64, member_of: Option<&str>) -> WorkItem {
-    let (head, title) = the_pull(number).expect("a served PR");
+/// An item already holding PR #1096.
+fn the_idle_events_item() -> WorkItem {
     WorkItem {
-        branch: Some(head.to_string()),
-        member_of: member_of.map(str::to_string),
+        branch: Some("feat/automations-1".to_string()),
         pr: Some(AssignedPr {
-            number,
-            url: format!("https://github.com/{REPO}/pull/{number}"),
-            head_branch: head.to_string(),
+            number: 1096,
+            url: format!("https://github.com/{REPO}/pull/1096"),
+            head_branch: "feat/automations-1".to_string(),
         }),
-        ..an_item(id, title)
+        ..an_item("n1", "sessions report idle/active")
     }
 }
 
-/// `g1` groups stack #1100 as n1 (#1096) under n2 (#1097).
-fn the_grouped_stack() -> Vec<WorkItem> {
-    vec![
-        an_item_on_pr("n1", 1096, Some("g1")),
-        an_item_on_pr("n2", 1097, Some("g1")),
-        WorkItem {
-            group: Some(WorkItemGroup {
-                stacks: vec![GroupStack {
-                    number: Some(1100),
-                    members: vec!["n1".to_string(), "n2".to_string()],
-                }],
-                free: vec![],
-            }),
-            ..an_item("g1", "#automations")
-        },
-    ]
-}
+// ── tests ────────────────────────────────────────────────────────────────────────────────────
 
 #[tokio::test]
-async fn work_group_sync_stack_applies_a_pending_change_and_returns_the_report() {
-    // Given — upstream, #1110 joined stack #1100 between #1096 and #1097
-    let world = a_world_whose_queue_holds(the_grouped_stack(), AutomationsGithub::default()).await;
+async fn work_group_create_from_a_stack_number_adopts_its_prs_bottom_first() {
+    // Given — n1 already holds #1096; #1097 is in no item yet
+    let world = a_world_whose_queue_holds(vec![the_idle_events_item()]).await;
 
-    // When
-    let answer = world
-        .answer_to("work_group_sync_stack", json!({ "group_id": "g1" }))
+    // When the orchestrator groups stack #1100
+    let created = world
+        .answer_to(
+            "work_group_create",
+            json!({ "title": "#automations", "stack_numbers": [1100] }),
+        )
         .await;
 
-    // Then — #1110 is adopted in the middle, the change is answered, and the badge names it
+    // Then the group holds one stack numbered 1100: n1 reused, #1097 adopted above it
+    let group_id = created["group_id"]
+        .as_str()
+        .expect("a group_id")
+        .to_string();
     let queue = world.queue();
+    let group = queue.node(&group_id).expect("the group is stored");
+    let stack = &group.group.as_ref().expect("a group").stacks[0];
     let adopted = queue
         .nodes
         .iter()
-        .find(|item| item.pr.as_ref().is_some_and(|pr| pr.number == 1110))
-        .expect("#1110 was adopted")
-        .node_id
-        .clone();
-    let group = queue.node("g1").expect("the group");
+        .find(|item| item.pr.as_ref().is_some_and(|pr| pr.number == 1097))
+        .expect("#1097 was adopted as an item");
     assert_eq!(
         (
-            group.group.as_ref().expect("a group").stacks[0]
-                .members
-                .clone(),
-            answer["changes"].clone(),
-            group
-                .badges
-                .iter()
-                .find(|badge| badge.key == "stack-sync")
-                .map(|badge| badge.text.clone()),
+            stack.number,
+            stack.members.clone(),
+            adopted.member_of.clone(),
+            queue.node("n1").and_then(|n| n.member_of.clone())
         ),
         (
-            vec!["n1".to_string(), adopted, "n2".to_string()],
-            json!([{ "stack_number": 1100, "added": [1110], "removed": [], "reordered": false, "gone": false }]),
-            Some("stack #1100: +#1110".to_string()),
+            Some(1100),
+            vec!["n1".to_string(), adopted.node_id.clone()],
+            Some(group_id.clone()),
+            Some(group_id)
         )
     );
 }
 
 #[tokio::test]
-async fn an_unchanged_stack_answers_no_change_and_sets_no_badge() {
-    // Given — GitHub's stack #1100 is what the group holds
-    let world =
-        a_world_whose_queue_holds(the_grouped_stack(), AutomationsGithub { unchanged: true }).await;
+async fn work_group_status_returns_the_rollup_and_members_in_group_order() {
+    // Given — three planned items; n3 and n1 are stacked (n3 at the bottom), n2 is free
+    let world = a_world_whose_queue_holds(vec![
+        an_item("n1", "one"),
+        an_item("n2", "two"),
+        an_item("n3", "three"),
+    ])
+    .await;
+    let created = world
+        .answer_to("work_group_create", json!({ "title": "an effort" }))
+        .await;
+    let group_id = created["group_id"]
+        .as_str()
+        .expect("a group_id")
+        .to_string();
+    for (item, into) in [
+        ("n3", json!("new_stack")),
+        ("n1", json!(0)),
+        ("n2", json!("free")),
+    ] {
+        world
+            .answer_to(
+                "work_group_add_member",
+                json!({ "group_id": group_id, "item_id": item, "into": into }),
+            )
+            .await;
+    }
 
     // When
-    let answer = world
-        .answer_to("work_group_sync_stack", json!({ "group_id": "g1" }))
+    let status = world
+        .answer_to("work_group_status", json!({ "group_id": group_id }))
         .await;
 
     // Then
-    let group = world.queue().node("g1").cloned().expect("the group");
+    let members: Vec<&str> = status["members"]
+        .as_array()
+        .expect("members")
+        .iter()
+        .map(|m| m["item_id"].as_str().expect("an item_id"))
+        .collect();
     assert_eq!(
-        (answer["changes"].clone(), group.badges.len()),
-        (json!([]), 0)
+        (
+            status["rollup"]["phase"].clone(),
+            status["rollup"]["member_count"].clone(),
+            members
+        ),
+        (json!("planned"), json!(3), vec!["n3", "n1", "n2"])
     );
 }
