@@ -8,6 +8,9 @@ from __future__ import annotations
 PRODUCTION, TEST_ONLY = "production", "test-only"
 # The target `api` of a package is a node of its own.
 API = ":api"
+# The targets of an `api/` package that are that node: the library and its in-crate unit tests, both
+# declared by `tddy_rust_api` (bazel/rust.bzl).
+_API_TARGETS = frozenset({"api", "api-unit"})
 
 # Rule classes the guard reads edges from and to. A binary is judged as its package when it is the
 # source; as a target it is dropped, because the query cannot tell a `data` runfile from a `deps`
@@ -50,13 +53,13 @@ def _is_file_target(target):
 
 
 def node_of(label):
-    """What the rule judges as one: the target `api` of a package (`//packages/tddy-a/api:api` is `tddy-a:api`),
-    or all else in the package (`tddy-a`)."""
+    """What the rule judges as one: the target `api` of a package with its own unit tests (`//packages/tddy-a/api:api`
+    and `:api-unit` are `tddy-a:api`), or all else in the package (`tddy-a`)."""
     split = _split(label)
     if split is None:
         return None
     package, target = split
-    if target == "api" and package.split("/")[-1] == "api":
+    if target in _API_TARGETS and package.split("/")[-1] == "api":
         return crate_of(label) + API
     return crate_of(label)
 

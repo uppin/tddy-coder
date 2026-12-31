@@ -119,6 +119,8 @@ What is in it is the same for both:
 - A crate `tddy-<module>-interface` has a row in `crates.json` with the class `interface`. The guard takes no other name
   for one, and no such crate for a library, a contract or a wiring node. An `:api` needs no row, and a wiring node may
   have one: the parts of a crate that is split use the API of the crate, and never the crate.
+- The unit tests of an `:api` (its `api-unit` target) are the interface's: the guard judges what they depend on by the
+  rules of an interface, and they are no dependency of the crate on its own API.
 - An `alias` is no API: the guard follows it to what it stands for.
 - Keep `api/` free of direct disk I/O too: `tddy_fs_testing::production_code_in` scans `api/` beside `src/`.
 
