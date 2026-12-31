@@ -37,6 +37,7 @@ filegroup(
         "publish.sh",
         "release",
         "//scripts:bazel-bins.sh",
+        "//scripts:bazel-stage-lib.sh",
         "//scripts:dev-livekit.sh",
         "//scripts:dev-process.sh",
         "//scripts:package-deb.sh",

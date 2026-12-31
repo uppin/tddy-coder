@@ -28,10 +28,15 @@ type Answers = {
   ran?: Record<string, { mnemonic: string; cacheHit?: boolean }[]>;
   /** Files Bazel "built", by their path under its execution root. */
   built?: Record<string, string>;
+  /**
+   * What a `build` run with `--show_result` reports, as Bazel does: `{ "//pkg:name": "bazel-out/…/name" }` (a path
+   * under the execution root). Each label the call names is printed as `Target <label> up-to-date:` and its path.
+   */
+  reports?: Record<string, string>;
 };
 export type { Answers };
 
-export function aFakeBazel({ prints = {}, exits = {}, failing = [], says = {}, built = {}, ran = {} }: Answers = {}): FakeBazel {
+export function aFakeBazel({ prints = {}, exits = {}, failing = [], says = {}, built = {}, ran = {}, reports = {} }: Answers = {}): FakeBazel {
   const dir = mkdtempSync(join(tmpdir(), "fake-bazel-"));
   const log = join(dir, "calls");
   const execroot = join(dir, "execroot");
@@ -54,6 +59,11 @@ export function aFakeBazel({ prints = {}, exits = {}, failing = [], says = {}, b
     chmodSync(file, 0o555); // Bazel's outputs are read-only
   }
 
+  writeFileSync(
+    join(dir, "reports"),
+    Object.entries(reports).map(([label, path]) => `${label}\t${execroot}/${path}\n`).join(""),
+  );
+
   writeFileSync(join(dir, "failing"), failing.map((target) => `${target}\n`).join(""));
 
   // One line each; a newline inside a text is written out as `\n` and printed back as one.
@@ -71,6 +81,8 @@ export function aFakeBazel({ prints = {}, exits = {}, failing = [], says = {}, b
       `{ for a in "$@"; do case "$a" in --query_file=*) a="$(<"\${a#*=}")" ;; esac; printf '%s\\x1f' "$a"; done; printf '\\x1e'; } >> '${log}'`,
       'for a in "$@"; do case "$a" in --*) ;; *) command="$a"; break ;; esac; done',
       `[ -f '${dir}'/"$command.out" ] && cat '${dir}'/"$command.out"`,
+      // A build run with --show_result ends by naming the output of each target it was asked for.
+      `case " $*" in *" --show_result="*) printf '%s\\n' "$@" | awk -F'\\t' 'NR == FNR { asked[$0]; next } $1 in asked { print "Target " $1 " up-to-date:"; print "  " $2 }' - '${dir}/reports' ;; esac`,
       `for a in "$@"; do case "$a" in --execution_log_json_file=*) [ -f '${dir}'/"$command.log" ] && cp '${dir}'/"$command.log" "\${a#*=}" ;; esac; done`,
       // One process for all arguments and answers: a lint names thousands, and every call runs this.
       `printf '%s\\n' "$@" | awk -F'\\t' 'NR == FNR { asked[$0]; next } $1 in asked { sub(/^[^\\t]*\\t/, ""); gsub(/\\\\n/, "\\n"); print }' - '${dir}/says'`,
@@ -86,7 +98,7 @@ export function aFakeBazel({ prints = {}, exits = {}, failing = [], says = {}, b
     (existsSync(log) ? readFileSync(log, "utf8") : "")
       .split("\x1e")
       .filter((call) => call !== "")
-      .map((call) => call.split("\x1f").slice(0, -1).filter((arg) => arg !== "--nohome_rc"));
+      .map((call) => call.split("\x1f").slice(0, -1).filter((arg) => arg !== "--nohome_rc" && !arg.startsWith("--bazelrc=")));
 
   return {
     env: { TDDY_BAZEL: launcher },

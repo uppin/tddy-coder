@@ -41,6 +41,7 @@ stages the result:
 
 ```
 scripts/bazel-bins.sh --profile release --set release --out target/release
+scripts/bazel-bins.sh --profile release --set release --set desktop --web-dist packages/tddy-web/dist --out target/release  # what ./release --desktop runs: one build
 scripts/bazel-bins.sh --profile debug --bin tddy-coder --bin examples/echo_server --out target/debug
 ```
 
@@ -178,7 +179,7 @@ A binary with `#[cfg(test)]` code is named in `bin_unit_tests`, or nothing compi
 | `bazel/web.bzl` | The `tddy_web_package`, `tddy_component_tests` and `tddy_storybook_specs` macros and the `tddy_web_bundle` rule ([§ The web packages](#the-web-packages)) |
 | `bazel/web-bundle-driver.mjs`, `//bazel:web-bundle-driver` | The driver the bundle action runs: Vite, the build id from the sources ([§ The web packages](#the-web-packages)) |
 | `bazel/web-component-driver.mjs`, `//bazel:web-component-driver` | The driver one component test, or the Storybook specs, run: one Cypress process for the specs ([§ The web packages](#the-web-packages)) |
-| `scripts/bazel-web-dist.sh` | Stages a writable copy of the built bundle where `./install` and the packaging read it |
+| `scripts/bazel-web-dist.sh`, `scripts/bazel-stage-lib.sh` | Build the bundle alone and stage a writable copy where `./install` and the packaging read it; the library holds the staging and the reading of a build's reported paths that `scripts/bazel-bins.sh --web-dist` shares |
 | `pnpm-lock.yaml`, `scripts/web-lockfile.ts` | The lock Bazel reads the npm packages from, and the script that derives it from `bun.lock` and checks the two |
 | `scripts/web-install-scripts.json` | The npm packages that have an install script, and how each is covered |
 | `scripts/bazel-host-registry.sh` | Writes the npm registry of a host ([§ The npm registry of a host](#the-npm-registry-of-a-host)) |
@@ -423,8 +424,10 @@ public and tagged `web`: never `manual`, never incompatible, so it builds on eve
   the bundle: `scripts/bazel-affected.ts` leaves every target that reaches a `web`-tagged target out of
   what the Rust checks select.
 - **The releases take it from the same build.** `./release` (unless `--headless`) and, through it, `publish.sh --build` stage it
-  with `scripts/bazel-web-dist.sh --out packages/tddy-web/dist`, which builds with `-c opt` like the app, so
-  both share one Vite run, and the release run's build job builds
+  from the one Bazel build `./release` makes (`scripts/bazel-bins.sh --web-dist packages/tddy-web/dist`; the bundle
+  and the application are targets of the same invocation, which orders them, and the output paths are read from its
+  `--show_result` text, pinned by `scripts/bazel-bins.test.ts`'s sample — no cquery follows). `scripts/bazel-web-dist.sh`
+  is the same build of the bundle alone, for the CI jobs that package it, and the release run's build job builds
   `//packages/tddy-web:dist` beside the binaries and uploads it as the `tddy-web-dist` artifact the
   packaging jobs and the publisher read.
 

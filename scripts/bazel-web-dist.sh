@@ -3,10 +3,11 @@
 #
 #   scripts/bazel-web-dist.sh --out packages/tddy-web/dist
 #
-# `./release` calls it (unless --headless), so a release needs neither nix nor bun to
-# build the bundle: Bazel runs Vite itself (bazel/web.bzl). `./install` and the packaging read the
-# bundle from packages/tddy-web/dist, and the copy replaces what is there only after the build
-# succeeded.
+# The CI jobs that package the bundle call it. `./release` does not: it builds the bundle in the one
+# Bazel build it makes (`scripts/bazel-bins.sh --web-dist`), staging it with the same
+# scripts/bazel-stage-lib.sh. Bazel runs Vite itself (bazel/web.bzl), so neither nix nor bun is
+# needed. `./install` and the packaging read the bundle from packages/tddy-web/dist, and the copy
+# replaces what is there only after the build succeeded.
 #
 # `-c opt`, as scripts/bazel-bins.sh builds the desktop app that embeds the bundle: with the same mode the
 # two share one Vite run.
@@ -19,6 +20,8 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BAZEL="$ROOT/scripts/bazel-run.sh"
+# shellcheck source=./bazel-stage-lib.sh
+source "$ROOT/scripts/bazel-stage-lib.sh"
 TARGET="//packages/tddy-web:dist"
 
 refuse() {
@@ -42,34 +45,17 @@ case "$out" in
   *) out="$ROOT/$out" ;;
 esac
 
-"$BAZEL" build -c opt "$TARGET" || {
+log="$(mktemp "${TMPDIR:-/tmp}/bazel-web-dist.XXXXXX")"
+trap 'rm -f "$log"' EXIT
+bazel_build_reporting "$log" -c opt "$TARGET" || {
   echo "bazel-web-dist: the build failed; nothing staged" >&2
   exit 1
 }
 
-# The bundle is one output directory of the target; `bazel cquery` prints its path under the
-# execution root.
-built="$("$BAZEL" cquery -c opt --output=files "$TARGET")" || {
-  echo "bazel-web-dist: bazel cquery failed; nothing staged" >&2
-  exit 1
-}
-execution_root="$("$BAZEL" info execution_root)" || {
-  echo "bazel-web-dist: bazel info failed; nothing staged" >&2
-  exit 1
-}
-bundle="$execution_root/$built"
-if [[ ! -f "$bundle/index.html" ]]; then
-  echo "bazel-web-dist: the built bundle holds no index.html at $built; nothing staged" >&2
+# The bundle is one output directory of the target, as the build reported it.
+bundle="$(built_path "$log" "$TARGET")"
+if [[ -z "$bundle" ]]; then
+  echo "bazel-web-dist: bazel reports no output for $TARGET; nothing staged" >&2
   exit 1
 fi
-
-# A copy beside the destination, then a rename over it: the folder is replaced only once the whole
-# copy is there, and a reader of the old folder keeps a whole tree while the copy runs.
-staging="$out.staging.$$"
-trap 'rm -rf "$staging"' EXIT
-mkdir -p "$staging"
-cp -R "$bundle/." "$staging/"
-chmod -R u+w "$staging"
-rm -rf "$out"
-mv "$staging" "$out"
-trap - EXIT
+stage_web_bundle "$bundle" "$out" || exit 1
