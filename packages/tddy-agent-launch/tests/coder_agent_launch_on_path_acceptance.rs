@@ -21,7 +21,7 @@ use tddy_agent_launch::spec_launch::{HostAgent, HostPtySession};
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_coding_agent_specs::slots::RenderedSlots;
 use tddy_core::SessionTarget;
-use tddy_credentials::SecretString;
+use tddy_credentials_api::api::SecretString;
 use tddy_host_service::coder_workspaces::{
     CoderCredentialError, CoderCredentialSource, CoderCredentials,
 };

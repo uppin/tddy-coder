@@ -12299,6 +12299,7 @@ dependencies = [
  "tddy-coding-agent-specs",
  "tddy-core",
  "tddy-credentials",
+ "tddy-credentials-testing",
  "tddy-daemon-auth-session-tokens",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
@@ -13016,12 +13017,30 @@ dependencies = [
  "serde_json",
  "sha2 0.11.0",
  "subtle",
+ "tddy-credentials-testing",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
  "zeroize",
+]
+
+[[package]]
+name = "tddy-credentials-contract"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "subtle",
+ "thiserror 2.0.18",
+ "zeroize",
+]
+
+[[package]]
+name = "tddy-credentials-testing"
+version = "0.1.0"
+dependencies = [
+ "tddy-credentials-contract",
 ]
 
 [[package]]
@@ -13383,6 +13402,7 @@ dependencies = [
  "tddy-connectrpc",
  "tddy-core",
  "tddy-credentials",
+ "tddy-credentials-testing",
  "tddy-daemon-auth-session-tokens",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
@@ -15832,6 +15852,7 @@ dependencies = [
  "tddy-connectrpc",
  "tddy-core",
  "tddy-credentials",
+ "tddy-credentials-testing",
  "tddy-daemon-auth-session-tokens",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
@@ -15978,6 +15999,7 @@ dependencies = [
  "tddy-connectrpc",
  "tddy-core",
  "tddy-credentials",
+ "tddy-credentials-testing",
  "tddy-daemon-auth",
  "tddy-daemon-auth-session-tokens",
  "tddy-daemon-extensions",
@@ -16021,6 +16043,7 @@ dependencies = [
  "futures-util",
  "libc",
  "livekit",
+ "log",
  "pretty_assertions",
  "prost 0.13.5",
  "serde_json",
@@ -16033,6 +16056,7 @@ dependencies = [
  "tddy-coding-agent-specs",
  "tddy-core",
  "tddy-credentials",
+ "tddy-credentials-testing",
  "tddy-daemon-auth",
  "tddy-daemon-auth-session-tokens",
  "tddy-daemon-extensions",
@@ -16042,6 +16066,7 @@ dependencies = [
  "tddy-daemon-sandbox",
  "tddy-discovery",
  "tddy-fs-testing",
+ "tddy-git-testing",
  "tddy-github",
  "tddy-github-session-token",
  "tddy-host-roster",
@@ -16050,16 +16075,19 @@ dependencies = [
  "tddy-livekit-testkit",
  "tddy-metrics",
  "tddy-process-capture",
+ "tddy-projects",
  "tddy-remote-shell",
  "tddy-rpc",
  "tddy-sandbox-fixtures",
  "tddy-sandbox-testing",
  "tddy-service",
+ "tddy-service-interface",
  "tddy-session-activity",
  "tddy-session-files",
  "tddy-session-lifecycle",
  "tddy-session-tool-client",
  "tddy-spawn",
+ "tddy-ssh-key",
  "tddy-supervisor",
  "tddy-task",
  "tddy-task-contract",
@@ -16069,6 +16097,7 @@ dependencies = [
  "tddy-worktree-service",
  "tempfile",
  "tokio",
+ "tokio-util",
 ]
 
 [[package]]
@@ -16093,6 +16122,7 @@ dependencies = [
  "tddy-coding-agent-specs",
  "tddy-core",
  "tddy-credentials",
+ "tddy-credentials-testing",
  "tddy-daemon-auth",
  "tddy-daemon-auth-session-tokens",
  "tddy-daemon-extensions",

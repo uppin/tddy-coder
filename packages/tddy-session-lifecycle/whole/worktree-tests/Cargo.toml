@@ -59,3 +59,4 @@ tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
 tddy-worktree-service = { path = "../../../tddy-worktree-service" }
 tddy-worktree-service-rules = { path = "../../../tddy-worktree-service/rules" }
+tddy-credentials-testing = { path = "../../../tddy-credentials/testing" }

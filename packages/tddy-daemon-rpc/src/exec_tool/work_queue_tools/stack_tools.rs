@@ -95,7 +95,7 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     /// 5/5); `None` reads the vault as it stands, as before. Schedule firings and other
     /// background reads never settle: they stay refused while the vault is locked.
     pub(super) settle: Option<tddy_agent_launch::session_vault_settle::SessionVaultSettle>,
-    pub(super) vaults: Option<Arc<tddy_credentials::SessionVaults>>,
+    pub(super) vaults: Option<Arc<dyn tddy_credentials_api::api::CredentialVaults>>,
     pub(super) user_resolver: tddy_daemon_kernel::SessionUserResolver,
     /// The daemon's data root and staging base — where a work item file's sources are resolved.
     pub(super) tddy_data_dir: PathBuf,

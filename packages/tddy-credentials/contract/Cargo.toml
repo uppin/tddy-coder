@@ -1,0 +1,16 @@
+[package]
+name = "tddy-credentials-contract"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The credential vault ports and the values they name, with no vault of their own."
+
+[lib]
+name = "tddy_credentials_contract"
+path = "src/lib.rs"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+subtle = "2.6"
+thiserror = "2"
+zeroize = "1.9"

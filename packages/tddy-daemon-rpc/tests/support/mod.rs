@@ -929,7 +929,7 @@ pub fn a_host_as_current_user_with_gh_and_vault_settle_at(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
     gh: &Path,
-    vaults: Arc<tddy_credentials::SessionVaults>,
+    vaults: Arc<dyn tddy_credentials_api::api::CredentialVaults>,
     settle: tddy_agent_launch::session_vault_settle::SessionVaultSettle,
 ) -> Host {
     let gh = gh.to_path_buf();

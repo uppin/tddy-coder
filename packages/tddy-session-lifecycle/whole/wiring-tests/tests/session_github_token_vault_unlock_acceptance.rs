@@ -153,8 +153,8 @@ fn a_daemon_whose_vault_is_open() -> ADaemon {
     );
     let throttle = Arc::new(UnlockThrottle::default());
     let settle = SessionVaultSettle::new(
-        Arc::clone(&vaults),
-        Arc::clone(&throttle),
+        vaults.clone(),
+        throttle.clone(),
         DAEMON_LABEL,
         Some(Arc::new(endpoint)),
     );
@@ -209,7 +209,7 @@ impl ADaemon {
     fn the_github_credential_of(&self, session_id: &str) -> Arc<dyn GithubCredentialHandler> {
         SessionAccountAccess::for_subject(
             &tddy_fs_testing::disk_fs(),
-            Some(Arc::clone(&self.vaults)),
+            Some(self.vaults.clone()),
             OWNER,
         )
         .with_vault_settle(self.settle.clone())

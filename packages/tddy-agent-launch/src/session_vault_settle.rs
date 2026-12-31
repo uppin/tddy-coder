@@ -23,7 +23,7 @@ use std::sync::Arc;
 use tddy_accounts::vault_gate::{
     settle_vault, VaultOperation, VaultPassphraseAsker, VaultPromptAbout, VaultPrompting,
 };
-use tddy_credentials::{SessionVaults, UnlockThrottle};
+use tddy_credentials_api::api::{CredentialVaults, UnlockGate};
 use tddy_rpc::Status;
 use tddy_ssh_key::PromptWait;
 use tokio::sync::{Mutex, OwnedMutexGuard};
@@ -31,8 +31,8 @@ use tokio::sync::{Mutex, OwnedMutexGuard};
 /// What a running session settles its owner's vault with.
 #[derive(Clone)]
 pub struct SessionVaultSettle {
-    vaults: Arc<SessionVaults>,
-    throttle: Arc<UnlockThrottle>,
+    vaults: Arc<dyn CredentialVaults>,
+    throttle: Arc<dyn UnlockGate>,
     daemon_label: String,
     asker: Option<Arc<dyn VaultPassphraseAsker>>,
     /// One lock per vault owner: concurrent settles of one owner's vault share the one prompt
@@ -46,8 +46,8 @@ impl SessionVaultSettle {
     /// naming this daemon `daemon_label`, asking through `asker` — `None` on a daemon with nobody to
     /// ask, where a locked vault is refused at once.
     pub fn new(
-        vaults: Arc<SessionVaults>,
-        throttle: Arc<UnlockThrottle>,
+        vaults: Arc<dyn CredentialVaults>,
+        throttle: Arc<dyn UnlockGate>,
         daemon_label: impl Into<String>,
         asker: Option<Arc<dyn VaultPassphraseAsker>>,
     ) -> Self {

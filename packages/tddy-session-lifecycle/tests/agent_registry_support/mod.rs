@@ -35,7 +35,8 @@ use tddy_core::pending_question::{write_pending_question_on, PendingQuestion};
 use tddy_core::session_metadata::{
     read_session_metadata_on, write_session_metadata_on, SessionMetadata,
 };
-use tddy_credentials::{AccountId, CredentialStore, SecretString, SessionVaults};
+use tddy_credentials_api::api::{AccountId, SecretString};
+use tddy_credentials_testing::InMemoryVaults;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::activity::{
@@ -64,7 +65,6 @@ pub const ACME_MODEL: &str = "acme-1";
 pub const META_ACCOUNT: &str = "meta-hackathon";
 pub const META_KEY: &str = "a-meta-key-for-acme";
 pub const META_ANTHROPIC_ROOT: &str = "https://api.meta.ai";
-const PASSPHRASE: &str = "correct horse battery staple";
 /// The variables the stub reports, `UNSET` when it was not given one.
 const REPORTED_ENV: &str = "ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN ANTHROPIC_MODEL";
 
@@ -429,14 +429,13 @@ pub struct ARegistryDaemon {
     /// The fixture host's `$HOME`.
     host_home: PathBuf,
     /// The owner's unlocked vaults, when built with a Meta account.
-    vaults: Option<Arc<SessionVaults>>,
+    vaults: Option<Arc<InMemoryVaults>>,
     _repo_dir: tempfile::TempDir,
     _tddy_home_dir: tempfile::TempDir,
     _host_home_dir: tempfile::TempDir,
     _stub_dir: tempfile::TempDir,
     _marker_dir: tempfile::TempDir,
     _config_dir: tempfile::TempDir,
-    _vault_dir: Option<tempfile::TempDir>,
 }
 
 /// A daemon whose `<tddyhome>/tools` holds `tools` (`(file name, YAML)`), with the stub installed
@@ -536,10 +535,7 @@ fn a_daemon_built_from(spec: ARegistryDaemonBuilder) -> ARegistryDaemon {
     let (config_dir, config) = a_daemon_config_without_agent_sections();
     let registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &tools_dir)
         .expect("the coding-agent registry loads");
-    let vault_dir = spec.meta_account.then(|| tempfile::tempdir().unwrap());
-    let vaults = vault_dir
-        .as_ref()
-        .map(|dir| vaults_holding_the_meta_account(dir.path()));
+    let vaults = spec.meta_account.then(vaults_holding_the_meta_account);
     let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let service = a_running_daemon(
         &config,
@@ -566,7 +562,6 @@ fn a_daemon_built_from(spec: ARegistryDaemonBuilder) -> ARegistryDaemon {
         _stub_dir: stub_dir,
         _marker_dir: marker_dir,
         _config_dir: config_dir,
-        _vault_dir: vault_dir,
     }
 }
 
@@ -578,7 +573,7 @@ fn a_running_daemon(
     registry: &CodingAgentRegistry,
     stub_bin: &Path,
     host_home: &Path,
-    vaults: Option<Arc<SessionVaults>>,
+    vaults: Option<Arc<InMemoryVaults>>,
     manager: Arc<CliSessionManager>,
 ) -> Arc<DaemonSessionHost> {
     let host = a_session_host(config.clone(), tddy_home.to_path_buf(), manager);
@@ -601,16 +596,7 @@ fn a_running_daemon(
 }
 
 /// The vaults of a daemon on which the owner has unlocked a vault holding [`META_ACCOUNT`].
-fn vaults_holding_the_meta_account(dir: &Path) -> Arc<SessionVaults> {
-    let owner = current_os_user();
-    let passphrase = SecretString::new(PASSPHRASE);
-    let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        &CredentialStore::path_in(dir, &owner),
-        &passphrase,
-        &owner,
-    )
-    .expect("the owner's vault is created");
+fn vaults_holding_the_meta_account() -> Arc<InMemoryVaults> {
     let meta = preset("meta").expect("the meta preset");
     let account = ProviderAccount {
         account: AccountId::new(META_ACCOUNT),
@@ -619,17 +605,7 @@ fn vaults_holding_the_meta_account(dir: &Path) -> Arc<SessionVaults> {
         endpoints: endpoints_for(meta, None, None).expect("meta endpoints"),
         api_key: SecretString::new(META_KEY),
     };
-    store
-        .put(account.to_record(1_760_000_000))
-        .expect("the record is retained");
-    let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        dir,
-    ));
-    vaults
-        .unlock(&owner, &passphrase)
-        .expect("the passphrase opens the vault");
-    vaults
+    InMemoryVaults::open_for(&current_os_user(), vec![account.to_record(1_760_000_000)])
 }
 
 impl ARegistryDaemon {

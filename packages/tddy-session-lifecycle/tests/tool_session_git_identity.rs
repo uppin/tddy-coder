@@ -22,10 +22,10 @@ use tddy_accounts::{META_SUBJECT, META_SUBJECT_ID, PROVIDER_GITHUB};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::testing::a_session_metadata;
 use tddy_core::testing::write_session_yaml;
-use tddy_credentials::{
-    AccountId, CredentialRecord, CredentialStore, ProviderId, SecretString, SessionVaults,
-    FIRST_VERSION,
+use tddy_credentials_api::api::{
+    AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION,
 };
+use tddy_credentials_testing::InMemoryVaults;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
@@ -36,7 +36,6 @@ use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
 const PROJECT_ID: &str = "11111111-2222-4333-8444-555555555555";
 const OWNER: &str = "testuser";
-const PASSPHRASE: &str = "correct horse battery staple";
 
 fn current_username() -> String {
     std::env::var("USER").expect("USER must be set to resolve the target account")
@@ -71,30 +70,12 @@ fn ada_holding_account(account: &str) -> CredentialRecord {
 }
 
 /// The vaults of a daemon on which the owner has unlocked a vault holding `acct-ada`.
-fn vaults_holding_ada(dir: &Path) -> Arc<SessionVaults> {
-    let passphrase = SecretString::new(PASSPHRASE);
-    let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        &CredentialStore::path_in(dir, OWNER),
-        &passphrase,
-        OWNER,
-    )
-    .expect("the owner's vault is created");
-    store
-        .put(ada_holding_account("acct-ada"))
-        .expect("the record is retained");
-    let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        dir,
-    ));
-    vaults
-        .unlock(OWNER, &passphrase)
-        .expect("the passphrase opens the vault");
-    vaults
+fn vaults_holding_ada() -> Arc<InMemoryVaults> {
+    InMemoryVaults::open_for(OWNER, vec![ada_holding_account("acct-ada")])
 }
 
 /// A daemon that spawns directly (no supervisor, no worker) and holds the owner's unlocked vault.
-fn a_daemon(data_dir: &Path, vault_dir: &Path, tool: &Path) -> DaemonSessionHost {
+fn a_daemon(data_dir: &Path, tool: &Path) -> DaemonSessionHost {
     let config_dir = tempfile::tempdir().unwrap();
     let config_path = config_dir.path().join("daemon.yaml");
     std::fs::write(
@@ -150,7 +131,7 @@ allowed_tools:
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
-    .with_credential_vaults(vaults_holding_ada(vault_dir))
+    .with_credential_vaults(vaults_holding_ada())
 }
 
 /// Register the project, assigning `accounts` (`(provider, account_id)` rows).
@@ -201,7 +182,6 @@ impl ChildEnvironment {
 /// A world with one project assigning `accounts`, and a tool recording its start environment.
 struct World {
     data_dir: tempfile::TempDir,
-    _vault_dir: tempfile::TempDir,
     _repo: tempfile::TempDir,
     tools: tempfile::TempDir,
     tool: PathBuf,
@@ -221,16 +201,14 @@ fn a_world_where_the_project_assigns(accounts: &[&str]) -> World {
         std::env::remove_var(key);
     }
     let data_dir = tempfile::tempdir().unwrap();
-    let vault_dir = tempfile::tempdir().unwrap();
     let repo = tempfile::tempdir().unwrap();
     let tools = tempfile::tempdir().unwrap();
     let dump = tools.path().join("env");
     let tool = a_tool_that_dumps_its_environment(tools.path(), &dump);
     register_project(data_dir.path(), repo.path(), accounts);
-    let daemon = a_daemon(data_dir.path(), vault_dir.path(), &tool);
+    let daemon = a_daemon(data_dir.path(), &tool);
     World {
         data_dir,
-        _vault_dir: vault_dir,
         _repo: repo,
         tools,
         tool,

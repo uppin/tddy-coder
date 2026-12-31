@@ -30,7 +30,8 @@ use tddy_coding_agent_specs::load_agent_registry;
 use tddy_core::session_metadata::{
     read_session_metadata_on, write_session_metadata_on, SessionMetadata,
 };
-use tddy_credentials::{AccountId, CredentialStore, SecretString, SessionVaults};
+use tddy_credentials_api::api::{AccountId, SecretString};
+use tddy_credentials_testing::InMemoryVaults;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
@@ -57,7 +58,6 @@ pub const COMPATIBLE_ACCOUNT: &str = "local-compatible";
 pub const COMPATIBLE_KEY: &str = "a-compatible-key-for-the-jail";
 /// The token a stub `warp` prints in its exit banner.
 pub const STUB_RESUME_TOKEN: &str = "01JB7Q2N5WSTUBTOKEN";
-const PASSPHRASE: &str = "correct horse battery staple";
 
 /// How long a stub has to report on its terminal.
 const TERMINAL_OBSERVE: Duration = Duration::from_secs(90);
@@ -276,7 +276,6 @@ pub struct AHarnessDaemon {
     _host_home_dir: tempfile::TempDir,
     _stub_dir: tempfile::TempDir,
     _marker_dir: tempfile::TempDir,
-    _vault_dir: tempfile::TempDir,
     _config_dir: tempfile::TempDir,
 }
 
@@ -309,8 +308,7 @@ pub fn a_harness_daemon(spec: ADaemonSpec) -> AHarnessDaemon {
     std::os::unix::fs::symlink(tddy_tools_binary(), stub_bin.join("tddy-tools")).unwrap();
 
     let (config_dir, config) = a_daemon_config();
-    let vault_dir = tempfile::tempdir().unwrap();
-    let vaults = vaults_holding_the_accounts(vault_dir.path(), spec.compatible_base_url.as_deref());
+    let vaults = vaults_holding_the_accounts(spec.compatible_base_url.as_deref());
     let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &tddy_home.join("tools"))
         .expect("the agent registry loads");
     let host = a_session_host(config, tddy_home.clone())
@@ -337,7 +335,6 @@ pub fn a_harness_daemon(spec: ADaemonSpec) -> AHarnessDaemon {
         _host_home_dir: host_home_dir,
         _stub_dir: stub_dir,
         _marker_dir: marker_dir,
-        _vault_dir: vault_dir,
         _config_dir: config_dir,
     }
 }
@@ -551,19 +548,7 @@ impl AHarnessDaemon {
 
 /// The vaults of a daemon on which the owner has unlocked a vault holding [`META_ACCOUNT`], and
 /// [`COMPATIBLE_ACCOUNT`] at `compatible_base_url` when given.
-fn vaults_holding_the_accounts(
-    dir: &Path,
-    compatible_base_url: Option<&str>,
-) -> Arc<SessionVaults> {
-    let owner = current_os_user();
-    let passphrase = SecretString::new(PASSPHRASE);
-    let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        &CredentialStore::path_in(dir, &owner),
-        &passphrase,
-        &owner,
-    )
-    .expect("the owner's vault is created");
+fn vaults_holding_the_accounts(compatible_base_url: Option<&str>) -> Arc<InMemoryVaults> {
     let meta = preset("meta").expect("the meta preset");
     let mut accounts = vec![ProviderAccount {
         account: AccountId::new(META_ACCOUNT),
@@ -583,19 +568,11 @@ fn vaults_holding_the_accounts(
             api_key: SecretString::new(COMPATIBLE_KEY),
         });
     }
-    for account in accounts {
-        store
-            .put(account.to_record(1_760_000_000))
-            .expect("the record is retained");
-    }
-    let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        dir,
-    ));
-    vaults
-        .unlock(&owner, &passphrase)
-        .expect("the passphrase opens the vault");
-    vaults
+    let records = accounts
+        .iter()
+        .map(|account| account.to_record(1_760_000_000))
+        .collect();
+    InMemoryVaults::open_for(&current_os_user(), records)
 }
 
 fn a_daemon_config() -> (tempfile::TempDir, DaemonConfig) {

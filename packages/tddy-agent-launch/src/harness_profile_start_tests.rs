@@ -76,7 +76,8 @@ mod through_the_tool_session_route {
     use tddy_accounts::{endpoints_for, preset, ProviderAccount};
     use tddy_core::provider_route::RouteSources;
     use tddy_core::provider_route_file::route_from_json;
-    use tddy_credentials::{AccountId, CredentialStore, SecretString, SessionVaults};
+    use tddy_credentials_api::api::{AccountId, SecretString};
+    use tddy_credentials_testing::InMemoryVaults;
 
     use super::a_profile;
     use crate::harness_profile_start::profile_start;
@@ -86,36 +87,18 @@ mod through_the_tool_session_route {
     #[test]
     fn a_codex_profile_hands_its_tool_session_the_profiles_account() {
         // Given Ada holds the Meta account the profile names
-        let dir = tempfile::tempdir().expect("dir");
-        let passphrase = SecretString::new("correct horse battery staple");
-        let store = CredentialStore::create_on(
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            &CredentialStore::path_in(dir.path(), "ada"),
-            &passphrase,
-            "ada",
-        )
-        .expect("vault");
         let meta = preset("meta").expect("meta");
-        store
-            .put(
-                ProviderAccount {
-                    account: AccountId::new("meta-hackathon"),
-                    preset: meta,
-                    label: "Meta".to_string(),
-                    endpoints: endpoints_for(meta, None, None).expect("endpoints"),
-                    api_key: SecretString::new("a-meta-key"),
-                }
-                .to_record(1_760_000_000),
-            )
-            .expect("stored");
-        let vaults = Arc::new(SessionVaults::new(
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            dir.path(),
-        ));
-        vaults.unlock("ada", &passphrase).expect("unlocked");
+        let record = ProviderAccount {
+            account: AccountId::new("meta-hackathon"),
+            preset: meta,
+            label: "Meta".to_string(),
+            endpoints: endpoints_for(meta, None, None).expect("endpoints"),
+            api_key: SecretString::new("a-meta-key"),
+        }
+        .to_record(1_760_000_000);
         let access = SessionAccountAccess::new(
             &tddy_fs_testing::disk_fs(),
-            Some(vaults),
+            Some(InMemoryVaults::open_for("ada", vec![record])),
             Arc::new(|t: &str| (t == "tok").then(|| "ada".to_string())),
             "tok",
         );

@@ -17,7 +17,7 @@ use tddy_accounts::{
     settle_vault, VaultOperation, VaultPassphraseAsker, VaultPassphraseRequest, VaultPromptAbout,
     VaultPrompting,
 };
-use tddy_credentials::{SessionVaults, UnlockThrottle};
+use tddy_credentials_api::api::{CredentialVaults, UnlockGate};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::start_phase::Step as StartStep;
 use tddy_service_interface::proto::session::StartSessionRequest;
@@ -110,8 +110,8 @@ impl VaultPassphraseAsker for StartVaultAsker<'_> {
 /// the label the operator knows the daemon by.
 #[derive(Clone, Copy)]
 pub struct StartVault<'a> {
-    pub vaults: &'a SessionVaults,
-    pub throttle: &'a UnlockThrottle,
+    pub vaults: &'a dyn CredentialVaults,
+    pub throttle: &'a dyn UnlockGate,
     pub daemon_label: &'a str,
 }
 

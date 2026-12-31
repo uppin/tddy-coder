@@ -1631,7 +1631,7 @@ impl TheOwnersVault {
             )),
         );
         tddy_agent_launch::session_vault_settle::SessionVaultSettle::new(
-            Arc::clone(&self.vaults),
+            self.vaults.clone(),
             Arc::new(tddy_credentials::UnlockThrottle::default()),
             HOST_A,
             Some(Arc::new(endpoint)),
@@ -1714,7 +1714,7 @@ async fn a_world_whose_projects_account_is_in_a_locked_vault(vault: &TheOwnersVa
         HOST_A,
         &peers,
         &gh,
-        Arc::clone(&vault.vaults),
+        vault.vaults.clone(),
         vault.settle(),
     );
     let b = a_host_as_current_user_with_gh_at(HOST_B, &peers, &gh);

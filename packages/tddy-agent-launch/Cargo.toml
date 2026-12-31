@@ -26,6 +26,7 @@ tddy-changeset-format = { path = "../tddy-changeset/format" }
 tddy-cli-sessions = { path = "../tddy-cli-sessions" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 tddy-core = { path = "../tddy-core" }
+# Bazel builds this crate against the :api (`tddy_credentials_api`) alone: the vault is a port.
 tddy-credentials = { path = "../tddy-credentials" }
 # `SessionTokens::renew_agent`: daemon-side renewal of active local sessions' token files.
 # Workspace-internal; `tddy-session-split` already depends on it, so the edge is acyclic.
@@ -133,3 +134,4 @@ tddy-testing-commons = { path = "../tddy-testing-commons" }
 tddy-core = { path = "../tddy-core", features = ["testing"] }
 # The `ToolHost` a test declares, over the real filesystem.
 tddy-actions-testing = { path = "../tddy-actions/testing" }
+tddy-credentials-testing = { path = "../tddy-credentials/testing" }

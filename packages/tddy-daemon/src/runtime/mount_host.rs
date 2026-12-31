@@ -409,7 +409,11 @@ impl BuildContext {
             config: self.config.clone(),
             tddy_data_dir: self.identity.keys.tddy_data_dir.clone(),
             spawn_backend: self.options.spawn_backend.clone(),
-            vaults: self.identity.credential_vaults.clone(),
+            vaults: self
+                .identity
+                .credential_vaults
+                .clone()
+                .map(|vaults| vaults as _),
             user_resolver,
             tokens: Some(session_tokens.clone()),
             agent_tool_sockets: Arc::clone(&self.agent_tool_sockets),
@@ -523,7 +527,7 @@ impl BuildContext {
         // vault prompt shares it, so a wrong passphrase typed into either counts against the
         // same backoff (`#vault-prompt` 3/5).
         connection_impl =
-            connection_impl.with_unlock_throttle(Arc::clone(&self.identity.unlock_throttle));
+            connection_impl.with_unlock_throttle(self.identity.unlock_throttle.clone());
         // What a running session settles its owner's locked vault with before its agent's
         // `github-token`, a resume, or a work-queue git tool reads it (`#vault-prompt` 5/5):
         // the vaults and the one throttle above, asking through the installed askpass endpoint.

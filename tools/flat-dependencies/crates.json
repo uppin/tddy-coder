@@ -234,6 +234,16 @@
       "class": "deep_module",
       "note": "Where a secret lives and what it takes to read one \u2014 a provider-extensible credential store, sealed at rest and openable only while a user session exists"
     },
+    "tddy-credentials-contract": {
+      "path": "packages/tddy-credentials/contract",
+      "class": "contract",
+      "note": "The vault ports and the values they name, with no vault of their own (part of tddy-credentials)"
+    },
+    "tddy-credentials-testing": {
+      "path": "packages/tddy-credentials/testing",
+      "class": "library_for_tests",
+      "note": "InMemoryVaults and the suite every CredentialVaults passes (part of tddy-credentials)"
+    },
     "tddy-daemon": {
       "path": "packages/tddy-daemon",
       "class": "wiring",

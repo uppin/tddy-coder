@@ -49,6 +49,8 @@ tddy_rust_crate(
         "//packages/tddy-worktree-service",
         "//packages/tddy-worktree-service/api:api",
         "//packages/tddy-workspace-bins",
+        "//packages/tddy-credentials/api:api",
+        "//packages/tddy-credentials/testing:tddy-credentials-testing",
     ],
     # Joins a LiveKit server (`LIVEKIT_TESTKIT_WS_URL`): a `livekit` target, run with `--config=livekit`
     # through `scripts/bazel-livekit.sh`.

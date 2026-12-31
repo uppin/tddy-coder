@@ -348,7 +348,7 @@ test //packages/tddy-session-lifecycle:test-agent_tool_socket_per_user_acceptanc
 test //packages/tddy-session-lifecycle:test-antigravity_hooks_acceptance
 test //packages/tddy-session-lifecycle:test-antigravity_managed_acceptance
 test //packages/tddy-session-lifecycle:test-antigravity_orchestrator_acceptance
-test //packages/tddy-session-lifecycle:test-background_vault_reads_never_prompt_acceptance
+test //packages/tddy-session-lifecycle/whole/wiring-tests:test-background_vault_reads_never_prompt_acceptance
 test //packages/tddy-session-lifecycle:test-child_back_channel_launch_acceptance
 test //packages/tddy-session-lifecycle:test-claude_cli_from_spec_acceptance
 test //packages/tddy-session-lifecycle:test-claude_cli_fullscreen_renderer
@@ -436,7 +436,7 @@ test //packages/tddy-session-lifecycle/whole/wiring-tests:test-token_renewal_con
 test //packages/tddy-session-lifecycle:test-tool_session_git_identity
 test //packages/tddy-session-lifecycle:test-tool_session_liveness_acceptance
 test //packages/tddy-session-lifecycle:test-tool_session_local_gh
-test //packages/tddy-session-lifecycle:test-trunk_watch_vaults_acceptance
+test //packages/tddy-session-lifecycle/whole/wiring-tests:test-trunk_watch_vaults_acceptance
 test //packages/tddy-session-lifecycle:test-unified_worktree_base_acceptance
 test //packages/tddy-session-lifecycle:test-usage_context_acceptance
 test //packages/tddy-session-lifecycle:test-warp_cli_session

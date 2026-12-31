@@ -49,3 +49,5 @@ tokio = { version = "1", features = ["sync"] }
 tempfile = "3"
 # The port guard this crate's `tests/fs_port.rs` runs over its own `src/`.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
+# The suite every `CredentialVaults` passes, run here on `SessionVaults`.
+tddy-credentials-testing = { path = "testing" }

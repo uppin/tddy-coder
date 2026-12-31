@@ -27,7 +27,7 @@ use tddy_accounts::{
 };
 use tddy_core::toolcall::local_gh_source_value;
 use tddy_core::{read_session_github_source_on, SessionGithubSource};
-use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SessionVaults};
+use tddy_credentials_api::api::{AccountId, CredentialRecord, CredentialVaults, ProviderId};
 use tddy_host_service::GithubCli;
 use tddy_projects::project_storage::{AccountAssignment, ProjectData};
 use tddy_toolcall_api::api::github_source::GITHUB_SOURCE_ENV;
@@ -159,7 +159,7 @@ pub(crate) fn git_environment_for(
 /// not consulted: with no resolvable account there is no token.
 pub fn project_github_token(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    vaults: Option<Arc<SessionVaults>>,
+    vaults: Option<Arc<dyn CredentialVaults>>,
     subject_of: SessionSubjectResolver,
     session_token: &str,
     accounts: &[AccountAssignment],
@@ -174,7 +174,7 @@ pub fn project_github_token(
 /// names its owner, and the token itself.
 #[derive(Clone)]
 pub struct SessionAccountAccess {
-    vaults: Option<Arc<SessionVaults>>,
+    vaults: Option<Arc<dyn CredentialVaults>>,
     subject_of: SessionSubjectResolver,
     session_token: String,
     /// What the vault is looked up by, through `subject_of`: the session token, or — for access
@@ -196,7 +196,7 @@ pub struct SessionAccountAccess {
 impl SessionAccountAccess {
     pub fn new(
         fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-        vaults: Option<Arc<SessionVaults>>,
+        vaults: Option<Arc<dyn CredentialVaults>>,
         subject_of: SessionSubjectResolver,
         session_token: &str,
     ) -> Self {
@@ -224,7 +224,7 @@ impl SessionAccountAccess {
     /// [`Self::session_token`] stays empty, as it is for [`Self::none`].
     pub fn for_subject(
         fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-        vaults: Option<Arc<SessionVaults>>,
+        vaults: Option<Arc<dyn CredentialVaults>>,
         subject: &str,
     ) -> Self {
         let owner = subject.to_string();
@@ -419,7 +419,7 @@ impl SessionAccountAccess {
             return Err(SessionIdentityRefusal::NoSignIn);
         }
         Ok(SessionVaultAccountStore::new(
-            Arc::clone(vaults) as Arc<dyn tddy_credentials::CredentialVaults>,
+            Arc::clone(vaults),
             Arc::clone(&self.subject_of),
         ))
     }

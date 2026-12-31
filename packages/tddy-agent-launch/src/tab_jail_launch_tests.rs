@@ -75,14 +75,9 @@ fn the_claude_session_agent() -> CliSessionAgent {
 
 /// Access to the vault of Ada, the session's owner, by her subject alone: a tab is opened with no
 /// session token in hand, only the GitHub user the token resolved to.
-fn adas_vault_by_subject(
-    accounts: &[tddy_accounts::ProviderAccount],
-) -> (tempfile::TempDir, SessionAccountAccess) {
-    let (dir, vaults) = adas_vaults_holding(accounts, true);
-    (
-        dir,
-        SessionAccountAccess::for_subject(&tddy_fs_testing::disk_fs(), Some(vaults), ADA),
-    )
+fn adas_vault_by_subject(accounts: &[tddy_accounts::ProviderAccount]) -> SessionAccountAccess {
+    let vaults = adas_vaults_holding(accounts, true);
+    SessionAccountAccess::for_subject(&tddy_fs_testing::disk_fs(), Some(vaults), ADA)
 }
 
 /// A session directory whose start recorded Ada's Meta account.
@@ -103,7 +98,7 @@ fn a_session_dir_on_the_meta_account() -> tempfile::TempDir {
 #[test]
 fn a_tab_jail_of_a_routed_session_is_lowered_on_its_route_host() {
     // Given a session started on Ada's Meta account, whose vault holds it unlocked
-    let (_vault, access) = adas_vault_by_subject(&[adas_meta_account()]);
+    let access = adas_vault_by_subject(&[adas_meta_account()]);
     let session_dir = a_session_dir_on_the_meta_account();
 
     // When the tab's route is resolved
@@ -126,7 +121,7 @@ fn a_tab_jail_of_a_routed_session_is_lowered_on_its_route_host() {
 #[test]
 fn a_tab_jail_of_a_session_on_its_vendor_has_no_route() {
     // Given a session directory with no account record
-    let (_vault, access) = adas_vault_by_subject(&[adas_meta_account()]);
+    let access = adas_vault_by_subject(&[adas_meta_account()]);
     let session_dir = tempfile::tempdir().expect("a session directory");
 
     // When / Then the tab is lowered on the agent's own egress
@@ -145,7 +140,7 @@ fn a_tab_jail_of_a_session_on_its_vendor_has_no_route() {
 #[test]
 fn a_tab_jail_whose_sessions_account_was_removed_is_refused_not_run_on_the_vendor() {
     // Given a session recorded on an account its owner's vault no longer holds
-    let (_vault, access) = adas_vault_by_subject(&[]);
+    let access = adas_vault_by_subject(&[]);
     let session_dir = a_session_dir_on_the_meta_account();
 
     // When the tab's route is resolved

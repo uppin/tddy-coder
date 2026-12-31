@@ -135,6 +135,8 @@ members = [
     "packages/tddy-spawn",
     "packages/tddy-spawn/whole/wiring-tests",
     "packages/tddy-credentials",
+    "packages/tddy-credentials/contract",
+    "packages/tddy-credentials/testing",
     "packages/tddy-credential-sync",
     "packages/tddy-daemon-auth",
     "packages/tddy-daemon-auth/session-tokens",
