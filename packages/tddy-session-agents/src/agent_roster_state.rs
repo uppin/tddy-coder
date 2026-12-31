@@ -16,7 +16,7 @@ use tddy_daemon_extensions::{
 use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_host_service_api::api::peer_routing::PeerRouting;
-use tddy_model_registry::ModelRegistryStore;
+use tddy_model_registry_api::api::assistants::RegistryAssistants;
 use tddy_projects_api::api::ProjectStore;
 use tddy_room_client::RoomConnector;
 use tddy_session_sync_api::api::mirrors::SessionMirrors;
@@ -63,7 +63,7 @@ pub struct AgentRosterState<'a> {
     /// The owning daemons this daemon, as the facilitating one, has admitted to its session rooms.
     pub session_admissions: &'a Arc<dyn RoomAdmission>,
     /// This daemon's model registry — the assistants an agent id may resolve to — when one is wired.
-    pub model_registry: &'a Option<Arc<ModelRegistryStore>>,
+    pub model_registry: &'a Option<Arc<dyn RegistryAssistants>>,
     /// What keeps a hosted clone equal to its session, when the wiring installed it.
     pub session_mirrors: &'a Option<Arc<dyn SessionMirrors>>,
 }

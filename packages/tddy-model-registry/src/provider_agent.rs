@@ -6,11 +6,12 @@
 //! ([`ChatCompletions`], the credential and transport budget resolved through
 //! [`ChatCompletionsFactory`]) — on the other.
 //!
-//! Two seams keep the crate honest:
+//! Two seams keep the agent apart from what surrounds it:
 //!
-//! - **Tool execution is a port.** [`ToolDispatcher`] names the tools and runs them; `tddy-acp`
-//!   never depends on `tddy-tool-engine`. The daemon supplies the engine-backed implementation, the
-//!   same way `session_catalog`'s `BuildCatalogProvider` keeps `tddy-core` free of `tddy-build`.
+//! - **Tool execution is a port.** [`ToolDispatcher`] names the tools and runs them; the agent
+//!   never names a tool engine. The engine-backed implementation is
+//!   [`EngineToolDispatcher`](crate::tool_dispatcher::EngineToolDispatcher), over the injected
+//!   `ExecTools` port.
 //! - **Session updates go to an injected sink.** The owner of the agent decides whether an update
 //!   becomes an ACP notification on a connection, a web event, or a test assertion.
 //!

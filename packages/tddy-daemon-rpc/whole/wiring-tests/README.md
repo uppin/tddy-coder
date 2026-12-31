@@ -33,3 +33,9 @@ So too the suites that run a daemon's handlers with the peer routing of `tddy-da
 - peers: `non_blocking_peer_fanout`, `relay_peer_forwarding`, `remote_managed_worktree_exec_tool`,
   `cross_host_stack_parent`, `cross_host_back_channel_after_restart` (which shares
   `tddy-daemon-rpc`'s `tests/support/` with `#[path]`).
+
+And the suite that runs a daemon's handlers over the real model registry, which `tddy-daemon-rpc`
+reads only through `//packages/tddy-model-registry/api` (`P141` cut):
+
+- `registry_assistant_as_agent_acceptance.rs` creates assistants in a real `ModelRegistryStore` and
+  resolves them through `ListSubagents` and `StartSession`.

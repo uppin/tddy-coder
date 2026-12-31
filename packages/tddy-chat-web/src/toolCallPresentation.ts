@@ -46,7 +46,7 @@ export function subagentStatusOf(status: ToolCallStatus | undefined): Transcript
  * The result a tool call produced, as text, from the `raw_output` its update carried.
  *
  * Tools answer in JSON, and the agent carries that answer through verbatim (`tool_output_value` in
- * `tddy-acp::provider_agent`): a JSON *string* is the tool's own prose, so it is unwrapped rather
+ * `tddy-model-registry::provider_agent`): a JSON *string* is the tool's own prose, so it is unwrapped rather
  * than shown inside quotes, while any other JSON document is shown as it arrived. Text that is not
  * JSON at all is likewise shown as it arrived — the output is never dropped for failing to parse,
  * because a tool whose result cannot be displayed is indistinguishable from one that produced none.

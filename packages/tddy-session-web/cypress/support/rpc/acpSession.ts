@@ -94,7 +94,7 @@ export function acpActivity(text: string): AcpAgentMessage {
 }
 
 /**
- * A real tool call opening, as `tddy-acp::provider_agent` announces one before dispatching it: an
+ * A real tool call opening, as `tddy-model-registry::provider_agent` announces one before dispatching it: an
  * id to correlate its result by, the tool's name as the title, and `in_progress`.
  */
 export function acpToolCall(id: string, title: string): AcpAgentMessage {

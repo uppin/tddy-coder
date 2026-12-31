@@ -26,10 +26,9 @@ tokio-stream = "0.1"
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls", "json"] }
 url = { version = "2", features = ["serde"] }
 uuid = { version = "1", features = ["v4", "v7"] }
-# `acp_service.rs`: the daemon-hosted, model-addressed `acp.AcpService`, whose agent is `tddy-acp`'s
-# `ProviderAcpAgent`. The ACP SDK is needed directly to speak its `Agent` trait and to map its
-# session updates onto the protobuf mirror; the version is pinned to `tddy-acp`'s.
-tddy-acp = { path = "../tddy-acp" }
+# `acp_service.rs` and `provider_agent.rs`: the daemon-hosted, model-addressed `acp.AcpService` and
+# its agent. The ACP SDK is needed to speak its `Agent` trait and to map its session updates onto
+# the protobuf mirror.
 agent-client-protocol = { version = "=0.10.4", features = ["unstable"] }
 # The daemon config values its acceptance tests load (`DaemonConfig::load_on`); a value
 # library of its own, so the production edge reaches the kernel's api only.

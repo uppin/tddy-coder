@@ -1,18 +1,18 @@
 //! The engine-backed [`ToolDispatcher`] an assistant's ACP chat runs its tools through.
 //!
-//! `tddy-acp` names the tools and reports the calls but never executes one — tool execution is a
-//! port, so that crate stays free of the engine. This is the daemon's implementation of
+//! The provider agent names the tools and reports the calls but never executes one — tool execution
+//! is a port, so the agent stays free of the engine. This is the daemon's implementation of
 //! that port: the assistant's assigned tool names, described by the exec catalog, dispatched
 //! through the injected `ExecTools` port inside the session's workspace.
 
 use std::path::PathBuf;
 
-use tddy_acp::provider_agent::{ProviderTool, ToolDispatcher, ToolOutcome};
 use tddy_task_api::api::Tasks;
 use tddy_tool_engine_api::api::catalog::tool_catalog;
 use tddy_tool_engine_api::api::exec_tools::{ExecToolCall, ExecTools};
 
 use crate::error::ModelRegistryError;
+use crate::provider_agent::{ProviderTool, ToolDispatcher, ToolOutcome};
 
 /// Runs an assistant's assigned tools through the daemon's tool engine, confined to one workspace.
 pub struct EngineToolDispatcher {

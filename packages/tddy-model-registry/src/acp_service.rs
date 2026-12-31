@@ -25,7 +25,6 @@ use std::sync::Arc;
 
 use agent_client_protocol::{self as acp, Agent as _};
 use futures_util::StreamExt;
-use tddy_acp::provider_agent::{ProviderAcpAgent, ProviderAgentConfig};
 use tddy_discovery_api::api::openai::ChatCompletionsFactory;
 use tddy_rpc::{Request, Response, Status, Streaming};
 use tddy_service_acp::proto::{
@@ -42,6 +41,7 @@ use tddy_tool_engine_api::api::exec_tools::ExecTools;
 use tokio_stream::wrappers::UnboundedReceiverStream;
 
 use crate::error::ModelRegistryError;
+use crate::provider_agent::{ProviderAcpAgent, ProviderAgentConfig};
 use crate::provider_http::ProviderHttp;
 use crate::store::ModelRegistryStore;
 use crate::tool_dispatcher::EngineToolDispatcher;

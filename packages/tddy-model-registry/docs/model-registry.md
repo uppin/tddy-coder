@@ -26,7 +26,9 @@ Feature doc: [Models & Agents](../../../docs/ft/web/models-and-agents.md).
 | `assistant_def.rs` | Assistant → `SpecializedAgentDef` projection |
 | `service.rs` | `ModelRegistryServiceImpl` — the 12 RPCs |
 | `acp_service.rs` | `ModelAcpService` — the model-addressed ACP surface |
-| `tool_dispatcher.rs` | `EngineToolDispatcher` — `tddy-acp`'s `ToolDispatcher` port, backed by `tddy_tool_engine` |
+| `provider_agent.rs` | `ProviderAcpAgent` — the ACP agent that fronts a provider's chat-completions port, with its `ToolDispatcher` port |
+| `tool_dispatcher.rs` | `EngineToolDispatcher` — the `ToolDispatcher` port over the injected `ExecTools` port |
+| `api/assistants.rs` | `RegistryAssistants` — the port other modules read assistants through (`//packages/tddy-model-registry/api`); the store implements it in `assistant_def.rs`, and `tddy-daemon` injects the store |
 | `workspace.rs` | `resolve_chat_workspace` — confining an assistant's `cwd` |
 
 ## Storage

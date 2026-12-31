@@ -39,9 +39,9 @@ tddy-core = { path = "../tddy-core" }
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 # `livekit_creds`: the LiveKit coordinates a session's terminal is exposed at.
 tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
-# The moved model registry: `runtime.rs` opens the store and registers both of its services, and
-# `connection_service` resolves registry assistants as `--agent` targets. `sqlx`,
-# `agent-client-protocol` and `tddy-acp` left with it.
+# `connection_service` resolves registry assistants as `--agent` targets through `RegistryAssistants`.
+# Bazel wires the `:api` itself (`//packages/tddy-model-registry/api`), which is no Cargo package;
+# this stands in for cargo.
 tddy-model-registry = { path = "../tddy-model-registry" }
 tddy-discovery = { path = "../tddy-discovery" }
 tddy-coding-subagent = { path = "../tddy-coding-subagent" }

@@ -9,7 +9,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use tddy_model_registry::ModelRegistryStore;
+use tddy_model_registry_api::api::assistants::RegistryAssistants;
 use tddy_session_files::api::host_documents::HostDocuments;
 use tddy_session_files::api::launch_session_files::LaunchSessionFiles;
 use tddy_session_files::api::session_files::SessionFileStores;
@@ -105,7 +105,7 @@ impl DaemonSessionHost {
 
     /// This daemon's model registry — the assistants an agent id may resolve to — when one is wired.
     #[must_use]
-    pub fn model_registry(&self) -> Option<Arc<ModelRegistryStore>> {
+    pub fn model_registry(&self) -> Option<Arc<dyn RegistryAssistants>> {
         self.installs.model_registry.clone()
     }
 

@@ -137,7 +137,8 @@ pub(crate) struct HostInstalls {
     /// This daemon's model registry, whose assistants are selectable agents alongside the
     /// `allowed_agents` config entries. `None` means no registry is wired (a test fixture), in
     /// which case `ListAgents` reports the config entries alone.
-    pub(super) model_registry: Option<Arc<tddy_model_registry::ModelRegistryStore>>,
+    pub(super) model_registry:
+        Option<Arc<dyn tddy_model_registry_api::api::assistants::RegistryAssistants>>,
     // No bus until one is installed with `with_session_notification_bus`: the subscribers
     // are the daemon's to choose, and this service names none of them.
     /// Where this daemon publishes its session notifications

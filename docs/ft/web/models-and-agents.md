@@ -1,6 +1,6 @@
 # Models & Agents — provider registry, model lifecycle, and assistants
 
-**Product area:** Web (spans `tddy-daemon`, `tddy-acp`, `tddy-discovery`, `tddy-service`, `tddy-coder`)
+**Product area:** Web (spans `tddy-daemon`, `tddy-model-registry`, `tddy-discovery`, `tddy-service`, `tddy-coder`)
 **Status:** Implemented
 
 ## Summary

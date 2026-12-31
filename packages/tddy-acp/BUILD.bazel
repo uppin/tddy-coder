@@ -4,9 +4,5 @@ tddy_rust_crate(
     name = "tddy-acp",
     deps = [
         "//packages/tddy-core",
-        "//packages/tddy-discovery/api:api",
-    ],
-    dev_deps = [
-        "//packages/tddy-testing-commons",
     ],
 )

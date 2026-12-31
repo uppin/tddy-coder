@@ -38,7 +38,7 @@ tddy_rust_crate(
         "//packages/tddy-index-daemon",
         "//packages/tddy-limits",
         "//packages/tddy-metrics-store/api:api",
-        "//packages/tddy-model-registry",
+        "//packages/tddy-model-registry/api:api",
         "//packages/tddy-projects",
         "//packages/tddy-rpc",
         "//packages/tddy-service",

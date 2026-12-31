@@ -12152,12 +12152,7 @@ name = "tddy-acp"
 version = "0.1.0"
 dependencies = [
  "agent-client-protocol",
- "async-trait",
- "serde_json",
  "tddy-core",
- "tddy-discovery",
- "tddy-testing-commons",
- "tokio",
 ]
 
 [[package]]
@@ -13435,6 +13430,7 @@ dependencies = [
  "tddy-host-service",
  "tddy-metrics",
  "tddy-metrics-store",
+ "tddy-model-registry",
  "tddy-process-capture",
  "tddy-projects",
  "tddy-rpc",
@@ -14497,7 +14493,6 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "sqlx",
- "tddy-acp",
  "tddy-daemon-kernel-config",
  "tddy-discovery",
  "tddy-fs-contract",
