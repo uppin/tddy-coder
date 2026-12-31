@@ -81,8 +81,8 @@ This PR's edits there are one line each. Whichever lands second rebases.
 
 ## Draft PR contract
 
-- [ ] Commit 1: this changeset.
-- [ ] Commit 2: `P121.json` and `P279.json` are deleted. `guard_test` then fails on exactly those two edges.
+- [x] Commit 1: this changeset.
+- [x] Commit 2: `P121.json` and `P279.json` are deleted. `guard_test` was run and fails on exactly those two edges.
 - No stubs are pushed.
 
 ## Green wave
