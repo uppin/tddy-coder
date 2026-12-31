@@ -125,7 +125,8 @@ pub(crate) struct ProjectHomeHost {
         Arc<dyn tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests>,
     /// The PR watcher — a PR assigned to a work item is watched for its queue's owner;
     /// `None` on a daemon with no GitHub inbox.
-    pub(crate) pr_watcher: Option<Arc<tddy_session_activity::pr_activity::PrWatcher>>,
+    pub(crate) pr_watcher:
+        Option<Arc<dyn tddy_session_activity::api::pull_request_watch::PullRequestWatch>>,
     /// The vaults a project-home git tool reads a target's GitHub identity from (`#project-home` 7/7).
     pub(crate) credential_vaults: Option<Arc<dyn CredentialVaults>>,
     pub(crate) github_cli: GithubCli,

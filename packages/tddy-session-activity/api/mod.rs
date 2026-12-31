@@ -19,6 +19,7 @@ pub mod own_session_ssh_keys;
 pub mod presenter_observers;
 pub mod process_probe;
 pub mod project_notifications;
+pub mod pull_request_watch;
 pub mod session_answers;
 pub mod session_deltas;
 pub mod session_inbox;

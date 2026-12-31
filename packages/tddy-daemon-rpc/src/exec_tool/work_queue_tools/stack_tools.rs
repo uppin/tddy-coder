@@ -73,7 +73,8 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     pub(super) pull_requests: Arc<dyn SessionPullRequests>,
     /// The PR watcher — a PR assigned to an item is watched for the queue's owner; `None`
     /// on a host with no GitHub inbox.
-    pub(super) pr_watcher: Option<Arc<tddy_session_activity::pr_activity::PrWatcher>>,
+    pub(super) pr_watcher:
+        Option<Arc<dyn tddy_session_activity::api::pull_request_watch::PullRequestWatch>>,
     pub(super) caller_session_id: String,
     pub(super) session_token: String,
     /// The host's worktree operations, which a schedule's conditions are read with.

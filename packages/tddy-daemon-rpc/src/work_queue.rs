@@ -70,7 +70,7 @@ pub struct WorkQueueRpcHandler {
         Arc<dyn tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests>,
     /// The PR watcher — a PR assigned to a work item is watched for the queue's owner;
     /// `None` on a host with no GitHub inbox.
-    pr_watcher: Option<Arc<tddy_session_activity::pr_activity::PrWatcher>>,
+    pr_watcher: Option<Arc<dyn tddy_session_activity::api::pull_request_watch::PullRequestWatch>>,
     /// What an armed schedule's watcher signs its own short-lived tokens with (`#workqueue` 14/14);
     /// `None` on a daemon that signs nothing.
     session_token_signer: Option<tddy_github_session_token::SessionTokenSigner>,

@@ -37,6 +37,7 @@ use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 
+use crate::api::pull_request_watch::PullRequestWatch;
 use crate::session_notifications::SessionNotificationBus;
 pub use crate::trunk_watch::SubscriberLiveness;
 
@@ -322,6 +323,24 @@ impl PrWatcher {
                 );
             }
         }
+    }
+}
+
+#[async_trait]
+impl PullRequestWatch for PrWatcher {
+    fn subscriptions_of(&self, session_id: &str) -> Vec<(PrRepo, u64)> {
+        PrWatcher::subscriptions_of(self, session_id)
+    }
+
+    async fn sync_session(
+        &self,
+        os_user: &str,
+        project_id: &str,
+        session_id: &str,
+        repo: &PrRepo,
+        assigned: &[u64],
+    ) {
+        PrWatcher::sync_session(self, os_user, project_id, session_id, repo, assigned).await;
     }
 }
 

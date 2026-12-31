@@ -23,6 +23,7 @@ use tddy_github_api::api::pr_api::{CheckRun, CheckStatus, PrDetail};
 use tddy_github_inbox_api::api::{
     EventKind, GithubInboxReads, InboxEvent, InboxSubscription, PrConversation, RepoSlug, RowKey,
 };
+use tddy_session_activity::api::pull_request_watch::PullRequestWatch;
 use tddy_session_activity::pr_activity::{
     ChecksState, PrSnapshot, PrSnapshotSource, PrState, PrWatcher,
 };
@@ -242,11 +243,11 @@ impl PrWatchWiring {
 impl DaemonSessionHost {
     /// The PR watcher installed with [`super::DaemonSessionHost::with_trunk_watch`], or `None`
     /// on a host with none — what the `work_item_assign_pr` hooks sync through.
-    pub fn pr_watcher(&self) -> Option<Arc<PrWatcher>> {
+    pub fn pr_watcher(&self) -> Option<Arc<dyn PullRequestWatch>> {
         self.installs
             .trunk_watching
             .as_ref()
-            .map(|watching| watching.pr_wiring.watcher())
+            .map(|watching| watching.pr_wiring.watcher() as Arc<dyn PullRequestWatch>)
     }
 }
 

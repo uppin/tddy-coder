@@ -16,6 +16,7 @@ impl DaemonStackTools {
         use tddy_session_activity_rules::pull_requests::PrRepo;
 
         let Some(watcher) = &self.pr_watcher else {
+            log::debug!("this host watches no pull requests: the queue's edit syncs none");
             return;
         };
         let Some(owner) = &env.queue_id else {
