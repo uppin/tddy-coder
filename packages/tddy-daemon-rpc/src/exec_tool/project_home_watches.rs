@@ -22,7 +22,7 @@ use tddy_tool_engine::project_home_inbox_tools::NO_NOTIFICATION_LOG;
 use tddy_tool_engine::project_home_watch_tools::{
     ProjectHomeWatchPort, WatchRequest, NO_SESSION_WATCHES,
 };
-use tddy_worktree_service::session_target::{HomeCaller, SessionTarget};
+use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget};
 
 use super::project_home::turn::terminal_submit_key;
 use super::project_home_remote::PeerSessionLists;

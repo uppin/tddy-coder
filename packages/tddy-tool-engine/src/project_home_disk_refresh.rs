@@ -51,7 +51,7 @@ struct RefreshArgs {
 /// Queue the refresh the arguments ask for through the port, and answer how many were queued.
 pub(crate) async fn refresh_worktree_disk_usage(
     port: &dyn crate::project_home_tools::ProjectHomePort,
-    home: &tddy_worktree_service::session_target::HomeCaller,
+    home: &tddy_worktree_service_rules::session_target::HomeCaller,
     args: serde_json::Value,
 ) -> ToolOutcome {
     let args: RefreshArgs = match serde_json::from_value(args) {

@@ -4,7 +4,7 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Request;
 use tddy_service::proto::activity::{ActivityService as _, ReportOperatorNotificationRequest};
 use tddy_tool_engine::project_home_notify_tools::{OperatorNotice, ProjectHomeNotifyPort};
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 #[async_trait]
 impl ProjectHomeNotifyPort for DaemonProjectHome {

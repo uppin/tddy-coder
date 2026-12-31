@@ -12,7 +12,7 @@ use std::path::Path;
 
 use async_trait::async_trait;
 use serde::Deserialize;
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use crate::catalog::ToolDef;
 use crate::reach::REQUEST_PATH_ACCESS_TOOL;

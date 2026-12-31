@@ -36,7 +36,7 @@ use tddy_work_queue_rules::group_stack_sync::{
 use tddy_work_queue_rules::groups::member_for_pull;
 use tddy_work_queue_rules::item_annotations::set_badge;
 use tddy_work_queue_rules::item_links;
-use tddy_worktree_service::pull_request_view::PullRequestSite;
+use tddy_worktree_service_api::api::session_pull_requests::PullRequestSite;
 use tokio::sync::Notify;
 
 use super::move_activity::{publish, MovedQueue};

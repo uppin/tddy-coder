@@ -19,8 +19,8 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tddy_changeset_format::session_metadata::is_orchestrator_role;
-use tddy_worktree_service::session_git_ops::{GitOp, GitOpOutcome, ResetMode};
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_git_ops::{GitOp, GitOpOutcome, ResetMode};
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use crate::catalog::ToolDef;
 use crate::project_home_tools::resolve_target;

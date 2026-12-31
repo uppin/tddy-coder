@@ -20,11 +20,11 @@ use tddy_tool_engine::start_ledger::{StartHandle, StartLedgerRecord};
 use tddy_tool_engine::start_options::{StartOptions, StartOptionsQuery};
 use tddy_tool_engine::start_session_args::{StartContext, StartSessionArgs};
 use tddy_worktree_service::service::project_main_repo_on_host;
-use tddy_worktree_service::session_git_ops::PushIdentity;
-use tddy_worktree_service::session_target::{CodebaseHalf, SessionTarget, TargetRecord};
-use tddy_worktree_service::worktrees::{
-    list_worktree_diff_rows, project_worktree_snapshot, worktree_path_is_listed,
-};
+use tddy_worktree_service::worktrees::{list_worktree_diff_rows, worktree_path_is_listed};
+use tddy_worktree_service_api::api::host_worktrees::ProjectWorktreeSizes;
+use tddy_worktree_service_rules::removal::no_worktree_operations;
+use tddy_worktree_service_rules::session_git_ops::PushIdentity;
+use tddy_worktree_service_rules::session_target::{CodebaseHalf, SessionTarget, TargetRecord};
 
 #[async_trait]
 impl ProjectHomePort for DaemonProjectHome {
@@ -245,11 +245,11 @@ impl ProjectHomePort for DaemonProjectHome {
     async fn run_git_op(
         &self,
         target: SessionTarget,
-        op: tddy_worktree_service::session_git_ops::GitOp,
+        op: tddy_worktree_service_rules::session_git_ops::GitOp,
         identity: PushIdentity,
     ) -> Result<
-        tddy_worktree_service::session_git_ops::GitOpOutcome,
-        tddy_worktree_service::session_git_ops::GitOpError,
+        tddy_worktree_service_rules::session_git_ops::GitOpOutcome,
+        tddy_worktree_service_rules::session_git_ops::GitOpError,
     > {
         let custom = self.launch.session_git_op_runner.clone();
         let resolver = Arc::clone(&self.launch.git);
@@ -257,14 +257,16 @@ impl ProjectHomePort for DaemonProjectHome {
             Some(runner) => runner.run_git_op(&target, op, &identity),
             None => {
                 let git = resolver().map_err(|e| {
-                    tddy_worktree_service::session_git_ops::GitOpError::Git(e.to_string())
+                    tddy_worktree_service_rules::session_git_ops::GitOpError::Git(e.to_string())
                 })?;
                 tddy_worktree_service::session_git_ops::run_git_op(&git, &target, op, &identity)
             }
         })
         .await
         .map_err(|e| {
-            tddy_worktree_service::session_git_ops::GitOpError::Git(format!("git task failed: {e}"))
+            tddy_worktree_service_rules::session_git_ops::GitOpError::Git(format!(
+                "git task failed: {e}"
+            ))
         })?
     }
 
@@ -280,11 +282,11 @@ impl ProjectHomePort for DaemonProjectHome {
             project_id,
         )
         .map_err(|status| anyhow::anyhow!(status.message().to_string()))?;
-        let calculator = Arc::clone(&self.worktree_sizes);
+        let calculator = self.worktree_sizes("ListWorktrees")?;
         let project_id = project_id.to_string();
         let git = (self.launch.git)()?;
         let rows = tokio::task::spawn_blocking(move || {
-            project_worktree_snapshot(&git, &main_repo, &calculator, &project_id)
+            calculator.project_worktree_snapshot(&git, &main_repo, &project_id)
         })
         .await
         .map_err(|e| anyhow::anyhow!("reading the worktrees failed: {e}"))?;
@@ -365,6 +367,7 @@ impl ProjectHomePort for DaemonProjectHome {
             project_id,
         )
         .map_err(|status| anyhow::anyhow!(status.message().to_string()))?;
+        let calculator = self.worktree_sizes("RefreshWorktreeDiskUsage")?;
         let wanted = path.map(PathBuf::from);
         let git = Arc::clone(&self.launch.git);
         let targets = tokio::task::spawn_blocking(move || -> anyhow::Result<Vec<PathBuf>> {
@@ -383,7 +386,7 @@ impl ProjectHomePort for DaemonProjectHome {
         .await
         .map_err(|e| anyhow::anyhow!("reading the worktrees failed: {e}"))??;
         for target in &targets {
-            self.worktree_sizes.enqueue(project_id, target).await;
+            calculator.enqueue(project_id, target).await;
         }
         Ok(tddy_tool_engine::project_home_disk_refresh::RefreshQueued {
             queued: targets.len(),

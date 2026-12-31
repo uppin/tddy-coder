@@ -29,7 +29,7 @@ impl ProjectRpcHandler {
         gate.settle(
             os_user,
             &destination,
-            tddy_worktree_service::git_key_gate::KeyAsking::Caller {
+            tddy_worktree_service_api::api::git_key_gate::KeyAsking::Caller {
                 operator: github_user.to_string(),
                 session_id: None,
                 operation: tddy_ssh_key_api::api::KeyOperation::AddProject,

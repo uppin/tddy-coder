@@ -6,8 +6,8 @@
 use std::path::Path;
 
 use pretty_assertions::assert_eq;
-use tddy_git::{branch_of_worktree, cut_base_of_worktree};
 use tddy_git::api::CutBase;
+use tddy_git::{branch_of_worktree, cut_base_of_worktree};
 
 fn git(cwd: &Path, args: &[&str]) -> String {
     let out = tddy_workspace_bins::git_stub::command()

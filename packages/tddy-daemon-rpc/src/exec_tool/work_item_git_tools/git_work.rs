@@ -1,13 +1,13 @@
 use serde_json::Value;
 
 use tddy_github_api::api::pr_api::owner_repo_from_remote_url;
-use tddy_worktree_service::session_git_ops::GitOp;
+use tddy_worktree_service_rules::session_git_ops::GitOp;
 
-use tddy_worktree_service::session_git_ops::PushIdentity;
+use tddy_worktree_service_rules::session_git_ops::PushIdentity;
 
 use tddy_core::changeset::GithubPrStatus;
 
-use tddy_worktree_service::session_target::SessionTarget;
+use tddy_worktree_service_rules::session_target::SessionTarget;
 
 use tddy_core::changeset::WorkItem;
 
@@ -72,7 +72,7 @@ pub(crate) struct GitEnv {
     pub(crate) projects_dir: PathBuf,
     pub(crate) project_id: String,
     pub(crate) queue_id: String,
-    pub(crate) records: Vec<tddy_worktree_service::session_target::TargetRecord>,
+    pub(crate) records: Vec<tddy_worktree_service_rules::session_target::TargetRecord>,
     pub(crate) os_user: String,
     pub(crate) identity: SessionAccountAccess,
     pub(crate) github_cli: GithubCli,
@@ -82,9 +82,10 @@ pub(crate) struct GitEnv {
     pub(crate) activity: Option<crate::work_queue::move_activity::ActivitySink>,
     /// Settles the queue fetch's SSH key before git runs, asking who [`Self::key_asking`] names
     /// (`#key-unlock` 5/7); `None` fetches as before.
-    pub(crate) git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
+    pub(crate) git_key_gate:
+        Option<Arc<dyn tddy_worktree_service_api::api::git_key_gate::GitKeyGate>>,
     /// Who the fetch's key is settled for: the calling session's owner, or nobody.
-    pub(crate) key_asking: tddy_worktree_service::git_key_gate::KeyAsking,
+    pub(crate) key_asking: tddy_worktree_service_api::api::git_key_gate::KeyAsking,
     /// The daemon's configured `git.ssh_command`, which the settled fetch's batch-mode ssh keeps.
     pub(crate) configured_ssh: Option<String>,
     /// What runs the engines' operations.

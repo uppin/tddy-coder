@@ -204,7 +204,9 @@ impl BuildContext {
         served
             .worktree_service_impl
             .attach_pull_requests(Arc::clone(&hosted.connection_arc)
-                as Arc<dyn tddy_worktree_service::api::session_pull_requests::SessionPullRequests>);
+                as Arc<
+                    dyn tddy_worktree_service::api::session_pull_requests::SessionPullRequests,
+                >);
         // The project-home tools answer host questions from the daemon's wired host
         // service — the one `HostService` is served from, with its Coder vaults — so an
         // orchestrator's start lists and resolves the derived hosts this daemon reaches

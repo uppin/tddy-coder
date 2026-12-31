@@ -6,9 +6,9 @@ use tddy_tool_engine::start_session_args::StartSessionArgs;
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
 
-use tddy_worktree_service::session_target::resolve_session_target;
+use tddy_worktree_service_rules::session_target::resolve_session_target;
 
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use tddy_tool_engine::project_home_tools::ProjectHomePort;
 use tddy_tool_engine::project_home_turn_tools::ProjectHomeTurnPort;
@@ -111,7 +111,7 @@ impl DaemonStackGitTools {
                 },
             ),
             git_key_gate: self.git_key_gate.clone(),
-            key_asking: tddy_worktree_service::git_key_gate::KeyAsking::Caller {
+            key_asking: tddy_worktree_service_api::api::git_key_gate::KeyAsking::Caller {
                 operator: self.github_user.clone(),
                 session_id: Some(caller.session_id.clone()),
                 operation: tddy_ssh_key_api::api::KeyOperation::Fetch,

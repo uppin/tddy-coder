@@ -58,7 +58,7 @@ use tddy_session_lifecycle::peer_routing::PeerRouting;
 use tddy_session_lifecycle::relay_idle::RpcActivity;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
 use tddy_terminal_rpc_api::api::TerminalControl;
-use tddy_worktree_service::worktrees::WorktreeSizeCalculator;
+use tddy_worktree_service_api::api::host_worktrees::ProjectWorktreeSizes;
 
 use crate::families::ProviderAccountsPort;
 use crate::{CatalogRpcHandler, ProjectRpcHandler};
@@ -121,7 +121,7 @@ pub(crate) struct ProjectHomeHost {
     /// The GitHub inbox and the project credentials it reads with — `work_queue_status` reads PRs
     /// through it (`#workqueue` 6/14).
     pub(crate) pull_requests:
-        Arc<dyn tddy_worktree_service::pull_request_view::SessionPullRequests>,
+        Arc<dyn tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests>,
     /// The PR watcher — a PR assigned to a work item is watched for its queue's owner;
     /// `None` on a daemon with no GitHub inbox.
     pub(crate) pr_watcher: Option<Arc<tddy_session_activity::pr_activity::PrWatcher>>,
@@ -130,7 +130,7 @@ pub(crate) struct ProjectHomeHost {
     pub(crate) github_cli: GithubCli,
     /// The size calculator the Worktrees screen streams from, shared with the host, so a project-home
     /// `ListWorktrees` call reads the same calculation state (`#start-parity` 3/9).
-    pub(crate) worktree_sizes: Arc<WorktreeSizeCalculator>,
+    pub(crate) worktree_sizes: Option<Arc<dyn ProjectWorktreeSizes>>,
     /// The catalogue, project and host RPCs `DescribeSessionStartOptions` answers its lists from,
     /// called in-process on this host (`#start-parity` 5/9).
     pub(crate) catalog: Arc<CatalogRpcHandler>,
@@ -191,7 +191,8 @@ pub(crate) struct ProjectHomeHost {
     pub(crate) metrics_store: Option<Arc<dyn tddy_metrics_store_api::api::MetricHistory>>,
     /// Settles the work-queue fetch's SSH key before git runs (`#key-unlock` 5/7); `None` fetches
     /// as before.
-    pub(crate) git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
+    pub(crate) git_key_gate:
+        Option<Arc<dyn tddy_worktree_service_api::api::git_key_gate::GitKeyGate>>,
     /// How the stack tools reach GitHub (`#orchestrators` 7/11), late-bound by
     /// [`RpcHandlers::attach_stack_github`](crate::RpcHandlers::attach_stack_github); a call that
     /// needs GitHub is refused when nothing is attached.

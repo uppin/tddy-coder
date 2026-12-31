@@ -16,7 +16,8 @@ impl WorkQueueRpcHandler {
         session_token: &str,
         sessions_base: &std::path::Path,
         target: &super::project_stacks::WorkQueueTarget,
-    ) -> Result<tddy_worktree_service::pull_request_view::PullRequestSite, String> {
+    ) -> Result<tddy_worktree_service_api::api::session_pull_requests::PullRequestSite, String>
+    {
         use super::project_stacks::WorkQueueTarget;
         let (session_id, project_id) = match target {
             WorkQueueTarget::Address(address) => {
@@ -48,7 +49,10 @@ impl WorkQueueRpcHandler {
     /// returning its other legs instead of collapsing into an error the web discards wholesale.
     pub(crate) async fn pr_status_for_caller(
         &self,
-        site: Result<tddy_worktree_service::pull_request_view::PullRequestSite, String>,
+        site: Result<
+            tddy_worktree_service_api::api::session_pull_requests::PullRequestSite,
+            String,
+        >,
         repo_root: Option<&std::path::Path>,
         branch: &str,
     ) -> tddy_service::proto::work_queue::PrStatusView {

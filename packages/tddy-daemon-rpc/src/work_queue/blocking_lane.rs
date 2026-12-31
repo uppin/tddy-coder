@@ -143,7 +143,8 @@ pub(crate) const QUERY_BRANCH_LANE_LIMIT: &str = "work_queue.query_branch_lane";
 /// One lane per `QueryBranch` leg that runs on the blocking pool, all bounded by one shared set of
 /// [`QUERY_BRANCH_PERMITS`].
 pub(crate) struct QueryBranchLanes {
-    pub(crate) session: BlockingLane<Option<tddy_worktree_service::branch_owner::SessionClaim>>,
+    pub(crate) session:
+        BlockingLane<Option<tddy_worktree_service_rules::branch_owner::SessionClaim>>,
     pub(crate) worktree: BlockingLane<tddy_service::proto::work_queue::BranchWorktree>,
     pub(crate) remote: BlockingLane<tddy_service::proto::work_queue::BranchRemote>,
     pub(crate) base_sync: BlockingLane<Result<tddy_core::base_sync::BranchBaseSync, String>>,

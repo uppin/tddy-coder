@@ -25,7 +25,7 @@ use tddy_work_queue_api::api::commit_flow::{
 use tddy_work_queue_api::api::engine::{CommitFlowReads, WorkQueueEngine};
 use tddy_work_queue_rules::line_branches::{item_branches, ItemBranch};
 use tddy_work_queue_rules::lineage::planned_line_edges;
-use tddy_worktree_service::pull_request_view::SessionPullRequests;
+use tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests;
 
 /// What a commit-flow read runs over: the queue's branch-owning items with their line parents, the
 /// checkout to read in, and why the line edges are only the planned ones (empty when read from GitHub).

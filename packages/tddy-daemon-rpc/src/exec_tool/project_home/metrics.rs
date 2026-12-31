@@ -10,7 +10,7 @@ use tddy_metrics_store_api::api::{Aggregate, SeriesKind, SeriesQuery, StoreError
 use tddy_tool_engine::metrics_tools::{
     MetricAggregate, MetricQuery, MetricsToolPort, SeriesListing, NO_METRICS,
 };
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 

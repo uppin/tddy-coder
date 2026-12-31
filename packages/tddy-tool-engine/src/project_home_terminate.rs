@@ -47,7 +47,7 @@ pub fn terminate_session_tool_def() -> Option<ToolDef> {
 /// in the caller's project.
 pub(crate) async fn terminate_session(
     port: &dyn crate::project_home_tools::ProjectHomePort,
-    home: &tddy_worktree_service::session_target::HomeCaller,
+    home: &tddy_worktree_service_rules::session_target::HomeCaller,
     args: serde_json::Value,
 ) -> ToolOutcome {
     let args: TerminateArgs = match serde_json::from_value(args) {

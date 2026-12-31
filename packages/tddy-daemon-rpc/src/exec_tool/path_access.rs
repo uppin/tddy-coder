@@ -30,7 +30,7 @@ use tddy_tool_engine::path_access_tools::{
     RequestedAccess,
 };
 use tddy_tool_engine::reach::{ReadReach, REQUEST_PATH_ACCESS_TOOL};
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use super::orchestrator_reach::granted_write_path;
 use super::project_home::caller::orchestrator_caller;

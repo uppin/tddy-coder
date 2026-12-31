@@ -93,8 +93,8 @@ const PUMP_STALL_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub use crate::remote_git_service::child_relay::{PackSpawner, RealPackSpawner};
 pub use crate::remote_git_service::request::{
-    git_argv, git_argv_as_user, git_child_command, open_from_first_frame,
-    resolve_git_verb, resolve_project_repo, GitVerb,
+    git_argv, git_argv_as_user, git_child_command, open_from_first_frame, resolve_git_verb,
+    resolve_project_repo, GitVerb,
 };
 
 /// Everything an authorized `Serve` open resolved to. Nothing is spawned until this exists.

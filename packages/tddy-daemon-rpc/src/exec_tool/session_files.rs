@@ -15,7 +15,7 @@ use tddy_session_files_api::api::session_files::{SessionFile, SessionFileStores}
 use tddy_tool_engine::session_file_tools::{
     execute_session_file_tool, SessionFileEntry, SessionFilePort, WriteSessionFileArgs,
 };
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use super::project_home::caller::orchestrator_caller;
 use super::ExecToolRpcHandler;

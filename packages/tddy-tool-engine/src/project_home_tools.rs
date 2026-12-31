@@ -26,7 +26,7 @@
 //! | `ReadProjectNotifications` | reads what this project's sessions raised, without waiting ([`crate::project_home_inbox_tools`]) |
 //! | `NotifyOperator` | notifies the operator in the agent's own words, as `tddy-tools notify` does, for a session with no shell ([`crate::project_home_notify_tools`]) |
 //!
-//! Targets resolve through `tddy_worktree_service::session_target`. Listing and starting need the
+//! Targets resolve through `tddy_worktree_service_rules::session_target`. Listing and starting need the
 //! daemon's session store and start path, which reach this crate through [`ProjectHomePort`].
 //! The role gate is the daemon's: it refuses these names for any session that is not a
 //! project-home one before anything here runs.
@@ -41,8 +41,8 @@ use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tddy_git_exec_contract::GitProgram;
-use tddy_worktree_service::session_git_ops::PushIdentity;
-use tddy_worktree_service::session_target::{HomeCaller, SessionTarget, TargetRecord};
+use tddy_worktree_service_rules::session_git_ops::PushIdentity;
+use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget, TargetRecord};
 
 use crate::project_home_answer_tools::{ANSWER_SESSION_PERMISSION, ANSWER_SESSION_QUESTION};
 use crate::project_home_disk_refresh::{refresh_worktree_disk_usage, REFRESH_WORKTREE_DISK_USAGE};
@@ -134,7 +134,7 @@ pub trait ProjectHomePort: Send + Sync {
         start_id: &str,
     ) -> anyhow::Result<()>;
 
-    /// Every session on this daemon, as [`tddy_worktree_service::session_target`] resolves them.
+    /// Every session on this daemon, as [`tddy_worktree_service_rules::session_target`] resolves them.
     async fn target_records(&self) -> anyhow::Result<Vec<TargetRecord>>;
 
     /// The standing role `session_id` holds on this daemon: `None` for a session that holds none
@@ -154,21 +154,23 @@ pub trait ProjectHomePort: Send + Sync {
     async fn run_git_op(
         &self,
         target: SessionTarget,
-        op: tddy_worktree_service::session_git_ops::GitOp,
+        op: tddy_worktree_service_rules::session_git_ops::GitOp,
         identity: PushIdentity,
     ) -> Result<
-        tddy_worktree_service::session_git_ops::GitOpOutcome,
-        tddy_worktree_service::session_git_ops::GitOpError,
+        tddy_worktree_service_rules::session_git_ops::GitOpOutcome,
+        tddy_worktree_service_rules::session_git_ops::GitOpError,
     > {
-        let git = self
-            .git_program()
-            .map_err(|e| tddy_worktree_service::session_git_ops::GitOpError::Git(e.to_string()))?;
+        let git = self.git_program().map_err(|e| {
+            tddy_worktree_service_rules::session_git_ops::GitOpError::Git(e.to_string())
+        })?;
         tokio::task::spawn_blocking(move || {
             tddy_worktree_service::session_git_ops::run_git_op(&git, &target, op, &identity)
         })
         .await
         .map_err(|e| {
-            tddy_worktree_service::session_git_ops::GitOpError::Git(format!("git task failed: {e}"))
+            tddy_worktree_service_rules::session_git_ops::GitOpError::Git(format!(
+                "git task failed: {e}"
+            ))
         })?
     }
 
@@ -224,7 +226,7 @@ pub use crate::project_home_catalogue::project_home_tool_defs;
 pub(crate) use crate::project_home_catalogue::tool_def;
 use crate::project_home_worktree_read::diff_session_worktree;
 use crate::project_home_worktree_read::read_session_worktree;
-use tddy_worktree_service::session_target::resolve_session_target;
+use tddy_worktree_service_rules::session_target::resolve_session_target;
 
 /// Run one of the project-home tools for `home`: the four here, or the seven git tools.
 ///

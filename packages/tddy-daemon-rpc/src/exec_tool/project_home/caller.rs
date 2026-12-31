@@ -6,7 +6,7 @@ use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_tool_engine::project_home_tools::{
     is_conversation_spawner_scoped_tool, is_conversation_spawner_tool, SessionToolRole,
 };
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 /// The calling session and its project, when its record names an orchestrator role; anything else
 /// is refused.

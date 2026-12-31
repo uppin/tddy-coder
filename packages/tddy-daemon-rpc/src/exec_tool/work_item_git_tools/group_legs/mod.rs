@@ -31,7 +31,7 @@ use tddy_rpc::Status;
 use tddy_tool_engine::work_group_session_tools::WORK_GROUP_MEMBER_WORKTREE;
 use tddy_tool_engine::work_group_tools::WORK_GROUP_SPAWN_SESSION;
 use tddy_tool_engine::work_queue_tools::{addressed_stack_id, WorkQueueCaller};
-use tddy_worktree_service::session_target::TargetRecord;
+use tddy_worktree_service_rules::session_target::TargetRecord;
 
 use tddy_git::worktree_path_for_branch;
 

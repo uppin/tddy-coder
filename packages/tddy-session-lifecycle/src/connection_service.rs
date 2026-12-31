@@ -119,9 +119,8 @@ pub struct DaemonSessionHost {
     /// tools list from. One instance per daemon: a listing that reads another calculator would not
     /// see the calculations in flight. Installed by [`Self::with_worktree_size_calculator`] with
     /// the one the daemon's worktree service holds; `None` refuses the worktree listings.
-    worktree_size_calculator: Option<
-        Arc<dyn tddy_worktree_service_api::api::host_worktrees::ProjectWorktreeSizes>,
-    >,
+    worktree_size_calculator:
+        Option<Arc<dyn tddy_worktree_service_api::api::host_worktrees::ProjectWorktreeSizes>>,
     /// The host's GitHub CLI, asked as a session's OS user for a **Local gh** project's identity
     /// and token. Production looks `gh` up on the spawned child's `PATH` at each call.
     github_cli: tddy_host_service::GithubCli,

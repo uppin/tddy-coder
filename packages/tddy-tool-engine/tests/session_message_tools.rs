@@ -18,7 +18,7 @@ use tddy_tool_engine::session_message_tools::{
 };
 use tddy_tool_engine::start_session_args::StartChoices;
 use tddy_tool_engine::ToolOutcome;
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 fn a_child() -> HomeCaller {
     HomeCaller {

@@ -257,7 +257,7 @@ async fn a_world() -> World {
 
 /// [`a_world`] whose host-a settles its git's SSH key through `gate` (`#key-unlock` 5/7).
 async fn a_world_with_a_key_gate(
-    gate: Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>,
+    gate: Arc<dyn tddy_worktree_service_api::api::git_key_gate::GitKeyGate>,
 ) -> World {
     let (gh_dir, gh) = a_gh_answering_the_projects_account();
     let peers = Arc::new(InProcessPeers::default());
@@ -1453,7 +1453,7 @@ struct ARefusingKeyGate {
     asked: std::sync::Mutex<
         Vec<(
             tddy_ssh_key_api::api::SshDestination,
-            tddy_worktree_service::git_key_gate::KeyAsking,
+            tddy_worktree_service_api::api::git_key_gate::KeyAsking,
         )>,
     >,
 }
@@ -1462,12 +1462,12 @@ const THE_KEY_REFUSAL: &str =
     "the key /home/ada/.ssh/id_ed25519 has a passphrase and nobody unlocked it: ssh-add /home/ada/.ssh/id_ed25519";
 
 #[async_trait::async_trait]
-impl tddy_worktree_service::git_key_gate::GitKeyGate for ARefusingKeyGate {
+impl tddy_worktree_service_api::api::git_key_gate::GitKeyGate for ARefusingKeyGate {
     async fn settle(
         &self,
         _os_user: &str,
         destination: &tddy_ssh_key_api::api::SshDestination,
-        asking: tddy_worktree_service::git_key_gate::KeyAsking,
+        asking: tddy_worktree_service_api::api::git_key_gate::KeyAsking,
     ) -> Result<(), String> {
         self.asked
             .lock()
@@ -1519,7 +1519,7 @@ async fn the_queue_fetch_asks_the_agents_session_owner() {
         gate.asked.lock().unwrap().clone(),
         vec![(
             tddy_ssh_key_api::api::SshDestination::to("git.example.com"),
-            tddy_worktree_service::git_key_gate::KeyAsking::Caller {
+            tddy_worktree_service_api::api::git_key_gate::KeyAsking::Caller {
                 operator: tddy_session_lifecycle::test_util::TEST_USER.to_string(),
                 session_id: Some(world.main.clone()),
                 operation: tddy_ssh_key_api::api::KeyOperation::Fetch,

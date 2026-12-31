@@ -27,7 +27,7 @@ use tddy_tool_engine::task_tools::{
     execute_task_tool, CANCEL_TASK, GREP_TASK_OUTPUT, LIST_TASKS, READ_TASK_OUTPUT, WAIT_FOR_TASK,
 };
 use tddy_tool_engine::ToolOutcome;
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 const ORCHESTRATOR: &str = "orchestrator-1";
 const DEVBOX: &str = "laptop/coder/coder-3f1c9a52@coder.example.com/ada/devbox";

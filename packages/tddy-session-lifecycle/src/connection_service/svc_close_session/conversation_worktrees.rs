@@ -5,7 +5,6 @@ use crate::connection_service::svc_close_session::worktree_reads::read_local_wor
 use crate::connection_service::svc_close_session::worktree_reads::unavailable;
 use std::path::Path;
 use std::sync::Arc;
-use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
 use tddy_service::proto::session::{CloseSessionWorktree, CloseSessionWorktreeOwner};
 use tddy_session_split::service_util::supervised_shell_for_user;
 use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
@@ -13,6 +12,7 @@ use tddy_subagent_worktree_api::api::conversation_worktrees::{
     ConversationWorktreeSource, SessionConversations,
 };
 use tddy_subagent_worktree_api::api::layout::SUBAGENT_WORKTREES_DIR;
+use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
 
 /// Every clone-placed conversation worktree under the session worktree `session_worktree`, each
 /// read for what removing it would lose (above the commit the conversation started from). A
@@ -106,10 +106,7 @@ async fn plan_conversation_worktree(
             ),
             without_base(),
         ),
-        Ok(None) => (
-            read_local_worktree(host, &root, None).await,
-            without_base(),
-        ),
+        Ok(None) => (read_local_worktree(host, &root, None).await, without_base()),
         Err(error) => (
             unavailable(CloseSessionWorktree::default(), error.to_string()),
             without_base(),

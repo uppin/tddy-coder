@@ -6,8 +6,8 @@
 //! docs/ft/daemon/project-concept.md § Orchestrator sessions.
 
 use async_trait::async_trait;
-use tddy_worktree_service::base_freshness::BaseFreshness;
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_git_contract::BaseFreshness;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use crate::catalog::ToolDef;
 use crate::ToolOutcome;

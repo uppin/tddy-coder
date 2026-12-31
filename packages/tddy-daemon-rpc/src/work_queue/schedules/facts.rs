@@ -14,8 +14,9 @@ use tddy_work_queue_rules::schedule::{
     self, checks_verdict, ChecksVerdict, Condition, ConditionState, RunOutcome, ScheduleView,
     WorktreeVerdict,
 };
-use tddy_worktree_service::pull_request_view::PullRequestSite;
-use tddy_worktree_service::worktree_sync::{read_sync_state, SyncStatus};
+use tddy_worktree_service::worktree_sync::read_sync_state;
+use tddy_worktree_service_api::api::session_pull_requests::PullRequestSite;
+use tddy_worktree_service_rules::loss::SyncStatus;
 
 pub(super) fn now_iso() -> String {
     let secs = SystemTime::now()

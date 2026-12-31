@@ -16,8 +16,8 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tddy_worktree_service::filesystem_space;
-use tddy_worktree_service::session_target::HomeCaller;
-use tddy_worktree_service::worktrees::{WorktreeSizeStatus, WorktreeSnapshotRow};
+use tddy_worktree_service_rules::session_target::HomeCaller;
+use tddy_worktree_service_rules::sizes::{WorktreeSizeStatus, WorktreeSnapshotRow};
 
 use crate::catalog::ToolDef;
 use crate::project_home_tools::{

@@ -13,7 +13,7 @@ use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore
 use tddy_terminal_rpc_api::api::{TerminalSession, TerminalSessionStore, MAIN_TERMINAL_ID};
 use tddy_tool_engine::project_home_turn_tools::{ProjectHomeTurnPort, ResumeOutcome, TurnDelivery};
 use tddy_tool_engine::terminal_keys::{encode_typing, type_into, EchoWait, TypingTerminal};
-use tddy_worktree_service::session_target::SessionTarget;
+use tddy_worktree_service_rules::session_target::SessionTarget;
 
 /// How long a resumed agent's terminal is given to draw its first screen before its first message
 /// is given up on.

@@ -2,7 +2,7 @@
 //! `SendSessionKeys`: read and written through the home session's lease.
 
 use async_trait::async_trait;
-use tddy_worktree_service::session_target::SessionTarget;
+use tddy_worktree_service_rules::session_target::SessionTarget;
 
 use super::ProjectHomeTerminalPort;
 use crate::terminal_keys::TypingTerminal;

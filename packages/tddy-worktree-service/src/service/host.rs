@@ -96,10 +96,7 @@ impl WorktreeServiceImpl {
 
     /// Reach target sessions' worktrees through `shells` (`#target-parity` 2/7).
     #[must_use]
-    pub fn with_target_shells(
-        mut self,
-        shells: Arc<dyn TargetShells>,
-    ) -> Self {
+    pub fn with_target_shells(mut self, shells: Arc<dyn TargetShells>) -> Self {
         self.target_shells = shells;
         self
     }

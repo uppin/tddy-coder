@@ -175,11 +175,7 @@ impl DaemonSessionListing {
 }
 
 impl tddy_worktree_service_rules::branch_owner::SessionListing for DaemonSessionListing {
-    fn recorded_branch(
-        &self,
-        sessions_base: &std::path::Path,
-        session_id: &str,
-    ) -> Option<String> {
+    fn recorded_branch(&self, sessions_base: &std::path::Path, session_id: &str) -> Option<String> {
         let session_dir = sessions_base.join(SESSIONS_SUBDIR).join(session_id);
         tddy_changeset_api::api::store::read_changeset_on(&*self.fs, &session_dir)
             .ok()

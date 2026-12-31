@@ -12,11 +12,11 @@
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::ORCHESTRATOR_ROLE;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
+use tddy_git::api::home_worktree_path;
+use tddy_git::ensure_session_home_worktree;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::StartSessionRequest;
 use tddy_session_split::split_ports::TokenBearer;
-use tddy_git::api::home_worktree_path;
-use tddy_git::ensure_session_home_worktree;
 
 use crate::harness_profile_request::{admit_a_requested_role, RoleRequester};
 use crate::launch_ports::LaunchSessions;

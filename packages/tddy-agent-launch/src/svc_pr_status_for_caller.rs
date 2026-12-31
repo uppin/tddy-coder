@@ -400,26 +400,27 @@ impl LaunchSessions {
         let tddy_data_dir = self.tddy_data_dir.clone();
         let os_user = os_user.to_string();
         let fs = Arc::clone(&self.fs);
-        let held_by =
-            if let Some(shell) = service_util::supervised_shell_for_user(&self.fs, &os_user) {
-                crate::supervised_start_checks::find_held_primary_checkout_via_shell(
-                    &self.fs,
-                    shell.as_ref(),
-                    &tddy_data_dir,
-                    &projects_dir,
-                    sessions_base,
-                    &os_user,
-                    &repo_path,
-                    &intent,
-                    &selected_branch,
-                    &project_id,
-                    cuts_on_this_host,
-                    &live,
-                )
-                .await?
-            } else {
-                let git = self.git_program()?;
-                service_util::spawn_blocking_with_timeout(
+        let held_by = if let Some(shell) =
+            service_util::supervised_shell_for_user(&self.fs, &os_user)
+        {
+            crate::supervised_start_checks::find_held_primary_checkout_via_shell(
+                &self.fs,
+                shell.as_ref(),
+                &tddy_data_dir,
+                &projects_dir,
+                sessions_base,
+                &os_user,
+                &repo_path,
+                &intent,
+                &selected_branch,
+                &project_id,
+                cuts_on_this_host,
+                &live,
+            )
+            .await?
+        } else {
+            let git = self.git_program()?;
+            service_util::spawn_blocking_with_timeout(
                     self.config.spawn_worker_request_timeout(),
                     "StartSession: the primary checkout a start would work in, and who holds it",
                     move || {
@@ -460,16 +461,16 @@ impl LaunchSessions {
                     },
                 )
                 .await?
-            };
+        };
         if let Some((held, holder)) = held_by {
             log::info!(
                 "StartSession: refusing a start on the primary checkout {}: held by session {}",
                 held.display(),
                 holder.session_id
             );
-            return Err(tddy_worktree_service_rules::primary_checkout_claim::refusal(
-                &held, &holder,
-            ));
+            return Err(
+                tddy_worktree_service_rules::primary_checkout_claim::refusal(&held, &holder),
+            );
         }
         Ok(())
     }

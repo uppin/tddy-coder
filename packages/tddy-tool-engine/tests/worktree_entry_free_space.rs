@@ -8,7 +8,7 @@
 
 use pretty_assertions::assert_eq;
 use tddy_tool_engine::project_home_worktree_tools::WorktreeEntry;
-use tddy_worktree_service::worktrees::{
+use tddy_worktree_service_rules::sizes::{
     WorktreeDiffRow, WorktreeSizeState, WorktreeSizeStatus, WorktreeSnapshotRow,
 };
 

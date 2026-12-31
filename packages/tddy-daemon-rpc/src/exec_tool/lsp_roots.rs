@@ -23,7 +23,7 @@ use tddy_tool_engine::lsp_root_tools::{
 use tddy_tool_engine::path_access_tools::{
     PathAccessAnswer, PathAccessPort, RequestPathAccessArgs, RequestedAccess,
 };
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use super::path_access::DaemonPathAccess;
 use super::project_home::caller::orchestrator_caller;

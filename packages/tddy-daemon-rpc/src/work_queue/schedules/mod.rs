@@ -12,7 +12,7 @@ use std::path::Path;
 
 use tddy_rpc::Status;
 use tddy_work_queue_rules::schedule::ScheduleError;
-use tddy_worktree_service::pull_request_view::SessionPullRequests;
+use tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests;
 
 use super::project_stacks::store_status;
 use tddy_core::work_queue_store::WorkQueueStore;

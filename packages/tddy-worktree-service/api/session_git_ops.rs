@@ -1,8 +1,6 @@
 //! The port a git operation on a target session's worktree runs through (`#project-home` 7/7).
 
-use tddy_worktree_service_rules::session_git_ops::{
-    GitOp, GitOpError, GitOpOutcome, PushIdentity,
-};
+use tddy_worktree_service_rules::session_git_ops::{GitOp, GitOpError, GitOpOutcome, PushIdentity};
 use tddy_worktree_service_rules::session_target::SessionTarget;
 
 /// Runs a [`GitOp`] on a target session's worktree under its [`PushIdentity`].

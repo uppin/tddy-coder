@@ -22,7 +22,7 @@ use tddy_tool_engine::task_tools::{
     TaskWaitArgs,
 };
 use tddy_tool_engine::{ToolOutcome, EXEC_TOOL_SERVICE};
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 /// Whether a caller may follow a task.
 #[async_trait]
