@@ -11,8 +11,8 @@ use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_host_service::HostServiceImpl;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_session_activity::api::project_notifications::ProjectNotifications;
 use tddy_session_activity::api::session_answers::SessionAnswers;
-use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 use tddy_session_lifecycle::connection_service::PeerRoutedActivity;
@@ -112,11 +112,11 @@ pub(in crate::exec_tool) struct DaemonProjectHome {
     pub(super) answers: Arc<dyn SessionAnswers>,
     /// This host's project notification log, which the two inbox tools read (`#home-inbox` 7/8);
     /// `None` on a host with none installed.
-    pub(in crate::exec_tool) notification_log: Option<Arc<ProjectNotificationLog>>,
+    pub(in crate::exec_tool) notification_log: Option<Arc<dyn ProjectNotifications>>,
     /// This host's session watches, which the four watch tools keep (`#activity-wake` 2/3);
     /// `None` on a host with none installed.
     pub(in crate::exec_tool) session_watches:
-        Option<Arc<tddy_session_activity::session_watches::SessionWatchStore>>,
+        Option<Arc<dyn tddy_session_activity::api::session_inbox::SessionFollowing>>,
     /// This host's activity surface, which `NotifyOperator` reports through (`#home-inbox` 11/11).
     pub(super) activity: Arc<PeerRoutedActivity>,
     /// This host's automations store, which the four automation tools keep (`#automations` 2/4);

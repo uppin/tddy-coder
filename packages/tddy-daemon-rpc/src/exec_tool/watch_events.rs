@@ -30,10 +30,7 @@ impl ExecToolRpcHandler {
         req: &ExecuteToolRequest,
         response: ExecuteToolResponse,
     ) -> ExecuteToolResponse {
-        let (Some(watches), Some(log)) = (
-            self.project_home_host.session_watches.as_deref(),
-            self.project_home_host.notification_log.as_deref(),
-        ) else {
+        let Some(watches) = self.project_home_host.session_watches.as_deref() else {
             return response;
         };
         if response.is_error {
@@ -52,7 +49,7 @@ impl ExecToolRpcHandler {
             return response;
         };
         let delivery = watches
-            .take_delivery_leaving(&owner, log, tddy_daemon_kernel::now_unix_ms(), &waited_on)
+            .take_delivery_leaving(&owner, tddy_daemon_kernel::now_unix_ms(), &waited_on)
             .await;
         if delivery.is_empty() {
             return response;

@@ -36,8 +36,8 @@ use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_github_session_token::{GitHubUser, TokenPrincipal};
 use tddy_rpc::{Request, RequestTransport, Status};
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_session_activity::api::notification_relay::RelayPorts;
 use tddy_session_activity::api::project_notifications::{record_from_json, RelayedBatch};
-use tddy_session_activity::notification_relay::{NotificationRelay, RelayPorts};
 use tddy_session_activity_rules::notification_relay::{
     FollowRequest, RelayAck, RelayRequest, FOLLOW_SESSION_NOTIFICATIONS,
     RELAY_SESSION_NOTIFICATIONS,
@@ -219,13 +219,8 @@ impl ExecToolRpcHandler {
             tddy_data_dir: self.tddy_data_dir.clone(),
             credentials: self.relay_credentials(),
         });
-        let relay = match NotificationRelay::open_on(
-            std::sync::Arc::clone(&self.fs),
-            log,
-            ports,
-            &state_dir,
-        ) {
-            Ok(relay) => Arc::new(relay),
+        let relay = match log.open_relay(ports, &state_dir) {
+            Ok(relay) => relay,
             Err(e) => {
                 log::error!("the notification relay did not start: {e:#}");
                 return None;
@@ -427,10 +422,7 @@ impl ExecToolRpcHandler {
         {
             return true;
         }
-        let (Some(watches), Some(log)) = (
-            self.project_home_host.session_watches.as_deref(),
-            self.project_home_host.notification_log.as_deref(),
-        ) else {
+        let Some(watches) = self.project_home_host.session_watches.as_deref() else {
             return false;
         };
         let owner = tddy_session_activity::api::session_watches::WatchOwner {
@@ -439,7 +431,7 @@ impl ExecToolRpcHandler {
             os_user: os_user.to_string(),
         };
         watches
-            .list(&owner, log, tddy_daemon_kernel::now_unix_ms())
+            .list(&owner, tddy_daemon_kernel::now_unix_ms())
             .await
             .iter()
             .any(|listed| listed.watch.filter.session_ids.contains(&record.session_id))

@@ -12,13 +12,13 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use serde_json::{json, Map, Value};
+use tddy_session_activity::api::project_notifications::ProjectNotifications;
 use tddy_session_activity::api::project_notifications::{record_json_on, ProjectNotificationScope};
+use tddy_session_activity::api::session_inbox::SessionFollowing;
 use tddy_session_activity::api::session_waits::{WaitRegistration, WaitScope, WaitStopCause};
 use tddy_session_activity::api::session_watches::{
     StreamBatch, StreamPick, StreamRefusal, WatchKind, WatchOwner,
 };
-use tddy_session_activity::project_notification_log::ProjectNotificationLog;
-use tddy_session_activity::session_watches::SessionWatchStore;
 use tddy_tool_engine::project_home_inbox_tools::NO_NOTIFICATION_LOG;
 use tddy_tool_engine::project_home_watch_stream_tools::{
     ProjectHomeWatchStreamPort, WatchStreamRequest,
@@ -48,8 +48,8 @@ const RENEW_TICK: Duration = Duration::from_millis(100);
 /// `stopped` at once instead of holding on; a window that passes with nothing to hand answers
 /// `stopped` with cause `timed_out`.
 pub(super) async fn hold_and_take(
-    watches: &SessionWatchStore,
-    log: &ProjectNotificationLog,
+    watches: &dyn SessionFollowing,
+    log: &dyn ProjectNotifications,
     owner: WatchOwner,
     exclude_session_id: String,
     request: WatchStreamRequest,
@@ -93,7 +93,6 @@ pub(super) async fn hold_and_take(
                 &request.watch_ids,
                 ack_seq.take(),
                 &pick,
-                log,
                 tddy_daemon_kernel::now_unix_ms(),
             )
             .await
@@ -215,7 +214,7 @@ fn cause_json(cause: &WaitStopCause) -> Value {
 fn stopped_answer(
     wait_id: &str,
     cause: &WaitStopCause,
-    watches: &SessionWatchStore,
+    watches: &dyn SessionFollowing,
     owner: &WatchOwner,
     next_ack_seq: Option<u64>,
 ) -> Value {

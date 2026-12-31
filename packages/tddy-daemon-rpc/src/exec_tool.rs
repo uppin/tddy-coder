@@ -50,7 +50,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_host_service::{GithubCli, HostServiceImpl};
 use tddy_rpc::Status;
-use tddy_session_activity::project_notification_log::ProjectNotificationLog;
+use tddy_session_activity::api::project_notifications::ProjectNotifications;
 use tddy_session_files_api::api::host_documents::HostDocuments;
 use tddy_session_files_api::api::session_files::SessionFileStores;
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
@@ -168,7 +168,7 @@ pub(crate) struct ProjectHomeHost {
     /// The project notification log the daemon registered on its bus, which
     /// `WaitProjectNotifications` and `ReadProjectNotifications` read (`#home-inbox` 7/8). `None`
     /// on a host with none installed.
-    pub(crate) notification_log: Option<Arc<ProjectNotificationLog>>,
+    pub(crate) notification_log: Option<Arc<dyn ProjectNotifications>>,
     /// The bus a session's `PostSessionMessage` is published on (`#activity-wake` 5/5). `None` on a
     /// host with none.
     pub(crate) notification_bus:
@@ -187,7 +187,7 @@ pub(crate) struct ProjectHomeHost {
     /// The session watches the watch tools keep and every orchestrator's answer carries the events
     /// of (`#activity-wake` 2/3). `None` on a host with none.
     pub(crate) session_watches:
-        Option<Arc<tddy_session_activity::session_watches::SessionWatchStore>>,
+        Option<Arc<dyn tddy_session_activity::api::session_inbox::SessionFollowing>>,
     /// This host's activity surface, which `NotifyOperator` publishes through in process
     /// (`#home-inbox` 11/11).
     pub(crate) activity: Arc<tddy_session_lifecycle::connection_service::PeerRoutedActivity>,
@@ -223,8 +223,9 @@ pub(crate) struct ProjectHomeHost {
     /// [`ExecToolRpcHandler::start_notification_relay`]: what a peer's follow registers with (n5).
     /// Shared with the host, whose activity service reads its follow interests to decide what a
     /// session's `activity` events are recorded for.
-    pub(crate) relay:
-        Arc<OnceLock<Arc<tddy_session_activity::notification_relay::NotificationRelay>>>,
+    pub(crate) relay: Arc<
+        OnceLock<Arc<dyn tddy_session_activity::api::notification_relay::NotificationRelaying>>,
+    >,
     /// Where a batch relayed here cues the waker, set by
     /// [`ExecToolRpcHandler::start_watch_waker`]: a relayed record never rides this host's bus.
     pub(crate) relayed_cues: OnceLock<tokio::sync::mpsc::Sender<watch_wake::WakeCue>>,

@@ -24,7 +24,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_host_service::multi_host::EligibleDaemonSource;
-use tddy_session_activity::session_watches::SessionWatchStore;
+use tddy_session_activity::api::session_inbox::SessionFollowing;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_spawn::spawn_worker::SpawnClient;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
@@ -48,7 +48,7 @@ pub struct ProjectRpcHandler {
     terminals: tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore,
     /// This host's session watches, whose pending waits the operator lists and cancels;
     /// `None` on a host with none installed.
-    pub(super) session_watches: Option<Arc<SessionWatchStore>>,
+    pub(super) session_watches: Option<Arc<dyn SessionFollowing>>,
     /// This host's automations, which the operator lists (`#automations` 4/4); `None` on a host
     /// with none installed.
     pub(super) automations:

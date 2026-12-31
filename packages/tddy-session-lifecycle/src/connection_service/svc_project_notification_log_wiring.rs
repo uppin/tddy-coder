@@ -3,7 +3,7 @@
 
 use std::sync::Arc;
 
-use tddy_session_activity::project_notification_log::ProjectNotificationLog;
+use tddy_session_activity::api::project_notifications::ProjectNotifications;
 
 use super::DaemonSessionHost;
 
@@ -12,14 +12,14 @@ impl DaemonSessionHost {
     /// pattern). The caller also registers it as a subscriber on the bus it installs with
     /// [`Self::with_session_notification_bus`]: this only lets the exec-tool handler reach it
     /// (`#home-inbox` 7/8).
-    pub fn with_project_notification_log(mut self, log: Arc<ProjectNotificationLog>) -> Self {
+    pub fn with_project_notification_log(mut self, log: Arc<dyn ProjectNotifications>) -> Self {
         self.installs.project_notification_log = Some(log);
         self
     }
 
     /// The project notification log installed with [`Self::with_project_notification_log`], or
     /// `None` on a host with none.
-    pub fn project_notification_log(&self) -> Option<Arc<ProjectNotificationLog>> {
+    pub fn project_notification_log(&self) -> Option<Arc<dyn ProjectNotifications>> {
         self.installs.project_notification_log.clone()
     }
 
