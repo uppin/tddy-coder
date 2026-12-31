@@ -28,6 +28,10 @@ export const REQUIRED_CHECKS: string[] = [
   "Rust build",
   "Rust tests",
   "Generated code",
+  "Web lint",
+  "Web build",
+  "Web tests",
+  "E2E tests",
 ];
 
 /** One `Snapshot desktop (<triple>)` check per platform (#snapshot 4/4). */

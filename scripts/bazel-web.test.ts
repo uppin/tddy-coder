@@ -12,7 +12,7 @@ import { join } from "node:path";
  */
 
 type Step = { name?: string; uses?: string; run?: string; if?: string; with?: Record<string, unknown> };
-type Job = { name?: string; "runs-on"?: string; steps?: Step[]; strategy?: { "max-parallel"?: number; matrix?: Record<string, unknown[]> } };
+type Job = { name?: string; needs?: string[]; "runs-on"?: string; steps?: Step[]; strategy?: { "max-parallel"?: number; matrix?: Record<string, unknown[]> } };
 type Workflow = { concurrency?: { group: string }; jobs: Record<string, Job> };
 
 const ROOT = join(import.meta.dir, "..");
@@ -71,20 +71,34 @@ describe("Web tests", () => {
     expect(cacheKeys(web()).map(family).filter((key) => rustFamilies.includes(key))).toEqual([]);
   });
 
+  test("reports the browser test shards as one fixed-name check", () => {
+    const summary = web().jobs["web-component-tests"];
+
+    expect(summary.name).toContain("'Web component tests'");
+    expect(summary.needs).toEqual(expect.arrayContaining(["gate", "component-tests-plan", "web-test-shard"]));
+  });
+
   test("waits in no queue of the Rust checks", () => {
     expect(web().concurrency?.group).toStartWith("web-");
     expect(rust().concurrency?.group).not.toStartWith("web-");
   });
 
   test("never holds more than its share of the account's jobs", () => {
-    const most = jobs(web()).reduce((sum, job) => {
+    // The gate runs first and alone, the summary and then the cleanup run alone once every shard has
+    // finished (the cleanup needs the summary), so only the jobs between them can overlap.
+    const head = ["gate"];
+    const tail = ["web-component-tests", "drop-superseded"];
+    const legsOf = (job: Job) => {
       const legs = Object.values(job.strategy?.matrix ?? {}).reduce(
         (product, values) => product * (Array.isArray(values) ? values.length : 1),
         1,
       );
-      return sum + Math.min(legs, job.strategy?.["max-parallel"] ?? legs);
-    }, 0);
+      return Math.min(legs, job.strategy?.["max-parallel"] ?? legs);
+    };
+    const middle = Object.entries(web().jobs).filter(([id]) => ![...head, ...tail].includes(id));
+    const most = Math.max(1, middle.reduce((sum, [, job]) => sum + legsOf(job), 0));
 
+    expect(web().jobs["drop-superseded"].needs).toContain("web-component-tests");
     expect(most).toBeLessThanOrEqual(WEB_JOB_CAP);
   });
 
