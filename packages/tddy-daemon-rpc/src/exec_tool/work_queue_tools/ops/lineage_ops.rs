@@ -3,7 +3,7 @@
 
 use serde_json::{json, Value};
 use tddy_work_queue::item_ops::WorkQueueHome;
-use tddy_work_queue::lineage;
+use tddy_work_queue_rules::lineage;
 
 use super::OpEnv;
 

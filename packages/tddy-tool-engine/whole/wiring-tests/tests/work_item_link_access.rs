@@ -29,10 +29,10 @@ fn a_session_linked_to_an_item_is_addressed_by_its_queue() {
 /// Link through the queue crate's own operation, so this test needs no knowledge of where the link is
 /// stored.
 fn link_through_the_queue_crate(queue: &mut WorkQueue, item_id: &str, session_id: &str) {
-    tddy_work_queue::item_ops::item_links::link_session(
+    tddy_work_queue_rules::item_links::link_session(
         queue,
         item_id,
-        tddy_work_queue::item_ops::item_links::LinkedSession {
+        tddy_changeset_format::changeset::LinkedSession {
             session_id: session_id.to_string(),
             daemon_instance_id: String::new(),
         },

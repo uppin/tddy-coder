@@ -5,8 +5,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_work_queue::schedule::{ConditionState, Schedule, ScheduleKind, ScheduleView};
+use tddy_changeset_format::changeset::{Schedule, ScheduleKind};
 use tddy_work_queue::schedule_runner::{FireSchedule, ScheduleRunner};
+use tddy_work_queue_rules::schedule::{ConditionState, ScheduleView};
 
 #[derive(Default)]
 struct ACountingFire {

@@ -20,7 +20,7 @@ use tddy_agent_launch::launch_ports::LaunchSessions;
 use tddy_rpc::Status;
 
 use crate::connection_service::DaemonSessionHost;
-use crate::WorkQueueHandler;
+use tddy_work_queue_api::api::rpc::WorkQueueHandler;
 
 /// The RPC families a [`DaemonSessionHost`] reaches without depending on the crate that serves
 /// them.

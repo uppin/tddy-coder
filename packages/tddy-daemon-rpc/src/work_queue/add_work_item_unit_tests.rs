@@ -18,7 +18,8 @@ use tddy_rpc::Request;
 use tddy_service::proto::work_queue::{AddWorkItemRequest, WorkQueueService};
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_session_lifecycle::WorkQueueServiceImpl;
+
+use super::WorkQueueServiceImpl;
 
 fn make_unit_config() -> tddy_daemon_kernel::config::DaemonConfig {
     let yaml = "";

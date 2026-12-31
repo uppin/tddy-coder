@@ -1124,6 +1124,11 @@
       "class": "deep_module",
       "note": "The PR-stack data model and its git/GitHub operations"
     },
+    "tddy-work-queue-rules": {
+      "path": "packages/tddy-work-queue/rules",
+      "class": "library",
+      "note": "What a work queue decides without git, GitHub or a store"
+    },
     "tddy-work-queue-whole-wiring-tests": {
       "path": "packages/tddy-work-queue/whole/wiring-tests",
       "class": "wiring_tests_only",

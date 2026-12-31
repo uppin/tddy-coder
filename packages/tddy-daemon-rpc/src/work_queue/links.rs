@@ -14,7 +14,7 @@ use tddy_service::proto::work_queue::{
     AssignWorkItemPrRequest, LinkWorkItemSessionRequest, UnassignWorkItemPrRequest,
     UnlinkWorkItemSessionRequest, WorkItemLinksResponse, WorkQueueAddress,
 };
-use tddy_work_queue::item_ops::item_links::{self, ItemLinkError};
+use tddy_work_queue_rules::item_links::{self, ItemLinkError};
 
 /// A refused link edit as the RPC status its kind calls for, worded by the error itself.
 fn link_refusal(error: ItemLinkError) -> Status {

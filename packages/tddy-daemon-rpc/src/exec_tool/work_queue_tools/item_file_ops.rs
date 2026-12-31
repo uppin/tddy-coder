@@ -16,7 +16,7 @@ use tddy_session_files_api::api::host_documents::{
     HostDocumentAddress, HostDocumentRoots, HostDocuments,
 };
 use tddy_tool_engine::work_queue_tools::{FileSource, WorkQueueOp};
-use tddy_work_queue::item_ops::item_files;
+use tddy_work_queue_rules::item_files;
 
 use super::OpEnv;
 use tddy_work_queue::item_ops::WorkQueueHome;

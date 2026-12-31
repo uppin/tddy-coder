@@ -27,7 +27,7 @@ pub use catalog::CatalogRpcHandler;
 pub use exec_tool::ExecToolRpcHandler;
 pub use families::RpcHandlers;
 pub use project::ProjectRpcHandler;
-pub use work_queue::WorkQueueRpcHandler;
+pub use work_queue::{WorkQueueRpcHandler, WorkQueueServiceImpl};
 
 /// The git `git` answers, or why it cannot be resolved, as the RPC families report it.
 pub(crate) fn resolved_git(

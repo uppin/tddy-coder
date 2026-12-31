@@ -14,7 +14,7 @@ pub(super) fn journal_path(env: &GitEnv) -> Result<PathBuf, String> {
 pub(super) fn write_journal(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     env: &GitEnv,
-    journal: &tddy_work_queue::op_journal::WorkQueueOpJournal,
+    journal: &tddy_work_queue_rules::op_journal::WorkQueueOpJournal,
 ) -> Result<(), String> {
     write_journal_on(fs.as_ref(), env, journal)
 }
@@ -23,7 +23,7 @@ pub(super) fn write_journal(
 pub(super) fn write_journal_on(
     fs: &dyn tddy_fs_contract::Fs,
     env: &GitEnv,
-    journal: &tddy_work_queue::op_journal::WorkQueueOpJournal,
+    journal: &tddy_work_queue_rules::op_journal::WorkQueueOpJournal,
 ) -> Result<(), String> {
     let path = journal_path(env)?;
     if let Some(parent) = path.parent() {

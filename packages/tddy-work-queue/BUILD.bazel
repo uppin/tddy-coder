@@ -2,6 +2,7 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 
 tddy_rust_crate(
     name = "tddy-work-queue",
+    has_api = True,
     deps = [
         "//packages/tddy-changeset/api:api",
         "//packages/tddy-session-store/api:api",
@@ -10,9 +11,9 @@ tddy_rust_crate(
         "//packages/tddy-git/api:api",
         "//packages/tddy-github/api:api",
         "//packages/tddy-github-inbox/api:api",
-        "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
         "//packages/tddy-workflow",
+        "//packages/tddy-work-queue/rules:tddy-work-queue-rules",
     ],
     dev_deps = [
         "//packages/tddy-changeset/fixtures:tddy-changeset-fixtures",

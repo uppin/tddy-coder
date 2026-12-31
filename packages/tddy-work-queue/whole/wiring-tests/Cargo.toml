@@ -19,4 +19,5 @@ tddy-git = { path = "../../../tddy-git" }
 tddy-github-inbox = { path = "../../../tddy-github-inbox" }
 tddy-sandbox-fixtures = { path = "../../../tddy-sandbox-fixtures" }
 tddy-work-queue = { path = "../.." }
+tddy-work-queue-rules = { path = "../../rules" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

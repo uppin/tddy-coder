@@ -14,6 +14,7 @@ use std::time::Duration;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
+use tddy_daemon_rpc::WorkQueueServiceImpl;
 use tddy_daemon_rpc::{
     CatalogRpcHandler, ExecToolRpcHandler, ProjectRpcHandler, WorkQueueRpcHandler,
 };
@@ -28,7 +29,6 @@ use tddy_service::proto::work_queue::{QueryBranchRequest, WorkQueueService};
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::relay_idle::IdleTimeoutTracker;
-use tddy_session_lifecycle::WorkQueueServiceImpl;
 use tddy_tool_engine::ExecToolServiceImpl;
 
 const A_KNOWN_TOKEN: &str = "a-known-token";

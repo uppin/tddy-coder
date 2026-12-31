@@ -41,7 +41,7 @@ use tddy_session_agents::agent_host_callbacks::AgentRoster;
 use tddy_session_files_api::api::attachment_progress::AttachmentMaterialization;
 use tddy_session_files_api::api::launch_session_files::LaunchSessionFiles;
 use tddy_session_split::split_ports::SplitSessions;
-use tddy_work_queue::rpc::WorkQueueHandler;
+use tddy_work_queue_api::api::rpc::WorkQueueHandler;
 
 use crate::session_acting_identity::SessionAccountAccess;
 use crate::session_acting_identity::SessionIdentity;

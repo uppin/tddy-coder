@@ -136,7 +136,7 @@ impl WorkQueueService for TestDaemon {
             .await
     }
 
-    type StreamWorkQueueStatusStream = tddy_work_queue::rpc::WorkQueueStatusStream;
+    type StreamWorkQueueStatusStream = tddy_work_queue_api::api::rpc::WorkQueueStatusStream;
 
     async fn stream_work_queue_status(
         &self,
@@ -148,7 +148,7 @@ impl WorkQueueService for TestDaemon {
             .await
     }
 
-    type WatchWorkQueueStream = tddy_work_queue::rpc::WorkQueueWatchStream;
+    type WatchWorkQueueStream = tddy_work_queue_api::api::rpc::WorkQueueWatchStream;
 
     async fn watch_work_queue(
         &self,

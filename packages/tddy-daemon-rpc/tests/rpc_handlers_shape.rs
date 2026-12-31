@@ -147,36 +147,42 @@ fn no_handler_holds_the_session_host() {
 
 #[test]
 fn the_pr_stack_handler_trait_is_defined_by_the_pr_stack_crate() {
-    // Given both crates' sources
-    let defines_it = |crate_name: &str| {
-        rust_files_under(&package(crate_name).join("src"))
+    // Given the PR-stack crate's interface and the lifecycle crate's sources
+    let defines_it = |dir: &str| {
+        rust_files_under(&package(dir))
             .into_iter()
             .any(|path| source_of(&path).contains("pub trait WorkQueueHandler"))
     };
 
-    // Then the trait is `tddy-work-queue`'s, and the lifecycle crate keeps only a facade
+    // Then the trait is `tddy-work-queue`'s interface's, and the lifecycle crate does not define it
     assert!(
-        defines_it("tddy-work-queue"),
-        "`tddy-work-queue` does not define `WorkQueueHandler`"
+        defines_it("tddy-work-queue/api"),
+        "`tddy-work-queue/api` does not define `WorkQueueHandler`"
     );
     assert!(
-        !defines_it("tddy-session-lifecycle"),
-        "`tddy-session-lifecycle` still defines `WorkQueueHandler` rather than re-exporting it"
+        !defines_it("tddy-session-lifecycle/src"),
+        "`tddy-session-lifecycle` defines `WorkQueueHandler`"
     );
 }
 
 #[test]
-fn the_pr_stack_crate_serves_its_own_rpc_family() {
-    // Given the PR-stack crate's normal dependencies
-    let dependencies = normal_dependencies_of("tddy-work-queue");
+fn the_work_queue_service_adapter_is_declared_beside_its_handler() {
+    // Given both crates' sources, and the interface the queue publishes
+    let declares_it = |dir: &str| {
+        rust_files_under(&package(dir))
+            .into_iter()
+            .any(|path| source_of(&path).contains("pub struct WorkQueueServiceImpl"))
+    };
 
-    // Then it names the transport and the proto types its service adapter is built from
-    for needed in ["tddy-rpc", "tddy-service"] {
-        assert!(
-            dependencies.contains(needed),
-            "`tddy-work-queue` does not depend on `{needed}`, so it cannot hold `WorkQueueServiceImpl`"
-        );
-    }
+    // Then only the daemon's handler crate declares the adapter over the handler trait
+    assert!(
+        declares_it("tddy-daemon-rpc/src"),
+        "`tddy-daemon-rpc` does not declare `WorkQueueServiceImpl`"
+    );
+    assert!(
+        !declares_it("tddy-work-queue/src") && !declares_it("tddy-work-queue/api"),
+        "`tddy-work-queue` still declares `WorkQueueServiceImpl`"
+    );
 }
 
 #[test]

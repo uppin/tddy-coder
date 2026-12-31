@@ -14,11 +14,6 @@ use tddy_fs_contract::Fs;
 use tddy_session_store_api::api::error::WorkflowError;
 
 mod adopt;
-pub mod group_stack_sync;
-pub mod groups;
-pub mod item_annotations;
-pub mod item_files;
-pub mod item_links;
 mod nodes;
 mod order;
 mod pull_base;
@@ -31,13 +26,13 @@ pub use nodes::{
     add_work_item, delete_work_item, set_work_item_parents, update_work_item, AddWorkItemInput,
     DeletedNode, UpdateWorkItemInput,
 };
-pub use order::{assign_missing_display_order, move_work_item};
+pub use order::move_work_item;
 pub use pull_base::{
     pull_base_into_node_branch, BaseSyncStrategy, PullBaseReport, PullBaseRequest,
 };
 pub use repoint::{repoint_work_item, RepointRequest};
 
-use order::next_display_order;
+use tddy_work_queue_rules::numbering::{assign_missing_display_order, next_display_order};
 
 /// Where a plan operation reads and writes its stack: a session (the stack its changeset names,
 /// [`SessionWorkQueue`]), or a record of the project's stack store addressed directly
@@ -202,20 +197,6 @@ fn message_prefix(op: &str) -> String {
     } else {
         format!("{op}: ")
     }
-}
-
-/// Next free `"n<N>"` node id for a stack: one past the highest existing numeric suffix among
-/// ids matching `n<digits>` (non-matching ids are ignored for this purpose), or `"n1"` for an
-/// empty/all-non-matching stack. Uses the max, not the count, so a stack with a gap (e.g. `"n1"`,
-/// `"n5"`) still assigns `"n6"` rather than colliding.
-fn next_free_node_id(stack: &tddy_changeset_api::api::changeset::WorkQueue) -> String {
-    let max = stack
-        .nodes
-        .iter()
-        .filter_map(|n| n.node_id.strip_prefix('n')?.parse::<u32>().ok())
-        .max()
-        .unwrap_or(0);
-    format!("n{}", max + 1)
 }
 
 /// Fixtures shared by the submodules' unit tests.

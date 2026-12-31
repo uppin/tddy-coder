@@ -8,7 +8,7 @@ use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::work_queue::{
     GetWorkQueueWavesRequest, ItemReadinessView, WaveView, WorkQueueWavesResponse,
 };
-use tddy_work_queue::{lineage, waves};
+use tddy_work_queue_rules::{lineage, waves};
 
 impl WorkQueueRpcHandler {
     pub(super) async fn get_work_queue_waves_rpc(

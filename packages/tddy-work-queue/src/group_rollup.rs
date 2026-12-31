@@ -113,14 +113,15 @@ pub struct GroupRollup {
 /// status.
 pub fn attach_to_rows(
     queue: &WorkQueue,
-    derived: Option<&crate::waves::QueueWaves>,
+    derived: Option<&tddy_work_queue_rules::waves::QueueWaves>,
     rows: &mut [WorkItemStatus],
 ) {
     for (index, item) in queue.nodes.iter().enumerate() {
         if !item.is_group() {
             continue;
         }
-        let Ok(members) = crate::item_ops::groups::members_in_order(queue, &item.node_id) else {
+        let Ok(members) = tddy_work_queue_rules::groups::members_in_order(queue, &item.node_id)
+        else {
             continue;
         };
         let facts: Vec<MemberFacts> = members
@@ -134,7 +135,7 @@ pub fn attach_to_rows(
             })
             .collect();
         if let Some(wave) = derived.and_then(|derived| {
-            crate::waves::group_waves(queue, &derived.waves)
+            tddy_work_queue_rules::waves::group_waves(queue, &derived.waves)
                 .into_iter()
                 .find(|(group_id, _)| group_id == &item.node_id)
                 .map(|(_, wave)| wave)

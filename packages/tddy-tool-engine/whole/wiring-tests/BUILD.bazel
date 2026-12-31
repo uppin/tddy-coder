@@ -10,6 +10,7 @@ tddy_rust_crate(
     lib = False,
     dev_deps = [
         "//packages/tddy-changeset/api:api",
+        "//packages/tddy-changeset/format:tddy-changeset-format",
         "//packages/tddy-coding-agent-specs",
         "//packages/tddy-fs-testing",
         "//packages/tddy-remote-shell",
@@ -17,7 +18,7 @@ tddy_rust_crate(
         "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-testing-commons",
         "//packages/tddy-tool-engine",
-        "//packages/tddy-work-queue",
+        "//packages/tddy-work-queue/rules:tddy-work-queue-rules",
     ],
     # Runs OpenSSH's `ssh` from the host, which Bazel does not deliver:
     # `bazel test --config=host-tools`, which forwards the host's `PATH`.

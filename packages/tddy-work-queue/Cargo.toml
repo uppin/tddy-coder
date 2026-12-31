@@ -5,23 +5,18 @@ edition = "2021"
 description = "The PR-stack data model and its git/GitHub operations"
 
 [dependencies]
+# What the queue decides without git, GitHub or a store.
+tddy-work-queue-rules = { path = "rules" }
 # `#fs-port`: the session stack and child changesets are read through the caller's filesystem.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-github = { path = "../tddy-github" }
 # `docs` (the per-PR document paths) and the session artifacts layout.
 tddy-workflow = { path = "../tddy-workflow" }
-# `rpc` holds the `work_queue.WorkQueueService` handler trait, adapter and transport entry.
-tddy-rpc = { path = "../tddy-rpc" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 log = "0.4"
 async-trait = "0.1"
-serde = { version = "1", features = ["derive"] }
-# `op_journal` persists the merge journal as JSON; `engine` lands and propagates, the daemon journals each land.
-serde_json = "1"
 uuid = { version = "1", features = ["v4"] }
-# `rpc::WorkQueueStatusStream`: the channel-backed stream the status RPC answers with.
 tokio = { version = "1", features = ["sync"] }
-futures-util = "0.3"
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 
 [dev-dependencies]

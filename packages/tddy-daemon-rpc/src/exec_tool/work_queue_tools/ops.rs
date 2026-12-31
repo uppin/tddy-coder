@@ -7,18 +7,18 @@
 use std::path::PathBuf;
 
 use serde_json::{json, Value};
+use tddy_changeset_format::changeset::WorkItemBadge;
 use tddy_core::changeset::{resolve_stack_node_branch, WorkQueue};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::work_queue_store::{WorkQueueRecord, WorkQueueStore};
 use tddy_tool_engine::work_queue_tools::{PrAddress, WorkQueueOp};
-use tddy_work_queue::internal_status::{derive_internal_status, reconcile_internal_status};
-use tddy_work_queue::item_ops::item_annotations::{self, WorkItemBadge};
-use tddy_work_queue::item_ops::item_links;
 use tddy_work_queue::item_ops::{
     add_work_item, adopt_pr_as_work_item, delete_work_item, AddWorkItemInput, StoredWorkQueue,
     WorkQueueHome,
 };
 use tddy_work_queue::pr_insight::{self, PrSearchInput};
+use tddy_work_queue_rules::internal_status::{derive_internal_status, reconcile_internal_status};
+use tddy_work_queue_rules::{item_annotations, item_links};
 
 use super::github::GithubSource;
 use super::shape::{work_pr_comments_json, work_pr_read_json, work_pr_search_json};
@@ -72,7 +72,9 @@ impl OpEnv {
     fn pull_number(&self, pr: &PrAddress) -> Result<u64, String> {
         match pr {
             PrAddress::Number(number) => Ok(*number),
-            PrAddress::Node(node_id) => pr_insight::pull_number_for_node(&self.stack()?, node_id),
+            PrAddress::Node(node_id) => {
+                tddy_work_queue_rules::pull_numbers::pull_number_for_node(&self.stack()?, node_id)
+            }
         }
     }
 }
@@ -214,7 +216,7 @@ pub(super) fn run(
             let pr = gh
                 .get_pr(pull_number)
                 .map_err(|e| format!("read pull request #{pull_number}: {e}"))?;
-            let assigned = item_links::AssignedPr {
+            let assigned = tddy_changeset_format::changeset::AssignedPr {
                 number: pr.number,
                 url: pr.url,
                 head_branch: pr.head_branch,
@@ -236,7 +238,7 @@ pub(super) fn run(
             item_links::link_session(
                 queue,
                 &item_id,
-                item_links::LinkedSession {
+                tddy_changeset_format::changeset::LinkedSession {
                     session_id,
                     daemon_instance_id: daemon_instance_id.trim().to_string(),
                 },
@@ -373,7 +375,7 @@ pub(super) fn refresh_inputs(env: &OpEnv, github: &GithubSource) -> Result<Refre
 /// Derive internal statuses from the assembled `views` and persist them (override-wins).
 pub(super) fn persist_derived_statuses(
     env: &OpEnv,
-    views: &[tddy_work_queue::assess::NodeView],
+    views: &[tddy_work_queue_rules::node_views::NodeView],
     default_branch: &str,
 ) -> Result<(), String> {
     let derived = derive_internal_status(views, default_branch);

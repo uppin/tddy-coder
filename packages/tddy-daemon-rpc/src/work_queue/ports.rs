@@ -1,4 +1,4 @@
-//! Family P — [`tddy_session_lifecycle::WorkQueueHandler`], answered by [`WorkQueueRpcHandler`].
+//! Family P — [`WorkQueueHandler`], answered by [`WorkQueueRpcHandler`].
 
 use super::WorkQueueRpcHandler;
 use async_trait::async_trait;
@@ -16,7 +16,9 @@ use tddy_service::proto::work_queue::{
     SetWorkItemBadgeRequest, SetWorkItemLabelsRequest, SetWorkItemStatusRequest,
     UnassignWorkItemPrRequest, UnlinkWorkItemSessionRequest, WorkItemLinksResponse,
 };
-use tddy_session_lifecycle::WorkQueueHandler;
+use tddy_work_queue_api::api::rpc::{
+    WorkQueueHandler, WorkQueueStatusStream, WorkQueueWatchStream,
+};
 
 #[async_trait]
 impl WorkQueueHandler for WorkQueueRpcHandler {
@@ -105,14 +107,14 @@ impl WorkQueueHandler for WorkQueueRpcHandler {
     async fn stream_work_queue_status(
         &self,
         request: Request<tddy_service::proto::work_queue::StreamWorkQueueStatusRequest>,
-    ) -> Result<Response<tddy_work_queue::rpc::WorkQueueStatusStream>, Status> {
+    ) -> Result<Response<WorkQueueStatusStream>, Status> {
         self.stream_work_queue_status_rpc(request).await
     }
 
     async fn watch_work_queue(
         &self,
         request: Request<tddy_service::proto::work_queue::WatchWorkQueueRequest>,
-    ) -> Result<Response<tddy_work_queue::rpc::WorkQueueWatchStream>, Status> {
+    ) -> Result<Response<WorkQueueWatchStream>, Status> {
         self.watch_work_queue_rpc(request).await
     }
 

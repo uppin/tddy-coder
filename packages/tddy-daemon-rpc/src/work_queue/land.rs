@@ -4,6 +4,7 @@
 //! GitHub is reached as the project's account through the daemon's own REST client. A refused
 //! propagation is an answer naming the state and the actions that fix it, not a failed call.
 
+use tddy_changeset_format::changeset::{Schedule, ScheduleKind};
 use tddy_core::changeset::WorkQueue;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::work_queue::{
@@ -14,7 +15,6 @@ use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_activity::work_queue_activity::{Actor, WorkQueueChange};
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 use tddy_work_queue::engine::EngineRefusal;
-use tddy_work_queue::schedule::{Schedule, ScheduleKind};
 use tddy_worktree_service::session_target::TargetRecord;
 
 use super::links::LinkCall;
@@ -147,9 +147,9 @@ impl GitEnvSource {
 /// once, however many evaluations see it met.
 pub(crate) fn fire_met_in_background(
     fire: DaemonFireSchedule,
-    views: Vec<tddy_work_queue::schedule::ScheduleView>,
+    views: Vec<tddy_work_queue_rules::schedule::ScheduleView>,
 ) {
-    use tddy_work_queue::schedule::ConditionState;
+    use tddy_work_queue_rules::schedule::ConditionState;
     if !views.iter().any(|view| view.status == ConditionState::Met) {
         return;
     }
@@ -273,7 +273,10 @@ impl DaemonFireSchedule {
 
 #[async_trait::async_trait]
 impl tddy_work_queue::schedule_runner::FireSchedule for DaemonFireSchedule {
-    async fn fire(&self, view: &tddy_work_queue::schedule::ScheduleView) -> Result<(), String> {
+    async fn fire(
+        &self,
+        view: &tddy_work_queue_rules::schedule::ScheduleView,
+    ) -> Result<(), String> {
         let (item_id, armed_at) = (
             view.schedule.item_id.clone(),
             view.schedule.armed_at.clone(),

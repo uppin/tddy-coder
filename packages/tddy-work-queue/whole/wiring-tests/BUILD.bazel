@@ -21,6 +21,7 @@ tddy_rust_crate(
         "//packages/tddy-service-interface",
         "//packages/tddy-session-store/api:api",
         "//packages/tddy-work-queue",
+        "//packages/tddy-work-queue/rules:tddy-work-queue-rules",
         "//packages/tddy-workspace-bins",
     ],
     # The fixture module of the crate under test, compiled in by path.

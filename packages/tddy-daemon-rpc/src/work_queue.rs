@@ -17,6 +17,7 @@ mod pr_status;
 mod project_stacks;
 mod pull_base_rpc;
 mod repoint_rpc;
+mod service;
 pub(crate) mod session_file_source;
 mod warn_gate;
 #[cfg(test)]
@@ -25,6 +26,7 @@ mod warn_gate_unit_tests;
 pub use guards::validate_repoint_target;
 /// `#fs-port` seam: [`referencing_sessions_by_stack`](project_stacks::referencing_sessions_by_stack) through the port, for `MemFs` tests.
 pub use project_stacks::referencing_sessions_by_stack_on;
+pub use service::{build_pr_stack_entry, WorkQueueServiceImpl};
 
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
@@ -134,7 +136,7 @@ mod annotations;
 pub use annotations::parse_tone;
 pub(crate) mod commit_flow;
 pub(crate) mod land;
-mod lineage;
+pub(crate) mod lineage;
 mod links;
 mod queue_changes;
 mod queue_watch;

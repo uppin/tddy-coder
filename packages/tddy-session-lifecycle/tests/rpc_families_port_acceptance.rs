@@ -9,7 +9,8 @@ use std::sync::Arc;
 
 use tddy_rpc::{Code, ServiceEntry};
 use tddy_session_lifecycle::test_util::test_service;
-use tddy_session_lifecycle::{DaemonRpcFamilies, WorkQueueHandler};
+use tddy_session_lifecycle::DaemonRpcFamilies;
+use tddy_work_queue_api::api::rpc::WorkQueueHandler;
 
 /// Families that are only ever handed back, never called: what is under test is which ones the
 /// host holds.

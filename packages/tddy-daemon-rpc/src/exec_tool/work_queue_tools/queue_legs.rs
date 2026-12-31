@@ -45,7 +45,7 @@ impl DaemonStackTools {
             self.add_chain_health(
                 &mut answer,
                 &stack,
-                tddy_work_queue::lineage::trunk_branch_of(&trunk_ref),
+                crate::work_queue::lineage::trunk_branch_of(&trunk_ref),
                 &project_id,
                 queue_id.as_deref().unwrap_or(&self.caller_session_id),
                 &sessions_base,
@@ -124,7 +124,7 @@ impl DaemonStackTools {
         })
         .await
         .map_err(|e| format!("the graph read failed to finish: {e}"))??;
-        let trunk = tddy_work_queue::lineage::trunk_branch_of(&trunk_ref);
+        let trunk = crate::work_queue::lineage::trunk_branch_of(&trunk_ref);
         let site = self.pull_requests.site_for_session(
             &self.os_user,
             &self.caller_session_id,
@@ -143,9 +143,9 @@ impl DaemonStackTools {
                 ops::graph_json(&graph, None)
             }
             Err(status) => {
-                let graph = tddy_work_queue::lineage::QueueGraph {
-                    line: tddy_work_queue::lineage::planned_line_edges(&queue, trunk),
-                    dependencies: tddy_work_queue::lineage::dependencies_of(&queue),
+                let graph = tddy_work_queue_rules::lineage::QueueGraph {
+                    line: tddy_work_queue_rules::lineage::planned_line_edges(&queue, trunk),
+                    dependencies: tddy_work_queue_rules::lineage::dependencies_of(&queue),
                 };
                 ops::graph_json(&graph, Some(status.message()))
             }
@@ -169,7 +169,7 @@ impl DaemonStackTools {
         })
         .await
         .map_err(|e| format!("the commit flow read failed to finish: {e}"))??;
-        let trunk = tddy_work_queue::lineage::trunk_branch_of(&trunk_ref);
+        let trunk = crate::work_queue::lineage::trunk_branch_of(&trunk_ref);
         let site = crate::work_queue::commit_flow::flow_site(
             &self.fs,
             flow::FlowInputs {
@@ -232,7 +232,7 @@ impl DaemonStackTools {
         let trunk_ref = tokio::task::spawn_blocking(move || github.default_branch())
             .await
             .map_err(|e| format!("the merge conditions failed to be read: {e}"))??;
-        let trunk = tddy_work_queue::lineage::trunk_branch_of(&trunk_ref);
+        let trunk = crate::work_queue::lineage::trunk_branch_of(&trunk_ref);
         let queue = self
             .store
             .read(project_id, queue_id)
@@ -267,7 +267,7 @@ impl DaemonStackTools {
         let trunk_ref = tokio::task::spawn_blocking(move || github.default_branch())
             .await
             .map_err(|e| format!("the schedule operation failed to finish: {e}"))??;
-        let trunk = tddy_work_queue::lineage::trunk_branch_of(&trunk_ref);
+        let trunk = crate::work_queue::lineage::trunk_branch_of(&trunk_ref);
         let queue_id = env.queue_id.clone();
         let ctx = ScheduleCtx {
             fs: &self.fs,
