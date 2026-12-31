@@ -183,6 +183,9 @@ pub struct LaunchSessions {
     /// [`NoAgentWarmup`](tddy_discovery_api::api::warmup::NoAgentWarmup) (nothing warms) until the
     /// composition root wires the probes.
     pub agent_warmup: Arc<dyn tddy_discovery_api::api::warmup::AgentWarmup>,
+    /// What indexes a session's worktree for a start that asked for a semantic index. The host's
+    /// unwired value refuses such a start.
+    pub semantic_indexer: Arc<dyn tddy_semantic_index_api::api::SemanticIndexer>,
     /// The host's capabilities that are not fields.
     pub host: Arc<dyn LaunchHost>,
     /// The session's files as a launch needs them: attachment materialization, the context-doc

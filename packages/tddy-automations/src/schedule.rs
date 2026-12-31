@@ -4,7 +4,7 @@ use chrono::{Local, TimeZone};
 use croner::parser::{CronParser, Seconds};
 use croner::Cron;
 
-use crate::error::AutomationError;
+use crate::api::error::AutomationError;
 use crate::limits::{
     EVENT_KINDS, EXCLUDED_EVENT_KINDS, MAX_EVENT_DELAY_SECS, MAX_INTERVAL_SECS, MIN_INTERVAL_SECS,
 };

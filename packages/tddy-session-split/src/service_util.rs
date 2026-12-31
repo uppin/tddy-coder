@@ -12,6 +12,7 @@ use tddy_core::BranchWorktreeIntent;
 
 use tddy_projects_api::api::{refuse_if_deleted, ProjectData, ProjectStore};
 use tddy_rpc::Status;
+use tddy_semantic_index_api::api::{SemanticIndexError, SemanticIndexer, SessionIndexRequest};
 
 use std::time::Duration;
 
@@ -28,35 +29,27 @@ pub fn set_user_shells(shells: Arc<dyn UserShells>) {
 }
 
 /// Build a session's semantic index over its worktree into its session dir, blocking until the
-/// index is terminal.
+/// index is terminal, and answer the path of its database.
 ///
 /// A missing embedder or a failed index is an error — no unindexed fallback — so a start that asked
-/// for the index fails rather than coming up without it. The index's env pair, when a caller needs
-/// one, is `tddy_semantic_index::semantic_index::semantic_index_env(session_dir)`.
+/// for the index fails rather than coming up without it.
 pub async fn index_session_worktree(
+    indexer: &dyn SemanticIndexer,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    tddy_data_dir: &Path,
-    task_registry: &dyn tddy_task_api::api::Tasks,
-    session_id: &str,
-    worktree_path: &Path,
-    session_dir: &Path,
-) -> Result<(), Status> {
-    let embedder = tddy_semantic_index::production_embedder(&**fs, tddy_data_dir).map_err(|e| {
-        Status::failed_precondition(format!(
-            "semantic index requested but no embedder is available: {e}"
-        ))
-    })?;
-    tddy_semantic_index::semantic_index::run_semantic_index_blocking(
-        fs.clone(),
-        worktree_path,
-        session_dir,
-        embedder,
-        task_registry,
-        session_id,
-    )
-    .await
-    .map_err(|e| Status::internal(format!("semantic index failed: {e}")))?;
-    Ok(())
+    tasks: &dyn tddy_task_api::api::Tasks,
+    request: SessionIndexRequest<'_>,
+) -> Result<std::path::PathBuf, Status> {
+    indexer
+        .index_session(fs.clone(), tasks, request)
+        .await
+        .map_err(|error| match error {
+            SemanticIndexError::NoEmbedder(cause) => Status::failed_precondition(format!(
+                "semantic index requested but no embedder is available: {cause}"
+            )),
+            SemanticIndexError::Failed(cause) => {
+                Status::internal(format!("semantic index failed: {cause}"))
+            }
+        })
 }
 
 /// A project registered for `os_user`, and the projects directory it was found in. A soft-deleted

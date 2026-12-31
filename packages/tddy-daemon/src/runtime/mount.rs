@@ -180,10 +180,14 @@ impl BuildContext {
             }))
             // A restored shell or jailed tab runs the session user's login shell.
             .with_login_shells(Arc::new(tddy_terminal_rpc::login_shell::OsLoginShells))
-            .with_automations_opened(
+            // A store that cannot be opened stops the daemon: a host that cannot keep its
+            // automations does not start half-keeping them.
+            .with_automations(Arc::new(tddy_automations::AutomationStore::open(
                 &self.identity.keys.tddy_data_dir,
                 tddy_daemon_kernel::now_unix_ms(),
-            )?;
+            )?))
+            // A start that asks for a semantic index builds it with the local model.
+            .with_semantic_indexer(Arc::new(tddy_semantic_index::LocalSemanticIndexer));
         // Peer discovery's handles are completed with the codebase-connection watcher now that it
         // exists: the discovery loop feeds it snapshots, the peer forwarder its call outcomes.
         if let Some(handles) = self.peer_discovery.as_mut() {

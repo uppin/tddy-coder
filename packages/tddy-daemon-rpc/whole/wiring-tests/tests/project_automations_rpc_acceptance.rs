@@ -6,6 +6,7 @@
 //!
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-02-automations-web-list.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::sync::Arc;
@@ -15,7 +16,7 @@ use serde_json::json;
 use support::{
     a_host_running_automations, a_workspace_in, Host, InProcessPeers, HOST_A, THIS_PROJECT,
 };
-use tddy_automations::{Action, NewAutomation, ProjectScope, Trigger};
+use tddy_automations::{Action, AutomationStore, NewAutomation, ProjectScope, Trigger};
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
 use tddy_service::proto::project::{
@@ -34,7 +35,9 @@ struct World {
 
 async fn a_world() -> World {
     let peers = Arc::new(InProcessPeers::default());
-    let (a, _bus) = a_host_running_automations(HOST_A, &peers, NOW);
+    let (a, _bus) = a_host_running_automations(HOST_A, &peers, |dir| {
+        Arc::new(AutomationStore::open(dir, NOW).expect("the automations store opens"))
+    });
     let main = a_workspace_in(&a.daemon, THIS_PROJECT).await;
     a.make_project_home(&main);
     let child = a_workspace_in(&a.daemon, THIS_PROJECT).await;

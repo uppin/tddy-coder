@@ -23,6 +23,11 @@ edge to `tddy-session-tool-client`'s implementation (`P147` cut):
   leaves of an agent that outlived its stop grace. `tddy-daemon-rpc` names only the two crates'
   apis (`P140`, `T71` cut); both suites share its `tests/support` with `#[path]`.
 
+- `project_automations_rpc_acceptance`, `project_home_automation_events_acceptance` and
+  `project_home_automation_tools_acceptance` keep and run automations with the real `AutomationStore`
+  and engine of `tddy-automations`; `tddy-daemon-rpc` names only that crate's api (`P124` cut). They
+  share its `tests/support` with `#[path]`.
+
 So too the suites that run a daemon's handlers with the peer routing of `tddy-daemon-livekit`, which
 `tddy-daemon-rpc` itself may not name (`T9` cut). No LiveKit server is needed:
 

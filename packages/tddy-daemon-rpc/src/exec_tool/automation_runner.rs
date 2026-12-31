@@ -35,10 +35,10 @@ use crate::exec_tool::project_home::turn::{
 use tddy_service::proto::session::{ResumeSessionRequest, Signal};
 
 use super::ExecToolRpcHandler;
-use tddy_automations::limits::EXCLUDED_EVENT_KINDS;
-use tddy_automations::{
-    Automation, AutomationEngine, AutomationPorts, ProjectScope, SessionEvent, TargetState,
-};
+use tddy_automations_api::api::host_automations::AutomationRuns;
+use tddy_automations_api::api::limits::EXCLUDED_EVENT_KINDS;
+use tddy_automations_api::api::model::{Automation, ProjectScope};
+use tddy_automations_api::api::ports::{AutomationPorts, SessionEvent, TargetState};
 
 /// How often the runner ticks the engine: one second, per the changeset's decision.
 const RUN_TICK: Duration = Duration::from_secs(1);
@@ -408,7 +408,7 @@ impl AutomationPorts for AutomationDelivery {
 
 impl ExecToolRpcHandler {
     /// The engine this handler was built with, if its host keeps automations.
-    pub(crate) fn automation_engine(&self) -> Option<Arc<AutomationEngine>> {
+    pub(crate) fn automation_engine(&self) -> Option<Arc<dyn AutomationRuns>> {
         self.automation_engine.clone()
     }
 
@@ -425,7 +425,7 @@ impl ExecToolRpcHandler {
 
 /// The runner task: tick, or release a pending run, whichever comes first. The clock is the wall
 /// clock — the tests name their own `now`, the daemon runs on this one.
-async fn run(engine: Arc<AutomationEngine>, mut cues: tokio::sync::mpsc::Receiver<SessionEvent>) {
+async fn run(engine: Arc<dyn AutomationRuns>, mut cues: tokio::sync::mpsc::Receiver<SessionEvent>) {
     let mut tick = tokio::time::interval(RUN_TICK);
     // A tick missed while a release ran is not caught up: the next tick runs whatever is due.
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);

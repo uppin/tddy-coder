@@ -4,8 +4,8 @@
 //! daemon:
 //! 1. runs a **blocking** [`crate::SemanticIndexTask`] over the worktree, writing the
 //!    vector DB to `<session_dir>/semantic-index.db`, and **aborts the start** if indexing fails;
-//! 2. injects `TDDY_SEMANTIC_INDEX_DB=<that path>` into the session env so the in-jail
-//!    `SemanticSearch` tool resolves against the per-session index.
+//! 2. injects [`SEMANTIC_INDEX_DB_ENV`](crate::api::SEMANTIC_INDEX_DB_ENV)`=<that path>` into the
+//!    session env so the in-jail `SemanticSearch` tool resolves against the per-session index.
 //!
 //! Tool availability itself is gated by
 //! `tddy_coding_agent_specs::claude_tools::effective_replaced_tools` (SemanticSearch joins the "replaced" set when
@@ -15,21 +15,9 @@ use std::path::{Path, PathBuf};
 
 use tddy_task_api::api::{Retention, TaskLabels, TaskSpec, TaskStatus, Tasks};
 
-/// Environment variable the in-jail `SemanticSearch` tool reads to locate the session's index DB.
-const SEMANTIC_INDEX_DB_ENV: &str = "TDDY_SEMANTIC_INDEX_DB";
-
 /// The per-session vector DB path: `<session_dir>/semantic-index.db`.
 pub fn semantic_index_db_path(session_dir: &Path) -> PathBuf {
     session_dir.join("semantic-index.db")
-}
-
-/// The `(key, value)` env pair that points the `SemanticSearch` tool at the session's index DB.
-pub fn semantic_index_env(session_dir: &Path) -> (String, String) {
-    let db_path = semantic_index_db_path(session_dir);
-    (
-        SEMANTIC_INDEX_DB_ENV.to_string(),
-        db_path.to_string_lossy().into_owned(),
-    )
 }
 
 /// Runs the semantic index over `worktree_root`, writing the vector DB to the session dir, and

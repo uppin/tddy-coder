@@ -15,6 +15,8 @@ tddy_rust_crate(
         "//packages/tddy-agent-launch",
         "@crates//:anyhow",
         "//packages/tddy-automations",
+        # The store's port, which the shared fixtures name.
+        "//packages/tddy-automations/api",
         "//packages/tddy-changeset/fixtures:tddy-changeset-fixtures",
         "//packages/tddy-credentials",
         "//packages/tddy-daemon-kernel/api",

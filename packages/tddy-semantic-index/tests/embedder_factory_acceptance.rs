@@ -8,7 +8,10 @@ use tddy_semantic_index::embedding_model_dir;
 // `production_embedder` is only referenced by the no-feature test below; gating the import keeps
 // `--all-targets --features local-model` free of an unused-import warning.
 #[cfg(not(feature = "local-model"))]
-use tddy_semantic_index::production_embedder;
+use tddy_semantic_index::{
+    api::{SemanticIndexError, SemanticIndexer as _, SessionIndexRequest},
+    production_embedder, LocalSemanticIndexer,
+};
 
 #[test]
 fn caches_the_model_under_the_given_data_dir() {
@@ -39,5 +42,36 @@ fn errors_when_built_without_the_local_model_feature() {
     assert!(
         result.is_err(),
         "a build without the local-model feature must not yield an embedder"
+    );
+}
+
+#[cfg(not(feature = "local-model"))]
+#[tokio::test]
+async fn the_local_indexer_without_the_model_refuses_naming_the_build_feature() {
+    // Given — a session asking for an index on a build without the `local-model` feature
+    let data = tempfile::tempdir().expect("tempdir");
+    let worktree = tempfile::tempdir().expect("worktree");
+    let session = tempfile::tempdir().expect("session dir");
+
+    // When
+    let result = LocalSemanticIndexer
+        .index_session(
+            std::sync::Arc::new(tddy_fs_testing::DiskFs),
+            &tddy_task_contract::MemTasks::new(),
+            SessionIndexRequest {
+                data_dir: data.path(),
+                session_id: "sess-1",
+                worktree_root: worktree.path(),
+                session_dir: session.path(),
+            },
+        )
+        .await;
+
+    // Then
+    assert_eq!(
+        result,
+        Err(SemanticIndexError::NoEmbedder(
+            "semantic index requires the 'local-model' build feature".to_string()
+        ))
     );
 }

@@ -389,6 +389,7 @@ impl DaemonSessionHost {
             coder_credentials: self.coder_credentials(),
             harness_profiles: Arc::clone(&self.ports.harness_profiles),
             agent_warmup: Arc::clone(&self.ports.agent_warmup),
+            semantic_indexer: Arc::clone(&self.ports.semantic_indexer),
             session_watches: self.session_watches().zip(self.project_notification_log()),
             tab_jails: Arc::clone(&self.registries.tab_jails),
             tab_jail_spawn: self.installs.tab_jail_spawn.clone(),
