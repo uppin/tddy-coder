@@ -143,6 +143,15 @@ const result = await cypress.run({
     video: false,
     // A failure is a failure.
     retries: 0,
+    // A failed test's screenshot goes where Bazel keeps a test's undeclared outputs (zipped into
+    // test.outputs/outputs.zip beside test.log), so CI can upload it; anywhere else it stays in the
+    // test's sandbox and is lost. Videos stay off: encoding one per spec slows every run.
+    ...(process.env.TEST_UNDECLARED_OUTPUTS_DIR
+      ? {
+          screenshotOnRunFailure: true,
+          screenshotsFolder: join(process.env.TEST_UNDECLARED_OUTPUTS_DIR, "screenshots"),
+        }
+      : {}),
   },
 });
 

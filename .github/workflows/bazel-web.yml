@@ -352,6 +352,29 @@ jobs:
           annotate_only: true
           detailed_summary: true
 
+      # A failed Cypress test's screenshot (bazel/web-component-driver.mjs writes it to the test's
+      # undeclared outputs, which Bazel zips beside its log), with that group's log, so a failure that
+      # does not reproduce elsewhere still shows what the page looked like.
+      - name: Collect the screenshots of the failed tests
+        id: screenshots
+        if: ${{ failure() && steps.work.outcome == 'failure' }}
+        run: |
+          set -euo pipefail
+          logs="$(scripts/bazel-run.sh info bazel-testlogs)"
+          mkdir -p web-screenshots
+          (cd "$logs" && find . \( -path '*component-*' -o -path '*storybook-specs*' \) -name outputs.zip -path '*test.outputs*' \
+            -exec sh -c 'cp --parents "$1" "$2"; cp --parents "$(dirname "$(dirname "$1")")/test.log" "$2"' _ {} "$GITHUB_WORKSPACE/web-screenshots/" \;)
+          find web-screenshots -name outputs.zip
+
+      - name: Upload the screenshots of the failed tests
+        if: ${{ failure() && steps.screenshots.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: web-test-shard-${{ matrix.shard }}-screenshots
+          path: web-screenshots/
+          if-no-files-found: ignore
+          retention-days: 14
+
       # Every run restores master's entries first, so a copy of them would only take up room. On master
       # that is the one of `Web tests`; in a pull request also the one of this shard.
       - name: Leave out what master's entry holds
