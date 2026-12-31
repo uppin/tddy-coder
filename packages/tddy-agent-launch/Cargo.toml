@@ -68,7 +68,9 @@ tddy-sandbox-recipes = { path = "../tddy-sandbox-recipes" }
 tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }
 tddy-semantic-index = { path = "../tddy-semantic-index" }
 tddy-service-interface = { path = "../tddy-service-interface" }
+# Bazel builds this crate against the :api (`tddy_session_activity_api`) and the rules alone.
 tddy-session-activity = { path = "../tddy-session-activity" }
+tddy-session-activity-rules = { path = "../tddy-session-activity/rules" }
 tddy-session-agents = { path = "../tddy-session-agents" }
 # Bazel builds this crate against the :api (`tddy_session_files_api`) alone.
 tddy-session-files = { path = "../tddy-session-files" }

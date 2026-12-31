@@ -202,7 +202,7 @@ impl LineSink for TranscriptLines {
         }
         let delivered = crate::remote_hook_delivery::record_transcript_holding_for_registration(
             &self.delivery,
-            tddy_session_activity::TranscriptLine {
+            tddy_session_activity_api::api::transcript_line::TranscriptLine {
                 session_id: self.owner.session_id.clone(),
                 os_user: self.owner.os_user.clone(),
                 entries,

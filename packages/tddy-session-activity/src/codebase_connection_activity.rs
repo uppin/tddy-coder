@@ -1,9 +1,9 @@
-use crate::codebase_connection::CodebaseHostSubscription;
 use crate::codebase_connection::CodebaseHostTransition;
 use crate::codebase_connection::DisconnectReason;
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
+use tddy_session_activity_rules::codebase_connection::CodebaseHostSubscription;
 
 /// How long a host must stay away before `disconnected` is announced. A host that comes back
 /// inside it announces nothing at all — no flap reaches anyone.

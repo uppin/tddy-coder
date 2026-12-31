@@ -21,8 +21,15 @@ use tddy_rpc::{RpcMessage, Status};
 
 /// The account this test process runs as — the one OS user a test can serve without privilege.
 fn this_os_user() -> String {
-    tddy_session_activity::user_sessions_path::username_for_uid(unsafe { libc::geteuid() })
-        .expect("the test process's account has a passwd entry")
+    let out = std::process::Command::new("id")
+        .arg("-un")
+        .output()
+        .expect("`id -un` runs");
+    assert!(out.status.success(), "`id -un` failed");
+    String::from_utf8(out.stdout)
+        .expect("a user name is UTF-8")
+        .trim()
+        .to_string()
 }
 
 fn is_root() -> bool {

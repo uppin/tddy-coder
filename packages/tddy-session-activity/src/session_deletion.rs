@@ -19,21 +19,9 @@ use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
 use tddy_worktree_service_rules::removal::no_worktree_operations;
 
 use crate::session_reader::is_pid_alive;
+use tddy_session_activity_rules::managed_worktree::is_daemon_managed_worktree;
 
 mod worktree_cleanup;
-
-/// Pure: does `worktree` sit under the daemon's managed worktree layout?
-///
-/// Every worktree the daemon creates for a claude-cli/cursor-cli session lives under a
-/// `.worktrees` directory inside the project's main repo (see `tddy_git_api::api::worktree_dir`).
-/// A session started against a client-supplied `repo_path` (an arbitrary local checkout) does not,
-/// so this returns `false` for it — the signal used to keep the user's checkout from being removed
-/// on session deletion.
-pub fn is_daemon_managed_worktree(worktree: &Path) -> bool {
-    worktree
-        .components()
-        .any(|c| c.as_os_str() == std::ffi::OsStr::new(".worktrees"))
-}
 
 /// Whether the session in `session_dir` records `worktree` as the worktree the daemon cut for it —
 /// the signal that its removal (a close's, or a delete's) removes something this session owns.
@@ -594,24 +582,6 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(err.code, tddy_rpc::Code::FailedPrecondition);
-    }
-
-    #[test]
-    fn daemon_managed_worktree_recognised_by_dot_worktrees_layout() {
-        // Given — a worktree created under a project's `.worktrees` dir
-        let worktree = Path::new("/home/dev/my-repo/.worktrees/claude-cli-abc123");
-
-        // When / Then
-        assert!(is_daemon_managed_worktree(worktree));
-    }
-
-    #[test]
-    fn client_supplied_checkout_is_not_treated_as_daemon_managed() {
-        // Given — an arbitrary local checkout passed via `repo_path`
-        let checkout = Path::new("/home/dev/some-project");
-
-        // When / Then
-        assert!(!is_daemon_managed_worktree(checkout));
     }
 
     #[test]

@@ -66,7 +66,7 @@ impl LaunchSessions {
             .map(str::trim)
             .filter(|b| !b.is_empty());
         let cut_its_own_worktree = changeset.worktree.as_deref().is_some_and(|w| {
-            tddy_session_activity::session_deletion::is_daemon_managed_worktree(Path::new(w))
+            tddy_session_activity_rules::managed_worktree::is_daemon_managed_worktree(Path::new(w))
         });
         if intent != Some(BranchWorktreeIntent::NewBranchFromBase) || !cut_its_own_worktree {
             return Ok(None);

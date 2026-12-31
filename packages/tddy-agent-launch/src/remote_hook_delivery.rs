@@ -13,6 +13,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_remote_shell::RemoteShell;
+use tddy_session_activity_api::api::hook_request::{self, SESSION_NOT_REGISTERED_YET};
+use tddy_session_activity_api::api::transcript_line::TranscriptLine;
 
 use crate::remote_hook_follower::{HookLine, HookSink};
 
@@ -46,12 +48,12 @@ impl HookDeliveryError {
     }
 
     /// The refusal of a report its session is not registered for yet, as `hook_session` answers
-    /// it: `NOT_FOUND` with [`tddy_session_activity::SESSION_NOT_REGISTERED_YET`]. For the tests
-    /// that hold a line until registration.
+    /// it: `NOT_FOUND` with [`SESSION_NOT_REGISTERED_YET`]. For the tests that hold a line until
+    /// registration.
     pub fn session_not_registered_yet() -> Self {
         Self {
             code: tddy_rpc::Code::NotFound,
-            message: tddy_session_activity::SESSION_NOT_REGISTERED_YET.to_string(),
+            message: SESSION_NOT_REGISTERED_YET.to_string(),
         }
     }
 
@@ -107,10 +109,7 @@ pub trait HookReportDelivery: Send + Sync {
     /// Record one line of a session's agent transcript, already mapped by its spec, as the activity
     /// service's `record_transcript_line` does — the session on this host or on a target alike. A
     /// delivery that records no transcripts refuses it, naming why; the session host's records them.
-    async fn record_transcript_line(
-        &self,
-        line: tddy_session_activity::TranscriptLine,
-    ) -> Result<(), HookDeliveryError> {
+    async fn record_transcript_line(&self, line: TranscriptLine) -> Result<(), HookDeliveryError> {
         Err(HookDeliveryError::failed_precondition(format!(
             "this hook delivery records no transcripts; a line of {}'s was not recorded",
             line.session_id
@@ -134,8 +133,7 @@ pub trait HookReportDelivery: Send + Sync {
 /// writes `.session.yaml` after the launch, and the session's followers start inside it. A refused
 /// line with this error is held and retried until the session exists, never treated as consumed.
 pub(crate) fn session_not_registered_yet(error: &HookDeliveryError) -> bool {
-    error.code() == tddy_rpc::Code::NotFound
-        && error.message() == tddy_session_activity::SESSION_NOT_REGISTERED_YET
+    error.code() == tddy_rpc::Code::NotFound && error.message() == SESSION_NOT_REGISTERED_YET
 }
 
 /// How long a sink first waits before retrying a report its session is not registered for
@@ -145,7 +143,7 @@ const REGISTRATION_RETRY: std::time::Duration = std::time::Duration::from_millis
 const REGISTRATION_RETRY_MAX: std::time::Duration = std::time::Duration::from_secs(1);
 
 /// The production [`HookSink`]: each followed hook is mapped to the daemon's hook reports by
-/// the one payload-to-request mapping (`tddy_session_activity::hook_request`, which the local
+/// the one payload-to-request mapping (`tddy_session_activity_api::api::hook_request`, which the local
 /// `tddy-tools session-hook` also reports with) and served through `delivery`. A report refused
 /// only because its session is not registered yet is held and retried until the session exists
 /// (n1); any other refusal is logged and the next hook still arrives.
@@ -235,7 +233,7 @@ impl HookSink for ActivityHookSink {
         let payload = line.payload.to_string();
         if let Some(request) = crate::remote_hook_report::reports_a_status(&line)
             .then(|| {
-                tddy_session_activity::hook_request::session_status_request(
+                hook_request::session_status_request(
                     &self.session_id,
                     &self.hook_token,
                     &self.os_user,
@@ -262,7 +260,7 @@ impl HookSink for ActivityHookSink {
             };
             self.answer_in_background(&line, request_id);
         }
-        if let Some(request) = tddy_session_activity::hook_request::agent_activity_request(
+        if let Some(request) = hook_request::agent_activity_request(
             &line.event,
             &payload,
             &self.session_id,
@@ -345,7 +343,7 @@ impl ActivityHookSink {
 /// transcript follower: the same wait the hook sink holds its reports with.
 pub(crate) async fn record_transcript_holding_for_registration(
     delivery: &Arc<dyn HookReportDelivery>,
-    line: tddy_session_activity::TranscriptLine,
+    line: TranscriptLine,
 ) -> Result<(), HookDeliveryError> {
     let mut wait = REGISTRATION_RETRY;
     let mut held = false;

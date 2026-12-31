@@ -45,7 +45,7 @@ use tddy_service_interface::proto::session::{
     EnsureProjectHomeSessionRequest, EnsureProjectHomeSessionResponse, ListSessionsRequest,
     ResumeSessionRequest, SessionEntry, StartSessionRequest,
 };
-use tddy_session_activity::session_reader;
+use tddy_session_activity_api::api::session_records::SessionEntry as RecordedSession;
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
 use crate::launch_ports::LaunchSessions;
@@ -259,7 +259,7 @@ impl LaunchSessions {
     async fn stop_previous_main(
         &self,
         project: &ProjectData,
-        previous: &session_reader::SessionEntry,
+        previous: &RecordedSession,
     ) -> Result<(), Status> {
         // TODO: a previous main that outlived a daemon restart is held by nothing, so nothing here
         // can stop it until it is re-attached (docs/dev/todo/2026-10-23-project-home-running-heuristic.md).
@@ -306,10 +306,7 @@ impl LaunchSessions {
 
     /// The session the project records as its main, if it still exists. A recorded session whose
     /// directory is gone (deleted) is cleared from the project, so the next ensure asks for setup.
-    async fn recorded_main(
-        &self,
-        scope: &HomeScope,
-    ) -> Result<Option<session_reader::SessionEntry>, Status> {
+    async fn recorded_main(&self, scope: &HomeScope) -> Result<Option<RecordedSession>, Status> {
         let project = &scope.project;
         let Some(session_id) = project
             .home_session_id
@@ -328,9 +325,10 @@ impl LaunchSessions {
             return Ok(None);
         }
         let live = self.live_sessions().await;
-        let sessions =
-            session_reader::list_sessions_in_dir_on(&*self.fs, &scope.sessions_base, &live)
-                .map_err(|e| Status::internal(format!("listing sessions: {e}")))?;
+        let sessions = self
+            .session_records
+            .sessions_in(&scope.sessions_base, &live)
+            .map_err(|e| Status::internal(format!("listing sessions: {e}")))?;
         sessions
             .into_iter()
             .find(|s| s.session_id == session_id)
@@ -345,7 +343,7 @@ impl LaunchSessions {
 
     /// Running: this daemon holds a live agent for it (the listing's `is_active`, read off the
     /// live set). A recorded pid is never consulted.
-    fn is_running(&self, main: &session_reader::SessionEntry) -> bool {
+    fn is_running(&self, main: &RecordedSession) -> bool {
         main.is_active
     }
 
@@ -356,7 +354,7 @@ impl LaunchSessions {
         &self,
         session_token: &str,
         scope: &HomeScope,
-        stopped: &session_reader::SessionEntry,
+        stopped: &RecordedSession,
         progress: &AttachmentProgressSink,
     ) -> Result<(), Status> {
         let session_dir = unified_session_dir_path(&scope.sessions_base, &stopped.session_id);

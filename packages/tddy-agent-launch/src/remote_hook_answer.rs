@@ -79,30 +79,31 @@ pub(crate) async fn hold_and_answer(
     hook: HeldHook,
 ) {
     let window_ends = hook.window_ends;
-    let decision = match hook.request_id.filter(|id| !id.is_empty()) {
-        Some(request_id) => {
-            let suggestions = hook.permission_suggestions;
-            let question_input = hook.question_input;
-            let request = tddy_service_interface::proto::activity::AwaitQuestionAnswerRequest {
-                session_id: hook.session_id.clone(),
-                hook_token: hook.hook_token,
-                os_user: hook.os_user,
-                request_id,
-                permission_suggestions_json: suggestions
-                    .as_ref()
-                    .map(ToString::to_string)
-                    .unwrap_or_default(),
-            };
-            match delivery.await_question_answer(request).await {
+    let decision =
+        match hook.request_id.filter(|id| !id.is_empty()) {
+            Some(request_id) => {
+                let suggestions = hook.permission_suggestions;
+                let question_input = hook.question_input;
+                let request = tddy_service_interface::proto::activity::AwaitQuestionAnswerRequest {
+                    session_id: hook.session_id.clone(),
+                    hook_token: hook.hook_token,
+                    os_user: hook.os_user,
+                    request_id,
+                    permission_suggestions_json: suggestions
+                        .as_ref()
+                        .map(ToString::to_string)
+                        .unwrap_or_default(),
+                };
+                match delivery.await_question_answer(request).await {
                 Ok(answer) => match &question_input {
                     Some(tool_input) => {
-                        tddy_session_activity::hook_decision::question_decision_json_for(
+                        tddy_session_activity_api::api::hook_decision::question_decision_json_for(
                             &hook.event,
                             &answer,
                             tool_input,
                         )
                     }
-                    None => tddy_session_activity::hook_decision::permission_decision_json(
+                    None => tddy_session_activity_api::api::hook_decision::permission_decision_json(
                         &answer,
                         suggestions.as_ref(),
                     ),
@@ -116,9 +117,9 @@ pub(crate) async fn hold_and_answer(
                     None
                 }
             }
-        }
-        None => None,
-    };
+            }
+            None => None,
+        };
     if let Err(error) = write_answer(
         shell.as_ref(),
         &worktree,

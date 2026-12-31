@@ -18,10 +18,10 @@ use tddy_rpc::{Request, Status};
 use tddy_service_interface::proto::activity::{
     ActivityService as _, OwnSshKeyOutcome, SettleOwnSshKeyRequest, SettleOwnSshKeyResponse,
 };
-use tddy_session_activity::service::own_session_ssh_key::OwnSessionSshKeys;
 use tddy_session_activity::{
     ActivityPorts, ActivityServiceImpl, NoSessionDeltaStores, SessionLabels,
 };
+use tddy_session_activity_api::api::own_session_ssh_keys::OwnSessionSshKeys;
 
 const OS_USER: &str = "ada";
 const SESSION_ID: &str = "01900000-0000-7000-8000-AABB00000901";

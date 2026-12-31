@@ -7,7 +7,7 @@ The daemon publishes them onto a bus; subscribers declare which ones they want. 
 **operator channel** (Telegram, when one is configured) is one subscriber; the
 `StreamSessionNotifications` feed that drives `tddy-web`'s drawer indicators is another.
 
-The bus, the subscriber trait and the three builders moved here from `tddy-daemon` with `#unbundle`
+The bus, the subscriber trait (since a port, `api::notification_subscriber`) and the three builders moved here from `tddy-daemon` with `#unbundle`
 node 7, along with the `activity.ActivityService` methods that publish onto them. A session's
 **display label** stayed on the daemon's side, read from `session_list_enrichment` serving
 `ListSessions` (family C), and `tddy-session-lifecycle` re-exports this module under the same name.
@@ -19,10 +19,10 @@ Telegram crate.
 
 The crate's reusable surface lives in two parts beside the implementation: `packages/tddy-session-activity/api`
 (the hook request / decision codecs, the host's process-table probes, and the
-[`NotificationPublisher`](../api/notification_publisher.rs) / [`SessionLabels`](../api/session_labels.rs)
-ports) and `packages/tddy-session-activity/rules` (the pure hook-status vocabulary, the active/idle
-transitions and the Antigravity guard). Both are re-exported by this crate, so every old path keeps
-resolving; a caller that needs only them takes no edge onto the implementation.
+[`NotificationPublisher`](../api/notification_publisher.rs), [`SessionNotificationSubscriber`](../api/notification_subscriber.rs)
+and [`SessionLabels`](../api/session_labels.rs) ports) and `packages/tddy-session-activity/rules` (the pure hook-status vocabulary, the active/idle
+transitions and the Antigravity guard). Both are re-exported by this crate, except the items that moved there after
+the split (the subscriber trait among them), which are named at their `api` or `rules` path; a caller that needs only them takes no edge onto the implementation.
 
 Before this existed, `telegram_notifier` *was* the notification system — one method classified the
 event, rendered the copy, resolved the recipients and sent — so a second consumer could not be added

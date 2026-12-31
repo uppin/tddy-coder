@@ -26,10 +26,10 @@ use tddy_daemon_kernel::session_notification::{
 };
 use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_session_activity::project_notification_log::ProjectNotificationRecord;
-use tddy_session_activity::session_notifications::SessionNotificationSubscriber;
 use tddy_session_activity::session_watches::{
     WatchDelivery, WatchEndReason, WatchKind, WatchOwner,
 };
+use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
 use tddy_terminal_rpc_api::api::{TerminalSessionStore, MAIN_TERMINAL_ID};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;

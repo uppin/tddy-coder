@@ -8,65 +8,8 @@ use tddy_changeset_api::api::session_metadata::{
 use tddy_changeset_format::agent_run_record::{agent_run_on, AgentRun};
 use tddy_changeset_format::session_metadata::reads_host_paths;
 use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
+use tddy_session_activity_api::api::session_records::{SessionEntry, SessionLiveness};
 use tddy_session_store_api::api::output::SESSIONS_SUBDIR;
-
-/// How live a listed session is (`#live-truth` 3/5,
-/// docs/ft/daemon/1-WIP/PRD-2026-12-07-liveness-states.md).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SessionLiveness {
-    /// The daemon holds its agent.
-    Live,
-    /// A detach watcher holds it but cannot ask its location: its agent may run.
-    Unreachable,
-    /// Nothing holds it, and its run is recorded running.
-    WasLive,
-    /// Its run is recorded ended, or it records none.
-    Stopped,
-}
-
-/// Session entry for listing (from .session.yaml).
-#[derive(Debug, Clone)]
-pub struct SessionEntry {
-    pub session_id: String,
-    pub created_at: String,
-    pub status: String,
-    pub repo_path: String,
-    pub project_id: String,
-    pub pid: Option<u32>,
-    /// True exactly when [`Self::liveness`] is [`SessionLiveness::Live`].
-    pub is_active: bool,
-    pub liveness: SessionLiveness,
-    pub tool: String,
-    pub session_type: String,
-    pub updated_at: String,
-    pub livekit_room: String,
-    pub previous_session_id: String,
-    /// Daemon holding this session's worktree when it is not this one — a split session
-    /// (docs/ft/daemon/remote-managed-worktree.md). Empty for co-located sessions. Persisted rather
-    /// than stamped at read time, because a split session has two hosts and neither can be recovered
-    /// from which daemon answered the listing.
-    pub codebase_daemon_instance_id: String,
-    /// The paired `workspace` session on that daemon. Empty for co-located sessions.
-    pub codebase_session_id: String,
-    /// OpenSSH `Host` alias this session's exec catalog runs on. Empty = local tools.
-    pub ssh_config_host: String,
-    /// Where this session's agent runs when that is not this daemon's host (`.session.yaml`'s
-    /// `target`); `None` for a session whose agent runs here.
-    pub target: Option<tddy_changeset_api::api::session_target::SessionTarget>,
-    /// Whether the session was started in managed-codebase mode (`.session.yaml`).
-    pub managed_codebase: bool,
-    /// Whether the session's main agent runs in a jail (`.session.yaml`'s `sandbox: true`).
-    pub sandbox: bool,
-    /// The session's standing role (`.session.yaml`); empty for an ordinary session.
-    pub session_role: String,
-    /// Whether the session's agent reads this host's filesystem directly
-    /// ([`reads_host_paths`]).
-    pub reads_host_paths: bool,
-    /// The mark an orchestrator put on this session, from `.session.yaml`.
-    pub orchestration_mark: Option<tddy_changeset_api::api::orchestration_mark::OrchestrationMark>,
-    /// The name the session was given (`.session.yaml`'s `display_name`); empty when it has none.
-    pub display_name: String,
-}
 
 // The process-table probes live in the crate's interface (`api::process_probe`); re-exported here
 // at the reader's old path, so a liveness ask keeps its spelling.

@@ -22,10 +22,9 @@ use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_session_activity::idle_transitions::ActivityPhase;
 use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_activity::session_notification_publishing::resolve_session_label;
-use tddy_session_activity::session_notifications::{
-    SessionNotificationBus, SessionNotificationSubscriber,
-};
+use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_activity::session_watches::WatchKind;
+use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
 

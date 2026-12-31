@@ -8,6 +8,7 @@ use std::path::Path;
 use std::sync::Arc;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::StartSessionRequest;
+use tddy_session_activity_api::api::session_records::AnswerWaitRecord;
 use uuid::Uuid;
 
 /// What a split agent spawn needs: the launch's session and the pointer it places. A struct, so
@@ -50,7 +51,7 @@ impl SplitSessions {
         // The agent's hook is told to wait this long, so the daemon holds it for as long: recorded
         // beside `.session.yaml`, where `AwaitQuestionAnswer` reads it. A split agent has no tool
         // file of its own to read the wait from, so it is the specs' default.
-        let answer_wait_secs = record_split_answer_wait(&*self.fs, session_dir)?;
+        let answer_wait_secs = record_split_answer_wait(&*self.session_records, session_dir)?;
         // The hooks file is the one the split agent's spec's hooks slot renders, written
         // under the context dir the agent runs in.
         self.write_split_hooks(
@@ -237,16 +238,16 @@ impl SplitSessions {
 }
 
 fn record_split_answer_wait(
-    fs: &dyn tddy_fs_contract::Fs,
+    answer_waits: &dyn AnswerWaitRecord,
     session_dir: &Path,
 ) -> Result<u64, Status> {
     let answer_wait_secs = tddy_coding_agent_specs::DEFAULT_ANSWER_WAIT_SECS;
-    tddy_session_activity::answer_wait::record_answer_wait_on(
-        fs,
-        session_dir,
-        std::time::Duration::from_secs(answer_wait_secs),
-    )
-    .map_err(|e| Status::internal(format!("failed to record the answer wait: {e}")))?;
+    answer_waits
+        .record_answer_wait(
+            session_dir,
+            std::time::Duration::from_secs(answer_wait_secs),
+        )
+        .map_err(|e| Status::internal(format!("failed to record the answer wait: {e}")))?;
     Ok(answer_wait_secs)
 }
 
@@ -262,4 +263,47 @@ fn split_argv_with_flags(
         &extra_args,
     );
     argv
+}
+
+#[cfg(test)]
+mod answer_wait_tests {
+    use super::record_split_answer_wait;
+    use std::path::{Path, PathBuf};
+    use std::sync::Mutex;
+    use std::time::Duration;
+    use tddy_session_activity_api::api::session_records::AnswerWaitRecord;
+
+    /// The answer waits recorded, kept in memory.
+    #[derive(Default)]
+    struct KeptAnswerWaits(Mutex<Vec<(PathBuf, Duration)>>);
+
+    impl AnswerWaitRecord for KeptAnswerWaits {
+        fn record_answer_wait(&self, session_dir: &Path, wait: Duration) -> std::io::Result<()> {
+            self.0
+                .lock()
+                .expect("the kept waits are not poisoned")
+                .push((session_dir.to_path_buf(), wait));
+            Ok(())
+        }
+    }
+
+    #[test]
+    fn a_split_agents_answer_wait_is_recorded_through_the_hosts_session_records() {
+        // Given a host's answer-wait record
+        let kept = KeptAnswerWaits::default();
+
+        // When a split agent's answer wait is recorded for its session directory
+        let recorded = record_split_answer_wait(&kept, Path::new("/sessions/s1"))
+            .map_err(|status| status.message);
+
+        // Then the specs' default wait is what was recorded, and what the hook is told
+        let default = tddy_coding_agent_specs::DEFAULT_ANSWER_WAIT_SECS;
+        assert_eq!(
+            (recorded, kept.0.into_inner().expect("not poisoned")),
+            (
+                Ok(default),
+                vec![(PathBuf::from("/sessions/s1"), Duration::from_secs(default))]
+            )
+        );
+    }
 }

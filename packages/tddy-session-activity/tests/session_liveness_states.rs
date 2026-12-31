@@ -13,9 +13,8 @@ use tddy_changeset_format::agent_run_record::{
     record_agent_running_on, AgentRun, AGENT_RUN_RECORD,
 };
 use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
-use tddy_session_activity::session_reader::{
-    list_sessions_in_dir_on, DaemonSessionListing, SessionLiveness,
-};
+use tddy_session_activity::session_reader::{list_sessions_in_dir_on, DaemonSessionListing};
+use tddy_session_activity_api::api::session_records::SessionLiveness;
 use tddy_session_store_api::api::output::SESSIONS_SUBDIR;
 use tddy_worktree_service_rules::branch_owner::SessionListing;
 

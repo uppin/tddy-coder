@@ -18,7 +18,7 @@ use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
 use crate::split_ports::SplitSessions;
 use tddy_service_interface::proto::session::StartSessionRequest;
-use tddy_session_activity::codebase_connection::CodebaseHostSubscription;
+use tddy_session_activity_rules::codebase_connection::CodebaseHostSubscription;
 
 impl SplitSessions {
     /// Start a **split** session: the agent runs here, its worktree lives on `codebase_instance_id`.

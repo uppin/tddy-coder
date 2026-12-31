@@ -76,6 +76,7 @@ tddy_rust_crate(
         "//packages/tddy-semantic-index",
         "//packages/tddy-service",
         "//packages/tddy-session-activity",
+        "//packages/tddy-session-activity/api:api",
         "//packages/tddy-session-catalog",
         "//packages/tddy-session-lifecycle",
         "//packages/tddy-session-tool-client",

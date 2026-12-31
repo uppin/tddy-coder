@@ -95,6 +95,7 @@ test  //packages/tddy-session-activity/whole/wiring-tests:test-stack_plan_json_f
 test  //packages/tddy-session-activity:test-trunk_watch_acceptance
 test  //packages/tddy-session-activity:test-work_queue_activity_acceptance
 test  //packages/tddy-session-activity/whole/wiring-tests:test-worktree_removal_eligibility
+test  //packages/tddy-session-activity/whole/wiring-tests:test-host_session_records
 test  //packages/tddy-session-activity/whole/wiring-tests:test-session_list_cli_rows
 test  //packages/tddy-session-activity/whole/wiring-tests:test-session_list_queue_and_orchestrator
 test  //packages/tddy-session-activity/whole/wiring-tests:test-session_list_workflow_rows

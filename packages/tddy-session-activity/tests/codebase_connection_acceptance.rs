@@ -15,12 +15,12 @@ use tddy_daemon_kernel_api::api::session_notification::{
 };
 use tddy_session_activity::codebase_connection::{
     codebase_connection_activity, codebase_connection_text, unreachable_host_activity,
-    CodebaseConnectionWatcher, CodebaseHostSubscription, CodebaseHostTransition, DisconnectReason,
-    SubscriberLiveness,
+    CodebaseConnectionWatcher, CodebaseHostTransition, DisconnectReason, SubscriberLiveness,
 };
 use tddy_session_activity::session_notifications::{
     RecordingSessionNotificationSubscriber, SessionNotificationBus,
 };
+use tddy_session_activity_rules::codebase_connection::CodebaseHostSubscription;
 
 const PROJECT: &str = "019d105b-ac0f-78d3-9a89-409731145a3a";
 const SESSION_A: &str = "01a1fdd8-0000-7000-8000-0000000000c1";

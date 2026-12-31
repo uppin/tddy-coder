@@ -143,6 +143,7 @@ impl LaunchSessions {
                         git: &git,
                         fs: &self.fs,
                         worktrees: self.worktrees.as_deref(),
+                        records: &*self.session_records,
                     },
                     os_user,
                     sessions_base,
@@ -153,8 +154,6 @@ impl LaunchSessions {
                             dir,
                         )
                     }),
-                    // A `workspace` session owns its worktree whatever agents the host has.
-                    None,
                 )
                 .await
             }

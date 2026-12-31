@@ -298,16 +298,13 @@ impl LaunchSessions {
         .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let branch_for_scan = branch.clone();
         let live = self.live_sessions().await;
-        let fs = self.fs.clone();
+        let records = Arc::clone(&self.session_records);
         let owner = service_util::spawn_blocking_with_timeout(
             self.config.spawn_worker_request_timeout(),
             "StartSession: scan sessions by branch",
             move || {
                 tddy_worktree_service_rules::branch_owner::find_session_owning_branch(
-                    &tddy_session_activity::session_reader::DaemonSessionListing::new(
-                        fs.clone(),
-                        live,
-                    ),
+                    &*records.branch_claims(live),
                     &sessions_base,
                     &branch_for_scan,
                 )
@@ -408,7 +405,10 @@ impl LaunchSessions {
                 shell.as_ref(),
                 &tddy_data_dir,
                 &projects_dir,
-                sessions_base,
+                crate::supervised_start_checks::DiskSessionListing {
+                    records: Arc::clone(&self.session_records),
+                    sessions_base,
+                },
                 &os_user,
                 &repo_path,
                 &intent,
@@ -420,6 +420,7 @@ impl LaunchSessions {
             .await?
         } else {
             let git = self.git_program()?;
+            let records = Arc::clone(&self.session_records);
             service_util::spawn_blocking_with_timeout(
                     self.config.spawn_worker_request_timeout(),
                     "StartSession: the primary checkout a start would work in, and who holds it",
@@ -441,7 +442,7 @@ impl LaunchSessions {
                         let projects =
                             tddy_projects::project_storage::read_projects_on(&*fs, &projects_dir)?;
                         let listing = crate::supervised_start_checks::DiskSessionListing {
-                            fs: fs.clone(),
+                            records,
                             sessions_base,
                         };
                         let main_repo_paths: Vec<&Path> = projects

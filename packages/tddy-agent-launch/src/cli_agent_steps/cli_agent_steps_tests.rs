@@ -665,6 +665,24 @@ async fn a_local_checkouts_slot_files_are_left_for_the_local_write() {
     assert_eq!((written, slots), (Ok(()), before));
 }
 
+/// The answer waits a wiring records, kept in memory.
+#[derive(Default)]
+struct KeptAnswerWaits(std::sync::Mutex<Vec<(PathBuf, std::time::Duration)>>);
+
+impl tddy_session_activity_api::api::session_records::AnswerWaitRecord for KeptAnswerWaits {
+    fn record_answer_wait(
+        &self,
+        session_dir: &Path,
+        wait: std::time::Duration,
+    ) -> std::io::Result<()> {
+        self.0
+            .lock()
+            .expect("the kept waits are not poisoned")
+            .push((session_dir.to_path_buf(), wait));
+        Ok(())
+    }
+}
+
 /// `spec`'s session wiring as a child of `orchestrator`, on a target when `on_target`, with its
 /// session directory in `dir`.
 fn wired_as_a_child_of(
@@ -678,6 +696,7 @@ fn wired_as_a_child_of(
         orchestrator_agent: None,
     };
     crate::cli_agent_steps::wire_session_agent(crate::cli_agent_steps::SessionWiringInputs {
+        answer_waits: &KeptAnswerWaits::default(),
         fs: &tddy_fs_testing::disk_fs(),
         spec,
         tddy_tools_path: "/usr/bin/tddy-tools",
@@ -738,6 +757,7 @@ fn a_codex_session_gets_a_hook_token_and_own_session_pointer_without_notify_prom
     // When it is wired as an ordinary local CLI session
     let wiring =
         crate::cli_agent_steps::wire_session_agent(crate::cli_agent_steps::SessionWiringInputs {
+            answer_waits: &KeptAnswerWaits::default(),
             fs: &tddy_fs_testing::disk_fs(),
             spec: &codex,
             tddy_tools_path: "/usr/bin/tddy-tools",

@@ -36,7 +36,7 @@ test //packages/tddy-agent-launch:test-daemon_tool_host_unit
 test //packages/tddy-agent-launch:test-follow_pacing_acceptance
 test //packages/tddy-agent-launch:test-fs_port
 test //packages/tddy-agent-launch:test-host_launch_agent_path_acceptance
-test //packages/tddy-agent-launch:test-host_launch_delivery_acceptance
+test //packages/tddy-session-lifecycle/whole/wiring-tests:test-host_launch_delivery_acceptance
 test //packages/tddy-agent-launch:test-host_launch_one_call_acceptance
 test //packages/tddy-agent-launch:test-host_launch_one_call_pty_acceptance
 test //packages/tddy-agent-launch:test-host_launch_one_call_script_acceptance

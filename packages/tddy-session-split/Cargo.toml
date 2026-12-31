@@ -42,7 +42,9 @@ tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 tddy-semantic-index = { path = "../tddy-semantic-index" }
 tddy-service-interface = { path = "../tddy-service-interface" }
+# Bazel builds this crate against the :api (`tddy_session_activity_api`) and the rules alone.
 tddy-session-activity = { path = "../tddy-session-activity" }
+tddy-session-activity-rules = { path = "../tddy-session-activity/rules" }
 tddy-session-agents = { path = "../tddy-session-agents" }
 tddy-session-files = { path = "../tddy-session-files" }
 # `UserShells`: a split session reaches its user's shell through `tddy-spawn`'s interface

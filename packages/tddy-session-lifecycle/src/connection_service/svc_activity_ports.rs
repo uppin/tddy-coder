@@ -247,7 +247,7 @@ impl PeerRoutedActivity {
     /// that read it runs here.
     pub async fn record_transcript_line(
         &self,
-        line: tddy_session_activity::TranscriptLine,
+        line: tddy_session_activity_api::api::transcript_line::TranscriptLine,
     ) -> Result<(), tddy_rpc::Status> {
         self.local.record_transcript_line(line).await
     }
