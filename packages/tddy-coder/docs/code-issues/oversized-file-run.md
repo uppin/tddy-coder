@@ -100,3 +100,4 @@ budget before this PR, which did not push it past; recorded, not split, by devel
 | 2026-12-30 | 2,346 -> 2,349 | **worse** by 3 in #1590 (`#flat-t4` 25): `run_daemon` builds the `ActionSummaryLister` that `BspServiceDeps` takes. Split deferred |
 | 2026-12-30 | 2,349 -> 2,352 | **worse** by 3 in #1592 (`#flat-t4` 27): `run_main` injects the action runtime. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-flat-t4-actions-injection-grew-oversized-files.md) |
 | 2026-12-30 | 2,352 -> 2,356 | **worse** by 4 in #1606 (`#flat-t4` 57): `run_main` registers the session-action engine its relays answer through. Split deferred, under the 5-line bound |
+| 2026-12-31 | 2,360 -> 2,350 | **better, not clean** by 10 in #1627 (`#flat-t4` 54): the engines a run works with are built by the binary and handed in `RunEngines`; the catalog populate body moved behind `SessionCatalogs::populate`. Still over budget, stays open |

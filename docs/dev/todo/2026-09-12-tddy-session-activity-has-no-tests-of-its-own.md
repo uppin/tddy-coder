@@ -25,7 +25,7 @@ made for `tddy-session-files` (5 of 14 suites movable) and node 4 before it (5 o
 `acp_replay_parity` has **no equivalent anywhere**. For a move-only change, the check that matters is
 that the new coordinate's output equals the old one's, and nothing asserts it:
 
-- `packages/tddy-coder/tests/two_server_parity_acceptance.rs` compares the daemon and the coder
+- `packages/tddy-coder-cli/tests/two_server_parity_acceptance.rs` compares the daemon and the coder
   participant **as they are now**. It cannot see a difference both sides acquired in the move.
 - The daemon's ACP suites drive `activity.ActivityService` directly. They assert the *current*
   frames are right, not that they are the frames `connection.ConnectionService` produced.

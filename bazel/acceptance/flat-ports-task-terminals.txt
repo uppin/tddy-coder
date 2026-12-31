@@ -39,7 +39,7 @@ test //packages/tddy-coder:test-session_catalog_populate
 test //packages/tddy-coder:test-session_tool_path_recording
 test //packages/tddy-coder:test-spec_backend_build
 test //packages/tddy-coder:test-spec_headless_backend
-test //packages/tddy-coder:test-two_server_parity_acceptance
+test //packages/tddy-coder-cli:test-two_server_parity_acceptance
 test //packages/tddy-coder:test-web_server_caller_locality
 test //packages/tddy-coder:test-web_server_frame_headers
 test //packages/tddy-pty:tddy-pty-unit

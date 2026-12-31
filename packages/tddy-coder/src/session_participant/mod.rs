@@ -64,6 +64,8 @@ pub struct SessionParticipantOptions {
     pub worktree: std::path::PathBuf,
     /// The task source the wiring hands this participant: its terminals spawn on it.
     pub tasks: std::sync::Arc<dyn tddy_task_api::api::Tasks>,
+    /// What spawns those terminals.
+    pub pty: std::sync::Arc<dyn tddy_pty_api::api::PtySpawner>,
 }
 
 /// Handle returned by [`spawn_session_participant_with`]. Dropping it does **not** cancel the
@@ -101,7 +103,10 @@ pub async fn spawn_session_participant_with(
         tools: opts.tools.clone(),
         executor: opts.executor.clone(),
         worktree: opts.worktree.clone(),
-        terminal_manager: Arc::new(terminal_manager::TerminalManager::new(opts.tasks.clone())),
+        terminal_manager: Arc::new(terminal_manager::TerminalManager::new(
+            opts.tasks.clone(),
+            opts.pty.clone(),
+        )),
         agent_activity_dir,
         // This spawn path has no presenter broadcast wired; served as snapshot-only. `run.rs`
         // (the production coder participant) wires the live presenter channel directly.
@@ -154,6 +159,26 @@ pub async fn spawn_session_participant_with(
 #[must_use]
 pub fn session_service_entries(svc: SessionConnectionService) -> Vec<ServiceEntry> {
     session_service_entries_from(Arc::new(svc))
+}
+
+/// The spawner of the unit tests' terminal managers: none of them starts a terminal. The suites
+/// that do live in `tddy-coder-cli`, the wiring that builds the real spawner.
+#[cfg(test)]
+pub(crate) struct UnusedPtySpawner;
+
+#[cfg(test)]
+#[async_trait::async_trait]
+impl tddy_pty_api::api::PtySpawner for UnusedPtySpawner {
+    async fn spawn_with_exit_hook(
+        &self,
+        _tasks: &dyn tddy_task_api::api::Tasks,
+        _pty_registry: &tddy_pty_api::api::PtyRegistry,
+        _spec: tddy_pty_api::api::PtySpawnSpec,
+        _ready_tx: tokio::sync::oneshot::Sender<Result<tddy_pty_api::api::PtyReady, String>>,
+        _exit_hook: Option<tddy_pty_api::api::PtyExitHook>,
+    ) -> Arc<tddy_task_api::api::TaskHandle> {
+        unreachable!("no unit test starts a terminal")
+    }
 }
 
 /// [`session_service_entries`] over a service the caller already shares.

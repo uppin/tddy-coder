@@ -4,7 +4,7 @@
 //! daemon participant (`daemon-{instanceId}`), which owns process teardown and must be reachable
 //! even when the coder participant is stuck (changeset `2026-07-12-fast-session-change`).
 //!
-//! `ExecuteTool` dispatches through the shared [`tddy_tool_engine`] against the session's
+//! `ExecuteTool` dispatches through the injected exec-tool engine against the session's
 //! `worktree_root` (the coder's agent working directory), backed by a per-session
 //! the task source the wiring hands it for background shell jobs.
 
@@ -14,6 +14,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use tddy_task_api::api::Tasks;
+use tddy_tool_engine_api::api::catalog::tool_catalog;
+use tddy_tool_engine_api::api::exec_tools::{ExecToolCall, ExecTools};
 
 /// A tool exposed by `ListExecTools`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -179,14 +181,14 @@ pub struct CoderSessionToolExecutor {
     pub toolcall_socket_path: Option<PathBuf>,
     /// The session artifact dir (`TDDY_SESSION_DIR`), needed by in-process MCP tools (github_*/pr_*).
     pub session_dir: PathBuf,
+    /// Runs the shared exec tools.
+    pub engine: Arc<dyn ExecTools>,
 }
 
 /// True if `name` is one of the shared `tddy-tool-engine` exec tools (Read/Write/Shell/…), which
 /// run in-process; everything else is routed to `tddy-tools call-tool`.
 fn is_engine_tool(name: &str) -> bool {
-    tddy_tool_engine::tool_catalog()
-        .iter()
-        .any(|t| t.name == name)
+    tool_catalog().iter().any(|t| t.name == name)
 }
 
 impl CoderSessionToolExecutor {
@@ -242,15 +244,18 @@ impl ToolExecutor for CoderSessionToolExecutor {
         if !is_engine_tool(tool_name) {
             return self.execute_via_call_tool(tool_name, args_json).await;
         }
-        let outcome = tddy_tool_engine::execute_tool(
-            &*self.fs,
-            &self.worktree_root,
-            tool_name,
-            args_json,
-            self.tasks.as_ref(),
-            &self.session_id,
-        )
-        .await;
+        let outcome = self
+            .engine
+            .execute(ExecToolCall {
+                fs: &*self.fs,
+                worktree_root: &self.worktree_root,
+                tool_name,
+                args_json,
+                tasks: self.tasks.as_ref(),
+                session_id: &self.session_id,
+                extra_env: &[],
+            })
+            .await;
         ToolOutcome {
             result_json: outcome.result_json,
             is_error: outcome.is_error,
@@ -264,7 +269,7 @@ impl ToolExecutor for CoderSessionToolExecutor {
 /// The exec tool catalog the coder exposes via `ListExecTools` on its session participant — the
 /// shared `tddy-tool-engine` catalog mapped to the coder's [`ToolDef`].
 pub fn coder_session_tool_catalog() -> Vec<ToolDef> {
-    tddy_tool_engine::tool_catalog()
+    tool_catalog()
         .into_iter()
         .map(|t| ToolDef {
             name: t.name,

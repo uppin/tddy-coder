@@ -10,25 +10,15 @@ use std::sync::Arc;
 
 use tddy_coder::participant_host::NoParticipantHost;
 use tddy_coder::{
-    load_config, merge_config_into_args, run_main, Args, DemoArgs, RunEngines, RunGit,
-    SpecializedAgentPorts,
+    load_config, merge_config_into_args, run_main, Args, DemoArgs, RunGit, SpecializedAgentPorts,
 };
+use tddy_coder_cli::wire_engines;
 
 fn main() {
     // Once, before anything dispatches: the toolcall relay speaks this framing over its socket.
     tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing())
         .expect("the stdio framing is installed once, at startup");
-    // The build engine this binary runs: the relayed `build`/`build-list` toolcalls and the
-    // session's build-catalog provider serve through it.
-    let build_engine = std::sync::Arc::new(tddy_build::TddyBuildEngine::plain(
-        std::sync::Arc::new(tddy_fs::DiskFs),
-        std::sync::Arc::new(tddy_task::TaskRegistryFactory),
-        std::sync::Arc::new(tddy_actions::ProcessRuntime),
-        std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
-            std::sync::Arc::new(tddy_fs::DiskFs),
-        )),
-    ));
-    tddy_coder_cli::build_executor::register(build_engine.clone());
+    let engines = wire_engines(Arc::new(tddy_fs::DiskFs));
     let mut cli_args: Vec<String> = env::args().collect();
     let has_agent = cli_args
         .iter()
@@ -75,12 +65,7 @@ fn main() {
         &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         args,
         Arc::new(NoParticipantHost),
-        RunEngines {
-            build_engine,
-            tasks_factory: std::sync::Arc::new(tddy_task::TaskRegistryFactory)
-                as std::sync::Arc<dyn tddy_task::TasksFactory>,
-            plugins: std::sync::Arc::new(tddy_build_plugins::plugin_registry()),
-        },
+        engines,
         specialized_agent_ports(),
     );
 }

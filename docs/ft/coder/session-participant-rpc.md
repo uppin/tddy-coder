@@ -73,7 +73,7 @@ arbitrates nothing — so a watch event from it would tell every subscribing scr
 controller, including the one the owning daemon's real lease has just displaced, which is exactly the
 screen the event exists to correct.
 
-`packages/tddy-coder/tests/two_server_parity_acceptance.rs` asserts at the wire that the eight answer
+`packages/tddy-coder-cli/tests/two_server_parity_acceptance.rs` asserts at the wire that the eight answer
 identically to the daemon's — history offsets, stream mode, control-claim outcome, and a bidi
 `SNAPSHOT` open.
 

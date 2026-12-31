@@ -205,6 +205,46 @@ impl SessionCatalogs for SqliteSessionCatalogs {
         .map_err(|e| e.to_string())?;
         Ok(catalog)
     }
+
+    async fn populate(
+        &self,
+        session_dir: &Path,
+        sources: SessionCatalogSources<'_>,
+    ) -> Result<(), String> {
+        let SessionCatalogSources {
+            fs: _,
+            repo_root,
+            tddy_data_dir,
+            tasks,
+            session_id,
+            actions,
+        } = sources;
+        let pool = store::open_pool(&catalog_db_path(session_dir))
+            .await
+            .map_err(|e| e.to_string())?;
+        let task = PopulateCatalogTask {
+            actions,
+            pool,
+            session_dir: session_dir.to_path_buf(),
+            repo_root: repo_root.map(Path::to_path_buf),
+            tddy_data_dir: tddy_data_dir.to_path_buf(),
+            build_provider: build_catalog_provider(),
+        };
+        let handle = tasks
+            .spawn_with(
+                Box::new(task),
+                TaskSpec {
+                    kind: populate::POPULATE_TASK_KIND.to_string(),
+                    session_id: session_id.to_string(),
+                    ..TaskSpec::default()
+                },
+            )
+            .await;
+        // The caller's runtime has to stay alive until the scan commits `catalog.db`.
+        let mut status = handle.status_watch();
+        let _ = status.wait_for(|s| s.is_terminal()).await;
+        Ok(())
+    }
 }
 
 #[async_trait]

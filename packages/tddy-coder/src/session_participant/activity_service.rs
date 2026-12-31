@@ -503,9 +503,10 @@ mod tests {
                 tools: Vec::new(),
                 executor: Arc::new(UnusedExecutor),
                 worktree: dir.to_path_buf(),
-                terminal_manager: Arc::new(terminal_manager::TerminalManager::new(Arc::new(
-                    tddy_task_contract::MemTasks::new(),
-                ))),
+                terminal_manager: Arc::new(terminal_manager::TerminalManager::new(
+                    Arc::new(tddy_task_contract::MemTasks::new()),
+                    Arc::new(crate::session_participant::UnusedPtySpawner),
+                )),
                 agent_activity_dir: dir.to_path_buf(),
                 presenter_events: Some(events),
             }),
@@ -534,9 +535,10 @@ mod tests {
             tools: Vec::new(),
             executor: Arc::new(UnusedExecutor),
             worktree: dir.to_path_buf(),
-            terminal_manager: Arc::new(terminal_manager::TerminalManager::new(Arc::new(
-                tddy_task_contract::MemTasks::new(),
-            ))),
+            terminal_manager: Arc::new(terminal_manager::TerminalManager::new(
+                Arc::new(tddy_task_contract::MemTasks::new()),
+                Arc::new(crate::session_participant::UnusedPtySpawner),
+            )),
             agent_activity_dir: dir.to_path_buf(),
             presenter_events: None,
         }

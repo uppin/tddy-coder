@@ -100,6 +100,15 @@ pub trait SessionCatalogs: Send + Sync {
         session_dir: &Path,
         sources: SessionCatalogSources<'_>,
     ) -> Result<Arc<dyn BuildTargetListing>, String>;
+
+    /// Fill the catalog of `session_dir` from `sources` for later reads, without registering it in
+    /// this process. Returns when the scan has ended; the error is a catalog that could not be
+    /// opened, as text.
+    async fn populate(
+        &self,
+        session_dir: &Path,
+        sources: SessionCatalogSources<'_>,
+    ) -> Result<(), String>;
 }
 
 /// The build targets of one opened session catalog.
