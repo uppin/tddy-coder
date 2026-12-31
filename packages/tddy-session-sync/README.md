@@ -116,4 +116,8 @@ implemented, so such a file is absent from the mirror rather than fetched by han
 | `attach` | Resolve the session over HTTP, mint a room token, join, subscribe to both topics |
 | `sync` | The loop: what each broadcast provokes, and the git that keeps the mirror equal |
 | `mirror` | The managed destination: marker, ownership refusal, apply |
-| `apply` | What a delta is, and what applying one can conclude |
+| `apply` | Applying a delta to a mirror |
+| `ports` | `GitSessionMirrors`, the implementation of the mirror ports |
+
+The interface (`api/`) holds the mirror values (marker, delta, outcomes, the wire names) and the
+ports `SessionMirror` and `SessionMirrors`, which the daemon injects.

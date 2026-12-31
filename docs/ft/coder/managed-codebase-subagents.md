@@ -665,7 +665,7 @@ their own, the same branch and directory an in-process conversation gets:
 - **Every turn takes in the caller's current files first**, exactly as an in-process turn does; a
   conflict refuses the turn before the agent sees it, and `syncWorktree: false` skips the sync.
 - **A model agent** runs its exec calls in the conversation worktree (`ExecuteTool{conversation_id}`
-  through `run_in_conversation`), one commit per mutating call, and its loop announces a merged sync
+  through `open_call`), one commit per mutating call, and its loop announces a merged sync
   to its model.
 - **A coding agent** launches with the conversation worktree as its working directory, and its
   `tddy-tools --mcp` server is handed `TDDY_CONVERSATION_ID`, so its exec calls run there too.

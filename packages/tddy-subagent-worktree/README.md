@@ -23,13 +23,16 @@ handler and the subagent loop depend on it; it depends on none of them. `tddy-sa
 | `ConversationWorktree::pull_range`, `PullRange`, `RangePullOutcome` | the 3-way hand-over of a chosen inclusive range of subagent commits, one apply per commit, skipping those the caller says it already pulled |
 | `ConversationWorktree::diff`, `ConversationDiff`, `DIFF_TEXT_CAP_BYTES` | the unified diff `from..to` (default base..tip), whole-range counts, text capped at 64 KiB at a line boundary, `includes_caller_changes` when the range spans a sync; read-only |
 | `ToolEffect::of` | the one fail-closed read-only classifier: `Read`, `Glob`, `Grep`, `SemanticSearch`, `ReadLints` read, everything else mutates |
-| `run_in_conversation` | the whole per-call rule — which root a call runs at, and the commit that follows a mutating one |
-| `GitConversationCalls` | the same rule in two phases, behind the `ConversationCalls` port (`prepare`, then `finish`), for a caller that depends on the `:api` only |
+| `GitConversationWorktrees` | the `ConversationWorktreeSource` implementation: a session's conversations (`open_call`, then `finish` — which root a call runs at, and the commit that follows a mutating one) and the jail's calls |
+| `GitConversationCalls` | the same rule behind the `ConversationCalls` port (`prepare`, then `finish`), for a jail's relayed calls |
 | `with_worktree_change` | merges `worktreeChange` into a tool result |
 | `WorktreeChange`, `FileCounts`, `LineCounts`, `PullOutcome` | the facts reported per call and per pull |
 
-The interface (`api/`, `tddy_subagent_worktree::api`) holds what a caller names without running git:
-the change, reset and sync values, `SUBAGENT_WORKTREES_DIR`, `WORKTREE_CHANGE_KEY` and `ConversationCalls`.
+The interface (`api/`) holds what a caller names without running git: `ConversationId`,
+`ToolEffect`, the change, reset, sync, pull, diff and error values, `SUBAGENT_WORKTREES_DIR`,
+`WORKTREE_CHANGE_KEY`, and the ports `ConversationCheckout`, `SessionConversations`,
+`ConversationCall`, `ConversationWorktreeSource` and `ConversationCalls`. The daemon injects the
+implementation.
 
 Mechanics and the decisions behind them: [docs/conversation-worktree.md](docs/conversation-worktree.md).
 

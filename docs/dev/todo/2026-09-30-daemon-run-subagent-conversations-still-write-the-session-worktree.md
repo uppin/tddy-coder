@@ -26,7 +26,7 @@ case collides with the roster PRD's non-goal *"Write-back from a remote clone"*.
 
 ## What it would take
 
-`local_agent_codebase_access` wrapping its dispatch in `tddy_subagent_worktree::run_in_conversation`
+`local_agent_codebase_access` running its dispatch through `SessionConversations::open_call`
 keyed by the daemon-side conversation id is the cheap half. The wire half is the rest.
 
 ## Narrowed 2026-10-24 (#724, `#coagents` 5/8)

@@ -13,6 +13,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-26 | 600 | first record; 599 before #1383, +1 (the filesystem port). Split deferred: under the 5-line bound this streak restores |
+| 2026-12-30 | 603 → 602 | **better** by 1 (#flat-t4 49). Still over budget; stays open |
 
 ## What the tool found
 

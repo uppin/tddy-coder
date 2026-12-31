@@ -328,7 +328,7 @@ impl AgentRoster {
     }
 
     /// [`Self::local_agent_codebase_access`] for a conversation that works on a worktree of its own:
-    /// the tool engine runs its mutating calls there and commits each one (`run_in_conversation`),
+    /// the tool engine runs its mutating calls there and commits each one (`open_call`, then `finish`),
     /// which the empty `conversation_id` of the session's own worktree never does.
     pub(crate) fn local_agent_codebase_access_in(
         &self,
