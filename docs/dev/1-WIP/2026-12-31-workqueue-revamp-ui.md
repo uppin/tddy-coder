@@ -21,10 +21,15 @@ The Work Queue pane, revamped for phone screens (Samsung Galaxy S3 360×640 up t
 ## Boundaries
 
 - UI only: no Rust, no proto, no daemon change.
-- `SessionWorkQueueTab` (`tddy-session-web`) is updated for the activity API only; it does not mount
-  `WorkQueueStatusBar` yet — it moves to the bar once the design is settled.
+- `SessionWorkQueueTab` (`tddy-session-web`) mounts `WorkQueueStatusBar` in place of the stacked
+  Hosts / pending waits / Automations sections, and feeds the session activity to the queue.
 
 ## Decisions
+
+- **The bar replaces the stacked sections in the real pane at PR time** (agent, 2026-12-31): the
+  operator asked for the PR, which settles the design, so `SessionWorkQueueTab` mounts the bar and its
+  three pane specs open the bar's popovers instead of reading stacked sections. Alternative: ship the
+  bar in Storybook only and wire it later (rejected: the revamp would not reach the product).
 
 - **Status menu moved into the row's "⋯" menu** (orchestrator, 2026-12-31). The status `<select>` was
   first hidden pending a decision; skipped tests were not acceptable, so "Set status" lives in the row's
