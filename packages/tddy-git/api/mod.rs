@@ -1,10 +1,10 @@
 //! The git plumbing port and the pure ref-name and worktree-path rules of a git caller.
 
-mod refs;
 mod remote;
 mod worktree;
 
-pub use refs::{
+// The ref rules are a contract's, so the project registry, a library, can name them.
+pub use tddy_git_contract::{
     local_branch_name, local_branch_name_for_remote, slugify_for_branch,
     validate_chain_pr_integration_base_ref, validate_integration_base_ref,
     FALLBACK_DEFAULT_INTEGRATION_BASE_REF,

@@ -384,6 +384,12 @@ only.
   - `tddy-usage`: reads agent usage files on disk through `DiskFs` and opens bundled SQLite databases.
   - `tddy-process-capture`: spawns external diagnostic commands, walks `ProcessTree` via `tddy-metrics`, and writes
     `summary.json` to disk.
+- **`tddy-projects`: deep module → library** (`#flat-t4` 44, rows `P20`, `P142`, `P298` and `P220`). What was not the
+  registry left the crate first: the `project.ProjectService` adapter went to `tddy-daemon-rpc`, the lookup of
+  `tddy-remote-git-repo` (environment and `current_exe()`) to `tddy-daemon-kernel/config`, the values and the
+  `ProjectStore` port to the contract `tddy-projects/contract`, and the ref rules to `tddy-git/contract`. What is left
+  keeps nothing between calls, reaches the disk only through the `Fs` it is handed, and decides only the rules of its
+  own row. `P220` (to `tddy-core`) is cut: a library may not have it.
 - **`tddy-tui-testkit`: library for tests → wiring node (tests only)** (operator decision, 2026-12-25). It wraps a real
   `tddy_service::VirtualTuiSession`, and its only users were `tddy-e2e` and `tddy-livekit-compat-tests`, both tests-only
   wiring nodes (`tddy-e2e` is gone since `#e2e-rigs`: its suites are e2e rigs) — the class's own definition ("the

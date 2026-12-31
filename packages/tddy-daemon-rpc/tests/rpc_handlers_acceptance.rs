@@ -15,12 +15,12 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
 use tddy_daemon_rpc::WorkQueueServiceImpl;
+use tddy_daemon_rpc::{build_project_entry, ProjectServiceImpl};
 use tddy_daemon_rpc::{
     CatalogRpcHandler, ExecToolRpcHandler, ProjectRpcHandler, WorkQueueRpcHandler,
 };
 use tddy_discovery::CatalogServiceImpl;
 use tddy_projects::project_storage::{self, ProjectData};
-use tddy_projects::ProjectServiceImpl;
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::catalog::{CatalogService, ListToolsRequest};
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
@@ -201,6 +201,18 @@ fn an_idle_tracker_that_has_already_timed_out() -> Arc<IdleTimeoutTracker> {
 // ---------------------------------------------------------------------------------------------
 // Project — family D
 // ---------------------------------------------------------------------------------------------
+
+#[tokio::test]
+async fn names_the_service_family_d_moves_to() {
+    // Given
+    let daemon = a_daemon().running();
+
+    // When
+    let entry = build_project_entry(daemon.project_service());
+
+    // Then
+    assert_eq!(entry.name, "project.ProjectService");
+}
 
 #[tokio::test]
 async fn a_project_handler_lists_the_projects_registered_for_the_caller() {

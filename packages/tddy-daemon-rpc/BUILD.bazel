@@ -41,6 +41,7 @@ tddy_rust_crate(
         "//packages/tddy-metrics-store/api:api",
         "//packages/tddy-model-registry/api:api",
         "//packages/tddy-projects",
+        "//packages/tddy-projects/api:api",
         "//packages/tddy-rpc",
         "//packages/tddy-service",
         "//packages/tddy-session-activity/api:api",

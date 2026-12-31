@@ -269,7 +269,7 @@ impl LaunchSessions {
         let ssh_command = facilitating.as_ref().map(|(_, daemon_url)| {
             format!(
                 "{} --daemon-url {daemon_url} --session-token {session_token}",
-                tddy_projects::project_provision::resolve_remote_git_repo_path()
+                tddy_daemon_kernel_config::resolve_remote_git_repo_path()
             )
         });
         let facilitating_remote_url = facilitating

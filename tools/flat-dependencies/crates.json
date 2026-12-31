@@ -646,8 +646,13 @@
     },
     "tddy-projects": {
       "path": "packages/tddy-projects",
-      "class": "deep_module",
-      "note": "The repositories a daemon knows, their hosts and their branches \u2014 project.ProjectService. Extracted from tddy-daemon"
+      "class": "library",
+      "note": "The project registry: projects.yaml over the filesystem port it is handed, and the rules of a project row, see \u00a7 Corrections"
+    },
+    "tddy-projects-contract": {
+      "path": "packages/tddy-projects/contract",
+      "class": "contract",
+      "note": "A project row and the ProjectStore port (part of tddy-projects)"
     },
     "tddy-pty": {
       "path": "packages/tddy-pty",

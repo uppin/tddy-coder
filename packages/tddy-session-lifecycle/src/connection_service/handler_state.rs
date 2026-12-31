@@ -273,7 +273,7 @@ impl DaemonSessionHost {
             git: git_resolver(),
             fs: std::sync::Arc::clone(&self.fs),
             projects: self.project_store(),
-            remote_git_repo_path: tddy_projects::project_provision::resolve_remote_git_repo_path(),
+            remote_git_repo_path: tddy_daemon_kernel_config::resolve_remote_git_repo_path(),
             config: self.config.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),
             user_dirs: Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
