@@ -7,7 +7,7 @@ use super::chain_health::{leak_views, line_view};
 use super::project_stacks::{store_status, work_queue_target, WorkQueueTarget};
 use super::queue_changes::QueueChanges;
 use super::WorkQueueRpcHandler;
-use tddy_github_inbox::EventKind;
+use tddy_github_inbox_api::api::EventKind;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::work_queue::{StreamWorkQueueStatusRequest, WorkQueueStatusView};
 use tddy_work_queue::chain_health_reads::queue_chain_health;

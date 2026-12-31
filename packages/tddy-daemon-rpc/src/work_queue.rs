@@ -27,7 +27,7 @@ pub use guards::validate_repoint_target;
 pub use project_stacks::referencing_sessions_by_stack_on;
 
 use std::path::PathBuf;
-use std::sync::Arc;
+use std::sync::{Arc, OnceLock};
 
 use prost::Message;
 use tddy_credentials::SessionVaults;
@@ -66,7 +66,16 @@ pub struct WorkQueueRpcHandler {
     pr_watcher: Option<Arc<tddy_session_activity::pr_activity::PrWatcher>>,
     /// What an armed schedule's watcher signs its own short-lived tokens with (`#workqueue` 14/14);
     /// `None` on a daemon that signs nothing.
-    session_token_signer: Option<tddy_github::SessionTokenSigner>,
+    session_token_signer: Option<tddy_github_session_token::SessionTokenSigner>,
+    /// How this family reaches GitHub, shared with the exec-tool handler
+    /// [`RpcHandlers::attach_stack_github`](crate::RpcHandlers::attach_stack_github) fills; empty on
+    /// a host with nothing attached, where whatever needs GitHub is refused.
+    pub(crate) work_queue_github:
+        Arc<OnceLock<Arc<dyn crate::exec_tool::work_queue_tools::WorkQueueGithubClients>>>,
+    /// What asks GitHub who a token belongs to, for a schedule's commit identity.
+    account_identity_probe: Option<
+        tddy_session_lifecycle::connection_service::session_acting_identity::AccountIdentityProbe,
+    >,
     /// Where a move of a work item is published for its queue's owner (`#workqueue` 8/14); `None`
     /// on a host with no bus.
     notification_bus: Option<Arc<SessionNotificationBus>>,
@@ -102,6 +111,8 @@ impl WorkQueueRpcHandler {
             pull_requests: Arc::new(host.clone()),
             pr_watcher: host.pr_watcher(),
             session_token_signer: host.session_token_signer(),
+            work_queue_github: Arc::new(OnceLock::new()),
+            account_identity_probe: host.account_identity_probe(),
             notification_bus: host.session_notification_bus(),
             query_branch_lanes: blocking_lane::QueryBranchLanes::new(),
             staging_base_dir: host.staging_base_dir(),
@@ -131,6 +142,8 @@ mod queue_watch;
 mod repoint_github_token_unit_tests;
 pub(crate) mod schedule_watch;
 pub(crate) mod schedules;
+#[cfg(test)]
+mod scripted_inbox;
 pub(crate) mod stack_follow;
 mod status_stream;
 #[cfg(test)]

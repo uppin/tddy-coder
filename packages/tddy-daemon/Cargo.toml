@@ -12,9 +12,7 @@ path = "src/lib.rs"
 # Off by default so ordinary dev builds/tests stay candle-free. With it, `production_embedder`
 # yields the local bundled model and a `semantic_index = true` request can actually index; without
 # it, such a request aborts the start with a clear error (the intended honest behavior).
-# Forwarded through `tddy-session-lifecycle`, which declares the same feature, rather than held as a
-# direct dependency edge: no file in this crate's `src/` names `tddy-semantic-index`.
-local-model = ["tddy-session-lifecycle/local-model"]
+local-model = ["tddy-semantic-index/local-model"]
 
 [[bin]]
 name = "tddy-daemon"
@@ -28,6 +26,9 @@ tddy-stdio = { path = "../tddy-stdio" }
 tddy-session-tool-client = { path = "../tddy-session-tool-client" }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 tddy-git-exec = { path = "../tddy-git-exec" }
+# The automations store and the semantic indexer this program installs on the session host.
+tddy-automations = { path = "../tddy-automations" }
+tddy-semantic-index = { path = "../tddy-semantic-index" }
 tddy-git = { path = "../tddy-git" }
 anyhow = "1"
 tempfile = "3"
@@ -68,6 +69,7 @@ tddy-bsp = { path = "../tddy-bsp" }
 tddy-session-catalog = { path = "../tddy-session-catalog" }
 tddy-discovery = { path = "../tddy-discovery" }
 tddy-github = { path = "../tddy-github" }
+tddy-github-inbox = { path = "../tddy-github-inbox" }
 tddy-lsp = { path = "../tddy-lsp" }
 tddy-lsp-executor = { path = "../tddy-lsp-executor" }
 tddy-rpc = { path = "../tddy-rpc" }

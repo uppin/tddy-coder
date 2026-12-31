@@ -39,6 +39,7 @@ test //packages/tddy-remote-shell:test-recorded_shell
 build //packages/tddy-sandbox-cgroups:tddy-sandbox-cgroups
 test //packages/tddy-sandbox-cgroups:tddy-sandbox-cgroups-unit
 test //packages/tddy-sandbox-cgroups:test-fs_port
+build //packages/tddy-semantic-index/api:api
 build //packages/tddy-semantic-index:tddy-semantic-index
 test //packages/tddy-semantic-index:test-embedder_factory_acceptance
 test //packages/tddy-semantic-index:test-fs_port

@@ -23,7 +23,6 @@ use super::schedule_watch::Armer;
 use super::schedules::ScheduleCtx;
 use super::WorkQueueRpcHandler;
 use crate::exec_tool::work_item_git_tools::git_work::{land_ops, GitEnv};
-use crate::exec_tool::work_queue_tools::RealWorkQueueGithubClients;
 
 /// One record per item that has a session, the worktree its metadata names and whether it is live.
 fn records_of(
@@ -79,8 +78,7 @@ fn refusal_view(refusal: &EngineRefusal) -> PropagateWorkItemResponse {
 pub(crate) struct GitEnvSource {
     pub(crate) identity: SessionAccountAccess,
     pub(crate) github_cli: tddy_host_service::GithubCli,
-    pub(crate) clients:
-        std::sync::Arc<dyn crate::exec_tool::work_queue_tools::WorkQueueGithubClients>,
+    pub(crate) clients: crate::exec_tool::work_queue_tools::AttachedGithub,
     pub(crate) terminals:
         tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore,
     /// Where the engines' outcomes are published for the queue's owner (`#workqueue` 14/14).
@@ -135,7 +133,7 @@ impl GitEnvSource {
             os_user: os_user.to_string(),
             identity: self.identity.clone(),
             github_cli: self.github_cli.clone(),
-            clients: std::sync::Arc::clone(&self.clients),
+            clients: self.clients.clone(),
             activity: ActivitySink::on(self.notification_bus.as_ref(), actor),
             git_key_gate: self.git_key_gate.clone(),
             key_asking,
@@ -312,13 +310,12 @@ impl WorkQueueRpcHandler {
                 &self.fs,
                 self.credential_vaults.clone(),
                 self.user_resolver.clone(),
+                self.account_identity_probe.clone(),
             ),
             github_cli: self.github_cli.clone(),
             fs: std::sync::Arc::clone(&self.fs),
             git: std::sync::Arc::clone(&self.git),
-            clients: std::sync::Arc::new(RealWorkQueueGithubClients::on(std::sync::Arc::clone(
-                &self.fs,
-            ))),
+            clients: self.work_queue_github.get().cloned(),
             terminals: self.terminals.clone(),
             notification_bus: self.notification_bus.clone(),
             git_key_gate: self.git_key_gate.clone(),

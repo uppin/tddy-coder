@@ -353,6 +353,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-usage/api",
     "tddy-usage/records",
     "tddy-automations/api",
+    "tddy-semantic-index/api",
     "tddy-build/api",
     "tddy-lsp/api",
     "tddy-code-analysis/api",

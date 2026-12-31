@@ -5,9 +5,12 @@
 use std::collections::BTreeMap;
 use std::fs;
 use std::path::{Component, Path, PathBuf};
-use std::sync::{Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard};
 
-use crate::error::AutomationError;
+use crate::api::error::AutomationError;
+use crate::api::host_automations::{AutomationRuns, HostAutomations};
+use crate::api::ports::AutomationPorts;
+use crate::engine::AutomationEngine;
 use crate::limits::{MAX_AUTOMATIONS_PER_PROJECT, MAX_TEXT_BYTES};
 use crate::model::{
     Action, ArmedRun, Automation, AutomationPatch, NewAutomation, ProjectScope, RunState,
@@ -233,6 +236,43 @@ impl AutomationStore {
         let bytes = serde_json::to_vec_pretty(automations).map_err(|e| store_error(&file, e))?;
         fs::write(&tmp, bytes).map_err(|e| store_error(&tmp, e))?;
         fs::rename(&tmp, &file).map_err(|e| store_error(&file, e))
+    }
+}
+
+impl HostAutomations for AutomationStore {
+    fn now_unix_ms(&self) -> u64 {
+        AutomationStore::now_unix_ms(self)
+    }
+
+    fn create(
+        &self,
+        scope: &ProjectScope,
+        new: NewAutomation,
+        now_unix_ms: u64,
+    ) -> Result<Automation, AutomationError> {
+        AutomationStore::create(self, scope, new, now_unix_ms)
+    }
+
+    fn list(&self, scope: &ProjectScope) -> Vec<Automation> {
+        AutomationStore::list(self, scope)
+    }
+
+    fn update(
+        &self,
+        scope: &ProjectScope,
+        automation_id: &str,
+        patch: AutomationPatch,
+        now_unix_ms: u64,
+    ) -> Result<Automation, AutomationError> {
+        AutomationStore::update(self, scope, automation_id, patch, now_unix_ms)
+    }
+
+    fn delete(&self, scope: &ProjectScope, automation_id: &str) -> Result<(), AutomationError> {
+        AutomationStore::delete(self, scope, automation_id)
+    }
+
+    fn engine(self: Arc<Self>, ports: Arc<dyn AutomationPorts>) -> Arc<dyn AutomationRuns> {
+        Arc::new(AutomationEngine::new(self, ports))
     }
 }
 

@@ -9,7 +9,7 @@ use async_trait::async_trait;
 use tddy_daemon_auth::{DaemonSigningKey, KeyDirectory, SessionTokens, SIGNING_KEY_FILE};
 use tddy_daemon_kernel::SessionsBaseResolver;
 use tddy_daemon_rpc::test_util::TestDaemon;
-use tddy_github::session_token_v2::{Ed25519VerifyingKey, KeyId};
+use tddy_github_session_token::{Ed25519VerifyingKey, KeyId};
 use tddy_rpc::Request;
 use tddy_service::proto::project::{ListProjectsRequest, ProjectService};
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
@@ -39,8 +39,8 @@ fn a_daemon_config() -> (
     (config, dir)
 }
 
-fn a_github_user(login: &str) -> tddy_github::GitHubUser {
-    tddy_github::GitHubUser {
+fn a_github_user(login: &str) -> tddy_github_session_token::GitHubUser {
+    tddy_github_session_token::GitHubUser {
         id: 7,
         login: login.to_string(),
         avatar_url: format!("https://github.com/{login}.png"),
@@ -95,7 +95,7 @@ fn a_peer_daemon(
         0,
         tokens,
         std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        &tddy_github::RealGitHubAuthPort,
+        &tddy_session_lifecycle::test_util::NoSignInGitHub,
     )
     .expect("auth wiring should build")
     .user_resolver
@@ -139,9 +139,10 @@ async fn a_peer_daemon_accepts_a_token_minted_by_a_daemon_whose_key_it_has_learn
         dir.path().to_path_buf(),
     );
     // and a token the other daemon minted
-    let token = minting_daemon
-        .signer()
-        .mint(&a_github_user("u"), tddy_github::SESSION_TOKEN_TTL);
+    let token = minting_daemon.signer().mint(
+        &a_github_user("u"),
+        tddy_github_session_token::SESSION_TOKEN_TTL,
+    );
 
     // When the peer lists projects with that token
     let request = Request::direct(ListProjectsRequest {
@@ -170,9 +171,10 @@ async fn a_peer_daemon_rejects_a_token_signed_by_a_daemon_it_has_never_heard_of(
     );
     // and a token minted by that stranger
     let (stranger, _stranger_home) = a_daemon_key();
-    let token = stranger
-        .signer()
-        .mint(&a_github_user("u"), tddy_github::SESSION_TOKEN_TTL);
+    let token = stranger.signer().mint(
+        &a_github_user("u"),
+        tddy_github_session_token::SESSION_TOKEN_TTL,
+    );
 
     // When the peer lists projects with that token
     let request = Request::direct(ListProjectsRequest {

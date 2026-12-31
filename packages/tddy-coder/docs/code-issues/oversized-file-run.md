@@ -3,8 +3,8 @@
 **Location:** `packages/tddy-coder/src/run.rs`
 **Category:** oversized-file
 **Detected:** 2026-09-19 — `/pr-wrap` step 3.5 file-length gate
-**Metrics:** **2,301 production lines** (2026-12-28, #1484; 2,682 at detection, 5,083 total then) · budget 500 · **4.6× over** · residue `run_daemon` is **620 lines** (not re-measured 2026-09-24)
-**Thresholds breached:** length 2301 > 500; `run_daemon` 620 > 60; `run_with_args` ~196 > 60; `run_main` ~153 > 60
+**Metrics:** **2,253 production lines** (2026-12-31, #1631; 2,682 at detection, 5,083 total then) · budget 500 · **4.6× over** · residue `run_daemon` is **620 lines** (not re-measured 2026-09-24)
+**Thresholds breached:** length 2253 > 500; `run_daemon` 620 > 60; `run_with_args` ~196 > 60; `run_main` ~153 > 60
 **Restructure:** five `extract_module --to_file` seams **plus** function splitting — designed, not applied
 **Status:** Open — improved 2026-12-28 (2,302 → 2,301 in #1484, `#flat-ports` 12/16), still over budget — **unclaimed**
 
@@ -101,3 +101,4 @@ budget before this PR, which did not push it past; recorded, not split, by devel
 | 2026-12-30 | 2,349 -> 2,352 | **worse** by 3 in #1592 (`#flat-t4` 27): `run_main` injects the action runtime. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-flat-t4-actions-injection-grew-oversized-files.md) |
 | 2026-12-30 | 2,352 -> 2,356 | **worse** by 4 in #1606 (`#flat-t4` 57): `run_main` registers the session-action engine its relays answer through. Split deferred, under the 5-line bound |
 | 2026-12-31 | 2,360 -> 2,350 | **better, not clean** by 10 in #1627 (`#flat-t4` 54): the engines a run works with are built by the binary and handed in `RunEngines`; the catalog populate body moved behind `SessionCatalogs::populate`. Still over budget, stays open |
+| 2026-12-31 | 2,350 -> 2,253 | **better, not clean** by 97 in #1631 (`#flat-t4` 54b): the services each transport serves are built by the binary behind `RpcSurfaces`; the two `--web-port` blocks became `web_rpc_router` in `web_serving.rs`. Still over budget, stays open |

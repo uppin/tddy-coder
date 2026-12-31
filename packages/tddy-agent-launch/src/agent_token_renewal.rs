@@ -20,7 +20,7 @@ use tddy_cli_sessions::cli_session_manager::ExitHook;
 
 use crate::agent_session_home::AgentSessionHome;
 use tddy_daemon_auth::SessionTokens;
-use tddy_github::SessionTokenVerifier;
+use tddy_github_session_token::SessionTokenVerifier;
 use tddy_rpc::Status;
 use tddy_task_api::api::{
     TaskBody, TaskContext, TaskFilter, TaskSpec, TaskState, TaskStatus, Tasks,

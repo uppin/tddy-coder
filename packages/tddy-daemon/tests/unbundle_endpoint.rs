@@ -237,6 +237,11 @@ fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
         // ports and the session modules can join them.
         "runtime/telegram_ports.rs",
         "runtime/telegram_wiring.rs",
+        // `#flat-t4` 41's GitHub clients, identity probe and trunk-watch inbox: thin adapters
+        // over `tddy-github` and `tddy-github-inbox`, handed to the crates that use them through
+        // their ports. Wiring by the same criterion as `telegram_ports.rs` — no RPC method, no
+        // session state, built only by the composition root.
+        "runtime/github_ports.rs",
     ];
 
     let mut files = Vec::new();

@@ -7,14 +7,14 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tddy_agent_launch::session_acting_identity::{local_gh_github_token, SessionAccountAccess};
-use tddy_github::pr_api::owner_repo_from_remote_url;
-use tddy_github::stacks::GithubStackApi;
+use tddy_github_api::api::pr_api::owner_repo_from_remote_url;
+use tddy_github_api::api::stacks::GithubStackApi;
 use tddy_host_service::GithubCli;
 use tddy_projects::project_storage::{
     effective_integration_base_ref_for_project, find_project_on, ProjectData,
 };
 
-use super::{RecordingGithubClient, WorkQueueGithub, WorkQueueGithubClients};
+use super::{attached_github, AttachedGithub, RecordingGithubClient, WorkQueueGithub};
 
 /// The project, its repository and its account, for one stack-tool call.
 pub(super) struct GithubSource {
@@ -30,7 +30,7 @@ pub(super) struct GithubSource {
     pub(super) identity: SessionAccountAccess,
     /// The `gh` a Local gh project's token is asked of.
     pub(super) github_cli: GithubCli,
-    pub(super) clients: Arc<dyn WorkQueueGithubClients>,
+    pub(super) clients: AttachedGithub,
 }
 
 impl GithubSource {
@@ -48,7 +48,8 @@ impl GithubSource {
     /// A client for the project's repository, authenticated as the project's account: the host's
     /// own `gh` login for a Local gh project, else the account the row assigns, from the vault.
     pub(super) fn client(&self) -> Result<Box<dyn WorkQueueGithub>, String> {
-        let client = self.clients.client_for(&self.repo()?, &self.token()?);
+        let (repo, token) = (self.repo()?, self.token()?);
+        let client = attached_github(&self.clients)?.client_for(&repo, &token);
         Ok(if self.project()?.local_gh {
             // The host's `gh` token, not the vault's: its 401 says nothing about the sign-in.
             client
@@ -60,7 +61,8 @@ impl GithubSource {
     /// A registered-stack reader for the project's repository, as the project's account.
     pub(super) fn stacks(&self) -> Result<Box<dyn GithubStackApi>, String> {
         let repo = self.repo()?;
-        Ok(self.clients.stacks_for(&repo, &self.token()?))
+        let token = self.token()?;
+        Ok(attached_github(&self.clients)?.stacks_for(&repo, &token))
     }
 
     /// The project account's token: the host's own `gh` login for a Local gh project, else the

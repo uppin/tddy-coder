@@ -81,6 +81,20 @@ export function useSessionIndicator(session: SessionEntry): SessionIndicator {
   return sessionIndicatorFor(session, state, Date.now());
 }
 
+/**
+ * Hands a session's current indicator to `children` — for a surface that paints the activity its own
+ * way (the work queue's task status icons) rather than as this dot. Subscribes like the dot does.
+ */
+export function SessionIndicatorState({
+  session,
+  children,
+}: {
+  session: SessionEntry;
+  children: (indicator: SessionIndicator) => React.ReactNode;
+}) {
+  return <>{children(useSessionIndicator(session))}</>;
+}
+
 interface SessionIndicatorDotProps {
   session: SessionEntry;
   /** Tailwind size classes. The collapsed strip renders a slightly larger dot, being all it shows. */

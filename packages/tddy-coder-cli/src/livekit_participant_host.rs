@@ -104,21 +104,27 @@ impl SessionParticipantHost for LiveKitParticipantHost {
         }
     }
 
-    fn token_provider(
+    fn open_token_service(
         &self,
         api_key: &str,
         api_secret: &str,
         ttl: Duration,
-    ) -> Result<Arc<dyn tddy_service::TokenProvider>, String> {
+    ) -> Result<tddy_rpc::ServiceEntry, String> {
         // The generator's own room and identity serve only `generate()`; the token service always
         // asks for a room and identity of its own (`generate_for`).
-        Ok(Arc::new(GeneratorTokenProvider(TokenGenerator::new(
+        let provider = GeneratorTokenProvider(TokenGenerator::new(
             api_key.to_string(),
             api_secret.to_string(),
             String::new(),
             String::new(),
             ttl,
-        ))))
+        ));
+        Ok(tddy_rpc::ServiceEntry {
+            name: "token.TokenService",
+            service: Arc::new(tddy_service::TokenServiceServer::new(
+                tddy_service::TokenServiceImpl::unauthenticated(provider),
+            )) as Arc<dyn tddy_rpc::RpcService>,
+        })
     }
 }
 

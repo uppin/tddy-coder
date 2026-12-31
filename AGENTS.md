@@ -133,7 +133,7 @@ the build. The scripts that build or test Rust call Bazel, which brings its own 
 | Web install | `./dev bun install` — workspace JS deps (includes **`@zed-industries/codex-acp`** for **`./install`**) |
 | Web test | `scripts/bazel-run.sh test //packages/tddy-ui-web:unit` — one package's unit tests; `//packages/<pkg>:component-<n>` is one group of its Cypress component specs. **Scope it to the packages you touched**; all of them together are a CI job, not a local one |
 | Web build | `scripts/bazel-run.sh build //packages/tddy-web:dist` — the dashboard bundle |
-| Storybook | `./dev bun run storybook` — dev server at http://localhost:6006 |
+| Storybook | `./dev bun run storybook` — dev server at http://localhost:6006; under Bazel, with no `bun install`: `scripts/bazel-run.sh run //packages/tddy-storybook:dev` (same port; serves the workspace's sources, so edits hot-reload — [bazel.md](docs/dev/guides/bazel.md#the-web-packages)) |
 | Cypress component | one spec of tddy-web with bun: `./dev bun run cypress:component --spec cypress/component/<name>.cy.tsx`; a group of specs: **Web test** above |
 | Cypress e2e | `./dev bun run cypress:e2e` (from root or `packages/tddy-web`; builds Storybook, serves on ephemeral port, runs tests) |
 

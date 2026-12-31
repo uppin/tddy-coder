@@ -9,6 +9,7 @@ use tddy_git_exec_contract::GitProgram;
 
 use tddy_projects::project_storage::ProjectData;
 use tddy_rpc::Status;
+use tddy_semantic_index_api::api::{SemanticIndexer, SessionIndexRequest, SEMANTIC_INDEX_DB_ENV};
 use tddy_service_interface::proto::session::start_phase::Step as StartStep;
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
@@ -615,6 +616,7 @@ async fn remote_cut_base(
 
 /// The semantic index a session start asked for.
 pub(crate) struct SemanticIndexStart<'a> {
+    pub indexer: &'a dyn SemanticIndexer,
     pub enabled: bool,
     pub session_id: &'a str,
     pub session_dir: &'a Path,
@@ -632,6 +634,7 @@ pub(crate) async fn semantic_index_env(
     progress: &AttachmentProgressSink,
 ) -> Result<Vec<(String, String)>, Status> {
     let SemanticIndexStart {
+        indexer,
         enabled,
         session_id,
         session_dir,
@@ -640,22 +643,29 @@ pub(crate) async fn semantic_index_env(
     let mut session_env: Vec<(String, String)> = Vec::new();
     if enabled {
         progress.begin_phase(StartStep::SemanticIndex);
-        tddy_session_split::service_util::index_session_worktree(
+        let db_path = tddy_session_split::service_util::index_session_worktree(
+            indexer,
             fs,
-            tddy_data_dir,
             task_registry,
-            session_id,
-            worktree_path,
-            session_dir,
+            SessionIndexRequest {
+                data_dir: tddy_data_dir,
+                session_id,
+                worktree_root: worktree_path,
+                session_dir,
+            },
         )
         .await?;
         progress.end_phase(StartStep::SemanticIndex);
-        session_env.push(tddy_semantic_index::semantic_index::semantic_index_env(
-            session_dir,
+        session_env.push((
+            SEMANTIC_INDEX_DB_ENV.to_string(),
+            db_path.to_string_lossy().into_owned(),
         ));
     }
     Ok(session_env)
 }
+
+#[cfg(test)]
+mod semantic_index_env_tests;
 
 #[cfg(test)]
 mod remote_cut_tests {

@@ -443,6 +443,26 @@ public and tagged `web`: never `manual`, never incompatible, so it builds on eve
 - **`//packages/tddy-storybook:every_story_is_in_it`** compares the story files with the built `index.json`, and names a
   missing one. A story lives in this package only (`scripts/story-placement.test.ts`).
 
+`//packages/tddy-storybook:dev` is the Storybook **dev server** under Bazel:
+`scripts/bazel-run.sh run //packages/tddy-storybook:dev [-- <storybook dev args>]` (default port 6006 on 127.0.0.1;
+`-- -p 6007` for another). Its tools and npm packages are Bazel's — the `:code` and npm links the static Storybook takes,
+in the `js_binary`'s runfiles, on the pinned Node — while the sources it serves are the workspace's own files, so an
+edit hot-reloads; no `bun install` is needed. Its driver, `packages/tddy-storybook/dev/driver.mjs`, writes the Storybook
+configuration that joins the two into `tmp/storybook-dev/` on every start:
+
+- the stories are the workspace's `packages/tddy-storybook/src/**/*.stories.tsx`, and the preview re-exports the
+  workspace's `.storybook/preview.tsx`;
+- a web package import (`tddy-ui-web`, `tddy-client-web/testkit`) resolves through that package's `exports` to its
+  source in the workspace;
+- an npm import of a workspace source resolves from the same file's place in the runfiles, that is from its own
+  package's `node_modules` there (CSS `@import`s through the package's `exports` with the `style` condition), and one
+  that does not resolve there is an error, never the workspace's own `node_modules`;
+- the sources of every web package in the runfiles, bun tests left out, are scanned for dependencies before the page
+  loads, so a cold start does not re-optimise and reload mid-run.
+
+It carries the tag `manual`, so no wildcard builds it. A web package the stories newly reach joins `_STORYBOOK_CODE` in
+`packages/tddy-storybook/BUILD.bazel`, which the static Storybook and the dev server share.
+
 `node_modules/<web package>` holds that package's `:declarations`, so an import resolves to its `.d.ts` files. A new web
 package calls the macro and joins `MORE_WEB_PACKAGES` in `tools/web-dependencies/BUILD.bazel` (not the older list in
 the root `BUILD.bazel`, whose change makes CI build every Rust target), which `//tools/web-dependencies:guard_test`

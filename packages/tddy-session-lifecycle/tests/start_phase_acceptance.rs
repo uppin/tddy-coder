@@ -11,8 +11,8 @@
 //! the agent's PTY spawn succeeds without the real CLI (the `claude_cli_session_acceptance.rs`
 //! fixture).
 //!
-//! The semantic index is the one step this harness cannot finish: the crate is built without the
-//! `local-model` feature, so asking for an index fails at its first act ("no embedder"). That is
+//! The semantic index is the one step this harness cannot finish: its host is given no semantic
+//! indexer, so asking for an index fails at its first act ("no embedder"). That is
 //! still the step beginning, which is what the phase is for — and a failed step sends no end, the
 //! stream terminating with the failure instead.
 

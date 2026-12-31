@@ -51,7 +51,8 @@ pub struct ProjectRpcHandler {
     pub(super) session_watches: Option<Arc<SessionWatchStore>>,
     /// This host's automations, which the operator lists (`#automations` 4/4); `None` on a host
     /// with none installed.
-    pub(super) automations: Option<Arc<tddy_automations::AutomationStore>>,
+    pub(super) automations:
+        Option<Arc<dyn tddy_automations_api::api::host_automations::HostAutomations>>,
     /// Settles the add-project clone's SSH key, asking the caller (`#key-unlock` 5/7): the host's
     /// gate. `None` clones as before.
     pub(super) git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,

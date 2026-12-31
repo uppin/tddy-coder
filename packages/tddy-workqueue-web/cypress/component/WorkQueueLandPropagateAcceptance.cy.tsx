@@ -6,7 +6,7 @@
  */
 
 import React from "react";
-import { LandWaves, PropagationRefusal } from "../../src";
+import { LandWaves, PropagationRefusal, WorkQueueToolbar } from "../../src";
 
 const byTestId = (id: string) => cy.get(`[data-testid="${id}"]`, { timeout: 5000 });
 
@@ -45,4 +45,21 @@ it("a refused propagation shows the state and the actions that would fix it", ()
     .should("contain.text", "diverged")
     .and("contain.text", "pull")
     .and("contain.text", "push");
+});
+
+it("Land waves lives in the queue's ⋯ menu beside + New task", () => {
+  // Given
+  cy.mount(<WorkQueueToolbar onNewTask={() => undefined} land={{ waveCount: 2, onLand: () => undefined, results: [] }} />);
+
+  // Then
+  byTestId("work-item-add-btn").should("have.text", "+ New task");
+  cy.get('[data-testid="work-queue-land-btn"]').should("not.exist");
+  byTestId("work-queue-menu").click();
+  byTestId("work-queue-land-btn").should("be.visible").and("contain.text", "Land waves");
+});
+
+it("a queue the daemon cannot land offers no queue menu", () => {
+  cy.mount(<WorkQueueToolbar onNewTask={() => undefined} />);
+  byTestId("work-item-add-btn").should("exist");
+  cy.get('[data-testid="work-queue-menu"]').should("not.exist");
 });

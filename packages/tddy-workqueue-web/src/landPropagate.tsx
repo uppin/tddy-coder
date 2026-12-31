@@ -10,7 +10,7 @@ import React, { createContext, useContext, useState } from "react";
 import type { Client } from "@connectrpc/connect";
 import type { WorkQueueAddress, WorkQueueService } from "tddy-client-web/gen/work_queue_pb";
 import { GitMerge } from "lucide-react";
-import { Button } from "tddy-ui-web";
+import { OverflowMenuItem } from "./OverflowMenu";
 import { LandWaves, PropagationRefusal, type LandResultView } from "./LandAndPropagate";
 
 export interface PropagationRefused {
@@ -101,33 +101,46 @@ export function useLandPropagate(
   };
 }
 
-/** An item's Propagate control and what its last propagation was refused for. */
-export function PropagateControl({ itemId }: { itemId: string }) {
+/**
+ * An item's Propagate action, as an entry of its row's "⋯" menu: rebase the item onto its line
+ * parent's tip and push with lease. Renders nothing without the daemon's calls.
+ */
+export function PropagateMenuItem({ itemId }: { itemId: string }) {
   const landPropagate = useContext(LandPropagateContext);
   if (!landPropagate) return null;
-  const refusal = landPropagate.refusals[itemId];
+  return (
+    <OverflowMenuItem
+      data-testid={`work-item-propagate-${itemId}`}
+      title="Rebase onto the parent's tip and push with lease"
+      icon={<GitMerge className="h-4 w-4" aria-hidden />}
+      disabled={landPropagate.propagating.has(itemId)}
+      onClick={() => landPropagate.propagate(itemId)}
+    >
+      Propagate onto parent
+    </OverflowMenuItem>
+  );
+}
+
+/** What an item's last propagation was refused for — on the row itself, never inside the menu. */
+export function PropagationNotice({ itemId }: { itemId: string }) {
+  const landPropagate = useContext(LandPropagateContext);
+  const refusal = landPropagate?.refusals[itemId];
+  if (!refusal) return null;
+  return refusal.kind === "local_branch" ? (
+    <PropagationRefusal itemId={itemId} state={refusal.state} actions={refusal.actions} />
+  ) : (
+    <p data-testid={`work-item-propagation-error-${itemId}`} role="alert" className="text-xs text-destructive">
+      {refusal.detail}
+    </p>
+  );
+}
+
+/** The action and its refusal together, where no menu holds the action. */
+export function PropagateControl({ itemId }: { itemId: string }) {
   return (
     <>
-      <Button
-        data-testid={`work-item-propagate-${itemId}`}
-        size="sm"
-        variant="outline"
-        title="Propagate"
-        className="h-7 w-7 flex-shrink-0 p-0"
-        disabled={landPropagate.propagating.has(itemId)}
-        onClick={() => landPropagate.propagate(itemId)}
-      >
-        <GitMerge className="h-4 w-4" aria-hidden />
-        <span className="sr-only">Propagate</span>
-      </Button>
-      {refusal && refusal.kind === "local_branch" && (
-        <PropagationRefusal itemId={itemId} state={refusal.state} actions={refusal.actions} />
-      )}
-      {refusal && refusal.kind !== "local_branch" && (
-        <p data-testid={`work-item-propagation-error-${itemId}`} role="alert" className="text-xs text-destructive">
-          {refusal.detail}
-        </p>
-      )}
+      <PropagateMenuItem itemId={itemId} />
+      <PropagationNotice itemId={itemId} />
     </>
   );
 }

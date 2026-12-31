@@ -355,7 +355,8 @@ Coverage: `tddy-session-lifecycle`'s `sandboxed_claude_launch_baseline` and
   the default is `GithubCli::on_spawn_child_path(fs)` over `DiskFs`.
 - `SessionAccountAccess::acting_identity` is the paired resolution for commits and pushes; a record
   with no provider identifiers has them derived (`GET /user` with the account's token, asked through
-  the `AccountIdentityProbe` — the real fetch unless `with_user_probe` names another) and stamped
+  the `AccountIdentityProbe` the host gives with `with_user_probe` or `with_host_user_probe`; an
+  access given none refuses the derivation) and stamped
   back into the vault, so only a failed derivation refuses. `acting_token` is the token-only
   resolution for reads and PR-API calls; `project_github_token` is its daemon-side form.
 - A Local gh identity carries the four commit pairs of the `gh` login plus `TDDY_GITHUB_SOURCE`, and a

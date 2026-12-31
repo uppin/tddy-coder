@@ -13,7 +13,7 @@ use tddy_credentials::{
     AccountId, CredentialRecord, CredentialStore, ProviderId, SecretString, SessionVaults,
     FIRST_VERSION,
 };
-use tddy_github::pr_api::{
+use tddy_github_api::api::pr_api::{
     CheckRun, CheckStatus, PrDetail, PrFile, PrIssueComment, PrLookupOutcome, PrRef, PrReview,
     PrReviewComment, PrSearchHit, PrSearchQuery, PrState,
 };
@@ -90,9 +90,22 @@ fn pr_seven() -> PrDetail {
     }
 }
 
+#[async_trait::async_trait]
 impl WorkQueueGithubClients for APrSeven {
     fn client_for(&self, _repo: &str, _token: &str) -> Box<dyn WorkQueueGithub> {
         Box::new(self.clone())
+    }
+
+    fn client_without_credential(&self, _repo: &str) -> Box<dyn WorkQueueGithub> {
+        Box::new(self.clone())
+    }
+
+    async fn stack_membership(
+        &self,
+        _repo_dir: &std::path::Path,
+        _branch: &str,
+    ) -> Option<Vec<String>> {
+        None
     }
 }
 
@@ -242,7 +255,7 @@ impl VaultBackedHost {
                     tddy_fs_testing::disk_fs(),
                 )),
             ),
-            clients: Arc::new(APrSeven),
+            clients: Some(Arc::new(APrSeven)),
         }
     }
 
@@ -378,9 +391,22 @@ fn rejected() -> tddy_core::WorkflowError {
     tddy_core::WorkflowError::WriteFailed(A401_PROBLEM.to_string())
 }
 
+#[async_trait::async_trait]
 impl WorkQueueGithubClients for A401Github {
     fn client_for(&self, _repo: &str, _token: &str) -> Box<dyn WorkQueueGithub> {
         Box::new(self.clone())
+    }
+
+    fn client_without_credential(&self, _repo: &str) -> Box<dyn WorkQueueGithub> {
+        Box::new(self.clone())
+    }
+
+    async fn stack_membership(
+        &self,
+        _repo_dir: &std::path::Path,
+        _branch: &str,
+    ) -> Option<Vec<String>> {
+        None
     }
 }
 
@@ -460,7 +486,7 @@ fn a_401_from_a_vault_backed_read_is_recorded_against_the_vault_owner() {
     // Given a vault-backed project, and GitHub answering 401 to a call made with its token
     let world = a_vault_backed_host();
     let github = GithubSource {
-        clients: Arc::new(A401Github),
+        clients: Some(Arc::new(A401Github)),
         ..world.github()
     };
 

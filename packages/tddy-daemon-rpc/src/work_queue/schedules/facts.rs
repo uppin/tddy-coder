@@ -6,7 +6,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::changeset::{WorkItem, WorkQueue};
-use tddy_github::pr_api::{CheckStatus, PrDetail, PrState};
+use tddy_github_api::api::pr_api::{CheckStatus, PrDetail, PrState};
 use tddy_service::proto::work_queue::{ScheduleConditionView, ScheduleStatusView};
 use tddy_work_queue::commit_flow::{InboxEntry, Prediction};
 use tddy_work_queue::inbox_reads::inbox_error_reason;
@@ -94,7 +94,7 @@ pub(crate) fn unreadable_views(queue: &WorkQueue, reason: &str) -> Vec<ScheduleS
         .collect()
 }
 
-pub(super) fn checks_of(runs: &[tddy_github::pr_api::CheckRun]) -> ChecksVerdict {
+pub(super) fn checks_of(runs: &[tddy_github_api::api::pr_api::CheckRun]) -> ChecksVerdict {
     let outcomes: Vec<RunOutcome> = runs
         .iter()
         .map(|run| match run.status {

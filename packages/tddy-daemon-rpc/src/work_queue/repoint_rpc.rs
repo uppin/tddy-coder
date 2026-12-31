@@ -8,6 +8,7 @@ use super::guards::{token_for_repoint, validate_repoint_target};
 use super::pr_status::owner_repo_from_repo_root;
 use super::project_stacks::{require_a_stack, work_queue_target};
 use super::WorkQueueRpcHandler;
+use crate::exec_tool::work_queue_tools::attached_github;
 use std::sync::Arc;
 use tddy_daemon_kernel::user_paths::{projects_path_for_user, sessions_base_for_user};
 use tddy_projects::project_storage;
@@ -143,21 +144,19 @@ impl WorkQueueRpcHandler {
             )
         })?;
 
+        // Taken before the plan is rewritten too: a host with no GitHub refuses, changing nothing.
+        let clients = attached_github(&self.work_queue_github.get().cloned())
+            .map_err(Status::failed_precondition)?
+            .clone();
+
         let session_dir_for_op = session_dir.clone();
         let fs = std::sync::Arc::clone(&self.fs);
         let resolver = std::sync::Arc::clone(&self.git);
         tokio::task::spawn_blocking(move || {
             // A plan-only repoint reaches no GitHub call, so it holds no credential.
             let gh = match token {
-                Some(token) => tddy_github::pr_api::RealGithubPrApi::with_token(
-                    std::sync::Arc::clone(&fs),
-                    owner_repo,
-                    token,
-                ),
-                None => tddy_github::pr_api::RealGithubPrApi::without_credential(
-                    std::sync::Arc::clone(&fs),
-                    owner_repo,
-                ),
+                Some(token) => clients.client_for(&owner_repo, &token),
+                None => clients.client_without_credential(&owner_repo),
             };
             tddy_work_queue::item_ops::repoint_work_item(
                 &resolver().map_err(|e| e.to_string())?,
@@ -172,7 +171,7 @@ impl WorkQueueRpcHandler {
                     default_branch: &default_branch,
                     target_base_branch: target_base_branch.as_deref(),
                 },
-                &gh,
+                &*gh,
             )
         })
         .await

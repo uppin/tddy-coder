@@ -1,11 +1,11 @@
-import { useState } from "react";
+import React, { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react";
 import { WorkItemChainHealthContext, WorkItemLinksContext, WorkItemList } from "tddy-workqueue-web";
 import type { WorkItemLinks } from "tddy-workqueue-web";
 import { create } from "@bufbuild/protobuf";
 import { SessionEntrySchema } from "tddy-client-web/gen/session_pb";
-import { SESSION_INDICATOR_DOT_STYLES, SessionIndicatorDot, sessionNotificationRegistry } from "tddy-session-web";
-import type { WorkItem } from "tddy-workqueue-web";
+import { SESSION_INDICATOR_DOT_STYLES, SessionIndicatorState, sessionNotificationRegistry } from "tddy-session-web";
+import type { SessionActivity, WorkItem } from "tddy-workqueue-web";
 
 /**
  * The work queue's task list as the session sidebar shows it: one box per row top-to-bottom with a
@@ -216,13 +216,13 @@ const ATTACHED_SESSIONS = Object.fromEntries(
     create(SessionEntrySchema, { sessionId: a.sessionId, isActive: a.isActive, pendingElicitation: Boolean(a.needsInput), status: a.isActive ? "active" : "exited" }),
   ]),
 );
-const renderSessionIndicator = (sessionId: string) => {
+const renderSessionActivity = (sessionId: string, paint: (activity: SessionActivity | null) => React.ReactNode) => {
   const session = ATTACHED_SESSIONS[sessionId];
-  if (!session) return null;
+  if (!session) return paint(null);
   if (ATTACHED[Object.keys(ATTACHED).find((k) => ATTACHED[k].sessionId === sessionId)!]?.working) {
     sessionNotificationRegistry.recordActivity(sessionId, Date.now());
   }
-  return <SessionIndicatorDot session={session} sizeClassName="h-3 w-3" testId={`work-item-session-indicator-${sessionId}`} />;
+  return <SessionIndicatorState session={session}>{paint}</SessionIndicatorState>;
 };
 const COMBINED_NODES = LINEAGE_NODES.map((node) => ({
   ...node,
@@ -269,7 +269,7 @@ export const LineageWithPullRequests: Story = {
         <WorkItemList
           nodes={COMBINED_NODES}
           branchResolutionByBranch={COMBINED_RESOLUTIONS}
-          renderSessionIndicator={renderSessionIndicator}
+          renderSessionActivity={renderSessionActivity}
           onStartSession={() => undefined}
           startingNodeId={null}
           connectors={[
@@ -315,7 +315,7 @@ const STATUS_RESOLUTIONS = {
 } as never;
 
 /**
- * Rows with the most status the queue can put on them, still one line each: PR status unavailable
+ * Rows with the most status the queue can put on them, the status on one line under the title: PR status unavailable
  * (one compact `?` — a row whose base comparison failed too shares it, both reasons in its tooltip),
  * base sync as the design's count badge on the box's corner (`conflicts` as `!`, `9` behind — the full
  * text, base branch included, in its tooltip), Propagate as an icon button and the internal status.

@@ -4,7 +4,7 @@ use super::*;
 use std::collections::HashMap;
 
 use tddy_core::changeset::WorkQueue;
-use tddy_github_inbox::InboxError;
+use tddy_github_inbox_api::api::InboxError;
 use tddy_service::proto::work_queue::ScheduleStatusView;
 use tddy_work_queue::commit_flow::InboxEntry;
 use tddy_work_queue::inbox_reads::inbox_error_reason;

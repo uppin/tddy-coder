@@ -7,6 +7,7 @@
 //!
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-02-automations-engine-schedules.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::sync::Arc;
@@ -17,6 +18,8 @@ use support::{
     a_host_running_automations, a_workspace_in, Host, InProcessPeers, HOST_A, OTHER_PROJECT,
     THIS_PROJECT,
 };
+use tddy_automations::api::host_automations::AutomationRuns;
+use tddy_automations::AutomationStore;
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity::session_notifications::SessionNotificationBus;
@@ -48,7 +51,9 @@ struct World {
 /// another project.
 async fn a_world() -> World {
     let peers = Arc::new(InProcessPeers::default());
-    let (a, bus) = a_host_running_automations(HOST_A, &peers, NOW);
+    let (a, bus) = a_host_running_automations(HOST_A, &peers, |dir| {
+        Arc::new(AutomationStore::open(dir, NOW).expect("the automations store opens"))
+    });
     let main = a_workspace_in(&a.daemon, THIS_PROJECT).await;
     a.make_project_home(&main);
     let orchestrator = a_workspace_in(&a.daemon, THIS_PROJECT).await;
@@ -131,7 +136,7 @@ impl World {
             .expect("the answer lists automations")
     }
 
-    fn the_engine(&self) -> Arc<tddy_automations::AutomationEngine> {
+    fn the_engine(&self) -> Arc<dyn AutomationRuns> {
         self.a
             .daemon
             .handlers()

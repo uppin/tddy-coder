@@ -4,8 +4,9 @@
 //! with different agent constraints; both convert to Args via From.
 
 use crate::codex_binaries::resolve_codex_binary;
-use crate::livekit_terminal::terminal_and_codex_oauth_for_livekit;
+use crate::livekit_terminal::codex_oauth_hook_for_livekit;
 use crate::provider_route_arg::load_provider_route;
+use crate::rpc_surfaces::{GrpcSurface, PresenterChannels, RoomSurface, RpcSurfaces};
 use crate::spec_backend_build::{create_workflow_backend, BackendPorts, BinaryPathFlags};
 use anyhow::Context;
 use clap::Parser;
@@ -36,9 +37,7 @@ use crate::workflow_host::workflow_host;
 use crate::disable_raw_mode;
 
 mod web_serving;
-use web_serving::{
-    build_auth_service_entry, build_client_config, validate_livekit_args, validate_web_args,
-};
+use web_serving::{build_client_config, validate_livekit_args, validate_web_args, web_rpc_router};
 
 fn recipe_arc_for_args(
     git: &RunGit,
@@ -90,30 +89,17 @@ fn apply_recipe_from_changeset_if_needed(
     Ok(())
 }
 
-/// TokenProvider that delegates to the host's provider. Used when the coder has API key/secret.
-struct HostTokenProvider(Arc<dyn tddy_service::TokenProvider>);
-
-impl tddy_service::TokenProvider for HostTokenProvider {
-    fn generate_token(&self, room: &str, identity: &str) -> Result<String, String> {
-        self.0.generate_token(room, identity)
-    }
-    fn ttl_seconds(&self) -> u64 {
-        self.0.ttl_seconds()
-    }
-}
-
-/// The token provider the coder's API credentials ask for, from `host`. Callers hold
+/// The open token service the coder's API credentials ask for, from `host`. Callers hold
 /// `has_key_secret`, so both are set.
-fn token_provider_from_args(
+fn token_service_from_args(
     args: &Args,
     host: &dyn SessionParticipantHost,
-) -> anyhow::Result<HostTokenProvider> {
-    host.token_provider(
+) -> anyhow::Result<tddy_rpc::ServiceEntry> {
+    host.open_token_service(
         args.livekit_api_key.as_deref().unwrap(),
         args.livekit_api_secret.as_deref().unwrap(),
         PARTICIPANT_TOKEN_TTL,
     )
-    .map(HostTokenProvider)
     .map_err(anyhow::Error::msg)
 }
 
@@ -341,8 +327,8 @@ fn resolve_agent_repo_root(args: &Args) -> std::io::Result<PathBuf> {
 }
 
 /// The engines a run works with, all built by the binary: what makes the task registries its
-/// sessions' tasks live in, what runs actions, declared tools, exec tools and terminals, and what
-/// holds and serves a session's catalog and builds.
+/// sessions' tasks live in, what runs actions, declared tools, exec tools and terminals, what
+/// holds and serves a session's catalog and builds, and what answers on each of its transports.
 #[derive(Clone)]
 pub struct RunEngines {
     pub tasks_factory: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
@@ -352,6 +338,7 @@ pub struct RunEngines {
     pub pty: std::sync::Arc<dyn tddy_pty_api::api::PtySpawner>,
     pub catalogs: std::sync::Arc<dyn tddy_session_catalog_api::api::SessionCatalogs>,
     pub build_server: std::sync::Arc<dyn SessionBuildServer>,
+    pub surfaces: std::sync::Arc<dyn RpcSurfaces>,
 }
 
 /// Shared main entry: panic hook, Ctrl+C handler, run_with_args, exit logic.
@@ -1620,6 +1607,7 @@ fn run_daemon(
         pty,
         catalogs,
         build_server,
+        surfaces,
     } = engines;
     // Logger is already initialized in `run_main` with `effective_log_config(args)`.
     // Do not call `init_tddy_logger` again: `log::set_logger` only succeeds once; a second
@@ -1657,16 +1645,13 @@ fn run_daemon(
     // later in the async serve block by the session participant's tool executor, which relays
     // non-engine Inspector tool invocations over this socket.
     let mut toolcall_socket_path_for_exec: Option<std::path::PathBuf> = None;
-    #[allow(clippy::type_complexity)]
-    let (view_factory, presenter_observer, presenter_intent_tx, presenter_event_tx): (
-        Option<Arc<dyn Fn() -> Option<tddy_core::ViewConnection> + Send + Sync>>,
-        Option<tddy_service::PresenterObserverService>,
-        Option<std::sync::mpsc::Sender<tddy_core::UserIntent>>,
-        Option<tokio::sync::broadcast::Sender<tddy_core::PresenterEvent>>,
+    let (view_factory, presenter_channels): (
+        Option<crate::rpc_surfaces::PresenterViews>,
+        Option<PresenterChannels>,
     ) = if livekit_enabled {
         let (event_tx, _) = tokio::sync::broadcast::channel(256);
-        let presenter_observer = tddy_service::PresenterObserverService::new(event_tx.clone());
-        // The presenter channel the session participant taps once the tokio runtime is up.
+        // The raw channels the gRPC port serves, and whose events the session participant taps once
+        // the tokio runtime is up.
         let presenter_event_tx = event_tx.clone();
         let (intent_tx, intent_rx) = std::sync::mpsc::channel();
         let presenter_intent_tx = intent_tx.clone();
@@ -1799,13 +1784,12 @@ fn run_daemon(
         );
         let presenter = Arc::new(Mutex::new(presenter));
         let presenter_for_factory = presenter.clone();
-        let factory: Arc<dyn Fn() -> Option<tddy_core::ViewConnection> + Send + Sync> =
-            Arc::new(move || {
-                presenter_for_factory
-                    .lock()
-                    .ok()
-                    .and_then(|p| p.connect_view())
-            });
+        let factory: crate::rpc_surfaces::PresenterViews = Arc::new(move || {
+            presenter_for_factory
+                .lock()
+                .ok()
+                .and_then(|p| p.connect_view())
+        });
         let shutdown_for_thread = shutdown.clone();
         let presenter_for_thread = presenter.clone();
         std::thread::spawn(move || loop {
@@ -1825,13 +1809,15 @@ fn run_daemon(
         });
         (
             Some(factory),
-            Some(presenter_observer),
-            Some(presenter_intent_tx),
-            Some(presenter_event_tx),
+            Some(PresenterChannels {
+                events: presenter_event_tx,
+                intents: presenter_intent_tx,
+            }),
         )
     } else {
-        (None, None, None, None)
+        (None, None)
     };
+    let presenter_event_tx = presenter_channels.as_ref().map(|c| c.events.clone());
 
     let rt = tokio::runtime::Builder::new_multi_thread()
         .enable_all()
@@ -1853,93 +1839,31 @@ fn run_daemon(
         // source of truth — via its `connect_view` `view_factory`, on both the gRPC port (here)
         // and LiveKit (livekit_entries below). Present only when a presenter exists (livekit/session
         // mode); a bare daemon without a presenter simply does not expose the chat stream.
-        let mut grpc_router = tonic::transport::Server::builder().add_optional_service(
-            view_factory.clone().map(|factory| {
-                tddy_service::gen::tddy_remote_server::TddyRemoteServer::new(
-                    tddy_service::TddyRemoteService::with_view_factory(factory),
-                )
+        let grpc_routes = match view_factory.clone() {
+            Some(views) => surfaces.grpc(GrpcSurface {
+                views,
+                mouse: args.mouse,
+                channels: presenter_channels,
             }),
-        );
-        if let (Some(observer), Some(intent_tx_grpc)) = (presenter_observer, presenter_intent_tx) {
-            grpc_router = grpc_router.add_service(
-                tddy_service::gen::presenter_observer_server::PresenterObserverServer::new(
-                    observer,
-                ),
-            );
-            let intent_svc = tddy_service::PresenterIntentService::new(intent_tx_grpc);
-            grpc_router = grpc_router.add_service(
-                tddy_service::gen::presenter_intent_server::PresenterIntentServer::new(intent_svc),
-            );
-        }
-        if let Some(ref factory) = view_factory {
-            grpc_router = grpc_router.add_service(
-                tddy_service::tonic_terminal::terminal_service_server::TerminalServiceServer::new(
-                    tddy_service::TerminalServiceVirtualTui::new(Arc::new(
-                        tddy_tui::PresenterVirtualTuis::new(fs.clone(), factory.clone(), args.mouse),
-                    )),
-                ),
-            );
-        }
-        let server = grpc_router
+            None => tonic::service::Routes::default(),
+        };
+        let server = tonic::transport::Server::builder()
+            .add_routes(grpc_routes)
             .serve_with_incoming(tokio_stream::wrappers::TcpListenerStream::new(listener));
 
         if let (Some(web_port), Some(ref web_bundle_path)) = (args.web_port, &args.web_bundle_path)
         {
             let path = web_bundle_path.clone();
             let web_host = args.web_host.as_deref().unwrap_or("0.0.0.0").to_string();
-            let rpc_router = if has_key_secret {
-                let token_provider = token_provider_from_args(args, host.as_ref())?;
-                // Unauthenticated on purpose. A session coder holds no session-token signer —
-                // `build_auth_service_entry` gives it an *unsigned* `AuthServiceImpl` — so it can
-                // verify no `session_token`, and an authenticator here would refuse every caller
-                // and leave `--web-port` unable to open its own terminal. Reachability of this
-                // port is the authorization: it is the coder's own web surface, opened by whoever
-                // launched the process with these LiveKit credentials. The `daemon-*` identity
-                // refusal is enforced inside the service, so it applies here regardless.
-                let token_service_impl =
-                    tddy_service::TokenServiceImpl::unauthenticated(token_provider);
-                let token_server = tddy_service::TokenServiceServer::new(token_service_impl);
-                let echo_server =
-                    tddy_service::EchoServiceServer::new(tddy_service::EchoServiceImpl);
-                let mut entries = vec![
-                    tddy_rpc::ServiceEntry {
-                        name: "test.EchoService",
-                        service: std::sync::Arc::new(echo_server)
-                            as std::sync::Arc<dyn tddy_rpc::RpcService>,
-                    },
-                    tddy_rpc::ServiceEntry {
-                        name: "token.TokenService",
-                        service: std::sync::Arc::new(token_server)
-                            as std::sync::Arc<dyn tddy_rpc::RpcService>,
-                    },
-                ];
-                if let Some(auth_entry) = build_auth_service_entry(args) {
-                    entries.push(auth_entry);
-                }
-                let names: Vec<&str> = entries.iter().map(|e| e.name).collect();
-                entries.push(tddy_service::reflection_entry_from(&names));
-                let multi = tddy_rpc::MultiRpcService::new(entries);
-                Some(tddy_connectrpc::connect_router(tddy_rpc::RpcBridge::new(
-                    multi,
-                )))
-            } else {
-                let echo_server =
-                    tddy_service::EchoServiceServer::new(tddy_service::EchoServiceImpl);
-                let mut entries = vec![tddy_rpc::ServiceEntry {
-                    name: "test.EchoService",
-                    service: std::sync::Arc::new(echo_server)
-                        as std::sync::Arc<dyn tddy_rpc::RpcService>,
-                }];
-                if let Some(auth_entry) = build_auth_service_entry(args) {
-                    entries.push(auth_entry);
-                }
-                let names: Vec<&str> = entries.iter().map(|e| e.name).collect();
-                entries.push(tddy_service::reflection_entry_from(&names));
-                let multi = tddy_rpc::MultiRpcService::new(entries);
-                Some(tddy_connectrpc::connect_router(tddy_rpc::RpcBridge::new(
-                    multi,
-                )))
-            };
+            // With API credentials the router also serves `token.TokenService`, unauthenticated on
+            // purpose. A session coder holds no session-token signer — the wiring gives it an
+            // *unsigned* `AuthServiceImpl` — so it can verify no `session_token`, and an
+            // authenticator here would refuse every caller and leave `--web-port` unable to open
+            // its own terminal. Reachability of this port is the authorization: it is the coder's
+            // own web surface, opened by whoever launched the process with these LiveKit
+            // credentials. The `daemon-*` identity refusal is enforced inside the service, so it
+            // applies here regardless.
+            let rpc_router = Some(web_rpc_router(args, host.as_ref(), surfaces.as_ref())?);
             let client_config = build_client_config(args);
             tokio::spawn(async move {
                 if let Err(e) = crate::web_server::serve_web_bundle(
@@ -1965,11 +1889,7 @@ fn run_daemon(
             let codex_oauth_watch =
                 Some(session_artifact_dir.join(tddy_core::CODEX_OAUTH_AUTHORIZE_URL_FILENAME));
             let shutdown_clone = shutdown.clone();
-            let factory = view_factory
-                .clone()
-                .expect("factory set when livekit_enabled");
-            let (terminal_service, metadata_tx, metadata_rx) =
-                terminal_and_codex_oauth_for_livekit(fs, factory, args.mouse);
+            let (on_terminal_output, metadata_tx, metadata_rx) = codex_oauth_hook_for_livekit();
             // Session-scoped ConnectionService served from the coder's own participant identity
             // (`daemon-{instanceId}-{sessionId}`) — the web routes ListExecTools / ExecuteTool /
             // ClaimTerminalControl / ListSessionToolCalls here. Delete/signal stay daemon-direct.
@@ -2066,49 +1986,32 @@ fn run_daemon(
                 agent_activity_dir: session_artifact_dir.clone(),
                 presenter_events: presenter_event_tx.clone(),
             };
-            // Transport-specific base services; the Presenter view-adapters (`TddyRemote` **and** the
-            // ACP mirror `AcpService`) + reflection are mounted by `session_view_adapter_surface` so
-            // this LiveKit surface can never diverge from the other transports on which services the
-            // PR-Stack Chat Screen can reach (the exact bug that left `AcpService` unregistered here).
-            let mut livekit_base = vec![
-                tddy_rpc::ServiceEntry {
-                    name: "terminal.TerminalService",
-                    service: std::sync::Arc::new(tddy_service::TerminalServiceServer::new(
-                        terminal_service,
-                    )) as std::sync::Arc<dyn tddy_rpc::RpcService>,
-                },
-                tddy_rpc::ServiceEntry {
-                    name: tddy_service::LoopbackTunnelServiceServer::<
-                        tddy_service::LoopbackTunnelServiceImpl,
-                    >::NAME,
-                    service: std::sync::Arc::new(tddy_service::LoopbackTunnelServiceServer::new(
-                        tddy_service::LoopbackTunnelServiceImpl,
-                    )) as std::sync::Arc<dyn tddy_rpc::RpcService>,
-                },
-            ];
             // The session's three coordinates — `the pre-unbundle monolithic RPC coordinate`,
             // `terminal_session.TerminalSessionService` and `activity.ActivityService` — over one
             // service object, so a terminal started on either is the same terminal, and the activity
             // this session reports is the activity it replays.
-            livekit_base.extend(crate::session_participant::session_service_entries(
-                session_connection_svc,
-            ));
+            let mut session =
+                crate::session_participant::session_service_entries(session_connection_svc);
             // BSP-shaped build server for this session's worktree. Session-scoped like the
             // connection service; reads the same `<session_dir>/catalog.db` and repo root the
             // catalog populate above uses. Reflection over this surface picks it up automatically
-            // (`session_view_adapter_surface` derives names from these entries).
-            livekit_base.push(build_server.service_entry(BuildServerSession {
+            // (the room surface derives names from its entries).
+            session.push(build_server.service_entry(BuildServerSession {
                 session_dir: session_artifact_dir.clone(),
                 repo_root: std::env::current_dir()
                     .unwrap_or_else(|_| std::path::PathBuf::from(".")),
                 tddy_data_dir: tddy_data_dir.clone(),
             }));
-            let livekit_multi = tddy_service::session_view_adapter_surface(
-                livekit_base,
-                view_factory
+            // A daemon run's room serves no `token.TokenService`, with or without API credentials.
+            let livekit_multi = surfaces.room(RoomSurface {
+                views: view_factory
                     .clone()
                     .expect("view_factory present when livekit_enabled"),
-            );
+                mouse: args.mouse,
+                on_terminal_output,
+                token_service: None,
+                session,
+            });
             let (join, reconnect) = participant_join_from_args(args);
             let host = host.clone();
             tokio::spawn(serve_until_ended(
@@ -3172,6 +3075,7 @@ fn run_full_workflow_tui(
         pty,
         catalogs,
         build_server: _,
+        surfaces,
     } = engines;
     std::env::set_var("TDDY_QUIET", "1");
     log::set_max_level(log::LevelFilter::Debug);
@@ -3350,20 +3254,20 @@ fn run_full_workflow_tui(
         && args.livekit_identity.is_some();
 
     let presenter_for_factory = presenter.clone();
-    let view_factory: Arc<dyn Fn() -> Option<tddy_core::ViewConnection> + Send + Sync> =
-        Arc::new(move || {
-            presenter_for_factory
-                .lock()
-                .ok()
-                .and_then(|p| p.connect_view())
-        });
+    let view_factory: crate::rpc_surfaces::PresenterViews = Arc::new(move || {
+        presenter_for_factory
+            .lock()
+            .ok()
+            .and_then(|p| p.connect_view())
+    });
 
     if let Some(port) = args.grpc {
         // From the view factory, as on every other transport: a client that connects after a question was asked is told it.
-        let service = tddy_service::TddyRemoteService::with_view_factory(view_factory.clone());
-        let terminal_svc = tddy_service::TerminalServiceVirtualTui::new(Arc::new(
-            tddy_tui::PresenterVirtualTuis::new(fs.clone(), view_factory.clone(), args.mouse),
-        ));
+        let routes = surfaces.grpc(GrpcSurface {
+            views: view_factory.clone(),
+            mouse: args.mouse,
+            channels: None,
+        });
         std::thread::spawn(move || {
             let rt = tokio::runtime::Builder::new_multi_thread()
                 .enable_all()
@@ -3376,12 +3280,7 @@ fn run_full_workflow_tui(
                 // caller learns which one from this line.
                 log::info!("gRPC server listening on {}", listener.local_addr()?);
                 tonic::transport::Server::builder()
-                    .add_service(
-                        tddy_service::gen::tddy_remote_server::TddyRemoteServer::new(service),
-                    )
-                    .add_service(
-                        tddy_service::tonic_terminal::terminal_service_server::TerminalServiceServer::new(terminal_svc),
-                    )
+                    .add_routes(routes)
                     .serve_with_incoming(tokio_stream::wrappers::TcpListenerStream::new(listener))
                     .await
                     .map_err(anyhow::Error::from)
@@ -3391,8 +3290,7 @@ fn run_full_workflow_tui(
     }
 
     if livekit_enabled {
-        let (terminal_service, _metadata_tx, metadata_rx) =
-            terminal_and_codex_oauth_for_livekit(fs, view_factory.clone(), args.mouse);
+        let (on_terminal_output, _metadata_tx, metadata_rx) = codex_oauth_hook_for_livekit();
         let codex_oauth_watch = args
             .session_dir
             .clone()
@@ -3453,66 +3351,26 @@ fn run_full_workflow_tui(
         // this session reports is the activity it replays.
         let session_entries =
             crate::session_participant::session_service_entries(session_connection_svc);
-        let livekit_entries = if has_key_secret {
-            let token_provider = token_provider_from_args(args, host.as_ref())?;
+        let token_service = if has_key_secret {
             // Unauthenticated on purpose. This registration is served *inside*
             // `args.livekit_room` over the coder's own LiveKit participant, so every caller has
             // already been admitted to that room by a token the daemon minted. As above, the coder
             // has no signer with which to verify a `session_token`. The `daemon-*` identity
             // refusal is enforced inside the service and applies here too.
-            let token_service_impl =
-                tddy_service::TokenServiceImpl::unauthenticated(token_provider);
-            let terminal_server = tddy_service::TerminalServiceServer::new(terminal_service);
-            let token_server = tddy_service::TokenServiceServer::new(token_service_impl);
-            let tunnel_server = tddy_service::LoopbackTunnelServiceServer::new(
-                tddy_service::LoopbackTunnelServiceImpl,
-            );
-            let mut multi_entries = vec![
-                tddy_rpc::ServiceEntry {
-                    name: "terminal.TerminalService",
-                    service: std::sync::Arc::new(terminal_server)
-                        as std::sync::Arc<dyn tddy_rpc::RpcService>,
-                },
-                tddy_rpc::ServiceEntry {
-                    name: "token.TokenService",
-                    service: std::sync::Arc::new(token_server)
-                        as std::sync::Arc<dyn tddy_rpc::RpcService>,
-                },
-                tddy_rpc::ServiceEntry {
-                    name: tddy_service::LoopbackTunnelServiceServer::<
-                        tddy_service::LoopbackTunnelServiceImpl,
-                    >::NAME,
-                    service: std::sync::Arc::new(tunnel_server)
-                        as std::sync::Arc<dyn tddy_rpc::RpcService>,
-                },
-            ];
-            multi_entries.extend(session_entries);
-            multi_entries
+            Some(token_service_from_args(args, host.as_ref())?)
         } else {
-            let mut livekit_entries2 = vec![
-                tddy_rpc::ServiceEntry {
-                    name: "terminal.TerminalService",
-                    service: std::sync::Arc::new(tddy_service::TerminalServiceServer::new(
-                        terminal_service,
-                    )) as std::sync::Arc<dyn tddy_rpc::RpcService>,
-                },
-                tddy_rpc::ServiceEntry {
-                    name: tddy_service::LoopbackTunnelServiceServer::<
-                        tddy_service::LoopbackTunnelServiceImpl,
-                    >::NAME,
-                    service: std::sync::Arc::new(tddy_service::LoopbackTunnelServiceServer::new(
-                        tddy_service::LoopbackTunnelServiceImpl,
-                    )) as std::sync::Arc<dyn tddy_rpc::RpcService>,
-                },
-            ];
-            livekit_entries2.extend(session_entries);
-            livekit_entries2
+            None
         };
-        // Mount the Presenter View-adapter (TddyRemote) onto the LiveKit surface too, not just
-        // the local gRPC port — a browser View reaches the Presenter over LiveKit, and via
-        // connect_view each opened stream replays the current state snapshot.
-        let livekit_multi =
-            tddy_service::session_view_adapter_surface(livekit_entries, view_factory.clone());
+        // The room surface carries the Presenter view-adapters too, not just the local gRPC port —
+        // a browser View reaches the Presenter over LiveKit, and via connect_view each opened
+        // stream replays the current state snapshot.
+        let livekit_multi = surfaces.room(RoomSurface {
+            views: view_factory.clone(),
+            mouse: args.mouse,
+            on_terminal_output,
+            token_service,
+            session: session_entries,
+        });
         let (join, reconnect) = participant_join_from_args(args);
         let host = host.clone();
         std::thread::spawn(move || {
@@ -3545,53 +3403,11 @@ fn run_full_workflow_tui(
     if let (Some(web_port), Some(ref web_bundle_path)) = (args.web_port, &args.web_bundle_path) {
         let path = web_bundle_path.clone();
         let web_host = args.web_host.as_deref().unwrap_or("0.0.0.0").to_string();
-        let rpc_router = if has_key_secret {
-            let token_provider = token_provider_from_args(args, host.as_ref())?;
-            // Unauthenticated on purpose, for the same reason as the coder's other `--web-port`
-            // registration above: no session-token signer, so an authenticator here would refuse
-            // every caller. The `daemon-*` identity refusal is enforced inside the service.
-            let token_service_impl =
-                tddy_service::TokenServiceImpl::unauthenticated(token_provider);
-            let token_server = tddy_service::TokenServiceServer::new(token_service_impl);
-            let echo_server = tddy_service::EchoServiceServer::new(tddy_service::EchoServiceImpl);
-            let mut entries = vec![
-                tddy_rpc::ServiceEntry {
-                    name: "test.EchoService",
-                    service: std::sync::Arc::new(echo_server)
-                        as std::sync::Arc<dyn tddy_rpc::RpcService>,
-                },
-                tddy_rpc::ServiceEntry {
-                    name: "token.TokenService",
-                    service: std::sync::Arc::new(token_server)
-                        as std::sync::Arc<dyn tddy_rpc::RpcService>,
-                },
-            ];
-            if let Some(auth_entry) = build_auth_service_entry(args) {
-                entries.push(auth_entry);
-            }
-            let names: Vec<&str> = entries.iter().map(|e| e.name).collect();
-            entries.push(tddy_service::reflection_entry_from(&names));
-            let multi = tddy_rpc::MultiRpcService::new(entries);
-            Some(tddy_connectrpc::connect_router(tddy_rpc::RpcBridge::new(
-                multi,
-            )))
-        } else {
-            let echo_server = tddy_service::EchoServiceServer::new(tddy_service::EchoServiceImpl);
-            let mut entries = vec![tddy_rpc::ServiceEntry {
-                name: "test.EchoService",
-                service: std::sync::Arc::new(echo_server)
-                    as std::sync::Arc<dyn tddy_rpc::RpcService>,
-            }];
-            if let Some(auth_entry) = build_auth_service_entry(args) {
-                entries.push(auth_entry);
-            }
-            let names: Vec<&str> = entries.iter().map(|e| e.name).collect();
-            entries.push(tddy_service::reflection_entry_from(&names));
-            let multi = tddy_rpc::MultiRpcService::new(entries);
-            Some(tddy_connectrpc::connect_router(tddy_rpc::RpcBridge::new(
-                multi,
-            )))
-        };
+        // With API credentials the router also serves `token.TokenService`, unauthenticated on
+        // purpose, for the same reason as the coder's other `--web-port` registration above: no
+        // session-token signer, so an authenticator here would refuse every caller. The `daemon-*`
+        // identity refusal is enforced inside the service.
+        let rpc_router = Some(web_rpc_router(args, host.as_ref(), surfaces.as_ref())?);
         let client_config = build_client_config(args);
         std::thread::spawn(move || {
             let rt = tokio::runtime::Builder::new_current_thread()
@@ -3643,9 +3459,7 @@ fn run_full_workflow_tui(
         // Uses `with_view_factory` (not a raw `PresenterHandle`) so a client that connects after
         // agent output was already produced still gets a snapshot replay — same architecture as
         // the gRPC/LiveKit paths above (`connect_view`, the Presenter is the single source of truth).
-        let service = tddy_service::proto::remote::TddyRemoteServer::new(
-            tddy_service::TddyRemoteService::with_view_factory(view_factory.clone()),
-        );
+        let service = surfaces.stdio(view_factory.clone());
         let rt = tokio::runtime::Builder::new_multi_thread()
             .enable_all()
             .build()
@@ -3655,7 +3469,7 @@ fn run_full_workflow_tui(
             let connection = framing.open(
                 Box::new(tokio::io::stdin()),
                 Box::new(tokio::io::stdout()),
-                Arc::new(service),
+                service,
                 tddy_rpc::RequestTransport::Pipe,
             );
             connection.run.await;
@@ -5042,7 +4856,8 @@ mod waiting_for_input_pending_questions_tests {
 #[cfg(test)]
 mod standalone_auth_flow_declaration_tests {
     //! The standalone web server's `/api/config` declares exactly the sign-in flow
-    //! `build_auth_service_entry` registers — never one it does not serve.
+    //! `web_rpc_router` registers — never one it does not serve.
+    use super::web_serving::web_sign_in;
     use super::*;
 
     fn an_empty_args() -> Args {
@@ -5086,7 +4901,7 @@ mod standalone_auth_flow_declaration_tests {
     }
 
     fn registers_an_auth_service(args: &Args) -> bool {
-        build_auth_service_entry(args).is_some()
+        web_sign_in(args).is_some()
     }
 
     #[test]

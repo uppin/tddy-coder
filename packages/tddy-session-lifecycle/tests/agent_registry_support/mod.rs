@@ -1076,7 +1076,7 @@ fn a_caller_token() -> &'static str {
     TOKEN.get_or_init(|| {
         this_daemons_session_tokens()
             .signer()
-            .mint_access(&tddy_github::GitHubUser {
+            .mint_access(&tddy_github_session_token::GitHubUser {
                 id: 4242,
                 login: current_os_user(),
                 avatar_url: "https://avatars.githubusercontent.com/u/4242?v=4".to_string(),

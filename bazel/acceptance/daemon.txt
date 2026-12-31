@@ -33,6 +33,7 @@ test  //packages/tddy-daemon:test-relay_idle_wired_acceptance
 test  //packages/tddy-daemon:test-relay_runtime_acceptance
 test  //packages/tddy-daemon:test-removed_agent_config_acceptance
 test  //packages/tddy-daemon:test-runtime_captures_an_agent_before_killing_it
+test  //packages/tddy-daemon:test-runtime_installs_the_semantic_indexer
 test  //packages/tddy-daemon:test-runtime_notification_subscriber_acceptance
 test  //packages/tddy-daemon:test-server_agent_tool_socket_acceptance
 test  //packages/tddy-daemon:test-server_options_acceptance

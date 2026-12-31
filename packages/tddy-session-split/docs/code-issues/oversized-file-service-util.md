@@ -21,6 +21,7 @@
 | 2026-12-28 | 651 → 651 | #1461 (`#flat-api` 6/9): the shell parameters became the port's api type (`tddy_remote_shell_api::api::RemoteShell`); signatures unchanged. Touched, unchanged; still over budget, stays open |
 | 2026-12-30 | 648 → 639 | **better** by 9 in #1599 (`#flat-t4` 29): the shell slot holds the `UserShells` port. Still over budget |
 | 2026-12-30 | 639 → 640 | **worse** by 1 (#flat-t4 65): `find_registered_project` takes the `UserDirs` port. Split deferred: a signature line, no concern moved in |
+| 2026-12-31 | 640 -> 633 | **better, not clean** by 7 in #1620 (`#flat-t4` 52): the embedder and index task moved behind `SemanticIndexer`. Still over budget, stays open |
 
 ## What the tool found
 

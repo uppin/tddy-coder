@@ -16,6 +16,7 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use prost::Message;
+use tddy_automations_api::api::host_automations::HostAutomations;
 use tddy_daemon_extensions::PeerForwarder;
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 use tddy_daemon_rpc::test_util::TestDaemon;
@@ -93,10 +94,7 @@ pub struct InProcessPeers {
     /// The public keys the daemons announced: the fleet's key directory, which the common-room
     /// advertisement fills for real.
     announced_keys: RwLock<
-        HashMap<
-            tddy_github::session_token_v2::KeyId,
-            tddy_github::session_token_v2::Ed25519VerifyingKey,
-        >,
+        HashMap<tddy_github_session_token::KeyId, tddy_github_session_token::Ed25519VerifyingKey>,
     >,
 }
 
@@ -104,8 +102,8 @@ pub struct InProcessPeers {
 impl tddy_daemon_auth::KeyDirectory for InProcessPeers {
     async fn public_key_for(
         &self,
-        key_id: &tddy_github::session_token_v2::KeyId,
-    ) -> anyhow::Result<Option<tddy_github::session_token_v2::Ed25519VerifyingKey>> {
+        key_id: &tddy_github_session_token::KeyId,
+    ) -> anyhow::Result<Option<tddy_github_session_token::Ed25519VerifyingKey>> {
         Ok(self.announced_keys.read().unwrap().get(key_id).copied())
     }
 }
@@ -1422,13 +1420,13 @@ fn host_built_with_host_service(
     }
 }
 
-/// [`a_host_watching_sessions`], whose daemon also keeps automations (`#automations` 2/4): a store
-/// under the host's data directory, opened at `now_unix_ms`, installed on the host the automation
-/// tools and the engine read.
+/// [`a_host_watching_sessions`], whose daemon also keeps automations (`#automations` 2/4): what
+/// `automations` opens in a directory under the host's data directory, installed on the host the
+/// automation tools and the engine read.
 pub fn a_host_running_automations(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
-    now_unix_ms: u64,
+    automations: impl FnOnce(&Path) -> Arc<dyn HostAutomations>,
 ) -> (Host, Arc<SessionNotificationBus>) {
     let bus = Arc::new(std::sync::Mutex::new(None));
     let published_on = Arc::clone(&bus);
@@ -1447,10 +1445,7 @@ pub fn a_host_running_automations(
                 )
                 .expect("the notification log opens"),
             );
-            let automations = Arc::new(
-                tddy_automations::AutomationStore::open(&sessions.join("automations"), now_unix_ms)
-                    .expect("the automations store opens"),
-            );
+            let automations = automations(&sessions.join("automations"));
             let notifications =
                 Arc::new(SessionNotificationBus::new().with_subscriber(Arc::clone(&log)));
             *published_on.lock().unwrap() = Some(Arc::clone(&notifications));

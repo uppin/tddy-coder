@@ -11,9 +11,8 @@ use std::sync::Arc;
 use lifecycle_support::{an_engine, Done, LifecyclePorts};
 use pretty_assertions::assert_eq;
 use support::{ada_in_project_a, the_store_over, MAIN, MINUTE_MS, NOW};
-use tddy_automations::{
-    Action, NewAutomation, RunOutcome, RunRecord, SkipReason, TargetState, Trigger,
-};
+use tddy_automations::api::ports::TargetState;
+use tddy_automations::{Action, NewAutomation, RunOutcome, RunRecord, SkipReason, Trigger};
 
 /// Half an hour after [`NOW`]: when a half-hourly automation created at `NOW` is first due.
 const FIRST_DUE: u64 = NOW + 30 * MINUTE_MS;

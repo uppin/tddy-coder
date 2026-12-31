@@ -12,7 +12,7 @@ use async_trait::async_trait;
 use prost::Message;
 
 use tddy_rpc::{RpcMessage, RpcResult, RpcService, ServiceEntry, Status};
-use tddy_service::proto::exec_tools::{
+use tddy_service_interface::proto::exec_tools::{
     ExecuteToolRequest, ExecuteToolResponse, ListExecToolsRequest, ListExecToolsResponse,
     ListSessionToolCallsRequest, ListSessionToolCallsResponse, ToolCallInfo,
     ToolDef as ProtoToolDef,

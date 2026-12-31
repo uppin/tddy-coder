@@ -7,6 +7,7 @@
 
 use super::project_stacks::store_status;
 use super::WorkQueueRpcHandler;
+use crate::exec_tool::work_queue_tools::attached_github;
 use std::path::Path;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::work_queue::{
@@ -169,8 +170,16 @@ impl WorkQueueRpcHandler {
         else {
             return Vec::new();
         };
-        tddy_github::gh_stack::gh_stack_membership(Path::new("gh"), &repo_root, &branch)
-            .await
-            .unwrap_or_default()
+        let github = self.work_queue_github.get().cloned();
+        match attached_github(&github) {
+            Ok(clients) => clients
+                .stack_membership(&repo_root, &branch)
+                .await
+                .unwrap_or_default(),
+            Err(refusal) => {
+                log::error!("the GitHub stack of branch {branch} is not read: {refusal}");
+                Vec::new()
+            }
+        }
     }
 }

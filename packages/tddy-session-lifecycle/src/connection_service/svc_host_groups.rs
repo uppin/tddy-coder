@@ -83,6 +83,9 @@ pub(crate) struct HostPorts {
     /// What captures an agent that outlives its stop grace or goes quiet mid-turn. One that
     /// refuses every capture until [`DaemonSessionHost::with_agent_capturer`].
     pub(super) agent_capturer: Arc<dyn tddy_process_capture_api::api::AgentCapturer>,
+    /// What indexes a session's worktree for a start that asked for a semantic index. One that
+    /// refuses every such start until [`DaemonSessionHost::with_semantic_indexer`].
+    pub(super) semantic_indexer: Arc<dyn tddy_semantic_index_api::api::SemanticIndexer>,
 }
 impl HostPorts {
     /// The unwired port set: every surface refuses or no-ops until the composition root
@@ -106,6 +109,7 @@ impl HostPorts {
             demo_plans: None,
             artifact_manifests: None,
             agent_capturer: Arc::new(super::svc_agent_capture_wiring::NoAgentCapturer),
+            semantic_indexer: Arc::new(super::svc_semantic_index_wiring::NoSemanticIndexer),
         }
     }
 }
@@ -116,6 +120,11 @@ pub(crate) struct HostInstalls {
     /// sealed — the credential the PR-status reads act with. `None` (no `auth_storage` configured)
     /// means a real login's PR status reads as *unavailable*, never as "no PR".
     pub(super) credential_vaults: Option<Arc<tddy_credentials::SessionVaults>>,
+    /// Asks GitHub who an account's token belongs to, installed by the composition root
+    /// ([`DaemonSessionHost::with_account_identity_probe`]). `None` refuses to derive a commit
+    /// identity.
+    pub(super) account_identity_probe:
+        Option<tddy_agent_launch::session_acting_identity::AccountIdentityProbe>,
     /// The daemon's one throttle over vault passphrases, shared with `UnlockVault`. `None`
     /// (unwired) means a start settles nothing — the launch gate's vault prompt has nothing to
     /// throttle through — and vault reads fail per-read, as before `#vault-prompt` 3/5.
@@ -156,7 +165,8 @@ pub(crate) struct HostInstalls {
     pub(super) session_watches:
         Option<Arc<tddy_session_activity::session_watches::SessionWatchStore>>,
     /// This host's automations (`#automations` 2/4), installed by the composition root.
-    pub(super) automations: Option<Arc<tddy_automations::AutomationStore>>,
+    pub(super) automations:
+        Option<Arc<dyn tddy_automations_api::api::host_automations::HostAutomations>>,
     /// Settles the SSH key of the daemon's own git — the add-project clone, the work-queue fetch
     /// (`#key-unlock` 5/7); `None` runs that git as before.
     pub(super) git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,

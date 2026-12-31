@@ -112,11 +112,13 @@ impl RpcHandlers {
     fn build(host: &DaemonSessionHost, exec_tool: Arc<ExecToolRpcHandler>) -> Self {
         let session_launch = exec_tool.session_launch_cell();
         let provider_accounts = exec_tool.provider_accounts_cell();
+        let mut work_queue = WorkQueueRpcHandler::from_host(host);
+        work_queue.work_queue_github = exec_tool.work_queue_github_cell();
         Self {
             project: Arc::new(ProjectRpcHandler::from_host(host)),
             catalog: Arc::new(CatalogRpcHandler::from_host(host)),
             exec_tool,
-            work_queue: Arc::new(WorkQueueRpcHandler::from_host(host)),
+            work_queue: Arc::new(work_queue),
             session_launch,
             provider_accounts,
         }
@@ -131,9 +133,9 @@ impl RpcHandlers {
         }
     }
 
-    /// Reach GitHub through `clients` from the stack tools (`#orchestrators` 7/11) instead of the
-    /// GitHub REST API — a host whose GitHub is not `api.github.com`, or a suite's stand-in. A second
-    /// attach keeps the first.
+    /// Reach GitHub through `clients` from the stack tools and the work-queue family
+    /// (`#orchestrators` 7/11) — the daemon's own REST clients, or a suite's stand-in. Nothing is
+    /// reached until this is called: what needs GitHub is refused. A second attach keeps the first.
     pub fn attach_stack_github(
         &self,
         clients: Arc<dyn crate::exec_tool::work_queue_tools::WorkQueueGithubClients>,
@@ -180,7 +182,9 @@ impl RpcHandlers {
     /// The automations engine over the host's store (`#automations` 2/4), its ports this daemon's
     /// turn and message delivery; `None` on a host installed without automations. The daemon's
     /// runner ticks it; a test ticks it at a `now` of its own.
-    pub fn automation_engine(&self) -> Option<Arc<tddy_automations::AutomationEngine>> {
+    pub fn automation_engine(
+        &self,
+    ) -> Option<Arc<dyn tddy_automations_api::api::host_automations::AutomationRuns>> {
         self.exec_tool.automation_engine()
     }
 

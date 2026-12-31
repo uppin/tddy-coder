@@ -13,14 +13,10 @@ pub use api::{limits, model};
 pub use tddy_automations_api::api;
 
 pub mod engine;
-pub mod error;
 pub mod schedule;
 pub mod store;
 
-pub use engine::{
-    AutomationEngine, AutomationPorts, SessionEvent, TargetState, NO_LIFECYCLE_ACTIONS,
-};
-pub use error::AutomationError;
+pub use engine::AutomationEngine;
 pub use model::{
     Action, ArmedRun, Automation, AutomationPatch, NewAutomation, PendingRun, ProjectScope,
     RunOutcome, RunRecord, RunState, SkipReason, Trigger,

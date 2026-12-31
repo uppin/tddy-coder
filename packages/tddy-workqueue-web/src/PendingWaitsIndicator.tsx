@@ -68,34 +68,46 @@ export function PendingWaitsIndicator({
         <span>pending {waits.length === 1 ? "wait" : "waits"}</span>
       </button>
       {open && (
-        <ul
-          data-testid="pending-waits-dropdown"
-          className="absolute left-0 z-10 mt-1 w-80 rounded-md border border-border bg-background p-1 shadow-md"
-        >
-          {waits.map((wait) => (
-            <li
-              key={wait.waitId}
-              data-testid={`pending-wait-${wait.waitId}`}
-              className="flex items-center justify-between gap-2 rounded px-2 py-1.5 text-xs hover:bg-muted"
-            >
-              <span className="min-w-0 flex-1">
-                <span className="block truncate text-foreground">{waitsFor(wait)}</span>
-                <span className="block text-muted-foreground">
-                  waiting {since(wait.startedAtUnixMs, nowUnixMs)}
-                </span>
-              </span>
-              <button
-                type="button"
-                data-testid={`pending-wait-cancel-${wait.waitId}`}
-                className="rounded border border-border px-2 py-0.5 text-xs hover:bg-muted"
-                onClick={() => onCancel(wait.waitId)}
-              >
-                Cancel
-              </button>
-            </li>
-          ))}
-        </ul>
+        <PendingWaitsList waits={waits} nowUnixMs={nowUnixMs} onCancel={onCancel} className="absolute left-0 z-10 mt-1 w-80 rounded-md border border-border bg-background p-1 shadow-md" />
       )}
     </div>
+  );
+}
+
+/** The waits, one per line with its Cancel — the indicator's dropdown, and the Work Queue bar's popover. */
+export function PendingWaitsList({
+  waits,
+  nowUnixMs,
+  onCancel,
+  className,
+}: PendingWaitsIndicatorProps & { className?: string }): React.ReactElement {
+  return (
+    <ul
+      data-testid="pending-waits-dropdown"
+      className={className}
+    >
+      {waits.map((wait) => (
+        <li
+          key={wait.waitId}
+          data-testid={`pending-wait-${wait.waitId}`}
+          className="flex items-center justify-between gap-2 rounded px-2 py-1.5 text-xs hover:bg-muted"
+        >
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-foreground">{waitsFor(wait)}</span>
+            <span className="block text-muted-foreground">
+              waiting {since(wait.startedAtUnixMs, nowUnixMs)}
+            </span>
+          </span>
+          <button
+            type="button"
+            data-testid={`pending-wait-cancel-${wait.waitId}`}
+            className="rounded border border-border px-2 py-0.5 text-xs hover:bg-muted"
+            onClick={() => onCancel(wait.waitId)}
+          >
+            Cancel
+          </button>
+        </li>
+      ))}
+    </ul>
   );
 }

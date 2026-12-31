@@ -2,7 +2,8 @@
  * Acceptance: no work-queue row content renders beyond the row (or the panel), however many status
  * chips a row carries or however long a base-branch name is, and a title keeps a readable width.
  * Base sync is a text-free icon (the design's linearity vocabulary) with the full text in its tooltip,
- * "unavailable" is one compact "?" per row, and a row stays one line.
+ * "unavailable" is one compact "?" per row, and a row shows its title in full with the PR at its tail,
+ * its status and controls on a line of their own below it.
  */
 
 import React from "react";
@@ -31,7 +32,9 @@ const NODES = [
 ];
 
 const RESOLUTIONS = {
-  "feat/a": { pr: { unavailable: false }, baseSync: { baseBranch: "origin/master", behindCount: 0, hasConflicts: false, unavailable: false } },
+  "feat/a": {
+    pr: { exists: true, unavailable: false, number: 1611n, url: "https://github.com/example/repo/pull/1611", state: "open" },
+    baseSync: { baseBranch: "origin/master", behindCount: 0, hasConflicts: false, unavailable: false } },
   "feat/b": {
     pr: { exists: false, unavailable: true, unavailableReason: "no GitHub credential" },
     baseSync: { baseBranch: "origin/master", behindCount: 0, hasConflicts: true, conflictedPaths: ["x.rs"], unavailable: false },
@@ -95,10 +98,41 @@ describe("work queue row overflow", () => {
       .and("have.attr", "title").and("include", "no GitHub credential").and("include", "base unreadable");
   });
 
-  it("keeps every row on one line, Propagate included", () => {
-    cy.get('[data-testid^="work-item-row-"]').each(($row) => {
-      expect($row[0].getBoundingClientRect().height).to.be.at.most(48);
+  it("shows every title in full, never cut short, wrapping onto more lines when it must", () => {
+    cy.get('[data-testid^="work-item-title-"]').each(($title) => {
+      const style = getComputedStyle($title[0]);
+      expect(style.whiteSpace, "the title wraps").not.to.equal("nowrap");
+      expect($title[0].scrollWidth, "nothing hidden sideways").to.be.at.most($title[0].clientWidth);
     });
+    cy.get('[data-testid="work-item-toggle-b"]').should("contain.text", "fix(daemon): a long title for a row that has three chips");
+  });
+
+  it("puts the PR number at the tail of the title", () => {
+    cy.get('[data-testid="work-item-title-a"]').then(($title) => {
+      const pr = $title.find('[data-testid="work-item-pr-link-a"]');
+      expect(pr, "inside the title").to.have.length(1);
+      const toggle = $title.find('[data-testid="work-item-toggle-a"]')[0].getBoundingClientRect();
+      const badge = pr[0].getBoundingClientRect();
+      expect(badge.bottom, "on the title's last line").to.be.closeTo(toggle.bottom, 8);
+    });
+  });
+
+  it("states the row's status and controls on a line below the title, its ⋯ menu included", () => {
+    cy.get('[data-testid="work-item-menu-a"]').should("exist");
+    ["a", "b", "c", "d"].forEach((id) => {
+      cy.get(`[data-testid="work-item-title-${id}"]`).then(($title) => {
+        cy.get(`[data-testid="work-item-meta-${id}"]`).then(($meta) => {
+          expect($meta[0].getBoundingClientRect().top).to.be.at.least($title[0].getBoundingClientRect().bottom - 1);
+          expect($meta[0].getBoundingClientRect().height, "one line of controls").to.be.at.most(36);
+        });
+      });
+    });
+  });
+
+  it("keeps Propagate in the row's ⋯ menu, off the surface until asked for", () => {
+    cy.get('[data-testid="work-item-propagate-a"]').should("not.exist");
+    cy.get('[data-testid="work-item-menu-a"]').click();
+    cy.get('[data-testid="work-item-propagate-a"]').should("be.visible").and("contain.text", "Propagate");
   });
 
   it("shows at most two status chips per row", () => {

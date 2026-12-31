@@ -104,6 +104,11 @@ function serveDirectory(root) {
   const server = Bun.serve({
     hostname: "127.0.0.1",
     port: 0,
+    // Never close an idle connection. Cypress's proxy keeps its connections for the next request and
+    // Bun, after 10 s by default, closes them without notice. A visit that follows such a pause then
+    // sends requests into closing connections: the proxy does not retry a subresource, so a script of
+    // the page fails to load and the story never renders.
+    idleTimeout: 0,
     async fetch(request) {
       const path = resolve(root, `.${decodeURIComponent(new URL(request.url).pathname)}`);
       const file = Bun.file(path === root ? join(root, "index.html") : path);

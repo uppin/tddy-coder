@@ -19,9 +19,9 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 
-use tddy_github::pr_api::{CheckRun, CheckStatus, PrDetail};
-use tddy_github_inbox::{
-    EventKind, GithubInbox, InboxEvent, InboxSubscription, PrConversation, RepoSlug, RowKey,
+use tddy_github_api::api::pr_api::{CheckRun, CheckStatus, PrDetail};
+use tddy_github_inbox_api::api::{
+    EventKind, GithubInboxReads, InboxEvent, InboxSubscription, PrConversation, RepoSlug, RowKey,
 };
 use tddy_session_activity::pr_activity::{
     ChecksState, PrRepo, PrSnapshot, PrSnapshotSource, PrState, PrWatcher,
@@ -37,10 +37,10 @@ pub(crate) fn pr_snapshot_from_rows(
     conversation: &PrConversation,
 ) -> PrSnapshot {
     let (state, draft) = match pr.state {
-        tddy_github::pr_api::PrState::Open => (PrState::Open, false),
-        tddy_github::pr_api::PrState::Draft => (PrState::Open, true),
-        tddy_github::pr_api::PrState::Merged => (PrState::Merged, false),
-        tddy_github::pr_api::PrState::Closed => (PrState::Closed, false),
+        tddy_github_api::api::pr_api::PrState::Open => (PrState::Open, false),
+        tddy_github_api::api::pr_api::PrState::Draft => (PrState::Open, true),
+        tddy_github_api::api::pr_api::PrState::Merged => (PrState::Merged, false),
+        tddy_github_api::api::pr_api::PrState::Closed => (PrState::Closed, false),
     };
     PrSnapshot {
         number: pr.number,
@@ -99,7 +99,7 @@ fn pr_repo(repo: &RepoSlug) -> PrRepo {
 
 /// The inbox's rows as the watcher's snapshot source.
 struct InboxPrSnapshots {
-    inbox: Arc<GithubInbox>,
+    inbox: Arc<dyn GithubInboxReads>,
 }
 
 #[async_trait]
@@ -135,13 +135,13 @@ impl PrSnapshotSource for InboxPrSnapshots {
 /// repository.
 pub(crate) struct PrWatchWiring {
     watcher: Arc<PrWatcher>,
-    inbox: Arc<GithubInbox>,
+    inbox: Arc<dyn GithubInboxReads>,
     subscriptions: Mutex<HashMap<RepoSlug, InboxSubscription>>,
 }
 
 impl PrWatchWiring {
     pub(crate) fn new(
-        inbox: Arc<GithubInbox>,
+        inbox: Arc<dyn GithubInboxReads>,
         liveness: Arc<dyn tddy_session_activity::pr_activity::SubscriberLiveness>,
         bus: Arc<crate::session_notifications::SessionNotificationBus>,
     ) -> Self {
@@ -252,7 +252,7 @@ impl DaemonSessionHost {
 #[cfg(test)]
 mod snapshot_mapping_tests {
     use super::*;
-    use tddy_github::pr_api::{PrIssueComment, PrReview};
+    use tddy_github_api::api::pr_api::{PrIssueComment, PrReview};
 
     fn an_open_pr() -> PrDetail {
         PrDetail {
@@ -260,7 +260,7 @@ mod snapshot_mapping_tests {
             url: "https://github.com/acme/app/pull/42".to_string(),
             title: "Add login".to_string(),
             body: String::new(),
-            state: tddy_github::pr_api::PrState::Open,
+            state: tddy_github_api::api::pr_api::PrState::Open,
             base_branch: "main".to_string(),
             head_branch: "feat/login".to_string(),
             head_sha: "aaaaaaa1111".to_string(),
@@ -289,7 +289,7 @@ mod snapshot_mapping_tests {
     #[test]
     fn a_draft_pr_is_an_open_pr_marked_draft() {
         let draft = PrDetail {
-            state: tddy_github::pr_api::PrState::Draft,
+            state: tddy_github_api::api::pr_api::PrState::Draft,
             ..an_open_pr()
         };
 
@@ -303,7 +303,7 @@ mod snapshot_mapping_tests {
     #[test]
     fn a_merged_pr_names_its_merge_commit_its_head() {
         let merged = PrDetail {
-            state: tddy_github::pr_api::PrState::Merged,
+            state: tddy_github_api::api::pr_api::PrState::Merged,
             head_sha: "ccccccc3333".to_string(),
             merge_commit_sha: Some("ddddddd4444".to_string()),
             ..an_open_pr()

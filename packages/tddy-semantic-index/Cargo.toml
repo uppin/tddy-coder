@@ -18,6 +18,7 @@ tddy-task = { path = "../tddy-task" }
 rusqlite = { version = "0.32", features = ["bundled", "blob"] }
 sqlite-vec = "0.1"
 tddy-fs-contract = { path = "../tddy-fs/contract" }
+thiserror = "2"
 
 # Production local embedding model (candle BERT + tokenizers), pulled only with `local-model`.
 candle-core = { version = "0.8", optional = true }

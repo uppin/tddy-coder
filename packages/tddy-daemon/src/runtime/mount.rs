@@ -167,6 +167,7 @@ impl BuildContext {
                 Arc::clone(&shared.session_notification_bus),
                 Arc::clone(&shared.session_liveness),
                 Arc::new(tddy_git::GitCli),
+                super::github_ports::trunk_github(),
             )
             .with_codebase_watch(
                 Arc::clone(&shared.codebase_connections),
@@ -179,10 +180,14 @@ impl BuildContext {
             }))
             // A restored shell or jailed tab runs the session user's login shell.
             .with_login_shells(Arc::new(tddy_terminal_rpc::login_shell::OsLoginShells))
-            .with_automations_opened(
+            // A store that cannot be opened stops the daemon: a host that cannot keep its
+            // automations does not start half-keeping them.
+            .with_automations(Arc::new(tddy_automations::AutomationStore::open(
                 &self.identity.keys.tddy_data_dir,
                 tddy_daemon_kernel::now_unix_ms(),
-            )?;
+            )?))
+            // A start that asks for a semantic index builds it with the local model.
+            .with_semantic_indexer(Arc::new(tddy_semantic_index::LocalSemanticIndexer));
         // Peer discovery's handles are completed with the codebase-connection watcher now that it
         // exists: the discovery loop feeds it snapshots, the peer forwarder its call outcomes.
         if let Some(handles) = self.peer_discovery.as_mut() {
@@ -207,6 +212,11 @@ impl BuildContext {
         hosted
             .rpc_handlers
             .attach_host_service(Arc::clone(&served.host_service_impl));
+        // The stack tools and the work-queue family reach GitHub's REST API. Attached before the
+        // followers and watchers below start, which read it.
+        hosted.rpc_handlers.attach_stack_github(Arc::new(
+            super::github_ports::RealWorkQueueGithubClients::on(Arc::new(tddy_fs::DiskFs)),
+        ));
         // The orchestrator task tools over the shared registry, scoped to what the caller may
         // follow (`#host-roster` 5/10): its own tasks, its children's, and the start/stop tasks
         // of hosts on its roster. The sessions base is the daemon's data dir — the

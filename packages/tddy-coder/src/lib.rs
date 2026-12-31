@@ -14,6 +14,7 @@ pub mod plain;
 mod provider_route_arg;
 pub mod recipe;
 pub mod remote;
+pub mod rpc_surfaces;
 pub mod run;
 pub mod session_build_server;
 pub mod session_participant;

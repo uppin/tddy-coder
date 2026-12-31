@@ -7,8 +7,8 @@ import type { WorkQueueService, WorkQueueAddress as WireWorkQueueAddress } from 
 import type { SessionFilesService } from "tddy-client-web/gen/session_files_pb";
 import type { WorktreeService } from "tddy-client-web/gen/worktree_pb";
 import type { TaskService } from "tddy-client-web/gen/tasks_pb";
-import { Button } from "tddy-ui-web";
-import { WorkItemList } from "./WorkItemList";
+import { WorkItemList, type WorkItemListProps } from "./WorkItemList";
+import { WorkQueueToolbar } from "./WorkQueueToolbar";
 import { connectorEdgesOf, useWorkQueueGraph } from "./useWorkQueueGraph";
 import { SchedulesPanel, type ScheduleViewModel } from "./SchedulesPanel";
 import { AddWorkItemForm, type AddWorkItemFormSubmission } from "./AddWorkItemForm";
@@ -24,7 +24,7 @@ import { CreateSessionDialog, type HandedOff } from "tddy-session-create-web";
 import { startSessionInitialValues } from "./startSessionInitialValues";
 import { groupSessionInitialValues, startGroupSessionBlocker } from "./groupSessionStart";
 import { WorkItemChainHealthContext, type ItemChainHealth } from "./WorkItemChainHealth";
-import { LandPropagateContext, LandWaves, useLandPropagate } from "./landPropagate";
+import { LandPropagateContext, useLandPropagate } from "./landPropagate";
 import { WorkItemCommitCountsContext, useWorkQueueCommitCounts } from "./workItemCommitCounts";
 import { WorkItemLinksContext } from "./workItemLinks";
 import { useWorkItemLinksState } from "./useWorkItemLinksState";
@@ -78,8 +78,11 @@ export interface WorkQueueViewProps {
   sessionFilesClient?: Client<typeof SessionFilesService>;
   worktreeClient?: Client<typeof WorktreeService>;
   taskClient?: Client<typeof TaskService>;
-  /** The activity indicator an attached session's task shows in place of Start; the caller owns the session registry. */
-  renderSessionIndicator?: (sessionId: string) => React.ReactNode;
+  /**
+   * Reads an attached session's activity and paints a task's status icon (or a group's dot) with it;
+   * the caller owns the session registry. See `WorkItemList`'s `renderSessionActivity`.
+   */
+  renderSessionActivity?: WorkItemListProps["renderSessionActivity"];
 }
 
 const NO_SESSION_METADATA: ReadonlyMap<string, StackChildMetadata> = new Map();
@@ -115,7 +118,7 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
     sessionFilesClient,
     worktreeClient,
     taskClient,
-    renderSessionIndicator,
+    renderSessionActivity,
   } = props;
   // The queue, live from the host that holds it; every mutation's answer is offered to it too, and
   // the newest copy wins (a late snapshot never undoes an edit).
@@ -240,6 +243,8 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
   // stored dependencies. Nothing is drawn until the daemon answers — never a guess.
   const graph = useWorkQueueGraph(workQueueClient, sessionToken, address, workQueueJson);
   const connectors = useMemo(() => connectorEdgesOf(graph), [graph]);
+  // The PR-stack relations stay out of the way until asked for from the queue's "⋯" menu.
+  const [showRelations, setShowRelations] = useState(false);
 
   const handleStartSession = (node: WorkItem) => {
     if (!client) return;
@@ -311,16 +316,19 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
       data-stack-id={address.queueId}
       className="flex-1 min-h-0 flex flex-col overflow-hidden"
     >
-      <div className="flex-shrink-0 flex justify-end gap-2 p-3 pb-0">
-        <Button
-          data-testid="work-item-add-btn"
-          size="sm"
-          variant="outline"
-          onClick={() => setIsAddingPlannedPr(true)}
-        >
-          + New planned PR
-        </Button>
-      </div>
+      <WorkQueueToolbar
+        onNewTask={() => setIsAddingPlannedPr(true)}
+        land={
+          landPropagate.canLand && waveCount > 0
+            ? { waveCount, onLand: landPropagate.land, results: landPropagate.results }
+            : undefined
+        }
+        relations={
+          connectors.length > 0
+            ? { shown: showRelations, onToggle: () => setShowRelations((shown) => !shown) }
+            : undefined
+        }
+      />
       {isAddingPlannedPr && (
         <AddWorkItemForm
           nodes={nodes}
@@ -378,10 +386,11 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
         orchestratorSessionId={createdBySessionId}
         branchQueries={branchQueries}
         connectors={connectors}
+        showConnectors={showRelations}
         groupExpansion={groupExpansion}
         onStartGroupSession={handleStartGroupSession}
         startGroupBlockerByGroupId={startGroupBlockerByGroupId}
-        renderSessionIndicator={renderSessionIndicator}
+        renderSessionActivity={renderSessionActivity}
         onMove={labelFilter ? undefined : mutations.onMove}
       />
       </LandPropagateContext.Provider>
@@ -389,9 +398,6 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
       </WorkItemCommitCountsContext.Provider>
       </WorkItemLinksContext.Provider>
       </>
-      )}
-      {landPropagate.canLand && waveCount > 0 && (
-        <LandWaves waveCount={waveCount} onLand={landPropagate.land} results={landPropagate.results} />
       )}
       {schedules.length > 0 && <SchedulesPanel schedules={schedules} />}
       {graph?.unavailableReason && (

@@ -43,6 +43,10 @@ tddy-discovery = { path = "../tddy-discovery" }
 tddy-livekit = { path = "../tddy-livekit" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-service = { path = "../tddy-service" }
+# The services each transport of a run serves (`ServiceSurfaces`).
+tddy-github = { path = "../tddy-github" }
+tddy-tui = { path = "../tddy-tui" }
+tonic = "0.12"
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

@@ -4,10 +4,6 @@ version = "0.1.0"
 edition = "2021"
 description = "Agent session launch: the start, resume, relaunch and spawn paths for CLI, jailed and stacked sessions"
 
-[features]
-# `tddy-daemon`'s `local-model`, through `tddy-session-lifecycle`: the one crate of that chain that names `tddy-semantic-index`.
-local-model = ["tddy-semantic-index/local-model"]
-
 [dependencies]
 tddy-sandbox-rules = { path = "../tddy-sandbox/rules" }
 tempfile = "3"
@@ -45,7 +41,7 @@ tddy-discovery = { path = "../tddy-discovery" }
 # `user_api::fetch_authenticated_user`: what a missing commit identity is derived from.
 # Workspace-internal; nothing in its tree names this crate, so the edge is acyclic.
 tddy-git = { path = "../tddy-git" }
-tddy-github = { path = "../tddy-github" }
+tddy-github-session-token = { path = "../tddy-github/session-token" }
 # The filesystem port session state, attachments and worktrees are read through (fs-port n5).
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-host-service = { path = "../tddy-host-service" }
