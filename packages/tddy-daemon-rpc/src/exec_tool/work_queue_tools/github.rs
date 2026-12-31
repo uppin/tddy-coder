@@ -22,6 +22,8 @@ pub(super) struct GithubSource {
     pub(super) fs: Arc<dyn tddy_fs_contract::Fs>,
     /// The git the project's default branch is read with.
     pub(super) git: tddy_git_exec_contract::GitResolver,
+    /// The host's git operations; `None` refuses, by name, the default branch read.
+    pub(super) host_git: crate::HostGitSlot,
     /// The host's `projects.yaml` directory (also the stack store's).
     pub(super) projects_dir: PathBuf,
     pub(super) project_id: String,
@@ -81,9 +83,11 @@ impl GithubSource {
 
     /// The project's integration base ref, as `origin/main`.
     pub(super) fn default_branch(&self) -> Result<String, String> {
+        let host_git = crate::installed_host_git(&self.host_git)
+            .map_err(|status| status.message().to_string())?;
         effective_integration_base_ref_for_project(
             &(self.git)().map_err(|e| e.to_string())?,
-            &*crate::git_plumbing(),
+            &*host_git,
             self.fs.as_ref(),
             &self.projects_dir,
             &self.project_id,

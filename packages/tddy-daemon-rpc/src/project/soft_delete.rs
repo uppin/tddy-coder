@@ -60,11 +60,14 @@ impl ProjectRpcHandler {
         caller: &ProjectCaller,
         row: &ProjectData,
     ) -> ProjectEntry {
-        let default_remote = match crate::resolved_git(&self.git) {
-            Ok(git) => {
+        let listing_git = crate::resolved_git(&self.git)
+            .and_then(|git| Ok((git, crate::installed_host_git(&self.host_git)?)));
+        let default_remote = match listing_git {
+            Ok((git, host_git)) => {
                 entries::resolve_default_remote_or_empty(
                     &git,
                     &self.fs,
+                    &host_git,
                     &caller.projects_dir,
                     &row.project_id,
                     &PathBuf::from(&row.main_repo_path),

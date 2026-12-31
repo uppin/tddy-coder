@@ -138,6 +138,12 @@ impl WorkQueueRpcHandler {
         let probe_branch = branch.to_string();
         let probe_base = base_branch.to_string();
         let git = std::sync::Arc::clone(&self.git);
+        let host_git = match crate::installed_host_git(&self.host_git) {
+            Ok(host_git) => host_git,
+            Err(refusal) => {
+                return Some(base_sync_unavailable(base_branch, refusal.message()));
+            }
+        };
         let probed = self
             .query_branch_lanes
             .base_sync
@@ -148,6 +154,7 @@ impl WorkQueueRpcHandler {
                 move || {
                     Ok(base_sync_through_cache(
                         &git,
+                        &*host_git,
                         &probe_root,
                         &probe_branch,
                         &probe_base,

@@ -36,9 +36,13 @@ pub(crate) fn resolved_git(
     git().map_err(|e| tddy_rpc::Status::internal(e.to_string()))
 }
 
-/// The git plumbing the work-queue operations run through: the real `git` command line, built
-/// here — through the still-concrete `tddy-git` edge this crate keeps — and passed into the
-/// operations that take the port.
-pub(crate) fn git_plumbing() -> std::sync::Arc<dyn tddy_git_api::api::GitPlumbing> {
-    std::sync::Arc::new(tddy_git::GitCli)
+/// The git operations a host was given, if it was given any.
+pub(crate) type HostGitSlot = Option<std::sync::Arc<dyn tddy_git_api::api::HostGit>>;
+
+/// The git operations in `slot`, or the refusal of a host that was given none.
+pub(crate) fn installed_host_git(
+    slot: &HostGitSlot,
+) -> Result<std::sync::Arc<dyn tddy_git_api::api::HostGit>, tddy_rpc::Status> {
+    slot.clone()
+        .ok_or_else(tddy_session_lifecycle::connection_service::service_util::no_git_operations)
 }

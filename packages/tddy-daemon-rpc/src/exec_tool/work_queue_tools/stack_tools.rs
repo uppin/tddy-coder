@@ -51,6 +51,8 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     pub(super) fs: Arc<dyn tddy_fs_contract::Fs>,
     /// The git this host runs, resolved at each use; the work-item git tools read it too.
     pub(in crate::exec_tool) git: tddy_git_exec_contract::GitResolver,
+    /// The host's git operations; `None` refuses, by name, the work that needs them.
+    pub(in crate::exec_tool) host_git: crate::HostGitSlot,
     /// This host's stacks, `<sessions base>/projects/<project_id>/stacks/<queue_id>.yaml`.
     pub(super) store: WorkQueueStore,
     /// The caller's sessions, where a node's child session is read.
@@ -140,6 +142,7 @@ impl WorkQueueToolPort for DaemonStackTools {
         let github = GithubSource {
             fs: std::sync::Arc::clone(&self.fs),
             git: std::sync::Arc::clone(&self.git),
+            host_git: self.host_git.clone(),
             projects_dir: self.store.projects_dir().to_path_buf(),
             project_id: scope.project_id.clone(),
             os_user: self.os_user.clone(),
@@ -237,6 +240,7 @@ impl ExecToolRpcHandler {
         DaemonStackTools {
             fs: std::sync::Arc::clone(&self.fs),
             git: std::sync::Arc::clone(&self.git),
+            host_git: self.host_git.clone(),
             store: WorkQueueStore::with_fs(sessions_base, std::sync::Arc::clone(&self.fs)),
             sessions_base: sessions_base.to_path_buf(),
             os_user,

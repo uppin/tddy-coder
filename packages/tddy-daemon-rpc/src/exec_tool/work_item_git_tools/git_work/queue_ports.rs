@@ -235,7 +235,7 @@ impl QueueGit for DaemonQueueWorld<'_> {
         self.engine
             .rebase_onto(
                 &(self.env.git)().map_err(|e| failed(e.to_string()))?,
-                &*crate::git_plumbing(),
+                &*self.env.host_git,
                 &self.repo_root,
                 &base_ref,
                 &old_base,

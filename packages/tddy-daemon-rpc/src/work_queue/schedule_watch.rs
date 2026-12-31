@@ -114,9 +114,11 @@ impl WatchInputs {
     }
 
     fn trunk(&self) -> Result<String, String> {
+        let host_git = crate::installed_host_git(&self.source.host_git)
+            .map_err(|status| status.message().to_string())?;
         tddy_projects::project_storage::effective_integration_base_ref_for_project(
             &(self.source.git)().map_err(|e| e.to_string())?,
-            &*crate::git_plumbing(),
+            &*host_git,
             self.fs.as_ref(),
             &self.store.projects_dir(),
             &self.address.project_id,
@@ -160,6 +162,7 @@ impl WatchInputs {
         let (views, _) = ScheduleCtx {
             fs: &self.fs,
             git: &self.source.git,
+            host_git: &self.source.host_git,
             worktrees: self.source.worktrees.as_deref(),
             store: &self.store,
             pull_requests: self.pull_requests.as_ref(),

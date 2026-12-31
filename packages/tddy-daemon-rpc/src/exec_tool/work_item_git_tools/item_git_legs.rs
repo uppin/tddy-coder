@@ -95,6 +95,8 @@ impl DaemonStackGitTools {
         let env = git_work::GitEnv {
             fs: std::sync::Arc::clone(&self.fs),
             git: std::sync::Arc::clone(&self.stacks.git),
+            host_git: crate::installed_host_git(&self.stacks.host_git)
+                .map_err(|status| status.message().to_string())?,
             store: self.store.clone(),
             projects_dir: self.projects_dir.clone(),
             project_id: caller.project_id.clone(),

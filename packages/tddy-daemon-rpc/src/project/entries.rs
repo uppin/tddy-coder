@@ -43,19 +43,24 @@ pub(super) async fn merge_listed_projects_with_peers(
 pub(super) async fn resolve_default_remote_or_empty(
     git: &GitProgram,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    host_git: &std::sync::Arc<dyn tddy_git_api::api::HostGit>,
     projects_dir: &Path,
     project_id: &str,
     repo_root: &Path,
     os_user: &str,
 ) -> String {
-    tddy_session_lifecycle::connection_service::as_user_project_git::effective_remote_name_for_project_as_user(
+    use tddy_session_lifecycle::connection_service::as_user_project_git;
+    as_user_project_git::effective_remote_name_for_project_as_user(
         git,
         fs,
-        &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
-        projects_dir,
-        project_id,
-        repo_root,
+        host_git,
         os_user,
+        as_user_project_git::RemoteNameQuery {
+            projects: &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
+            projects_dir,
+            project_id,
+            repo_root,
+        },
     )
     .await
     .unwrap_or_default()

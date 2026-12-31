@@ -58,6 +58,9 @@ impl ProjectRpcHandler {
         let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
 
+        // Asked before anything is cloned or registered.
+        let host_git = crate::installed_host_git(&self.host_git)?;
+
         // Idempotent: if this host already registers the project_id, return it without re-cloning.
         if let Some(existing) =
             project_storage::find_project_on(self.fs.as_ref(), &projects_dir, project_id)
@@ -76,6 +79,7 @@ impl ProjectRpcHandler {
             let default_remote = entries::resolve_default_remote_or_empty(
                 &crate::resolved_git(&self.git)?,
                 &self.fs,
+                &host_git,
                 &projects_dir,
                 &existing.project_id,
                 &repo_root,
@@ -144,6 +148,7 @@ impl ProjectRpcHandler {
         let default_remote = entries::resolve_default_remote_or_empty(
             &crate::resolved_git(&self.git)?,
             &self.fs,
+            &host_git,
             &projects_dir,
             &stored.project_id,
             &repo_root,
