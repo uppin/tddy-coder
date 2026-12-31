@@ -187,9 +187,8 @@ private `local_agent_codebase_access`); nothing proves a real `tddy-sandbox-runn
 because the real-jail suite runs on no CI machine
 ([`2026-09-12`](../../../docs/dev/todo/2026-09-12-the-in-jail-conversation-suite-runs-nowhere.md)).
 
-`work_queue_rpc` is a facade re-exporting `WorkQueueHandler`, `WorkQueueServiceImpl` and
-`build_pr_stack_entry` from [`tddy_work_queue::rpc`](../../tddy-work-queue/docs/architecture.md#rpcrs--the-pr-stack-rpc-family),
-also re-exported at the crate root. `family_proto_bridge::wire_same` and
+`WorkQueueHandler` is named from `tddy_work_queue::api`; the lifecycle crate re-exports none of the
+work queue's items. `family_proto_bridge::wire_same` and
 `await_supervised_with_timeout` / `spawn_blocking_with_timeout` are `pub` for the handlers.
 
 ## The presenter observer

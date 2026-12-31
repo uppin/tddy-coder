@@ -44,7 +44,7 @@ impl WorkQueueRpcHandler {
         let mut added: Option<WorkItem> = None;
         let updated = store
             .update(&address.project_id, &address.queue_id, |stack| {
-                tddy_work_queue::item_ops::assign_missing_display_order(stack);
+                tddy_work_queue_rules::numbering::assign_missing_display_order(stack);
                 let display_order = stack
                     .nodes
                     .iter()
@@ -95,7 +95,7 @@ impl WorkQueueRpcHandler {
         let before = store.read(&address.project_id, &address.queue_id).ok();
         let updated = store
             .update(&address.project_id, &address.queue_id, |stack| {
-                tddy_work_queue::item_ops::assign_missing_display_order(stack);
+                tddy_work_queue_rules::numbering::assign_missing_display_order(stack);
                 let order = stack.display_order();
                 let Some(position) = order.iter().position(|id| id == node_id) else {
                     return;
@@ -194,7 +194,7 @@ impl WorkQueueRpcHandler {
                 joins.spawn(async move {
                     let answered = routing
                         .rpc_served_by_peer::<_, ListProjectWorkQueuesResponse>(
-                            tddy_work_queue::WORK_QUEUE_SERVICE,
+                            tddy_work_queue_api::api::rpc::WORK_QUEUE_SERVICE,
                             "ListProjectWorkQueues",
                             &peer,
                             &forward,

@@ -12,7 +12,7 @@ use tddy_github_api::api::conditional::{ConditionalAnswer, ConditionalRead, Gith
 use tddy_github_inbox::{paths, GithubInbox, InboxError, RepoReaders, RepoSlug};
 use tddy_service_interface::proto::work_queue::{GroupAttentionView, GroupRollupView};
 use tddy_work_queue::inbox_reads::work_queue_status_view;
-use tddy_work_queue::item_ops::groups::{add_member, create_group, MemberPlacement};
+use tddy_work_queue_rules::groups::{add_member, create_group, MemberPlacement};
 
 fn the_repo() -> RepoSlug {
     RepoSlug {

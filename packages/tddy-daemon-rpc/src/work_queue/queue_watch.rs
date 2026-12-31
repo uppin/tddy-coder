@@ -11,7 +11,7 @@ use super::WorkQueueRpcHandler;
 use tddy_core::work_queue_store::WorkQueueRecord;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::work_queue::{WatchWorkQueueRequest, WorkQueueSnapshot};
-use tddy_work_queue::rpc::WorkQueueWatchStream;
+use tddy_work_queue_api::api::rpc::WorkQueueWatchStream;
 
 impl WorkQueueRpcHandler {
     pub(super) async fn watch_work_queue_rpc(

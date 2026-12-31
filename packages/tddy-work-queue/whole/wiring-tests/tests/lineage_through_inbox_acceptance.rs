@@ -9,7 +9,8 @@ use pretty_assertions::assert_eq;
 use tddy_changeset_api::api::changeset::{WorkItem, WorkQueue};
 use tddy_github_api::api::conditional::{ConditionalAnswer, ConditionalRead, GithubReadError};
 use tddy_github_inbox::{paths, EventKind, GithubInbox, InboxError, RepoReaders, RepoSlug};
-use tddy_work_queue::lineage::{line_edges_through_inbox, LineEndpoint};
+use tddy_work_queue::lineage::line_edges_through_inbox;
+use tddy_work_queue_rules::lineage::LineEndpoint;
 
 const T0: u64 = 1_795_000_000_000;
 

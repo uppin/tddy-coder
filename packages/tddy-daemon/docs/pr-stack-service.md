@@ -15,9 +15,9 @@ Family **P** — planned-PR stack mutations and branch resolution for `pr-stack`
 
 ## Where logic lives
 
-- **Trait, adapter and transport entry** — `tddy_work_queue::rpc`: `WorkQueueHandler`,
-  `WorkQueueServiceImpl`, `build_pr_stack_entry`, `WORK_QUEUE_SERVICE`
-  ([tddy-work-queue](../../tddy-work-queue/docs/architecture.md#rpcrs--the-pr-stack-rpc-family)).
+- **Trait** — `tddy_work_queue::api::rpc`: `WorkQueueHandler`, `WORK_QUEUE_SERVICE`
+  ([tddy-work-queue](../../tddy-work-queue/docs/architecture.md)). **Adapter and transport entry** —
+  `tddy_daemon_rpc::WorkQueueServiceImpl`.
 - **Handler and peer routing** — `tddy_daemon_rpc::WorkQueueRpcHandler`
   ([tddy-daemon-rpc](../../tddy-daemon-rpc/docs/architecture.md)): the eight RPC bodies, the
   orchestrator and repoint guards, and the PR and base-sync legs of a branch resolution.

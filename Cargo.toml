@@ -156,6 +156,7 @@ members = [
     "packages/tddy-projects",
     "packages/tddy-workflow-recipes",
     "packages/tddy-work-queue",
+    "packages/tddy-work-queue/rules",
     "packages/tddy-work-queue/whole/wiring-tests",
     "packages/tddy-workspace-bins",
     "packages/tddy-daemon-rpc",

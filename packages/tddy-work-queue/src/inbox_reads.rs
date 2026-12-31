@@ -15,7 +15,8 @@ use tddy_service_interface::proto::work_queue::{
     PrStatusView, WorkItemCheck, WorkItemStatus, WorkQueueStatusView,
 };
 
-use crate::assess::{self, NodeView};
+use crate::assess;
+use tddy_work_queue_rules::node_views::NodeView;
 
 /// `branch`'s PR as the wire's `PrStatusView`; `unavailable` (never "no PR") when the inbox could not
 /// read it.
@@ -157,7 +158,7 @@ pub async fn work_queue_status_view(
         });
     }
     // A merged PR — live from the inbox, or as the record stored it — is a met need, not a wait.
-    let mut done = crate::waves::merged_items(queue);
+    let mut done = tddy_work_queue_rules::waves::merged_items(queue);
     done.extend(
         queue
             .nodes
@@ -168,9 +169,9 @@ pub async fn work_queue_status_view(
     );
     // A cycle (refused at write, but a hand-edited record may hold one) leaves every item wave 0 with
     // no binding needs rather than failing the whole status.
-    let derived = crate::waves::queue_waves(
-        &crate::waves::wave_items(queue),
-        &crate::lineage::dependencies_of(queue),
+    let derived = tddy_work_queue_rules::waves::queue_waves(
+        &tddy_work_queue_rules::waves::wave_items(queue),
+        &tddy_work_queue_rules::lineage::dependencies_of(queue),
         &done,
     )
     .ok();

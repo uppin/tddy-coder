@@ -8,14 +8,15 @@
 
 use super::links::{required, LinkCall};
 use super::WorkQueueRpcHandler;
+use tddy_changeset_format::changeset::WorkItemBadge;
 use tddy_core::changeset::BadgeTone;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::work_queue::{
     ClearWorkItemBadgeRequest, SetWorkItemBadgeRequest, SetWorkItemLabelsRequest,
     SetWorkItemStatusRequest, WorkItemLinksResponse,
 };
-use tddy_work_queue::internal_status::{parse_status_request, set_item_status, NoSuchItem};
-use tddy_work_queue::item_ops::item_annotations::{self, AnnotationError, WorkItemBadge};
+use tddy_work_queue_rules::internal_status::{parse_status_request, set_item_status, NoSuchItem};
+use tddy_work_queue_rules::item_annotations::{self, AnnotationError};
 
 fn annotation_refusal(error: AnnotationError) -> Status {
     match error {

@@ -13,7 +13,7 @@ use tddy_service::proto::work_queue::{StreamWorkQueueStatusRequest, WorkQueueSta
 use tddy_work_queue::chain_health_reads::queue_chain_health;
 use tddy_work_queue::inbox_reads::work_queue_status_view;
 use tddy_work_queue::lineage::line_edges_through_inbox;
-use tddy_work_queue::rpc::WorkQueueStatusStream;
+use tddy_work_queue_api::api::rpc::WorkQueueStatusStream;
 
 impl WorkQueueRpcHandler {
     pub(super) async fn stream_work_queue_status_rpc(

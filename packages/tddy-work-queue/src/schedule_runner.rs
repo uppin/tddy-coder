@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 
-use crate::schedule::{ConditionState, ScheduleView};
+use tddy_work_queue_rules::schedule::{ConditionState, ScheduleView};
 
 /// What firing a schedule does (the land or propagate engine, through the daemon).
 #[async_trait]

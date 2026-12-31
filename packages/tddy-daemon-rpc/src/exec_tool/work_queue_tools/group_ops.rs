@@ -1,6 +1,6 @@
 //! The `work_group_*` tools on the daemon (`#pr-groups` 1/5).
 //!
-//! Membership edits run under the queue's record lock through `tddy_work_queue::item_ops::groups`.
+//! Membership edits run under the queue's record lock through `tddy_work_queue_rules::groups`.
 //! A PR no item holds yet is adopted first (`adopt_pr_as_stack_node`, as the project's account). A
 //! stack number is read once from GitHub (`tddy_github_api::api::stacks::GithubStackApi`). `work_group_status`
 //! reads the members' statuses through the inbox, as `work_queue_status` does, and folds the roll-up
@@ -11,11 +11,11 @@ use tddy_core::changeset::WorkQueue;
 use tddy_github_api::api::pr_api::{GithubPrInsightApi, PrDetail, PrState};
 use tddy_github_api::api::stacks::GithubStack;
 use tddy_tool_engine::work_group_tools::{GroupSlot, MemberSource, WorkGroupOp};
-use tddy_work_queue::item_ops::groups::{
+use tddy_work_queue::item_ops::{adopt_pr_as_stack_node, AdoptedPrFacts, WorkQueueHome};
+use tddy_work_queue_rules::groups::{
     add_member, create_group, make_group, member_for_pull, members_in_order, move_member,
     remove_member, MemberPlacement,
 };
-use tddy_work_queue::item_ops::{adopt_pr_as_stack_node, AdoptedPrFacts, WorkQueueHome};
 
 use crate::exec_tool::work_queue_tools::{GithubSource, OpEnv};
 
@@ -358,8 +358,7 @@ fn adopt_from(env: &OpEnv, pull_number: u64, pr: &PrDetail) -> Result<String, St
     let node_id = node.node_id.clone();
     let mut failure: Option<String> = None;
     home.update_stack(|queue| {
-        if let Err(e) = tddy_work_queue::item_ops::item_links::assign_pr(queue, &node_id, assigned)
-        {
+        if let Err(e) = tddy_work_queue_rules::item_links::assign_pr(queue, &node_id, assigned) {
             failure = Some(e.to_string());
         }
     })

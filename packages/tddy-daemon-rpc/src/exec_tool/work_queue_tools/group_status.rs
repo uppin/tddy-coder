@@ -5,7 +5,7 @@ use crate::exec_tool::work_queue_tools::{
     group_ops::status_rows::rollup_json, GithubSource, OpEnv,
 };
 use serde_json::{json, Value};
-use tddy_work_queue::item_ops::groups::members_in_order;
+use tddy_work_queue_rules::groups::members_in_order;
 
 impl DaemonStackTools {
     /// `work_group_status`: the members' statuses read through the inbox (after the same refresh

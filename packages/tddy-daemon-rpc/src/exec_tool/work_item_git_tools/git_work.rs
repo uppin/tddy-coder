@@ -385,7 +385,7 @@ impl GitEnv {
                 return Ok(pr.number);
             }
         }
-        tddy_work_queue::pr_insight::pull_number_for_node(stack, &node.node_id)
+        tddy_work_queue_rules::pull_numbers::pull_number_for_node(stack, &node.node_id)
     }
 
     pub(crate) fn realign(

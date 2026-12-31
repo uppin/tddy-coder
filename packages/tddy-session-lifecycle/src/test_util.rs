@@ -31,8 +31,9 @@ use crate::cli_session_manager::CliSessionManager;
 use crate::config::DaemonConfig;
 use crate::connection_service::DaemonSessionHost;
 use crate::peer_routing::PeerRouting;
-use crate::{DaemonRpcFamilies, WorkQueueHandler};
+use crate::DaemonRpcFamilies;
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
+use tddy_work_queue_api::api::rpc::WorkQueueHandler;
 
 /// Token accepted by [`test_service`] as a valid session token.
 pub const TEST_TOKEN: &str = "valid-token";

@@ -61,6 +61,11 @@ tddy-projects = { path = "../tddy-projects" }
 # The stack tools' operations (`item_ops`, `pr_insight`, `assess`) run over the host's stack store
 # (`#orchestrators` 7/11); already in this crate's tree through `tddy-agent-launch`.
 tddy-work-queue = { path = "../tddy-work-queue" }
+# The queue's decisions over its record, and the record's own types.
+tddy-work-queue-rules = { path = "../tddy-work-queue/rules" }
+tddy-changeset-format = { path = "../tddy-changeset/format" }
+# The generated `work_queue` messages `WorkQueueServiceImpl` serves.
+tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-limits = { path = "../tddy-limits" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-service = { path = "../tddy-service" }

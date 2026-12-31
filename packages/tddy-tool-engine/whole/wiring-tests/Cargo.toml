@@ -17,7 +17,8 @@ tddy-task = { path = "../../../tddy-task" }
 tddy-task-contract = { path = "../../../tddy-task/contract" }
 tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 tddy-tool-engine = { path = "../.." }
-tddy-work-queue = { path = "../../../tddy-work-queue" }
+tddy-work-queue-rules = { path = "../../../tddy-work-queue/rules" }
 # The work-queue values; Bazel wires the interface itself (`api:api`), so the implementation's
 # package stands in for it here.
 tddy-changeset = { path = "../../../tddy-changeset" }
+tddy-changeset-format = { path = "../../../tddy-changeset/format" }

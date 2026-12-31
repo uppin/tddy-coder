@@ -20,7 +20,7 @@ use tddy_service_interface::proto::session::{
 };
 use tddy_service_interface::proto::types::HostDocumentScope;
 use tddy_service_interface::proto::work_queue::{GetWorkQueueRequest, WorkQueueAddress};
-use tddy_work_queue::rpc::WorkQueueHandler;
+use tddy_work_queue_api::api::rpc::WorkQueueHandler;
 
 use crate::launch_ports::LaunchSessions;
 

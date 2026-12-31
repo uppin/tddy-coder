@@ -19,9 +19,11 @@ use tddy_service::proto::accounts::{
 };
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_session_lifecycle::{DaemonRpcFamilies, WorkQueueHandler, WorkQueueServiceImpl};
+use tddy_session_lifecycle::DaemonRpcFamilies;
 use tddy_tool_engine::ExecToolServiceImpl;
+use tddy_work_queue_api::api::rpc::WorkQueueHandler;
 
+use crate::work_queue::{build_pr_stack_entry, WorkQueueServiceImpl};
 use crate::{CatalogRpcHandler, ExecToolRpcHandler, ProjectRpcHandler, WorkQueueRpcHandler};
 
 /// What `DescribeSessionStartOptions` reads from a host's credential vaults (`#start-parity` 5/9):
@@ -298,7 +300,7 @@ impl RpcHandlers {
             tddy_discovery::build_catalog_entry(self.catalog_service()),
             tddy_tool_engine::build_exec_tool_entry(self.exec_tool_service()),
             tddy_projects::build_project_entry(self.project_service()),
-            tddy_session_lifecycle::build_pr_stack_entry(self.work_queue_service()),
+            build_pr_stack_entry(self.work_queue_service()),
         ]
     }
 }

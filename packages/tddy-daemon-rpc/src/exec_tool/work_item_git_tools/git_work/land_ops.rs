@@ -11,9 +11,9 @@ use serde_json::{json, Value};
 use tddy_work_queue::engine::{
     land, propagate, EngineRefusal, LandItem, LandReport, PropagateRequest, Propagated,
 };
-use tddy_work_queue::lineage::{dependencies_of, planned_line_parent, LineEndpoint};
-use tddy_work_queue::op_journal::{MergePhase, WorkQueueOpJournal};
-use tddy_work_queue::waves::queue_waves;
+use tddy_work_queue_rules::lineage::{dependencies_of, planned_line_parent, LineEndpoint};
+use tddy_work_queue_rules::op_journal::{MergePhase, WorkQueueOpJournal};
+use tddy_work_queue_rules::waves::queue_waves;
 
 use tddy_session_activity::work_queue_activity::WorkQueueChange;
 

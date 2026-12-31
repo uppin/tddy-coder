@@ -1,0 +1,18 @@
+//! What a work queue decides without git, GitHub or a store: its lineage and waves, its schedules,
+//! its groups and their stacks, its items' statuses, links, files and annotations, and its numbering.
+
+pub mod group_session;
+pub mod group_stack_sync;
+pub mod groups;
+pub mod internal_status;
+pub mod item_annotations;
+pub mod item_files;
+pub mod item_links;
+pub mod line_branches;
+pub mod lineage;
+pub mod node_views;
+pub mod numbering;
+pub mod op_journal;
+pub mod pull_numbers;
+pub mod schedule;
+pub mod waves;

@@ -3,17 +3,19 @@
 use super::*;
 use std::collections::HashMap;
 
+use tddy_changeset_format::changeset::{Schedule, ScheduleKind};
 use tddy_core::changeset::WorkQueue;
 use tddy_github_inbox_api::api::InboxError;
 use tddy_service::proto::work_queue::ScheduleStatusView;
 use tddy_work_queue::commit_flow::InboxEntry;
 use tddy_work_queue::inbox_reads::inbox_error_reason;
-use tddy_work_queue::lineage::{self, LineEndpoint};
-use tddy_work_queue::schedule::{
-    self, review_verdict, ChecksVerdict, ReviewVerdict, Schedule, ScheduleError, ScheduleKind,
-    ScheduleSnapshot, WorktreeVerdict,
+use tddy_work_queue::lineage::queue_graph;
+use tddy_work_queue_rules::lineage::{self, LineEndpoint};
+use tddy_work_queue_rules::schedule::{
+    self, review_verdict, ChecksVerdict, ReviewVerdict, ScheduleError, ScheduleSnapshot,
+    WorktreeVerdict,
 };
-use tddy_work_queue::waves;
+use tddy_work_queue_rules::waves;
 use tddy_worktree_service::pull_request_view::PullRequestSite;
 
 use super::super::commit_flow::{flow_site, read_flow, FlowInputs};
@@ -171,7 +173,7 @@ impl ScheduleCtx<'_> {
         let site = self.site();
         let line = match &site {
             Ok(site) => {
-                lineage::queue_graph(site.inbox.as_ref(), &site.repo, queue, self.trunk)
+                queue_graph(site.inbox.as_ref(), &site.repo, queue, self.trunk)
                     .await
                     .line
             }

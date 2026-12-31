@@ -61,7 +61,7 @@ tddy_rust_crate(
         "//packages/tddy-toolcall/api:api",
         "//packages/tddy-usage/api",
         "//packages/tddy-usage/records:tddy-usage-records",
-        "//packages/tddy-work-queue",
+        "//packages/tddy-work-queue/api:api",
         "//packages/tddy-workflow",
         "//packages/tddy-workflow-recipes",
         "//packages/tddy-worktree-service",

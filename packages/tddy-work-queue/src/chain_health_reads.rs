@@ -13,8 +13,9 @@ use tddy_github_api::api::pr_api::{PrDetail, PrState};
 use tddy_github_inbox_api::api::{GithubInboxReads, PrCommit, RepoSlug};
 
 use crate::chain_health::{leaks, line_state, Leak, LineState};
-use crate::commit_flow::{item_branches, shared_for, ItemBranch};
-use crate::lineage::LineEndpoint;
+use crate::commit_flow::shared_for;
+use tddy_work_queue_rules::line_branches::{item_branches, ItemBranch};
+use tddy_work_queue_rules::lineage::LineEndpoint;
 
 /// One item's verdicts. `line` is `None` for an item that owns no open PR.
 #[derive(Debug, Clone, PartialEq, Eq)]
