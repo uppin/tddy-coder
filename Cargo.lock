@@ -15969,6 +15969,7 @@ dependencies = [
  "tddy-sandbox-fixtures",
  "tddy-sandbox-testing",
  "tddy-service",
+ "tddy-service-interface",
  "tddy-session-activity",
  "tddy-session-files",
  "tddy-session-lifecycle",
