@@ -21,8 +21,6 @@ use tddy_tool_engine::start_options::{StartOptions, StartOptionsQuery};
 use tddy_tool_engine::start_session_args::{StartContext, StartSessionArgs};
 use tddy_worktree_service::service::project_main_repo_on_host;
 use tddy_worktree_service::worktrees::{list_worktree_diff_rows, worktree_path_is_listed};
-use tddy_worktree_service_api::api::host_worktrees::ProjectWorktreeSizes;
-use tddy_worktree_service_rules::removal::no_worktree_operations;
 use tddy_worktree_service_rules::session_git_ops::PushIdentity;
 use tddy_worktree_service_rules::session_target::{CodebaseHalf, SessionTarget, TargetRecord};
 

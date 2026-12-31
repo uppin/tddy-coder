@@ -230,7 +230,7 @@ impl ExecToolRpcHandler {
             github_user,
             relay_credentials: self.relay_credentials(),
             peers,
-            worktree_sizes: Arc::clone(&self.project_home_host.worktree_sizes),
+            worktree_sizes: self.project_home_host.worktree_sizes.clone(),
             catalog: Arc::clone(&self.project_home_host.catalog),
             projects: Arc::clone(&self.project_home_host.projects),
             host_service: self.host_service()?,
