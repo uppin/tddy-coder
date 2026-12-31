@@ -98,7 +98,7 @@ impl LaunchSessions {
             {
                 let recipe = tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(
                     &self.git_program()?,
-                    std::sync::Arc::new(tddy_git::GitCli),
+                    self.host_git()?,
                     recipe_name,
                     self.fs.clone(),
                 )

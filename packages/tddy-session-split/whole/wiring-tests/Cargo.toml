@@ -22,6 +22,11 @@ tempfile = "3"
 tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }
 tddy-fs = { path = "../../../tddy-fs" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+# The suites of the functions that run git through a shell keep the real commands of `tddy-git`.
+tddy-git = { path = "../../../tddy-git" }
+tddy-projects = { path = "../../../tddy-projects" }
+tddy-remote-shell = { path = "../../../tddy-remote-shell" }
+tddy-remote-shell-testing = { path = "../../../tddy-remote-shell/testing" }
 # The real context-walk implementation and its ports.
 tddy-sandbox = { path = "../../../tddy-sandbox" }
 tddy-sandbox-contract = { path = "../../../tddy-sandbox/contract" }

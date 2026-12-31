@@ -8,7 +8,7 @@ use std::path::Path;
 use pretty_assertions::assert_eq;
 use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
-use tddy_session_lifecycle::connection_service::as_user_project_git::{
+use tddy_session_split::as_user_project_git::{
     effective_remote_name_for_project_via_shell, list_project_branches_via_shell,
 };
 
@@ -50,6 +50,7 @@ async fn effective_remote_name_prefers_upstream_from_users_shell_over_project_co
 
     // When
     let remote = effective_remote_name_for_project_via_shell(
+        &tddy_git::GitCli,
         &tddy_projects::project_storage::FileProjectStore::new(tddy_fs_testing::disk_fs()),
         &shell,
         projects.path(),
@@ -81,6 +82,7 @@ async fn effective_remote_name_falls_back_to_configured_remote_when_detached_in_
 
     // When
     let remote = effective_remote_name_for_project_via_shell(
+        &tddy_git::GitCli,
         &tddy_projects::project_storage::FileProjectStore::new(tddy_fs_testing::disk_fs()),
         &shell,
         projects.path(),
@@ -120,6 +122,7 @@ async fn list_project_branches_runs_all_git_and_dir_checks_through_the_users_she
 
     // When
     let (branches, default_remote) = list_project_branches_via_shell(
+        &tddy_git::GitCli,
         &tddy_projects::project_storage::FileProjectStore::new(tddy_fs_testing::disk_fs()),
         &shell,
         projects.path(),

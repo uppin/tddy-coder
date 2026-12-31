@@ -420,6 +420,7 @@ impl DaemonSessionHost {
             conversation_worktrees: self.installs.conversation_worktrees.clone(),
             session_git_op_runner: self.installs.session_git_op_runner.clone(),
             worktrees: self.installs.host_worktrees.clone(),
+            host_git: self.installs.host_git.clone(),
             start_clock: self
                 .installs
                 .start_clock

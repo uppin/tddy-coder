@@ -30,6 +30,8 @@ tddy-daemon-kernel-privilege = { path = "../tddy-daemon-kernel/privilege" }
 tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
 # `#fs-port`: registrations, context dirs and session dirs go through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
+# The git ports, named through `tddy-git`'s interface alone (`//packages/tddy-git/api` in
+# BUILD.bazel). The interface has no Cargo package, so this manifest keeps the implementation crate.
 tddy-git = { path = "../tddy-git" }
 tddy-github-session-token = { path = "../tddy-github/session-token" }
 # `PeerRouting` — which daemon serves an addressed request, and the common room a forward travels.

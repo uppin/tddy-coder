@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use pretty_assertions::assert_eq;
 use tddy_agent_launch::supervised_start_checks::{
     primary_checkout_holder_via_shell, resolve_chain_base_ref_via_shell,
-    the_primary_checkout_via_shell,
+    the_primary_checkout_via_shell, UserShell,
 };
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::{write_changeset_on, Changeset};
@@ -19,6 +19,14 @@ use tddy_worktree_service_rules::primary_checkout_claim::{SessionClaim, SessionL
 const USER_REPO: &str = "/nonexistent-on-host/home/alice/repos/app";
 const PARENT_ID: &str = "01a29f00-0000-7000-8000-000000000010";
 const PROJECT_ID: &str = "proj-supervised-start";
+
+/// The user's shell double, with the real git commands of `tddy-git` run through it.
+fn user_of(shell: &InMemoryShell) -> UserShell<'_> {
+    UserShell {
+        git: &tddy_git::GitCli,
+        shell,
+    }
+}
 
 struct StaticListing(Vec<SessionClaim>);
 
@@ -76,7 +84,7 @@ async fn resolves_code_session_parent_chain_base_using_remote_and_canonical_path
     // When
     let resolved = resolve_chain_base_ref_via_shell(
         &tddy_fs_testing::disk_fs(),
-        &shell,
+        user_of(&shell),
         sessions.path(),
         Some(PARENT_ID),
         Path::new(USER_REPO),
@@ -120,7 +128,7 @@ async fn rejects_code_session_parent_chain_base_when_canonical_repos_differ_via_
     // When
     let err = resolve_chain_base_ref_via_shell(
         &tddy_fs_testing::disk_fs(),
-        &shell,
+        user_of(&shell),
         sessions.path(),
         Some(PARENT_ID),
         Path::new(USER_REPO),
@@ -165,7 +173,7 @@ async fn identifies_primary_checkout_reuse_and_live_holder_through_the_users_she
     // When — checking a start that works on `origin/master`
     let held = the_primary_checkout_via_shell(
         &tddy_projects::project_storage::FileProjectStore::new(tddy_fs_testing::disk_fs()),
-        &shell,
+        user_of(&shell),
         data_dir.path(),
         "alice",
         "",
@@ -187,7 +195,7 @@ async fn identifies_primary_checkout_reuse_and_live_holder_through_the_users_she
         is_workspace: false,
     }]);
     let holder = primary_checkout_holder_via_shell(
-        &shell,
+        user_of(&shell),
         &[project_at(USER_REPO)],
         &live,
         &listing,
@@ -234,7 +242,7 @@ async fn returns_none_when_selected_branch_worktree_is_a_linked_worktree_via_use
     // When
     let held = the_primary_checkout_via_shell(
         &tddy_projects::project_storage::FileProjectStore::new(tddy_fs_testing::disk_fs()),
-        &shell,
+        user_of(&shell),
         data_dir.path(),
         "alice",
         "",

@@ -304,6 +304,13 @@ impl TestDaemon {
         self
     }
 
+    /// Install the git sessions' worktrees are cut with — same contract as
+    /// [`DaemonSessionHost::with_host_git`].
+    pub fn with_host_git(mut self, host_git: Arc<dyn tddy_git_api::api::HostGit>) -> Self {
+        self.inner = Arc::new((*self.inner).clone().with_host_git(host_git));
+        self
+    }
+
     pub fn with_staging_base_dir(mut self, staging_base_dir: PathBuf) -> Self {
         Arc::make_mut(&mut self.inner).set_staging_base_dir(staging_base_dir);
         self

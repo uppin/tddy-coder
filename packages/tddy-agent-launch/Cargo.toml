@@ -41,6 +41,8 @@ tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
 tddy-discovery = { path = "../tddy-discovery" }
 # `user_api::fetch_authenticated_user`: what a missing commit identity is derived from.
 # Workspace-internal; nothing in its tree names this crate, so the edge is acyclic.
+# The git ports, named through `tddy-git`'s interface alone (`//packages/tddy-git/api` in
+# BUILD.bazel). The interface has no Cargo package, so this manifest keeps the implementation crate.
 tddy-git = { path = "../tddy-git" }
 tddy-github-session-token = { path = "../tddy-github/session-token" }
 # The filesystem port session state, attachments and worktrees are read through (fs-port n5).
@@ -114,6 +116,8 @@ tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
+# `no_host_git`: the git of a suite that never reaches it.
+tddy-git-testing = { path = "../tddy-git/testing" }
 # `work_queue_fixtures`: the sessions layout a PR stack lives in.
 tddy-changeset-fixtures = { path = "../tddy-changeset/fixtures" }
 # `spec_launch_acceptance.rs` deserializes an agent's tool file directly (`#agent-tools 2/12`).

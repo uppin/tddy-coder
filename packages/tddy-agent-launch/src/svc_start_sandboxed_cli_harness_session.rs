@@ -115,7 +115,9 @@ impl LaunchSessions {
         // A managed codebase driven by a recipe: admitted only for a spec declaring
         // `managed_workflow` (`refuse_an_unsupported_cli_session_start`). An unknown recipe is a
         // request error, never silently ignored.
-        let managed_recipe = managed_recipe_for(&self.git_program()?, &self.fs, req)?;
+        let host_git = self.host_git()?;
+        let managed_recipe =
+            managed_recipe_for(&self.git_program()?, &self.fs, host_git.clone(), req)?;
         let session_dir = start.sessions_base.join(SESSIONS_SUBDIR).join(session_id);
         self.fs
             .create_dir_all(&session_dir)
@@ -178,6 +180,7 @@ impl LaunchSessions {
         } = provision_cli_worktree(
             &self.git_program()?,
             &self.fs,
+            &host_git,
             &CliWorktreeStart {
                 session_type: kind.name,
                 session_role: req.session_role.trim(),

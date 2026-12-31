@@ -1,5 +1,4 @@
 use std::path::PathBuf;
-use tddy_git_api::api::GitPlumbing as _;
 
 use crate::work_queue_parent;
 use tddy_session_split::service_util;
@@ -62,6 +61,7 @@ impl LaunchSessions {
                 crate::supervised_start_checks::resolve_local_chain_base_ref(
                     &self.git_program()?,
                     &self.fs,
+                    &self.host_git()?,
                     lookup,
                 )
                 .await
@@ -325,11 +325,12 @@ impl LaunchSessions {
         let repo_root = PathBuf::from(&project.main_repo_path);
         let branch_for_suggestion = branch.clone();
         let git = self.git_program()?;
+        let host_git = self.host_git()?;
         let suggested_branch_name = service_util::spawn_blocking_with_timeout(
             self.config.spawn_worker_request_timeout(),
             "StartSession: first free suffixed branch name",
             move || {
-                Ok(tddy_git::GitCli.first_free_suffixed_branch_name(
+                Ok(host_git.first_free_suffixed_branch_name(
                     &git,
                     &repo_root,
                     &branch_for_suggestion,
@@ -397,12 +398,16 @@ impl LaunchSessions {
         let tddy_data_dir = self.tddy_data_dir.clone();
         let os_user = os_user.to_string();
         let fs = Arc::clone(&self.fs);
+        let host_git = self.host_git()?;
         let held_by = if let Some(shell) =
             service_util::supervised_shell_for_user(&self.fs, &os_user)
         {
             crate::supervised_start_checks::find_held_primary_checkout_via_shell(
                 &self.fs,
-                shell.as_ref(),
+                crate::supervised_start_checks::UserShell {
+                    git: &*host_git,
+                    shell: shell.as_ref(),
+                },
                 &tddy_data_dir,
                 &projects_dir,
                 crate::supervised_start_checks::DiskSessionListing {
@@ -427,6 +432,7 @@ impl LaunchSessions {
                     move || {
                         let Some(held) = crate::supervised_start_checks::the_primary_checkout_of(
                             &git,
+                            &*host_git,
                             &*fs,
                             &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
                             &tddy_data_dir,

@@ -114,6 +114,7 @@ pub(crate) async fn start_cli_harness_session(
         worktree_cut,
         answer_waits,
         launch_scripts,
+        host_git,
     } = start;
     let fs = &fs;
     let project_id = project_id.trim();
@@ -175,6 +176,7 @@ pub(crate) async fn start_cli_harness_session(
     } = provision_cli_worktree(
         git,
         fs,
+        &host_git,
         &CliWorktreeStart {
             session_type: kind.name,
             session_role: role.name,

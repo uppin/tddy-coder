@@ -196,6 +196,7 @@ pub(crate) fn classify_start_placement(
 pub(crate) fn managed_recipe_for(
     git: &GitProgram,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    host_git: Arc<dyn tddy_git_api::api::HostGit>,
     req: &StartSessionRequest,
 ) -> Result<Option<Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe + 'static>>, Status> {
     let managed_recipe: Option<Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe>> =
@@ -203,7 +204,7 @@ pub(crate) fn managed_recipe_for(
             Some(
                 tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(
                     git,
-                    std::sync::Arc::new(tddy_git::GitCli),
+                    host_git,
                     req.recipe.trim(),
                     fs.clone(),
                 )

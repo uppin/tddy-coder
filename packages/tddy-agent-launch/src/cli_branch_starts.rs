@@ -47,7 +47,7 @@ impl LaunchSessions {
         refuse_a_cli_start_without_a_model(req, Some(&*self.coding_agents))?;
         refuse_an_effort_the_agent_cannot_take(req, Some(&*self.coding_agents))?;
         resolve_caller_chosen_session_id(&req.requested_session_id, req.session_type.trim())?;
-        managed_recipe_for(&self.git_program()?, &self.fs, req)?;
+        managed_recipe_for(&self.git_program()?, &self.fs, self.host_git()?, req)?;
         // The agent the session type names — `claude` for `claude-cli`, a dropped-in copy for its own.
         let session_type = req.session_type.trim();
         let agent_id = self
@@ -134,6 +134,8 @@ impl LaunchSessions {
         // created, so a refused fetch leaves no worktree behind.
         let req = &self.start_request_with_work_item_files(req).await?;
         refuse_a_target_combination(req)?;
+        // A host given no git cuts no worktree: refused before anything of the start exists.
+        self.host_git()?;
         // Settled first, with nothing of the start created: the managed-codebase refusal reads the
         // agent's spec, and a target without the agent fails the start before any worktree is cut.
         let target_shell = self.start_target_shell(req)?;
@@ -276,6 +278,7 @@ impl LaunchSessions {
                 session_tool_token,
                 renewal_site: self.token_renewal_site(),
                 worktree_cut: self.worktree_cut.clone(),
+                host_git: self.host_git()?,
             },
         )
         .await
@@ -290,7 +293,8 @@ impl LaunchSessions {
         // A managed codebase driven by a recipe: admitted only for a spec declaring
         // `managed_workflow` (`refuse_an_unsupported_cli_session_start`). An unknown recipe is a
         // request error, never silently ignored.
-        let managed_recipe = managed_recipe_for(&self.git_program()?, &self.fs, req)?;
+        let managed_recipe =
+            managed_recipe_for(&self.git_program()?, &self.fs, self.host_git()?, req)?;
         let conversation_spawn_handler = self.managed_spawn_handler(
             &managed_recipe,
             os_user,
@@ -410,6 +414,7 @@ impl LaunchSessions {
                 // selector has nothing to select.
                 legacy_connect: false,
                 worktree_cut: self.worktree_cut.clone(),
+                host_git: self.host_git()?,
             },
         )
         .await

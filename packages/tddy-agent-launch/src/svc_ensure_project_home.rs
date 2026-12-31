@@ -36,7 +36,7 @@ use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::PROJECT_HOME_ROLE;
-use tddy_git::fast_forward_home_worktree;
+use tddy_git_api::api::GitPlumbing;
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::session::start_phase::Step as StartStep;
@@ -366,6 +366,7 @@ impl LaunchSessions {
         progress.begin_phase(StartStep::Worktree);
         fast_forward_home(
             &self.git_program()?,
+            &*self.host_git()?,
             &*self.fs,
             &scope.projects_dir,
             &home,
@@ -413,13 +414,14 @@ impl LaunchSessions {
 /// is never written back: the default branch stays a runtime-resolvable property.
 pub(crate) fn main_branch_ref_of(
     git: &GitProgram,
+    host_git: &dyn GitPlumbing,
     fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project: &ProjectData,
 ) -> Result<String, Status> {
     tddy_projects::project_storage::effective_integration_base_ref_for_project(
         git,
-        &tddy_git::GitCli,
+        host_git,
         fs,
         projects_dir,
         &project.project_id,
@@ -435,17 +437,19 @@ pub(crate) fn main_branch_ref_of(
 /// Fast-forward `home` to `project`'s main branch ref.
 pub(crate) fn fast_forward_home(
     git: &GitProgram,
+    host_git: &dyn GitPlumbing,
     fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     home: &Path,
     project: &ProjectData,
 ) -> Result<(), Status> {
-    fast_forward_home_worktree(
-        git,
-        home,
-        &main_branch_ref_of(git, fs, projects_dir, project)?,
-    )
-    .map_err(home_worktree_failure)
+    host_git
+        .fast_forward_home_worktree(
+            git,
+            home,
+            &main_branch_ref_of(git, host_git, fs, projects_dir, project)?,
+        )
+        .map_err(home_worktree_failure)
 }
 
 /// A home worktree that could not be made or moved: the project is not in a state main can run in.

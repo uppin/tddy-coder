@@ -73,7 +73,7 @@ async fn project_repo_root_for_user_via_shell_accepts_a_path_only_the_shell_can_
     let shell = FixedStatusShell { status: 0 };
 
     // When verifying the project repo root through the shell
-    let resolved = project_repo_root_for_user_via_shell(&shell, &project)
+    let resolved = project_repo_root_for_user_via_shell(&tddy_git::GitCli, &shell, &project)
         .await
         .expect("shell-verified repo root must succeed even when unreadable by daemon");
 
@@ -102,6 +102,7 @@ async fn create_session_worktree_via_shell_records_worktree_and_branch_in_change
     // When cutting the worktree through the shell
     let result = create_session_worktree_via_shell(
         &tddy_fs_testing::DiskFs,
+        &tddy_git::GitCli,
         &shell,
         &scratch.path().join("repo"),
         &session_dir,
