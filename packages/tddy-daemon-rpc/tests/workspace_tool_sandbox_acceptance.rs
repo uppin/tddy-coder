@@ -19,7 +19,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use futures_util::StreamExt;
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
+use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_daemon_sandbox_api::api::{
     ToolDispatchOutcome, WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxSpec,
 };
@@ -39,6 +39,22 @@ const PROJECT_ID: &str = "019d105b-ac0f-78d3-9a89-409731145a40";
 /// The marker a jailed tool result carries. Its presence in a response proves the call went to the
 /// jail; its absence proves it went to the host tool engine.
 const JAIL_MARKER: &str = "ran-inside-the-workspace-jail";
+
+/// The test daemon over `sessions_base`, with the worktree operations the daemon's runtime installs.
+fn test_service(
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+    sessions_base: PathBuf,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+) -> TestDaemon {
+    let daemon = TestDaemon::from_host(
+        tddy_session_lifecycle::test_util::test_host(fs, sessions_base, sandbox_ports)
+            .with_host_worktrees(Arc::new(
+                tddy_worktree_service::host_worktrees::GitHostWorktrees,
+            )),
+    );
+    daemon.as_arc().install_sandbox_rpc_bridge();
+    daemon
+}
 
 // ---------------------------------------------------------------------------
 // Test doubles

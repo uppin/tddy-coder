@@ -65,27 +65,29 @@ fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSession
     let user = current_os_user();
     let user_resolver: UserResolver =
         Arc::new(move |token| (token == VALID_TOKEN).then(|| user.clone()));
-    with_real_worktrees(DaemonSessionHost::new(
-        tddy_fs_testing::disk_fs(),
-        config.clone(),
-        sessions_base_resolver,
-        tddy_data_dir,
-        user_resolver,
-        None,
-        tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-        tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
-        Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
-        Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_session_lifecycle::test_util::coding_agents_with_binaries(
-            &tddy_fs_testing::disk_fs(),
-            tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
-            &[("claude", Path::new("/bin/cat"))],
-        ),
-        tddy_sandbox_testing::a_sandbox_ports(),
+    with_real_worktrees(
+        DaemonSessionHost::new(
+            tddy_fs_testing::disk_fs(),
+            config.clone(),
+            sessions_base_resolver,
+            tddy_data_dir,
+            user_resolver,
+            None,
+            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
+            Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+            Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
+            tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+                &tddy_fs_testing::disk_fs(),
+                tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
+                &[("claude", Path::new("/bin/cat"))],
+            ),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        )
+        .with_harness_profiles(std::sync::Arc::new(
+            tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        )),
     )
-    .with_harness_profiles(std::sync::Arc::new(
-        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
-    )))
 }
 
 /// A [`ProjectCloner`] that reports it began and blocks until the start's token is cancelled.
