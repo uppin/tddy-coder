@@ -66,6 +66,9 @@ pub mod session_rooms_port;
 pub mod split_rooms;
 mod sync_tick;
 pub mod terminal_exposure;
+#[cfg(test)]
+#[path = "../tests/support/unmeasuring_room_git.rs"]
+mod unmeasuring_room_git;
 
 pub use crate::livekit_peer_discovery::advertisement::peer_signing_public_keys;
 pub use crate::livekit_peer_discovery::advertisement::AdvertisedSigningKey;

@@ -57,9 +57,11 @@ impl SessionRoomPoll {
         let wip_ref_released = Arc::clone(&self.wip_ref_released);
         let staged_root = worktree_root.clone();
         let git = self.git.clone();
+        let room_git = self.room_git.clone();
 
         let staged = tokio::task::spawn_blocking(move || {
-            let wip_tree = write_wip_tree_within(&git, &*fs, &staged_root, git_timeout);
+            let wip_tree =
+                write_wip_tree_within(&*room_git, &git, &*fs, &staged_root, git_timeout);
             if wip_tree.is_empty() {
                 return String::new();
             }
@@ -68,9 +70,14 @@ impl SessionRoomPoll {
             if *released {
                 return String::new();
             }
-            if let Err(reason) =
-                publish_wip_ref(&git, &staged_root, &session_id, &head_commit, &wip_tree)
-            {
+            if let Err(reason) = publish_wip_ref(
+                &*room_git,
+                &git,
+                &staged_root,
+                &session_id,
+                &head_commit,
+                &wip_tree,
+            ) {
                 warn!(
                     "session_room: {room_name} could not publish its opening uncommitted state: {reason}"
                 );
@@ -119,12 +126,19 @@ impl SessionRoomPoll {
         let wip_ref_released = Arc::clone(&self.wip_ref_released);
 
         let git = self.git.clone();
+        let room_git = self.room_git.clone();
         let produced = tokio::task::spawn_blocking(move || {
             let next = WorktreeSnapshot {
-                wip_tree: write_wip_tree_within(&git, &*fs, &worktree_root, git_timeout),
+                wip_tree: write_wip_tree_within(
+                    &*room_git,
+                    &git,
+                    &*fs,
+                    &worktree_root,
+                    git_timeout,
+                ),
                 ..next
             };
-            let delta = tick_delta(&git, &worktree_root, &previous, &next, seq);
+            let delta = tick_delta(&*room_git, &git, &worktree_root, &previous, &next, seq);
             if !next.wip_tree.is_empty() {
                 // Held across the publish: see [`WipRefRelease`].
                 let released = lock_wip_ref(&wip_ref_released);
@@ -132,9 +146,14 @@ impl SessionRoomPoll {
                     log::debug!(
                         "session_room: {room_name} closed while this tick was measuring; its uncommitted state was not republished"
                     );
-                } else if let Err(reason) =
-                    publish_wip_ref(&git, &worktree_root, &session_id, &next.head_commit, &next.wip_tree)
-                {
+                } else if let Err(reason) = publish_wip_ref(
+                    &*room_git,
+                    &git,
+                    &worktree_root,
+                    &session_id,
+                    &next.head_commit,
+                    &next.wip_tree,
+                ) {
                     // A client can still be handed this tick's delta; what it loses is the ref it
                     // would recover from if it ever fell behind, which is worth saying so.
                     warn!("session_room: {room_name} could not publish its uncommitted state: {reason}");

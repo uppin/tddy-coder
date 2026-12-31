@@ -268,6 +268,7 @@ fn a_service(
     let rooms = Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new(
         tddy_workspace_bins::git_stub::git_program(),
         tddy_fs_testing::disk_fs(),
+        Arc::new(tddy_worktree_service::host_worktrees::GitHostWorktrees),
     ));
     let service = daemon_rpc_participant::with_the_livekit_room_ports(
         service,

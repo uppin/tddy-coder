@@ -13,9 +13,13 @@ use std::time::Duration;
 
 use pretty_assertions::assert_eq;
 use tddy_daemon_livekit::session_room::{
-    changed_paths_between, delete_wip_ref, diff_between, publish_wip_ref, snapshot_worktree,
-    wip_ref_name, write_wip_tree_within, ActivityDelta, DeltaLookupError, DeltaScope,
-    SessionDeltaStore,
+    wip_ref_name, ActivityDelta, DeltaLookupError, DeltaScope, SessionDeltaStore,
+};
+use tddy_worktree_service::worktree_measurement::snapshot_worktree;
+
+mod real_room_git;
+use real_room_git::{
+    changed_paths_between, delete_wip_ref, diff_between, publish_wip_ref, write_wip_tree_within,
 };
 
 /// Pathspec meaning "no narrowing" — the whole diff.

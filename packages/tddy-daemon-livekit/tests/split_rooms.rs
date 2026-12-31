@@ -12,6 +12,9 @@ use tddy_daemon_livekit::room_tokens::room_token_minter;
 use tddy_daemon_livekit::session_room::SessionRoomRegistry;
 use tddy_daemon_livekit::LiveKitSplitRooms;
 
+#[path = "support/unmeasuring_room_git.rs"]
+mod unmeasuring_room_git;
+
 const LIVEKIT_URL: &str = "ws://10.0.0.5:7880";
 const API_KEY: &str = "devkey";
 /// The credential that mints a token for any room as any identity.
@@ -41,6 +44,7 @@ fn the_split_rooms_of(config: DaemonConfig) -> LiveKitSplitRooms {
         Arc::new(SessionRoomRegistry::new(
             tddy_workspace_bins::git_stub::git_program(),
             tddy_fs_testing::disk_fs(),
+            unmeasuring_room_git::an_unmeasuring_room_git(),
         )),
         tokens,
     )

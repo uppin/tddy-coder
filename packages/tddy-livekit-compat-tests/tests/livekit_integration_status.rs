@@ -177,6 +177,7 @@ fn the_livekit_plugin(
         Arc::new(SessionRoomRegistry::new(
             tddy_workspace_bins::git_stub::git_program(),
             tddy_fs_testing::disk_fs(),
+            Arc::new(tddy_worktree_service::host_worktrees::GitHostWorktrees),
         )),
         board.reporter(LIVEKIT_INTEGRATION_ID, "LiveKit"),
     );

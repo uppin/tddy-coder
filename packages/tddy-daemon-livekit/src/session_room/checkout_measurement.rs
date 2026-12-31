@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tddy_daemon_extensions::split_rooms::WorktreeSnapshot;
 use tddy_git_exec_contract::GitProgram;
-use tddy_worktree_service::worktree_measurement::snapshot_worktree_within;
+use tddy_worktree_service::api::host_worktrees::RoomGit;
 
 /// One measurement of the hosted checkout, and what the session shares alongside it.
 pub struct MeasuredWorktree {
@@ -53,6 +53,7 @@ pub(super) fn checkout_is_repository(fs: &dyn tddy_fs_contract::Fs, root: &Path)
 /// A checkout on this host's filesystem, measured by shelling out to git.
 pub struct LocalCheckout {
     pub(super) git: GitProgram,
+    pub(super) room_git: std::sync::Arc<dyn RoomGit>,
     pub(super) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub(super) worktree_root: PathBuf,
     pub(super) session_dir: PathBuf,
@@ -66,12 +67,14 @@ impl LocalCheckout {
     pub fn new(
         git: GitProgram,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        room_git: std::sync::Arc<dyn RoomGit>,
         worktree_root: PathBuf,
         session_dir: PathBuf,
         git_timeout: Duration,
     ) -> Self {
         Self {
             git,
+            room_git,
             fs,
             worktree_root,
             session_dir,
@@ -85,7 +88,7 @@ impl WorktreeSource for LocalCheckout {
     /// Measure the checkout without ever making the caller wait on git.
     ///
     /// The measurement runs on the blocking pool and bounds *itself* by `git_timeout`
-    /// ([`snapshot_worktree_within`]), killing any `git` that overruns. That is the difference
+    /// ([`WorktreeMeasurement::snapshot_worktree_within`](tddy_worktree_service::api::host_worktrees::WorktreeMeasurement::snapshot_worktree_within)), killing any `git` that overruns. That is the difference
     /// between "the waiter gave up" and "the work stopped": a repository that has stopped answering
     /// (a stale index lock, a filesystem that went away) costs this worktree its freshness for a
     /// tick and nothing else, rather than leaving a pool thread and up to four `git` children
@@ -117,8 +120,9 @@ impl WorktreeSource for LocalCheckout {
         let git_timeout = self.git_timeout;
         let git = self.git.clone();
         let fs = self.fs.clone();
+        let room_git = self.room_git.clone();
         match tokio::task::spawn_blocking(move || MeasuredWorktree {
-            snapshot: snapshot_worktree_within(&git, &worktree_root, git_timeout),
+            snapshot: room_git.snapshot_worktree_within(&git, &worktree_root, git_timeout),
             attachments: attachment_basenames(&*fs, &session_dir),
         })
         .await

@@ -137,6 +137,7 @@ async fn an_open_session_room(suffix: &str) -> AnOpenSessionRoom {
     let rooms = SessionRoomRegistry::new(
         tddy_workspace_bins::git_stub::git_program(),
         tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_worktree_service::host_worktrees::GitHostWorktrees),
     );
     let hosting = DaemonRoomHosting {
         config: &config,

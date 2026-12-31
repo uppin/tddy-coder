@@ -7,19 +7,20 @@ use std::time::{Duration, Instant};
 use tddy_daemon_extensions::split_rooms::WorktreeSnapshot;
 use tddy_daemon_kernel_config::DEFAULT_SESSION_ROOM_GIT_TIMEOUT;
 use tddy_git_exec_contract::GitProgram;
-use tddy_worktree_service::worktree_measurement::{git_output, git_stdout, git_stdout_with};
+use tddy_worktree_service::api::host_worktrees::RoomGit;
 
 /// The tree object of `worktree_root`'s whole working tree, staged into a temporary index.
 ///
 /// Runs `git add -A` with `GIT_INDEX_FILE` pointed at a scratch file, then `git write-tree`. The
 /// agent's own index is never touched.
 pub fn write_wip_tree_within(
+    room_git: &dyn RoomGit,
     git: &GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     budget: Duration,
 ) -> String {
-    write_wip_tree_by(git, fs, worktree_root, Instant::now() + budget)
+    write_wip_tree_by(room_git, git, fs, worktree_root, Instant::now() + budget)
 }
 
 /// [`write_wip_tree_within`] under a deadline its caller already owns, so a snapshot spends one
@@ -28,12 +29,13 @@ pub fn write_wip_tree_within(
 /// Empty when the tree could not be written, for every reason alike: this feeds a poll whose only
 /// recourse is the next tick, and a tick with no tree produces no delta rather than a wrong one.
 fn write_wip_tree_by(
+    room_git: &dyn RoomGit,
     git: &GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
     worktree_root: &Path,
     deadline: Instant,
 ) -> String {
-    let git_dir = git_stdout(
+    let git_dir = room_git.stdout(
         git,
         worktree_root,
         &["rev-parse", "--absolute-git-dir"],
@@ -78,11 +80,12 @@ fn write_wip_tree_by(
     // A torn copy — the agent's git was rewriting its index as this read it — fails the staging
     // below rather than yielding a tree that is half one state and half another.
     let scratch_env = [("GIT_INDEX_FILE", scratch_index.as_os_str())];
-    if let Err(reason) = git_output(git, worktree_root, &["add", "-A"], &scratch_env, deadline) {
+    if let Err(reason) = room_git.output(git, worktree_root, &["add", "-A"], &scratch_env, deadline)
+    {
         warn!("session_room: staging a WIP tree failed: {reason}");
         return String::new();
     }
-    git_stdout_with(git, worktree_root, &["write-tree"], &scratch_env, deadline)
+    room_git.stdout_with(git, worktree_root, &["write-tree"], &scratch_env, deadline)
 }
 
 /// Seed `scratch_index` from the agent's own `index` through the filesystem port.
@@ -117,6 +120,7 @@ pub fn seed_scratch_index_on(
 /// tick as applied and moves its sequence past it, so an empty patch standing in for a failure is a
 /// change the mirror will never learn about and never reconcile.
 pub fn tick_delta(
+    room_git: &dyn RoomGit,
     git: &GitProgram,
     worktree_root: &Path,
     prev: &WorktreeSnapshot,
@@ -136,7 +140,14 @@ pub fn tick_delta(
         );
         return None;
     }
-    let patch = match diff_between(git, worktree_root, &prev.wip_tree, &next.wip_tree, &[]) {
+    let patch = match diff_between(
+        room_git,
+        git,
+        worktree_root,
+        &prev.wip_tree,
+        &next.wip_tree,
+        &[],
+    ) {
         Ok(patch) => patch,
         Err(reason) => {
             warn!("session_room: no delta for seq {seq}: {reason}");
@@ -179,6 +190,7 @@ pub fn wip_ref_name(session_id: &str) -> String {
 /// Returns the commit sha. The ref is deleted when the session's room closes — see
 /// [`delete_wip_ref`] — so its objects become unreachable and ordinary `git gc` reclaims them.
 pub fn publish_wip_ref(
+    room_git: &dyn RoomGit,
     git: &GitProgram,
     worktree_root: &Path,
     session_id: &str,
@@ -209,7 +221,7 @@ pub fn publish_wip_ref(
         ("GIT_COMMITTER_NAME", OsStr::new(WIP_COMMIT_IDENTITY_NAME)),
         ("GIT_COMMITTER_EMAIL", OsStr::new(WIP_COMMIT_IDENTITY_EMAIL)),
     ];
-    let commit = git_output(git, worktree_root, &args, &identity, deadline)?;
+    let commit = room_git.output(git, worktree_root, &args, &identity, deadline)?;
     let commit = String::from_utf8_lossy(&commit).trim().to_string();
     if commit.is_empty() {
         return Err(format!(
@@ -217,7 +229,7 @@ pub fn publish_wip_ref(
         ));
     }
 
-    git_output(
+    room_git.output(
         git,
         worktree_root,
         &["update-ref", &wip_ref_name(session_id), &commit],
@@ -240,12 +252,13 @@ const WIP_COMMIT_IDENTITY_EMAIL: &str = "tddy-daemon@tddy.invalid";
 /// A ref that was never published deletes without complaint — `git update-ref -d` treats an absent
 /// ref as already gone — so closing a room that never got as far as publishing one is not an error.
 pub fn delete_wip_ref(
+    room_git: &dyn RoomGit,
     git: &GitProgram,
     worktree_root: &Path,
     session_id: &str,
 ) -> Result<(), String> {
     let deadline = Instant::now() + DEFAULT_SESSION_ROOM_GIT_TIMEOUT;
-    git_output(
+    room_git.output(
         git,
         worktree_root,
         &["update-ref", "-d", &wip_ref_name(session_id)],

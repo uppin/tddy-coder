@@ -85,17 +85,21 @@ impl Registries {
         // there. Two registries would mean a room only one of them could ever stop hosting.
         // Counted on the daemon's metrics when it built a registry: publish failures and the
         // rooms this daemon holds.
+        // What a hosted room measures its checkout with, behind the worktree api's port.
+        let room_git = Arc::new(tddy_worktree_service::host_worktrees::GitHostWorktrees);
         let shared_session_rooms = match metrics {
             Some(metrics) => Arc::new(
                 tddy_daemon_livekit::session_room::SessionRoomRegistry::new(
                     git.clone(),
                     std::sync::Arc::new(tddy_fs::DiskFs),
+                    room_git,
                 )
                 .with_metrics(metrics, open_rooms),
             ),
             None => Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new(
                 git.clone(),
                 std::sync::Arc::new(tddy_fs::DiskFs),
+                room_git,
             )),
         };
         // The owning daemons admitted to those rooms: the host records the first admit, the admission

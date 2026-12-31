@@ -9,10 +9,12 @@ use std::path::Path;
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
-use tddy_daemon_livekit::session_room::{
-    snapshot_worktree, tick_delta, write_wip_tree_within, WorktreeSnapshot,
-};
+use tddy_daemon_livekit::session_room::WorktreeSnapshot;
 use tddy_session_worktree_head::read_head_commit_on;
+use tddy_worktree_service::worktree_measurement::snapshot_worktree;
+
+mod real_room_git;
+use real_room_git::{tick_delta, write_wip_tree_within};
 
 const A_GENEROUS_BUDGET: Duration = Duration::from_secs(30);
 

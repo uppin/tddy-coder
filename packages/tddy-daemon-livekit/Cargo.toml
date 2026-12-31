@@ -57,6 +57,8 @@ tddy-session-activity = { path = "../tddy-session-activity" }
 # `session_attachments_root` and `session_attachments_from` — a session room publishes the
 # attachment basenames in its metadata (listing them through `tddy_fs_contract::regular_files_in`).
 tddy-workflow = { path = "../tddy-workflow" }
+# The worktree api (`//packages/tddy-worktree-service/api` in BUILD.bazel): a room measures through its
+# `RoomGit` port. This stands in for cargo, where the `:api` has no package of its own.
 tddy-worktree-service = { path = "../tddy-worktree-service" }
 # `#fs-port`: production disk I/O goes through the filesystem port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }

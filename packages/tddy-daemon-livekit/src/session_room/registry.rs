@@ -20,6 +20,7 @@ use tddy_livekit::{
     TokenGenerator,
 };
 use tddy_rpc::Status;
+use tddy_worktree_service::api::host_worktrees::RoomGit;
 
 use crate::session_room::same_worktree_on;
 use crate::session_room::SESSION_ROOM_TOKEN_TTL;
@@ -129,6 +130,8 @@ impl RoomOpenFailure {
 pub struct SessionRoomRegistry {
     /// The git every hosted room measures its checkout and publishes its WIP ref with.
     pub(super) git: GitProgram,
+    /// How a checkout is measured and its WIP ref written, the worktree api's port.
+    pub(super) room_git: Arc<dyn RoomGit>,
     /// Where the checkouts and sessions the rooms describe are read.
     pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     rooms: Mutex<HashMap<String, SessionRoomTask>>,
@@ -222,9 +225,14 @@ impl Drop for SessionRoomTask {
 }
 
 impl SessionRoomRegistry {
-    pub fn new(git: GitProgram, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+    pub fn new(
+        git: GitProgram,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        room_git: Arc<dyn RoomGit>,
+    ) -> Self {
         Self {
             git,
+            room_git,
             fs,
             rooms: Mutex::default(),
             openings: Mutex::default(),
@@ -347,7 +355,12 @@ impl SessionRoomRegistry {
             // flight, bounded by that tick's own git budget.
             let mut released = lock_wip_ref(&room.wip_ref_released);
             *released = true;
-            if let Err(reason) = delete_wip_ref(&self.git, worktree_root, codebase_session_id) {
+            if let Err(reason) = delete_wip_ref(
+                &*self.room_git,
+                &self.git,
+                worktree_root,
+                codebase_session_id,
+            ) {
                 // Loud, because what is left behind is a whole worktree of blobs pinned in a
                 // repository shared by every checkout of the project, for as long as the ref lives.
                 log::error!(

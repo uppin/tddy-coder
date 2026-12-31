@@ -122,6 +122,7 @@ mod tests {
         let stores = RoomsHostedByThisDaemon::new(Arc::new(SessionRoomRegistry::new(
             tddy_workspace_bins::git_stub::git_program(),
             tddy_fs_testing::disk_fs(),
+            crate::unmeasuring_room_git::an_unmeasuring_room_git(),
         )));
 
         let looked_up = stores

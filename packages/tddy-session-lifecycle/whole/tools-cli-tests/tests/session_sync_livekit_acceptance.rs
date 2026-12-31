@@ -250,6 +250,7 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
     let rooms = Arc::new(SessionRoomRegistry::new(
         tddy_workspace_bins::git_stub::git_program(),
         tddy_fs_testing::disk_fs(),
+        Arc::new(tddy_worktree_service::host_worktrees::GitHostWorktrees),
     ));
     let integrations = IntegrationStatusBoard::new();
     let livekit_reach = LiveKitSessionReach::new(

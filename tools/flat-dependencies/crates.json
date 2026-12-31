@@ -279,6 +279,11 @@
       "class": "deep_module",
       "note": "The daemon's LiveKit surface \u2014 per-worktree session rooms, common-room peer discovery, and the rooms observability service. Extracted from tddy-daemon"
     },
+    "tddy-daemon-livekit/whole/wiring-tests": {
+      "path": "packages/tddy-daemon-livekit/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Suites of tddy-daemon-livekit's session room over tddy-worktree-service's real measurement, which the plugin's own tests may not name (no product code)"
+    },
     "tddy-daemon-rpc": {
       "path": "packages/tddy-daemon-rpc",
       "class": "deep_module",
