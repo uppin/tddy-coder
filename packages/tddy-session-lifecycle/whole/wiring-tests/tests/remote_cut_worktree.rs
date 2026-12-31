@@ -60,11 +60,8 @@ fn a_workspace() -> InMemoryShell {
     shell.answers_when(|request| {
         request.command.contains("$HOME").then(|| {
             ExecOutput::succeeded(
-                format!(
-                    "tddy-coder-shell: the command is running\r\n\
-                     TDDY_REMOTE_HOME_BEGIN:{WORKSPACE_HOME}:TDDY_REMOTE_HOME_END\r\n"
-                )
-                .into_bytes(),
+                format!("tddy-coder-shell: the command is running\r\nTDDY_REMOTE_HOME_BEGIN:{WORKSPACE_HOME}:TDDY_REMOTE_HOME_END\r\n")
+                    .into_bytes(),
             )
         })
     });
