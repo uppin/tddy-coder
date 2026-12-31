@@ -1,6 +1,8 @@
 use crate::process_start::ProcessStart;
 use crate::tmux::allow_passthrough_args;
 use crate::tmux::exact_target;
+use crate::tmux::installed_tmux;
+use crate::tmux::pane::{kept_pane_command, AGENT_PID_OPTION};
 use crate::tmux::pane_env::{
     pane_command, remove_pane_env_file, write_pane_env_file, write_pane_env_file_via_shell,
     PaneEnvOwner,
@@ -15,11 +17,18 @@ use crate::tmux::set_clipboard_on_args;
 use crate::tmux::show_set_clipboard_args;
 use crate::tmux::stderr_of;
 use crate::tmux::TmuxError;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
 use tddy_daemon_kernel_privilege::{resolve_pty_os_user, EffectiveIdentity};
 
+/// How long a kept pane gets to run its agent; a start that takes longer has failed.
+const KEPT_AGENT_START_LIMIT: Duration = Duration::from_secs(30);
+
+/// How often a kept pane is read while it starts its agent.
+const KEPT_AGENT_START_POLL: Duration = Duration::from_millis(10);
+
 /// Start `argv` in a new detached tmux session `name` in `worktree`, as `os_user`, with `env` on the
-/// pane, and return the pane process's pid. The session is made with tddy's options
+/// pane, and return the agent's pid. The session is made with tddy's options
 /// ([`create_tddy_tmux_session`]): `mouse on` and a `history-limit` of 10,000 lines in effect for the
 /// agent's own pane, so the wheel works inside tmux as it does without it (`#term-buffer` 2/3).
 ///
@@ -31,7 +40,8 @@ use tddy_daemon_kernel_privilege::{resolve_pty_os_user, EffectiveIdentity};
 ///
 /// `remain_on_exit` keeps the pane — dead, with its final screen — after the agent exits, so an
 /// exit hook can read it with [`capture_final_screen`] (`#tmux-agent` 3/3); the hook's owner then
-/// ends the session with [`kill_tmux_session`].
+/// ends the session with [`kill_tmux_session`]. Such a pane ends only once tmux has read everything
+/// the agent printed ([`crate::tmux::pane`]).
 pub fn start_agent_tmux_session(start: &AgentTmuxStart<'_>) -> Result<u32, TmuxError> {
     let AgentTmuxStart {
         fs,
@@ -45,6 +55,7 @@ pub fn start_agent_tmux_session(start: &AgentTmuxStart<'_>) -> Result<u32, TmuxE
     } = start;
     let (fs, remain_on_exit) = (&**fs, *remain_on_exit);
     let account = resolve_pty_os_user(os_user).map_err(TmuxError::new)?;
+    let keeps_its_pane = remain_on_exit.then(installed_tmux).transpose()?;
     let owner = (EffectiveIdentity::current().uid != account.uid).then_some(PaneEnvOwner {
         uid: account.uid,
         gid: account.gid,
@@ -55,7 +66,7 @@ pub fn start_agent_tmux_session(start: &AgentTmuxStart<'_>) -> Result<u32, TmuxE
         os_user,
         name,
         worktree,
-        &pane_command(&env_file, argv),
+        &agent_pane_command(&env_file, keeps_its_pane, argv),
         remain_on_exit,
     );
     if let Err(error) = started {
@@ -70,7 +81,66 @@ pub fn start_agent_tmux_session(start: &AgentTmuxStart<'_>) -> Result<u32, TmuxE
             "copies from programs in tmux session {name:?} of {os_user} may not reach the viewer: {error}"
         );
     }
-    pane_pid(os_user, name)
+    started_agent_pid(os_user, name, remain_on_exit)
+}
+
+/// What an agent's pane runs: `argv` itself, or — for a pane that is kept, given the tmux binary its
+/// agent is recorded through — `argv` under the shell that waits for the terminal.
+fn agent_pane_command(
+    env_file: &Path,
+    keeps_its_pane: Option<PathBuf>,
+    argv: &[String],
+) -> Vec<String> {
+    match keeps_its_pane {
+        Some(tmux) => kept_pane_command(env_file, &tmux, argv),
+        None => pane_command(env_file, argv),
+    }
+}
+
+/// The pid of the agent just started in tmux session `name`. A kept pane's agent is known once the
+/// pane has recorded it, right before it runs; a pane that ends without having done so, or does
+/// not within [`KEPT_AGENT_START_LIMIT`], is a failed start, and its tmux session is ended.
+fn started_agent_pid(os_user: &str, name: &str, kept: bool) -> Result<u32, TmuxError> {
+    if !kept {
+        return pane_pid(os_user, name);
+    }
+    recorded_agent_pid(os_user, name).inspect_err(|_| {
+        if let Err(error) = kill_tmux_session(os_user, name) {
+            log::warn!(
+                target: "tddy_daemon::tmux",
+                "could not end tmux session {name:?} of {os_user} after a start that failed: {error}"
+            );
+        }
+    })
+}
+
+/// Waits for the kept pane of tmux session `name` to record its agent.
+fn recorded_agent_pid(os_user: &str, name: &str) -> Result<u32, TmuxError> {
+    let deadline = Instant::now() + KEPT_AGENT_START_LIMIT;
+    loop {
+        // Read together: a pane that is dead here and names no agent never ran one.
+        let read = read_pane_format(
+            os_user,
+            name,
+            &format!("#{{pane_dead}} #{{{AGENT_PID_OPTION}}}"),
+        )?;
+        let (dead, recorded) = read.split_once(' ').unwrap_or((read.as_str(), ""));
+        if let Ok(pid) = recorded.parse::<u32>() {
+            return Ok(pid);
+        }
+        if dead != "0" {
+            return Err(TmuxError::new(format!(
+                "the pane of tmux session {name:?} ended before it ran its agent"
+            )));
+        }
+        if Instant::now() >= deadline {
+            return Err(TmuxError::new(format!(
+                "the pane of tmux session {name:?} did not run its agent within {}s",
+                KEPT_AGENT_START_LIMIT.as_secs()
+            )));
+        }
+        std::thread::sleep(KEPT_AGENT_START_POLL);
+    }
 }
 
 /// An agent to start in tmux session `name` as `os_user`, in `worktree`; `session_dir` holds its
@@ -146,13 +216,14 @@ pub async fn start_agent_tmux_session_via_shell(
     } = start;
     let (fs, remain_on_exit) = (&**fs, *remain_on_exit);
     let account = resolve_pty_os_user(os_user).map_err(TmuxError::new)?;
+    let keeps_its_pane = remain_on_exit.then(installed_tmux).transpose()?;
     let env_file =
         write_pane_env_file_via_shell(shell, name, &pane_environment(fs, &account, env)).await?;
     let started = create_tddy_tmux_session(
         os_user,
         name,
         worktree,
-        &pane_command(&env_file, argv),
+        &agent_pane_command(&env_file, keeps_its_pane, argv),
         remain_on_exit,
     );
     if let Err(error) = started {
@@ -167,7 +238,7 @@ pub async fn start_agent_tmux_session_via_shell(
             "copies from programs in tmux session {name:?} of {os_user} may not reach the viewer: {error}"
         );
     }
-    pane_pid(os_user, name)
+    started_agent_pid(os_user, name, remain_on_exit)
 }
 
 /// Remove a pane environment file written through `shell`, best-effort: the start's own error is
@@ -278,8 +349,23 @@ pub fn tmux_session_lives(os_user: &str, name: &str) -> Result<bool, TmuxError> 
     run_tmux_as_user(os_user, &args).map(|output| output.status.success())
 }
 
-/// The pid of the process in the first pane of `os_user`'s tmux session `name`.
+/// The pid of the agent in the first pane of `os_user`'s tmux session `name`: the one a kept pane
+/// recorded ([`AGENT_PID_OPTION`]), else the pane's own process, which is then the agent.
 pub fn pane_pid(os_user: &str, name: &str) -> Result<u32, TmuxError> {
+    let printed = read_pane_format(
+        os_user,
+        name,
+        &format!("#{{?{AGENT_PID_OPTION},#{{{AGENT_PID_OPTION}}},#{{pane_pid}}}}"),
+    )?;
+    printed.parse::<u32>().map_err(|_| {
+        TmuxError::new(format!(
+            "tmux reported no pane pid for session {name:?}: {printed:?}"
+        ))
+    })
+}
+
+/// `format` of the pane of `os_user`'s tmux session `name`, as tmux prints it, trimmed.
+fn read_pane_format(os_user: &str, name: &str, format: &str) -> Result<String, TmuxError> {
     // `=<name>:` names the session's current window. A bare `=<name>` prints nothing for a pane
     // format on tmux 3.6, so the window is named explicitly.
     let args = vec![
@@ -287,7 +373,7 @@ pub fn pane_pid(os_user: &str, name: &str) -> Result<u32, TmuxError> {
         "-p".to_string(),
         "-t".to_string(),
         format!("{}:", exact_target(name)),
-        "#{pane_pid}".to_string(),
+        format.to_string(),
     ];
     let output = run_tmux_as_user(os_user, &args)?;
     if !output.status.success() {
@@ -296,16 +382,10 @@ pub fn pane_pid(os_user: &str, name: &str) -> Result<u32, TmuxError> {
             stderr_of(&output)
         )));
     }
-    let stdout = String::from_utf8_lossy(&output.stdout);
-    stdout.trim().parse::<u32>().map_err(|_| {
-        TmuxError::new(format!(
-            "tmux reported no pane pid for session {name:?}: {:?}",
-            stdout.trim()
-        ))
-    })
+    Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
 }
 
-/// The pid of the process in the first pane of `os_user`'s tmux session `name` ([`pane_pid`]), and
+/// The pid of the agent in the first pane of `os_user`'s tmux session `name` ([`pane_pid`]), and
 /// when that process started ([`crate::process_start::process_start`]) — read together, so a
 /// signal sent to the pid later can first check it still names the same process.
 pub fn pane_pid_and_start(os_user: &str, name: &str) -> Result<(u32, ProcessStart), TmuxError> {
