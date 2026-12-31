@@ -141,6 +141,9 @@ const BELONGS_HERE: &[&str] = &[
     // Mounts `runtime::build` and reads the agent capturer it gave the session host, which only this
     // crate's composition root does.
     "runtime_captures_an_agent_before_killing_it.rs",
+    // Mounts `runtime::build` and reads the semantic indexer it gave the session host, which only
+    // this crate's composition root does (`#flat-t4` 52).
+    "runtime_installs_the_semantic_indexer.rs",
 ];
 
 /// AC5 — only the suites that exercise this crate remain.
