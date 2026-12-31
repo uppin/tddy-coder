@@ -68,15 +68,17 @@ pub fn records_its_own_worktree(
 /// it would change behaviour for sessions that already exist, so it is tracked in
 /// `docs/dev/TODO.md` rather than fixed in passing) leaves its worktree on disk.
 pub fn worktree_removal_applies_to(
-    agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
+    agents: Option<&dyn tddy_coding_agent_specs_api::api::CodingAgents>,
     session_type: &str,
 ) -> bool {
-    if tddy_coding_agent_specs::is_no_agent_session_type(session_type) {
+    if tddy_workflow::is_no_agent_session_type(session_type) {
         return true;
     }
     agents
         .and_then(|agents| agents.for_session_type(session_type))
-        .is_some_and(|spec| !spec.has(tddy_coding_agent_specs::Capability::KeepWorktreeOnDelete))
+        .is_some_and(|spec| {
+            !spec.has(tddy_coding_agent_specs_api::api::Capability::KeepWorktreeOnDelete)
+        })
 }
 
 /// After SIGKILL the child may be a zombie until its parent reaps it; `kill(pid, 0)` still succeeds.
@@ -277,7 +279,7 @@ fn removable_worktree(
     fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     metadata: &tddy_changeset_api::api::session_metadata::SessionMetadata,
-    agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
+    agents: Option<&dyn tddy_coding_agent_specs_api::api::CodingAgents>,
 ) -> Option<String> {
     if !worktree_removal_applies_to(agents, metadata.session_type.as_deref().unwrap_or_default()) {
         return None;
@@ -293,7 +295,7 @@ fn removable_worktree(
 pub fn own_worktree_of(
     fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
-    agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
+    agents: Option<&dyn tddy_coding_agent_specs_api::api::CodingAgents>,
 ) -> Option<String> {
     let metadata = read_session_metadata_on(fs, session_dir).ok()?;
     removable_worktree(fs, session_dir, &metadata, agents)
@@ -314,7 +316,7 @@ pub fn delete_session_directory_on(
     sessions_base: &Path,
     session_id: &str,
     projects: Option<(&dyn ProjectStore, &Path)>,
-    agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
+    agents: Option<&dyn tddy_coding_agent_specs_api::api::CodingAgents>,
     worktrees: Option<&dyn HostWorktrees>,
 ) -> Result<(), Status> {
     let session_id = session_id.trim();

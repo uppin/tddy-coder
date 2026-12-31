@@ -18,7 +18,7 @@ use std::sync::Arc;
 
 use tddy_changeset_api::api::pending_question::read_pending_question_on;
 use tddy_changeset_api::api::store::read_changeset_on;
-use tddy_coding_agent_specs::Capability;
+use tddy_coding_agent_specs_api::api::Capability;
 use tddy_discovery_api::api::subagent::PermissionAnswer;
 use tddy_rpc::{Request, RequestTransport, Response, Status};
 use tddy_service_interface::proto::activity::{
@@ -93,7 +93,7 @@ impl ActivityServiceImpl {
 
         // 3. Hold the hook until it is answered or the deadline passes — the wait this session's
         // launch recorded, which is the timeout it wrote into the agent's hooks file.
-        let hold = session_answer_wait(&*self.ports.fs, &session_dir, session_type, &self.agents);
+        let hold = session_answer_wait(&*self.ports.fs, &session_dir, session_type, &*self.agents);
         let pending = &self.answers.pending;
         let response = if question.kind == "permission" {
             let has_suggestions = has_permission_suggestions(&req.permission_suggestions_json);

@@ -16,7 +16,7 @@
 
 use std::path::Path;
 
-use tddy_coding_agent_specs::{ActivitySlot, SpokenRole, TranscriptEntry};
+use tddy_coding_agent_specs_api::api::{ActivitySlot, SpokenRole, TranscriptEntry};
 use tddy_daemon_kernel_api::api::agent_activity::{SeenToolCall, ToolCallSource};
 use tddy_rpc::Status;
 use tddy_service_replay::acp_replay::{append_acp_frame_on, session_update_frame};

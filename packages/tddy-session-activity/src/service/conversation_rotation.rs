@@ -16,7 +16,9 @@ use tddy_changeset_api::api::agent_conversation::{
     record_agent_conversation, AgentConversation, AgentConversationReason,
 };
 use tddy_changeset_api::api::session_metadata::{write_session_metadata_on, SessionMetadata};
-use tddy_coding_agent_specs::slots::conversation::{ConversationSlot, RotationState, RotationStep};
+use tddy_coding_agent_specs_api::api::conversation::{
+    ConversationSlot, RotationState, RotationStep,
+};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::activity::ReportSessionStatusRequest;
 

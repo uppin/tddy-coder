@@ -9,7 +9,7 @@
 //! the reason, never truncated, because the CLI exits non-zero with it and the agent can try again.
 
 use crate::service::ActivityServiceImpl;
-use tddy_coding_agent_specs::Capability;
+use tddy_coding_agent_specs_api::api::Capability;
 use tddy_daemon_kernel_api::api::agent_notification_limits::validate_agent_notification;
 use tddy_daemon_kernel_api::api::session_notification::{AgentNotification, NotificationLevel};
 use tddy_daemon_kernel_api::api::session_notification::{

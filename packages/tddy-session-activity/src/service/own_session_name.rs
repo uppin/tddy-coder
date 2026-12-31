@@ -13,7 +13,7 @@
 use std::sync::Arc;
 
 use tddy_changeset_api::api::session_names::RenameSessionError;
-use tddy_coding_agent_specs::Capability;
+use tddy_coding_agent_specs_api::api::Capability;
 use tddy_rpc::{Response, Status};
 use tddy_service_interface::proto::activity::{RenameOwnSessionRequest, RenameOwnSessionResponse};
 

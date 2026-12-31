@@ -219,7 +219,7 @@ impl SessionLabels for SessionsNamedAsListSessionsNamesThem {
     fn label_for(&self, sessions_base: &std::path::Path, session_id: &str) -> String {
         crate::session_notifications::resolve_session_label(
             &self.fs,
-            Some(&self.agents),
+            Some(&*self.agents),
             sessions_base,
             session_id,
         )

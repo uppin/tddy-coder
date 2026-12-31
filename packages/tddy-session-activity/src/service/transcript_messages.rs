@@ -7,7 +7,7 @@
 
 use std::path::Path;
 
-use tddy_coding_agent_specs::ActivitySlot;
+use tddy_coding_agent_specs_api::api::ActivitySlot;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::activity::ReportSessionStatusRequest;
 use tddy_service_replay::acp_replay::{append_acp_frame_on, session_update_frame};

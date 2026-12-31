@@ -47,7 +47,7 @@ use tddy_changeset_api::api::session_lifecycle::{
 };
 use tddy_changeset_api::api::session_metadata::{read_session_metadata_on, SessionMetadata};
 use tddy_changeset_api::api::session_names::SessionNames;
-use tddy_coding_agent_specs::{Capability, CodingAgentRegistry};
+use tddy_coding_agent_specs_api::api::{Capability, CodingAgents, NoCodingAgents};
 use tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_rpc::{Response, Status};
 use tddy_service_interface::proto::activity::AgentActivityDeltaChunk;
@@ -72,7 +72,7 @@ pub struct ActivityServiceImpl {
     /// The coding agents whose declared capabilities gate the hook-driven RPCs
     /// (`#agent-tools 12/12`). Empty until [`Self::with_agents`]: a host with no coding agents
     /// refuses every hook report rather than guessing which sessions may make one.
-    agents: Arc<CodingAgentRegistry>,
+    agents: Arc<dyn CodingAgents>,
     /// The per-session pollers `StreamSessionUsage` shares between a session's subscribers.
     usage_pollers: usage_pollers::UsagePollers,
     /// Evaluates the usage bindings; `None` refuses every call that would read usage.
@@ -94,7 +94,7 @@ impl ActivityServiceImpl {
         Self {
             ports,
             answers: AnswerWaitPorts::default(),
-            agents: Arc::new(CodingAgentRegistry::empty()),
+            agents: Arc::new(NoCodingAgents),
             usage_pollers: usage_pollers::UsagePollers::default(),
             usage_accounting: None,
             path_access,
@@ -131,7 +131,7 @@ impl ActivityServiceImpl {
 
     /// Gate the hook-driven RPCs on the capabilities `agents` declare (builder).
     #[must_use]
-    pub fn with_agents(mut self, agents: Arc<CodingAgentRegistry>) -> Self {
+    pub fn with_agents(mut self, agents: Arc<dyn CodingAgents>) -> Self {
         self.agents = agents;
         self
     }

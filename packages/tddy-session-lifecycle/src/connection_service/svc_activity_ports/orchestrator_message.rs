@@ -36,7 +36,7 @@ impl DaemonSessionHost {
         bus.publish(SessionNotification {
             label: tddy_session_activity::session_notification_publishing::resolve_session_label(
                 &self.fs,
-                Some(&agents),
+                Some(&*agents),
                 &sessions_base,
                 &message.session_id,
             ),
