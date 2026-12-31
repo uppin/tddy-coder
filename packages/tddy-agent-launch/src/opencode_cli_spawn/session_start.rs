@@ -49,6 +49,8 @@ pub(crate) struct CliSessionStart<'a> {
     /// The session's starting agent roster, already resolved by the caller.
     pub agents: &'a mut [tddy_core::SessionAgentRecord],
     pub semantic_index: bool,
+    /// What indexes the worktree when `semantic_index` is asked for.
+    pub semantic_indexer: &'a dyn tddy_semantic_index_api::api::SemanticIndexer,
     pub create_remote_branch: bool,
     pub task_registry: &'a dyn tddy_task_api::api::Tasks,
     pub agent_clones: &'a dyn tddy_session_agents::seed_codebase::SeededAgentClones,

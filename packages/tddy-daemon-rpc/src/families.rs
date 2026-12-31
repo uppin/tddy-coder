@@ -180,7 +180,9 @@ impl RpcHandlers {
     /// The automations engine over the host's store (`#automations` 2/4), its ports this daemon's
     /// turn and message delivery; `None` on a host installed without automations. The daemon's
     /// runner ticks it; a test ticks it at a `now` of its own.
-    pub fn automation_engine(&self) -> Option<Arc<tddy_automations::AutomationEngine>> {
+    pub fn automation_engine(
+        &self,
+    ) -> Option<Arc<dyn tddy_automations_api::api::host_automations::AutomationRuns>> {
         self.exec_tool.automation_engine()
     }
 

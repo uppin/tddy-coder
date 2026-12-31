@@ -13,8 +13,9 @@ use support::{
     ada_in_project_a, ada_in_project_b, an_automation, grace_in_project_a, the_store_over, CHILD,
     MAIN, MINUTE_MS, NOW, ORCHESTRATOR,
 };
+use tddy_automations::api::error::AutomationError;
 use tddy_automations::limits::MAX_AUTOMATIONS_PER_PROJECT;
-use tddy_automations::{Action, AutomationError, AutomationPatch, RunState, Trigger};
+use tddy_automations::{Action, AutomationPatch, RunState, Trigger};
 
 #[test]
 fn a_created_automation_is_listed_with_its_next_run() {

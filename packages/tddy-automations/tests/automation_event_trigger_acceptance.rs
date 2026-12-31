@@ -18,7 +18,9 @@ use lifecycle_support::{
 use pretty_assertions::assert_eq;
 use rstest::rstest;
 use support::{ada_in_project_a, the_store_over, CHILD, MAIN, MINUTE_MS, NOW};
-use tddy_automations::{Action, ArmedRun, AutomationError, TargetState, Trigger};
+use tddy_automations::api::error::AutomationError;
+use tddy_automations::api::ports::TargetState;
+use tddy_automations::{Action, ArmedRun, Trigger};
 
 const TEN_MINUTES_MS: u64 = 10 * MINUTE_MS;
 

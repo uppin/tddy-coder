@@ -2,6 +2,7 @@ use crate::launch_ports::LaunchSessions;
 use std::path::Path;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Status;
+use tddy_semantic_index_api::api::SessionIndexRequest;
 
 impl LaunchSessions {
     /// Build the semantic index for a `workspace` session's worktree.
@@ -32,12 +33,15 @@ impl LaunchSessions {
             )?;
         let session_dir = unified_session_dir_path(sessions_base, session_id);
         tddy_session_split::service_util::index_session_worktree(
+            &*self.semantic_indexer,
             &self.fs,
-            &self.tddy_data_dir,
             &*self.task_registry,
-            session_id,
-            &worktree_path,
-            &session_dir,
+            SessionIndexRequest {
+                data_dir: &self.tddy_data_dir,
+                session_id,
+                worktree_root: &worktree_path,
+                session_dir: &session_dir,
+            },
         )
         .await?;
         log::info!(

@@ -13,6 +13,9 @@ engine. The `tddy-tool-engine` tools and the `tddy-daemon-rpc` ports sit above i
 
 ## Architecture
 
+- `api/` (`//packages/tddy-automations/api`) — all other modules may name: the model, the refusals,
+  the limits, the engine's `AutomationPorts`, and the `HostAutomations` / `AutomationRuns` ports
+  `tddy-daemon` installs `AutomationStore` behind.
 - `model` — what an automation is, and its run state; serde `tag = "kind"`, `rename_all =
   "snake_case"`, so adding a trigger or action variant is additive.
 - `schedule` — `validate_trigger` and `next_run_after`: the first match strictly after a `now`,

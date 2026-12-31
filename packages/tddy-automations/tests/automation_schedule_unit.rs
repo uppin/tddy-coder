@@ -7,8 +7,9 @@
 use chrono::{Local, TimeZone};
 use pretty_assertions::assert_eq;
 use rstest::rstest;
+use tddy_automations::api::error::AutomationError;
 use tddy_automations::schedule::{next_run_after, validate_trigger};
-use tddy_automations::{AutomationError, Trigger};
+use tddy_automations::Trigger;
 
 const MINUTE_MS: u64 = 60_000;
 

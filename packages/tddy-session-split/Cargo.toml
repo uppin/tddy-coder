@@ -57,6 +57,8 @@ uuid = { version = "1", features = ["v4", "v7"] }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 
 [dev-dependencies]
+# The in-memory fake of the `Tasks` port `index_session_worktree.rs` hands the indexer.
+tddy-task-contract = { path = "../tddy-task/contract" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }

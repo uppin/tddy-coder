@@ -9,7 +9,9 @@
 use async_trait::async_trait;
 use serde_json::{json, Value};
 use tddy_agent_launch::conversation_spawn::session_tool_role;
-use tddy_automations::{Action, AutomationPatch, NewAutomation, ProjectScope, Trigger};
+use tddy_automations_api::api::model::{
+    Action, AutomationPatch, NewAutomation, ProjectScope, Trigger,
+};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::Status;

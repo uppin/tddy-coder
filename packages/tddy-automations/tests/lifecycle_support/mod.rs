@@ -7,9 +7,9 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
+use tddy_automations::api::ports::{AutomationPorts, SessionEvent, TargetState};
 use tddy_automations::{
-    Action, Automation, AutomationEngine, AutomationPorts, AutomationStore, NewAutomation,
-    ProjectScope, SessionEvent, TargetState, Trigger,
+    Action, Automation, AutomationEngine, AutomationStore, NewAutomation, ProjectScope, Trigger,
 };
 
 use super::support::{ada_in_project_a, MAIN};
