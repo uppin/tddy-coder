@@ -7,6 +7,7 @@ tddy_rust_crate(
     testonly = True,
     lib = False,
     dev_deps = [
+        "//packages/tddy-github/session-token:tddy-github-session-token",
         "//packages/tddy-discovery/api:api",
         "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
         "//packages/tddy-fs-testing",
