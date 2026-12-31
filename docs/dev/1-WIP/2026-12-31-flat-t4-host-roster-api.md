@@ -217,7 +217,7 @@ Suites that start or resume on a target, and so reach the port:
   `cached_script_for_launch` rules out in its documentation.
 - **One PR.** The two rows share the api. P137 is a commit of its own and comes first: if the eight suites cannot be run, P18 is restored
   and becomes 53b with nothing else to undo.
-- **Self-review of the contract (2026-12-31):** commit 2 deletes two files. Each use of `tddy_host_roster` that a grep finds in the two crates, tests
+- **Self-review of the contract (2026-12-31):** commit 2 deletes two files, and `guard_test` fails on those two edges alone. Each use of `tddy_host_roster` that a grep finds in the two crates, tests
   included, has a line in steps 3 and 4. Not proven until `/green` runs it: that no ninth suite starts on a target. The list comes from a grep for
   a request or a record with a target. The three suites on `target_tab_support` only open tabs, or resume a main that
   records no target, and `ssh_config_host` is not a target.
