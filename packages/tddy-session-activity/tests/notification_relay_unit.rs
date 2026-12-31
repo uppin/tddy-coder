@@ -556,9 +556,10 @@ async fn records_no_host_was_owed_are_never_counted_lost() {
 
 use tddy_changeset_format::agent_activity::{ActivityItemNotice, ActivityStatus};
 use tddy_session_activity::api::project_notifications::ProjectNotificationRecord;
-use tddy_session_activity::session_watches::{
-    SessionWatchStore, WatchFilter, WatchKind, WatchOptions, WatchOwner,
+use tddy_session_activity::api::session_watches::{
+    WatchFilter, WatchKind, WatchOptions, WatchOwner,
 };
+use tddy_session_activity::session_watches::SessionWatchStore;
 use tddy_session_activity_rules::activity_filter::ActivityFilter;
 
 const NOW_MS: u64 = 1_793_000_000_000;

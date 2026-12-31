@@ -14,10 +14,11 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde_json::{json, Map, Value};
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_session_activity::project_notification_log::ProjectNotificationLog;
-use tddy_session_activity::session_watches::{
-    SessionWatch, SessionWatchStore, WatchFilter, WatchKind, WatchOptions, WatchOwner,
+use tddy_session_activity::api::session_watches::{
+    SessionWatch, WatchFilter, WatchKind, WatchOptions, WatchOwner,
 };
+use tddy_session_activity::project_notification_log::ProjectNotificationLog;
+use tddy_session_activity::session_watches::SessionWatchStore;
 use tddy_tool_engine::project_home_inbox_tools::NO_NOTIFICATION_LOG;
 use tddy_tool_engine::project_home_watch_tools::{
     ProjectHomeWatchPort, WatchRequest, NO_SESSION_WATCHES,

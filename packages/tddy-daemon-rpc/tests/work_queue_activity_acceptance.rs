@@ -9,7 +9,7 @@ use tddy_daemon_kernel::session_notification::SessionNotification;
 use tddy_daemon_rpc::work_queue::activity::{
     wakes_owner, Actor, WorkQueueActivities, WorkQueueChange, WorkQueueEvent,
 };
-use tddy_session_activity::session_watches::WatchKind;
+use tddy_session_activity::api::session_watches::WatchKind;
 use tddy_session_activity_api::api::notification_publisher::NotificationPublisher;
 
 /// A publisher that keeps what it is given.

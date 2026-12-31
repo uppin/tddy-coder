@@ -10,7 +10,7 @@ use tddy_changeset_format::agent_activity::AgentActivityRecord;
 use tddy_changeset_format::agent_activity::{
     ActivityItemNotice, ActivityStatus, ACTIVITY_TEXT_MAX_BYTES,
 };
-use tddy_session_activity::session_watches::WatchKind;
+use tddy_session_activity::api::session_watches::WatchKind;
 use tddy_session_activity_rules::activity_filter::{ActivityFilter, ActivityFilterRefusal};
 
 // ── the world ────────────────────────────────────────────────────────────────────────────────

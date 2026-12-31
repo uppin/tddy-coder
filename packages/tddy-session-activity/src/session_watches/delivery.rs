@@ -1,4 +1,7 @@
 use crate::api::project_notifications::ProjectNotificationRecord;
+use crate::api::session_watches::{
+    SessionWatch, WatchDelivery, WatchEnd, WatchEndReason, WatchOwner, MAX_EVENTS_PER_ANSWER,
+};
 use crate::project_notification_log::ProjectNotificationLog;
 use crate::session_watches::inbox_position_of;
 use crate::session_watches::matcher::watch_matches;
@@ -6,51 +9,8 @@ use crate::session_watches::matcher::watch_owes;
 use crate::session_watches::relay_gaps::{evicted_gaps_lost, note_gaps_reported, unreported_gaps};
 use crate::session_watches::PendingEnd;
 use crate::session_watches::ProjectWatches;
-use crate::session_watches::SessionWatch;
-use crate::session_watches::WatchOwner;
-use crate::session_watches::MAX_EVENTS_PER_ANSWER;
-use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use tddy_daemon_kernel_api::api::session_notification::SessionNotificationSource;
-
-/// Why a watch ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum WatchEndReason {
-    /// Its time to live passed.
-    Expired,
-    /// Its orchestrator's agent ended.
-    OrchestratorEnded,
-    /// Every session it names ended.
-    SessionsEnded,
-}
-
-/// A watch that ended, reported once.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct WatchEnd {
-    pub watch_id: String,
-    pub reason: WatchEndReason,
-}
-
-/// What one delivery hands an orchestrator.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct WatchDelivery {
-    /// The records its watches matched, oldest first, each once; at most
-    /// [`MAX_EVENTS_PER_ANSWER`].
-    pub events: Vec<ProjectNotificationRecord>,
-    /// Matched records the log evicted before they could be delivered, and records another host
-    /// evicted before it could relay them here (relay gaps, n5).
-    pub lost: u64,
-    /// The watches that ended since the last delivery.
-    pub ended: Vec<WatchEnd>,
-}
-
-impl WatchDelivery {
-    /// Whether there is nothing to hand over.
-    pub fn is_empty(&self) -> bool {
-        self.events.is_empty() && self.lost == 0 && self.ended.is_empty()
-    }
-}
 
 /// Why `watch` has ended at `now_unix_ms`, or `None` while it lives.
 pub(super) fn end_reason(

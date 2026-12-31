@@ -21,12 +21,13 @@ use tddy_daemon_kernel_api::api::session_notification::{
 use tddy_session_activity::api::project_notifications::{
     ProjectNotificationRecord, PROJECT_NOTIFICATION_CAPACITY,
 };
-use tddy_session_activity::project_notification_log::ProjectNotificationLog;
-use tddy_session_activity::session_notifications::SessionNotificationBus;
-use tddy_session_activity::session_watches::{
-    SessionWatchStore, WatchEnd, WatchEndReason, WatchFilter, WatchKind, WatchOptions, WatchOwner,
+use tddy_session_activity::api::session_watches::{
+    WatchEnd, WatchEndReason, WatchFilter, WatchKind, WatchOptions, WatchOwner,
     MAX_EVENTS_PER_ANSWER,
 };
+use tddy_session_activity::project_notification_log::ProjectNotificationLog;
+use tddy_session_activity::session_notifications::SessionNotificationBus;
+use tddy_session_activity::session_watches::SessionWatchStore;
 
 const PROJECT: &str = "project-a";
 const ADA: &str = "ada";
@@ -119,7 +120,10 @@ impl AHost {
         self.bus.publish(notification).await;
     }
 
-    async fn delivery_at(&self, now: u64) -> tddy_session_activity::session_watches::WatchDelivery {
+    async fn delivery_at(
+        &self,
+        now: u64,
+    ) -> tddy_session_activity::api::session_watches::WatchDelivery {
         self.watches
             .take_delivery(&the_orchestrator(), &self.log, now)
             .await

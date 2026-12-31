@@ -29,10 +29,11 @@ use tddy_daemon_kernel::session_notification::{
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_session_activity::api::session_watches::WatchOwner;
 use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_activity::session_notification_publishing::resolve_session_label;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
-use tddy_session_activity::session_watches::{SessionWatchStore, WatchOwner};
+use tddy_session_activity::session_watches::SessionWatchStore;
 use tddy_tool_engine::project_home_inbox_tools::NO_NOTIFICATION_LOG;
 use tddy_tool_engine::project_home_tools::SessionToolRole;
 use tddy_tool_engine::project_home_watch_tools::NO_SESSION_WATCHES;

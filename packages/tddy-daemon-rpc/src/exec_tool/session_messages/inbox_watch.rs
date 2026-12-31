@@ -15,10 +15,11 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_session_activity::project_notification_log::ProjectNotificationLog;
-use tddy_session_activity::session_watches::{
-    SessionWatchStore, WatchFilter, WatchOptions, WatchOwner, MAX_WATCH_TTL_SECS,
+use tddy_session_activity::api::session_watches::{
+    WatchFilter, WatchOptions, WatchOwner, MAX_WATCH_TTL_SECS,
 };
+use tddy_session_activity::project_notification_log::ProjectNotificationLog;
+use tddy_session_activity::session_watches::SessionWatchStore;
 use tddy_tool_engine::project_home_tools::SessionToolRole;
 use tddy_tool_engine::project_home_watch_stream_tools::{
     is_project_home_watch_stream_tool, request_from as watch_stream_request, WatchStreamRequest,

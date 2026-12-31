@@ -13,12 +13,12 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde_json::{json, Map, Value};
 use tddy_session_activity::api::project_notifications::{record_json_on, ProjectNotificationScope};
-use tddy_session_activity::project_notification_log::ProjectNotificationLog;
-use tddy_session_activity::session_watches::stream_call::{StreamPick, StreamRefusal};
-use tddy_session_activity::session_watches::waits::{WaitRegistration, WaitScope, WaitStopCause};
-use tddy_session_activity::session_watches::{
-    SessionWatchStore, StreamBatch, WatchKind, WatchOwner,
+use tddy_session_activity::api::session_waits::{WaitRegistration, WaitScope, WaitStopCause};
+use tddy_session_activity::api::session_watches::{
+    StreamBatch, StreamPick, StreamRefusal, WatchKind, WatchOwner,
 };
+use tddy_session_activity::project_notification_log::ProjectNotificationLog;
+use tddy_session_activity::session_watches::SessionWatchStore;
 use tddy_tool_engine::project_home_inbox_tools::NO_NOTIFICATION_LOG;
 use tddy_tool_engine::project_home_watch_stream_tools::{
     ProjectHomeWatchStreamPort, WatchStreamRequest,

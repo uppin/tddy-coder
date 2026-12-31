@@ -433,7 +433,7 @@ impl ExecToolRpcHandler {
         ) else {
             return false;
         };
-        let owner = tddy_session_activity::session_watches::WatchOwner {
+        let owner = tddy_session_activity::api::session_watches::WatchOwner {
             project_id: project_id.to_string(),
             session_id: anchor.to_string(),
             os_user: os_user.to_string(),
