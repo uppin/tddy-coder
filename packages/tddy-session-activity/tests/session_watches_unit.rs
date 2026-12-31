@@ -22,11 +22,12 @@ use tddy_session_activity::api::project_notifications::{
     ProjectNotificationRecord, PROJECT_NOTIFICATION_CAPACITY,
 };
 use tddy_session_activity::api::session_watches::{
-    WatchEnd, WatchEndReason, WatchFilter, WatchKind, WatchOptions, WatchOwner,
+    SessionWatches, WatchEnd, WatchEndReason, WatchFilter, WatchKind, WatchOptions, WatchOwner,
     MAX_EVENTS_PER_ANSWER,
 };
 use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
+use tddy_session_activity::session_watches::logged::LoggedSessionWatches;
 use tddy_session_activity::session_watches::SessionWatchStore;
 
 const PROJECT: &str = "project-a";
@@ -560,6 +561,39 @@ async fn nothing_waiting_never_calls_the_delivery() {
 
     // Then nothing was delivered
     assert_eq!(outcome, Ok(false));
+}
+
+#[tokio::test]
+async fn a_wake_the_ports_boxed_delivery_refuses_leaves_its_events_for_the_next_answer() {
+    // Given the host's watches as its tools hold them, with a finished turn waiting
+    let host = AHost::of_one_project();
+    host.waking_watch(&[CHILD], &WatchKind::ALL).await;
+    host.publishes(a_finished_turn(CHILD, "turn 1")).await;
+    let watches: Arc<dyn SessionWatches> = Arc::new(LoggedSessionWatches {
+        store: Arc::new(host.watches),
+        log: Arc::clone(&host.log),
+    });
+
+    // When the wake is refused
+    let outcome = watches
+        .deliver_wake(
+            &the_orchestrator(),
+            NOW,
+            Box::new(|_delivery| Box::pin(async { Err("the terminal is gone".to_string()) })),
+        )
+        .await;
+
+    // Then the next answer still carries the turn
+    let next = watches
+        .take_delivery_leaving(&the_orchestrator(), NOW, &[])
+        .await;
+    assert_eq!(
+        (outcome, texts(&next.events)),
+        (
+            Err("the terminal is gone".to_string()),
+            vec!["turn 1".to_string()]
+        )
+    );
 }
 
 // ── relay gaps (n5, cross-host watches) ──────────────────────────────────────────────────────
