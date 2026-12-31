@@ -14,7 +14,7 @@
 #               --desktop: the application embeds the bundle, so it cannot skip it.
 #
 #   --desktop   Additionally build everything `./install --desktop` ships: the Tauri application,
-#               which embeds the tddy-web bundle built above it. Output: packages/tddy-web/dist
+#               which embeds the tddy-web bundle (built in the same Bazel build). Output: packages/tddy-web/dist
 #               and, on macOS, target/release/bundle/macos/Tddy Desktop.app; on Linux
 #               target/release/tddy-desktop.
 #
@@ -27,10 +27,15 @@
 #               failure for an artifact nobody had asked for, having already produced everything it
 #               was going to install.
 #
-# Which binaries those are is the `release` set of bazel/binaries.tsv; scripts/bazel-bins.sh builds
-# them and copies each into target/release. The application is the `desktop` set: the production
-# binary //packages/tddy-desktop/src-tauri:tddy-desktop-production, which embeds the web bundle at
-# compile time — hence the order below. scripts/bundle-desktop.sh wraps it and compiles nothing.
+# ONE Bazel build, whatever the options: they only decide which targets go into it. The `release` set of
+# bazel/binaries.tsv is always there; the tddy-web bundle (//packages/tddy-web:dist) is added unless
+# --headless; the production application (//packages/tddy-desktop/src-tauri:tddy-desktop-production, the
+# `desktop` set) with --desktop. scripts/bazel-bins.sh makes the build and takes every output path from
+# it (no cquery afterwards), then copies the binaries into target/release and the bundle into
+# packages/tddy-web/dist. No order between them is kept by this script: the application embeds the
+# bundle at compile time (tauri.conf.json's `frontendDist`), and Bazel orders that itself because the
+# bundle is in the application target's compile_data. scripts/bundle-desktop.sh wraps the application
+# and compiles nothing.
 #
 # tddy-sandbox-runner is the process every jail runs inside itself (sandboxed claude-cli and
 # cursor-cli sessions, and the workspace tool jail). tddy-index-daemon is the process that holds a
@@ -94,28 +99,21 @@ if [[ "$want_installers" == true && "$want_desktop" != true ]]; then
   exit 1
 fi
 
-"$ROOT_DIR/scripts/bazel-bins.sh" --profile release --set release --out target/release
-
-# The bundle `./install --systemd` ships, built by default so a release leaves everything an
-# install picks up. --headless skips it for callers that serve no web UI. Order still matters for
-# --desktop and is not interchangeable: the application EMBEDS packages/tddy-web/dist at compile
-# time (tauri.conf.json's `frontendDist`), so the bundle is built here, before the application
-# below; building the application first would bake a stale dashboard into it, silently. The bundle
-# is a Bazel target (//packages/tddy-web:dist), so this needs neither nix nor bun;
-# scripts/bazel-web-dist.sh stages it where ./install reads it.
+build_args=(--profile release --set release --out target/release)
 if [[ "$want_headless" == true ]]; then
-  echo "release: --headless — skipping the tddy-web bundle (binaries only)"
+  echo "release: --headless — no tddy-web bundle (binaries only)"
 else
-  echo "release: building the tddy-web bundle (packages/tddy-web/dist)"
-  "$ROOT_DIR/scripts/bazel-web-dist.sh" --out packages/tddy-web/dist
+  build_args+=(--web-dist packages/tddy-web/dist)
 fi
+if [[ "$want_desktop" == true ]]; then
+  build_args+=(--set desktop)
+fi
+echo "release: one Bazel build: ${build_args[*]}"
+"$ROOT_DIR/scripts/bazel-bins.sh" "${build_args[@]}"
 
 if [[ "$want_desktop" != true ]]; then
   exit 0
 fi
-
-echo "release: --desktop — building the application (the production target, set \`desktop\`)"
-"$ROOT_DIR/scripts/bazel-bins.sh" --profile release --set desktop --out target/release
 
 # Only the bundles the caller asked for: without --installers, `./install --desktop` needs just the
 # application it copies (macOS) or the binary (Linux).

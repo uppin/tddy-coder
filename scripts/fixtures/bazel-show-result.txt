@@ -1,0 +1,12 @@
+INFO: Found 3 targets...
+Target //packages/tddy-web:dist up-to-date:
+  /home/user/.cache/bazel/_bazel_user/0123abcd/execroot/_main/bazel-out/darwin_arm64-opt/bin/packages/tddy-web/dist
+Target //packages/tddy-askpass:bin-tddy-askpass up-to-date:
+  /home/user/.cache/bazel/_bazel_user/0123abcd/execroot/_main/bazel-out/darwin_arm64-opt/bin/packages/tddy-askpass/bin-tddy-askpass
+Target //packages/tddy-coder-cli:bin-tddy-coder up-to-date:
+  /home/user/.cache/bazel/_bazel_user/0123abcd/execroot/_main/bazel-out/darwin_arm64-opt/bin/packages/tddy-coder-cli/bin-tddy-coder
+INFO: Elapsed time: 1617.166s, Critical Path: 1110.17s
+INFO: 5138 processes: 125 disk cache hit, 2101 internal, 2912 darwin-sandbox.
+INFO: Build completed successfully, 5138 total actions
+INFO: 
+INFO: Build Event Protocol files produced successfully.

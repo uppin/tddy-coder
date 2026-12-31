@@ -1,20 +1,24 @@
 #!/usr/bin/env bash
 # Build binaries of this repository with Bazel and stage them under their Cargo names.
 #
-#   scripts/bazel-bins.sh --profile debug|release (--set <set> | --bin <name> | --label <name>=<label>)... --out <dir>
+#   scripts/bazel-bins.sh --profile debug|release (--set <set> | --bin <name> | --label <name>=<label>)... [--web-dist <dir>] --out <dir>
 #
 #   scripts/bazel-bins.sh --profile release --set release --out target/release
+#   scripts/bazel-bins.sh --profile release --set release --set desktop --web-dist packages/tddy-web/dist --out target/release
 #   scripts/bazel-bins.sh --profile debug --bin tddy-coder --bin examples/echo_server --out target/debug
 #   scripts/bazel-bins.sh --profile debug --set dev --label tddy-desktop=//packages/tddy-desktop/src-tauri:bin-tddy-desktop --out target/debug
 #
 # Names, labels and sets come from bazel/binaries.tsv; --label builds a target the table does not
 # list and stages it under the name before the `=` (a launcher that stages one binary of its own
-# next to the set it builds, naming the label it starts). One Bazel invocation builds everything
-# asked
-# for (`-c opt` for release). `bazel cquery --output=starlark` then prints `<label><TAB><path>` for each
-# target, the path relative to `bazel info execution_root`, and every file is COPIED to <dir>/<name>,
-# writable and executable: the daemon finds its siblings beside its own executable, and on Linux
-# `current_exe()` resolves a symlink into Bazel's output tree, where there are none.
+# next to the set it builds, naming the label it starts).
+#
+# ONE Bazel invocation builds everything asked for (`-c opt` for release): the rows of every --set,
+# --bin and --label, and — with `--web-dist <dir>` — //packages/tddy-web:dist, whose output directory is
+# then staged at <dir> by scripts/bazel-stage-lib.sh (a writable copy, replacing <dir> only once whole).
+# The output paths come out of that same build (`--show_result`, see the library): there is no cquery and
+# no `bazel info` afterwards. Every file is COPIED to <dir>/<name>, writable and executable: the daemon
+# finds its siblings beside its own executable, and on Linux `current_exe()` resolves a symlink into
+# Bazel's output tree, where there are none.
 #
 # Runs on a host with neither nix nor bun, and on the bash 3.2 macOS ships.
 #
@@ -24,6 +28,9 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 TABLE="$ROOT/bazel/binaries.tsv"
 BAZEL="$ROOT/scripts/bazel-run.sh"
+WEB_TARGET="//packages/tddy-web:dist"
+# shellcheck source=./bazel-stage-lib.sh
+source "$ROOT/scripts/bazel-stage-lib.sh"
 
 refuse() {
   echo "bazel-bins: $1" >&2
@@ -36,6 +43,7 @@ out=""
 wanted_sets=()
 wanted_bins=()
 wanted_labels=()
+web_dist=""
 while [[ $# -gt 0 ]]; do
   [[ $# -ge 2 ]] || refuse "$1 needs a value"
   case "$1" in
@@ -47,6 +55,13 @@ while [[ $# -gt 0 ]]; do
       wanted_labels+=("$2")
       ;;
     --out) out="$2" ;;
+    --web-dist)
+      web_dist="$2"
+      case "$web_dist" in
+        /*) ;;
+        *) web_dist="$PWD/$web_dist" ;;
+      esac
+      ;;
     *) refuse "unknown argument: $1" ;;
   esac
   shift 2
@@ -114,38 +129,36 @@ targets=()
 for row in "${chosen[@]}"; do
   targets+=("${labels[$row]}")
 done
+# The web bundle rides in the same build: one more label asked for, its output directory staged at
+# --web-dist once the build is known to have produced everything.
+if [[ -n "$web_dist" ]]; then
+  targets+=("$WEB_TARGET")
+fi
 
-"$BAZEL" build ${flags[@]+"${flags[@]}"} "${targets[@]}" || {
+log="$(mktemp "${TMPDIR:-/tmp}/bazel-bins.XXXXXX")"
+trap 'rm -f "$log"' EXIT
+bazel_build_reporting "$log" ${flags[@]+"${flags[@]}"} "${targets[@]}" || {
   echo "bazel-bins: the build failed; nothing staged" >&2
-  exit 1
-}
-
-# `<label><TAB><path>` of each target's executable, in the configuration just built.
-outputs="$("$BAZEL" cquery ${flags[@]+"${flags[@]}"} --output=starlark \
-  '--starlark:expr=str(target.label) + "\t" + target.files_to_run.executable.path' \
-  "set(${targets[*]})")" || {
-  echo "bazel-bins: bazel cquery failed; nothing staged" >&2
-  exit 1
-}
-execution_root="$("$BAZEL" info execution_root)" || {
-  echo "bazel-bins: bazel info failed; nothing staged" >&2
   exit 1
 }
 
 # Every file is found before the first is copied, so a missing one leaves <dir> as it was.
 files=()
 for row in "${chosen[@]}"; do
-  path=""
-  while IFS=$'\t' read -r label built; do
-    # Bazel prints a label of this repository as `@@//package:name`.
-    [[ "${label#@@}" == "${labels[$row]}" ]] && path="$built"
-  done <<<"$outputs"
-  if [[ -z "$path" || ! -f "$execution_root/$path" ]]; then
+  path="$(built_path "$log" "${labels[$row]}")"
+  if [[ -z "$path" || ! -f "$path" ]]; then
     echo "bazel-bins: ${names[$row]} (${labels[$row]}) was not built: ${path:-bazel reports no file}" >&2
     exit 1
   fi
-  files+=("$execution_root/$path")
+  files+=("$path")
 done
+if [[ -n "$web_dist" ]]; then
+  bundle="$(built_path "$log" "$WEB_TARGET")"
+  if [[ -z "$bundle" || ! -f "$bundle/index.html" ]]; then
+    echo "bazel-bins: the web bundle ($WEB_TARGET) was not built: ${bundle:-bazel reports no file}; nothing staged" >&2
+    exit 1
+  fi
+fi
 
 # A copy beside the destination, then a rename over it: a binary that is running keeps its old file.
 # One that has not changed is left alone, as cargo leaves it, because replacing the file under a running
@@ -162,3 +175,7 @@ for index in "${!chosen[@]}"; do
   chmod 755 "$destination.staging.$$"
   mv -f "$destination.staging.$$" "$destination"
 done
+
+if [[ -n "$web_dist" ]]; then
+  stage_web_bundle "$bundle" "$web_dist"
+fi

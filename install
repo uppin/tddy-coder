@@ -59,8 +59,8 @@
 #               ./release --headless when --headless is given, so no bundle is built for an
 #               install that ships none. With --desktop it runs
 #               ./release --desktop, which additionally builds the
-#               application itself, because the .app embeds that bundle rather than reading it
-#               from disk. It builds ONLY what this script installs — the .app on macOS, the
+#               application itself (same single Bazel build; the .app embeds that bundle
+#               rather than reading it from disk). It builds ONLY what this script installs — the .app on macOS, the
 #               binary on Linux — and not the dmg/deb/appimage installers, which nothing here
 #               copies and which on macOS fail without Finder Automation permission. Run
 #               `./release --desktop --installers` directly when you want those.
@@ -1471,10 +1471,10 @@ install_desktop() {
 
   if "$want_from_build"; then
     if "$want_build"; then
-      # ./release --desktop owns the three builds and their order: the CLI binaries the embedded
-      # daemon spawns, the web bundle the application EMBEDS, and then the application itself. The
-      # sequence lives there rather than here so that building without installing produces exactly
-      # what this install pre-flights for, with no second copy of the order to drift.
+      # ./release --desktop is ONE Bazel build: the CLI binaries the embedded daemon spawns, the web
+      # bundle the application EMBEDS and the application itself are targets of the same invocation,
+      # and Bazel orders the application after the bundle. The set lives there rather than here so
+      # that building without installing produces exactly what this install pre-flights for.
       # Deliberately without --installers: this script copies the .app (macOS) or the binary
       # (Linux) and never a dmg/deb/appimage, so building them here could only fail for an artifact
       # nobody asked for — which is exactly what it did, after producing everything it would install.
