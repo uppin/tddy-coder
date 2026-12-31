@@ -151,9 +151,10 @@ holding it (all re-exported from `connection_service`):
 `handler_state.rs` gives the handlers their inputs: `DaemonSessionHost::{config, user_resolver,
 tddy_data_dir, eligible_daemon_source, spawn_client, common_room_livekit_room, model_registry,
 credential_vaults, rpc_activity, peer_routing, local_exec_tools}`, each shared value handed out as
-a clone of the same handle. `credential_vaults()` is the daemon's one `tddy_credentials::SessionVaults`
-registry (re-exported as `tddy_daemon_auth::SessionVaults`), `None` when `auth_storage` is unset; the
-PR-stack handler reads a caller's GitHub token from it.
+a clone of the same handle. `credential_vaults()` is the daemon's one vault registry, held as
+`tddy_credentials_api::api::CredentialVaults` (the daemon passes its `SessionVaults`), `None` when
+`auth_storage` is unset; the PR-stack handler reads a caller's GitHub token from it. This crate names
+the vaults' interface only, and the unlock throttle as `UnlockGate`.
 
 ### The jail rebuild lives here because nothing else sits under all three entries
 

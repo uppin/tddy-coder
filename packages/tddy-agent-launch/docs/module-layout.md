@@ -446,17 +446,21 @@ to a claude-cli session (behaviour:
 - `GrillMeConversationSpawnHandler` passes `RouteSources::default()`: a spawned conversation runs on
   its vendor.
 
-Tests: `src/session_provider_route_tests.rs` — a real unlocked vault holding a Meta account gives the
+Tests: `src/session_provider_route_tests.rs` — an unlocked in-memory vault holding a Meta account gives the
 PTY env and records the account and model but never the key; a start choosing nothing, a locked
 vault, an unknown account, Cursor, an empty model and a sandboxed start are each refused or left on
 the vendor as above; the request mapping; and resume with a record, with none, and after the account
 was removed. `src/tool_session_route_tests.rs` — a Codex tool session on Meta gets a route file with
 the Responses provider and the key; Cursor, a specialized definition and an empty agent are refused;
 choosing nothing gives no file; every Responses preset in `tddy_accounts::presets()` is declared to
-Codex under its own label. `src/default_route_tests.rs` — over a real vault whose Meta account is the
+Codex under its own label. `src/default_route_tests.rs` — over an in-memory vault whose Meta account is the
 claude-cli default: a start naming nothing reads it and runs on Meta; an explicit built-in choice
 overrides it and needs no unlocked vault; a locked vault refuses a start naming nothing; another
 harness has no default.
+
+The vaults reach this crate as `CredentialVaults` and the throttle as `UnlockGate`
+(`tddy_credentials_api::api`); it names no implementation of either. The suites that unlock a sealed
+vault are in `tddy-session-lifecycle/whole/wiring-tests`.
 
 ## Placement and the session's git environment
 
