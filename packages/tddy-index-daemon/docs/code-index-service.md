@@ -25,12 +25,12 @@ code path rather than a second one.
 
 | Module | Responsibility |
 |---|---|
-| `service.rs` | The generated trait's methods, each a one-line delegation. `CodeIndexPorts` (whose `fs` is the filesystem the service reads and the index loads through), `build_code_index_entry`, `EventStream`. Building a service spawns the idle reaper on the current Tokio runtime and stops it when the service is dropped; the production limit is 600 s |
+| `service.rs` | The generated trait's methods, each a one-line delegation. `CodeIndexPorts` (whose `fs` is the filesystem the service reads and the index loads through), `build_code_index_entry`. Building a service spawns the idle reaper on the current Tokio runtime and stops it when the service is dropped; the production limit is 600 s |
 | `index.rs` | `WorkspaceIndex`: root validation, the per-root request queue, warm-root enumeration, the injected `CodeAnalysis` port (`tddy-code-analysis`'s interface), and telling a warm server what changed on disk before a request reaches it (`client_for`), then handing the same changes to `plan_upkeep`. Holds the root `RootSignals` (`signals()`), fired from `client_for` when a root gains a server or its start fails. Holds the installed languages `Verify` judges beyond Rust (`with_verified_languages`) |
 | `index/reaping.rs` | The idle reaper: `spawn_reaper` ticks every `min(60 s, the registry's idle limit)` until its stop token fires, and each tick first marks as used (`LspRegistry::touch`) every server of a busy root — one whose queue an operation holds, or whose graph is still loading — then lets go of every server unused past the limit. A reaped root's progress sender drops with its server, so its watchers read `IDLE`, and its next use starts a server again |
 | `index/routing.rs` | Routing a file to the server that answers it (`route_of` → `Route::{Rust, Extension}`, `route_to` for a language named rather than a file, `client_for_route` → `ServedFile`), and whether the registry holds a server for a root (`holds_a_server_for`, `warmth_of`) — see [Extension languages](#extension-languages) |
 | `readiness.rs` | `Readiness { ServerStatus, AfterInitialize }` (`of_launch`): how a server says it is ready, read from whether its launch asks for `experimental/serverStatus`; `index_state_of(client, readiness)` |
-| `lib.rs` | `serves_workspace(fs, root, supports)`: whether a root gets an index — a Rust workspace, or a tree holding a file an installed language with a server claims; `languages_served_at(fs, root, supports)`: the languages a root's warm starts servers for; the `SupportRegistry` re-export and `host_supports` |
+| `lib.rs` | `serves_workspace(fs, root, supports)`: whether a root gets an index — a Rust workspace, or a tree holding a file an installed language with a server claims; `languages_served_at(fs, root, supports)`: the languages a root's warm starts servers for; `HostIndexedWorkspaces`, the host's answer to the `IndexedWorkspaces` port |
 | `plan_flush.rs` | The per-root plan stores (`SharedPlanStore`, `PlanStores`) and their debounced write-back: a changed plan waits `PLAN_FLUSH_DEBOUNCE` (1 s), checked every `PLAN_FLUSH_TICK` (250 ms), and `flush_eventually` writes it back without queueing behind a run that holds its store, stopping once the index is gone. Its log lines keep the target `tddy_index_daemon::index` so existing filters match |
 | `graph.rs` | `GraphLoad`: the root's progress publisher, a `watch<RootProgress>` folded by an unthrottled `ServerChatter` for the server's whole life — see [Root progress](#root-progress). `state_of_quiescence` |
 | `warm.rs` | `Warm`: start the servers of the root's languages (`languages_served_at`), forward the root's progress until its graph is loaded, then search its symbols |
@@ -53,7 +53,8 @@ code path rather than a second one.
 
 ## Codegen
 
-`build.rs` runs three passes over `proto/code_index.proto`, the shape `tddy-terminal-rpc`
+The protocol is its own crate, `tddy-index-daemon-interface`, which callers depend on without building the daemon.
+Its `build.rs` runs three passes over `proto/code_index.proto`, the shape `tddy-terminal-rpc`
 established:
 
 1. `prost_build` with `TddyServiceGenerator { generate_rpc_server: true, generate_tonic_adapter:

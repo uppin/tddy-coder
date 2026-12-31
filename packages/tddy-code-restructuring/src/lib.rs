@@ -17,6 +17,7 @@ pub mod language;
 pub mod ledger;
 pub mod overlay;
 pub mod plan;
+pub mod plan_listing;
 pub mod plan_store;
 pub mod registry;
 mod restructure_args;
@@ -25,6 +26,9 @@ pub mod runner;
 pub mod rust_build;
 pub mod spawn_record;
 pub mod verify;
+
+// The interface (`tddy-code-restructuring/api`), built as the `tddy_code_restructuring_api` crate.
+pub use tddy_code_restructuring_api::api;
 
 pub use backends::rust::{client_capabilities, server_settings};
 pub use crate_move::{

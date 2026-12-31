@@ -1,7 +1,7 @@
 load("//bazel:rust.bzl", "tddy_rust_crate")
 
-# Wiring tests of `tddy-index-daemon` that serve the analysis RPCs over the real code analysis: a
-# deep module may not depend on another deep module's implementation (even in tests), while a
+# Wiring tests of `tddy-index-daemon` that serve its RPCs over the real code analysis or the real installed
+# extensions: a deep module may not depend on another deep module's implementation (even in tests), while a
 # tests-only wiring part may.
 tddy_rust_crate(
     name = "tddy-index-daemon-whole-wiring-tests",
@@ -9,15 +9,23 @@ tddy_rust_crate(
     lib = False,
     dev_deps = [
         "//packages/tddy-code-analysis",
+        "//packages/tddy-code-analysis/api",
         "//packages/tddy-code-restructuring",
         "//packages/tddy-fs-testing",
         "//packages/tddy-index-daemon",
+        "//packages/tddy-index-daemon-interface",
         "//packages/tddy-lsp",
         "//packages/tddy-rpc",
         "//packages/tddy-task",
+        "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-workspace-bins",
+        "//packages/tddy-zed-extensions",
     ],
     # The tests start the fake language server through `CARGO_BIN_EXE_fake_lsp`.
     test_bins = {"fake_lsp": "//packages/tddy-lsp:bin-fake_lsp"},
+    # The `NoAnalysis` stand-in of the crate under test, compiled in by path.
+    test_compile_data = ["//packages/tddy-index-daemon:tddy-index-daemon-cargo-files"],
+    # The extension suites copy `tddy-zed-extensions`'s test fixtures (also through its `testkit`).
+    test_data = ["//packages/tddy-zed-extensions:tddy-zed-extensions-cargo-files"],
     test_toolchain = True,
 )

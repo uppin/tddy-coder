@@ -8,6 +8,7 @@
 //! `--diagnoses BROKEN`: every `BROKEN` in a document is an error diagnostic. No real language
 //! server runs.
 
+#[path = "../../../tests/no_analysis/mod.rs"]
 mod no_analysis;
 
 use std::path::Path;
@@ -19,12 +20,14 @@ use pretty_assertions::assert_eq;
 use serde_json::json;
 use tddy_code_restructuring::backends::rust::RustSupport;
 use tddy_code_restructuring::SupportRegistry;
-use tddy_index_daemon::proto::code_index::{CodeIndexService, VerifyRequest, VerifyResponse};
 use tddy_index_daemon::{CodeIndexPorts, CodeIndexServiceImpl};
+use tddy_index_daemon_interface::proto::code_index::{
+    CodeIndexService, VerifyRequest, VerifyResponse,
+};
 use tddy_lsp::LspRegistry;
 use tddy_task_contract::MemTasks;
 use tddy_zed_extensions::testkit::{self, APP, APP_TOML};
-use tddy_zed_extensions::{ExtensionsDir, InstalledExtensions};
+use tddy_zed_extensions::{ExtensionsDir, InstalledExtensions, VerifiedExtensions};
 
 /// A tddy data dir with `demo-toml` installed, `fake-ls` declared as its language's server and
 /// `settings.json` running the fake server with `--diagnoses BROKEN`.
@@ -92,7 +95,7 @@ fn a_service_over(data: &Path) -> CodeIndexServiceImpl {
         },
         Arc::new(supports),
     )
-    .with_verified_languages(loaded.supports)
+    .with_verified_languages(Arc::new(VerifiedExtensions(loaded.supports)))
 }
 
 /// `Verify` against `HEAD` of `workspace`, answered by `service`.

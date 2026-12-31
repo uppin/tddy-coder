@@ -16,12 +16,12 @@ use crate::activity::Activity;
 use crate::index::routing::Route;
 use crate::index::routing::ServedFile;
 use crate::index::WorkspaceIndex;
-use crate::proto::code_index::{
+use crate::readiness::{index_state_of, Readiness};
+use crate::status::status_of_lsp;
+use tddy_index_daemon_interface::proto::code_index::{
     CodeLocation, DefinitionRequest, DefinitionResponse, HoverRequest, HoverResponse, IndexState,
     ReferencesRequest, ReferencesResponse, SourcePosition, SourceRange,
 };
-use crate::readiness::{index_state_of, Readiness};
-use crate::status::status_of_lsp;
 
 /// The language id a document of this host's one language server is announced under.
 const LANGUAGE_ID: &str = "rust";

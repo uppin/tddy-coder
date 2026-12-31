@@ -16,8 +16,8 @@ use std::process::ExitCode;
 
 use anyhow::{Context, Result};
 use hyper_util::rt::TokioIo;
-use tddy_index_daemon::proto::code_index::WorkspacesRequest;
-use tddy_index_daemon::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
+use tddy_index_daemon_interface::proto::code_index::WorkspacesRequest;
+use tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
 
 /// Dial `socket`, report what answered, and exit with whether anything did.
 pub(crate) async fn run(socket: &Path) -> ExitCode {

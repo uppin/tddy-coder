@@ -33,8 +33,9 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use tddy_index_daemon::proto::code_index as index;
-use tddy_index_daemon::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
+use tddy_index_daemon_interface::proto::code_index as index;
+use tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
+use tddy_index_daemon_interface::IndexedWorkspaces;
 use tddy_rpc::Status;
 use tddy_service::proto::code_navigation::code_query_answer::Result as Answered;
 use tddy_service::proto::code_navigation::code_session_event::Event;
@@ -51,7 +52,6 @@ use tonic::transport::Channel;
 
 use crate::code_navigation::convert::web_progress;
 use crate::code_navigation::{connect_index, has_an_index, index_source, IndexChannelSource};
-use tddy_code_restructuring::SupportRegistry;
 
 mod ask;
 mod keep_alive;
@@ -67,19 +67,17 @@ type Events = mpsc::Sender<Result<CodeSessionEvent, Status>>;
 /// Serves one code session over `frames`, returning the stream its events are sent on. A session
 /// that cannot open, or breaks, ends that stream with the reason as its last item.
 pub(crate) fn start(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     worktrees: Arc<WorktreeServiceImpl>,
     index_daemon: Option<Arc<dyn IndexChannelSource>>,
-    supports: Option<Arc<SupportRegistry>>,
+    workspaces: Arc<dyn IndexedWorkspaces>,
     frames: tddy_rpc::Streaming<CodeSessionRequest>,
 ) -> ReceiverStream<Result<CodeSessionEvent, Status>> {
     let (events, rx) = mpsc::channel(EVENT_BUFFER);
     tokio::spawn(async move {
         if let Err(status) = run(
-            fs.as_ref(),
             &worktrees,
             index_daemon.as_ref(),
-            supports.as_deref(),
+            workspaces.as_ref(),
             frames,
             &events,
         )
@@ -94,10 +92,9 @@ pub(crate) fn start(
 
 /// Opens the session from its first frame, then serves it until the pane leaves.
 async fn run(
-    fs: &dyn tddy_fs_contract::Fs,
     worktrees: &WorktreeServiceImpl,
     index_daemon: Option<&Arc<dyn IndexChannelSource>>,
-    supports: Option<&SupportRegistry>,
+    workspaces: &dyn IndexedWorkspaces,
     mut frames: tddy_rpc::Streaming<CodeSessionRequest>,
     events: &Events,
 ) -> Result<(), Status> {
@@ -114,7 +111,7 @@ async fn run(
         &open.project_id,
         &open.worktree_path,
     )?;
-    if !has_an_index(fs, &root, supports) {
+    if !has_an_index(workspaces, &root) {
         return without_an_index::serve(frames, events).await;
     }
     let source = Arc::clone(index_source(index_daemon)?);

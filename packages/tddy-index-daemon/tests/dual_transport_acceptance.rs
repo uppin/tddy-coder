@@ -456,7 +456,9 @@ fn the_cli_verifying(workspace: &Path, extra: &[&str]) -> (Vec<String>, bool) {
 
 /// The lines `tddy-tools` renders for a daemon's verify answer: the shared renderer over the answer's
 /// own counts, and the refusal line a comparison that does not hold adds after them.
-fn the_lines_of(answer: &tddy_index_daemon::proto::code_index::VerifyResponse) -> Vec<String> {
+fn the_lines_of(
+    answer: &tddy_index_daemon_interface::proto::code_index::VerifyResponse,
+) -> Vec<String> {
     let comparison = tddy_code_restructuring::verify::Comparison {
         before: answer.before as usize,
         after: answer.after as usize,
@@ -482,17 +484,19 @@ async fn the_daemon_verifying(
     port: u16,
     workspace: &Path,
     retargets: &[&str],
-) -> tddy_index_daemon::proto::code_index::VerifyResponse {
+) -> tddy_index_daemon_interface::proto::code_index::VerifyResponse {
     a_grpc_client_on(port)
         .await
-        .verify(tddy_index_daemon::proto::code_index::VerifyRequest {
-            workspace_root: workspace.to_string_lossy().to_string(),
-            against: "HEAD".to_string(),
-            retargets: retargets.iter().map(|text| (*text).to_string()).collect(),
-            repoints: Vec::new(),
-            rebinds: Vec::new(),
-            detaches: Vec::new(),
-        })
+        .verify(
+            tddy_index_daemon_interface::proto::code_index::VerifyRequest {
+                workspace_root: workspace.to_string_lossy().to_string(),
+                against: "HEAD".to_string(),
+                retargets: retargets.iter().map(|text| (*text).to_string()).collect(),
+                repoints: Vec::new(),
+                rebinds: Vec::new(),
+                detaches: Vec::new(),
+            },
+        )
         .await
         .expect("the daemon answers")
         .into_inner()
@@ -538,17 +542,19 @@ async fn the_daemon_verifying_repoints(
     port: u16,
     workspace: &Path,
     repoints: &[&str],
-) -> tddy_index_daemon::proto::code_index::VerifyResponse {
+) -> tddy_index_daemon_interface::proto::code_index::VerifyResponse {
     a_grpc_client_on(port)
         .await
-        .verify(tddy_index_daemon::proto::code_index::VerifyRequest {
-            workspace_root: workspace.to_string_lossy().to_string(),
-            against: "HEAD".to_string(),
-            retargets: Vec::new(),
-            repoints: repoints.iter().map(|text| (*text).to_string()).collect(),
-            rebinds: Vec::new(),
-            detaches: Vec::new(),
-        })
+        .verify(
+            tddy_index_daemon_interface::proto::code_index::VerifyRequest {
+                workspace_root: workspace.to_string_lossy().to_string(),
+                against: "HEAD".to_string(),
+                retargets: Vec::new(),
+                repoints: repoints.iter().map(|text| (*text).to_string()).collect(),
+                rebinds: Vec::new(),
+                detaches: Vec::new(),
+            },
+        )
         .await
         .expect("the daemon answers")
         .into_inner()
@@ -595,17 +601,19 @@ async fn the_daemon_verifying_rebinds(
     port: u16,
     workspace: &Path,
     rebinds: &[&str],
-) -> tddy_index_daemon::proto::code_index::VerifyResponse {
+) -> tddy_index_daemon_interface::proto::code_index::VerifyResponse {
     a_grpc_client_on(port)
         .await
-        .verify(tddy_index_daemon::proto::code_index::VerifyRequest {
-            workspace_root: workspace.to_string_lossy().to_string(),
-            against: "HEAD".to_string(),
-            retargets: Vec::new(),
-            repoints: Vec::new(),
-            rebinds: rebinds.iter().map(|text| (*text).to_string()).collect(),
-            detaches: Vec::new(),
-        })
+        .verify(
+            tddy_index_daemon_interface::proto::code_index::VerifyRequest {
+                workspace_root: workspace.to_string_lossy().to_string(),
+                against: "HEAD".to_string(),
+                retargets: Vec::new(),
+                repoints: Vec::new(),
+                rebinds: rebinds.iter().map(|text| (*text).to_string()).collect(),
+                detaches: Vec::new(),
+            },
+        )
         .await
         .expect("the daemon answers")
         .into_inner()
@@ -714,7 +722,7 @@ async fn answers_a_grpc_client_at_the_coordinate_it_serves() {
     // When a client asks which workspace roots it holds an index for
     let held = a_grpc_client_on(port)
         .await
-        .workspaces(tddy_index_daemon::proto::code_index::WorkspacesRequest {})
+        .workspaces(tddy_index_daemon_interface::proto::code_index::WorkspacesRequest {})
         .await;
 
     // Then it answers with none: nothing is warm until a request names a root
@@ -722,7 +730,7 @@ async fn answers_a_grpc_client_at_the_coordinate_it_serves() {
     let _ = serving.wait();
     assert_eq!(
         held.expect("the service answers").into_inner(),
-        tddy_index_daemon::proto::code_index::WorkspacesResponse {
+        tddy_index_daemon_interface::proto::code_index::WorkspacesResponse {
             workspaces: Vec::new()
         }
     );
@@ -744,10 +752,10 @@ fn the_process_exits_within(process: &mut std::process::Child, budget: Duration)
 /// yet necessarily serving HTTP/2 on it.
 async fn a_grpc_client_on(
     port: u16,
-) -> tddy_index_daemon::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient<
+) -> tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient<
     tonic::transport::Channel,
-> {
-    type Client = tddy_index_daemon::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient<
+>{
+    type Client = tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient<
         tonic::transport::Channel,
     >;
     let deadline = std::time::Instant::now() + A_RUN_SHOULD_FINISH_WITHIN;
@@ -779,10 +787,12 @@ async fn sigterm_flushes_every_dirty_plan_before_exit() {
     let (mut serving, port) = an_index_daemon_serving_grpc(&[]);
     let loaded = a_grpc_client_on(port)
         .await
-        .load_plans(tddy_index_daemon::proto::code_index::LoadPlansRequest {
-            workspace_root: workspace.path().to_string_lossy().to_string(),
-            plans: vec!["carve.jsonl".to_string()],
-        })
+        .load_plans(
+            tddy_index_daemon_interface::proto::code_index::LoadPlansRequest {
+                workspace_root: workspace.path().to_string_lossy().to_string(),
+                plans: vec!["carve.jsonl".to_string()],
+            },
+        )
         .await;
 
     // When the process is sent SIGTERM and exits

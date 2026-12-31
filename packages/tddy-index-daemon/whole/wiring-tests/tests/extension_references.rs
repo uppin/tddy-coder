@@ -9,6 +9,7 @@
 //! deterministic `fake_lsp`. The built-in Rust support launches the same fake server, so no real
 //! language server runs.
 
+#[path = "../../../tests/no_analysis/mod.rs"]
 mod no_analysis;
 
 use std::path::{Path, PathBuf};
@@ -20,12 +21,12 @@ use prost::Message;
 use serde_json::json;
 use tddy_code_restructuring::backends::rust::RustSupport;
 use tddy_code_restructuring::{Fingerprint, SupportRegistry};
-use tddy_index_daemon::proto::code_index::{
-    restructure_event, ApplyRequest, CodeLocation, ReferencesRequest, ReferencesResponse,
-    RestructureEvent, SourcePosition, SourceRange,
-};
 use tddy_index_daemon::{
     build_code_index_entry_with_supports, is_rust_workspace, serves_workspace, CodeIndexPorts,
+};
+use tddy_index_daemon_interface::proto::code_index::{
+    restructure_event, ApplyRequest, CodeLocation, ReferencesRequest, ReferencesResponse,
+    RestructureEvent, SourcePosition, SourceRange,
 };
 use tddy_lsp::LspRegistry;
 use tddy_task_contract::MemTasks;
@@ -35,7 +36,7 @@ const APP: &str = "config/app.toml";
 const APP_TOML: &str = "[server]\nhost = \"localhost\"\nport = 8080\n\n[database]\nurl = \"postgres://localhost/app\"\npool = 4\n\n[logging]\nlevel = \"info\"\n";
 
 fn the_extension_fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../tddy-zed-extensions/tests/fixtures")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tddy-zed-extensions/tests/fixtures")
 }
 
 fn copy_tree(from: &Path, to: &Path) {

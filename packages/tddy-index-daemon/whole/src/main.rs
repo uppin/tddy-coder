@@ -172,7 +172,7 @@ fn wired(
     rust_analyzer: &str,
     spawn_observer: Option<Arc<dyn SpawnObserver>>,
 ) -> anyhow::Result<(TaskRegistry, LspRegistry, Arc<CodeIndexServiceImpl>)> {
-    let tddy_index_daemon::HostLanguages {
+    let tddy_zed_extensions::HostLanguages {
         supports,
         extensions,
     } = installed_languages(rust_analyzer)?;
@@ -202,7 +202,9 @@ fn wired(
             },
             Arc::new(supports),
         )
-        .with_verified_languages(extensions),
+        .with_verified_languages(Arc::new(tddy_zed_extensions::VerifiedExtensions(
+            extensions,
+        ))),
     );
     Ok((tasks, servers, service))
 }
@@ -240,12 +242,12 @@ fn send_stderr_to(path: &std::path::Path) -> anyhow::Result<()> {
 }
 
 /// The languages this process routes: the built-in Rust support launching `rust_analyzer`, then
-/// every installed Zed extension's (see [`tddy_index_daemon::host_supports_launching`]), each grammar that
-/// does not load logged once, by name. The cold CLI registers the same through `tddy-tools`, which
-/// is what keeps the two answering the same anchors.
-fn installed_languages(rust_analyzer: &str) -> anyhow::Result<tddy_index_daemon::HostLanguages> {
+/// every installed Zed extension's (see [`tddy_zed_extensions::host_supports_launching`]), each
+/// grammar that does not load logged once, by name. The cold CLI registers the same through
+/// `tddy-tools`, which is what keeps the two answering the same anchors.
+fn installed_languages(rust_analyzer: &str) -> anyhow::Result<tddy_zed_extensions::HostLanguages> {
     let fs: std::sync::Arc<dyn tddy_fs::Fs> = std::sync::Arc::new(tddy_fs::DiskFs);
-    tddy_index_daemon::host_languages_launching(
+    tddy_zed_extensions::host_languages_launching(
         std::sync::Arc::clone(&fs),
         RustSupport::launching(rust_analyzer, fs),
     )

@@ -19,18 +19,16 @@
 //!
 //! Whether a worktree has an index at all is [`has_an_index`]: a Rust workspace, or a tree holding a
 //! file one of the host's language supports claims and serves — an extension-only worktree whose
-//! language has a configured server (`#reshape` extension-language-server, R7). The host hands its
-//! [`SupportRegistry`] over with [`CodeNavigationServiceImpl::with_supports`]; without one, only a
-//! Rust workspace has an index, as before extensions existed.
+//! language has a configured server (`#reshape` extension-language-server, R7). The host says which
+//! worktrees those are, as the [`IndexedWorkspaces`] it hands [`CodeNavigationServiceImpl::new`].
 
 use std::path::Path;
 use std::sync::Arc;
 
-/// The registry [`host_supports`] builds, named for a host that holds it without depending on the
-/// restructuring crate.
-pub use tddy_code_restructuring::SupportRegistry;
-use tddy_index_daemon::proto::code_index as index;
-use tddy_index_daemon::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
+use tddy_code_restructuring_api::api::plan_listing::PlanListing;
+use tddy_index_daemon_interface::proto::code_index as index;
+use tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
+use tddy_index_daemon_interface::IndexedWorkspaces;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::code_navigation::{
     CodeIndexProgress, CodeNavigationService, CodeNavigationServiceServer, CodeSessionEvent,
@@ -71,22 +69,10 @@ pub struct CodeNavigationServiceImpl {
     worktrees: Arc<WorktreeServiceImpl>,
     /// The index daemon this runtime manages; `None` when no `index_daemon:` section asked for one.
     index_daemon: Option<Arc<dyn IndexChannelSource>>,
-    /// The languages beyond Rust the index daemon serves — the same registry the host built it
-    /// over. `None` — Rust only — unless [`CodeNavigationServiceImpl::with_supports`] says
-    /// otherwise.
-    supports: Option<Arc<SupportRegistry>>,
-}
-
-/// The registry the host's session level asks ([`has_an_index`]): the one the index daemon builds
-/// for itself ([`tddy_index_daemon::host_supports`] — the built-ins, then every installed
-/// extension's language), so the two cannot disagree on which worktrees have an index. For
-/// [`CodeNavigationServiceImpl::with_supports`], and the warm-up observer's.
-pub fn host_supports(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-) -> anyhow::Result<Arc<SupportRegistry>> {
-    Ok(Arc::new(tddy_index_daemon::host_supports(
-        std::sync::Arc::clone(fs),
-    )?))
+    /// Which worktrees the index daemon serves, as the host that built its languages answers.
+    workspaces: Arc<dyn IndexedWorkspaces>,
+    /// Lists the operations of a plan file, for the plan dialog's rows.
+    plans: Arc<dyn PlanListing>,
 }
 
 /// An authorised request, ready to be asked of the index: a client on the index daemon's channel
@@ -100,29 +86,25 @@ struct Forward {
 
 impl CodeNavigationServiceImpl {
     /// A service authorising through `worktrees` and forwarding to `index_daemon`, when there is one.
+    /// `workspaces` says which worktrees have an index ([`has_an_index`]), and `plans` lists a plan
+    /// file's operations.
     #[must_use]
     pub fn new(
         fs: Arc<dyn tddy_fs_contract::Fs>,
         git: tddy_git_exec_contract::GitResolver,
         worktrees: Arc<WorktreeServiceImpl>,
         index_daemon: Option<Arc<dyn IndexChannelSource>>,
+        workspaces: Arc<dyn IndexedWorkspaces>,
+        plans: Arc<dyn PlanListing>,
     ) -> Self {
         Self {
             fs,
             git,
             worktrees,
             index_daemon,
-            supports: None,
+            workspaces,
+            plans,
         }
-    }
-
-    /// Asks `supports` — the registry the host built its index daemon over — whether a worktree
-    /// has an index ([`has_an_index`]), so an extension-only worktree is warmed and followed rather
-    /// than reported `NONE` (`#reshape` extension-language-server, R7).
-    #[must_use]
-    pub fn with_supports(mut self, supports: Arc<SupportRegistry>) -> Self {
-        self.supports = Some(supports);
-        self
     }
 
     /// The one path every method takes: authorise the worktree as `WorktreeService` does, refuse a
@@ -254,7 +236,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
         let worktree = session_worktree(&self.fs, &session_dir)?;
         let (tx, rx) = tokio::sync::mpsc::channel(WATCH_BUFFER);
         let (Some(worktree), Some(source)) = (
-            worktree.filter(|root| has_an_index(self.fs.as_ref(), root, self.supports.as_deref())),
+            worktree.filter(|root| has_an_index(self.workspaces.as_ref(), root)),
             self.index_daemon.as_ref(),
         ) else {
             // Nothing to follow: an empty stream, so no indicator shows.
@@ -286,10 +268,9 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
         request: Request<tddy_rpc::Streaming<CodeSessionRequest>>,
     ) -> Result<Response<Self::CodeSessionStream>, Status> {
         Ok(Response::new(crate::code_session::start(
-            std::sync::Arc::clone(&self.fs),
             Arc::clone(&self.worktrees),
             self.index_daemon.clone(),
-            self.supports.clone(),
+            Arc::clone(&self.workspaces),
             request.into_inner(),
         )))
     }
@@ -313,6 +294,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
         let rows = plan::read_plan_rows(
             &crate::resolved_git(&self.git)?,
             &self.fs,
+            self.plans.as_ref(),
             Path::new(&forward.workspace_root),
             &forward.file,
         )
@@ -346,6 +328,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
         let rows = plan::read_plan_rows(
             &crate::resolved_git(&self.git)?,
             &self.fs,
+            self.plans.as_ref(),
             Path::new(&forward.workspace_root),
             &forward.file,
         )
@@ -388,6 +371,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
         let rows = plan::read_plan_rows(
             &crate::resolved_git(&self.git)?,
             &self.fs,
+            self.plans.as_ref(),
             Path::new(&forward.workspace_root),
             &forward.file,
         )
@@ -483,77 +467,5 @@ mod tests {
     fn a_plain_relative_path_is_accepted_as_it_is() {
         let accepted = validate_rel_path_shape("src/main.rs").expect("a relative path");
         assert_eq!(Path::new(&accepted), Path::new("src/main.rs"));
-    }
-
-    /// An installed extension's TOML support with a configured server, standing in for one so
-    /// [`has_an_index`] is pinned without loading a grammar.
-    struct ATomlSupportWithAServer {
-        id: tddy_lsp_api::api::LanguageId,
-    }
-
-    impl tddy_code_restructuring::LanguageSupport for ATomlSupportWithAServer {
-        fn id(&self) -> &tddy_lsp_api::api::LanguageId {
-            &self.id
-        }
-
-        fn claims(&self, path: &Path) -> bool {
-            path.extension()
-                .is_some_and(|extension| extension == "toml")
-        }
-
-        fn launch(&self) -> Option<tddy_lsp_api::api::LaunchSpec> {
-            Some(tddy_lsp_api::api::LaunchSpec::new("/opt/fake-ls"))
-        }
-
-        fn workspace_root(
-            &self,
-            _file: &Path,
-            root: &Path,
-        ) -> Result<std::path::PathBuf, tddy_lsp_api::api::LspError> {
-            Ok(root.to_path_buf())
-        }
-
-        fn backend(
-            &self,
-            _server: tddy_code_restructuring::ServerHandle<'_>,
-            _root: &Path,
-        ) -> Box<dyn tddy_code_restructuring::LanguageBackend> {
-            unreachable!("asking whether a tree has an index builds no backend")
-        }
-    }
-
-    fn supports_serving_toml() -> SupportRegistry {
-        let mut supports = SupportRegistry::new();
-        supports.register(Box::new(ATomlSupportWithAServer {
-            id: tddy_lsp_api::api::LanguageId::new("demo-toml"),
-        }));
-        supports
-    }
-
-    /// A worktree with no `Cargo.toml`, holding `config/app.toml`.
-    fn an_extension_only_worktree() -> tempfile::TempDir {
-        let worktree = tempfile::tempdir().expect("a temporary worktree");
-        std::fs::create_dir_all(worktree.path().join("config")).expect("config dir");
-        std::fs::write(worktree.path().join("config/app.toml"), "[server]\n").expect("a toml file");
-        worktree
-    }
-
-    #[test]
-    fn an_extension_only_worktree_whose_language_has_a_server_is_not_reported_none() {
-        // Given an extension-only worktree, and a host serving its TOML file
-        let worktree = an_extension_only_worktree();
-
-        // When a code session or `WatchCodeIndex` asks whether it has an index
-        let indexed = has_an_index(
-            &tddy_fs_testing::DiskFs,
-            worktree.path(),
-            Some(&supports_serving_toml()),
-        );
-
-        // Then it has one: the session follows it rather than reporting `NONE`
-        assert!(
-            indexed,
-            "an extension-only worktree was reported as having no index"
-        );
     }
 }

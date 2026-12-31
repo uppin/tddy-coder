@@ -16,7 +16,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use prost::Message;
-use tddy_index_daemon::proto::code_index::{
+use tddy_index_daemon::{build_code_index_entry, CodeIndexPorts, CodeIndexServiceImpl};
+use tddy_index_daemon_interface::proto::code_index::{
     restructure_event, AnchorsRequest, AnchorsResponse, ApplyRequest, CheckRequest, CodeDiagnostic,
     CodeIndexServiceServer, CodeLocation, CodeSymbol, DefinitionRequest, DefinitionResponse,
     DiagnosticsRequest, DiagnosticsResponse, Finding, HoverRequest, HoverResponse, IndexProgress,
@@ -25,9 +26,6 @@ use tddy_index_daemon::proto::code_index::{
     RunOutcome, SnapshotRequest, SnapshotResponse, SourcePosition, SourceRange, SymbolsRequest,
     SymbolsResponse, UnloadPlansRequest, VerifyRequest, VerifyResponse, WarmRequest,
     WorkspacesRequest, WorkspacesResponse,
-};
-use tddy_index_daemon::{
-    build_code_index_entry, CodeIndexPorts, CodeIndexServiceImpl, CODE_INDEX_SERVICE,
 };
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspRegistry};
 use tddy_task_contract::MemTasks;
@@ -173,33 +171,6 @@ async fn registers_at_the_coordinate_its_generated_server_answers_to() {
     // Then the name it is registered under is the one its own server answers to — a registration
     // that drifted from the server's `NAME` would make every method unreachable
     assert_eq!(entry.name, ServedCoordinate::NAME);
-}
-
-#[test]
-fn publishes_the_coordinate_its_schema_declares() {
-    // Given this crate's proto as it sits on disk
-    let schema = std::fs::read_to_string(
-        Path::new(env!("CARGO_MANIFEST_DIR")).join("proto/code_index.proto"),
-    )
-    .expect("the proto this crate owns");
-    let package = declared(&schema, "package ").expect("a package declaration");
-    let service = declared(&schema, "service ").expect("a service declaration");
-
-    // Then the published coordinate is the one the schema declares
-    assert_eq!(format!("{package}.{service}"), CODE_INDEX_SERVICE);
-}
-
-/// The first identifier following `keyword` at the start of a line, stripped of its terminator.
-fn declared(schema: &str, keyword: &str) -> Option<String> {
-    schema
-        .lines()
-        .find_map(|line| line.trim().strip_prefix(keyword))
-        .map(|rest| {
-            rest.trim()
-                .trim_end_matches(&[';', '{'][..])
-                .trim()
-                .to_string()
-        })
 }
 
 #[tokio::test(flavor = "multi_thread")]

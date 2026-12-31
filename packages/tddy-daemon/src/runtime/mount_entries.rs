@@ -141,8 +141,9 @@ impl BuildContext {
                         Arc::new(registry)
                             as Arc<dyn tddy_daemon_rpc::code_navigation::IndexChannelSource>
                     }),
-                )
-                .with_supports(Arc::clone(&self.index_supports)),
+                    Arc::clone(&self.indexed_workspaces),
+                    Arc::new(tddy_code_restructuring::plan_listing::JsonlPlanListing),
+                ),
             ),
         );
     }

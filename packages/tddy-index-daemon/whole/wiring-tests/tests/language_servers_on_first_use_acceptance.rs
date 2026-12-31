@@ -17,6 +17,7 @@
 //! registry; every wait on a stream or on the registry is bounded, so a missing event fails rather
 //! than hangs.
 
+#[path = "../../../tests/no_analysis/mod.rs"]
 mod no_analysis;
 
 use std::path::{Path, PathBuf};
@@ -28,12 +29,12 @@ use prost::Message;
 use serde_json::json;
 use tddy_code_restructuring::backends::rust::RustSupport;
 use tddy_code_restructuring::{Fingerprint, SupportRegistry};
-use tddy_index_daemon::proto::code_index::{
-    restructure_event, ApplyRequest, DefinitionRequest, DefinitionResponse, IndexProgress,
-    IndexState, RestructureEvent, SourcePosition, WarmRequest, WatchRootRequest,
-};
 use tddy_index_daemon::{
     build_code_index_entry, build_code_index_entry_with_supports, CodeIndexPorts,
+};
+use tddy_index_daemon_interface::proto::code_index::{
+    restructure_event, ApplyRequest, DefinitionRequest, DefinitionResponse, IndexProgress,
+    IndexState, RestructureEvent, SourcePosition, WarmRequest, WatchRootRequest,
 };
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry};
 use tddy_task_contract::MemTasks;
@@ -186,7 +187,7 @@ struct AHost {
 }
 
 fn the_extension_fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../tddy-zed-extensions/tests/fixtures")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tddy-zed-extensions/tests/fixtures")
 }
 
 fn copy_tree(from: &Path, to: &Path) {

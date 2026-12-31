@@ -13,7 +13,7 @@
 use std::path::PathBuf;
 
 use clap::{Args, Subcommand};
-use tddy_index_daemon::proto::code_index::{
+use tddy_index_daemon_interface::proto::code_index::{
     ComplexityRequest, CoverageRequest, DuplicateTestsRequest, ReportRequest,
 };
 

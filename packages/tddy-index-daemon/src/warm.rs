@@ -29,10 +29,10 @@ use crate::activity::Activity;
 use crate::graph::RootProgress;
 use crate::index::WorkspaceIndex;
 use crate::operations::{event_stream, EventSender};
-use crate::proto::code_index::{IndexProgress, IndexState};
-use crate::service::EventStream;
 use crate::status::status_of_lsp;
 use crate::watch_root::{next_change, reported, Gone};
+use tddy_index_daemon_interface::proto::code_index::{IndexProgress, IndexState};
+use tddy_index_daemon_interface::EventStream;
 
 /// The symbol searches a warm sends rust-analyzer: the workspace's symbols (the empty query) and its
 /// dependencies' (`*`). Neither names anything, so they mean the same in every workspace, and no one

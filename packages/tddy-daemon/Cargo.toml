@@ -72,6 +72,12 @@ tddy-github = { path = "../tddy-github" }
 tddy-github-inbox = { path = "../tddy-github-inbox" }
 tddy-lsp = { path = "../tddy-lsp" }
 tddy-lsp-executor = { path = "../tddy-lsp-executor" }
+# Which worktrees the code index serves (`HostIndexedWorkspaces`, over the interface's port), the
+# host's extension languages, and the plan listing the plan dialog reads.
+tddy-index-daemon = { path = "../tddy-index-daemon" }
+tddy-index-daemon-interface = { path = "../tddy-index-daemon-interface" }
+tddy-zed-extensions = { path = "../tddy-zed-extensions" }
+tddy-code-restructuring = { path = "../tddy-code-restructuring" }
 tddy-rpc = { path = "../tddy-rpc" }
 # The daemon's Prometheus metrics: built here, recorded through the RPC seam in
 # `server.rs`, served on the private listener `main.rs` starts.
@@ -218,9 +224,6 @@ tddy-sandbox = { path = "../tddy-sandbox" }
 # connect to an agent-tool socket over it, as a co-located agent does.
 tddy-stdio = { path = "../tddy-stdio" }
 tddy-session-tool-client = { path = "../tddy-session-tool-client" }
-# The code-navigation suite stands a fake `code_index` service up with it, and serves it over a
-# `UnixListener`.
-tddy-index-daemon = { path = "../tddy-index-daemon" }
 # Resolves workspace binaries built for this profile in end-to-end suites.
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 tokio-stream = { version = "0.1", features = ["net"] }

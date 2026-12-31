@@ -3,7 +3,7 @@
 A warm rust-analyzer index, served as `code_index.CodeIndexService` over gRPC and stdio — or one
 operation run in process and then exit.
 
-Owns `proto/code_index.proto`, serves it, and publishes its coordinate. Twenty-one RPCs covering the
+Serves the protocol `tddy-index-daemon-interface` owns, at the coordinate that crate publishes. Twenty-one RPCs covering the
 plan-driven restructuring operations (`tddy-code-restructuring`), the analysis operations
 (`tddy-code-analysis`), code navigation (`Definition`, `References`, `Hover`) and a root's index
 progress (`Warm`, `WatchRoot`), each request naming the `workspace_root` it acts on so one process serves

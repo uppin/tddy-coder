@@ -28,9 +28,9 @@ tddy-code-restructuring = { path = "../tddy-code-restructuring" }
 # passes the factory this crate threads down.
 tddy-task-contract = { path = "../tddy-task/contract" }
 # `restructure` against a warm daemon, when `TDDY_INDEX_SOCKET` names one: the crate owns
-# `code_index.proto`, serves it, and publishes both the message types and the tonic client, so a
-# caller that addresses the coordinate depends on it rather than re-declaring the schema.
-tddy-index-daemon = { path = "../tddy-index-daemon" }
+# `code_index.proto` and publishes both the message types and the tonic client, so a caller that
+# addresses the coordinate depends on it rather than re-declaring the schema.
+tddy-index-daemon-interface = { path = "../tddy-index-daemon-interface" }
 # The AF_UNIX connector the warm index daemon is dialed through.
 hyper-util = { version = "0.1", features = ["tokio"] }
 tower = "0.4"

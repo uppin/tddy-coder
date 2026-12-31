@@ -9,7 +9,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use tddy_code_restructuring::backends::server::file_uri_under;
-use tddy_code_restructuring::verify::{ParseNode, SourceChange, SourceFinding, SourceVerify};
+use tddy_code_restructuring::verify::{
+    ParseNode, SourceChange, SourceFinding, SourceVerify, VerifiedLanguages,
+};
 use tddy_code_restructuring::{LanguageSupport, Position, RestructureError};
 use tddy_lsp_api::api::{
     Diagnostic, DocumentDiagnostics, LanguageId, LspError, Position as LspPosition, Range,
@@ -17,6 +19,25 @@ use tddy_lsp_api::api::{
 use tree_sitter::{Node, Tree};
 
 use crate::support::ExtensionSupport;
+
+/// The installed extension languages a host hands to whoever verifies their files.
+pub struct VerifiedExtensions(pub Vec<ExtensionSupport>);
+
+impl VerifiedLanguages for VerifiedExtensions {
+    fn supports(&self) -> Vec<&dyn LanguageSupport> {
+        self.0
+            .iter()
+            .map(|support| support as &dyn LanguageSupport)
+            .collect()
+    }
+
+    fn verifies_over(
+        &self,
+        servers: &[(LanguageId, Arc<dyn DocumentDiagnostics>)],
+    ) -> Vec<Arc<dyn SourceVerify>> {
+        ExtensionVerify::for_languages(&self.0, servers)
+    }
+}
 
 /// One extension language's verify.
 pub struct ExtensionVerify {

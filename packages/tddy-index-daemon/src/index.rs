@@ -39,10 +39,11 @@ use crate::plan_flush::flush_eventually;
 use crate::plan_flush::shared_plan_store;
 use crate::plan_flush::PlanStores;
 use crate::plan_flush::SharedPlanStore;
-use crate::proto::code_index::WarmWorkspace;
 use crate::readiness::Readiness;
 use crate::tree_changes::{FileChange, TreeSnapshot};
 use crate::watch_root::RootSignals;
+use tddy_code_restructuring::verify::VerifiedLanguages;
+use tddy_index_daemon_interface::proto::code_index::WarmWorkspace;
 
 /// How long one LSP request may go unanswered before the transport gives up on it.
 ///
@@ -109,9 +110,9 @@ pub struct WorkspaceIndex {
     /// extensions existed.
     supports: Arc<SupportRegistry>,
     /// The installed extension languages `verify` judges the changed files of beyond Rust
-    /// (`#reshape` extension-code-actions, R5). Empty unless [`WorkspaceIndex::with_verified_languages`]
+    /// (`#reshape` extension-code-actions, R5). `None` unless [`WorkspaceIndex::with_verified_languages`]
     /// says otherwise: `verify` compares Rust files only, as before.
-    verified_languages: Arc<Vec<tddy_zed_extensions::ExtensionSupport>>,
+    verified_languages: Option<Arc<dyn VerifiedLanguages>>,
     /// The filesystem port tree snapshots and file reads run through.
     fs: Arc<dyn tddy_fs_contract::Fs>,
     /// The git every restructure this index applies runs: resolved once by the wiring that
@@ -136,7 +137,7 @@ impl WorkspaceIndex {
             flusher: Arc::new(std::sync::Once::new()),
             signals: RootSignals::default(),
             supports: Arc::new(SupportRegistry::new()),
-            verified_languages: Arc::new(Vec::new()),
+            verified_languages: None,
             fs,
             git,
         }
@@ -146,17 +147,14 @@ impl WorkspaceIndex {
     /// new error diagnostics and its grammar's parse (`#reshape` extension-code-actions, R5). The
     /// same languages a host registered with [`WorkspaceIndex::with_supports`].
     #[must_use]
-    pub fn with_verified_languages(
-        mut self,
-        languages: Vec<tddy_zed_extensions::ExtensionSupport>,
-    ) -> Self {
-        self.verified_languages = Arc::new(languages);
+    pub fn with_verified_languages(mut self, languages: Arc<dyn VerifiedLanguages>) -> Self {
+        self.verified_languages = Some(languages);
         self
     }
 
-    /// The languages `verify` judges the changed files of, beyond Rust.
-    pub(crate) fn verified_languages(&self) -> Arc<Vec<tddy_zed_extensions::ExtensionSupport>> {
-        Arc::clone(&self.verified_languages)
+    /// The languages `verify` judges the changed files of, beyond Rust, when a host handed any in.
+    pub(crate) fn verified_languages(&self) -> Option<Arc<dyn VerifiedLanguages>> {
+        self.verified_languages.clone()
     }
 
     /// Route the files `supports` claim to their supports (`#reshape` extension-outline, R8): their

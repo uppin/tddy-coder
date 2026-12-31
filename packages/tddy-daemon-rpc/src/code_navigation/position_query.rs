@@ -1,8 +1,8 @@
 //! The three position questions both the unary methods and the code session put to the index —
 //! built in one place, so the two never ask them differently.
 
-use tddy_index_daemon::proto::code_index as index;
-use tddy_index_daemon::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
+use tddy_index_daemon_interface::proto::code_index as index;
+use tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
 use tonic::transport::Channel;
 
 /// A question about the symbol at `position` in `file`, in the index's terms, rooted at

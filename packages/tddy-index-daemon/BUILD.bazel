@@ -7,24 +7,18 @@ tddy_rust_crate(
         "//packages/tddy-code-restructuring",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-index-daemon-interface",
         "//packages/tddy-lsp",
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
-        "//packages/tddy-zed-extensions",
     ],
     dev_deps = [
         "//packages/tddy-fs-testing",
         "//packages/tddy-workspace-bins",
         "//packages/tddy-task/contract:tddy-task-contract",
     ],
-    # build.rs: a prost pass with the RpcService generator, a tonic pass and a descriptor set for `code_index.proto`.
-    build_script = True,
-    build_deps = ["//packages/tddy-codegen"],
-    protoc = True,
     # The tests start `fake_lsp` and the daemon itself.
     test_bins = {"fake_lsp": ":bin-fake_lsp", "tddy-index-daemon": "//packages/tddy-index-daemon/whole:tddy-index-daemon-whole"},
-    # `extension_anchors` and `extension_references` copy `tddy-zed-extensions`'s test fixtures (also through its `testkit`).
-    test_data = ["//packages/tddy-zed-extensions:tddy-zed-extensions-cargo-files"],
     # The plan-apply tests run the restructure engine's `cargo check` compile gate and `rustfmt` tidy by name: the toolchain's own.
     test_toolchain = True,
 )
@@ -33,11 +27,4 @@ tddy_rust_crate(
 alias(
     name = "bin-fake_lsp",
     actual = "//packages/tddy-lsp:bin-fake_lsp",
-)
-
-# The `.proto` alone, for tests of other crates that read it.
-filegroup(
-    name = "proto",
-    srcs = glob(["proto/*.proto"]),
-    visibility = ["//visibility:public"],
 )
