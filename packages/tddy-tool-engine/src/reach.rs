@@ -444,8 +444,7 @@ mod tests {
             (read.is_error, read.error_message.as_str()),
             (
                 true,
-                "Read: this daemon was given no worktree operations, so the read of the other \
-                 worktree was not done"
+                "Read: this daemon was given no worktree operations, so the read of the other worktree was not done"
             )
         );
     }

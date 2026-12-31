@@ -373,8 +373,7 @@ fn read_host_document_refuses_a_worktree_document_without_the_worktree_reads() {
         (err.code, err.message.as_str()),
         (
             Code::FailedPrecondition,
-            "this daemon was given no worktree operations, so the read of the worktree document \
-             was not done"
+            "this daemon was given no worktree operations, so the read of the worktree document was not done"
         )
     );
 }
