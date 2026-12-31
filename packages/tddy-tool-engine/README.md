@@ -91,7 +91,8 @@ refused. `ListExecTools` is in `IN_JAIL_RELAYABLE_EXEC_TOOLS`. `project_home_ter
 `project_home_git_tools`: the seven git tools a project-home session runs on another session's
 worktree (`project_home_git_tool_defs`, `is_project_home_git_tool`); `execute_project_home_tool`
 routes them to `execute_project_home_git_tool`, which resolves the target through the
-`ProjectHomePort`, reads its `push_identity`, and runs `tddy_worktree_service::session_git_ops`.
+`ProjectHomePort`, reads its `push_identity`, and runs the operation through the port's `run_git_op`.
+`ReadSessionWorktree` lists and reads through the port's `worktree_files`.
 `read_only::is_project_home_allowed_tool` admits the seven names. See
 [project concept § Git tools](../../docs/ft/daemon/project-concept.md#git-tools).
 
