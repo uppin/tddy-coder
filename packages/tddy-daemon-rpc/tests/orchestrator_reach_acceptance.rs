@@ -7,7 +7,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
+use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
 use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
@@ -61,6 +61,22 @@ fn a_project(
         orchestrator_defaults: None,
         lifecycle: Default::default(),
     }
+}
+
+/// The test daemon over `sessions_base`, with the worktree operations the daemon's runtime installs.
+fn test_service(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    sessions_base: PathBuf,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+) -> TestDaemon {
+    let daemon = TestDaemon::from_host(
+        tddy_session_lifecycle::test_util::test_host(fs, sessions_base, sandbox_ports)
+            .with_host_worktrees(std::sync::Arc::new(
+                tddy_worktree_service::host_worktrees::GitHostWorktrees,
+            )),
+    );
+    daemon.as_arc().install_sandbox_rpc_bridge();
+    daemon
 }
 
 /// A host with two tddy projects, an orchestrator session of the first, and one of its workers.

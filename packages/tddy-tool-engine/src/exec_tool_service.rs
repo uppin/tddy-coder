@@ -10,7 +10,7 @@ use tddy_service_interface::proto::exec_tools::{
     ListExecToolsRequest, ListExecToolsResponse, ListSessionToolCallsRequest,
     ListSessionToolCallsResponse,
 };
-use tddy_worktree_service::stream::MpscResultStream;
+use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 /// What the exec-tool RPCs need from the host process.
 #[async_trait]

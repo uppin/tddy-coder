@@ -40,7 +40,9 @@
 use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::{json, Value};
+use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
+use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 use tddy_worktree_service_rules::session_git_ops::PushIdentity;
 use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget, TargetRecord};
 
@@ -93,6 +95,9 @@ pub use crate::project_home_target_host::{
 pub trait ProjectHomePort: Send + Sync {
     /// The git this daemon runs, which the diff and the branch operations of these tools spawn.
     fn git_program(&self) -> anyhow::Result<GitProgram>;
+
+    /// The git-gated reads of a worktree, which `ReadSessionWorktree` lists and reads through.
+    fn worktree_files(&self) -> anyhow::Result<Arc<dyn WorktreeFiles>>;
 
     /// Every session of `project_id` on this daemon except `home_session_id`.
     async fn list_sessions(
@@ -149,8 +154,7 @@ pub trait ProjectHomePort: Send + Sync {
     /// identity (`#project-home` 7/7). Empty when that identity does not resolve.
     async fn push_identity(&self, target: &SessionTarget) -> anyhow::Result<PushIdentity>;
 
-    /// Run `op` on `target` under `identity` (`#project-home` 7/7). Defaults to
-    /// [`tddy_worktree_service::session_git_ops::run_git_op`] on the blocking pool.
+    /// Run `op` on `target` under `identity` (`#project-home` 7/7).
     async fn run_git_op(
         &self,
         target: SessionTarget,
@@ -159,20 +163,7 @@ pub trait ProjectHomePort: Send + Sync {
     ) -> Result<
         tddy_worktree_service_rules::session_git_ops::GitOpOutcome,
         tddy_worktree_service_rules::session_git_ops::GitOpError,
-    > {
-        let git = self.git_program().map_err(|e| {
-            tddy_worktree_service_rules::session_git_ops::GitOpError::Git(e.to_string())
-        })?;
-        tokio::task::spawn_blocking(move || {
-            tddy_worktree_service::session_git_ops::run_git_op(&git, &target, op, &identity)
-        })
-        .await
-        .map_err(|e| {
-            tddy_worktree_service_rules::session_git_ops::GitOpError::Git(format!(
-                "git task failed: {e}"
-            ))
-        })?
-    }
+    >;
 
     /// Every worktree of `project_id` on this host, as the Worktrees screen's snapshot has them
     /// (`#start-parity` 3/9).

@@ -19,7 +19,7 @@ path field would let any caller name any file the host's user can read, which is
 |---|---|---|
 | `SESSION_ARTIFACT` | `{session_dir}/artifacts/` | A `SessionContextDoc`'s `relative_path` — its basename for a stack-level manifest doc, `prs/<node_id>/<basename>` for a per-PR one, `attachments/<basename>` for an attachment. A full relative path resolves behind the canonicalize-and-contain guard, so a nested source is legal; only the final segment is name-validated |
 | `SESSION_UPLOAD` | `{session_dir}/uploads/` | Exactly `"<upload_id>/<file_name>"` |
-| `SESSION_WORKTREE` | the session's git worktree | A path surfaced by `worktree.WorktreeService`'s `ListWorktreeDirectory`, re-gated against `tddy_worktree_service::worktree_files::git_listed_files` on read |
+| `SESSION_WORKTREE` | the session's git worktree | A path surfaced by `worktree.WorktreeService`'s `ListWorktreeDirectory`, re-gated against git's listing on read, through the `WorktreeFiles` port (`HostDocumentRoots::worktree_files`); a host given none refuses the scope by name |
 | `PROJECT_REPO` | `ProjectEntry.main_repo_path` | A checked-in path, e.g. `docs/ft/*.md` |
 | `STAGED_ATTACHMENT` | `{staging_base}/{os_user}/` | Exactly `"<staging_id>/<file_name>"`, and the file's `.staged-complete` marker must be present |
 | `WORK_QUEUE_FILE` | `{owning session_dir}/work-queue-files/` | Exactly `"<item_id>/<file_name>"` — the files a work item carries, stored durably by `tddy_changeset::session_work_queue_files` on the queue's owner host |

@@ -6,7 +6,7 @@ use tddy_sandbox_api::api::matches_context_globs;
 use tddy_sandbox_api::api::{
     allow_listed_link, is_withheld_through_a_link, ContextLink, ContextManifest,
 };
-use tddy_worktree_service::worktree_files::validate_rel_path_shape;
+use tddy_worktree_service_rules::files::validate_rel_path_shape;
 
 /// Refuses a manifest naming anything the session's allow-list does not, and answers the links
 /// whose targets it pulls in.

@@ -13,6 +13,7 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-31 | 489 → 510 | first record; the two worktree builders and the accessor that refuses by name. Split not done: the node adds only injection |
+| 2026-12-31 | 513 → 523 | **worse**: #1636 (`#flat-t4` 23c), the `worktree_files` accessor. Split not done: the node adds only injection (`docs/dev/todo/2026-12-31-flat-t4-n23c-oversized-files.md`) |
 
 ## What would close it
 

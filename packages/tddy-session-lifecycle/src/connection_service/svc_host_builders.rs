@@ -13,6 +13,7 @@ use crate::{
 };
 use tddy_daemon_extensions::SessionRooms;
 use tddy_worktree_service_api::api::host_worktrees::{HostWorktrees, ProjectWorktreeSizes};
+use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 use tddy_worktree_service_rules::removal::no_worktree_operations;
 
 use std::sync::Arc;
@@ -180,6 +181,15 @@ impl DaemonSessionHost {
             .host_worktrees
             .clone()
             .ok_or_else(|| no_worktree_operations(what))
+    }
+
+    /// The git-gated worktree reads among the operations this host was given. `None` when it was
+    /// given none: whoever reads with them refuses by name.
+    pub(crate) fn worktree_files(&self) -> Option<Arc<dyn WorktreeFiles>> {
+        self.installs
+            .host_worktrees
+            .clone()
+            .map(|worktrees| worktrees as Arc<dyn WorktreeFiles>)
     }
 
     /// Share this daemon's model registry (builder), so an assistant defined in it is listed by

@@ -47,7 +47,7 @@ fn an_entry_carries_the_free_space_measured_beside_the_size() {
 #[test]
 fn a_worktree_below_the_low_space_threshold_is_flagged_low() {
     // Given a worktree whose filesystem has less room left than the low-space threshold
-    let free = tddy_worktree_service::filesystem_space::LOW_FREE_SPACE_BYTES - 1;
+    let free = tddy_worktree_service_api::api::filesystem_space::LOW_FREE_SPACE_BYTES - 1;
 
     // When
     let entry = WorktreeEntry::from(a_snapshot_row_with(Some(free), Some(free * 4)));
@@ -59,7 +59,7 @@ fn a_worktree_below_the_low_space_threshold_is_flagged_low() {
 #[test]
 fn a_worktree_with_room_to_spare_is_not_flagged_low() {
     // Given a worktree whose filesystem has more room left than the low-space threshold
-    let free = tddy_worktree_service::filesystem_space::LOW_FREE_SPACE_BYTES;
+    let free = tddy_worktree_service_api::api::filesystem_space::LOW_FREE_SPACE_BYTES;
 
     // When
     let entry = WorktreeEntry::from(a_snapshot_row_with(Some(free), Some(free * 4)));

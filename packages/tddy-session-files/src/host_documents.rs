@@ -24,7 +24,7 @@ use tddy_rpc::Status;
 use tddy_service_interface::proto::types::HostDocumentScope;
 
 use crate::session_file_upload::{contained_canonical_dir_on, validate_segment};
-use tddy_worktree_service::worktree_files::git_listed_files;
+use tddy_worktree_service_rules::removal::no_worktree_operations;
 
 pub use crate::api::host_documents::{HostDocumentRoots, ResolvedHostDocument};
 
@@ -246,6 +246,7 @@ fn resolve_scope_root(
         tddy_data_dir,
         staging_base_dir,
         projects,
+        worktree_files: _,
     } = roots;
     // The config names this daemon's data root, and the sessions base under it is the root itself
     // (`<data root>/sessions`) — what `user_paths::sessions_base_for_user` returned for the root
@@ -327,8 +328,12 @@ pub fn resolve_host_document_on(
     validate_relative_path(scope, relative_path)?;
 
     if scope == HostDocumentScope::SessionWorktree {
+        // The listing gate is never skipped: without the reads that ask git, no file is read.
+        let worktree_files = roots
+            .worktree_files
+            .ok_or_else(|| no_worktree_operations("the read of the worktree document"))?;
         let rel_slashed = relative_path.replace('\\', "/");
-        let files = git_listed_files(git, &scope_root)?;
+        let files = worktree_files.listed_files(git, &scope_root)?;
         if !files.iter().any(|f| f == &rel_slashed) {
             log::warn!(
                 "resolve_host_document: rejected path not surfaced by listing: {:?}",

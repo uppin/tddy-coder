@@ -23,12 +23,11 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-sandbox = { path = "../tddy-sandbox" }
 # `proto::types::HostDocumentScope`, re-exported rather than mirrored in Rust.
 tddy-service-interface = { path = "../tddy-service-interface" }
-# `worktree_files::{validate_rel_path_shape, canonicalize_root, git_listed_files}` — the
-# filesystem-independent relative-path guard and the worktree readers' gates, reused rather than
-# restated; `project_storage::find_project` for the PROJECT_REPO scope; and
-# `stream::MpscResultStream`, the server-stream adapter its own service already hands back. Same
-# direction as `tddy-daemon`'s own edge to this crate.
-tddy-worktree-service = { path = "../tddy-worktree-service" }
+# `files::{validate_rel_path_shape, canonicalize_root_on}` — the filesystem-independent
+# relative-path guard and the worktree-root check, reused rather than restated. The git-gated reads
+# and `MpscResultStream` are the worktree service's interface (`tddy_worktree_service_api`, the
+# `api/` subpackage Bazel builds); a Cargo manifest names no interface, so none is listed here.
+tddy-worktree-service-rules = { path = "../tddy-worktree-service/rules" }
 # `session_lifecycle::{unified_session_dir_path, validate_session_id_segment}` and
 # `read_session_metadata` — a session id is untrusted client input that becomes a path component,
 # and `HOST_DOCUMENT_SCOPE_SESSION_WORKTREE` resolves through the session's own metadata. They come from

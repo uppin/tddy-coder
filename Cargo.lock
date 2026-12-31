@@ -15679,7 +15679,7 @@ dependencies = [
  "tddy-workflow",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
- "tddy-worktree-service",
+ "tddy-worktree-service-rules",
  "tempfile",
  "tokio",
 ]
@@ -15691,6 +15691,7 @@ dependencies = [
  "anyhow",
  "pretty_assertions",
  "rstest 0.24.0",
+ "tddy-changeset",
  "tddy-changeset-format",
  "tddy-coding-agent-specs",
  "tddy-fs-testing",
@@ -15704,6 +15705,7 @@ dependencies = [
  "tddy-workflow",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
+ "tddy-worktree-service",
  "tempfile",
  "tokio",
 ]
@@ -16675,7 +16677,6 @@ dependencies = [
  "tddy-toolcall",
  "tddy-workflow",
  "tddy-workspace-bins",
- "tddy-worktree-service",
  "tddy-worktree-service-rules",
  "tempfile",
  "tokio",
@@ -16697,6 +16698,8 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-tool-engine",
  "tddy-work-queue-rules",
+ "tddy-workspace-bins",
+ "tddy-worktree-service",
  "tempfile",
  "tokio",
 ]

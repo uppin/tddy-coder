@@ -351,6 +351,8 @@ mod tests {
     use tddy_worktree_service_api::api::session_worktree_removal::{
         SessionWorktreeRemoval, WorktreeRemovalOutcome,
     };
+    use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
+    use tddy_worktree_service_rules::files::{WorktreeEntry, WorktreeFileContent};
     use tddy_worktree_service_rules::loss::{WorktreeLoss, WorktreeSyncError};
     use tddy_worktree_service_rules::removal::RemoveWorktreeError;
 
@@ -378,6 +380,36 @@ mod tests {
     }
 
     impl HostWorktrees for ScriptedWorktrees {}
+
+    impl WorktreeFiles for ScriptedWorktrees {
+        fn listed_files(
+            &self,
+            _git: &GitProgram,
+            _worktree_root: &Path,
+        ) -> Result<Vec<String>, Status> {
+            panic!("listed_files: a close reads no worktree file")
+        }
+
+        fn directory_entries(
+            &self,
+            _git: &GitProgram,
+            _fs: &dyn tddy_fs_contract::Fs,
+            _worktree_root: &Path,
+            _rel_path: &str,
+        ) -> Result<Vec<WorktreeEntry>, Status> {
+            panic!("directory_entries: a close reads no worktree file")
+        }
+
+        fn read_utf8(
+            &self,
+            _git: &GitProgram,
+            _fs: &dyn tddy_fs_contract::Fs,
+            _worktree_root: &Path,
+            _rel_path: &str,
+        ) -> Result<WorktreeFileContent, Status> {
+            panic!("read_utf8: a close reads no worktree file")
+        }
+    }
 
     #[async_trait]
     impl TargetWorktreeRemoval for ScriptedWorktrees {

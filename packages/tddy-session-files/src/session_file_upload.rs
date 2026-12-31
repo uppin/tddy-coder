@@ -8,7 +8,7 @@
 //!
 //! `upload_id` and `file_name` are both untrusted client input that become path segments, so each
 //! is validated as a pure basename (path separators, `.`/`..`, and the empty string are rejected).
-//! A canonicalize-and-contain guard (mirroring [`tddy_worktree_service::worktree_files`] /
+//! A canonicalize-and-contain guard (mirroring the worktree service's readers /
 //! [`crate::session_workflow_files`]) then confirms the per-drop directory resolves inside the
 //! session's trusted `uploads` root before any bytes are written.
 

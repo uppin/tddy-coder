@@ -11,8 +11,8 @@ and restoring them, and browsing and reading the files inside one — served as
 | `service.rs`, `service/inspector.rs` | 2 | `WorktreeServiceImpl` — the handlers, the state they read, and the `with_*` builders; the session inspector's sync and PR-stream handlers are in the child module `inspector` |
 | the inspector | `worktree_sync`, `pull_request_view` | a session worktree's sync state, ff-only pull and plain push; a session's PR view read through the GitHub inbox |
 | `stream.rs` | 1 | `MpscWorktreeStatsStream`, `worktree_file_frames` — the streaming adapters; `MpscResultStream` is re-exported from the interface |
-| the interface (`api/`) | `tddy_worktree_service_api` | what a caller names without this crate: `stream::MpscResultStream` (`into_receiver` hands back the channel it wraps), `branch_intent`, `filesystem_space` (values, the `df -Pk` parser and the `FilesystemSpaceProbe` port), `session_worktree_removal` and `host_worktrees` (the ports a session host asks of worktrees), and the values and ports of `session_git_ops`, `session_pull_requests`, `git_key_gate`, `target_shells` and `remote_git` |
-| the rules (`rules/`) | `tddy_worktree_service_rules` | what a caller decides without starting a process: `session_target`, `session_git_ops`, `removed_marker`, `removal`, `loss`, `sizes`, `branch_owner`, `primary_checkout_claim` and `pack_execution` |
+| the interface (`api/`) | `tddy_worktree_service_api` | what a caller names without this crate: `stream::MpscResultStream` (`into_receiver` hands back the channel it wraps), `branch_intent`, `filesystem_space` (values, the `df -Pk` parser and the `FilesystemSpaceProbe` port), `session_worktree_removal`, `host_worktrees` and `worktree_files` (the ports a session host asks of worktrees), and the values and ports of `session_git_ops`, `session_pull_requests`, `git_key_gate`, `target_shells` and `remote_git` |
+| the rules (`rules/`) | `tddy_worktree_service_rules` | what a caller decides without starting a process: `session_target`, `session_git_ops`, `removed_marker`, `removal`, `loss`, `sizes`, `branch_owner`, `primary_checkout_claim`, `pack_execution` and `files` (the values a listing and a read answer with, and the path-shape and root checks) |
 | `host_worktrees.rs` | 1 | `GitHostWorktrees`, the session host's worktree ports over this crate's operations |
 | the worktrees | `worktrees`, `worktree_files` | `git worktree list` parsing, the stats cache, path validation against a repo root, and the code-pane file gate |
 | branches | `rules/branch_owner`, `api/branch_intent`, `base_sync_cache` | who owns a branch, what a caller meant by one, and the memoised base comparison |
@@ -50,7 +50,7 @@ implements the ports and re-exports the interface at `tddy_worktree_service::api
 | Port | Production implementation | Who injects it |
 |---|---|---|
 | `filesystem_space::FilesystemSpaceProbe` | `filesystem_space::DfFilesystemSpaceProbe` (`df -Pk` on this host) | `tddy-daemon`, into the host service |
-| `host_worktrees::HostWorktrees` (`SessionWorktreeRemoval`, `LocalWorktreeRemoval`, `TargetWorktreeRemoval`, `WorktreeLossReads`, `WorktreeMeasurement`) | `host_worktrees::GitHostWorktrees` | `tddy-daemon`, into the session host (`DaemonSessionHost::with_host_worktrees`) |
+| `host_worktrees::HostWorktrees` (`SessionWorktreeRemoval`, `LocalWorktreeRemoval`, `TargetWorktreeRemoval`, `WorktreeLossReads`, `WorktreeMeasurement`, `worktree_files::WorktreeFiles`) | `host_worktrees::GitHostWorktrees` | `tddy-daemon`, into the session host (`DaemonSessionHost::with_host_worktrees`) |
 | `host_worktrees::ProjectWorktreeSizes` | `worktrees::WorktreeSizeCalculator` | `tddy-daemon`, into the session host (`with_worktree_size_calculator`) |
 | `host_worktrees::RoomGit` (`WorktreeMeasurement`, `BoundedGit`) | `host_worktrees::GitHostWorktrees` | `tddy-daemon`, into the session room registry of `tddy-daemon-livekit` (`SessionRoomRegistry::new`) |
 
@@ -58,6 +58,11 @@ A session host given no `HostWorktrees` refuses by name (`no_worktree_operations
 skipped: a delete of a session that records a worktree of its own is refused before anything is removed,
 and a close reports its removal step failed and records no removal. A host given no `ProjectWorktreeSizes`
 refuses the calls that list or refresh sizes.
+
+The reads that first ask git what a worktree lists (`WorktreeFiles`: the listing, a directory level, a
+UTF-8 read) reach their callers the same way: a session-worktree host document, `ReadSessionWorktree`
+and an orchestrator's reach into another worktree. Without the port each is refused by name; the
+listing gate is never skipped.
 
 ## The code-pane file gate
 

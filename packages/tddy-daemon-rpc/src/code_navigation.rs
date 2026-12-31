@@ -36,8 +36,8 @@ use tddy_service::proto::code_navigation::{
     OpenPlanRequest, PlanRunEvent, PlanSnapshot, ReferencesRequest, ReferencesResponse,
     RunPlanRequest, SourcePosition, WatchCodeIndexRequest, WatchPlanRequest,
 };
-use tddy_worktree_service::worktree_files::validate_rel_path_shape;
 use tddy_worktree_service::WorktreeServiceImpl;
+use tddy_worktree_service_rules::files::validate_rel_path_shape;
 use tokio_stream::wrappers::ReceiverStream;
 use tonic::transport::Channel;
 

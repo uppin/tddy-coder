@@ -23,7 +23,7 @@ tddy_rust_crate(
         "//packages/tddy-task/terminal:tddy-task-terminal",
         "//packages/tddy-toolcall/api",
         "//packages/tddy-workflow",
-        "//packages/tddy-worktree-service",
+        "//packages/tddy-worktree-service/api:api",
         "//packages/tddy-worktree-service/rules:tddy-worktree-service-rules",
     ],
     dev_deps = [

@@ -95,6 +95,7 @@ impl AHost {
                 ports.context_tree
             },
             projects: Arc::new(crate::test_projects::Projects::default()),
+            worktree_files: None,
         }
     }
 
@@ -388,6 +389,7 @@ fn refuses_a_staged_file_whose_upload_never_completed() {
             tddy_data_dir: &host.tddy_data_dir,
             staging_base_dir: &host.staging_base_dir,
             projects: &crate::test_projects::Projects(Vec::new()),
+            worktree_files: None,
         },
         HostDocumentScope::StagedAttachment,
         "",
@@ -424,6 +426,7 @@ fn serves_a_staged_file_once_its_upload_completed() {
             tddy_data_dir: &host.tddy_data_dir,
             staging_base_dir: &host.staging_base_dir,
             projects: &crate::test_projects::Projects(Vec::new()),
+            worktree_files: None,
         },
         HostDocumentScope::StagedAttachment,
         "",

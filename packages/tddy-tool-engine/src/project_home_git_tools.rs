@@ -1,5 +1,5 @@
 //! The project-home session's git tools (`#project-home` 7/7), on a target session's worktree in
-//! its own project. Executed through `tddy_worktree_service::session_git_ops`, which applies the
+//! its own project. Executed through `ProjectHomePort::run_git_op`, whose operation applies the
 //! activity gate; role-gated like the tools in [`crate::project_home_tools`].
 //!
 //! | Tool | Arguments | Gate |

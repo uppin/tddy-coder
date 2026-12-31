@@ -10,16 +10,16 @@ procedure).
 
 ## A separate reader from the Code pane's, deliberately
 
-Policy lives in `context_files`, not in `tddy_worktree_service::worktree_files`. That crate's
-`ReadWorktreeFile` gates on git's listing, and that gate is load-bearing: it is what keeps a
+Policy lives in `context_files`, not in the worktree service's reader. That
+crate's `ReadWorktreeFile` gates on git's listing, and that gate is load-bearing: it is what keeps a
 `.gitignore`d `.env`, a credential a build wrote or a private key unreadable. But agent configuration
 is routinely gitignored — Claude Code writes `.claude/settings.local.json`, and this repo's own
 `.gitignore` hides `**/.cursor/mcp.json` and `**/.cursor/hooks.json` — so a context sync built on that
 reader would omit precisely the files the agent reads.
 
 The two **never share a gate**. They share only the traversal and containment guards
-(`validate_rel_path_shape`, `canonicalize_root_on`, both public in
-`tddy_worktree_service::worktree_files`), and `context_files` replaces the git-listing gate with
+(`validate_rel_path_shape`, `canonicalize_root_on`, both in the rules library
+`tddy_worktree_service_rules::files`), and `context_files` replaces the git-listing gate with
 `tddy_sandbox::matches_context_globs`.
 
 ## The gate is a compiled-in allow-list

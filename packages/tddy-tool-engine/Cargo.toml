@@ -50,7 +50,6 @@ tddy-task-terminal = { path = "../tddy-task/terminal" }
 # this crate's tree.
 tddy-discovery = { path = "../tddy-discovery" }
 tddy-service-interface = { path = "../tddy-service-interface" }
-tddy-worktree-service = { path = "../tddy-worktree-service" }
 tddy-worktree-service-rules = { path = "../tddy-worktree-service/rules" }
 # `agent_notification_limits`: `NotifyOperator` refuses what `tddy-tools notify` refuses
 # (`#home-inbox` 11/11). Already in this crate's tree (through `tddy-task`), so no crate is added.
