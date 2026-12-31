@@ -1,16 +1,27 @@
 //! Moving a work item tells the queue's owner (`#workqueue` 8/14). The source and kind are reached by
 //! name (`"WorkQueue"`, `"work_queue"`) so this file compiles before `/green` adds them.
 
-use std::sync::Arc;
+use std::sync::{Arc, Mutex};
 
+use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_session_activity::session_notifications::{
-    RecordingSessionNotificationSubscriber, SessionNotificationBus,
-};
-use tddy_session_activity::session_watches::WatchKind;
-use tddy_session_activity::work_queue_activity::{
+use tddy_daemon_kernel::session_notification::SessionNotification;
+use tddy_daemon_rpc::work_queue::activity::{
     wakes_owner, Actor, WorkQueueActivities, WorkQueueChange, WorkQueueEvent,
 };
+use tddy_session_activity::session_watches::WatchKind;
+use tddy_session_activity_api::api::notification_publisher::NotificationPublisher;
+
+/// A publisher that keeps what it is given.
+#[derive(Default)]
+struct KeptNotifications(Mutex<Vec<SessionNotification>>);
+
+#[async_trait]
+impl NotificationPublisher<SessionNotification> for KeptNotifications {
+    async fn publish(&self, notification: SessionNotification) {
+        self.0.lock().expect("kept").push(notification);
+    }
+}
 
 const OWNER: &str = "sess-owner";
 
@@ -34,13 +45,18 @@ fn the_user() -> Actor {
 
 /// The work-queue activities published, as (session, source, text).
 async fn published_by(event: &WorkQueueEvent) -> Vec<(String, String, String)> {
-    let recorded = Arc::new(RecordingSessionNotificationSubscriber::new());
-    let bus = Arc::new(SessionNotificationBus::new().with_subscriber(Arc::clone(&recorded)));
-    WorkQueueActivities::new(bus).publish(event).await;
-    recorded
-        .received()
-        .into_iter()
-        .map(|n| (n.session_id, format!("{:?}", n.source), n.text))
+    let kept = Arc::new(KeptNotifications::default());
+    WorkQueueActivities::new(kept.clone()).publish(event).await;
+    let notifications = kept.0.lock().expect("kept");
+    notifications
+        .iter()
+        .map(|n| {
+            (
+                n.session_id.clone(),
+                format!("{:?}", n.source),
+                n.text.clone(),
+            )
+        })
         .collect()
 }
 

@@ -1,5 +1,6 @@
 //! Family P — `work_queue.WorkQueueService`.
 
+pub mod activity;
 mod base_sync_cache;
 #[cfg(test)]
 mod base_sync_cache_unit_tests;

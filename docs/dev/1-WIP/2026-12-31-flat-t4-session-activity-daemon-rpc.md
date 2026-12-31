@@ -323,7 +323,12 @@ They keep every assertion. To the new `whole/activity-tests`, because they open 
 ## TODO
 
 - [ ] Rebase onto `master` after 70 and #1637; repeat the greps of steps 5 and 6.
-- [ ] The two moved modules; values to rules and api, in commits of their own.
+- [x] The two moved modules (`work_queue/activity.rs`, `exec_tool/lsp_root_store.rs`), with the two suites of the first
+  on a publisher double. Built and run with `-Dwarnings`: the unit tests of `tddy-daemon-rpc` and the two suites.
+  Package docs of `tddy-session-activity` still name the old place; they change at wrap.
+- [ ] Values to rules and api, in commits of their own. Every inherent and `From` impl of a value moves with it (orphan
+  rule); `StreamPick::picks` becomes a function of the store; `record_json_on` and `record_from_json` take `storage/dto.rs`
+  with them; the api gains `tool-engine/api`; no old path is re-exported, so the suites of `tddy-session-activity` change too.
 - [ ] Ports, implementations, accessors, `tddy-daemon`.
 - [ ] Callers; warnings.
 - [ ] Suites and support moved; doubles; new tests.

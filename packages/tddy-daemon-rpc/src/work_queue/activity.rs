@@ -9,11 +9,9 @@
 use std::sync::Arc;
 
 use tddy_daemon_kernel_api::api::session_notification::{
-    SessionNotificationKind, SessionNotificationSource,
+    SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-
-use crate::session_notifications::SessionNotificationBus;
-use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
+use tddy_session_activity_api::api::notification_publisher::NotificationPublisher;
 
 /// What changed about one item.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -73,11 +71,11 @@ pub struct WorkQueueEvent {
 
 /// Publishes queue changes as activities of the owning session.
 pub struct WorkQueueActivities {
-    bus: Arc<SessionNotificationBus>,
+    bus: Arc<dyn NotificationPublisher<SessionNotification>>,
 }
 
 impl WorkQueueActivities {
-    pub fn new(bus: Arc<SessionNotificationBus>) -> Self {
+    pub fn new(bus: Arc<dyn NotificationPublisher<SessionNotification>>) -> Self {
         Self { bus }
     }
 

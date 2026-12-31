@@ -9,6 +9,7 @@ mod base_freshness;
 mod home_caller_confirmation;
 pub mod home_terminal_leases;
 pub mod host_tools;
+mod lsp_root_store;
 mod lsp_roots;
 pub mod notification_relay;
 mod orchestrator_reach;

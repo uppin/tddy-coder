@@ -4,15 +4,14 @@
 //! agent (the stack git tool). A landing, a propagation, a refusal of either, and a schedule firing
 //! are published through an [`ActivitySink`] the land and propagate engines' daemon side carries. Each
 //! is published after it happened, to the session that owns the queue;
-//! [`tddy_session_activity::work_queue_activity`] decides what that does to its watch.
+//! [`super::activity`] decides what that does to its watch.
 
 use std::sync::Arc;
 
 use tddy_core::changeset::WorkQueue;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
-use tddy_session_activity::work_queue_activity::{
-    Actor, WorkQueueActivities, WorkQueueChange, WorkQueueEvent,
-};
+
+use super::activity::{Actor, WorkQueueActivities, WorkQueueChange, WorkQueueEvent};
 
 /// Who a move is published for: the queue, and the project and OS user its owner belongs to.
 pub(crate) struct MovedQueue<'a> {
@@ -120,7 +119,7 @@ pub(crate) async fn publish(
     actor: Actor,
 ) {
     let Some(bus) = bus else { return };
-    WorkQueueActivities::new(Arc::clone(bus))
+    WorkQueueActivities::new(bus.clone())
         .publish(&WorkQueueEvent {
             queue_session_id: queue.queue_session_id.to_string(),
             project_id: queue.project_id.to_string(),

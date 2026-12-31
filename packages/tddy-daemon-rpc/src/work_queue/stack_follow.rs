@@ -27,7 +27,6 @@ use tddy_github_inbox_api::api::{
 };
 use tddy_service::proto::work_queue::WorkQueueAddress;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
-use tddy_session_activity::work_queue_activity::{Actor, WorkQueueChange};
 use tddy_work_queue_api::api::items::{AdoptedPrFacts, StoredWorkQueue};
 use tddy_work_queue_rules::group_stack_sync::{
     apply_stack_change, followed_stacks, stack_change, stack_sync_badge_text, PullOnStack,
@@ -39,6 +38,7 @@ use tddy_work_queue_rules::item_links;
 use tddy_worktree_service_api::api::session_pull_requests::PullRequestSite;
 use tokio::sync::Notify;
 
+use super::activity::{Actor, WorkQueueChange};
 use super::move_activity::{publish, MovedQueue};
 use crate::exec_tool::work_queue_tools::AttachedEngine;
 
