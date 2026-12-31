@@ -5,6 +5,7 @@
 //! of its interface.
 
 pub mod branch_owner;
+pub mod files;
 pub mod loss;
 pub mod pack_execution;
 pub mod primary_checkout_claim;

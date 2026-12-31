@@ -8,6 +8,7 @@ use tddy_git_exec_contract::{GitProgram, GitResolver};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::SessionAttachment;
 use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifests;
+use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 
 use crate::api::attachment_progress::AttachmentMaterialization;
 use crate::api::attachment_prompt::AttachmentHome;
@@ -28,6 +29,9 @@ pub struct HostSessionFiles {
     /// Finds each session's recipe manifest, as the program's wiring installed it. `None` refuses
     /// the context-doc listing.
     pub manifests: Option<Arc<dyn SessionArtifactManifests>>,
+    /// The git-gated reads of a session's worktree, injected by the wiring. `None` refuses, by
+    /// name, an attachment read out of one.
+    pub worktree_files: Option<Arc<dyn WorktreeFiles>>,
 }
 
 #[async_trait::async_trait]
@@ -44,6 +48,7 @@ impl LaunchSessionFiles for HostSessionFiles {
             fs: &*self.fs,
             git: &self.git,
             projects: &*self.projects,
+            worktree_files: self.worktree_files.as_deref(),
         }
         .prepare_session_attachments(ctx)
         .await

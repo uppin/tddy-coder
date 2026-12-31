@@ -98,6 +98,26 @@ impl ProjectHomePort for FakeWatches {
         Ok(tddy_workspace_bins::git_stub::git_program())
     }
 
+    fn worktree_files(
+        &self,
+    ) -> anyhow::Result<
+        std::sync::Arc<dyn tddy_worktree_service_api::api::worktree_files::WorktreeFiles>,
+    > {
+        panic!("worktree_files: this suite reads no worktree")
+    }
+
+    async fn run_git_op(
+        &self,
+        _target: SessionTarget,
+        _op: tddy_worktree_service_rules::session_git_ops::GitOp,
+        _identity: PushIdentity,
+    ) -> Result<
+        tddy_worktree_service_rules::session_git_ops::GitOpOutcome,
+        tddy_worktree_service_rules::session_git_ops::GitOpError,
+    > {
+        panic!("run_git_op: this suite runs no git operation")
+    }
+
     async fn target_records(&self) -> anyhow::Result<Vec<TargetRecord>> {
         anyhow::bail!("not used by the watch tools")
     }

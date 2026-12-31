@@ -1,5 +1,6 @@
 use tddy_git_exec_contract::GitResolver;
 use tddy_service_interface::proto::session::HostDocumentRef;
+use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 
 /// The scope every side of this resolves against — `types.proto`'s, which `connection.proto` and
 /// `session_files.proto` both import rather than duplicating, so a `HostDocumentRef` built for a
@@ -38,6 +39,9 @@ pub struct AttachmentState<'a> {
     pub git: &'a GitResolver,
     /// This host's project registry, for a document read out of a project's repository.
     pub projects: &'a dyn tddy_projects_api::api::ProjectStore,
+    /// The git-gated reads of a session's worktree, injected by the wiring. `None` refuses, by
+    /// name, a document read out of one.
+    pub worktree_files: Option<&'a dyn WorktreeFiles>,
 }
 
 impl AttachmentState<'_> {
@@ -219,6 +223,7 @@ impl AttachmentState<'_> {
                     tddy_data_dir: self.tddy_data_dir,
                     staging_base_dir: self.staging_base_dir,
                     projects: self.projects,
+                    worktree_files: self.worktree_files,
                 },
                 scope,
                 &host_doc.session_id,
@@ -236,6 +241,7 @@ impl AttachmentState<'_> {
                         tddy_data_dir: self.tddy_data_dir,
                         staging_base_dir: self.staging_base_dir,
                         projects: self.projects,
+                        worktree_files: self.worktree_files,
                     },
                     scope,
                     &host_doc.session_id,

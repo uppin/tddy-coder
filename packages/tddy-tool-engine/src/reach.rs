@@ -13,6 +13,8 @@
 use std::collections::{HashMap, HashSet};
 use std::path::{Component, Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
+use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
+use tddy_worktree_service_rules::removal::no_worktree_operations;
 
 use crate::ToolOutcome;
 
@@ -89,13 +91,22 @@ impl ReadReach {
     }
 
     /// Whether a resolved, in-reach `path` may be read: anything under a plain root, and anything
-    /// under the home unless a deeper worktree holds it; otherwise only what git lists in the
-    /// deepest worktree holding it.
-    pub fn check_listed(&self, path: &Path) -> Result<(), String> {
-        self.check_listed_with(path, &mut ListingCache::default())
+    /// under the home unless a deeper worktree holds it; otherwise only what git lists, as `files`
+    /// reads it, in the deepest worktree holding it. Without `files` such a path is refused.
+    pub fn check_listed(
+        &self,
+        files: Option<&dyn WorktreeFiles>,
+        path: &Path,
+    ) -> Result<(), String> {
+        self.check_listed_with(files, path, &mut ListingCache::default())
     }
 
-    fn check_listed_with(&self, path: &Path, cache: &mut ListingCache) -> Result<(), String> {
+    fn check_listed_with(
+        &self,
+        files: Option<&dyn WorktreeFiles>,
+        path: &Path,
+        cache: &mut ListingCache,
+    ) -> Result<(), String> {
         if self.roots.iter().any(|root| path.starts_with(root)) {
             return Ok(());
         }
@@ -118,7 +129,7 @@ impl ReadReach {
             .map_err(|e| format!("cannot resolve path: {e}"))?
             .to_string_lossy()
             .replace('\\', "/");
-        if cache.listing(&listed.git, worktree)?.contains(&rel) {
+        if cache.listing(files, &listed.git, worktree)?.contains(&rel) {
             Ok(())
         } else {
             Err(format!(
@@ -185,8 +196,11 @@ impl ReadReach {
 }
 
 /// Run `Read`, `Grep` or `Glob` within `reach`. Any other tool is an error outcome.
+///
+/// `files` lists the other worktrees; without it a path in one is refused.
 pub async fn execute_in_reach_on(
     fs: &dyn tddy_fs_contract::Fs,
+    files: Option<&dyn WorktreeFiles>,
     reach: &ReadReach,
     tool_name: &str,
     args_json: &str,
@@ -196,15 +210,16 @@ pub async fn execute_in_reach_on(
         Err(e) => return ToolOutcome::err(format!("invalid args_json: {e}")),
     };
     match tool_name {
-        "Read" => read_in_reach(fs, reach, &args),
+        "Read" => read_in_reach(fs, files, reach, &args),
         "Grep" => grep_in_reach(reach, &args).await,
-        "Glob" => glob_in_reach(reach, &args),
+        "Glob" => glob_in_reach(files, reach, &args),
         other => ToolOutcome::err(format!("{other} is not answered within a read reach")),
     }
 }
 
 fn read_in_reach(
     fs: &dyn tddy_fs_contract::Fs,
+    files: Option<&dyn WorktreeFiles>,
     reach: &ReadReach,
     args: &serde_json::Value,
 ) -> ToolOutcome {
@@ -212,7 +227,7 @@ fn read_in_reach(
         return ToolOutcome::err("Read: missing 'path' argument");
     };
     match reach.resolve(path) {
-        Ok(resolved) => match reach.check_listed(&resolved) {
+        Ok(resolved) => match reach.check_listed(files, &resolved) {
             Ok(()) => crate::read_resolved(fs, &resolved, args),
             Err(e) => ToolOutcome::err(format!("Read: {e}")),
         },
@@ -231,7 +246,11 @@ async fn grep_in_reach(reach: &ReadReach, args: &serde_json::Value) -> ToolOutco
     crate::search_tools::grep_target(reach.home(), &target, args).await
 }
 
-fn glob_in_reach(reach: &ReadReach, args: &serde_json::Value) -> ToolOutcome {
+fn glob_in_reach(
+    files: Option<&dyn WorktreeFiles>,
+    reach: &ReadReach,
+    args: &serde_json::Value,
+) -> ToolOutcome {
     let Some(pattern) = args.get("pattern").and_then(|v| v.as_str()) else {
         return ToolOutcome::err("Glob: missing 'pattern' argument");
     };
@@ -247,7 +266,7 @@ fn glob_in_reach(reach: &ReadReach, args: &serde_json::Value) -> ToolOutcome {
             .map(|canonical| {
                 reach.contains(&canonical)
                     && reach
-                        .check_listed_with(&canonical, &mut cache.borrow_mut())
+                        .check_listed_with(files, &canonical, &mut cache.borrow_mut())
                         .is_ok()
             })
             .unwrap_or(false)
@@ -259,9 +278,20 @@ fn glob_in_reach(reach: &ReadReach, args: &serde_json::Value) -> ToolOutcome {
 struct ListingCache(HashMap<PathBuf, HashSet<String>>);
 
 impl ListingCache {
-    fn listing(&mut self, git: &GitProgram, worktree: &Path) -> Result<&HashSet<String>, String> {
+    fn listing(
+        &mut self,
+        files: Option<&dyn WorktreeFiles>,
+        git: &GitProgram,
+        worktree: &Path,
+    ) -> Result<&HashSet<String>, String> {
         if !self.0.contains_key(worktree) {
-            let listed = tddy_worktree_service::worktree_files::git_listed_files(git, worktree)
+            let files = files.ok_or_else(|| {
+                no_worktree_operations("the read of the other worktree")
+                    .message()
+                    .to_string()
+            })?;
+            let listed = files
+                .listed_files(git, worktree)
                 .map_err(|status| status.message().to_string())?;
             self.0
                 .insert(worktree.to_path_buf(), listed.into_iter().collect());
@@ -388,48 +418,36 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_git_ignored_file_in_another_worktree_is_refused() {
+    async fn a_file_in_another_worktree_is_refused_without_the_worktree_reads() {
+        // Given a worktree in reach and no way to ask git what it lists
         let world = World::new();
         let worktree = tempfile::tempdir().unwrap();
         let root = worktree.path().canonicalize().unwrap();
-        let git = |args: &[&str]| {
-            assert!(tddy_workspace_bins::git_stub::git_program()
-                .command()
-                .args(args)
-                .current_dir(&root)
-                .output()
-                .unwrap()
-                .status
-                .success());
-        };
-        git(&["init", "-q"]);
-        std::fs::write(root.join(".git/info/exclude"), ".env\n").unwrap();
-        std::fs::write(root.join(".env"), "TOKEN=1\n").unwrap();
         std::fs::write(root.join("code.rs"), "fn main() {}\n").unwrap();
         let reach = world.reach().with_worktrees(
             tddy_workspace_bins::git_stub::git_program(),
             vec![root.clone()],
         );
-        let read = |path: PathBuf| {
-            let reach = reach.clone();
-            async move {
-                execute_in_reach_on(
-                    &tddy_fs_testing::DiskFs,
-                    &reach,
-                    "Read",
-                    &serde_json::json!({ "path": path }).to_string(),
-                )
-                .await
-            }
-        };
 
-        let ignored = read(root.join(".env")).await;
-        let git_internal = read(root.join(".git/config")).await;
-        let listed = read(root.join("code.rs")).await;
+        // When
+        let read = execute_in_reach_on(
+            &tddy_fs_testing::DiskFs,
+            None,
+            &reach,
+            "Read",
+            &serde_json::json!({ "path": root.join("code.rs") }).to_string(),
+        )
+        .await;
 
-        assert!(ignored.is_error, "{}", ignored.result_json);
-        assert!(git_internal.is_error, "{}", git_internal.result_json);
-        assert!(!listed.is_error, "{}", listed.error_message);
+        // Then
+        assert_eq!(
+            (read.is_error, read.error_message.as_str()),
+            (
+                true,
+                "Read: this daemon was given no worktree operations, so the read of the other \
+                 worktree was not done"
+            )
+        );
     }
 
     #[tokio::test]
@@ -444,6 +462,7 @@ mod tests {
 
         let outcome = execute_in_reach_on(
             &tddy_fs_testing::DiskFs,
+            None,
             &world.reach(),
             "Read",
             &serde_json::json!({ "path": theirs }).to_string(),

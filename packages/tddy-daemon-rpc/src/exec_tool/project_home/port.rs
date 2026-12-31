@@ -21,6 +21,8 @@ use tddy_tool_engine::start_options::{StartOptions, StartOptionsQuery};
 use tddy_tool_engine::start_session_args::{StartContext, StartSessionArgs};
 use tddy_worktree_service::service::project_main_repo_on_host;
 use tddy_worktree_service::worktrees::{list_worktree_diff_rows, worktree_path_is_listed};
+use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
+use tddy_worktree_service_rules::removal::no_worktree_operations;
 use tddy_worktree_service_rules::session_git_ops::PushIdentity;
 use tddy_worktree_service_rules::session_target::{CodebaseHalf, SessionTarget, TargetRecord};
 
@@ -238,6 +240,15 @@ impl ProjectHomePort for DaemonProjectHome {
 
     fn git_program(&self) -> anyhow::Result<tddy_git_exec_contract::GitProgram> {
         Ok((self.launch.git)()?)
+    }
+
+    fn worktree_files(&self) -> anyhow::Result<Arc<dyn WorktreeFiles>> {
+        match &self.launch.worktrees {
+            Some(worktrees) => Ok(Arc::clone(worktrees) as Arc<dyn WorktreeFiles>),
+            None => Err(anyhow::anyhow!(
+                no_worktree_operations("the read of the session's worktree").message
+            )),
+        }
     }
 
     async fn run_git_op(

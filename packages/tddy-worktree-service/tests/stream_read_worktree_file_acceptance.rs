@@ -8,7 +8,8 @@
 use std::path::Path;
 
 use pretty_assertions::assert_eq;
-use tddy_worktree_service::worktree_files::{read_worktree_file_bytes_on, MAX_WORKTREE_FILE_BYTES};
+use tddy_worktree_service::worktree_files::read_worktree_file_bytes_on;
+use tddy_worktree_service_rules::files::MAX_WORKTREE_FILE_BYTES;
 
 /// Well above anything these fixtures write, so a size refusal in this suite is always the one the
 /// test asked for.

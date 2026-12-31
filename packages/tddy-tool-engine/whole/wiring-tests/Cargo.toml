@@ -18,6 +18,9 @@ tddy-task-contract = { path = "../../../tddy-task/contract" }
 tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 tddy-tool-engine = { path = "../.." }
 tddy-work-queue-rules = { path = "../../../tddy-work-queue/rules" }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
+# The real git-gated worktree reads behind an orchestrator's reach into other worktrees.
+tddy-worktree-service = { path = "../../../tddy-worktree-service" }
 # The work-queue values; Bazel wires the interface itself (`api:api`), so the implementation's
 # package stands in for it here.
 tddy-changeset = { path = "../../../tddy-changeset" }

@@ -190,6 +190,8 @@ fn read_source(
                 tddy_data_dir: &files.tddy_data_dir,
                 staging_base_dir: &files.staging_base_dir,
                 projects: &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
+                // A work item file reads no worktree scope.
+                worktree_files: None,
             },
             HostDocumentAddress {
                 scope,

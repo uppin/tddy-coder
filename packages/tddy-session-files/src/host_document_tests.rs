@@ -105,6 +105,7 @@ fn read_host_document_resolves_session_artifact_scope_under_the_callers_os_user(
             tddy_data_dir: data.path(),
             staging_base_dir: unused_staging_base(),
             projects: &crate::test_projects::Projects(Vec::new()),
+            worktree_files: None,
         },
         HostDocumentScope::SessionArtifact,
         SESSION_ID,
@@ -133,6 +134,7 @@ fn read_host_document_resolves_session_upload_scope_with_upload_id_slash_file_na
             tddy_data_dir: data.path(),
             staging_base_dir: unused_staging_base(),
             projects: &crate::test_projects::Projects(Vec::new()),
+            worktree_files: None,
         },
         HostDocumentScope::SessionUpload,
         SESSION_ID,
@@ -176,6 +178,7 @@ fn read_host_document_resolves_project_repo_scope_under_the_projects_main_repo_p
             tddy_data_dir: data.path(),
             staging_base_dir: unused_staging_base(),
             projects: &projects,
+            worktree_files: None,
         },
         HostDocumentScope::ProjectRepo,
         "",
@@ -203,6 +206,7 @@ fn read_host_document_refuses_a_relative_path_with_dotdot_segments() {
             tddy_data_dir: data.path(),
             staging_base_dir: unused_staging_base(),
             projects: &crate::test_projects::Projects(Vec::new()),
+            worktree_files: None,
         },
         HostDocumentScope::SessionArtifact,
         SESSION_ID,
@@ -232,6 +236,7 @@ fn read_host_document_refuses_a_session_upload_path_that_names_no_drop() {
             tddy_data_dir: data.path(),
             staging_base_dir: unused_staging_base(),
             projects: &crate::test_projects::Projects(Vec::new()),
+            worktree_files: None,
         },
         HostDocumentScope::SessionUpload,
         SESSION_ID,
@@ -265,6 +270,7 @@ fn read_host_document_refuses_an_absolute_relative_path() {
             tddy_data_dir: data.path(),
             staging_base_dir: unused_staging_base(),
             projects: &crate::test_projects::Projects(Vec::new()),
+            worktree_files: None,
         },
         HostDocumentScope::SessionArtifact,
         SESSION_ID,
@@ -293,6 +299,7 @@ fn read_host_document_refuses_a_file_over_the_cap_without_truncating() {
             tddy_data_dir: data.path(),
             staging_base_dir: unused_staging_base(),
             projects: &crate::test_projects::Projects(Vec::new()),
+            worktree_files: None,
         },
         HostDocumentScope::SessionArtifact,
         SESSION_ID,
@@ -319,6 +326,7 @@ fn read_host_document_returns_bytes_verbatim_for_a_binary_file() {
             tddy_data_dir: data.path(),
             staging_base_dir: unused_staging_base(),
             projects: &crate::test_projects::Projects(Vec::new()),
+            worktree_files: None,
         },
         HostDocumentScope::SessionArtifact,
         SESSION_ID,
@@ -332,37 +340,17 @@ fn read_host_document_returns_bytes_verbatim_for_a_binary_file() {
     assert_eq!(doc.byte_size, bin.len() as u64);
 }
 
-/// AC(hd-8) — a SESSION_WORKTREE path not surfaced by the git listing is refused.
+/// A SESSION_WORKTREE document is only read through the git-gated reads, so a host given none
+/// reads no file.
 #[test]
-fn read_host_document_refuses_a_worktree_relative_path_not_surfaced_by_the_listing() {
-    // Given — a git repo with a tracked file and a gitignored file
+fn read_host_document_refuses_a_worktree_document_without_the_worktree_reads() {
+    // Given — a session whose worktree holds the file
     let repo = tempfile::tempdir().unwrap();
-    let run = |args: &[&str]| {
-        tddy_workspace_bins::git_stub::git_program()
-            .command()
-            .args(args)
-            .current_dir(repo.path())
-            .env("GIT_AUTHOR_NAME", "T")
-            .env("GIT_AUTHOR_EMAIL", "t@t.com")
-            .env("GIT_COMMITTER_NAME", "T")
-            .env("GIT_COMMITTER_EMAIL", "t@t.com")
-            .status()
-            .expect("git");
-    };
-    run(&["init", "-q"]);
-    run(&["config", "user.email", "t@t.com"]);
-    run(&["config", "user.name", "T"]);
     std::fs::write(repo.path().join("listed.txt"), b"ok").unwrap();
-    std::fs::write(repo.path().join(".gitignore"), "secret.txt\n").unwrap();
-    std::fs::write(repo.path().join("secret.txt"), b"hidden").unwrap();
-    run(&["add", "listed.txt", ".gitignore"]);
-    run(&["commit", "-q", "-m", "init"]);
-
-    // ... and a session whose repo_path is that worktree
     let (data, session_dir) = a_session_with_artifacts(None, None);
     write_session_metadata(&session_dir, Some(repo.path().to_str().unwrap()));
 
-    // When / Then — the gitignored file is not surfaced by the listing, so it is refused
+    // When
     let err = read_host_document_bytes_on(
         &tddy_workspace_bins::git_stub::git_program(),
         &tddy_fs_testing::DiskFs,
@@ -371,14 +359,24 @@ fn read_host_document_refuses_a_worktree_relative_path_not_surfaced_by_the_listi
             tddy_data_dir: data.path(),
             staging_base_dir: unused_staging_base(),
             projects: &crate::test_projects::Projects(Vec::new()),
+            worktree_files: None,
         },
         HostDocumentScope::SessionWorktree,
         SESSION_ID,
         "",
-        "secret.txt",
+        "listed.txt",
     )
     .unwrap_err();
-    assert_eq!(err.code, Code::PermissionDenied);
+
+    // Then
+    assert_eq!(
+        (err.code, err.message.as_str()),
+        (
+            Code::FailedPrecondition,
+            "this daemon was given no worktree operations, so the read of the worktree document \
+             was not done"
+        )
+    );
 }
 
 /// Regression — a symlinked file inside the artifacts scope root that points outside the
@@ -404,6 +402,7 @@ fn read_host_document_refuses_a_symlinked_file_escaping_the_scope_root() {
             tddy_data_dir: data.path(),
             staging_base_dir: unused_staging_base(),
             projects: &crate::test_projects::Projects(Vec::new()),
+            worktree_files: None,
         },
         HostDocumentScope::SessionArtifact,
         SESSION_ID,

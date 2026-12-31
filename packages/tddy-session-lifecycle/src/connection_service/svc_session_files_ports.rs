@@ -133,6 +133,7 @@ impl DaemonSessionHost {
             context_read_deadline: self.config.spawn_worker_request_timeout(),
             fs: Arc::clone(&self.fs),
             projects: self.project_store(),
+            worktree_files: self.worktree_files(),
         }
     }
 }

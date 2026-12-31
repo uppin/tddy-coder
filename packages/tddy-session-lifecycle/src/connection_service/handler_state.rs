@@ -233,6 +233,7 @@ impl DaemonSessionHost {
             git: git_resolver(),
             projects: self.project_store(),
             manifests: self.ports.artifact_manifests.clone(),
+            worktree_files: self.worktree_files(),
         })
     }
 

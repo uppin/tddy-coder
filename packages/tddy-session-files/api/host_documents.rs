@@ -7,6 +7,7 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_projects_api::api::ProjectStore;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::types::HostDocumentScope;
+use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 
 /// A host document resolved to a real file on disk: its canonical path and on-disk size, with
 /// every scope, containment and completeness guard already applied. Split out from the byte read
@@ -25,6 +26,9 @@ pub struct HostDocumentRoots<'a> {
     pub staging_base_dir: &'a Path,
     /// This host's project registry.
     pub projects: &'a dyn ProjectStore,
+    /// The git-gated reads of a session's worktree. `None` refuses, by name, the
+    /// `SESSION_WORKTREE` scope; no other scope asks for it.
+    pub worktree_files: Option<&'a dyn WorktreeFiles>,
 }
 
 /// Which document is meant, within its roots.

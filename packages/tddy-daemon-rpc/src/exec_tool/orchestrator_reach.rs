@@ -26,6 +26,7 @@ use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity::path_grants::{PathGrantMode, PathGrantStore};
 use tddy_tool_engine::reach::{execute_in_reach_on, is_reach_tool, ReadReach};
+use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 
 use super::project_home::caller::record_call;
 use super::ExecToolRpcHandler;
@@ -139,8 +140,15 @@ impl ExecToolRpcHandler {
         let reach = self
             .orchestrator_read_reach(&req.session_token, session_dir, worktree_root)
             .await?;
-        let outcome =
-            execute_in_reach_on(self.fs.as_ref(), &reach, &req.tool_name, &req.args_json).await;
+        let files = self.reach_files();
+        let outcome = execute_in_reach_on(
+            self.fs.as_ref(),
+            files.as_deref(),
+            &reach,
+            &req.tool_name,
+            &req.args_json,
+        )
+        .await;
         let response = ExecuteToolResponse {
             result_json: outcome.result_json,
             is_error: outcome.is_error,
@@ -150,6 +158,13 @@ impl ExecToolRpcHandler {
         };
         record_call(&self.fs, sessions_base, req, &response);
         Ok(Some(response))
+    }
+
+    /// The git-gated reads this host's worktree operations give a reach into another worktree.
+    /// `None` when the host was given none: a path in another worktree is then refused.
+    pub(super) fn reach_files(&self) -> Option<std::sync::Arc<dyn WorktreeFiles>> {
+        let worktrees = self.session_launch.get()?.worktrees.clone()?;
+        Some(worktrees)
     }
 
     /// The [`ReadReach`] of the orchestrator session whose directory is `session_dir` and whose home

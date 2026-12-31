@@ -6,7 +6,7 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_rpc::Status;
 use tddy_sandbox_api::api::root_relative;
 use tddy_sandbox_api::api::{is_withheld_through_a_link, matches_context_globs, ContextReach};
-use tddy_worktree_service::worktree_files::{canonicalize_root_on, validate_rel_path_shape};
+use tddy_worktree_service_rules::files::{canonicalize_root_on, validate_rel_path_shape};
 
 /// The walk's answer about the worktree ([`tddy_sandbox_api::api::context_reach`]), taken at most once per
 /// read and shared across a batch, because the batch is one read of one worktree — or handed in

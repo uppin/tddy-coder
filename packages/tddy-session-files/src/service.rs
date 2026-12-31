@@ -36,7 +36,8 @@ use tddy_service_interface::proto::session_files::{
     StagedAttachmentEntry, UploadSessionFileChunkRequest, UploadSessionFileChunkResponse,
     UploadStagedAttachmentChunkRequest, UploadStagedAttachmentChunkResponse, WorkflowFileEntry,
 };
-use tddy_worktree_service::stream::MpscResultStream;
+use tddy_worktree_service_api::api::stream::MpscResultStream;
+use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 
 use crate::HostDocumentScope;
 
@@ -117,6 +118,9 @@ pub struct SessionFilesPorts {
     pub fs: Arc<dyn tddy_fs_contract::Fs>,
     /// The git that lists the files of a session's worktree.
     pub git: GitResolver,
+    /// The git-gated reads of a session's worktree, injected by the wiring. `None` refuses, by name,
+    /// a document read out of a worktree.
+    pub worktree_files: Option<Arc<dyn WorktreeFiles>>,
     /// The context tree a context read and its manifest are walked with, injected by the wiring.
     pub context_tree: std::sync::Arc<dyn tddy_sandbox_api::api::ContextTree>,
     /// This host's project registry.
@@ -211,6 +215,7 @@ impl SessionFilesServiceImpl {
                 tddy_data_dir: &self.ports.tddy_data_dir,
                 staging_base_dir: &self.ports.staging_base_dir,
                 projects: self.ports.projects.as_ref(),
+                worktree_files: self.ports.worktree_files.as_deref(),
             },
             scope,
             &req.session_id,
@@ -572,6 +577,7 @@ impl tddy_service_interface::proto::session_files::SessionFilesService for Sessi
                 tddy_data_dir: &self.ports.tddy_data_dir,
                 staging_base_dir: &self.ports.staging_base_dir,
                 projects: self.ports.projects.as_ref(),
+                worktree_files: self.ports.worktree_files.as_deref(),
             },
             scope,
             &req.session_id,

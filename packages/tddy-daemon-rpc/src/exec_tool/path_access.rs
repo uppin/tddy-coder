@@ -30,6 +30,7 @@ use tddy_tool_engine::path_access_tools::{
     RequestedAccess,
 };
 use tddy_tool_engine::reach::{ReadReach, REQUEST_PATH_ACCESS_TOOL};
+use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use super::orchestrator_reach::granted_write_path;
@@ -45,6 +46,8 @@ pub(super) struct DaemonPathAccess {
     sessions_base: PathBuf,
     /// The caller's read reach, built for this call.
     reach: ReadReach,
+    /// The git-gated reads of the other worktrees in `reach`.
+    files: Option<Arc<dyn WorktreeFiles>>,
     requests: PathAccessRequests,
     bus: Option<Arc<SessionNotificationBus>>,
 }
@@ -71,10 +74,10 @@ fn grant_mode(access: RequestedAccess) -> PathGrantMode {
 
 /// Whether `path` is readable through `reach`: inside it, and listed by git where a worktree hides
 /// what git does not list.
-fn readable(reach: &ReadReach, path: &str) -> bool {
+fn readable(reach: &ReadReach, files: Option<&dyn WorktreeFiles>, path: &str) -> bool {
     reach
         .resolve(path)
-        .and_then(|resolved| reach.check_listed(&resolved))
+        .and_then(|resolved| reach.check_listed(files, &resolved))
         .is_ok()
 }
 
@@ -130,6 +133,7 @@ impl PathAccessPort for DaemonPathAccess {
     ) -> Result<Vec<String>, String> {
         let session_dir = unified_session_dir_path(&self.sessions_base, &caller.session_id);
         let reach = self.reach.clone();
+        let files = self.files.clone();
         let fs = std::sync::Arc::clone(&self.fs);
         let paths = paths.to_vec();
         // Reading a grant store and asking git what a worktree lists both block.
@@ -137,7 +141,7 @@ impl PathAccessPort for DaemonPathAccess {
             paths
                 .into_iter()
                 .filter(|path| match mode {
-                    RequestedAccess::Read => !readable(&reach, path),
+                    RequestedAccess::Read => !readable(&reach, files.as_deref(), path),
                     RequestedAccess::Write => granted_write_path(&fs, &session_dir, path).is_none(),
                 })
                 .collect()
@@ -199,6 +203,7 @@ impl ExecToolRpcHandler {
             reach: self
                 .orchestrator_read_reach(&req.session_token, session_dir, worktree_root)
                 .await?,
+            files: self.reach_files(),
             requests: self.project_home_host.path_access.clone(),
             bus: self.project_home_host.notification_bus.clone(),
         })

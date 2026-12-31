@@ -15,6 +15,7 @@ use tddy_worktree_service_rules::removal::RemoveWorktreeError;
 use tddy_worktree_service_rules::sizes::WorktreeSnapshotRow;
 
 use super::session_worktree_removal::SessionWorktreeRemoval;
+use super::worktree_files::WorktreeFiles;
 
 /// Removing a worktree of this host.
 pub trait LocalWorktreeRemoval: Send + Sync {
@@ -101,6 +102,7 @@ pub trait HostWorktrees:
     + TargetWorktreeRemoval
     + WorktreeLossReads
     + WorktreeMeasurement
+    + WorktreeFiles
 {
 }
 

@@ -5,7 +5,7 @@ use tddy_rpc::Status;
 use tddy_sandbox_api::api::{
     is_reached_through_link, matches_context_globs, prepend_preamble, ContextLink, ContextTree,
 };
-use tddy_worktree_service::worktree_files::validate_rel_path_shape;
+use tddy_worktree_service_rules::files::validate_rel_path_shape;
 
 /// Writes one synced path, keeping the managed-codebase preamble in front of the guidance files.
 ///

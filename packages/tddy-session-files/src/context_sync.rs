@@ -31,7 +31,7 @@ use crate::context_sync::context_writes::write_context_file;
 use crate::context_sync::context_writes::write_context_link;
 use crate::context_sync::manifest_gate::is_syncable_rel_path;
 use crate::context_sync::manifest_gate::refuse_unlisted_paths;
-use tddy_worktree_service::worktree_files::validate_rel_path_shape;
+use tddy_worktree_service_rules::files::validate_rel_path_shape;
 
 pub use crate::api::context_sync::{ContextDirs, ContextSource};
 pub use crate::context_sync::sources::LocalWorktreeSource;

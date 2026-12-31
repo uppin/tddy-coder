@@ -299,6 +299,8 @@ impl WorkQueueRpcHandler {
                     projects: &tddy_projects::project_storage::FileProjectStore::new(
                         self.fs.clone(),
                     ),
+                    // A work item file reads no worktree scope.
+                    worktree_files: None,
                 },
                 HostDocumentAddress {
                     scope,

@@ -13,5 +13,6 @@ tddy_rust_api(
         "//packages/tddy-sandbox/api",
         "//packages/tddy-service-interface",
         "//packages/tddy-session-store/api:api",
+        "//packages/tddy-worktree-service/api:api",
     ],
 )

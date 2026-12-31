@@ -15,9 +15,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::path::{Component, Path};
 use tddy_git_exec_contract::GitProgram;
-use tddy_worktree_service::worktree_files::{
-    list_worktree_directory_entries_on, read_worktree_file_utf8_on,
-};
+use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 /// The arguments of the two tools that name a target session.
@@ -56,10 +54,16 @@ pub(crate) async fn read_session_worktree(
         Ok(rel) => rel,
         Err(message) => return ToolOutcome::err(message),
     };
+    let files = match port.worktree_files() {
+        Ok(files) => files,
+        Err(e) => return ToolOutcome::err(format!("{READ_SESSION_WORKTREE}: {e}")),
+    };
     let git = git.clone();
     let fs = std::sync::Arc::clone(fs);
-    let read =
-        tokio::task::spawn_blocking(move || read_or_list(&git, fs.as_ref(), &root, &rel)).await;
+    let read = tokio::task::spawn_blocking(move || {
+        read_or_list(files.as_ref(), &git, fs.as_ref(), &root, &rel)
+    })
+    .await;
     match read {
         Ok(Ok(value)) => ToolOutcome::ok(value.to_string()),
         Ok(Err(message)) => ToolOutcome::err(format!("{READ_SESSION_WORKTREE}: {message}")),
@@ -70,13 +74,15 @@ pub(crate) async fn read_session_worktree(
 /// A directory listing when `rel` is a directory, otherwise the file's text. Both go through the
 /// worktree reader that the Code pane uses, so a git-ignored or `.git` path is not readable here.
 fn read_or_list(
+    files: &dyn WorktreeFiles,
     git: &GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
     rel: &str,
 ) -> Result<Value, String> {
     if rel.is_empty() || root.join(rel).is_dir() {
-        let entries = list_worktree_directory_entries_on(git, fs, root, rel)
+        let entries = files
+            .directory_entries(git, fs, root, rel)
             .map_err(|s| s.message().to_string())?;
         return Ok(
             json!({ "path": rel, "entries": entries.iter().map(|e| json!({
@@ -84,8 +90,9 @@ fn read_or_list(
         })).collect::<Vec<_>>() }),
         );
     }
-    let file =
-        read_worktree_file_utf8_on(git, fs, root, rel).map_err(|s| s.message().to_string())?;
+    let file = files
+        .read_utf8(git, fs, root, rel)
+        .map_err(|s| s.message().to_string())?;
     Ok(json!({
         "path": rel,
         "content": file.content_utf8,

@@ -16,16 +16,46 @@ use tddy_worktree_service_api::api::host_worktrees::{
 use tddy_worktree_service_api::api::session_worktree_removal::{
     SessionWorktreeRemoval, WorktreeRemovalOutcome,
 };
+use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
+use tddy_worktree_service_rules::files::{WorktreeEntry, WorktreeFileContent};
 use tddy_worktree_service_rules::loss::{WorktreeLoss, WorktreeSyncError};
 use tddy_worktree_service_rules::removal::RemoveWorktreeError;
 
-use crate::{bazel_cache, target_worktrees, worktree_loss, worktree_measurement, worktrees};
+use crate::{
+    bazel_cache, target_worktrees, worktree_files, worktree_loss, worktree_measurement, worktrees,
+};
 
 /// The worktree operations of a daemon, on this host and on a session's target.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct GitHostWorktrees;
 
 impl HostWorktrees for GitHostWorktrees {}
+
+impl WorktreeFiles for GitHostWorktrees {
+    fn listed_files(&self, git: &GitProgram, worktree_root: &Path) -> Result<Vec<String>, Status> {
+        worktree_files::git_listed_files(git, worktree_root)
+    }
+
+    fn directory_entries(
+        &self,
+        git: &GitProgram,
+        fs: &dyn tddy_fs_contract::Fs,
+        worktree_root: &Path,
+        rel_path: &str,
+    ) -> Result<Vec<WorktreeEntry>, Status> {
+        worktree_files::list_worktree_directory_entries_on(git, fs, worktree_root, rel_path)
+    }
+
+    fn read_utf8(
+        &self,
+        git: &GitProgram,
+        fs: &dyn tddy_fs_contract::Fs,
+        worktree_root: &Path,
+        rel_path: &str,
+    ) -> Result<WorktreeFileContent, Status> {
+        worktree_files::read_worktree_file_utf8_on(git, fs, worktree_root, rel_path)
+    }
+}
 
 #[async_trait]
 impl SessionWorktreeRemoval for GitHostWorktrees {
