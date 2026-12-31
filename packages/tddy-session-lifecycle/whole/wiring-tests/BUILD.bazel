@@ -56,7 +56,6 @@ tddy_rust_crate(
         "//packages/tddy-session-files/api",
         "//packages/tddy-ssh-key/api:api",
         "//packages/tddy-worktree-service/api:api",
-        "//packages/tddy-service-interface",
         "//packages/tddy-projects",
     ],
     # Two kinds of test Bazel's sandbox cannot host, one capability per file.
