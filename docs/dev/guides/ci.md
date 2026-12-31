@@ -188,6 +188,10 @@ two of them, and compiles only what neither holds:
   nothing.
 - **It is read together with `master`'s,** and a copy of that in every pull request's would fill the 10 GB. The jobs
   after the compile job restore both: the pull request's of this run, and the one of `master` that this run started from.
+- **Bazel's lock file goes with it.** The compile job adds `MODULE.bazel.lock` to its entry, and the jobs after it start
+  from that file. Without it each resolves `MODULE.bazel` and `Cargo.lock` again and downloads 0.3 GB for it: fetching and
+  analysing the whole workspace took 99 to 103 s without the file and 59 to 60 s with it. A file made for another
+  `Cargo.lock` saves nothing (100 to 102 s), which is why it is the run's own and not `master`'s.
 - **When `master`'s entry changes between two runs,** the next run starts from the new one, compiles what is gone from
   it and keeps that in its own. When it changes during a run, the clean-up leaves the old one until the run is finished.
   Should it be gone all the same, the later jobs take the newest and compile the rest. No job fails for it.

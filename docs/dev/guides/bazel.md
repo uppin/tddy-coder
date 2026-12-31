@@ -544,7 +544,8 @@ already uses, such as the crates proxy's above. Run it again after changing one 
 BUILD content derived from `Cargo.lock`. Committed, every dependency change on master would leave it
 stale, and nothing would refresh it, so every Bazel run would rewrite it in the working tree. Kept
 local, it caches the resolution per worktree; the versions it would pin are already fixed by
-`MODULE.bazel` (Bazel modules) and `Cargo.lock` (crates).
+`MODULE.bazel` (Bazel modules) and `Cargo.lock` (crates). In CI the compile job of a run hands its lock file to the
+jobs after it ([ci.md § Bazel check](ci.md#bazel-check)).
 
 ## CI
 
