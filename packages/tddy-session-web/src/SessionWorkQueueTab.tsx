@@ -6,17 +6,12 @@ import { useHostClient, useSelectedDaemon } from "tddy-client-web";
 import { ProjectService, type ProjectEntry } from "tddy-client-web/gen/project_pb";
 import type { CatalogService } from "tddy-client-web/gen/catalog_pb";
 import type { TaskService } from "tddy-client-web/gen/tasks_pb";
-import {
-  AutomationsSection,
-  HostsRosterSection,
-  PendingWaitsIndicator,
-  WorkQueueView,
-} from "tddy-workqueue-web";
+import { WorkQueueStatusBar, WorkQueueView, type WorkQueueStatusBarProps } from "tddy-workqueue-web";
 import { TaskLogView } from "tddy-workspace-web";
 import { cancelPendingWait, usePendingWaits } from "./usePendingWaits";
 import { useAutomations } from "./useAutomations";
 import { useHostRoster } from "./useHostRoster";
-import { SessionIndicatorDot } from "./SessionIndicatorDot";
+import { SessionIndicatorState } from "./SessionIndicatorDot";
 import { SESSION_INDICATOR_DOT_STYLES } from "./sessionIndicatorDotStyles";
 
 type WorkQueueViewProps = React.ComponentProps<typeof WorkQueueView>;
@@ -84,37 +79,27 @@ export function SessionWorkQueueTab({
   return (
     <>
     <style>{SESSION_INDICATOR_DOT_STYLES}</style>
-    {/* The roster first in the pane: the hosts the session's work runs on, above everything the
-     * work itself is shown with. */}
-    <SessionWorkQueueRoster sessionId={session.sessionId} daemonInstanceId={session.daemonInstanceId} />
-    {projectHostClient && (
-      <div className="flex items-start px-2 pt-2">
-        <PendingWaitsIndicator
-          waits={ownWaits}
-          nowUnixMs={Date.now()}
-          onCancel={(waitId) => {
-            void cancelPendingWait(
-              projectHostClient,
-              rest.sessionToken,
-              session.projectId,
-              waitId,
-            );
-          }}
-        />
-        {waitsError && (
-          <span className="ml-2 text-xs text-muted-foreground">{waitsError}</span>
-        )}
-      </div>
-    )}
-    {projectHostClient && (
-      <div className="px-2">
-        <AutomationsSection
-          automations={automations}
-          nowUnixMs={Date.now()}
-          error={automationsError}
-        />
-      </div>
-    )}
+    {/* One line atop the pane: the hosts the session's work runs on, then the pending waits and
+     * the automations — each opens its full section on hover or tap. */}
+    <SessionWorkQueueBar
+      sessionId={session.sessionId}
+      daemonInstanceId={session.daemonInstanceId}
+      waits={
+        projectHostClient
+          ? {
+              waits: ownWaits,
+              nowUnixMs: Date.now(),
+              error: waitsError,
+              onCancel: (waitId) => {
+                void cancelPendingWait(projectHostClient, rest.sessionToken, session.projectId, waitId);
+              },
+            }
+          : undefined
+      }
+      automations={
+        projectHostClient ? { automations, nowUnixMs: Date.now(), error: automationsError } : undefined
+      }
+    />
     <WorkQueueView
       address={{
         projectId: session.projectId,
@@ -126,17 +111,15 @@ export function SessionWorkQueueTab({
       }
       sessions={[...sessions]}
       watchClient={watchClient}
-      // An attached session shows the activity dot the drawer paints for it: green and breathing while
-      // it works, green when idle, yellow when it needs input, grey when disconnected.
-      renderSessionIndicator={(sessionId) => {
+      // An attached session paints its task's status icon in the colour the drawer paints its dot:
+      // green (pulsing while it works) when live, yellow when it needs input, grey when disconnected.
+      renderSessionActivity={(sessionId, paint) => {
         const attached = sessions.find((candidate) => candidate.sessionId === sessionId);
         return attached ? (
-          <SessionIndicatorDot
-            session={attached}
-            sizeClassName="h-3 w-3"
-            testId={`work-item-session-indicator-${sessionId}`}
-          />
-        ) : null;
+          <SessionIndicatorState session={attached}>{paint}</SessionIndicatorState>
+        ) : (
+          paint(null)
+        );
       }}
       {...rest}
     />
@@ -145,37 +128,43 @@ export function SessionWorkQueueTab({
 }
 
 /**
- * The pane's Hosts section (`#host-roster` 10/10), fed from the session's daemon's roster — its own
+ * The pane's top bar, fed from the session's daemon's roster (`#host-roster` 10/10) — its own
  * component boundary so the tab above stays thin. The live output of a running start/stop is the
  * task log the pane already reads tasks through.
  */
-function SessionWorkQueueRoster({
+function SessionWorkQueueBar({
   sessionId,
   daemonInstanceId,
+  waits,
+  automations,
 }: {
   sessionId: string;
   daemonInstanceId: string;
+  waits: WorkQueueStatusBarProps["waits"];
+  automations: WorkQueueStatusBarProps["automations"];
 }): React.ReactElement {
   const roster = useHostRoster(sessionId, daemonInstanceId);
   // One clock per render, worded against by every relative moment in the section.
   const nowUnixMs = Date.now();
   return (
-    <div className="px-2">
-      <HostsRosterSection
-        hosts={roster.hosts}
-        candidates={roster.candidates}
-        nowUnixMs={nowUnixMs}
-        error={roster.error}
-        onAdd={(hostId) => void roster.add(hostId)}
-        onRemove={(hostId) => void roster.remove(hostId)}
-        onStart={(hostId) => void roster.start(hostId)}
-        onStop={(hostId) => void roster.stop(hostId)}
-        onExtend={(hostId, byMs) => void roster.extend(hostId, byMs)}
-        onCancelShutdown={(hostId) => void roster.cancelShutdown(hostId)}
-        renderTaskOutput={(task) => (
+    <WorkQueueStatusBar
+      waits={waits}
+      automations={automations}
+      hosts={{
+        hosts: roster.hosts,
+        candidates: roster.candidates,
+        nowUnixMs,
+        error: roster.error,
+        onAdd: (hostId) => void roster.add(hostId),
+        onRemove: (hostId) => void roster.remove(hostId),
+        onStart: (hostId) => void roster.start(hostId),
+        onStop: (hostId) => void roster.stop(hostId),
+        onExtend: (hostId, byMs) => void roster.extend(hostId, byMs),
+        onCancelShutdown: (hostId) => void roster.cancelShutdown(hostId),
+        renderTaskOutput: (task) => (
           <TaskLogView taskId={task.taskId} daemonInstanceId={task.daemonInstanceId} />
-        )}
-      />
-    </div>
+        ),
+      }}
+    />
   );
 }

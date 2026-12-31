@@ -48,6 +48,7 @@ describe("work item lifecycle status", () => {
   beforeEach(() => mountList());
 
   it("marks a done item with a green check", () => {
+    byId("work-queue-show-finished").click();
     byId("work-item-done-mark-d").should("be.visible").and("contain.text", "✓").and("have.attr", "aria-label", "done");
     byId("work-item-done-mark-x").should("not.exist");
   });
@@ -58,41 +59,95 @@ describe("work item lifecycle status", () => {
   });
 
   it("dims finished rows (done, merged) and leaves the others", () => {
+    byId("work-queue-show-finished").click();
     byId("work-item-row-d").should("have.attr", "data-finished", "true");
     byId("work-item-row-m").should("have.attr", "data-finished", "true");
     byId("work-item-row-h").should("not.have.attr", "data-finished");
     byId("work-item-row-x").should("not.have.attr", "data-finished");
   });
 
-  it("hides finished rows behind a toggle", () => {
-    byId("work-queue-hide-finished").should("not.be.checked").check();
+  it("hides finished rows by default, with Show finished at the tail of the queue", () => {
     byId("work-item-row-d").should("not.exist");
     byId("work-item-row-m").should("not.exist");
     byId("work-item-row-h").should("exist");
-    byId("work-queue-hide-finished").uncheck();
+    byId("work-queue-show-finished").should("have.text", "Show finished (2)").then(($button) => {
+      byId("work-item-row-x").then(($lastRow) => {
+        expect($button[0].getBoundingClientRect().top, "after the last unfinished row").to.be.at.least(
+          $lastRow[0].getBoundingClientRect().bottom,
+        );
+      });
+    });
+    byId("work-queue-show-finished").click();
     byId("work-item-row-d").should("exist");
+    byId("work-item-row-m").should("exist");
+    byId("work-queue-show-finished").should("have.text", "Hide finished").click();
+    byId("work-item-row-d").should("not.exist");
   });
 
-  it("sets an explicit status from the row's menu", () => {
-    byId("work-item-status-select-x").select("done").then(() => expect(calls).to.deep.equal([["x", "done", undefined]]));
+  it("shows finished items, with no toggle, when nothing unfinished is left", () => {
+    mountList({ nodes: NODES.filter((n) => ["d", "m"].includes(n.itemId)) });
+    byId("work-item-row-d").should("exist");
+    byId("work-item-row-m").should("exist");
+    byId("work-queue-show-finished").should("not.exist");
+  });
+
+  it("leads a task with a session with its status icon, coloured by what the session is doing", () => {
+    mountList({
+      nodes: [{ ...NODES[4], sessionId: "sess-x", branch: "feat/x" }],
+      renderSessionActivity: (_sessionId, paint) => paint("needs-input"),
+    });
+    byId("work-item-status-icon-x")
+      .should("have.attr", "data-status", "branch")
+      .and("have.attr", "data-activity", "needs-input")
+      .then(($icon) => {
+        byId("work-item-toggle-x").then(($title) => {
+          expect($icon[0].getBoundingClientRect().right, "in front of the title").to.be.at.most(
+            $title[0].getBoundingClientRect().left,
+          );
+        });
+      });
+  });
+
+  it("sets an explicit status from the row's ⋯ menu", () => {
+    byId("work-item-menu-x").click();
+    byId("work-item-status-current-x").should("have.text", "derived");
+    byId("work-item-status-option-x-done").click().then(() => expect(calls).to.deep.equal([["x", "done", undefined]]));
   });
 
   it("asks for a reason before setting blocked", () => {
-    byId("work-item-status-select-x").select("blocked");
+    byId("work-item-menu-x").click();
+    byId("work-item-status-option-x-blocked").click();
+    cy.wrap(calls).should("deep.equal", []);
     byId("work-item-status-apply-x").should("be.disabled");
     byId("work-item-status-note-x").type("needs #7");
     byId("work-item-status-apply-x").click().then(() => expect(calls).to.deep.equal([["x", "blocked", "needs #7"]]));
   });
 
   it("clears an explicit status back to derived", () => {
-    byId("work-item-status-select-h").select("derived").then(() => expect(calls).to.deep.equal([["h", "derived", undefined]]));
+    byId("work-item-menu-h").click();
+    byId("work-item-status-option-h-on-hold").should("have.attr", "aria-checked", "true");
+    byId("work-item-status-option-h-derived").click().then(() => expect(calls).to.deep.equal([["h", "derived", undefined]]));
   });
 
   it("offers exactly the settable kinds plus derived", () => {
-    byId("work-item-status-select-x").find("option").then(($o) =>
-      expect([...$o].map((o) => (o as HTMLOptionElement).value).filter(Boolean)).to.deep.equal(
+    byId("work-item-menu-x").click();
+    cy.get('[data-testid^="work-item-status-option-x-"]').then(($o) =>
+      expect([...$o].map((o) => o.getAttribute("data-testid")!.replace("work-item-status-option-x-", ""))).to.deep.equal(
         ["done", "on-hold", "blocked", "merged", "closed", "derived"],
       ),
     );
+  });
+
+  it("opens the row's ⋯ menu on hover, beside the drag handle on the title's line", () => {
+    byId("work-item-menu-x").trigger("pointerover", { pointerType: "mouse" });
+    byId("work-item-menu-x-content").should("be.visible");
+    byId("work-item-menu-x").then(($menu) => {
+      byId("work-item-title-x").then(($title) => {
+        const menu = $menu[0].getBoundingClientRect();
+        const title = $title[0].getBoundingClientRect();
+        expect(menu.top, "on the title's line").to.be.below(title.bottom);
+        expect(menu.left, "after the title").to.be.at.least(title.right);
+      });
+    });
   });
 });

@@ -62,7 +62,7 @@ beforeEach(() => {
   window.localStorage.setItem("tddy_session_token", "fake-token");
 });
 
-it("the work queue tab lists the project's automations under the pending waits", () => {
+it("the work queue tab lists the project's automations from its top bar", () => {
   // Given the project has one automation on the orchestrator's host
   const served = mountingThePaneWith([
     {
@@ -77,7 +77,8 @@ it("the work queue tab lists the project's automations under the pending waits",
     },
   ]);
 
-  // Then the pane lists it, asked for the orchestrator's project
+  // Then the bar counts it and lists it, asked for the orchestrator's project
+  byTestId("work-queue-bar-automations").should("have.attr", "aria-label", "1 automation").click();
   byTestId("automation-a-1").should("contain.text", "morning review");
   cy.wrap(served.asked).should("include", "proj-automations");
 });

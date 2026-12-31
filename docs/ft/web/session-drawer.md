@@ -797,31 +797,55 @@ that owns a queue opens on it. It shows the session's own queue in `WorkQueueVie
 addressed `{ project_id, queue_id: <the session's id>, daemon_instance_id }` on the daemon that holds
 the session (`SessionWorkQueueTab` builds the panel in `SessionMainPane`).
 
-Tasks stack top-to-bottom, one box per row with a small gap. Where `GetWorkQueueGraph` reports a PR-stack
-line edge between two tasks, a bracket joins the right sides of their boxes
-(`work-item-connector-<parent>-<child>`; stored dependencies are dashed). Each task has a drag handle at
-its left edge: disabled, with a tooltip, for a task bound to a PR stack (it has a branch or PR, or sits
-on a line edge); a free task can be dragged, including between stack items, and a drop persists as
+The pane opens on **one line** (`WorkQueueStatusBar`, `work-queue-bar`) sized for a phone: the hosts
+summary on the left, then the pending-waits and Automations icons on the right. Each opens its full
+section in a popover (`HoverPopover`) — on hover with a mouse, pinned open by a tap or click, closed by
+a second tap, Escape or an outside click:
+
+- **Hosts** (`work-queue-bar-hosts`) counts the session's roster hosts as **N active** (reachable, and
+  running or of unknown power — a daemon reports unknown) and **M stopped** (stopped, failed or
+  unreachable); a pulsing yellow dot counts the hosts starting or stopping. Its popover is the
+  **Hosts** section (`HostsRosterSection`, `hosts-roster`): one row per host of the session's roster,
+  streamed whole by `HostService.WatchHostRoster` on the daemon that holds the session (`useHostRoster`)
+  — label, kind, origin ("auto · N sessions" for a host the roster derived through sessions, "manual"
+  for one added by hand), state (running / stopped / starting / stopping / failed, or `unreachable`
+  with the probe's reason), its scheduled shutdown ("stops 18:30 · in 2 h") with **Extend** +1 h / +4 h
+  and **Cancel** where the host's lifecycle advertises them, **Start** / **Stop** where advertised and
+  applicable to the state, the host's free disk (low marked; a reading older than 30 min is worded with
+  its age) and **Remove**; a host with a running start/stop shows the task's live output inline
+  (`TaskLogView`). **Add host** offers the daemon's known hosts and derived hosts that are not on the
+  roster yet (`ListKnownHosts` / `ListDerivedHosts`). A work item row carries no disk cell — free disk
+  is a property of a host, shown on its roster row.
+- **Pending waits** (`work-queue-bar-waits`, counted) — the orchestrator's
+  [pending waits](../daemon/project-concept.md), each cancellable.
+- **Automations** (`work-queue-bar-automations`, counted) — one read-only row per automation of the
+  project, fed by `ProjectService.ListProjectAutomations`. Details:
+  [automations § On the web](../daemon/automations.md#on-the-web).
+
+Under the bar, **+ New task** (`work-item-add-btn`) and the queue's **⋯** menu (`work-queue-menu`):
+**Show / Hide stack relations** and **Land waves…**.
+
+Tasks stack top-to-bottom, one box per row with a small gap. A row's **first line** leads with one
+call to action — the task's **status icon** when it has a session (its shape is the task's status:
+planned, branch, draft / open / merged / closed PR, done, on hold, blocked, ready to merge; its colour
+is what the session is doing — working, needs input, idle, unreachable), a link to the session; else
+**Start session** — then the **full title**, wrapping as it needs, with the PR number and its checks
+glued to its last word, and at the row's end the drag handle with the row's **⋯** menu under it. The
+row's **⋯** opens like a tooltip and holds **Propagate onto parent** (a task with a branch, where the
+daemon can land) and **Set status**: done, on hold, blocked (with a reason), merged, closed, or
+derived to clear it, the current reading at its head. A **second line** of badges (files, commits,
+behind, Repoint, a planned child's wait on its parent's branch) is rendered only when one shows.
+
+**Finished** tasks (done, merged, closed) are hidden; **Show finished (N)** at the tail of the queue
+shows them, and they show anyway when nothing unfinished is left. **PR-stack relations** are hidden
+too until shown from the queue's ⋯ menu: then, where `GetWorkQueueGraph` reports a PR-stack line edge
+between two tasks, a bracket joins the right sides of their boxes
+(`work-item-connector-<parent>-<child>`; stored dependencies are dashed). Hidden or shown, a task bound
+to a PR stack (it has a branch or PR, or sits on a line edge) has its drag handle disabled, with a
+tooltip; a free task can be dragged, including between stack items, and a drop persists as
 `ReorderWorkItem` steps. The user adds, edits and removes work items and starts a session on one through
 the view's Start-session dialog. A queue exists only because its session was started with one. See
 [PR stacking § Where a stack lives](../coder/pr-stacking.md#where-a-stack-lives).
-
-Above the queue, the pane opens on the session's **Hosts** section (`HostsRosterSection`,
-`hosts-roster`, mounted first in `SessionWorkQueueTab`): one row per host of the session's roster,
-streamed whole by `HostService.WatchHostRoster` on the daemon that holds the session (`useHostRoster`)
-— label, kind, origin ("auto · N sessions" for a host the roster derived through sessions, "manual"
-for one added by hand), state (running / stopped / starting / stopping / failed, or `unreachable`
-with the probe's reason), its scheduled shutdown ("stops 18:30 · in 2 h") with **Extend** +1 h / +4 h
-and **Cancel** where the host's lifecycle advertises them, **Start** / **Stop** where advertised and
-applicable to the state, the host's free disk (low marked; a reading older than 30 min is worded with
-its age) and **Remove**; a host with a running start/stop shows the task's live output inline
-(`TaskLogView`). **Add host** offers the daemon's known hosts and derived hosts that are not on the
-roster yet (`ListKnownHosts` / `ListDerivedHosts`). A work item row carries no disk cell — free disk
-is a property of a host, shown on its roster row. Under the Hosts section, the pane shows the
-orchestrator's [pending waits](../daemon/project-concept.md)
-indicator and, under it, the project's **Automations** section — one read-only row per automation,
-fed by `ProjectService.ListProjectAutomations`. Details:
-[automations § On the web](../daemon/automations.md#on-the-web).
 
 ### Media tabs are offered only where the wire carries video
 

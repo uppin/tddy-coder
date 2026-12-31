@@ -7,6 +7,7 @@ import type { BranchResolution } from "tddy-client-web/gen/work_queue_pb";
 import { resolveNodeSession } from "./resolveNodeSession";
 import { WorkItemRow } from "./WorkItemRow";
 import { isFinishedStatus } from "./WorkItemRowBadges";
+import { SessionActivityDot, type SessionActivity } from "./WorkItemStatusIcon";
 import { boundChildSession } from "./boundChildSession";
 import { plannedNameBranches, type BranchQuery } from "./branchQueries";
 import { resolveWorkItemBase } from "./deriveStackBaseBranch";
@@ -92,12 +93,24 @@ export interface WorkItemListProps {
    */
   connectors?: ConnectorEdge[];
   /**
+   * Whether the PR-stack relations are drawn in the right gutter. They still decide which tasks are
+   * bound to a line (no drag) when not drawn. Default: drawn — the queue view hides them until asked.
+   */
+  showConnectors?: boolean;
+  /**
    * Move a **free** task (no branch or PR, on no line) by `delta` rows — negative is up. Absent: no
    * task can be dragged. A task bound to a PR stack never calls it; its handle is disabled.
    */
   onMove?: (itemId: string, delta: number) => void;
-  /** The activity indicator for an attached session (the drawer's dot); absent: a plain session icon. */
-  renderSessionIndicator?: (sessionId: string) => React.ReactNode;
+  /**
+   * Reads an attached session's activity and paints it: called with the session id and a `paint`
+   * that draws the row's status icon (or a group's dot) in that activity's colour. The host calls
+   * `paint(null)` for a session it does not know. Absent: icons are painted with no activity.
+   */
+  renderSessionActivity?: (
+    sessionId: string,
+    paint: (activity: SessionActivity | null) => React.ReactNode,
+  ) => React.ReactNode;
   /**
    * The groups the viewer has expanded, owned by the view (`#pr-groups` 2/5) — the same state that
    * decides which members' branches are polled. Absent: every group renders collapsed.
@@ -146,21 +159,26 @@ export function WorkItemList({
   orchestratorSessionId = "",
   branchQueries = [],
   connectors = [],
+  showConnectors = true,
   onMove,
   groupExpansion,
   onStartGroupSession,
   startGroupBlockerByGroupId,
-  renderSessionIndicator,
+  renderSessionActivity,
   onSetStatus,
 }: WorkItemListProps) {
   const ordered = orderWorkItems(nodes);
-  // Finished items (`done`, `merged`, `closed`) are work nobody needs to do again; the operator can
-  // fold them out of the way without losing them. The drag then works on what is rendered — the
-  // positions it measures are the visible rows'.
-  const [hideFinished, setHideFinished] = useState(false);
-  const shown = hideFinished
-    ? ordered.filter((node) => !isFinishedStatus(node.internalStatus))
-    : ordered;
+  // Finished items (`done`, `merged`, `closed`) are work nobody needs to do again, so they are out of
+  // the way by default; "Show finished" at the tail of the remaining queue brings them back. A queue
+  // with nothing unfinished left shows them anyway — hiding everything would read as an empty queue.
+  // The drag then works on what is rendered — the positions it measures are the visible rows'.
+  const [showFinishedChosen, setShowFinished] = useState(false);
+  const finishedCount = ordered.filter((node) => isFinishedStatus(node.internalStatus)).length;
+  const unfinishedCount = ordered.length - finishedCount;
+  const showFinished = showFinishedChosen || unfinishedCount === 0;
+  const shown = showFinished
+    ? ordered
+    : ordered.filter((node) => !isFinishedStatus(node.internalStatus));
   // The names the poll asked about as planned rather than owned — the discriminator a row's
   // `workItem` is gated on.
   const plannedNames = plannedNameBranches(branchQueries);
@@ -179,6 +197,7 @@ export function WorkItemList({
   );
   // A task on a line (either end of a line edge) belongs to its PR stack, as does one with a branch
   // or a PR: only a task with none of these is free to move.
+  const drawConnectors = showConnectors && connectors.length > 0;
   const onLine = new Set(connectors.filter((c) => c.kind === "line").flatMap((c) => [c.from, c.to]));
   const isBound = (node: WorkItem) =>
     Boolean(node.branch) || Boolean(node.pr) || Boolean(node.prStatus?.url) || onLine.has(node.itemId);
@@ -302,9 +321,11 @@ export function WorkItemList({
         onSetStatus={onSetStatus}
         childSession={childSession}
         identityChildSession={identityChildSession}
-        sessionIndicator={(() => {
+        renderActivity={(() => {
           const sessionId = childSession?.sessionId || boundChildSession(node, resolution, sessions) || node.sessionId;
-          return sessionId ? renderSessionIndicator?.(sessionId) : undefined;
+          return sessionId && renderSessionActivity
+            ? (paint: (activity: SessionActivity | null) => React.ReactNode) => renderSessionActivity(sessionId, paint)
+            : undefined;
         })()}
         dragHandle={
           <WorkItemDragHandle
@@ -324,19 +345,8 @@ export function WorkItemList({
       ref={setInner}
       data-testid="work-item-stack"
       className="relative flex flex-col gap-3"
-      style={{ paddingRight: CONNECTOR_GUTTER }}
+      style={{ paddingRight: drawConnectors ? CONNECTOR_GUTTER : 0 }}
     >
-      {ordered.length > 0 && (
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <input
-            type="checkbox"
-            data-testid="work-queue-hide-finished"
-            checked={hideFinished}
-            onChange={(event) => setHideFinished(event.target.checked)}
-          />
-          Hide finished
-        </label>
-      )}
       {ordered.length === 0 ? (
         <p className="text-sm text-muted-foreground">No planned PRs yet.</p>
       ) : (
@@ -360,7 +370,12 @@ export function WorkItemList({
               startGroupBlocker={startGroupBlockerByGroupId?.get(node.itemId) ?? null}
               groupSession={
                 isLive && sessionId
-                  ? { sessionId, indicator: renderSessionIndicator?.(sessionId) }
+                  ? {
+                      sessionId,
+                      indicator: renderSessionActivity?.(sessionId, (activity) => (
+                        <SessionActivityDot activity={activity} />
+                      )),
+                    }
                   : undefined
               }
               onOpenSession={onOpenSession}
@@ -371,14 +386,25 @@ export function WorkItemList({
           );
         })
       )}
+      {finishedCount > 0 && unfinishedCount > 0 && (
+        <button
+          type="button"
+          data-testid="work-queue-show-finished"
+          aria-pressed={showFinished}
+          onClick={() => setShowFinished(!showFinished)}
+          className="self-start rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          {showFinished ? "Hide finished" : `Show finished (${finishedCount})`}
+        </button>
+      )}
       {drag && (
         <div
           data-testid="work-item-drop-indicator"
           aria-hidden="true"
-          style={{ position: "absolute", left: 0, right: CONNECTOR_GUTTER, top: drag.indicatorY - 1, height: 3, borderRadius: 2, background: "var(--wq-graph-dependency, #2563eb)", pointerEvents: "none" }}
+          style={{ position: "absolute", left: 0, right: drawConnectors ? CONNECTOR_GUTTER : 0, top: drag.indicatorY - 1, height: 3, borderRadius: 2, background: "var(--wq-graph-dependency, #2563eb)", pointerEvents: "none" }}
         />
       )}
-      {connectors.length > 0 && (
+      {drawConnectors && (
         <WorkItemConnectors
           container={inner}
           edges={connectors}

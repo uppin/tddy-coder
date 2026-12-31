@@ -22,6 +22,16 @@ The project stack's screens:
   pane-provided `renderTaskOutput`; `AddRosterHostPicker` offers the candidates not already on the
   roster. `hostsRosterView.ts` maps `HostService.WatchHostRoster`'s `RosterHost`s to the row views
   (`rosterRowViewOf`); the section is pure — props in, callbacks out.
+- **Pane top bar and menus** — `WorkQueueStatusBar` (`work-queue-bar`): the hosts summary
+  (`hostsSummary`: active / stopped / starting-or-stopping), then the pending-waits (`PendingWaitsList`)
+  and Automations icons, each opening its section in a `HoverPopover` (hover opens, a click pins, a
+  second click, Escape or an outside click closes). `WorkQueueToolbar`: **+ New task** and the queue's
+  `OverflowMenu` (relations toggle, `LandWaves`). The row's `OverflowMenu` holds `PropagateMenuItem` and
+  `WorkItemStatusControl` (the Set status list). `WorkItemRowCta` is the row's front slot: the
+  `WorkItemStatusIcon` (shape from `taskStatusOf`, colour from the `SessionActivity` the host paints
+  through `renderSessionActivity`, since this package cannot read sessions) or Start;
+  `WorkItemWaitingOn` is a planned child's hourglass. Stories: `WorkQueue/WorkQueuePane` in
+  `tddy-storybook`, at phone viewports.
 - **Live status** — `useQueryBranch`, `branchQueries`, `queryBranchPacing`, `baseSyncStatus`, `orderWorkItems`,
   `parentTitles`, `boundChildSession`, `nodeChildSession`, `isNodeOrphaned`, `resolveNodeSession`,
   `workItemSessions` (joins children through `StackChildMetadata`, the three fields it reads),
@@ -41,7 +51,8 @@ Product behaviour: [docs/ft/coder/pr-stacking.md](../../../docs/ft/coder/pr-stac
 ## Tests
 
 `bun test src` (the live-status helpers, stack plan and children, the boundary rule; builders in
-`test-utils/builders.ts`) and `bun run cypress:component` — 4 specs: the project stack view, the
-planned-PR list's Start-session flow, and the workflow chat's resume and presenter room. The
+`test-utils/builders.ts`) and `bun run cypress:component` — the project stack view, its rows, menus
+and top bar, the planned-PR list's Start-session flow, and the workflow chat's resume and presenter
+room. The
 drawer-driven planned-PR row specs live in `tddy-session-web` and open the stack view at its route.
 CI: `.github/workflows/bazel-web.yml` (`Web lint` typechecks it; `Web tests` and its shards run its suites).
