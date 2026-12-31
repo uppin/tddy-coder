@@ -452,14 +452,16 @@ vault, an unknown account, Cursor, an empty model and a sandboxed start are each
 the vendor as above; the request mapping; and resume with a record, with none, and after the account
 was removed. `src/tool_session_route_tests.rs` — a Codex tool session on Meta gets a route file with
 the Responses provider and the key; Cursor, a specialized definition and an empty agent are refused;
-choosing nothing gives no file; every Responses preset in `tddy_accounts::presets()` is declared to
+choosing nothing gives no file; every Responses preset in `tddy_accounts_records::presets()` is declared to
 Codex under its own label. `src/default_route_tests.rs` — over an in-memory vault whose Meta account is the
 claude-cli default: a start naming nothing reads it and runs on Meta; an explicit built-in choice
 overrides it and needs no unlocked vault; a locked vault refuses a start naming nothing; another
 harness has no default.
 
-The vaults reach this crate as `CredentialVaults` and the throttle as `UnlockGate`
-(`tddy_credentials_api::api`); it names no implementation of either. The suites that unlock a sealed
+The vaults reach this crate as `CredentialVaults` (`tddy_credentials_api::api`), read through
+`tddy_accounts_records` (`records_of`, `stamp_account_identity`), and the prompt for a locked one as
+`VaultGate` (`tddy_accounts_api::api`); it names no implementation of either. The daemon installs
+`tddy_accounts::DaemonVaultGate`; a host with no gate asks nobody. The suites that unlock a sealed
 vault are in `tddy-session-lifecycle/whole/wiring-tests`.
 
 ## Placement and the session's git environment

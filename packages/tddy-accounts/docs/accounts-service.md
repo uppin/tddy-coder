@@ -55,6 +55,14 @@ accounts they already have.
 
 Removing a record that is not there is **not** an error: the caller wanted it gone, and it is.
 
+## The `VaultGate` port
+
+An operation that may have to ask for a locked vault's passphrase passes `VaultGate`
+(`api/vault_gate.rs`): `settle(subject, prompting)`. `DaemonVaultGate` (`src/vault_gate.rs`)
+implements it with `settle_vault` over the daemon's vaults, its one unlock throttle and the label the
+operator knows the daemon by. The daemon installs it on its session host; a host with none asks
+nobody.
+
 ## The `AccountStore` port
 
 `AccountsServiceImpl<S: AccountStore>` reads the vault through a port (`src/store.rs`) expressed
@@ -67,8 +75,9 @@ an in-memory store.
 ### `SessionVaultAccountStore` — the production store
 
 `src/vault_store.rs` implements the port over the daemon's `SessionVaults`, one registry per daemon,
-and a `SessionSubjectResolver` — `Arc<dyn Fn(&str) -> Option<String>>` — that maps a session token
-to the subject whose vault it may open. The resolver is injected: verifying a session token is the
+and a `SessionSubjectResolver` (`api/session_subject.rs`) that maps a session token to the subject
+whose vault it may open. The reads themselves — opening the subject's vault, listing, stamping — and
+`AccountsError` are `tddy-accounts-records`'s `vault_records`, over the `CredentialVaults` port. The resolver is injected: verifying a session token is the
 daemon's job, and doing it here would pull in the auth stack this crate is kept free of.
 
 - `SessionVaults::state(subject)` decides first: `Locked` and `Uninitialized` refuse as such;
