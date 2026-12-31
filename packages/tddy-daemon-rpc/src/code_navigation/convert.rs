@@ -2,7 +2,7 @@
 //! place each `code_index` message is mapped to its `code_navigation` counterpart, shared by the
 //! unary methods and the code session.
 
-use tddy_index_daemon::proto::code_index as index;
+use tddy_index_daemon_interface::proto::code_index as index;
 use tddy_service::proto::code_navigation::{
     CodeIndexPhase, CodeIndexProgress, CodeIndexState, CodeLocation, DefinitionResponse,
     HoverResponse, ReferencesResponse, SourcePosition, SourceRange,

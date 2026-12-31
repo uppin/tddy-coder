@@ -243,12 +243,12 @@ test //packages/tddy-index-daemon:test-activity_log_acceptance
 test //packages/tddy-index-daemon:test-code_index_service_acceptance
 test //packages/tddy-index-daemon:test-detached_daemon_production
 test //packages/tddy-index-daemon:test-dual_transport_acceptance
-test //packages/tddy-index-daemon:test-extension_anchors
+test //packages/tddy-index-daemon/whole/wiring-tests:test-extension_anchors
 test //packages/tddy-index-daemon:test-extension_readiness
-test //packages/tddy-index-daemon:test-extension_references
-test //packages/tddy-index-daemon:test-extension_verify
+test //packages/tddy-index-daemon/whole/wiring-tests:test-extension_references
+test //packages/tddy-index-daemon/whole/wiring-tests:test-extension_verify
 test //packages/tddy-index-daemon:test-fs_port
-test //packages/tddy-index-daemon:test-language_servers_on_first_use_acceptance
+test //packages/tddy-index-daemon/whole/wiring-tests:test-language_servers_on_first_use_acceptance
 test //packages/tddy-index-daemon:test-live_plans_acceptance
 test //packages/tddy-index-daemon:test-ping_answers_only_a_live_listener
 test //packages/tddy-index-daemon:test-root_progress_acceptance

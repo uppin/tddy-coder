@@ -15,17 +15,17 @@ async-trait = "0.1"
 # `LspExecutor` and `RestructureExecutor`, from the relay interface (`//packages/tddy-toolcall/api` in BUILD.bazel); this stands in for cargo,
 # where the `:api` has no package of its own.
 tddy-toolcall = { path = "../tddy-toolcall" }
-# The `code_index` client the index-backed executor asks. No cycle: `tddy-index-daemon` depends on
-# `tddy-lsp`, never on this crate.
-tddy-index-daemon = { path = "../tddy-index-daemon" }
+# The `code_index` client the index-backed executor asks, and the port that says which worktrees the
+# index serves.
+tddy-index-daemon-interface = { path = "../tddy-index-daemon-interface" }
 # Stands in for `tddy-lsp/api`, which has its Bazel form alone.
 tddy-lsp = { path = "../tddy-lsp" }
 tddy-build = { path = "../tddy-build" }
 log = "0.4"
 serde_json = "1"
 tokio = { version = "1", features = ["rt", "sync", "time"] }
-# The channel type `IndexChannel::connect` hands out — the one `tddy-index-daemon`'s generated
-# client takes.
+# The channel type `IndexChannel::connect` hands out — the one the generated `code_index` client
+# takes.
 tonic = "0.12"
 
 [dev-dependencies]

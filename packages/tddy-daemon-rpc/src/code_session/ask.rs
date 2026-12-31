@@ -1,8 +1,8 @@
 //! Asking the index one code-session query: the pane's query in the index's terms, and the index's
 //! answer in the pane's — or [`Reply::Loading`] when it is not final yet.
 
-use tddy_index_daemon::proto::code_index as index;
-use tddy_index_daemon::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
+use tddy_index_daemon_interface::proto::code_index as index;
+use tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
 use tddy_service::proto::code_navigation::code_query_answer::Result as Answered;
 use tddy_service::proto::code_navigation::{CodeQuery, CodeQueryKind, Definability, ProbeAnswer};
 use tddy_worktree_service::worktree_files::validate_rel_path_shape;

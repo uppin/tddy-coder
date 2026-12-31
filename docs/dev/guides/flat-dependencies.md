@@ -93,7 +93,8 @@ not use wiring nodes.
 ## Interfaces
 
 A deep module that no other uses needs no interface. One that is used has one. **New ones are an API target**; a crate
-`tddy-<module>-interface` is the other form, and none exists today.
+`tddy-<module>-interface` is the other form, for an interface an API target cannot build: `tddy-index-daemon-interface`
+has a build script, which generates the index daemon's protocol.
 
 | | An API target | A crate `tddy-<module>-interface` |
 | --- | --- | --- |

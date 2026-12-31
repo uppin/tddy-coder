@@ -19,12 +19,12 @@ use tddy_code_restructuring::restructure_cli::{
     RestructureVerifyArgs,
 };
 use tddy_code_restructuring::SupportRegistry;
-use tddy_index_daemon::proto::code_index::{
+use tddy_index_daemon_interface::proto::code_index::{
     AnchorsRequest, ApplyRequest, CheckRequest, ListPlansRequest, LoadPlansRequest,
     PlanStatusRequest, SnapshotRequest, SourcePosition, SourceRange, UnloadPlansRequest,
     VerifyRequest, WarmRequest,
 };
-use tddy_index_daemon::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
+use tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
 use tonic::transport::Channel;
 
 use crate::index_console::{self, Rendered};

@@ -12,6 +12,8 @@ path = "src/lib.rs"
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 # The git every restructure this daemon applies, received from the wiring unopened.
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
+# The protocol this crate serves, its coordinate, and the port it answers.
+tddy-index-daemon-interface = { path = "../tddy-index-daemon-interface" }
 anyhow = "1"
 async-trait = "0.1"
 clap = { version = "4", features = ["derive"] }
@@ -39,10 +41,6 @@ tddy-rpc = { path = "../tddy-rpc" }
 # coupling: `generate_tonic_adapter` emits calls to `tddy_service_interface::to_tonic_status` by
 # design, so that one refusal cannot reach two transports as two different gRPC codes.
 tddy-service-interface = { path = "../tddy-service-interface" }
-# An installed Zed extension's languages, registered after the built-ins so `anchors` and a static
-# `check` answer their files as the cold CLI does (#reshape extension-outline). Brings wasmtime,
-# through tree-sitter's `wasm` feature.
-tddy-zed-extensions = { path = "../tddy-zed-extensions" }
 # `net` for the binary's own listeners: a TCP one for `--grpc` and an AF_UNIX one for
 # `--grpc-uds`. The service itself binds nothing.
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "io-util", "io-std", "signal", "process", "net"] }
@@ -53,18 +51,11 @@ tokio-stream = { version = "0.1", features = ["net"] }
 tokio-util = { version = "0.7", features = ["rt"] }
 tonic = "0.12"
 
-[build-dependencies]
-prost-build = "0.13"
-tddy-codegen = { path = "../tddy-codegen", features = ["tonic"] }
-tonic-build = "0.12"
-
 [dev-dependencies]
 tddy-task-contract = { path = "../tddy-task/contract" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
-# The `demo-toml` fixture builders the extension-verify suite shares with the other dependents.
-tddy-zed-extensions = { path = "../tddy-zed-extensions", features = ["testkit"] }
 # tddy-lsp's deterministic fake server, so the suites exercise a warm index without a real
 # rust-analyzer. It compiles against `tddy_lsp::protocol`, which is a dependency here.
 tempfile = "3"

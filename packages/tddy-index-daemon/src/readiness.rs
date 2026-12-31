@@ -12,7 +12,7 @@ use tddy_code_restructuring::backends::rust::ServerChatter;
 use tddy_lsp::{LaunchSpec, LspClient};
 
 use crate::graph::state_of_quiescence;
-use crate::proto::code_index::IndexState;
+use tddy_index_daemon_interface::proto::code_index::IndexState;
 
 /// How a server's readiness is read.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

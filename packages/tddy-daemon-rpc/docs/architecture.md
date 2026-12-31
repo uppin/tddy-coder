@@ -72,7 +72,8 @@ pane's bidirectional `CodeSession`.
   `UNAVAILABLE`.
 - **No index.** A worktree the index does not serve (`without_an_index.rs`) — no `Cargo.toml` at its root,
   and no file an installed extension language with a configured server claims (`has_an_index`, asking
-  `tddy_index_daemon::serves_workspace` over the registry `CodeNavigationServiceImpl::with_supports` was given; the host hands it `code_navigation::host_supports()`) —
+  the `IndexedWorkspaces` port `CodeNavigationServiceImpl::new` takes; `tddy-daemon` hands it `HostIndexedWorkspaces` over
+  `tddy_zed_extensions::host_supports`) —
   neither dials the
   index daemon nor warms or follows anything: it sends one `NONE` progress carrying why, and answers every
   query with that `error`.

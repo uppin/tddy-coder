@@ -628,9 +628,18 @@ impl BuildContext {
             tddy_core::toolcall::restructure::register_restructure_executor(restructure.clone());
             tddy_tool_engine::register_restructure_executor(restructure);
         }
+        // These tools answer for a Rust workspace alone: the executor has never been handed the
+        // host's extension languages.
+        let managed_index =
+            index_channel.map(|channel| tddy_lsp_executor::index_backed::ManagedIndex {
+                channel,
+                workspaces: Arc::new(tddy_index_daemon::HostIndexedWorkspaces::rust_only(
+                    Arc::new(tddy_fs::DiskFs),
+                )),
+            });
         let lsp = tddy_lsp_executor::index_backed::select_lsp_executor(
             std::sync::Arc::new(tddy_fs::DiskFs),
-            index_channel,
+            managed_index,
             Arc::new(lsp_executor),
         );
         tddy_core::toolcall::lsp::register_lsp_executor(lsp.clone());

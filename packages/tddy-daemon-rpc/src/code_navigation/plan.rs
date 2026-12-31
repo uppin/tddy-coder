@@ -10,9 +10,11 @@ use std::path::Path;
 use std::time::Duration;
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_code_restructuring::{Anchor, Plan, RefactorOp};
-use tddy_index_daemon::proto::code_index as index;
-use tddy_index_daemon::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
+use tddy_code_restructuring_api::api::plan_listing::{
+    PlanListing, PlanListingError, PlannedOperation as PlanRow,
+};
+use tddy_index_daemon_interface::proto::code_index as index;
+use tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
 use tddy_rpc::Status;
 use tddy_service::proto::code_navigation::{
     plan_run_event, PlanOperation, PlanOperationApplied, PlanOperationStatus, PlanRunEvent,
@@ -26,15 +28,6 @@ use tonic::transport::Channel;
 /// no change feed to follow.
 const PLAN_POLL_INTERVAL: Duration = Duration::from_secs(1);
 
-/// One operation of a plan file, as the plan spells it.
-pub(super) struct PlanRow {
-    id: String,
-    kind: String,
-    item: String,
-    file: String,
-    group: String,
-}
-
 /// The rows of the plan file `rel_path` under `root`, in plan order.
 ///
 /// Ids the file does not carry are the ones the store assigns on load (`op-<n>`), so rows and the
@@ -42,6 +35,7 @@ pub(super) struct PlanRow {
 pub(super) async fn read_plan_rows(
     git: &GitProgram,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    plans: &dyn PlanListing,
     root: &Path,
     rel_path: &str,
 ) -> Result<Vec<PlanRow>, Status> {
@@ -58,38 +52,12 @@ pub(super) async fn read_plan_rows(
             "the plan file is too large to open as a plan",
         ));
     }
-    let mut plan = Plan::parse(&content.content_utf8)
-        .map_err(|err| Status::failed_precondition(format!("not a restructure plan: {err}")))?;
-    plan.assign_missing_op_ids();
-    plan.ops.iter().map(plan_row).collect()
-}
-
-fn plan_row(op: &RefactorOp) -> Result<PlanRow, Status> {
-    let kind = serde_json::to_value(op.op)
-        .ok()
-        .and_then(|value| value.as_str().map(str::to_string))
-        .ok_or_else(|| Status::internal("an operation kind has no name"))?;
-    Ok(PlanRow {
-        id: op.id.as_ref().map(|id| id.0.clone()).unwrap_or_default(),
-        kind,
-        item: anchor_item(&op.anchor),
-        file: op.anchor.file().to_string(),
-        group: op.group.clone().unwrap_or_default(),
-    })
-}
-
-/// The item or symbol path an anchor names; empty for a range.
-fn anchor_item(anchor: &Anchor) -> String {
-    match anchor {
-        Anchor::Symbol { path, .. } => path.clone(),
-        Anchor::Item { item, .. } => item.to_string(),
-        Anchor::Items { items, .. } => items
-            .iter()
-            .map(ToString::to_string)
-            .collect::<Vec<_>>()
-            .join(", "),
-        Anchor::Range { .. } => String::new(),
-    }
+    plans
+        .operations(&content.content_utf8)
+        .map_err(|err| match err {
+            PlanListingError::NotAPlan(_) => Status::failed_precondition(err.to_string()),
+            PlanListingError::UnnamedKind => Status::internal(err.to_string()),
+        })
 }
 
 /// Load the plan into the index's store for `workspace_root`, then describe it: the `rows` read from

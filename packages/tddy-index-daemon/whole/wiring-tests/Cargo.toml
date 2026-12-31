@@ -8,13 +8,19 @@ description = "Wiring tests of tddy-index-daemon's analysis RPCs over the real c
 [dependencies]
 
 [dev-dependencies]
+pretty_assertions = { workspace = true }
 prost = "0.13"
+serde_json = "1"
+tddy-task-contract = { path = "../../../tddy-task/contract" }
+tddy-zed-extensions = { path = "../../../tddy-zed-extensions", features = ["testkit"] }
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "time"] }
+# Stands in for `tddy-code-analysis/api` too, which has its Bazel form alone.
 tddy-code-analysis = { path = "../../../tddy-code-analysis" }
 tddy-code-restructuring = { path = "../../../tddy-code-restructuring" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-index-daemon = { path = "../.." }
+tddy-index-daemon-interface = { path = "../../../tddy-index-daemon-interface" }
 tddy-lsp = { path = "../../../tddy-lsp" }
 tddy-rpc = { path = "../../../tddy-rpc" }
 tddy-task = { path = "../../../tddy-task" }

@@ -40,7 +40,7 @@ use tddy_daemon_rpc::code_navigation::{
     build_code_navigation_entry, CodeNavigationServiceImpl, IndexChannelSource,
     CODE_NAVIGATION_SERVICE,
 };
-use tddy_index_daemon::proto::code_index as index;
+use tddy_index_daemon_interface::proto::code_index as index;
 use tddy_service::proto::code_navigation::code_query_answer::Result as Answered;
 use tddy_service::proto::code_navigation::code_session_event::Event;
 use tddy_service::proto::code_navigation::code_session_request::Frame;
@@ -64,6 +64,10 @@ fn the_entry_for(
         tddy_workspace_bins::git_stub::git_resolver(),
         Arc::new(project.worktree_service.clone()),
         Some(Arc::new(index_daemon) as Arc<dyn IndexChannelSource>),
+        Arc::new(tddy_index_daemon::HostIndexedWorkspaces::rust_only(
+            tddy_fs_testing::disk_fs(),
+        )),
+        Arc::new(tddy_code_restructuring::plan_listing::JsonlPlanListing),
     ))
 }
 

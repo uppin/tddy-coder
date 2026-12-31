@@ -4,11 +4,12 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use tddy_index_daemon::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
+use tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
+use tddy_index_daemon_interface::IndexedWorkspaces;
 use tddy_rpc::Status;
 use tonic::transport::Channel;
 
-use super::{IndexChannelError, IndexChannelSource, SupportRegistry};
+use super::{IndexChannelError, IndexChannelSource};
 
 /// `UNAVAILABLE`, naming why the index daemon's channel could not be had.
 pub(crate) fn index_daemon_unavailable(err: &IndexChannelError) -> Status {
@@ -20,15 +21,10 @@ pub(crate) fn index_daemon_error(err: &IndexChannelError) -> String {
     format!("index daemon: {err}")
 }
 
-/// Whether `root` has a code index: what [`tddy_index_daemon::serves_workspace`] answers for the
-/// host's `supports` (`None`: no extension language registered, so a Rust workspace only). The one
-/// question every caller here asks before warming a worktree, following it, or reporting it `NONE`.
-pub(crate) fn has_an_index(
-    fs: &dyn tddy_fs_contract::Fs,
-    root: &Path,
-    supports: Option<&SupportRegistry>,
-) -> bool {
-    tddy_index_daemon::serves_workspace(fs, root, supports)
+/// Whether `root` has a code index, as the host's `workspaces` answers. The one question every
+/// caller here asks before warming a worktree, following it, or reporting it `NONE`.
+pub(crate) fn has_an_index(workspaces: &dyn IndexedWorkspaces, root: &Path) -> bool {
+    workspaces.serves(root)
 }
 
 /// A client on the index daemon's channel — dialling it starts the index daemon on first use — or

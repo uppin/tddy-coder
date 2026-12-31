@@ -15,7 +15,7 @@ use std::net::SocketAddr;
 use std::path::{Path, PathBuf};
 
 use clap::{Args, Parser, Subcommand};
-use tddy_index_daemon::proto::code_index::{
+use tddy_index_daemon_interface::proto::code_index::{
     AnchorsRequest, ApplyRequest, CheckRequest, ComplexityRequest, CoverageRequest,
     DuplicateTestsRequest, ListPlansRequest, LoadPlansRequest, PlanStatusRequest, ReportRequest,
     SourcePosition, SourceRange, UnloadPlansRequest, VerifyRequest,

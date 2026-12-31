@@ -27,6 +27,9 @@ tddy-fs = { path = "../../tddy-fs" }
 tddy-git-exec = { path = "../../tddy-git-exec" }
 tddy-fs-contract = { path = "../../tddy-fs/contract" }
 tddy-index-daemon = { path = ".." }
+tddy-index-daemon-interface = { path = "../../tddy-index-daemon-interface" }
+# The installed extensions this program loads and hands to the service.
+tddy-zed-extensions = { path = "../../tddy-zed-extensions" }
 tddy-lsp = { path = "../../tddy-lsp" }
 tddy-rpc = { path = "../../tddy-rpc" }
 tddy-stdio = { path = "../../tddy-stdio" }

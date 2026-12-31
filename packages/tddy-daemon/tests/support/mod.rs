@@ -26,10 +26,12 @@ use std::time::Duration;
 use tddy_core::testing::a_session_metadata;
 use tddy_daemon::index_daemon::{IndexDaemonRegistry, IndexDaemonSpawn};
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
-use tddy_index_daemon::proto::code_index as index;
-use tddy_index_daemon::proto::code_index::{CodeIndexService, CodeIndexServiceTonicAdapter};
-use tddy_index_daemon::proto::tonic_code_index::code_index_service_server::CodeIndexServiceServer as TonicCodeIndexServiceServer;
-use tddy_index_daemon::EventStream;
+use tddy_index_daemon_interface::proto::code_index as index;
+use tddy_index_daemon_interface::proto::code_index::{
+    CodeIndexService, CodeIndexServiceTonicAdapter,
+};
+use tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_server::CodeIndexServiceServer as TonicCodeIndexServiceServer;
+use tddy_index_daemon_interface::EventStream;
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_service::proto::code_navigation::{
     CodeIndexPhase, CodeIndexProgress, CodeIndexState, CodeLocation, SourcePosition, SourceRange,

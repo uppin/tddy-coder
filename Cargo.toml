@@ -180,6 +180,7 @@ members = [
     "packages/tddy-code-analysis",
     "packages/tddy-code-restructuring",
     "packages/tddy-index-daemon",
+    "packages/tddy-index-daemon-interface",
     "packages/tddy-index-daemon/whole",
     "packages/tddy-ios-emulator",
     "packages/tddy-ios-emulator/whole",

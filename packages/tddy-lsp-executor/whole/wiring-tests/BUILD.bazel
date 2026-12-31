@@ -10,6 +10,7 @@ tddy_rust_crate(
         "//packages/tddy-build/api:api",
         "//packages/tddy-code-restructuring",
         "//packages/tddy-fs-testing",
+        "//packages/tddy-index-daemon",
         "//packages/tddy-lsp",
         "//packages/tddy-lsp-executor",
         "//packages/tddy-task/api",

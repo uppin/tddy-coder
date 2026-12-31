@@ -23,12 +23,12 @@ use tokio_util::sync::CancellationToken;
 use crate::activity::Activity;
 use crate::index::WorkspaceIndex;
 use crate::operations::{joined, plan_path};
-use crate::proto::code_index::{
+use crate::status::status_of;
+use tddy_index_daemon_interface::proto::code_index::{
     AnchorsRequest, AnchorsResponse, ListPlansRequest, LoadPlansRequest, LoadedPlan,
     PlanStatusRequest, PlanStatusResponse, PlansResponse, SnapshotRequest, SnapshotResponse,
     SourcePosition, SourceRange, StaleOp, UnloadPlansRequest,
 };
-use crate::status::status_of;
 
 /// The anchor a plan carries for a named run of items, or for the item enclosing a position.
 ///

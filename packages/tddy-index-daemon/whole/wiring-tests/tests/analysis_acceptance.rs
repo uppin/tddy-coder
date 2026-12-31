@@ -6,11 +6,11 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use prost::Message;
-use tddy_index_daemon::proto::code_index::{
+use tddy_index_daemon::{build_code_index_entry, CodeIndexPorts};
+use tddy_index_daemon_interface::proto::code_index::{
     AnalyzeEvent, ComplexityRequest, ComplexityResponse, CoverageRequest, DuplicateTestsRequest,
     FunctionComplexity, ReportRequest, ReportResponse,
 };
-use tddy_index_daemon::{build_code_index_entry, CodeIndexPorts};
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspRegistry};
 use tddy_task::TaskRegistry;
 

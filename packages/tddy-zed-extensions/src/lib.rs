@@ -21,6 +21,7 @@ pub mod cli;
 pub mod dir;
 pub mod error;
 pub mod grammar;
+pub mod host;
 pub mod index;
 pub mod install;
 pub mod language;
@@ -42,6 +43,7 @@ mod wasm_config;
 pub use dir::ExtensionsDir;
 pub use error::ExtensionError;
 pub use grammar::{GrammarLoadError, GrammarStore};
+pub use host::{host_languages_launching, host_supports, host_supports_launching, HostLanguages};
 pub use index::{set_wasm_enabled_on, ExtensionSource, Index, IndexEntry};
 pub use install::{
     install_from_path_on, install_from_registry_on, list_on, remove_on, InstallOutcome,
@@ -56,7 +58,7 @@ pub use settings::{BinarySettings, ExtensionSettings, ServerSettings};
 pub use support::{
     load_installed_on, ExtensionSupport, InstalledExtensions, InstalledLanguages, OutlineBackend,
 };
-pub use verify::ExtensionVerify;
+pub use verify::{ExtensionVerify, VerifiedExtensions};
 pub use wasm::{
     choose_server, WasmCommand, WasmCommandError, WasmExtension, WasmHost, WasmWorktree,
 };

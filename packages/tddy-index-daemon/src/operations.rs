@@ -30,12 +30,12 @@ use tokio_util::sync::CancellationToken;
 use crate::activity::Activity;
 use crate::apply::{apply_plan, servers_for_a_run, HeldPlan};
 use crate::index::WorkspaceIndex;
-use crate::proto::code_index::{
+use crate::status::status_of;
+use tddy_index_daemon_interface::proto::code_index::{
     restructure_event, ApplyRequest, CheckRequest, Finding, IndexProgress, RestructureEvent,
     WorkspacesResponse,
 };
-use crate::service::EventStream;
-use crate::status::status_of;
+use tddy_index_daemon_interface::EventStream;
 
 /// The sending half of one request's [`EventStream`].
 pub(crate) type EventSender<T> = mpsc::Sender<Result<T, Status>>;

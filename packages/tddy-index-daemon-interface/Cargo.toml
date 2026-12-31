@@ -1,0 +1,27 @@
+[package]
+name = "tddy-index-daemon-interface"
+version = "0.1.0"
+edition = "2021"
+description = "The interface of the index daemon: the code_index protocol, its coordinate, and the port that says which worktrees are indexed"
+
+[lib]
+name = "tddy_index_daemon_interface"
+path = "src/lib.rs"
+
+[dependencies]
+async-trait = "0.1"
+# Required by the generated streaming handlers, not chosen here.
+futures-util = "0.3"
+prost = "0.13"
+tddy-rpc = { path = "../tddy-rpc" }
+# The shared refusal conversion every generated tonic adapter routes through:
+# `generate_tonic_adapter` emits calls to `tddy_service_interface::to_tonic_status`.
+tddy-service-interface = { path = "../tddy-service-interface" }
+tokio = { version = "1", features = ["sync"] }
+tokio-stream = "0.1"
+tonic = "0.12"
+
+[build-dependencies]
+prost-build = "0.13"
+tddy-codegen = { path = "../tddy-codegen", features = ["tonic"] }
+tonic-build = "0.12"

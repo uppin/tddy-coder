@@ -10,13 +10,16 @@
 use std::sync::Arc;
 
 use tddy_lsp::LspRegistry;
-use tokio_stream::wrappers::ReceiverStream;
 
 use crate::analyze;
 use crate::index::WorkspaceIndex;
 use crate::navigation;
 use crate::operations;
-use crate::proto::code_index::{
+use crate::queries;
+use crate::queries::verify;
+use crate::symbols;
+use tddy_code_restructuring::verify::VerifiedLanguages;
+use tddy_index_daemon_interface::proto::code_index::{
     AnalyzeEvent, AnchorsRequest, AnchorsResponse, ApplyRequest, CheckRequest, CodeIndexService,
     CodeIndexServiceServer, ComplexityRequest, ComplexityResponse, CoverageRequest,
     DefinitionRequest, DefinitionResponse, DiagnosticsRequest, DiagnosticsResponse,
@@ -26,18 +29,7 @@ use crate::proto::code_index::{
     SnapshotResponse, SymbolsRequest, SymbolsResponse, UnloadPlansRequest, VerifyRequest,
     VerifyResponse, WarmRequest, WatchRootRequest, WorkspacesRequest, WorkspacesResponse,
 };
-use crate::queries;
-use crate::queries::verify;
-use crate::symbols;
-use crate::CODE_INDEX_SERVICE;
-
-/// A stream of events a running operation reports as it goes.
-///
-/// A channel rather than a materialised list, because the point of streaming these operations is
-/// that the caller hears about a seven-minute index while it is happening. It is also the
-/// back-channel that tells the service its caller has gone: a send into a dropped receiver fails,
-/// and that failure is the only disconnect signal a handler gets.
-pub type EventStream<T> = ReceiverStream<Result<T, tddy_rpc::Status>>;
+use tddy_index_daemon_interface::{EventStream, CODE_INDEX_SERVICE};
 
 /// What the service needs from its host, as one struct because every field is wiring rather than
 /// behaviour — the shape `tddy_terminal_rpc::TerminalSessionPorts` established.
@@ -113,10 +105,7 @@ impl CodeIndexServiceImpl {
     /// languages a host registered with [`CodeIndexServiceImpl::with_supports`] — by their servers'
     /// new error diagnostics and their grammars' parse (`#reshape` extension-code-actions, R5).
     #[must_use]
-    pub fn with_verified_languages(
-        self,
-        languages: Vec<tddy_zed_extensions::ExtensionSupport>,
-    ) -> Self {
+    pub fn with_verified_languages(self, languages: Arc<dyn VerifiedLanguages>) -> Self {
         Self {
             index: self.index.with_verified_languages(languages),
             _reaper: self._reaper,

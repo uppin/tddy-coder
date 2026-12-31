@@ -35,7 +35,9 @@ use crate::index::WorkspaceIndex;
 
 use crate::operations::{note_event, EventSender};
 use crate::plan_flush::SharedPlanStore;
-use crate::proto::code_index::{restructure_event, OperationApplied, RestructureEvent, RunOutcome};
+use tddy_index_daemon_interface::proto::code_index::{
+    restructure_event, OperationApplied, RestructureEvent, RunOutcome,
+};
 
 /// The plan a run executes: the store that holds it, and what it is held under.
 pub(crate) struct HeldPlan {

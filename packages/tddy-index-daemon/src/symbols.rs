@@ -15,7 +15,7 @@ use tddy_rpc::Status;
 use crate::activity::Activity;
 use crate::index::WorkspaceIndex;
 use crate::navigation::{code_location, served_source, synced_document, wire_position};
-use crate::proto::code_index::{
+use tddy_index_daemon_interface::proto::code_index::{
     CodeDiagnostic, CodeSymbol, DiagnosticsRequest, DiagnosticsResponse, SourceRange,
     SymbolsRequest, SymbolsResponse,
 };

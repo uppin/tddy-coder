@@ -25,10 +25,10 @@ use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use futures_util::StreamExt;
-use tddy_index_daemon::proto::code_index::{
+use tddy_index_daemon::{CodeIndexPorts, CodeIndexServiceImpl};
+use tddy_index_daemon_interface::proto::code_index::{
     CheckRequest, CodeIndexService, RestructureEvent, WarmRequest,
 };
-use tddy_index_daemon::{CodeIndexPorts, CodeIndexServiceImpl};
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspRegistry};
 use tddy_task_contract::MemTasks;
 

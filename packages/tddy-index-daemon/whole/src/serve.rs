@@ -17,9 +17,11 @@ use std::path::Path;
 use std::sync::Arc;
 
 use anyhow::Context;
-use tddy_index_daemon::proto::code_index::{CodeIndexServiceServer, CodeIndexServiceTonicAdapter};
-use tddy_index_daemon::proto::tonic_code_index::code_index_service_server::CodeIndexServiceServer as TonicCodeIndexServiceServer;
 use tddy_index_daemon::CodeIndexServiceImpl;
+use tddy_index_daemon_interface::proto::code_index::{
+    CodeIndexServiceServer, CodeIndexServiceTonicAdapter,
+};
+use tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_server::CodeIndexServiceServer as TonicCodeIndexServiceServer;
 use tddy_lsp::LspRegistry;
 use tddy_task::TaskRegistry;
 use tokio::task::JoinSet;
@@ -190,7 +192,7 @@ async fn over_process_stdio(service: Arc<CodeIndexServiceImpl>) -> anyhow::Resul
         tddy_stdio::StdioEndpoint::from_process_stdio(CodeIndexServiceServer::from_arc(service));
     log::info!(
         target: crate::MAIN,
-        "serving {} over this process's stdio", tddy_index_daemon::CODE_INDEX_SERVICE
+        "serving {} over this process's stdio", tddy_index_daemon_interface::CODE_INDEX_SERVICE
     );
     endpoint.run().await;
     log::info!(target: crate::MAIN, "stdio input closed");

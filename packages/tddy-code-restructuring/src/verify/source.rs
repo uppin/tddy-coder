@@ -10,9 +10,13 @@
 //! run hands it each changed file its verify claims — see `runner::verify_sources`.
 
 use std::path::Path;
+use std::sync::Arc;
+
+use tddy_lsp::api::DocumentDiagnostics;
+use tddy_lsp::LanguageId;
 
 use crate::edit::Position;
-use crate::Result;
+use crate::{LanguageSupport, Result};
 
 /// One file as it was before the change and as it is after, its path relative to the root.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -48,6 +52,18 @@ pub enum SourceFinding {
         /// Where it starts, one-based.
         at: Position,
     },
+}
+
+/// The installed languages a verify judges beyond Rust.
+pub trait VerifiedLanguages: Send + Sync {
+    /// The languages themselves, each saying which files it claims and how its server starts.
+    fn supports(&self) -> Vec<&dyn LanguageSupport>;
+
+    /// One verify per language, each over the server `servers` holds for it.
+    fn verifies_over(
+        &self,
+        servers: &[(LanguageId, Arc<dyn DocumentDiagnostics>)],
+    ) -> Vec<Arc<dyn SourceVerify>>;
 }
 
 /// A language's verify: which files it judges, and what it finds in one change of one of them.

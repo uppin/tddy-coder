@@ -489,10 +489,15 @@
       "class": "deep_module",
       "note": "Warm rust-analyzer index served as code_index.CodeIndexService over gRPC and stdio, or run once in-process and exit"
     },
+    "tddy-index-daemon-interface": {
+      "path": "packages/tddy-index-daemon-interface",
+      "class": "interface",
+      "note": "The interface of the index daemon: the code_index protocol, its coordinate, and the port that says which worktrees are indexed. An interface crate, since its generated code needs a build script"
+    },
     "tddy-index-daemon/whole/wiring-tests": {
       "path": "packages/tddy-index-daemon/whole/wiring-tests",
       "class": "wiring_tests_only",
-      "note": "Wiring tests of the index daemon's analysis RPCs over the real code analysis (no product code)"
+      "note": "Wiring tests of the index daemon's RPCs over the real code analysis and the real installed extensions (no product code)"
     },
     "tddy-index-daemon-whole": {
       "path": "packages/tddy-index-daemon/whole",
