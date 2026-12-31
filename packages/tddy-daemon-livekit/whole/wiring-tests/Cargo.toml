@@ -1,0 +1,25 @@
+[package]
+name = "tddy-daemon-livekit-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Tests of tddy-daemon-livekit's session room over the real worktree measurement: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "time"] }
+# `agent_activity`, from the changeset interface (`//packages/tddy-changeset/api` in BUILD.bazel); this stands in
+# for cargo, where the `:api` has no package of its own.
+tddy-changeset = { path = "../../../tddy-changeset" }
+tddy-daemon-livekit = { path = "../.." }
+tddy-fs-contract = { path = "../../../tddy-fs/contract" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-git-exec-contract = { path = "../../../tddy-git-exec/contract" }
+tddy-service-interface = { path = "../../../tddy-service-interface" }
+tddy-session-worktree-head = { path = "../../../tddy-session-worktree/head" }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
+tddy-worktree-service = { path = "../../../tddy-worktree-service" }

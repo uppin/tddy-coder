@@ -61,6 +61,7 @@ fn a_local_checkout_of(dir: &Path, session_dir: &Path) -> LocalCheckout {
     LocalCheckout::new(
         tddy_workspace_bins::git_stub::git_program(),
         tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_worktree_service::host_worktrees::GitHostWorktrees),
         dir.to_path_buf(),
         session_dir.to_path_buf(),
         GIT_TIMEOUT,

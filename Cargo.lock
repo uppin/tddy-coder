@@ -13329,10 +13329,28 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-workflow",
  "tddy-workspace-bins",
- "tddy-worktree-service",
  "tempfile",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "tddy-daemon-livekit-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "pretty_assertions",
+ "serde_json",
+ "tddy-changeset",
+ "tddy-daemon-livekit",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
+ "tddy-git-exec-contract",
+ "tddy-service-interface",
+ "tddy-session-worktree-head",
+ "tddy-workspace-bins",
+ "tddy-worktree-service",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -14361,6 +14379,7 @@ dependencies = [
  "tddy-tui-testkit",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
+ "tddy-worktree-service",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -15956,6 +15975,7 @@ dependencies = [
  "tddy-terminal-rpc",
  "tddy-testing-commons",
  "tddy-workspace-bins",
+ "tddy-worktree-service",
  "tempfile",
  "tokio",
 ]

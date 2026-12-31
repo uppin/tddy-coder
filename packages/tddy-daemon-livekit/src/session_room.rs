@@ -30,10 +30,6 @@ use std::time::Duration;
 #[cfg(test)]
 use tddy_rpc::Status;
 
-pub use tddy_worktree_service::worktree_measurement::{
-    snapshot_worktree, snapshot_worktree_within,
-};
-
 /// The data-channel topic worktree activity is broadcast on, re-exported from where its payload's
 /// schema lives: `tddy-tools` receives on the same topic and reaches `tddy-service`
 /// unconditionally, while its LiveKit dependency is feature-gated.

@@ -141,6 +141,7 @@ members = [
     "packages/tddy-daemon-auth/whole/wiring-tests",
     "packages/tddy-service/whole/wiring-tests",
     "packages/tddy-daemon-livekit",
+    "packages/tddy-daemon-livekit/whole/wiring-tests",
     "packages/tddy-session-files",
     "packages/tddy-cli-sessions",
     "packages/tddy-session-split",

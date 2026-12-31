@@ -12,9 +12,13 @@ use std::path::Path;
 
 use pretty_assertions::assert_eq;
 use tddy_daemon_livekit::session_room::{
-    delete_wip_ref, ActivityDelta, DeltaLookupError, SessionDeltaStore, SessionRoomRegistry,
+    ActivityDelta, DeltaLookupError, SessionDeltaStore, SessionRoomRegistry,
     SESSION_DELTA_RING_BYTES, SESSION_DELTA_RING_TICKS,
 };
+use tddy_worktree_service::host_worktrees::GitHostWorktrees;
+
+mod real_room_git;
+use real_room_git::delete_wip_ref;
 
 /// A session on some other host, or one this daemon never opened a room for — the id every
 /// accessor below is asked about.
@@ -35,6 +39,7 @@ fn a_registry_hosting_nothing() -> SessionRoomRegistry {
     SessionRoomRegistry::new(
         tddy_workspace_bins::git_stub::git_program(),
         tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(GitHostWorktrees),
     )
 }
 

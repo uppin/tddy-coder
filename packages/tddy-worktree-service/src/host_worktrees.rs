@@ -1,8 +1,9 @@
 //! [`GitHostWorktrees`]: the session host's worktree ports over this crate's operations. Each method
 //! calls the function of the same name with the same arguments.
 
+use std::ffi::OsStr;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use tddy_daemon_extensions::WorktreeSnapshot;
@@ -10,8 +11,8 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_remote_shell_api::api::RemoteShell;
 use tddy_rpc::Status;
 use tddy_worktree_service_api::api::host_worktrees::{
-    HostWorktrees, LocalWorktreeRemoval, TargetWorktreeRemoval, WorktreeLossReads,
-    WorktreeMeasurement,
+    BoundedGit, HostWorktrees, LocalWorktreeRemoval, RoomGit, TargetWorktreeRemoval,
+    WorktreeLossReads, WorktreeMeasurement,
 };
 use tddy_worktree_service_api::api::session_worktree_removal::{
     SessionWorktreeRemoval, WorktreeRemovalOutcome,
@@ -138,3 +139,33 @@ impl WorktreeMeasurement for GitHostWorktrees {
         worktree_measurement::snapshot_worktree_within(git, worktree_root, budget)
     }
 }
+
+impl BoundedGit for GitHostWorktrees {
+    fn output(
+        &self,
+        git: &GitProgram,
+        root: &Path,
+        args: &[&str],
+        envs: &[(&str, &OsStr)],
+        deadline: Instant,
+    ) -> Result<Vec<u8>, String> {
+        worktree_measurement::git_output(git, root, args, envs, deadline)
+    }
+
+    fn stdout(&self, git: &GitProgram, root: &Path, args: &[&str], deadline: Instant) -> String {
+        worktree_measurement::git_stdout(git, root, args, deadline)
+    }
+
+    fn stdout_with(
+        &self,
+        git: &GitProgram,
+        root: &Path,
+        args: &[&str],
+        envs: &[(&str, &OsStr)],
+        deadline: Instant,
+    ) -> String {
+        worktree_measurement::git_stdout_with(git, root, args, envs, deadline)
+    }
+}
+
+impl RoomGit for GitHostWorktrees {}

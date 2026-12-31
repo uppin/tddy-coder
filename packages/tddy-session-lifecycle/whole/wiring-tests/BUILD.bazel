@@ -48,6 +48,7 @@ tddy_rust_crate(
         "//packages/tddy-terminal-rpc",
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
+        "//packages/tddy-worktree-service",
     ],
     # Two kinds of test Bazel's sandbox cannot host, one capability per file.
     #

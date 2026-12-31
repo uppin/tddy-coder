@@ -1,0 +1,21 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# The suites of `tddy-daemon-livekit` that run the real worktree measurement of `tddy-worktree-service`: a deep
+# module may not depend on another deep module's implementation (even in tests), while a tests-only wiring part
+# may. No library, no binary, only `test-<stem>` targets.
+tddy_rust_crate(
+    name = "tddy-daemon-livekit-whole-wiring-tests",
+    testonly = True,
+    lib = False,
+    dev_deps = [
+        "//packages/tddy-changeset/api:api",
+        "//packages/tddy-daemon-livekit",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-service-interface",
+        "//packages/tddy-session-worktree/head:tddy-session-worktree-head",
+        "//packages/tddy-workspace-bins",
+        "//packages/tddy-worktree-service",
+    ],
+)

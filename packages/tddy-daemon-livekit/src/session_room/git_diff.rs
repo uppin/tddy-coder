@@ -6,7 +6,7 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_service_interface::proto::worktree_activity::{
     WorktreeActivityEvent, WorktreeActivityKind,
 };
-use tddy_worktree_service::worktree_measurement::git_output;
+use tddy_worktree_service_api::api::host_worktrees::RoomGit;
 
 /// The patch between two trees, or between `HEAD` and a tree when `from` is a commit, limited to
 /// `paths`.
@@ -26,6 +26,7 @@ use tddy_worktree_service::worktree_measurement::git_output;
 /// The paths are passed after `--`, because a path that happens to look like a revision would
 /// otherwise select a commit instead of a file.
 pub fn diff_between(
+    room_git: &dyn RoomGit,
     git: &GitProgram,
     worktree_root: &Path,
     from: &str,
@@ -48,7 +49,7 @@ pub fn diff_between(
         args.push("--");
         args.extend(paths.iter().map(String::as_str));
     }
-    git_output(git, worktree_root, &args, &[], deadline)
+    room_git.output(git, worktree_root, &args, &[], deadline)
 }
 
 /// The paths a diff between two trees touches, as plain relative paths.
@@ -56,13 +57,14 @@ pub fn diff_between(
 /// `-z`-separated and therefore never C-quoted, unlike the `changed_paths` in room metadata: these
 /// are used to open files and to build pathspecs, so a display-quoted name would select nothing.
 pub fn changed_paths_between(
+    room_git: &dyn RoomGit,
     git: &GitProgram,
     worktree_root: &Path,
     from: &str,
     to: &str,
 ) -> Result<Vec<String>, String> {
     let deadline = Instant::now() + DEFAULT_SESSION_ROOM_GIT_TIMEOUT;
-    let listed = git_output(
+    let listed = room_git.output(
         git,
         worktree_root,
         &["diff", "--name-only", "-z", "--no-ext-diff", from, to],

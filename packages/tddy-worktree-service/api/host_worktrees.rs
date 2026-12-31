@@ -2,8 +2,9 @@
 //! tree or drives a target. The daemon's wiring installs the implementation; a host given none
 //! refuses by name rather than skipping the work.
 
+use std::ffi::OsStr;
 use std::path::Path;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use tddy_daemon_extensions::WorktreeSnapshot;
@@ -93,6 +94,35 @@ pub trait WorktreeMeasurement: Send + Sync {
         budget: Duration,
     ) -> WorktreeSnapshot;
 }
+
+/// Git in a checkout, each command killed at the caller's deadline.
+pub trait BoundedGit: Send + Sync {
+    /// The raw stdout of `git args` in `root`, or why it could not be had.
+    fn output(
+        &self,
+        git: &GitProgram,
+        root: &Path,
+        args: &[&str],
+        envs: &[(&str, &OsStr)],
+        deadline: Instant,
+    ) -> Result<Vec<u8>, String>;
+
+    /// The trimmed stdout of `git args` in `root`, empty when git could not answer.
+    fn stdout(&self, git: &GitProgram, root: &Path, args: &[&str], deadline: Instant) -> String;
+
+    /// [`Self::stdout`] with extra environment for the child.
+    fn stdout_with(
+        &self,
+        git: &GitProgram,
+        root: &Path,
+        args: &[&str],
+        envs: &[(&str, &OsStr)],
+        deadline: Instant,
+    ) -> String;
+}
+
+/// What a session room measures its checkout with.
+pub trait RoomGit: WorktreeMeasurement + BoundedGit {}
 
 /// What a session host asks of worktrees, given as one object.
 pub trait HostWorktrees:

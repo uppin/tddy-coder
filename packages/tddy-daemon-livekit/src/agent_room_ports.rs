@@ -150,6 +150,7 @@ mod tests {
         let registry = SessionRoomRegistry::new(
             tddy_workspace_bins::git_stub::git_program(),
             tddy_fs_testing::disk_fs(),
+            crate::unmeasuring_room_git::an_unmeasuring_room_git(),
         );
 
         let published = registry.publish("1780828020298-abc", "session.agents", b"roster".to_vec());

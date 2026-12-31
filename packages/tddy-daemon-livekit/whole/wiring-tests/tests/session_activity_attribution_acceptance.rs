@@ -18,9 +18,12 @@ use tddy_changeset_api::api::agent_activity::{
     STATUS_RUNNING,
 };
 use tddy_daemon_livekit::session_room::{
-    diff_between, tick_activity, write_wip_tree_within, ActivityDelta, BroadcastActivityRows,
-    DeltaScope, SessionDeltaStore, TickActivity, TickAttributionTarget,
+    tick_activity, ActivityDelta, BroadcastActivityRows, DeltaScope, SessionDeltaStore,
+    TickActivity, TickAttributionTarget,
 };
+
+mod real_room_git;
+use real_room_git::{diff_between, write_wip_tree_within};
 
 /// Pathspec meaning "no narrowing" — the whole diff.
 const EVERY_PATH: &[String] = &[];

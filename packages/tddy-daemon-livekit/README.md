@@ -47,6 +47,10 @@ turns them into the auth crate's `KeyDirectory`.
 *implements* two of them — so the daemon depends on this subsystem's abstractions, not the reverse.
 That is why the extraction was relocation rather than redesign.
 
+**Git runs behind a port.** A room measures its checkout and writes its WIP ref through
+`RoomGit` of the worktree api; the daemon passes `GitHostWorktrees`. The suites that run the real
+measurement are in `whole/wiring-tests`.
+
 ## Documentation
 
 ### Technical implementation (how)

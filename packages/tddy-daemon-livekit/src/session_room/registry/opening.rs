@@ -72,6 +72,7 @@ impl SessionRoomRegistry {
         })?;
         Ok(Arc::new(LocalCheckout {
             git: self.git.clone(),
+            room_git: self.room_git.clone(),
             fs: self.fs.clone(),
             worktree_root: worktree_root.to_path_buf(),
             session_dir: hosting.session_dir.to_path_buf(),
@@ -339,6 +340,7 @@ impl SessionRoomRegistry {
         let poll = tokio::spawn(
             SessionRoomPoll {
                 git: self.git.clone(),
+                room_git: self.room_git.clone(),
                 fs: self.fs.clone(),
                 room_name: room_name.to_string(),
                 metrics: self.metrics.clone(),

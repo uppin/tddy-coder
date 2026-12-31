@@ -20,6 +20,7 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_livekit::{BroadcastPublisher, RoomMetadataClient};
 use tddy_service_interface::session_activity::SESSION_ACTIVITY_TOPIC;
 use tddy_service_interface::worktree_activity::WORKTREE_ACTIVITY_TOPIC;
+use tddy_worktree_service_api::api::host_worktrees::RoomGit;
 
 /// How many consecutive failed metadata writes a room complains about before it goes quiet about
 /// them.
@@ -33,6 +34,8 @@ const METADATA_WRITE_FAILURES_BEFORE_QUIET: u32 = 3;
 /// The loop that keeps a room's metadata and its participants current with the checkout.
 pub(super) struct SessionRoomPoll {
     pub(super) git: GitProgram,
+    /// How this room writes its WIP tree, its delta and its ref.
+    pub(super) room_git: Arc<dyn RoomGit>,
     /// Where the checkout and the activity log are read.
     pub(super) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     pub(super) room_name: String,
@@ -85,7 +88,7 @@ pub(super) struct SessionRoomPoll {
     /// The WIP tree of the last tick that produced one — the tree every next delta is taken from.
     ///
     /// Beside [`Self::previous`] rather than inside it, because `previous` is compared against a    /// fresh measurement to decide whether a tick has anything to say at all, and a measurement
-    /// deliberately carries no tree ([`snapshot_worktree_within`]). Folding the tree into it would
+    /// deliberately carries no tree. Folding the tree into it would
     /// make every measurement differ from it and turn an idle room into one that rewrites its
     /// metadata, stages the whole checkout and publishes a ref at the poll rate.
     ///
