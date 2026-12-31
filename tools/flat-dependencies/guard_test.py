@@ -501,6 +501,8 @@ class Reading(unittest.TestCase):
     def test_a_target_named_api_stands_apart_from_the_rest_of_its_crate(self):
         self.assertEqual(guard.node_of("//packages/tddy-a/api:api"), "tddy-a:api")
         self.assertEqual(guard.node_of("//packages/tddy-a/api:api-cargo-files"), "tddy-a")
+        self.assertEqual(guard.node_of("//packages/tddy-a/api:api-unit"), "tddy-a:api")
+        self.assertEqual(guard.node_of("//packages/tddy-a:api-unit"), "tddy-a")
         self.assertEqual(guard.node_of("//packages/tddy-a:tddy-a"), "tddy-a")
         self.assertEqual(guard.node_of("//packages/tddy-a:src/api.rs"), "tddy-a")
         self.assertEqual(guard.node_of("//packages/tddy-a/part/api:api"), "tddy-a/part:api")
@@ -728,6 +730,21 @@ class Rule(unittest.TestCase):
     def test_a_library_on_an_api_target_is_a_problem(self):
         self.assert_problems(
             to("//packages/tddy-lib:tddy-lib", "//packages/tddy-one/api:api"), "tddy-lib (library or contract) depends on"
+        )
+
+    def test_the_unit_test_of_an_api_target_is_the_api_and_no_dependency_on_it(self):
+        self.assert_problems(to("//packages/tddy-lib/api:api-unit", "//packages/tddy-lib/api:api", TEST_ONLY))
+
+    def test_the_unit_test_of_an_api_target_on_a_deep_module_is_a_problem(self):
+        self.assert_problems(
+            to("//packages/tddy-one/api:api-unit", "//packages/tddy-two:tddy-two", TEST_ONLY),
+            "tddy-one:api (interface) depends on tddy-two (deep module), in its tests only.",
+        )
+
+    def test_the_unit_tests_of_a_crate_are_judged_as_the_crate(self):
+        self.assert_problems(
+            to("//packages/tddy-lib:tddy-lib-unit", "//packages/tddy-lib/api:api", TEST_ONLY),
+            "tddy-lib (library or contract) depends on tddy-lib:api (interface), in its tests only.",
         )
 
     def test_two_implementations_in_one_package_are_a_problem_too(self):
