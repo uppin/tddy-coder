@@ -7,7 +7,6 @@
 //! [`RunnerPlanRequest`] or [`ProcessPlanRequest`] and call [`build_runner_plan`] /
 //! [`build_process_plan`] — the sandbox crate never sees action types.
 
-pub mod homes;
 pub mod plan;
 mod route_files;
 pub mod tool_grants;

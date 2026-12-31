@@ -26,6 +26,7 @@ use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use tddy_actions_contract::ToolHost;
+use tddy_actions_tools::homes::{persistent_home_on, HomeError};
 use tddy_actions_tools::{
     Egress, FileItem, HomeSection, PolicySection, ResolvedTool, RouteGuard, SecretItem,
     SecretItemSource,
@@ -34,8 +35,6 @@ use tddy_sandbox_api::api::{
     EgressPolicy, HostPattern, MountSpec, PolicySpec, ReadReason, ReadSpec, SecretSource,
     SecretSpec, SymlinkSpec,
 };
-
-use crate::homes::HomeError;
 
 /// What a resolved tool set adds to a jail's plan.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -209,7 +208,7 @@ pub fn lower_network(tools: &[ResolvedTool]) -> (EgressPolicy, bool) {
 /// The paths a jail's sections are lowered against.
 #[derive(Debug, Clone, Copy)]
 pub struct JailPaths<'a> {
-    /// `<tddyhome>`: where persistent homes live ([`crate::homes::persistent_home_on`]).
+    /// `<tddyhome>`: where persistent homes live ([`persistent_home_on`]).
     pub tddy_home: &'a Path,
     /// The per-session home a `home: { kind: session }` tool gets.
     pub session_home: &'a Path,
@@ -238,7 +237,7 @@ pub fn lower_home(
 ) -> Result<HomeGrant, HomeError> {
     match home {
         HomeSection::Persistent { key } => {
-            let home = crate::homes::persistent_home_on(fs, paths.tddy_home, key)?;
+            let home = persistent_home_on(fs, paths.tddy_home, key)?;
             Ok(HomeGrant {
                 mount: Some(MountSpec::read_write(home.clone())),
                 home,

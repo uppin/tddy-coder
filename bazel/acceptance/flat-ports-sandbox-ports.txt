@@ -102,7 +102,7 @@ test //packages/tddy-sandbox-recipes:test-fs_port
 test //packages/tddy-sandbox-recipes:test-lower_jail_sections_unit
 test //packages/tddy-sandbox-recipes:test-lower_mirror_over_a_seeded_home_unit
 test //packages/tddy-sandbox-recipes:test-lower_network_unit
-test //packages/tddy-sandbox-recipes:test-persistent_home_unit
+test //packages/tddy-actions/tools:test-persistent_home_unit
 test //packages/tddy-sandbox-recipes:test-route_files
 test //packages/tddy-sandbox-recipes:test-route_secrets
 test //packages/tddy-sandbox-recipes:test-tool_grants_unit

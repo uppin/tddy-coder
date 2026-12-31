@@ -6,7 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_sandbox_recipes::homes::{persistent_home_on, HomeError};
+use tddy_actions_tools::homes::{persistent_home_on, HomeError};
 
 const CREDENTIALS: &str = r#"{"claudeAiOauth":{"accessToken":"kept-across-the-move"}}"#;
 

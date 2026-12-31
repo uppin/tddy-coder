@@ -12324,7 +12324,6 @@ dependencies = [
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-sandbox-fixtures",
- "tddy-sandbox-recipes",
  "tddy-sandbox-rules",
  "tddy-sandbox-runner",
  "tddy-sandbox-testing",
@@ -15204,7 +15203,6 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-sandbox",
  "tempfile",
- "thiserror 1.0.69",
 ]
 
 [[package]]

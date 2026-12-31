@@ -72,7 +72,9 @@ Each installs the platform backend (beside its framing install) before spawning.
 
 ## Still open
 
-`tddy-daemon-sandbox` still depends on `tddy-sandbox-recipes` (row `P160`). Cutting it needs a
-recipes `:api` plus a `SandboxRecipes` port installed beside `SandboxBackend` — follow-up node
-SR2, after C1 #1539 puts `HarnessRoute` in an api. Folding recipes into daemon-sandbox was
-rejected: it deletes a crate and grows a deep module.
+`tddy-daemon-sandbox` still depends on `tddy-sandbox-recipes` (row `P160`): five of its files build
+jail plans with the recipes. It is follow-up node 47c of `#flat-t4`. The preferred way to cut it is
+to move the plan values into a contract and make the lowering a library, so that no session host gets
+an argument; that is not proven yet. The other way is a recipes `:api` plus a `SandboxRecipes` port
+installed beside `SandboxBackend`. Folding recipes into daemon-sandbox was rejected: it deletes a
+crate and grows a deep module.

@@ -67,7 +67,6 @@ tddy-rpc = { path = "../tddy-rpc" }
 # The metrics `start_session_core` counts starts on (see `harness_profile_request`).
 tddy-metrics = { path = "../tddy-metrics" }
 tddy-sandbox = { path = "../tddy-sandbox" }
-tddy-sandbox-recipes = { path = "../tddy-sandbox-recipes" }
 tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }
 tddy-semantic-index = { path = "../tddy-semantic-index" }
 tddy-service-interface = { path = "../tddy-service-interface" }
