@@ -221,7 +221,7 @@ async fn a_daemon_with_a_registry() -> Harness {
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         ))
-        .with_model_registry(Arc::clone(&store)),
+        .with_model_registry(store.clone()),
     );
 
     Harness {

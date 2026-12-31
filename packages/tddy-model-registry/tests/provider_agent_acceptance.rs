@@ -12,8 +12,8 @@
 //! `ChatCompletionsFactory`) answers them. The fakes here record what the agent asked for and
 //! answer what a test scripts; the production provider client's wire behavior — the bearer
 //! header, the transport budget cutting a stalled call off — is the implementation's, tested in
-//! `tddy-discovery`. That keeps this crate free of a dependency on it, the same way the
-//! `ToolDispatcher` port keeps it free of the tool engine.
+//! `tddy-discovery`. That keeps the agent free of a dependency on it, the same way the
+//! `ToolDispatcher` port keeps it free of a tool engine.
 //!
 //! PRD: docs/ft/web/1-WIP/PRD-2026-08-16-models-and-assistants.md (AC10).
 
@@ -24,12 +24,12 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use agent_client_protocol::{self as acp, Agent as _};
-use tddy_acp::provider_agent::{
-    ProviderAcpAgent, ProviderAgentConfig, ProviderTool, ToolDispatcher, ToolOutcome,
-};
 use tddy_discovery_api::api::openai::{
     ChatChoice, ChatCompletionRequest, ChatCompletionResponse, ChatCompletions,
     ChatCompletionsFactory, ChatMessage, ToolCall, ToolCallFunction,
+};
+use tddy_model_registry::provider_agent::{
+    ProviderAcpAgent, ProviderAgentConfig, ProviderTool, ToolDispatcher, ToolOutcome,
 };
 use tddy_testing_commons::wait::eventually;
 

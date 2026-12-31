@@ -7,7 +7,7 @@ use tddy_coding_agent_specs::CodingAgentRegistry;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel_api::api::agent_list_mapping::agent_allowlist_rows;
 use tddy_discovery::harness_profile::{harness_profile_rows, load_harness_profiles_on};
-use tddy_model_registry::ModelRegistryStore;
+use tddy_model_registry_api::api::assistants::RegistryAssistants;
 use tddy_rpc::Status;
 use tddy_service::proto::catalog::AgentInfo as CatalogAgentInfo;
 use tddy_service::proto::catalog::SessionTypeInfo;
@@ -21,10 +21,10 @@ pub(super) async fn listed_agents(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     config: &DaemonConfig,
     tddy_data_dir: &Path,
-    model_registry: Option<&ModelRegistryStore>,
+    model_registry: Option<&dyn RegistryAssistants>,
 ) -> Result<(Vec<CatalogAgentInfo>, Vec<SessionTypeInfo>), Status> {
     let assistants = match model_registry {
-        Some(registry) => registry.list_assistants().await.map_err(Status::from)?,
+        Some(registry) => registry.assistants().await?,
         None => Vec::new(),
     };
     let registry = CodingAgentRegistry::load(&**fs, &tddy_data_dir.join("tools"))
