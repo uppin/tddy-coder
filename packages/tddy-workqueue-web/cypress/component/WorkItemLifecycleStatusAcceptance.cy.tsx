@@ -48,6 +48,7 @@ describe("work item lifecycle status", () => {
   beforeEach(() => mountList());
 
   it("marks a done item with a green check", () => {
+    byId("work-queue-show-finished").click();
     byId("work-item-done-mark-d").should("be.visible").and("contain.text", "✓").and("have.attr", "aria-label", "done");
     byId("work-item-done-mark-x").should("not.exist");
   });
@@ -58,19 +59,29 @@ describe("work item lifecycle status", () => {
   });
 
   it("dims finished rows (done, merged) and leaves the others", () => {
+    byId("work-queue-show-finished").click();
     byId("work-item-row-d").should("have.attr", "data-finished", "true");
     byId("work-item-row-m").should("have.attr", "data-finished", "true");
     byId("work-item-row-h").should("not.have.attr", "data-finished");
     byId("work-item-row-x").should("not.have.attr", "data-finished");
   });
 
-  it("hides finished rows behind a toggle", () => {
-    byId("work-queue-hide-finished").should("not.be.checked").check();
+  it("hides finished rows by default, with Show finished at the tail of the queue", () => {
     byId("work-item-row-d").should("not.exist");
     byId("work-item-row-m").should("not.exist");
     byId("work-item-row-h").should("exist");
-    byId("work-queue-hide-finished").uncheck();
+    byId("work-queue-show-finished").should("have.text", "Show finished (2)").then(($button) => {
+      byId("work-item-row-x").then(($lastRow) => {
+        expect($button[0].getBoundingClientRect().top, "after the last unfinished row").to.be.at.least(
+          $lastRow[0].getBoundingClientRect().bottom,
+        );
+      });
+    });
+    byId("work-queue-show-finished").click();
     byId("work-item-row-d").should("exist");
+    byId("work-item-row-m").should("exist");
+    byId("work-queue-show-finished").should("have.text", "Hide finished").click();
+    byId("work-item-row-d").should("not.exist");
   });
 
   it("sets an explicit status from the row's menu", () => {

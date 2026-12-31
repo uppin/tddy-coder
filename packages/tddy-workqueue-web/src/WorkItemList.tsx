@@ -154,13 +154,14 @@ export function WorkItemList({
   onSetStatus,
 }: WorkItemListProps) {
   const ordered = orderWorkItems(nodes);
-  // Finished items (`done`, `merged`, `closed`) are work nobody needs to do again; the operator can
-  // fold them out of the way without losing them. The drag then works on what is rendered — the
-  // positions it measures are the visible rows'.
-  const [hideFinished, setHideFinished] = useState(false);
-  const shown = hideFinished
-    ? ordered.filter((node) => !isFinishedStatus(node.internalStatus))
-    : ordered;
+  // Finished items (`done`, `merged`, `closed`) are work nobody needs to do again, so they are out of
+  // the way by default; "Show finished" at the tail of the remaining queue brings them back. The drag
+  // then works on what is rendered — the positions it measures are the visible rows'.
+  const [showFinished, setShowFinished] = useState(false);
+  const finishedCount = ordered.filter((node) => isFinishedStatus(node.internalStatus)).length;
+  const shown = showFinished
+    ? ordered
+    : ordered.filter((node) => !isFinishedStatus(node.internalStatus));
   // The names the poll asked about as planned rather than owned — the discriminator a row's
   // `workItem` is gated on.
   const plannedNames = plannedNameBranches(branchQueries);
@@ -326,19 +327,12 @@ export function WorkItemList({
       className="relative flex flex-col gap-3"
       style={{ paddingRight: CONNECTOR_GUTTER }}
     >
-      {ordered.length > 0 && (
-        <label className="flex items-center gap-2 text-xs text-muted-foreground">
-          <input
-            type="checkbox"
-            data-testid="work-queue-hide-finished"
-            checked={hideFinished}
-            onChange={(event) => setHideFinished(event.target.checked)}
-          />
-          Hide finished
-        </label>
-      )}
       {ordered.length === 0 ? (
         <p className="text-sm text-muted-foreground">No planned PRs yet.</p>
+      ) : shown.length === 0 ? (
+        <p data-testid="work-queue-all-finished" className="text-sm text-muted-foreground">
+          Everything here is finished.
+        </p>
       ) : (
         topRows.map((node, index) => {
           if (!node.group) return renderWorkItemRow(node, true, index, topRows.length);
@@ -370,6 +364,17 @@ export function WorkItemList({
             />
           );
         })
+      )}
+      {finishedCount > 0 && (
+        <button
+          type="button"
+          data-testid="work-queue-show-finished"
+          aria-pressed={showFinished}
+          onClick={() => setShowFinished((shownNow) => !shownNow)}
+          className="self-start rounded-md px-2 py-1 text-xs text-muted-foreground hover:bg-muted hover:text-foreground"
+        >
+          {showFinished ? "Hide finished" : `Show finished (${finishedCount})`}
+        </button>
       )}
       {drag && (
         <div

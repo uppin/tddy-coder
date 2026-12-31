@@ -182,6 +182,11 @@ const PR_LINKS: WorkItemLinks = {
   },
 };
 
+/** With PRs known, the items whose PRs are still open are not finished: no explicit status. */
+const NODES_WITH_OPEN_PRS: WorkItem[] = NODES.map((n) =>
+  PR_BY_ITEM[n.itemId] && PR_BY_ITEM[n.itemId].state !== "merged" ? { ...n, internalStatus: null } : n,
+);
+
 const LAND_PROPAGATE = { propagate: () => undefined, refusals: {}, propagating: new Set<string>() };
 const noop = () => undefined;
 
@@ -266,7 +271,7 @@ function WorkQueuePane({ variant, hosts = HOSTS, prs = false }: PaneProps) {
         <LandPropagateContext.Provider value={LAND_PROPAGATE}>
           <WorkItemList
             branchResolutionByBranch={prs ? PR_RESOLUTIONS : undefined}
-            nodes={NODES}
+            nodes={prs ? NODES_WITH_OPEN_PRS : NODES}
             onStartSession={noop}
             startingNodeId={null}
             connectors={CONNECTORS}
