@@ -16,7 +16,6 @@ tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-actions-contract = { path = "../tddy-actions/contract" }
 tddy-actions-tools = { path = "../tddy-actions/tools" }
 tddy-sandbox = { path = "../tddy-sandbox" }
-thiserror = "1"
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

@@ -33,6 +33,9 @@
 //! directory plus the overrides it reads — and resolves a closure of them. It is pure over the two
 //! ports it is handed: the filesystem (`tddy_fs_contract::Fs`) and the tool host. The process
 //! adapter of the host port is `tddy-actions`' `ProcessToolHost`.
+//!
+//! [`homes`] says where the persistent home of a `home:` section lives
+//! (`<tddyhome>/homes/<key>`).
 
 pub use def::{ToolBinary, ToolDef, TOOL_SCHEMA_VERSION};
 pub use error::ToolError;
@@ -53,6 +56,7 @@ mod error;
 mod extensions;
 mod files;
 mod home;
+pub mod homes;
 mod network;
 mod policy;
 mod registry;

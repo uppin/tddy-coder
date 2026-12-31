@@ -18,6 +18,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex as StdMutex};
 
 use tddy_actions_contract::ToolHost;
+use tddy_actions_tools::homes::{persistent_home_on, HomeError};
 use tddy_actions_tools::{render_argv, HomeSection, ResolvedTool, TemplateParams, ToolDef};
 use tddy_coding_agent_specs::slots::RenderedSlots;
 use tddy_core::provider_route::HarnessRoute;
@@ -31,7 +32,6 @@ use tddy_daemon_sandbox::tool_jail::{
 };
 use tddy_rpc::Status;
 use tddy_sandbox_api::api::EgressPolicy;
-use tddy_sandbox_recipes::homes::{persistent_home_on, HomeError};
 use tddy_sandbox_runner_api::api::{EgressGuard, ExecPlan, ExecPlanFile};
 use tddy_task_terminal::TerminalCapture;
 
