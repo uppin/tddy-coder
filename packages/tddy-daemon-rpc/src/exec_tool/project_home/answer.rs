@@ -3,9 +3,8 @@ use async_trait::async_trait;
 use tddy_coding_agent_specs::Capability;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_discovery::subagent::PermissionAnswer;
-use tddy_session_activity::answers::{
-    answer_permission, answer_question, AnswerContext, AnsweringCaller, QuestionAnswer,
-};
+use tddy_session_activity::answers::{answer_permission, answer_question, AnswerContext};
+use tddy_session_activity::api::session_answers::{AnsweringCaller, QuestionAnswer};
 use tddy_tool_engine::project_home_answer_tools::ProjectHomeAnswerPort;
 use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget};
 
