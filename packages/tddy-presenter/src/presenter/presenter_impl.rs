@@ -108,6 +108,16 @@ impl Presenter {
         self.broadcast(PresenterEvent::ActivityLogged(entry));
     }
 
+    /// Take the oldest queued prompt out of the inbox, worded as the instruction the agent receives.
+    fn take_queued_prompt(&mut self) -> Option<String> {
+        if self.state.inbox.is_empty() {
+            return None;
+        }
+        let prompt = self.state.inbox.remove(0);
+        self.broadcast(PresenterEvent::InboxChanged(self.state.inbox.clone()));
+        Some(format!("{QUEUED_INSTRUCTION_PREFIX}{prompt}"))
+    }
+
     fn flush_agent_output_buffer(&mut self) {
         if !self.activity.output_buffer.is_empty() {
             let line = std::mem::take(&mut self.activity.output_buffer);
