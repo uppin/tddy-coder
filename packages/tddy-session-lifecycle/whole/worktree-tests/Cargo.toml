@@ -30,6 +30,7 @@ tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }
 tddy-core = { path = "../../../tddy-core", features = ["testing"] }
 tddy-credentials = { path = "../../../tddy-credentials" }
 tddy-daemon-auth = { path = "../../../tddy-daemon-auth" }
+tddy-daemon-auth-session-tokens = { path = "../../../tddy-daemon-auth/session-tokens" }
 tddy-daemon-extensions = { path = "../../../tddy-daemon-extensions" }
 tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
 tddy-daemon-kernel-config = { path = "../../../tddy-daemon-kernel/config" }

@@ -15959,6 +15959,7 @@ dependencies = [
  "tddy-core",
  "tddy-credentials",
  "tddy-daemon-auth",
+ "tddy-daemon-auth-session-tokens",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
  "tddy-daemon-kernel-config",
