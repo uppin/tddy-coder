@@ -23,7 +23,8 @@
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-11-17-session-messages.md
 
-use crate::project_notification_log::{ProjectNotificationLog, ProjectNotificationRecord};
+use crate::api::project_notifications::ProjectNotificationRecord;
+use crate::project_notification_log::ProjectNotificationLog;
 use crate::session_watches::matcher::WatchFilter;
 use crate::session_watches::matcher::WatchKind;
 use crate::session_watches::{SessionWatchStore, WatchOwner};

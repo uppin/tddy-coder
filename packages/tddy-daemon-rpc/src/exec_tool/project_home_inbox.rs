@@ -9,9 +9,10 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_session_activity::project_notification_log::{
-    record_json_on, ProjectNotificationLog, ProjectNotificationRecord, ProjectNotificationScope,
+use tddy_session_activity::api::project_notifications::{
+    record_json_on, ProjectNotificationRecord, ProjectNotificationScope,
 };
+use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_tool_engine::project_home_inbox_tools::{
     NotificationsPage, ProjectHomeInboxPort, NO_NOTIFICATION_LOG,
 };

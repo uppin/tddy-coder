@@ -31,7 +31,8 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Duration;
 
 use super::{SessionWatchStore, WatchOwner, MAX_EVENTS_PER_ANSWER};
-use crate::project_notification_log::{ProjectNotificationLog, ProjectNotificationRecord};
+use crate::api::project_notifications::ProjectNotificationRecord;
+use crate::project_notification_log::ProjectNotificationLog;
 use crate::session_watches::delivery::end_finished;
 use crate::session_watches::delivery::end_reason;
 use crate::session_watches::delivery::WatchEnd;

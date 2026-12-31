@@ -1,4 +1,4 @@
-use crate::project_notification_log::ProjectNotificationRecord;
+use crate::api::project_notifications::ProjectNotificationRecord;
 use crate::session_watches::SessionWatch;
 use serde::{Deserialize, Serialize};
 use tddy_daemon_kernel_api::api::session_notification::{

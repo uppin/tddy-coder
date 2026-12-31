@@ -41,7 +41,7 @@ use tddy_service::proto::exec_tools::{
     ExecToolService, ExecuteToolRequest, ExecuteToolResponse, ListExecToolsRequest,
 };
 use tddy_service::proto::session::{ListSessionsRequest, SessionService as _};
-use tddy_session_activity::project_notification_log::PROJECT_NOTIFICATION_CAPACITY;
+use tddy_session_activity::api::project_notifications::PROJECT_NOTIFICATION_CAPACITY;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_activity_rules::notification_relay::{
     FOLLOW_SESSION_NOTIFICATIONS, RELAY_SESSION_NOTIFICATIONS,

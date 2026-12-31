@@ -19,8 +19,10 @@ use async_trait::async_trait;
 use tddy_daemon_kernel::session_notification::SessionNotification;
 use tddy_daemon_kernel::session_notification::{SessionMessage, SessionNotificationSource};
 use tddy_daemon_kernel::user_paths::sessions_base_for_user;
+use tddy_session_activity::api::project_notifications::{
+    ProjectNotificationRecord, SessionsBaseFor,
+};
 use tddy_session_activity::idle_transitions::ActivityPhase;
-use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_activity::session_notification_publishing::resolve_session_label;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_activity::session_watches::WatchKind;
@@ -58,7 +60,7 @@ pub struct AutomationTrigger {
     /// wiring that started the daemon.
     fs: Arc<dyn tddy_fs_contract::Fs>,
     cues: tokio::sync::mpsc::Sender<SessionEvent>,
-    sessions_base_for: tddy_session_activity::project_notification_log::SessionsBaseFor,
+    sessions_base_for: SessionsBaseFor,
 }
 
 /// The watch kind of `notification` when an event trigger may ask for it: not one of the
@@ -77,7 +79,7 @@ impl AutomationTrigger {
     /// [`ExecToolRpcHandler::start_automation_runner`].
     pub fn channel(
         fs: Arc<dyn tddy_fs_contract::Fs>,
-        sessions_base_for: tddy_session_activity::project_notification_log::SessionsBaseFor,
+        sessions_base_for: SessionsBaseFor,
     ) -> (Self, AutomationCues) {
         let (cues, received) = tokio::sync::mpsc::channel(CUE_CAPACITY);
         (
@@ -98,7 +100,7 @@ impl SessionNotificationSubscriber for AutomationTrigger {
     }
 
     fn wants(&self, notification: &SessionNotification) -> bool {
-        ProjectNotificationLog::records(notification) && fed_kind(notification).is_some()
+        ProjectNotificationRecord::is_kept_of(notification) && fed_kind(notification).is_some()
     }
 
     async fn deliver(&self, notification: &SessionNotification) -> anyhow::Result<()> {

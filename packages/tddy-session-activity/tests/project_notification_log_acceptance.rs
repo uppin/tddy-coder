@@ -22,9 +22,11 @@ use tddy_daemon_kernel_api::api::session_notification::QuestionNotice;
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
+use tddy_session_activity::api::project_notifications::{
+    NotificationRead, NotificationWait, ProjectNotificationScope, PROJECT_NOTIFICATION_CAPACITY,
+};
 use tddy_session_activity::project_notification_log::{
-    clamp_wait, NotificationRead, NotificationWait, ProjectNotificationLog,
-    ProjectNotificationScope, MAX_NOTIFICATION_WAIT, PROJECT_NOTIFICATION_CAPACITY,
+    clamp_wait, ProjectNotificationLog, MAX_NOTIFICATION_WAIT,
 };
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 

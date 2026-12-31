@@ -18,9 +18,10 @@ use tddy_daemon_kernel_api::api::session_notification::{QuestionNotice, SessionE
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_session_activity::project_notification_log::{
-    ProjectNotificationLog, ProjectNotificationRecord, PROJECT_NOTIFICATION_CAPACITY,
+use tddy_session_activity::api::project_notifications::{
+    ProjectNotificationRecord, PROJECT_NOTIFICATION_CAPACITY,
 };
+use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_activity::session_watches::{
     SessionWatchStore, WatchEnd, WatchEndReason, WatchFilter, WatchKind, WatchOptions, WatchOwner,
@@ -565,7 +566,7 @@ fn a_relayed_batch(
     from_seq: u64,
     count: u64,
     lost: u64,
-) -> tddy_session_activity::project_notification_log::RelayedBatch {
+) -> tddy_session_activity::api::project_notifications::RelayedBatch {
     let records: Vec<ProjectNotificationRecord> = (from_seq..from_seq + count)
         .map(|seq| ProjectNotificationRecord {
             seq,
@@ -587,7 +588,7 @@ fn a_relayed_batch(
             relay_lost: 0,
         })
         .collect();
-    tddy_session_activity::project_notification_log::RelayedBatch {
+    tddy_session_activity::api::project_notifications::RelayedBatch {
         origin: "host-b".to_string(),
         project_id: PROJECT.to_string(),
         os_user: ADA.to_string(),

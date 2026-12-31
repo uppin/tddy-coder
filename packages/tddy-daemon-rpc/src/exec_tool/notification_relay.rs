@@ -36,8 +36,8 @@ use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_github_session_token::{GitHubUser, TokenPrincipal};
 use tddy_rpc::{Request, RequestTransport, Status};
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_session_activity::api::project_notifications::{record_from_json, RelayedBatch};
 use tddy_session_activity::notification_relay::{NotificationRelay, RelayPorts};
-use tddy_session_activity::project_notification_log::{record_from_json, RelayedBatch};
 use tddy_session_activity_rules::notification_relay::{
     FollowRequest, RelayAck, RelayRequest, FOLLOW_SESSION_NOTIFICATIONS,
     RELAY_SESSION_NOTIFICATIONS,
@@ -414,7 +414,7 @@ impl ExecToolRpcHandler {
     /// a live watch of `anchor` names.
     async fn concerns(
         &self,
-        record: &tddy_session_activity::project_notification_log::ProjectNotificationRecord,
+        record: &tddy_session_activity::api::project_notifications::ProjectNotificationRecord,
         anchor: &str,
         project_id: &str,
         os_user: &str,

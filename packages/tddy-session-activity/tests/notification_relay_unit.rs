@@ -24,10 +24,10 @@ const RELAY_TOOL_NAME: &str = RELAY_SESSION_NOTIFICATIONS;
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_session_activity::project_notification_log::{
-    record_from_json, ProjectNotificationLog, ProjectNotificationScope, RelayedBatch,
-    PROJECT_NOTIFICATION_CAPACITY,
+use tddy_session_activity::api::project_notifications::{
+    record_from_json, ProjectNotificationScope, RelayedBatch, PROJECT_NOTIFICATION_CAPACITY,
 };
+use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 
 const PROJECT: &str = "project-a";
@@ -304,7 +304,7 @@ async fn a_relayed_record_is_never_relayed_again() {
     // third host — appended as relayed
     let world = a_world();
     let relay = world.start();
-    let foreign = tddy_session_activity::project_notification_log::ProjectNotificationRecord {
+    let foreign = tddy_session_activity::api::project_notifications::ProjectNotificationRecord {
         seq: 7,
         session_id: CHILD.to_string(),
         label: "s".to_string(),
@@ -344,8 +344,8 @@ async fn a_relayed_record_is_never_relayed_again() {
 fn a_record(
     seq: u64,
     text: &str,
-) -> tddy_session_activity::project_notification_log::ProjectNotificationRecord {
-    tddy_session_activity::project_notification_log::ProjectNotificationRecord {
+) -> tddy_session_activity::api::project_notifications::ProjectNotificationRecord {
+    tddy_session_activity::api::project_notifications::ProjectNotificationRecord {
         seq,
         session_id: CHILD.to_string(),
         label: "child".to_string(),
@@ -367,7 +367,7 @@ fn a_record(
 }
 
 fn a_batch(
-    records: Vec<tddy_session_activity::project_notification_log::ProjectNotificationRecord>,
+    records: Vec<tddy_session_activity::api::project_notifications::ProjectNotificationRecord>,
     lost: u64,
 ) -> RelayedBatch {
     let through_seq = records.last().map_or(0, |r| r.seq);
@@ -555,7 +555,7 @@ async fn records_no_host_was_owed_are_never_counted_lost() {
 // (docs/dev/1-WIP/2026-11-30-watch-any-activity.md)
 
 use tddy_changeset_format::agent_activity::{ActivityItemNotice, ActivityStatus};
-use tddy_session_activity::project_notification_log::ProjectNotificationRecord;
+use tddy_session_activity::api::project_notifications::ProjectNotificationRecord;
 use tddy_session_activity::session_watches::{
     SessionWatchStore, WatchFilter, WatchKind, WatchOptions, WatchOwner,
 };

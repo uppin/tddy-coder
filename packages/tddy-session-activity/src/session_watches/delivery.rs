@@ -1,5 +1,5 @@
+use crate::api::project_notifications::ProjectNotificationRecord;
 use crate::project_notification_log::ProjectNotificationLog;
-use crate::project_notification_log::ProjectNotificationRecord;
 use crate::session_watches::inbox_position_of;
 use crate::session_watches::matcher::watch_matches;
 use crate::session_watches::matcher::watch_owes;

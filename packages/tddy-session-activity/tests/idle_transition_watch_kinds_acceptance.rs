@@ -17,7 +17,7 @@ use rstest::rstest;
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_session_activity::project_notification_log::ProjectNotificationScope;
+use tddy_session_activity::api::project_notifications::ProjectNotificationScope;
 use tddy_session_activity::session_watches::WatchKind;
 
 const PROJECT: &str = "project-a";

@@ -12,9 +12,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use serde_json::{json, Map, Value};
-use tddy_session_activity::project_notification_log::{
-    record_json_on, ProjectNotificationLog, ProjectNotificationScope,
-};
+use tddy_session_activity::api::project_notifications::{record_json_on, ProjectNotificationScope};
+use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_activity::session_watches::stream_call::{StreamPick, StreamRefusal};
 use tddy_session_activity::session_watches::waits::{WaitRegistration, WaitScope, WaitStopCause};
 use tddy_session_activity::session_watches::{

@@ -20,9 +20,8 @@ use tddy_daemon_kernel_api::api::session_notification::QuestionNotice;
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_session_activity::project_notification_log::{
-    ProjectNotificationLog, ProjectNotificationRecord,
-};
+use tddy_session_activity::api::project_notifications::ProjectNotificationRecord;
+use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_activity::session_watches::stream_call::StreamPick;
 use tddy_session_activity::session_watches::{

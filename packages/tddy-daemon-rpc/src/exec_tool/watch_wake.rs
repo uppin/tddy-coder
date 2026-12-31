@@ -25,7 +25,7 @@ use tddy_daemon_kernel::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 use tddy_daemon_kernel::user_paths::sessions_base_for_user;
-use tddy_session_activity::project_notification_log::ProjectNotificationRecord;
+use tddy_session_activity::api::project_notifications::ProjectNotificationRecord;
 use tddy_session_activity::session_watches::{
     WatchDelivery, WatchEndReason, WatchKind, WatchOwner,
 };
@@ -424,7 +424,7 @@ mod tests {
     use tddy_daemon_kernel::session_notification::{
         SessionNotificationKind, SessionNotificationSource,
     };
-    use tddy_session_activity::project_notification_log::ProjectNotificationRecord;
+    use tddy_session_activity::api::project_notifications::ProjectNotificationRecord;
     use tddy_session_activity::session_watches::{WatchEnd, WatchEndReason};
 
     use super::*;

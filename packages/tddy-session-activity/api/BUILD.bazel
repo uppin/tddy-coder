@@ -20,6 +20,7 @@ tddy_rust_api(
         "//packages/tddy-service-interface",
         "//packages/tddy-session-activity/rules:tddy-session-activity-rules",
         "//packages/tddy-session-files/api",
+        "//packages/tddy-tool-engine/api",
         "//packages/tddy-toolcall/api:api",
         "//packages/tddy-worktree-service/api:api",
         "//packages/tddy-worktree-service/rules:tddy-worktree-service-rules",

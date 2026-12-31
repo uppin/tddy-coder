@@ -19,7 +19,7 @@ use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::project_notification_log::ProjectNotificationRecord;
+use crate::api::project_notifications::ProjectNotificationRecord;
 
 mod delivery;
 pub(crate) mod matcher;
