@@ -209,7 +209,8 @@ fn a_session_host_serving(
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
-    ));
+    ))
+    .with_host_git(tddy_git_testing::repo_git());
     if coding_agents {
         let tools_dir = sessions_base_dir.join("stub-bin");
         std::fs::create_dir_all(&tools_dir).unwrap();

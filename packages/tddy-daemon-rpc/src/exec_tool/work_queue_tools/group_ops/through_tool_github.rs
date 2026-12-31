@@ -27,6 +27,7 @@ impl ThroughToolGithub {
         GithubSource {
             fs: self.github.fs.clone(),
             git: Arc::clone(&self.github.git),
+            host_git: self.github.host_git.clone(),
             projects_dir: self.github.projects_dir.clone(),
             project_id: self.project_id.clone(),
             os_user: self.github.os_user.clone(),

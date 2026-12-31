@@ -5,9 +5,15 @@ edition = "2021"
 publish = false
 description = "Wiring tests of tddy-session-lifecycle that need the tddy-tools binary, tddy-coder or tddy-session-sync: no product code"
 
+[features]
+# The suites' hosts run `tddy-git`, as the daemon does (`tests/host_git/fixture.rs`).
+default = ["real-git"]
+real-git = []
+
 [dependencies]
 
 [dev-dependencies]
+tddy-git = { path = "../../../tddy-git" }
 # the discovery ports' api, which this crate's test hosts wire
 tddy-discovery = { path = "../../../tddy-discovery" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }

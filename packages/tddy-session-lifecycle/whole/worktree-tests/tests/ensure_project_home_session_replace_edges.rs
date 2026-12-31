@@ -6,7 +6,9 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home session.
 
+#[path = "../../../tests/ensure_project_home_world/mod.rs"]
 mod ensure_project_home_world;
+#[path = "../../../tests/project_home_support/mod.rs"]
 mod project_home_support;
 
 use std::os::unix::fs::PermissionsExt;

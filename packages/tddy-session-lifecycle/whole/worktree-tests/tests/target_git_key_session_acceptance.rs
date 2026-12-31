@@ -9,10 +9,13 @@
 //!
 //! PRD: docs/ft/daemon/target-session-ssh-key.md
 
+#[path = "../../../tests/agent_registry_support/mod.rs"]
 mod agent_registry_support;
 // The runs' resume and liveness checks are the resume suites'; this suite counts runs.
 #[allow(dead_code)]
+#[path = "../../../tests/agent_run_support/mod.rs"]
 mod agent_run_support;
+#[path = "../../../tests/cli_harness_support/mod.rs"]
 mod cli_harness_support;
 
 use std::path::{Path, PathBuf};

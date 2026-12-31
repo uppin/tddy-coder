@@ -200,7 +200,8 @@ async fn a_workspace_session_is_created_under_the_session_id_the_caller_chose() 
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
     let chosen = "019d105b-ac0f-78d3-9a89-409731145aaa";
 
     // When
@@ -235,7 +236,8 @@ async fn a_caller_chosen_session_id_that_is_already_taken_is_refused() {
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
     let chosen = "019d105b-ac0f-78d3-9a89-409731145abb";
     service
         .start_session(Request::direct(StartSessionRequest {
@@ -280,7 +282,8 @@ async fn a_caller_chosen_session_id_is_refused_for_a_session_type_that_does_not_
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
 
     // When a claude-cli session asks to be created under a chosen id
     let status = service
@@ -319,7 +322,8 @@ async fn a_caller_chosen_session_id_that_is_not_a_safe_path_segment_is_refused()
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
 
     // When
     let status = service
@@ -355,7 +359,8 @@ async fn a_workspace_session_asking_for_a_new_branch_without_a_name_is_refused()
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
 
     // When
     let status = service
@@ -393,7 +398,8 @@ async fn a_workspace_session_with_an_unrecognized_branch_intent_is_refused() {
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
 
     // When
     let status = service
@@ -431,7 +437,8 @@ async fn a_workspace_session_with_no_branch_intent_still_gets_a_generated_branch
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
 
     // When
     let started = service
@@ -463,7 +470,8 @@ async fn a_workspace_session_cuts_its_new_branch_from_the_projects_configured_de
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
     let release_head = git_stdout(repo.path(), &["rev-parse", "release"]);
 
     // When a session is started without naming a base ref
@@ -501,7 +509,8 @@ async fn a_workspace_session_records_the_agent_session_it_holds_the_worktree_for
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
     let agent = an_agent_on_another_daemon();
 
     // When the daemon placing a split session's worktree here names the agent half
@@ -533,7 +542,8 @@ async fn a_workspace_session_nobody_named_an_agent_for_is_paired_with_none() {
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
 
     // When a checkout is asked for with no agent half named, as an operator's own workspace is
     let started = service
@@ -561,7 +571,8 @@ async fn a_split_agent_placement_is_refused_for_a_session_type_that_does_not_sup
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
 
     // When a claude-cli session claims an agent works in its worktree
     let status = service
@@ -600,7 +611,8 @@ async fn a_split_agent_placement_naming_a_daemon_but_no_session_is_refused() {
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
 
     // When the placement names a host but nothing on it
     let status = service
@@ -647,7 +659,8 @@ async fn a_workspace_start_that_fails_after_seeding_leaves_no_agent_on_the_roste
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
     let chosen = "019d105b-ac0f-78d3-9a89-409731145abc";
 
     // When the start is refused

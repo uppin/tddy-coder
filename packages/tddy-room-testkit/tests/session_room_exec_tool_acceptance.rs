@@ -258,6 +258,7 @@ impl FacilitatingDaemon {
             ),
             tddy_sandbox_testing::a_sandbox_ports(),
         )
+        .with_host_git(tddy_git_testing::repo_git())
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         ))

@@ -178,6 +178,21 @@ impl DaemonSessionHost {
         self.installs.host_worktrees.clone()
     }
 
+    /// Install the git sessions' worktrees are cut, read and pushed with (builder). A host given
+    /// none refuses the work that needs it, by name.
+    #[must_use]
+    pub fn with_host_git(mut self, host_git: Arc<dyn tddy_git_api::api::HostGit>) -> Self {
+        self.debug_assert_rpc_families_not_installed("with_host_git");
+        self.installs.host_git = Some(host_git);
+        self
+    }
+
+    /// The git operations this host was given, for the RPC handlers built over it.
+    #[must_use]
+    pub fn host_git(&self) -> Option<Arc<dyn tddy_git_api::api::HostGit>> {
+        self.installs.host_git.clone()
+    }
+
     /// The runner of git operations on a session's worktree this host was given.
     #[must_use]
     pub fn session_git_op_runner(

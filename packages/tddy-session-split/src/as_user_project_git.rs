@@ -6,8 +6,9 @@
 //! `tddy-agent-launch`) shares one implementation.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
-use tddy_git_api::api::GitPlumbing as _;
+use tddy_git_api::api::{HostGit, UserShellGit};
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_projects_api::api::{ProjectData, ProjectStore};
@@ -27,16 +28,17 @@ use crate::service_util::{
 /// 2. Project config [`ProjectData::remote_name`].
 /// 3. `"origin"` last resort.
 pub async fn effective_remote_name_for_project_via_shell(
+    host_git: &dyn UserShellGit,
     projects: &dyn ProjectStore,
     shell: &dyn RemoteShell,
     projects_dir: &Path,
     project_id: &str,
     repo_root: &Path,
 ) -> anyhow::Result<String> {
-    if let Some(detected) =
-        tddy_git::as_user_branches::detect_default_remote_name_via_shell(shell, repo_root)
-            .await
-            .map_err(|e| anyhow::anyhow!(e))?
+    if let Some(detected) = host_git
+        .detect_default_remote_name_via_shell(shell, repo_root)
+        .await
+        .map_err(|e| anyhow::anyhow!(e))?
     {
         return Ok(detected);
     }
@@ -54,20 +56,33 @@ pub async fn effective_remote_name_for_project_via_shell(
     Ok("origin".to_string())
 }
 
+/// Which project's remote name is resolved: where it is registered and where it is checked out.
+pub struct RemoteNameQuery<'a> {
+    pub projects: &'a dyn ProjectStore,
+    pub projects_dir: &'a Path,
+    pub project_id: &'a str,
+    pub repo_root: &'a Path,
+}
+
 /// Resolve the effective remote name for `project_id` as `os_user`: uses `OsUserShell` on a
 /// supervised cross-user host, otherwise [`ProjectStore::effective_remote_name_for_project`].
 pub async fn effective_remote_name_for_project_as_user(
     git: &GitProgram,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    projects: &dyn ProjectStore,
-    projects_dir: &Path,
-    project_id: &str,
-    repo_root: &Path,
+    host_git: &Arc<dyn HostGit>,
     os_user: &str,
+    query: RemoteNameQuery<'_>,
 ) -> anyhow::Result<String> {
+    let RemoteNameQuery {
+        projects,
+        projects_dir,
+        project_id,
+        repo_root,
+    } = query;
     match supervised_shell_for_user(fs, os_user) {
         Some(shell) => {
             effective_remote_name_for_project_via_shell(
+                &**host_git,
                 projects,
                 shell.as_ref(),
                 projects_dir,
@@ -78,7 +93,7 @@ pub async fn effective_remote_name_for_project_as_user(
         }
         None => projects.effective_remote_name_for_project(
             git,
-            &tddy_git::GitCli,
+            &**host_git,
             projects_dir,
             project_id,
             repo_root,
@@ -89,14 +104,16 @@ pub async fn effective_remote_name_for_project_as_user(
 /// Check repository existence, resolve the default remote, and list recent remote branches for
 /// `project` through `shell`.
 pub async fn list_project_branches_via_shell(
+    host_git: &dyn UserShellGit,
     projects: &dyn ProjectStore,
     shell: &dyn RemoteShell,
     projects_dir: &Path,
     project: &ProjectData,
     limit: usize,
 ) -> Result<(Vec<String>, String), Status> {
-    let repo_root = project_repo_root_for_user_via_shell(shell, project).await?;
+    let repo_root = project_repo_root_for_user_via_shell(host_git, shell, project).await?;
     let remote = effective_remote_name_for_project_via_shell(
+        host_git,
         projects,
         shell,
         projects_dir,
@@ -105,11 +122,10 @@ pub async fn list_project_branches_via_shell(
     )
     .await
     .map_err(|e| Status::internal(e.to_string()))?;
-    let branches = tddy_git::as_user_branches::list_recent_remote_branches_via_shell(
-        shell, &repo_root, &remote, limit,
-    )
-    .await
-    .map_err(|e| Status::internal(format!("list_recent_remote_branches failed: {e}")))?;
+    let branches = host_git
+        .list_recent_remote_branches_via_shell(shell, &repo_root, &remote, limit)
+        .await
+        .map_err(|e| Status::internal(format!("list_recent_remote_branches failed: {e}")))?;
     Ok((branches, remote))
 }
 
@@ -119,6 +135,8 @@ pub struct ProjectBranchesQuery<'a> {
     pub projects_dir: &'a Path,
     pub project: &'a ProjectData,
     pub limit: usize,
+    /// The git the branches are listed with.
+    pub host_git: &'a Arc<dyn HostGit>,
 }
 
 /// List recent remote branches for `project` as `os_user`, returning `(branches, default_remote)`.
@@ -137,11 +155,19 @@ pub async fn list_project_branches_as_user(
         projects_dir,
         project,
         limit,
+        host_git,
     } = query;
     if let Some(shell) = supervised_shell_for_user(fs, os_user) {
         return match tokio::time::timeout(
             timeout,
-            list_project_branches_via_shell(projects, shell.as_ref(), projects_dir, project, limit),
+            list_project_branches_via_shell(
+                &**host_git,
+                projects,
+                shell.as_ref(),
+                projects_dir,
+                project,
+                limit,
+            ),
         )
         .await
         {
@@ -167,7 +193,7 @@ pub async fn list_project_branches_as_user(
     let remote = projects
         .effective_remote_name_for_project(
             git,
-            &tddy_git::GitCli,
+            &**host_git,
             projects_dir,
             &project.project_id,
             &repo_root,
@@ -175,9 +201,10 @@ pub async fn list_project_branches_as_user(
         .map_err(|e| Status::internal(e.to_string()))?;
     let remote_for_closure = remote.clone();
     let git = git.clone();
+    let host_git = host_git.clone();
     let branches =
         spawn_blocking_with_timeout(timeout, "ListProjectBranches: git remote refs", move || {
-            tddy_git::GitCli
+            host_git
                 .list_recent_remote_branches(&git, &repo_root, &remote_for_closure, limit)
                 .map_err(|e| anyhow::anyhow!("list_recent_remote_branches failed: {}", e))
         })

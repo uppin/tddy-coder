@@ -1,18 +1,165 @@
-//! [`GitCli`]: the [`GitPlumbing`] port implemented over this crate's free functions.
+//! [`GitCli`]: the git ports of a session host, implemented over this crate's free functions.
 
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
+use async_trait::async_trait;
 use tddy_git_api::api::{
     BaseFreshness, CutBase, GitPlumbing, GitRemoteSshEnv, HomeWorktreeCut, HomeWorktreeError,
-    RefreshRefusal, WorktreeInfo,
+    RefreshRefusal, RemoteCheckout, RemoteCheckoutError, RemoteWorktreeRequest, TargetCheckouts,
+    UserShellGit, WorktreeInfo,
 };
 use tddy_git_exec_contract::GitProgram;
+use tddy_remote_shell_api::api::RemoteShell;
 
-/// The `git` command line as a [`GitPlumbing`]: a unit struct, since the free functions it calls
+use crate::{as_user_branches, as_user_worktree};
+
+/// The `git` command line as a session host's git: a unit struct, since the free functions it calls
 /// keep no state of their own.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct GitCli;
+
+#[async_trait]
+impl UserShellGit for GitCli {
+    async fn detect_default_remote_name_via_shell(
+        &self,
+        shell: &dyn RemoteShell,
+        repo_root: &Path,
+    ) -> Result<Option<String>, String> {
+        as_user_branches::detect_default_remote_name_via_shell(shell, repo_root).await
+    }
+
+    async fn list_recent_remote_branches_via_shell(
+        &self,
+        shell: &dyn RemoteShell,
+        repo_root: &Path,
+        remote: &str,
+        limit: usize,
+    ) -> Result<Vec<String>, String> {
+        as_user_branches::list_recent_remote_branches_via_shell(shell, repo_root, remote, limit)
+            .await
+    }
+
+    async fn canonicalize_dir_via_shell(
+        &self,
+        shell: &dyn RemoteShell,
+        path: &Path,
+    ) -> Result<PathBuf, String> {
+        as_user_branches::canonicalize_dir_via_shell(shell, path).await
+    }
+
+    async fn check_repo_dir_exists(
+        &self,
+        shell: &dyn RemoteShell,
+        repo_root: &Path,
+    ) -> Result<bool, String> {
+        as_user_worktree::check_repo_dir_exists(shell, repo_root).await
+    }
+
+    async fn resolve_default_base_ref_via_shell(
+        &self,
+        shell: &dyn RemoteShell,
+        repo_root: &Path,
+    ) -> Result<String, String> {
+        as_user_worktree::resolve_default_base_ref_via_shell(shell, repo_root).await
+    }
+
+    async fn fetch_ref_via_shell(
+        &self,
+        shell: &dyn RemoteShell,
+        repo_root: &Path,
+        ref_spec: &str,
+    ) -> Result<(), String> {
+        as_user_worktree::fetch_ref_via_shell(shell, repo_root, ref_spec).await
+    }
+
+    async fn find_existing_worktree_for_branch_via_shell(
+        &self,
+        shell: &dyn RemoteShell,
+        repo_root: &Path,
+        branch: &str,
+    ) -> Result<Option<PathBuf>, String> {
+        as_user_worktree::find_existing_worktree_for_branch_via_shell(shell, repo_root, branch)
+            .await
+    }
+
+    async fn create_worktree_via_shell(
+        &self,
+        shell: &dyn RemoteShell,
+        repo_root: &Path,
+        worktree_name: &str,
+        branch: &str,
+        base_ref: Option<&str>,
+    ) -> Result<(PathBuf, String), String> {
+        as_user_worktree::create_worktree_via_shell(
+            shell,
+            repo_root,
+            worktree_name,
+            branch,
+            base_ref,
+        )
+        .await
+    }
+
+    async fn add_worktree_for_existing_branch_via_shell(
+        &self,
+        shell: &dyn RemoteShell,
+        repo_root: &Path,
+        worktree_name: &str,
+        branch: &str,
+    ) -> Result<PathBuf, String> {
+        as_user_worktree::add_worktree_for_existing_branch_via_shell(
+            shell,
+            repo_root,
+            worktree_name,
+            branch,
+        )
+        .await
+    }
+
+    async fn ensure_home_worktree_via_shell(
+        &self,
+        shell: &dyn RemoteShell,
+        repo_root: &Path,
+        project_id: &str,
+        session_id: &str,
+        trunk_ref: &str,
+    ) -> Result<PathBuf, String> {
+        as_user_worktree::ensure_home_worktree_via_shell(
+            shell, repo_root, project_id, session_id, trunk_ref,
+        )
+        .await
+    }
+
+    async fn push_branch_via_shell(
+        &self,
+        shell: &dyn RemoteShell,
+        worktree_path: &Path,
+        remote: &str,
+        branch: &str,
+    ) -> Result<(), String> {
+        as_user_worktree::push_branch_via_shell(shell, worktree_path, remote, branch).await
+    }
+
+    async fn read_worktree_head_and_branch_via_shell(
+        &self,
+        shell: &dyn RemoteShell,
+        worktree_path: &Path,
+    ) -> Result<(String, String), String> {
+        as_user_worktree::read_worktree_head_and_branch_via_shell(shell, worktree_path).await
+    }
+}
+
+#[async_trait]
+impl TargetCheckouts for GitCli {
+    async fn setup_remote_worktree(
+        &self,
+        shell: &dyn RemoteShell,
+        request: &RemoteWorktreeRequest,
+    ) -> Result<RemoteCheckout, RemoteCheckoutError> {
+        crate::setup_remote_worktree(shell, request).await
+    }
+}
 
 impl GitPlumbing for GitCli {
     fn detect_default_remote_name(&self, git: &GitProgram, repo_root: &Path) -> Option<String> {

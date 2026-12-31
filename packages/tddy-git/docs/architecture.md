@@ -23,6 +23,11 @@ spawn no `git`: ref-name derivation and validation, slugs, and the `.worktrees/`
 state moves. `tddy-git/testing` holds `NoGitPlumbing`, a double that panics on every call, for
 suites whose workflows never reach git; it names the contract only, as a library for tests must.
 
+Two ports stand beside `GitPlumbing`: `UserShellGit` (git and path probes run through the shell of
+another OS user) and `TargetCheckouts` (a session's checkout on a target). `HostGit` is the three as
+one object, which the daemon installs on its session host; `GitCli` implements it. `RepoGit`, also
+in `testing/`, runs `git` against a suite's own repository and panics on what it does not cover.
+
 ### Refs (`refs.rs`) — branch and ref names
 
 Pure string rules; no `git` probe unless stated.

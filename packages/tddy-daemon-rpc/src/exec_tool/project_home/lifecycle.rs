@@ -177,6 +177,8 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         let os_user = self.os_user.clone();
         let fs = std::sync::Arc::clone(&self.fs);
         let git = std::sync::Arc::clone(&self.launch.git);
+        let plumbing = crate::installed_host_git(&self.launch.host_git)
+            .map_err(|status| status.message().to_string())?;
         tokio::task::spawn_blocking(move || {
             use tddy_host_service::ssh_agent::AgentSocketResolver as _;
             let ssh_env = match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(
@@ -197,10 +199,9 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
                 }
             };
             let git = git().map_err(|e| e.to_string())?;
-            let plumbing = crate::git_plumbing();
             tddy_core::resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
                 &git,
-                plumbing.as_ref(),
+                &*plumbing,
                 fs.as_ref(),
                 &session_dir,
                 &main_repo,
@@ -209,7 +210,7 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
             .and_then(|base_ref| {
                 tddy_core::setup_worktree_for_session_with_integration_base_and_ssh_env(
                     &git,
-                    plumbing.as_ref(),
+                    &*plumbing,
                     fs.as_ref(),
                     &main_repo,
                     &session_dir,

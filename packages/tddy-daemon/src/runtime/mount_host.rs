@@ -347,6 +347,9 @@ impl BuildContext {
         .with_host_worktrees(Arc::new(
             tddy_worktree_service::host_worktrees::GitHostWorktrees,
         ))
+        // The git sessions' worktrees are cut, read and pushed with; a host without it refuses
+        // the work by name.
+        .with_host_git(Arc::new(tddy_git::GitCli))
         // What runs a commit, a push and the like on a session's worktree; a host without it
         // refuses them by name.
         .with_session_git_op_runner(Arc::new(

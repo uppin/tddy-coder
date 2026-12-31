@@ -8,18 +8,13 @@
 //!   `git worktree list --porcelain` and canonicalizes paths through the user's shell.
 
 use std::path::{Path, PathBuf};
-use tddy_git_api::api::GitPlumbing as _;
+use std::sync::Arc;
+use tddy_git_api::api::{GitPlumbing, HostGit, UserShellGit};
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::changeset::WorkQueueGraph;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::live_sessions::LiveSessions;
-use tddy_git::as_user_branches::{
-    canonicalize_dir_via_shell, detect_default_remote_name_via_shell,
-};
-use tddy_git::as_user_worktree::{
-    find_existing_worktree_for_branch_via_shell, resolve_default_base_ref_via_shell,
-};
 use tddy_projects::project_storage::{ProjectData, ProjectStore};
 use tddy_remote_shell::RemoteShell;
 use tddy_session_activity_api::api::session_records::SessionRecords;
@@ -29,11 +24,18 @@ use tddy_worktree_service_rules::primary_checkout_claim::{SessionClaim, SessionL
 const NO_BRANCH_CHAIN_MSG: &str = "PRD acceptance copy: parent session must record a branch before chaining (operators: push or persist branch name)";
 const NO_REPO_PATH_CHAIN_MSG: &str = "Parent session changeset must record repo_path for repository alignment when chaining (operators: persist the workspace repository path in changeset.yaml)";
 
+/// The session user's shell, and the git that is run through it.
+#[derive(Clone, Copy)]
+pub struct UserShell<'a> {
+    pub git: &'a dyn UserShellGit,
+    pub shell: &'a dyn RemoteShell,
+}
+
 /// Resolve the integration base ref for a session spawned with an optional `work_queue_parent`,
-/// running every git and path probe on `repo_root` through `shell`.
+/// running every git and path probe on `repo_root` through `user`'s shell.
 pub async fn resolve_chain_base_ref_via_shell(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    shell: &dyn RemoteShell,
+    user: UserShell<'_>,
     sessions_base: &Path,
     work_queue_parent: Option<&str>,
     repo_root: &Path,
@@ -53,7 +55,9 @@ pub async fn resolve_chain_base_ref_via_shell(
         ) else {
             return Ok(None);
         };
-        let default_base = resolve_default_base_ref_via_shell(shell, repo_root)
+        let default_base = user
+            .git
+            .resolve_default_base_ref_via_shell(user.shell, repo_root)
             .await
             .map_err(|e| format!("could not resolve default branch for pr-stack node: {e}"))?;
         let base = stack
@@ -61,7 +65,7 @@ pub async fn resolve_chain_base_ref_via_shell(
             .map_err(|e| e.to_string())?;
         return Ok(Some(base));
     }
-    resolve_parent_session_chain_base_via_shell(&**fs, shell, sessions_base, sp, repo_root)
+    resolve_parent_session_chain_base_via_shell(&**fs, user, sessions_base, sp, repo_root)
         .await
         .map(Some)
         .map_err(|e| format!("could not resolve stack parent branch: {e}"))
@@ -69,7 +73,7 @@ pub async fn resolve_chain_base_ref_via_shell(
 
 async fn resolve_parent_session_chain_base_via_shell(
     fs: &dyn tddy_fs_contract::Fs,
-    shell: &dyn RemoteShell,
+    user: UserShell<'_>,
     sessions_base: &Path,
     parent_session_id: &str,
     child_project_repo: &Path,
@@ -94,17 +98,23 @@ async fn resolve_parent_session_chain_base_via_shell(
         return Err("parent session branch name is empty".to_string());
     }
 
-    let remote = detect_default_remote_name_via_shell(shell, child_project_repo)
+    let remote = user
+        .git
+        .detect_default_remote_name_via_shell(user.shell, child_project_repo)
         .await?
         .unwrap_or_else(|| "origin".to_string());
     let origin_ref = format!("{remote}/{trimmed}");
     tddy_git_api::api::validate_chain_pr_integration_base_ref(&origin_ref)?;
 
     let parent_path = Path::new(parent_repo);
-    let parent_canon = canonicalize_dir_via_shell(shell, parent_path)
+    let parent_canon = user
+        .git
+        .canonicalize_dir_via_shell(user.shell, parent_path)
         .await
         .unwrap_or_else(|_| parent_path.to_path_buf());
-    let child_canon = canonicalize_dir_via_shell(shell, child_project_repo)
+    let child_canon = user
+        .git
+        .canonicalize_dir_via_shell(user.shell, child_project_repo)
         .await
         .unwrap_or_else(|_| child_project_repo.to_path_buf());
     if parent_canon != child_canon {
@@ -117,12 +127,12 @@ async fn resolve_parent_session_chain_base_via_shell(
     Ok(origin_ref)
 }
 
-/// Resolve the project primary checkout a start would work in, using `shell` for git worktree
-/// inspection and path canonicalization instead of touching the user's checkout in-process.
+/// Resolve the project primary checkout a start would work in, using `user`'s shell for git
+/// worktree inspection and path canonicalization instead of touching the checkout in-process.
 #[allow(clippy::too_many_arguments)]
 pub async fn the_primary_checkout_via_shell(
     projects: &dyn ProjectStore,
-    shell: &dyn RemoteShell,
+    user: UserShell<'_>,
     tddy_data_dir: &Path,
     os_user: &str,
     repo_path: &str,
@@ -132,7 +142,9 @@ pub async fn the_primary_checkout_via_shell(
     cuts_on_this_host: bool,
 ) -> Option<PathBuf> {
     if !repo_path.is_empty() {
-        return canonicalize_dir_via_shell(shell, Path::new(repo_path))
+        return user
+            .git
+            .canonicalize_dir_via_shell(user.shell, Path::new(repo_path))
             .await
             .ok();
     }
@@ -151,27 +163,36 @@ pub async fn the_primary_checkout_via_shell(
         project_id,
     )
     .ok()?;
-    let repo_root = service_util::project_repo_root_for_user_via_shell(shell, &project)
+    let repo_root =
+        service_util::project_repo_root_for_user_via_shell(user.git, user.shell, &project)
+            .await
+            .ok()?;
+    let reused = user
+        .git
+        .find_existing_worktree_for_branch_via_shell(
+            user.shell,
+            &repo_root,
+            tddy_git_api::api::local_branch_name(selected_branch),
+        )
+        .await
+        .ok()??;
+    let primary = user
+        .git
+        .canonicalize_dir_via_shell(user.shell, Path::new(&project.main_repo_path))
         .await
         .ok()?;
-    let reused = find_existing_worktree_for_branch_via_shell(
-        shell,
-        &repo_root,
-        tddy_git_api::api::local_branch_name(selected_branch),
-    )
-    .await
-    .ok()??;
-    let primary = canonicalize_dir_via_shell(shell, Path::new(&project.main_repo_path))
+    let reused = user
+        .git
+        .canonicalize_dir_via_shell(user.shell, &reused)
         .await
         .ok()?;
-    let reused = canonicalize_dir_via_shell(shell, &reused).await.ok()?;
     (reused == primary).then_some(reused)
 }
 
 /// Supervised counterpart of `tddy_worktree_service_rules::primary_checkout_claim::primary_checkout_holder`
-/// that canonicalizes project and session paths through `shell`.
+/// that canonicalizes project and session paths through `user`'s shell.
 pub async fn primary_checkout_holder_via_shell(
-    shell: &dyn RemoteShell,
+    user: UserShell<'_>,
     projects: &[ProjectData],
     live_sessions: &LiveSessions,
     listing: &dyn SessionListing,
@@ -179,8 +200,10 @@ pub async fn primary_checkout_holder_via_shell(
 ) -> Option<SessionClaim> {
     let mut is_primary = false;
     for project in projects {
-        if let Ok(primary) =
-            canonicalize_dir_via_shell(shell, Path::new(&project.main_repo_path)).await
+        if let Ok(primary) = user
+            .git
+            .canonicalize_dir_via_shell(user.shell, Path::new(&project.main_repo_path))
+            .await
         {
             if primary == path {
                 is_primary = true;
@@ -199,7 +222,11 @@ pub async fn primary_checkout_holder_via_shell(
         let Some(repo_path) = session.repo_path.as_ref() else {
             continue;
         };
-        if let Ok(recorded) = canonicalize_dir_via_shell(shell, repo_path).await {
+        if let Ok(recorded) = user
+            .git
+            .canonicalize_dir_via_shell(user.shell, repo_path)
+            .await
+        {
             if recorded == path {
                 return Some(session);
             }
@@ -209,11 +236,11 @@ pub async fn primary_checkout_holder_via_shell(
 }
 
 /// Resolve the held primary checkout and its holder for a start on a supervised host, using
-/// `shell` for every git and path probe on the user's repositories.
+/// `user`'s shell for every git and path probe on the user's repositories.
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn find_held_primary_checkout_via_shell(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    shell: &dyn RemoteShell,
+    user: UserShell<'_>,
     tddy_data_dir: &Path,
     projects_dir: &Path,
     listing: DiskSessionListing,
@@ -227,7 +254,7 @@ pub(crate) async fn find_held_primary_checkout_via_shell(
 ) -> Result<Option<(PathBuf, SessionClaim)>, tddy_rpc::Status> {
     let Some(held) = the_primary_checkout_via_shell(
         &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
-        shell,
+        user,
         tddy_data_dir,
         os_user,
         repo_path,
@@ -243,7 +270,7 @@ pub(crate) async fn find_held_primary_checkout_via_shell(
     let projects = tddy_projects::project_storage::read_projects_on(&**fs, projects_dir)
         .map_err(|e| tddy_rpc::Status::internal(e.to_string()))?;
     Ok(
-        primary_checkout_holder_via_shell(shell, &projects, live, &listing, &held)
+        primary_checkout_holder_via_shell(user, &projects, live, &listing, &held)
             .await
             .map(|holder| (held, holder)),
     )
@@ -278,6 +305,7 @@ impl SessionListing for DiskSessionListing {
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn the_primary_checkout_of(
     git: &GitProgram,
+    host_git: &dyn GitPlumbing,
     fs: &dyn tddy_fs_contract::Fs,
     projects: &dyn ProjectStore,
     tddy_data_dir: &Path,
@@ -307,7 +335,7 @@ pub(crate) fn the_primary_checkout_of(
     )
     .ok()?;
     let repo_root = service_util::project_repo_root(&project).ok()?;
-    let reused = tddy_git::GitCli.worktree_path_for_branch(
+    let reused = host_git.worktree_path_for_branch(
         git,
         &repo_root,
         tddy_git_api::api::local_branch_name(selected_branch),
@@ -322,12 +350,16 @@ pub(crate) fn the_primary_checkout_of(
 pub(crate) async fn resolve_local_chain_base_ref(
     git: &GitProgram,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    host_git: &Arc<dyn HostGit>,
     lookup: &crate::work_queue_parent::WorkItemBaseLookup<'_>,
 ) -> Result<Option<String>, tddy_rpc::Status> {
     if let Some(shell) = service_util::supervised_shell_for_user(fs, lookup.os_user) {
         return resolve_chain_base_ref_via_shell(
             fs,
-            shell.as_ref(),
+            UserShell {
+                git: &**host_git,
+                shell: shell.as_ref(),
+            },
             lookup.sessions_base,
             lookup.work_queue_parent,
             lookup.repo_root,
@@ -339,7 +371,7 @@ pub(crate) async fn resolve_local_chain_base_ref(
     }
     tddy_core::resolve_chain_base_ref_off_worker(
         git.clone(),
-        std::sync::Arc::new(tddy_git::GitCli),
+        host_git.clone(),
         fs.clone(),
         lookup.sessions_base.to_path_buf(),
         lookup.work_queue_parent.map(str::to_string),
@@ -367,16 +399,20 @@ pub(crate) async fn resolved_spawned_branch(
     projects_dir: &Path,
     repo_root: &Path,
     os_user: &str,
+    host_git: &Arc<dyn HostGit>,
 ) -> Result<String, tddy_rpc::Status> {
     let remote =
         tddy_session_split::as_user_project_git::effective_remote_name_for_project_as_user(
             git,
             fs,
-            &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
-            projects_dir,
-            project_id,
-            repo_root,
+            host_git,
             os_user,
+            tddy_session_split::as_user_project_git::RemoteNameQuery {
+                projects: &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
+                projects_dir,
+                project_id,
+                repo_root,
+            },
         )
         .await
         .map_err(|e| tddy_rpc::Status::internal(e.to_string()))?;

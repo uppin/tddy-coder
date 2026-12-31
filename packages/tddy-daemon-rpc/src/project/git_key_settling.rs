@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use tddy_git::batch_mode_ssh_command;
+use tddy_git_api::api::batch_mode_ssh_command;
 use tddy_rpc::Status;
 
 use super::ProjectRpcHandler;

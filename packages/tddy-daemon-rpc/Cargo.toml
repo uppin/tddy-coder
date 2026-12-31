@@ -80,7 +80,8 @@ tddy-spawn = { path = "../tddy-spawn" }
 # crate's interface (`tddy_ssh_key_api`, the `api/` subpackage Bazel builds); a Cargo manifest
 # names no interface, so none is listed here.
 tddy-tool-engine = { path = "../tddy-tool-engine" }
-# The member-worktree leg's linked worktrees (`#pr-groups` 5/5): reuse, find and add.
+# Bazel names only its interface (`tddy_git_api`, the `api/` subpackage): git comes from the host.
+# A Cargo manifest names no interface, so the crate stays listed here.
 tddy-git = { path = "../tddy-git" }
 tddy-git-contract = { path = "../tddy-git/contract" }
 # `ReadSessionTerminal`'s port resolves a session's main terminal through the terminal store and
@@ -120,6 +121,8 @@ session-stores = []
 
 [dev-dependencies]
 tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
+# `RepoGit`: the git of a suite's host that starts a session in a repository.
+tddy-git-testing = { path = "../tddy-git/testing" }
 tddy-task-contract = { path = "../tddy-task/contract" }
 tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 # The host-tools acceptance suite scripts the roster's remote shells (`#host-launch` 2/5):

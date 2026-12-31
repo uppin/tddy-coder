@@ -82,12 +82,15 @@ impl WorkQueueRpcHandler {
             .work_queue_engine
             .get()
             .map_err(Status::failed_precondition)?;
+        let host_git = crate::installed_host_git(&self.host_git)?;
 
         let session = self.branch_session_leg(&sessions_base, &branch).await?;
         let worktree = self
-            .branch_worktree_leg(engine, repo_root.clone(), &branch)
+            .branch_worktree_leg(engine, host_git.clone(), repo_root.clone(), &branch)
             .await?;
-        let remote = self.branch_remote_leg(repo_root.clone(), &branch).await?;
+        let remote = self
+            .branch_remote_leg(host_git, repo_root.clone(), &branch)
+            .await?;
 
         // Base sync — how the branch stands against the base the caller named. Like every other leg
         // it never fails the call: an unnamed base, an unknown checkout, a probe that could not run
@@ -167,6 +170,7 @@ impl WorkQueueRpcHandler {
     async fn branch_worktree_leg(
         &self,
         engine: Arc<dyn WorkQueueEngine>,
+        host_git: Arc<dyn tddy_git_api::api::HostGit>,
         repo_root: Option<PathBuf>,
         branch: &str,
     ) -> Result<tddy_service::proto::work_queue::BranchWorktree, Status> {
@@ -184,6 +188,7 @@ impl WorkQueueRpcHandler {
                     wire_same_anyhow(&worktree_leg(
                         engine.as_ref(),
                         &git,
+                        &*host_git,
                         repo_root.as_deref(),
                         &branch_for_worktree,
                     ))
@@ -201,6 +206,7 @@ impl WorkQueueRpcHandler {
     /// rendered row every few seconds.
     async fn branch_remote_leg(
         &self,
+        host_git: Arc<dyn tddy_git_api::api::HostGit>,
         repo_root: Option<PathBuf>,
         branch: &str,
     ) -> Result<tddy_service::proto::work_queue::BranchRemote, Status> {
@@ -219,7 +225,7 @@ impl WorkQueueRpcHandler {
                     Ok(
                         match repo_root.as_deref().and_then(|root| {
                             let git = git().ok()?;
-                            crate::git_plumbing().remote_branch_ref_sha(&git, root, &remote_branch)
+                            host_git.remote_branch_ref_sha(&git, root, &remote_branch)
                         }) {
                             Some(sha) => BranchRemote { exists: true, sha },
                             None => BranchRemote::default(),
@@ -316,7 +322,7 @@ impl WorkQueueRpcHandler {
 
         let base_ref = tddy_core::resolve_chain_base_ref_off_worker(
             crate::resolved_git(&self.git)?,
-            crate::git_plumbing(),
+            crate::installed_host_git(&self.host_git)?,
             std::sync::Arc::clone(&self.fs),
             sessions_base,
             Some(work_queue_parent.to_string()),

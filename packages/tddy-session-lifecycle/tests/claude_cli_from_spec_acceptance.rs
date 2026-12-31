@@ -288,7 +288,8 @@ fn a_session_host(
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
-    ));
+    ))
+    .with_host_git(tddy_git_testing::repo_git());
     let host = match coding_agents {
         Some(agents) => host.with_coding_agents(agents),
         None => host,

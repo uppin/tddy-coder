@@ -23,6 +23,7 @@ use tddy_daemon_extensions::{ReachableSessions, RoomAdmission, SessionReach, Ses
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::relay_idle::RpcActivity;
 use tddy_daemon_kernel::SessionUserResolver;
+use tddy_git_api::api::HostGit;
 use tddy_host_service::peer_routing::PeerRouting;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::SessionAttachment;
@@ -236,6 +237,9 @@ pub struct LaunchSessions {
     /// What starts git and drives a target on behalf of a session's worktree, installed by the
     /// composition root. `None` refuses, by name, the work that needs it.
     pub worktrees: Option<Arc<dyn HostWorktrees>>,
+    /// The git sessions' worktrees are cut, read and pushed with, installed by the composition
+    /// root. `None` refuses the work that needs it.
+    pub host_git: Option<Arc<dyn HostGit>>,
     /// The clock session-start deadlines and cancel grace are measured on; `RuntimeStartClock` in
     /// production.
     pub start_clock: Arc<dyn crate::start_deadline::StartClock>,
@@ -318,6 +322,13 @@ impl LaunchSessions {
         self.worktrees
             .clone()
             .ok_or_else(|| no_worktree_operations(what))
+    }
+
+    /// The git operations this host was given, or the refusal that it was given none.
+    pub(crate) fn host_git(&self) -> Result<Arc<dyn HostGit>, Status> {
+        self.host_git
+            .clone()
+            .ok_or_else(tddy_session_split::service_util::no_git_operations)
     }
 
     /// The git this host runs, or why it cannot be resolved.

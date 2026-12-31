@@ -8,6 +8,11 @@ description = "Session lifecycle RPC host and modules extracted from tddy-daemon
 name = "tddy_session_lifecycle"
 path = "src/lib.rs"
 
+[features]
+# The suites' shared fixtures give a host `tddy-git` when this is on; only the tests-only wiring
+# parts under `whole/` turn it on.
+real-git = []
+
 [dependencies]
 # The usage binding model and port (`//packages/tddy-usage/api` in BUILD.bazel); this stands in for
 # cargo, where the `:api` has no package of its own.

@@ -114,9 +114,14 @@ impl WorkQueueRpcHandler {
                             trunk,
                         )
                         .await;
-                    let health = match crate::resolved_git(&git_env_source.git) {
-                        Ok(git) => {
-                            let plumbing = crate::git_plumbing();
+                    let health_git = crate::resolved_git(&git_env_source.git).and_then(|git| {
+                        let host_git = crate::installed_host_git(&git_env_source.host_git)?;
+                        Ok((git, host_git))
+                    });
+                    let health = match health_git {
+                        Ok((git, host_git)) => {
+                            let plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing> =
+                                host_git;
                             let health_site = ChainHealthSite {
                                 git: &git,
                                 plumbing: &plumbing,
@@ -145,6 +150,7 @@ impl WorkQueueRpcHandler {
                         let (views, _) = super::schedules::ScheduleCtx {
                             fs: &git_env_source.fs,
                             git: &git_env_source.git,
+                            host_git: &git_env_source.host_git,
                             worktrees: git_env_source.worktrees.as_deref(),
                             store: &store,
                             pull_requests: pull_requests.as_ref(),

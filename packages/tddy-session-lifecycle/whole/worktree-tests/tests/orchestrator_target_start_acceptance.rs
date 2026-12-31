@@ -35,8 +35,11 @@ use tddy_service::proto::session::{
     session_target, SessionService as SessionServiceTrait, StartSessionRequest,
 };
 
+#[path = "../../../tests/agent_registry_support/mod.rs"]
 mod agent_registry_support;
+#[path = "../../../tests/cli_harness_support/mod.rs"]
 mod cli_harness_support;
+#[path = "../../../tests/derived_host_support/mod.rs"]
 mod derived_host_support;
 use cli_harness_support::{current_os_user, VALID_TOKEN};
 use derived_host_support::{

@@ -200,7 +200,8 @@ fn a_session_host(
         ))
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
-        )),
+        ))
+        .with_host_git(tddy_git_testing::repo_git()),
     );
     host.install_sandbox_rpc_bridge();
     host

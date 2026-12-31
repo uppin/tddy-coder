@@ -66,6 +66,7 @@ impl WorktreeCut for HeldWorktreeCut {
             tddy_session_lifecycle::connection_service::service_util::WorktreePorts {
                 git: &tddy_workspace_bins::git_stub::git_program(),
                 fs: &tddy_fs_testing::disk_fs(),
+                host_git: &(std::sync::Arc::new(tddy_git::GitCli) as _),
             },
             timeout,
             op_label,

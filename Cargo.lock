@@ -12321,6 +12321,7 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-git",
  "tddy-git-exec-contract",
+ "tddy-git-testing",
  "tddy-github-session-token",
  "tddy-host-roster",
  "tddy-host-roster-scripts",
@@ -13427,6 +13428,7 @@ dependencies = [
  "tddy-git",
  "tddy-git-contract",
  "tddy-git-exec-contract",
+ "tddy-git-testing",
  "tddy-github",
  "tddy-github-inbox",
  "tddy-github-session-token",
@@ -14011,9 +14013,11 @@ dependencies = [
 name = "tddy-git-contract"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "serde",
  "tddy-fs-contract",
  "tddy-git-exec-contract",
+ "tddy-remote-shell-contract",
 ]
 
 [[package]]
@@ -14046,9 +14050,11 @@ dependencies = [
 name = "tddy-git-testing"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "tddy-fs-contract",
  "tddy-git-contract",
  "tddy-git-exec-contract",
+ "tddy-remote-shell-contract",
 ]
 
 [[package]]
@@ -14984,6 +14990,7 @@ dependencies = [
  "tddy-daemon-rpc",
  "tddy-discovery",
  "tddy-fs-testing",
+ "tddy-git-testing",
  "tddy-host-service",
  "tddy-rpc",
  "tddy-sandbox-testing",
@@ -15977,6 +15984,7 @@ dependencies = [
  "tddy-daemon-sandbox-whole",
  "tddy-discovery",
  "tddy-fs-testing",
+ "tddy-git",
  "tddy-github",
  "tddy-github-session-token",
  "tddy-host-service",
@@ -16038,6 +16046,7 @@ dependencies = [
  "tddy-discovery",
  "tddy-fs",
  "tddy-fs-testing",
+ "tddy-git",
  "tddy-github",
  "tddy-github-session-token",
  "tddy-host-service",
@@ -16067,6 +16076,7 @@ dependencies = [
 name = "tddy-session-lifecycle-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "async-trait",
  "bytes",
  "futures-util",
@@ -16096,6 +16106,7 @@ dependencies = [
  "tddy-daemon-sandbox",
  "tddy-discovery",
  "tddy-fs-testing",
+ "tddy-git",
  "tddy-git-testing",
  "tddy-github",
  "tddy-github-session-token",
@@ -16108,6 +16119,7 @@ dependencies = [
  "tddy-process-capture",
  "tddy-projects",
  "tddy-remote-shell",
+ "tddy-remote-shell-testing",
  "tddy-rpc",
  "tddy-sandbox-fixtures",
  "tddy-sandbox-testing",
@@ -16124,8 +16136,10 @@ dependencies = [
  "tddy-task-contract",
  "tddy-terminal-rpc",
  "tddy-testing-commons",
+ "tddy-workflow",
  "tddy-workspace-bins",
  "tddy-worktree-service",
+ "tddy-worktree-service-rules",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -16254,7 +16268,11 @@ dependencies = [
  "tddy-daemon-kernel",
  "tddy-fs",
  "tddy-fs-testing",
+ "tddy-git",
  "tddy-github-session-token",
+ "tddy-projects",
+ "tddy-remote-shell",
+ "tddy-remote-shell-testing",
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-sandbox-contract",
@@ -16264,6 +16282,7 @@ dependencies = [
  "tddy-session-split",
  "tddy-workspace-bins",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]

@@ -111,11 +111,13 @@ impl ProjectRpcHandler {
             .map_err(|e| Status::internal(e.to_string()))?;
         let local_daemon_id = local_instance_id_for_config(&self.config);
         let mut entries: Vec<ConnProjectEntry> = Vec::with_capacity(projects.len());
+        let host_git = crate::installed_host_git(&self.host_git)?;
         for p in projects {
             let repo_root = PathBuf::from(&p.main_repo_path);
             let default_remote = entries::resolve_default_remote_or_empty(
                 &crate::resolved_git(&self.git)?,
                 &self.fs,
+                &host_git,
                 &projects_dir,
                 &p.project_id,
                 &repo_root,
@@ -191,6 +193,9 @@ impl ProjectRpcHandler {
         let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
 
+        // Asked before anything is cloned or registered.
+        let host_git = crate::installed_host_git(&self.host_git)?;
+
         // Re-creating a deleted project's repository restores it rather than adding a second row over
         // the checkout it kept: matched by git URL (needs no clone destination), then by destination.
         if let Some(deleted) = deleted_project_at(&self.fs, &projects_dir, git_url, "")? {
@@ -244,6 +249,7 @@ impl ProjectRpcHandler {
         let default_remote = entries::resolve_default_remote_or_empty(
             &crate::resolved_git(&self.git)?,
             &self.fs,
+            &host_git,
             &projects_dir,
             &project.project_id,
             &repo_root,
@@ -311,6 +317,7 @@ impl ProjectRpcHandler {
             return Err(Status::not_found("project not found"));
         }
 
+        let host_git = crate::installed_host_git(&self.host_git)?;
         project_storage::set_project_default_branch(
             self.fs.as_ref(),
             &projects_dir,
@@ -331,6 +338,7 @@ impl ProjectRpcHandler {
         let default_remote = entries::resolve_default_remote_or_empty(
             &crate::resolved_git(&self.git)?,
             &self.fs,
+            &host_git,
             &projects_dir,
             &stored.project_id,
             &repo_root,
@@ -414,6 +422,7 @@ impl ProjectRpcHandler {
                 account_id: a.account_id.clone(),
             })
             .collect();
+        let host_git = crate::installed_host_git(&self.host_git)?;
         project_storage::set_project_accounts(
             self.fs.as_ref(),
             &projects_dir,
@@ -441,6 +450,7 @@ impl ProjectRpcHandler {
         let default_remote = entries::resolve_default_remote_or_empty(
             &crate::resolved_git(&self.git)?,
             &self.fs,
+            &host_git,
             &projects_dir,
             &stored.project_id,
             &repo_root,
@@ -493,6 +503,7 @@ impl ProjectRpcHandler {
                 projects_dir: &projects_dir,
                 project: &project,
                 limit: BRANCH_LIST_LIMIT,
+                host_git: &crate::installed_host_git(&self.host_git)?,
             },
         )
         .await?;

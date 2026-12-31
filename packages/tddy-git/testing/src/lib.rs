@@ -1,25 +1,162 @@
-//! Test doubles of the [`GitPlumbing`] port: a plumbing that is never expected to run, for
-//! suites whose workflows never reach git (a stub backend's worktree step is skipped before any
-//! plumbing call). Every method panics, so a suite that starts reaching git fails loudly and
-//! must inject the real plumbing (or move to a wiring-tests part) instead.
+//! Test doubles of the [`GitPlumbing`] port. [`NoGitPlumbing`] is a plumbing that is never expected
+//! to run, for suites whose workflows never reach git (a stub backend's worktree step is skipped
+//! before any plumbing call): every method panics, so a suite that starts reaching git fails loudly
+//! and must inject a plumbing instead. [`RepoGit`] is that plumbing for a suite that starts a
+//! session in a repository of its own; a suite about the cut itself runs the daemon's, from a
+//! wiring-tests part.
+
+mod repo_git;
+pub use repo_git::{repo_git, RepoGit};
 
 use std::path::{Path, PathBuf};
 use std::process::Output;
 use std::sync::Arc;
 
+use async_trait::async_trait;
 use tddy_git_contract::{
     BaseFreshness, CutBase, GitPlumbing, GitRemoteSshEnv, HomeWorktreeCut, HomeWorktreeError,
-    RefreshRefusal, WorktreeInfo,
+    HostGit, RefreshRefusal, RemoteCheckout, RemoteCheckoutError, RemoteWorktreeRequest,
+    TargetCheckouts, UserShellGit, WorktreeInfo,
 };
 use tddy_git_exec_contract::GitProgram;
+use tddy_remote_shell_contract::RemoteShell;
 
-/// A [`GitPlumbing`] no call is expected on: every method panics with the same message.
+/// The git ports of a host no call is expected on: every method panics with the same message.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct NoGitPlumbing;
 
 /// The shared [`NoGitPlumbing`] as the port value a constructor takes.
 pub fn no_git_plumbing() -> Arc<dyn GitPlumbing> {
     Arc::new(NoGitPlumbing)
+}
+
+/// The shared [`NoGitPlumbing`] as the git a session host is given.
+pub fn no_host_git() -> Arc<dyn HostGit> {
+    Arc::new(NoGitPlumbing)
+}
+
+#[async_trait]
+impl UserShellGit for NoGitPlumbing {
+    async fn detect_default_remote_name_via_shell(
+        &self,
+        _shell: &dyn RemoteShell,
+        _repo_root: &Path,
+    ) -> Result<Option<String>, String> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
+
+    async fn list_recent_remote_branches_via_shell(
+        &self,
+        _shell: &dyn RemoteShell,
+        _repo_root: &Path,
+        _remote: &str,
+        _limit: usize,
+    ) -> Result<Vec<String>, String> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
+
+    async fn canonicalize_dir_via_shell(
+        &self,
+        _shell: &dyn RemoteShell,
+        _path: &Path,
+    ) -> Result<PathBuf, String> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
+
+    async fn check_repo_dir_exists(
+        &self,
+        _shell: &dyn RemoteShell,
+        _repo_root: &Path,
+    ) -> Result<bool, String> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
+
+    async fn resolve_default_base_ref_via_shell(
+        &self,
+        _shell: &dyn RemoteShell,
+        _repo_root: &Path,
+    ) -> Result<String, String> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
+
+    async fn fetch_ref_via_shell(
+        &self,
+        _shell: &dyn RemoteShell,
+        _repo_root: &Path,
+        _ref_spec: &str,
+    ) -> Result<(), String> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
+
+    async fn find_existing_worktree_for_branch_via_shell(
+        &self,
+        _shell: &dyn RemoteShell,
+        _repo_root: &Path,
+        _branch: &str,
+    ) -> Result<Option<PathBuf>, String> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
+
+    async fn create_worktree_via_shell(
+        &self,
+        _shell: &dyn RemoteShell,
+        _repo_root: &Path,
+        _worktree_name: &str,
+        _branch: &str,
+        _base_ref: Option<&str>,
+    ) -> Result<(PathBuf, String), String> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
+
+    async fn add_worktree_for_existing_branch_via_shell(
+        &self,
+        _shell: &dyn RemoteShell,
+        _repo_root: &Path,
+        _worktree_name: &str,
+        _branch: &str,
+    ) -> Result<PathBuf, String> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
+
+    async fn ensure_home_worktree_via_shell(
+        &self,
+        _shell: &dyn RemoteShell,
+        _repo_root: &Path,
+        _project_id: &str,
+        _session_id: &str,
+        _trunk_ref: &str,
+    ) -> Result<PathBuf, String> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
+
+    async fn push_branch_via_shell(
+        &self,
+        _shell: &dyn RemoteShell,
+        _worktree_path: &Path,
+        _remote: &str,
+        _branch: &str,
+    ) -> Result<(), String> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
+
+    async fn read_worktree_head_and_branch_via_shell(
+        &self,
+        _shell: &dyn RemoteShell,
+        _worktree_path: &Path,
+    ) -> Result<(String, String), String> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
+}
+
+#[async_trait]
+impl TargetCheckouts for NoGitPlumbing {
+    async fn setup_remote_worktree(
+        &self,
+        _shell: &dyn RemoteShell,
+        _request: &RemoteWorktreeRequest,
+    ) -> Result<RemoteCheckout, RemoteCheckoutError> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
 }
 
 impl GitPlumbing for NoGitPlumbing {

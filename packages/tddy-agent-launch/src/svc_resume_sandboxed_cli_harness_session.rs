@@ -60,6 +60,7 @@ struct CliHarnessRelaunch<'a> {
 fn recorded_managed_recipe(
     git: &GitProgram,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    host_git: Arc<dyn tddy_git_api::api::HostGit>,
     metadata: &SessionMetadata,
 ) -> Result<Option<Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe>>, Status> {
     let Some(name) = metadata
@@ -69,14 +70,9 @@ fn recorded_managed_recipe(
     else {
         return Ok(None);
     };
-    tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(
-        git,
-        std::sync::Arc::new(tddy_git::GitCli),
-        name,
-        fs.clone(),
-    )
-    .map(Some)
-    .map_err(Status::invalid_argument)
+    tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(git, host_git, name, fs.clone())
+        .map(Some)
+        .map_err(Status::invalid_argument)
 }
 
 impl LaunchSessions {
@@ -136,7 +132,8 @@ impl LaunchSessions {
             &req.session_token,
         );
         // A recipe in the record marks a managed session; its workflow is re-wired on resume.
-        let managed_recipe = recorded_managed_recipe(&self.git_program()?, &self.fs, &metadata)?;
+        let managed_recipe =
+            recorded_managed_recipe(&self.git_program()?, &self.fs, self.host_git()?, &metadata)?;
 
         let (pid, adopted_chat) = self
             .relaunch_sandboxed_cli_harness(CliHarnessRelaunch {
@@ -365,6 +362,7 @@ mod legacy_stack_recipe_tests {
             let resolved = recorded_managed_recipe(
                 &tddy_workspace_bins::git_stub::git_program(),
                 &tddy_fs_testing::disk_fs(),
+                tddy_git_testing::no_host_git(),
                 &metadata,
             )
             .map(|_| ());

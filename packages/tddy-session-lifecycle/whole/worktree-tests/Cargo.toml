@@ -5,6 +5,11 @@ edition = "2021"
 publish = false
 description = "Tests of tddy-session-lifecycle over the real worktree operations: no product code"
 
+[features]
+# The suites' hosts run `tddy-git`, as the daemon does (`tests/host_git/fixture.rs`).
+default = ["real-git"]
+real-git = []
+
 [dependencies]
 
 [dev-dependencies]

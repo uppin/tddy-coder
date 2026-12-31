@@ -183,6 +183,10 @@ pub(crate) struct HostInstalls {
     /// work that needs it.
     pub(super) host_worktrees:
         Option<Arc<dyn tddy_worktree_service_api::api::host_worktrees::HostWorktrees>>,
+    /// The git sessions' worktrees are cut, read and pushed with, installed by the composition
+    /// root ([`DaemonSessionHost::with_host_git`]). `None` refuses, by name, the work that needs
+    /// it.
+    pub(super) host_git: Option<Arc<dyn tddy_git_api::api::HostGit>>,
     /// What a running session settles its owner's locked vault with — the agent's GitHub token, a
     /// resume, the work-item and work-queue tools (`#vault-prompt` 5/5); `None` refuses a locked
     /// vault at once, as before.

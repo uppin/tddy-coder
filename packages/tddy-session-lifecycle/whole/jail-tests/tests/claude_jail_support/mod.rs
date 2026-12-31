@@ -456,6 +456,7 @@ fn a_session_host(config: DaemonConfig, tddy_home: PathBuf) -> DaemonSessionHost
     .with_conversation_worktrees(std::sync::Arc::new(
         tddy_subagent_worktree::GitConversationWorktrees,
     ))
+    .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))

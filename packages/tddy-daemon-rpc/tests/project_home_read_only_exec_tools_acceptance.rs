@@ -6,7 +6,10 @@
 
 use std::path::Path;
 
-use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
+mod host_git;
+
+use host_git::test_service;
+use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
 use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};

@@ -3,8 +3,10 @@
 //! checkout named by `repo_path`.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use std::time::Duration;
+use tddy_git_api::api::{HostGit, TargetCheckouts, UserShellGit};
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_projects::project_storage::ProjectData;
@@ -22,7 +24,7 @@ mod recorded_shell;
 pub(crate) use recorded_shell::recorded_by;
 
 /// What a start needs to provision its worktree.
-pub(crate) struct CliWorktreeStart<'a> {
+pub struct CliWorktreeStart<'a> {
     /// The session type being started, named in refusals and logs.
     pub session_type: &'static str,
     /// The standing role the start carries (`project-home`, `orchestrator`, or none).
@@ -65,6 +67,7 @@ pub(crate) struct CliWorktree {
 pub(crate) async fn provision_cli_worktree(
     git: &GitProgram,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    host_git: &Arc<dyn HostGit>,
     start: &CliWorktreeStart<'_>,
     work_queue_parent: &SpawnWorkQueueParent<'_>,
     progress: &AttachmentProgressSink,
@@ -76,7 +79,7 @@ pub(crate) async fn provision_cli_worktree(
     // project's shared home, which one session's close or delete must not be able to remove under
     // the others (`docs/dev/1-WIP/2026-11-29-session-close-keeps-unowned-worktree.md`).
     if tddy_core::session_metadata::is_orchestrator_role(start.session_role) {
-        return cut_session_home_worktree(git, fs, start, progress).await;
+        return cut_session_home_worktree(git, fs, host_git, start, progress).await;
     }
     match session_worktree_source(start.repo_path, start.project_id) {
         WorktreeSource::Project(pid) => {
@@ -95,6 +98,7 @@ pub(crate) async fn provision_cli_worktree(
                 )?;
             let repo_root = tddy_session_split::service_util::project_repo_root_for_user(
                 fs,
+                &**host_git,
                 &project,
                 start.os_user,
             )
@@ -114,6 +118,7 @@ pub(crate) async fn provision_cli_worktree(
                 &CutHost {
                     git,
                     fs,
+                    host_git,
                     worktree_cut,
                 },
                 start,
@@ -141,6 +146,7 @@ pub(crate) async fn provision_cli_worktree(
                 &projects_dir,
                 &repo_root,
                 start.os_user,
+                host_git,
             )
             .await?;
             work_queue_parent
@@ -161,10 +167,10 @@ pub(crate) async fn provision_cli_worktree(
             if let Some(shell) =
                 tddy_session_split::service_util::supervised_shell_for_user(fs, start.os_user)
             {
-                let exists =
-                    tddy_git::as_user_worktree::check_repo_dir_exists(shell.as_ref(), &path)
-                        .await
-                        .map_err(Status::internal)?;
+                let exists = host_git
+                    .check_repo_dir_exists(shell.as_ref(), &path)
+                    .await
+                    .map_err(Status::internal)?;
                 if !exists {
                     return Err(Status::invalid_argument(format!(
                         "repo_path {} is not a directory",
@@ -220,6 +226,7 @@ pub(crate) async fn provision_cli_worktree(
 async fn cut_session_home_worktree(
     git: &GitProgram,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    host_git: &Arc<dyn HostGit>,
     start: &CliWorktreeStart<'_>,
     progress: &AttachmentProgressSink,
 ) -> Result<CliWorktree, Status> {
@@ -236,12 +243,16 @@ async fn cut_session_home_worktree(
         start.os_user,
         start.project_id,
     )?;
-    let repo_root =
-        tddy_session_split::service_util::project_repo_root_for_user(fs, &project, start.os_user)
-            .await?;
+    let repo_root = tddy_session_split::service_util::project_repo_root_for_user(
+        fs,
+        &**host_git,
+        &project,
+        start.os_user,
+    )
+    .await?;
     let trunk = tddy_projects::project_storage::effective_integration_base_ref_for_project(
         git,
-        &tddy_git::GitCli,
+        &**host_git,
         &**fs,
         &projects_dir,
         &project.project_id,
@@ -256,15 +267,16 @@ async fn cut_session_home_worktree(
     let supervised_shell =
         tddy_session_split::service_util::supervised_shell_for_user(fs, start.os_user);
     let worktree = if let Some(shell) = &supervised_shell {
-        tddy_git::as_user_worktree::ensure_home_worktree_via_shell(
-            shell.as_ref(),
-            &repo_root,
-            &project.project_id,
-            start.session_id,
-            &trunk,
-        )
-        .await
-        .map_err(|e| Status::failed_precondition(format!("home worktree: {e}")))?
+        host_git
+            .ensure_home_worktree_via_shell(
+                shell.as_ref(),
+                &repo_root,
+                &project.project_id,
+                start.session_id,
+                &trunk,
+            )
+            .await
+            .map_err(|e| Status::failed_precondition(format!("home worktree: {e}")))?
     } else {
         let repo_root = repo_root.clone();
         let project_id = project.project_id.clone();
@@ -272,15 +284,18 @@ async fn cut_session_home_worktree(
         let trunk = trunk.clone();
         let git = git.clone();
         let fs = fs.clone();
+        let host_git = host_git.clone();
         tokio::task::spawn_blocking(move || {
-            tddy_git::ensure_session_home_worktree(
+            host_git.ensure_session_home_worktree(
                 &git,
                 &*fs,
-                &repo_root,
-                &tddy_git_api::api::worktree_dir(&repo_root),
-                &project_id,
-                &session_id,
-                &trunk,
+                tddy_git_api::api::HomeWorktreeCut {
+                    main_repo: &repo_root,
+                    worktrees_root: &tddy_git_api::api::worktree_dir(&repo_root),
+                    project_id: &project_id,
+                    session_id: &session_id,
+                    main_branch_ref: &trunk,
+                },
             )
         })
         .await
@@ -302,8 +317,9 @@ async fn cut_session_home_worktree(
     // Detached, the worktree is on no branch: the start's progress names the trunk ref it was
     // cut at, and the commit it was cut from.
     let base = match &supervised_shell {
-        Some(shell) => cut_base_via_shell(shell.as_ref(), &worktree).await?,
-        None => tddy_git::cut_base_of_worktree(git, &worktree)
+        Some(shell) => cut_base_via_shell(&**host_git, shell.as_ref(), &worktree).await?,
+        None => host_git
+            .cut_base(git, &worktree)
             .map_err(|e| Status::internal(format!("reading the cut's base commit failed: {e}")))?,
     };
     progress.worktree_ready(&trunk, &recorded, &base.commit, base.behind);
@@ -315,13 +331,16 @@ async fn cut_session_home_worktree(
 }
 
 /// What a session's worktree is cut with on this host.
-struct CutHost<'a> {
-    git: &'a GitProgram,
-    fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    worktree_cut: Option<&'a std::sync::Arc<dyn tddy_session_split::worktree_cut::WorktreeCut>>,
+pub struct CutHost<'a> {
+    pub git: &'a GitProgram,
+    pub fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    pub host_git: &'a Arc<dyn HostGit>,
+    pub worktree_cut: Option<&'a std::sync::Arc<dyn tddy_session_split::worktree_cut::WorktreeCut>>,
 }
 
-async fn cut_worktree(
+/// Cut the session's worktree where the start names — its target's shell, its ssh host or this
+/// host — and push its new branch when the start asked for that.
+pub async fn cut_worktree(
     host: &CutHost<'_>,
     start: &CliWorktreeStart<'_>,
     repo_root: &Path,
@@ -332,13 +351,16 @@ async fn cut_worktree(
     let &CutHost {
         git,
         fs,
+        host_git,
         worktree_cut,
     } = host;
+    let ports = tddy_session_split::service_util::WorktreePorts { git, fs, host_git };
     let worktree_base_ref =
         tddy_core::select_worktree_base_ref(start.selected_integration_base_ref, chain_base_ref);
     let wt = if let Some(shell) = &start.shell {
         let recorded = recorded_by(shell.clone(), progress);
         remote_worktree_through(
+            &**host_git,
             &**fs,
             start,
             git_url,
@@ -349,8 +371,7 @@ async fn cut_worktree(
         .await?
     } else if start.ssh_alias.is_empty() {
         let cut = tddy_session_split::worktree_cut::run_worktree_cut(
-            git,
-            fs,
+            ports,
             worktree_cut,
             start.timeout,
             start.cut_label,
@@ -362,13 +383,21 @@ async fn cut_worktree(
             },
         )
         .await?;
-        announce_local_cut(git, fs, &cut, progress, start.os_user).await?;
+        announce_local_cut(ports, &cut, progress, start.os_user).await?;
         cut
     } else {
-        remote_worktree(&**fs, start, git_url, worktree_base_ref, progress).await?
+        remote_worktree(
+            &**host_git,
+            &**fs,
+            start,
+            git_url,
+            worktree_base_ref,
+            progress,
+        )
+        .await?
     };
     tddy_session_split::service_util::push_new_branch_to_origin_if_requested(
-        tddy_session_split::service_util::WorktreePorts { git, fs },
+        ports,
         start.create_remote_branch,
         start.intent,
         start.session_dir,
@@ -382,14 +411,15 @@ async fn cut_worktree(
 
 /// `CutBase` of `worktree` read through `shell` (supervised cross-user cuts).
 async fn cut_base_via_shell(
+    user_git: &dyn UserShellGit,
     shell: &dyn tddy_remote_shell::RemoteShell,
     worktree: &Path,
-) -> Result<tddy_git::api::CutBase, Status> {
+) -> Result<tddy_git_api::api::CutBase, Status> {
     use tddy_remote_shell::ExecRequest;
-    let (commit, _) =
-        tddy_git::as_user_worktree::read_worktree_head_and_branch_via_shell(shell, worktree)
-            .await
-            .map_err(|e| Status::internal(format!("reading the cut's base commit failed: {e}")))?;
+    let (commit, _) = user_git
+        .read_worktree_head_and_branch_via_shell(shell, worktree)
+        .await
+        .map_err(|e| Status::internal(format!("reading the cut's base commit failed: {e}")))?;
     let quoted = format!("'{}'", worktree.to_string_lossy().replace('\'', "'\\''"));
     let behind = match shell
         .exec(ExecRequest::new(format!(
@@ -403,27 +433,24 @@ async fn cut_base_via_shell(
             .unwrap_or(0),
         _ => 0,
     };
-    Ok(tddy_git::api::CutBase { commit, behind })
+    Ok(tddy_git_api::api::CutBase { commit, behind })
 }
 
 /// Report the local cut at `worktree` — its branch, and the commit it was cut from — to the start's
 /// progress.
 async fn announce_local_cut(
-    git: &GitProgram,
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ports: tddy_session_split::service_util::WorktreePorts<'_>,
     worktree: &Path,
     progress: &AttachmentProgressSink,
     os_user: &str,
 ) -> Result<(), Status> {
-    use tddy_git::{branch_of_worktree, cut_base_of_worktree};
+    let tddy_session_split::service_util::WorktreePorts { git, fs, host_git } = ports;
     if let Some(shell) = tddy_session_split::service_util::supervised_shell_for_user(fs, os_user) {
-        let base = cut_base_via_shell(shell.as_ref(), worktree).await?;
-        let (_, branch) = tddy_git::as_user_worktree::read_worktree_head_and_branch_via_shell(
-            shell.as_ref(),
-            worktree,
-        )
-        .await
-        .map_err(|e| Status::internal(format!("reading the cut's branch failed: {e}")))?;
+        let base = cut_base_via_shell(&**host_git, shell.as_ref(), worktree).await?;
+        let (_, branch) = host_git
+            .read_worktree_head_and_branch_via_shell(shell.as_ref(), worktree)
+            .await
+            .map_err(|e| Status::internal(format!("reading the cut's branch failed: {e}")))?;
         progress.worktree_ready(
             &branch,
             &worktree.to_string_lossy(),
@@ -432,9 +459,11 @@ async fn announce_local_cut(
         );
         return Ok(());
     }
-    let base = cut_base_of_worktree(git, worktree)
+    let base = host_git
+        .cut_base(git, worktree)
         .map_err(|e| Status::internal(format!("reading the cut's base commit failed: {e}")))?;
-    let branch = branch_of_worktree(git, worktree)
+    let branch = host_git
+        .branch_of_worktree(git, worktree)
         .map_err(|e| Status::internal(format!("reading the cut's branch failed: {e}")))?;
     progress.worktree_ready(
         &branch,
@@ -447,6 +476,7 @@ async fn announce_local_cut(
 
 /// The session's checkout on the ssh target `start.ssh_alias`, cloned from `git_url`.
 async fn remote_worktree(
+    checkouts: &dyn TargetCheckouts,
     fs: &dyn tddy_fs_contract::Fs,
     start: &CliWorktreeStart<'_>,
     git_url: &str,
@@ -457,16 +487,17 @@ async fn remote_worktree(
         std::sync::Arc::new(tddy_remote_shell::SshShell::new(start.ssh_alias)),
         progress,
     );
-    remote_worktree_through(fs, start, git_url, &shell, base_ref, progress).await
+    remote_worktree_through(checkouts, fs, start, git_url, &shell, base_ref, progress).await
 }
 
 /// The session's checkout on its target, cloned from `git_url` through `shell`: under the target
 /// user's home, on the branch the start asked for — a new branch from its base, or the existing
 /// branch it named — as the local cut honours both. A new branch is cut from `base_ref` when the
 /// start or its stack parent named one, and otherwise from the clone's own default integration
-/// base, resolved on the target after its fetch (`tddy_git::DEFAULT_BASE_REFS`) — never
+/// base, resolved on the target after its fetch (`tddy_git_api::api::DEFAULT_BASE_REFS`) — never
 /// from the clone's `HEAD`, which nothing moves after the clone.
-pub(crate) async fn remote_worktree_through(
+pub async fn remote_worktree_through(
+    checkouts: &dyn TargetCheckouts,
     fs: &dyn tddy_fs_contract::Fs,
     start: &CliWorktreeStart<'_>,
     git_url: &str,
@@ -497,7 +528,7 @@ pub(crate) async fn remote_worktree_through(
                     "selected_branch_to_work_on is required when branch_worktree_intent is work_on_selected_branch",
                 ));
             }
-            tddy_git::RemoteBranch::Existing { name }
+            tddy_git_api::api::RemoteBranch::Existing { name }
         }
         tddy_core::BranchWorktreeIntent::NewBranchFromBase => {
             let name = resolved_name(
@@ -509,19 +540,19 @@ pub(crate) async fn remote_worktree_through(
                     "new_branch_name is required when branch_worktree_intent is new_branch_from_base",
                 ));
             }
-            tddy_git::RemoteBranch::NewFrom {
+            tddy_git_api::api::RemoteBranch::NewFrom {
                 name,
                 base_ref: base_ref.filter(|base| !base.trim().is_empty()),
             }
         }
     };
-    let request = tddy_git::RemoteWorktreeRequest {
+    let request = tddy_git_api::api::RemoteWorktreeRequest {
         git_url: git_url.to_string(),
         session_id: start.session_id.to_string(),
         branch,
     };
-    let budget = tddy_git::remote_worktree_setup_budget(start.timeout);
-    let checkout = tokio::time::timeout(budget, tddy_git::setup_remote_worktree(shell, &request))
+    let budget = tddy_git_api::api::remote_worktree_setup_budget(start.timeout);
+    let checkout = tokio::time::timeout(budget, checkouts.setup_remote_worktree(shell, &request))
         .await
         .map_err(|_| {
             Status::deadline_exceeded(format!(
@@ -578,8 +609,8 @@ fn record_the_cut_branch(
 async fn remote_cut_base(
     shell: &dyn tddy_remote_shell::RemoteShell,
     worktree: &str,
-) -> Result<tddy_git::api::CutBase, Status> {
-    use tddy_git::api::{CUT_BASE_BEHIND_ARGS, CUT_BASE_COMMIT_ARGS};
+) -> Result<tddy_git_api::api::CutBase, Status> {
+    use tddy_git_api::api::{CUT_BASE_BEHIND_ARGS, CUT_BASE_COMMIT_ARGS};
     let quote = |value: &str| format!("'{}'", value.replace('\'', "'\\''"));
     let quoted = quote(worktree);
     let run = |args: &[&str]| {
@@ -608,7 +639,7 @@ async fn remote_cut_base(
         }
         _no_upstream => 0,
     };
-    Ok(tddy_git::api::CutBase {
+    Ok(tddy_git_api::api::CutBase {
         commit: String::from_utf8_lossy(&head.stdout).trim().to_string(),
         behind,
     })
@@ -666,421 +697,6 @@ pub(crate) async fn semantic_index_env(
 
 #[cfg(test)]
 mod semantic_index_env_tests;
-
-#[cfg(test)]
-mod remote_cut_tests {
-    //! `#remote-shell` 10/11: a target session's checkout is cut under the target user's home,
-    //! on the branch the start asked for.
-
-    use std::sync::Arc;
-    use std::time::Duration;
-
-    use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
-
-    use super::{cut_worktree, remote_worktree_through, CliWorktreeStart, CutHost};
-
-    const QAPE_HQ: &str = "git@github.com:wix-private/qape-hq.git";
-    const SESSION: &str = "01a1b2c3-remote-dev";
-    const WORKSPACE_HOME: &str = "/home/coder";
-
-    /// A workspace whose user's home is /home/coder, whose clone of the project holds
-    /// `origin/master` once fetched, and whose git commands all succeed.
-    /// The home probe is answered as a pty-merging transport delivers it: the shell's
-    /// start marker, then the probe's sentinels around the home (they spell exactly what
-    /// `remote_checkout_root` prints around `$HOME`). The cut's base probe is answered with
-    /// `origin/master` between the sentinels `tddy-git`'s `remote_checkout` prints around it. The cut's
-    /// base probes are answered with a commit and two commits behind.
-    /// A session directory holding the changeset every start writes before its worktree is cut
-    /// (`write_initial_changeset`), which the cut records its branch in.
-    fn a_session_dir_with_its_changeset() -> tempfile::TempDir {
-        let session_dir = tempfile::tempdir().expect("session dir");
-        tddy_core::write_changeset_on(
-            &tddy_fs_testing::DiskFs,
-            session_dir.path(),
-            &tddy_core::Changeset::default(),
-        )
-        .expect("the start's changeset is written");
-        session_dir
-    }
-
-    fn a_workspace() -> InMemoryShell {
-        let shell = InMemoryShell::new("coder.remote-dev");
-        shell.answers_when(|request| {
-            request.command.contains("TDDY_REMOTE_BASE_BEGIN").then(|| {
-                ExecOutput::succeeded(
-                    b"TDDY_REMOTE_BASE_BEGIN:origin/master:TDDY_REMOTE_BASE_END\n".to_vec(),
-                )
-            })
-        });
-        shell.answers_when(|request| {
-            request
-                .command
-                .contains("'rev-parse' 'HEAD'")
-                .then(|| ExecOutput::succeeded(b"4ba506396\n".to_vec()))
-        });
-        shell.answers_when(|request| {
-            request
-                .command
-                .contains("'rev-list' '--count'")
-                .then(|| ExecOutput::succeeded(b"2\n".to_vec()))
-        });
-        shell.answers_when(|request| {
-            request.command.contains("$HOME").then(|| {
-                ExecOutput::succeeded(
-                    format!(
-                        "tddy-coder-shell: the command is running\r\n\
-                         TDDY_REMOTE_HOME_BEGIN:{WORKSPACE_HOME}:TDDY_REMOTE_HOME_END\r\n"
-                    )
-                    .into_bytes(),
-                )
-            })
-        });
-        shell.answers_when(|request| {
-            request
-                .command
-                .contains("git ")
-                .then(|| ExecOutput::succeeded(Vec::new()))
-        });
-        shell
-    }
-
-    #[tokio::test]
-    async fn a_target_checkout_is_cut_under_the_targets_home_from_the_requested_branch_and_base() {
-        // Given a start on a Coder target asking for feature/hooks off origin/main
-        let session_dir = a_session_dir_with_its_changeset();
-        let sessions_base = tempfile::tempdir().expect("sessions base");
-        let tddy_data = tempfile::tempdir().expect("tddy data");
-        let workspace = a_workspace();
-        let start = CliWorktreeStart {
-            session_type: "claude-cli",
-            session_role: "",
-            cut_label: "cut the session worktree",
-            session_id: SESSION,
-            session_dir: session_dir.path(),
-            sessions_base: sessions_base.path(),
-            tddy_data_dir: tddy_data.path(),
-            os_user: "testdev",
-            project_id: "proj-1",
-            repo_path: "",
-            branch_worktree_intent: "new_branch_from_base",
-            new_branch_name: "feature/hooks",
-            selected_integration_base_ref: "origin/main",
-            selected_branch_to_work_on: "",
-            create_remote_branch: false,
-            intent: tddy_core::BranchWorktreeIntent::NewBranchFromBase,
-            timeout: Duration::from_secs(5),
-            ssh_alias: "",
-            shell: Some(Arc::new(workspace.clone())),
-        };
-
-        // When the checkout is cut on the target
-        let worktree = remote_worktree_through(
-            &tddy_fs_testing::DiskFs,
-            &start,
-            QAPE_HQ,
-            &workspace,
-            Some("origin/main".to_string()),
-            &tddy_session_files_api::api::attachment_progress::AttachmentProgressSink::discarding(),
-        )
-        .await
-        .expect("the cut succeeds");
-
-        // Then it is under the workspace user's home, on the requested branch from its base
-        let root = format!("{WORKSPACE_HOME}/.tddy/repos/qape-hq");
-        assert_eq!(
-            worktree.to_string_lossy(),
-            format!("{root}/.worktrees/{SESSION}")
-        );
-        let run = workspace.commands_run().join("\n");
-        assert!(
-            run.contains("worktree add -b 'feature/hooks'")
-                && run.contains("'origin/main'")
-                && !run.contains("/home/dev")
-                && !run.contains("tddy-"),
-            "the requested branch, from its base, under the target's home:\n{run}"
-        );
-    }
-
-    #[tokio::test]
-    async fn a_start_that_named_no_branch_is_cut_on_the_branch_its_changeset_generated() {
-        // Given a start that named no branch, whose changeset generated one for its session
-        let session_dir = tempfile::tempdir().expect("session dir");
-        let sessions_base = tempfile::tempdir().expect("sessions base");
-        let tddy_data = tempfile::tempdir().expect("tddy data");
-        tddy_core::write_changeset_on(
-            &tddy_fs_testing::DiskFs,
-            session_dir.path(),
-            &tddy_core::Changeset {
-                workflow: Some(tddy_core::ChangesetWorkflow {
-                    branch_worktree_intent: Some(
-                        tddy_core::BranchWorktreeIntent::NewBranchFromBase,
-                    ),
-                    new_branch_name: Some("claude-cli/01a1b2c3".to_string()),
-                    ..tddy_core::ChangesetWorkflow::default()
-                }),
-                ..tddy_core::Changeset::default()
-            },
-        )
-        .expect("the changeset the start resolved is written");
-        let workspace = a_workspace();
-        let start = CliWorktreeStart {
-            session_type: "claude-cli",
-            session_role: "",
-            cut_label: "cut the session worktree",
-            session_id: SESSION,
-            session_dir: session_dir.path(),
-            sessions_base: sessions_base.path(),
-            tddy_data_dir: tddy_data.path(),
-            os_user: "testdev",
-            project_id: "proj-1",
-            repo_path: "",
-            branch_worktree_intent: "",
-            new_branch_name: "",
-            selected_integration_base_ref: "",
-            selected_branch_to_work_on: "",
-            create_remote_branch: false,
-            intent: tddy_core::BranchWorktreeIntent::NewBranchFromBase,
-            timeout: Duration::from_secs(5),
-            ssh_alias: "",
-            shell: Some(Arc::new(workspace.clone())),
-        };
-
-        // When the checkout is cut on the target
-        remote_worktree_through(
-            &tddy_fs_testing::DiskFs,
-            &start,
-            QAPE_HQ,
-            &workspace,
-            Some("origin/master".to_string()),
-            &tddy_session_files_api::api::attachment_progress::AttachmentProgressSink::discarding(),
-        )
-        .await
-        .expect("the cut succeeds");
-
-        // Then the branch cut is the generated one the changeset names, never an empty name
-        let run = workspace.commands_run().join("\n");
-        assert!(
-            run.contains("worktree add -b 'claude-cli/01a1b2c3'"),
-            "the generated branch from the changeset is cut:\n{run}"
-        );
-        // And the changeset records it, as a local cut records the branch it made: the session is
-        // listed with it, and `GetSessionStart` keeps it after the start succeeds (findings:
-        // docs/dev/changesets/2026-11-22-coder-target-back-channel.md, problem 3)
-        let recorded = tddy_core::read_changeset_on(&tddy_fs_testing::DiskFs, session_dir.path())
-            .expect("the changeset reads")
-            .branch;
-        assert_eq!(recorded.as_deref(), Some("claude-cli/01a1b2c3"));
-    }
-
-    /// Findings: docs/dev/changesets/2026-11-22-coder-target-back-channel.md, problem 5
-    /// — an agent on a target cannot read the daemon host's session directory, where the start
-    /// materialized its attachments.
-    #[tokio::test]
-    async fn a_target_cut_copies_the_sessions_attachments_into_its_worktree() {
-        // Given a start on a target whose session holds an attachment
-        let session_dir = tempfile::tempdir().expect("session dir");
-        let sessions_base = tempfile::tempdir().expect("sessions base");
-        let tddy_data = tempfile::tempdir().expect("tddy data");
-        tddy_core::write_changeset_on(
-            &tddy_fs_testing::DiskFs,
-            session_dir.path(),
-            &tddy_core::Changeset {
-                workflow: Some(tddy_core::ChangesetWorkflow {
-                    branch_worktree_intent: Some(
-                        tddy_core::BranchWorktreeIntent::NewBranchFromBase,
-                    ),
-                    new_branch_name: Some("feature/probe".to_string()),
-                    ..tddy_core::ChangesetWorkflow::default()
-                }),
-                ..tddy_core::Changeset::default()
-            },
-        )
-        .expect("the changeset the start resolved is written");
-        let attachments = tddy_workflow::session_attachments_root(session_dir.path());
-        std::fs::create_dir_all(&attachments).unwrap();
-        std::fs::write(attachments.join("attachment-probe.md"), b"# Probe\n").unwrap();
-        let workspace = a_workspace();
-        workspace.answers_when(|request| {
-            request
-                .command
-                .contains("info/exclude")
-                .then(|| ExecOutput::succeeded(Vec::new()))
-        });
-        let start = CliWorktreeStart {
-            session_type: "claude-cli",
-            session_role: "",
-            cut_label: "cut the session worktree",
-            session_id: SESSION,
-            session_dir: session_dir.path(),
-            sessions_base: sessions_base.path(),
-            tddy_data_dir: tddy_data.path(),
-            os_user: "testdev",
-            project_id: "proj-1",
-            repo_path: "",
-            branch_worktree_intent: "",
-            new_branch_name: "",
-            selected_integration_base_ref: "",
-            selected_branch_to_work_on: "",
-            create_remote_branch: false,
-            intent: tddy_core::BranchWorktreeIntent::NewBranchFromBase,
-            timeout: Duration::from_secs(5),
-            ssh_alias: "",
-            shell: Some(Arc::new(workspace.clone())),
-        };
-
-        // When the checkout is cut on the target
-        let worktree = remote_worktree_through(
-            &tddy_fs_testing::DiskFs,
-            &start,
-            QAPE_HQ,
-            &workspace,
-            Some("origin/master".to_string()),
-            &tddy_session_files_api::api::attachment_progress::AttachmentProgressSink::discarding(),
-        )
-        .await
-        .expect("the cut succeeds");
-
-        // Then the attachment is in the worktree, where the first prompt names it, kept out of git
-        let copy = worktree.join(".tddy/attachments/attachment-probe.md");
-        assert_eq!(
-            workspace.file(&copy.to_string_lossy()),
-            Some(b"# Probe\n".to_vec())
-        );
-        assert!(
-            workspace
-                .commands_run()
-                .iter()
-                .any(|command| command.contains("'/.tddy/attachments/'")),
-            "the copy is git-excluded"
-        );
-    }
-    #[tokio::test]
-    async fn a_target_cut_reports_the_commit_it_was_cut_from_and_how_far_behind_it_was() {
-        // Given a start on a target whose cut worktree is at a commit two behind its upstream
-        let session_dir = a_session_dir_with_its_changeset();
-        let sessions_base = tempfile::tempdir().expect("sessions base");
-        let tddy_data = tempfile::tempdir().expect("tddy data");
-        let workspace = a_workspace();
-        let start = CliWorktreeStart {
-            session_type: "claude-cli",
-            session_role: "",
-            cut_label: "cut the session worktree",
-            session_id: SESSION,
-            session_dir: session_dir.path(),
-            sessions_base: sessions_base.path(),
-            tddy_data_dir: tddy_data.path(),
-            os_user: "testdev",
-            project_id: "proj-1",
-            repo_path: "",
-            branch_worktree_intent: "new_branch_from_base",
-            new_branch_name: "feature/hooks",
-            selected_integration_base_ref: "origin/main",
-            selected_branch_to_work_on: "",
-            create_remote_branch: false,
-            intent: tddy_core::BranchWorktreeIntent::NewBranchFromBase,
-            timeout: Duration::from_secs(5),
-            ssh_alias: "",
-            shell: Some(Arc::new(workspace.clone())),
-        };
-        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-
-        // When the checkout is cut on the target
-        remote_worktree_through(
-            &tddy_fs_testing::DiskFs,
-            &start,
-            QAPE_HQ,
-            &workspace,
-            Some("origin/main".to_string()),
-            &tddy_session_files_api::api::attachment_progress::AttachmentProgressSink::streaming(
-                tx,
-            ),
-        )
-        .await
-        .expect("the cut succeeds");
-
-        // Then the start reported its worktree ready with the base it was cut from
-        let mut ready = None;
-        while let Ok(event) = rx.try_recv() {
-            if let Some(
-                tddy_service_interface::proto::session::start_session_event::Event::WorktreeReady(
-                    worktree_ready,
-                ),
-            ) = event.expect("no failure").event
-            {
-                ready = Some((worktree_ready.base_commit, worktree_ready.base_behind));
-            }
-        }
-        assert_eq!(ready, Some(("4ba506396".to_string(), 2)));
-    }
-
-    /// The base the target's `git worktree add -b` was given: its last argument, unquoted.
-    fn the_base_the_target_cut_from(workspace: &InMemoryShell) -> Option<String> {
-        workspace
-            .commands_run()
-            .iter()
-            .find(|command| command.contains("worktree add -b"))
-            .and_then(|command| command.rsplit(' ').next().map(str::to_string))
-            .map(|base| base.trim_matches('\'').to_string())
-    }
-
-    /// A `new_branch_from_base` start on a target that names no base and has no stack parent is
-    /// cut from the literal `HEAD` of the target's clone: the clone's local `master`, which the
-    /// cut's `git fetch --all` never moves. A long-lived clone (a Coder workspace's
-    /// `~/.tddy/repos/qape-hq`) then branches every new session from a stale commit, where a cut
-    /// on this host branches from the freshly fetched `origin/master`.
-    #[tokio::test]
-    async fn a_target_start_naming_no_base_is_cut_from_the_projects_fetched_main_branch() {
-        // Given a workspace whose clone holds origin/master, and a start naming no base
-        let session_dir = a_session_dir_with_its_changeset();
-        let sessions_base = tempfile::tempdir().expect("sessions base");
-        let tddy_data = tempfile::tempdir().expect("tddy data");
-        let project_checkout = tempfile::tempdir().expect("this host's checkout");
-        let workspace = a_workspace();
-        let start = CliWorktreeStart {
-            session_type: "claude-cli",
-            session_role: "",
-            cut_label: "cut the session worktree",
-            session_id: SESSION,
-            session_dir: session_dir.path(),
-            sessions_base: sessions_base.path(),
-            tddy_data_dir: tddy_data.path(),
-            os_user: "testdev",
-            project_id: "proj-1",
-            repo_path: "",
-            branch_worktree_intent: "new_branch_from_base",
-            new_branch_name: "test-coder-remote-dev",
-            selected_integration_base_ref: "",
-            selected_branch_to_work_on: "",
-            create_remote_branch: false,
-            intent: tddy_core::BranchWorktreeIntent::NewBranchFromBase,
-            timeout: Duration::from_secs(30),
-            ssh_alias: "",
-            shell: Some(Arc::new(workspace.clone())),
-        };
-
-        // When the session's worktree is cut, with no stack parent to base it on
-        cut_worktree(
-            &CutHost {
-                git: &tddy_workspace_bins::git_stub::git_program(),
-                fs: &tddy_fs_testing::disk_fs(),
-                worktree_cut: None,
-            },
-            &start,
-            project_checkout.path(),
-            QAPE_HQ,
-            None,
-            &tddy_session_files_api::api::attachment_progress::AttachmentProgressSink::discarding(),
-        )
-        .await
-        .expect("the cut succeeds");
-
-        // Then the target branched from its clone's fetched main branch, not the clone's HEAD
-        assert_eq!(
-            the_base_the_target_cut_from(&workspace),
-            Some("origin/master".to_string())
-        );
-    }
-}
 
 #[cfg(test)]
 mod provision_tests {
@@ -1142,6 +758,7 @@ mod provision_tests {
         provision_cli_worktree(
             &tddy_workspace_bins::git_stub::git_program(),
             &tddy_fs_testing::disk_fs(),
+            &tddy_git_testing::no_host_git(),
             start,
             &SpawnWorkQueueParent::NoParent,
             &AttachmentProgressSink::discarding(),

@@ -5,6 +5,11 @@ edition = "2021"
 publish = false
 description = "Tests of tddy-session-lifecycle that wire it to other deep modules' implementations: no product code"
 
+[features]
+# The suites' hosts run `tddy-git`, as the daemon does (`tests/host_git/fixture.rs`).
+default = ["real-git"]
+real-git = []
+
 [dependencies]
 
 [dev-dependencies]
@@ -70,3 +75,9 @@ tokio-util = "0.7"
 tddy-git-testing = { path = "../../../tddy-git/testing" }
 tddy-projects = { path = "../../../tddy-projects" }
 tddy-ssh-key = { path = "../../../tddy-ssh-key" }
+# The suites that assert the commands `tddy-git` sends a shell, against the real implementation.
+tddy-git = { path = "../../../tddy-git" }
+tddy-remote-shell-testing = { path = "../../../tddy-remote-shell/testing" }
+tddy-workflow = { path = "../../../tddy-workflow" }
+tddy-worktree-service-rules = { path = "../../../tddy-worktree-service/rules" }
+anyhow = "1"

@@ -6,6 +6,7 @@
 //! cursor-cli and claude-cli session types — the cursor-cli path was the
 //! regression (hardcoded `None` for the chain base).
 
+#[path = "../../../tests/cursor_cli_support/mod.rs"]
 mod cursor_cli_support;
 
 use std::path::PathBuf;
@@ -95,6 +96,7 @@ fn minimal_service(
         tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
+    .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ));

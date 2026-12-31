@@ -157,7 +157,7 @@ test //packages/tddy-daemon-rpc/whole/worktree-tests:test-host_tools_acceptance
 test //packages/tddy-daemon-rpc:test-link_stack_node_rpc_acceptance
 test //packages/tddy-daemon-rpc:test-list_agents_allowlist_acceptance
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-list_project_branches_acceptance
-test //packages/tddy-daemon-rpc:test-list_project_branches_as_user
+test //packages/tddy-session-split/whole/wiring-tests:test-list_project_branches_as_user
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-list_projects_local_only
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-list_projects_multi_daemon_aggregation
 test //packages/tddy-daemon-rpc:test-list_sessions_across_hosts_acceptance
@@ -165,7 +165,7 @@ test //packages/tddy-daemon-rpc:test-list_subagents_acceptance
 test //packages/tddy-daemon-rpc:test-main_agent_withdrawal_acceptance
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-non_blocking_peer_fanout_acceptance
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-notify_operator_tool_acceptance
-test //packages/tddy-daemon-rpc:test-orchestrator_base_freshness_acceptance
+test //packages/tddy-daemon-rpc/whole/worktree-tests:test-orchestrator_base_freshness_acceptance
 test //packages/tddy-daemon-rpc:test-orchestrator_delivery_acceptance
 test //packages/tddy-daemon-rpc:test-orchestrator_lsp_acceptance
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-orchestrator_repo_root_resolution_acceptance
@@ -310,9 +310,9 @@ test //packages/tddy-session-lifecycle/whole/worktree-tests:nonhermetic-test-clo
 test //packages/tddy-session-lifecycle/whole/worktree-tests:nonhermetic-test-close_target_session
 test //packages/tddy-session-lifecycle/whole/worktree-tests:nonhermetic-test-coder_target_session_acceptance
 test //packages/tddy-session-lifecycle/whole/worktree-tests:nonhermetic-test-delete_session
-test //packages/tddy-session-lifecycle:nonhermetic-test-derived_host_start_acceptance
+test //packages/tddy-session-lifecycle/whole/worktree-tests:nonhermetic-test-derived_host_start_acceptance
 test //packages/tddy-session-lifecycle/whole/wiring-tests:nonhermetic-test-host_launch_one_call_start_acceptance
-test //packages/tddy-session-lifecycle:nonhermetic-test-orchestrator_target_start_acceptance
+test //packages/tddy-session-lifecycle/whole/worktree-tests:nonhermetic-test-orchestrator_target_start_acceptance
 test //packages/tddy-session-lifecycle:nonhermetic-test-primary_checkout_claim_acceptance
 test //packages/tddy-session-lifecycle/whole/wiring-tests:nonhermetic-test-refused_delete_keeps_the_session_acceptance
 test //packages/tddy-session-lifecycle/whole/worktree-tests:nonhermetic-test-remote_hooks_session_acceptance
@@ -327,9 +327,9 @@ test //packages/tddy-session-lifecycle:nonhermetic-test-sandboxed_cursor_cli_acc
 test //packages/tddy-session-lifecycle:nonhermetic-test-sandboxed_session_lifecycle_acceptance
 test //packages/tddy-session-lifecycle/whole/wiring-tests:nonhermetic-test-session_room_acceptance
 test //packages/tddy-session-lifecycle:nonhermetic-test-shutdown_terminations
-test //packages/tddy-session-lifecycle:nonhermetic-test-ssh_exec_start_acceptance
+test //packages/tddy-session-lifecycle/whole/worktree-tests:nonhermetic-test-ssh_exec_start_acceptance
 test //packages/tddy-session-lifecycle:nonhermetic-test-tab_roster_acceptance
-test //packages/tddy-session-lifecycle:nonhermetic-test-target_git_key_session_acceptance
+test //packages/tddy-session-lifecycle/whole/worktree-tests:nonhermetic-test-target_git_key_session_acceptance
 test //packages/tddy-session-lifecycle:nonhermetic-test-tmux_new_session_acceptance
 test //packages/tddy-session-lifecycle:nonhermetic-test-tmux_tabs_acceptance
 test //packages/tddy-session-lifecycle:nonhermetic-test-tmux_wrapped_tab_acceptance
@@ -365,8 +365,8 @@ test //packages/tddy-session-lifecycle:test-delete_session_escalation
 test //packages/tddy-session-lifecycle:test-deleted_jail_recording
 test //packages/tddy-session-lifecycle:test-dormant_session_tabs_acceptance
 test //packages/tddy-session-lifecycle:test-effective_spawn_branch_acceptance
-test //packages/tddy-session-lifecycle:test-ensure_project_home_session_acceptance
-test //packages/tddy-session-lifecycle:test-ensure_project_home_session_replace_edges
+test //packages/tddy-session-lifecycle/whole/worktree-tests:test-ensure_project_home_session_acceptance
+test //packages/tddy-session-lifecycle/whole/worktree-tests:test-ensure_project_home_session_replace_edges
 test //packages/tddy-session-lifecycle/whole/wiring-tests:test-freeze_watchdog
 test //packages/tddy-session-lifecycle:test-fs_port
 test //packages/tddy-session-lifecycle:test-harness_clis_from_spec_acceptance
@@ -398,7 +398,7 @@ test //packages/tddy-session-lifecycle:test-sandbox_terminal_parity_acceptance
 test //packages/tddy-session-lifecycle:test-sandboxed_codebase_lifecycle_acceptance
 test //packages/tddy-session-lifecycle:test-sandboxed_codebase_placement_acceptance
 test //packages/tddy-session-lifecycle:test-session_attach_staging_scope_acceptance
-test //packages/tddy-session-lifecycle:test-session_branch_conflict_acceptance
+test //packages/tddy-session-lifecycle/whole/worktree-tests:test-session_branch_conflict_acceptance
 test //packages/tddy-session-lifecycle:test-session_ended_notification_acceptance
 test //packages/tddy-session-lifecycle:test-session_file_upload_rpc
 test //packages/tddy-session-lifecycle:test-session_files_service_acceptance
@@ -437,7 +437,7 @@ test //packages/tddy-session-lifecycle:test-tool_session_git_identity
 test //packages/tddy-session-lifecycle:test-tool_session_liveness_acceptance
 test //packages/tddy-session-lifecycle:test-tool_session_local_gh
 test //packages/tddy-session-lifecycle/whole/wiring-tests:test-trunk_watch_vaults_acceptance
-test //packages/tddy-session-lifecycle:test-unified_worktree_base_acceptance
+test //packages/tddy-session-lifecycle/whole/worktree-tests:test-unified_worktree_base_acceptance
 test //packages/tddy-session-lifecycle:test-usage_context_acceptance
 test //packages/tddy-session-lifecycle:test-warp_cli_session
 test //packages/tddy-session-lifecycle:test-workspace_seed_admission_integration

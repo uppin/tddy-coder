@@ -106,6 +106,8 @@ pub(crate) struct CliSessionStart<'a> {
     pub renewal_site: crate::agent_token_renewal::TokenRenewalSite,
     /// Optional local worktree cut override (`None` in production).
     pub worktree_cut: Option<Arc<dyn tddy_session_split::worktree_cut::WorktreeCut>>,
+    /// The git the session's worktree is cut and pushed with.
+    pub host_git: Arc<dyn tddy_git_api::api::HostGit>,
 }
 
 /// The shell that reaches `target`, resolved as `subject`: an ssh target's transport, or a

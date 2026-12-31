@@ -271,4 +271,7 @@ pub fn session_host(
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
+    .with_host_git(suite_host_git())
 }
+
+include!("../host_git/fixture.rs");

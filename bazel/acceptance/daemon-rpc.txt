@@ -45,7 +45,7 @@ test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-host_tools_acceptance
 test  //packages/tddy-daemon-rpc:test-link_stack_node_rpc_acceptance
 test  //packages/tddy-daemon-rpc:test-list_agents_allowlist_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-list_project_branches_acceptance
-test  //packages/tddy-daemon-rpc:test-list_project_branches_as_user
+test  //packages/tddy-session-split/whole/wiring-tests:test-list_project_branches_as_user
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-list_projects_local_only
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-list_projects_multi_daemon_aggregation
 test  //packages/tddy-daemon-rpc:test-list_sessions_across_hosts_acceptance
@@ -53,7 +53,7 @@ test  //packages/tddy-daemon-rpc:test-list_subagents_acceptance
 test  //packages/tddy-daemon-rpc:test-main_agent_withdrawal_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-non_blocking_peer_fanout_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-notify_operator_tool_acceptance
-test  //packages/tddy-daemon-rpc:test-orchestrator_base_freshness_acceptance
+test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-orchestrator_base_freshness_acceptance
 test  //packages/tddy-daemon-rpc:test-orchestrator_delivery_acceptance
 test  //packages/tddy-daemon-rpc:test-orchestrator_lsp_acceptance
 test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-orchestrator_reach_acceptance
@@ -155,3 +155,4 @@ test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-remote_codebase_clone_p
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-clone_placement_sync_notice
 test  //tools/flat-dependencies:guard_test
 test  //tools/flat-dependencies:lines_test
+test  //packages/tddy-daemon-rpc:test-no_git_operations_acceptance

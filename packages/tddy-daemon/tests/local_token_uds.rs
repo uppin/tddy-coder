@@ -117,6 +117,7 @@ fn start_local_socket_server(
         sessions_base,
         tddy_sandbox_testing::a_sandbox_ports(),
     )
+    .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
     .as_arc();
     let rpc_handlers = tddy_daemon_rpc::RpcHandlers::from_host(&connection);
     let session_adapter =
