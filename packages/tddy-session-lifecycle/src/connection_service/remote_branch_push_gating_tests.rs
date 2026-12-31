@@ -27,6 +27,7 @@ async fn push_is_skipped_for_work_on_selected_branch_intent() {
         tddy_session_split::service_util::WorktreePorts {
             git: &tddy_workspace_bins::git_stub::git_program(),
             fs: &tddy_fs_testing::disk_fs(),
+            host_git: &tddy_git_testing::no_host_git(),
         },
         true,
         tddy_core::changeset::BranchWorktreeIntent::WorkOnSelectedBranch,
@@ -61,6 +62,7 @@ async fn push_is_skipped_when_create_remote_branch_is_false() {
         tddy_session_split::service_util::WorktreePorts {
             git: &tddy_workspace_bins::git_stub::git_program(),
             fs: &tddy_fs_testing::disk_fs(),
+            host_git: &tddy_git_testing::no_host_git(),
         },
         false,
         tddy_core::changeset::BranchWorktreeIntent::NewBranchFromBase,

@@ -16057,6 +16057,7 @@ dependencies = [
 name = "tddy-session-lifecycle-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "async-trait",
  "bytes",
  "futures-util",
@@ -16085,6 +16086,7 @@ dependencies = [
  "tddy-daemon-sandbox",
  "tddy-discovery",
  "tddy-fs-testing",
+ "tddy-git",
  "tddy-git-testing",
  "tddy-github",
  "tddy-github-session-token",
@@ -16097,6 +16099,7 @@ dependencies = [
  "tddy-process-capture",
  "tddy-projects",
  "tddy-remote-shell",
+ "tddy-remote-shell-testing",
  "tddy-rpc",
  "tddy-sandbox-fixtures",
  "tddy-sandbox-testing",
@@ -16113,8 +16116,10 @@ dependencies = [
  "tddy-task-contract",
  "tddy-terminal-rpc",
  "tddy-testing-commons",
+ "tddy-workflow",
  "tddy-workspace-bins",
  "tddy-worktree-service",
+ "tddy-worktree-service-rules",
  "tempfile",
  "tokio",
  "tokio-util",
