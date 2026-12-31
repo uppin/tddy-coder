@@ -16144,6 +16144,7 @@ dependencies = [
  "serde_yaml",
  "serial_test",
  "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-actions-contract",
  "tddy-actions-testing",
  "tddy-actions-tools",
