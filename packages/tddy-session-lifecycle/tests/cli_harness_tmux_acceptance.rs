@@ -16,10 +16,12 @@ mod support;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use tddy_cli_sessions::process_start::live_process_start;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
-    ResumeSessionRequest, SessionService as SessionServiceTrait, StartSessionRequest,
+    DeleteSessionRequest, ResumeSessionRequest, SessionService as SessionServiceTrait,
+    StartSessionRequest,
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
@@ -29,7 +31,9 @@ use tddy_terminal_rpc::proto::terminal_session::{
     StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
-use tddy_testing_commons::stub_scripts::{a_stub_agent_script, read_last_appended_argv};
+use tddy_testing_commons::stub_scripts::{
+    a_stub_agent_script, read_last_appended_argv, write_executable_script,
+};
 use tddy_testing_commons::wait::{eventually, eventually_awaiting};
 
 use support::{this_os_user, until_attached, PrivateTmux, OBSERVE, VALID_TOKEN};
@@ -316,6 +320,20 @@ impl HarnessTmuxDaemon {
         (host, manager)
     }
 
+    /// Every harness is from here on an agent that writes its own pid to the returned file and then
+    /// runs until it is killed: it ignores a hangup and SIGTERM.
+    fn whose_agents_only_end_when_killed(&self) -> PathBuf {
+        let pid_file = self.launches.with_file_name("agent.pid");
+        write_executable_script(
+            &self.stub,
+            &format!(
+                "#!/bin/sh\ntrap '' HUP TERM\necho $$ > '{0}.part'\nmv '{0}.part' '{0}'\nwhile :; do sleep 1; done\n",
+                pid_file.display()
+            ),
+        );
+        pid_file
+    }
+
     async fn until_launched_in(&self, name: &str) {
         eventually("the stub to launch in its tmux session", OBSERVE, || {
             read_last_appended_argv(&self.launches)?;
@@ -523,6 +541,43 @@ async fn a_warp_session_in_tmux_records_its_resume_token_from_the_final_screen()
         (!daemon.tmux.has_session(&name))
             .then_some(())
             .ok_or_else(|| format!("tmux still has {name:?}"))
+    })
+    .await;
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn deleting_a_warp_session_in_tmux_kills_the_agent_itself() {
+    // Given a warp session in tmux whose agent ignores the hangup and SIGTERM
+    let daemon = a_daemon_with_a_private_tmux(false).await;
+    let pid_file = daemon.whose_agents_only_end_when_killed();
+    let session_id = daemon.starts_in_tmux("warp-cli").await;
+    let agent: u32 = eventually("the agent to write its pid", OBSERVE, || {
+        std::fs::read_to_string(&pid_file).map_err(|e| e.to_string())
+    })
+    .await
+    .trim()
+    .parse()
+    .unwrap();
+    // The session's record names that process, not the shell its pane runs it under
+    assert_eq!(daemon.metadata_of(&session_id).pid, Some(agent));
+
+    // When the session is deleted
+    daemon
+        .host
+        .delete_session(Request::direct(DeleteSessionRequest {
+            session_token: VALID_TOKEN.to_string(),
+            session_id: session_id.clone(),
+        }))
+        .await
+        .expect("DeleteSession");
+
+    // Then the agent is gone
+    eventually("the agent to be gone", OBSERVE, || {
+        live_process_start(agent)
+            .is_none()
+            .then_some(())
+            .ok_or_else(|| format!("agent {agent} still runs"))
     })
     .await;
 }
