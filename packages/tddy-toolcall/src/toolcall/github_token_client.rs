@@ -2,7 +2,7 @@
 //!
 //! The token is **not** in the asker's environment and not in a file: it is requested over the
 //! session's own toolcall socket (`TDDY_SOCKET`), per call, and the host resolves the project's
-//! account (`tddy_accounts::acting_identity`) behind its [`GithubCredentialHandler`]. A refusal — no
+//! account (`tddy_accounts_records::acting_identity`) behind its [`GithubCredentialHandler`]. A refusal — no
 //! account assigned, an account the host does not hold, a locked vault — arrives as the host's own
 //! words. Nothing here reads `GITHUB_TOKEN` or `GH_TOKEN`, and with no socket there is no token: the
 //! absence of a host to ask is an error, not a cue to look elsewhere.

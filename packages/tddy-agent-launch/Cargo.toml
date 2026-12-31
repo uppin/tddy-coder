@@ -19,6 +19,7 @@ serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 base64 = "0.22"
 tddy-accounts = { path = "../tddy-accounts" }
+tddy-accounts-records = { path = "../tddy-accounts/records" }
 tddy-actions = { path = "../tddy-actions" }
 tddy-actions-contract = { path = "../tddy-actions/contract" }
 tddy-actions-tools = { path = "../tddy-actions/tools" }

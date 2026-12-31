@@ -1,9 +1,9 @@
 //! How a stored record becomes a git identity — and when it refuses to.
 
-use tddy_accounts::{
+use tddy_accounts_records::{
     acting_identity, IdentityError, META_SUBJECT, META_SUBJECT_ID, PROVIDER_GITHUB,
 };
-use tddy_credentials_api::api::{
+use tddy_credentials_contract::{
     AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION,
 };
 

@@ -12,8 +12,9 @@ use std::sync::{
 use pretty_assertions::assert_eq;
 use tddy_accounts::{
     AccountLinker, AccountStore, AccountsError, AccountsServiceImpl, LinkChallenge, LinkError,
-    LinkProgress, LinkedAccountStore, LinkedIdentity,
+    LinkProgress, LinkedAccountStore,
 };
+use tddy_accounts_records::LinkedIdentity;
 use tddy_credentials_api::api::{AccountId, CredentialRecord, ProviderId};
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::accounts::{

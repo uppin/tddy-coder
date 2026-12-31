@@ -3,7 +3,9 @@
 ## What it answers
 
 Which GitHub account a project acts as — the token **and** the commit identity for commits and
-pushes, the token alone for reads and PR-API calls — from two calls in `src/identity.rs`.
+pushes, the token alone for reads and PR-API calls — from two calls in the library part
+`tddy-accounts-records` (`records/src/identity.rs`), which every caller names without naming
+`tddy-accounts`.
 `assignments` are the project row's `accounts`; `held` are the GitHub records the signed-in
 person's vault holds right now.
 
@@ -67,7 +69,7 @@ LiveKit: the crate deciding which account a project acts as does not know who as
 ## Local gh
 
 A project set to Local gh does not go through `acting_identity`. The `local_gh` module
-(`src/local_gh.rs`) holds the two pure steps that need no vault:
+(`records/src/local_gh.rs`) holds the two pure steps that need no vault:
 
 - `github_hostname_of(git_url)` gives the GitHub host the project's git URL names, for the https,
   scp-style ssh (`git@host:org/repo.git`) and `ssh://` forms, without user, port or path. The host
@@ -105,7 +107,7 @@ change that.
 
 ## Tests
 
-`tests/acting_identity_unit.rs` (each outcome, each message, the derivation, the label never used),
-`tests/acting_token_unit.rs` (the token without the metadata, each refusal kept),
-`tests/project_resolved_identity_acceptance.rs` (two projects, two accounts, one daemon; token and
+`records/tests/acting_identity_unit.rs` (each outcome, each message, the derivation, the label never
+used), `records/tests/acting_token_unit.rs` (the token without the metadata, each refusal kept),
+`records/tests/project_resolved_identity_acceptance.rs` (two projects, two accounts, one daemon; token and
 identity name the same account; `GITHUB_TOKEN` rescues nothing).

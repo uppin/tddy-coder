@@ -11,10 +11,8 @@
 use std::collections::BTreeMap;
 
 use pretty_assertions::assert_eq;
-use tddy_accounts::{
-    record_for_link, removal_allowed, stamped_record, LinkedIdentity, RemovalRefusal, META_SUBJECT,
-    META_SUBJECT_ID,
-};
+use tddy_accounts::{record_for_link, removal_allowed, stamped_record, RemovalRefusal};
+use tddy_accounts_records::{LinkedIdentity, META_SUBJECT, META_SUBJECT_ID};
 use tddy_credentials_api::api::{
     AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION,
 };

@@ -25,8 +25,10 @@ use tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests;
 /// What the blocking `op` reaches GitHub as — the tool name and vault operation the async
 /// pre-gate settles — or `None` for a store-local op, an inbox read, or a schedule, which
 /// ask nobody (`#vault-prompt` 5/5). Background reads stay refused while the vault is locked.
-fn vault_gate_of(op: &WorkQueueOp) -> Option<(&'static str, tddy_accounts::VaultOperation)> {
-    use tddy_accounts::VaultOperation;
+fn vault_gate_of(
+    op: &WorkQueueOp,
+) -> Option<(&'static str, tddy_accounts_api::api::VaultOperation)> {
+    use tddy_accounts_api::api::VaultOperation;
     use tddy_tool_engine::work_queue_tools as tools;
     match op {
         WorkQueueOp::ReadPr { .. } => Some((tools::PR_READ, VaultOperation::WorkQueue)),

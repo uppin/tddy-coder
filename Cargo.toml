@@ -73,6 +73,7 @@ members = [
     "packages/tddy-service-interface",
     "packages/tddy-accounts",
     "packages/tddy-accounts/whole/wiring-tests",
+    "packages/tddy-accounts/records",
     "packages/tddy-github/whole/wiring-tests",
     "packages/tddy-screen-sharing/whole/wiring-tests",
     "packages/tddy-session-tool-client",

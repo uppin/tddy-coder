@@ -282,7 +282,7 @@ const DAEMON_LABEL: &str = "workstation";
 
 #[tokio::test]
 async fn a_vault_prompt_in_the_inbox_names_the_vault_and_the_daemon() {
-    use tddy_accounts::{
+    use tddy_accounts_api::api::{
         VaultOperation, VaultPassphraseAsker, VaultPassphraseRequest, VaultPromptAbout,
     };
     use tddy_daemon_kernel::session_notification::PassphraseKind;
