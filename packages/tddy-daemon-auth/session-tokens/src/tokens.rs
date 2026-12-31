@@ -7,6 +7,9 @@ use tddy_github_session_token::{SessionTokenSigner, TokenKind};
 use crate::key_directory::KeyDirectory;
 use crate::verifier::DirectorySessionTokenVerifier;
 
+/// Maps a session token to the login it authenticates, if it does.
+pub type LoginResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
+
 /// Everything a daemon signs and verifies session tokens with: its own signer, and a verifier for
 /// every daemon's tokens, its own included.
 ///
@@ -41,7 +44,7 @@ impl SessionTokens {
     /// Verify the token's signature/expiry under the key it names and extract the login. Only
     /// access-kind tokens authenticate an RPC — a long-lived refresh token is rejected here so it
     /// cannot be used as an RPC credential.
-    pub fn login_resolver(&self) -> Arc<dyn Fn(&str) -> Option<String> + Send + Sync> {
+    pub fn login_resolver(&self) -> LoginResolver {
         let verifier = Arc::clone(self.verifier());
         Arc::new(move |token: &str| {
             verifier
