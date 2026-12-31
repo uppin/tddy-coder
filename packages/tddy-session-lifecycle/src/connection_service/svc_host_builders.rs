@@ -305,6 +305,18 @@ impl DaemonSessionHost {
         self
     }
 
+    /// Install what runs a model agent's conversation (builder). Without it an open of one is
+    /// refused by name; a coding agent's conversation needs none.
+    #[must_use]
+    pub fn with_model_loops(
+        mut self,
+        loops: Arc<dyn tddy_discovery_api::api::subagent::ModelLoops>,
+    ) -> Self {
+        self.debug_assert_rpc_families_not_installed("with_model_loops");
+        self.installs.model_loops = Some(loops);
+        self
+    }
+
     /// Install the delta rings of the session rooms this daemon hosts (builder). Without it every
     /// session has no room here, so no delta.
     #[must_use]

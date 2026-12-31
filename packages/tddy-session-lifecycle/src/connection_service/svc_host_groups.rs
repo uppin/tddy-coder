@@ -243,6 +243,9 @@ pub(crate) struct HostInstalls {
     /// ([`DaemonSessionHost::with_session_mirrors`]). `None` refuses to hold a clone.
     pub(super) session_mirrors:
         Option<Arc<dyn tddy_session_sync_api::api::mirrors::SessionMirrors>>,
+    /// What runs a model agent's conversation, installed by the composition root
+    /// ([`DaemonSessionHost::with_model_loops`]). `None` refuses to open one.
+    pub(super) model_loops: Option<Arc<dyn tddy_discovery_api::api::subagent::ModelLoops>>,
     /// What runs project-home session git ops in place of `run_git_op`; `None` except when a test
     /// installs a double ([`DaemonSessionHost::with_session_git_op_runner`]).
     pub(super) session_git_op_runner:

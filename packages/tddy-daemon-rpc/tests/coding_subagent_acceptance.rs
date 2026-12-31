@@ -19,10 +19,8 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::SessionMetadata;
 use tddy_core::{AcpAgentCommand, McpServerSpec};
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_rpc::test_util::{
-    test_service, test_service_with_coding_agent_launcher, TestDaemon,
-};
-use tddy_discovery::subagent::SubagentError;
+use tddy_daemon_rpc::test_util::TestDaemon;
+use tddy_discovery::subagent::{SpecializedModelLoops, SubagentError};
 use tddy_rpc::Request;
 use tddy_service::proto::catalog::{CatalogService, ListSubagentsRequest, SubagentInfo};
 use tddy_service::proto::session_agents_svc::{
@@ -32,7 +30,7 @@ use tddy_service::proto::session_agents_svc::{
 };
 use tddy_service::proto::types::AgentKind;
 use tddy_session_lifecycle::coding_agent_launcher::DaemonCodingAgentLauncher;
-use tddy_session_lifecycle::test_util::TEST_TOKEN;
+use tddy_session_lifecycle::test_util::{test_host, TEST_TOKEN};
 
 const TURN_DEADLINE: Duration = Duration::from_secs(10);
 
@@ -275,19 +273,18 @@ impl ASession {
         let launcher_dir = sessions.path().join("launcher");
         std::fs::create_dir_all(&launcher_dir).expect("launcher dir");
         let launcher = RecordingLauncher::into(&launcher_dir, self.answers);
-        let service = match self.with_launcher {
-            true => test_service_with_coding_agent_launcher(
-                tddy_fs_testing::disk_fs(),
-                sessions.path().to_path_buf(),
-                launcher.clone(),
-                tddy_sandbox_testing::a_sandbox_ports(),
-            ),
-            false => test_service(
-                tddy_fs_testing::disk_fs(),
-                sessions.path().to_path_buf(),
-                tddy_sandbox_testing::a_sandbox_ports(),
-            ),
-        };
+        // The host `test_service` builds, with the model loops a model agent's conversation needs.
+        let mut host = test_host(
+            tddy_fs_testing::disk_fs(),
+            sessions.path().to_path_buf(),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        )
+        .with_model_loops(Arc::new(SpecializedModelLoops));
+        if self.with_launcher {
+            host = host.with_coding_agent_launcher(launcher.clone());
+        }
+        let service = TestDaemon::from_host(host);
+        service.as_arc().install_sandbox_rpc_bridge();
         CodingAgentSession {
             service,
             session_id,

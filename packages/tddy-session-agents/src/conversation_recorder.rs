@@ -19,7 +19,9 @@ use std::sync::{Arc, Mutex};
 use tddy_agent_backend_api::api::acp_update::AcpUpdate;
 use tddy_daemon_kernel_api::api::agent_activity::AgentActivitySink;
 use tddy_daemon_kernel_api::api::conversation_frames::{ConversationFrame, ConversationFrameFeed};
-use tddy_discovery::subagent::{PromptOutcome, SubagentError, SubagentSession, TurnRequest};
+use tddy_discovery_api::api::subagent::{
+    PromptOutcome, SubagentError, SubagentSession, TurnRequest,
+};
 use tddy_rpc::Status;
 use tddy_service_acp::proto::AcpAgentMessage;
 use tddy_service_replay::acp_replay::read_acp_transcript_on;

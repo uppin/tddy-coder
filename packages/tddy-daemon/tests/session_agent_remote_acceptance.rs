@@ -371,6 +371,7 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         ))
         .with_agent_warmup(std::sync::Arc::new(AnAnsweringWarmup))
+        .with_model_loops(Arc::new(tddy_discovery::subagent::SpecializedModelLoops))
         .with_conversation_worktrees(Arc::new(tddy_subagent_worktree::GitConversationWorktrees))
         .with_session_mirrors(Arc::new(tddy_session_sync::GitSessionMirrors))
         .with_project_cloner(Arc::new(FacilitatorLocalCloner {
@@ -531,6 +532,7 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
     .with_agent_warmup(std::sync::Arc::new(AnAnsweringWarmup))
+    .with_model_loops(Arc::new(tddy_discovery::subagent::SpecializedModelLoops))
     .with_conversation_worktrees(Arc::new(tddy_subagent_worktree::GitConversationWorktrees))
     .with_session_mirrors(Arc::new(tddy_session_sync::GitSessionMirrors));
     let session_admissions =
