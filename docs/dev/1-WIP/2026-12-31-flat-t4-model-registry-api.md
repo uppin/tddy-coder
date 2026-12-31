@@ -65,6 +65,7 @@ It needs no open PR. Overlaps; whoever lands second rebases:
 | #1620 (n52, draft; planned edits) | `handler_state.rs`, `svc_host_groups.rs`; `BUILD.bazel` of `tddy-daemon-rpc` and `tddy-session-lifecycle`; `BUILD.bazel`, `Cargo.toml` and `README.md` of `tddy-daemon-rpc/whole/wiring-tests`, where it also moves suites; root `BUILD.bazel`, `Cargo.lock`; the lists |
 | #1622 (n45, draft; planned edits) | `handler_state.rs`, `svc_host_groups.rs`, `BUILD.bazel` of `tddy-daemon-rpc` |
 | #1623 (n47, ready) | `svc_host_builders.rs`, `BUILD.bazel` of `tddy-session-lifecycle`, `Cargo.lock` |
+| #1624 (n66, draft; planned edits) | `handler_state.rs`, `svc_host_builders.rs`, `BUILD.bazel` of `tddy-daemon-rpc`, `Cargo.lock` |
 
 All are neighbouring lines, not the same change.
 
