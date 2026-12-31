@@ -426,7 +426,8 @@ pub fn holds_worktree(
         return true;
     }
     let worktree = Path::new(worktree);
-    crate::session_deletion::is_daemon_managed_worktree(worktree) && worktree.exists()
+    tddy_session_activity_rules::managed_worktree::is_daemon_managed_worktree(worktree)
+        && worktree.exists()
 }
 
 /// Copies enrichment display strings into a proto `SessionEntry` (daemon list path).

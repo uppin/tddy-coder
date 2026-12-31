@@ -22,6 +22,7 @@ use tddy_git::as_user_worktree::{
 };
 use tddy_projects::project_storage::{ProjectData, ProjectStore};
 use tddy_remote_shell::RemoteShell;
+use tddy_session_activity_api::api::session_records::SessionRecords;
 use tddy_session_split::service_util;
 use tddy_worktree_service_rules::primary_checkout_claim::{SessionClaim, SessionListing};
 
@@ -215,7 +216,7 @@ pub(crate) async fn find_held_primary_checkout_via_shell(
     shell: &dyn RemoteShell,
     tddy_data_dir: &Path,
     projects_dir: &Path,
-    sessions_base: PathBuf,
+    listing: DiskSessionListing,
     os_user: &str,
     repo_path: &str,
     intent: &str,
@@ -241,10 +242,6 @@ pub(crate) async fn find_held_primary_checkout_via_shell(
     };
     let projects = tddy_projects::project_storage::read_projects_on(&**fs, projects_dir)
         .map_err(|e| tddy_rpc::Status::internal(e.to_string()))?;
-    let listing = DiskSessionListing {
-        fs: fs.clone(),
-        sessions_base,
-    };
     Ok(
         primary_checkout_holder_via_shell(shell, &projects, live, &listing, &held)
             .await
@@ -254,18 +251,15 @@ pub(crate) async fn find_held_primary_checkout_via_shell(
 
 /// The sessions this daemon serves, as the primary-checkout rule reads them.
 pub(crate) struct DiskSessionListing {
-    pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    pub(crate) records: std::sync::Arc<dyn SessionRecords>,
     pub(crate) sessions_base: PathBuf,
 }
 
 impl SessionListing for DiskSessionListing {
     fn sessions(&self) -> anyhow::Result<Vec<SessionClaim>> {
-        Ok(
-            tddy_session_activity::session_reader::list_sessions_in_dir_on(
-                &*self.fs,
-                &self.sessions_base,
-                &LiveSessions::none(),
-            )?
+        Ok(self
+            .records
+            .sessions_in(&self.sessions_base, &LiveSessions::none())?
             .into_iter()
             .map(|session| SessionClaim {
                 session_id: session.session_id,
@@ -276,8 +270,7 @@ impl SessionListing for DiskSessionListing {
                     &session.session_type,
                 ),
             })
-            .collect(),
-        )
+            .collect())
     }
 }
 

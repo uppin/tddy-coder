@@ -39,6 +39,7 @@ pub struct OwnSessionLister {
         Arc<tddy_session_agents::session_agent_inference::SessionAgentInferenceStore>,
     agent_activity_hub: Arc<tddy_daemon_kernel::AgentActivityHub>,
     coding_agents: Arc<crate::spec_launch::HostCodingAgents>,
+    records: Arc<dyn tddy_session_activity_api::api::session_records::SessionRecords>,
     pull_requests: Arc<dyn SessionPullRequests>,
     os_user: String,
     cli_manager: Arc<tddy_cli_sessions::cli_session_manager::CliSessionManager>,
@@ -64,12 +65,12 @@ impl SessionLister for OwnSessionLister {
                 Arc::new(tddy_git::GitCli),
                 Arc::clone(&self.fs),
             )?,
-            &self.fs,
             self.sessions_base.clone(),
             self.local_daemon_id.clone(),
             Arc::clone(&self.session_agent_inference),
             Arc::clone(&self.agent_activity_hub),
             Arc::clone(&self.coding_agents),
+            Arc::clone(&self.records),
             Arc::clone(&self.pull_requests),
             self.os_user.clone(),
             live,
@@ -271,6 +272,7 @@ impl LaunchSessions {
         let session_agent_inference = Arc::clone(&self.session_agent_inference);
         let agent_activity_hub = Arc::clone(&self.agent_activity_hub);
         let coding_agents = Arc::clone(&self.coding_agents);
+        let records = Arc::clone(&self.session_records);
         let pull_requests = self.host.pull_requests();
         let cli_manager = Arc::clone(&self.cli_manager);
         let sandbox_manager = Arc::clone(&self.sandbox_manager);
@@ -298,6 +300,7 @@ impl LaunchSessions {
                         session_agent_inference,
                         agent_activity_hub,
                         coding_agents,
+                        records,
                         pull_requests,
                         os_user: os_user_owned,
                         cli_manager,
@@ -349,12 +352,12 @@ impl LaunchSessions {
                 Arc::new(tddy_git::GitCli),
                 Arc::clone(&self.fs),
             )?,
-            &self.fs,
             sessions_base,
             local_instance_id_for_config(&self.config),
             Arc::clone(&self.session_agent_inference),
             Arc::clone(&self.agent_activity_hub),
             Arc::clone(&self.coding_agents),
+            Arc::clone(&self.session_records),
             self.host.pull_requests(),
             os_user.to_string(),
             live,

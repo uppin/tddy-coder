@@ -5,15 +5,13 @@
 use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_coding_agent_specs::{CodingAgentRegistry, CodingAgents};
 use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_projects_api::api::ProjectStore;
 use tddy_remote_shell_api::api::RemoteShell;
 use tddy_rpc::Status;
-use tddy_session_activity::session_deletion::{
-    self, is_daemon_managed_worktree, records_its_own_worktree, worktree_removal_applies_to,
-};
+use tddy_session_activity_api::api::session_records::SessionDeletion;
+use tddy_session_activity_rules::managed_worktree::is_daemon_managed_worktree;
 use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
 use tddy_worktree_service_api::api::session_worktree_removal::{
     SessionWorktreeRemoval, WorktreeRemovalOutcome,
@@ -31,7 +29,7 @@ pub async fn delete_session_directory_via_shell(
     sessions_base: &Path,
     session_id: &str,
     projects: Option<(&dyn ProjectStore, &Path)>,
-    agents: Option<&CodingAgentRegistry>,
+    records: &dyn SessionDeletion,
 ) -> Result<(), Status> {
     let session_id = session_id.trim();
     let session_dir = unified_session_dir_path(sessions_base, session_id);
@@ -46,13 +44,11 @@ pub async fn delete_session_directory_via_shell(
         .as_ref()
         .filter(|m| {
             m.target.is_none()
-                && worktree_removal_applies_to(
-                    agents.map(|agents| agents as &dyn CodingAgents),
-                    m.session_type.as_deref().unwrap_or_default(),
-                )
+                && records
+                    .worktree_removal_applies_to(m.session_type.as_deref().unwrap_or_default())
         })
         .and_then(|m| m.repo_path.clone())
-        .filter(|worktree| records_its_own_worktree(fs, &session_dir, Path::new(worktree)));
+        .filter(|worktree| records.records_its_own_worktree(&session_dir, Path::new(worktree)));
 
     let repo_root = projects
         .zip(metadata.as_ref().map(|m| m.project_id.as_str()))
@@ -117,7 +113,7 @@ pub async fn delete_session_directory_via_shell(
         }
     }
 
-    session_deletion::delete_session_directory_keeping_worktree(fs, sessions_base, session_id)?;
+    records.delete_session_directory_keeping_worktree(sessions_base, session_id)?;
 
     if in_session_dir_worktree.is_some() {
         if let (Some(repo), Some(removal)) = (repo_root.as_deref(), removal) {
@@ -141,6 +137,8 @@ pub struct AsUserDeletion<'a> {
     /// What removes the worktree, on this host or through the user's shell. A session with a
     /// worktree of its own is refused without it.
     pub worktrees: Option<&'a dyn HostWorktrees>,
+    /// What deletes the session's record, and says whether its worktree goes with it.
+    pub records: &'a dyn SessionDeletion,
 }
 
 /// Delete a session directory and its owned worktree as `os_user`: routes worktree git/rm through
@@ -151,9 +149,13 @@ pub async fn delete_session_directory_as_user(
     sessions_base: &Path,
     session_id: &str,
     projects: Option<(&dyn ProjectStore, &Path)>,
-    agents: Option<&CodingAgentRegistry>,
 ) -> Result<(), Status> {
-    let AsUserDeletion { git, fs, worktrees } = with;
+    let AsUserDeletion {
+        git,
+        fs,
+        worktrees,
+        records,
+    } = with;
     match supervised_shell_for_user(fs, os_user) {
         Some(shell) => {
             delete_session_directory_via_shell(
@@ -163,18 +165,12 @@ pub async fn delete_session_directory_as_user(
                 sessions_base,
                 session_id,
                 projects,
-                agents,
+                records,
             )
             .await
         }
-        None => session_deletion::delete_session_directory_on(
-            git,
-            &**fs,
-            sessions_base,
-            session_id,
-            projects,
-            agents.map(|agents| agents as &dyn CodingAgents),
-            worktrees,
-        ),
+        None => {
+            records.delete_session_directory(git, sessions_base, session_id, projects, worktrees)
+        }
     }
 }

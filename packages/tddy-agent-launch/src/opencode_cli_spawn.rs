@@ -112,6 +112,7 @@ pub(crate) async fn start_cli_harness_session(
         renewal_site,
         legacy_connect,
         worktree_cut,
+        answer_waits,
     } = start;
     let fs = &fs;
     let project_id = project_id.trim();
@@ -260,6 +261,7 @@ pub(crate) async fn start_cli_harness_session(
         begin_session_token_renewal(&renewal_site, session_id, &agent_home, tool_token).await?;
     let mut wiring = wire_session_agent(SessionWiringInputs {
         fs,
+        answer_waits,
         spec,
         tddy_tools_path: &crate::cli_harness_jail::agent_tddy_tools(agent)?,
         config,

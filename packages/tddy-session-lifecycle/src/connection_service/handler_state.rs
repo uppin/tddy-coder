@@ -9,7 +9,12 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use tddy_daemon_kernel::session_notification::SessionNotification;
 use tddy_model_registry_api::api::assistants::RegistryAssistants;
+use tddy_session_activity::session_records::HostSessionRecords;
+use tddy_session_activity_api::api::codebase_host_reports::CodebaseHostWatch;
+use tddy_session_activity_api::api::notification_publisher::NotificationPublisher;
+use tddy_session_activity_api::api::session_records::SessionRecords;
 use tddy_session_files::api::host_documents::HostDocuments;
 use tddy_session_files::api::launch_session_files::LaunchSessionFiles;
 use tddy_session_files::api::session_files::SessionFileStores;
@@ -206,6 +211,15 @@ impl DaemonSessionHost {
         }
     }
 
+    /// This host's session records, over its filesystem and its coding agents: what the launch and
+    /// split topics ask of a sessions directory.
+    fn session_records(&self) -> Arc<dyn SessionRecords> {
+        Arc::new(HostSessionRecords::new(
+            Arc::clone(&self.fs),
+            Some(self.launch_coding_agents().agents_shared()),
+        ))
+    }
+
     /// This host's documents, resolved and deleted over its filesystem.
     #[must_use]
     pub fn host_documents(&self) -> Arc<dyn HostDocuments> {
@@ -339,7 +353,10 @@ impl DaemonSessionHost {
             ),
             agent_roster: self.agent_roster(),
             agent_tool_sockets: self.agent_tool_sockets.clone(),
-            codebase_connections: self.codebase_watcher(),
+            codebase_connections: self
+                .codebase_watcher()
+                .map(|watcher| watcher as Arc<dyn CodebaseHostWatch>),
+            session_records: self.session_records(),
             host: Arc::new(self.clone()),
         }
     }
@@ -365,7 +382,8 @@ impl DaemonSessionHost {
             agent_activity_hub: Arc::clone(&self.registries.agent_activity_hub),
             agent_roster: self.agent_roster(),
             split_sessions: self.split_sessions(),
-            presenter_observer_deps: self.presenter_observer_deps(),
+            presenter_observers: Arc::new(self.presenter_observer_deps()),
+            session_records: self.session_records(),
             user_resolver: self.user_resolver.clone(),
             spawn_client: self.spawn_client.clone(),
             spawn_backend: self.spawn_backend.clone(),
@@ -389,7 +407,6 @@ impl DaemonSessionHost {
             harness_profiles: Arc::clone(&self.ports.harness_profiles),
             agent_warmup: Arc::clone(&self.ports.agent_warmup),
             semantic_indexer: Arc::clone(&self.ports.semantic_indexer),
-            session_watches: self.session_watches().zip(self.project_notification_log()),
             tab_jails: Arc::clone(&self.registries.tab_jails),
             tab_jail_spawn: self.installs.tab_jail_spawn.clone(),
             tab_target_shell: self.installs.tab_target_shell.clone(),
@@ -410,7 +427,11 @@ impl DaemonSessionHost {
             capturer: Arc::clone(&self.ports.agent_capturer),
             fs: Arc::clone(&self.fs),
             session_list_feeds: Arc::clone(&self.registries.session_list_feeds),
-            session_notification_bus: self.installs.session_notification_bus.clone(),
+            session_notification_bus: self
+                .installs
+                .session_notification_bus
+                .clone()
+                .map(|bus| bus as Arc<dyn NotificationPublisher<SessionNotification>>),
             vaults: self.installs.credential_vaults.clone(),
             unlock_throttle: self.installs.unlock_throttle.clone(),
             session_vault_settle: self.installs.session_vault_settle.clone(),

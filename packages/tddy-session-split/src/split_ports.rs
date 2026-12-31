@@ -34,7 +34,9 @@ use tddy_service_interface::proto::session_files::{
     ContextFileBatchChunk, ContextFileChunk, ContextManifestEntry, HostDocumentChunk,
     SessionFilesService,
 };
-use tddy_session_activity::codebase_connection::CodebaseHostSubscription;
+use tddy_session_activity_api::api::codebase_host_reports::CodebaseHostWatch;
+use tddy_session_activity_api::api::session_records::SessionRecords;
+use tddy_session_activity_rules::codebase_connection::CodebaseHostSubscription;
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_session_files_api::api::context_sync::ContextDirs;
 use tddy_session_files_api::api::launch_session_files::LaunchSessionFiles;
@@ -165,8 +167,10 @@ pub struct SplitSessions {
     /// The watcher of every split session's codebase host, which this start/resume subscribes the
     /// session to and its teardown unsubscribes; `None` on a host with none, which announces
     /// nothing about codebase connections.
-    pub codebase_connections:
-        Option<Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>>,
+    pub codebase_connections: Option<Arc<dyn CodebaseHostWatch>>,
+    /// The host's session records: the label a session is shown as, and the answer wait a split
+    /// start records.
+    pub session_records: Arc<dyn SessionRecords>,
     /// The host's capabilities that are not fields.
     pub host: Arc<dyn SplitHost>,
 }
@@ -177,8 +181,13 @@ impl SplitSessions {
     /// by the liveness the watcher prunes with — the host's own "which sessions are live" — so a
     /// stop needs no call here.
     pub(crate) fn watch_codebase_host(&self, subscription: CodebaseHostSubscription) {
-        if let Some(watcher) = &self.codebase_connections {
-            watcher.subscribe(subscription);
+        match &self.codebase_connections {
+            Some(watcher) => watcher.subscribe(subscription),
+            None => log::warn!(
+                "this host has no codebase-connection watcher: session {} will not be told when codebase host {} connects or disconnects",
+                subscription.session_id,
+                subscription.codebase_host
+            ),
         }
     }
 
@@ -188,12 +197,7 @@ impl SplitSessions {
             .user_dirs
             .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .unwrap_or_else(|| self.tddy_data_dir.clone());
-        tddy_session_activity::session_notification_publishing::resolve_session_label(
-            &self.fs,
-            Some(&*self.coding_agents),
-            &sessions_base,
-            session_id,
-        )
+        self.session_records.label_for(&sessions_base, session_id)
     }
 }
 

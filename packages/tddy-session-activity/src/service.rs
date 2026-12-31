@@ -28,7 +28,7 @@ mod hook_reports;
 mod model_report;
 mod operator_notifications;
 mod own_session_name;
-pub mod own_session_ssh_key;
+mod own_session_ssh_key;
 pub(crate) mod ports;
 mod question_answers;
 mod rpc;
@@ -37,7 +37,6 @@ mod transcript_messages;
 mod usage_pollers;
 
 pub use question_answers::AnswerWaitPorts;
-pub use transcript_lines::TranscriptLine;
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -51,18 +50,14 @@ use tddy_coding_agent_specs_api::api::{Capability, CodingAgents, NoCodingAgents}
 use tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_rpc::{Response, Status};
 use tddy_service_interface::proto::activity::AgentActivityDeltaChunk;
+use tddy_session_activity_api::api::hook_request::SESSION_NOT_REGISTERED_YET;
+use tddy_session_activity_api::api::own_session_ssh_keys::SharedOwnSessionSshKeys;
 use tddy_usage_api::api::UsageAccounting;
 use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 pub use crate::api::session_deltas::{DeltaLookup, DeltaScope, MeasuredDelta, SessionDeltaStores};
 pub use crate::api::session_labels::SessionLabels;
 pub use crate::service::ports::{ActivityPorts, NoSessionDeltaStores, WantsSessionActivity};
-
-/// The `NOT_FOUND` message a hook report carries when its session's `.session.yaml` is not on
-/// disk yet: the start writes it after the launch, and the session's followers start inside the
-/// launch (n1). A follower holding a refused line retries on exactly this, so a refused line is
-/// never treated as consumed.
-pub const SESSION_NOT_REGISTERED_YET: &str = "session not found";
 
 /// The `activity.ActivityService` implementation.
 pub struct ActivityServiceImpl {
@@ -80,7 +75,7 @@ pub struct ActivityServiceImpl {
     /// An orchestrator's access requests waiting for the operator (`#orchestra` 6/9).
     path_access: crate::path_access::PathAccessRequests,
     /// Settles a target session's SSH key for its agent's git (`#key-unlock` 7/7); `None` refuses.
-    own_session_ssh_keys: Option<own_session_ssh_key::SharedOwnSessionSshKeys>,
+    own_session_ssh_keys: Option<SharedOwnSessionSshKeys>,
     /// Records the name an agent gives its own session; `None` refuses.
     session_names: Option<Arc<dyn SessionNames>>,
 }
@@ -113,10 +108,7 @@ impl ActivityServiceImpl {
     /// Settle target sessions' SSH keys for their agents' git through `keys` (builder,
     /// `#key-unlock` 7/7).
     #[must_use]
-    pub fn with_own_session_ssh_keys(
-        mut self,
-        keys: own_session_ssh_key::SharedOwnSessionSshKeys,
-    ) -> Self {
+    pub fn with_own_session_ssh_keys(mut self, keys: SharedOwnSessionSshKeys) -> Self {
         self.own_session_ssh_keys = Some(keys);
         self
     }

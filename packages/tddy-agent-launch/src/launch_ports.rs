@@ -38,7 +38,10 @@ use tddy_worktree_service_rules::removal::no_worktree_operations;
 
 use crate::host_session_socket::HostSessionSockets;
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
-use tddy_session_activity::presenter_observer_spawn::PresenterObserverDeps;
+use tddy_daemon_kernel::session_notification::SessionNotification;
+use tddy_session_activity_api::api::notification_publisher::NotificationPublisher;
+use tddy_session_activity_api::api::presenter_observers::PresenterObservers;
+use tddy_session_activity_api::api::session_records::SessionRecords;
 use tddy_session_agents::agent_host_callbacks::AgentRoster;
 use tddy_session_files_api::api::attachment_progress::AttachmentMaterialization;
 use tddy_session_files_api::api::launch_session_files::LaunchSessionFiles;
@@ -131,8 +134,8 @@ pub struct LaunchSessions {
     /// The split topic's handle: a start or resume of a split or jailed-codebase session, and a
     /// delete of its paired checkout, go through it.
     pub split_sessions: SplitSessions,
-    /// What the presenter observer of a freshly spawned workflow session reads.
-    pub presenter_observer_deps: PresenterObserverDeps,
+    /// Who follows the presenter of a freshly spawned workflow session.
+    pub presenter_observers: Arc<dyn PresenterObservers>,
     pub user_resolver: SessionUserResolver,
     pub spawn_client: Option<Arc<SpawnClient>>,
     /// Which privileged backend spawns and clones on this host, chosen once at startup. Read beside
@@ -170,13 +173,9 @@ pub struct LaunchSessions {
     /// (`#agent-tools 19/19`): a host that installed none is given an empty registry, whose every
     /// agent session is refused for naming no spec — nothing is launched by hand.
     pub coding_agents: Arc<crate::spec_launch::HostCodingAgents>,
-    /// The orchestrators' session watches and the log they read, which the idle reaper asks
-    /// whether a project-home session holds a live watch (`#activity-wake` 3/3). `None` on a host
-    /// with none: nothing is held up.
-    pub session_watches: Option<(
-        Arc<tddy_session_activity::session_watches::SessionWatchStore>,
-        Arc<tddy_session_activity::project_notification_log::ProjectNotificationLog>,
-    )>,
+    /// The host's session records: the listing, the row enrichment, deletion, the session's label
+    /// and the answer wait a launch records.
+    pub session_records: Arc<dyn SessionRecords>,
     /// Where a start's harness profiles resolve from — the `<tddyhome>/agents` directory read
     /// through the discovery port, which the composition root wires. [`NoHarnessProfiles`]
     /// (no profiles) until it does.
@@ -259,8 +258,7 @@ pub struct LaunchSessions {
     /// The bus a termination's capture is published on (`#hard-stop` 2/5). `None` on a host
     /// with none installed — and on every test host but one that records what a publish
     /// reached — whose stops capture without announcing.
-    pub session_notification_bus:
-        Option<Arc<tddy_session_activity::session_notifications::SessionNotificationBus>>,
+    pub session_notification_bus: Option<Arc<dyn NotificationPublisher<SessionNotification>>>,
 }
 
 /// The closes running on this host (docs/ft/daemon/session-liveness.md § Closing a session), as the
@@ -369,15 +367,15 @@ impl LaunchSessions {
         }
     }
 
-    /// Start the presenter observer for a freshly spawned workflow session (see
-    /// [`PresenterObserverDeps::maybe_spawn_presenter_observer`]), over this handle's sinks.
+    /// Start the presenter observer for a freshly spawned workflow session, through the host's
+    /// [`PresenterObservers`].
     pub(crate) fn maybe_spawn_presenter_observer(
         &self,
         os_user: &str,
         session_id: &str,
         grpc_port: u16,
     ) {
-        self.presenter_observer_deps
+        self.presenter_observers
             .maybe_spawn_presenter_observer(os_user, session_id, grpc_port);
     }
 

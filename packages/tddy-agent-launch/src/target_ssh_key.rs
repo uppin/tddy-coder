@@ -20,7 +20,9 @@ use async_trait::async_trait;
 use tddy_core::toolcall::{SshKeyHandler, SshKeyRequest, SshKeyResponse};
 use tddy_host_service::ssh_agent::AgentSocketResolver;
 use tddy_remote_shell::RemoteShell;
-use tddy_session_activity::service::own_session_ssh_key::OwnSessionSshKeys;
+use tddy_session_activity_api::api::own_session_ssh_keys::{
+    OwnSessionSshKeys, SharedOwnSessionSshKeys,
+};
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_ssh_key::{
     settle_key_for_ssh_host, KeyLoading, KeyOperation, KeyPrompting, KeyRefusal,
@@ -228,9 +230,7 @@ impl OwnSessionSshKeys for TargetSessionsSshKeys {
 impl LaunchSessions {
     /// What settles a target session's SSH key for its agent's git, as the activity service asks
     /// (`#key-unlock` 7/7): this host, over every session it holds.
-    pub fn own_session_ssh_keys(
-        &self,
-    ) -> tddy_session_activity::service::own_session_ssh_key::SharedOwnSessionSshKeys {
+    pub fn own_session_ssh_keys(&self) -> SharedOwnSessionSshKeys {
         Arc::new(TargetSessionsSshKeys {
             launch: self.clone(),
         })

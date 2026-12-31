@@ -53,8 +53,8 @@ use tddy_session_store_api::api::error::WorkflowError;
 use tddy_tool_engine_api::api::follow::{page_size, parse_cursor};
 use tddy_tool_engine_api::api::inbox::MAX_WAIT_MS;
 
-use crate::session_notifications::SessionNotificationSubscriber;
 use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
+use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
 
 use crate::project_notification_log::paging::lost_after;
 use crate::project_notification_log::paging::page_of;

@@ -28,18 +28,8 @@ use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
 
 use crate::session_notifications::SessionNotificationBus;
 pub use crate::trunk_watch::SubscriberLiveness;
-
-/// One split session whose codebase lives on another daemon.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct CodebaseHostSubscription {
-    pub session_id: String,
-    pub os_user: String,
-    pub project_id: String,
-    /// The session's repo label (the drawer's label for it).
-    pub label: String,
-    /// The codebase host's daemon instance id.
-    pub codebase_host: String,
-}
+use tddy_session_activity_api::api::codebase_host_reports::CodebaseHostWatch;
+use tddy_session_activity_rules::codebase_connection::CodebaseHostSubscription;
 
 /// Whether a codebase host answers this daemon.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -258,6 +248,12 @@ impl Inner {
             .values()
             .filter(|session| session.codebase_host == host)
             .collect()
+    }
+}
+
+impl CodebaseHostWatch for CodebaseConnectionWatcher {
+    fn subscribe(&self, subscription: CodebaseHostSubscription) {
+        CodebaseConnectionWatcher::subscribe(self, subscription);
     }
 }
 

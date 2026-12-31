@@ -5,6 +5,8 @@
 //! state in `tddy-session-activity`; this port is only the reporting surface, so the crate
 //! that discovers peers and forwards their calls names no watcher type.
 
+use tddy_session_activity_rules::codebase_connection::CodebaseHostSubscription;
+
 /// What a codebase host's presence is reported to, as calls and snapshots settle it.
 pub trait CodebaseHostReports: Send + Sync {
     /// One discovery snapshot: `visible` are the daemon instance ids in the common room now,
@@ -23,4 +25,10 @@ pub trait CodebaseHostReports: Send + Sync {
     /// debounce, once. Called on a timer so a host that left and never sends another
     /// snapshot is still announced.
     fn settle_due(&self, now_unix_ms: u64);
+}
+
+/// Who watches the codebase hosts of split sessions.
+pub trait CodebaseHostWatch: Send + Sync {
+    /// Watch the codebase host of `subscription`'s session.
+    fn subscribe(&self, subscription: CodebaseHostSubscription);
 }

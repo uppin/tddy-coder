@@ -3,14 +3,25 @@ load("//bazel:rust.bzl", "tddy_rust_api")
 tddy_rust_api(
     crate_name = "tddy_session_activity",
     crates = [
+        "anyhow",
         "libc",
         "serde",
         "serde_json",
+        "tokio",
     ],
     proc_macro_crates = ["async-trait"],
     deps = [
+        "//packages/tddy-changeset/api:api",
+        "//packages/tddy-coding-agent-specs/api:api",
+        "//packages/tddy-daemon-kernel/api",
+        "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-projects/api:api",
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
         "//packages/tddy-session-activity/rules:tddy-session-activity-rules",
+        "//packages/tddy-session-files/api",
+        "//packages/tddy-toolcall/api:api",
+        "//packages/tddy-worktree-service/api:api",
+        "//packages/tddy-worktree-service/rules:tddy-worktree-service-rules",
     ],
 )

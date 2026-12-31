@@ -237,9 +237,12 @@ impl LaunchSessions {
             &session_agent.agent,
             &self.config,
             &worktree_path,
-            &session_dir,
-            session_id,
-            os_user,
+            &jail_hooks::JailHookSession {
+                session_dir: &session_dir,
+                session_id,
+                os_user,
+                answer_waits: &*self.session_records,
+            },
         )?;
         let dirs = prepare_jail_dirs(&*self.fs, &session_dir)?;
         prepare_jail_context_dir(

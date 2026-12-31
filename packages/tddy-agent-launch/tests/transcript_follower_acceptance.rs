@@ -31,7 +31,7 @@ use tddy_service_interface::proto::activity::{
     AwaitQuestionAnswerRequest, AwaitQuestionAnswerResponse, ReportAgentActivityRequest,
     ReportSessionStatusRequest, ReportSessionStatusResponse,
 };
-use tddy_session_activity::TranscriptLine;
+use tddy_session_activity_api::api::transcript_line::TranscriptLine;
 use tddy_testing_commons::wait::eventually;
 
 const SESSION_ID: &str = "01a20f05-97d8-7221-85bc-d879ececfb62";
