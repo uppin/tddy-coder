@@ -12,9 +12,13 @@ export const daemonSelectorPage = {
   trigger: (options?: Parameters<typeof cy.get>[1]) =>
     byTestId(TEST_IDS.daemonSelectorTrigger, { timeout: 5000, ...options }),
 
-  /** Opens the dropdown. */
+  /**
+   * Opens the dropdown, and asserts it is open: a click the list did not open on fails here, named
+   * for what it is, rather than later as a missing option.
+   */
   open() {
     daemonSelectorPage.trigger().click();
+    cy.get("[role='listbox']", { timeout: 5000 }).should("be.visible");
   },
 
   /** Visible labels of every option, in list order. Opens the dropdown first. */
