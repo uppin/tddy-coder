@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 
 /**
- * Six CI jobs run only when the profile is `release`, which only master gets. A branch that changes one
+ * Some jobs of release-e2e.yml run only when the profile is `release`, which only master gets. A branch that changes one
  * of them needs a way to run it before it lands: a manual run that asks for the release profile.
  */
 
@@ -19,6 +19,9 @@ function profileOf(run: { event: string; asked?: string }) {
   });
   return { status: decided.status, stdout: decided.stdout.trim(), stderr: decided.stderr };
 }
+
+const inputsOf = (file: string) =>
+  Object.keys((Bun.YAML.parse(workflow(file)) as { on: { workflow_dispatch: { inputs: Record<string, unknown> } } }).on.workflow_dispatch.inputs);
 
 describe("a manual CI run on a branch", () => {
   test("builds release when it asks for it", () => {
@@ -38,25 +41,13 @@ describe("a manual CI run on a branch", () => {
     expect(decided.stderr).toContain("fast");
   });
 
-  test("has a concurrency group of its own, so it and the pull request's run do not cancel each other", () => {
-    // Given
-    const { concurrency } = Bun.YAML.parse(workflow("ci.yml")) as { concurrency: { group: string } };
-
-    // Then — a `#forcebuild` dispatch asks for no profile, so it still shares the pull request's group
-    expect(concurrency.group).toBe(
-      "ci-${{ github.workflow }}-${{ github.event_name == 'push' && 'push-' || '' }}${{ github.head_ref || github.ref_name }}" +
-        "${{ github.event.inputs.profile && format('-{0}', github.event.inputs.profile) || '' }}",
-    );
+  test("release-e2e.yml offers the profile as an input, and the build gate hands it on", () => {
+    expect(inputsOf("release-e2e.yml")).toContain("profile");
+    expect(workflow("build-gate.yml")).toMatch(/ASKED: \$\{\{ (github\.event\.)?inputs\.profile/);
   });
 
-  test("ci.yml offers the profile as an input, and the build gate hands it on", () => {
-    // Given
-    const offering = Bun.YAML.parse(workflow("ci.yml")) as {
-      on: { workflow_dispatch: { inputs: Record<string, unknown> } };
-    };
-
-    // Then
-    expect(Object.keys(offering.on.workflow_dispatch.inputs)).toContain("profile");
-    expect(workflow("build-gate.yml")).toMatch(/ASKED: \$\{\{ (github\.event\.)?inputs\.profile/);
+  test("ci.yml offers no profile: none of its jobs builds the shipped binaries", () => {
+    expect(inputsOf("ci.yml")).not.toContain("profile");
+    expect(workflow("ci.yml")).not.toContain("inputs.profile");
   });
 });

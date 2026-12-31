@@ -887,8 +887,7 @@ gh workflow run release-e2e.yml --ref <branch> -f profile=release
 
 The desktop and packaging jobs take the web bundle from the same run's `Web
 bundle for the snapshot` job, so one dispatch is enough. The run publishes
-nothing: `snapshot.yml` publishes pushes to `master` only. `ci.yml` takes the
-same input; there it decides only the profile the fixtures build in.
+nothing: `snapshot.yml` publishes pushes to `master` only.
 
 A dispatch builds the branch head, not the merge with `master`: whatever the
 release build needs from `master` has to be in the branch.

@@ -26,13 +26,6 @@ on:
     branches: [master]
   workflow_dispatch:
     inputs:
-      profile:
-        description: >-
-          Build profile, `debug` or `release`. Leave empty for the usual one: release on master,
-          debug elsewhere. Ask for `release` on a branch to run the jobs that otherwise run only on
-          master; a manual run publishes nothing.
-        required: false
-        default: ""
       disabled_checks:
         description: >-
           Run the checks that are switched off since 2026-12-27 (docs/dev/guides/ci.md § What runs today).
@@ -45,12 +38,10 @@ on:
 #
 # `ref_name`, not `ref`: a `#forcebuild` dispatch runs on refs/heads/<branch>
 # while the PR's own runs report `head_ref` = <branch>; both must share a group.
-# A manual run that asks for a profile is neither: it gets a group of its own, so
-# that it does not cancel the PR's run and a push does not cancel it.
 #
 # A push to master cancels nothing: a run in progress finishes, and of those that wait GitHub keeps the newest.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && 'push-' || '' }}${{ github.head_ref || github.ref_name }}${{ github.event.inputs.profile && format('-{0}', github.event.inputs.profile) || '' }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && 'push-' || '' }}${{ github.head_ref || github.ref_name }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 permissions:
