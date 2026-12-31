@@ -72,7 +72,9 @@ impl OpEnv {
     fn pull_number(&self, pr: &PrAddress) -> Result<u64, String> {
         match pr {
             PrAddress::Number(number) => Ok(*number),
-            PrAddress::Node(node_id) => pr_insight::pull_number_for_node(&self.stack()?, node_id),
+            PrAddress::Node(node_id) => {
+                tddy_work_queue_rules::pull_numbers::pull_number_for_node(&self.stack()?, node_id)
+            }
         }
     }
 }
