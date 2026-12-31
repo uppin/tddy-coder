@@ -69,12 +69,3 @@ A suite that spawns a real jail must install a backend, so it cannot live in a d
 - darwin's `profile_loopback_validity` suite: `packages/tddy-sandbox-darwin/whole/wiring-tests`
 
 Each installs the platform backend (beside its framing install) before spawning.
-
-## Still open
-
-`tddy-daemon-sandbox` still depends on `tddy-sandbox-recipes` (row `P160`): five of its files build
-jail plans with the recipes. It is follow-up node 47c of `#flat-t4`. The preferred way to cut it is
-to move the plan values into a contract and make the lowering a library, so that no session host gets
-an argument; that is not proven yet. The other way is a recipes `:api` plus a `SandboxRecipes` port
-installed beside `SandboxBackend`. Folding recipes into daemon-sandbox was rejected: it deletes a
-crate and grows a deep module.

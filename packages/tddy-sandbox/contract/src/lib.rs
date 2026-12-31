@@ -4,7 +4,13 @@
 //! and injected by a wiring crate (`tddy-daemon`, `tddy-sandbox-app`); a caller takes the trait,
 //! never the implementation. A test declares its own over the same port
 //! ([`tddy-sandbox-testing`](../../testing)).
+//!
+//! The values a jail is planned with are here too: the plan and its builder ([`builder`]), the egress
+//! policy ([`network`]) and the error ([`error`]). They do no I/O.
 
+pub mod builder;
+pub mod error;
+pub mod network;
 pub mod ports;
 
 use std::path::PathBuf;

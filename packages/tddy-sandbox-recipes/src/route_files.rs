@@ -7,8 +7,9 @@
 
 use std::path::{Component, Path, PathBuf};
 
-use tddy_agent_backend_api::api::provider_route::HarnessRoute;
-use tddy_sandbox_api::api::SandboxError;
+use tddy_sandbox_contract::error::SandboxError;
+
+use crate::plan::JailRoute;
 
 /// The directory under the jail's scratch that holds a routed session's files.
 const ROUTE_FILES_DIR: &str = "provider-route";
@@ -21,7 +22,7 @@ const OWNER_ONLY_FILE: u32 = 0o600;
 pub(crate) fn materialise_route_files(
     fs: &dyn tddy_fs_contract::Fs,
     scratch_dir: &Path,
-    route: &HarnessRoute,
+    route: &JailRoute,
 ) -> Result<Option<PathBuf>, SandboxError> {
     let Some(first) = route.files.first() else {
         return Ok(None);

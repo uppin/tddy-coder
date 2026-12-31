@@ -737,7 +737,7 @@
     "tddy-sandbox-contract": {
       "path": "packages/tddy-sandbox/contract",
       "class": "contract",
-      "note": "The sandbox host-effect ports' contract: the PlanMaterializer, ExecReadProbe, ContextDirBuilder and ContextTree traits a wiring crate injects the implementation of, the SandboxPorts handle, and the copy, symlink and secret values they are asked about; no behaviour of its own."
+      "note": "The sandbox host-effect ports' contract: the PlanMaterializer, ExecReadProbe, ContextDirBuilder and ContextTree traits a wiring crate injects the implementation of, the SandboxPorts handle, the copy, symlink and secret values they are asked about, and the plan values: the plan and its builder, the egress policy and the error; no I/O."
     },
     "tddy-sandbox-testing": {
       "path": "packages/tddy-sandbox/testing",
@@ -776,8 +776,8 @@
     },
     "tddy-sandbox-recipes": {
       "path": "packages/tddy-sandbox-recipes",
-      "class": "deep_module",
-      "note": "Generic sandbox recipes and tool-jail lowering composed on tddy-sandbox builders"
+      "class": "library",
+      "note": "Generic sandbox recipes and tool-jail lowering composed on the sandbox contract's builder: a fixed table from declared tools and a named shape to a plan. It reads and writes the jail's files only through the filesystem port it is handed."
     },
     "tddy-sandbox-runner": {
       "path": "packages/tddy-sandbox-runner",

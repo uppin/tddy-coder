@@ -1,6 +1,6 @@
 # oversized-file: builder.rs
 
-**Location:** `packages/tddy-sandbox/api/builder.rs` (was `packages/tddy-sandbox/src/builder.rs`)
+**Location:** `packages/tddy-sandbox/contract/src/builder.rs` (was `packages/tddy-sandbox/src/builder.rs`)
 **Category:** oversized-file
 **Detected:** 2026-10-22 by `/pr-wrap` step 3.5 file-length gate on PR #670 (`#provider-route` 9/9)
 **Metrics:** **598 production lines** (2026-12-28, after #1473) (counted to the first `#[cfg(test)]`) · budget 500

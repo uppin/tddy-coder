@@ -3,12 +3,35 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use tddy_sandbox_api::api::builder::{
-    MachPolicy, MountSpec, NetworkSpec, PolicySpec, ReadSpec, SandboxBuilder, SandboxPlan,
+use tddy_sandbox_contract::builder::{
+    MachPolicy, MountSpec, NetworkSpec, PolicySpec, SandboxBuilder, SandboxPlan,
 };
-use tddy_sandbox_api::api::{system_baseline_reads, ExecReadProbe, SandboxError, SecretSource};
+use tddy_sandbox_contract::error::SandboxError;
+use tddy_sandbox_contract::network::EgressPolicy;
+use tddy_sandbox_contract::ports::ExecReadProbe;
+use tddy_sandbox_contract::SecretSpec;
+use tddy_sandbox_rules::{system_baseline_reads, ReadSpec};
 
 use crate::route_files::materialise_route_files;
+
+/// What a jail is given of the provider route its agent runs on.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct JailRoute {
+    /// Non-secret environment; it wins a clash with the jail's own.
+    pub env: Vec<(String, String)>,
+    /// Delivered out of band, never in the environment map or on argv.
+    pub secrets: Vec<SecretSpec>,
+    /// Written owner-only into the scratch.
+    pub files: Vec<JailRouteFile>,
+}
+
+/// A file a route needs beside the jail's process.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct JailRouteFile {
+    /// One plain file name within the route directory.
+    pub name: String,
+    pub contents: String,
+}
 
 /// Named sandbox recipe overlay applied on top of generic exec/read detection.
 ///
@@ -49,7 +72,7 @@ pub struct RunnerPlanRequest {
     pub host_home: Option<PathBuf>,
     /// The session's provider route, when it runs on one: its secrets become jail secrets
     /// (`TDDY_SECRET_<NAME>`), and no host OAuth token is injected beside them.
-    pub route: Option<tddy_agent_backend_api::api::provider_route::HarnessRoute>,
+    pub route: Option<JailRoute>,
     /// The directory the jail keeps read-only to the process ([`SandboxPlan::context_dir`]).
     pub context_dir: Option<PathBuf>,
     /// The process speaks RPC over its stdio ([`SandboxPlan::stdio`]).
@@ -170,21 +193,12 @@ fn finish_builder(
     builder.policy(policy_for_recipe(recipe)).build()
 }
 
-/// Add `route`'s secret environment to `builder` as jail secrets — delivered to the agent child by
-/// the runner from owner-only files, never in the jail's environment map or on argv.
-pub fn route_secrets(
-    builder: SandboxBuilder,
-    route: &tddy_agent_backend_api::api::provider_route::HarnessRoute,
-) -> SandboxBuilder {
-    route
-        .secret_env
-        .iter()
-        .fold(builder, |builder, (name, secret)| {
-            builder.secret(
-                name.as_str(),
-                SecretSource::Value(secret.expose().to_string()),
-            )
-        })
+/// Add `route`'s secrets to `builder` as jail secrets — delivered to the agent child by the runner
+/// from owner-only files, never in the jail's environment map or on argv.
+pub fn route_secrets(builder: SandboxBuilder, route: &JailRoute) -> SandboxBuilder {
+    route.secrets.iter().fold(builder, |builder, secret| {
+        builder.secret(secret.env_name.as_str(), secret.source.clone())
+    })
 }
 
 /// Build a [`SandboxPlan`] for `tddy-sandbox-runner` inside the jail.
@@ -229,7 +243,7 @@ pub fn build_runner_plan(
         allow_oauth_inbound: false,
         // A recipe-built jail keeps today's unrestricted egress until its tool declares hosts. A
         // jail lowered from tools overrides this with `tool_grants::lower_network`'s union.
-        egress: tddy_sandbox_api::api::EgressPolicy::Any,
+        egress: EgressPolicy::Any,
     })
     .env_map(env);
     if let Some(route) = &params.route {
