@@ -4,8 +4,8 @@ name: Forcebuild
 # it ready for review. See docs/dev/guides/ci.md § Draft PRs.
 #
 # Draft PRs skip CI (build-gate.yml). A comment is not a `pull_request` event,
-# so this workflow starts the build itself: it dispatches ci.yml, bazel.yml and
-# vm-tests.yml, in that order, on the PR's head branch. Their check runs attach
+# so this workflow starts the build itself: it dispatches ci.yml and
+# bazel.yml on the PR's head branch. Their check runs attach
 # to the head commit, where scripts/ci-status.sh counts their tests; GitHub does
 # not list a dispatched run among the PR's own checks. The comment then stays on
 # the PR, and build-gate.yml lets every later push to the draft build as well.
@@ -65,20 +65,10 @@ jobs:
             echo "::error::#$PR comes from a fork; #forcebuild cannot dispatch on its branch"
             exit 1
           fi
-          # CI first: the VM chain leg polls for CI's run on the same commit.
           # Dispatch is the one event GITHUB_TOKEN may start a workflow with.
           gh workflow run ci.yml --repo "$REPO" --ref "$head"
           gh workflow run bazel.yml --repo "$REPO" --ref "$head"
           echo "Dispatched CI and Bazel on $head for #$PR"
-          # The VM tests can be switched off (`gh workflow disable vm-tests.yml`), and GitHub
-          # refuses to dispatch a workflow that is.
-          vm_state=$(gh api "repos/$REPO/actions/workflows/vm-tests.yml" --jq .state)
-          if [ "$vm_state" = active ]; then
-            gh workflow run vm-tests.yml --repo "$REPO" --ref "$head"
-            echo "Dispatched the VM tests on $head for #$PR"
-          else
-            echo "::notice::The VM tests workflow is $vm_state, so it was not started"
-          fi
 
       - name: React to the comment
         if: always() && steps.dispatch.outcome != 'skipped'

@@ -17,8 +17,8 @@ const jobsOf = (file: string) =>
 
 const commandsOf = (jobs: Job[]) => jobs.flatMap((job) => job.steps ?? []).map((step) => step.run ?? "").join("\n");
 const jobOf = (file: string, key: string) => (Bun.YAML.parse(read(`.github/workflows/${file}`)) as { jobs: Record<string, Job> }).jobs[key] ?? {};
-/** The release build, and the build of the binaries the VM tests install. */
-const rustBuilds = () => [jobOf("release-e2e.yml", "build"), jobOf("ci.yml", "rust-build")];
+/** The release build, and the job that builds the binaries the VM tests install. */
+const rustBuilds = () => [jobOf("release-e2e.yml", "build"), jobOf("vm-tests.yml", "vm-tests")];
 
 /** A shell script without its comment lines. */
 const codeOf = (script: string) => script.replace(/^\s*#.*$/gm, "");

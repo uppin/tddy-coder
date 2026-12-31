@@ -1,137 +1,60 @@
 name: VM tests
 
-# The QEMU-backed production tests — the ones that boot a real guest.
+# The QEMU-backed production tests: the ones that boot a real guest, and the ones that drive `qemu-img`.
 #
-# A separate workflow on purpose. They are slower than everything in `ci.yml`,
-# they need hardware virtualisation, and a CI run should report its own result
-# without waiting for a guest to finish booting. Not required checks.
+# Once a night on master, and by hand on any branch (`gh workflow run vm-tests.yml --ref <branch>`). Not on pull
+# requests: they take over an hour of a runner with hardware virtualisation. The job's check is on the commit it ran on,
+# and while the tests fail on master one issue is open that says so (scripts/vm-nightly-issue.ts).
 #
-# Three legs boot guests, all reachable from a bare cloud image: the boot-control
-# suite, a cloud-init bake booted as a VM, and the chain that installs tddy and
-# asserts the daemon serves. A fourth boots none: the tests that drive `qemu-img`,
-# with the QEMU of //bazel:qemu. See
-# docs/dev/guides/ci.md.
+# One job, because every suite needs the same compiled code: Bazel compiles it once, and the suites run one after
+# another. The last one installs tddy in a guest, from release binaries this job builds of the same commit.
 #
-# Every leg runs scripts/bazel-vm-tests.sh, which builds with Bazel. On Linux the
-# tests start Bazel's own QEMU (//bazel:qemu, which scripts/bazel-qemu.sh builds);
-# xorriso and ssh come from the nix dev shell the script runs in. The legs are one
-# job with a few values changed, so they share the KVM udev fix and the fail-fast
-# virtualisation check rather than keeping four copies that drift.
-
-# Draft PRs skip it like ci.yml does — see build-gate.yml.
+# Every suite runs through scripts/bazel-vm-tests.sh. The tests start Bazel's own QEMU (//bazel:qemu); xorriso and the
+# ssh client come from the runner. See docs/dev/guides/ci.md § VM tests.
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened, ready_for_review]
-  # Master too: a check that never runs on master gives the branch no VM coverage.
-  push:
-    branches: [master]
+  schedule:
+    - cron: "23 1 * * *" # UTC. Off the full hour, when GitHub starts schedules late
   workflow_dispatch:
 
 concurrency:
-  group: vm-${{ github.workflow }}-${{ github.head_ref || github.ref_name }}
-  cancel-in-progress: true
+  group: vm-tests-${{ github.ref_name }}
+  cancel-in-progress: false
 
 permissions:
   contents: read
-  actions: read # reading CI's run to fetch the binaries it built
-  pull-requests: read # the build gate reads a draft's comments for #forcebuild
+
+# With `pipefail`: the suites' output goes through tee.
+defaults:
+  run:
+    shell: bash
 
 env:
   RUST_BACKTRACE: 1
+  # amd64, as the runner: VmArch::host() reads std::env::consts::ARCH, and the guest must match it.
+  IMAGE_NAME: debian-12-genericcloud-amd64.qcow2
+  IMAGE_BASE_URL: https://cloud.debian.org/images/cloud/bookworm/latest
 
 jobs:
-  gate:
-    uses: ./.github/workflows/build-gate.yml
-
-  vm-suite:
-    name: ${{ matrix.name }}
-    needs: gate
-    # Full runs only: the chain leg installs the binaries CI's `Rust build` published for this
-    # commit, which a web-only or docs-only run never builds (docs/dev/guides/ci.md § Web-only
-    # and docs-only PRs).
-    if: needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full'
-    # The image the Bazel check runs on: its cache is keyed by it.
+  vm-tests:
+    name: VM tests
+    # The image the Bazel cache is keyed by.
     runs-on: ubuntu-24.04
-    # Per leg, each with its reason beside it. A Bazel build on a runner starts with no build
-    # outputs (the restored cache holds downloads only), so every leg compiles what it tests before
-    # it tests it. Each is under GitHub's 360-minute ceiling, so a leg fails on its own timeout
-    # with logs rather than being killed by the platform.
-    timeout-minutes: ${{ matrix.timeout_minutes }}
-    strategy:
-      # One suite's guest failing says nothing about the other's, and cancelling
-      # the survivor would throw away the console transcript that explains it.
-      fail-fast: false
-      matrix:
-        include:
-          # The launcher itself: boot, serial console, 9p, SSH, graceful shutdown.
-          - name: VM boot control
-            slug: boot-control
-            suite: vm_boot_control_acceptance
-            # No filter: the whole suite is the check.
-            filter: ""
-            expected_passing: 6
-            # The 90 this leg had for the guests, and 30 for the cold Bazel build.
-            timeout_minutes: 120
-          # The bake, used rather than inspected: cloud-init bakes a prepared
-          # base, a VM is created from it, and the guest is logged into over
-          # SSH. Deliberately one test — its two siblings in the same binary
-          # inspect the artifact instead of booting it, so they cost a second
-          # bake each and prove less than this one does.
-          - name: Cloudinit VM boot
-            slug: cloudinit-vm-boot
-            suite: cloud_init_acceptance
-            filter: a_baked_prepared_base_boots_as_a_vm_that_answers_over_ssh
-            expected_passing: 1
-            # As above: the guests' 90, and 30 for the cold Bazel build.
-            timeout_minutes: 120
-          # Cloud-init layers all the way to a serving daemon: bake tddy-nix-base,
-          # bake the test host on top of it, install the binaries `Rust build`
-          # produced with the real ./install --systemd --headless, and assert the
-          # supervisor is active as root, the daemon dropped to its service
-          # account, and the daemon answers on its own web port.
-          - name: Cloudinit + nix + tddy
-            slug: cloudinit-nix-tddy
-            suite: tddy_image_chain_acceptance
-            filter: ""
-            expected_passing: 1
-            # The wait for a `Rust build` still queued for a runner has no limit of the script's
-            # own; only the hour once it runs does. Then a cold Bazel build that includes
-            # tddy-coder and libwebrtc, then two bakes and a boot.
-            timeout_minutes: 350
-          # Every qemu target's tests that are not `#[ignore]`d: overlays, the image
-          # library, the manifests, seed ISOs. No guest is booted. A test added to one
-          # of them raises this count. The one ignored test of vm_library_acceptance
-          # needs `qemu-img` and the cloud image, so it runs here too (second step).
-          - name: VM images (qemu-img)
-            slug: qemu-img
-            suite: --qemu-img
-            filter: ""
-            expected_passing: 81
-            # Nearly all of it is the cold Bazel build; the tests take minutes. The same ceiling
-            # as the cheap guest legs.
-            timeout_minutes: 120
-    # The cloud image these boot. amd64 to match the x86_64 runner: VmArch::host()
-    # reads std::env::consts::ARCH, and the guest image must match it.
-    env:
-      IMAGE_NAME: debian-12-genericcloud-amd64.qcow2
-      IMAGE_BASE_URL: https://cloud.debian.org/images/cloud/bookworm/latest
+    timeout-minutes: 240
     steps:
       - uses: actions/checkout@v7
 
+      # Bazel's outputs in two configurations and the guests' disks need the room.
       - name: Reclaim runner disk
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
                       /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
-          # Bazel's output base and the guests' disks need the room; the preloaded Docker
-          # images are ~10 GB nothing here uses.
           sudo docker image prune -af || true
           df -h /
 
-      # /dev/kvm exists on the runner image but is root:kvm 0660, so the runner
-      # account can see it and not open it. tddy-vm tests openability, not
-      # existence (packages/tddy-vm/src/vm.rs:72), and silently falls back to
-      # TCG — which would not fail, it would blow the suite's 180s boot budget.
+      # /dev/kvm exists on the runner image but is root:kvm 0660, so the runner account can see it and not open it.
+      # tddy-vm tests whether it can be opened, and falls back to TCG, which would not fail but take longer than the
+      # 180 s a guest has to boot.
       - name: Grant access to /dev/kvm
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
@@ -139,39 +62,26 @@ jobs:
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
 
-      # Fail in seconds if virtualisation is unavailable, rather than after an
-      # hour of TCG. This is the same read-write open the Rust code performs.
+      # Fail in seconds if virtualisation is unavailable. This is the same read-write open the Rust code performs.
       - name: Require working KVM
         run: |
           ls -l /dev/kvm || true
           if ! ( exec 3<>/dev/kvm ) 2>/dev/null; then
-            echo "::error::/dev/kvm is not openable read-write. The suite would fall back to TCG and time out."
+            echo "::error::/dev/kvm is not openable read-write. The suites would fall back to TCG and time out."
             exit 1
           fi
-          echo "/dev/kvm is openable — guests will run accelerated."
 
-      - uses: cachix/install-nix-action@v31
-        with:
-          extra_nix_config: |
-            accept-flake-config = true
-
-      - uses: nix-community/cache-nix-action@v7
-        with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
-          save: false # ci.yml's rust-build is the sole writer
-
-      # pkg-config, the Bazel repository cache `bazel.yml` saves on master (restored, never
-      # saved) and the `ci` Bazel config. Bazel itself is the runner image's bazelisk.
+      # pkg-config, the downloads `bazel.yml` saves on master, and the `ci` Bazel config.
       - uses: ./.github/actions/bazel-setup
 
-      # Fail in seconds if the dev shell lacks a tool the tests start, not after the build. The QEMU
-      # itself is not asked for: on Linux the tests start the one of //bazel:qemu, which Bazel builds.
-      - name: Require the VM tools
-        run: ./dev bash -c 'type xorriso ssh ssh-keygen scp'
+      # xorriso makes the seed ISOs; ssh, scp and ssh-keygen reach the guests.
+      - name: Install the tools the tests start
+        run: |
+          sudo apt-get install -y -q --no-install-recommends xorriso openssh-client
+          type xorriso ssh ssh-keygen scp
 
-      # The testkit never downloads anything by design, so CI supplies the image
-      # itself. Cached because it is 331 MB and Debian's mirrors are a courtesy.
+      # The testkit never downloads anything by design, so CI supplies the image itself. Cached because it is 331 MB
+      # and Debian's mirrors are a courtesy.
       - name: Cache Debian cloud image
         id: image-cache
         uses: actions/cache@v6
@@ -186,76 +96,111 @@ jobs:
           cd ~/vm-images
           curl -fsSL -O "${IMAGE_BASE_URL}/${IMAGE_NAME}"
           curl -fsSL -O "${IMAGE_BASE_URL}/SHA512SUMS"
-          # `latest` moves, so verify against the checksums published beside it
-          # rather than pinning a snapshot that eventually 404s.
+          # `latest` moves, so verify against the checksums published beside it rather than pinning a snapshot that
+          # eventually 404s.
           grep " ${IMAGE_NAME}\$" SHA512SUMS | sha512sum -c -
           rm -f SHA512SUMS
 
-      # Only the leg that deploys them, and only that leg waits.
-      #
-      # `Rust build` in the CI workflow publishes `tddy-dist` for this commit, and
-      # this is a different workflow, so there is no `needs` edge to wait on —
-      # `actions/download-artifact` cannot see a sibling run either. The
-      # alternative to polling for it is `workflow_run`, which GitHub always takes
-      # from the default branch: the file could not be changed and tested from a
-      # PR, and its runs do not surface in the PR's checks.
-      #
-      # `download-artifact` does not preserve the executable bit. `TestHostVm::deploy`
-      # chmods everything in the guest after the copy, which is where it has to
-      # happen anyway.
-      - name: Wait for the deployable binaries from CI
-        if: matrix.slug == 'cloudinit-nix-tddy'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-          EVENT: ${{ github.event_name }}
-        run: scripts/wait-for-rust-build.sh "$HEAD_SHA" "$EVENT" dist
+      - name: Name the cloud image for the tests
+        id: ready
+        run: echo "TDDY_CLOUDINIT_BASE_IMAGE=$HOME/vm-images/${IMAGE_NAME}" >> "$GITHUB_ENV"
 
-      - name: Run ${{ matrix.suite }}
-        env:
-          SUITE: ${{ matrix.suite }}
-          FILTER: ${{ matrix.filter }}
-          EXPECTED: ${{ matrix.expected_passing }}
-        run: |
-          set -o pipefail
-          export TDDY_CLOUDINIT_BASE_IMAGE="$HOME/vm-images/${IMAGE_NAME}"
-          # The fixtures put their images in a tempdir that is removed when the
-          # test ends, taking the guest's console transcript with it. Redirect
-          # the transcripts somewhere that outlives the run so they can be
-          # uploaded — a guest failure is usually only explicable from its own
-          # console, and there is no other way to see it from a runner.
-          export TDDY_VM_CONSOLE_LOG_DIR="$GITHUB_WORKSPACE/vm-console-logs"
-          # Empty for the legs that do not deploy; the test that needs it fails
-          # loudly when it is unset rather than skipping.
-          export TDDY_PREBUILT_DIST_DIR="$GITHUB_WORKSPACE/dist"
-          filter=()
-          if [ -n "$FILTER" ]; then filter=(--filter "$FILTER"); fi
-          # The script runs one guest at a time (they bind fixed host ports) and fails unless
-          # exactly $EXPECTED tests ran and passed.
-          ./dev scripts/bazel-vm-tests.sh "$SUITE" --expect "$EXPECTED" "${filter[@]}" \
-            2>&1 | tee vm-tests.log
+      # The suites. Each runs whatever became of the ones before it. The script runs one guest at a time (they bind
+      # fixed host ports) and fails unless exactly as many tests passed as `--expect` says. A guest's console transcript
+      # goes to a directory that is uploaded: the fixtures delete their own, and it is usually the only explanation.
 
-      - name: Run the image library test that needs the cloud image
-        if: matrix.slug == 'qemu-img'
+      # Every qemu target's tests that are not `#[ignore]`d: overlays, the image library, the manifests, seed ISOs. No
+      # guest is booted. A test added to one of them raises this count.
+      - name: VM images (qemu-img)
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        env:
+          TDDY_VM_CONSOLE_LOG_DIR: vm-console-logs/qemu-img
+        run: scripts/bazel-vm-tests.sh --qemu-img --expect 81 2>&1 | tee vm-qemu-img.log
+
+      - name: The image library with the cloud image
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        env:
+          TDDY_VM_CONSOLE_LOG_DIR: vm-console-logs/library
+        run: scripts/bazel-vm-tests.sh vm_library_acceptance --expect 1 2>&1 | tee vm-library.log
+
+      # The launcher itself: boot, serial console, 9p, SSH, graceful shutdown.
+      - name: VM boot control
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        env:
+          TDDY_VM_CONSOLE_LOG_DIR: vm-console-logs/boot-control
+        run: scripts/bazel-vm-tests.sh vm_boot_control_acceptance --expect 6 2>&1 | tee vm-boot-control.log
+
+      # The bake, used rather than inspected: cloud-init bakes a prepared base, a VM is created from it, and the guest is
+      # logged into over SSH. Deliberately one test: its two siblings inspect the artifact instead of booting it, so
+      # they cost a second bake each and prove less than this one does.
+      - name: Cloudinit VM boot
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        env:
+          TDDY_VM_CONSOLE_LOG_DIR: vm-console-logs/cloudinit-vm-boot
+        run: >-
+          scripts/bazel-vm-tests.sh cloud_init_acceptance --expect 1
+          --filter a_baked_prepared_base_boots_as_a_vm_that_answers_over_ssh 2>&1 | tee vm-cloudinit.log
+
+      - name: Build the release binaries
+        id: binaries
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' }}
+        run: scripts/bazel-bins.sh --profile release --set dist --out target/release
+
+      # What BuiltBinaries::from_dist_dir expects: the binaries `./install` ships and tddy-supervisor, and the files
+      # `./install` reads out of a checkout. The AppArmor profile is renamed, or it would land on the tddy-daemon binary.
+      - name: Stage what the guest installs
+        id: dist
+        if: ${{ !cancelled() && steps.binaries.outcome == 'success' }}
         run: |
-          set -o pipefail
-          export TDDY_CLOUDINIT_BASE_IMAGE="$HOME/vm-images/${IMAGE_NAME}"
-          ./dev scripts/bazel-vm-tests.sh vm_library_acceptance --expect 1 2>&1 | tee -a vm-tests.log
+          scripts/stage-release-set.sh target/release dist
+          cp install daemon.yaml.production supervisor.yaml.production dist/
+          cp packages/tddy-daemon/apparmor/tddy-daemon dist/apparmor-tddy-daemon
+          strip dist/tddy-*
+          du -sh dist
+          df -h /
+
+      # Cloud-init layers all the way to a serving daemon: bake tddy-nix-base, bake the test host on top of it, install
+      # those binaries with the real ./install --systemd --headless, and assert the supervisor is active as root, the
+      # daemon dropped to its service account, and the daemon answers on its own web port.
+      - name: Cloudinit + nix + tddy
+        if: ${{ !cancelled() && steps.ready.outcome == 'success' && steps.dist.outcome == 'success' }}
+        env:
+          TDDY_VM_CONSOLE_LOG_DIR: vm-console-logs/cloudinit-nix-tddy
+          TDDY_PREBUILT_DIST_DIR: dist
+        run: scripts/bazel-vm-tests.sh tddy_image_chain_acceptance --expect 1 2>&1 | tee vm-chain.log
 
       - name: Upload logs
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: vm-${{ matrix.slug }}-logs
-          # vm-tests.log is what the harness printed; vm-console-logs/ is what
-          # each guest itself said, written by QEMU rather than by the test, so
-          # it survives a guest that wedged before the test could read it; and
-          # the per-bake boot logs are the only record of a *bake* that failed —
-          # they live in the library under tmp/.tddy and are otherwise thrown
-          # away with the runner, which is exactly when they are needed.
+          name: vm-tests-logs
+          # What the harness printed, what each guest itself said, and the boot logs of the bakes: a failed *bake* leaves
+          # nothing else behind.
           path: |
-            vm-tests.log
+            vm-*.log
             vm-console-logs/
             tmp/.tddy/images/**/*-boot.log
           if-no-files-found: warn
           retention-days: 7
+
+  # Its own job so that no step that runs the tree's build may write issues. A cancelled run says nothing about master.
+  report:
+    name: Track the result in an issue
+    needs: vm-tests
+    if: ${{ always() && github.ref == 'refs/heads/master' && contains(fromJSON('["success", "failure"]'), needs.vm-tests.result) }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.3.11
+      - name: Open, continue or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ needs.vm-tests.result }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: bun scripts/vm-nightly-issue.ts "$RESULT" "$GITHUB_SHA" "$RUN_URL"

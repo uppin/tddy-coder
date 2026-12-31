@@ -1,6 +1,6 @@
 name: Build gate
 
-# Called by ci.yml and vm-tests.yml as their first job: decides whether the
+# Called by the workflows that run on pull requests as their first job: decides whether the
 # expensive jobs run at all. See docs/dev/guides/ci.md § Draft PRs.
 #
 #   pushes to master, manual dispatches   → build

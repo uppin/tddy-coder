@@ -79,7 +79,5 @@ describe("the checks that are switched off", () => {
       expect(read(`.github/workflows/${file}`)).toContain(PLAN);
       expect(plan).toContain(file);
     }
-    expect(readdirSync(join(ROOT, ".github/workflows"))).toContain("vm-tests.yml");
-    expect(plan).toContain("vm-tests.yml");
   });
 });

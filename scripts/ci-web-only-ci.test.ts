@@ -24,10 +24,7 @@ const workflow = (file: string) =>
 const text = (file: string) => readFileSync(join(WORKFLOWS, file), "utf8");
 
 /** ci.yml jobs that compile or test Rust. */
-const RUST_JOBS = [
-  "rust-livekit-e2e",
-  "rust-build",
-];
+const RUST_JOBS = ["rust-livekit-e2e"];
 
 describe("web-only CI wiring", () => {
   test("the build gate exposes the classifier mode beside build and profile", () => {

@@ -719,40 +719,8 @@ describe("around the Bazel workflow", () => {
       .flatMap(steps)
       .flatMap((step) => [...(step.run ?? "").matchAll(/^\s*gh workflow run (\S+)/gm)].map((match) => match[1]));
 
-  test("#forcebuild starts it with the rest: CI, Bazel, then the VM tests", () => {
-    expect(dispatchedBy("forcebuild.yml")).toEqual(["ci.yml", "bazel.yml", "vm-tests.yml"]);
-  });
-
-  test.each([
-    ["active", ["ci.yml", "bazel.yml", "vm-tests.yml"]],
-    ["disabled_manually", ["ci.yml", "bazel.yml"]],
-  ])("#forcebuild succeeds while the VM tests workflow is %s, and starts it only when it is switched on", (state, started) => {
-    // Given a `gh` that refuses to dispatch a workflow that is switched off, as GitHub does
-    const dir = mkdtempSync(join(tmpdir(), "forcebuild-"));
-    writeFileSync(
-      join(dir, "gh"),
-      `#!/usr/bin/env bash
-case "$1 $2" in
-  "pr view") echo "feature/a false" ;;
-  "api repos/a/b/actions/workflows/vm-tests.yml") echo ${state} ;;
-  "workflow run") [ "$3" != vm-tests.yml ] || [ ${state} = active ] || exit 1; echo "$3" >> "${dir}/started" ;;
-  *) exit 2 ;;
-esac
-`,
-      { mode: 0o755 },
-    );
-    const dispatch = steps(workflow("forcebuild.yml").jobs.forcebuild).find((step) => step.id === "dispatch");
-
-    // When
-    const result = spawnSync("bash", ["-c", dispatch?.run ?? "exit 3"], {
-      env: { PATH: `${dir}:${process.env.PATH}`, REPO: "a/b", PR: "1" },
-      encoding: "utf8",
-    });
-
-    // Then
-    expect(result.status).toBe(0);
-    expect(readFileSync(join(dir, "started"), "utf8").trim().split("\n")).toEqual(started);
-    rmSync(dir, { recursive: true });
+  test("#forcebuild starts it with CI", () => {
+    expect(dispatchedBy("forcebuild.yml")).toEqual(["ci.yml", "bazel.yml"]);
   });
 
   test("CI's script tests run the Bazel check's tests", () => {
