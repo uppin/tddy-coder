@@ -6,13 +6,13 @@
 //! LiveKit `SessionConnectionServiceRpc`) **and serves it**: [`build_terminal_session_entry`]
 //! registers all nine methods over any `tddy-rpc` transport, and
 //! [`proto::terminal_session::TerminalSessionServiceTonicAdapter`] serves the same implementation
-//! over gRPC / Connect-HTTP. It also owns the transport-agnostic [`TerminalSession`] /
-//! [`TerminalSessionStore`] traits, and the streaming bridge functions
+//! over gRPC / Connect-HTTP. It also owns the streaming bridge functions, over the
+//! [`api::TerminalSession`] / [`api::TerminalSessionStore`] ports:
 //! ([`serve_stream_terminal_output`], [`serve_get_terminal_history`], [`serve_send_terminal_input`])
-//! that consolidate the resize / capture-replay / broadcast-subscribe / ACK-framing logic.
+//! they consolidate the resize / capture-replay / broadcast-subscribe / ACK-framing logic.
 //!
 //! Replay model: a reconnecting client is shown the current last frame first
-//! ([`TerminalCapture::replay_last`]); older bytes are fetched on demand via
+//! (`TerminalCapture::replay_last`); older bytes are fetched on demand via
 //! [`serve_get_terminal_history`] as the user scrolls up, terminating when a chunk arrives with
 //! `at_oldest = true`.
 
@@ -49,7 +49,6 @@ pub mod login_shell;
 pub mod pty_relay;
 pub mod pty_runtime;
 pub mod service;
-pub mod session;
 pub mod tddy_user_config;
 
 pub use bridge::{
@@ -61,10 +60,10 @@ pub use login_shell::login_shell_for;
 pub use proto::terminal_session::{GetTerminalHistoryRequest, TerminalHistoryChunk};
 pub use service::{
     build_terminal_session_entry, ControlChange, ControlClaim, MainReattach, NoMainReattach,
-    NoRecordedHistory, NoTmux, RecordedTerminalHistory, TerminalControl, TerminalDescriptor,
-    TerminalKind, TerminalLaunch, TerminalRoster, TerminalSessionPorts, TerminalSessionServiceImpl,
-    TmuxHost, TmuxListing, TmuxSession, SANDBOX_WRAPPER_KIND, TARGET_WRAPPER_KIND,
-    TERMINAL_SESSION_SERVICE, TMUX_KIND, TMUX_NEW_KIND, TMUX_WRAPPER_KIND,
+    NoRecordedHistory, NoTmux, RecordedTerminalHistory, TerminalDescriptor, TerminalKind,
+    TerminalLaunch, TerminalRoster, TerminalSessionPorts, TerminalSessionServiceImpl, TmuxHost,
+    TmuxListing, TmuxSession, SANDBOX_WRAPPER_KIND, TARGET_WRAPPER_KIND, TERMINAL_SESSION_SERVICE,
+    TMUX_KIND, TMUX_NEW_KIND, TMUX_WRAPPER_KIND,
 };
 
 /// Serialized `FileDescriptorSet` for gRPC reflection (merged at the daemon host with
@@ -73,4 +72,3 @@ pub static TERMINAL_SESSION_DESCRIPTOR_BYTES: &[u8] = include_bytes!(concat!(
     env!("OUT_DIR"),
     "/terminal_session_descriptors.bin"
 ));
-pub use session::{TerminalSession, TerminalSessionStore};

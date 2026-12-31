@@ -177,6 +177,8 @@ impl BuildContext {
             .with_agent_capturer(Arc::new(tddy_process_capture::OsCapturer {
                 processes: Arc::new(tddy_metrics::OsProcesses),
             }))
+            // A restored shell or jailed tab runs the session user's login shell.
+            .with_login_shells(Arc::new(tddy_terminal_rpc::login_shell::OsLoginShells))
             .with_automations_opened(
                 &self.identity.keys.tddy_data_dir,
                 tddy_daemon_kernel::now_unix_ms(),

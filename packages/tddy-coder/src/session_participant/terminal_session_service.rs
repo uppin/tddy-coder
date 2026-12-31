@@ -22,9 +22,10 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_rpc::{BidiStreamOutput, RpcMessage, RpcResult, RpcService, ServiceEntry, Status};
+use tddy_terminal_rpc::api::TerminalControl;
 use tddy_terminal_rpc::{
-    build_terminal_session_entry, ControlChange, ControlClaim, TerminalControl, TerminalDescriptor,
-    TerminalKind, TerminalLaunch, TerminalRoster, TerminalSessionPorts,
+    build_terminal_session_entry, ControlChange, ControlClaim, TerminalDescriptor, TerminalKind,
+    TerminalLaunch, TerminalRoster, TerminalSessionPorts,
 };
 use tokio::sync::broadcast;
 

@@ -35,6 +35,7 @@ impl crate::launch_ports::LaunchSessions {
                 tab_jails: &self.tab_jails,
                 tab_jail_spawn: &*tab_jail_spawn,
                 tab_target_shell: std::sync::Arc::clone(&tab_target_shell),
+                login_shells: self.login_shells.as_deref(),
             },
         )
         .await

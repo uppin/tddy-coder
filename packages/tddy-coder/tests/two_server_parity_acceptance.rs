@@ -76,6 +76,7 @@ use tddy_coder::session_participant::{
     session_service_entries, SessionConnectionService, ToolExecutor, ToolOutcome,
 };
 use tddy_rpc::{Code, RpcMessage, RpcResult, ServiceEntry, Status};
+use tddy_terminal_rpc::api::TerminalControl;
 use tddy_terminal_rpc::proto::terminal_session::{
     ClaimTerminalControlRequest, ClaimTerminalControlResponse, GetTerminalHistoryRequest,
     SendTerminalInputResponse, SessionTerminalInput, SessionTerminalOutput,
@@ -83,8 +84,7 @@ use tddy_terminal_rpc::proto::terminal_session::{
     TerminalHistoryChunk, WatchTerminalControlRequest,
 };
 use tddy_terminal_rpc::{
-    build_terminal_session_entry, ControlChange, ControlClaim, TerminalControl,
-    TerminalSessionPorts,
+    build_terminal_session_entry, ControlChange, ControlClaim, TerminalSessionPorts,
 };
 use tokio::sync::broadcast;
 

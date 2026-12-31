@@ -40,12 +40,12 @@ use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 use tddy_task_terminal::TerminalCapture;
+use tddy_terminal_rpc::api::TerminalSessionStore;
 use tddy_terminal_rpc::proto::terminal_session::{
     ClaimTerminalControlRequest, GetTerminalHistoryRequest, SessionTerminalInput,
     SessionTerminalOutput, StreamReplayMode, StreamTerminalOutputRequest, TerminalHistoryChunk,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
-use tddy_terminal_rpc::session::TerminalSessionStore;
 use tddy_terminal_rpc::{
     serve_get_terminal_history_with, serve_send_terminal_input, serve_stream_terminal_output_with,
 };

@@ -1,5 +1,4 @@
-//! Transport-agnostic terminal-session abstraction shared by the daemon and coder bridge
-//! functions in [`crate::bridge`].
+//! The transport-agnostic terminal-session ports the streaming bridge attaches through.
 //!
 //! [`TerminalSession`] mirrors the live-handle shape both backends already expose (a broadcast of
 //! stdout bytes, a rolling [`TerminalCapture`] ring, a `pty_done` watch, an async resize, an input
@@ -14,8 +13,7 @@ use bytes::Bytes;
 use tddy_task_terminal::{ScreenSnapshot, TerminalCapture};
 use tokio::sync::{broadcast, watch};
 
-pub use tddy_terminal_rpc_api::api::snapshot_and_subscribe;
-pub(crate) use tddy_terminal_rpc_api::api::unsized_screen_refusal;
+use super::snapshot_and_subscribe;
 
 /// A live terminal a streaming RPC attaches to: the broadcast fan-out of stdout bytes, the rolling
 /// replay ring, the process-exit watch, and the resize / input / ACK controls.

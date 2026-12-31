@@ -17,6 +17,7 @@
 | 2026-10-25 | 682 | +12 later in PR #760: the bidi input forwarder moved into its own `spawn_input_forwarder` (watchers open without the lease; every data chunk is judged on its own). Still deferred, same reason |
 | 2026-10-25 | 829 | +147 in PR #761 (`#term-snapshot` 2/4): mid-stream resync — `LiveOutput` (offset stamping plus `resync`), `resync_requested`, `send_resync`, the `Weak` session handle the bridge task holds, the `OutputHalf` the input forwarder signals through, and `forward_chunk` split out of the forwarder; roughly a third of the growth is doc comments. Decomposition still deferred with the developer's consent (code issues may be deferred in this stack; `bridge.rs` is shared with #762 and #763). `LiveOutput` and its two helpers are a ready-made `bridge/live.rs` seam |
 | 2026-12-13 | 839 | +10 in #1230 (`#term-scroll` 2/2): the `window_lines` clamp in `serve_get_terminal_history_with` (the live-path branch and its comment). The recorded path's twin clamp lives in `service/recorded_history.rs` |
+| 2026-12-30 | 846 → 843 | **better** by 3 in #1622 (`#flat-t4` 45): `MAIN_TERMINAL_ID` moved to the crate's interface. Still over budget; stays open |
 
 ## What the tool found
 

@@ -12,7 +12,7 @@
 //! # What is deliberately not here
 //!
 //! Nothing resolves a `session_id` to a worktree, a task registry or a sandbox. The host's
-//! [`TerminalRoster`] and [`TerminalSessionStore`](crate::session::TerminalSessionStore) impls do
+//! [`TerminalRoster`] and [`TerminalSessionStore`](crate::api::TerminalSessionStore) impls do
 //! that, because a terminal's *origin* (a `CliSessionManager` task, a sandboxed session, a
 //! coder-local PTY) differs per host while the streaming, replay and control semantics above do
 //! not.
@@ -29,9 +29,10 @@ use tddy_rpc::{Request, Response, Status};
 use tokio_stream::wrappers::ReceiverStream;
 use tokio_stream::StreamExt;
 
+use crate::api::{TerminalSession, MAIN_TERMINAL_ID};
 use crate::bridge::{
     resolved_terminal_id, serve_get_terminal_history_with, serve_send_terminal_input_to,
-    serve_stream_session_terminal_io_with, serve_stream_terminal_output_with, MAIN_TERMINAL_ID,
+    serve_stream_session_terminal_io_with, serve_stream_terminal_output_with,
 };
 use crate::proto::terminal_session::TerminalSessionService;
 use crate::proto::terminal_session::{
@@ -43,7 +44,6 @@ use crate::proto::terminal_session::{
     TerminalControlEvent, TerminalHistoryChunk, TerminalSessionInfo, TmuxSessionInfo,
     WatchTerminalControlRequest,
 };
-use crate::session::TerminalSession;
 
 use control_relay::{relay_control_changes, CONTROL_EVENT_CHANNEL_CAPACITY};
 pub use entry::{build_terminal_session_entry, TERMINAL_SESSION_SERVICE};

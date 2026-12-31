@@ -30,8 +30,7 @@ use tddy_session_activity::session_notifications::SessionNotificationSubscriber;
 use tddy_session_activity::session_watches::{
     WatchDelivery, WatchEndReason, WatchKind, WatchOwner,
 };
-use tddy_terminal_rpc::bridge::MAIN_TERMINAL_ID;
-use tddy_terminal_rpc::session::TerminalSessionStore;
+use tddy_terminal_rpc_api::api::{TerminalSessionStore, MAIN_TERMINAL_ID};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
 use tokio::time::Instant;

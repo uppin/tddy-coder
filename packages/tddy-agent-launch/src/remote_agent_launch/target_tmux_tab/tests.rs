@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use pretty_assertions::assert_eq;
 use tddy_cli_sessions::tmux::LIST_SESSIONS_FORMAT;
 use tddy_remote_shell_testing::{ExecOutput, InMemoryShell, RemoteShellError};
-use tddy_terminal_rpc::TmuxSession;
+use tddy_terminal_rpc_api::api::TmuxSession;
 
 use super::{
     enable_target_tmux_clipboard, forwarded_agent_link, list_target_tmux_sessions,

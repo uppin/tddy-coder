@@ -9,6 +9,8 @@
 //! The `os_user` spawn wrapper (`PtyRuntime`/`PtySpawnSpec`, which front-load a `setpriv`
 //! privilege drop) is `tddy-cli-sessions`' `pty_runtime`, so this lookup needs none of it.
 
+use crate::api::LoginShells;
+
 /// The shell a login terminal for `os_user` runs: their passwd `pw_shell`, else the serving
 /// process's `$SHELL`, else [`DEFAULT_LOGIN_SHELL`].
 ///
@@ -25,6 +27,15 @@ pub fn login_shell_for(os_user: &str) -> String {
     login_shell_for_os_user(os_user)
         .or_else(|| std::env::var("SHELL").ok())
         .unwrap_or_else(|| DEFAULT_LOGIN_SHELL.to_string())
+}
+
+/// This host's [`LoginShells`]: [`login_shell_for`], from the passwd database and `$SHELL`.
+pub struct OsLoginShells;
+
+impl LoginShells for OsLoginShells {
+    fn login_shell_for(&self, os_user: &str) -> String {
+        login_shell_for(os_user)
+    }
 }
 
 /// The login shell (`pw_shell`) of `os_user` from the passwd database, or `None` when the entry is

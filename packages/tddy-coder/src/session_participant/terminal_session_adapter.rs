@@ -1,4 +1,4 @@
-//! Adapters that expose the coder's [`PtyHandle`] as a [`tddy_terminal_rpc::session::TerminalSession`]
+//! Adapters that expose the coder's [`PtyHandle`] as a [`tddy_terminal_rpc::api::TerminalSession`]
 //! and the coder's [`TerminalManager`] as a [`TerminalSessionStore`], so the coder's LiveKit
 //! terminal RPC arms can delegate to the unified streaming bridge in `tddy-terminal-rpc`.
 
@@ -13,7 +13,7 @@ use crate::session_participant::terminal_manager::{PtyHandle, TerminalManager};
 
 /// A live coder shell terminal exposed to the unified bridge.
 ///
-/// [`TerminalSession::resizable`](tddy_terminal_rpc::session::TerminalSession::resizable) is left
+/// [`TerminalSession::resizable`](tddy_terminal_rpc::api::TerminalSession::resizable) is left
 /// at its default `true`, which is the truth here: this is a real PTY whose `resize` reaches
 /// `tddy_pty::PtyRegistry` and delivers a `SIGWINCH`, so the bridge's post-resize drain discards
 /// only bytes the redraw replaces. (The daemon's *sandbox* terminals are the ones that had to
@@ -29,7 +29,7 @@ impl CoderTerminalSession {
 }
 
 #[async_trait]
-impl tddy_terminal_rpc::session::TerminalSession for CoderTerminalSession {
+impl tddy_terminal_rpc::api::TerminalSession for CoderTerminalSession {
     fn capture(&self) -> Arc<Mutex<TerminalCapture>> {
         Arc::clone(&self.handle.capture)
     }
@@ -69,15 +69,15 @@ impl CoderTerminalSessionStore {
 }
 
 #[async_trait]
-impl tddy_terminal_rpc::session::TerminalSessionStore for CoderTerminalSessionStore {
+impl tddy_terminal_rpc::api::TerminalSessionStore for CoderTerminalSessionStore {
     async fn get_terminal(
         &self,
         _session_id: &str,
         terminal_id: &str,
-    ) -> Option<Arc<dyn tddy_terminal_rpc::session::TerminalSession>> {
+    ) -> Option<Arc<dyn tddy_terminal_rpc::api::TerminalSession>> {
         self.manager.get_terminal(terminal_id).await.map(|handle| {
             Arc::new(CoderTerminalSession::new(handle))
-                as Arc<dyn tddy_terminal_rpc::session::TerminalSession>
+                as Arc<dyn tddy_terminal_rpc::api::TerminalSession>
         })
     }
 }

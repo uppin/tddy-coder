@@ -17,7 +17,7 @@ use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 use tddy_session_lifecycle::connection_service::PeerRoutedActivity;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
-use tddy_terminal_rpc::TerminalControl;
+use tddy_terminal_rpc_api::api::TerminalControl;
 use tddy_tool_engine::automation_tools::{execute_automation_tool, is_automation_tool};
 use tddy_tool_engine::metrics_tools::{execute_metrics_tool, is_metrics_tool};
 use tddy_tool_engine::project_home_answer_tools::{

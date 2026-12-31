@@ -35,7 +35,7 @@ use tddy_core::tab_roster::{
     LaunchNode, TabEntry, CONVERSATION_ID_PROPERTY, SESSION_PROPERTY, TMUX_KIND,
 };
 use tddy_service::proto::session::{RestoredTab, RestoredTabOutcome};
-use tddy_terminal_rpc::bridge::MAIN_TERMINAL_ID;
+use tddy_terminal_rpc::api::MAIN_TERMINAL_ID;
 
 use resume_roster_support::{
     a_stopped_session, a_stopped_session_whose_tab_jails_start_through,

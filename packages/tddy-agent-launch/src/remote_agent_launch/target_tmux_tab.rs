@@ -27,7 +27,7 @@ use tddy_cli_sessions::tmux::{
 };
 use tddy_core::ssh_exec::shell_single_quote;
 use tddy_remote_shell::{ExecRequest, RemoteShell, RemoteShellError};
-use tddy_terminal_rpc::TmuxSession;
+use tddy_terminal_rpc_api::api::TmuxSession;
 
 use super::agent_probe::probe_tmux_on_target;
 use super::target_login_run;
