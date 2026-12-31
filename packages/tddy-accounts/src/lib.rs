@@ -32,18 +32,19 @@ pub use coder_account::{
 };
 pub use deadline::{deadline_after, forget_expired, is_past};
 pub use linking::{
-    record_for_link, removal_allowed, stamped_record, AccountLinker, LinkChallenge, LinkError,
-    LinkProgress, LinkedAccountStore, RemovalRefusal,
+    record_for_link, removal_allowed, AccountLinker, LinkChallenge, LinkError, LinkProgress,
+    LinkedAccountStore, RemovalRefusal,
 };
 pub use provider_account::{
     ProviderAccountDefaults, ProviderAccountStore, ProviderModelProbe, RouteSupport,
 };
 pub use service::{build_accounts_entry, AccountsServiceImpl, Clock};
-pub use store::{AccountStore, AccountsError};
+pub use store::AccountStore;
 pub use sync_status::SyncStatusSource;
 pub use tddy_accounts_api::api;
+pub use vault_gate::DaemonVaultGate;
 pub use vault_gate::{
     settle_vault, VaultOperation, VaultPassphraseAsker, VaultPassphraseRequest, VaultPromptAbout,
     VaultPrompting, VaultRefusal, VaultRefusalReason, MAX_VAULT_PASSPHRASE_TRIES,
 };
-pub use vault_store::{refusal_of, SessionSubjectResolver, SessionVaultAccountStore};
+pub use vault_store::SessionVaultAccountStore;

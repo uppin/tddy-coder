@@ -20,8 +20,9 @@ use std::time::Duration;
 use futures_util::{Stream, StreamExt};
 use log::{Level, LevelFilter, Log, Metadata, Record};
 use pretty_assertions::assert_eq;
+use tddy_accounts::DaemonVaultGate;
 use tddy_agent_launch::start_deadline::StartDeadline;
-use tddy_agent_launch::start_vault_unlock::{settle_the_start_vault, StartVault};
+use tddy_agent_launch::start_vault_unlock::settle_the_start_vault;
 use tddy_credentials::{
     AccountId, CredentialRecord, CredentialStore, ProviderId, SecretString, SessionVaults,
     UnlockThrottle, VaultState, FIRST_VERSION,
@@ -68,8 +69,8 @@ const AN_UPDATE: Duration = Duration::from_secs(5);
 // -- the daemon ----------------------------------------------------------------------------------
 
 struct ADaemon {
-    vaults: SessionVaults,
-    throttle: UnlockThrottle,
+    vaults: Arc<SessionVaults>,
+    gate: DaemonVaultGate,
     prompts: Arc<InMemoryHostPromptRegistry>,
     endpoint: AskpassEndpoint,
     service: HostServiceImpl,
@@ -137,9 +138,17 @@ fn a_daemon_with_no_vault() -> ADaemon {
     )
     .with_caller_resolver(callers)
     .with_host_prompts(prompts.clone());
+    let vaults = Arc::new(SessionVaults::new(
+        std::sync::Arc::new(tddy_fs_testing::DiskFs),
+        storage.path(),
+    ));
     ADaemon {
-        vaults: SessionVaults::new(std::sync::Arc::new(tddy_fs_testing::DiskFs), storage.path()),
-        throttle: UnlockThrottle::default(),
+        gate: DaemonVaultGate::new(
+            vaults.clone(),
+            Arc::new(UnlockThrottle::default()),
+            DAEMON_LABEL,
+        ),
+        vaults,
         prompts,
         endpoint,
         service,
@@ -176,11 +185,7 @@ impl ADaemon {
         expires_at: Instant,
     ) -> Result<(), Status> {
         settle_the_start_vault(
-            StartVault {
-                vaults: &self.vaults,
-                throttle: &self.throttle,
-                daemon_label: DAEMON_LABEL,
-            },
+            &self.gate,
             &req,
             Some(OWNER),
             Some(&self.endpoint),

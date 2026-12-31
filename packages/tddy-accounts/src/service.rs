@@ -10,7 +10,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use async_trait::async_trait;
-use tddy_accounts_records::ProviderAccount;
+use tddy_accounts_records::{AccountsError, ProviderAccount};
 use tddy_credentials_api::api::{AccountId, ProviderId};
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::accounts::{
@@ -39,7 +39,7 @@ use crate::service::link_answers::pending;
 use crate::service::link_answers::saturating_i64;
 use crate::service::link_answers::state_only;
 use crate::service::provider_routes::route_option;
-use crate::store::{AccountStore, AccountsError};
+use crate::store::AccountStore;
 use crate::sync_status::SyncStatusSource;
 
 /// A source of the current instant. See [`AccountsServiceImpl::with_clock`].

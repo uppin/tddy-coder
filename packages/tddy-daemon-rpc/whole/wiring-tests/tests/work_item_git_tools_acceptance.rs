@@ -1633,10 +1633,13 @@ impl TheOwnersVault {
                 tddy_fs_testing::disk_fs(),
             )),
         );
-        tddy_agent_launch::session_vault_settle::SessionVaultSettle::new(
+        let gate = tddy_accounts::DaemonVaultGate::new(
             self.vaults.clone(),
             Arc::new(tddy_credentials::UnlockThrottle::default()),
             HOST_A,
+        );
+        tddy_agent_launch::session_vault_settle::SessionVaultSettle::new(
+            Arc::new(gate),
             Some(Arc::new(endpoint)),
         )
     }

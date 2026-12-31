@@ -20,6 +20,7 @@ use std::time::{Duration, Instant};
 
 use futures_util::{FutureExt, Stream, StreamExt};
 use pretty_assertions::assert_eq;
+use tddy_accounts::DaemonVaultGate;
 use tddy_accounts_records::{META_SUBJECT, META_SUBJECT_ID, PROVIDER_GITHUB};
 use tddy_agent_launch::session_acting_identity::SessionAccountAccess;
 use tddy_agent_launch::session_vault_settle::SessionVaultSettle;
@@ -152,12 +153,8 @@ fn a_daemon_whose_vault_is_open() -> ADaemon {
         )),
     );
     let throttle = Arc::new(UnlockThrottle::default());
-    let settle = SessionVaultSettle::new(
-        vaults.clone(),
-        throttle.clone(),
-        DAEMON_LABEL,
-        Some(Arc::new(endpoint)),
-    );
+    let gate = DaemonVaultGate::new(vaults.clone(), throttle.clone(), DAEMON_LABEL);
+    let settle = SessionVaultSettle::new(Arc::new(gate), Some(Arc::new(endpoint)));
     let callers: SessionCallerResolver = Arc::new(|token: &str| {
         (token == OWNER_TOKEN).then(|| SessionCaller {
             login: OWNER.to_string(),

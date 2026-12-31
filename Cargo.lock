@@ -12137,8 +12137,10 @@ dependencies = [
 name = "tddy-accounts-records"
 version = "0.1.0"
 dependencies = [
+ "log",
  "pretty_assertions",
  "tddy-credentials-contract",
+ "tddy-credentials-testing",
 ]
 
 [[package]]

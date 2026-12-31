@@ -7,12 +7,12 @@ use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
 use tddy_accounts::{
-    refusal_of, AccountStore, AccountsError, ProviderAccountDefaults, ProviderAccountStore,
-    SessionSubjectResolver, SessionVaultAccountStore,
+    AccountStore, ProviderAccountDefaults, ProviderAccountStore, SessionVaultAccountStore,
 };
+use tddy_accounts_api::api::SessionSubjectResolver;
 use tddy_accounts_records::{
-    default_account_for, endpoints_for, preset, LinkedIdentity, ProviderAccount, META_DEFAULT_FOR,
-    META_SUBJECT, META_SUBJECT_ID,
+    default_account_for, endpoints_for, preset, refusal_of, AccountsError, LinkedIdentity,
+    ProviderAccount, META_DEFAULT_FOR, META_SUBJECT, META_SUBJECT_ID,
 };
 use tddy_credentials::{
     AccountId, CredentialRecord, CredentialStore, CredentialVaults, ProviderId, SecretString,

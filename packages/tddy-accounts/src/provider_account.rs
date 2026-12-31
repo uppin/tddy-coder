@@ -2,10 +2,8 @@
 //! is, and how a vault record spells one, is `tddy-accounts-records`'s.
 
 use async_trait::async_trait;
-use tddy_accounts_records::{ProviderAccount, ProviderEndpoints, WireProtocol};
+use tddy_accounts_records::{AccountsError, ProviderAccount, ProviderEndpoints, WireProtocol};
 use tddy_credentials_api::api::{AccountId, CredentialRecord, SecretString};
-
-use crate::store::AccountsError;
 
 /// Asks a provider endpoint which models it serves, with one account's key.
 ///

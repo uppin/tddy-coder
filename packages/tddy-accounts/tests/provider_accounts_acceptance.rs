@@ -11,10 +11,10 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_accounts::{
-    AccountStore, AccountsError, AccountsServiceImpl, ProviderAccountStore, ProviderModelProbe,
+use tddy_accounts::{AccountStore, AccountsServiceImpl, ProviderAccountStore, ProviderModelProbe};
+use tddy_accounts_records::{
+    unclaimed_account_id, AccountsError, ProviderAccount, ProviderEndpoints,
 };
-use tddy_accounts_records::{unclaimed_account_id, ProviderAccount, ProviderEndpoints};
 use tddy_credentials_api::api::{AccountId, CredentialRecord, ProviderId, SecretString};
 use tddy_rpc::{Code, Request, Status};
 use tddy_service_interface::proto::accounts::{

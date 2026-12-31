@@ -1,5 +1,8 @@
-//! What a linked account's vault record is read by: the metadata keys, and who the provider said
-//! the account is. Linking itself — writing those records — is `tddy-accounts`'s.
+//! What a linked account's vault record is read by: the metadata keys, who the provider said the
+//! account is, and the record with that identity written onto it. Linking itself — making those
+//! records — is `tddy-accounts`'s.
+
+use tddy_credentials_contract::CredentialRecord;
 
 /// Metadata key holding the provider's own immutable identifier for the account.
 ///
@@ -24,4 +27,30 @@ pub struct LinkedIdentity {
     pub subject_id: String,
     /// The provider's display handle — a GitHub login. Changeable, and therefore never an identity.
     pub login: String,
+}
+
+/// The record with `identity`'s identifiers written into its metadata — the backfill half of
+/// deriving a commit identity from the token.
+///
+/// For a record the vault already holds that predates the identifiers (or whose login has gone
+/// stale since): unlike linking, this mints nothing and matches nothing — the caller names the
+/// record. Account, label and secret are preserved exactly; the version is bumped and
+/// `updated_at` set to `stamped_at`, as a re-link is, so the sync engine reads the stamped record
+/// as newer than the one it replaces.
+#[must_use]
+pub fn stamped_record(
+    record: &CredentialRecord,
+    identity: &LinkedIdentity,
+    stamped_at: u64,
+) -> CredentialRecord {
+    let mut stamped = record.clone();
+    stamped
+        .metadata
+        .insert(META_SUBJECT_ID.to_string(), identity.subject_id.clone());
+    stamped
+        .metadata
+        .insert(META_SUBJECT.to_string(), identity.login.clone());
+    stamped.updated_at = stamped_at;
+    stamped.version = stamped.version.saturating_add(1);
+    stamped
 }

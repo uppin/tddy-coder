@@ -21,8 +21,9 @@ use crate::provider_model_probe::HttpProviderModelProbe;
 use tddy_accounts::{
     deadline_after, forget_expired, AccountLinker, AccountsServiceImpl, CoderAccounts,
     LinkChallenge, LinkError, LinkProgress, LinkedAccountStore, ProviderAccountDefaults,
-    SessionSubjectResolver, SessionVaultAccountStore,
+    SessionVaultAccountStore,
 };
+use tddy_accounts_api::api::SessionSubjectResolver;
 use tddy_accounts_records::{LinkedIdentity, META_SUBJECT_ID};
 use tddy_credentials::{
     AccountId, CredentialRecord, ProviderId, SessionVault, SessionVaults, VaultError, VaultState,

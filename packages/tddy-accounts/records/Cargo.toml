@@ -2,14 +2,16 @@
 name = "tddy-accounts-records"
 version = "0.1.0"
 edition = "2021"
-description = "The rules that turn vault records into an identity or a provider account: no store, no I/O"
+description = "The rules that turn vault records into an identity or a provider account, read over the vault port"
 
 [lib]
 name = "tddy_accounts_records"
 path = "src/lib.rs"
 
 [dependencies]
+log = "0.4"
 tddy-credentials-contract = { path = "../../tddy-credentials/contract" }
 
 [dev-dependencies]
 pretty_assertions = { workspace = true }
+tddy-credentials-testing = { path = "../../tddy-credentials/testing" }
