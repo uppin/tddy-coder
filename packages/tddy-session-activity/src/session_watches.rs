@@ -12,34 +12,31 @@
 //!
 //! Feature: docs/ft/daemon/project-concept.md#watching-sessions
 
-use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
 
-use crate::project_notification_log::ProjectNotificationRecord;
+use crate::api::project_notifications::ProjectNotificationRecord;
+use crate::api::session_watches::{
+    ListedWatch, SessionWatch, WatchEnd, WatchKind, WatchOptions, WatchOwner,
+    MAX_EVENTS_PER_ANSWER, MAX_WATCH_TTL_SECS,
+};
 
-pub mod activity;
 mod delivery;
+pub mod logged;
 pub(crate) mod matcher;
 mod relay_gaps;
 mod store;
 mod stream;
-pub mod stream_call;
-pub mod waits;
+mod waits;
 
-pub use crate::session_watches::stream_call::StreamPick;
-pub use crate::session_watches::stream_call::StreamRefusal;
-pub use stream::{StreamBatch, StreamedEvent, STREAM_LEASE_GRACE};
+pub use stream::STREAM_LEASE_GRACE;
 
-/// The longest a watch lives without being renewed: 24 hours.
-pub const MAX_WATCH_TTL_SECS: u64 = 86_400;
 /// How many live watches one orchestrator may hold.
 pub const MAX_LIVE_WATCHES: usize = 16;
-/// How many matched events one delivery carries; the rest wait for the next.
-pub const MAX_EVENTS_PER_ANSWER: usize = 50;
 
 // A `WaitSessionWatchEvents` call's `max_events` is bounded by the tool before it reaches the store.
 const _: () =
@@ -48,60 +45,6 @@ const _: () =
 /// What a store keeps per project, under the project's directory.
 pub const SESSION_WATCHES_FILE: &str = "session-watches.json";
 
-pub use crate::session_watches::matcher::WatchKind;
-
-/// Whose watch it is: an orchestrator session of a project, and the OS user it runs as.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, Serialize, Deserialize)]
-pub struct WatchOwner {
-    pub project_id: String,
-    pub session_id: String,
-    pub os_user: String,
-}
-
-pub use crate::session_watches::matcher::WatchFilter;
-
-/// How a watch delivers, besides what it matches.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
-pub struct WatchOptions {
-    /// Whether an idle orchestrator is sent a `[tddy watch]` turn carrying what this watch matched.
-    /// Off by default: the events wait for the orchestrator to collect them — through
-    /// `WaitSessionWatchEvents`, a monitor, or the next tool answer.
-    pub wake_when_idle: bool,
-}
-
-/// One watch, as the store keeps it.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct SessionWatch {
-    pub watch_id: String,
-    pub owner: WatchOwner,
-    pub filter: WatchFilter,
-    pub created_at_unix_ms: u64,
-    pub expires_at_unix_ms: u64,
-    /// The `seq` of the last log record this watch has delivered past.
-    pub position: u64,
-    /// The `seq` the log had when the watch was created: its endings are looked for after it,
-    /// however far delivery has since advanced `position`.
-    #[serde(default)]
-    pub created_seq: u64,
-    /// Whether this watch's events are delivered to its idle orchestrator as a turn
-    /// ([`WatchOptions::wake_when_idle`]). A watch kept before the option existed does not wake.
-    #[serde(default)]
-    pub wake_when_idle: bool,
-    /// The `seq`s past [`Self::position`] already handed and acknowledged: what a stream call that
-    /// picked a subset of the matched records acknowledged, while an earlier record it did not
-    /// pick holds the position back. Never handed again; pruned as the position passes them.
-    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
-    pub acked_above: BTreeSet<u64>,
-}
-
-/// One live watch as `ListSessionWatches` shows it: the watch, and how many matched events wait.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ListedWatch {
-    pub watch: SessionWatch,
-    pub waiting: usize,
-}
-
-pub use crate::session_watches::delivery::{WatchDelivery, WatchEnd, WatchEndReason};
 use crate::session_watches::matcher::watch_matches;
 
 /// A watch that ended and has not been reported yet, whose it was, and whether it woke its owner

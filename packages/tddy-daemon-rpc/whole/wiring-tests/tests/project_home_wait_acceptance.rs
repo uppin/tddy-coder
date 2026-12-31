@@ -10,6 +10,7 @@
 //! docs/ft/daemon/session-notifications.md.
 //! Changeset: docs/dev/changesets/2026-10-29-home-inbox-home-wait.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::sync::Arc;

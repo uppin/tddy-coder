@@ -115,6 +115,7 @@ tddy-session-files = { path = "../tddy-session-files" }
 # `#unbundle` node 7. The daemon keeps the label resolution built on `session_list_enrichment`,
 # and re-exports the rest through the same two module paths.
 tddy-session-activity = { path = "../tddy-session-activity" }
+tddy-session-activity-rules = { path = "../tddy-session-activity/rules" }
 # `svc_automations_wiring`: the host carries this daemon's automations store (`#automations` 2/4).
 tddy-automations = { path = "../tddy-automations" }
 # `SemanticIndexer`: its interface alone (`//packages/tddy-semantic-index/api` in BUILD.bazel), which

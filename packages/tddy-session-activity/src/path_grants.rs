@@ -7,30 +7,10 @@
 
 use std::path::{Path, PathBuf};
 
-use serde::{Deserialize, Serialize};
+use tddy_session_activity_rules::path_grants::PathGrant;
 
 /// The file, in a session's directory, that holds its grants.
 pub const PATH_GRANTS_FILE: &str = "path-grants.json";
-
-/// What a grant allows on its path and everything under it.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum PathGrantMode {
-    Read,
-    /// Read and write.
-    Write,
-}
-
-/// One operator-allowed path.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct PathGrant {
-    /// An absolute path; the grant covers it and everything under it.
-    pub path: PathBuf,
-    pub mode: PathGrantMode,
-    pub granted_at_unix_ms: u64,
-    /// The agent's stated reason, as the operator saw it.
-    pub reason: String,
-}
 
 /// The grants of one session, kept in `<session_dir>/path-grants.json`.
 #[derive(Debug, Clone)]
@@ -79,6 +59,7 @@ impl PathGrantStore {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tddy_session_activity_rules::path_grants::PathGrantMode;
 
     fn a_grant(path: &str, mode: PathGrantMode) -> PathGrant {
         PathGrant {

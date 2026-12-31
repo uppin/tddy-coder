@@ -13515,6 +13515,7 @@ dependencies = [
  "tddy-service",
  "tddy-service-replay",
  "tddy-session-activity",
+ "tddy-session-activity-rules",
  "tddy-session-agents",
  "tddy-session-lifecycle",
  "tddy-session-tool-client",
@@ -13595,6 +13596,7 @@ dependencies = [
  "tddy-service-interface",
  "tddy-service-replay",
  "tddy-session-activity",
+ "tddy-session-activity-rules",
  "tddy-session-files",
  "tddy-session-lifecycle",
  "tddy-session-tool-client",
@@ -15598,9 +15600,11 @@ dependencies = [
 name = "tddy-session-activity-rules"
 version = "0.1.0"
 dependencies = [
+ "regex",
  "rstest 0.24.0",
  "serde",
  "serde_json",
+ "tddy-changeset-format",
 ]
 
 [[package]]
@@ -15898,6 +15902,7 @@ dependencies = [
  "tddy-service-interface",
  "tddy-service-replay",
  "tddy-session-activity",
+ "tddy-session-activity-rules",
  "tddy-session-agents",
  "tddy-session-files",
  "tddy-session-split",

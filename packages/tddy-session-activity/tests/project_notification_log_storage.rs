@@ -14,7 +14,7 @@ use tddy_daemon_kernel_api::api::session_notification::SessionEndNotice;
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_session_activity::project_notification_log::{
+use tddy_session_activity::api::project_notifications::{
     ProjectNotificationScope, PROJECT_NOTIFICATION_CAPACITY,
 };
 

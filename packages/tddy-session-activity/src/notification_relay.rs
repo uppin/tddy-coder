@@ -34,100 +34,27 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde::{Deserialize, Serialize};
 use tddy_changeset_api::api::session_lifecycle::unified_session_dir_path;
+use tddy_session_activity_rules::notification_relay::{FollowRequest, RelayRequest, RelayedRecord};
 
+use crate::api::notification_relay::{NotificationRelaying, RelayPorts};
 use crate::project_notification_log::{HeldRecord, ProjectNotificationLog};
-
-/// The internal `ExecuteTool` name a relay batch rides under. Never a tool: no listing offers it,
-/// and a daemon serves it only to a peer over the common room.
-pub const RELAY_SESSION_NOTIFICATIONS: &str = "tddy.relay.SessionNotifications";
-/// The internal `ExecuteTool` name a follow registration rides under; as
-/// [`RELAY_SESSION_NOTIFICATIONS`].
-pub const FOLLOW_SESSION_NOTIFICATIONS: &str = "tddy.relay.FollowSession";
-
-/// Whether `tool_name` is one of the relay's internal names.
-pub fn is_relay_tool(tool_name: &str) -> bool {
-    tool_name == RELAY_SESSION_NOTIFICATIONS || tool_name == FOLLOW_SESSION_NOTIFICATIONS
-}
 
 /// The most records one batch carries.
 pub const MAX_RECORDS_PER_BATCH: usize = 100;
 
-/// One relayed record: the record as its own host persists it, and the session held on the
-/// receiving host it is relayed for.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct RelayedRecord {
-    /// The record in the log's own JSON form ([`crate::project_notification_log::record_json`]).
-    pub record_json: String,
-    /// The orchestrator that started the record's session, the recipient of its message, or the
-    /// owner of the watch that follows it.
-    pub anchor_session_id: String,
-}
-
-/// A batch of one project's records, for one user, relayed to one host.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct RelayRequest {
-    /// The sending host: where the records' sessions run.
-    pub origin_daemon_instance_id: String,
-    pub project_id: String,
-    /// The GitHub login the records' OS user maps to on the sender; the receiver maps it to its own.
-    pub github_user: String,
-    /// Oldest first, each with its `seq` on the origin.
-    pub records: Vec<RelayedRecord>,
-    /// How many of the origin's records for this receiver were evicted before they were relayed.
-    pub lost: u64,
-    /// The highest origin `seq` the batch covers.
-    pub through_seq: u64,
-}
-
-/// A receiver's acknowledgement of a [`RelayRequest`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RelayAck {
-    /// The highest origin `seq` the receiver holds of the batch's origin and project.
-    pub received_through_seq: u64,
-}
-
-/// A watch on another host follows one of this host's sessions by name.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct FollowRequest {
-    /// The host whose watch follows the session.
-    pub follower_daemon_instance_id: String,
-    pub project_id: String,
-    pub session_id: String,
-    /// The follower's session that holds the watch.
-    pub watcher_session_id: String,
-    pub until_unix_ms: u64,
-    pub github_user: String,
-    /// Whether the watch that follows asks for the `activity` kind on the session: the follower
-    /// publishes — and so records — the session's tool calls' ends only while something asks.
-    ///
-    /// Not `deny_unknown_fields` — the only struct here that isn't — so a follower built before
-    /// the field existed still registers a follow that names it: its watches get every record
-    /// they always got, and the activity records it never asked for are simply never published.
-    #[serde(default)]
-    pub wants_activity: bool,
-}
-
-/// What the relay needs from the daemon: who this host is, whose sessions are where, and the
-/// transport to the other hosts.
 #[async_trait]
-pub trait RelayPorts: Send + Sync {
-    /// This host, as the eligible-daemon roster names it.
-    fn local_instance_id(&self) -> String;
-    /// This host, by the id that survives this process — what a spawn records as the
-    /// orchestrator's host on a daemon that mints its routing id per run. A record naming it
-    /// concerns this host, not a peer's.
-    fn local_base_instance_id(&self) -> String;
-    /// The GitHub login `os_user` maps to on this host.
-    fn github_user_of(&self, os_user: &str) -> Option<String>;
-    /// Where `os_user`'s sessions live on this host.
-    fn sessions_base_for(&self, os_user: &str) -> Option<PathBuf>;
-    /// Hand `request` to `host`; its acknowledgement, or why it was not taken.
-    async fn relay(&self, host: &str, request: &RelayRequest) -> Result<RelayAck, String>;
-    /// Whether `host` is on the roster of live peers right now. A host off it cannot take a
-    /// batch, and — past a settle period — is reported to the watches that follow its sessions.
-    fn on_roster(&self, host: &str) -> bool;
+impl NotificationRelaying for NotificationRelay {
+    async fn run(self: Arc<Self>, retry: Duration) {
+        NotificationRelay::run(self, retry).await
+    }
+
+    fn follow(&self, request: &FollowRequest) {
+        NotificationRelay::follow(self, request)
+    }
+
+    fn has_activity_interest(&self, project_id: &str, session_id: &str) -> bool {
+        NotificationRelay::has_activity_interest(self, project_id, session_id)
+    }
 }
 
 /// One session another host's watch follows.

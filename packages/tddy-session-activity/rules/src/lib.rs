@@ -10,9 +10,19 @@
 //! - [`idle_transitions`] — the line between a session's agent being active and idle, and the
 //!   transition a reported status makes across it.
 //! - [`antigravity_guard`] — the pure `PreToolUse` orchestrator guard policy for Antigravity CLI.
+//! - [`activity_filter`], [`path_grants`], [`path_access`], [`notification_relay`],
+//!   [`pull_requests`], [`session_messages`], [`orchestrator_presence`] — the values and checks a
+//!   watch, an access request, the relay, a message and a presence question are made of.
 
+pub mod activity_filter;
 pub mod antigravity_guard;
 pub mod codebase_connection;
 pub mod hook_status;
 pub mod idle_transitions;
 pub mod managed_worktree;
+pub mod notification_relay;
+pub mod orchestrator_presence;
+pub mod path_access;
+pub mod path_grants;
+pub mod pull_requests;
+pub mod session_messages;

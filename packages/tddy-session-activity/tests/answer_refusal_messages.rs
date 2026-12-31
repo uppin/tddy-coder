@@ -2,7 +2,7 @@
 //! agent reads in the tool's error, so each names the remedy.
 
 use pretty_assertions::assert_eq;
-use tddy_session_activity::answers::AnswerRefusal;
+use tddy_session_activity::api::session_answers::AnswerRefusal;
 
 #[test]
 fn a_caller_that_is_not_the_orchestrator_is_told_permission_denied_and_who_is() {

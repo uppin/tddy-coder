@@ -13,9 +13,9 @@ use tddy_changeset_api::api::pending_question::{
 };
 use tddy_discovery_api::api::subagent::AnsweredBy;
 use tddy_session_activity::answers::{
-    answered_question_output, question_tool_call_id, validate_question_answers, AnswerRefusal,
-    QuestionAnswer,
+    answered_question_output, question_tool_call_id, validate_question_answers,
 };
+use tddy_session_activity::api::session_answers::{AnswerRefusal, QuestionAnswer};
 use tddy_session_activity::pending_answers::{
     DeliveredQuestionAnswers, PendingAnswers, QuestionWaitOutcome,
 };

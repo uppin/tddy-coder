@@ -9,6 +9,7 @@ mod base_freshness;
 mod home_caller_confirmation;
 pub mod home_terminal_leases;
 pub mod host_tools;
+mod lsp_root_store;
 mod lsp_roots;
 pub mod notification_relay;
 mod orchestrator_reach;
@@ -49,7 +50,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_host_service::{GithubCli, HostServiceImpl};
 use tddy_rpc::Status;
-use tddy_session_activity::project_notification_log::ProjectNotificationLog;
+use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
 use tddy_session_files_api::api::host_documents::HostDocuments;
 use tddy_session_files_api::api::session_files::SessionFileStores;
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
@@ -124,7 +125,8 @@ pub(crate) struct ProjectHomeHost {
         Arc<dyn tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests>,
     /// The PR watcher — a PR assigned to a work item is watched for its queue's owner;
     /// `None` on a daemon with no GitHub inbox.
-    pub(crate) pr_watcher: Option<Arc<tddy_session_activity::pr_activity::PrWatcher>>,
+    pub(crate) pr_watcher:
+        Option<Arc<dyn tddy_session_activity_api::api::pull_request_watch::PullRequestWatch>>,
     /// The vaults a project-home git tool reads a target's GitHub identity from (`#project-home` 7/7).
     pub(crate) credential_vaults: Option<Arc<dyn CredentialVaults>>,
     pub(crate) github_cli: GithubCli,
@@ -159,18 +161,21 @@ pub(crate) struct ProjectHomeHost {
     pub(crate) leases: Arc<home_terminal_leases::HomeTerminalLeases>,
     /// The permission prompts this host's claude-cli hooks hold open, the registry
     /// `AnswerSessionPermission` delivers into (`#home-inbox` 6/8).
-    pub(crate) pending_answers: Arc<tddy_session_activity::pending_answers::PendingAnswers>,
+    pub(crate) answers: Arc<dyn tddy_session_activity_api::api::session_answers::SessionAnswers>,
     /// The access requests `RequestPathAccess` records and the activity service lists and answers
     /// (`#orchestra` 6/9).
-    pub(crate) path_access: tddy_session_activity::path_access::PathAccessRequests,
+    pub(crate) path_access: Arc<dyn tddy_session_activity_api::api::path_access::PathAccess>,
     /// The project notification log the daemon registered on its bus, which
     /// `WaitProjectNotifications` and `ReadProjectNotifications` read (`#home-inbox` 7/8). `None`
     /// on a host with none installed.
-    pub(crate) notification_log: Option<Arc<ProjectNotificationLog>>,
+    pub(crate) notification_log: Option<Arc<dyn ProjectNotifications>>,
     /// The bus a session's `PostSessionMessage` is published on (`#activity-wake` 5/5). `None` on a
     /// host with none.
-    pub(crate) notification_bus:
-        Option<Arc<tddy_session_activity::session_notifications::SessionNotificationBus>>,
+    pub(crate) notification_bus: Option<crate::work_queue::activity::SessionPublisher>,
+    /// Names a session the way every other surface does, without the host's coding agents.
+    pub(crate) labels: Arc<dyn tddy_session_activity_api::api::session_labels::SessionLabels>,
+    /// This host's session records, which list the sessions of a sessions directory.
+    pub(crate) records: Arc<dyn tddy_session_activity_api::api::session_records::SessionRecords>,
     /// The task tools (`#host-roster` 5/10), late-bound by [`ExecToolRpcHandler::attach_task_tools`];
     /// unset until attached, and a task tool then refuses.
     pub(crate) task_tools: Arc<OnceLock<Arc<task_tools::DaemonTaskTools>>>,
@@ -185,7 +190,7 @@ pub(crate) struct ProjectHomeHost {
     /// The session watches the watch tools keep and every orchestrator's answer carries the events
     /// of (`#activity-wake` 2/3). `None` on a host with none.
     pub(crate) session_watches:
-        Option<Arc<tddy_session_activity::session_watches::SessionWatchStore>>,
+        Option<Arc<dyn tddy_session_activity_api::api::session_inbox::SessionFollowing>>,
     /// This host's activity surface, which `NotifyOperator` publishes through in process
     /// (`#home-inbox` 11/11).
     pub(crate) activity: Arc<tddy_session_lifecycle::connection_service::PeerRoutedActivity>,
@@ -221,8 +226,9 @@ pub(crate) struct ProjectHomeHost {
     /// [`ExecToolRpcHandler::start_notification_relay`]: what a peer's follow registers with (n5).
     /// Shared with the host, whose activity service reads its follow interests to decide what a
     /// session's `activity` events are recorded for.
-    pub(crate) relay:
-        Arc<OnceLock<Arc<tddy_session_activity::notification_relay::NotificationRelay>>>,
+    pub(crate) relay: Arc<
+        OnceLock<Arc<dyn tddy_session_activity_api::api::notification_relay::NotificationRelaying>>,
+    >,
     /// Where a batch relayed here cues the waker, set by
     /// [`ExecToolRpcHandler::start_watch_waker`]: a relayed record never rides this host's bus.
     pub(crate) relayed_cues: OnceLock<tokio::sync::mpsc::Sender<watch_wake::WakeCue>>,
@@ -265,10 +271,12 @@ impl ExecToolRpcHandler {
                 leases: Arc::new(home_terminal_leases::HomeTerminalLeases::following(
                     host.agent_ends(),
                 )),
-                pending_answers: host.pending_answers(),
-                path_access: host.path_access_requests(),
+                answers: host.session_answers(),
+                path_access: host.path_access(),
                 notification_log: host.project_notification_log(),
-                notification_bus: host.session_notification_bus(),
+                notification_bus: host.notification_publisher(),
+                labels: host.labels_without_agents(),
+                records: host.session_records(),
                 session_watches: host.session_watches(),
                 activity: Arc::new(host.activity_service()),
                 automations: host.automations(),

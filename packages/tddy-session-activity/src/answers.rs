@@ -23,6 +23,7 @@
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use tddy_changeset_api::api::agent_activity::{
     append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED,
@@ -38,6 +39,10 @@ use tddy_discovery_api::api::subagent::{
 };
 use tddy_session_store_api::api::error::WorkflowError;
 
+use crate::api::session_answers::{
+    AnswerRefusal, AnsweredPermission, AnsweredQuestion, AnsweringCaller, QuestionAnswer,
+    SessionAnswers,
+};
 use crate::pending_answers::PendingAnswers;
 
 mod question;
@@ -46,7 +51,6 @@ mod question;
 // answer above; one path, `answers::answer_question`.
 pub use question::{
     answer_question, answered_question_output, question_tool_call_id, validate_question_answers,
-    AnsweredQuestion, QuestionAnswer, ANSWER_SESSION_PERMISSION,
 };
 
 /// Allow this one call: Claude's `allow`.
@@ -57,16 +61,54 @@ pub const ALLOW_ALWAYS: &str = "allow_always";
 /// Refuse this one call: Claude's `deny`, with the answer's message.
 pub const REJECT_ONCE: &str = "reject_once";
 
-/// The tool a question (not a permission) is answered with, named by the refusal.
-pub const ANSWER_SESSION_QUESTION: &str = "AnswerSessionQuestion";
+/// The [`SessionAnswers`] of this host: its registry of waiting hooks and the filesystem its
+/// sessions' records are on.
+pub struct HostSessionAnswers {
+    pub pending: Arc<PendingAnswers>,
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
+}
 
-/// The session answering, as its own host confirms it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AnsweringCaller {
-    pub session_id: String,
-    /// The daemon that runs the caller; compared with the child's
-    /// `orchestrator_daemon_instance_id` (absent there = the child's own host).
-    pub daemon_instance_id: String,
+impl HostSessionAnswers {
+    fn context<'a>(
+        &'a self,
+        sessions_base: &'a Path,
+        this_daemon_instance_id: &'a str,
+    ) -> AnswerContext<'a> {
+        AnswerContext {
+            sessions_base,
+            this_daemon_instance_id,
+            pending: &self.pending,
+            fs: &*self.fs,
+        }
+    }
+}
+
+impl SessionAnswers for HostSessionAnswers {
+    fn answer_permission(
+        &self,
+        sessions_base: &Path,
+        this_daemon_instance_id: &str,
+        caller: &AnsweringCaller,
+        target: &str,
+        answer: PermissionAnswer,
+        message: Option<String>,
+    ) -> Result<AnsweredPermission, AnswerRefusal> {
+        let context = self.context(sessions_base, this_daemon_instance_id);
+        answer_permission(&context, caller, target, answer, message)
+    }
+
+    fn answer_question(
+        &self,
+        sessions_base: &Path,
+        this_daemon_instance_id: &str,
+        caller: &AnsweringCaller,
+        target: &str,
+        request_id: &str,
+        answers: Vec<QuestionAnswer>,
+    ) -> Result<AnsweredQuestion, AnswerRefusal> {
+        let context = self.context(sessions_base, this_daemon_instance_id);
+        answer_question(&context, caller, target, request_id, answers)
+    }
 }
 
 /// Where the child lives and the registry its hook waits in.
@@ -78,108 +120,6 @@ pub struct AnswerContext<'a> {
     pub pending: &'a PendingAnswers,
     /// Where the child's session files are read and written.
     pub fs: &'a dyn tddy_fs_contract::Fs,
-}
-
-/// An answer that was delivered.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AnsweredPermission {
-    pub session_id: String,
-    pub request_id: String,
-    /// The orchestrator's session id.
-    pub answered_by: String,
-    /// The chosen option; empty when cancelled.
-    pub option_id: String,
-    pub cancelled: bool,
-    pub at_unix_ms: u64,
-}
-
-/// Why an answer was refused. Every refusal leaves the waiting hook waiting.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum AnswerRefusal {
-    /// The caller is not the child's orchestrator: permission denied.
-    NotTheOrchestrator {
-        caller: String,
-        target: String,
-        /// Who is, when the child has one.
-        orchestrator: Option<String>,
-    },
-    /// The request was answered already, by `by`.
-    AlreadyAnswered { request_id: String, by: String },
-    /// The child waits on no question under that id, or no hook is waiting on it any more (its
-    /// wait timed out, and the person answers in Claude's terminal).
-    UnknownRequest { request_id: String },
-    /// The pending question is a question, not a permission.
-    NotAPermission { request_id: String, kind: String },
-    /// The option is not one the request offers.
-    UnknownOption {
-        request_id: String,
-        option_id: String,
-    },
-    /// The pending question is a permission, not a question (`#home-inbox` 8/9).
-    NotAQuestion { request_id: String, kind: String },
-    /// The answers do not fit the question: an index it does not have, a label it does not offer, or
-    /// several selections on a single-choice question (`#home-inbox` 8/9). `reason` says which.
-    InvalidAnswers { request_id: String, reason: String },
-    /// The child's pending question carries no `request_id` — a `tool` session's clarification,
-    /// which is answered through its presenter, not here (`#home-inbox` 8/9).
-    NoRequestId { session_id: String },
-    /// The child's records could not be read, so nothing was delivered.
-    Io(String),
-}
-
-impl std::fmt::Display for AnswerRefusal {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::NotTheOrchestrator {
-                caller,
-                target,
-                orchestrator,
-            } => write!(
-                f,
-                "permission denied: session {caller} is not the orchestrator of session {target} \
-                 (its orchestrator is {})",
-                orchestrator.as_deref().unwrap_or("none")
-            ),
-            Self::AlreadyAnswered { request_id, by } => {
-                write!(
-                    f,
-                    "permission request '{request_id}' was already answered by {by}"
-                )
-            }
-            Self::UnknownRequest { request_id } => write!(
-                f,
-                "no request '{request_id}' is pending on that session: nothing waits for its \
-                 answer any more (the session may be asking it again under a new request_id; \
-                 ReadSessionActivity names it)"
-            ),
-            Self::NotAPermission { request_id, kind } => write!(
-                f,
-                "pending question '{request_id}' is a {kind} question, not a permission: \
-                 answer it with {ANSWER_SESSION_QUESTION}"
-            ),
-            Self::UnknownOption {
-                request_id,
-                option_id,
-            } => write!(
-                f,
-                "permission request '{request_id}' offers no option '{option_id}'"
-            ),
-            Self::NotAQuestion { request_id, kind } => write!(
-                f,
-                "pending question '{request_id}' is a {kind} request, not a question: \
-                 answer it with {ANSWER_SESSION_PERMISSION}"
-            ),
-            Self::InvalidAnswers { request_id, reason } => {
-                write!(f, "answers to question '{request_id}' refused: {reason}")
-            }
-            Self::NoRequestId { session_id } => write!(
-                f,
-                "session {session_id}'s pending question carries no request_id: it is answered \
-                 through the session's own presenter, not with {ANSWER_SESSION_QUESTION}"
-            ),
-            Self::Io(reason) => write!(f, "{reason}"),
-        }
-    }
 }
 
 /// `question` as an orchestrator reads it.

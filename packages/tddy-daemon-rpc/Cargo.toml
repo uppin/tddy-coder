@@ -23,7 +23,8 @@ tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }
 tddy-accounts = { path = "../tddy-accounts" }
 tddy-coding-subagent = { path = "../tddy-coding-subagent" }
 # The project-home tools resolve targets from the same `.session.yaml` store the ListSessions RPC reads
-# (`#project-home` 5/7).
+# (`#project-home` 5/7). Production code reads the ports of its `api/` and the pure `rules/`, which the
+# host wires; Bazel carries no edge to the implementation.
 tddy-session-activity = { path = "../tddy-session-activity" }
 tddy-session-activity-rules = { path = "../tddy-session-activity/rules" }
 # `automations`: the engine over the host's store, with this daemon's delivery ports (`#automations` 2/4).
@@ -112,6 +113,9 @@ uuid = { version = "1", features = ["v4"] }
 # The shared test support installs the real worktree operations when this is on; only the
 # tests-only wiring part `whole/worktree-tests` turns it on.
 real-worktrees = []
+# The shared test support builds hosts over the session activity stores when this is on; only the
+# tests-only wiring part `whole/wiring-tests` turns it on.
+session-stores = []
 
 [dev-dependencies]
 tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }

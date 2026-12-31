@@ -41,7 +41,9 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
             return self.renew_agent_session_token(request).map(Response::new);
         }
         // The relay's internal names are never tools (n5): see `serve_relay_call`.
-        if tddy_session_activity::notification_relay::is_relay_tool(&request.get_ref().tool_name) {
+        if tddy_session_activity_rules::notification_relay::is_relay_tool(
+            &request.get_ref().tool_name,
+        ) {
             return self.serve_relay_call(request).await.map(Response::new);
         }
         let (forwarded_by, req) = (forwarding_daemon(request.metadata()), request.into_inner());
@@ -129,7 +131,8 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
                         &self.tddy_data_dir,
                         &req_conn,
                     )?;
-                    reject_refused_local_exec_tool(&self.fs, &sessions_base, &req)?;
+                    let access = self.project_home_host.path_access.as_ref();
+                    reject_refused_local_exec_tool(&self.fs, access, &sessions_base, &req)?;
                     self.run_locally(&req_conn, &sessions_base, &worktree_root)
                         .await?
                 }
@@ -522,7 +525,8 @@ impl ExecToolRpcHandler {
             &self.tddy_data_dir,
             &req_conn,
         )?;
-        reject_refused_local_exec_tool(&self.fs, &sessions_base, &req)?;
+        let access = self.project_home_host.path_access.as_ref();
+        reject_refused_local_exec_tool(&self.fs, access, &sessions_base, &req)?;
         let response = self
             .run_locally(&req_conn, &sessions_base, &worktree_root)
             .await?;

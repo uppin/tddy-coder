@@ -29,8 +29,10 @@ use tddy_service_interface::proto::activity::{
     AwaitQuestionOutcome,
 };
 use tddy_session_activity::answers::{
-    answer_permission, clear_answered_pending_question, AnswerContext, AnswerRefusal,
-    AnsweredPermission, AnsweringCaller, ALLOW_ONCE, REJECT_ONCE,
+    answer_permission, clear_answered_pending_question, AnswerContext, ALLOW_ONCE, REJECT_ONCE,
+};
+use tddy_session_activity::api::session_answers::{
+    AnswerRefusal, AnsweredPermission, AnsweringCaller,
 };
 use tddy_session_activity::orchestrator_presence::OrchestratorPresence;
 use tddy_session_activity::pending_answers::PendingAnswers;

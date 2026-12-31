@@ -15,18 +15,20 @@ use std::time::Duration;
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use project_notification_log_support::{a_log_over, sessions_of, write_session};
-use tddy_session_activity::notification_relay::{
-    NotificationRelay, RelayAck, RelayPorts, RelayRequest, RELAY_SESSION_NOTIFICATIONS,
+use tddy_session_activity::api::notification_relay::RelayPorts;
+use tddy_session_activity::notification_relay::NotificationRelay;
+use tddy_session_activity_rules::notification_relay::{
+    RelayAck, RelayRequest, RELAY_SESSION_NOTIFICATIONS,
 };
 /// The relay's own internal name, as a peer that predates it answers it.
 const RELAY_TOOL_NAME: &str = RELAY_SESSION_NOTIFICATIONS;
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_session_activity::project_notification_log::{
-    record_from_json, ProjectNotificationLog, ProjectNotificationScope, RelayedBatch,
-    PROJECT_NOTIFICATION_CAPACITY,
+use tddy_session_activity::api::project_notifications::{
+    record_from_json, ProjectNotificationScope, RelayedBatch, PROJECT_NOTIFICATION_CAPACITY,
 };
+use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 
 const PROJECT: &str = "project-a";
@@ -303,7 +305,7 @@ async fn a_relayed_record_is_never_relayed_again() {
     // third host — appended as relayed
     let world = a_world();
     let relay = world.start();
-    let foreign = tddy_session_activity::project_notification_log::ProjectNotificationRecord {
+    let foreign = tddy_session_activity::api::project_notifications::ProjectNotificationRecord {
         seq: 7,
         session_id: CHILD.to_string(),
         label: "s".to_string(),
@@ -343,8 +345,8 @@ async fn a_relayed_record_is_never_relayed_again() {
 fn a_record(
     seq: u64,
     text: &str,
-) -> tddy_session_activity::project_notification_log::ProjectNotificationRecord {
-    tddy_session_activity::project_notification_log::ProjectNotificationRecord {
+) -> tddy_session_activity::api::project_notifications::ProjectNotificationRecord {
+    tddy_session_activity::api::project_notifications::ProjectNotificationRecord {
         seq,
         session_id: CHILD.to_string(),
         label: "child".to_string(),
@@ -366,7 +368,7 @@ fn a_record(
 }
 
 fn a_batch(
-    records: Vec<tddy_session_activity::project_notification_log::ProjectNotificationRecord>,
+    records: Vec<tddy_session_activity::api::project_notifications::ProjectNotificationRecord>,
     lost: u64,
 ) -> RelayedBatch {
     let through_seq = records.last().map_or(0, |r| r.seq);
@@ -553,13 +555,13 @@ async fn records_no_host_was_owed_are_never_counted_lost() {
 // ── an `activity` watch across the two hosts ─────────────────────────────────────────────────
 // (docs/dev/1-WIP/2026-11-30-watch-any-activity.md)
 
-use tddy_session_activity::project_notification_log::ProjectNotificationRecord;
-use tddy_session_activity::session_watches::activity::{
-    ActivityFilter, ActivityItemNotice, ActivityStatus,
+use tddy_changeset_format::agent_activity::{ActivityItemNotice, ActivityStatus};
+use tddy_session_activity::api::project_notifications::ProjectNotificationRecord;
+use tddy_session_activity::api::session_watches::{
+    WatchFilter, WatchKind, WatchOptions, WatchOwner,
 };
-use tddy_session_activity::session_watches::{
-    SessionWatchStore, WatchFilter, WatchKind, WatchOptions, WatchOwner,
-};
+use tddy_session_activity::session_watches::SessionWatchStore;
+use tddy_session_activity_rules::activity_filter::ActivityFilter;
 
 const NOW_MS: u64 = 1_793_000_000_000;
 const AN_HOUR: Duration = Duration::from_secs(3_600);
@@ -595,8 +597,10 @@ fn a_watchers_owner() -> WatchOwner {
 }
 
 /// The follow a watch on the orchestrator's host registers on the child's host.
-fn a_follow(wants_activity: bool) -> tddy_session_activity::notification_relay::FollowRequest {
-    tddy_session_activity::notification_relay::FollowRequest {
+fn a_follow(
+    wants_activity: bool,
+) -> tddy_session_activity_rules::notification_relay::FollowRequest {
+    tddy_session_activity_rules::notification_relay::FollowRequest {
         follower_daemon_instance_id: ORCHESTRATORS_HOST.to_string(),
         project_id: PROJECT.to_string(),
         session_id: CHILD.to_string(),

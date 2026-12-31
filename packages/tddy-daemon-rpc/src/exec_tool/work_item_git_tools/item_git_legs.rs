@@ -53,7 +53,7 @@ impl DaemonStackGitTools {
             node_id,
             (parents_of(&before), parents_of(&after)),
             &after.stack,
-            tddy_session_activity::work_queue_activity::Actor::Agent {
+            crate::work_queue::activity::Actor::Agent {
                 session_id: caller.session_id.clone(),
             },
         )
@@ -106,7 +106,7 @@ impl DaemonStackGitTools {
             clients: self.github.clone(),
             activity: crate::work_queue::move_activity::ActivitySink::on(
                 self.notification_bus.as_ref(),
-                tddy_session_activity::work_queue_activity::Actor::Agent {
+                crate::work_queue::activity::Actor::Agent {
                     session_id: caller.session_id.clone(),
                 },
             ),

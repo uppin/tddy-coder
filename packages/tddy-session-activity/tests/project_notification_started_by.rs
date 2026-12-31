@@ -25,9 +25,10 @@ use project_notification_log_support::{a_log_over, sessions_of, write_session};
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_session_activity::project_notification_log::{
-    record_json, ProjectNotificationLog, ProjectNotificationRecord, ProjectNotificationScope,
+use tddy_session_activity::api::project_notifications::{
+    record_json, ProjectNotificationRecord, ProjectNotificationScope,
 };
+use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
 

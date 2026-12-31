@@ -10,6 +10,7 @@
 //! Feature doc: docs/ft/daemon/session-notifications.md § Agent-written notifications.
 //! Changeset: docs/dev/changesets/2026-10-29-home-inbox-sweep.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::sync::Arc;

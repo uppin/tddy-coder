@@ -166,10 +166,11 @@ pub(crate) struct HostInstalls {
     /// `WaitProjectNotifications` and `ReadProjectNotifications` tools read (`#home-inbox` 7/8).
     /// `None` on a host with none installed, whose tools then refuse.
     pub(super) project_notification_log:
-        Option<Arc<tddy_session_activity::project_notification_log::ProjectNotificationLog>>,
-    /// The project-home watch tools' store (`#activity-wake` 2/3); `None` on a host with none.
+        Option<Arc<dyn tddy_session_activity::api::project_notifications::ProjectNotifications>>,
+    /// The project-home watch tools' watches, waits and inbox (`#activity-wake` 2/3); `None` on a
+    /// host with none.
     pub(super) session_watches:
-        Option<Arc<tddy_session_activity::session_watches::SessionWatchStore>>,
+        Option<Arc<dyn tddy_session_activity::api::session_inbox::SessionFollowing>>,
     /// This host's automations (`#automations` 2/4), installed by the composition root.
     pub(super) automations:
         Option<Arc<dyn tddy_automations_api::api::host_automations::HostAutomations>>,
@@ -292,8 +293,11 @@ pub(crate) struct HostRegistries {
     /// This host's notification relay once it starts, shared with the exec-tool handler that
     /// starts it (`n5`): the activity service asks its follow interests whether anything wants a
     /// session's `activity` events, and the relay itself starts later, on the daemon's wiring.
-    pub(super) notification_relay:
-        Arc<std::sync::OnceLock<Arc<tddy_session_activity::notification_relay::NotificationRelay>>>,
+    pub(super) notification_relay: Arc<
+        std::sync::OnceLock<
+            Arc<dyn tddy_session_activity::api::notification_relay::NotificationRelaying>,
+        >,
+    >,
     /// This host's own handle, installed once the top-level `Arc` exists (`runtime::build`), from
     /// which each jail's sandbox-IPC bridge is built. Weak: it is a field of the host itself.
     pub(super) sandbox_rpc_bridge:

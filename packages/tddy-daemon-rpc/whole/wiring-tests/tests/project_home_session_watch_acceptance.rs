@@ -7,6 +7,7 @@
 //!
 //! Feature: docs/ft/daemon/project-concept.md#watching-sessions
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::sync::Arc;

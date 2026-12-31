@@ -11,7 +11,8 @@ use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
 use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
-use tddy_session_activity::path_grants::{PathGrant, PathGrantMode, PathGrantStore};
+use tddy_session_activity::path_grants::PathGrantStore;
+use tddy_session_activity_rules::path_grants::{PathGrant, PathGrantMode};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
 const HOME_PROJECT: &str = "019d105b-ac0f-78d3-9a89-409731145a3a";

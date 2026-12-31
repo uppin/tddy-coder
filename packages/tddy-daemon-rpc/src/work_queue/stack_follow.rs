@@ -26,8 +26,6 @@ use tddy_github_inbox_api::api::{
     EventKind, GithubInboxReads, InboxError, RepoSlug, StackWatchGuard,
 };
 use tddy_service::proto::work_queue::WorkQueueAddress;
-use tddy_session_activity::session_notifications::SessionNotificationBus;
-use tddy_session_activity::work_queue_activity::{Actor, WorkQueueChange};
 use tddy_work_queue_api::api::items::{AdoptedPrFacts, StoredWorkQueue};
 use tddy_work_queue_rules::group_stack_sync::{
     apply_stack_change, followed_stacks, stack_change, stack_sync_badge_text, PullOnStack,
@@ -39,6 +37,7 @@ use tddy_work_queue_rules::item_links;
 use tddy_worktree_service_api::api::session_pull_requests::PullRequestSite;
 use tokio::sync::Notify;
 
+use super::activity::{Actor, SessionPublisher, WorkQueueChange};
 use super::move_activity::{publish, MovedQueue};
 use crate::exec_tool::work_queue_tools::AttachedEngine;
 
@@ -63,7 +62,7 @@ pub(crate) struct FollowedQueue {
     pub(crate) queue_id: String,
     pub(crate) os_user: String,
     /// Where an applied change is published for the queue's owner; `None` on a host with no bus.
-    pub(crate) bus: Option<Arc<SessionNotificationBus>>,
+    pub(crate) bus: Option<SessionPublisher>,
     /// Who an applied change is published as.
     pub(crate) actor: Actor,
     /// The frame's now, as the inbox's stack cadence is anchored against it — the real clock in
@@ -705,13 +704,11 @@ impl super::WorkQueueRpcHandler {
 mod tests {
     use std::time::Duration;
 
+    use crate::work_queue::activity::test_publisher::RecordingPublisher;
     use pretty_assertions::assert_eq;
     use tddy_core::changeset::{AssignedPr, GroupStack, WorkItem, WorkItemGroup};
     use tddy_core::session_work_queue::SessionWorkQueues;
     use tddy_github_api::api::stacks::StackPull;
-    use tddy_session_activity::session_notifications::{
-        RecordingSessionNotificationSubscriber, SessionNotificationBus,
-    };
 
     use super::super::scripted_engine::ScriptedEngine;
     use super::super::scripted_inbox::ScriptedInbox;
@@ -842,10 +839,7 @@ mod tests {
 
         /// Start a follower on the queue — as the daemon's re-attachment does. `Some` of the new
         /// follower's handle when one started; `None` when one is already following (it is nudged).
-        fn ensure(
-            &self,
-            bus: Option<Arc<SessionNotificationBus>>,
-        ) -> Option<tokio::task::JoinHandle<()>> {
+        fn ensure(&self, bus: Option<SessionPublisher>) -> Option<tokio::task::JoinHandle<()>> {
             ensure_follower(StackFollowInputs {
                 queue: FollowedQueue {
                     store: self.store.clone(),
@@ -960,8 +954,8 @@ mod tests {
     #[tokio::test]
     async fn each_applied_change_publishes_one_group_stack_changed_activity_and_sets_the_badge() {
         // Given — the same followed stack, with the queue owner's notifications recorded
-        let recorded = Arc::new(RecordingSessionNotificationSubscriber::new());
-        let bus = Arc::new(SessionNotificationBus::new().with_subscriber(Arc::clone(&recorded)));
+        let recorded = Arc::new(RecordingPublisher::default());
+        let bus: SessionPublisher = recorded.clone();
         let inbox = AFollowedStack::an_inbox_holding(&[1096, 1097]);
         let world = AFollowedStack::started(inbox);
         world.ensure(Some(bus));

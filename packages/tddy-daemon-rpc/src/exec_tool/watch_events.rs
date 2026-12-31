@@ -14,8 +14,8 @@ use serde_json::{json, Map, Value};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_session_activity::project_notification_log::record_json_on;
-use tddy_session_activity::session_watches::WatchOwner;
+use tddy_session_activity_api::api::project_notifications::record_json_on;
+use tddy_session_activity_api::api::session_watches::WatchOwner;
 use tddy_tool_engine::project_home_watch_stream_tools::{request_from, WAIT_SESSION_WATCH_EVENTS};
 
 use super::ExecToolRpcHandler;
@@ -30,10 +30,7 @@ impl ExecToolRpcHandler {
         req: &ExecuteToolRequest,
         response: ExecuteToolResponse,
     ) -> ExecuteToolResponse {
-        let (Some(watches), Some(log)) = (
-            self.project_home_host.session_watches.as_deref(),
-            self.project_home_host.notification_log.as_deref(),
-        ) else {
+        let Some(watches) = self.project_home_host.session_watches.as_deref() else {
             return response;
         };
         if response.is_error {
@@ -52,7 +49,7 @@ impl ExecToolRpcHandler {
             return response;
         };
         let delivery = watches
-            .take_delivery_leaving(&owner, log, tddy_daemon_kernel::now_unix_ms(), &waited_on)
+            .take_delivery_leaving(&owner, tddy_daemon_kernel::now_unix_ms(), &waited_on)
             .await;
         if delivery.is_empty() {
             return response;
@@ -99,7 +96,7 @@ fn waited_on_watches(req: &ExecuteToolRequest) -> Option<Vec<String>> {
 /// A delivery as it rides on an answer: the records in the log's own JSON, how many were lost to
 /// eviction, and the watches that ended. `None` when a record cannot be spelled.
 fn delivery_events_json(
-    delivery: &tddy_session_activity::session_watches::WatchDelivery,
+    delivery: &tddy_session_activity_api::api::session_watches::WatchDelivery,
     this_host: &str,
 ) -> Option<Value> {
     let events = delivery

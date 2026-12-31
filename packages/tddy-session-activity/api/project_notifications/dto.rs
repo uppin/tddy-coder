@@ -1,4 +1,4 @@
-use crate::project_notification_log::ProjectNotificationRecord;
+use crate::api::project_notifications::ProjectNotificationRecord;
 use serde::{Deserialize, Serialize};
 use tddy_daemon_kernel_api::api::session_notification::{
     AgentNotification, NotificationLevel, QuestionNotice, QuestionNoticeItem, QuestionNoticeOption,
@@ -7,7 +7,7 @@ use tddy_daemon_kernel_api::api::session_notification::{
 
 /// A [`ProjectNotificationRecord`] as JSON.
 #[derive(Serialize, Deserialize)]
-pub(super) struct RecordDto {
+pub struct RecordDto {
     seq: u64,
     session_id: String,
     label: String,
