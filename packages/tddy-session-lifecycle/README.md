@@ -16,8 +16,10 @@ ports and moved by `#carve` 16–21
 ## Conversation worktrees
 
 `LocalExecTools::run_exec_tool_locally` — the one route every exec tool takes — runs a call that
-carries a `conversation_id` through `tddy_subagent_worktree::run_in_conversation` (no branch inside
-`stream_execute_tool`), and merges the `worktreeChange` into its result.
+carries a `conversation_id` through the injected `ConversationWorktreeSource`
+(`SessionConversations::open_call`, then `ConversationCall::finish`; no branch inside
+`stream_execute_tool`), and merges the `worktreeChange` into its result. A host with no source
+installed refuses such a call.
 
 `run_conversation_worktree_op` (`connection_service/conversation_worktree_op.rs`) serves every
 `ConversationWorktree` operation — `Pull`, `PullRange`, `Remove`, `Reset`, `Diff`, `Sync` — with one

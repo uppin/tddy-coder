@@ -39,6 +39,8 @@ pub use tddy_room_client::{NoRoomTransport, RoomConnector};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
+use tddy_session_sync_api::api::mirrors::SessionMirrors;
+use tddy_subagent_worktree_api::api::conversation_worktrees::ConversationWorktreeSource;
 
 /// The capabilities of the session host the agent topic calls and does not own.
 ///
@@ -143,9 +145,28 @@ pub struct AgentRoster {
     pub git: GitResolver,
     /// Where session, project and agent-def files are read and written.
     pub fs: Arc<dyn tddy_fs_contract::Fs>,
+    /// What gives a clone-placed conversation a worktree of its own, installed by the composition
+    /// root. `None` refuses such an open.
+    pub conversation_worktrees: Option<Arc<dyn ConversationWorktreeSource>>,
+    /// What keeps a hosted clone equal to its session, installed by the composition root. `None`
+    /// refuses to hold a clone.
+    pub session_mirrors: Option<Arc<dyn SessionMirrors>>,
 }
 
 impl AgentRoster {
+    /// The installed conversation worktree source. A host with none is refused: a clone-placed
+    /// conversation never works on the session worktree instead.
+    pub(crate) fn conversation_worktree_source(
+        &self,
+    ) -> Result<&dyn ConversationWorktreeSource, Status> {
+        self.conversation_worktrees.as_deref().ok_or_else(|| {
+            Status::failed_precondition(
+                "this host has no conversation worktree source installed, so a clone-placed \
+                 agent's conversation cannot be opened",
+            )
+        })
+    }
+
     /// The fields as the borrowed view the functions in `tddy-session-agents` take.
     pub(crate) fn state(&self) -> AgentRosterState<'_> {
         AgentRosterState {
@@ -167,6 +188,7 @@ impl AgentRoster {
             roster_keepalive_interval: self.roster_keepalive_interval,
             session_admissions: &self.session_admissions,
             model_registry: &self.model_registry,
+            session_mirrors: &self.session_mirrors,
         }
     }
 }

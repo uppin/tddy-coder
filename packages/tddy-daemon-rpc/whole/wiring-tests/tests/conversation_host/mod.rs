@@ -1,0 +1,39 @@
+//! Daemons whose conversations get git worktrees of their own, installed as the composition root
+//! installs them.
+
+#![allow(dead_code)] // each suite uses the daemon it needs
+
+use std::path::PathBuf;
+use std::sync::Arc;
+
+use tddy_coding_subagent::CodingAgentLauncher;
+use tddy_daemon_rpc::test_util::TestDaemon;
+use tddy_session_lifecycle::connection_service::DaemonSessionHost;
+use tddy_session_lifecycle::test_util::test_host;
+use tddy_subagent_worktree::GitConversationWorktrees;
+
+/// [`tddy_daemon_rpc::test_util::test_service`] over a host with git conversation worktrees.
+pub fn test_service(
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+    sessions_base: PathBuf,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+) -> TestDaemon {
+    a_daemon_over(test_host(fs, sessions_base, sandbox_ports))
+}
+
+/// [`test_service`] with `launcher` starting every coding-agent subagent.
+pub fn test_service_with_coding_agent_launcher(
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+    sessions_base: PathBuf,
+    launcher: Arc<dyn CodingAgentLauncher>,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+) -> TestDaemon {
+    a_daemon_over(test_host(fs, sessions_base, sandbox_ports).with_coding_agent_launcher(launcher))
+}
+
+fn a_daemon_over(host: DaemonSessionHost) -> TestDaemon {
+    let daemon =
+        TestDaemon::from_host(host.with_conversation_worktrees(Arc::new(GitConversationWorktrees)));
+    daemon.as_arc().install_sandbox_rpc_bridge();
+    daemon
+}

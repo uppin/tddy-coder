@@ -375,15 +375,23 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
             &self.tddy_data_dir,
             &as_exec_tool,
         )?;
-        let result_json = run_conversation_worktree_op(
-            &crate::resolved_git(&self.git)?,
-            &self.fs,
+        let source = self
+            .local_exec_tools
+            .conversation_worktrees()
+            .ok_or_else(|| {
+                Status::failed_precondition(
+                    "this host has no conversation worktree source installed, so a \
+                     ConversationWorktree request cannot be served",
+                )
+            })?;
+        let conversations = source.of_session(
+            crate::resolved_git(&self.git)?,
+            std::sync::Arc::clone(&self.fs),
             &worktree_root,
             &req.session_id,
-            &req.conversation_id,
-            op,
-        )
-        .await?;
+        );
+        let result_json =
+            run_conversation_worktree_op(conversations.as_ref(), &req.conversation_id, op).await?;
         Ok(Response::new(ConversationWorktreeResponse { result_json }))
     }
     /// A headless coding agent's permission request, held open until its conversation answers it.

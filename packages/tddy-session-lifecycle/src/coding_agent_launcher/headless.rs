@@ -28,7 +28,7 @@ use tddy_core::McpServerSpec;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::daemon_identity::local_base_instance_id_for_config;
 use tddy_discovery_api::api::subagent::SubagentError;
-use tddy_subagent_worktree::ConversationId;
+use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
 
 /// Whether `spec`'s headless MCP slot (its agent's own when the headless block names none) registers
 /// the tool server inline, on the argv.

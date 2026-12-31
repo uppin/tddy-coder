@@ -64,3 +64,47 @@ impl std::fmt::Display for ReconcileReason {
         }
     }
 }
+
+/// Why a stream of frames is not a patch.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DeltaError {
+    /// The stream ended without a single frame. Distinct from a patch of zero bytes, which is one
+    /// frame carrying nothing — that is how "the call changed nothing" is said (AC9), and reading
+    /// a failed stream as it would be a mirror that quietly skipped a tick.
+    NoFrames,
+    /// The frames disagree about what they are describing. Every describing field repeats on every
+    /// frame precisely so this is detectable rather than resolved by trusting the first one.
+    Inconsistent {
+        field: &'static str,
+        first: String,
+        later: String,
+    },
+    /// Fewer bytes arrived than the frames said the patch has. `git apply` would reject the tail
+    /// half of a hunk anyway; this says why, at the point the bytes went missing.
+    Truncated { declared: u64, received: usize },
+}
+
+impl std::fmt::Display for DeltaError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            DeltaError::NoFrames => {
+                f.write_str("the delta stream ended without a frame; ")?;
+                f.write_str("a patch of no bytes is one empty frame, not none")
+            }
+            DeltaError::Inconsistent {
+                field,
+                first,
+                later,
+            } => {
+                write!(f, "the delta's frames disagree about {field}: ")?;
+                write!(f, "the first said {first}, a later one said {later}")
+            }
+            DeltaError::Truncated { declared, received } => {
+                write!(f, "the delta declared {declared} bytes ")?;
+                write!(f, "and {received} arrived")
+            }
+        }
+    }
+}
+
+impl std::error::Error for DeltaError {}

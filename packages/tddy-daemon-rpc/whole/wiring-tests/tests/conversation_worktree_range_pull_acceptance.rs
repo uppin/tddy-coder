@@ -1,22 +1,25 @@
-//! Acceptance: `ConversationWorktree { reset }` takes a conversation's worktree back to a commit.
+//! Acceptance: `ConversationWorktree { pull_range }` hands exactly a range of a conversation's
+//! commits to the session worktree, skipping what the caller already took.
 //!
-//! Feature: docs/ft/coder/managed-codebase-subagents.md § A rewind takes the worktree back
+//! Feature: docs/ft/coder/managed-codebase-subagents.md § `subagent_pull` — take part of the work now
+
+mod conversation_host;
 
 use std::path::{Path, PathBuf};
 
+use conversation_host::test_service;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::testing::a_session_metadata;
-use tddy_daemon_rpc::test_util::test_service;
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{
     conversation_worktree_request::Op, ConversationWorktreeRequest, ExecToolService,
-    ExecuteToolRequest, ResetOp,
+    ExecuteToolRequest, PullRangeOp,
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
-const SESSION_ID: &str = "conversation-worktree-reset-session";
+const SESSION_ID: &str = "conversation-worktree-range-pull-session";
 
 /// A daemon serving one session whose worktree is a real git checkout.
 struct ADaemonWithASession {
@@ -94,12 +97,6 @@ impl ADaemonWithASession {
             .expect("ConversationWorktree answers");
         serde_json::from_str(&response.get_ref().result_json).expect("result JSON")
     }
-
-    fn conversation_root(&self, conversation_id: &str) -> PathBuf {
-        self.worktree
-            .join("tmp/subagent-worktrees")
-            .join(conversation_id)
-    }
 }
 
 fn an_execute_tool(
@@ -131,37 +128,36 @@ fn a_conversation_worktree_request(
     }
 }
 
+impl ADaemonWithASession {
+    /// Write `path` through the conversation and return the commit that recorded it.
+    async fn commit_through_the_conversation(&self, path: &str) -> String {
+        self.tool_call(
+            "explore",
+            "Write",
+            json!({ "path": path, "contents": format!("{path}\n") }),
+        )
+        .await["worktreeChange"]["commit"]
+            .as_str()
+            .expect("the write committed")
+            .to_string()
+    }
+}
+
 #[tokio::test]
-async fn reset_moves_the_conversation_worktree_back_to_the_commit() {
+async fn pull_range_hands_exactly_the_range_to_the_session_worktree() {
     // Given
     let daemon = a_daemon_with_a_git_session();
-    let first = daemon
-        .tool_call(
-            "explore",
-            "Write",
-            json!({ "path": "a.txt", "contents": "a\n" }),
-        )
-        .await["worktreeChange"]["commit"]
-        .as_str()
-        .expect("the first write committed")
-        .to_string();
-    let second = daemon
-        .tool_call(
-            "explore",
-            "Write",
-            json!({ "path": "b.txt", "contents": "b\n" }),
-        )
-        .await["worktreeChange"]["commit"]
-        .as_str()
-        .expect("the second write committed")
-        .to_string();
+    daemon.commit_through_the_conversation("a.txt").await;
+    let second = daemon.commit_through_the_conversation("b.txt").await;
 
     // When
     let answer = daemon
         .conversation_worktree(
             "explore",
-            Op::Reset(ResetOp {
-                commit: first.clone(),
+            Op::PullRange(PullRangeOp {
+                from: second.clone(),
+                to: second.clone(),
+                already_pulled: vec![],
             }),
         )
         .await;
@@ -169,50 +165,41 @@ async fn reset_moves_the_conversation_worktree_back_to_the_commit() {
     // Then
     assert_eq!(
         (
-            answer,
-            daemon.conversation_root("explore").join("b.txt").exists(),
-            short_head(&daemon.conversation_root("explore")),
+            answer["pulled"]["commits"].clone(),
+            daemon.worktree.join("a.txt").exists(),
+            daemon.worktree.join("b.txt").exists(),
         ),
-        (
-            json!({ "reset": { "to": first.clone(), "droppedCommits": [second] } }),
-            false,
-            first,
-        )
+        (json!([second]), false, true)
     );
 }
 
 #[tokio::test]
-async fn reset_on_a_conversation_without_a_worktree_reports_no_worktree() {
+async fn pull_range_skips_what_the_caller_already_pulled() {
     // Given
     let daemon = a_daemon_with_a_git_session();
+    let first = daemon.commit_through_the_conversation("a.txt").await;
+    let second = daemon.commit_through_the_conversation("b.txt").await;
 
     // When
     let answer = daemon
         .conversation_worktree(
             "explore",
-            Op::Reset(ResetOp {
-                commit: String::new(),
+            Op::PullRange(PullRangeOp {
+                from: String::new(),
+                to: String::new(),
+                already_pulled: vec![first.clone()],
             }),
         )
         .await;
 
     // Then
     assert_eq!(
-        (answer, daemon.conversation_root("explore").exists()),
-        (json!({ "reset": null }), false)
+        (
+            answer["pulled"]["commits"].clone(),
+            daemon.worktree.join("a.txt").exists(),
+        ),
+        (json!([second]), false)
     );
-}
-
-fn short_head(root: &Path) -> String {
-    let out = tddy_workspace_bins::git_stub::command()
-        .args(["rev-parse", "--short", "HEAD"])
-        .current_dir(root)
-        .output()
-        .expect("spawn git");
-    String::from_utf8(out.stdout)
-        .expect("utf-8")
-        .trim()
-        .to_string()
 }
 
 fn git(dir: &Path, args: &[&str]) {

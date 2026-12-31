@@ -21,10 +21,12 @@ use tddy_service_interface::proto::worktree_activity::{
 };
 use tddy_session_sync::{
     decide_record, decide_worktree, delta_request, first_attach_commands, reassemble,
-    reconcile_commands, Delta, DeltaError, GitInvocation, GitTransport, IgnoreReason,
-    RecordDecision, SessionAddress, WorktreeDecision,
+    reconcile_commands, GitInvocation, GitTransport, SessionAddress, WorktreeDecision,
 };
-use tddy_session_sync::{DaemonToken, LOCAL_WIP_REF, REMOTE_GIT_SSH_COMMAND};
+use tddy_session_sync::{DaemonToken, REMOTE_GIT_SSH_COMMAND};
+use tddy_session_sync_api::api::delta::{Delta, DeltaError};
+use tddy_session_sync_api::api::record::{IgnoreReason, RecordDecision};
+use tddy_session_sync_api::api::wire::LOCAL_WIP_REF;
 
 // ---------------------------------------------------------------------------
 // Builders

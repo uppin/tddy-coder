@@ -66,35 +66,42 @@ impl std::error::Error for UnsafeConversationId {}
 #[cfg(test)]
 mod tests {
     use super::*;
-    use rstest::rstest;
 
-    #[rstest]
-    #[case::uuid_like("conv-3f9c2ab0-1d2e.v2_final")]
-    #[case::at_the_length_limit(&"a".repeat(CONVERSATION_ID_MAX_LEN))]
-    #[case::a_single_dot_inside("a.b")]
-    #[case::lock_in_the_middle("a.lock.b")]
-    fn a_plain_id_is_accepted(#[case] raw: &str) {
-        assert_eq!(
-            ConversationId::parse(raw).map(|id| id.as_str().to_string()),
-            Ok(raw.to_string())
-        );
+    #[test]
+    fn a_plain_id_is_accepted() {
+        let longest = "a".repeat(CONVERSATION_ID_MAX_LEN);
+        for raw in [
+            "conv-3f9c2ab0-1d2e.v2_final",
+            longest.as_str(),
+            "a.b",
+            "a.lock.b",
+        ] {
+            assert_eq!(
+                ConversationId::parse(raw).map(|id| id.as_str().to_string()),
+                Ok(raw.to_string())
+            );
+        }
     }
 
-    #[rstest]
-    #[case::slash("a/b")]
-    #[case::parent_directory("..")]
-    #[case::leading_dot(".hidden")]
-    #[case::empty("")]
-    #[case::one_past_the_length_limit(&"a".repeat(CONVERSATION_ID_MAX_LEN + 1))]
-    #[case::space("my conv")]
-    #[case::double_dot_inside("a..b")]
-    #[case::trailing_dot("conv.")]
-    #[case::lock_suffix("conv.lock")]
-    #[case::lock_only(".lock")]
-    fn an_id_that_cannot_be_a_directory_and_a_ref_component_is_refused(#[case] raw: &str) {
-        assert_eq!(
-            ConversationId::parse(raw),
-            Err(UnsafeConversationId(raw.to_string()))
-        );
+    #[test]
+    fn an_id_that_cannot_be_a_directory_and_a_ref_component_is_refused() {
+        let too_long = "a".repeat(CONVERSATION_ID_MAX_LEN + 1);
+        for raw in [
+            "a/b",
+            "..",
+            ".hidden",
+            "",
+            too_long.as_str(),
+            "my conv",
+            "a..b",
+            "conv.",
+            "conv.lock",
+            ".lock",
+        ] {
+            assert_eq!(
+                ConversationId::parse(raw),
+                Err(UnsafeConversationId(raw.to_string()))
+            );
+        }
     }
 }

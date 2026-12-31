@@ -12,7 +12,8 @@ use support::{
     a_caller_worktree, a_conversation_that_committed, merged, read_in, refusal_of, rev_parse,
     short_head, write, CallerWorktree,
 };
-use tddy_subagent_worktree::{ConversationWorktree, FileCounts, PullRange, ResetTarget};
+use tddy_subagent_worktree::{ConversationWorktree, FileCounts, ResetTarget};
+use tddy_subagent_worktree_api::api::pull::PullRange;
 
 /// A conversation that committed `a.txt` (c1), took in a caller edit of `caller.txt` (a sync merge),
 /// then committed `b.txt` (c2).

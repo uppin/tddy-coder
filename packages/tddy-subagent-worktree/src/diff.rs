@@ -1,6 +1,6 @@
 //! Reading what a conversation changed between two of its commits.
 
-use serde::{Deserialize, Serialize};
+use tddy_subagent_worktree_api::api::diff::ConversationDiff;
 
 use crate::change_facts::{count_change, FileCounts, LineCounts};
 use crate::git::{git, git_raw};
@@ -9,24 +9,6 @@ use crate::worktree::{ConversationWorktree, WorktreeError};
 /// The most diff text one answer carries. Past it the text is cut at the last whole line and
 /// [`ConversationDiff::truncated`] is set; the counts still describe the whole range.
 pub const DIFF_TEXT_CAP_BYTES: usize = 64 * 1024;
-
-/// The changes a conversation made after `from`, up to and including `to` — git's `from..to`.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct ConversationDiff {
-    /// Short hash of the exclusive lower bound.
-    pub from: String,
-    /// Short hash of the inclusive upper bound.
-    pub to: String,
-    pub files: FileCounts,
-    pub lines: LineCounts,
-    /// Unified diff text (a binary file shows as git's `Binary files … differ`).
-    pub diff: String,
-    pub truncated: bool,
-    /// The range spans a sync — a merge of the caller's changes — so `diff` and the counts include
-    /// what the caller changed, not only what the subagent did.
-    #[serde(rename = "includesCallerChanges")]
-    pub includes_caller_changes: bool,
-}
 
 impl ConversationWorktree {
     /// The diff `from..to`. `from` defaults to the base, `to` to the branch tip — which may be a sync

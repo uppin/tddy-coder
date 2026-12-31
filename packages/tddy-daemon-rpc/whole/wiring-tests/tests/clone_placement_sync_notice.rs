@@ -4,11 +4,6 @@
 //! received: a recording fake stands in for the agent, and the conversation worktree is a real git
 //! checkout of a temporary session worktree.
 
-// Test-only: included via `mod` under `#[cfg(test)]`, so the filesystem-port guard reads
-// the whole file as test code and the real-disk fixtures below are the tests' fixtures, not
-// production I/O.
-#![cfg(test)]
-
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
@@ -17,9 +12,11 @@ use tddy_discovery::openai::TokenUsage;
 use tddy_discovery::subagent::{
     PromptOutcome, StopReason, SubagentError, SubagentSession, TurnRequest,
 };
-use tddy_subagent_worktree::ConversationWorktree;
-
-use super::{open_conversation_worktree, CodingAgentConversationTurns};
+use tddy_session_agents::clone_placement::{
+    open_conversation_worktree, CodingAgentConversationTurns,
+};
+use tddy_subagent_worktree::GitConversationWorktrees;
+use tddy_subagent_worktree_api::api::conversation_worktrees::ConversationCheckout;
 
 const SESSION_ID: &str = "1780828020298-notice";
 const CONVERSATION_ID: &str = "conv-notice";
@@ -112,25 +109,19 @@ fn a_session_worktree() -> ASessionWorktree {
 /// the agent was sent.
 struct AConversation {
     turns: CodingAgentConversationTurns,
+    worktree: Arc<dyn ConversationCheckout>,
     prompts: Arc<Mutex<Vec<Option<String>>>>,
 }
 
 async fn a_conversation_on(session: &ASessionWorktree) -> AConversation {
-    let worktree = open_conversation_worktree(
-        &tddy_workspace_bins::git_stub::git_program(),
-        tddy_fs_testing::disk_fs(),
-        &session.path,
-        SESSION_ID,
-        CONVERSATION_ID,
-    )
-    .await
-    .expect("the conversation's worktree");
+    let worktree = conversation_worktree_of(session).await;
     let prompts = Arc::new(Mutex::new(Vec::new()));
     let agent = RecordingAgent {
         prompts: Arc::clone(&prompts),
     };
     AConversation {
-        turns: CodingAgentConversationTurns::new(Box::new(agent), worktree),
+        turns: CodingAgentConversationTurns::new(Box::new(agent), Arc::clone(&worktree)),
+        worktree,
         prompts,
     }
 }
@@ -273,8 +264,9 @@ impl SubagentSession for ScriptedAgent {
 }
 
 /// The conversation worktree of `session`, for a conversation run by an agent built from its path.
-async fn conversation_worktree_of(session: &ASessionWorktree) -> ConversationWorktree {
+async fn conversation_worktree_of(session: &ASessionWorktree) -> Arc<dyn ConversationCheckout> {
     open_conversation_worktree(
+        &GitConversationWorktrees,
         &tddy_workspace_bins::git_stub::git_program(),
         tddy_fs_testing::disk_fs(),
         &session.path,
@@ -286,10 +278,14 @@ async fn conversation_worktree_of(session: &ASessionWorktree) -> ConversationWor
 }
 
 /// A conversation on `worktree`, run by `agent`.
-fn a_conversation_running(worktree: ConversationWorktree, agent: ScriptedAgent) -> AConversation {
+fn a_conversation_running(
+    worktree: Arc<dyn ConversationCheckout>,
+    agent: ScriptedAgent,
+) -> AConversation {
     let prompts = Arc::clone(&agent.prompts);
     AConversation {
-        turns: CodingAgentConversationTurns::new(Box::new(agent), worktree),
+        turns: CodingAgentConversationTurns::new(Box::new(agent), Arc::clone(&worktree)),
+        worktree,
         prompts,
     }
 }
@@ -314,7 +310,7 @@ impl AConversation {
 
     /// The text of `file` in the conversation worktree.
     fn worktree_file(&self, file: &str) -> String {
-        std::fs::read_to_string(self.turns.worktree.root().join(file))
+        std::fs::read_to_string(self.worktree.root().join(file))
             .expect("the file is in the conversation worktree")
     }
 }

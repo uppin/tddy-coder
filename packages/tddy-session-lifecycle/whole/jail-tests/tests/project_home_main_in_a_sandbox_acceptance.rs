@@ -53,7 +53,11 @@ async fn a_project_home_main_set_up_in_a_sandbox_is_listed_with_session_role_pro
         tddy_sandbox_runner::RunnerHostRelay,
     ));
     // Given
-    let world = ensure_project_home_world::a_daemon_with_a_project_and_coding_agents();
+    let world = ensure_project_home_world::a_daemon_with_a_project_and_coding_agents(|host| {
+        host.with_conversation_worktrees(std::sync::Arc::new(
+            tddy_subagent_worktree::GitConversationWorktrees,
+        ))
+    });
     let spec = StartSessionRequest {
         sandbox: true,
         ..a_claude_cli_spec()

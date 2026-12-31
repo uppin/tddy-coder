@@ -26,65 +26,38 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use prost::Message as _;
-use tddy_service_interface::proto::activity::{
-    AgentActivityDeltaChunk, AgentActivityRecord, DeltaScope,
-};
+use tddy_service_interface::proto::activity::{AgentActivityDeltaChunk, AgentActivityRecord};
 use tddy_service_interface::proto::worktree_activity::WorktreeActivityEvent;
 
-use crate::apply::{ApplyOutcome, Delta};
+use tddy_session_sync_api::api::delta::{ApplyOutcome, Delta, DeltaError};
+use tddy_session_sync_api::api::marker::{MirrorError, MirrorMarker};
+use tddy_session_sync_api::api::record::RecordDecision;
+use tddy_session_sync_api::api::wire::{wip_ref, STREAM_DELTA_METHOD};
+
 use crate::attach::{AttachedSession, SessionAddress};
 use crate::credentials::Credentials;
-use crate::mirror::{Mirror, MirrorError, MirrorMarker};
+use crate::mirror::Mirror;
 
 /// The service the delta stream is served by, in the session's room.
 /// The coordinate `StreamAgentActivityDelta` is served at, read from `tddy-service` so this
 /// subscriber and the daemon serving it cannot disagree about the name.
 const ACTIVITY_SERVICE: &str = tddy_service_interface::session_activity::ACTIVITY_SERVICE;
 
-/// The method this subscriber calls to read a session's deltas.
-///
-/// `pub` because the agent-clone mirror in `tddy-session-agents` calls the same method against the
-/// same service, and a second spelling of it there fails as `not_found` at runtime rather than at
-/// compile time.
-pub const STREAM_DELTA_METHOD: &str = "StreamAgentActivityDelta";
-
 /// The git transport that already exists: `GIT_SSH_COMMAND` looked up on `PATH`, exactly as
 /// `git clone udoo-1780828020298:my-app` uses it. See `packages/tddy-remote-git-repo/README.md`.
 pub const REMOTE_GIT_SSH_COMMAND: &str = "tddy-remote-git-repo";
-
-/// Where a fetched WIP ref lands locally. Under `refs/tddy/` rather than `refs/heads/` for the
-/// reason the daemon publishes it there: it is not a branch, must never appear in `git branch`, and
-/// is nothing the reader of this mirror should have to reason about.
-pub const LOCAL_WIP_REF: &str = "refs/tddy/wip";
 
 /// The remote the mirror fetches from. Named `origin` because that is what a clone would have
 /// called it, and a developer who opens the mirror in their own tools should find nothing exotic.
 const ORIGIN: &str = "origin";
 
-/// Which slice of a tick the mirror asks for — the **whole tick**, not the calling record's own
-/// scope.
-///
-/// This is forced by the mirror's apply model rather than chosen. [`Mirror::apply`] de-duplicates
-/// by tick `seq` (AC29: several calls sharing one poll window apply once), so exactly one patch per
-/// tick ever reaches the working tree. Asking for [`DeltaScope::Call`] would deliver the first call
-/// of a window and then silently drop every later one, because their deltas carry that same `seq`
-/// and come back `AlreadyApplied`; asking for [`DeltaScope::Residual`] afterwards would be dropped
-/// the same way, taking with it exactly the undeclared change that scope exists to rescue.
-///
-/// [`DeltaScope::Tick`] is by definition the union of every call's scope and the residual, so one
-/// fetch per tick carries precisely what the mirror must write — no more, and nothing missing. The
-/// narrower scopes are for a consumer that renders *what one call did*; this one reconstructs a
-/// worktree.
-pub const MIRROR_DELTA_SCOPE: DeltaScope = DeltaScope::Tick;
-
 pub use crate::sync::git::{
-    first_attach_commands, first_attach_commands_with_remote, reconcile_commands, wip_ref,
-    DaemonRemoteUrl, GitInvocation, GitTransport, RemoteUrlResolver,
+    first_attach_commands, first_attach_commands_with_remote, reconcile_commands, DaemonRemoteUrl,
+    GitInvocation, GitTransport, RemoteUrlResolver,
 };
 
 pub use crate::sync::delta::{
-    decide_record, decide_worktree, delta_request, reassemble, DeltaError, IgnoreReason,
-    RecordDecision, WorktreeDecision,
+    decide_record, decide_worktree, delta_request, reassemble, WorktreeDecision,
 };
 
 /// Why a sync could not continue.

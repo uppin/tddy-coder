@@ -9,14 +9,17 @@
 //!
 //! Feature doc: docs/ft/coder/managed-codebase-subagents.md § A daemon-run conversation of a `clone`-placed agent
 
+mod conversation_host;
+
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use conversation_host::test_service_with_coding_agent_launcher;
 use serial_test::serial;
 use tddy_coding_subagent::{CodingAgentLaunch, CodingAgentLauncher, CONVERSATION_ID_ENV};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::{AcpAgentCommand, McpServerSpec, SessionMetadata};
-use tddy_daemon_rpc::test_util::{test_service_with_coding_agent_launcher, TestDaemon};
+use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_discovery::subagent::SubagentError;
 use tddy_rpc::Request;
 use tddy_service::proto::catalog::{CatalogService, ListSubagentsRequest};

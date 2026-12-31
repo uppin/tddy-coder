@@ -30,6 +30,8 @@ use tddy_session_agents::session_agent_clone::HostedAgentClones;
 use tddy_session_agents::session_agent_inference::SessionAgentInferenceStore;
 use tddy_spawn::spawn_worker::SpawnClient;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
+use tddy_subagent_worktree_api::api::conversation_call::ConversationCalls;
+use tddy_subagent_worktree_api::api::conversation_worktrees::ConversationWorktreeSource;
 use tddy_task_api::api::Tasks;
 
 use crate::host_session_socket::HostSessionSockets;
@@ -214,6 +216,9 @@ pub struct LaunchSessions {
     pub project_cloner: Option<Arc<dyn crate::project_cloner::ProjectCloner>>,
     /// What cuts a local session worktree in place of `create_session_worktree`; `None` in production.
     pub worktree_cut: Option<Arc<dyn tddy_session_split::worktree_cut::WorktreeCut>>,
+    /// What keeps a jail's conversations in worktrees of their own, installed by the composition
+    /// root. `None` refuses a jail launch.
+    pub conversation_worktrees: Option<Arc<dyn ConversationWorktreeSource>>,
     /// What runs project-home session git ops in place of `run_git_op`; `None` in production.
     pub session_git_op_runner:
         Option<Arc<dyn tddy_worktree_service::session_git_ops::SessionGitOpRunner>>,
@@ -298,6 +303,18 @@ impl LaunchSessions {
     /// The git this host runs, or why it cannot be resolved.
     pub(crate) fn git_program(&self) -> Result<GitProgram, Status> {
         (self.git)().map_err(|e| Status::internal(e.to_string()))
+    }
+
+    /// The conversation rule a jail's relayed calls run under, over this host's git and
+    /// filesystem. A host with no conversation worktree source installed is refused.
+    pub(crate) fn conversation_calls(&self) -> Result<Arc<dyn ConversationCalls>, Status> {
+        let source = self.conversation_worktrees.as_ref().ok_or_else(|| {
+            Status::failed_precondition(
+                "this host has no conversation worktree source installed, so a jail's \
+                 conversations cannot be served",
+            )
+        })?;
+        Ok(source.calls(self.git_program()?, self.fs.clone()))
     }
 
     /// The configured agent-key lifetime (`ssh_keys.agent_lifetime_seconds`, eight hours unset —

@@ -1,8 +1,8 @@
 use crate::attach::SessionAddress;
 use crate::credentials::DaemonToken;
-use crate::sync::LOCAL_WIP_REF;
 use crate::sync::ORIGIN;
 use crate::sync::REMOTE_GIT_SSH_COMMAND;
+use tddy_session_sync_api::api::wire::{wip_ref, LOCAL_WIP_REF};
 
 /// One git command, with the environment it needs beyond the inherited one.
 ///
@@ -79,11 +79,6 @@ impl RemoteUrlResolver for DaemonRemoteUrl {
 /// registry does not already name.
 pub fn remote_url(daemon_instance_id: &str, project: &str) -> String {
     format!("{daemon_instance_id}:{project}")
-}
-
-/// The ref the daemon points at each tick's WIP commit.
-pub fn wip_ref(session_id: &str) -> String {
-    format!("refs/tddy/session/{session_id}/wip")
 }
 
 /// Turn an empty owned destination into a mirror of the session (AC27).

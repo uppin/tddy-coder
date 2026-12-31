@@ -22,7 +22,7 @@ use tddy_coding_subagent::{
 use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::types::AgentKind;
-use tddy_subagent_worktree::ConversationId;
+use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
 
 use crate::agent_host_callbacks::{AgentRoster, CodingAgentStarter};
 use crate::agent_roster::qualified_agent_id;
@@ -404,6 +404,7 @@ impl AgentRoster {
             AgentPlacementRecord::Clone => {
                 let git = (self.git)().map_err(|e| Status::internal(e.to_string()))?;
                 let worktree = crate::clone_placement::open_conversation_worktree(
+                    self.conversation_worktree_source()?,
                     &git,
                     self.fs.clone(),
                     &launch.worktree,

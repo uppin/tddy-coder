@@ -201,6 +201,18 @@ pub(crate) struct HostInstalls {
     /// What cuts a local session worktree in place of `create_session_worktree`; `None` except
     /// when a test installs a double ([`DaemonSessionHost::with_worktree_cut`]).
     pub(super) worktree_cut: Option<Arc<dyn tddy_session_split::worktree_cut::WorktreeCut>>,
+    /// What keeps a subagent conversation's work in a worktree of its own, installed by the
+    /// composition root ([`DaemonSessionHost::with_conversation_worktrees`]). `None` refuses
+    /// everything that needs one.
+    pub(super) conversation_worktrees: Option<
+        Arc<
+            dyn tddy_subagent_worktree_api::api::conversation_worktrees::ConversationWorktreeSource,
+        >,
+    >,
+    /// What keeps a hosted agent clone equal to its session, installed by the composition root
+    /// ([`DaemonSessionHost::with_session_mirrors`]). `None` refuses to hold a clone.
+    pub(super) session_mirrors:
+        Option<Arc<dyn tddy_session_sync_api::api::mirrors::SessionMirrors>>,
     /// What runs project-home session git ops in place of `run_git_op`; `None` except when a test
     /// installs a double ([`DaemonSessionHost::with_session_git_op_runner`]).
     pub(super) session_git_op_runner:

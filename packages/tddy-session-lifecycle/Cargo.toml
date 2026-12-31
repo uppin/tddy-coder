@@ -68,6 +68,7 @@ tddy-task-handle = { path = "../tddy-task/handle" }
 tddy-task-terminal = { path = "../tddy-task/terminal" }
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }
+tddy-session-sync = { path = "../tddy-session-sync" }
 tddy-subagent-worktree = { path = "../tddy-subagent-worktree" }
 tokio-stream = "0.1"
 tddy-connectrpc = { path = "../tddy-connectrpc" }

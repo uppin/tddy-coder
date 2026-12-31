@@ -658,6 +658,8 @@ fn an_agent_roster_with_nothing_attached(
         roster_keepalive_interval: Duration::from_secs(8),
         session_admissions: Arc::new(NoRoomAdmission),
         model_registry: None,
+        conversation_worktrees: None,
+        session_mirrors: None,
         coding_agent_launcher: None,
         usage: None,
         coding_agents: Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty()),

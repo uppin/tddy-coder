@@ -1,11 +1,12 @@
 //! `clone` placement on the daemon: a conversation of a clone-placed agent works on the conversation
 //! worktree of its own, brought up to the caller's files before every turn.
 //!
-//! The worktree is `tddy-subagent-worktree`'s — created, synced and committed through its
-//! [`ConversationWorktree`] as it stands. This module decides when each of those runs for a
-//! conversation the daemon runs: at open, before every turn, and after every coding-agent turn.
+//! The worktree is a [`ConversationCheckout`], created, synced and committed through the
+//! [`ConversationWorktreeSource`] the wiring installed. This module decides when each of those runs
+//! for a conversation the daemon runs: at open, before every turn, and after every coding-agent turn.
 
 use std::path::Path;
+use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 
 use async_trait::async_trait;
@@ -15,9 +16,11 @@ use tddy_discovery::subagent::{
     TurnRequest, WorktreeSync, WorktreeSyncPort, SYNC_NOTICE_PATHS,
 };
 use tddy_rpc::Status;
-use tddy_subagent_worktree::{
-    ConversationId, ConversationWorktree, ConversationWorktrees, SyncOutcome,
+use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
+use tddy_subagent_worktree_api::api::conversation_worktrees::{
+    ConversationCheckout, ConversationWorktreeSource,
 };
+use tddy_subagent_worktree_api::api::sync::SyncOutcome;
 
 /// The subject a coding agent's turn is committed under on its conversation branch.
 pub(crate) const CODING_AGENT_TURN_SUBJECT: &str = "A coding agent's turn";
@@ -25,16 +28,18 @@ pub(crate) const CODING_AGENT_TURN_SUBJECT: &str = "A coding agent's turn";
 /// The worktree of the conversation `conversation_id` on the session worktree `session_worktree`,
 /// created now if the conversation has none yet. Its directory is where the conversation's agent
 /// works, so the open is where it is cut.
-pub(crate) async fn open_conversation_worktree(
+pub async fn open_conversation_worktree(
+    source: &dyn ConversationWorktreeSource,
     git: &GitProgram,
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
     session_worktree: &Path,
     session_id: &str,
     conversation_id: &str,
-) -> Result<ConversationWorktree, Status> {
+) -> Result<Arc<dyn ConversationCheckout>, Status> {
     let conversation = ConversationId::parse(conversation_id)
         .map_err(|unsafe_id| Status::invalid_argument(unsafe_id.to_string()))?;
-    ConversationWorktrees::new(git.clone(), fs, session_worktree, session_id)
+    source
+        .of_session(git.clone(), fs, session_worktree, session_id)
         .ensure(&conversation)
         .await
         .map_err(|e| {
@@ -47,16 +52,18 @@ pub(crate) async fn open_conversation_worktree(
 /// The conversation worktree of `conversation_id` on the worktree of the session `session_id`, for
 /// an agent whose launch does not already name that worktree.
 pub(crate) async fn open_session_clone(
+    source: &dyn ConversationWorktreeSource,
     git: &GitProgram,
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    fs: &Arc<dyn tddy_fs_contract::Fs>,
     session_id: &str,
     conversation_id: &str,
     session_dir: &Path,
     agent_id: &str,
-) -> Result<ConversationWorktree, Status> {
+) -> Result<Arc<dyn ConversationCheckout>, Status> {
     let metadata = crate::seed_codebase::read_session_metadata(&**fs, session_id, session_dir)?;
     let session_worktree = crate::coding_agent::session_worktree(session_id, agent_id, &metadata)?;
     open_conversation_worktree(
+        source,
         git,
         fs.clone(),
         &session_worktree,
@@ -82,7 +89,9 @@ fn sync_answer(outcome: SyncOutcome) -> SyncAnswer {
 }
 
 /// Merge the caller's current files into `worktree`, as the turn-start sync of a turn loop.
-async fn sync_with_caller(worktree: &ConversationWorktree) -> Result<SyncAnswer, SubagentError> {
+async fn sync_with_caller(
+    worktree: &dyn ConversationCheckout,
+) -> Result<SyncAnswer, SubagentError> {
     let outcome = worktree
         .sync_with_caller()
         .await
@@ -93,11 +102,11 @@ async fn sync_with_caller(worktree: &ConversationWorktree) -> Result<SyncAnswer,
 /// The turn-start sync a model agent's turn loop asks for, through the port the loop already
 /// consults before every turn: the loop announces what the merge changed to the model.
 pub(crate) struct ConversationWorktreeSync {
-    worktree: ConversationWorktree,
+    worktree: Arc<dyn ConversationCheckout>,
 }
 
 impl ConversationWorktreeSync {
-    pub(crate) fn new(worktree: ConversationWorktree) -> Self {
+    pub(crate) fn new(worktree: Arc<dyn ConversationCheckout>) -> Self {
         Self { worktree }
     }
 }
@@ -105,7 +114,7 @@ impl ConversationWorktreeSync {
 #[async_trait]
 impl WorktreeSyncPort for ConversationWorktreeSync {
     async fn sync(&self) -> Result<SyncAnswer, SubagentError> {
-        sync_with_caller(&self.worktree).await
+        sync_with_caller(self.worktree.as_ref()).await
     }
 }
 
@@ -118,15 +127,15 @@ impl WorktreeSyncPort for ConversationWorktreeSync {
 /// prompt-bearing turn that fails keeps its notice for the next one. A turn that skips the sync
 /// (`syncWorktree: false`) merges nothing, so it holds no notice and is refused by no conflict. A
 /// turn refused by a sync conflict never reaches the agent.
-pub(crate) struct CodingAgentConversationTurns {
+pub struct CodingAgentConversationTurns {
     session: Box<dyn SubagentSession>,
-    worktree: ConversationWorktree,
+    worktree: Arc<dyn ConversationCheckout>,
     /// The notices of merges not yet sent to the agent, oldest first.
     pending_notices: Vec<String>,
 }
 
 impl CodingAgentConversationTurns {
-    pub(crate) fn new(session: Box<dyn SubagentSession>, worktree: ConversationWorktree) -> Self {
+    pub fn new(session: Box<dyn SubagentSession>, worktree: Arc<dyn ConversationCheckout>) -> Self {
         Self {
             session,
             worktree,
@@ -149,7 +158,7 @@ impl CodingAgentConversationTurns {
 /// A free function over the worktree alone: a turn future must not hold a borrow of the session,
 /// which is not `Sync`.
 async fn take_in_callers_files(
-    worktree: &ConversationWorktree,
+    worktree: &dyn ConversationCheckout,
 ) -> Result<Option<WorktreeSync>, SubagentError> {
     match sync_with_caller(worktree).await? {
         SyncAnswer::Conflicted { paths, more_paths } => Err(sync_refusal(&paths, more_paths, None)),
@@ -163,7 +172,7 @@ impl SubagentSession for CodingAgentConversationTurns {
     async fn take_turn(&mut self, request: TurnRequest) -> Result<PromptOutcome, SubagentError> {
         // A turn that skips the sync (`syncWorktree: false`) runs on the worktree as it stands.
         let merged = if request.syncs_worktree() {
-            take_in_callers_files(&self.worktree).await?
+            take_in_callers_files(self.worktree.as_ref()).await?
         } else {
             None
         };
@@ -243,6 +252,3 @@ impl SubagentSession for CodingAgentConversationTurns {
         self.session.turn_canceller()
     }
 }
-
-#[cfg(test)]
-mod sync_notice_tests;

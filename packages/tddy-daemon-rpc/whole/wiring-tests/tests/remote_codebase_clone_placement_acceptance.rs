@@ -18,9 +18,12 @@
 //!
 //! Feature: docs/ft/daemon/remote-codebase-mode.md § Coding subagents on the codebase host ("Where the agent runs").
 
+mod conversation_host;
+
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use conversation_host::test_service_with_coding_agent_launcher;
 use pretty_assertions::assert_eq;
 use prost::Message as _;
 use serde_json::json;
@@ -34,7 +37,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::operator_channel::NoOperatorChannel;
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
-use tddy_daemon_rpc::test_util::{test_service_with_coding_agent_launcher, TestDaemon};
+use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_discovery::subagent::SubagentError;
 use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource};
 use tddy_rpc::{MultiRpcService, Request, RpcBridge, Status};
@@ -163,6 +166,7 @@ fn a_daemon(
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
+    .with_conversation_worktrees(Arc::new(tddy_subagent_worktree::GitConversationWorktrees))
 }
 
 /// The codebase host's session worktree holds a conversation's committed change, written through its

@@ -1,23 +1,25 @@
-//! Acceptance: `ExecuteTool` carrying a `conversation_id` runs in that conversation's own
-//! worktree, and `ConversationWorktree` hands the work back or removes it.
+//! Acceptance: `ConversationWorktree { diff }` answers with a conversation's changes between two of
+//! its commits.
 //!
-//! Feature: docs/ft/coder/managed-codebase-subagents.md
+//! Feature: docs/ft/coder/managed-codebase-subagents.md § `subagent_diff` — read what a conversation changed
+
+mod conversation_host;
 
 use std::path::{Path, PathBuf};
 
+use conversation_host::test_service;
 use pretty_assertions::assert_eq;
 use serde_json::json;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::testing::a_session_metadata;
-use tddy_daemon_rpc::test_util::test_service;
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::exec_tools::{
-    conversation_worktree_request::Op, ConversationWorktreeRequest, ExecToolService,
-    ExecuteToolRequest, PullOp, RemoveOp,
+    conversation_worktree_request::Op, ConversationWorktreeRequest, DiffOp, ExecToolService,
+    ExecuteToolRequest,
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
-const SESSION_ID: &str = "conversation-worktree-session";
+const SESSION_ID: &str = "conversation-worktree-diff-session";
 
 /// A daemon serving one session whose worktree is a real git checkout.
 struct ADaemonWithASession {
@@ -133,12 +135,10 @@ fn a_conversation_worktree_request(
 }
 
 #[tokio::test]
-async fn an_execute_tool_carrying_a_conversation_id_writes_to_that_conversations_worktree() {
+async fn diff_answers_with_the_conversations_changes() {
     // Given
     let daemon = a_daemon_with_a_git_session();
-
-    // When
-    let result = daemon
+    daemon
         .tool_call(
             "explore",
             "Write",
@@ -146,144 +146,36 @@ async fn an_execute_tool_carrying_a_conversation_id_writes_to_that_conversations
         )
         .await;
 
-    // Then
-    assert_eq!(
-        (
-            std::fs::read_to_string(daemon.conversation_root("explore").join("src/new.rs"))
-                .expect("written in the conversation worktree"),
-            daemon.worktree.join("src/new.rs").exists(),
-            result["worktreeChange"].clone(),
-        ),
-        (
-            "pub fn new() {}\n".to_string(),
-            false,
-            json!({
-                "commit": short_head(&daemon.conversation_root("explore")),
-                "files": { "created": 1, "updated": 0, "removed": 0 },
-                "lines": { "added": 1, "removed": 0 }
+    // When
+    let answer = daemon
+        .conversation_worktree(
+            "explore",
+            Op::Diff(DiffOp {
+                from: String::new(),
+                to: String::new(),
             }),
         )
-    );
-}
-
-/// Guards the unchanged path: no `conversation_id`, no conversation worktree, no `worktreeChange`.
-#[tokio::test]
-async fn an_execute_tool_without_a_conversation_id_writes_to_the_session_worktree() {
-    // Given
-    let daemon = a_daemon_with_a_git_session();
-
-    // When
-    let result = daemon
-        .tool_call("", "Write", json!({ "path": "a.txt", "contents": "a\n" }))
         .await;
 
     // Then
     assert_eq!(
         (
-            std::fs::read_to_string(daemon.worktree.join("a.txt")).expect("written in place"),
-            daemon.worktree.join("tmp/subagent-worktrees").exists(),
-            result.get("worktreeChange").is_none(),
-        ),
-        ("a\n".to_string(), false, true)
-    );
-}
-
-#[tokio::test]
-async fn an_unsafe_conversation_id_is_refused_before_any_tool_runs() {
-    // Given
-    let daemon = a_daemon_with_a_git_session();
-
-    // When
-    let refused = daemon
-        .service
-        .execute_tool(Request::direct(an_execute_tool(
-            "../escape",
-            "Write",
-            json!({ "path": "a.txt", "contents": "a\n" }),
-        )))
-        .await
-        .expect_err("an unsafe conversation id is a routing failure");
-
-    // Then
-    assert_eq!(
-        (refused.code(), daemon.worktree.join("a.txt").exists()),
-        (Code::InvalidArgument, false)
-    );
-}
-
-#[tokio::test]
-async fn pull_hands_the_conversations_changes_to_the_session_worktree() {
-    // Given
-    let daemon = a_daemon_with_a_git_session();
-    daemon
-        .tool_call(
-            "explore",
-            "Write",
-            json!({ "path": "src/new.rs", "contents": "pub fn new() {}\n" }),
-        )
-        .await;
-
-    // When
-    let answer = daemon
-        .conversation_worktree("explore", Op::Pull(PullOp {}))
-        .await;
-
-    // Then
-    assert_eq!(
-        (
-            std::fs::read_to_string(daemon.worktree.join("src/new.rs"))
-                .expect("pulled into the session worktree"),
-            answer["pulled"]["files"].clone(),
-            answer["pulled"]["conflicts"].clone(),
+            answer["diff"]["to"].clone(),
+            answer["diff"]["files"].clone(),
+            answer["diff"]["diff"]
+                .as_str()
+                .map(|text| text.contains("+pub fn new() {}")),
         ),
         (
-            "pub fn new() {}\n".to_string(),
+            json!(short_head(&daemon.conversation_root("explore"))),
             json!({ "created": 1, "updated": 0, "removed": 0 }),
-            json!([]),
+            Some(true),
         )
     );
 }
 
 #[tokio::test]
-async fn pulling_a_conversation_that_never_wrote_pulls_nothing() {
-    // Given
-    let daemon = a_daemon_with_a_git_session();
-
-    // When
-    let answer = daemon
-        .conversation_worktree("explore", Op::Pull(PullOp {}))
-        .await;
-
-    // Then
-    assert_eq!(answer, json!({ "pulled": null }));
-}
-
-#[tokio::test]
-async fn remove_deletes_the_conversation_worktree() {
-    // Given
-    let daemon = a_daemon_with_a_git_session();
-    daemon
-        .tool_call(
-            "explore",
-            "Write",
-            json!({ "path": "a.txt", "contents": "a\n" }),
-        )
-        .await;
-
-    // When
-    let answer = daemon
-        .conversation_worktree("explore", Op::Remove(RemoveOp {}))
-        .await;
-
-    // Then
-    assert_eq!(
-        (answer, daemon.conversation_root("explore").exists()),
-        (json!({ "removed": true }), false)
-    );
-}
-
-#[tokio::test]
-async fn a_conversation_worktree_call_with_an_unverifiable_token_is_refused() {
+async fn diff_on_a_conversation_without_a_worktree_is_refused() {
     // Given
     let daemon = a_daemon_with_a_git_session();
 
@@ -291,15 +183,18 @@ async fn a_conversation_worktree_call_with_an_unverifiable_token_is_refused() {
     let refused = daemon
         .service
         .conversation_worktree(Request::direct(a_conversation_worktree_request(
-            "not-a-session-token",
+            TEST_TOKEN,
             "explore",
-            Op::Remove(RemoveOp {}),
+            Op::Diff(DiffOp {
+                from: String::new(),
+                to: String::new(),
+            }),
         )))
         .await
-        .expect_err("an unverifiable token is refused");
+        .expect_err("there is nothing to diff");
 
     // Then
-    assert_eq!(refused.code(), Code::Unauthenticated);
+    assert_eq!(refused.code(), Code::FailedPrecondition);
 }
 
 fn short_head(root: &Path) -> String {

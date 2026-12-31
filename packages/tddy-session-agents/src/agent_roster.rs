@@ -7,6 +7,7 @@ use tddy_service_interface::proto::session::StartSessionRequest;
 use tddy_changeset_api::api::session_agent::SessionAgentRecord;
 use tddy_changeset_api::api::session_metadata::{paired_agent, SessionMetadata};
 use tddy_rpc::Status;
+use tddy_subagent_worktree_api::api::tool_effect::ToolEffect;
 
 use crate::seed_codebase;
 
@@ -82,8 +83,7 @@ pub fn started_roster_rev(agents: &[SessionAgentRecord]) -> u64 {
 /// has never heard of is one nobody has decided about, and running it against a mirror is the
 /// outcome that loses work silently.
 pub fn agent_tool_reads_the_clone(tool_name: &str) -> bool {
-    tddy_subagent_worktree::ToolEffect::of(tool_name)
-        == tddy_subagent_worktree::ToolEffect::ReadOnly
+    ToolEffect::of(tool_name) == ToolEffect::ReadOnly
 }
 
 /// One exec-tool result as an agent's managed-dispatch layer reads it.

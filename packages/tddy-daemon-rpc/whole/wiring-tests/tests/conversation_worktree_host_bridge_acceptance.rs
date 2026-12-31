@@ -4,14 +4,16 @@
 //!
 //! Feature: docs/ft/coder/managed-codebase-subagents.md
 
+mod conversation_host;
+
 use std::path::Path;
 
+use conversation_host::test_service;
 use pretty_assertions::assert_eq;
 use prost::Message as _;
 use serde_json::json;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::testing::a_session_metadata;
-use tddy_daemon_rpc::test_util::test_service;
 use tddy_rpc::{Code, Request, RpcResult};
 use tddy_service::proto::exec_tools::{
     conversation_worktree_request::Op, ConversationWorktreeRequest, ConversationWorktreeResponse,

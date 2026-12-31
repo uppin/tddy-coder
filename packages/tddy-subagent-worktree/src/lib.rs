@@ -26,33 +26,31 @@
 //!
 //! Git runs through the CLI, on the host that owns the session worktree: a linked worktree's `.git`
 //! points into the repository's common dir, which a jail mounting only the checkout cannot see.
+//!
+//! The values these report, and the ports a caller holds a worktree through, are in
+//! `tddy-subagent-worktree-api`; [`GitConversationWorktrees`] is what the wiring installs.
 
 mod change_facts;
 mod conversation_calls;
-mod conversation_id;
 mod diff;
 mod git;
 mod inherit;
 mod lineage;
+mod ports;
 mod range_pull;
 mod reset;
 mod run;
 mod serialise;
 mod sync;
-mod tool_effect;
 mod worktree;
 
 pub use change_facts::{FileCounts, LineCounts, WorktreeChange};
 pub use conversation_calls::GitConversationCalls;
-pub use conversation_id::{ConversationId, UnsafeConversationId};
-pub use diff::{ConversationDiff, DIFF_TEXT_CAP_BYTES};
-pub use range_pull::{PullRange, RangePullOutcome};
+pub use diff::DIFF_TEXT_CAP_BYTES;
+pub use ports::GitConversationWorktrees;
 pub use reset::{ResetTarget, WorktreeReset};
-pub use run::{run_in_conversation, with_worktree_change, ConversationRun, WORKTREE_CHANGE_KEY};
+pub use run::{with_worktree_change, WORKTREE_CHANGE_KEY};
 pub use sync::{
     SyncOutcome, WorktreeSync, OUTSIDE_A_TOOL_CALL_SUBJECT, SYNC_MERGE_SUBJECT, SYNC_NOTICE_PATHS,
 };
-pub use tool_effect::ToolEffect;
-pub use worktree::{
-    ConversationWorktree, ConversationWorktrees, PullOutcome, WorktreeError, SUBAGENT_WORKTREES_DIR,
-};
+pub use worktree::{ConversationWorktree, ConversationWorktrees, SUBAGENT_WORKTREES_DIR};

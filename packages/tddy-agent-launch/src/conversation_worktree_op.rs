@@ -6,19 +6,22 @@
 //! by the runner instead).
 
 use std::collections::BTreeSet;
-use std::path::Path;
-use tddy_git_exec_contract::GitProgram;
+use std::sync::Arc;
 
 use serde_json::{json, Value};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::conversation_worktree_request::Op;
 use tddy_service_interface::proto::exec_tools::{DiffOp, PullRangeOp, ResetOp};
-use tddy_subagent_worktree::{
-    ConversationId, ConversationWorktree, ConversationWorktrees, PullRange, ResetTarget,
-    SyncOutcome, WorktreeError, WorktreeSync, SYNC_NOTICE_PATHS,
+use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
+use tddy_subagent_worktree_api::api::conversation_worktrees::{
+    ConversationCheckout, SessionConversations,
 };
+use tddy_subagent_worktree_api::api::pull::PullRange;
+use tddy_subagent_worktree_api::api::reset::ResetTarget;
+use tddy_subagent_worktree_api::api::sync::{SyncOutcome, WorktreeSync, SYNC_NOTICE_PATHS};
+use tddy_subagent_worktree_api::api::worktree_error::WorktreeError;
 
-/// Run `op` on `conversation_id`'s worktree under `session_worktree` and answer with the
+/// Run `op` on `conversation_id`'s worktree among `conversations` and answer with the
 /// operation's `result_json`: `{"pulled": {files, lines, conflicts} | null}` for a pull (null when
 /// the conversation never created a worktree), `{"removed": bool}` for a remove, or
 /// `{"reset": {to, droppedCommits} | null}` for a reset (null likewise when there is no worktree),
@@ -36,18 +39,16 @@ use tddy_subagent_worktree::{
 /// An id that could escape its directory or branch namespace is refused before anything is looked
 /// up.
 pub async fn run_conversation_worktree_op(
-    git: &GitProgram,
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    session_worktree: &Path,
-    session_id: &str,
+    conversations: &dyn SessionConversations,
     conversation_id: &str,
     op: Op,
 ) -> Result<String, Status> {
     let conversation = ConversationId::parse(conversation_id)
         .map_err(|e| Status::invalid_argument(e.to_string()))?;
-    let worktrees =
-        ConversationWorktrees::new(git.clone(), fs.clone(), session_worktree, session_id);
-    let existing = worktrees.existing(&conversation).await.map_err(internal)?;
+    let existing = conversations
+        .existing(&conversation)
+        .await
+        .map_err(internal)?;
     let answer = match op {
         Op::Pull(_) => pull(existing).await?,
         Op::PullRange(range) => pull_range(existing, range).await?,
@@ -60,7 +61,7 @@ pub async fn run_conversation_worktree_op(
 }
 
 /// Everything the conversation committed, applied to the session worktree.
-async fn pull(existing: Option<ConversationWorktree>) -> Result<Value, Status> {
+async fn pull(existing: Option<Arc<dyn ConversationCheckout>>) -> Result<Value, Status> {
     let Some(worktree) = existing else {
         return Ok(json!({ "pulled": null }));
     };
@@ -70,7 +71,7 @@ async fn pull(existing: Option<ConversationWorktree>) -> Result<Value, Status> {
 
 /// The chosen range of the conversation's commits, applied to the session worktree.
 async fn pull_range(
-    existing: Option<ConversationWorktree>,
+    existing: Option<Arc<dyn ConversationCheckout>>,
     pull: PullRangeOp,
 ) -> Result<Value, Status> {
     let Some(worktree) = existing else {
@@ -89,7 +90,7 @@ async fn pull_range(
     Ok(json!({ "pulled": outcome }))
 }
 
-async fn remove(existing: Option<ConversationWorktree>) -> Result<Value, Status> {
+async fn remove(existing: Option<Arc<dyn ConversationCheckout>>) -> Result<Value, Status> {
     let Some(worktree) = existing else {
         return Ok(json!({ "removed": false }));
     };
@@ -97,7 +98,10 @@ async fn remove(existing: Option<ConversationWorktree>) -> Result<Value, Status>
     Ok(json!({ "removed": true }))
 }
 
-async fn reset(existing: Option<ConversationWorktree>, reset: ResetOp) -> Result<Value, Status> {
+async fn reset(
+    existing: Option<Arc<dyn ConversationCheckout>>,
+    reset: ResetOp,
+) -> Result<Value, Status> {
     let Some(worktree) = existing else {
         return Ok(json!({ "reset": null }));
     };
@@ -112,7 +116,7 @@ async fn reset(existing: Option<ConversationWorktree>, reset: ResetOp) -> Result
 
 async fn diff_of(
     conversation_id: &str,
-    existing: Option<ConversationWorktree>,
+    existing: Option<Arc<dyn ConversationCheckout>>,
     diff: DiffOp,
 ) -> Result<Value, Status> {
     let Some(worktree) = existing else {
@@ -132,7 +136,7 @@ async fn diff_of(
 /// The session worktree's current files, merged into the conversation's branch.
 async fn sync(
     conversation_id: &str,
-    existing: Option<ConversationWorktree>,
+    existing: Option<Arc<dyn ConversationCheckout>>,
 ) -> Result<Value, Status> {
     let outcome = match existing {
         Some(worktree) => worktree.sync_with_caller().await.map_err(internal)?,

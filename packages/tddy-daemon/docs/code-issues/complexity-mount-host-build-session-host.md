@@ -30,6 +30,7 @@ Deferred by the user, 2026-11-10 (#876 sweep): the restructure engine refused th
 | 2026-12-09 | 74 → 74 | 1 | #1190 (`#key-unlock` 3/7): re-measured at its wrap — `build_session_host` unchanged by brace matching; the change this PR made in the file is the caller-resolver wiring line in `open_served` (3 production lines, file 513 → 516 whole). Touched file, not closed |
 | 2026-12-14 | 75 → 76 | 1 | #1238 (`#host-launch` 4/5): re-measured at its wrap — the one wiring line this PR adds in the file (`.with_remote_hook_followers(...)`) sits inside `build_session_host` (75 on the stack base `357fe826d`, 76 at HEAD, by brace matching). Touched, not closed |
 | 2026-12-30 | unchanged | — | #1588 adds three wiring lines to the host-service build, outside `build_session_host`. Touched file, not closed |
+| 2026-12-30 | 98 → 102 | — | #flat-t4 49 adds two install lines (rustfmt-wrapped) for the conversation worktrees and session mirrors. Deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-conversation-worktree-injection-grew-oversized-files.md) |
 
 ## What would close it
 

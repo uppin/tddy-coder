@@ -1,30 +1,29 @@
 //! The per-call rule, in one place: which root a conversation's tool call runs at, and what
 //! follows a mutating one.
 
-use std::future::Future;
 use std::path::PathBuf;
 
+use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
+use tddy_subagent_worktree_api::api::tool_effect::ToolEffect;
+use tddy_subagent_worktree_api::api::worktree_error::WorktreeError;
+
 use crate::change_facts::WorktreeChange;
-use crate::conversation_id::ConversationId;
-use crate::tool_effect::ToolEffect;
-use crate::worktree::{ConversationWorktree, ConversationWorktrees, WorktreeError};
+use crate::worktree::{ConversationWorktree, ConversationWorktrees};
 
 pub use tddy_subagent_worktree_api::api::change_facts::WORKTREE_CHANGE_KEY;
 
-/// What one call produced, and what it changed.
+/// What recording one call's changes came to.
 #[derive(Debug)]
-pub struct ConversationRun<T> {
-    /// Whatever the executor returned.
-    pub output: T,
+pub(crate) struct ConversationRun {
     /// Present for every [`ToolEffect::Mutating`] call whose commit succeeded; `None` for a read.
-    pub change: Option<WorktreeChange>,
-    /// Why recording a mutating call that already ran failed. The tool's `output` is still the
-    /// truth about what it did — its effects are on disk, uncommitted — so it is carried, not
-    /// dropped for the error.
-    pub commit_error: Option<String>,
+    pub(crate) change: Option<WorktreeChange>,
+    /// Why recording a mutating call that already ran failed. The tool's output is still the
+    /// truth about what it did — its effects are on disk, uncommitted — so it is reported beside
+    /// it, not instead of it.
+    pub(crate) commit_error: Option<String>,
 }
 
-impl<T> ConversationRun<T> {
+impl ConversationRun {
     /// `result_json` as the caller should see it: with the call's [`WorktreeChange`] merged in, or
     /// with `"worktreeChange": {"error": …}` when the commit failed, or untouched for a read.
     pub fn merge(&self, result_json: &str) -> String {
@@ -37,42 +36,6 @@ impl<T> ConversationRun<T> {
             (None, None) => result_json.to_string(),
         }
     }
-}
-
-/// Run one tool call of `conversation`:
-///
-/// - a **read-only** call runs in the conversation's worktree if it has one, else in the session
-///   worktree — a conversation that only reads never creates one;
-/// - a **mutating** call creates the worktree if needed, runs in it, and is followed by
-///   [`ConversationWorktree::commit_changes`](crate::ConversationWorktree::commit_changes) with the
-///   tool's name as the subject.
-///
-/// `execute` receives the root to run at.
-pub async fn run_in_conversation<T, F, Fut>(
-    worktrees: &ConversationWorktrees,
-    conversation: &ConversationId,
-    tool_name: &str,
-    execute: F,
-) -> Result<ConversationRun<T>, WorktreeError>
-where
-    F: FnOnce(PathBuf) -> Fut,
-    Fut: Future<Output = T>,
-{
-    let (root, committer) = call_root(worktrees, conversation, tool_name).await?;
-    let output = execute(root).await;
-    // The tool has already run: a commit failure is reported beside its output, never instead of it.
-    let (change, commit_error) = match committer {
-        Some(worktree) => match worktree.commit_changes(tool_name).await {
-            Ok(change) => (Some(change), None),
-            Err(error) => (None, Some(error.to_string())),
-        },
-        None => (None, None),
-    };
-    Ok(ConversationRun {
-        output,
-        change,
-        commit_error,
-    })
 }
 
 /// The root `tool_name`'s call runs at, and — for a mutating call, whose worktree is created if

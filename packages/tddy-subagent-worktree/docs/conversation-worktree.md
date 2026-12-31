@@ -13,8 +13,9 @@ never show in the caller's `git status`.
 
 ## Creation — lazy, on the first mutating call
 
-`run_in_conversation` calls `ensure` only for a `ToolEffect::Mutating` call. A conversation that only
-reads never creates anything; its reads run in the session worktree until it does.
+`SessionConversations::open_call` calls `ensure` only for a `ToolEffect::Mutating` call. A
+conversation that only reads never creates anything; its reads run in the session worktree until it
+does.
 
 The jail session channel (`tddy-daemon-sandbox`) reaches the same rule through the `ConversationCalls`
 port: `prepare` picks the root (creating the worktree for a mutating call) and `finish` commits the call

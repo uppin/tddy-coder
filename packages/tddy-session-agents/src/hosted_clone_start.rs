@@ -42,8 +42,15 @@ pub fn start_hosted_agent_clone(
     let facilitator_origin_prefix = format!("{facilitating}:");
     let is_facilitator_clone = project.git_url.starts_with(&facilitator_origin_prefix);
 
+    let mirrors = state.session_mirrors.clone().ok_or_else(|| {
+        Status::failed_precondition(
+            "this host has no session mirrors installed, so it cannot hold an agent clone",
+        )
+    })?;
+
     let spec = crate::session_agent_clone::CloneMirrorSpec {
         git,
+        mirrors,
         fs: state.fs.clone(),
         remote_git_repo_path: state.remote_git_repo_path.to_string(),
         session_id: session_id.to_string(),

@@ -9,9 +9,8 @@ use pretty_assertions::assert_eq;
 use support::{
     a_caller_worktree, conversation, file_at, remove, rev_parse, short_head, subjects_after, write,
 };
-use tddy_subagent_worktree::{
-    FileCounts, LineCounts, PullOutcome, WorktreeChange, SUBAGENT_WORKTREES_DIR,
-};
+use tddy_subagent_worktree::{FileCounts, LineCounts, WorktreeChange, SUBAGENT_WORKTREES_DIR};
+use tddy_subagent_worktree_api::api::pull::PullOutcome;
 use tddy_workspace_bins::git_stub::git_program;
 
 #[tokio::test]

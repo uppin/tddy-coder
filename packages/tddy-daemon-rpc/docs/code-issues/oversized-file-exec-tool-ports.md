@@ -27,3 +27,4 @@ operator-approved guard; its record says so.
 | 2026-12-26 | 519 | **worse** by 1 (518 → 519): `#flat-deps` 15/15 (#1385), signature growth from passing the `Fs` port. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-30 | 520 → 523 | **worse** by 3 (#flat-t4 65): the call passes `&OsUserDirs` (or the reflowed feed argument) to a signature that now takes the port. Split deferred: under the 5-line bound |
 | 2026-12-30 | 523 | unchanged by #1611 (`#flat-t4` 39): one line changed, no growth |
+| 2026-12-30 | 523 → 531 | **worse** by 8 (#flat-t4 49): the conversation worktree source is asked for, and its absence refused. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-conversation-worktree-injection-grew-oversized-files.md) |

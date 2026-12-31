@@ -7,6 +7,7 @@
 //! it would lose, or carries why it could not be read.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use sha2::{Digest, Sha256};
 use tddy_core::session_lifecycle::unified_session_dir_path;
@@ -17,7 +18,7 @@ use tddy_service::proto::session::{
 };
 use tddy_session_activity::session_deletion::records_its_own_worktree;
 use tddy_session_activity::session_deletion::worktree_removal_applies_to;
-use tddy_subagent_worktree::ConversationWorktree;
+use tddy_subagent_worktree_api::api::conversation_worktrees::ConversationCheckout;
 use tddy_worktree_service::target_worktrees::target_path_is_present;
 use tddy_worktree_service::worktree_loss::read_target_worktree_loss;
 
@@ -46,7 +47,7 @@ pub(super) enum Removal {
     /// The session's own worktree on its target; `present` as for [`Removal::Local`].
     Target { worktree: String, present: bool },
     /// A clone-placed conversation's worktree, with its branch and base ref.
-    Conversation(ConversationWorktree),
+    Conversation(Arc<dyn ConversationCheckout>),
     /// A conversation's worktree whose base ref is gone: the worktree alone, out of the session's
     /// repository.
     ConversationWithoutBase {
@@ -123,7 +124,14 @@ impl DaemonSessionHost {
             } = &own.removal
             {
                 worktrees.extend(
-                    conversation_worktrees_in(&self.fs, path, &ctx.session_id, &ctx.os_user).await,
+                    conversation_worktrees_in(
+                        self.installs.conversation_worktrees.as_deref(),
+                        &self.fs,
+                        path,
+                        &ctx.session_id,
+                        &ctx.os_user,
+                    )
+                    .await,
                 );
             }
             worktrees.push(own);

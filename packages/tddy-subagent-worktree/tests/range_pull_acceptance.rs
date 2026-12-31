@@ -8,7 +8,8 @@ use std::collections::BTreeSet;
 
 use pretty_assertions::assert_eq;
 use support::{a_caller_worktree, conversation, rev_parse, short_head, write, CallerWorktree};
-use tddy_subagent_worktree::{ConversationWorktree, PullRange};
+use tddy_subagent_worktree::ConversationWorktree;
+use tddy_subagent_worktree_api::api::pull::PullRange;
 
 /// A conversation worktree with one commit per `(path, content)`, in order.
 async fn a_conversation_that_committed(

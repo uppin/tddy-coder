@@ -6,13 +6,19 @@ use crate::connection_service::svc_close_session::worktree_reads::unavailable;
 use std::path::Path;
 use tddy_service::proto::session::{CloseSessionWorktree, CloseSessionWorktreeOwner};
 use tddy_session_split::service_util::supervised_shell_for_user;
-use tddy_subagent_worktree::{ConversationId, ConversationWorktrees, SUBAGENT_WORKTREES_DIR};
+use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
+use tddy_subagent_worktree_api::api::conversation_worktrees::{
+    ConversationWorktreeSource, SessionConversations,
+};
+use tddy_subagent_worktree_api::api::layout::SUBAGENT_WORKTREES_DIR;
 
 /// Every clone-placed conversation worktree under the session worktree `session_worktree`, each
 /// read for what removing it would lose (above the commit the conversation started from). A
 /// directory of them that cannot be listed is one worktree that could not be read: removing the
-/// session's worktree would delete whatever it holds.
+/// session's worktree would delete whatever it holds. A host with no conversation worktree
+/// `source` cannot read them, so it reports them the same way.
 pub(super) async fn conversation_worktrees_in(
+    source: Option<&dyn ConversationWorktreeSource>,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_worktree: &Path,
     session_id: &str,
@@ -31,15 +37,20 @@ pub(super) async fn conversation_worktrees_in(
             Err(error) => return vec![unlistable_conversations(&directory, &error.to_string())],
         }
     };
+    let Some(source) = source else {
+        return vec![unlistable_conversations(
+            &directory,
+            "this host has no conversation worktree source installed",
+        )];
+    };
     let git = match tddy_git_exec::resolved_git_program() {
         Ok(git) => git,
         Err(error) => return vec![unlistable_conversations(&directory, &error.to_string())],
     };
-    let worktrees =
-        ConversationWorktrees::new(git, std::sync::Arc::clone(fs), session_worktree, session_id);
+    let worktrees = source.of_session(git, std::sync::Arc::clone(fs), session_worktree, session_id);
     let mut planned = Vec::new();
     for name in names {
-        plan_conversation_worktree(session_worktree, &worktrees, &mut planned, name).await;
+        plan_conversation_worktree(session_worktree, worktrees.as_ref(), &mut planned, name).await;
     }
     planned
 }
@@ -48,7 +59,7 @@ pub(super) async fn conversation_worktrees_in(
 /// for what removing it would lose — or why it cannot be — and add it to `planned`.
 async fn plan_conversation_worktree(
     session_worktree: &Path,
-    worktrees: &ConversationWorktrees,
+    worktrees: &dyn SessionConversations,
     planned: &mut Vec<PlannedWorktree>,
     name: String,
 ) {

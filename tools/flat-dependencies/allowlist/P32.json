@@ -1,5 +1,0 @@
-{
-  "row": "P32",
-  "from": "tddy-agent-launch",
-  "to": "tddy-subagent-worktree"
-}

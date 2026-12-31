@@ -226,7 +226,7 @@ const A_CHILDS_TASK: &str = "Fix the flaky retry test";
 async fn a_codex_child_is_told_in_its_first_prompt_to_report_to_its_orchestrator_with_tddy_tools_send(
 ) {
     // Given a running Claude orchestrator on a host with Codex installed
-    let world = a_daemon_with_a_project_and_coding_agents();
+    let world = a_daemon_with_a_project_and_coding_agents(|host| host);
     let orchestrator = world.a_running_orchestrator().await;
 
     // When a Codex child of it — an agent with no system-prompt slot — starts with a task
