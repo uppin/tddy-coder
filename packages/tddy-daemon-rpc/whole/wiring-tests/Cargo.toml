@@ -5,6 +5,11 @@ edition = "2021"
 publish = false
 description = "Wiring tests of tddy-daemon-rpc that drive tddy-session-tool-client's implementation against the daemon RPC handlers: no product code"
 
+[features]
+# Turns on the real worktree operations on the hosts `tddy-daemon-rpc/tests/support` builds.
+default = ["real-worktrees"]
+real-worktrees = []
+
 [dependencies]
 
 [dev-dependencies]

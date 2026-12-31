@@ -92,7 +92,6 @@ tddy_rust_crate(
         "//packages/tddy-subagent-worktree",
         "//packages/tddy-subagent-worktree/api:api",
         "//packages/tddy-task/api",
-        "//packages/tddy-task/api:api",
         "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-task/handle:tddy-task-handle",
         "//packages/tddy-terminal-rpc/api:api",
@@ -108,6 +107,11 @@ tddy_rust_crate(
         "//packages/tddy-worktree-service/rules:tddy-worktree-service-rules",
         "@crates//:anyhow",
     ],
+    # Suites that run host tools (OpenSSH's `ssh-keygen`, `ssh-agent`, `ssh-add`, `ssh`):
+    # `bazel test --config=host-tools`, which forwards the host's `PATH` (lesson 54, `#bazel-rust-3` 5/12).
+    nonhermetic_tests = {
+        "tests/async_start_acceptance.rs": "host-tools",
+    },
     test_bins = {
         "tddy-acp-stub": "//packages/tddy-acp-stub",
         "tddy-sandbox-runner": "//packages/tddy-sandbox-runner/whole:tddy-sandbox-runner-whole",

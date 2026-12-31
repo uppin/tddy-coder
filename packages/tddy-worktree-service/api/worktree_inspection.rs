@@ -68,8 +68,16 @@ pub trait RemoteKeySettling: Send + Sync {
     ) -> Result<(), WorktreeSyncError>;
 }
 
-/// A worktree a caller may open code in: the caller's own project lists it.
+/// A worktree a caller may open code in: the caller's own project lists it. And, for a pane that
+/// follows a session, that session is the caller's.
 pub trait ListedWorktrees: Send + Sync {
+    /// The directory of `session_id`, once the caller is known to own it.
+    fn resolve_owned_session_dir(
+        &self,
+        session_token: &str,
+        session_id: &str,
+    ) -> Result<PathBuf, Status>;
+
     /// The root of `worktree_path`, once the caller is known and the project lists it.
     fn resolve_listed_worktree(
         &self,

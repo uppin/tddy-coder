@@ -61,7 +61,7 @@ pub(in crate::exec_tool) struct DaemonProjectHome {
     /// The filesystem port every session-directory, changeset and agent-record read of this
     /// handler runs through, shared with the daemon that serves it.
     pub(in crate::exec_tool) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    pub(super) launch: LaunchSessions,
+    pub(in crate::exec_tool) launch: LaunchSessions,
     pub(super) session_token: String,
     /// The OS user the caller's sessions belong to; the notification log is read for it
     /// (`#home-inbox` 7/8).
@@ -140,7 +140,7 @@ impl DaemonProjectHome {
     }
 
     /// The host's worktree operations, or the refusal of `what` on a host given none.
-    pub(super) fn host_worktrees(&self, what: &str) -> Result<Arc<dyn HostWorktrees>, String> {
+    pub(in crate::exec_tool) fn host_worktrees(&self, what: &str) -> Result<Arc<dyn HostWorktrees>, String> {
         self.launch
             .worktrees
             .clone()

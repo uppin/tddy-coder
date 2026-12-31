@@ -294,6 +294,14 @@ impl WorktreeServiceImpl {
 
 /// The same check, for the code services that open a worktree it lets through.
 impl ListedWorktrees for WorktreeServiceImpl {
+    fn resolve_owned_session_dir(
+        &self,
+        session_token: &str,
+        session_id: &str,
+    ) -> Result<PathBuf, Status> {
+        WorktreeServiceImpl::resolve_owned_session_dir(self, session_token, session_id)
+    }
+
     fn resolve_listed_worktree(
         &self,
         session_token: &str,

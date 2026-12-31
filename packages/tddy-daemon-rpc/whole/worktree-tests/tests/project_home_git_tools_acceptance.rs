@@ -6,7 +6,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
+use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
@@ -149,11 +149,21 @@ async fn a_project_home_world() -> World {
         ],
     )
     .unwrap();
-    let service = test_service(
-        tddy_fs_testing::disk_fs(),
-        sessions.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+    // The worktree operations and git-operation runner the daemon's runtime installs.
+    let service = TestDaemon::from_host(
+        tddy_session_lifecycle::test_util::test_host(
+            tddy_fs_testing::disk_fs(),
+            sessions.path().to_path_buf(),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        )
+        .with_host_worktrees(std::sync::Arc::new(
+            tddy_worktree_service::host_worktrees::GitHostWorktrees,
+        ))
+        .with_session_git_op_runner(std::sync::Arc::new(
+            tddy_worktree_service::host_worktrees::GitHostWorktrees,
+        )),
     );
+    service.as_arc().install_sandbox_rpc_bridge();
     let home = a_workspace_in(&service, THIS_PROJECT).await;
     let sibling = a_workspace_in(&service, THIS_PROJECT).await;
     let second_sibling = a_workspace_in(&service, THIS_PROJECT).await;
