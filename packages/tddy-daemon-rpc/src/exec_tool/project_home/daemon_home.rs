@@ -11,7 +11,7 @@ use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_host_service::HostServiceImpl;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_session_activity::pending_answers::PendingAnswers;
+use tddy_session_activity::api::session_answers::SessionAnswers;
 use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
@@ -109,7 +109,7 @@ pub(in crate::exec_tool) struct DaemonProjectHome {
     /// The control tokens this host's project-home sessions hold on its terminals.
     pub(super) leases: Arc<HomeTerminalLeases>,
     /// The permission prompts this host's hooks hold open, which `AnswerSessionPermission` answers.
-    pub(super) pending_answers: Arc<PendingAnswers>,
+    pub(super) answers: Arc<dyn SessionAnswers>,
     /// This host's project notification log, which the two inbox tools read (`#home-inbox` 7/8);
     /// `None` on a host with none installed.
     pub(in crate::exec_tool) notification_log: Option<Arc<ProjectNotificationLog>>,

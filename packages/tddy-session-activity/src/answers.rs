@@ -23,6 +23,7 @@
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 
 use std::path::Path;
+use std::sync::Arc;
 
 use tddy_changeset_api::api::agent_activity::{
     append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED,
@@ -38,7 +39,10 @@ use tddy_discovery_api::api::subagent::{
 };
 use tddy_session_store_api::api::error::WorkflowError;
 
-use crate::api::session_answers::{AnswerRefusal, AnsweredPermission, AnsweringCaller};
+use crate::api::session_answers::{
+    AnswerRefusal, AnsweredPermission, AnsweredQuestion, AnsweringCaller, QuestionAnswer,
+    SessionAnswers,
+};
 use crate::pending_answers::PendingAnswers;
 
 mod question;
@@ -56,6 +60,56 @@ pub const ALLOW_ONCE: &str = "allow_once";
 pub const ALLOW_ALWAYS: &str = "allow_always";
 /// Refuse this one call: Claude's `deny`, with the answer's message.
 pub const REJECT_ONCE: &str = "reject_once";
+
+/// The [`SessionAnswers`] of this host: its registry of waiting hooks and the filesystem its
+/// sessions' records are on.
+pub struct HostSessionAnswers {
+    pub pending: Arc<PendingAnswers>,
+    pub fs: Arc<dyn tddy_fs_contract::Fs>,
+}
+
+impl HostSessionAnswers {
+    fn context<'a>(
+        &'a self,
+        sessions_base: &'a Path,
+        this_daemon_instance_id: &'a str,
+    ) -> AnswerContext<'a> {
+        AnswerContext {
+            sessions_base,
+            this_daemon_instance_id,
+            pending: &self.pending,
+            fs: &*self.fs,
+        }
+    }
+}
+
+impl SessionAnswers for HostSessionAnswers {
+    fn answer_permission(
+        &self,
+        sessions_base: &Path,
+        this_daemon_instance_id: &str,
+        caller: &AnsweringCaller,
+        target: &str,
+        answer: PermissionAnswer,
+        message: Option<String>,
+    ) -> Result<AnsweredPermission, AnswerRefusal> {
+        let context = self.context(sessions_base, this_daemon_instance_id);
+        answer_permission(&context, caller, target, answer, message)
+    }
+
+    fn answer_question(
+        &self,
+        sessions_base: &Path,
+        this_daemon_instance_id: &str,
+        caller: &AnsweringCaller,
+        target: &str,
+        request_id: &str,
+        answers: Vec<QuestionAnswer>,
+    ) -> Result<AnsweredQuestion, AnswerRefusal> {
+        let context = self.context(sessions_base, this_daemon_instance_id);
+        answer_question(&context, caller, target, request_id, answers)
+    }
+}
 
 /// Where the child lives and the registry its hook waits in.
 pub struct AnswerContext<'a> {

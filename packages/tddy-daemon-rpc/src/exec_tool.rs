@@ -161,10 +161,10 @@ pub(crate) struct ProjectHomeHost {
     pub(crate) leases: Arc<home_terminal_leases::HomeTerminalLeases>,
     /// The permission prompts this host's claude-cli hooks hold open, the registry
     /// `AnswerSessionPermission` delivers into (`#home-inbox` 6/8).
-    pub(crate) pending_answers: Arc<tddy_session_activity::pending_answers::PendingAnswers>,
+    pub(crate) answers: Arc<dyn tddy_session_activity::api::session_answers::SessionAnswers>,
     /// The access requests `RequestPathAccess` records and the activity service lists and answers
     /// (`#orchestra` 6/9).
-    pub(crate) path_access: tddy_session_activity::path_access::PathAccessRequests,
+    pub(crate) path_access: Arc<dyn tddy_session_activity::api::path_access::PathAccess>,
     /// The project notification log the daemon registered on its bus, which
     /// `WaitProjectNotifications` and `ReadProjectNotifications` read (`#home-inbox` 7/8). `None`
     /// on a host with none installed.
@@ -267,8 +267,8 @@ impl ExecToolRpcHandler {
                 leases: Arc::new(home_terminal_leases::HomeTerminalLeases::following(
                     host.agent_ends(),
                 )),
-                pending_answers: host.pending_answers(),
-                path_access: host.path_access_requests(),
+                answers: host.session_answers(),
+                path_access: host.path_access(),
                 notification_log: host.project_notification_log(),
                 notification_bus: host.session_notification_bus(),
                 session_watches: host.session_watches(),

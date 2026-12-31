@@ -14,6 +14,7 @@ tddy_rust_api(
         "//packages/tddy-changeset/api:api",
         "//packages/tddy-coding-agent-specs/api:api",
         "//packages/tddy-daemon-kernel/api",
+        "//packages/tddy-discovery/api:api",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-projects/api:api",
         "//packages/tddy-rpc",

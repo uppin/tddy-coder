@@ -2,6 +2,38 @@
 //! (`#home-inbox` 6/8, 8/9): who answered, what was delivered, and why an answer was refused. The
 //! answering itself stays in the implementation's `answers` module.
 
+use std::path::Path;
+
+use tddy_discovery_api::api::subagent::PermissionAnswer;
+
+/// The answers this host delivers to the hooks its sessions hold open. Every refusal leaves the
+/// waiting hook waiting.
+pub trait SessionAnswers: Send + Sync {
+    /// Deliver `answer` to the permission prompt `target` waits on, if `caller` is its
+    /// orchestrator. `sessions_base` is the target's OS user's sessions base on this host.
+    fn answer_permission(
+        &self,
+        sessions_base: &Path,
+        this_daemon_instance_id: &str,
+        caller: &AnsweringCaller,
+        target: &str,
+        answer: PermissionAnswer,
+        message: Option<String>,
+    ) -> Result<AnsweredPermission, AnswerRefusal>;
+
+    /// Deliver `answers` to the question `target` waits on under `request_id`, if `caller` is its
+    /// orchestrator.
+    fn answer_question(
+        &self,
+        sessions_base: &Path,
+        this_daemon_instance_id: &str,
+        caller: &AnsweringCaller,
+        target: &str,
+        request_id: &str,
+        answers: Vec<QuestionAnswer>,
+    ) -> Result<AnsweredQuestion, AnswerRefusal>;
+}
+
 /// One answer to one question of an `AskUserQuestion` call: `question_index` (from 0),
 /// `selected` labels, and `other` free text. The wire type, so the hook, the registry and the tool
 /// speak one shape.

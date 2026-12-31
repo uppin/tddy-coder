@@ -18,7 +18,7 @@ use tddy_daemon_kernel::session_notification::{
 };
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_session_activity::path_access::PathAccessRequests;
+use tddy_session_activity::api::path_access::PathAccess;
 use tddy_session_activity::session_notification_publishing::resolve_session_label;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_activity_rules::path_access::{
@@ -48,14 +48,14 @@ pub(super) struct DaemonPathAccess {
     reach: ReadReach,
     /// The git-gated reads of the other worktrees in `reach`.
     files: Option<Arc<dyn WorktreeFiles>>,
-    requests: PathAccessRequests,
+    requests: Arc<dyn PathAccess>,
     bus: Option<Arc<SessionNotificationBus>>,
 }
 
 /// Withdraws a request when the call waiting on it is dropped (its caller went away), so a dead
 /// request does not stay in the operator's list.
 struct Withdraw<'a> {
-    requests: &'a PathAccessRequests,
+    requests: &'a dyn PathAccess,
     request_id: &'a str,
 }
 
@@ -134,7 +134,7 @@ impl PathAccessPort for DaemonPathAccess {
         let session_dir = unified_session_dir_path(&self.sessions_base, &caller.session_id);
         let reach = self.reach.clone();
         let files = self.files.clone();
-        let fs = std::sync::Arc::clone(&self.fs);
+        let requests = Arc::clone(&self.requests);
         let paths = paths.to_vec();
         // Reading a grant store and asking git what a worktree lists both block.
         tokio::task::spawn_blocking(move || {
@@ -142,7 +142,9 @@ impl PathAccessPort for DaemonPathAccess {
                 .into_iter()
                 .filter(|path| match mode {
                     RequestedAccess::Read => !readable(&reach, files.as_deref(), path),
-                    RequestedAccess::Write => granted_write_path(&fs, &session_dir, path).is_none(),
+                    RequestedAccess::Write => {
+                        granted_write_path(requests.as_ref(), &session_dir, path).is_none()
+                    }
                 })
                 .collect()
         })
@@ -164,7 +166,7 @@ impl PathAccessPort for DaemonPathAccess {
             args.reason,
         )?;
         let _withdraw = Withdraw {
-            requests: &self.requests,
+            requests: self.requests.as_ref(),
             request_id: &pending.request_id,
         };
 
@@ -204,7 +206,7 @@ impl ExecToolRpcHandler {
                 .orchestrator_read_reach(&req.session_token, session_dir, worktree_root)
                 .await?,
             files: self.reach_files(),
-            requests: self.project_home_host.path_access.clone(),
+            requests: Arc::clone(&self.project_home_host.path_access),
             bus: self.project_home_host.notification_bus.clone(),
         })
     }

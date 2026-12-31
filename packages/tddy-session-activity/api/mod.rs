@@ -16,6 +16,7 @@ pub mod hook_request;
 pub mod notification_publisher;
 pub mod notification_subscriber;
 pub mod own_session_ssh_keys;
+pub mod path_access;
 pub mod presenter_observers;
 pub mod process_probe;
 pub mod project_notifications;

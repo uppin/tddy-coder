@@ -244,7 +244,7 @@ impl ExecToolRpcHandler {
             caller_daemon_instance_id,
             terminal_control: Arc::clone(&self.project_home_host.terminal_control),
             leases: Arc::clone(&self.project_home_host.leases),
-            pending_answers: Arc::clone(&self.project_home_host.pending_answers),
+            answers: Arc::clone(&self.project_home_host.answers),
             notification_log: self.project_home_host.notification_log.clone(),
             session_watches: self.project_home_host.session_watches.clone(),
             activity: Arc::clone(&self.project_home_host.activity),

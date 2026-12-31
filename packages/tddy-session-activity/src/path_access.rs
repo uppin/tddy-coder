@@ -13,6 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use async_trait::async_trait;
 use tokio::sync::oneshot;
 
 use tddy_session_activity_rules::path_access::{
@@ -20,6 +21,7 @@ use tddy_session_activity_rules::path_access::{
 };
 use tddy_session_activity_rules::path_grants::{PathGrant, PathGrantMode};
 
+use crate::api::path_access::PathAccess;
 use crate::path_grants::PathGrantStore;
 
 /// One request in flight: its record, where its grants go, and how to wake its waiter.
@@ -182,6 +184,32 @@ impl PathAccessRequests {
                 waiter.try_recv().unwrap_or(PathAccessOutcome::TimedOut)
             }
         }
+    }
+}
+
+#[async_trait]
+impl PathAccess for PathAccessRequests {
+    fn request(
+        &self,
+        session_dir: &Path,
+        session_id: &str,
+        paths: Vec<PathBuf>,
+        mode: PathGrantMode,
+        reason: String,
+    ) -> Result<PendingPathAccess, String> {
+        PathAccessRequests::request(self, session_dir, session_id, paths, mode, reason)
+    }
+
+    fn withdraw(&self, request_id: &str) {
+        PathAccessRequests::withdraw(self, request_id)
+    }
+
+    async fn wait(&self, request_id: &str, wait: Duration) -> PathAccessOutcome {
+        PathAccessRequests::wait(self, request_id, wait).await
+    }
+
+    fn grants(&self, session_dir: &Path) -> std::io::Result<Vec<PathGrant>> {
+        PathGrantStore::open_on(Arc::clone(&self.fs), session_dir).grants()
     }
 }
 

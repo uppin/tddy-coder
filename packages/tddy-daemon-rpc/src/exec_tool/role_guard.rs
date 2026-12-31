@@ -12,6 +12,7 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::is_orchestrator_role;
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::ExecuteToolRequest;
+use tddy_session_activity::api::path_access::PathAccess;
 use tddy_tool_engine::read_only::is_project_home_allowed_tool;
 
 use super::path_guard::reject_exec_tool_path_traversal;
@@ -20,24 +21,25 @@ use super::path_guard::reject_exec_tool_path_traversal;
 /// path traversal, and a non-read-only tool in a project-home session.
 pub(super) fn reject_refused_local_exec_tool(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    access: &dyn PathAccess,
     sessions_base: &Path,
     req: &ExecuteToolRequest,
 ) -> Result<(), Status> {
     reject_exec_tool_path_traversal(&req.tool_name, &req.args_json)?;
-    reject_non_read_only_tool_for_project_home(fs, sessions_base, req)
+    reject_non_read_only_tool_for_project_home(fs, access, sessions_base, req)
 }
 
 /// Whether `req` is an orchestrator's own `Write`, `StrReplace` or `Delete` of a path inside one of
 /// its write grants (`#orchestra` 6/9) — the one write a read-only session may make. A subagent
 /// conversation's call is never one: its worktree is not the orchestrator's.
 fn is_write_inside_a_grant(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    access: &dyn PathAccess,
     session_dir: &Path,
     req: &ExecuteToolRequest,
 ) -> bool {
     req.conversation_id.is_empty()
         && super::orchestrator_reach::is_granted_write_tool(&req.tool_name)
-        && super::orchestrator_reach::granted_write(fs, session_dir, &req.args_json).is_some()
+        && super::orchestrator_reach::granted_write(access, session_dir, &req.args_json).is_some()
 }
 
 /// Refuse `tool_name` with `PermissionDenied` when `session_id` is a project-home session and the
@@ -46,6 +48,7 @@ fn is_write_inside_a_grant(
 /// cannot be known, so the read-only rule cannot be ruled out.
 fn reject_non_read_only_tool_for_project_home(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    access: &dyn PathAccess,
     sessions_base: &Path,
     req: &ExecuteToolRequest,
 ) -> Result<(), Status> {
@@ -61,7 +64,7 @@ fn reject_non_read_only_tool_for_project_home(
         .as_deref()
         .is_some_and(is_orchestrator_role)
         && !is_project_home_allowed_tool(tool_name)
-        && !is_write_inside_a_grant(fs, &session_dir, req)
+        && !is_write_inside_a_grant(access, &session_dir, req)
     {
         return Err(Status::permission_denied(format!(
             "tool {tool_name} is refused: a project-home session is read-only"

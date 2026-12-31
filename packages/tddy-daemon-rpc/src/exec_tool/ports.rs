@@ -131,7 +131,8 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
                         &self.tddy_data_dir,
                         &req_conn,
                     )?;
-                    reject_refused_local_exec_tool(&self.fs, &sessions_base, &req)?;
+                    let access = self.project_home_host.path_access.as_ref();
+                    reject_refused_local_exec_tool(&self.fs, access, &sessions_base, &req)?;
                     self.run_locally(&req_conn, &sessions_base, &worktree_root)
                         .await?
                 }
@@ -524,7 +525,8 @@ impl ExecToolRpcHandler {
             &self.tddy_data_dir,
             &req_conn,
         )?;
-        reject_refused_local_exec_tool(&self.fs, &sessions_base, &req)?;
+        let access = self.project_home_host.path_access.as_ref();
+        reject_refused_local_exec_tool(&self.fs, access, &sessions_base, &req)?;
         let response = self
             .run_locally(&req_conn, &sessions_base, &worktree_root)
             .await?;

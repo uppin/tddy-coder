@@ -24,7 +24,7 @@ use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_daemon_kernel::user_paths::{home_dir_for_user, projects_path_for_user};
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_session_activity::path_grants::PathGrantStore;
+use tddy_session_activity::api::path_access::PathAccess;
 use tddy_session_activity_rules::path_grants::PathGrantMode;
 use tddy_tool_engine::reach::{execute_in_reach_on, is_reach_tool, ReadReach};
 use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
@@ -51,25 +51,25 @@ pub(super) struct GrantedWrite {
 /// ([`ReadReach::resolve`]): symlinks followed, `..` refused, a path not yet created judged by the
 /// directory it would be created in.
 pub(super) fn granted_write(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    access: &dyn PathAccess,
     session_dir: &Path,
     args_json: &str,
 ) -> Option<GrantedWrite> {
     let args: serde_json::Value = serde_json::from_str(args_json).ok()?;
-    granted_write_path(fs, session_dir, args.get("path")?.as_str()?)
+    granted_write_path(access, session_dir, args.get("path")?.as_str()?)
 }
 
 /// The write grant `path` lies inside, as [`granted_write`] judges a tool's `path` argument.
 pub(super) fn granted_write_path(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    access: &dyn PathAccess,
     session_dir: &Path,
     path: &str,
 ) -> Option<GrantedWrite> {
     if !Path::new(path).is_absolute() {
         return None;
     }
-    let roots: Vec<PathBuf> = PathGrantStore::open_on(std::sync::Arc::clone(fs), session_dir)
-        .grants()
+    let roots: Vec<PathBuf> = access
+        .grants(session_dir)
         .ok()?
         .into_iter()
         .filter(|grant| grant.mode == PathGrantMode::Write)
@@ -187,7 +187,8 @@ impl ExecToolRpcHandler {
         };
         let git = crate::resolved_git(&self.git)?;
         let fs = std::sync::Arc::clone(&self.fs);
-        tokio::task::spawn_blocking(move || build_reach(&fs, &git, inputs))
+        let access = std::sync::Arc::clone(&self.project_home_host.path_access);
+        tokio::task::spawn_blocking(move || build_reach(&fs, access.as_ref(), &git, inputs))
             .await
             .map_err(|e| Status::internal(format!("building the read reach failed: {e}")))?
             .map_err(|e| Status::internal(format!("building the read reach failed: {e}")))
@@ -209,7 +210,8 @@ impl ExecToolRpcHandler {
         if !is_orchestrator_session(&self.fs, &session_dir) {
             return Ok(None);
         }
-        let Some(granted) = granted_write(&self.fs, &session_dir, &req.args_json) else {
+        let access = self.project_home_host.path_access.as_ref();
+        let Some(granted) = granted_write(access, &session_dir, &req.args_json) else {
             return Ok(None);
         };
         let mut args: serde_json::Value = serde_json::from_str(&req.args_json)
@@ -258,6 +260,7 @@ impl ExecToolRpcHandler {
 
 fn build_reach(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    access: &dyn PathAccess,
     git: &GitProgram,
     inputs: ReachInputs,
 ) -> Result<ReadReach, String> {
@@ -275,8 +278,8 @@ fn build_reach(
             roots.extend(agent.own_home.iter().map(|h| h.join(home_dir)));
         }
     }
-    let grants = PathGrantStore::open_on(std::sync::Arc::clone(fs), &inputs.session_dir)
-        .grants()
+    let grants = access
+        .grants(&inputs.session_dir)
         .map_err(|e| format!("cannot read the session's path grants: {e}"))?;
     roots.extend(grants.into_iter().map(|grant| grant.path));
     Ok(ReadReach::new(home, roots).with_worktrees(git.clone(), worktrees))
