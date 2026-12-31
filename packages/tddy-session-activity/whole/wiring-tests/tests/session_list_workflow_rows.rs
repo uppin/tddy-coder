@@ -483,8 +483,7 @@ recipe: pr-stack
     // Then — recipe surfaces even though the session's own row hasn't been added yet
     assert_eq!(
         got.recipe, "pr-stack",
-        "recipe must be read from changeset.yaml even when the session's own row is absent \
-         from changeset.sessions"
+        "recipe must be read from changeset.yaml even when the session's own row is absent from changeset.sessions"
     );
 }
 
