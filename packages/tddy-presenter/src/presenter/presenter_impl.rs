@@ -223,6 +223,9 @@ impl Presenter {
 mod agent_activity_stamping;
 
 #[cfg(test)]
+mod queued_prompt_delivery;
+
+#[cfg(test)]
 mod tests {
     use super::*;
     use crate::presenter::state::AppMode;
