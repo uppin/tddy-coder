@@ -9,9 +9,8 @@ use std::sync::{Arc, Mutex};
 
 use pretty_assertions::assert_eq;
 use prost::Message;
-use tddy_accounts::{
-    build_accounts_entry, AccountStore, AccountsError, AccountsServiceImpl, SyncStatusSource,
-};
+use tddy_accounts::{build_accounts_entry, AccountStore, AccountsServiceImpl, SyncStatusSource};
+use tddy_accounts_records::AccountsError;
 use tddy_credential_sync_api::api::AccountSyncSummary;
 use tddy_credentials_api::api::{
     AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION,

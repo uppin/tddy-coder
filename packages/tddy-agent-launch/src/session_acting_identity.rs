@@ -16,16 +16,15 @@
 
 use std::path::Path;
 use std::sync::Arc;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use crate::provider_account_lookup::find_provider_account;
 use crate::session_git::{session_git_environment, session_git_environment_of};
-use tddy_accounts::{
-    AccountStore, AccountsError, SessionSubjectResolver, SessionVaultAccountStore,
-};
+use tddy_accounts_api::api::SessionSubjectResolver;
 use tddy_accounts_records::local_gh::{github_hostname_of, local_gh_git_identity};
 use tddy_accounts_records::{
-    acting_identity, acting_token, git_identity_of, ActingIdentity, ActingToken, IdentityError,
-    LinkedIdentity, PROVIDER_GITHUB,
+    acting_identity, acting_token, git_identity_of, records_of, stamp_account_identity,
+    AccountsError, ActingIdentity, ActingToken, IdentityError, LinkedIdentity, PROVIDER_GITHUB,
 };
 use tddy_core::toolcall::local_gh_source_value;
 use tddy_core::{read_session_github_source_on, SessionGithubSource};
@@ -350,12 +349,11 @@ impl SessionAccountAccess {
             token: token.token,
             git: git_identity_of(&probed.subject_id, &probed.login),
         };
-        if let Err(error) = self.vault_store()?.stamp_account_identity(
-            &self.vault_key,
-            provider,
-            &acting.account,
-            &probed,
-        ) {
+        let (vaults, subject) = self.vault_subject()?;
+        let stamped = seconds_now().and_then(|now| {
+            stamp_account_identity(vaults, &subject, provider, &acting.account, &probed, now)
+        });
+        if let Err(error) = stamped {
             log::warn!(
                 target: "tddy_daemon::connection_service",
                 "the GitHub identity derived for account {} was not persisted: {error:?}; the \
@@ -405,26 +403,32 @@ impl SessionAccountAccess {
 
     /// Every record the session owner's vault holds right now.
     fn held_accounts(&self) -> Result<Vec<CredentialRecord>, SessionIdentityRefusal> {
-        self.vault_store()?
-            .list(&self.vault_key)
-            .map_err(SessionIdentityRefusal::Vault)
+        let (vaults, subject) = self.vault_subject()?;
+        records_of(vaults, &subject).map_err(SessionIdentityRefusal::Vault)
     }
 
-    /// The session owner's vault as the account store — the same gate the reads go through, for
-    /// the writes derivation persists.
-    fn vault_store(&self) -> Result<SessionVaultAccountStore, SessionIdentityRefusal> {
+    /// The daemon's vaults and the session owner whose vault is read — or why none can be: no
+    /// vaults wired, no sign-in to look one up by, or a sign-in naming no live session.
+    fn vault_subject(&self) -> Result<(&dyn CredentialVaults, String), SessionIdentityRefusal> {
         let vaults = self
             .vaults
-            .as_ref()
+            .as_deref()
             .ok_or(SessionIdentityRefusal::NoVaultsConfigured)?;
         if self.vault_key.is_empty() {
             return Err(SessionIdentityRefusal::NoSignIn);
         }
-        Ok(SessionVaultAccountStore::new(
-            Arc::clone(vaults),
-            Arc::clone(&self.subject_of),
-        ))
+        let subject = (self.subject_of)(&self.vault_key)
+            .ok_or(SessionIdentityRefusal::Vault(AccountsError::NoSuchSession))?;
+        Ok((vaults, subject))
     }
+}
+
+/// Now, as the stamp of a record records it.
+fn seconds_now() -> Result<u64, AccountsError> {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|elapsed| elapsed.as_secs())
+        .map_err(|error| AccountsError::Unavailable(error.to_string()))
 }
 
 /// What a session's start or resume binds from one lookup of its project: the commit pairs its
@@ -759,7 +763,7 @@ impl tddy_core::toolcall::GithubCredentialHandler for SessionGithubCredential {
                     .mid_session(
                         &owner,
                         &self.session_id,
-                        tddy_accounts::VaultOperation::AgentGithub,
+                        tddy_accounts_api::api::VaultOperation::AgentGithub,
                     )
                     .await
                     .map_err(|status| refuse(status.message().to_string()))?;

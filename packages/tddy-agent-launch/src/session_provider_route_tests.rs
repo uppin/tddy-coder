@@ -2,7 +2,7 @@
 //!
 //! The vault is the in-memory one — the same fixture the GitHub identity tests use — because what
 //! is pinned here is that the route reads **the session owner's** vault, with that vault's
-//! refusals. The account record is written through `tddy_accounts`'s own codec
+//! refusals. The account record is written through `tddy_accounts_records`'s own codec
 //! (#provider-route 1/9), so these tests turn green only once that codec exists.
 //!
 //! Feature: docs/ft/daemon/claude-cli-session.md (Running on a provider account)

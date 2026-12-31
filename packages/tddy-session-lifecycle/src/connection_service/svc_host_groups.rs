@@ -131,10 +131,9 @@ pub(crate) struct HostInstalls {
     /// identity.
     pub(super) account_identity_probe:
         Option<tddy_agent_launch::session_acting_identity::AccountIdentityProbe>,
-    /// The daemon's one throttle over vault passphrases, shared with `UnlockVault`. `None`
-    /// (unwired) means a start settles nothing — the launch gate's vault prompt has nothing to
-    /// throttle through — and vault reads fail per-read, as before `#vault-prompt` 3/5.
-    pub(super) unlock_throttle: Option<Arc<dyn tddy_credentials_api::api::UnlockGate>>,
+    /// What a locked vault's owner is asked for its passphrase through. `None` (unwired) means a
+    /// start settles nothing and vault reads fail per-read, as before `#vault-prompt` 3/5.
+    pub(super) vault_gate: Option<Arc<dyn tddy_accounts_api::api::VaultGate>>,
     /// This daemon's session-token signer and the verifier for every daemon's tokens — the same
     /// value `tddy_daemon_auth::build_auth_entries_with` built the RPC gate from. What mints an
     /// agent's own credential for a split or jailed-codebase session. `None` means this daemon

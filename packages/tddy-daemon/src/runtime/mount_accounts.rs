@@ -190,8 +190,10 @@ impl BuildContext {
 #[cfg(test)]
 mod tests {
     use pretty_assertions::assert_eq;
-    use tddy_accounts::{AccountsError, ProviderAccountStore, ProviderModelProbe, RouteSupport};
-    use tddy_accounts_records::{endpoints_for, preset, ProviderAccount, ProviderEndpoints};
+    use tddy_accounts::{ProviderAccountStore, ProviderModelProbe, RouteSupport};
+    use tddy_accounts_records::{
+        endpoints_for, preset, AccountsError, ProviderAccount, ProviderEndpoints,
+    };
     use tddy_credentials::{AccountId, CredentialRecord, ProviderId, SecretString};
 
     use super::*;
