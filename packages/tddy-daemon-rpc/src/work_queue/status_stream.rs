@@ -145,6 +145,7 @@ impl WorkQueueRpcHandler {
                         let (views, _) = super::schedules::ScheduleCtx {
                             fs: &git_env_source.fs,
                             git: &git_env_source.git,
+                            worktrees: git_env_source.worktrees.as_deref(),
                             store: &store,
                             pull_requests: pull_requests.as_ref(),
                             os_user: &os_user_for_schedules,

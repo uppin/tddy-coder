@@ -343,6 +343,11 @@ impl BuildContext {
         .with_host_worktrees(Arc::new(
             tddy_worktree_service::host_worktrees::GitHostWorktrees,
         ))
+        // What runs a commit, a push and the like on a session's worktree; a host without it
+        // refuses them by name.
+        .with_session_git_op_runner(Arc::new(
+            tddy_worktree_service::host_worktrees::GitHostWorktrees,
+        ))
         .with_split_rooms(split_rooms)
         // What keeps each subagent conversation's work in a git worktree of its own, and what keeps
         // a hosted agent clone equal to its session.

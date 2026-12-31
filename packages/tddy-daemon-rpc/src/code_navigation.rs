@@ -2,7 +2,7 @@
 //! pane, answered by the warm code-intelligence index.
 //!
 //! The service owns no index. Each request is authorised exactly as `worktree.WorktreeService`
-//! authorises a file read ([`WorktreeServiceImpl::resolve_listed_worktree`]: token → OS user →
+//! authorises a file read ([`ListedWorktrees::resolve_listed_worktree`]: token → OS user →
 //! project main repo on this host → `git worktree list` membership), then forwarded to
 //! `code_index.CodeIndexService` with the listed worktree as its workspace root, over the channel
 //! [`IndexChannelSource::connect`] dials — which, for the daemon's registry, starts the index daemon
@@ -36,7 +36,8 @@ use tddy_service::proto::code_navigation::{
     OpenPlanRequest, PlanRunEvent, PlanSnapshot, ReferencesRequest, ReferencesResponse,
     RunPlanRequest, SourcePosition, WatchCodeIndexRequest, WatchPlanRequest,
 };
-use tddy_worktree_service::WorktreeServiceImpl;
+use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
+use tddy_worktree_service_api::api::worktree_inspection::ListedWorktrees;
 use tddy_worktree_service_rules::files::validate_rel_path_shape;
 use tokio_stream::wrappers::ReceiverStream;
 use tonic::transport::Channel;
@@ -66,7 +67,9 @@ pub struct CodeNavigationServiceImpl {
     git: tddy_git_exec_contract::GitResolver,
     /// Whose `resolve_listed_worktree` gates every request, so this service can never reach a path
     /// the worktree service would refuse to read.
-    worktrees: Arc<WorktreeServiceImpl>,
+    worktrees: Arc<dyn ListedWorktrees>,
+    /// The git-gated read a plan file is opened through, the worktree service's own gate.
+    files: Arc<dyn WorktreeFiles>,
     /// The index daemon this runtime manages; `None` when no `index_daemon:` section asked for one.
     index_daemon: Option<Arc<dyn IndexChannelSource>>,
     /// Which worktrees the index daemon serves, as the host that built its languages answers.
@@ -92,7 +95,8 @@ impl CodeNavigationServiceImpl {
     pub fn new(
         fs: Arc<dyn tddy_fs_contract::Fs>,
         git: tddy_git_exec_contract::GitResolver,
-        worktrees: Arc<WorktreeServiceImpl>,
+        worktrees: Arc<dyn ListedWorktrees>,
+        files: Arc<dyn WorktreeFiles>,
         index_daemon: Option<Arc<dyn IndexChannelSource>>,
         workspaces: Arc<dyn IndexedWorkspaces>,
         plans: Arc<dyn PlanListing>,
@@ -101,6 +105,7 @@ impl CodeNavigationServiceImpl {
             fs,
             git,
             worktrees,
+            files,
             index_daemon,
             workspaces,
             plans,
@@ -294,6 +299,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
         let rows = plan::read_plan_rows(
             &crate::resolved_git(&self.git)?,
             &self.fs,
+            &self.files,
             self.plans.as_ref(),
             Path::new(&forward.workspace_root),
             &forward.file,
@@ -328,6 +334,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
         let rows = plan::read_plan_rows(
             &crate::resolved_git(&self.git)?,
             &self.fs,
+            &self.files,
             self.plans.as_ref(),
             Path::new(&forward.workspace_root),
             &forward.file,
@@ -371,6 +378,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
         let rows = plan::read_plan_rows(
             &crate::resolved_git(&self.git)?,
             &self.fs,
+            &self.files,
             self.plans.as_ref(),
             Path::new(&forward.workspace_root),
             &forward.file,

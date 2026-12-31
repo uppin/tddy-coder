@@ -165,6 +165,7 @@ members = [
     "packages/tddy-workspace-bins",
     "packages/tddy-daemon-rpc",
     "packages/tddy-daemon-rpc/whole/wiring-tests",
+    "packages/tddy-daemon-rpc/whole/worktree-tests",
     "packages/tddy-sandbox-darwin/whole/wiring-tests",
     "packages/tddy-daemon-sandbox/whole",
     "packages/tddy-daemon-sandbox/whole/wiring-tests",

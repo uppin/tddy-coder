@@ -243,6 +243,7 @@ impl DaemonStackTools {
         let ctx = ScheduleCtx {
             fs: &self.fs,
             git: &self.git,
+            worktrees: self.worktrees.as_deref(),
             store: &self.store,
             pull_requests: self.pull_requests.as_ref(),
             os_user: &self.os_user,
@@ -275,6 +276,7 @@ impl DaemonStackTools {
         let ctx = ScheduleCtx {
             fs: &self.fs,
             git: &self.git,
+            worktrees: self.worktrees.as_deref(),
             store: &env.store,
             pull_requests: self.pull_requests.as_ref(),
             os_user: &self.os_user,
@@ -341,6 +343,8 @@ impl DaemonStackTools {
                         // recorded in docs/dev/todo/.
                         git_key_gate: None,
                         configured_ssh: None,
+                        worktrees: self.worktrees.clone(),
+                        git_ops: self.git_ops.clone(),
                         engine: self.engine.clone(),
                     },
                     pull_requests: Arc::clone(&self.pull_requests),

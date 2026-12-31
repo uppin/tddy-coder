@@ -32,7 +32,7 @@ use tddy_service::proto::project::{
     SetProjectOrchestratorDefaultsRequest, SetProjectOrchestratorDefaultsResponse,
 };
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_worktree_service::stream::MpscResultStream;
+use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 use crate::RpcHandlers;
 

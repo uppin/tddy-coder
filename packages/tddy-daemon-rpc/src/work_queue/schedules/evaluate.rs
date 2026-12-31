@@ -341,6 +341,7 @@ impl ScheduleCtx<'_> {
         } else {
             worktree_of(
                 self.fs,
+                self.worktrees,
                 &(self.git)().map_err(|e| e.to_string())?,
                 item,
                 self.sessions_base,

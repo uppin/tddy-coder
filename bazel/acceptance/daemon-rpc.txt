@@ -32,7 +32,7 @@ test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-cross_host_back_channel
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-cross_host_stack_parent_acceptance
 test  //packages/tddy-daemon-rpc:test-cross_host_watch_acceptance
 test  //packages/tddy-daemon-rpc:test-defer_permission_wire_acceptance
-test  //packages/tddy-daemon-rpc:test-disk_refresh_acceptance
+test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-disk_refresh_acceptance
 test  //packages/tddy-daemon-rpc:test-exec_tool_approval_release_on_disconnect
 test  //packages/tddy-daemon-rpc:test-exec_tool_approval_route
 test  //packages/tddy-daemon-rpc:test-execute_tool_acceptance
@@ -56,9 +56,9 @@ test  //packages/tddy-daemon-rpc:test-notify_operator_tool_acceptance
 test  //packages/tddy-daemon-rpc:test-orchestrator_base_freshness_acceptance
 test  //packages/tddy-daemon-rpc:test-orchestrator_delivery_acceptance
 test  //packages/tddy-daemon-rpc:test-orchestrator_lsp_acceptance
-test  //packages/tddy-daemon-rpc:test-orchestrator_reach_acceptance
+test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-orchestrator_reach_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-orchestrator_repo_root_resolution_acceptance
-test  //packages/tddy-daemon-rpc:test-orchestrator_role_exec_tools_acceptance
+test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-orchestrator_role_exec_tools_acceptance
 test  //packages/tddy-daemon-rpc:test-orchestrator_session_files_acceptance
 test  //packages/tddy-daemon-rpc:test-path_access_elicitation_acceptance
 test  //packages/tddy-daemon-rpc:test-peer_session_starts_acceptance
@@ -68,16 +68,16 @@ test  //packages/tddy-daemon-rpc:test-project_home_answer_permission_acceptance
 test  //packages/tddy-daemon-rpc:test-project_home_answer_question_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_home_automation_events_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_home_automation_tools_acceptance
-test  //packages/tddy-daemon-rpc:test-project_home_git_tools_acceptance
-test  //packages/tddy-daemon-rpc:test-project_home_lifecycle_tools_acceptance
+test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-project_home_git_tools_acceptance
+test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-project_home_lifecycle_tools_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_home_metrics_tools_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-terminate_session_capture_acceptance
 test  //packages/tddy-daemon-rpc:test-project_home_pending_waits_acceptance
 test  //packages/tddy-daemon-rpc:test-project_home_read_only_exec_tools_acceptance
-test  //packages/tddy-daemon-rpc:test-project_home_remote_targets_acceptance
+test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-project_home_remote_targets_acceptance
 test  //packages/tddy-daemon-rpc:test-project_home_session_ended_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_home_session_entry
-test  //packages/tddy-daemon-rpc:test-project_home_session_tools_acceptance
+test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-project_home_session_tools_acceptance
 test  //packages/tddy-daemon-rpc:test-project_home_session_watch_acceptance
 test  //packages/tddy-daemon-rpc:test-project_home_start_target_acceptance
 test  //packages/tddy-daemon-rpc:test-project_home_terminal_keys_acceptance
@@ -125,7 +125,7 @@ test  //packages/tddy-daemon-rpc:test-tool_call_log_acceptance
 test  //packages/tddy-daemon-rpc:test-user_session_spawn_guard
 test  //packages/tddy-daemon-rpc:test-waiting_state_record_acceptance
 test  //packages/tddy-daemon-rpc:test-watch_follow_unreachable_host_acceptance
-test  //packages/tddy-daemon-rpc:test-work_group_session_acceptance
+test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-work_group_session_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-work_group_tools_acceptance
 test  //packages/tddy-daemon-rpc:test-work_item_annotations_rpc_acceptance
 test  //packages/tddy-daemon-rpc:test-work_item_files_rpc_acceptance
@@ -138,14 +138,14 @@ test  //packages/tddy-daemon-rpc:test-work_queue_land_rpc_acceptance
 test  //packages/tddy-daemon-rpc:test-work_queue_lineage_rpc_acceptance
 test  //packages/tddy-daemon-rpc:test-work_queue_schedules_rpc_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-work_queue_watch_rpc_acceptance
-test  //packages/tddy-daemon-rpc:test-workspace_sandbox_resume_acceptance
+test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-workspace_sandbox_resume_acceptance
 test  //packages/tddy-daemon-rpc:test-workspace_session_exec_tool_acceptance
-test  //packages/tddy-daemon-rpc:test-workspace_tool_sandbox_acceptance
-test  //packages/tddy-daemon-rpc:test-worktree_tools_acceptance
+test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-workspace_tool_sandbox_acceptance
+test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-worktree_tools_acceptance
 nonhermetic-test seatbelt //packages/tddy-daemon-rpc/whole/wiring-tests:nonhermetic-test-in_jail_conversation_acceptance
 nonhermetic-test seatbelt //packages/tddy-daemon-rpc:nonhermetic-test-sandboxed_codebase_seatbelt_acceptance
 nonhermetic-test seatbelt //packages/tddy-daemon-rpc:nonhermetic-test-workspace_tool_sandbox_seatbelt_acceptance
-nonhermetic-test host-tools //packages/tddy-daemon-rpc:nonhermetic-test-async_start_acceptance
+nonhermetic-test host-tools //packages/tddy-daemon-rpc/whole/worktree-tests:nonhermetic-test-async_start_acceptance
 nonhermetic-test host-tools //packages/tddy-daemon:nonhermetic-test-settling_git_key_gate_acceptance
 build //packages/tddy-daemon-rpc/api:api
 build //packages/tddy-session-tool-client/api:api

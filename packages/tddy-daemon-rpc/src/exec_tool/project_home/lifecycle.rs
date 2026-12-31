@@ -1,7 +1,7 @@
 //! `SetSessionMark`, `RenameSession`, `DeleteSession`, `ClearWorktree`, `DeleteWorktree` and
 //! `RestoreWorktree` answered on this host (`#orchestrators` 5/11): the mark and the name are
-//! written to the target's `.session.yaml`, a delete is the web's Delete, and the three worktree actions call the
-//! `tddy-worktree-service` functions the Worktrees screen's RPCs call.
+//! written to the target's `.session.yaml`, a delete is the web's Delete, and the three worktree actions run the
+//! host's worktree operations, the ones the Worktrees screen's RPCs run.
 
 use std::path::{Path, PathBuf};
 
@@ -12,8 +12,6 @@ use tddy_git_contract::home_worktree_path;
 use tddy_rpc::Request;
 use tddy_service::proto::session::DeleteSessionRequest;
 use tddy_tool_engine::project_home_lifecycle_tools::ProjectHomeLifecyclePort;
-use tddy_worktree_service::service::project_main_repo_on_host;
-use tddy_worktree_service::worktrees::{clean_worktree_under_repo, remove_worktree_under_repo};
 use tddy_worktree_service_rules::removal::{CleanWorktreeError, RemoveWorktreeError};
 use tddy_worktree_service_rules::session_target::SessionTarget;
 
@@ -79,11 +77,14 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
     }
 
     async fn clear_worktree(&self, project_id: &str, path: &Path) -> Result<(), String> {
+        // Asked for before anything is read: a host that cannot clean says so and does nothing.
+        let worktrees = self.host_worktrees("the clearing of the worktree")?;
         let main_repo = self.main_repo(project_id)?;
         let path = path.to_path_buf();
         let git = std::sync::Arc::clone(&self.launch.git);
         tokio::task::spawn_blocking(move || {
-            clean_worktree_under_repo(&git().map_err(|e| e.to_string())?, &main_repo, &path)
+            worktrees
+                .clean_worktree_under_repo(&git().map_err(|e| e.to_string())?, &main_repo, &path)
                 .map_err(|e| match e {
                     CleanWorktreeError::GitFailed { message } => message,
                     CleanWorktreeError::NotListed => {
@@ -100,6 +101,7 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
     }
 
     async fn delete_worktree(&self, project_id: &str, path: &Path) -> Result<(), String> {
+        let worktrees = self.host_worktrees("the deletion of the worktree")?;
         let main_repo = self.main_repo(project_id)?;
         let path = path.to_path_buf();
         let git = std::sync::Arc::clone(&self.launch.git);
@@ -110,7 +112,7 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
                     path.display()
                 ));
             }
-            remove_worktree_under_repo(&git().map_err(|e| e.to_string())?, &main_repo, &path).map_err(|e| match e {
+            worktrees.remove_worktree_under_repo(&git().map_err(|e| e.to_string())?, &main_repo, &path).map_err(|e| match e {
                 RemoveWorktreeError::GitFailed { message } => {
                     if message.contains("modified or untracked")
                         || message.contains("contains modified")
@@ -223,15 +225,16 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
 
 impl DaemonProjectHome {
     fn main_repo(&self, project_id: &str) -> Result<PathBuf, String> {
-        project_main_repo_on_host(
-            &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
-            &tddy_daemon_kernel::user_paths::OsUserDirs,
-            &self.tddy_data_dir,
-            &self.os_user,
-            &self.daemon_instance_id,
-            project_id,
-        )
-        .map_err(|status| status.message().to_string())
+        self.host_worktrees("the lookup of the project's main checkout")?
+            .project_main_repo_on_host(
+                &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
+                &tddy_daemon_kernel::user_paths::OsUserDirs,
+                &self.tddy_data_dir,
+                &self.os_user,
+                &self.daemon_instance_id,
+                project_id,
+            )
+            .map_err(|status| status.message().to_string())
     }
 }
 

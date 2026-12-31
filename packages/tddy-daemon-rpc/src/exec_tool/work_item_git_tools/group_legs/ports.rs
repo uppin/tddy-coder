@@ -5,13 +5,14 @@
 //! [`crate::families::RpcHandlers::attach_worktree_free_space`].
 
 use std::path::Path;
+use std::sync::Arc;
 
 use async_trait::async_trait;
+use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
 
 use tddy_tool_engine::project_home_tools::ProjectHomePort;
 use tddy_tool_engine::start_ledger::{StartHandle, StartLedgerRecord};
 use tddy_tool_engine::start_session_args::StartSessionArgs;
-use tddy_worktree_service::filesystem_space::local_filesystem_space;
 
 use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 
@@ -68,12 +69,16 @@ pub use crate::api::WorktreeFreeSpace;
 
 /// The host's own measurement: `df -Pk` where the worktrees live — the same measurement the
 /// Worktrees screen and the size calculator quote.
-pub(crate) struct DfWorktreeFreeSpace;
+pub(crate) struct HostWorktreeFreeSpace {
+    pub(crate) worktrees: Arc<dyn HostWorktrees>,
+}
 
-impl WorktreeFreeSpace for DfWorktreeFreeSpace {
+impl WorktreeFreeSpace for HostWorktreeFreeSpace {
     fn free_bytes(&self, path: &Path) -> Option<u64> {
         // The `.worktrees` directory lives inside the repository, so one filesystem holds both;
         // the repository root is the path that exists before the first worktree is created.
-        local_filesystem_space(path).map(|space| space.free_bytes)
+        self.worktrees
+            .local_filesystem_space(path)
+            .map(|space| space.free_bytes)
     }
 }

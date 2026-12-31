@@ -1,5 +1,8 @@
 //! Family P — `work_queue.WorkQueueService`.
 
+mod base_sync_cache;
+#[cfg(test)]
+mod base_sync_cache_unit_tests;
 mod blocking_lane;
 #[cfg(test)]
 mod blocking_lane_unit_tests;
@@ -98,6 +101,10 @@ pub struct WorkQueueRpcHandler {
     /// Settles the queue fetch's SSH key before git runs (`#key-unlock` 5/7); `None` fetches as
     /// before.
     git_key_gate: Option<Arc<dyn tddy_worktree_service_api::api::git_key_gate::GitKeyGate>>,
+    /// The host's worktree operations; `None` refuses, by name, the work that needs them.
+    worktrees: Option<Arc<dyn tddy_worktree_service_api::api::host_worktrees::HostWorktrees>>,
+    /// What runs a push of a node's worktree; `None` refuses it by name.
+    git_ops: Option<Arc<dyn tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner>>,
 }
 
 impl WorkQueueRpcHandler {
@@ -126,6 +133,8 @@ impl WorkQueueRpcHandler {
             staging_base_dir: host.staging_base_dir(),
             host_documents: host.host_documents(),
             git_key_gate: host.git_key_gate(),
+            worktrees: host.installed_worktrees(),
+            git_ops: host.session_git_op_runner(),
         }
     }
 }

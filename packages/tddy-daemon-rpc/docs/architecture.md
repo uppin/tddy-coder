@@ -26,8 +26,9 @@ are served from `tddy-session-lifecycle`.
 
 `CodeNavigationServiceImpl` serves `code_navigation.CodeNavigationService` (the code pane's
 `CodeSession`, the unary go to definition / references / hover, the header's `WatchCodeIndex`, and the
-plan calls). It is not a `from_host` family: it holds the daemon's `WorktreeServiceImpl`, whose
-`resolve_listed_worktree` authorises every request, and an optional `Arc<dyn IndexChannelSource>` — the
+plan calls). It is not a `from_host` family: it holds an `Arc<dyn ListedWorktrees>` (the daemon's
+`WorktreeServiceImpl`), whose `resolve_listed_worktree` authorises every request, an
+`Arc<dyn WorktreeFiles>` for the plan file's read, and an optional `Arc<dyn IndexChannelSource>` — the
 port through which it reaches the warm code-intelligence index. The daemon implements the port for the
 registry that manages the index daemon process, so this crate never names that registry and
 `tddy-daemon` keeps only wiring. Without a source every method answers `FailedPrecondition`; there is no
@@ -116,7 +117,7 @@ list, `PlanStatus` journal counts. So the rows come from the plan file:
 
 | Step | What it does |
 |---|---|
-| `read_plan_rows` | reads the file through `read_worktree_file_utf8_on` (the listed-file gate and size cap of `WorktreeService`; a truncated read is refused), parses it with `tddy-code-restructuring`'s `Plan::parse`, assigns the ids the store assigns (`op-<n>`), and keeps each operation's id, kind, anchor item and file, and group |
+| `read_plan_rows` | reads the file through `WorktreeFiles::read_utf8` (the listed-file gate and size cap of `WorktreeService`; a truncated read is refused), parses it with `tddy-code-restructuring`'s `Plan::parse`, assigns the ids the store assigns (`op-<n>`), and keeps each operation's id, kind, anchor item and file, and group |
 | `open_snapshot` | `LoadPlans` for the worktree, then `current_snapshot` |
 | `current_snapshot` | `PlanStatus`, then `snapshot_of` |
 | `snapshot_of` | lays the journal counts over the rows in plan order — completed `APPLIED`, then in flight, then `FAILED`, the rest `PENDING` — and sets each row's `stale_reason` from the store's stale list by op id. Exact for a plan run from its start; approximate for one whose journal does not describe a prefix of the plan |
@@ -143,6 +144,17 @@ What the index is doing is kept per worktree root in the index daemon, which `Wa
 `CodeSession` follow through `WatchRoot`, whoever started the load; nothing is recorded here. "Ready" is
 the index daemon's `Warm` `ready`, which waits for the graph. Without an `index_daemon:` section nothing
 loads.
+
+## Worktree operations
+
+The handlers name no implementation of the worktree operations: they ask the ports of
+`tddy-worktree-service`'s api that the host was given. `HostWorktrees` (listing, clean, removal,
+diff, sync state, the remote's key, free space, file reads) and `SessionGitOpRunner` (commit, push,
+rebase and the other git operations on a session's worktree) come from `DaemonSessionHost`; code
+navigation takes `ListedWorktrees` and `WorktreeFiles` in its constructor. A host given none refuses
+the work that needs them, by name: a removal, a clean or a push is never skipped, and free disk space
+that cannot be measured is a refusal. `work_queue/base_sync_cache.rs` memoises the base comparison of
+`QueryBranch`.
 
 ## Why a crate above the lifecycle crate
 

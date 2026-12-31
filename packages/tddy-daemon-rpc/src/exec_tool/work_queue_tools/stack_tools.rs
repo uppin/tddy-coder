@@ -76,6 +76,12 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     pub(super) pr_watcher: Option<Arc<tddy_session_activity::pr_activity::PrWatcher>>,
     pub(super) caller_session_id: String,
     pub(super) session_token: String,
+    /// The host's worktree operations, which a schedule's conditions are read with.
+    pub(super) worktrees:
+        Option<Arc<dyn tddy_worktree_service_api::api::host_worktrees::HostWorktrees>>,
+    /// What runs a push of an item's worktree; `None` refuses it by name.
+    pub(super) git_ops:
+        Option<Arc<dyn tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner>>,
     /// The live terminals, which say whether an item's session is running.
     pub(super) terminals:
         tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore,
@@ -252,6 +258,8 @@ impl ExecToolRpcHandler {
             pr_watcher: self.project_home_host.pr_watcher.clone(),
             caller_session_id: req.session_id.clone(),
             session_token: req.session_token.clone(),
+            worktrees: self.project_home_host.worktrees.clone(),
+            git_ops: self.project_home_host.git_ops.clone(),
             terminals: self.project_home_host.terminals.clone(),
             notification_bus: self.project_home_host.notification_bus.clone(),
             vaults: self.project_home_host.credential_vaults.clone(),

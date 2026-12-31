@@ -15,7 +15,7 @@ and restoring them, and browsing and reading the files inside one — served as
 | the rules (`rules/`) | `tddy_worktree_service_rules` | what a caller decides without starting a process: `session_target`, `session_git_ops`, `removed_marker`, `removal`, `loss`, `sizes`, `branch_owner`, `primary_checkout_claim`, `pack_execution` and `files` (the values a listing and a read answer with, and the path-shape and root checks) |
 | `host_worktrees.rs` | 1 | `GitHostWorktrees`, the session host's worktree ports over this crate's operations |
 | the worktrees | `worktrees`, `worktree_files` | `git worktree list` parsing, the stats cache, path validation against a repo root, and the code-pane file gate |
-| branches | `rules/branch_owner`, `api/branch_intent`, `base_sync_cache` | who owns a branch, what a caller meant by one, and the memoised base comparison |
+| branches | `rules/branch_owner`, `api/branch_intent` | who owns a branch and what a caller meant by one |
 | `remote_git_service` | 1 | every project served as a git remote over any tddy-rpc transport |
 | `test_util.rs` | 1 | shared helpers, ungated, because the `tests/` suites reach for them |
 
@@ -50,7 +50,9 @@ implements the ports and re-exports the interface at `tddy_worktree_service::api
 | Port | Production implementation | Who injects it |
 |---|---|---|
 | `filesystem_space::FilesystemSpaceProbe` | `filesystem_space::DfFilesystemSpaceProbe` (`df -Pk` on this host) | `tddy-daemon`, into the host service |
-| `host_worktrees::HostWorktrees` (`SessionWorktreeRemoval`, `LocalWorktreeRemoval`, `TargetWorktreeRemoval`, `WorktreeLossReads`, `WorktreeMeasurement`, `worktree_files::WorktreeFiles`) | `host_worktrees::GitHostWorktrees` | `tddy-daemon`, into the session host (`DaemonSessionHost::with_host_worktrees`) |
+| `host_worktrees::HostWorktrees` (`SessionWorktreeRemoval`, `LocalWorktreeRemoval`, `TargetWorktreeRemoval`, `WorktreeLossReads`, `WorktreeMeasurement`, `worktree_files::WorktreeFiles`, `worktree_inspection::{WorktreeInspection, RemoteKeySettling}`, `filesystem_space::FilesystemSpaceProbe`) | `host_worktrees::GitHostWorktrees` | `tddy-daemon`, into the session host (`DaemonSessionHost::with_host_worktrees`) |
+| `session_git_ops::SessionGitOpRunner` (the caller passes the git program) | `host_worktrees::GitHostWorktrees` | `tddy-daemon`, into the session host (`with_session_git_op_runner`) |
+| `worktree_inspection::ListedWorktrees` | `WorktreeServiceImpl` | `tddy-daemon`, into code navigation and code sessions |
 | `host_worktrees::ProjectWorktreeSizes` | `worktrees::WorktreeSizeCalculator` | `tddy-daemon`, into the session host (`with_worktree_size_calculator`) |
 | `host_worktrees::RoomGit` (`WorktreeMeasurement`, `BoundedGit`) | `host_worktrees::GitHostWorktrees` | `tddy-daemon`, into the session room registry of `tddy-daemon-livekit` (`SessionRoomRegistry::new`) |
 

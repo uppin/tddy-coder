@@ -8,14 +8,13 @@
 pub use api::branch_intent;
 pub use tddy_worktree_service_api::api;
 
-pub mod base_sync_cache;
 pub mod bazel_cache;
 pub mod filesystem_space;
 pub mod git_key_gate;
 pub mod host_worktrees;
 pub mod pull_request_view;
 pub mod remote_git_service;
-pub mod session_git_ops;
+mod session_git_ops;
 pub mod target_worktree_stats;
 pub mod target_worktrees;
 pub mod worktree_files;

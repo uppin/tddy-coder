@@ -160,6 +160,7 @@ impl WatchInputs {
         let (views, _) = ScheduleCtx {
             fs: &self.fs,
             git: &self.source.git,
+            worktrees: self.source.worktrees.as_deref(),
             store: &self.store,
             pull_requests: self.pull_requests.as_ref(),
             os_user: &self.os_user,

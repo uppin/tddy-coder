@@ -5,6 +5,7 @@
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 //! Changeset: docs/dev/1-WIP/2026-10-25-start-parity-disk-refresh.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::Path;

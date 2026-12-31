@@ -15,6 +15,7 @@
 //! PRD: docs/ft/coder/1-WIP/PRD-2026-12-03-work-item-group-session.md
 //! Changeset: docs/dev/1-WIP/2026-12-03-work-item-group-session.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::{Path, PathBuf};

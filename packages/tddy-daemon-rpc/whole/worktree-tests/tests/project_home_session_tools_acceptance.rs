@@ -3,6 +3,7 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools (`#project-home` 5/7).
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::{Path, PathBuf};

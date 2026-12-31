@@ -111,6 +111,8 @@ impl DaemonStackGitTools {
                 },
             ),
             git_key_gate: self.git_key_gate.clone(),
+            worktrees: self.home.launch.worktrees.clone(),
+            git_ops: self.home.launch.session_git_op_runner.clone(),
             key_asking: tddy_worktree_service_api::api::git_key_gate::KeyAsking::Caller {
                 operator: self.github_user.clone(),
                 session_id: Some(caller.session_id.clone()),

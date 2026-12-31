@@ -86,7 +86,9 @@ tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tddy-task = { path = "../tddy-task" }
 # The hosts roster the host tools work (#host-roster 9/10).
 tddy-host-roster = { path = "../tddy-host-roster" }
-tddy-worktree-service = { path = "../tddy-worktree-service" }
+# The base-sync cache's refs and answer (Bazel wires the `api:api` target; the implementation's
+# package stands in for it here).
+tddy-session-worktree = { path = "../tddy-session-worktree" }
 tddy-worktree-service-rules = { path = "../tddy-worktree-service/rules" }
 anyhow = "1"
 async-trait = "0.1"
@@ -103,6 +105,11 @@ tokio-stream = "0.1"
 # `Channel`, the port's product; the version the daemon and the index daemon dial with.
 tonic = { version = "0.12", default-features = false, features = ["transport"] }
 uuid = { version = "1", features = ["v4"] }
+
+[features]
+# The shared test support installs the real worktree operations when this is on; only the
+# tests-only wiring part `whole/worktree-tests` turns it on.
+real-worktrees = []
 
 [dev-dependencies]
 tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }

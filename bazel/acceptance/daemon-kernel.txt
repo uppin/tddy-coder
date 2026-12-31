@@ -119,7 +119,6 @@ test  //packages/tddy-terminal-rpc:test-terminal_session_bidi_acceptance
 test  //packages/tddy-terminal-rpc:test-terminal_session_service_acceptance
 build //packages/tddy-worktree-service:tddy-worktree-service
 test  //packages/tddy-git:test-base_freshness_acceptance
-test  //packages/tddy-worktree-service:test-base_sync_cache_unit
 test  //packages/tddy-worktree-service:test-bazel_cache_gc_acceptance
 test  //packages/tddy-worktree-service:test-bazel_cache_release_acceptance
 test  //packages/tddy-git:test-cut_base_acceptance

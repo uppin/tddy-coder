@@ -28,7 +28,7 @@ use tddy_session_lifecycle::connection_service::{
     authorize_exec_tool_caller, resolve_exec_tool_worktree, run_conversation_worktree_op, wire_same,
 };
 use tddy_tool_engine::EXEC_TOOL_SERVICE;
-use tddy_worktree_service::stream::MpscResultStream;
+use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 #[async_trait]
 impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler {
