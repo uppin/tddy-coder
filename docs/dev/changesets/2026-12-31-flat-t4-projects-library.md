@@ -10,6 +10,6 @@
 - `ProjectServiceImpl` and `build_project_entry` are in `tddy-daemon-rpc`; `resolve_remote_git_repo_path` and its
   suite are in `tddy-daemon-kernel/config`.
 - The two provisioning functions ask whether a checkout exists through the `Fs` they are handed.
-- Lines (production / tests): `tddy-projects` 784 / 1,723; `tddy-git/contract` 415 / 0;
-  `tddy-daemon-kernel/config` 1,736 / 1,075; `tddy-daemon-rpc` 27,201 / 22,713 (over the limit before this PR; it gains
+- Lines (production / tests): `tddy-projects` 646 / 1,723; `tddy-projects/contract` 144 / 0; `tddy-git/contract` 573 / 0;
+  `tddy-daemon-kernel/config` 1,761 / 1,075; `tddy-daemon-rpc` 27,317 / 22,453 (over the limit before this PR; it gains
   the adapter only it uses).
