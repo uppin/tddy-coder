@@ -52,6 +52,8 @@ tddy-github-inbox = { path = "../tddy-github-inbox" }
 # Defines `WorkQueueHandler`, which session start names for the stack paths it serves.
 tddy-work-queue = { path = "../tddy-work-queue" }
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
+# The shipped recipe names the start-options catalogue offers.
+tddy-agent-skills-start-slash = { path = "../tddy-agent-skills/start-slash" }
 tddy-workflow = { path = "../tddy-workflow" }
 tddy-rpc = { path = "../tddy-rpc" }
 # The metrics `with_metrics` installs on the host (see `connection_service/svc_metrics_wiring`).

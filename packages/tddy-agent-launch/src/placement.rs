@@ -1,5 +1,5 @@
+use crate::launch_ports::LaunchSessions;
 use std::sync::Arc;
-use tddy_git_exec_contract::GitProgram;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::StartSessionRequest;
 
@@ -193,25 +193,22 @@ pub(crate) fn classify_start_placement(
     Ok(placement)
 }
 
-pub(crate) fn managed_recipe_for(
-    git: &GitProgram,
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    host_git: Arc<dyn tddy_git_api::api::HostGit>,
-    req: &StartSessionRequest,
-) -> Result<Option<Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe + 'static>>, Status> {
-    let managed_recipe: Option<Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe>> =
-        if req.managed_codebase && !req.recipe.trim().is_empty() {
-            Some(
-                tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(
-                    git,
-                    host_git,
-                    req.recipe.trim(),
-                    fs.clone(),
-                )
-                .map_err(Status::invalid_argument)?,
-            )
-        } else {
-            None
-        };
-    Ok(managed_recipe)
+impl LaunchSessions {
+    /// The recipe a managed start names, resolved; `None` for a request that is not managed or
+    /// names no recipe. The host's recipes are asked for only when there is one to resolve.
+    pub(crate) fn managed_recipe_for(
+        &self,
+        req: &StartSessionRequest,
+    ) -> Result<Option<Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe + 'static>>, Status>
+    {
+        let git = self.git_program()?;
+        let host_git = self.host_git()?;
+        if !req.managed_codebase || req.recipe.trim().is_empty() {
+            return Ok(None);
+        }
+        self.workflow_recipes()?
+            .recipe_of(&git, host_git, req.recipe.trim(), self.fs.clone())
+            .map(Some)
+            .map_err(Status::invalid_argument)
+    }
 }

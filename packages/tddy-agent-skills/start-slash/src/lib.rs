@@ -6,8 +6,8 @@
 /// CLI name for **free prompting** when no recipe is explicitly selected (matches changeset + resolver).
 pub const DEFAULT_UNSPECIFIED_WORKFLOW_RECIPE_CLI_NAME: &str = "free-prompting";
 
-/// Shipped workflow recipe CLI names — **keep in sync** with
-/// `tddy_workflow_recipes::approval_policy::supported_workflow_recipe_cli_names`.
+/// Every shipped workflow recipe CLI name — what a `--recipe`, a recipe YAML or
+/// `StartSession.recipe` may carry — in the order an unknown-recipe error lists them.
 pub const SHIPPED_WORKFLOW_RECIPE_CLI_NAMES: &[&str] = &[
     "tdd",
     "bugfix",

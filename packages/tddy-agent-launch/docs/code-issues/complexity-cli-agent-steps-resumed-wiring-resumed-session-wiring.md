@@ -23,6 +23,7 @@
 | 2026-11-24 | 97 → 98 | **worse by 1** in `fix/target-hooks-log-relative-path`: the back channel's `guidance_at` takes the child's target worktree (`target_worktree`, so the hook-log line names the log absolutely) instead of a bool. Brace-matched fn line to closing brace on `origin/master` (`d11cc75c1`) and HEAD; no coverage run |
 | 2026-12-19 | 106 → 115 | #1243 (`#orch-git-ssh` 1/2): the resume carries the own-session pairs for a spec without `operator_notify` — +9 lines, measured to the closing brace of the method on `origin/master` (`b1cc9d7c1`) and HEAD. Not split: unclaimed |
 | 2026-12-19 | 115 → 121 | **worse by 6** in #1249 (`#orch-git-ssh` 2/2): the resume begins the session's token file and renewal before the transport env is built, and exports the file; brace-matched on `origin/master` (`876280622`) and HEAD. Not split: unclaimed; the operator deferred splits on 2026-12-19 |
+| 2026-12-31 | 135 → 137 | #1655 (`#flat-t4` 37b): +2, the recipe is asked of the host's recipes port. Not split: the node adds only injection |
 
 ## What would close it
 

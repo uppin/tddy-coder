@@ -470,8 +470,11 @@ vault are in `tddy-session-lifecycle/whole/wiring-tests`.
 sandboxed), `PlacementRequest` (everything a start says about it, gathered into one value) and
 `classify_placement`, which refuses any request asking for more than one placement and names both it
 found. `classify_start_placement` applies it to a `StartSessionRequest` (refusal as `INVALID_ARGUMENT`)
-for `svc_start_session_core.rs`, and `managed_recipe_for` resolves the workflow recipe a managed
-codebase runs.
+for `svc_start_session_core.rs`, and `LaunchSessions::managed_recipe_for` resolves the workflow recipe
+a managed codebase runs. Every recipe is resolved through the `WorkflowRecipes` port of
+`tddy-workflow-recipes`' api, which the composition root installs on the session host
+(`DaemonSessionHost::with_workflow_recipes`); without it a start or resume that names a recipe is
+refused with `FAILED_PRECONDITION`, "this session host was given no workflow recipes".
 
 `session_git.rs` builds the git environment a session's own commits are made under:
 `session_git_environment(&ActingIdentity)` (and `session_git_environment_of(&GitIdentity)`) returns the four

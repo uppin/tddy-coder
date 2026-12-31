@@ -42,7 +42,6 @@ use crate::jail_session_files::{
     prepare_jail_context_dir, prepare_jail_dirs, write_jail_session_metadata, JailRecord,
 };
 use crate::launch_ports::LaunchSessions;
-use crate::placement::managed_recipe_for;
 use crate::session_provider_route::{sandboxed_start_route_on, session_route_sources_with_default};
 use crate::spec_launch::HostAgent;
 use crate::svc_start_sandboxed_claude_cli_session::JailSession;
@@ -116,8 +115,7 @@ impl LaunchSessions {
         // `managed_workflow` (`refuse_an_unsupported_cli_session_start`). An unknown recipe is a
         // request error, never silently ignored.
         let host_git = self.host_git()?;
-        let managed_recipe =
-            managed_recipe_for(&self.git_program()?, &self.fs, host_git.clone(), req)?;
+        let managed_recipe = self.managed_recipe_for(req)?;
         let session_dir = start.sessions_base.join(SESSIONS_SUBDIR).join(session_id);
         self.fs
             .create_dir_all(&session_dir)

@@ -102,6 +102,7 @@ tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 # this stands in for cargo, where the `:api` has no package of its own).
 tddy-toolcall = { path = "../tddy-toolcall" }
 tddy-workflow = { path = "../tddy-workflow" }
+# Bazel builds this crate against the :api (`tddy_workflow_recipes_api`) alone: the recipes are a port.
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
 tddy-worktree-service-rules = { path = "../tddy-worktree-service/rules" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "signal", "process", "io-util"] }
