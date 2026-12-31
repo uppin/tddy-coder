@@ -11,9 +11,8 @@ use tddy_livekit::{LiveKitParticipant, RoomOptions};
 use tddy_livekit_testkit::LiveKitTestkit;
 use tddy_projects_api::api::ProjectData;
 use tddy_service_interface::RemoteGitServiceServer;
-use tddy_worktree_service::remote_git_service::{
-    PackSpawner, ProjectsDirResolver, RemoteGitServiceImpl, UserResolver,
-};
+use tddy_worktree_service::api::remote_git::{ProjectsDirResolver, UserResolver};
+use tddy_worktree_service::remote_git_service::{PackSpawner, RemoteGitServiceImpl};
 
 pub const GITHUB_USER: &str = "testuser";
 pub const PROJECT_NAME: &str = "my-app";

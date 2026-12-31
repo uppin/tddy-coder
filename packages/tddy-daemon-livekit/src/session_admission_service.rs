@@ -105,7 +105,7 @@ pub type SessionExistsChecker = Arc<dyn Fn(&str) -> bool + Send + Sync>;
 /// participant, so an owning daemon that is in the session room (but whose token is expiring) can
 /// still reach A over the common room it never left.
 pub struct SessionAdmissionServiceImpl {
-    user_resolver: tddy_worktree_service::remote_git_service::UserResolver,
+    user_resolver: tddy_worktree_service::api::remote_git::UserResolver,
     config: Arc<DaemonConfig>,
     admissions: Arc<SessionAdmissionRegistry>,
     session_exists: SessionExistsChecker,
@@ -113,7 +113,7 @@ pub struct SessionAdmissionServiceImpl {
 
 impl SessionAdmissionServiceImpl {
     pub fn new(
-        user_resolver: tddy_worktree_service::remote_git_service::UserResolver,
+        user_resolver: tddy_worktree_service::api::remote_git::UserResolver,
         config: Arc<DaemonConfig>,
         admissions: Arc<SessionAdmissionRegistry>,
         session_exists: SessionExistsChecker,
