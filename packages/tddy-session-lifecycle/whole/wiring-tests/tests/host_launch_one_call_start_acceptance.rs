@@ -28,10 +28,10 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use tddy_host_roster::{
-    AutoHost, DiskProbe, DiskProbeFailure, HostDescription, HostDirectory, HostDisk, HostRoster,
-    HostRosterDeps, HostRosterStore, RosterClock, RosterError, RosterHostKind, RosterSessionSource,
-    ShellForHost,
+    AutoHost, DiskProbe, DiskProbeFailure, HostDescription, HostDirectory, HostRoster,
+    HostRosterDeps, HostRosterStore, RosterClock, RosterSessionSource, ShellForHost,
 };
+use tddy_host_roster_api::api::roster_values::{HostDisk, RosterError, RosterHostKind};
 use tddy_host_service::host_lifecycle::{HostLifecycle, HostLifecycleError, HostLifecycleResolver};
 use tddy_host_service::host_roster_port::RosterCaller;
 use tddy_remote_shell::{RemoteShell, SshShell};
@@ -188,7 +188,7 @@ impl ADaemonWithAHomeAndATarget {
                 &Self::the_owner(),
                 HOME_SESSION,
                 &the_host_id(),
-                tddy_host_roster::START_SCRIPT_NAME,
+                tddy_host_roster_scripts::START_SCRIPT_NAME,
                 A_START_SCRIPT,
             )
             .await

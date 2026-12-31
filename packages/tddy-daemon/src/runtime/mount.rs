@@ -258,7 +258,7 @@ impl BuildContext {
         {
             use tddy_daemon_rpc::exec_tool::host_tools::HostToolSources;
             let sources = Arc::new(HostToolSources::new(
-                Arc::clone(&served.host_roster),
+                served.host_roster.clone(),
                 Arc::clone(&served.host_lifecycles),
                 Arc::new(hosted.task_registry.clone()),
             ));

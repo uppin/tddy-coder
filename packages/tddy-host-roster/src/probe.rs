@@ -2,15 +2,15 @@
 //! state on its cadence (30 s, 5 s while a task runs) and free disk (at most every 5 min,
 //! only while the host runs), kept in the roster's per-host cache.
 
+use tddy_host_roster_api::api::roster_values::{
+    DiskReading, Reachability, RosterEntry, RosterError, RosterHostView, RunningTaskRef,
+};
 use tddy_host_service_api::api::host_lifecycle::{
     HostLifecycleError, HostLifecycleState, HostPower,
 };
 use tddy_host_service_api::api::host_roster_port::RosterCaller;
 use tddy_task_api::api::{TaskFilter, TaskState};
 
-use crate::model::{
-    DiskReading, Reachability, RosterEntry, RosterError, RosterHostView, RunningTaskRef,
-};
 use crate::ports::DiskProbeFailure;
 use crate::roster::{HostRoster, ResolvedSession};
 use crate::{ACTIVE_TASK_POLL_INTERVAL, DISK_PROBE_INTERVAL, POLL_INTERVAL};

@@ -9,16 +9,14 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
+use tddy_host_roster_api::api::launch_scripts::{HostLaunchScript, HostLaunchScriptSet};
+use tddy_host_roster_scripts::{repo_key_for, LAUNCH_BIN_DIR, START_SCRIPT_NAME};
 use tddy_remote_shell::RemoteShell;
 
 /// The start script's command on a target, from node 2's install surface: the name
 /// node 1's store caches, in node 2's bin dir. One spelling, shared with the install.
 pub fn start_script_command() -> String {
-    format!(
-        "{}/{}",
-        tddy_host_roster::LAUNCH_BIN_DIR,
-        tddy_host_roster::START_SCRIPT_NAME
-    )
+    format!("{LAUNCH_BIN_DIR}/{START_SCRIPT_NAME}")
 }
 
 /// [`start_script_command`] in resume mode: the same gate and one call as a start.
@@ -477,7 +475,7 @@ pub enum TargetLaunchGate {
 /// script — `None` when nothing was ever put for this host.
 pub fn decide_target_launch(
     legacy_connect: bool,
-    cached: Option<&tddy_host_roster::HostLaunchScript>,
+    cached: Option<&HostLaunchScript>,
 ) -> TargetLaunchGate {
     if legacy_connect {
         return TargetLaunchGate::LegacyExplicit;
@@ -493,12 +491,10 @@ pub fn decide_target_launch(
 
 /// The start script's entry in `set`, by node 2's file name — `None` when this host
 /// has nothing cached under it.
-pub fn cached_start_script(
-    set: &tddy_host_roster::HostLaunchScriptSet,
-) -> Option<&tddy_host_roster::HostLaunchScript> {
+pub fn cached_start_script(set: &HostLaunchScriptSet) -> Option<&HostLaunchScript> {
     set.scripts
         .iter()
-        .find(|script| script.name == tddy_host_roster::START_SCRIPT_NAME)
+        .find(|script| script.name == START_SCRIPT_NAME)
 }
 
 /// The worktree scripts a one-call start or resume on `target` carries for the
@@ -520,7 +516,7 @@ pub fn worktree_scripts_for_launch(
     if repo_clone_url.trim().is_empty() {
         return Ok(Vec::new());
     }
-    let repo_key = tddy_host_roster::repo_key_for(repo_clone_url);
+    let repo_key = repo_key_for(repo_clone_url);
     let record = store.load(tddy_home).map_err(|err| err.to_string())?;
     Ok(record
         .worktree_scripts
@@ -577,7 +573,7 @@ pub fn cached_script_for_launch(
     store: &tddy_host_roster::LaunchScriptStore,
     tddy_home: &std::path::Path,
     target: &tddy_core::SessionTarget,
-) -> Result<Option<tddy_host_roster::HostLaunchScript>, String> {
+) -> Result<Option<HostLaunchScript>, String> {
     let Some(suffix) = roster_host_id_suffix(target) else {
         return Ok(None);
     };
@@ -679,9 +675,9 @@ pub fn host_id_of_session_target(
 mod gate_tests {
     use super::*;
 
-    fn a_cached_script() -> tddy_host_roster::HostLaunchScript {
-        tddy_host_roster::HostLaunchScript {
-            name: tddy_host_roster::START_SCRIPT_NAME.to_string(),
+    fn a_cached_script() -> HostLaunchScript {
+        HostLaunchScript {
+            name: START_SCRIPT_NAME.to_string(),
             body: "body".to_string(),
             sha256: "abc123".to_string(),
             updated_unix_ms: 0,
@@ -722,7 +718,7 @@ mod gate_tests {
 
     #[test]
     fn the_start_script_is_found_by_node_twos_file_name() {
-        let set = tddy_host_roster::HostLaunchScriptSet {
+        let set = HostLaunchScriptSet {
             host_id: "h".to_string(),
             scripts: vec![a_cached_script()],
         };
@@ -730,7 +726,7 @@ mod gate_tests {
             cached_start_script(&set).map(|script| script.sha256.as_str()),
             Some("abc123")
         );
-        let empty = tddy_host_roster::HostLaunchScriptSet {
+        let empty = HostLaunchScriptSet {
             host_id: "h".to_string(),
             scripts: Vec::new(),
         };
@@ -791,7 +787,7 @@ mod gate_tests {
 
         // Then each takes the one call, uninstalled as recorded
         let one_call = Ok(TargetLaunchGate::OneCall {
-            expected_script_sha256: tddy_host_roster::launch_script_sha256("#!/bin/sh"),
+            expected_script_sha256: tddy_host_roster_scripts::launch_script_sha256("#!/bin/sh"),
             installed_script_sha256: None,
         });
         assert_eq!(gates, [one_call.clone(), one_call]);

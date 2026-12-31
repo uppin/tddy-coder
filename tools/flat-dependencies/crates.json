@@ -494,6 +494,11 @@
       "class": "wiring_tests_only",
       "note": "Tests of tddy-accounts over a real, sealed credential vault, which the accounts crate's own tests may not name (no product code)"
     },
+    "tddy-host-roster/scripts": {
+      "path": "packages/tddy-host-roster/scripts",
+      "class": "library",
+      "note": "What a launch script's writer and reader both compute from text: its place on a target, its keys and hashes, the tddy-tools shim and the examples (part of tddy-host-roster)"
+    },
     "tddy-host-roster/whole/wiring-tests": {
       "path": "packages/tddy-host-roster/whole/wiring-tests",
       "class": "wiring_tests_only",

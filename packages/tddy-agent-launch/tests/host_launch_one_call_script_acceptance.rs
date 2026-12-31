@@ -161,7 +161,7 @@ async fn a_host_script_places_the_manifest_and_starts_the_agent_in_one_call() {
         environment: [("TDDY_SESSION".to_string(), "session-9".to_string())]
             .into_iter()
             .collect::<BTreeMap<_, _>>(),
-        expected_script_sha256: tddy_host_roster::launch_script_sha256(&script),
+        expected_script_sha256: tddy_host_roster_scripts::launch_script_sha256(&script),
         worktree_scripts: vec![],
     };
     let installed = manifest.expected_script_sha256.clone();

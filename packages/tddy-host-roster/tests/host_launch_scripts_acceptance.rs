@@ -7,9 +7,10 @@ use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
 use tddy_host_roster::{
-    example_launch_script, launch_script_sha256, HostRosterStore, LaunchScriptStore,
-    RosterHostKind, LAUNCH_SCRIPTS_FILE,
+    example_launch_script, HostRosterStore, LaunchScriptStore, LAUNCH_SCRIPTS_FILE,
 };
+use tddy_host_roster_api::api::roster_values::RosterHostKind;
+use tddy_host_roster_scripts::launch_script_sha256;
 
 fn a_store() -> (tempfile::TempDir, LaunchScriptStore) {
     let dir = tempfile::tempdir().expect("a tddy home");

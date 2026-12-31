@@ -15,8 +15,9 @@ use tddy_changeset_api::api::session_metadata::{read_session_metadata_on, Sessio
 use tddy_changeset_api::api::session_target::SessionTarget;
 use tddy_changeset_api::api::session_work_queue::SessionWorkQueues;
 use tddy_changeset_api::api::store::read_changeset_on;
+use tddy_host_roster_api::api::roster_values::{RosterError, RosterHostKind};
 
-use crate::model::{AutoHost, RosterError, RosterHostKind};
+use crate::model::AutoHost;
 use crate::ports::RosterSessionSource;
 
 /// [`RosterSessionSource`] over a sessions dir on this daemon.

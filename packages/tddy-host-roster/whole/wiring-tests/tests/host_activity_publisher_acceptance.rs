@@ -18,7 +18,7 @@ use async_trait::async_trait;
 use support::*;
 use tddy_daemon_kernel::session_notification::{SessionNotification, SessionNotificationSource};
 use tddy_host_roster::activity::{HostActivityPublisher, SessionOwners};
-use tddy_host_roster::RosterHostKind;
+use tddy_host_roster_api::api::roster_values::RosterHostKind;
 use tddy_host_service::host_lifecycle::{HostPower, HOST_STOP_TASK_KIND};
 use tddy_session_activity::session_notifications::{
     RecordingSessionNotificationSubscriber, SessionNotificationBus,

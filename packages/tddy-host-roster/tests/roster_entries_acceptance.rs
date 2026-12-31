@@ -8,7 +8,9 @@ mod support;
 
 use pretty_assertions::assert_eq;
 use support::*;
-use tddy_host_roster::{RosterEntry, RosterError, RosterHostKind, RosterOrigin};
+use tddy_host_roster_api::api::roster_values::{
+    RosterEntry, RosterError, RosterHostKind, RosterOrigin,
+};
 
 fn ids(entries: &[RosterEntry]) -> Vec<&str> {
     entries.iter().map(|e| e.host_id.as_str()).collect()

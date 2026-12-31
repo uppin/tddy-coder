@@ -5,16 +5,22 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+use async_trait::async_trait;
+use tddy_host_roster_api::api::launch_scripts::{
+    HostLaunchScript, HostLaunchScriptSet, WorktreeLaunchScriptSet,
+};
+use tddy_host_roster_api::api::roster_values::{
+    RosterEntry, RosterError, RosterHostKind, RosterHostView, RosterOrigin,
+};
+use tddy_host_roster_api::api::session_roster::SessionHostsRoster;
+use tddy_host_roster_scripts::repo_key_for;
 use tddy_host_service_api::api::host_lifecycle::HostLifecycleResolver;
 use tddy_host_service_api::api::host_roster_port::RosterCaller;
 use tddy_task_api::api::Tasks;
 use tokio::sync::broadcast;
 
 use crate::launch_script_store::LaunchScriptStore;
-use crate::model::{
-    HostLaunchScript, ManualHost, RosterEntry, RosterError, RosterHostKind, RosterHostView,
-    RosterOrigin, RosterUpdate,
-};
+use crate::model::{ManualHost, RosterUpdate};
 use crate::ports::{DiskProbe, HostDirectory, RosterClock, RosterSessionSource, ShellForHost};
 use crate::probe::HostCache;
 use crate::store::HostRosterStore;
@@ -270,7 +276,7 @@ impl HostRoster {
         host_id: &str,
         name: &str,
         body: &str,
-    ) -> Result<crate::model::HostLaunchScript, RosterError> {
+    ) -> Result<HostLaunchScript, RosterError> {
         let resolved = self.resolve(caller, session_id)?;
         let on_roster = self
             .merged_entries(&resolved.base, session_id, &resolved.dir)
@@ -293,7 +299,7 @@ impl HostRoster {
         caller: &RosterCaller,
         session_id: &str,
         host_id: &str,
-    ) -> Result<crate::model::HostLaunchScriptSet, RosterError> {
+    ) -> Result<HostLaunchScriptSet, RosterError> {
         let resolved = self.resolve(caller, session_id)?;
         let on_roster = self
             .merged_entries(&resolved.base, session_id, &resolved.dir)
@@ -319,7 +325,7 @@ impl HostRoster {
         repo: &str,
         name: &str,
         body: &str,
-    ) -> Result<(crate::model::HostLaunchScript, String), RosterError> {
+    ) -> Result<(HostLaunchScript, String), RosterError> {
         let resolved = self.resolve(caller, session_id)?;
         let on_roster = self
             .merged_entries(&resolved.base, session_id, &resolved.dir)
@@ -329,7 +335,7 @@ impl HostRoster {
         if !on_roster {
             return Err(RosterError::UnknownHost(host_id.to_string()));
         }
-        let repo_key = crate::model::repo_key_for(repo);
+        let repo_key = repo_key_for(repo);
         let now = self.deps.clock.now_unix_ms();
         let stored = self.deps.launch_scripts.put_worktree_launch_script(
             &resolved.base,
@@ -351,7 +357,7 @@ impl HostRoster {
         session_id: &str,
         host_id: &str,
         repo: &str,
-    ) -> Result<crate::model::WorktreeLaunchScriptSet, RosterError> {
+    ) -> Result<WorktreeLaunchScriptSet, RosterError> {
         let resolved = self.resolve(caller, session_id)?;
         let on_roster = self
             .merged_entries(&resolved.base, session_id, &resolved.dir)
@@ -361,7 +367,7 @@ impl HostRoster {
         if !on_roster {
             return Err(RosterError::UnknownHost(host_id.to_string()));
         }
-        let repo_key = crate::model::repo_key_for(repo);
+        let repo_key = repo_key_for(repo);
         self.deps
             .launch_scripts
             .worktree_launch_scripts(&resolved.base, host_id, &repo_key)
@@ -528,5 +534,112 @@ impl HostRoster {
     /// Every roster change from now on.
     pub fn subscribe(&self) -> broadcast::Receiver<RosterUpdate> {
         self.updates.subscribe()
+    }
+}
+
+#[async_trait]
+impl SessionHostsRoster for HostRoster {
+    async fn entries(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+    ) -> Result<Vec<RosterEntry>, RosterError> {
+        HostRoster::entries(self, caller, session_id).await
+    }
+
+    async fn view(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+    ) -> Result<Vec<RosterHostView>, RosterError> {
+        HostRoster::view(self, caller, session_id).await
+    }
+
+    async fn add(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+    ) -> Result<RosterEntry, RosterError> {
+        HostRoster::add(self, caller, session_id, host_id).await
+    }
+
+    async fn remove(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+    ) -> Result<bool, RosterError> {
+        HostRoster::remove(self, caller, session_id, host_id).await
+    }
+
+    async fn put_launch_script(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+        name: &str,
+        body: &str,
+    ) -> Result<HostLaunchScript, RosterError> {
+        HostRoster::put_launch_script(self, caller, session_id, host_id, name, body).await
+    }
+
+    async fn launch_script_set(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+    ) -> Result<HostLaunchScriptSet, RosterError> {
+        HostRoster::launch_script_set(self, caller, session_id, host_id).await
+    }
+
+    async fn launch_script_example(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+    ) -> Result<(&'static str, RosterHostKind), RosterError> {
+        HostRoster::launch_script_example(self, caller, session_id, host_id).await
+    }
+
+    async fn install_launch_scripts(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+    ) -> Result<(Vec<HostLaunchScript>, String), RosterError> {
+        HostRoster::install_launch_scripts(self, caller, session_id, host_id).await
+    }
+
+    async fn probe_launch_scripts(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+    ) -> Result<String, RosterError> {
+        HostRoster::probe_launch_scripts(self, caller, session_id, host_id).await
+    }
+
+    async fn put_worktree_launch_script(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+        repo: &str,
+        name: &str,
+        body: &str,
+    ) -> Result<(HostLaunchScript, String), RosterError> {
+        HostRoster::put_worktree_launch_script(self, caller, session_id, host_id, repo, name, body)
+            .await
+    }
+
+    async fn worktree_launch_script_set(
+        &self,
+        caller: &RosterCaller,
+        session_id: &str,
+        host_id: &str,
+        repo: &str,
+    ) -> Result<WorktreeLaunchScriptSet, RosterError> {
+        HostRoster::worktree_launch_script_set(self, caller, session_id, host_id, repo).await
     }
 }

@@ -6,17 +6,15 @@
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
-use tddy_host_roster::{
-    install_launch_scripts, probe_launch_scripts, HostLaunchScript, HostLaunchScriptSet,
-    LaunchScriptStore,
-};
+use tddy_host_roster::{install_launch_scripts, probe_launch_scripts, LaunchScriptStore};
+use tddy_host_roster_api::api::launch_scripts::{HostLaunchScript, HostLaunchScriptSet};
 use tddy_remote_shell_testing::{ExecOutput, InMemoryShell, ShellCall};
 
 fn a_script(name: &str, body: &str) -> HostLaunchScript {
     HostLaunchScript {
         name: name.to_string(),
         body: body.to_string(),
-        sha256: tddy_host_roster::launch_script_sha256(body),
+        sha256: tddy_host_roster_scripts::launch_script_sha256(body),
         updated_unix_ms: 1,
         installed_sha256: None,
     }

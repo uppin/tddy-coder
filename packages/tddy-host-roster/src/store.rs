@@ -10,7 +10,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::model::{RosterError, RosterRecord};
+use tddy_host_roster_api::api::roster_values::RosterError;
+
+use crate::model::RosterRecord;
 
 /// The roster file's name in a session dir.
 pub const ROSTER_FILE: &str = "host-roster.yaml";

@@ -11,7 +11,7 @@ use tddy_host_roster::activity::events::HostEvent;
 use tddy_host_roster::activity::events::HostRef;
 use tddy_host_roster::activity::events::UnreachableDebounce;
 use tddy_host_roster::activity::events::DEFAULT_UNREACHABLE_DEBOUNCE_MS;
-use tddy_host_roster::{
+use tddy_host_roster_api::api::roster_values::{
     DiskReading, Reachability, RosterEntry, RosterHostKind, RosterHostView, RosterOrigin,
 };
 use tddy_host_service_api::api::host_lifecycle::{

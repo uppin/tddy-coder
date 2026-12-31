@@ -46,10 +46,11 @@ tddy-github-session-token = { path = "../tddy-github/session-token" }
 # The filesystem port session state, attachments and worktrees are read through (fs-port n5).
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-host-service = { path = "../tddy-host-service" }
-# `LAUNCH_BIN_DIR`, `START_SCRIPT_NAME`, `HostLaunchScript`: the one-call start calls
-# the path node 2 installs and gates on the hashes node 1 caches. Workspace-internal;
-# nothing in its tree names this crate, so the edge is acyclic.
+# The one-call start calls the path node 2 installs (`tddy-host-roster-scripts`) and gates on the
+# hashes node 1 caches. Workspace-internal; nothing in their trees names this crate, so the
+# edges are acyclic.
 tddy-host-roster = { path = "../tddy-host-roster" }
+tddy-host-roster-scripts = { path = "../tddy-host-roster/scripts" }
 tddy-work-queue = { path = "../tddy-work-queue" }
 tddy-projects = { path = "../tddy-projects" }
 tddy-process-capture = { path = "../tddy-process-capture" }
@@ -127,8 +128,6 @@ tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 # from the testing part.
 tddy-remote-shell-testing = { path = "../tddy-remote-shell/testing" }
 async-trait = "0.1"
-# `host_launch_delivery_acceptance`: the shim script a target install writes.
-tddy-host-roster = { path = "../tddy-host-roster" }
 serde_json = "1"
 # `gh_cli::a_gh_cli`: the `gh` stub a Local gh identity is resolved against. Workspace-internal.
 tddy-testing-commons = { path = "../tddy-testing-commons" }
