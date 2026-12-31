@@ -8,7 +8,6 @@ description = "Tests of tddy-session-lifecycle that wire it to other deep module
 [dependencies]
 
 [dev-dependencies]
-tddy-github-session-token = { path = "../../../tddy-github/session-token" }
 async-trait = "0.1"
 bytes = "1"
 futures-util = "0.3"

@@ -8,7 +8,6 @@ description = "Wiring tests of tddy-session-lifecycle that need the tddy-tools b
 [dependencies]
 
 [dev-dependencies]
-tddy-github-session-token = { path = "../../../tddy-github/session-token" }
 # the discovery ports' api, which this crate's test hosts wire
 tddy-discovery = { path = "../../../tddy-discovery" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }

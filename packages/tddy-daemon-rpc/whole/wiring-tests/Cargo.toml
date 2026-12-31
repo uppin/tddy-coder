@@ -8,7 +8,6 @@ description = "Wiring tests of tddy-daemon-rpc that drive tddy-session-tool-clie
 [dependencies]
 
 [dev-dependencies]
-tddy-github-session-token = { path = "../../../tddy-github/session-token" }
 tddy-sandbox-rules = { path = "../../../tddy-sandbox/rules" }
 tddy-daemon-sandbox = { path = "../../../tddy-daemon-sandbox" }
 tddy-daemon-sandbox-whole = { path = "../../../tddy-daemon-sandbox/whole" }
