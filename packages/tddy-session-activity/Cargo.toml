@@ -25,7 +25,9 @@ tddy-session-worktree-head = { path = "../tddy-session-worktree/head" }
 tddy-toolcall = { path = "../tddy-toolcall" }
 # The trunk poller the central trunk watch drives (`#orchestra` 5/9).
 tddy-github = { path = "../tddy-github" }
-# The coding-agent registry whose capabilities gate the hook-driven RPCs (`#agent-tools 12/12`).
+# `CodingAgents`: the lookup of the coding agent whose capabilities gate the hook-driven RPCs
+# (`#agent-tools 12/12`). Bazel wires `api:api`, which is no Cargo package of its own, so the
+# implementation's package stands in for it here.
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 # The activity-feed, conversation-frame, `UserDirs` and operator-channel ports, `awaits_operator`,
 # `now_unix_ms` and the `SessionNotification` types. Bazel builds this crate against the :api
@@ -89,6 +91,8 @@ tonic = { version = "0.12", default-features = false, features = ["transport"] }
 # output (`^REPORT:`) — the same crate the work-queue and discovery filters already use.
 regex = "1"
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
+# `NO_AGENT_SESSION_TYPE`, the session type of a session that runs no agent.
+tddy-workflow = { path = "../tddy-workflow" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
@@ -102,9 +106,6 @@ tddy-fs-testing = { path = "../tddy-fs-testing" }
 tokio = { version = "1", features = ["macros", "rt", "time"] }
 rstest = { workspace = true }
 pretty_assertions = { workspace = true }
-tddy-workflow = { path = "../tddy-workflow" }
-# `stack_plan_json_from_store` seeds a session's work queue through the changeset fixtures.
-tddy-changeset-fixtures = { path = "../tddy-changeset/fixtures" }
 tempfile = "3"
 # `session_usage_stream_acceptance` reads the stream the handler returns.
 futures-util = "0.3"

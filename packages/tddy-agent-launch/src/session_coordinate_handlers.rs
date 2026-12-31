@@ -501,7 +501,7 @@ fn session_entry_from_listing(
     if let Err(e) = session_list_enrichment::apply_session_list_status_to_proto(
         context_docs,
         fs,
-        coding_agents.map(|agents| agents.agents()),
+        coding_agents.map(|agents| agents.agents() as &dyn tddy_coding_agent_specs::CodingAgents),
         &session_dir,
         &mut conn_entry,
     ) {

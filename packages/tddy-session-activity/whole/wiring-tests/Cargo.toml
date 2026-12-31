@@ -17,6 +17,7 @@ serde_json = "1"
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "sync", "time"] }
 tddy-changeset = { path = "../../../tddy-changeset" }
+tddy-changeset-fixtures = { path = "../../../tddy-changeset/fixtures" }
 tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }
 tddy-core = { path = "../../../tddy-core", features = ["testing"] }
 tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
@@ -27,6 +28,7 @@ tddy-service-interface = { path = "../../../tddy-service-interface" }
 tddy-service-acp = { path = "../../../tddy-service/acp" }
 tddy-service-replay = { path = "../../../tddy-service/replay" }
 tddy-session-activity = { path = "../.." }
+tddy-session-files = { path = "../../../tddy-session-files" }
 tddy-usage = { path = "../../../tddy-usage" }
 tddy-usage-records = { path = "../../../tddy-usage/records" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

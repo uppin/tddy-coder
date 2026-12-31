@@ -19,7 +19,7 @@ use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
 /// workflow, so it has no goal to be named by.
 pub fn resolve_session_label(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    agents: Option<&tddy_coding_agent_specs::CodingAgentRegistry>,
+    agents: Option<&dyn tddy_coding_agent_specs_api::api::CodingAgents>,
     sessions_base: &Path,
     session_id: &str,
 ) -> String {
@@ -124,7 +124,7 @@ impl SessionNotificationPublishing {
 /// text either way.
 pub struct SessionLabelRule {
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    agents: Option<std::sync::Arc<tddy_coding_agent_specs::CodingAgentRegistry>>,
+    agents: Option<std::sync::Arc<dyn tddy_coding_agent_specs_api::api::CodingAgents>>,
 }
 
 impl SessionLabelRule {
@@ -132,7 +132,7 @@ impl SessionLabelRule {
     /// knows them.
     pub fn new(
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-        agents: Option<std::sync::Arc<tddy_coding_agent_specs::CodingAgentRegistry>>,
+        agents: Option<std::sync::Arc<dyn tddy_coding_agent_specs_api::api::CodingAgents>>,
     ) -> Self {
         Self { fs, agents }
     }

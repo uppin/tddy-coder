@@ -26,7 +26,7 @@ use tddy_changeset_api::api::pending_question::{
 use tddy_changeset_api::api::session_metadata::{
     set_pending_elicitation_on, update_activity_status_on,
 };
-use tddy_coding_agent_specs::Capability;
+use tddy_coding_agent_specs_api::api::Capability;
 use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
 use tddy_rpc::{Response, Status};
 use tddy_service_interface::proto::activity::{

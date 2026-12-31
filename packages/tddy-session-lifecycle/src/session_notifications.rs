@@ -129,6 +129,7 @@ mod agent_end_notifications {
             );
             return;
         };
+        let agents = agents.map(|agents| agents as &dyn tddy_coding_agent_specs::CodingAgents);
         let label = resolve_session_label(fs, agents, &sessions_base, &end.session_id);
         bus.publish(notification_for_agent_end(
             end,

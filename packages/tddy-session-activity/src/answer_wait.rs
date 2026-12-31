@@ -7,7 +7,7 @@
 //! in [`ANSWER_WAIT_FILE`] — and the hold reads that record, never a since-edited override of the
 //! spec. A session with no record (one started before this file existed) is held for its agent
 //! spec's `coding_agent.answer_wait_secs`; a session type no spec names, for
-//! [`tddy_coding_agent_specs::DEFAULT_ANSWER_WAIT_SECS`]. There is no daemon-wide value.
+//! [`tddy_coding_agent_specs_api::api::DEFAULT_ANSWER_WAIT_SECS`]. There is no daemon-wide value.
 //!
 //! The record is a file of its own rather than a `SessionMetadata` field: `.session.yaml` is
 //! `deny_unknown_fields`, so a new key would make a downgraded daemon drop every session started by
@@ -16,20 +16,20 @@
 use std::path::Path;
 use std::time::Duration;
 
-use tddy_coding_agent_specs::{CodingAgentRegistry, DEFAULT_ANSWER_WAIT_SECS};
+use tddy_coding_agent_specs_api::api::{CodingAgents, DEFAULT_ANSWER_WAIT_SECS};
 
 /// The file in a session directory holding the wait its start recorded, in milliseconds.
 pub const ANSWER_WAIT_FILE: &str = "answer-wait-ms";
 
 /// How long the hook of the session in `session_dir`, of `session_type`, is held: its recorded
 /// wait, else its agent spec's `coding_agent.answer_wait_secs`, else
-/// [`tddy_coding_agent_specs::DEFAULT_ANSWER_WAIT_SECS`].
+/// [`tddy_coding_agent_specs_api::api::DEFAULT_ANSWER_WAIT_SECS`].
 #[must_use]
 pub fn session_answer_wait(
     fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     session_type: &str,
-    agents: &CodingAgentRegistry,
+    agents: &dyn CodingAgents,
 ) -> Duration {
     recorded_answer_wait_on(fs, session_dir).unwrap_or_else(|| {
         Duration::from_secs(

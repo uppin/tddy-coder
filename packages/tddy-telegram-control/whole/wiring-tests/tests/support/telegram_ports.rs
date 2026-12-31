@@ -59,7 +59,7 @@ impl SessionCatalog for RealSessionCatalog {
         let display =
             tddy_session_activity::session_list_enrichment::session_list_status_from_session_dir(
                 &self.fs,
-                Some(&self.coding_agents),
+                Some(&*self.coding_agents),
                 session_dir,
             )?;
         Ok(ListedSessionStatus {
@@ -76,7 +76,7 @@ impl SessionCatalog for RealSessionCatalog {
             sessions_base,
             session_id,
             None,
-            Some(&self.coding_agents),
+            Some(&*self.coding_agents),
             Some(&tddy_worktree_service::host_worktrees::GitHostWorktrees),
         )
         .map_err(|s| anyhow::anyhow!("{}", s.message))

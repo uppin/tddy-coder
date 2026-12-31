@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_coding_agent_specs::CodingAgentRegistry;
+use tddy_coding_agent_specs::{CodingAgentRegistry, CodingAgents};
 use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_projects_api::api::ProjectStore;
@@ -47,7 +47,7 @@ pub async fn delete_session_directory_via_shell(
         .filter(|m| {
             m.target.is_none()
                 && worktree_removal_applies_to(
-                    agents,
+                    agents.map(|agents| agents as &dyn CodingAgents),
                     m.session_type.as_deref().unwrap_or_default(),
                 )
         })
@@ -173,7 +173,7 @@ pub async fn delete_session_directory_as_user(
             sessions_base,
             session_id,
             projects,
-            agents,
+            agents.map(|agents| agents as &dyn CodingAgents),
             worktrees,
         ),
     }

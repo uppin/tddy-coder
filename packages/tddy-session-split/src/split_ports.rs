@@ -190,7 +190,7 @@ impl SplitSessions {
             .unwrap_or_else(|| self.tddy_data_dir.clone());
         tddy_session_activity::session_notification_publishing::resolve_session_label(
             &self.fs,
-            Some(&self.coding_agents),
+            Some(&*self.coding_agents),
             &sessions_base,
             session_id,
         )

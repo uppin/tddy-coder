@@ -201,7 +201,9 @@ impl PromptLifecycleSink for PassphraseNoticePublisher {
         };
         let label = tddy_session_activity::session_notification_publishing::resolve_session_label(
             &self.fs,
-            self.agents.as_deref(),
+            self.agents
+                .as_deref()
+                .map(|agents| agents as &dyn tddy_coding_agent_specs::CodingAgents),
             &sessions_base,
             session_id,
         );
