@@ -112,6 +112,7 @@ test  //packages/tddy-session-lifecycle:test-workspace_session_deletion_acceptan
 test  //packages/tddy-session-lifecycle:test-workspace_session_placement_acceptance
 test  //packages/tddy-session-lifecycle:test-workspace_session_start_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle/whole/tools-cli-tests:nonhermetic-test-cli_spec_features_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle/whole/tools-cli-tests:nonhermetic-test-close_session_conversations
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-claude_cli_tmux_reattach_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-claude_cli_tmux_session_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-cli_harness_tmux_acceptance

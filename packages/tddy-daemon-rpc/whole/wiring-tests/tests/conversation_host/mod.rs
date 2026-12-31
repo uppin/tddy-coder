@@ -28,15 +28,12 @@ pub fn test_service_with_coding_agent_launcher(
     launcher: Arc<dyn CodingAgentLauncher>,
     sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> TestDaemon {
-    a_daemon_over(
-        test_host(fs, sessions_base, sandbox_ports).with_coding_agent_launcher(launcher),
-    )
+    a_daemon_over(test_host(fs, sessions_base, sandbox_ports).with_coding_agent_launcher(launcher))
 }
 
 fn a_daemon_over(host: DaemonSessionHost) -> TestDaemon {
-    let daemon = TestDaemon::from_host(
-        host.with_conversation_worktrees(Arc::new(GitConversationWorktrees)),
-    );
+    let daemon =
+        TestDaemon::from_host(host.with_conversation_worktrees(Arc::new(GitConversationWorktrees)));
     daemon.as_arc().install_sandbox_rpc_bridge();
     daemon
 }

@@ -1002,12 +1002,7 @@ impl CloneMirror {
     /// between is indistinguishable here from a second writer.
     async fn note_local_changes(&mut self) {
         let Ok(output) = self
-            .git_output(&[
-                "diff",
-                "--name-only",
-                LOCAL_WIP_REF,
-                "--",
-            ])
+            .git_output(&["diff", "--name-only", LOCAL_WIP_REF, "--"])
             .await
         else {
             // No local WIP ref yet — this is the first restore, and there is nothing for the clone
@@ -1091,11 +1086,7 @@ impl CloneMirror {
     }
 
     /// Fetch one tick's patch from the facilitating daemon, frame by frame.
-    async fn fetch_delta(
-        &self,
-        link: &HostedClone,
-        call_id: &str,
-    ) -> Result<Delta, String> {
+    async fn fetch_delta(&self, link: &HostedClone, call_id: &str) -> Result<Delta, String> {
         let request = tddy_service_interface::proto::activity::AgentActivityDeltaRequest {
             session_token: link.session_token.clone(),
             session_id: self.session_id.clone(),

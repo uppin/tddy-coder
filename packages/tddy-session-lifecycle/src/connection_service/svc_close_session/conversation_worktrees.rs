@@ -47,12 +47,7 @@ pub(super) async fn conversation_worktrees_in(
         Ok(git) => git,
         Err(error) => return vec![unlistable_conversations(&directory, &error.to_string())],
     };
-    let worktrees = source.of_session(
-        git,
-        std::sync::Arc::clone(fs),
-        session_worktree,
-        session_id,
-    );
+    let worktrees = source.of_session(git, std::sync::Arc::clone(fs), session_worktree, session_id);
     let mut planned = Vec::new();
     for name in names {
         plan_conversation_worktree(session_worktree, worktrees.as_ref(), &mut planned, name).await;

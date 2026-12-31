@@ -152,7 +152,11 @@ impl ConversationCheckout for ConversationWorktree {
         range: &'a PullRange,
         already_pulled: &'a BTreeSet<String>,
     ) -> BoxFuture<'a, Result<RangePullOutcome, WorktreeError>> {
-        Box::pin(ConversationWorktree::pull_range(self, range, already_pulled))
+        Box::pin(ConversationWorktree::pull_range(
+            self,
+            range,
+            already_pulled,
+        ))
     }
 
     fn reset_to<'a>(

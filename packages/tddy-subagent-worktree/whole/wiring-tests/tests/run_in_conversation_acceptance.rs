@@ -170,10 +170,7 @@ async fn a_read_after_a_write_sees_the_subagents_own_write() {
 
     // Then
     assert_eq!(
-        (
-            run.result_json.contains("after"),
-            caller.read("src/lib.rs")
-        ),
+        (run.result_json.contains("after"), caller.read("src/lib.rs")),
         (true, "before\n".to_string())
     );
 }

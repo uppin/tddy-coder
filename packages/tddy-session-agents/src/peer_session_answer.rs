@@ -100,7 +100,7 @@ pub fn resolve_exec_tool_worktree_for_user(
         tddy_subagent_worktree_api::api::conversation_id::ConversationId::parse(
             &req.conversation_id,
         )
-            .map_err(|e| Status::invalid_argument(e.to_string()))?;
+        .map_err(|e| Status::invalid_argument(e.to_string()))?;
     }
 
     let sessions_base = user_dirs

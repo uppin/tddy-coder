@@ -1,13 +1,13 @@
 use crate::attach::SessionAddress;
-use tddy_session_sync_api::api::delta::{Delta, DeltaError};
-use tddy_session_sync_api::api::record::{IgnoreReason, RecordDecision};
-use tddy_session_sync_api::api::wire::MIRROR_DELTA_SCOPE;
 use tddy_service_interface::proto::activity::{
     AgentActivityDeltaChunk, AgentActivityDeltaRequest, AgentActivityRecord,
 };
 use tddy_service_interface::proto::worktree_activity::{
     WorktreeActivityEvent, WorktreeActivityKind,
 };
+use tddy_session_sync_api::api::delta::{Delta, DeltaError};
+use tddy_session_sync_api::api::record::{IgnoreReason, RecordDecision};
+use tddy_session_sync_api::api::wire::MIRROR_DELTA_SCOPE;
 
 /// Whether a record's tick is one the mirror still needs.
 ///
