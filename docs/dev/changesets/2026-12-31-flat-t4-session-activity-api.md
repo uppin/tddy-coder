@@ -13,3 +13,6 @@
 - A split session on a host with no codebase watcher logs a warning naming the session and codebase host.
 - `LaunchSessions.session_watches`, written and never read, is gone.
 - `host_launch_delivery_acceptance` runs in `tddy-session-lifecycle/whole/wiring-tests`.
+- Lines (production / tests, `tools/flat-dependencies/lines.py`): `tddy-session-activity` 11,359 / 10,083 → 11,410 / 10,068
+  (over the limit); its `:api` 432 / 0 → 563 / 0; `rules` 254 / 214 → 270 / 228; `tddy-agent-launch`
+  36,255 / 20,762 → 36,287 / 20,588 (over the limit); `tddy-session-split` 4,235 / 2,379 → 4,236 / 2,547.
