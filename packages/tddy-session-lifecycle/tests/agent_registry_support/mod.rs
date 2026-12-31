@@ -1083,6 +1083,9 @@ fn a_session_host(
     .with_artifact_manifests(std::sync::Arc::new(
         tddy_session_lifecycle::test_util::NoKnownRecipes,
     ))
+    .with_launch_scripts(std::sync::Arc::new(
+        tddy_session_lifecycle::test_util::NoCachedLaunchScripts,
+    ))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))

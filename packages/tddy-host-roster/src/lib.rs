@@ -17,6 +17,7 @@ pub mod ports;
 mod probe;
 pub mod roster;
 pub mod session_owners;
+mod session_roster_port;
 pub mod session_source;
 pub mod store;
 

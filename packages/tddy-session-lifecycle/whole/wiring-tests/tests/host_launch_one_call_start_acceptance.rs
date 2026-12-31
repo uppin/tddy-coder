@@ -132,13 +132,19 @@ fn a_daemon_with_a_home_and_a_target() -> ADaemonWithAHomeAndATarget {
     write_executable(&stub, &a_stub_agent(&runs));
 
     let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
-    let service = Arc::new(session_host(
-        a_daemon_config(),
-        SESSION_TYPE,
-        &stub,
-        sessions_base.clone(),
-        Arc::clone(&manager),
-    ));
+    // As the daemon runtime does: a start on the machine reads the launch scripts cached here.
+    let service = Arc::new(
+        session_host(
+            a_daemon_config(),
+            SESSION_TYPE,
+            &stub,
+            sessions_base.clone(),
+            Arc::clone(&manager),
+        )
+        .with_launch_scripts(Arc::new(tddy_host_roster::LaunchScriptStore::new(
+            Arc::new(tddy_fs_testing::DiskFs),
+        ))),
+    );
     service.install_sandbox_rpc_bridge();
     let target = StandInSshTarget::behind_ssh();
     write_executable(&target.agents_dir().join(AGENT_ID), &a_stub_agent(&runs));

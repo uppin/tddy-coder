@@ -416,6 +416,7 @@ mod svc_artifact_manifest_wiring;
 mod svc_askpass_wiring;
 mod svc_conversation_worktree_wiring;
 mod svc_host_builders;
+mod svc_launch_scripts_wiring;
 mod svc_list_exec_tools_wiring;
 #[cfg(test)]
 mod trunk_watch_wiring_unit_tests;

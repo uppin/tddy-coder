@@ -9,7 +9,9 @@
 use std::collections::BTreeMap;
 
 use serde::{Deserialize, Serialize};
-use tddy_host_roster_api::api::launch_scripts::{HostLaunchScript, HostLaunchScriptSet};
+use tddy_host_roster_api::api::launch_scripts::{
+    CachedLaunchScripts, HostLaunchScript, HostLaunchScriptSet,
+};
 use tddy_host_roster_scripts::{repo_key_for, LAUNCH_BIN_DIR, START_SCRIPT_NAME};
 use tddy_remote_shell::RemoteShell;
 
@@ -502,9 +504,10 @@ pub fn cached_start_script(set: &HostLaunchScriptSet) -> Option<&HostLaunchScrip
 /// `tddy_home` for the session's host and that repository, as manifest files. Empty when
 /// the target is local, the repository URL is empty, or nothing was cached for the pair —
 /// and then the start is exactly node 3's, with no extra remote call. A launch scripts
-/// file that cannot be read or parsed is an error naming it, never an empty set.
+/// file that cannot be read or parsed is an error naming it, never an empty set, and so is a
+/// launch that has to read the file on a host given no launch scripts.
 pub fn worktree_scripts_for_launch(
-    store: &tddy_host_roster::LaunchScriptStore,
+    scripts: Option<&dyn CachedLaunchScripts>,
     tddy_home: &std::path::Path,
     target: Option<&tddy_core::SessionTarget>,
     repo_clone_url: &str,
@@ -517,9 +520,10 @@ pub fn worktree_scripts_for_launch(
         return Ok(Vec::new());
     }
     let repo_key = repo_key_for(repo_clone_url);
-    let record = store.load(tddy_home).map_err(|err| err.to_string())?;
-    Ok(record
-        .worktree_scripts
+    let sets = given(scripts)?
+        .worktree_scripts(tddy_home)
+        .map_err(|err| err.to_string())?;
+    Ok(sets
         .iter()
         .find(|set| set.host_id.ends_with(suffix.as_str()) && set.repo_key == repo_key)
         .map(|set| {
@@ -533,6 +537,11 @@ pub fn worktree_scripts_for_launch(
                 .collect()
         })
         .unwrap_or_default())
+}
+
+/// The launch scripts this session host was given, for a launch that has to read them.
+fn given(scripts: Option<&dyn CachedLaunchScripts>) -> Result<&dyn CachedLaunchScripts, String> {
+    scripts.ok_or_else(|| "this session host was given no launch scripts".to_string())
 }
 
 /// The roster id suffix of `target`'s host: the part after the daemon instance id in
@@ -570,16 +579,17 @@ pub fn roster_host_id_suffix(target: &tddy_core::SessionTarget) -> Option<String
 /// `None`: a host whose script is cached must not silently fall back to the many-call
 /// path.
 pub fn cached_script_for_launch(
-    store: &tddy_host_roster::LaunchScriptStore,
+    scripts: Option<&dyn CachedLaunchScripts>,
     tddy_home: &std::path::Path,
     target: &tddy_core::SessionTarget,
 ) -> Result<Option<HostLaunchScript>, String> {
     let Some(suffix) = roster_host_id_suffix(target) else {
         return Ok(None);
     };
-    let record = store.load(tddy_home).map_err(|err| err.to_string())?;
-    Ok(record
-        .launch_scripts
+    let sets = given(scripts)?
+        .host_scripts(tddy_home)
+        .map_err(|err| err.to_string())?;
+    Ok(sets
         .iter()
         .find(|set| set.host_id.ends_with(suffix.as_str()))
         .and_then(cached_start_script)
@@ -589,9 +599,9 @@ pub fn cached_script_for_launch(
 /// What session `session_id`'s launch on `target` does: [`decide_target_launch`] over the
 /// start script cached for the host in the tddy home `tddy_home`, if any. The decision is
 /// logged with the host; a local launch (no target) decides nothing worth a line. A store
-/// that cannot be read fails the launch.
+/// that cannot be read fails the launch, and so does having none to read on a target.
 pub fn gate_for_launch(
-    store: &tddy_host_roster::LaunchScriptStore,
+    scripts: Option<&dyn CachedLaunchScripts>,
     tddy_home: &std::path::Path,
     session_id: &str,
     target: Option<&tddy_core::SessionTarget>,
@@ -603,7 +613,7 @@ pub fn gate_for_launch(
     let cached = if legacy_connect {
         None
     } else {
-        cached_script_for_launch(store, tddy_home, target)?
+        cached_script_for_launch(scripts, tddy_home, target)?
     };
     let gate = decide_target_launch(legacy_connect, cached.as_ref());
     let host = roster_host_id_suffix(target).unwrap_or_else(|| "<unnamed>".to_string());
@@ -674,6 +684,8 @@ pub fn host_id_of_session_target(
 #[cfg(test)]
 mod gate_tests {
     use super::*;
+    use tddy_host_roster_api::api::launch_scripts::WorktreeLaunchScriptSet;
+    use tddy_host_roster_api::api::roster_values::RosterError;
 
     fn a_cached_script() -> HostLaunchScript {
         HostLaunchScript {
@@ -749,13 +761,50 @@ mod gate_tests {
         );
     }
 
-    /// A launch scripts store over an in-memory tddy home.
-    fn a_store() -> (
-        tddy_host_roster::LaunchScriptStore,
-        std::sync::Arc<tddy_fs_testing::MemFs>,
-    ) {
-        let fs = std::sync::Arc::new(tddy_fs_testing::MemFs::new());
-        (tddy_host_roster::LaunchScriptStore::new(fs.clone()), fs)
+    /// Cached launch scripts held in memory, or a file that cannot be read.
+    #[derive(Default)]
+    struct HeldScripts {
+        hosts: std::sync::Mutex<Vec<HostLaunchScriptSet>>,
+        unreadable: Option<String>,
+    }
+
+    impl HeldScripts {
+        /// Cache `body` as the start script of `host_id`.
+        fn cache(&self, host_id: &str, body: &str) {
+            self.hosts.lock().unwrap().push(HostLaunchScriptSet {
+                host_id: host_id.to_string(),
+                scripts: vec![HostLaunchScript {
+                    name: START_SCRIPT_NAME.to_string(),
+                    body: body.to_string(),
+                    sha256: tddy_host_roster_scripts::launch_script_sha256(body),
+                    updated_unix_ms: 1,
+                    installed_sha256: None,
+                }],
+            });
+        }
+
+        fn read<T>(&self, held: T) -> Result<T, RosterError> {
+            match &self.unreadable {
+                Some(why) => Err(RosterError::Store(why.clone())),
+                None => Ok(held),
+            }
+        }
+    }
+
+    impl CachedLaunchScripts for HeldScripts {
+        fn host_scripts(
+            &self,
+            _tddy_home: &std::path::Path,
+        ) -> Result<Vec<HostLaunchScriptSet>, RosterError> {
+            self.read(self.hosts.lock().unwrap().clone())
+        }
+
+        fn worktree_scripts(
+            &self,
+            _tddy_home: &std::path::Path,
+        ) -> Result<Vec<WorktreeLaunchScriptSet>, RosterError> {
+            self.read(Vec::new())
+        }
     }
 
     const TDDY_HOME: &str = "/home/ada/.tddy";
@@ -763,27 +812,19 @@ mod gate_tests {
     #[test]
     fn the_gate_reads_the_host_level_store_for_any_session() {
         // Given a start script cached for a host in the tddy home
-        let (store, _fs) = a_store();
+        let store = HeldScripts::default();
         let home = std::path::Path::new(TDDY_HOME);
         let target = tddy_core::SessionTarget::ssh("builder");
         assert_eq!(
-            gate_for_launch(&store, home, "child-1", Some(&target), false),
+            gate_for_launch(Some(&store), home, "child-1", Some(&target), false),
             Ok(TargetLaunchGate::LegacyUntailored),
             "nothing is cached yet"
         );
-        store
-            .put_launch_script(
-                home,
-                "local/ssh/builder",
-                "tddy-start-session",
-                "#!/bin/sh",
-                1,
-            )
-            .expect("the script is cached");
+        store.cache("local/ssh/builder", "#!/bin/sh");
 
         // When sessions that never cached anything are gated on that host
         let gates = ["child-1", "child-2"]
-            .map(|session| gate_for_launch(&store, home, session, Some(&target), false));
+            .map(|session| gate_for_launch(Some(&store), home, session, Some(&target), false));
 
         // Then each takes the one call, uninstalled as recorded
         let one_call = Ok(TargetLaunchGate::OneCall {
@@ -796,15 +837,13 @@ mod gate_tests {
     #[test]
     fn legacy_connect_wins_over_a_cached_script() {
         // Given a start script cached for a host
-        let (store, _fs) = a_store();
+        let store = HeldScripts::default();
         let home = std::path::Path::new(TDDY_HOME);
-        store
-            .put_launch_script(home, "local/ssh/builder", "tddy-start-session", "x", 1)
-            .expect("the script is cached");
+        store.cache("local/ssh/builder", "x");
 
         // When a launch there sets legacy_connect
         let gate = gate_for_launch(
-            &store,
+            Some(&store),
             home,
             "child-1",
             Some(&tddy_core::SessionTarget::ssh("builder")),
@@ -818,15 +857,13 @@ mod gate_tests {
     #[test]
     fn another_hosts_script_does_not_engage_the_gate() {
         // Given a start script cached for one host
-        let (store, _fs) = a_store();
+        let store = HeldScripts::default();
         let home = std::path::Path::new(TDDY_HOME);
-        store
-            .put_launch_script(home, "local/ssh/builder", "tddy-start-session", "x", 1)
-            .expect("the script is cached");
+        store.cache("local/ssh/builder", "x");
 
         // When a launch on another host is gated
         let gate = gate_for_launch(
-            &store,
+            Some(&store),
             home,
             "child-1",
             Some(&tddy_core::SessionTarget::ssh("other")),
@@ -840,19 +877,19 @@ mod gate_tests {
     #[test]
     fn a_corrupt_store_fails_the_gate_naming_the_file() {
         // Given a launch scripts file that does not parse
-        let (store, fs) = a_store();
         let home = std::path::Path::new(TDDY_HOME);
-        let file = tddy_host_roster::LaunchScriptStore::path_in(home);
-        tddy_fs_testing::Fs::create_dir_all(&*fs, file.parent().expect("hosts dir"))
-            .expect("the hosts dir is made");
-        tddy_fs_testing::Fs::write_atomic(&*fs, &file, b"launch_scripts: [not, {a: set", None)
-            .expect("the corrupt file is written");
+        let store = HeldScripts {
+            unreadable: Some(format!(
+                "parse {TDDY_HOME}/hosts/launch-scripts.yaml: did not find expected node content"
+            )),
+            ..HeldScripts::default()
+        };
 
         // When a launch on a target is gated, and its worktree scripts are read
         let target = tddy_core::SessionTarget::ssh("builder");
-        let gate = gate_for_launch(&store, home, "child-1", Some(&target), false);
+        let gate = gate_for_launch(Some(&store), home, "child-1", Some(&target), false);
         let worktree =
-            worktree_scripts_for_launch(&store, home, Some(&target), "https://h/org/repo");
+            worktree_scripts_for_launch(Some(&store), home, Some(&target), "https://h/org/repo");
 
         // Then both are errors naming the file, never the many-call path or an empty set
         let gate_error = gate.expect_err("a corrupt store fails the gate");
@@ -860,6 +897,37 @@ mod gate_tests {
         for error in [gate_error, worktree_error] {
             assert!(error.contains("launch-scripts.yaml"), "{error}");
         }
+    }
+
+    #[test]
+    fn a_launch_on_a_target_with_no_launch_scripts_is_refused_by_name() {
+        // Given a session host that was given no launch scripts
+        let home = std::path::Path::new(TDDY_HOME);
+        let target = tddy_core::SessionTarget::ssh("builder");
+
+        // When a launch on a target asks for its start script and its worktree scripts
+        let gate = gate_for_launch(None, home, "child-1", Some(&target), false);
+        let worktree = worktree_scripts_for_launch(None, home, Some(&target), "https://h/org/repo");
+
+        // Then both are refused naming what is missing
+        let refused = "this session host was given no launch scripts".to_string();
+        assert_eq!(gate, Err(refused.clone()));
+        assert_eq!(worktree, Err(refused));
+    }
+
+    #[test]
+    fn a_launch_that_reads_no_scripts_asks_for_none() {
+        // Given a session host that was given no launch scripts
+        let home = std::path::Path::new(TDDY_HOME);
+        let target = tddy_core::SessionTarget::ssh("builder");
+
+        // When a local launch and a legacy_connect launch are gated
+        let local = gate_for_launch(None, home, "child-1", None, false);
+        let legacy = gate_for_launch(None, home, "child-1", Some(&target), true);
+
+        // Then neither is refused
+        assert_eq!(local, Ok(TargetLaunchGate::LegacyUntailored));
+        assert_eq!(legacy, Ok(TargetLaunchGate::LegacyExplicit));
     }
 
     #[test]

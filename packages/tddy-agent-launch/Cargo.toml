@@ -47,8 +47,9 @@ tddy-github-session-token = { path = "../tddy-github/session-token" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-host-service = { path = "../tddy-host-service" }
 # The one-call start calls the path node 2 installs (`tddy-host-roster-scripts`) and gates on the
-# hashes node 1 caches. Workspace-internal; nothing in their trees names this crate, so the
-# edges are acyclic.
+# hashes node 1 caches, through a port: only the roster's api is named, which Bazel wires
+# (`api:api`), its implementation's package standing in for it here. Workspace-internal; nothing
+# in their trees names this crate, so the edges are acyclic.
 tddy-host-roster = { path = "../tddy-host-roster" }
 tddy-host-roster-scripts = { path = "../tddy-host-roster/scripts" }
 tddy-work-queue = { path = "../tddy-work-queue" }
