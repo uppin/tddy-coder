@@ -25,9 +25,9 @@ use std::path::{Component, Path, PathBuf};
 use std::sync::Arc;
 
 use serde_json::{json, Value};
-use tddy_index_daemon::proto::code_index;
-use tddy_index_daemon::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
-use tddy_index_daemon::SupportRegistry;
+use tddy_index_daemon_interface::proto::code_index;
+use tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
+use tddy_index_daemon_interface::IndexedWorkspaces;
 use tddy_lsp_api::api::{Diagnostic, Location, Position, Range, SymbolInfo};
 use tddy_toolcall_api::api::lsp::{LspExecutor, LspQuery};
 use tonic::transport::Channel;
@@ -48,29 +48,25 @@ pub trait IndexChannel: Send + Sync {
 /// Answers the `Lsp*` tools from the warm index reached through an [`IndexChannel`].
 pub struct IndexLspExecutor {
     index: Arc<dyn IndexChannel>,
-    /// The languages beyond Rust the index serves — the registry the host built it over. `None`
-    /// unless [`IndexLspExecutor::with_supports`] says otherwise: Rust only.
-    supports: Option<Arc<SupportRegistry>>,
+    /// Which worktrees the index serves, as the host that built it answers.
+    workspaces: Arc<dyn IndexedWorkspaces>,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl IndexLspExecutor {
-    /// An executor asking the index `index` connects to, reading file lines through `fs`.
+    /// An executor asking the index `index` connects to about the worktrees `workspaces` says it
+    /// serves, reading file lines through `fs`.
     #[must_use]
-    pub fn new(index: Arc<dyn IndexChannel>, fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+    pub fn new(
+        index: Arc<dyn IndexChannel>,
+        workspaces: Arc<dyn IndexedWorkspaces>,
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Self {
         Self {
             index,
-            supports: None,
+            workspaces,
             fs,
         }
-    }
-
-    /// Available on an extension-only worktree too when `supports` — the registry the host built
-    /// the index over — serves it (`#reshape` extension-language-server, R7).
-    #[must_use]
-    pub fn with_supports(mut self, supports: Arc<SupportRegistry>) -> Self {
-        self.supports = Some(supports);
-        self
     }
 
     /// A client on a fresh channel to the index.
@@ -90,10 +86,9 @@ fn message_of(status: tonic::Status) -> String {
 }
 
 impl LspExecutor for IndexLspExecutor {
-    /// Whether the index serves the worktree: a Rust workspace, or a tree holding a file one of the
-    /// host's supports claims and serves ([`tddy_index_daemon::serves_workspace`]).
+    /// Whether the index serves the worktree ([`IndexedWorkspaces::serves`]).
     fn is_available(&self, repo_dir: &Path) -> bool {
-        tddy_index_daemon::serves_workspace(&*self.fs, repo_dir, self.supports.as_deref())
+        self.workspaces.serves(repo_dir)
     }
 
     fn diagnostics(&self, repo_dir: &Path, query: &LspQuery) -> Result<Value, String> {
@@ -487,16 +482,22 @@ pub fn bind_to_session_worktree(worktree: &Path, file: &str) -> Result<String, S
     Ok(bound.to_string_lossy().into_owned())
 }
 
+/// The warm index a host manages, and the worktrees it serves.
+pub struct ManagedIndex {
+    pub channel: Arc<dyn IndexChannel>,
+    pub workspaces: Arc<dyn IndexedWorkspaces>,
+}
+
 /// The executor a host registers: the index-backed one when it manages an index, `existing`
 /// otherwise. A deployment switch, not a fallback — with an index, `existing` is never asked.
 #[must_use]
 pub fn select_lsp_executor(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    index: Option<Arc<dyn IndexChannel>>,
+    index: Option<ManagedIndex>,
     existing: Arc<dyn LspExecutor>,
 ) -> Arc<dyn LspExecutor> {
     match index {
-        Some(index) => Arc::new(IndexLspExecutor::new(index, fs)),
+        Some(index) => Arc::new(IndexLspExecutor::new(index.channel, index.workspaces, fs)),
         None => existing,
     }
 }

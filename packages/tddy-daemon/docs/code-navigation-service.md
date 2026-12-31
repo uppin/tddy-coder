@@ -90,8 +90,8 @@ of them starts the index daemon):
 A session start loads nothing.
 
 Only a worktree the index serves is warmed: a `Cargo.toml` at its root, or a file an installed extension
-language with a configured server claims (`runtime.rs`'s `build` builds the host's registry once into `BuildContext::index_supports`,
-`code_navigation::host_supports()`, and hands it to the navigation service). Nothing records
+language with a configured server claims (`runtime.rs`'s `build` builds the host's registry once, `tddy_zed_extensions::host_supports`, into
+`BuildContext::indexed_workspaces`, and hands that to the navigation service). Nothing records
 the progress per session: it is kept per worktree root by the index daemon and followed through
 `code_index.WatchRoot`, by `WatchCodeIndex` and `CodeSession` alike, whoever started the load — so a
 session the host no longer remembers (after a restart) shows its load as soon as anything starts one. The

@@ -23,8 +23,8 @@ use crate::activity::{Activity, Warmth};
 use crate::graph::{state_of_quiescence, RootProgress};
 use crate::index::WorkspaceIndex;
 use crate::operations::{event_stream, EventSender};
-use crate::proto::code_index::{ActivePhase, IndexProgress, IndexState};
-use crate::service::EventStream;
+use tddy_index_daemon_interface::proto::code_index::{ActivePhase, IndexProgress, IndexState};
+use tddy_index_daemon_interface::EventStream;
 
 /// Where a root's index stands for a follower that must not start one.
 enum RootView {

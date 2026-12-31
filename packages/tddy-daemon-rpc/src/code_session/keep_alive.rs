@@ -12,7 +12,7 @@
 //!
 //! [`IndexChannelSource::keep_alive_every`]: crate::code_navigation::IndexChannelSource::keep_alive_every
 
-use tddy_index_daemon::proto::code_index as index;
+use tddy_index_daemon_interface::proto::code_index as index;
 use tokio::time::{interval_at, Instant, Interval, MissedTickBehavior};
 
 use super::{start_warm, Session};

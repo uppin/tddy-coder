@@ -16,11 +16,13 @@ use std::sync::{Arc, Mutex};
 
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
-use tddy_index_daemon::proto::code_index as index;
-use tddy_index_daemon::proto::code_index::{CodeIndexService, CodeIndexServiceTonicAdapter};
-use tddy_index_daemon::proto::tonic_code_index::code_index_service_server::CodeIndexServiceServer as TonicCodeIndexServiceServer;
-use tddy_index_daemon::EventStream;
-use tddy_lsp_executor::index_backed::{select_lsp_executor, IndexChannel};
+use tddy_index_daemon_interface::proto::code_index as index;
+use tddy_index_daemon_interface::proto::code_index::{
+    CodeIndexService, CodeIndexServiceTonicAdapter,
+};
+use tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_server::CodeIndexServiceServer as TonicCodeIndexServiceServer;
+use tddy_index_daemon_interface::{EventStream, IndexedWorkspaces};
+use tddy_lsp_executor::index_backed::{select_lsp_executor, IndexChannel, ManagedIndex};
 use tddy_toolcall_api::api::lsp::{LspExecutor, LspQuery};
 use tempfile::TempDir;
 
@@ -412,6 +414,15 @@ impl LspExecutor for TheExistingExecutor {
 // ---------------------------------------------------------------------------------------------
 // The agent's tool calls
 
+/// The worktrees of the host's index: the tools' calls never ask whether one is served.
+struct AnUnaskedIndexedWorkspaces;
+
+impl IndexedWorkspaces for AnUnaskedIndexedWorkspaces {
+    fn serves(&self, _root: &Path) -> bool {
+        unreachable!("a tool call asks nothing about availability")
+    }
+}
+
 /// The executor a host with `index` (or without one) registers, over `existing`.
 fn the_registered_executor(
     index: Option<AnIndexOnASocket>,
@@ -419,7 +430,10 @@ fn the_registered_executor(
 ) -> Arc<dyn LspExecutor> {
     select_lsp_executor(
         tddy_fs_testing::disk_fs(),
-        index.map(|index| Arc::new(index) as Arc<dyn IndexChannel>),
+        index.map(|index| ManagedIndex {
+            channel: Arc::new(index) as Arc<dyn IndexChannel>,
+            workspaces: Arc::new(AnUnaskedIndexedWorkspaces),
+        }),
         Arc::new(existing.clone()),
     )
 }

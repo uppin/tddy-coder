@@ -76,10 +76,10 @@ executor that would have answered without an index is not asked in its place.
 
 ## Availability and `ReadLints`
 
-`is_available` is true when the index serves the worktree (`tddy_index_daemon::serves_workspace` over the
-host's registry, handed in with `IndexLspExecutor::with_supports`): a `Cargo.toml` at its root, or a file an
-installed extension language with a configured server claims. Without a registry only a Rust worktree is
-served.
+`is_available` is true when the index serves the worktree, as the `IndexedWorkspaces` port `IndexLspExecutor::new`
+takes answers it. `tddy_index_daemon::HostIndexedWorkspaces` implements it: a `Cargo.toml` at its root, or, built
+`with_supports`, a file an installed extension language with a configured server claims. `tddy-daemon` builds this
+executor's one `rust_only`.
 
 `workspace_diagnostics` (the `ReadLints` tool) is **refused**: the index answers diagnostics for one file
 at a time. The message points the agent at `LspDiagnostics` with a file. Answering it from a language

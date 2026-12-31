@@ -18,6 +18,8 @@ clap = { version = "4", features = ["derive"] }
 # The registry body is a `.tar.gz`: `flate2` (already in Cargo.lock) inflates it, `tar` (consented
 # 2026-10-19) walks its entries so each one can be checked before it is written.
 flate2 = "1"
+# A grammar of an installed extension that does not load is logged once, by name (`host.rs`).
+log = "0.4"
 tar = "0.4"
 # Matches tddy-tools: rustls, no default features — no OpenSSL enters the tree.
 reqwest = { version = "0.12", default-features = false, features = ["rustls-tls"] }

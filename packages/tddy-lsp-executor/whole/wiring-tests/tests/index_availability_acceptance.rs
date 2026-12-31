@@ -6,6 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tddy_code_restructuring::{LanguageBackend, LanguageSupport, ServerHandle, SupportRegistry};
+use tddy_index_daemon::HostIndexedWorkspaces;
 use tddy_lsp::{LanguageId, LaunchSpec, LspError};
 use tddy_lsp_executor::index_backed::{IndexChannel, IndexLspExecutor};
 use tddy_toolcall::toolcall::lsp::LspExecutor;
@@ -57,8 +58,14 @@ fn the_tools_are_available_on_an_extension_only_worktree_the_host_serves() {
     supports.register(Box::new(ATomlSupportWithAServer {
         id: LanguageId::new("demo-toml"),
     }));
-    let executor = IndexLspExecutor::new(Arc::new(AnUndialledIndex), tddy_fs_testing::disk_fs())
-        .with_supports(Arc::new(supports));
+    let executor = IndexLspExecutor::new(
+        Arc::new(AnUndialledIndex),
+        Arc::new(HostIndexedWorkspaces::with_supports(
+            tddy_fs_testing::disk_fs(),
+            Arc::new(supports),
+        )),
+        tddy_fs_testing::disk_fs(),
+    );
 
     // When the session's tools ask whether the index serves the worktree
     let available = executor.is_available(worktree.path());

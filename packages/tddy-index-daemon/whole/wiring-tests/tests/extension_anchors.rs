@@ -8,6 +8,7 @@
 //! tree-sitter-toml grammar) in Zed's installed layout. The rust-analyzer the built-in Rust support
 //! launches does not exist: a file an extension language claims must need no language server.
 
+#[path = "../../../tests/no_analysis/mod.rs"]
 mod no_analysis;
 
 use std::path::{Path, PathBuf};
@@ -17,8 +18,8 @@ use std::time::Duration;
 use prost::Message;
 use tddy_code_restructuring::backends::rust::RustSupport;
 use tddy_code_restructuring::{Anchor, Fingerprint, ItemPath, SupportRegistry};
-use tddy_index_daemon::proto::code_index::{AnchorsRequest, AnchorsResponse};
 use tddy_index_daemon::{build_code_index_entry_with_supports, CodeIndexPorts};
+use tddy_index_daemon_interface::proto::code_index::{AnchorsRequest, AnchorsResponse};
 use tddy_lsp::LspRegistry;
 use tddy_task_contract::MemTasks;
 use tddy_zed_extensions::{ExtensionsDir, InstalledExtensions};
@@ -30,7 +31,7 @@ const APP_TOML: &str = "[server]\nhost = \"localhost\"\nport = 8080\n\n[database
 const NO_RUST_ANALYZER: &str = "/nonexistent/rust-analyzer";
 
 fn the_extension_fixtures() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../tddy-zed-extensions/tests/fixtures")
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../../tddy-zed-extensions/tests/fixtures")
 }
 
 fn copy_tree(from: &Path, to: &Path) {

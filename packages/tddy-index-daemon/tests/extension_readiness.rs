@@ -8,8 +8,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use serde_json::json;
-use tddy_index_daemon::proto::code_index::IndexState;
 use tddy_index_daemon::readiness::{index_state_of, Readiness};
+use tddy_index_daemon_interface::proto::code_index::IndexState;
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspKey, LspRegistry, LspService};
 use tddy_task_contract::MemTasks;
 

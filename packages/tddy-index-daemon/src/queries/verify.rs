@@ -2,13 +2,12 @@ use crate::activity::Activity;
 use crate::index::routing::Route;
 use crate::index::WorkspaceIndex;
 use crate::operations::joined;
-use crate::proto::code_index::{VerifyRequest, VerifyResponse};
 use crate::status::status_of;
 use std::collections::BTreeSet;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tddy_code_restructuring::runner::{self, Command, Options};
-use tddy_code_restructuring::LanguageSupport;
+use tddy_index_daemon_interface::proto::code_index::{VerifyRequest, VerifyResponse};
 use tddy_lsp::api::DocumentDiagnostics;
 use tddy_rpc::Status;
 
@@ -80,7 +79,10 @@ async fn with_extension_verifies(
     root: &std::path::Path,
     options: Options,
 ) -> Result<(Options, BTreeSet<String>), Status> {
-    let languages = index.verified_languages();
+    let Some(verified) = index.verified_languages() else {
+        return Ok((options, BTreeSet::new()));
+    };
+    let languages = verified.supports();
     if languages.is_empty() {
         return Ok((options, BTreeSet::new()));
     }
@@ -110,7 +112,7 @@ async fn with_extension_verifies(
         servers.push((language.id().clone(), diagnostics));
     }
     let options = Options {
-        verifies: tddy_zed_extensions::ExtensionVerify::for_languages(&languages, &servers),
+        verifies: verified.verifies_over(&servers),
         ..options
     };
     Ok((options, changed))

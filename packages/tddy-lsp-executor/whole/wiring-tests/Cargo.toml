@@ -15,6 +15,7 @@ tempfile = "3"
 tddy-code-restructuring = { path = "../../../tddy-code-restructuring" }
 tddy-build = { path = "../../../tddy-build" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-index-daemon = { path = "../../../tddy-index-daemon" }
 tddy-lsp = { path = "../../../tddy-lsp" }
 tddy-lsp-executor = { path = "../.." }
 tddy-task = { path = "../../../tddy-task" }

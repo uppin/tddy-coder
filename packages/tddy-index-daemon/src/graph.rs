@@ -27,8 +27,8 @@ use tddy_lsp::client::LspClient;
 use tddy_lsp::{NotificationEvent, NotificationStream};
 use tokio::sync::watch;
 
-use crate::proto::code_index::IndexState;
 use crate::readiness::Readiness;
+use tddy_index_daemon_interface::proto::code_index::IndexState;
 
 /// One root's progress as its server has reported it, folded from every notification since spawn.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -236,9 +236,9 @@ fn lost_sight_of(lost: u64, chatter: &ServerChatter) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::proto::code_index::IndexProgress;
-    use crate::proto::code_index::IndexState;
     use serde_json::{json, Value};
+    use tddy_index_daemon_interface::proto::code_index::IndexProgress;
+    use tddy_index_daemon_interface::proto::code_index::IndexState;
 
     /// What a watcher of the root is sent once `chatter`'s reading and `line` are folded in.
     fn reported_after(chatter: &ServerChatter, line: String) -> IndexProgress {

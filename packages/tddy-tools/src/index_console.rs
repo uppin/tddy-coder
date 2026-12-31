@@ -29,7 +29,7 @@ use tddy_code_restructuring::console;
 use tddy_code_restructuring::restructure_cli::step_delta;
 use tddy_code_restructuring::runner::{PlanProgress, RunSummary};
 use tddy_code_restructuring::verify::{Comparison, Excused};
-use tddy_index_daemon::proto::code_index::{
+use tddy_index_daemon_interface::proto::code_index::{
     restructure_event, AnchorsResponse, Finding, IndexProgress, OperationApplied,
     PlanStatusResponse, PlansResponse, RestructureEvent, RunOutcome, SnapshotResponse,
     VerifyResponse,

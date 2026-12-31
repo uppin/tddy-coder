@@ -15,7 +15,7 @@
 use tddy_code_restructuring::console;
 use tddy_code_restructuring::runner::{PlanProgress, RunSummary};
 use tddy_code_restructuring::verify::{Comparison, Excused};
-use tddy_index_daemon::proto::code_index::{
+use tddy_index_daemon_interface::proto::code_index::{
     analyze_event, restructure_event, AnalyzeEvent, AnchorsResponse, ComplexityResponse,
     DuplicateTestsFound, OperationApplied, PlanStatusResponse, PlansResponse, ReportResponse,
     RestructureEvent, RunOutcome, VerifyResponse,

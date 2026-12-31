@@ -30,7 +30,7 @@ use tddy_daemon::index_daemon::IndexDaemonRegistry;
 use tddy_daemon_rpc::code_navigation::{
     build_code_navigation_entry, CodeNavigationServiceImpl, IndexChannelSource,
 };
-use tddy_index_daemon::proto::code_index as index;
+use tddy_index_daemon_interface::proto::code_index as index;
 use tddy_service::proto::code_navigation::{CodeIndexProgress, WatchCodeIndexRequest};
 use tddy_worktree_service::test_util::test_service;
 use tempfile::TempDir;
@@ -50,6 +50,10 @@ fn the_navigation_entry_over(
         tddy_workspace_bins::git_stub::git_resolver(),
         Arc::new(worktree_service),
         index_daemon.map(|registry| Arc::new(registry) as Arc<dyn IndexChannelSource>),
+        Arc::new(tddy_index_daemon::HostIndexedWorkspaces::rust_only(
+            tddy_fs_testing::disk_fs(),
+        )),
+        Arc::new(tddy_code_restructuring::plan_listing::JsonlPlanListing),
     ))
 }
 

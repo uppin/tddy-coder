@@ -14,10 +14,11 @@
 use std::future::Future;
 
 use futures_util::StreamExt;
-use tddy_index_daemon::proto::code_index::{
+use tddy_index_daemon::CodeIndexServiceImpl;
+use tddy_index_daemon_interface::proto::code_index::{
     restructure_event, AnalyzeEvent, CodeIndexService, RestructureEvent,
 };
-use tddy_index_daemon::{CodeIndexServiceImpl, EventStream};
+use tddy_index_daemon_interface::EventStream;
 
 use crate::cli::Requested;
 use crate::render;
@@ -139,7 +140,7 @@ pub(crate) async fn run_once(service: &CodeIndexServiceImpl, requested: Requeste
 /// The plans a store held after one of the three plan requests, rendered.
 fn plans_answered(
     answered: Result<
-        tddy_rpc::Response<tddy_index_daemon::proto::code_index::PlansResponse>,
+        tddy_rpc::Response<tddy_index_daemon_interface::proto::code_index::PlansResponse>,
         tddy_rpc::Status,
     >,
 ) -> Verdict {
@@ -268,7 +269,9 @@ fn refused(status: &tddy_rpc::Status) -> Verdict {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_index_daemon::proto::code_index::{analyze_event, AnalyzeEvent, CaptureFinished};
+    use tddy_index_daemon_interface::proto::code_index::{
+        analyze_event, AnalyzeEvent, CaptureFinished,
+    };
     use tokio::sync::mpsc;
     use tokio_stream::wrappers::ReceiverStream;
 

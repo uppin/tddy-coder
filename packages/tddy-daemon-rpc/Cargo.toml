@@ -48,10 +48,12 @@ tddy-github-session-token = { path = "../tddy-github/session-token" }
 # with them (n5). An existing workspace crate the lifecycle crate already depends on.
 tddy-daemon-auth-session-tokens = { path = "../tddy-daemon-auth/session-tokens" }
 tddy-github-inbox = { path = "../tddy-github-inbox" }
-# The generated `code_index` client `CodeNavigationServiceImpl` forwards through.
-tddy-index-daemon = { path = "../tddy-index-daemon" }
-# `Plan::parse`: the plan dialog's rows come from the plan file, which the index daemon's plan calls
-# do not describe operation by operation.
+# The generated `code_index` client `CodeNavigationServiceImpl` forwards through, and the port that
+# says which worktrees are indexed.
+tddy-index-daemon-interface = { path = "../tddy-index-daemon-interface" }
+# `PlanListing`: the plan dialog's rows come from the plan file, which the index daemon's plan calls
+# do not describe operation by operation. Stands in for `tddy-code-restructuring/api`, which has its
+# Bazel form alone.
 tddy-code-restructuring = { path = "../tddy-code-restructuring" }
 tddy-host-service = { path = "../tddy-host-service" }
 # The app debug tools' gate, grants, windows and audit (`#app-debug`).
@@ -122,10 +124,6 @@ tempfile = "3"
 # existing workspace crates; nothing new enters the tree.
 futures-util = "0.3"
 pretty_assertions = { workspace = true }
-# A language support standing in for an installed extension's names `tddy-lsp`'s `LanguageId` and
-# `LaunchSpec` (`#reshape` extension-language-server, R7). Already in this crate's tree through
-# `tddy-code-restructuring`; test-only.
-tddy-lsp = { path = "../tddy-lsp" }
 # The `:api` (error, handle) the staying sandbox suites reach — `//packages/tddy-sandbox/api` in
 # BUILD.bazel; this stands in for cargo, where the `:api` has no package of its own.
 tddy-sandbox = { path = "../tddy-sandbox" }

@@ -1,6 +1,7 @@
 //! A warm rust-analyzer index, served as `code_index.CodeIndexService`.
 //!
-//! This crate owns `proto/code_index.proto`, serves it, and publishes its coordinate. It exists
+//! This crate serves it; the protocol and its coordinate are `tddy-index-daemon-interface`'s,
+//! which is all a caller of the index depends on. It exists
 //! because `tddy-tools restructure` builds a `TaskRegistry` and an `LspRegistry` per invocation and
 //! drops both on exit, so every run pays a full crate-graph load — six to ten minutes on a
 //! workspace this size, once per retry of an iterative carve.
@@ -13,6 +14,8 @@
 //! against the generated service trait **in process** — prost structs in, prost structs out, no
 //! encode/decode — and exits with a status. With `--grpc` and/or `--stdio` it serves that same
 //! implementation and stays alive. There is one code path, not two that must be kept in step.
+
+use tddy_index_daemon_interface::IndexedWorkspaces;
 
 mod activity;
 pub mod analyze;
@@ -34,35 +37,8 @@ mod watch_root;
 
 pub use service::{
     build_code_index_entry, build_code_index_entry_with_supports, CodeIndexPorts,
-    CodeIndexServiceImpl, EventStream,
+    CodeIndexServiceImpl,
 };
-/// The registry [`serves_workspace`] asks, re-exported so a caller that holds only this crate — the
-/// session tools' index-backed executor — can be handed the host's (`#reshape`
-/// extension-language-server, R7).
-pub use tddy_code_restructuring::SupportRegistry;
-
-pub mod proto {
-    /// The canonical message types, the `tddy-rpc` service trait and server, and the tonic adapter
-    /// that delegates one implementation of that trait to the gRPC server trait below.
-    pub mod code_index {
-        include!(concat!(env!("OUT_DIR"), "/code_index.rs"));
-    }
-
-    /// The tonic gRPC server and client, over the same message types via `extern_path`.
-    pub mod tonic_code_index {
-        #![allow(unused_imports, clippy::all)]
-        include!(concat!(env!("OUT_DIR"), "/tonic_code_index/code_index.rs"));
-    }
-}
-
-/// The coordinate a client addresses this service at.
-///
-/// It lives in this crate rather than in `tddy-service` because this crate owns
-/// `code_index.proto`, is the only crate that serves it, and is a dependency of every caller that
-/// addresses it — the rule `tddy-terminal-rpc` states for `TERMINAL_SESSION_SERVICE`. Only
-/// coordinates whose served and addressed ends sit in different crates belong in the shared
-/// catalog.
-pub const CODE_INDEX_SERVICE: &str = "code_index.CodeIndexService";
 
 /// The manifest whose presence at a root makes it a Rust workspace — the one kind of root this
 /// index serves.
@@ -214,65 +190,38 @@ fn walk_files_on(
     std::ops::ControlFlow::Continue(())
 }
 
-/// [`host_supports_launching`] with the built-in Rust support launching `rust-analyzer` from `PATH`.
-pub fn host_supports(
+/// [`serves_workspace`] over one host's filesystem and languages.
+pub struct HostIndexedWorkspaces {
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-) -> anyhow::Result<SupportRegistry> {
-    let rust =
-        tddy_code_restructuring::backends::rust::RustSupport::new(std::sync::Arc::clone(&fs));
-    host_supports_launching(fs, rust)
+    supports: Option<std::sync::Arc<tddy_code_restructuring::SupportRegistry>>,
 }
 
-/// The languages a host routes: `rust` as the built-in, then every Zed extension installed under
-/// `<tddy data dir>/extensions` (`TDDY_DATA_DIR`, else `$HOME/.tddy`), each grammar that does not
-/// load logged once, by name, and leaving the other languages working (`#reshape`
-/// extension-outline, R8; extension-language-server, R7).
-///
-/// The one place both this crate's binary and `tddy-daemon` build their registry, so the index
-/// daemon and the session level — `serves_workspace`, the warm-up, the executor's availability —
-/// agree on which worktrees have an index. Its [`SupportRegistry::allow_list`] is what the
-/// language-server registry is built from.
-pub fn host_supports_launching(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    rust: tddy_code_restructuring::backends::rust::RustSupport,
-) -> anyhow::Result<SupportRegistry> {
-    host_languages_launching(fs, rust).map(|host| host.supports)
-}
-
-/// The languages a host routes, and the installed extension languages among them that `verify`
-/// judges beyond Rust.
-pub struct HostLanguages {
-    /// The built-in Rust support, then every installed extension's languages.
-    pub supports: SupportRegistry,
-    /// The installed extension languages, sharing `supports`' grammar store.
-    pub extensions: Vec<tddy_zed_extensions::ExtensionSupport>,
-}
-
-/// [`host_supports_launching`], and the installed extension languages themselves beside the
-/// registry that holds them: what [`CodeIndexServiceImpl::with_verified_languages`] verifies the
-/// changed files of (`#reshape` extension-code-actions, R5). Loaded once, so the registry and the
-/// verifies share one grammar store.
-pub fn host_languages_launching(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    rust: tddy_code_restructuring::backends::rust::RustSupport,
-) -> anyhow::Result<HostLanguages> {
-    use tddy_zed_extensions::InstalledExtensions;
-    let mut supports = SupportRegistry::with_builtin_rust(rust);
-    let loaded =
-        supports.register_installed(fs, &tddy_zed_extensions::ExtensionsDir::resolve()?)?;
-    for failure in &loaded.failures {
-        log::error!(target: "tddy_index_daemon::supports", "{failure}");
+impl HostIndexedWorkspaces {
+    /// A host that registered no language beyond Rust: a Rust workspace alone is served.
+    #[must_use]
+    pub fn rust_only(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+        Self { fs, supports: None }
     }
-    Ok(HostLanguages {
-        supports,
-        extensions: loaded.supports,
-    })
+
+    /// A host that registered `supports`: an extension-only worktree whose language has a server
+    /// is served too.
+    #[must_use]
+    pub fn with_supports(
+        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        supports: std::sync::Arc<tddy_code_restructuring::SupportRegistry>,
+    ) -> Self {
+        Self {
+            fs,
+            supports: Some(supports),
+        }
+    }
 }
 
-/// The proto's file-descriptor set, so a host can merge this service into gRPC reflection without
-/// re-parsing the schema.
-pub static CODE_INDEX_DESCRIPTOR_BYTES: &[u8] =
-    include_bytes!(concat!(env!("OUT_DIR"), "/code_index_descriptors.bin"));
+impl IndexedWorkspaces for HostIndexedWorkspaces {
+    fn serves(&self, root: &std::path::Path) -> bool {
+        serves_workspace(&*self.fs, root, self.supports.as_deref())
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -377,6 +326,25 @@ mod tests {
 
         // Then it is no Rust workspace, and served all the same
         assert_eq!(served, (false, true));
+    }
+
+    #[test]
+    fn an_extension_only_worktree_whose_language_has_a_server_is_not_reported_none() {
+        // Given an extension-only worktree, and a host serving its TOML file
+        let worktree = an_extension_only_tree();
+        let workspaces = HostIndexedWorkspaces::with_supports(
+            tddy_fs_testing::disk_fs(),
+            std::sync::Arc::new(a_toml_support_with_a_server()),
+        );
+
+        // When a code session or `WatchCodeIndex` asks whether it has an index
+        let indexed = workspaces.serves(worktree.path());
+
+        // Then it has one: the session follows it rather than reporting `NONE`
+        assert!(
+            indexed,
+            "an extension-only worktree was reported as having no index"
+        );
     }
 
     #[test]

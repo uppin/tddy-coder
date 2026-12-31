@@ -15,8 +15,8 @@ use std::time::Duration;
 use prost::Message;
 use serde_json::Value;
 use tddy_code_restructuring::spawn_record::JsonlSpawnRecord;
-use tddy_index_daemon::proto::code_index::{IndexProgress, WarmRequest};
 use tddy_index_daemon::{build_code_index_entry, CodeIndexPorts};
+use tddy_index_daemon_interface::proto::code_index::{IndexProgress, WarmRequest};
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspRegistry};
 use tddy_task_contract::MemTasks;
 
