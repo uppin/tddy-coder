@@ -324,7 +324,11 @@ async fn a_daemon(
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
-    .with_session_tokens(tokens);
+    .with_session_tokens(tokens)
+    // The worktree operations the daemon's runtime installs.
+    .with_host_worktrees(Arc::new(
+        tddy_worktree_service::host_worktrees::GitHostWorktrees,
+    ));
     let rooms = Arc::new(tddy_daemon_livekit::session_room::SessionRoomRegistry::new(
         tddy_workspace_bins::git_stub::git_program(),
         tddy_fs_testing::disk_fs(),
