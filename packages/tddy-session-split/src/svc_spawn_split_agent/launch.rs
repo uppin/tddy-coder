@@ -251,6 +251,20 @@ fn record_split_answer_wait(
     Ok(answer_wait_secs)
 }
 
+fn split_argv_with_flags(
+    initial_prompt: String,
+    extra_args: Vec<String>,
+    argv: Vec<String>,
+) -> Vec<String> {
+    let argv = tddy_cli_sessions::cli_session_manager::CliSessionManager::with_launch_flags(
+        argv,
+        Some(initial_prompt.trim()).filter(|p| !p.is_empty()),
+        None,
+        &extra_args,
+    );
+    argv
+}
+
 #[cfg(test)]
 mod answer_wait_tests {
     use super::record_split_answer_wait;
@@ -292,18 +306,4 @@ mod answer_wait_tests {
             )
         );
     }
-}
-
-fn split_argv_with_flags(
-    initial_prompt: String,
-    extra_args: Vec<String>,
-    argv: Vec<String>,
-) -> Vec<String> {
-    let argv = tddy_cli_sessions::cli_session_manager::CliSessionManager::with_launch_flags(
-        argv,
-        Some(initial_prompt.trim()).filter(|p| !p.is_empty()),
-        None,
-        &extra_args,
-    );
-    argv
 }
