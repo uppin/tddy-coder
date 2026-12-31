@@ -133,14 +133,11 @@ impl std::fmt::Display for AnswerRefusal {
             }
             Self::UnknownRequest { request_id } => write!(
                 f,
-                "no request '{request_id}' is pending on that session: nothing waits for its \
-                 answer any more (the session may be asking it again under a new request_id; \
-                 ReadSessionActivity names it)"
+                "no request '{request_id}' is pending on that session: nothing waits for its answer any more (the session may be asking it again under a new request_id; ReadSessionActivity names it)"
             ),
             Self::NotAPermission { request_id, kind } => write!(
                 f,
-                "pending question '{request_id}' is a {kind} question, not a permission: \
-                 answer it with {ANSWER_SESSION_QUESTION}"
+                "pending question '{request_id}' is a {kind} question, not a permission: answer it with {ANSWER_SESSION_QUESTION}"
             ),
             Self::UnknownOption {
                 request_id,
@@ -151,16 +148,14 @@ impl std::fmt::Display for AnswerRefusal {
             ),
             Self::NotAQuestion { request_id, kind } => write!(
                 f,
-                "pending question '{request_id}' is a {kind} request, not a question: \
-                 answer it with {ANSWER_SESSION_PERMISSION}"
+                "pending question '{request_id}' is a {kind} request, not a question: answer it with {ANSWER_SESSION_PERMISSION}"
             ),
             Self::InvalidAnswers { request_id, reason } => {
                 write!(f, "answers to question '{request_id}' refused: {reason}")
             }
             Self::NoRequestId { session_id } => write!(
                 f,
-                "session {session_id}'s pending question carries no request_id: it is answered \
-                 through the session's own presenter, not with {ANSWER_SESSION_QUESTION}"
+                "session {session_id}'s pending question carries no request_id: it is answered through the session's own presenter, not with {ANSWER_SESSION_QUESTION}"
             ),
             Self::Io(reason) => write!(f, "{reason}"),
         }
