@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { Check } from "lucide-react";
 
 /**
  * The status kinds a row's menu offers, in the order the daemon's `ExplicitStatus::ALL` lists them,
@@ -26,12 +27,17 @@ export interface WorkItemStatusControlProps {
 }
 
 /**
- * A row's status menu, in the summary header so it is reachable without expanding the row.
+ * The "Set status" section of a row's "⋯" menu: the item's current reading, then one entry per
+ * settable kind and `derived`, the current one checked.
  *
  * Choosing any settable kind calls {@link WorkItemStatusControlProps.onSetStatus} at once; choosing
  * `blocked` first asks for a reason — a blocked row nobody can act on is worse than no status — and
  * applies only through the Apply button, which stays disabled while the reason is blank. Choosing
  * `derived` clears an explicit status so the queue's own reading takes over again.
+ *
+ * Test ids: `work-item-status-current-<id>` (the reading, never blank),
+ * `work-item-status-option-<id>-<kind>` (`aria-checked`), `work-item-status-note-<id>`,
+ * `work-item-status-apply-<id>`.
  */
 export function WorkItemStatusControl({
   itemId,
@@ -39,59 +45,68 @@ export function WorkItemStatusControl({
   started = false,
   onSetStatus,
 }: WorkItemStatusControlProps) {
-  // The kind the menu currently shows. An explicit status that is one of the settable kinds is
-  // shown as chosen; anything else (a derived status, no status) shows the queue's current reading
-  // in words — never blank.
+  // An explicit status that is one of the settable kinds is the checked entry; anything else (a
+  // derived status, no status) is read in words — never blank.
   const current = status && SETTABLE_KINDS.includes(status.kind as never) ? status.kind : "";
-  // The words the menu's resting entry reads: a derived status in words ("ready to merge",
-  // "needs repoint"), "not started" for an item with neither branch nor status, "derived"
-  // otherwise — the queue's own reading, whatever it is.
-  const currentReading = status && !SETTABLE_KINDS.includes(status.kind as never)
-    ? status.kind.replace(/-/g, " ")
-    : status || started
-      ? "derived"
-      : "not started";
-  const [chosen, setChosen] = useState<string>(current);
+  // The words the current reading takes: the kind's own label when explicit, a derived status in
+  // words ("ready to merge", "needs repoint"), "not started" for an item with neither branch nor
+  // status, "derived" otherwise — the queue's own reading, whatever it is.
+  const currentReading = current
+    ? (KIND_LABELS[current] ?? current)
+    : status
+      ? status.kind.replace(/-/g, " ")
+      : started
+        ? "derived"
+        : "not started";
+  const [askingReason, setAskingReason] = useState(false);
   const [note, setNote] = useState<string>("");
-  const effective = chosen === "" ? current : chosen;
-  const askingReason = effective === "blocked" && current !== "blocked";
 
   if (!onSetStatus) {
     return null;
   }
+  const choose = (kind: string) => {
+    if (kind === "blocked" && current !== "blocked") {
+      setAskingReason(true);
+      return;
+    }
+    setAskingReason(false);
+    onSetStatus(itemId, kind, undefined);
+  };
   return (
-    <>
-      <select
-        data-testid={`work-item-status-select-${itemId}`}
-        value={effective}
-        onChange={(event) => {
-          const kind = event.target.value;
-          setChosen(kind);
-          if (kind !== "" && kind !== "blocked") {
-            onSetStatus(itemId, kind, undefined);
-          }
-        }}
-        aria-label={`Status of ${itemId}`}
-        className="h-6 min-w-0 max-w-24 flex-shrink rounded border border-border bg-background px-1 text-xs"
-      >
-        <option value="">{currentReading}</option>
-        {SETTABLE_KINDS.map((kind) => (
-          <option key={kind} value={kind}>
-            {KIND_LABELS[kind] ?? kind}
-          </option>
-        ))}
-        <option value="derived">derived</option>
-      </select>
+    <div role="group" aria-label={`Status of ${itemId}`} className="flex flex-col gap-0.5">
+      <div className="flex items-baseline justify-between gap-2 px-2 pt-1 text-xs">
+        <span className="font-semibold uppercase tracking-wide text-muted-foreground">Set status</span>
+        <span data-testid={`work-item-status-current-${itemId}`} className="truncate text-muted-foreground">
+          {currentReading}
+        </span>
+      </div>
+      {[...SETTABLE_KINDS, "derived" as const].map((kind) => {
+        const checked = kind === "derived" ? current === "" : current === kind;
+        return (
+          <button
+            key={kind}
+            type="button"
+            role="menuitemradio"
+            aria-checked={checked}
+            data-testid={`work-item-status-option-${itemId}-${kind}`}
+            onClick={() => choose(kind)}
+            className="flex w-full items-center gap-2 rounded px-2 py-1 text-left text-xs hover:bg-muted"
+          >
+            <Check className={`h-3.5 w-3.5 ${checked ? "" : "invisible"}`} aria-hidden />
+            {kind === "derived" ? "derived (clear)" : (KIND_LABELS[kind] ?? kind)}
+          </button>
+        );
+      })}
       {askingReason && (
-        <span className="flex flex-shrink-0 items-center gap-1">
+        <span className="flex items-center gap-1 px-2 pb-1">
           <input
             data-testid={`work-item-status-note-${itemId}`}
             type="text"
-            placeholder="why?"
+            placeholder="why blocked?"
             value={note}
             onChange={(event) => setNote(event.target.value)}
             aria-label={`Reason for blocking ${itemId}`}
-            className="h-6 w-28 rounded border border-border bg-background px-1 text-xs"
+            className="h-6 min-w-0 flex-1 rounded border border-border bg-background px-1 text-xs"
           />
           <button
             type="button"
@@ -104,6 +119,6 @@ export function WorkItemStatusControl({
           </button>
         </span>
       )}
-    </>
+    </div>
   );
 }

@@ -1,6 +1,6 @@
 /**
  * The Work Queue pane opens with the session's hosts roster, fed by `HostService.WatchHostRoster`
- * through the in-memory backend: above pending waits, automations and the items; Extend calls
+ * through the in-memory backend: in the pane's top bar, above the items; Extend calls
  * `ExtendHostShutdown` and shows the answered deadline; Start shows the start task's live output;
  * work item rows carry no worktree disk cell (host free disk lives on the roster).
  *
@@ -152,21 +152,26 @@ beforeEach(() => {
   window.localStorage.setItem("tddy_session_token", "fake-token");
 });
 
-it("the work queue pane opens with the hosts roster above pending waits, automations and the work items", () => {
+/** The roster lives in the bar's Hosts popover: a tap pins it open. */
+function openingTheRoster() {
+  byTestId("work-queue-bar-hosts").click();
+  byTestId("work-queue-bar-hosts-popover").should("be.visible");
+}
+
+it("the work queue pane opens with the hosts summary in its top bar, above the work items", () => {
   // When
   mountingThePaneWith([theDevbox(HostPowerState.HOST_POWER_RUNNING, DEADLINE)]);
 
-  // Then — the roster's row, and the roster first in the pane
-  byTestId(`hosts-roster-row-${DEVBOX}`).should("contain.text", "devbox (work)");
-  byTestId("hosts-roster").then(($roster) => {
-    const automations = Cypress.$('[data-testid^="automation"]').first();
+  // Then — the summary counts the running devbox, the bar comes first, and the roster opens from it
+  byTestId("work-queue-bar-hosts-active").should("have.text", "1 active");
+  byTestId("work-queue-bar").then(($bar) => {
     const queue = Cypress.$('[data-testid^="work-item-row"]').first();
-    for (const later of [automations, queue]) {
-      if (later.length) {
-        expect($roster[0].compareDocumentPosition(later[0]) & Node.DOCUMENT_POSITION_FOLLOWING).to.be.greaterThan(0);
-      }
+    if (queue.length) {
+      expect($bar[0].compareDocumentPosition(queue[0]) & Node.DOCUMENT_POSITION_FOLLOWING).to.be.greaterThan(0);
     }
   });
+  openingTheRoster();
+  byTestId(`hosts-roster-row-${DEVBOX}`).should("contain.text", "devbox (work)");
 });
 
 it("extending a host's shutdown by one hour shows the deadline the daemon answered", () => {
@@ -174,6 +179,7 @@ it("extending a host's shutdown by one hour shows the deadline the daemon answer
   const calls = mountingThePaneWith([theDevbox(HostPowerState.HOST_POWER_RUNNING, DEADLINE)]);
 
   // When
+  openingTheRoster();
   byTestId(`hosts-roster-row-${DEVBOX}-extend-1h`).click();
 
   // Then
@@ -188,6 +194,7 @@ it("starting a host shows its start task's live output in the row", () => {
   const calls = mountingThePaneWith([theDevbox(HostPowerState.HOST_POWER_STOPPED, undefined)]);
 
   // When
+  openingTheRoster();
   byTestId(`hosts-roster-row-${DEVBOX}-start`).click();
 
   // Then
@@ -200,7 +207,7 @@ it("a work item row shows no worktree disk cell", () => {
   mountingThePaneWith([theDevbox(HostPowerState.HOST_POWER_RUNNING, DEADLINE)]);
 
   // Then — the item is listed, without the disk cell #1088 put on it
-  byTestId(`hosts-roster-row-${DEVBOX}`).should("exist");
+  byTestId("work-queue-bar-hosts").should("exist");
   cy.contains("child work", { timeout: 5000 }).should("exist");
   cy.get('[data-testid="work-item-worktree-disk-n2"]').should("not.exist");
 });

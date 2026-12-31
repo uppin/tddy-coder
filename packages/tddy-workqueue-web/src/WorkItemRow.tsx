@@ -1,7 +1,8 @@
 import React from "react";
-import { PropagateControl } from "./landPropagate";
-import { ChevronDown, ChevronRight, Hourglass, MonitorPlay, Play, TriangleAlert } from "lucide-react";
-import { Button, Popover, PopoverContent, PopoverTrigger } from "tddy-ui-web";
+import { LandPropagateContext, PropagateMenuItem, PropagationNotice } from "./landPropagate";
+import { OverflowMenu } from "./OverflowMenu";
+import { ChevronDown, ChevronRight } from "lucide-react";
+import { Button } from "tddy-ui-web";
 import type { BranchResolution } from "tddy-client-web/gen/work_queue_pb";
 import { baseSyncView, canPullFromBase } from "./baseSyncStatus";
 import { isNodeOrphaned } from "./isNodeOrphaned";
@@ -12,6 +13,8 @@ import { WorkItemCommitCounts } from "./workItemCommitCounts";
 import { WorkItemPrBadge } from "./WorkItemPrBadge";
 import { WorkItemRowBadges, isFinishedStatus } from "./WorkItemRowBadges";
 import { WorkItemRowDetails } from "./WorkItemRowDetails";
+import { WorkItemRowCta, WorkItemWaitingOn } from "./WorkItemRowCta";
+import { taskStatusOf, type SessionActivity } from "./WorkItemStatusIcon";
 import { WorkItemStatusControl } from "./WorkItemStatusControl";
 import type { StartBlocker } from "./startBlockers";
 import type { WorkItem } from "./workQueue";
@@ -137,10 +140,14 @@ export interface WorkItemRowProps {
    * child it no longer has, with no control left to start a new one.
    */
   identityChildSession?: StackChildSession;
-  /** The drag handle at the row's left edge, rendered by the list that owns the drag. */
+  /** The drag handle at the row's right edge, rendered by the list that owns the drag. */
   dragHandle?: React.ReactNode;
-  /** The activity indicator of the attached session, shown in place of Start (the drawer's dot). */
-  sessionIndicator?: React.ReactNode;
+  /**
+   * Paints the attached session's status icon in its activity colour: the host reads the session's
+   * activity and calls `paint` with it (`null` when it does not know the session). Absent: the icon
+   * is painted with no activity.
+   */
+  renderActivity?: (paint: (activity: SessionActivity | null) => React.ReactNode) => React.ReactNode;
   /**
    * Set this item's explicit lifecycle status (a `blocked` one carries its reason), or clear it
    * with kind `derived`. Absent: the row offers no status menu.
@@ -195,7 +202,7 @@ export function WorkItemRow({
   childSession,
   identityChildSession,
   dragHandle,
-  sessionIndicator,
+  renderActivity,
   onSetStatus,
 }: WorkItemRowProps) {
   // A node whose recorded child session has been deleted is workable again, so it shows the CTA
@@ -225,8 +232,6 @@ export function WorkItemRow({
   // The same reasons as the warning, on the button itself, so hovering the control answers why it is
   // marked before it is pressed.
   const blockerSummary = blockers.map((b) => b.message).join("; ");
-  // The chip becomes a control only when there is a session to select *and* a way to select it.
-  const canOpenBoundSession = Boolean(boundSessionId) && Boolean(onOpenSession);
   // How the branch stands against the base the daemon actually compared it to. "Unknown" (an
   // unanswered poll, or a daemon that reports no comparison) renders nothing at all — a row says
   // nothing it does not know, and a failed comparison is never shown as clean (D27).
@@ -239,6 +244,11 @@ export function WorkItemRow({
   // The detail body's own id, so the header toggle can name what it reveals (`aria-controls`) rather
   // than leaving a screen reader to infer the relationship from document order.
   const detailsId = `work-item-details-${node.itemId}`;
+  // The "⋯" menu holds Propagate — which needs a branch to rebase and the daemon's calls to do it —
+  // and Set status, offered wherever the caller can set one.
+  const landPropagate = React.useContext(LandPropagateContext);
+  const canPropagate = Boolean(node.branch) && landPropagate !== null;
+  const hasMenu = canPropagate || Boolean(onSetStatus);
 
   // The attached session in the Start control's own box, the activity dot where Play's arrow was; the
   // phase is its tooltip and its accessible text.
@@ -248,19 +258,7 @@ export function WorkItemRow({
       in progress
     </span>
   ) : null;
-  const statusChip = (
-    <span
-      data-testid={`work-item-status-chip-${node.itemId}`}
-      data-active={inProgressEffective || undefined}
-      title={`Session attached — ${phaseText}`}
-      className={`flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md border border-border bg-background hover:bg-muted ${
-        sessionIndicator ? "" : inProgressEffective ? "text-green-700 dark:text-green-300" : "text-muted-foreground"
-      }`}
-    >
-      {sessionIndicator ?? <MonitorPlay className="h-4 w-4" />}
-      <span className="sr-only">{phaseText}</span>
-    </span>
-  );
+  const taskStatus = taskStatusOf(node, foundPr?.state);
 
   return (
     <div
@@ -271,24 +269,87 @@ export function WorkItemRow({
       }`}
     >
       <WorkItemBehindBadge itemId={node.itemId} baseSync={baseSync} />
-      <div className="flex flex-nowrap items-center justify-between gap-x-2">
-        {dragHandle}
-        <button
-          type="button"
-          data-testid={`work-item-toggle-${node.itemId}`}
-          aria-expanded={expanded}
-          aria-controls={detailsId}
-          title={node.title}
-          onClick={() => onToggleExpanded?.(node.itemId)}
-          className="flex min-w-[120px] flex-[1_1_120px] items-center gap-1 text-left"
+      {/* Line 1: the row's one call to action in front — the status icon of its session, or Start —
+          then the title in full, wrapping as it needs, with the PR at its tail, and the drag handle
+          at the end. */}
+      <div className="flex items-start gap-x-2">
+        <WorkItemRowCta
+          node={node}
+          spawned={isSpawned}
+          taskStatus={taskStatus}
+          phaseText={phaseText}
+          active={inProgressEffective}
+          boundSessionId={boundSessionId}
+          onOpenSession={onOpenSession}
+          renderActivity={renderActivity}
+          blocked={isBlocked}
+          blockerSummary={blockerSummary}
+          starting={starting}
+          onStartSession={onStartSession}
+        />
+        <div
+          data-testid={`work-item-title-${node.itemId}`}
+          className="min-w-0 flex-1 text-sm font-medium leading-6 [overflow-wrap:anywhere]"
         >
-          {expanded ? (
-            <ChevronDown className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
-          ) : (
-            <ChevronRight className="h-3.5 w-3.5 flex-shrink-0 text-muted-foreground" />
+          {/* A button lays out as one unbreakable box, which would leave the PR no room on the
+              title's last line; a `role="button"` span flows as text, so the title wraps like a
+              sentence and the PR stays glued to its last word. Keyboard parity: Enter and Space. */}
+          <span
+            role="button"
+            tabIndex={0}
+            data-testid={`work-item-toggle-${node.itemId}`}
+            aria-expanded={expanded}
+            aria-controls={detailsId}
+            title={node.title}
+            onClick={() => onToggleExpanded?.(node.itemId)}
+            onKeyDown={(event) => {
+              if (event.key === "Enter" || event.key === " ") {
+                event.preventDefault();
+                onToggleExpanded?.(node.itemId);
+              }
+            }}
+            className="cursor-pointer rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            {expanded ? (
+              <ChevronDown className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-muted-foreground" />
+            ) : (
+              <ChevronRight className="mr-1 inline h-3.5 w-3.5 align-[-2px] text-muted-foreground" />
+            )}
+            {node.title}
+          </span>
+          {/* A word joiner: the PR wraps together with the title's last word, never alone. */}
+          {"\u2060"}
+          <WorkItemPrBadge
+            node={node}
+            pr={foundPr ? { number: foundPr.number, url: foundPr.url, state: foundPr.state } : undefined}
+          />
+        </div>
+        {/* The row's handles, stacked at its end so they take no line of their own: the drag handle,
+            and under it the "⋯" menu of the row's occasional actions. */}
+        <div className="flex flex-shrink-0 flex-col items-center gap-0.5">
+          {dragHandle}
+          {hasMenu && (
+            <OverflowMenu testId={`work-item-menu-${node.itemId}`} label={`More actions for ${node.title}`}>
+              {canPropagate && <PropagateMenuItem itemId={node.itemId} />}
+              {canPropagate && onSetStatus && <div role="separator" className="my-0.5 h-px bg-border" />}
+              <WorkItemStatusControl
+                itemId={node.itemId}
+                status={node.internalStatus}
+                started={Boolean(node.branch)}
+                onSetStatus={onSetStatus}
+              />
+            </OverflowMenu>
           )}
-          <span className="truncate text-sm font-medium">{node.title}</span>
-        </button>
+        </div>
+      </div>
+      {/* Line 2: everything else the row states about its branch, and the controls that change it —
+          only when there is something to state. */}
+      <div
+        data-testid={`work-item-meta-${node.itemId}`}
+        // Rendered only when something in it shows: hidden while every child renders empty (or is
+        // screen-reader-only), so a row with no badges is one line shorter.
+        className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 [&:not(:has(>:not(:empty):not(.sr-only)))]:hidden"
+      >
         {/* Everything the row states about its branch without the operator having to expand it —
             a sibling of the toggle above, never a child of it. */}
         <WorkItemFilesBadge itemId={node.itemId} files={node.files} />
@@ -299,14 +360,7 @@ export function WorkItemRow({
           workItem={workItem}
           baseSync={baseSync}
         />
-        <WorkItemStatusControl
-          itemId={node.itemId}
-          status={node.internalStatus}
-          started={Boolean(node.branch)}
-          onSetStatus={onSetStatus}
-        />
         <WorkItemCommitCounts itemId={node.itemId} />
-        {node.branch && <PropagateControl itemId={node.itemId} />}
         {canRepoint && (
           <Button
             data-testid={`work-item-repoint-${node.itemId}`}
@@ -322,83 +376,9 @@ export function WorkItemRow({
           </Button>
         )}
         {inProgressMarker}
-        <WorkItemPrBadge
-          node={node}
-          pr={foundPr ? { number: foundPr.number, url: foundPr.url, state: foundPr.state } : undefined}
-        />
-        {/* Waiting on a parent's branch is the normal state of a planned child, not an alarm — the
-            wait is explained beside Start in a popover that opens on click and closes on Escape,
-            outside click or a second click. Anchored under its own trigger, clear of the row's
-            title. */}
-        {waitingOn.length > 0 && (
-          <Popover>
-            <PopoverTrigger asChild>
-              <button
-                type="button"
-                data-testid={`work-item-start-waiting-${node.itemId}`}
-                aria-label={`Waiting on ${waitingOn.join(", ")} to create its branch`}
-                title={`Waiting on ${waitingOn.join(", ")} to create its branch`}
-                className="flex h-7 w-7 flex-shrink-0 items-center justify-center rounded-md border border-border bg-background text-muted-foreground hover:bg-muted"
-              >
-                <Hourglass className="h-3.5 w-3.5" />
-              </button>
-            </PopoverTrigger>
-            <PopoverContent data-testid={`work-item-start-waiting-popover-${node.itemId}`} side="bottom">
-              {waitingOn.length === 1
-                ? `waits on ${waitingOn[0]} to create its branch`
-                : `waits on ${waitingOn.join(", ")} to create their branches`}
-            </PopoverContent>
-          </Popover>
-        )}
-        {/* One CTA slot, two occupants: the live child's status chip, or the Start-session button —
-            marked when blocked rather than replaced or disabled, since it is the control that
-            recovers a node the blockers may only *believe* is unstartable. */}
-        {isSpawned ? (
-          canOpenBoundSession ? (
-            // The chip is wrapped rather than relabelled, so its own contract is untouched: it still
-            // reads the child's phase and still answers to `work-item-status-chip-<itemId>`. The
-            // accessible name is stated rather than left to the chip's own text, which would
-            // otherwise announce the phase alone ("spawned, button") with no hint that it navigates
-            // — `title` does not override content-derived naming.
-            <button
-              type="button"
-              data-testid={`work-item-session-${node.itemId}`}
-              aria-label={`Open child session ${boundSessionId} for ${node.title}`}
-              title={`Open child session ${boundSessionId}`}
-              onClick={() => onOpenSession?.(boundSessionId)}
-              className="flex flex-shrink-0 items-center"
-            >
-              {statusChip}
-            </button>
-          ) : (
-            statusChip
-          )
-        ) : (
-          // Never disabled by a blocker (D42, amending D16). Two of the three blocker kinds are
-          // derived from local-only false negatives — `remote.exists` reads absent for any branch
-          // pushed from another host until this clone fetches, and `parent-has-no-branch` is true
-          // for every parent whose node link was written on the wrong host — so a gate that cannot
-          // see half the fleet has to advise rather than refuse. The daemon still enforces its own
-          // spawn gate, and fails a genuinely impossible spawn there with the real reason, which is
-          // strictly more informative than a button that cannot be pressed. `starting` still
-          // disables it: that is this row's own in-flight state, not a verdict about the fleet.
-          <Button
-            data-testid={`work-item-start-session-${node.itemId}`}
-            size="icon-sm"
-            variant={isBlocked ? "warning" : "default"}
-            disabled={starting}
-            aria-label="Start session"
-            title={blockerSummary || "Start session"}
-            onClick={() => onStartSession(node)}
-          >
-            {isBlocked ? (
-              <TriangleAlert data-testid={`work-item-start-session-blocked-icon-${node.itemId}`} />
-            ) : (
-              <Play />
-            )}
-          </Button>
-        )}
+        <WorkItemWaitingOn itemId={node.itemId} waitingOn={waitingOn} />
       </div>
+      <PropagationNotice itemId={node.itemId} />
       <WorkItemRowDetails
         node={node}
         id={detailsId}

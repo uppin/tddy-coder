@@ -87,16 +87,16 @@ it("the work queue pane counts the orchestrator's pending waits", () => {
   // Given the orchestrator waits on its child's questions
   mountingThePaneWith([aPendingWait("s-1", ORCHESTRATOR.sessionId)]);
 
-  // Then the pane's indicator counts the one wait
-  byTestId("pending-waits-count").should("have.text", "1");
+  // Then the pane's bar counts the one wait
+  byTestId("work-queue-bar-waits").should("have.attr", "aria-label", "1 pending wait");
 });
 
-it("the dropdown lists what the wait waits for and since when, and cancels it", () => {
+it("the bar's waits list what the wait waits for and since when, and cancel it", () => {
   // Given the orchestrator waits on its child's questions
   const served = mountingThePaneWith([aPendingWait("s-1", ORCHESTRATOR.sessionId)]);
 
-  // When the operator opens the dropdown and cancels the wait
-  byTestId("pending-waits-indicator").click();
+  // When the operator opens the bar's waits and cancels the wait
+  byTestId("work-queue-bar-waits").click();
   byTestId("pending-wait-s-1")
     .should("contain.text", "question")
     .and("contain.text", "child-1")
@@ -114,6 +114,6 @@ it("a wait another session holds is not the orchestrator's to see", () => {
     aPendingWait("s-2", "another-session-0000-0000-0000-000000000002"),
   ]);
 
-  // Then the indicator counts this orchestrator's wait alone
-  byTestId("pending-waits-count").should("have.text", "1");
+  // Then the bar counts this orchestrator's wait alone
+  byTestId("work-queue-bar-waits").should("have.attr", "aria-label", "1 pending wait");
 });

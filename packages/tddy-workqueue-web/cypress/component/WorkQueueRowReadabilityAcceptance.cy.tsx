@@ -85,22 +85,23 @@ describe("work queue row readability", () => {
     });
   });
 
-  describe("the status control", () => {
+  describe("the status control, in the row's ⋯ menu", () => {
     it("shows the derived status as its value when no explicit status is set", () => {
-      cy.get('[data-testid="work-item-status-select-n18"] option:selected')
-        .invoke("text")
-        .should("match", /ready to merge/i);
+      cy.get('[data-testid="work-item-menu-n18"]').click();
+      cy.get('[data-testid="work-item-status-current-n18"]').invoke("text").should("match", /ready to merge/i);
     });
 
     it("shows 'not started' for an item that has no branch and no status", () => {
-      cy.get('[data-testid="work-item-status-select-n19"] option:selected')
-        .invoke("text")
-        .should("match", /not started/i);
+      cy.get('[data-testid="work-item-menu-n19"]').click();
+      cy.get('[data-testid="work-item-status-current-n19"]').invoke("text").should("match", /not started/i);
     });
 
     it("never shows an empty value", () => {
-      cy.get('[data-testid^="work-item-status-select-"] option:selected').each(($option) => {
-        expect($option.text().trim()).not.to.equal("");
+      cy.get('[data-testid^="work-item-menu-"]:not([data-testid$="-content"])').each(($menu) => {
+        const itemId = $menu.attr("data-testid")!.replace("work-item-menu-", "");
+        cy.wrap($menu).click();
+        cy.get(`[data-testid="work-item-status-current-${itemId}"]`).invoke("text").should("not.match", /^\s*$/);
+        cy.get("body").type("{esc}");
       });
     });
   });
