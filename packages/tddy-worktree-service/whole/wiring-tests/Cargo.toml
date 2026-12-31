@@ -23,6 +23,7 @@ tddy-connectrpc = { path = "../../../tddy-connectrpc" }
 tddy-core = { path = "../../../tddy-core" }
 tddy-session-worktree = { path = "../../../tddy-session-worktree" }
 tddy-daemon-auth = { path = "../../../tddy-daemon-auth" }
+tddy-daemon-auth-session-tokens = { path = "../../../tddy-daemon-auth/session-tokens" }
 tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
 tddy-daemon-kernel-config = { path = "../../../tddy-daemon-kernel/config" }
 tddy-daemon-livekit = { path = "../../../tddy-daemon-livekit" }

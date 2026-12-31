@@ -42,6 +42,7 @@ tddy-actions = { path = "../../../tddy-actions" }
 tddy-actions-testing = { path = "../../../tddy-actions/testing" }
 tddy-connectrpc = { path = "../../../tddy-connectrpc" }
 tddy-daemon-auth = { path = "../../../tddy-daemon-auth" }
+tddy-daemon-auth-session-tokens = { path = "../../../tddy-daemon-auth/session-tokens" }
 tddy-daemon-livekit = { path = "../../../tddy-daemon-livekit" }
 tddy-github = { path = "../../../tddy-github" }
 tddy-github-session-token = { path = "../../../tddy-github/session-token" }

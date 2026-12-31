@@ -331,7 +331,10 @@ impl DaemonSessionHost {
     /// Sign agents' credentials with this daemon's key and verify callers' through its key
     /// directory (builder). Pass the very value the daemon's auth entries were built with, so the
     /// credentials minted here are ones every gate on the fleet already trusts.
-    pub fn with_session_tokens(mut self, tokens: tddy_daemon_auth::SessionTokens) -> Self {
+    pub fn with_session_tokens(
+        mut self,
+        tokens: tddy_daemon_auth_session_tokens::SessionTokens,
+    ) -> Self {
         self.installs.session_tokens = Some(tokens);
         self
     }

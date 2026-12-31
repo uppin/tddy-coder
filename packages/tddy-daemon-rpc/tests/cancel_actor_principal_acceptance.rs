@@ -388,13 +388,10 @@ impl PausedConversation {
 /// An agent token for [`TEST_USER`] signed by a key no daemon in this test has published: what a
 /// caller minting its own "agent" token would hold.
 fn an_agent_token_from_a_key_nobody_trusts() -> String {
-    let home = tempfile::tempdir().expect("a stranger's key home");
-    let stranger = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
-        &tddy_fs_testing::DiskFs,
-        &home.path().join(tddy_daemon_auth::SIGNING_KEY_FILE),
-    )
-    .expect("the stranger generates a key");
-    stranger.signer().mint_agent(
+    let stranger = tddy_github_session_token::SessionTokenSigner::new(
+        tddy_github_session_token::Ed25519SigningKey::from_bytes(&[99; 32]),
+    );
+    stranger.mint_agent(
         &tddy_github_session_token::GitHubUser {
             id: 7,
             login: TEST_USER.to_string(),

@@ -24,7 +24,8 @@ use serial_test::serial;
 use tddy_daemon::common_room_key_directory::{advertised_signing_key, CommonRoomKeyDirectory};
 use tddy_daemon::config::DaemonConfig;
 use tddy_daemon_auth::token_provider::MinterTokenProvider;
-use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, SIGNING_KEY_FILE};
+use tddy_daemon_auth::{DaemonSigningKey, SIGNING_KEY_FILE};
+use tddy_daemon_auth_session_tokens::SessionTokens;
 use tddy_daemon_kernel::config::LiveKitConfig;
 use tddy_daemon_livekit::livekit_peer_discovery::{
     daemon_metadata_json, local_instance_id_for_config, parse_peer_daemon_json,
@@ -194,7 +195,7 @@ impl Fleet {
         let registry = Arc::new(CommonRoomPeerRegistry::new());
         let room_slot = Arc::new(tokio::sync::RwLock::new(None));
         let directory = Arc::new(CommonRoomKeyDirectory::new(Arc::clone(&registry)));
-        let tokens = SessionTokens::new(&key, directory);
+        let tokens = SessionTokens::new(key.signer(), directory);
         spawn_common_room_discovery_loop(
             Arc::clone(&config),
             Arc::clone(&registry),

@@ -40,8 +40,8 @@ the extraction rather than assuming it.
 **One key signs one thing.** Each daemon signs session tokens with an Ed25519 key of its own
 (`DaemonSigningKey`, `signing_key.pem` at mode `0600` in `auth_storage`, generated on first boot and
 reused after), and `config.livekit.api_secret` signs LiveKit room JWTs and nothing else. A token names
-its signer's key; a daemon verifies a peer's token through the `KeyDirectory` **port**, which this
-crate declares and `tddy-daemon` implements over the common room — so `tddy-daemon-livekit` never
+its signer's key; a daemon verifies a peer's token through the `KeyDirectory` **port**, which the
+[`session-tokens`](./session-tokens/README.md) library part declares and `tddy-daemon` implements over the common room — so `tddy-daemon-livekit` never
 reaches this crate, and a daemon with no fleet (or no `livekit:` block) still signs and verifies.
 Every signer in the daemon comes from its one `SessionTokens`: **no path may construct a second
 key**, which would be an identity no peer was told about.

@@ -12,7 +12,7 @@ use std::time::{Duration, SystemTime};
 use pretty_assertions::assert_eq;
 use prost::Message;
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
-use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory, SIGNING_KEY_FILE};
+use tddy_daemon_auth_session_tokens::{SessionTokens, StandaloneKeyDirectory};
 use tddy_daemon_extensions::{
     NoRoomAdmission, NoRoomBroadcast, NoRoomDirectory, NoRoomTokens, NoSessionRooms, OpenedRoom,
     PeerForwarder, ReachableSessions, ReachedSession, RemoteSnapshotSource, SessionTokenMinter,
@@ -23,7 +23,9 @@ use tddy_daemon_kernel_api::api::{AgentToolSocketBinder, UserDirs};
 use tddy_daemon_kernel_config::toolchain::TddyToolchain;
 use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_daemon_sandbox_api::api::{WorkspaceJails, WorkspaceSandbox, WorkspaceSandboxSpec};
-use tddy_github_session_token::{GitHubUser, SessionTokenVerifier, SESSION_TOKEN_TTL};
+use tddy_github_session_token::{
+    Ed25519SigningKey, GitHubUser, SessionTokenSigner, SessionTokenVerifier, SESSION_TOKEN_TTL,
+};
 use tddy_host_service::multi_host::LocalOnlyEligibleDaemonSource;
 use tddy_host_service::peer_routing::PeerRouting;
 use tddy_rpc::{Request, Response, Status};
@@ -287,10 +289,8 @@ struct AFacilitatingDaemon {
     split: SplitSessions,
     split_rooms: Arc<RecordedSplitRooms>,
     codebase_host: Arc<ACodebaseHost>,
-    key: DaemonSigningKey,
     tokens: SessionTokens,
     data_dir: tempfile::TempDir,
-    _identity: tempfile::TempDir,
     _toolchain: tempfile::TempDir,
 }
 
@@ -301,13 +301,10 @@ fn a_facilitating_daemon() -> AFacilitatingDaemon {
 fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AFacilitatingDaemon {
     let data_dir = tempfile::tempdir().expect("data dir");
     let toolchain = a_toolchain_holding_tddy_tools();
-    let identity = tempfile::tempdir().expect("identity dir");
-    let key = DaemonSigningKey::load_or_generate_on(
-        &tddy_fs_testing::DiskFs,
-        &identity.path().join(SIGNING_KEY_FILE),
-    )
-    .expect("the facilitating daemon generates its keypair");
-    let tokens = SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory));
+    let tokens = SessionTokens::new(
+        SessionTokenSigner::new(Ed25519SigningKey::from_bytes(&[1; 32])),
+        Arc::new(StandaloneKeyDirectory),
+    );
     let config = DaemonConfig {
         daemon_instance_id: Some(FACILITATING_HOST.to_string()),
         toolchain_dir: Some(toolchain.path().to_string_lossy().into_owned()),
@@ -368,10 +365,8 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
         split,
         split_rooms,
         codebase_host,
-        key,
         tokens,
         data_dir,
-        _identity: identity,
         _toolchain: toolchain,
     }
 }
@@ -419,9 +414,12 @@ impl AFacilitatingDaemon {
     /// The login a codebase daemon that learned this daemon's key reads off `token`, and how long
     /// the token was minted to live.
     fn identity_and_lifetime_of(&self, token: &str) -> (String, u64) {
-        let claims =
-            SessionTokenVerifier::verify(token, &self.key.verifying_key(), SystemTime::now())
-                .expect("a poll credential must verify under the facilitating daemon's key");
+        let claims = SessionTokenVerifier::verify(
+            token,
+            &self.tokens.signer().verifying_key(),
+            SystemTime::now(),
+        )
+        .expect("a poll credential must verify under the facilitating daemon's key");
         (claims.login, claims.exp - claims.iat)
     }
 }

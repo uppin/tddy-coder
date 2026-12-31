@@ -10,6 +10,7 @@
 
 use std::sync::Arc;
 
+use tddy_daemon_auth_session_tokens::{KeyDirectory, SessionTokens};
 use tddy_daemon_extensions::{IntegrationState, RoomTokenMinter};
 use tddy_daemon_kernel_api::api::{
     CallerPrincipal, SessionCaller, SessionCallerResolver, SessionUserResolver,
@@ -19,7 +20,7 @@ use tddy_rpc::ServiceEntry;
 
 use crate::auth::entry_parts::livekit_token_service_entry;
 use crate::auth::github_provider_kind;
-use crate::signing_key::{load_signing_key, DaemonSigningKey, KeyDirectory, SessionTokens};
+use crate::signing_key::{load_signing_key, DaemonSigningKey};
 
 /// The `github:` block's entry on the daemon's integration status board.
 pub const GITHUB_INTEGRATION_ID: &str = "github";
@@ -46,7 +47,8 @@ pub struct SessionIdentity {
 /// boot) its signing key, and build the verifier, the resolver and the room-token mint on it.
 ///
 /// `directory` resolves a peer's public key from the key id a peer's token names — the common
-/// room's registry on a daemon that joined one, [`crate::StandaloneKeyDirectory`] on one that
+/// room's registry on a daemon that joined one,
+/// [`StandaloneKeyDirectory`](tddy_daemon_auth_session_tokens::StandaloneKeyDirectory) on one that
 /// did not. `minter` is the room-token mint every surface of this daemon shares.
 ///
 /// Unconditional on purpose: the key was never GitHub's. Only [`crate::build_auth_entries_admitting`]
@@ -58,8 +60,8 @@ pub fn build_session_identity(
     fs: &dyn tddy_fs_contract::Fs,
 ) -> anyhow::Result<SessionIdentity> {
     let signing_key = load_signing_key(config, fs)?;
-    let tokens = SessionTokens::new(&signing_key, directory);
-    let user_resolver = session_user_resolver(&tokens);
+    let tokens = SessionTokens::new(signing_key.signer(), directory);
+    let user_resolver = tokens.login_resolver();
     let caller_resolver = session_caller_resolver(&tokens);
     let entries = vec![livekit_token_service_entry(config, minter, &user_resolver)];
     Ok(SessionIdentity {
@@ -71,24 +73,9 @@ pub fn build_session_identity(
     })
 }
 
-/// Verify the token's signature/expiry under the key it names and extract the login. Only
-/// access-kind tokens authenticate an RPC — a long-lived refresh token is rejected here so it
-/// cannot be used as an RPC credential.
-pub(crate) fn session_user_resolver(tokens: &SessionTokens) -> SessionUserResolver {
-    let verifier = Arc::clone(tokens.verifier());
-    let user_resolver: SessionUserResolver = Arc::new(move |token: &str| {
-        verifier
-            .verify_now(token)
-            .ok()
-            .filter(|c| c.kind == tddy_github_api::api::TokenKind::Access)
-            .map(|c| c.login)
-    });
-    user_resolver
-}
-
 /// Verify the token's signature/expiry under the key it names and extract the login **and the
 /// principal** the token was minted for. Only access-kind tokens authenticate an RPC, exactly as
-/// [`session_user_resolver`] refuses them.
+/// [`SessionTokens::login_resolver`] refuses them.
 ///
 /// The principal is read from the signed claims, so a user's token cannot be rewritten to claim
 /// an agent's: `None` is the operator's own sign-in — the claim is omitted from a user's token —
@@ -135,6 +122,7 @@ pub fn github_sign_in_state(config: &DaemonConfig) -> IntegrationState {
 mod tests {
     use super::*;
     use crate::signing_key::signing_key_path;
+    use tddy_daemon_auth_session_tokens::StandaloneKeyDirectory;
     use tddy_daemon_kernel_config::GitHubConfig;
 
     /// A daemon with no `github:` block, keeping its state in `dir`.
@@ -160,7 +148,7 @@ mod tests {
         // When its session identity is built
         let identity = build_session_identity(
             &config,
-            Arc::new(crate::StandaloneKeyDirectory),
+            Arc::new(StandaloneKeyDirectory),
             a_minter(),
             &tddy_fs_testing::DiskFs,
         )
@@ -187,7 +175,7 @@ mod tests {
         // When its session identity is built
         let identity = build_session_identity(
             &config,
-            Arc::new(crate::StandaloneKeyDirectory),
+            Arc::new(StandaloneKeyDirectory),
             a_minter(),
             &tddy_fs_testing::DiskFs,
         )
@@ -205,7 +193,7 @@ mod tests {
         let config = a_daemon_with_no_github_block(dir.path());
         let identity = build_session_identity(
             &config,
-            Arc::new(crate::StandaloneKeyDirectory),
+            Arc::new(StandaloneKeyDirectory),
             a_minter(),
             &tddy_fs_testing::DiskFs,
         )
@@ -230,7 +218,7 @@ mod tests {
         let config = a_daemon_with_no_github_block(dir.path());
         let identity = build_session_identity(
             &config,
-            Arc::new(crate::StandaloneKeyDirectory),
+            Arc::new(StandaloneKeyDirectory),
             a_minter(),
             &tddy_fs_testing::DiskFs,
         )
@@ -260,7 +248,7 @@ mod tests {
         let config = a_daemon_with_no_github_block(dir.path());
         let identity = build_session_identity(
             &config,
-            Arc::new(crate::StandaloneKeyDirectory),
+            Arc::new(StandaloneKeyDirectory),
             a_minter(),
             &tddy_fs_testing::DiskFs,
         )
@@ -291,7 +279,7 @@ mod tests {
         let config = a_daemon_with_no_github_block(dir.path());
         let identity = build_session_identity(
             &config,
-            Arc::new(crate::StandaloneKeyDirectory),
+            Arc::new(StandaloneKeyDirectory),
             a_minter(),
             &tddy_fs_testing::DiskFs,
         )

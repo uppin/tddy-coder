@@ -22,7 +22,8 @@ use tddy_credentials_api::api::UnlockGate;
 use tddy_daemon_auth::github_pr_credentials::{
     pr_lookup_for_caller, retained_github_token, PrLookup,
 };
-use tddy_daemon_auth::{load_signing_key, DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
+use tddy_daemon_auth::{load_signing_key, DaemonSigningKey};
+use tddy_daemon_auth_session_tokens::{SessionTokens, StandaloneKeyDirectory};
 use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_github::provider::{DeviceLoginPoll, DeviceLoginStart, GitHubOAuthProvider, GitHubUser};
 use tddy_github::{AuthServiceImpl, SessionTokenAuthority};
@@ -121,7 +122,7 @@ impl ADaemon {
             &self.home.path().join("signing.key"),
         )
         .expect("the daemon's signing key loads");
-        let tokens = SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory));
+        let tokens = SessionTokens::new(key.signer(), Arc::new(StandaloneKeyDirectory));
         let vaults = Arc::new(vaults);
         let service = AuthServiceImpl::new_signed(
             GitHubMintingATokenPerExchange {
@@ -431,7 +432,7 @@ pub fn a_demo_daemon_configured_with(
 pub fn the_auth_service(config: &DaemonConfig) -> ServiceEntry {
     let fs: Arc<dyn tddy_fs_contract::Fs> = tddy_fs_testing::disk_fs();
     let key = load_signing_key(config, &*fs).expect("the daemon's signing key loads");
-    let tokens = SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory));
+    let tokens = SessionTokens::new(key.signer(), Arc::new(StandaloneKeyDirectory));
     let storage = tddy_daemon_auth::credential_vault_storage(&*fs, config)
         .expect("the credential-vault storage resolves");
     let vaults = storage.map(|s| {

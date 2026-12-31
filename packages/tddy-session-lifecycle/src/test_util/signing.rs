@@ -18,10 +18,8 @@ pub struct SignedTestCredentials {
     /// [`TEST_AGENT_SESSION`] — a session no suite creates. For a token naming a real session, see
     /// [`SignedTestCredentials::agent_token_for`].
     pub agent_token: String,
-    tokens: tddy_daemon_auth::SessionTokens,
+    tokens: tddy_daemon_auth_session_tokens::SessionTokens,
     operator: tddy_github_session_token::GitHubUser,
-    /// Owns the host's signing key on disk.
-    _key_home: tempfile::TempDir,
 }
 
 /// The session [`SignedTestCredentials::agent_token`] names.
@@ -40,7 +38,8 @@ impl SignedTestCredentials {
 }
 
 /// A host wired to `sessions_base` that authenticates **real** session tokens: its user resolver is
-/// the one the daemon's auth wiring builds, over a signing key of its own, and it holds those
+/// the one the daemon's auth wiring takes off the tokens, over a signing key of its own, and it
+/// holds those
 /// tokens (`with_session_tokens`) as the daemon does — so it can tell the main agent's token from
 /// the operator's. [`TEST_TOKEN`] is not accepted; [`SignedTestCredentials`] are.
 #[must_use]
@@ -60,32 +59,18 @@ pub fn signing_test_host_as(
     os_user: &str,
     sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> (DaemonSessionHost, SignedTestCredentials) {
-    let key_home = tempfile::tempdir().expect("create temp dir for the host's signing key");
-    let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
-        &*fs,
-        &key_home.path().join(tddy_daemon_auth::SIGNING_KEY_FILE),
-    )
-    .expect("the host generates its signing key");
-    let tokens = tddy_daemon_auth::SessionTokens::new(
-        &key,
-        Arc::new(tddy_daemon_auth::StandaloneKeyDirectory),
+    // A key of this host's own, random as a generated one is: this is compiled into the library,
+    // so no constant key goes here.
+    let tokens = tddy_daemon_auth_session_tokens::SessionTokens::new(
+        tddy_github_session_token::SessionTokenSigner::new(a_random_signing_key()),
+        Arc::new(tddy_daemon_auth_session_tokens::StandaloneKeyDirectory),
     );
     let config = config_from_mapping(
         &fs,
         SIGNING_CONFIG_YAML,
         &format!("- github_user: \"{TEST_USER}\"\n  os_user: \"{os_user}\"\n"),
     );
-    let user_resolver = crate::auth::build_auth_entries_with(
-        &config,
-        "127.0.0.1",
-        0,
-        &tokens,
-        std::sync::Arc::clone(&fs),
-        &crate::test_util::NoSignInGitHub,
-    )
-    .expect("the auth wiring builds")
-    .user_resolver
-    .expect("the auth wiring resolves session tokens");
+    let user_resolver = tokens.login_resolver();
     let operator = tddy_github_session_token::GitHubUser {
         id: 7,
         login: TEST_USER.to_string(),
@@ -101,7 +86,6 @@ pub fn signing_test_host_as(
         ),
         tokens: tokens.clone(),
         operator,
-        _key_home: key_home,
     };
     let tddy_data_dir = sessions_base.clone();
     let sessions_base_resolver: SessionsBaseResolver =
@@ -126,6 +110,14 @@ pub fn signing_test_host_as(
     ))
     .with_session_tokens(tokens);
     (host, credentials)
+}
+
+/// A signing key from 32 random bytes.
+fn a_random_signing_key() -> tddy_github_session_token::Ed25519SigningKey {
+    let mut bytes = [0u8; 32];
+    bytes[..16].copy_from_slice(uuid::Uuid::new_v4().as_bytes());
+    bytes[16..].copy_from_slice(uuid::Uuid::new_v4().as_bytes());
+    tddy_github_session_token::Ed25519SigningKey::from_bytes(&bytes)
 }
 
 /// [`CONFIG_YAML`] with a (stub) GitHub provider, which is what gives a daemon its token wiring.

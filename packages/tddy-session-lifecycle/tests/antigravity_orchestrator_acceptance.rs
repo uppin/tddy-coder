@@ -7,9 +7,9 @@ use std::sync::{Arc, OnceLock};
 
 use pretty_assertions::assert_eq;
 use tddy_core::session_metadata::{read_session_metadata_on, write_session_metadata_on};
-use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
+use tddy_daemon_auth_session_tokens::{SessionTokens, StandaloneKeyDirectory};
 use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_github_session_token::GitHubUser;
+use tddy_github_session_token::{Ed25519SigningKey, GitHubUser, SessionTokenSigner};
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
     EnsureProjectHomeSessionRequest, SessionService as SessionServiceTrait, StartSessionRequest,
@@ -30,13 +30,10 @@ fn current_os_user() -> String {
 fn this_daemons_session_tokens() -> &'static SessionTokens {
     static TOKENS: OnceLock<SessionTokens> = OnceLock::new();
     TOKENS.get_or_init(|| {
-        let home = tempfile::tempdir().expect("a directory for the daemon's key");
-        let key = DaemonSigningKey::load_or_generate_on(
-            &tddy_fs_testing::DiskFs,
-            &home.path().join("signing_key.pem"),
+        SessionTokens::new(
+            SessionTokenSigner::new(Ed25519SigningKey::from_bytes(&[1; 32])),
+            Arc::new(StandaloneKeyDirectory),
         )
-        .expect("the daemon generates its keypair");
-        SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory))
     })
 }
 

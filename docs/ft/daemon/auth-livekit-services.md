@@ -56,8 +56,8 @@ Every signer and verifier in a daemon comes from its **one** `SessionTokens` val
 credentials. No path constructs a second key: that would be an identity no peer was told about,
 and tokens signed with it would silently fail everywhere else.
 
-**Key distribution is a port, so the LiveKit crate never reaches auth.** `tddy-daemon-auth`
-declares the `KeyDirectory` trait ("what public key does key id `kid` name?") and its
+**Key distribution is a port, so the LiveKit crate never reaches auth.** The
+`tddy-daemon-auth-session-tokens` library declares the `KeyDirectory` trait ("what public key does key id `kid` name?") and its
 `StandaloneKeyDirectory` for a daemon with no fleet. `tddy-daemon-livekit` carries a daemon's key
 on its common-room advertisement as two **opaque strings** (`AdvertisedSigningKey`: the key id and
 the base64url SPKI DER) and hands peers' strings back undecoded. The adapter between them,

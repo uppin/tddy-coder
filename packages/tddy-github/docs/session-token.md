@@ -11,7 +11,7 @@ verify it. Each daemon signs with an **Ed25519 key of its own**; no secret is sh
 
 This crate owns the *format* only. Key material — generating, persisting and loading the keypair —
 and key distribution — learning a peer's public key — belong to `tddy-daemon-auth`
-(`DaemonSigningKey`, `KeyDirectory`), which depends on this crate and so cannot appear in its
+(`DaemonSigningKey`) and its `session-tokens` part (`KeyDirectory`), which depend on this crate and so cannot appear in its
 signatures.
 
 ## Wire format
@@ -76,7 +76,7 @@ token no trusted key signed is unauthenticated.
 token, so the agent process's `tddy-tools --mcp` renews its own token over the daemon route while it
 is still valid (`tddy-session-tool-client`'s `session_token` module, every 15 min once less than 6 h
 of the 24 h is left). Only the daemon that signed the token renews it —
-`tddy_daemon_auth::SessionTokens::renew_agent` accepts a still-valid agent access token signed by
+`tddy_daemon_auth_session_tokens::SessionTokens::renew_agent` accepts a still-valid agent access token signed by
 **this** daemon for the session the renewal names, and mints a fresh `AGENT_TOKEN_TTL` token with the
 same identity, principal and session. An expired token is never revived: renewal extends a
 credential, it does not replace one — a token that expired anyway is re-minted when the daemon
@@ -92,7 +92,7 @@ Verification is **two steps with a lookup between them**, and the lookup is not 
 1. `SessionTokenVerifier::key_id_of(token)` reads the `kid` **without trusting it** — it only says
    which key to fetch.
 2. The caller resolves that `kid` to a public key: its own key, or one a peer published
-   (`tddy_daemon_auth::DirectorySessionTokenVerifier` does this through its `KeyDirectory`).
+   (`tddy_daemon_auth_session_tokens::DirectorySessionTokenVerifier` does this through its `KeyDirectory`).
 3. `SessionTokenVerifier::verify(token, &key, now)` checks that the claims' `kid` *is* that key's id,
    checks the signature (`verify_strict`), then the expiry.
 

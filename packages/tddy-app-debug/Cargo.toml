@@ -17,7 +17,7 @@ serde_json = "1"
 sha2 = "0.10"
 tokio = { version = "1", features = ["rt", "macros", "sync", "time"] }
 tokio-stream = "0.1"
-tddy-daemon-auth = { path = "../tddy-daemon-auth" }
+tddy-daemon-auth-session-tokens = { path = "../tddy-daemon-auth/session-tokens" }
 # The config values (`AppDebugToolsConfig`, `LiveUsers`) and the per-user path layout
 # (`UserDirs`, Bazel-only target — no manifest) the sources read (`#flat-ports` p10). Both
 # library material, so this subsystem crate names no deep module's implementation.

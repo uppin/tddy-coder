@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use tddy_core::backend::RemoteToolEnv;
-use tddy_daemon_auth::SessionTokens;
+use tddy_daemon_auth_session_tokens::SessionTokens;
 use tddy_rpc::Status;
 use tddy_session_files_api::api::context_sync::{ContextDirs, ContextSource};
 
@@ -20,7 +20,8 @@ use tddy_session_files_api::api::context_sync::{ContextDirs, ContextSource};
 /// Matches the per-session PTY bridge's token (`LiveKitTerminalExposure`): long
 /// enough that a working day of tool calls never re-authenticates, short enough that a leaked token
 /// expires. It is the lifetime of each token, not of the agent's access: the agent's `tddy-tools
-/// --mcp` renews its token before it runs out (`tddy_daemon_auth::SessionTokens::renew_agent`), and
+/// --mcp` renews its token before it runs out
+/// (`tddy_daemon_auth_session_tokens::SessionTokens::renew_agent`), and
 /// a resumed session mints a fresh one.
 pub const SPLIT_AGENT_TOKEN_TTL: Duration = tddy_github_session_token::AGENT_TOKEN_TTL;
 
@@ -463,9 +464,10 @@ mod tests {
     use std::sync::Arc;
     use std::time::SystemTime;
 
-    use tddy_daemon_auth::{DaemonSigningKey, StandaloneKeyDirectory, SIGNING_KEY_FILE};
+    use tddy_daemon_auth_session_tokens::StandaloneKeyDirectory;
     use tddy_github_session_token::{
-        GitHubUser, SessionClaims, SessionTokenVerifier, TokenPrincipal, SESSION_TOKEN_TTL,
+        Ed25519SigningKey, GitHubUser, SessionClaims, SessionTokenSigner, SessionTokenVerifier,
+        TokenPrincipal, SESSION_TOKEN_TTL,
     };
 
     /// The session room as the facilitating daemon's split-room port issued it: the agent's join,
@@ -497,23 +499,22 @@ mod tests {
     /// of its own. The codebase daemon learns its public key from the common room; that key, and
     /// no shared secret, is what makes a token minted here verifiable over there.
     struct AnAgentHost {
-        key: DaemonSigningKey,
         tokens: SessionTokens,
-        _home: tempfile::TempDir,
     }
 
     fn an_agent_host() -> AnAgentHost {
-        let home = tempfile::tempdir().unwrap();
-        let key = DaemonSigningKey::load_or_generate_on(
-            &tddy_fs_testing::DiskFs,
-            &home.path().join(SIGNING_KEY_FILE),
-        )
-        .expect("the agent host generates its keypair");
-        let tokens = SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory));
+        an_agent_host_with_key(1)
+    }
+
+    /// A daemon whose key the agent host has never heard of.
+    fn a_stranger_host() -> AnAgentHost {
+        an_agent_host_with_key(2)
+    }
+
+    fn an_agent_host_with_key(seed: u8) -> AnAgentHost {
+        let signer = SessionTokenSigner::new(Ed25519SigningKey::from_bytes(&[seed; 32]));
         AnAgentHost {
-            key,
-            tokens,
-            _home: home,
+            tokens: SessionTokens::new(signer, Arc::new(StandaloneKeyDirectory)),
         }
     }
 
@@ -575,7 +576,8 @@ mod tests {
         /// The claims a codebase daemon that learned this host's public key would read off the
         /// agent's token.
         fn claims_the_codebase_daemon_would_read(&self, token: &str) -> SessionClaims {
-            SessionTokenVerifier::verify(token, &self.key.verifying_key(), SystemTime::now())
+            let public_key = self.tokens.signer().verifying_key();
+            SessionTokenVerifier::verify(token, &public_key, SystemTime::now())
                 .expect("the agent's token must verify under the agent host's published key")
         }
     }
@@ -704,7 +706,7 @@ mod tests {
     fn wiring_is_refused_when_the_callers_token_names_a_key_nobody_published() {
         // Given a caller token signed by a daemon this one has never heard of
         let host = an_agent_host();
-        let stranger = an_agent_host();
+        let stranger = a_stranger_host();
         let foreign_token = stranger.a_caller_token();
 
         // When
@@ -712,7 +714,8 @@ mod tests {
 
         // Then — minting under an identity this daemon cannot verify would be it choosing an OS
         // user on the codebase host for somebody it knows nothing about
-        assert_wiring_refused(result).has_message_containing(stranger.key.key_id().as_str());
+        assert_wiring_refused(result)
+            .has_message_containing(stranger.tokens.signer().key_id().as_str());
     }
 
     #[test]

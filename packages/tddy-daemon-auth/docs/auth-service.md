@@ -15,13 +15,18 @@ boundary in fact and not only in name.
 | `auth` | `build_auth_entries_with` (a daemon with a signing identity), `build_auth_entries_admitting` (the same, with a `LoginAdmission`) and `build_auth_entries` (one without); `GitHubAuthFlow` and `github_auth_flow`; the `auth.AuthService` and `auth.LiveKitTokenService` handlers, `session_token_authenticator`, `build_token_service_entry` |
 | `auth::entry_parts` | the pieces `build_auth_entries_admitting` assembles: `provider_auth_entry` (the `auth.AuthService` entry for the provider `github_provider_kind` chose), `session_user_resolver` and `livekit_token_service_entry`. `build_auth_entries_admitting` takes the web address as one `(host, port)` value, the redirect fallback both providers derive their callback from, and the `CredentialVaultPorts` the wiring built (or `None`) |
 | `first_login_admission` | `FirstLoginEnrolment` — a desktop's first-login enrolment, the `LoginAdmission` an embedded host is built with |
-| `signing_key` | `DaemonSigningKey`, `load_signing_key` / `signing_key_path`, the `KeyDirectory` port and `StandaloneKeyDirectory`, `DirectorySessionTokenVerifier`, `SessionTokens`, `auth_storage_looser_than_owner_only_on` |
-| `agent_token_renewal` | `SessionTokens::renew_agent` — re-minting a session agent's still-valid own token for a fresh `tddy_github::AGENT_TOKEN_TTL`, and `AgentTokenRenewalRefusal`, the four ways a renewal is refused (below) |
+| `signing_key` | `DaemonSigningKey`, `load_signing_key` / `signing_key_path`, `auth_storage_looser_than_owner_only_on` |
 | `vault_lifetimes` | `credential_vault_storage` — where the credential vaults live (`CredentialVaultStorage { dir, lifetimes }`) and how long they hold a pending sign-in (`github.pending_login_ttl_seconds`) and an unused open vault (`github.open_vault_idle_ttl_seconds`), with the `auth_storage` probe and the startup lifetime logs; the generic `spawn_credential_sweep` and `sweep_period` |
 | `account_linking_provider` | `github_account_linking_provider` — the device-flow-only `GitHubOAuthProvider` an account link runs on, built from the login `client_id` (a public-client provider; the secret is never sent), or `None` for a stub or a `github:` block that serves no sign-in. It has no notion of a session, so nothing built on it can mint one. Used by `tddy-daemon`'s `account_linking` — [account-linking.md](../../tddy-accounts/docs/account-linking.md) |
 | `github_pr_credentials` | `PrLookup` / `pr_lookup_for_caller`, the three outcomes a PR list reads by, and `retained_github_token`, the caller's GitHub token read from their open credential vault |
 | `codex_oauth_relay` | authorize-URL validation and callback parsing — [codex-oauth-relay.md](./codex-oauth-relay.md) |
 | `token_provider` | `MinterTokenProvider`, the token service's `TokenProvider` over the injected `RoomTokenMinter`, and `ROOM_TOKEN_TTL` — six hours, the same default `tddy_livekit::DEFAULT_LIVEKIT_JWT_TTL_SECS` names, spelled here because this crate names no LiveKit crate (as `tddy-session-sync` does) |
+
+**A daemon's session tokens are a library part**, [`session-tokens/`](../session-tokens/README.md)
+(`tddy-daemon-auth-session-tokens`): `SessionTokens`, `DirectorySessionTokenVerifier`, the
+`KeyDirectory` port and `StandaloneKeyDirectory`, `SessionTokens::renew_agent` with
+`AgentTokenRenewalRefusal` (below), and `AUTH_LOG_TARGET`. A caller that only signs or verifies
+tokens depends on that part and not on this crate. This crate re-exports none of it.
 
 The operator-side OAuth loopback tunnel and the `codex_oauth` participant-metadata parser it reads
 live in the LiveKit plugin — [oauth-loopback-tunnel.md](../../tddy-daemon-livekit/docs/oauth-loopback-tunnel.md).
@@ -308,7 +313,8 @@ A future I/O-backed directory must keep a local view that a background task refr
 from it; one that awaited inside `public_key_for` would refuse every peer token as unknown, with a
 warning naming the key id rather than a loud failure.
 
-**`SessionTokens`** is one signer plus one verifier, built **once per daemon** in `runtime::build` —
+**`SessionTokens`** is one signer plus one verifier (`SessionTokens::new(signer, directory)`: the
+verifier takes the signer's own public key, so the two cannot hold different keys), built **once per daemon** in `runtime::build` —
 by [`session_identity.rs`](../../../tddy-daemon-auth/src/session_identity.rs)'s
 `build_session_identity`, which loads the key with or without a `github:` block — and handed to
 `build_auth_entries_admitting`, the local socket, `local_token.LocalTokenService` and the session
@@ -384,7 +390,7 @@ root/systemd path, which makes this a reachable misconfiguration rather than a t
 
 ## Log targets still name `tddy_daemon`
 
-`tddy_daemon::auth` (`AUTH_LOG_TARGET`, which `tddy-daemon`'s runtime logs its signing identity
+`tddy_daemon::auth` (`AUTH_LOG_TARGET`, declared by the session-tokens part, which `tddy-daemon`'s runtime logs its signing identity
 under too), `tddy_daemon::codex_oauth`, `tddy_daemon::github_pr_credentials` and
 `tddy_daemon::oauth_tunnel` are the targets this crate logs under, and they are kept deliberately: a
 log target is an operator's `RUST_LOG` filter, and renaming it to match the crate would silently
@@ -396,6 +402,7 @@ note. `tddy-host-service` set the same precedent in node 1.
 ```bash
 ./test -p tddy-daemon-auth
 ./test -p tddy-daemon-auth-whole-wiring-tests
+scripts/bazel-run.sh test //packages/tddy-daemon-auth/session-tokens:all
 ```
 
 The suites that mint real room tokens need `tddy-daemon-livekit`'s minter, and the suites that need a
@@ -411,10 +418,11 @@ part `whole/wiring-tests`.
 | `whole/wiring-tests/tests/token_service_acceptance.rs` | `MintLiveKitToken` and `token.TokenService` minting room JWTs against `config.livekit.api_secret` (its only job), each verified with `livekit_api::access_token::TokenVerifier` — and a server holding a *different* secret refusing the same JWT, without which the positive cases assert nothing |
 | `whole/wiring-tests/tests/cross_crate_session_token_acceptance.rs` | a token signed here authenticating a call to a service in another crate. The far side is `tddy-service` deliberately: this crate cannot reach the daemon's own services, which is exactly the property below |
 | `tests/per_daemon_signing_identity_acceptance.rs` | daemon A's token verifying on daemon B once B's directory holds A's key — B's directory is asked for exactly A's key id — and an unseen key id refused with no fallback |
-| `agent_token_renewal.rs` (inline) | an agent token near expiry renewed past its old expiry with the same identity, principal and session; an expired token refused, never revived; a user's token refused; a renewal for another session refused; another daemon's token refused with the unknown-key-id error |
+| `session-tokens/src/agent_token_renewal.rs` (inline) | an agent token near expiry renewed past its old expiry with the same identity, principal and session; an expired token refused, never revived; a user's token refused; a renewal for another session refused; another daemon's token refused with the unknown-key-id error; a known peer's agent token refused `NotSignedHere` |
+| `session-tokens/src/verifier.rs`, `tokens.rs` (inline) | a directory lookup that cannot answer on the first poll refused without waiting; a failed lookup answering `UnknownKeyId`; `login_resolver` accepting access tokens only and no token of an unknown key |
 | `tests/auth_without_livekit_acceptance.rs` | a daemon with no `livekit:` block completing a sign-in through the served `ExchangeCode`, and the token it returns resolving to that login |
 | `tests/auth_storage_posture_warning_acceptance.rs` | exactly one startup warning for a `0755` `auth_storage`, none for `0700` |
-| `signing_key.rs` (inline) | generate once at `0600` and reuse byte-identically across a restart; a group-readable key refused and left unrepaired; the key's location from `auth_storage` or `tddy_data_dir`, and a refusal with neither; a directory lookup that cannot answer on the first poll refused without waiting. The first-boot hard-link race has no dedicated test |
+| `signing_key.rs` (inline) | generate once at `0600` and reuse byte-identically across a restart; a group-readable key refused and left unrepaired; the key's location from `auth_storage` or `tddy_data_dir`, and a refusal with neither. The first-boot hard-link race has no dedicated test |
 | `tests/dependency_boundary_unit.rs` | `tddy-daemon` is absent from this crate's dependency closure, read from `WorkspaceGraph` (the graph Cargo resolves, however a manifest spells a dependency) — with a third test asserting the walk actually reaches `tddy-daemon-kernel`, so a walk that silently found nothing cannot pass as a clean result |
 | `whole/wiring-tests/tests/login_opens_the_credential_store_acceptance.rs` | a login reporting `OPEN`, `LOCKED` or `UNINITIALIZED` and retaining its token accordingly; after a restart, a fresh login with a **new** token (the fake GitHub in `whole/wiring-tests/tests/support/mod.rs` mints one per exchange) `LOCKED`, then opening the same vault with the passphrase; a wrong passphrase `failed_precondition` with the file unchanged; a reset setting the old vault aside; a stub login reporting `UNINITIALIZED` with nothing on disk, then creating its vault with a first passphrase; no passphrase in any log line, file or response |
 | `whole/wiring-tests/tests/vault_unlock_across_restart_acceptance.rs` | a restart plus a refresh presenting the unlock key reopening the vault with no passphrase, and PR status performing; the key rotating; another user's key refused; a key that no longer opens still refreshing with `""`; a refresh that cannot read the vault handing the presented key back; no GitHub token in a refresh or device-login response; two tabs refreshing with one key at once |

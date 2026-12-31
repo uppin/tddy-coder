@@ -1,5 +1,4 @@
-//! The daemon's own cryptographic identity, and the port that turns other daemons' key ids into
-//! public keys.
+//! The daemon's own cryptographic identity, on disk.
 //!
 //! A daemon generates an Ed25519 keypair for itself the first time it boots and keeps it at
 //! `<auth dir>/signing_key.pem`, mode `0600` (see [`signing_key_path`] for which directory). That
@@ -8,29 +7,22 @@
 //! anybody.
 //!
 //! Verifying a token a *peer* minted needs that peer's public key, which is a lookup this crate
-//! deliberately does not perform: [`KeyDirectory`] is a **port**, implemented by whoever owns a
-//! transport the fleet can publish on. That keeps `tddy-daemon-livekit` off this crate's
-//! dependency path — a rule its own `dependency_boundary_unit` asserts — and it keeps a desktop
-//! daemon, which has no fleet at all, from needing one.
+//! deliberately does not perform: `KeyDirectory`, of
+//! `tddy-daemon-auth-session-tokens`, is a **port**, implemented by whoever owns a transport the
+//! fleet can publish on. That keeps `tddy-daemon-livekit` off this crate's dependency path — a rule
+//! its own `dependency_boundary_unit` asserts — and it keeps a desktop daemon, which has no fleet at
+//! all, from needing one.
 
-use std::future::Future;
 use std::io;
 use std::path::{Path, PathBuf};
-use std::pin::pin;
-use std::sync::Arc;
-use std::task::{Context, Poll, Waker};
-use std::time::SystemTime;
 
 use anyhow::Context as _;
-use async_trait::async_trait;
 use ed25519_dalek::pkcs8::spki::der::pem::LineEnding;
 use ed25519_dalek::pkcs8::{DecodePrivateKey, EncodePrivateKey};
 use ed25519_dalek::{Signer, SigningKey, VerifyingKey};
+use tddy_daemon_auth_session_tokens::AUTH_LOG_TARGET;
 use tddy_daemon_kernel_config::DaemonConfig;
-use tddy_github_api::api::session_token_v2::{
-    spki_der, KeyId, SessionClaims, SessionTokenAuthority, SessionTokenError, SessionTokenSigner,
-    SessionTokenVerifier,
-};
+use tddy_github_api::api::session_token_v2::{spki_der, KeyId, SessionTokenSigner};
 
 /// The file name a daemon's keypair takes inside its auth directory.
 pub const SIGNING_KEY_FILE: &str = "signing_key.pem";
@@ -213,7 +205,7 @@ impl DaemonSigningKey {
             Ok(()) => {
                 let key = Self::from_signing_key(signing_key);
                 log::info!(
-                    target: crate::AUTH_LOG_TARGET,
+                    target: AUTH_LOG_TARGET,
                     "generated this daemon's session-token signing key {} at {}",
                     key.key_id,
                     path.display()
@@ -318,164 +310,11 @@ pub fn auth_storage_looser_than_owner_only_on(
     None
 }
 
-/// Where a daemon learns other daemons' public keys.
-///
-/// A port rather than a concrete type because the answer is deployment-shaped: a LiveKit fleet
-/// resolves it off the common room, and a desktop install has no peers at all and answers `None`
-/// to every id — its own key is held by the verifier directly.
-///
-/// Resolving is all a directory does. How a daemon's own key reaches its peers is the transport's
-/// business, not this port's: on a LiveKit fleet the key rides in the common-room advertisement the
-/// discovery loop publishes on every connection (`tddy_daemon_livekit_api::api::AdvertisedSigningKey`), and
-/// that loop lives in a crate this one may not depend on.
-///
-/// **An implementation answers from what it already holds.** Every token-gated RPC on the daemon
-/// authenticates through the synchronous `SessionUserResolver`, which polls
-/// [`KeyDirectory::public_key_for`] exactly once
-/// ([`DirectorySessionTokenVerifier::verify_now`]); a lookup still pending on that poll is refused
-/// as an unknown key. See that method for what this asks of an I/O-backed directory.
-#[async_trait]
-pub trait KeyDirectory: Send + Sync {
-    /// The public key for `key_id`, or `None` when no peer has announced it.
-    ///
-    /// `None` is a real answer — an unknown daemon, or one that has not announced yet — and is
-    /// distinct from `Err`, which means the lookup itself failed.
-    async fn public_key_for(&self, key_id: &KeyId) -> anyhow::Result<Option<VerifyingKey>>;
-}
-
-/// The directory of a daemon that belongs to no fleet: it knows no key but its own — which
-/// [`DirectorySessionTokenVerifier`] holds directly.
-///
-/// Tddy Desktop's shape, and every daemon's without a common room.
-pub struct StandaloneKeyDirectory;
-
-#[async_trait]
-impl KeyDirectory for StandaloneKeyDirectory {
-    async fn public_key_for(&self, _key_id: &KeyId) -> anyhow::Result<Option<VerifyingKey>> {
-        Ok(None)
-    }
-}
-
-/// Verifies any daemon's session token: reads the `kid`, resolves it, then checks the signature.
-///
-/// The local key is held directly rather than looked up, so a daemon can always verify the tokens
-/// it minted itself — including a desktop daemon whose directory knows nobody.
-pub struct DirectorySessionTokenVerifier {
-    local_key_id: KeyId,
-    local_public_key: VerifyingKey,
-    directory: Arc<dyn KeyDirectory>,
-}
-
-impl DirectorySessionTokenVerifier {
-    pub fn new(local: &DaemonSigningKey, directory: Arc<dyn KeyDirectory>) -> Self {
-        Self {
-            local_key_id: local.key_id(),
-            local_public_key: local.verifying_key(),
-            directory,
-        }
-    }
-
-    /// Verify `token`, resolving whichever daemon signed it.
-    ///
-    /// Returns [`SessionTokenError::UnknownKeyId`] when the token is well-formed but names a key
-    /// this daemon has not learned — the one rejection a later retry can resolve.
-    pub async fn verify(&self, token: &str) -> Result<SessionClaims, SessionTokenError> {
-        let key_id = SessionTokenVerifier::key_id_of(token)?;
-        let key = if key_id == self.local_key_id {
-            self.local_public_key
-        } else {
-            match self.directory.public_key_for(&key_id).await {
-                Ok(Some(key)) => key,
-                Ok(None) => return Err(SessionTokenError::UnknownKeyId(key_id)),
-                Err(e) => {
-                    log::warn!(
-                        target: crate::AUTH_LOG_TARGET,
-                        "could not look up the public key for session-token key id {key_id}: {e}"
-                    );
-                    return Err(SessionTokenError::UnknownKeyId(key_id));
-                }
-            }
-        };
-        SessionTokenVerifier::verify(token, &key, SystemTime::now())
-    }
-
-    /// [`Self::verify`], for the synchronous gates every daemon RPC authenticates through.
-    ///
-    /// **Polls the verification exactly once**, with a no-op waker, and never again. A verification
-    /// that is `Ready` on that poll is the answer; one that is `Pending` is refused as
-    /// [`SessionTokenError::UnknownKeyId`] and dropped — it is not waited for, re-polled or
-    /// retried, because blocking an RPC worker on a directory's I/O would stall every caller
-    /// behind it, and this gate (`SessionUserResolver`) is a synchronous closure with 60-odd call
-    /// sites.
-    ///
-    /// Safe with the directories that exist: the local key is compared without a lookup,
-    /// [`StandaloneKeyDirectory`] answers immediately, and the common-room directory reads an
-    /// in-memory snapshot behind a `std` lock — none of them ever awaits, so the single poll is the
-    /// whole verification. A **future I/O-backed directory** (a network fetch, a file read, an async
-    /// lock) must not await inside `public_key_for` on this path: it must keep a local view that a
-    /// background task refreshes and answer from it, as the common-room directory does. One that
-    /// awaited would not fail loudly — it would refuse every peer token as an unknown key, with a
-    /// warning in the log naming the key id.
-    pub fn verify_now(&self, token: &str) -> Result<SessionClaims, SessionTokenError> {
-        let mut verification = pin!(self.verify(token));
-        match verification
-            .as_mut()
-            .poll(&mut Context::from_waker(Waker::noop()))
-        {
-            Poll::Ready(outcome) => outcome,
-            Poll::Pending => {
-                let key_id = SessionTokenVerifier::key_id_of(token)?;
-                log::warn!(
-                    target: crate::AUTH_LOG_TARGET,
-                    "the key directory could not answer for key id {key_id} without waiting; \
-                     refusing the token"
-                );
-                Err(SessionTokenError::UnknownKeyId(key_id))
-            }
-        }
-    }
-}
-
-#[async_trait]
-impl SessionTokenAuthority for DirectorySessionTokenVerifier {
-    async fn verify(&self, token: &str) -> Result<SessionClaims, SessionTokenError> {
-        DirectorySessionTokenVerifier::verify(self, token).await
-    }
-}
-
-/// Everything a daemon signs and verifies session tokens with: its own signer, and a verifier for
-/// every daemon's tokens, its own included.
-///
-/// One value, built once per daemon, so the login flow, the local-socket mint and a split
-/// session's agent credential all sign with the same key the fleet was told about.
-#[derive(Clone)]
-pub struct SessionTokens {
-    signer: SessionTokenSigner,
-    verifier: Arc<DirectorySessionTokenVerifier>,
-}
-
-impl SessionTokens {
-    pub fn new(key: &DaemonSigningKey, directory: Arc<dyn KeyDirectory>) -> Self {
-        Self {
-            signer: key.signer(),
-            verifier: Arc::new(DirectorySessionTokenVerifier::new(key, directory)),
-        }
-    }
-
-    /// Signs with this daemon's own key.
-    pub fn signer(&self) -> &SessionTokenSigner {
-        &self.signer
-    }
-
-    /// Verifies this daemon's tokens and every peer's the directory can resolve.
-    pub fn verifier(&self) -> &Arc<DirectorySessionTokenVerifier> {
-        &self.verifier
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use std::os::unix::fs::PermissionsExt;
+
+    use tddy_github_api::api::session_token_v2::SessionTokenVerifier;
 
     use super::*;
 
@@ -701,42 +540,6 @@ mod tests {
             message.contains("config.auth_storage") && message.contains("config.tddy_data_dir"),
             "the refusal must name the settings that would place the key, got: {message}"
         );
-    }
-
-    #[test]
-    fn refuses_a_peer_token_whose_key_the_directory_cannot_answer_for_without_waiting() {
-        // Given a peer's token, and a directory whose lookup would have to wait on I/O
-        let home = a_data_directory();
-        let daemon =
-            DaemonSigningKey::load_or_generate_on(&tddy_fs_testing::DiskFs, &the_key_path(&home))
-                .expect("a daemon generates a keypair");
-        let peer_home = a_data_directory();
-        let peer = DaemonSigningKey::load_or_generate_on(
-            &tddy_fs_testing::DiskFs,
-            &the_key_path(&peer_home),
-        )
-        .expect("a peer generates a keypair");
-        let token = peer.signer().mint_access(&an_operator());
-        let verifier = DirectorySessionTokenVerifier::new(&daemon, Arc::new(AlwaysWaiting));
-
-        // When the synchronous gate verifies it
-        let refusal = verifier.verify_now(&token);
-
-        // Then it is refused as an unknown key rather than blocking the RPC worker
-        assert_eq!(
-            refusal.map(|_| ()),
-            Err(SessionTokenError::UnknownKeyId(peer.key_id()))
-        );
-    }
-
-    /// A directory whose every lookup is still in flight.
-    struct AlwaysWaiting;
-
-    #[async_trait]
-    impl KeyDirectory for AlwaysWaiting {
-        async fn public_key_for(&self, _: &KeyId) -> anyhow::Result<Option<VerifyingKey>> {
-            std::future::pending().await
-        }
     }
 
     fn an_operator() -> tddy_github_api::api::GitHubUser {

@@ -51,14 +51,14 @@ pub trait CallerResolver: Send + Sync {
 /// The production resolver: verifies the token with the daemon's own keys, reads its signed
 /// principal and session, and maps its login through the daemon's user mapping.
 pub struct TokenCallerResolver {
-    tokens: tddy_daemon_auth::SessionTokens,
+    tokens: tddy_daemon_auth_session_tokens::SessionTokens,
     users: tddy_daemon_kernel_config::LiveUsers,
 }
 
 impl TokenCallerResolver {
     #[must_use]
     pub fn new(
-        tokens: tddy_daemon_auth::SessionTokens,
+        tokens: tddy_daemon_auth_session_tokens::SessionTokens,
         users: tddy_daemon_kernel_config::LiveUsers,
     ) -> Self {
         Self { tokens, users }

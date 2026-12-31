@@ -23,14 +23,6 @@ pub enum SessionError {
     StartFailed { reason: String },
 }
 
-/// The two modules of `tddy-daemon-auth` this crate still names, out of the seven that moved there.
-///
-/// Named one by one rather than globbed, for the same reason the worktree and host lines below
-/// give — and the absent ones are the point: `github_token_store` and `token_provider` had exactly
-/// one caller each and it moved with them, while `codex_oauth_relay`'s only caller was
-/// `tddy-integration-tests`, which now depends on the auth crate directly. A re-export kept for
-/// nobody is an edge that reads as real.
-pub use tddy_daemon_auth::{auth, github_pr_credentials};
 // Named one by one rather than globbed: the sandbox crate and `tddy-daemon-kernel` below both carry
 // an `api` module, and two globs would re-export the name twice.
 pub use tddy_daemon_sandbox::{

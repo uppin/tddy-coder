@@ -4,7 +4,10 @@
 use super::*;
 use tddy_credentials::SessionVaults;
 use tddy_credentials_api::api::{CredentialVaultPorts, CredentialVaults, UnlockGate};
-use tddy_daemon_auth::{DaemonSigningKey, SessionTokens};
+use tddy_daemon_auth::DaemonSigningKey;
+use tddy_daemon_auth_session_tokens::{
+    KeyDirectory, SessionTokens, StandaloneKeyDirectory, AUTH_LOG_TARGET,
+};
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_daemon_livekit::common_room_supervisor::CommonRoomTarget;
 use tddy_daemon_livekit::livekit_peer_discovery::{AdvertisedSigningKey, CommonRoomPeerRegistry};
@@ -52,11 +55,11 @@ impl Identity {
         // generated on first boot — unconditionally, and the verifier, the resolver and the
         // room-JWT mint are built on it. The key directory resolves a peer's key from the common
         // room's roster, or nothing at all on a daemon that joined no room.
-        let directory: Arc<dyn tddy_daemon_auth::KeyDirectory> = match &keys.common_room_peers {
+        let directory: Arc<dyn KeyDirectory> = match &keys.common_room_peers {
             Some((_, registry)) => Arc::new(
                 crate::common_room_key_directory::CommonRoomKeyDirectory::new(Arc::clone(registry)),
             ),
-            None => Arc::new(tddy_daemon_auth::StandaloneKeyDirectory),
+            None => Arc::new(StandaloneKeyDirectory),
         };
         let session = tddy_daemon_auth::build_session_identity(
             &keys.auth_config,
@@ -65,7 +68,7 @@ impl Identity {
             &tddy_fs::DiskFs,
         )?;
         log::info!(
-            target: tddy_daemon_auth::AUTH_LOG_TARGET,
+            target: AUTH_LOG_TARGET,
             "signing session tokens as key {}",
             session.signing_key.key_id()
         );
@@ -73,7 +76,7 @@ impl Identity {
         // naming the block an operator would add to turn it on.
         if keys.auth_config.github.is_none() {
             log::info!(
-                target: tddy_daemon_auth::AUTH_LOG_TARGET,
+                target: AUTH_LOG_TARGET,
                 "no `github:` block — GitHub sign-in, the credential vault and first-login \
                  enrolment are off; session tokens are signed with key {}",
                 session.signing_key.key_id()
@@ -103,10 +106,10 @@ impl Identity {
 
         // The room-JWT mint the web UI joins rooms through. Gated on the same session token as every
         // other daemon RPC — anything that can reach `/rpc` can call it, and a JWT it minted is
-        // admission to a LiveKit room. See `tddy_session_lifecycle::auth::build_token_service_entry`.
+        // admission to a LiveKit room. See `tddy_daemon_auth::build_token_service_entry`.
         let mut rpc_entries = session.entries;
         rpc_entries.extend(auth_result.entries);
-        if let Some(entry) = tddy_session_lifecycle::auth::build_token_service_entry(
+        if let Some(entry) = tddy_daemon_auth::build_token_service_entry(
             config,
             Some(&session.user_resolver),
             room_tokens,

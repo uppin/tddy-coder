@@ -99,7 +99,7 @@ pub struct InProcessPeers {
 }
 
 #[async_trait::async_trait]
-impl tddy_daemon_auth::KeyDirectory for InProcessPeers {
+impl tddy_daemon_auth_session_tokens::KeyDirectory for InProcessPeers {
     async fn public_key_for(
         &self,
         key_id: &tddy_github_session_token::KeyId,
@@ -117,21 +117,21 @@ impl InProcessPeers {
             .insert(instance_id.to_string());
     }
 
-    /// A daemon's signing identity, generated under `dir` and announced to the fleet: the tokens it
-    /// signs with, verifying every announced daemon's.
-    pub fn signing_identity_in(self: &Arc<Self>, dir: &Path) -> tddy_daemon_auth::SessionTokens {
-        let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
-            &tddy_fs_testing::DiskFs,
-            &dir.join(tddy_daemon_auth::SIGNING_KEY_FILE),
-        )
-        .expect("a daemon generates a keypair");
-        self.announced_keys
-            .write()
-            .unwrap()
-            .insert(key.key_id(), key.verifying_key());
-        tddy_daemon_auth::SessionTokens::new(
-            &key,
-            Arc::clone(self) as Arc<dyn tddy_daemon_auth::KeyDirectory>,
+    /// A daemon's signing identity, a new one per call, announced to the fleet: the tokens it signs
+    /// with, verifying every announced daemon's.
+    pub fn a_signing_identity(self: &Arc<Self>) -> tddy_daemon_auth_session_tokens::SessionTokens {
+        let signer = {
+            let mut announced = self.announced_keys.write().unwrap();
+            let seed = u8::try_from(announced.len() + 1).expect("a fleet of fewer than 256");
+            let signer = tddy_github_session_token::SessionTokenSigner::new(
+                tddy_github_session_token::Ed25519SigningKey::from_bytes(&[seed; 32]),
+            );
+            announced.insert(signer.key_id().clone(), signer.verifying_key());
+            signer
+        };
+        tddy_daemon_auth_session_tokens::SessionTokens::new(
+            signer,
+            Arc::clone(self) as Arc<dyn tddy_daemon_auth_session_tokens::KeyDirectory>,
         )
     }
 
@@ -1105,7 +1105,7 @@ pub fn a_host_signing_without_relay(
         peers,
         timings,
         |watches| watches,
-        move |host, sessions| host.with_session_tokens(fleet.signing_identity_in(sessions)),
+        move |host, _sessions| host.with_session_tokens(fleet.a_signing_identity()),
     )
 }
 
@@ -1127,7 +1127,7 @@ pub fn a_host_relaying_shaped(
         peers,
         timings,
         |watches| watches,
-        move |host, sessions| host.with_session_tokens(fleet.signing_identity_in(sessions)),
+        move |host, _sessions| host.with_session_tokens(fleet.a_signing_identity()),
     );
     host.daemon.handlers().start_notification_relay(
         host.sessions.path().join("notification-log"),

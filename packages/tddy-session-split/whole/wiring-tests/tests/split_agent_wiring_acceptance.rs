@@ -13,7 +13,8 @@ use std::time::Duration;
 
 use pretty_assertions::assert_eq;
 use tddy_coding_agent_specs::{CodingAgentRegistry, CodingAgentSpec};
-use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory, SIGNING_KEY_FILE};
+use tddy_daemon_auth::{DaemonSigningKey, SIGNING_KEY_FILE};
+use tddy_daemon_auth_session_tokens::{SessionTokens, StandaloneKeyDirectory};
 use tddy_daemon_extensions::{
     ReachableSessions, RemoteSnapshotSource, SessionTokenMinter, SplitAgentJoin, SplitRoomHosting,
 };
@@ -234,7 +235,7 @@ impl AFacilitatingDaemon {
                 daemon_instance_id: Some(FACILITATING_HOST.to_string()),
                 ..DaemonConfig::default()
             },
-            tokens: SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory)),
+            tokens: SessionTokens::new(key.signer(), Arc::new(StandaloneKeyDirectory)),
             rooms: AnyRoomJoins,
             session_dir: tempfile::tempdir().expect("session dir"),
             codebase: tempfile::tempdir().expect("codebase"),

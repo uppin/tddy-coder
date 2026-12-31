@@ -1,9 +1,9 @@
 use crate::auth::github_provider_kind;
 use crate::auth::GitHubProviderKind;
 use crate::auth::LiveKitTokenServiceImpl;
-use crate::signing_key::SessionTokens;
 use std::sync::Arc;
 use tddy_credentials_api::api::CredentialVaultPorts;
+use tddy_daemon_auth_session_tokens::SessionTokens;
 use tddy_daemon_extensions::RoomTokenMinter;
 use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_daemon_kernel_config::{DaemonConfig, GitHubConfig};

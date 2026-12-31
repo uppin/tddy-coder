@@ -24,6 +24,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use tddy_daemon_auth_session_tokens::AUTH_LOG_TARGET;
 use tddy_daemon_kernel_config::first_login_enrolment::EnrolmentRefusal;
 use tddy_daemon_kernel_config::live_users::LiveUsers;
 use tddy_github_api::api::LoginAdmission;
@@ -65,7 +66,7 @@ impl FirstLoginEnrolment {
         ) {
             Ok(mapping) => {
                 log::info!(
-                    target: crate::AUTH_LOG_TARGET,
+                    target: AUTH_LOG_TARGET,
                     "enrolled GitHub user {} as this desktop's operator (OS user {}) in {}",
                     mapping.github_user,
                     mapping.os_user,
@@ -77,7 +78,7 @@ impl FirstLoginEnrolment {
             // any daemon, and every RPC it makes is refused because the lookup does not map it.
             Err(EnrolmentRefusal::AlreadyEnrolled { github_user }) => {
                 log::warn!(
-                    target: crate::AUTH_LOG_TARGET,
+                    target: AUTH_LOG_TARGET,
                     "GitHub user {github_login} signed in to a desktop enrolled to {github_user}; \
                      it is not mapped, so its RPCs are refused"
                 );
@@ -88,7 +89,7 @@ impl FirstLoginEnrolment {
             // here in production; if one somehow does, refuse rather than admit unrecorded.
             Err(refusal @ EnrolmentRefusal::OwnedBySupervisor) => {
                 log::error!(
-                    target: crate::AUTH_LOG_TARGET,
+                    target: AUTH_LOG_TARGET,
                     "could not enrol GitHub user {github_login}: {refusal}"
                 );
                 Err(Status::failed_precondition(format!(
@@ -101,7 +102,7 @@ impl FirstLoginEnrolment {
             // is named because on a desktop the person reading this is the one who can fix it.
             Err(refusal @ EnrolmentRefusal::ConfigNotWritable { .. }) => {
                 log::error!(
-                    target: crate::AUTH_LOG_TARGET,
+                    target: AUTH_LOG_TARGET,
                     "could not enrol GitHub user {github_login}: {refusal}"
                 );
                 Err(Status::failed_precondition(format!(
@@ -137,7 +138,7 @@ impl LoginAdmission for FirstLoginEnrolment {
         }
         if !is_this_desktops_window(transport) {
             log::warn!(
-                target: crate::AUTH_LOG_TARGET,
+                target: AUTH_LOG_TARGET,
                 "GitHub user {github_login} signed in over {transport:?}, not this desktop's \
                  own window; it is not enrolled, so its RPCs are refused"
             );

@@ -133,7 +133,7 @@ pub(crate) struct HostInstalls {
     /// value `tddy_daemon_auth::build_auth_entries_with` built the RPC gate from. What mints an
     /// agent's own credential for a split or jailed-codebase session. `None` means this daemon
     /// signs nothing, and a placement that needs a minted credential is refused.
-    pub(super) session_tokens: Option<tddy_daemon_auth::SessionTokens>,
+    pub(super) session_tokens: Option<tddy_daemon_auth_session_tokens::SessionTokens>,
     /// What starts a coding-agent subagent for a conversation; `None` until
     /// [`DaemonSessionHost::with_coding_agent_launcher`].
     pub(super) coding_agent_launcher: Option<Arc<dyn tddy_coding_subagent::CodingAgentLauncher>>,

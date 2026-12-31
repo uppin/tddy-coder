@@ -203,7 +203,7 @@ only for a daemon that signs.
 On the read side, `peer_signing_public_keys(peers, key_id)` and
 `CommonRoomPeerRegistry::signing_public_keys_for(key_id)` return **every** candidate advertised
 under an id, still as strings. The decoding and the check that a candidate hashes to its id belong
-to `tddy-daemon`'s `CommonRoomKeyDirectory`, the `tddy_daemon_auth::KeyDirectory` adapter — it
+to `tddy-daemon`'s `CommonRoomKeyDirectory`, the `tddy_daemon_auth_session_tokens::KeyDirectory` adapter — it
 cannot live here, since `KeyDirectory` is an auth-owned trait and this crate may not reach auth.
 
 **Who may be taken for a daemon** is `tddy_service::may_be_daemon_discovery_identity`: discovery

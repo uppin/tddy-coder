@@ -1,6 +1,6 @@
 //! Renewing a session agent's own token before it runs out.
 //!
-//! An agent's token lives [`tddy_github_api::api::AGENT_TOKEN_TTL`] and the agent holds no refresh token.
+//! An agent's token lives [`AGENT_TOKEN_TTL`] and the agent holds no refresh token.
 //! Before this existed, an agent that outlived one TTL lost every `tddy-tools` call at once. An
 //! orchestrator has no shell, so it had no way out (session `01a20f10`, 2026-11-27). Its
 //! `tddy-tools --mcp` now renews the token over the daemon socket while it is still valid.
@@ -12,9 +12,9 @@
 
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use tddy_github_api::api::{SessionTokenError, TokenKind, TokenPrincipal, AGENT_TOKEN_TTL};
+use tddy_github_session_token::{SessionTokenError, TokenKind, TokenPrincipal, AGENT_TOKEN_TTL};
 
-use crate::signing_key::SessionTokens;
+use crate::tokens::SessionTokens;
 
 /// A renewed agent token and the moment it expires.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -92,10 +92,14 @@ mod tests {
     use std::sync::Arc;
     use std::time::Duration;
 
-    use tddy_github_api::api::{GitHubUser, SessionTokenVerifier};
+    use async_trait::async_trait;
+    use tddy_github_session_token::{
+        Ed25519SigningKey, Ed25519VerifyingKey, GitHubUser, KeyId, SessionTokenSigner,
+        SessionTokenVerifier,
+    };
 
     use super::*;
-    use crate::signing_key::{DaemonSigningKey, StandaloneKeyDirectory};
+    use crate::key_directory::{KeyDirectory, StandaloneKeyDirectory};
 
     const SESSION: &str = "01a20f10-orchestrator";
 
@@ -108,17 +112,25 @@ mod tests {
         }
     }
 
-    fn a_daemon() -> (SessionTokens, tempfile::TempDir) {
-        let home = tempfile::tempdir().expect("a data directory");
-        let key = DaemonSigningKey::load_or_generate_on(
-            &tddy_fs_testing::DiskFs,
-            &home.path().join("signing.key"),
-        )
-        .expect("a signing key");
-        (
-            SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory)),
-            home,
-        )
+    fn a_signer(seed: u8) -> SessionTokenSigner {
+        SessionTokenSigner::new(Ed25519SigningKey::from_bytes(&[seed; 32]))
+    }
+
+    fn a_daemon(seed: u8) -> SessionTokens {
+        SessionTokens::new(a_signer(seed), Arc::new(StandaloneKeyDirectory))
+    }
+
+    /// A directory that knows the one peer it was built with.
+    struct KnowsThePeer(Ed25519VerifyingKey);
+
+    #[async_trait]
+    impl KeyDirectory for KnowsThePeer {
+        async fn public_key_for(
+            &self,
+            key_id: &KeyId,
+        ) -> anyhow::Result<Option<Ed25519VerifyingKey>> {
+            Ok((*key_id == KeyId::of(&self.0)).then_some(self.0))
+        }
     }
 
     fn expiry_of(token: &str) -> u64 {
@@ -128,7 +140,7 @@ mod tests {
     #[test]
     fn an_agent_token_near_expiry_is_renewed_to_a_full_ttl_past_its_old_expiry() {
         // Given an agent token with one minute left
-        let (daemon, _home) = a_daemon();
+        let daemon = a_daemon(1);
         let near_expiry =
             daemon
                 .signer()
@@ -159,7 +171,7 @@ mod tests {
     #[test]
     fn an_expired_agent_token_is_not_revived() {
         // Given an agent token issued a day and an hour ago, so already expired
-        let (daemon, _home) = a_daemon();
+        let daemon = a_daemon(1);
         let expired = daemon.signer().mint_agent_with_issued_at(
             &an_operator(),
             SystemTime::now() - Duration::from_secs(90_000),
@@ -182,7 +194,7 @@ mod tests {
     #[test]
     fn a_users_token_cannot_buy_an_agent_token() {
         // Given the operator's own access token
-        let (daemon, _home) = a_daemon();
+        let daemon = a_daemon(1);
         let user = daemon
             .signer()
             .mint(&an_operator(), Duration::from_secs(600));
@@ -197,7 +209,7 @@ mod tests {
     #[test]
     fn an_agent_token_renews_only_for_its_own_session() {
         // Given an agent token minted for this session
-        let (daemon, _home) = a_daemon();
+        let daemon = a_daemon(1);
         let token = daemon
             .signer()
             .mint_agent(&an_operator(), Duration::from_secs(600), SESSION);
@@ -212,8 +224,8 @@ mod tests {
     #[test]
     fn another_daemons_agent_token_is_not_renewed_here() {
         // Given an agent token the agent's own daemon signed
-        let (signer_daemon, _a) = a_daemon();
-        let (other_daemon, _b) = a_daemon();
+        let signer_daemon = a_daemon(1);
+        let other_daemon = a_daemon(2);
         let token =
             signer_daemon
                 .signer()
@@ -230,5 +242,19 @@ mod tests {
                 SessionTokenError::UnknownKeyId(signer_daemon.signer().key_id().clone())
             ))
         );
+    }
+
+    #[test]
+    fn a_known_peers_agent_token_is_refused_as_not_signed_here() {
+        // Given an agent token a peer signed, and a daemon whose directory knows that peer
+        let peer = a_signer(2);
+        let daemon = SessionTokens::new(a_signer(1), Arc::new(KnowsThePeer(peer.verifying_key())));
+        let token = peer.mint_agent(&an_operator(), Duration::from_secs(600), SESSION);
+
+        // When this daemon is asked to renew it
+        let renewed = daemon.renew_agent(&token, SESSION);
+
+        // Then the token verifies, and is refused for its signer
+        assert_eq!(renewed, Err(AgentTokenRenewalRefusal::NotSignedHere));
     }
 }

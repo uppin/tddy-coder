@@ -84,7 +84,7 @@ pub struct DaemonLauncherDeps {
     pub vaults: Option<Arc<tddy_credentials::SessionVaults>>,
     pub user_resolver: tddy_daemon_kernel::SessionUserResolver,
     /// What the agent's own tool credential is minted with; `None` for a daemon that signs none.
-    pub tokens: Option<tddy_daemon_auth::SessionTokens>,
+    pub tokens: Option<tddy_daemon_auth_session_tokens::SessionTokens>,
     /// The agent-tool sockets the daemon serves, one per session OS user: the socket a managed
     /// agent's `tddy-tools --mcp` server reaches the daemon over.
     pub agent_tool_sockets: Arc<tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets>,
