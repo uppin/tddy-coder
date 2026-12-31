@@ -115,7 +115,7 @@ impl AgentEnvBase {
     }
 
     /// `spec`'s agent's whole environment: the variables of `parent` (the daemon's environment)
-    /// this set names, then [`CodingAgentSpec::passed_env`] of `parent`, then `launch` (spec
+    /// this set names, then [`crate::passed_env`] of `parent`, then `launch` (spec
     /// `env`, route keys, the launch's own variables). Nothing else of `parent` is kept.
     pub fn agent_env(
         &self,
@@ -124,7 +124,7 @@ impl AgentEnvBase {
         launch: &[(String, String)],
     ) -> Vec<(String, String)> {
         let parent: Vec<(OsString, OsString)> = parent.into_iter().collect();
-        let mut launch_env = spec.passed_env(parent.iter().cloned());
+        let mut launch_env = crate::passed_env(spec, parent.iter().cloned());
         launch_env.extend(launch.iter().cloned());
         tddy_agent_backend_spawn_env::agent_env::agent_child_env(&self.entries, parent, &launch_env)
             .into_iter()

@@ -478,7 +478,7 @@ test //packages/tddy-telegram-control:test-question_alert_render
 test //packages/tddy-telegram-control:test-session_chaining_phase2_acceptance
 test //packages/tddy-telegram-control:test-session_chaining_phase2_unit
 test //packages/tddy-telegram-control:test-session_notifications_acceptance
-test //packages/tddy-telegram-control:test-telegram_agent_choices_unit
+test //packages/tddy-telegram-control/whole/wiring-tests:test-telegram_agent_choices_unit
 test //packages/tddy-telegram-control:test-telegram_branch_conflict_acceptance
 test //packages/tddy-telegram-control:test-telegram_chain_workflow_dispatch_acceptance
 test //packages/tddy-telegram-control:test-telegram_claude_cli_activity_alert_acceptance

@@ -136,7 +136,7 @@ pub struct AgentRoster {
     pub usage: Option<Arc<dyn tddy_usage_api::api::UsageAccounting>>,
     /// The coding agents this host declares (`#agent-tools 27/28`): what its catalog offers and what
     /// a managed session's confinement reads, never the agents' names.
-    pub coding_agents: Arc<tddy_coding_agent_specs::CodingAgentRegistry>,
+    pub coding_agents: Arc<dyn tddy_coding_agent_specs_api::api::CodingAgents>,
     /// The host's capabilities that are not fields.
     pub host: Arc<dyn AgentHostCallbacks>,
     /// The git a clone's checkout, mirror and conversation worktrees run.

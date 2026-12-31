@@ -152,7 +152,7 @@ pub fn build_host_agent_argv(args: HostAgentArgs) -> Result<Vec<String>> {
     } = args;
 
     let mut spec = agent.spec.clone();
-    let mut slot_args = spec.variant_args(HOST_AGENT_VARIANT)?;
+    let mut slot_args = tddy_coding_agent_specs::variant_args(&spec, HOST_AGENT_VARIANT)?;
     let natives = spec
         .agent
         .variants

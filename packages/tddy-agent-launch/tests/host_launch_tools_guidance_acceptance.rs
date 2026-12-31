@@ -14,7 +14,8 @@ fn an_agent() -> CodingAgentSpec {
     let registry =
         tddy_coding_agent_specs::load_agent_registry(&tddy_fs_testing::DiskFs, tools.path())
             .expect("the built-in agents load");
-    CodingAgentSpec::of(registry.get("opencode").expect("registered")).expect("a coding agent")
+    tddy_coding_agent_specs::coding_agent_spec_of(registry.get("opencode").expect("registered"))
+        .expect("a coding agent")
 }
 
 #[test]

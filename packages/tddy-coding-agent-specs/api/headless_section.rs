@@ -1,11 +1,10 @@
-use crate::headless::{
-    FreshSession, GoalParams, HeadlessProtocol, RouteModel, ScratchDir, SystemPromptDelivery,
-};
-use crate::spec::slot_shapes::McpSlot;
-use crate::spec::CodingAgentSpec;
+use super::{CodingAgentSpec, McpSlot};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use tddy_actions_tools::{ArgvItem, RunSection, Transport};
+use tddy_agent_backend_api::api::adapters::{
+    FreshSession, GoalParams, HeadlessProtocol, RouteModel, ScratchDir, SystemPromptDelivery,
+};
 
 /// `coding_agent.headless`: one headless turn's argv template, its static env, the adapter its
 /// output is read through, and whether a non-zero exit with a structured result is a success.

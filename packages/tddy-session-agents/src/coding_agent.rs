@@ -14,6 +14,7 @@ use tddy_changeset_api::api::session_agent::{
     AgentIdError, AgentKindRecord, AgentPlacementRecord, SessionAgentRecord,
 };
 use tddy_changeset_api::api::session_metadata::SessionMetadata;
+use tddy_coding_agent_specs_api::api::CodingAgents;
 use tddy_coding_subagent::{
     refuse_unless_registry_confinable, transport_of_spec, AgentTransport, CodingAgentDef,
     CodingAgentLaunch, CodingAgentSession, LaunchedAgent, Transport,
@@ -35,7 +36,7 @@ pub fn coding_agent_defs_for(
     fs: &dyn tddy_fs_contract::Fs,
     tddy_data_dir: &Path,
     config: &DaemonConfig,
-    coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
+    coding_agents: &dyn CodingAgents,
 ) -> Vec<CodingAgentDef> {
     let allowed: Vec<(String, Option<String>)> = config
         .allowed_agents()
@@ -98,7 +99,7 @@ pub fn refuse_unconfinable_harness(
     session_id: &str,
     record: &SessionAgentRecord,
     managed: bool,
-    coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
+    coding_agents: &dyn CodingAgents,
 ) -> Result<(), Status> {
     match record.kind {
         AgentKindRecord::CodingAgent => refuse_in_managed_session(
@@ -117,7 +118,7 @@ fn refuse_in_managed_session(
     agent_id: &str,
     harness: &str,
     managed: bool,
-    coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
+    coding_agents: &dyn CodingAgents,
 ) -> Result<(), Status> {
     refuse_unless_registry_confinable(coding_agents, harness, managed).map_err(|reason| {
         Status::failed_precondition(format!(
@@ -164,7 +165,7 @@ pub(crate) fn session_worktree(
 pub async fn start_coding_agent_session(
     starter: &CodingAgentStarter,
     launch: &CodingAgentLaunch,
-    coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
+    coding_agents: &dyn CodingAgents,
 ) -> Result<CodingAgentSession, Status> {
     match harness_transport(coding_agents, &launch.def.harness) {
         Some(Transport::Headless) => start_headless_session(starter, launch).await,
@@ -173,10 +174,7 @@ pub async fn start_coding_agent_session(
 }
 
 /// The transport the host's spec for `harness` declares; `None` for a harness it does not declare.
-fn harness_transport(
-    coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
-    harness: &str,
-) -> Option<Transport> {
+fn harness_transport(coding_agents: &dyn CodingAgents, harness: &str) -> Option<Transport> {
     coding_agents.get(harness).and_then(transport_of_spec)
 }
 
@@ -184,7 +182,7 @@ fn harness_transport(
 /// `<session_dir>/usage/<conversation_id>.jsonl`. `None` when the spec declares none, or the launch
 /// names no session directory or conversation.
 fn acp_usage_tap(
-    coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
+    coding_agents: &dyn CodingAgents,
     launch: &CodingAgentLaunch,
 ) -> Option<UsageTapSpec> {
     let events = coding_agents
@@ -226,7 +224,7 @@ async fn start_headless_session(
 async fn start_acp_session(
     starter: &CodingAgentStarter,
     launch: &CodingAgentLaunch,
-    coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
+    coding_agents: &dyn CodingAgents,
 ) -> Result<CodingAgentSession, Status> {
     let refused =
         |e: tddy_discovery::subagent::SubagentError| Status::failed_precondition(e.to_string());
@@ -309,7 +307,7 @@ impl AgentRoster {
             &*self.fs,
             &self.tddy_data_dir,
             &self.config,
-            &self.coding_agents,
+            &*self.coding_agents,
         )
         .into_iter()
         .find(|def| def.name == name)
@@ -356,7 +354,7 @@ impl AgentRoster {
             &record.agent_id,
             &def.harness,
             managed,
-            &self.coding_agents,
+            &*self.coding_agents,
         )?;
         Ok(CodingAgentLaunch {
             worktree: session_worktree(session_id, &record.agent_id, &metadata)?,
@@ -396,7 +394,7 @@ impl AgentRoster {
         // Checked before anything is created or started: a refused open leaves nothing behind.
         let accounted = accounted_binding(
             &*self.fs,
-            &self.coding_agents,
+            &*self.coding_agents,
             session_dir,
             &launch.def.harness,
             self.usage.as_ref(),
@@ -420,7 +418,7 @@ impl AgentRoster {
                 Some(worktree)
             }
         };
-        let session = start_coding_agent_session(&starter, &launch, &self.coding_agents).await?;
+        let session = start_coding_agent_session(&starter, &launch, &*self.coding_agents).await?;
         let session = match accounted.and_then(|binding| {
             register_usage_conversation(
                 &self.fs,
@@ -437,7 +435,7 @@ impl AgentRoster {
         };
         // A headless conversation's permission requests park on its session, so the approvals for it
         // are answered from there.
-        if harness_transport(&self.coding_agents, &launch.def.harness) == Some(Transport::Headless)
+        if harness_transport(&*self.coding_agents, &launch.def.harness) == Some(Transport::Headless)
         {
             if let Some(routes) = self.host.approval_routes() {
                 routes.register_permissions(conversation_id, session.permissions());
@@ -460,7 +458,7 @@ impl AgentRoster {
 /// discovery implementation's, which this wiring crate already depends on.
 pub fn coding_agent_defs_from(
     fs: &dyn tddy_fs_contract::Fs,
-    registry: &tddy_coding_agent_specs::CodingAgentRegistry,
+    registry: &dyn CodingAgents,
     agents_dir: &Path,
     allowed_agent_ids: &[(String, Option<String>)],
 ) -> Vec<CodingAgentDef> {

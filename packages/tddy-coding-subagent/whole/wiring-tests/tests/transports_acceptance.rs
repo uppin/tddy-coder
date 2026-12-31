@@ -2,7 +2,45 @@
 //!
 //! Feature: docs/ft/daemon/session-agent-roster.md § Coding agents
 
-use tddy_coding_subagent::{permission_policy_of, transport_of, PermissionPolicy, Transport};
+use tddy_coding_agent_specs::CodingAgentRegistry;
+use tddy_coding_subagent::{
+    permission_policy_of_spec, transport_and_policy_wire_of_spec, transport_of_spec,
+    PermissionPolicy, Transport,
+};
+
+/// The transport of `harness` among the built-in agents' specs.
+fn transport_of(harness: &str) -> Option<Transport> {
+    CodingAgentRegistry::builtin_cached()
+        .get(harness)
+        .and_then(transport_of_spec)
+}
+
+/// The permission policy `harness` runs under among the built-in agents' specs.
+fn permission_policy_of(harness: &str) -> Option<PermissionPolicy> {
+    CodingAgentRegistry::builtin_cached()
+        .get(harness)
+        .and_then(permission_policy_of_spec)
+}
+
+/// The `(transport, permission_policy)` wire spellings of `harness` among the built-in agents.
+fn transport_and_policy_wire(harness: &str) -> (String, String) {
+    CodingAgentRegistry::builtin_cached()
+        .get(harness)
+        .map(transport_and_policy_wire_of_spec)
+        .unwrap_or_default()
+}
+
+#[test]
+fn a_harness_outside_the_subagent_set_has_empty_wire_fields() {
+    assert_eq!(
+        transport_and_policy_wire("claude-cli"),
+        (String::new(), String::new())
+    );
+    assert_eq!(
+        transport_and_policy_wire(""),
+        (String::new(), String::new())
+    );
+}
 
 #[test]
 fn acp_harnesses_take_the_acp_transport_and_ask_the_caller() {

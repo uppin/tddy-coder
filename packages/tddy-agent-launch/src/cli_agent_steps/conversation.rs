@@ -249,7 +249,8 @@ pub(crate) async fn start_conversation(
                 // The agent runs where the session's worktree is: through the target's shell, as
                 // the target's own login runs it, never by a path of this host.
                 (Some(target), _) => {
-                    let mut launch_env = spec.passed_env(std::env::vars_os());
+                    let mut launch_env =
+                        tddy_coding_agent_specs::passed_env(&spec, std::env::vars_os());
                     launch_env.extend(env.iter().cloned());
                     let agent = AgentThroughShell {
                         shell: target.shell.as_ref(),

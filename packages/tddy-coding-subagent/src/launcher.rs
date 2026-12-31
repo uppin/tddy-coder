@@ -299,7 +299,7 @@ pub trait CodingAgentLauncher: Send + Sync {
 
     /// The command a headless coding agent's CLI runs for every turn of `launch`'s conversation: the
     /// program, the environment it adds, its working directory and any MCP config it reads. Asked
-    /// only for a headless harness ([`crate::transports::transport_of`]). The session sets the
+    /// only for a headless harness ([`crate::transports::transport_of_spec`]). The session sets the
     /// model itself, so the CLI runs the model the session reports.
     ///
     /// By default refused: a launcher that starts only ACP agents has no headless command to give.

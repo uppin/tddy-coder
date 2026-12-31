@@ -530,7 +530,7 @@ fn remote_command(
     // Only what the daemon passes on purpose travels: the spec's `pass_env` values and the launch's
     // own. The base set (`HOME`, `PATH`, `TMPDIR`, the target's forwarded agent socket) is the
     // target's, expanded there.
-    let mut passed = agent.spec.passed_env(std::env::vars_os());
+    let mut passed = tddy_coding_agent_specs::passed_env(&agent.spec, std::env::vars_os());
     passed.extend(env);
     let env = passed;
 

@@ -17,6 +17,7 @@ serial_test = "3"
 tempfile = "3"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"] }
 tddy-agent-backend = { path = "../../../tddy-agent-backend" }
+tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }
 tddy-coding-subagent = { path = "../.." }
 tddy-discovery = { path = "../../../tddy-discovery" }
 tddy-fs-contract = { path = "../../../tddy-fs/contract" }

@@ -3,7 +3,21 @@
 //! Feature: docs/ft/daemon/session-agent-roster.md § Coding agents
 
 use tddy_coding_agent_specs::CodingAgentRegistry;
-use tddy_coding_subagent::{coding_agent_defs, refuse_unless_registry_confinable, CodingAgentDef};
+use tddy_coding_subagent::{
+    coding_agent_defs_from, refuse_unless_registry_confinable, CodingAgentDef,
+};
+
+/// The coding agents offered over the built-in agents' specs.
+fn coding_agent_defs(
+    profiles: &[HarnessProfile],
+    allowed_agent_ids: &[(String, Option<String>)],
+) -> Vec<CodingAgentDef> {
+    coding_agent_defs_from(
+        CodingAgentRegistry::builtin_cached(),
+        profiles,
+        allowed_agent_ids,
+    )
+}
 
 /// Whether a managed session admits `harness` among the built-in agents.
 fn managed_session_admits(harness: &str) -> bool {

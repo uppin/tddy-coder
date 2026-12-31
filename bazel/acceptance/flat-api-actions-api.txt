@@ -13,7 +13,7 @@ test //packages/tddy-actions/tools:test-tool_registry_acceptance
 test //packages/tddy-actions/tools:test-tool_resolve_unit
 test //packages/tddy-coding-subagent:tddy-coding-subagent-unit
 test //packages/tddy-coding-subagent:test-cancel_request_targets_one_parked_request
-test //packages/tddy-coding-subagent:test-catalog_acceptance
+test //packages/tddy-coding-subagent/whole/wiring-tests:test-catalog_acceptance
 test //packages/tddy-coding-subagent:test-coding_agent_session_acceptance
 test //packages/tddy-coding-subagent:test-conversation_updates_acceptance
 test //packages/tddy-coding-subagent:test-fs_port
@@ -28,11 +28,11 @@ test //packages/tddy-coding-subagent:test-permission_defer_acceptance
 test //packages/tddy-coding-subagent:test-permission_frames_acceptance
 test //packages/tddy-coding-subagent:test-permission_wording_acceptance
 test //packages/tddy-coding-subagent:test-permission_yield_acceptance
-test //packages/tddy-coding-subagent:test-registry_driven_agents
+test //packages/tddy-coding-subagent/whole/wiring-tests:test-registry_driven_agents
 test //packages/tddy-coding-subagent:test-session_hooks_lifetime
 test //packages/tddy-coding-subagent:test-spec_confinement_unit
 test //packages/tddy-coding-subagent:test-sweep_headless_dirs
-test //packages/tddy-coding-subagent:test-transports_acceptance
+test //packages/tddy-coding-subagent/whole/wiring-tests:test-transports_acceptance
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-approval_round_trip_through_the_tool_client
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-remote_codebase_clone_placement_acceptance
 test //packages/tddy-daemon-rpc:nonhermetic-test-async_start_acceptance
@@ -344,7 +344,7 @@ test //packages/tddy-telegram-control:test-question_alert_render
 test //packages/tddy-telegram-control:test-session_chaining_phase2_acceptance
 test //packages/tddy-telegram-control:test-session_chaining_phase2_unit
 test //packages/tddy-telegram-control:test-session_notifications_acceptance
-test //packages/tddy-telegram-control:test-telegram_agent_choices_unit
+test //packages/tddy-telegram-control/whole/wiring-tests:test-telegram_agent_choices_unit
 test //packages/tddy-telegram-control:test-telegram_branch_conflict_acceptance
 test //packages/tddy-telegram-control:test-telegram_chain_workflow_dispatch_acceptance
 test //packages/tddy-telegram-control:test-telegram_claude_cli_activity_alert_acceptance

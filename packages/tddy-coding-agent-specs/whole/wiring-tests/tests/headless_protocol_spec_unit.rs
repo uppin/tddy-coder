@@ -309,7 +309,8 @@ fn a_renderer_for(id: &str, binary_env: &str, bin: &Path) -> SpecHeadlessRendere
     let home = tempfile::tempdir().expect("home");
     let registry =
         load_agent_registry(&tddy_fs_testing::DiskFs, home.path()).expect("the built-ins load");
-    let spec = CodingAgentSpec::of(registry.get(id).expect("built in")).expect("a coding agent");
+    let spec = tddy_coding_agent_specs::coding_agent_spec_of(registry.get(id).expect("built in"))
+        .expect("a coding agent");
     let mut closure = registry.resolve_closure(&[id], &host).expect("resolves");
     let tool = closure.pop().expect("the agent's own tool");
     SpecHeadlessRenderer::new(

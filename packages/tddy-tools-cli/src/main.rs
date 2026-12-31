@@ -521,7 +521,7 @@ fn agent_models_catalog(
                     .map(|def| std::path::PathBuf::from(&def.binary.command))
                     .unwrap_or_default()
             });
-            let source = match spec.model_listing_argv(&binary) {
+            let source = match tddy_coding_agent_specs::model_listing_argv(spec, &binary) {
                 Some(Ok((argv, adapter))) => AgentModelsSource::Listed { argv, adapter },
                 _ => {
                     let (models, default_model) = spec.curated_models();

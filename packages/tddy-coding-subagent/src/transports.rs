@@ -2,7 +2,7 @@
 //!
 //! Feature: docs/ft/daemon/session-agent-roster.md § Coding agents
 
-use tddy_coding_agent_specs::{CodingAgentRegistry, CodingAgentSpec, HeadlessPermissionPolicy};
+use tddy_coding_agent_specs_api::api::{CodingAgentSpec, HeadlessPermissionPolicy};
 
 /// The transport a harness's turns take.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -38,33 +38,6 @@ impl PermissionPolicy {
             Self::Fixed(text) => format!("fixed: {text}"),
         }
     }
-}
-
-/// The transport of `harness` among the built-in agents' specs; `None` for a harness they do not
-/// declare as a subagent. For a caller with no host registry ([`transport_of_spec`] is what a host's
-/// registry is read through).
-pub fn transport_of(harness: &str) -> Option<Transport> {
-    CodingAgentRegistry::builtin_cached()
-        .get(harness)
-        .and_then(transport_of_spec)
-}
-
-/// The permission policy `harness` runs under among the built-in agents' specs; `None` exactly where
-/// [`transport_of`] is `None`, and for a headless agent that declares none.
-pub fn permission_policy_of(harness: &str) -> Option<PermissionPolicy> {
-    CodingAgentRegistry::builtin_cached()
-        .get(harness)
-        .and_then(permission_policy_of_spec)
-}
-
-/// The `(transport, permission_policy)` wire spellings of `harness` among the built-in agents, both
-/// empty for a harness that is no subagent. A host's catalog rows read its own registry
-/// ([`transport_and_policy_wire_of_spec`]).
-pub fn transport_and_policy_wire(harness: &str) -> (String, String) {
-    CodingAgentRegistry::builtin_cached()
-        .get(harness)
-        .map(transport_and_policy_wire_of_spec)
-        .unwrap_or_default()
 }
 
 /// The transport `spec`'s turns take, from its declaration (`#agent-tools 27/28`): ACP for an agent
@@ -112,18 +85,6 @@ mod tests {
         assert_eq!(
             PermissionPolicy::Fixed("read-only".to_string()).as_wire(),
             "fixed: read-only"
-        );
-    }
-
-    #[test]
-    fn a_harness_outside_the_subagent_set_has_empty_wire_fields() {
-        assert_eq!(
-            transport_and_policy_wire("claude-cli"),
-            (String::new(), String::new())
-        );
-        assert_eq!(
-            transport_and_policy_wire(""),
-            (String::new(), String::new())
         );
     }
 }

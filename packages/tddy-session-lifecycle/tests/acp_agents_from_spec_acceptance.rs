@@ -21,8 +21,7 @@ use tddy_actions_testing::a_tool_host;
 use pretty_assertions::assert_eq;
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::{
-    load_agent_registry, routed_agent, CodingAgentSpec, CODEX_ACP_SPEC_YAML, CODEX_SPEC_YAML,
-    OPENCODE_SPEC_YAML,
+    load_agent_registry, routed_agent, CODEX_ACP_SPEC_YAML, CODEX_SPEC_YAML, OPENCODE_SPEC_YAML,
 };
 use tddy_coding_subagent::{
     AgentTransport, CodingAgentDef, CodingAgentLaunch, CodingAgentLauncher, CodingAgentSession,
@@ -687,8 +686,10 @@ fn a_launcher_routed_on(
         Arc::new(move |launch: &CodingAgentLaunch| {
             let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &tools)
                 .expect("the agent registry loads");
-            let spec = CodingAgentSpec::of(registry.get(&launch.def.harness).expect("declared"))
-                .expect("a coding agent");
+            let spec = tddy_coding_agent_specs::coding_agent_spec_of(
+                registry.get(&launch.def.harness).expect("declared"),
+            )
+            .expect("a coding agent");
             resolve_route(&routed_agent(&spec), &target)
                 .map(Some)
                 .map_err(|refusal| SubagentError::from(refusal.to_string()))

@@ -72,7 +72,7 @@ extensions:
 "#
     ))
     .expect("the tool file deserializes");
-    CodingAgentSpec::of(&def).expect("a valid coding agent")
+    tddy_coding_agent_specs::coding_agent_spec_of(&def).expect("a valid coding agent")
 }
 
 #[test]

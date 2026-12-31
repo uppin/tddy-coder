@@ -22,8 +22,8 @@ use tddy_coding_agent_specs::claude_tools::{
 };
 use tddy_coding_agent_specs::slots::{self, McpServerCommand, SlotError, SlotInputs};
 use tddy_coding_agent_specs::{
-    load_agent_registry, CodingAgentSpec, McpSlot, Placement, PlacementError, SpecError,
-    CODING_AGENT_EXTENSION,
+    coding_agent_spec_of, load_agent_registry, CodingAgentSpec, McpSlot, Placement, PlacementError,
+    SpecError, CODING_AGENT_EXTENSION,
 };
 use tddy_sandbox_runner::{ExecPlan, ExecPlanFile};
 
@@ -152,7 +152,7 @@ pub fn agent_default_model(id: &str, tddy_home: &Path) -> Result<String, AgentCh
             id: id.to_string(),
             known,
         })?;
-    let spec = CodingAgentSpec::of(def).map_err(AgentChoiceError::Spec)?;
+    let spec = coding_agent_spec_of(def).map_err(AgentChoiceError::Spec)?;
     Ok(spec.agent.models.default.clone())
 }
 
@@ -197,7 +197,7 @@ pub fn choose_agent_on(
             })
         }
     };
-    let spec = CodingAgentSpec::of(def).map_err(AgentChoiceError::Spec)?;
+    let spec = coding_agent_spec_of(def).map_err(AgentChoiceError::Spec)?;
     spec.require_placement(Placement::Jail)
         .map_err(AgentChoiceError::Placement)?;
     if spec

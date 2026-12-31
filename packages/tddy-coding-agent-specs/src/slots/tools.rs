@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use crate::spec::slot_shapes::FlagSlot;
+use crate::FlagSlot;
 
 /// `slot.flag` before each of `values`, in order: `[--allowedTools, a, --allowedTools, b]` — one
 /// flag per entry, as the hand-built launch passed them.

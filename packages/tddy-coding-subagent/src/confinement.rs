@@ -6,7 +6,7 @@
 //! agent whose spec cannot prove it withdrawable is refused in managed sessions — never launched
 //! unconfined.
 
-use tddy_coding_agent_specs::{CodingAgentRegistry, CodingAgentSpec, ToolSlot};
+use tddy_coding_agent_specs_api::api::{CodingAgentSpec, CodingAgents, ToolSlot};
 
 /// What a harness can do about its native tools.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -82,7 +82,7 @@ fn declaration(spec: &CodingAgentSpec) -> String {
 
 /// The ACP agents of `registry` whose spec can withdraw their native tools ([`confinement_of_spec`]),
 /// ordered by id: the ones a refusal tells the caller to attach instead.
-pub fn confinable_acp_agents(registry: &CodingAgentRegistry) -> Vec<String> {
+pub fn confinable_acp_agents(registry: &dyn CodingAgents) -> Vec<String> {
     registry
         .all()
         .into_iter()
@@ -100,7 +100,7 @@ pub fn confinable_acp_agents(registry: &CodingAgentRegistry) -> Vec<String> {
 /// withdrawal — and a harness the registry does not declare are refused too. `Err` is the reason;
 /// the caller says which agent and which session it refused.
 pub fn refuse_unless_registry_confinable(
-    registry: &CodingAgentRegistry,
+    registry: &dyn CodingAgents,
     harness: &str,
     managed: bool,
 ) -> Result<(), String> {

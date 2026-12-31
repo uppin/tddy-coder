@@ -53,37 +53,31 @@ fn antigravity_yaml_renders_start_and_resume_argv() {
     let binary = Path::new("/usr/local/bin/agy");
 
     // When
-    let bare_start = spec
-        .render_run_argv(binary, &[], &[])
-        .expect("bare start renders");
-    let full_start = spec
-        .render_run_argv(
-            binary,
-            &[
-                ("model", "gemini-4-neon-high"),
-                ("prompt", "fix bug"),
-                ("permission_mode", "accept-edits"),
-            ],
-            &[],
-        )
-        .expect("full start renders");
-    let skip_permissions_start = spec
-        .render_run_argv(
-            binary,
-            &[("permission_mode", "accept-edits")],
-            &["dangerously_skip_permissions"],
-        )
-        .expect("dangerously_skip_permissions start renders");
-    let resume_with_conversation = spec
-        .render_run_argv(
-            binary,
-            &[("conversation_id", "conv-123"), ("permission_mode", "plan")],
-            &["resume"],
-        )
-        .expect("resume with conversation_id renders");
-    let resume_fallback = spec
-        .render_run_argv(binary, &[("permission_mode", "plan")], &["resume"])
-        .expect("fallback resume renders");
+    let render = |values: &[(&str, &str)], flags: &[&str]| {
+        tddy_coding_agent_specs::render_run_argv(spec, binary, values, flags)
+    };
+    let bare_start = render(&[], &[]).expect("bare start renders");
+    let full_start = render(
+        &[
+            ("model", "gemini-4-neon-high"),
+            ("prompt", "fix bug"),
+            ("permission_mode", "accept-edits"),
+        ],
+        &[],
+    )
+    .expect("full start renders");
+    let skip_permissions_start = render(
+        &[("permission_mode", "accept-edits")],
+        &["dangerously_skip_permissions"],
+    )
+    .expect("dangerously_skip_permissions start renders");
+    let resume_with_conversation = render(
+        &[("conversation_id", "conv-123"), ("permission_mode", "plan")],
+        &["resume"],
+    )
+    .expect("resume with conversation_id renders");
+    let resume_fallback =
+        render(&[("permission_mode", "plan")], &["resume"]).expect("fallback resume renders");
 
     // Then
     assert_eq!(
@@ -176,7 +170,7 @@ fn antigravity_yaml_declares_effort_permission_modes_models_home_dirs_turn_input
         ]
     );
     assert_eq!(
-        spec.model_listing_argv(Path::new("/usr/local/bin/agy")),
+        tddy_coding_agent_specs::model_listing_argv(spec, Path::new("/usr/local/bin/agy")),
         Some(Ok((
             vec!["/usr/local/bin/agy".to_string(), "models".to_string()],
             "antigravity-models".to_string(),

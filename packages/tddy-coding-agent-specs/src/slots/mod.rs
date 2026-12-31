@@ -5,7 +5,6 @@
 //! written here: the launcher writes [`RenderedSlots::files`] before it spawns the agent.
 
 pub mod acp;
-pub mod conversation;
 pub mod cursor;
 pub mod headless_mcp;
 pub mod hooks;
@@ -17,11 +16,10 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use tddy_agent_backend_hooks::claude_hooks::HookCommandParams;
+pub use tddy_coding_agent_specs_api::api::conversation;
 use thiserror::Error;
 
-use crate::spec::slot_shapes::McpSlot;
-use crate::spec::slot_shapes::ToolSlot;
-use crate::CodingAgentSpec;
+use crate::{CodingAgentSpec, McpSlot, ToolSlot};
 
 /// The MCP server a launch registers with its agent (`tddy-tools --mcp`).
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -444,15 +442,10 @@ mod tests {
     use tddy_agent_backend_hooks::claude_hooks::{build_claude_hooks_settings, HookCommandParams};
 
     use super::*;
-    use crate::spec::argv::ModelsSection;
-    use crate::spec::slot_shapes::FlagSlot;
-    use crate::spec::slot_shapes::HooksSlot;
-    use crate::spec::slot_shapes::InstructionsSlot;
-    use crate::spec::slot_shapes::McpFormat;
-    use crate::spec::slot_shapes::McpSlot;
-    use crate::spec::slot_shapes::ToolSlot;
-    use crate::spec::slot_shapes::Unsupported;
-    use crate::CodingAgentSection;
+    use crate::{
+        CodingAgentSection, CuratedModel, FlagSlot, HooksSlot, InstructionsSlot, McpFormat,
+        McpSlot, ModelsSection, Placement, ToolSlot, Unsupported,
+    };
 
     const PREAMBLE: &str = "## Managed Codebase\n\nThe real codebase is managed.";
 
@@ -491,7 +484,7 @@ mod tests {
                 },
                 models: ModelsSection {
                     default: "opus".to_string(),
-                    curated: vec![crate::spec::argv::CuratedModel::Id("opus".to_string())],
+                    curated: vec![CuratedModel::Id("opus".to_string())],
                     list_command: None,
                     adapter: None,
                 },
@@ -499,7 +492,7 @@ mod tests {
                 headless: None,
                 route: None,
                 resume: None,
-                placements: crate::spec::route_slot::Placement::anywhere(),
+                placements: Placement::anywhere(),
                 variants: BTreeMap::new(),
                 acp: None,
                 capabilities: Default::default(),

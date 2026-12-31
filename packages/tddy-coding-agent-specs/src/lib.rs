@@ -9,7 +9,6 @@
 //! [`slots::render`]; nothing in that path hard-codes an agent.
 
 mod agent_env_base;
-mod capability;
 pub mod claude_tools;
 pub mod headless;
 mod registry;
@@ -17,57 +16,42 @@ mod route;
 mod session;
 pub mod slots;
 mod spec;
-pub mod terminal_keys;
 
 use std::path::Path;
 
 use tddy_actions_tools::{ToolError, ToolRegistry, BUILTIN_SUPPORT_TOOLS, BUILTIN_TOOLS};
 
+pub use tddy_coding_agent_specs_api::api;
+
+pub use crate::spec::acp::acp_command;
 pub use crate::spec::acp::package_runner;
 pub use crate::spec::acp::AcpCommandError;
-pub use crate::spec::acp::AcpSection;
-pub use crate::spec::activity_slot::{
-    worktree_slug, ActivitySlot, ActivitySource, EmitRule, EntryKind, HookMessageSource, LineRule,
-    SpokenRole, TranscriptEntry, TranscriptPathVars, TranscriptSource, TRANSCRIPT_PATH_VARIABLES,
-};
-pub use crate::spec::argv::CuratedModel;
-pub use crate::spec::argv::ModelsSection;
-pub use crate::spec::effort_slot::{EffortCarry, EffortSlot};
-pub use crate::spec::headless_section::HeadlessPermissionPolicy;
-pub use crate::spec::headless_section::HeadlessSection;
-pub use crate::spec::model_report_slot::ModelReportSource;
+pub use crate::spec::argv::{model_listing_argv, render_run_argv};
+pub use crate::spec::pass_env::passed_env;
 pub use crate::spec::route_slot::routed_agent;
-pub use crate::spec::route_slot::Placement;
-pub use crate::spec::route_slot::PlacementError;
-pub use crate::spec::route_slot::ResumeSlot;
-pub use crate::spec::route_slot::RouteSlot;
-pub use crate::spec::slot_shapes::FlagSlot;
-pub use crate::spec::slot_shapes::HooksSlot;
-pub use crate::spec::slot_shapes::InstructionsSlot;
-pub use crate::spec::slot_shapes::McpFormat;
-pub use crate::spec::slot_shapes::McpSlot;
-pub use crate::spec::slot_shapes::OverlayInstructionsSlot;
-pub use crate::spec::slot_shapes::SettingsPermissionsSlot;
-pub use crate::spec::slot_shapes::ToolSlot;
-pub use crate::spec::slot_shapes::Unsupported;
-pub use crate::spec::turn_input_slot::TurnInputSlot;
-pub use crate::spec::variant::AgentVariant;
-pub use crate::spec::variant::VariantError;
-pub use crate::spec::variant::HOST_AGENT_VARIANT;
+pub use crate::spec::variant::{
+    variant_args, variant_hooks_args, VariantError, HOST_AGENT_VARIANT,
+};
 pub use agent_env_base::{
     AgentEnvBase, AgentEnvBaseError, AGENT_ENV_BASE_EMBEDDED_PATH, AGENT_ENV_BASE_OVERRIDE,
     AGENT_ENV_BASE_YAML,
 };
-pub use capability::Capability;
 pub use registry::{CodingAgentRegistry, RegistryError};
 pub use route::{ProviderKind, RouteShape, RouteSupport, RoutedAgent};
 pub use session::{
     is_no_agent_session_type, DeclaredSessionType, LaunchKind, SessionExtension, SessionSection,
     NO_AGENT_SESSION_TYPE, SESSION_EXTENSION,
 };
-pub use spec::{
-    CodingAgentExtension, CodingAgentSection, CodingAgentSpec, PeerNameSlot, SpecError,
-    CODING_AGENT_EXTENSION, DEFAULT_ANSWER_WAIT_SECS,
+pub use spec::{coding_agent_spec_of, CodingAgentExtension, SpecError, CODING_AGENT_EXTENSION};
+pub use tddy_coding_agent_specs_api::api::{
+    worktree_slug, AcpSection, ActivitySlot, ActivitySource, AgentVariant, Capability,
+    CodingAgentSection, CodingAgentSpec, CodingAgents, CuratedModel, EffortCarry, EffortSlot,
+    EmitRule, EntryKind, FlagSlot, HeadlessPermissionPolicy, HeadlessSection, HookMessageSource,
+    HooksSlot, InstructionsSlot, LineRule, McpFormat, McpSlot, ModelReportSource, ModelsSection,
+    NoCodingAgents, OverlayInstructionsSlot, PeerNameSlot, Placement, PlacementError, ResumeSlot,
+    RouteSlot, SettingsPermissionsSlot, SpokenRole, ToolSlot, TranscriptEntry, TranscriptPathVars,
+    TranscriptSource, TurnInputSlot, Unsupported, DEFAULT_ANSWER_WAIT_SECS,
+    TRANSCRIPT_PATH_VARIABLES,
 };
 
 // The embedded spec files: text held by the `files` library, re-exported under the paths every
@@ -168,7 +152,7 @@ pub fn embedded_spec(id: &str) -> Result<CodingAgentSpec, SpecError> {
             message: e.to_string(),
         }
     })?;
-    CodingAgentSpec::of(&def)
+    coding_agent_spec_of(&def)
 }
 
 /// The registry a host that launches coding agents uses: the [`embedded_tool_sources`], with
