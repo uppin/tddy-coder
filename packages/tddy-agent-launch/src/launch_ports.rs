@@ -229,8 +229,8 @@ pub struct LaunchSessions {
     /// built from. `None` on a host the composition root installed none on — and on every test
     /// host, which asserts outcomes, not counters.
     pub metrics: Option<Arc<dyn crate::metrics_api::MetricsRecorder>>,
-    /// What reads this host's processes, for the capture of an agent that outlives its stop grace.
-    pub processes: Arc<dyn crate::metrics_api::ProcessReader>,
+    /// What captures an agent that outlives its stop grace, before it is killed.
+    pub capturer: Arc<dyn crate::process_capture_api::AgentCapturer>,
     /// The filesystem launches read and write through — `DiskFs` in production, `MemFs` in a
     /// test that drives a launch without touching disk.
     pub fs: Arc<dyn tddy_fs_contract::Fs>,

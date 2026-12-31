@@ -1,8 +1,8 @@
 load("//bazel:rust.bzl", "tddy_rust_crate")
 
 # The suites of `tddy-session-lifecycle` that wire it to the implementation of another deep module (the LiveKit
-# plugin, the hosts roster, the session tool client): a deep module may not name one, even in tests, while a
-# tests-only wiring part may. No library, no binary, only `test-<stem>` targets.
+# plugin, the hosts roster, the session tool client, the OS's agent capturer): a deep module may not name one,
+# even in tests, while a tests-only wiring part may. No library, no binary, only `test-<stem>` targets.
 tddy_rust_crate(
     name = "tddy-session-lifecycle-whole-wiring-tests",
     testonly = True,
@@ -28,16 +28,20 @@ tddy_rust_crate(
         "//packages/tddy-host-service",
         "//packages/tddy-livekit",
         "//packages/tddy-livekit-testkit",
+        "//packages/tddy-metrics",
+        "//packages/tddy-process-capture",
         "//packages/tddy-remote-shell",
         "//packages/tddy-rpc",
         "//packages/tddy-sandbox-fixtures",
         "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
         "//packages/tddy-service",
+        "//packages/tddy-session-activity",
         "//packages/tddy-session-files",
         "//packages/tddy-session-lifecycle",
         "//packages/tddy-session-tool-client",
         "//packages/tddy-spawn",
         "//packages/tddy-supervisor/api:api",
+        "//packages/tddy-task/api:api",
         "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-terminal-rpc",
         "//packages/tddy-testing-commons",

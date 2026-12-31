@@ -16,6 +16,8 @@ use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_kernel::session_notification::{
     SessionNotificationKind, SessionNotificationSource,
 };
+use tddy_metrics::OsProcesses;
+use tddy_process_capture::OsCapturer;
 use tddy_session_activity::freeze_watchdog::FreezeWatchdog;
 use tddy_session_activity::session_notifications::{
     RecordingSessionNotificationSubscriber, SessionNotificationBus,
@@ -61,7 +63,10 @@ async fn a_session_reporting(status: &str) -> World {
             test_config(tddy_fs_testing::disk_fs()),
             tddy_sandbox_testing::a_sandbox_ports(),
         )
-        .with_session_notification_bus(Arc::new(bus)),
+        .with_session_notification_bus(Arc::new(bus))
+        .with_agent_capturer(Arc::new(OsCapturer {
+            processes: Arc::new(OsProcesses),
+        })),
     );
     host.install_sandbox_rpc_bridge();
     let daemon = TestDaemon::from_arc(host);
@@ -90,7 +95,7 @@ impl World {
             started.extend(
                 self.daemon
                     .connection()
-                    .tick_freeze_watchdog(watchdog, t0 + *after)
+                    .tick_freeze_watchdog(watchdog, &OsProcesses, t0 + *after)
                     .await,
             );
         }

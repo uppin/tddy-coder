@@ -14,13 +14,13 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use tddy_agent_launch::stop_target::{ProcessRole, StopTarget};
-use tddy_agent_launch::terminate_capture::{AgentCapturer, CaptureStep};
+use tddy_agent_launch::terminate_capture::CaptureStep;
 use tddy_agent_launch::terminate_task::{
     spawn_termination, termination_outcome, StopCause, TerminateAgent, TerminationOutcome,
 };
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_cli_sessions::process_start::process_start;
-use tddy_process_capture::{CaptureReport, CaptureRequest};
+use tddy_process_capture_api::api::{AgentCapturer, CaptureReport, CaptureRequest};
 use tddy_task_api::api::Tasks;
 use tddy_task_contract::MemTasks;
 use tokio::io::{AsyncBufReadExt, BufReader};

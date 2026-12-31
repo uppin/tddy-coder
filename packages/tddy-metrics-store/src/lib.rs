@@ -7,6 +7,7 @@
 //! incident left only logs: this is the history that was missing.
 
 pub(crate) use tddy_metrics_api::api as metrics_api;
+pub use tddy_metrics_store_api::api;
 mod query;
 mod sampler;
 mod session_processes;
@@ -17,11 +18,7 @@ pub use sampler::{
     daemon_store, MetricsSampler, SampleSource, SampledSources, TaskCounts, METRICS_DIR,
 };
 pub use session_processes::{
-    SessionProcessMetrics, SessionProcessRoots, SessionProcessSource, SessionRootsProvider,
-    TOP_PROCESSES_PER_SESSION,
+    SessionProcessMetrics, SessionProcessSource, SessionRootsProvider, TOP_PROCESSES_PER_SESSION,
 };
 pub use sources::{DaemonMetricsSource, DiskSource, LimitsSource, ProcessSource, TaskSource};
-pub use store::{
-    Aggregate, MetricsStore, Point, QueryAnswer, Sample, SeriesInfo, SeriesKind, SeriesQuery,
-    StoreConfig, StoreError, TimeRange,
-};
+pub use store::{MetricsStore, Sample, StoreConfig};

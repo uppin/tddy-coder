@@ -10,6 +10,10 @@ directory with a `summary.json`.
 Each tool has its own timeout and the whole capture has a budget. A tool that fails or times out
 is recorded in the summary, and never makes the capture fail.
 
+`api/` holds what a caller names: the `AgentCapturer` port and the request, report and trigger values.
+`OsCapturer`, the implementation over the OS's own tools, is in the crate itself; the daemon hands it to
+the session host (`DaemonSessionHost::with_agent_capturer`), and a host given none refuses every capture.
+
 Used by the daemon's `terminate_session` task, which captures an agent still running when its
 stop grace runs out, before it SIGKILLs it (`#hard-stop` 2/5).
 

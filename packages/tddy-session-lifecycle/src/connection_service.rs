@@ -409,6 +409,7 @@ mod stack_child_spawn_agent_tests;
 /// call to [`crate::stack_doc_attachments`] fails here, which no test of that pure helper does.
 #[cfg(test)]
 mod stack_child_spawn_tests;
+mod svc_agent_capture_wiring;
 mod svc_agent_roster_wiring;
 mod svc_artifact_manifest_wiring;
 mod svc_askpass_wiring;

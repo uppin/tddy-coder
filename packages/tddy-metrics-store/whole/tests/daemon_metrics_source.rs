@@ -5,9 +5,8 @@ use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use tddy_metrics::{listeners, DaemonMetrics, JoinResult, LiveKitRoomKind, RpcCall};
-use tddy_metrics_store::{
-    DaemonMetricsSource, MetricsSampler, MetricsStore, StoreConfig, TimeRange,
-};
+use tddy_metrics_store::api::TimeRange;
+use tddy_metrics_store::{DaemonMetricsSource, MetricsSampler, MetricsStore, StoreConfig};
 
 /// 2026-12-04T12:00:00Z.
 fn noon() -> SystemTime {

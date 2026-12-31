@@ -1,5 +1,5 @@
 //! The capture step of a termination (`#hard-stop` 2/5): an agent still running when its grace
-//! runs out is captured — root in depth, tree shallowly ([`tddy_process_capture`]) — before the
+//! runs out is captured — root in depth, tree shallowly, by the step's [`AgentCapturer`] — before the
 //! `terminate_session` task SIGKILLs it.
 //!
 //! The step is bounded by [`CaptureStep::budget`]: a capture that has not finished by then is
@@ -12,41 +12,19 @@
 //!
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-09-hard-stop-freeze-capture.md
 
-use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use async_trait::async_trait;
 use tddy_daemon_kernel::session_notification::{
     CaptureNotice, SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_process_capture::{CaptureReport, CaptureRequest};
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 
-use crate::metrics_api::ProcessReader;
+use crate::process_capture_api::AgentCapturer;
 
 /// Where, under a session's directory, its captures are written: one directory per capture.
 pub const FREEZE_CAPTURES_DIR: &str = "artifacts/freeze-captures";
-
-/// What captures a process. [`OsCapturer`] in the daemon; a test substitutes one it controls.
-#[async_trait]
-pub trait AgentCapturer: Send + Sync {
-    async fn capture(&self, request: CaptureRequest) -> io::Result<CaptureReport>;
-}
-
-/// The OS's own tools, through [`tddy_process_capture::capture_process`].
-pub struct OsCapturer {
-    /// Lists the captured agent's process tree.
-    pub processes: Arc<dyn ProcessReader>,
-}
-
-#[async_trait]
-impl AgentCapturer for OsCapturer {
-    async fn capture(&self, request: CaptureRequest) -> io::Result<CaptureReport> {
-        tddy_process_capture::capture_process(request, self.processes.as_ref()).await
-    }
-}
 
 /// The captures directory of the session whose directory is `session_dir`:
 /// `<session_dir>/`[`FREEZE_CAPTURES_DIR`].

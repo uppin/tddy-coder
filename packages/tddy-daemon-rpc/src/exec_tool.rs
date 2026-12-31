@@ -182,7 +182,7 @@ pub(crate) struct ProjectHomeHost {
     /// (`#automations` 2/4). `None` on a host with none installed.
     pub(crate) automations: Option<Arc<tddy_automations::AutomationStore>>,
     /// This host's recorded metrics, which the two metrics tools read (`#bounds` 12/13).
-    pub(crate) metrics_store: Option<Arc<tddy_metrics_store::MetricsStore>>,
+    pub(crate) metrics_store: Option<Arc<dyn tddy_metrics_store_api::api::MetricHistory>>,
     /// Settles the work-queue fetch's SSH key before git runs (`#key-unlock` 5/7); `None` fetches
     /// as before.
     pub(crate) git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,

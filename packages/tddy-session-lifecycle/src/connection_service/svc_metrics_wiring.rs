@@ -3,19 +3,21 @@
 
 use std::sync::Arc;
 
+use tddy_metrics_api::api::MetricsRecorder;
+
 use super::DaemonSessionHost;
 
 impl DaemonSessionHost {
     /// Install the metrics session starts are counted on (builder pattern). `None` — the
     /// default — leaves starts uncounted: a host with no `metrics:` section, and every test
     /// host, which asserts outcomes rather than counters.
-    pub fn with_metrics(mut self, metrics: Option<Arc<tddy_metrics::DaemonMetrics>>) -> Self {
+    pub fn with_metrics(mut self, metrics: Option<Arc<dyn MetricsRecorder>>) -> Self {
         self.installs.metrics = metrics;
         self
     }
 
     /// The metrics installed with [`Self::with_metrics`].
-    pub(crate) fn metrics(&self) -> Option<Arc<tddy_metrics::DaemonMetrics>> {
+    pub(crate) fn metrics(&self) -> Option<Arc<dyn MetricsRecorder>> {
         self.installs.metrics.clone()
     }
 }

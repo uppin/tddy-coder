@@ -8,7 +8,7 @@
 //! What it observes of a session:
 //! - its phase and last hook report: `.session.yaml`'s `activity_status` and `updated_at`;
 //! - its main terminal's output: the capture's `end_offset`;
-//! - its process tree's CPU time: `process_tree::walk` over the session's process roots.
+//! - its process tree's CPU time: a [`ProcessReader`] walk over the session's process roots.
 //!
 //! Remote-target sessions are not watched: no process of theirs runs here.
 //!
@@ -22,7 +22,10 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use tddy_agent_launch::terminate_capture::{freeze_captures_dir, CaptureAnnouncer};
 use tddy_daemon_kernel::config::{FreezeWatchdogConfig, FREEZE_WATCHDOG_TICK};
-use tddy_process_capture::{capture_process, CaptureRequest, CaptureTrigger, DEFAULT_TOOL_TIMEOUT};
+use tddy_metrics_api::api::ProcessReader;
+use tddy_process_capture_api::api::{
+    AgentCapturer, CaptureRequest, CaptureTrigger, DEFAULT_TOOL_TIMEOUT,
+};
 use tddy_session_activity::freeze_watchdog::{FreezeVerdict, FreezeWatchdog, Observation};
 use tddy_session_activity::idle_transitions::phase_of;
 use tddy_task_api::api::{Retention, TaskBody, TaskContext, TaskHandle, TaskSpec, TaskStatus};
@@ -46,6 +49,7 @@ struct QuietCapture {
     into: PathBuf,
     budget: Duration,
     announce: Option<CaptureAnnouncer>,
+    capturer: Arc<dyn AgentCapturer>,
 }
 
 impl QuietCapture {
@@ -92,7 +96,7 @@ impl TaskBody for QuietCapture {
                 self.log(&ctx, format!("{}: capture abandoned", self.session_id));
                 return TaskStatus::Cancelled;
             }
-            report = capture_process(request, &tddy_metrics::OsProcesses) => match report {
+            report = self.capturer.capture(request) => match report {
                 Ok(report) => report,
                 Err(error) => {
                     self.log(&ctx, format!("{}: capture failed: {error}", self.session_id));
@@ -163,8 +167,13 @@ impl DaemonSessionHost {
         None
     }
 
-    /// An [`Observation`] at `at` of every live local session this host holds.
-    pub async fn freeze_observations(&self, at: Instant) -> Vec<(String, Observation)> {
+    /// An [`Observation`] at `at` of every live local session this host holds, its CPU time read
+    /// through `processes`.
+    pub async fn freeze_observations(
+        &self,
+        processes: &dyn ProcessReader,
+        at: Instant,
+    ) -> Vec<(String, Observation)> {
         let live: Vec<String> = self
             .cli_manager
             .live_agent_sessions()
@@ -214,7 +223,7 @@ impl DaemonSessionHost {
             let tree_cpu_seconds = if pids.is_empty() {
                 0.0
             } else {
-                match tddy_metrics::process_tree::walk(&pids) {
+                match processes.walk(&pids) {
                     Ok(tree) => tree.cpu_seconds(),
                     Err(error) => {
                         log::debug!(
@@ -244,9 +253,10 @@ impl DaemonSessionHost {
     pub async fn tick_freeze_watchdog(
         &self,
         watchdog: &mut FreezeWatchdog,
+        processes: &dyn ProcessReader,
         at: Instant,
     ) -> Vec<Arc<TaskHandle>> {
-        let observations = self.freeze_observations(at).await;
+        let observations = self.freeze_observations(processes, at).await;
         let mut tasks = Vec::new();
         for (session_id, observation) in &observations {
             if let Some(verdict) = watchdog.observe(session_id, observation.clone()) {
@@ -302,6 +312,7 @@ impl DaemonSessionHost {
                     into: freeze_captures_dir(&session_dir),
                     budget: self.config.session_stop.capture_budget(),
                     announce,
+                    capturer: Arc::clone(&self.ports.agent_capturer),
                 }),
                 TaskSpec {
                     kind: CAPTURE_TASK_KIND.to_string(),
@@ -320,6 +331,7 @@ impl DaemonSessionHost {
 pub fn spawn_freeze_watchdog(
     host: Arc<DaemonSessionHost>,
     config: &FreezeWatchdogConfig,
+    processes: Arc<dyn ProcessReader>,
 ) -> Option<JoinHandle<()>> {
     if !config.enabled {
         return None;
@@ -331,7 +343,7 @@ pub fn spawn_freeze_watchdog(
         ticker.tick().await; // consume the immediate first tick
         loop {
             ticker.tick().await;
-            host.tick_freeze_watchdog(&mut watchdog, Instant::now())
+            host.tick_freeze_watchdog(&mut watchdog, processes.as_ref(), Instant::now())
                 .await;
         }
     }))

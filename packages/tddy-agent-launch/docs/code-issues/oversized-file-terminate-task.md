@@ -20,6 +20,7 @@ outcome logging) out of the grace/SIGKILL core, a `/code-restructuring` job of i
 | 2026-12-26 | 589 → 591 | a stop now waits for what it killed to be gone: the wait is a new child module, `terminate_task/exit.rs`; +2 here is its `mod` declaration. Measured to the first `#[cfg(test)]` |
 | 2026-12-26 | 573 | **better** by 18 (591 → 573): `#flat-deps` 15/15 (#1385) passes the `Fs` port here and moves a block into a child module. Still over budget |
 | 2026-12-30 | 571 → 574 | **worse** by 3: #1610 (`#flat-t4` 32), rustfmt reflow of the task-port imports. Not split: no concern moved in |
+| 2026-12-30 | 574 → 576 | **worse** by 2 in #1615 (`#flat-t4` 40): the capture values and port moved to `tddy-process-capture/api`, and rustfmt wraps the longer import paths. Split deferred: under the 5-line bound |
 
 ## What the tool found
 

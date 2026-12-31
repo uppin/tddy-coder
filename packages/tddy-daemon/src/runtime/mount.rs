@@ -172,7 +172,11 @@ impl BuildContext {
                 Arc::clone(&shared.codebase_connections),
                 Arc::clone(&shared.session_liveness),
             )
-            .with_metrics(self.metrics.clone())
+            .with_metrics(self.metrics.clone().map(|metrics| metrics as _))
+            // A stop, a shutdown and the freeze watchdog capture an agent with the OS's own tools.
+            .with_agent_capturer(Arc::new(tddy_process_capture::OsCapturer {
+                processes: Arc::new(tddy_metrics::OsProcesses),
+            }))
             .with_automations_opened(
                 &self.identity.keys.tddy_data_dir,
                 tddy_daemon_kernel::now_unix_ms(),

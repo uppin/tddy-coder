@@ -33,7 +33,7 @@ tddy_rust_crate(
         "//packages/tddy-host-service",
         "//packages/tddy-limits",
         "//packages/tddy-metrics/api",
-        "//packages/tddy-process-capture",
+        "//packages/tddy-process-capture/api:api",
         "//packages/tddy-projects",
         "//packages/tddy-pty/api:api",
         "//packages/tddy-remote-shell",

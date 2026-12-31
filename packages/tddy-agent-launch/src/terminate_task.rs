@@ -308,12 +308,14 @@ impl TerminateAgent {
                 step.budget.as_secs_f64()
             ),
         );
-        let request = tddy_process_capture::CaptureRequest {
+        let request = crate::process_capture_api::CaptureRequest {
             root_pid: pid,
-            trigger: tddy_process_capture::CaptureTrigger::StopGraceExpired,
+            trigger: crate::process_capture_api::CaptureTrigger::StopGraceExpired,
             out_dir_parent: step.into.clone(),
             budget: step.budget,
-            tool_timeout: step.budget.min(tddy_process_capture::DEFAULT_TOOL_TIMEOUT),
+            tool_timeout: step
+                .budget
+                .min(crate::process_capture_api::DEFAULT_TOOL_TIMEOUT),
         };
         let cancel = ctx.cancel_token();
         let report = tokio::select! {

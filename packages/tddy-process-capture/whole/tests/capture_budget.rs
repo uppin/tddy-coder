@@ -9,8 +9,9 @@ use std::time::{Duration, Instant};
 
 use support::a_request;
 use tddy_metrics::process_tree::ProcessReading;
+use tddy_process_capture::api::ToolStatus;
 use tddy_process_capture::{
-    capture_tools, capture_with, read_summary, CaptureTool, ToolKind, ToolStatus, PS_FILE,
+    capture_tools, capture_with, read_summary, CaptureTool, ToolKind, PS_FILE,
 };
 
 /// A tool that never exits on its own: `tail -f /dev/null`.

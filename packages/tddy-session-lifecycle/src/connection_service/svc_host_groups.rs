@@ -80,6 +80,9 @@ pub(crate) struct HostPorts {
     pub(super) artifact_manifests: Option<
         Arc<dyn tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifests>,
     >,
+    /// What captures an agent that outlives its stop grace or goes quiet mid-turn. One that
+    /// refuses every capture until [`DaemonSessionHost::with_agent_capturer`].
+    pub(super) agent_capturer: Arc<dyn tddy_process_capture_api::api::AgentCapturer>,
 }
 impl HostPorts {
     /// The unwired port set: every surface refuses or no-ops until the composition root
@@ -102,6 +105,7 @@ impl HostPorts {
             demo_vm: None,
             demo_plans: None,
             artifact_manifests: None,
+            agent_capturer: Arc::new(super::svc_agent_capture_wiring::NoAgentCapturer),
         }
     }
 }
@@ -161,7 +165,7 @@ pub(crate) struct HostInstalls {
     pub(super) session_vault_settle:
         Option<tddy_agent_launch::session_vault_settle::SessionVaultSettle>,
     /// This host's recorded metrics (`#bounds` 12/13), installed by the composition root.
-    pub(super) metrics_store: Option<Arc<tddy_metrics_store::MetricsStore>>,
+    pub(super) metrics_store: Option<Arc<dyn tddy_metrics_store_api::api::MetricHistory>>,
     /// The central watch over each project's remote trunk (`#orchestra` 5/9); `None` on a host
     /// with none.
     pub(super) trunk_watching: Option<Arc<super::svc_trunk_watch_wiring::TrunkWatching>>,
@@ -172,7 +176,7 @@ pub(crate) struct HostInstalls {
     /// The daemon's Prometheus metrics, installed by the composition root with
     /// [`DaemonSessionHost::with_metrics`]. `None` on a host with no `metrics:` section, whose starts are
     /// then uncounted — and on every test host, which asserts outcomes, not counters.
-    pub(super) metrics: Option<Arc<tddy_metrics::DaemonMetrics>>,
+    pub(super) metrics: Option<Arc<dyn tddy_metrics_api::api::MetricsRecorder>>,
     /// The RPC families served above this crate, installed last by the composition root with
     /// [`DaemonSessionHost::with_rpc_families`]. `None` until then, and [`DaemonSessionHost::rpc_families`] refuses rather
     /// than serving a room without them — see [`crate::rpc_families`], which owns it (hence

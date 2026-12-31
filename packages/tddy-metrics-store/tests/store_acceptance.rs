@@ -6,10 +6,8 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use tddy_metrics_store::{
-    Aggregate, MetricsStore, Point, Sample, SeriesKind, SeriesQuery, StoreConfig, StoreError,
-    TimeRange,
-};
+use tddy_metrics_store::api::{Aggregate, Point, SeriesKind, SeriesQuery, StoreError, TimeRange};
+use tddy_metrics_store::{MetricsStore, Sample, StoreConfig};
 
 /// 2026-12-04T00:00:00Z.
 const DEC_4: u64 = 1_796_342_400;

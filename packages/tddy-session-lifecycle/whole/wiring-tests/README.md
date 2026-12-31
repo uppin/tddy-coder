@@ -10,5 +10,9 @@ wire it to another deep module's implementation, which `tddy-session-lifecycle` 
   `tddy-host-roster`.
 - `token_renewal_constants_agree.rs` compares the constants of `tddy-session-tool-client` with those of
   `tddy-agent-launch`.
+- `freeze_watchdog.rs` (the watchdog captures a session gone quiet mid-turn) and
+  `agent_capture_notification.rs` (a capture taken before a kill raises a notification naming it)
+  install the OS's real capturer of `tddy-process-capture`, whose api alone `tddy-session-lifecycle`
+  names (`P594` cut).
 
 The fixtures stay in `packages/tddy-session-lifecycle/tests/` and are named with `#[path]`.
