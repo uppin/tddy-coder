@@ -17,7 +17,7 @@
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
-use tddy_credentials::SecretString;
+use tddy_credentials_api::api::SecretString;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_host_service::coder_derived_hosts::{CoderAccountRef, CoderAccountSource};
 use tddy_host_service::coder_workspaces::{

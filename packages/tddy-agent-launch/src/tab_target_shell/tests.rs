@@ -13,7 +13,7 @@ use std::sync::Arc;
 use pretty_assertions::assert_eq;
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_core::SessionTarget;
-use tddy_credentials::SecretString;
+use tddy_credentials_api::api::SecretString;
 use tddy_host_service::coder_derived_hosts::CoderAccountRef;
 use tddy_host_service::coder_workspaces::{CoderCredentialSource, CoderCredentials};
 use tddy_host_service::test_util::{a_coder_vault_of, ACoderVault};

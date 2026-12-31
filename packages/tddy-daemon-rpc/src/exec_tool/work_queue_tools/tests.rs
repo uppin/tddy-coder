@@ -10,10 +10,10 @@ use super::*;
 
 use std::sync::Arc;
 
-use tddy_credentials::{
-    AccountId, CredentialRecord, CredentialStore, ProviderId, SecretString, SessionVaults,
-    FIRST_VERSION,
+use tddy_credentials_api::api::{
+    AccountId, CredentialRecord, CredentialVaults, ProviderId, SecretString, FIRST_VERSION,
 };
+use tddy_credentials_testing::InMemoryVaults;
 use tddy_github_api::api::pr_api::{
     CheckRun, CheckStatus, PrDetail, PrFile, PrIssueComment, PrLookupOutcome, PrRef, PrReview,
     PrReviewComment, PrSearchHit, PrSearchQuery, PrState,
@@ -38,34 +38,15 @@ fn a_github_account_without_identifiers() -> CredentialRecord {
 }
 
 /// Vaults holding Ada's identifier-less account, unlocked; and access to them as her session.
-fn access_to_ada_s_vault_without_identifiers(
-) -> (tempfile::TempDir, Arc<SessionVaults>, SessionAccountAccess) {
-    let dir = tempfile::tempdir().expect("a temporary directory");
-    let passphrase = SecretString::new("correct horse battery staple");
-    let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        &CredentialStore::path_in(dir.path(), "ada"),
-        &passphrase,
-        "ada",
-    )
-    .expect("Ada's vault is created");
-    store
-        .put(a_github_account_without_identifiers())
-        .expect("the record is retained");
-    let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        dir.path(),
-    ));
-    vaults
-        .unlock("ada", &passphrase)
-        .expect("Ada's passphrase opens her vault");
+fn access_to_ada_s_vault_without_identifiers() -> (Arc<InMemoryVaults>, SessionAccountAccess) {
+    let vaults = InMemoryVaults::open_for("ada", vec![a_github_account_without_identifiers()]);
     let access = SessionAccountAccess::new(
         &tddy_fs_testing::disk_fs(),
-        Some(Arc::clone(&vaults)),
+        Some(vaults.clone()),
         Arc::new(|token: &str| (token == "session-token-for-ada").then(|| "ada".to_string())),
         "session-token-for-ada",
     );
-    (dir, vaults, access)
+    (vaults, access)
 }
 
 /// GitHub serving pull request 7, and nothing else.
@@ -201,15 +182,14 @@ impl GithubPrInsightApi for APrSeven {
 /// fixture queue `owner` owns.
 struct VaultBackedHost {
     host: tddy_changeset_fixtures::work_queue_fixtures::AStackHost,
-    _vault_dir: tempfile::TempDir,
-    vaults: Arc<SessionVaults>,
+    vaults: Arc<InMemoryVaults>,
     access: SessionAccountAccess,
 }
 
 fn a_vault_backed_host() -> VaultBackedHost {
     let host = a_stack_host(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     host.orchestrator("owner", a_queue_linking(None));
-    let (_vault_dir, vaults, access) = access_to_ada_s_vault_without_identifiers();
+    let (vaults, access) = access_to_ada_s_vault_without_identifiers();
     write_projects_on(
         &tddy_fs_testing::DiskFs,
         &host.projects_dir(),
@@ -234,7 +214,6 @@ fn a_vault_backed_host() -> VaultBackedHost {
     .expect("the project row is written");
     VaultBackedHost {
         host,
-        _vault_dir,
         vaults,
         access,
     }

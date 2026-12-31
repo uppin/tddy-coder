@@ -44,7 +44,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use tddy_coding_subagent::ApprovalRoutes;
-use tddy_credentials::SessionVaults;
+use tddy_credentials_api::api::CredentialVaults;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_host_service::{GithubCli, HostServiceImpl};
@@ -126,7 +126,7 @@ pub(crate) struct ProjectHomeHost {
     /// `None` on a daemon with no GitHub inbox.
     pub(crate) pr_watcher: Option<Arc<tddy_session_activity::pr_activity::PrWatcher>>,
     /// The vaults a project-home git tool reads a target's GitHub identity from (`#project-home` 7/7).
-    pub(crate) credential_vaults: Option<Arc<SessionVaults>>,
+    pub(crate) credential_vaults: Option<Arc<dyn CredentialVaults>>,
     pub(crate) github_cli: GithubCli,
     /// The size calculator the Worktrees screen streams from, shared with the host, so a project-home
     /// `ListWorktrees` call reads the same calculation state (`#start-parity` 3/9).

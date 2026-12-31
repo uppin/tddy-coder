@@ -67,3 +67,4 @@ tddy-spawn = { path = "../../../tddy-spawn" }
 tddy-stdio = { path = "../../../tddy-stdio" }
 tddy-tool-engine = { path = "../../../tddy-tool-engine" }
 tddy-usage = { path = "../../../tddy-usage" }
+tddy-credentials-testing = { path = "../../../tddy-credentials/testing" }

@@ -103,7 +103,7 @@ fn a_daemon_whose_vault_is_locked() -> ADaemon {
         )),
     );
     let settle = SessionVaultSettle::new(
-        Arc::clone(&vaults),
+        vaults.clone(),
         Arc::new(UnlockThrottle::default()),
         DAEMON_LABEL,
         Some(Arc::new(endpoint)),
@@ -175,7 +175,7 @@ impl ADaemon {
     fn the_sessions_account_token(&self) -> Result<String, String> {
         SessionAccountAccess::for_subject(
             &tddy_fs_testing::disk_fs(),
-            Some(Arc::clone(&self.vaults)),
+            Some(self.vaults.clone()),
             OWNER,
         )
         .acting_token(&[AccountAssignment {

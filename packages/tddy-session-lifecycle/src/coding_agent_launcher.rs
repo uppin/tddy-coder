@@ -81,7 +81,7 @@ pub struct DaemonLauncherDeps {
     /// relays a coding agent that must run as another user through that supervisor.
     pub spawn_backend: tddy_spawn::supervisor_client::SpawnBackendChoice,
     /// The session owners' vaults a provider account's route is read from.
-    pub vaults: Option<Arc<tddy_credentials::SessionVaults>>,
+    pub vaults: Option<Arc<dyn tddy_credentials_api::api::CredentialVaults>>,
     pub user_resolver: tddy_daemon_kernel::SessionUserResolver,
     /// What the agent's own tool credential is minted with; `None` for a daemon that signs none.
     pub tokens: Option<tddy_daemon_auth_session_tokens::SessionTokens>,

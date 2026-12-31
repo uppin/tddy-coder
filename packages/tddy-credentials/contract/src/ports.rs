@@ -49,6 +49,9 @@ pub trait CredentialVaults: Send + Sync {
     /// What GitHub last said when it refused `subject`'s stored credential.
     fn github_rejection(&self, subject: &str) -> Option<String>;
 
+    /// Note that GitHub refused `subject`'s stored credential, and what it said.
+    fn record_github_rejection(&self, subject: &str, problem: &str);
+
     /// Keep a login's credential: seal it when the vault is open, hold it pending otherwise.
     fn retain(&self, subject: &str, record: CredentialRecord) -> Result<Retained, VaultError>;
 

@@ -62,7 +62,7 @@ impl Armer {
     pub(crate) fn identity(
         &self,
         fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-        vaults: Option<Arc<tddy_credentials::SessionVaults>>,
+        vaults: Option<Arc<dyn tddy_credentials_api::api::CredentialVaults>>,
         resolver: tddy_daemon_kernel::SessionUserResolver,
         probe: Option<
             tddy_session_lifecycle::connection_service::session_acting_identity::AccountIdentityProbe,

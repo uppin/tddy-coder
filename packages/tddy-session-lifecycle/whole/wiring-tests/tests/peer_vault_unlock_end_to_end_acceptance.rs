@@ -172,8 +172,8 @@ fn the_peer_whose_vault_is_locked() -> ThePeer {
     let endpoint = Arc::new(AskpassEndpoint::new(prompts.clone(), keypair.clone()));
     let throttle = Arc::new(UnlockThrottle::default());
     let settle = SessionVaultSettle::new(
-        Arc::clone(&vaults),
-        Arc::clone(&throttle),
+        vaults.clone(),
+        throttle.clone(),
         PEER,
         Some(endpoint.clone()),
     );
@@ -205,8 +205,8 @@ impl ThePeer {
         let (tx, _events) = tokio::sync::mpsc::unbounded_channel();
         settle_the_start_vault(
             StartVault {
-                vaults: &self.vaults,
-                throttle: &self.throttle,
+                vaults: self.vaults.as_ref(),
+                throttle: self.throttle.as_ref(),
                 daemon_label: PEER,
             },
             &StartSessionRequest::default(),
@@ -223,7 +223,7 @@ impl ThePeer {
     fn the_sessions_github_credential(&self) -> Arc<dyn GithubCredentialHandler> {
         SessionAccountAccess::for_subject(
             &tddy_fs_testing::disk_fs(),
-            Some(Arc::clone(&self.vaults)),
+            Some(self.vaults.clone()),
             OWNER,
         )
         .with_vault_settle(self.settle.clone())

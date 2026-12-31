@@ -1,0 +1,13 @@
+[package]
+name = "tddy-credentials-testing"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "The credential vaults for tests: InMemoryVaults, and the suite every CredentialVaults must pass."
+
+[lib]
+name = "tddy_credentials_testing"
+path = "src/lib.rs"
+
+[dependencies]
+tddy-credentials-contract = { path = "../contract" }

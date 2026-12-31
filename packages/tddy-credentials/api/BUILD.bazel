@@ -2,10 +2,5 @@ load("//bazel:rust.bzl", "tddy_rust_api")
 
 tddy_rust_api(
     crate_name = "tddy_credentials",
-    crates = [
-        "serde",
-        "subtle",
-        "thiserror-2.0.18",
-        "zeroize",
-    ],
+    deps = ["//packages/tddy-credentials/contract:tddy-credentials-contract"],
 )

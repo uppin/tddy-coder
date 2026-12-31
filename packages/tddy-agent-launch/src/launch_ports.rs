@@ -146,10 +146,10 @@ pub struct LaunchSessions {
     pub askpass: Option<Arc<tddy_host_service::askpass::AskpassEndpoint>>,
     /// The daemon's open credential vaults. `None` on a host that keeps none, whose starts read
     /// no vault and settle nothing (`#vault-prompt` 3/5).
-    pub vaults: Option<Arc<tddy_credentials::SessionVaults>>,
+    pub vaults: Option<Arc<dyn tddy_credentials_api::api::CredentialVaults>>,
     /// The daemon's one throttle over vault passphrases, shared with `UnlockVault`. `None` on a
     /// host with none wired, whose starts settle nothing and read fail per-read, as before.
-    pub unlock_throttle: Option<Arc<tddy_credentials::UnlockThrottle>>,
+    pub unlock_throttle: Option<Arc<dyn tddy_credentials_api::api::UnlockGate>>,
     /// What a resume settles its owner's locked vault with before resolving the session's
     /// account (`#vault-prompt` 5/5): the installed settle, sharing the throttle above. `None`
     /// on a host with none installed, whose resumes read the vault as it stands, as before.

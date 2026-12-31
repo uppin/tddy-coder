@@ -35,7 +35,7 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use prost::Message;
-use tddy_credentials::SessionVaults;
+use tddy_credentials_api::api::CredentialVaults;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
@@ -56,7 +56,7 @@ pub struct WorkQueueRpcHandler {
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The git the PR-stack RPCs run, resolved at each use, shared with the host.
     git: tddy_git_exec_contract::GitResolver,
-    credential_vaults: Option<Arc<SessionVaults>>,
+    credential_vaults: Option<Arc<dyn CredentialVaults>>,
     /// The `gh` a Local gh orchestrator's repoint reads its token from.
     github_cli: tddy_host_service::GithubCli,
     rpc_activity: RpcActivity,

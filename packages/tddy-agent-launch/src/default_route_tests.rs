@@ -7,7 +7,8 @@ use std::sync::Arc;
 use tddy_accounts::{endpoints_for, preset, ProviderAccount, META_DEFAULT_FOR};
 use tddy_coding_agent_specs::{routed_agent, CodingAgentRegistry};
 use tddy_core::provider_route::{RouteChoice, RouteSources};
-use tddy_credentials::{AccountId, CredentialStore, SecretString, SessionVaults};
+use tddy_credentials_api::api::{AccountId, CredentialRecord, SecretString};
+use tddy_credentials_testing::InMemoryVaults;
 
 use crate::session_acting_identity::SessionAccountAccess;
 use crate::session_provider_route::{
@@ -20,22 +21,19 @@ const ADA: &str = "ada";
 const ADAS_SESSION: &str = "session-token-for-ada";
 const PASSPHRASE: &str = "correct horse battery staple";
 
-fn ada_whose_meta_account_is_the_claude_cli_default() -> (tempfile::TempDir, SessionAccountAccess) {
+fn ada_whose_meta_account_is_the_claude_cli_default() -> SessionAccountAccess {
     ada_whose_meta_account_is_the_default_for("claude-cli")
 }
 
-fn ada_whose_meta_account_is_the_default_for(
-    harness: &str,
-) -> (tempfile::TempDir, SessionAccountAccess) {
-    let dir = tempfile::tempdir().expect("dir");
-    let passphrase = SecretString::new(PASSPHRASE);
-    let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        &CredentialStore::path_in(dir.path(), ADA),
-        &passphrase,
+fn ada_whose_meta_account_is_the_default_for(harness: &str) -> SessionAccountAccess {
+    access_over(InMemoryVaults::open_for(
         ADA,
-    )
-    .expect("vault");
+        vec![adas_meta_record(harness)],
+    ))
+}
+
+/// Ada's Meta account, marked as her default for `harness`.
+fn adas_meta_record(harness: &str) -> CredentialRecord {
     let meta = preset("meta").expect("meta");
     let mut record = ProviderAccount {
         account: AccountId::new("meta-hackathon"),
@@ -48,19 +46,17 @@ fn ada_whose_meta_account_is_the_default_for(
     record
         .metadata
         .insert(META_DEFAULT_FOR.to_string(), harness.to_string());
-    store.put(record).expect("stored");
-    let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        dir.path(),
-    ));
-    vaults.unlock(ADA, &passphrase).expect("unlocked");
-    let access = SessionAccountAccess::new(
+    record
+}
+
+/// Access to `vaults` as Ada's session.
+fn access_over(vaults: Arc<InMemoryVaults>) -> SessionAccountAccess {
+    SessionAccountAccess::new(
         &tddy_fs_testing::disk_fs(),
         Some(vaults),
         Arc::new(|t: &str| (t == ADAS_SESSION).then(|| ADA.to_string())),
         ADAS_SESSION,
-    );
-    (dir, access)
+    )
 }
 
 /// What a claude-cli start's route is built from: the built-in `claude` spec.
@@ -79,7 +75,7 @@ fn value_of<'a>(pairs: &'a [(String, String)], key: &str) -> Option<&'a str> {
 #[test]
 fn a_claude_cli_start_without_an_account_uses_the_persons_default() {
     // Given
-    let (_dir, access) = ada_whose_meta_account_is_the_claude_cli_default();
+    let access = ada_whose_meta_account_is_the_claude_cli_default();
     let sources = RouteSources {
         user_default: access
             .default_provider_account("claude-cli")
@@ -102,7 +98,7 @@ fn a_claude_cli_start_without_an_account_uses_the_persons_default() {
 #[test]
 fn an_explicit_built_in_choice_overrides_the_default() {
     // Given
-    let (_dir, access) = ada_whose_meta_account_is_the_claude_cli_default();
+    let access = ada_whose_meta_account_is_the_claude_cli_default();
     let sources = RouteSources {
         session: Some(RouteChoice::BuiltIn),
         user_default: access
@@ -121,7 +117,7 @@ fn an_explicit_built_in_choice_overrides_the_default() {
 #[test]
 fn a_harness_with_no_default_has_none() {
     // Given
-    let (_dir, access) = ada_whose_meta_account_is_the_claude_cli_default();
+    let access = ada_whose_meta_account_is_the_claude_cli_default();
 
     // Then
     assert_eq!(
@@ -132,18 +128,12 @@ fn a_harness_with_no_default_has_none() {
 
 /// Ada's vault from [`ada_whose_meta_account_is_the_claude_cli_default`], after a daemon restart
 /// left it locked.
-fn ada_whose_vault_is_locked() -> (tempfile::TempDir, SessionAccountAccess) {
-    let (dir, _unlocked) = ada_whose_meta_account_is_the_claude_cli_default();
-    let access = SessionAccountAccess::new(
-        &tddy_fs_testing::disk_fs(),
-        Some(Arc::new(SessionVaults::new(
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            dir.path(),
-        ))),
-        Arc::new(|t: &str| (t == ADAS_SESSION).then(|| ADA.to_string())),
-        ADAS_SESSION,
-    );
-    (dir, access)
+fn ada_whose_vault_is_locked() -> SessionAccountAccess {
+    access_over(InMemoryVaults::locked_for(
+        ADA,
+        PASSPHRASE,
+        vec![adas_meta_record("claude-cli")],
+    ))
 }
 
 fn a_start(built_in: bool) -> StartSessionRequest {
@@ -157,7 +147,7 @@ fn a_start(built_in: bool) -> StartSessionRequest {
 #[test]
 fn a_start_naming_no_account_reads_the_default_into_its_sources() {
     // Given
-    let (_dir, access) = ada_whose_meta_account_is_the_claude_cli_default();
+    let access = ada_whose_meta_account_is_the_claude_cli_default();
 
     // When
     let sources = session_route_sources_with_default(&a_start(false), "claude-cli", &access)
@@ -170,7 +160,7 @@ fn a_start_naming_no_account_reads_the_default_into_its_sources() {
 #[test]
 fn a_start_naming_no_account_is_refused_while_the_vault_is_locked() {
     // Given
-    let (_dir, access) = ada_whose_vault_is_locked();
+    let access = ada_whose_vault_is_locked();
 
     // When
     let refusal = session_route_sources_with_default(&a_start(false), "claude-cli", &access)
@@ -183,7 +173,7 @@ fn a_start_naming_no_account_is_refused_while_the_vault_is_locked() {
 #[test]
 fn an_explicit_built_in_start_does_not_need_the_vault_unlocked() {
     // Given
-    let (_dir, access) = ada_whose_vault_is_locked();
+    let access = ada_whose_vault_is_locked();
 
     // When
     let sources = session_route_sources_with_default(&a_start(true), "claude-cli", &access)
@@ -198,8 +188,8 @@ fn an_explicit_built_in_start_does_not_need_the_vault_unlocked() {
 fn a_default_stored_under_either_id_form_applies_to_its_own_form() {
     // Given Ada's Meta account is the default for `claude-cli` (the session type) and `claude`
     // (the agent): both spellings are written by the accounts screen, and none is migrated
-    let (_dir, access) = ada_whose_meta_account_is_the_claude_cli_default();
-    let (_other_dir, other) = ada_whose_meta_account_is_the_default_for("claude");
+    let access = ada_whose_meta_account_is_the_claude_cli_default();
+    let other = ada_whose_meta_account_is_the_default_for("claude");
 
     // Then
     assert_eq!(

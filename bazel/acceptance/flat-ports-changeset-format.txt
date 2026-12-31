@@ -29,7 +29,7 @@ test //packages/tddy-agent-launch:test-host_launch_tools_guidance_acceptance
 test //packages/tddy-agent-launch:test-host_launch_worktree_overlay_acceptance
 test //packages/tddy-agent-launch:test-no_callerless_launch_helpers
 test //packages/tddy-agent-launch:test-opencode_cli_facilitation
-test //packages/tddy-agent-launch:test-peer_vault_unlock_end_to_end_acceptance
+test //packages/tddy-session-lifecycle/whole/wiring-tests:test-peer_vault_unlock_end_to_end_acceptance
 test //packages/tddy-agent-launch:test-per_user_agent_resolve
 test //packages/tddy-agent-launch:test-per_user_tab_jail_resolve
 test //packages/tddy-agent-launch:test-project_home_prompt_activity_guidance
@@ -37,9 +37,9 @@ test //packages/tddy-agent-launch:test-real_git_interop
 test //packages/tddy-agent-launch:test-remote_hook_follower_acceptance
 test //packages/tddy-agent-launch:test-remote_hook_log_tail_ends
 test //packages/tddy-agent-launch:test-remote_hooks_acceptance
-test //packages/tddy-agent-launch:test-resume_vault_unlock_acceptance
+test //packages/tddy-session-lifecycle/whole/wiring-tests:test-resume_vault_unlock_acceptance
 test //packages/tddy-agent-launch:test-session_git_identity
-test //packages/tddy-agent-launch:test-session_github_token_vault_unlock_acceptance
+test //packages/tddy-session-lifecycle/whole/wiring-tests:test-session_github_token_vault_unlock_acceptance
 test //packages/tddy-agent-launch:test-session_list_feed_acceptance
 test //packages/tddy-agent-launch:test-session_list_starts
 test //packages/tddy-agent-launch:test-session_pointer_sweep
@@ -51,7 +51,7 @@ test //packages/tddy-agent-launch:test-start_effort_checks
 test //packages/tddy-agent-launch:test-start_keepalive
 test //packages/tddy-agent-launch:test-start_key_unlock_acceptance
 test //packages/tddy-agent-launch:test-start_task_log_lines
-test //packages/tddy-agent-launch:test-start_vault_unlock_acceptance
+test //packages/tddy-session-lifecycle/whole/wiring-tests:test-start_vault_unlock_acceptance
 test //packages/tddy-worktree-service/whole/wiring-tests:test-supervised_delete_worktree
 test //packages/tddy-agent-launch:test-supervised_signals
 test //packages/tddy-agent-launch:test-supervised_start_checks
@@ -345,7 +345,7 @@ test //packages/tddy-session-lifecycle:test-agent_tool_socket_per_user_acceptanc
 test //packages/tddy-session-lifecycle:test-antigravity_hooks_acceptance
 test //packages/tddy-session-lifecycle:test-antigravity_managed_acceptance
 test //packages/tddy-session-lifecycle:test-antigravity_orchestrator_acceptance
-test //packages/tddy-session-lifecycle:test-background_vault_reads_never_prompt_acceptance
+test //packages/tddy-session-lifecycle/whole/wiring-tests:test-background_vault_reads_never_prompt_acceptance
 test //packages/tddy-session-lifecycle:test-child_back_channel_launch_acceptance
 test //packages/tddy-session-lifecycle:test-claude_cli_from_spec_acceptance
 test //packages/tddy-session-lifecycle:test-claude_cli_fullscreen_renderer
@@ -433,7 +433,7 @@ test //packages/tddy-session-lifecycle/whole/wiring-tests:test-token_renewal_con
 test //packages/tddy-session-lifecycle:test-tool_session_git_identity
 test //packages/tddy-session-lifecycle:test-tool_session_liveness_acceptance
 test //packages/tddy-session-lifecycle:test-tool_session_local_gh
-test //packages/tddy-session-lifecycle:test-trunk_watch_vaults_acceptance
+test //packages/tddy-session-lifecycle/whole/wiring-tests:test-trunk_watch_vaults_acceptance
 test //packages/tddy-session-lifecycle:test-unified_worktree_base_acceptance
 test //packages/tddy-session-lifecycle:test-usage_context_acceptance
 test //packages/tddy-session-lifecycle:test-warp_cli_session

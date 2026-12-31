@@ -100,7 +100,8 @@ tddy-daemon-auth-session-tokens = { path = "../tddy-daemon-auth/session-tokens" 
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 # Which GitHub account a project acts as: one `acting_identity` resolution at the session edge, whose
 # commit identity `tddy-daemon-livekit::session_git_environment` turns into the agent's `GIT_*`
-# variables. `tddy-credentials` names the vault records the resolution reads.
+# variables. `tddy-credentials` names the vault records the resolution reads; Bazel builds this
+# crate against its :api (`tddy_credentials_api`) alone.
 tddy-accounts = { path = "../tddy-accounts" }
 tddy-credentials = { path = "../tddy-credentials" }
 # The moved session-file-I/O subsystem: the ten modules `connection_service` and eight of its
@@ -180,3 +181,4 @@ serial_test = "3"
 pretty_assertions = { workspace = true }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json"] }
 scopeguard = "1"
+tddy-credentials-testing = { path = "../tddy-credentials/testing" }

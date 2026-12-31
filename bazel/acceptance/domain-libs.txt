@@ -20,6 +20,10 @@ test //packages/tddy-credentials:test-credential_store_acceptance
 test //packages/tddy-credentials:test-fs_port
 test //packages/tddy-credentials:test-github_rejection_acceptance
 test //packages/tddy-credentials:test-sealed_format_unit
+test //packages/tddy-credentials:test-vaults_contract
+build //packages/tddy-credentials/contract:tddy-credentials-contract
+build //packages/tddy-credentials/testing:tddy-credentials-testing
+test //packages/tddy-credentials/testing:tddy-credentials-testing-unit
 build //packages/tddy-code-analysis:tddy-code-analysis
 test //packages/tddy-code-analysis:tddy-code-analysis-unit
 test //packages/tddy-code-analysis:test-cancellation_acceptance

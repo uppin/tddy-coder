@@ -62,3 +62,10 @@ tddy-terminal-rpc = { path = "../../../tddy-terminal-rpc" }
 tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
 tddy-worktree-service = { path = "../../../tddy-worktree-service" }
+tddy-credentials-testing = { path = "../../../tddy-credentials/testing" }
+log = "0.4"
+tokio-util = "0.7"
+tddy-git-testing = { path = "../../../tddy-git/testing" }
+tddy-projects = { path = "../../../tddy-projects" }
+tddy-service-interface = { path = "../../../tddy-service-interface" }
+tddy-ssh-key = { path = "../../../tddy-ssh-key" }
