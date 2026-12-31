@@ -127,7 +127,7 @@ test //packages/tddy-daemon-rpc:test-project_home_watch_stream_acceptance
 test //packages/tddy-daemon-rpc:test-project_home_watch_wait_windows_acceptance
 test //packages/tddy-daemon-rpc:test-project_home_watch_wake_acceptance
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_orchestrator_defaults_rpc_acceptance
-test //packages/tddy-daemon-rpc:test-project_stacks_rpc_acceptance
+test //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_stacks_rpc_acceptance
 test //packages/tddy-daemon-rpc:test-project_update_delete_acceptance
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-query_branch_resolution_acceptance
 test //packages/tddy-daemon-rpc:test-registry_assistant_as_agent_acceptance
