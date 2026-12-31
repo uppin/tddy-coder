@@ -486,7 +486,7 @@ impl GitPlumbing for RepoGit {
         remote: &str,
         limit: usize,
     ) -> Result<Vec<String>, String> {
-        NoGitPlumbing.list_recent_remote_branches(git, repo_root, remote, limit)
+        self.list_recent_remote_branches_skip(git, repo_root, remote, 0, limit)
     }
 
     fn list_recent_remote_branches_skip(
@@ -497,7 +497,27 @@ impl GitPlumbing for RepoGit {
         skip: usize,
         limit: usize,
     ) -> Result<Vec<String>, String> {
-        NoGitPlumbing.list_recent_remote_branches_skip(git, repo_root, remote, skip, limit)
+        // A suite's repository holds only well-formed refs, so none is filtered for its name.
+        let listed = run(
+            git,
+            repo_root,
+            &[
+                "branch",
+                "-r",
+                "--sort=-committerdate",
+                "--format=%(refname:short)",
+            ],
+        )?;
+        let prefix = format!("{remote}/");
+        let head = format!("{remote}/HEAD");
+        Ok(listed
+            .lines()
+            .map(str::trim)
+            .filter(|line| line.starts_with(&prefix) && *line != head)
+            .skip(skip)
+            .take(limit)
+            .map(str::to_string)
+            .collect())
     }
 
     fn push_new_branch_to_remote_with_ssh_env(

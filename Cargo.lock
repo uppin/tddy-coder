@@ -14977,6 +14977,7 @@ dependencies = [
  "tddy-daemon-rpc",
  "tddy-discovery",
  "tddy-fs-testing",
+ "tddy-git-testing",
  "tddy-host-service",
  "tddy-rpc",
  "tddy-sandbox-testing",

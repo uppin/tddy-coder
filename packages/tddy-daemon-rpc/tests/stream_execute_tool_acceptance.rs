@@ -13,9 +13,12 @@
 
 use std::path::Path;
 
+mod host_git;
+
 use futures_util::StreamExt;
+use host_git::test_service;
 use tddy_daemon_rpc::exec_tool::EXEC_TOOL_FRAME_BYTES;
-use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
+use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolChunk, ExecuteToolRequest};
 use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};

@@ -53,7 +53,7 @@ test  //packages/tddy-daemon-rpc:test-list_subagents_acceptance
 test  //packages/tddy-daemon-rpc:test-main_agent_withdrawal_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-non_blocking_peer_fanout_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-notify_operator_tool_acceptance
-test  //packages/tddy-daemon-rpc:test-orchestrator_base_freshness_acceptance
+test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-orchestrator_base_freshness_acceptance
 test  //packages/tddy-daemon-rpc:test-orchestrator_delivery_acceptance
 test  //packages/tddy-daemon-rpc:test-orchestrator_lsp_acceptance
 test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-orchestrator_reach_acceptance

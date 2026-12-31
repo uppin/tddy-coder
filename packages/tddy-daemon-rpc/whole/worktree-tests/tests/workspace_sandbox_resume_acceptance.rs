@@ -53,6 +53,7 @@ fn test_service(
 ) -> TestDaemon {
     let daemon = TestDaemon::from_host(
         tddy_session_lifecycle::test_util::test_host(fs, sessions_base, sandbox_ports)
+            .with_host_git(Arc::new(tddy_git::GitCli))
             .with_host_worktrees(Arc::new(
                 tddy_worktree_service::host_worktrees::GitHostWorktrees,
             )),
