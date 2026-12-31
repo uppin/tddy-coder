@@ -247,7 +247,7 @@ These are all uses in the two packages, tests included.
 
 ## Decisions
 
-- **Two PRs for the node.** P152 needs a port of about two dozen calls, a new injection and twelve suites moved. With the
+- **Two PRs for the node.** P152 needs a port of about two dozen calls, a new injection and nine suites moved. With the
   2,000 lines that only move here, a reviewer could not tell a move from a change. The order is this PR, then n72b.
 - **A library for the rules, not api items.** An api holds no behaviour. As port methods they would be some sixty more
   calls through a trait, for functions that map a value to a value.
