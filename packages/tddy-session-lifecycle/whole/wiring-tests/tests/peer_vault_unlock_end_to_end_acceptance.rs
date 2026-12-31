@@ -205,8 +205,8 @@ impl ThePeer {
         let (tx, _events) = tokio::sync::mpsc::unbounded_channel();
         settle_the_start_vault(
             StartVault {
-                vaults: &self.vaults,
-                throttle: &self.throttle,
+                vaults: self.vaults.as_ref(),
+                throttle: self.throttle.as_ref(),
                 daemon_label: PEER,
             },
             &StartSessionRequest::default(),
