@@ -2,11 +2,13 @@
 
 mod channel;
 pub mod egress_policy;
+mod exec_plan;
 mod host_relay;
 mod relay;
 
 pub use channel::{SandboxClient, SessionChannelClient, SessionFrameStream};
 pub use egress_policy::{EgressGuard, EgressRefusal};
+pub use exec_plan::{ExecPlan, ExecPlanFile};
 pub use host_relay::HostRelay;
 pub use relay::{
     HostRelayConfig, HostRpcHandler, HostTerminalEvent, HostToolHandler, NullRpcHandler,

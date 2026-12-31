@@ -28,7 +28,7 @@ use tddy_sandbox_rules::{
     append_line_on, format_egress_logs_on, format_sandbox_diagnostics_on, process_jail_env,
     scratch_runner_env,
 };
-use tddy_sandbox_runner::ExecPlan;
+use tddy_sandbox_runner::api::ExecPlan;
 
 use crate::agent_spec::{agent_exec_plan_with, AgentJail, AgentSession, ChosenAgent};
 use crate::codebase_mode::CodebaseMode;

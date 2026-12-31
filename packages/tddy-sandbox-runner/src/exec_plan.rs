@@ -14,8 +14,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{Context, Result};
-use serde::{Deserialize, Serialize};
 
+use crate::api::ExecPlan;
 use crate::runner::{
     egress_proxy_env, finish_runner_run, prepare_runner_boot, resolve_secret_envs,
     run_sandbox_runner_inner, spawn_generic_pty, PtyState, SandboxRunnerArgs, SandboxSessionRelay,
@@ -28,84 +28,59 @@ const RUNNER_CONTROL_PREFIX: &str = "TDDY_SANDBOX_";
 /// The prefix of an out-of-band secret reference, resolved by [`resolve_secret_envs`].
 const SECRET_PREFIX: &str = "TDDY_SECRET_";
 
-/// One process the runner execs, fully rendered by the host.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ExecPlan {
-    /// The argv, `argv[0]` the binary as the jail reaches it.
-    pub argv: Vec<String>,
-    /// Set on the process on top of the jail's env. `TDDY_SECRET_<NAME>` entries name secret files
-    /// and are resolved, never passed through.
-    pub env: BTreeMap<String, String>,
-    /// Written before the spawn, each at its jail path.
-    pub files: Vec<ExecPlanFile>,
-    /// Point the process at the runner's egress shim (`HTTPS_PROXY` and friends, both casings).
-    pub egress_shim: bool,
+/// The process's environment: `jail_env` (the runner's own, as the jail set it), then
+/// [`ExecPlan::env`] with every `TDDY_SECRET_<NAME>` resolved to `<NAME>` and its file unlinked
+/// (the same resolution `resolve_secret_envs` gives the agent modes), then — when
+/// [`ExecPlan::egress_shim`] is set — the proxy env for `shim_port` in both casings, with loopback
+/// bypassed.
+fn child_env(
+    plan: &ExecPlan,
+    fs: &dyn tddy_fs_contract::Fs,
+    jail_env: &BTreeMap<String, String>,
+    shim_port: u16,
+) -> BTreeMap<String, String> {
+    let mut env = jail_env.clone();
+    env.extend(plan.env.clone());
+    let secrets = resolve_secret_envs(fs, &env);
+    env.retain(|name, _| !name.starts_with(SECRET_PREFIX));
+    env.extend(secrets);
+    if plan.egress_shim {
+        env.extend(egress_proxy_env(Some(shim_port)));
+    }
+    env
 }
 
-/// A file an [`ExecPlan`] writes before its process starts.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct ExecPlanFile {
-    pub path: PathBuf,
-    pub contents: Vec<u8>,
+/// Write [`ExecPlan::files`], creating the directories above each.
+fn write_files(plan: &ExecPlan) -> Result<()> {
+    let fs = crate::runner::runner_fs();
+    for file in &plan.files {
+        if let Some(parent) = file.path.parent() {
+            fs.create_dir_all(parent)
+                .with_context(|| format!("create {}", parent.display()))?;
+        }
+        fs.write(&file.path, &file.contents)
+            .with_context(|| format!("write plan file {}", file.path.display()))?;
+    }
+    Ok(())
 }
 
-impl ExecPlan {
-    /// The process's environment: `jail_env` (the runner's own, as the jail set it), then
-    /// [`Self::env`] with every `TDDY_SECRET_<NAME>` resolved to `<NAME>` and its file unlinked
-    /// (the same resolution `resolve_secret_envs` gives the agent modes), then — when
-    /// [`Self::egress_shim`] is set — the proxy env for `shim_port` in both casings, with loopback
-    /// bypassed.
-    pub fn child_env(
-        &self,
-        fs: &dyn tddy_fs_contract::Fs,
-        jail_env: &BTreeMap<String, String>,
-        shim_port: u16,
-    ) -> BTreeMap<String, String> {
-        let mut env = jail_env.clone();
-        env.extend(self.env.clone());
-        let secrets = resolve_secret_envs(fs, &env);
-        env.retain(|name, _| !name.starts_with(SECRET_PREFIX));
-        env.extend(secrets);
-        if self.egress_shim {
-            env.extend(egress_proxy_env(Some(shim_port)));
-        }
-        env
-    }
-
-    /// Write [`Self::files`], creating the directories above each.
-    fn write_files(&self) -> Result<()> {
-        let fs = crate::runner::runner_fs();
-        for file in &self.files {
-            if let Some(parent) = file.path.parent() {
-                fs.create_dir_all(parent)
-                    .with_context(|| format!("create {}", parent.display()))?;
-            }
-            fs.write(&file.path, &file.contents)
-                .with_context(|| format!("write plan file {}", file.path.display()))?;
-        }
-        Ok(())
-    }
-
-    fn read(path: &Path) -> Result<Self> {
-        let json = crate::runner::runner_fs()
-            .read_to_string(path)
-            .with_context(|| format!("read exec plan {}", path.display()))?;
-        let plan: Self = serde_json::from_str(&json)
-            .with_context(|| format!("parse exec plan {}", path.display()))?;
-        anyhow::ensure!(
-            !plan.argv.is_empty(),
-            "exec plan {} has an empty argv",
-            path.display()
-        );
-        Ok(plan)
-    }
+fn read_plan(path: &Path) -> Result<ExecPlan> {
+    let json = crate::runner::runner_fs()
+        .read_to_string(path)
+        .with_context(|| format!("read exec plan {}", path.display()))?;
+    let plan: ExecPlan = serde_json::from_str(&json)
+        .with_context(|| format!("parse exec plan {}", path.display()))?;
+    anyhow::ensure!(
+        !plan.argv.is_empty(),
+        "exec plan {} has an empty argv",
+        path.display()
+    );
+    Ok(plan)
 }
 
 /// Run the plan at `plan` under `args`: the same boot, `SessionChannel` server and egress shim as
 /// [`crate::run_sandbox_runner`], then write [`ExecPlan::files`] and spawn [`ExecPlan::argv`] in the
-/// PTY with [`ExecPlan::child_env`]. The in-jail tool-IPC server is served as in the agent modes,
+/// PTY with the environment `child_env` renders. The in-jail tool-IPC server is served as in the agent modes,
 /// because the plan's argv registers a `tddy-tools --mcp` server that dials it; no agent argv is
 /// built here: the plan's argv already registers whatever server its tool declares.
 pub async fn run_exec_plan(
@@ -115,7 +90,7 @@ pub async fn run_exec_plan(
 ) -> Result<()> {
     crate::runner::set_runner_fs(fs);
     prepare_runner_boot("run_exec_plan", &args);
-    let result = match ExecPlan::read(&plan) {
+    let result = match read_plan(&plan) {
         Ok(plan) => run_sandbox_runner_inner(args, Some(plan)).await,
         Err(e) => Err(e),
     };
@@ -133,23 +108,27 @@ pub(crate) fn spawn_exec_plan_pty(
     initial_cols: u16,
     initial_rows: u16,
 ) -> Result<(PtyState, std::sync::mpsc::Receiver<i32>)> {
-    plan.write_files()?;
+    write_files(plan)?;
     let jail_env: BTreeMap<String, String> = std::env::vars()
         .filter(|(name, _)| !name.starts_with(RUNNER_CONTROL_PREFIX))
         .collect();
     // A `none` egress policy starts no shim, so a plan asking for one gets no proxy at all.
-    let child_env = match shim_port {
-        Some(port) => plan.child_env(&*crate::runner::runner_fs(), &jail_env, port),
-        None => ExecPlan {
-            egress_shim: false,
-            ..plan.clone()
-        }
-        .child_env(&*crate::runner::runner_fs(), &jail_env, 0),
+    let env = match shim_port {
+        Some(port) => child_env(plan, &*crate::runner::runner_fs(), &jail_env, port),
+        None => child_env(
+            &ExecPlan {
+                egress_shim: false,
+                ..plan.clone()
+            },
+            &*crate::runner::runner_fs(),
+            &jail_env,
+            0,
+        ),
     };
     spawn_generic_pty(
         plan.argv.clone(),
         cwd,
-        Some(child_env),
+        Some(env),
         relay,
         initial_cols,
         initial_rows,
@@ -188,7 +167,7 @@ mod tests {
         let plan = a_plan(&[("HOME", "/tddy/homes/claude")], true);
 
         // When
-        let env = plan.child_env(&tddy_fs_testing::DiskFs, &jail_env, SHIM_PORT);
+        let env = child_env(&plan, &tddy_fs_testing::DiskFs, &jail_env, SHIM_PORT);
 
         // Then
         assert_eq!(
@@ -213,7 +192,7 @@ mod tests {
         let plan = a_plan(&[("HOME", "/tddy/homes/claude")], false);
 
         // When
-        let env = plan.child_env(&tddy_fs_testing::DiskFs, &jail_env, SHIM_PORT);
+        let env = child_env(&plan, &tddy_fs_testing::DiskFs, &jail_env, SHIM_PORT);
 
         // Then
         assert_eq!(
@@ -240,7 +219,7 @@ mod tests {
         );
 
         // When
-        let env = plan.child_env(&tddy_fs_testing::DiskFs, &BTreeMap::new(), SHIM_PORT);
+        let env = child_env(&plan, &tddy_fs_testing::DiskFs, &BTreeMap::new(), SHIM_PORT);
 
         // Then
         assert_eq!(

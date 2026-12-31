@@ -16,8 +16,8 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_sandbox::workspace_tool_sandbox::{
     ToolDispatchOutcome, WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxRegistry,
 };
-use tddy_sandbox_runner::ExecuteToolResponse;
 use tddy_service::proto::exec_tools::ExecuteToolRequest;
+use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 use tddy_subagent_worktree::{run_in_conversation, ConversationId, ConversationWorktrees};
 use tddy_task_api::api::Tasks;
 

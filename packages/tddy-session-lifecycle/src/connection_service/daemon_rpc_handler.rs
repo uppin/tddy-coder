@@ -59,7 +59,7 @@ fn refuse_other_session(
 }
 
 #[async_trait::async_trait]
-impl tddy_sandbox_runner::HostRpcHandler for DaemonRpcHandler {
+impl tddy_sandbox_runner_api::api::HostRpcHandler for DaemonRpcHandler {
     async fn handle_rpc(&self, service: &str, method: &str, payload: &[u8]) -> tddy_rpc::RpcResult {
         use prost::Message;
         use tddy_rpc::Request;

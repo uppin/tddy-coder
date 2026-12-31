@@ -11,11 +11,11 @@ use std::sync::Arc;
 
 use tddy_daemon_extensions::{OpenedRoom, RemoteSnapshotSource, WorktreeSnapshot};
 use tddy_rpc::{Request, Response, Status};
-use tddy_sandbox_runner::ExecuteToolResponse;
 use tddy_service::proto::exec_tools::ExecuteToolRequest;
 use tddy_service::proto::session::{
     DeleteSessionRequest, DeleteSessionResponse, StartSessionRequest, StartSessionResponse,
 };
+use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 use tddy_session_agents::session_agent_clone::HostedClone;
 use tddy_session_files::api::attachment_progress::AttachmentProgressSink;
 
@@ -116,7 +116,7 @@ impl LaunchHost for DaemonSessionHost {
         &self,
         session_id: &str,
         session_dir: &Path,
-    ) -> Arc<dyn tddy_sandbox_runner::HostRpcHandler> {
+    ) -> Arc<dyn tddy_sandbox_runner_api::api::HostRpcHandler> {
         DaemonSessionHost::sandbox_rpc_handler(self, session_id, session_dir)
     }
 

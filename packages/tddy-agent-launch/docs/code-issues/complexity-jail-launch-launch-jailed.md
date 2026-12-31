@@ -16,6 +16,7 @@
 | 2026-11-06 | 150 → 151 | **worse by 1** in #823 (`#agent-tools` 17/19); measured fn line to closing brace on `origin/feature/agent-tools/spec-backend` (`d325fba73`) and HEAD; no coverage run. Not split: restructuring deferred to the `#agent-tools` sweep node (n20) by the developer |
 | 2026-11-11 | 151 → 161 | **worse by 10** in #891 (`#usage-binding 2/5`): the usage context is recorded with the jail's home once `lower_tool_jail` has resolved it (a 2-line comment and a 7-line call); br |
 | 2026-11-21 | 161 → 156 | **better by 5** in #966 (`#session-liveness` 7/8): the egress-shim port choice is `pick_egress_shim_port`, shared with the tab-jail launch (which `launch_jailed` therefore did not grow to serve). Still open — the three cuts below are untouched. Measured fn line to closing brace on `origin/feature/session-liveness/target-shell-tab` and HEAD |
+| 2026-12-31 | unchanged | #1623 (`#flat-t4` 47) changes only the file's imports and one doc link; the function body is untouched |
 
 ## What the tool found
 

@@ -183,7 +183,7 @@ impl Harness {
         &self,
         tool_name: &str,
         args: serde_json::Value,
-    ) -> tddy_sandbox_runner::ExecuteToolResponse {
+    ) -> tddy_service_interface::proto::exec_tools::ExecuteToolResponse {
         let req = ExecuteToolRequest {
             session_id: SESSION_ID.to_string(),
             tool_name: tool_name.to_string(),

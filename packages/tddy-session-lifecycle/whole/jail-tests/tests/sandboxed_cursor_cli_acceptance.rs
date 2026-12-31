@@ -153,6 +153,10 @@ fn minimal_service(
 ) -> Arc<DaemonSessionHost> {
     // Jails are spawned on this host's backend; the first install in a test process stands.
     let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
+    // And reached through the runner's host relay.
+    let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+        tddy_sandbox_runner::RunnerHostRelay,
+    ));
     let tools_dir = sessions_base.join("tools");
     std::fs::create_dir_all(&tools_dir).unwrap();
     let registry =

@@ -108,6 +108,10 @@ struct JailedWorkspace {
 async fn a_sandboxed_workspace_session() -> JailedWorkspace {
     // Jails are spawned on this host's backend; the first install in a test process stands.
     let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
+    // And reached through the runner's host relay.
+    let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+        tddy_sandbox_runner::RunnerHostRelay,
+    ));
     let runner = sandbox_runner_binary();
     let tools = tools_binary();
     assert!(
