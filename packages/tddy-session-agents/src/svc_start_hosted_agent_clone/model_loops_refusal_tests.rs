@@ -1,8 +1,8 @@
 //! A host with no model loops refuses a model agent's conversation by name, before it cuts a
 //! worktree for it.
 //!
-//! In memory but for the one agent def: the roster of the clone pre-check tests, which installs
-//! neither model loops nor a conversation worktree source.
+//! In memory: the roster of the clone pre-check tests, which installs neither model loops nor a
+//! conversation worktree source.
 
 use std::path::Path;
 use std::sync::Arc;
@@ -32,25 +32,27 @@ fn a_clone_placed_model_agent() -> SessionAgentRecord {
     }
 }
 
-/// A data directory holding the def the record names.
-fn a_data_dir_with_the_agents_def() -> tempfile::TempDir {
-    let data_dir = tempfile::tempdir().expect("data dir");
-    let agents = data_dir.path().join("agents");
-    std::fs::create_dir_all(&agents).expect("agents dir");
-    std::fs::write(
-        agents.join(format!("{AN_AGENT}.yaml")),
-        format!("name: {AN_AGENT}\nmodel: stub-model\nbase_url: http://127.0.0.1:9\n"),
+const DATA_DIR: &str = "/data";
+
+/// A filesystem holding, under the data directory, the def the record names.
+fn a_filesystem_with_the_agents_def() -> Arc<dyn tddy_fs_contract::Fs> {
+    let fs = tddy_fs_testing::mem_fs();
+    let agents = Path::new(DATA_DIR).join("agents");
+    fs.create_dir_all(&agents).expect("agents dir");
+    fs.write(
+        &agents.join(format!("{AN_AGENT}.yaml")),
+        format!("name: {AN_AGENT}\nmodel: stub-model\nbase_url: http://127.0.0.1:9\n").as_bytes(),
     )
     .expect("agent def");
-    data_dir
+    fs
 }
 
 #[tokio::test]
 async fn a_model_agent_is_refused_by_name_before_any_worktree_is_asked_for() {
     // Given a host that installs no model loops, and no conversation worktree source either
-    let data_dir = a_data_dir_with_the_agents_def();
     let mut roster = a_roster_with_no_common_room();
-    roster.tddy_data_dir = data_dir.path().to_path_buf();
+    roster.fs = a_filesystem_with_the_agents_def();
+    roster.tddy_data_dir = DATA_DIR.into();
     roster.user_resolver = Arc::new(|_| Some("a-caller".to_string()));
 
     // When a conversation with a clone-placed model agent is opened

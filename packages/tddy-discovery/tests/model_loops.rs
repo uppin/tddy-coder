@@ -56,5 +56,5 @@ async fn a_conversation_is_opened_with_the_model_prompt_and_tools_it_was_given()
     assert_eq!(sent["messages"][0]["role"], "system");
     assert_eq!(sent["messages"][0]["content"], "Name files only.");
     assert_eq!(sent["tools"].as_array().map(Vec::len), Some(1));
-    assert_eq!(sent["tools"][0]["function"]["name"], "Read");
+    assert_eq!(sent["tools"][0]["function"]["name"], "READ");
 }
