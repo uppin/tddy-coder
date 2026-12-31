@@ -864,6 +864,11 @@
       "class": "wiring_tests_only",
       "note": "Tests of tddy-session-lifecycle that need the tddy-tools binary, tddy-coder or tddy-session-sync"
     },
+    "tddy-session-lifecycle-whole-worktree-tests": {
+      "path": "packages/tddy-session-lifecycle/whole/worktree-tests",
+      "class": "wiring_tests_only",
+      "note": "Suites of tddy-session-lifecycle that remove, read or cut a session's worktree for real"
+    },
     "tddy-session-lifecycle-whole-wiring-tests": {
       "path": "packages/tddy-session-lifecycle/whole/wiring-tests",
       "class": "wiring_tests_only",

@@ -52,9 +52,8 @@ use tddy_session_lifecycle::test_util::RpcFamiliesNotUnderTest;
 use tddy_session_sync::{Credentials, DaemonToken, LiveKitCredentials};
 use tddy_testing_commons::stub_scripts::a_stub_agent_script;
 use tddy_testing_commons::wait::eventually;
-use tddy_worktree_service::remote_git_service::{
-    ProjectsDirResolver, RemoteGitServiceImpl, UserResolver,
-};
+use tddy_worktree_service::remote_git_service::RemoteGitServiceImpl;
+use tddy_worktree_service_api::api::remote_git::{ProjectsDirResolver, UserResolver};
 
 /// The daemon under test: it runs the session, hosts its room, serves the deltas and serves the
 /// project as a git remote. One instance id for all four, because a participant addresses one

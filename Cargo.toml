@@ -153,6 +153,7 @@ members = [
     "packages/tddy-session-lifecycle/whole/jail-tests",
     "packages/tddy-session-lifecycle/whole/tools-cli-tests",
     "packages/tddy-session-lifecycle/whole/wiring-tests",
+    "packages/tddy-session-lifecycle/whole/worktree-tests",
     "packages/tddy-session-catalog/whole/wiring-tests",
     "packages/tddy-subagent-worktree/whole/wiring-tests",
     "packages/tddy-projects",

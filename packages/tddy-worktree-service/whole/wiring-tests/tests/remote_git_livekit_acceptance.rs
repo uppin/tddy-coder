@@ -24,9 +24,8 @@ use pretty_assertions::assert_eq;
 use remote_git_livekit_support::*;
 use serial_test::serial;
 use tddy_rpc::Status;
-use tddy_worktree_service::remote_git_service::{
-    GitChildRelay, GitServerFrames, PackExecution, PackSpawner,
-};
+use tddy_worktree_service::remote_git_service::{GitChildRelay, GitServerFrames, PackSpawner};
+use tddy_worktree_service_rules::pack_execution::PackExecution;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 #[derive(Debug, Clone)]

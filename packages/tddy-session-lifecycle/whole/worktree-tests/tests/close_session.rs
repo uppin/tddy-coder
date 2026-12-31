@@ -7,7 +7,11 @@
 //! in a private tmux (`tmux_agent_support`), its worktree cut from a real project repository whose
 //! `main` is pushed to an `origin`. Serial: the tmux socket directory is process-wide environment.
 
+#[path = "real_worktrees/mod.rs"]
+mod real_worktrees;
+#[path = "../../../tests/support/mod.rs"]
 mod support;
+#[path = "../../../tests/tmux_agent_support/mod.rs"]
 mod tmux_agent_support;
 
 use std::path::PathBuf;
@@ -25,14 +29,29 @@ use tddy_service::proto::session_agents_svc::{
 };
 use tddy_testing_commons::wait::eventually;
 
+use real_worktrees::with_real_worktrees;
 use support::OBSERVE;
 use tmux_agent_support::close_events::{failed_steps_of, CloseEvents, UnreadableUntilDropped};
 use tmux_agent_support::close_session::{a_close_request, WORKTREE_REMOVED_MARKER};
 use tmux_agent_support::scripted_peer::{ScriptedPeer, PEER};
 use tmux_agent_support::{
-    a_daemon_in_a_room_with, a_daemon_whose_agent, a_daemon_with_a_private_tmux,
-    a_process_is_alive, AgentTemperament, KilledOnDrop, TmuxAgentDaemon,
+    a_daemon_in_a_room_installing, a_daemon_whose_agent_installing,
+    a_daemon_with_a_private_tmux_installing, a_process_is_alive, AgentTemperament, KilledOnDrop,
+    TmuxAgentDaemon,
 };
+
+/// A daemon with its own tmux that works worktrees as a running daemon does.
+async fn a_daemon_with_a_private_tmux() -> TmuxAgentDaemon {
+    a_daemon_with_a_private_tmux_installing(with_real_worktrees).await
+}
+
+async fn a_daemon_whose_agent(temperament: AgentTemperament) -> TmuxAgentDaemon {
+    a_daemon_whose_agent_installing(temperament, with_real_worktrees).await
+}
+
+async fn a_daemon_in_a_room_with(peer: std::sync::Arc<ScriptedPeer>) -> TmuxAgentDaemon {
+    a_daemon_in_a_room_installing(peer, with_real_worktrees).await
+}
 
 fn a_dirty(path: &str, change: &str) -> CloseSessionDirtyFile {
     CloseSessionDirtyFile {

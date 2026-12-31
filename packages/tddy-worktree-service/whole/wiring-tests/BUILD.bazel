@@ -43,6 +43,8 @@ tddy_rust_crate(
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
         "//packages/tddy-worktree-service",
+        "//packages/tddy-worktree-service/api:api",
+        "//packages/tddy-worktree-service/rules:tddy-worktree-service-rules",
     ],
     # The LiveKit suites join a LiveKit server (`LIVEKIT_TESTKIT_WS_URL`) and drive the real
     # `tddy-remote-git-repo` binary (staged below): `bazel test --config=livekit`, through

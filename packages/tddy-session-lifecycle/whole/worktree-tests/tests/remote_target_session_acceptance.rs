@@ -29,15 +29,22 @@ use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_task_api::api::TaskStatus;
 use tddy_testing_commons::wait::{eventually, eventually_awaiting};
 
+#[path = "../../../tests/agent_registry_support/mod.rs"]
 mod agent_registry_support;
+#[path = "../../../tests/agent_run_support/mod.rs"]
 mod agent_run_support;
+#[path = "../../../tests/cli_harness_support/mod.rs"]
 mod cli_harness_support;
+#[path = "../../../tests/host_without_agent_support/mod.rs"]
 mod host_without_agent_support;
+#[path = "real_worktrees/mod.rs"]
+mod real_worktrees;
 use agent_registry_support::{builtin_yaml_as, AJailGuard};
 use cli_harness_support::{
     a_daemon_config, create_test_repo_with_origin, register_project, session_host, VALID_TOKEN,
 };
 use host_without_agent_support::take_the_agent_off_the_host;
+use real_worktrees::with_real_worktrees;
 
 const TEST_PROJECT_ID: &str = "remote-target-project";
 /// The agent: `claude.yaml` under this id, so its sessions launch through the generic CLI path.
@@ -124,13 +131,13 @@ fn a_daemon_reaching(target: StandInSshTarget) -> ADaemonWithATarget {
     write_executable(&stub, &a_stub_agent(&runs));
 
     let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
-    let service = Arc::new(session_host(
+    let service = Arc::new(with_real_worktrees(session_host(
         a_daemon_config(),
         SESSION_TYPE,
         &stub,
         sessions_base.clone(),
         Arc::clone(&manager),
-    ));
+    )));
     // As the daemon runtime does: a jailed start reaches its host through this bridge.
     service.install_sandbox_rpc_bridge();
     ADaemonWithATarget {
@@ -1040,10 +1047,10 @@ async fn resuming_a_terminated_tmux_run_starts_a_fresh_agent_on_the_target() {
     );
 }
 
-#[path = "remote_target_tmux_tabs/mod.rs"]
+#[path = "../../../tests/remote_target_tmux_tabs/mod.rs"]
 mod tmux_tabs;
 
-#[path = "remote_target_tmux_reconnect/mod.rs"]
+#[path = "../../../tests/remote_target_tmux_reconnect/mod.rs"]
 mod tmux_reconnect;
 
 // ---------------------------------------------------------------------------

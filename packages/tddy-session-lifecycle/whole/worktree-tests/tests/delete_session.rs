@@ -13,7 +13,11 @@
 //! that is already gone — removed outside the daemon, or by a close — as removed
 //! (docs/ft/daemon/session-liveness.md § Closing a session).
 
+#[path = "real_worktrees/mod.rs"]
+mod real_worktrees;
+#[path = "../../../tests/support/mod.rs"]
 mod support;
+#[path = "../../../tests/tmux_agent_support/mod.rs"]
 mod tmux_agent_support;
 
 use std::time::Duration;
@@ -24,14 +28,24 @@ use tddy_core::testing::a_session_metadata;
 use tddy_core::testing::write_session_yaml;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{DeleteSessionRequest, SessionService as SessionServiceTrait};
-use tddy_session_lifecycle::test_util::{test_service, TEST_TOKEN};
+use tddy_session_lifecycle::test_util::TEST_TOKEN;
 use tddy_testing_commons::wait::eventually;
 
+use real_worktrees::{test_service, with_real_worktrees};
 use support::OBSERVE;
 use tmux_agent_support::{
-    a_daemon_whose_agent, a_daemon_with_a_private_tmux, a_process_is_alive, AgentTemperament,
-    KilledOnDrop,
+    a_daemon_whose_agent_installing, a_daemon_with_a_private_tmux_installing, a_process_is_alive,
+    AgentTemperament, KilledOnDrop, TmuxAgentDaemon,
 };
+
+/// A daemon with its own tmux that works worktrees as a running daemon does.
+async fn a_daemon_with_a_private_tmux() -> TmuxAgentDaemon {
+    a_daemon_with_a_private_tmux_installing(with_real_worktrees).await
+}
+
+async fn a_daemon_whose_agent(temperament: AgentTemperament) -> TmuxAgentDaemon {
+    a_daemon_whose_agent_installing(temperament, with_real_worktrees).await
+}
 
 /// Longer than a delete takes to signal what it signals: had the delete sent the agent SIGTERM, it
 /// would have ended by then.

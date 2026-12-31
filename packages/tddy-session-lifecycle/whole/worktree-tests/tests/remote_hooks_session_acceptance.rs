@@ -27,12 +27,17 @@ use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_testing_commons::wait::eventually_awaiting;
 
+#[path = "../../../tests/agent_registry_support/mod.rs"]
 mod agent_registry_support;
+#[path = "../../../tests/cli_harness_support/mod.rs"]
 mod cli_harness_support;
+#[path = "real_worktrees/mod.rs"]
+mod real_worktrees;
 use agent_registry_support::builtin_yaml_as;
 use cli_harness_support::{
     a_daemon_config, create_test_repo_with_origin, register_project, session_host, VALID_TOKEN,
 };
+use real_worktrees::with_real_worktrees;
 
 const TEST_PROJECT_ID: &str = "remote-hooks-project";
 const AGENT_ID: &str = "acme";
@@ -107,13 +112,13 @@ fn a_daemon_with_a_reachable_target() -> ADaemonWithATarget {
     );
 
     let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
-    let service = Arc::new(session_host(
+    let service = Arc::new(with_real_worktrees(session_host(
         a_daemon_config(),
         SESSION_TYPE,
         &stub,
         sessions_base.clone(),
         Arc::clone(&manager),
-    ));
+    )));
     service.install_sandbox_rpc_bridge();
     ADaemonWithATarget {
         service,

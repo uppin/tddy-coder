@@ -47,6 +47,7 @@ tddy_rust_crate(
         "//packages/tddy-terminal-rpc",
         "//packages/tddy-testing-commons",
         "//packages/tddy-worktree-service",
+        "//packages/tddy-worktree-service/api:api",
         "//packages/tddy-workspace-bins",
     ],
     # Joins a LiveKit server (`LIVEKIT_TESTKIT_WS_URL`): a `livekit` target, run with `--config=livekit`

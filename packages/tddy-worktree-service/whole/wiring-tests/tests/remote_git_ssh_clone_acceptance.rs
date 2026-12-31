@@ -6,9 +6,8 @@
 
 use std::path::PathBuf;
 
-use tddy_worktree_service::remote_git_service::{
-    pack_execution_for_session, GitChildRelay, GitVerb, PackExecution,
-};
+use tddy_worktree_service::remote_git_service::{GitChildRelay, GitVerb};
+use tddy_worktree_service_rules::pack_execution::{pack_execution_for_session, PackExecution};
 
 #[tokio::test]
 async fn tddy_remote_git_repo_clones_an_ssh_backed_project() {

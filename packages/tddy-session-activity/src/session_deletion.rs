@@ -872,6 +872,60 @@ mod tests {
     }
 
     #[test]
+    fn delete_of_a_session_with_its_own_worktree_is_refused_without_worktree_operations() {
+        // Given a workspace session whose changeset records the worktree the daemon cut for it
+        let temp = tempfile::tempdir().unwrap();
+        let worktree = temp.path().join("repo/.worktrees/workspace-unit");
+        std::fs::create_dir_all(&worktree).unwrap();
+        let base = temp.path().join("tddy-home");
+        let sid = "unit-own-worktree-sid";
+        let dir = unified_session_dir_path(&base, sid);
+        std::fs::create_dir_all(&dir).unwrap();
+        write_dead_pid_session(&dir, sid, 1);
+        let mut metadata = tddy_changeset_api::api::session_metadata::read_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+        )
+        .unwrap();
+        metadata.repo_path = Some(worktree.to_string_lossy().to_string());
+        metadata.pid = None;
+        metadata.session_type = Some("workspace".to_string());
+        tddy_changeset_api::api::session_metadata::write_session_metadata_on(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+            &metadata,
+        )
+        .unwrap();
+        tddy_changeset_api::api::store::write_changeset_on(
+            &tddy_fs_testing::DiskFs,
+            &dir,
+            &tddy_changeset_api::api::changeset::Changeset {
+                worktree: Some(worktree.to_string_lossy().to_string()),
+                ..tddy_changeset_api::api::changeset::Changeset::default()
+            },
+        )
+        .unwrap();
+
+        // When it is deleted by a caller given no worktree operations
+        let refusal = delete_session_directory_on(
+            &tddy_workspace_bins::git_stub::git_program(),
+            &tddy_fs_testing::DiskFs,
+            &base,
+            sid,
+            None,
+            None,
+            None,
+        )
+        .unwrap_err();
+
+        // Then the delete is refused by name and nothing was removed
+        assert_eq!(refusal.code, tddy_rpc::Code::FailedPrecondition);
+        assert!(refusal.message.contains("no worktree operations"));
+        assert!(dir.is_dir(), "the session directory must be left");
+        assert!(worktree.is_dir(), "the worktree must be left");
+    }
+
+    #[test]
     fn remove_managed_worktree_dir_reports_permission_denied_instead_of_claiming_removal() {
         // Given a filesystem whose remove_dir_all fails with PermissionDenied (the daemon user
         // cannot delete a directory inside another user's home)

@@ -14,11 +14,15 @@
 
 use std::path::{Path, PathBuf};
 
+use real_worktrees::test_service;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
     DeleteSessionRequest, SessionService as SessionServiceTrait, StartSessionRequest,
 };
-use tddy_session_lifecycle::test_util::{test_service, TEST_TOKEN};
+use tddy_session_lifecycle::test_util::TEST_TOKEN;
+
+#[path = "real_worktrees/mod.rs"]
+mod real_worktrees;
 
 const PROJECT_ID: &str = "019d105b-ac0f-78d3-9a89-409731145a37";
 

@@ -4,7 +4,8 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_worktree_service::worktrees::{clean_worktree_under_repo, CleanWorktreeError};
+use tddy_worktree_service::worktrees::clean_worktree_under_repo;
+use tddy_worktree_service_rules::removal::CleanWorktreeError;
 
 fn require_git() {
     let ok = tddy_workspace_bins::git_stub::command()

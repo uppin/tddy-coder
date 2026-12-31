@@ -32,16 +32,23 @@ use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_testing_commons::wait::{eventually, eventually_awaiting};
 
+#[path = "../../../tests/agent_registry_support/mod.rs"]
 mod agent_registry_support;
+#[path = "../../../tests/agent_run_support/mod.rs"]
 mod agent_run_support;
+#[path = "../../../tests/cli_harness_support/mod.rs"]
 mod cli_harness_support;
+#[path = "../../../tests/host_without_agent_support/mod.rs"]
 mod host_without_agent_support;
+#[path = "real_worktrees/mod.rs"]
+mod real_worktrees;
 use agent_registry_support::{builtin_yaml_as, AJailGuard};
 use cli_harness_support::{
     a_daemon_config, create_test_repo_with_origin, current_os_user, register_project, session_host,
     VALID_TOKEN,
 };
 use host_without_agent_support::take_the_agent_off_the_host;
+use real_worktrees::with_real_worktrees;
 
 const TEST_PROJECT_ID: &str = "coder-target-project";
 /// The agent: `claude.yaml` under this id, so its sessions launch through the generic CLI path.
@@ -240,13 +247,13 @@ fn a_daemon_reaching(workspace: AWorkspace) -> ADaemonWithAWorkspace {
     ));
     let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let service = Arc::new(
-        session_host(
+        with_real_worktrees(session_host(
             a_daemon_config(),
             SESSION_TYPE,
             &stub,
             sessions_base.clone(),
             Arc::clone(&manager),
-        )
+        ))
         .with_coder_credentials(Arc::clone(&vault) as Arc<dyn CoderCredentialSource>),
     );
     // As the daemon runtime does: a jailed start reaches its host through this bridge.

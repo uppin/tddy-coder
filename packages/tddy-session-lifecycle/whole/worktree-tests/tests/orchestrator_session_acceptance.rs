@@ -10,25 +10,35 @@
 
 // Both modules are shared with the `EnsureProjectHomeSession` suites; this suite uses part of each.
 #[allow(dead_code)]
+#[path = "../../../tests/ensure_project_home_world/mod.rs"]
 mod ensure_project_home_world;
 #[allow(dead_code)]
+#[path = "../../../tests/project_home_support/mod.rs"]
 mod project_home_support;
+#[path = "real_worktrees/mod.rs"]
+mod real_worktrees;
 
 use std::path::{Path, PathBuf};
 
 use ensure_project_home_world::{
-    a_claude_cli_spec, a_daemon_with_a_github_project_watching_trunks, a_daemon_with_a_project,
-    World,
+    a_claude_cli_spec, a_daemon_with_a_github_project_watching_trunks,
+    a_daemon_with_a_project_and_coding_agents, World,
 };
 use project_home_support::{a_caller_token, git, PROJECT_ID};
+use real_worktrees::with_real_worktrees;
 use tddy_core::{read_changeset_on, write_changeset_on, Changeset};
+use tddy_git::ensure_home_worktree_on;
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::session::{
     DeleteSessionRequest, ResumeSessionRequest, SessionService as SessionServiceTrait,
     StartSessionRequest,
 };
 use tddy_testing_commons::wait::{a_capture_showing, PTY_STUB_OUTPUT};
-use tddy_worktree_service::home_worktree::ensure_home_worktree_on;
+
+/// A daemon over the project that removes worktrees as a running daemon does.
+fn a_daemon_with_a_project() -> World {
+    a_daemon_with_a_project_and_coding_agents(with_real_worktrees)
+}
 
 const ORCHESTRATOR_ROLE: &str = "orchestrator";
 

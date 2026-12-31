@@ -45,3 +45,4 @@ tddy-session-lifecycle = { path = "../../../tddy-session-lifecycle" }
 tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
 tddy-worktree-service = { path = "../.." }
+tddy-worktree-service-rules = { path = "../../rules" }

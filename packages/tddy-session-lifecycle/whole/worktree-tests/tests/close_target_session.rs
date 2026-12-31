@@ -24,11 +24,17 @@ use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_testing_commons::remote_target::{write_executable, StandInSshTarget};
 use tddy_testing_commons::wait::{eventually, eventually_awaiting};
 
+#[path = "../../../tests/agent_registry_support/mod.rs"]
 mod agent_registry_support;
 #[allow(dead_code)] // the resume check is the resume suites'
+#[path = "../../../tests/agent_run_support/mod.rs"]
 mod agent_run_support;
+#[path = "../../../tests/cli_harness_support/mod.rs"]
 mod cli_harness_support;
+#[path = "../../../tests/close_events_support/mod.rs"]
 mod close_events_support;
+#[path = "real_worktrees/mod.rs"]
+mod real_worktrees;
 
 use agent_registry_support::builtin_yaml_as;
 use agent_run_support::{read_agent_runs, AnAgentRun};
@@ -36,6 +42,7 @@ use cli_harness_support::{
     a_daemon_config, create_test_repo_with_origin, register_project, session_host, VALID_TOKEN,
 };
 use close_events_support::{CloseEvents, UnreadableUntilDropped};
+use real_worktrees::with_real_worktrees;
 
 const TEST_PROJECT_ID: &str = "close-target-project";
 /// The agent: `claude.yaml` under this id, so its sessions launch through the generic CLI path.
@@ -100,13 +107,13 @@ fn a_daemon_with_a_reachable_target() -> ADaemonWithATarget {
     write_executable(&target.agents_dir().join(AGENT_ID), &a_stub_agent(&runs));
 
     let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
-    let service = Arc::new(session_host(
+    let service = Arc::new(with_real_worktrees(session_host(
         a_daemon_config(),
         SESSION_TYPE,
         &stub,
         sessions_base.clone(),
         Arc::clone(&manager),
-    ));
+    )));
     service.install_sandbox_rpc_bridge();
     ADaemonWithATarget {
         service,
