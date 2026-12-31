@@ -3,7 +3,7 @@ name: VM tests
 # The QEMU-backed production tests: the ones that boot a real guest, and the ones that drive `qemu-img`.
 #
 # Once a night on master, and by hand on any branch (`gh workflow run vm-tests.yml --ref <branch>`). Not on pull
-# requests: they take over an hour of a runner with hardware virtualisation. The job's check is on the commit it ran on,
+# requests: they take a runner with hardware virtualisation for about 40 minutes. The job's check is on the commit it ran on,
 # and while the tests fail on master one issue is open that says so (scripts/vm-nightly-issue.ts).
 #
 # One job, because every suite needs the same compiled code: Bazel compiles it once, and the suites run one after
