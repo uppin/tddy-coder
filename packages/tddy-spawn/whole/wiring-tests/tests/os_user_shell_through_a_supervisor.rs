@@ -161,10 +161,9 @@ where
 }
 
 #[test]
+#[ignore = "needs a process that is root"]
 fn a_supervised_daemons_command_runs_as_the_sessions_user_and_reaches_their_closed_home() {
-    if !is_root() {
-        return;
-    }
+    assert!(is_root(), "spawning as another account needs root");
     // Given a supervisor, and the session's user's agent in a home closed to every other account
     let root = tempfile::tempdir().unwrap();
     std::fs::set_permissions(root.path(), std::fs::Permissions::from_mode(0o755)).unwrap();

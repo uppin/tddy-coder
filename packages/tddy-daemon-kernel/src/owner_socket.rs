@@ -642,11 +642,10 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
+    #[ignore = "needs a process that is root"]
     fn a_handed_over_socket_whose_descriptor_is_its_users_is_adopted() {
         // Given nobody's socket, its descriptor given to nobody, on a path the daemon may not stat
-        if !is_root() {
-            return; // only root can make a socket for another account
-        }
+        assert!(is_root(), "only root can make a socket for another account");
         let dir = tempfile::tempdir().unwrap();
         let fd = a_supervisor_made_socket_for_nobody(dir.path(), true);
 
@@ -659,11 +658,10 @@ mod tests {
 
     #[cfg(target_os = "linux")]
     #[test]
+    #[ignore = "needs a process that is root"]
     fn a_handed_over_socket_whose_descriptor_is_roots_is_refused_though_its_path_is_the_users() {
         // Given nobody's socket whose path alone was chowned — the descriptor is still root's
-        if !is_root() {
-            return; // only root can make a socket for another account
-        }
+        assert!(is_root(), "only root can make a socket for another account");
         let dir = tempfile::tempdir().unwrap();
         let fd = a_supervisor_made_socket_for_nobody(dir.path(), false);
 

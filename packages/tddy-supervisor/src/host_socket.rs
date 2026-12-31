@@ -452,11 +452,13 @@ mod tests {
     /// handed to refused it as root's and every session start of that user failed.
     #[cfg(target_os = "linux")]
     #[test]
+    #[ignore = "needs a process that is root"]
     fn the_listeners_descriptor_belongs_to_the_socket_user_not_to_the_supervisor() {
         // Given the root supervisor, and a host socket for another account
-        if !is_root() {
-            return; // only root can create a socket for another account
-        }
+        assert!(
+            is_root(),
+            "only root can create a socket for another account"
+        );
         let workspace = a_workspace();
         let socket = HostSocket {
             user: "nobody".to_string(),

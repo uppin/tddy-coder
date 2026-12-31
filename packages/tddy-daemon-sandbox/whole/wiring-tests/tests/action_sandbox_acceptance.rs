@@ -36,7 +36,11 @@ const GOOD_TOKEN: &str = "valid-token";
 /// Mirrors the self-skip contract in `tddy-sandbox-cgroups/tests/jail_smoke.rs`.
 #[cfg(target_os = "linux")]
 fn sandbox_userns_available() -> bool {
-    tddy_sandbox_cgroups::unprivileged_userns_available()
+    tddy_sandbox_fixtures::host_capability::host_offers(
+        "cgroups",
+        tddy_sandbox_cgroups::unprivileged_userns_available(),
+        "unprivileged user namespaces are forbidden",
+    )
 }
 
 #[cfg(not(target_os = "linux"))]
@@ -235,9 +239,6 @@ async fn sandboxed_bash_action_writes_to_output_dir() {
         tddy_sandbox_runner::RunnerHostRelay,
     ));
     if !sandbox_userns_available() {
-        eprintln!(
-            "SKIP: host forbids unprivileged user namespaces (cannot create the sandbox here)"
-        );
         return;
     }
 

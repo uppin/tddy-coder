@@ -1,6 +1,7 @@
 //! Exercises the rust recipe plugin on a real, interdependent cargo workspace:
 //! deps-first ordering, real `cargo build`, and the action cache (hit on rerun,
-//! miss after a source edit). Skips with a notice when cargo is unavailable.
+//! miss after a source edit). The tests that run cargo are ignored: they need it on
+//! the PATH.
 
 mod support;
 
@@ -97,11 +98,9 @@ fn rust_plugin_lowers_expected_cargo_argv() {
 }
 
 #[tokio::test]
+#[ignore = "needs cargo on the PATH"]
 async fn rust_workspace_builds_with_real_cargo() {
-    if !cargo_available() {
-        eprintln!("SKIP: cargo not available");
-        return;
-    }
+    assert!(cargo_available(), "cargo is not on the PATH");
 
     // Given
     let dir = staged();
@@ -132,11 +131,9 @@ async fn rust_workspace_builds_with_real_cargo() {
 }
 
 #[tokio::test]
+#[ignore = "needs cargo on the PATH"]
 async fn rust_cache_hits_then_misses_after_source_edit() {
-    if !cargo_available() {
-        eprintln!("SKIP: cargo not available");
-        return;
-    }
+    assert!(cargo_available(), "cargo is not on the PATH");
 
     // Given
     let dir = staged();

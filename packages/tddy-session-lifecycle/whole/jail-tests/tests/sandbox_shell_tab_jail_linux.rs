@@ -17,6 +17,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
+#[cfg(target_os = "linux")]
+use tddy_sandbox_fixtures::host_capability::host_offers;
 
 use bytes::Bytes;
 use tddy_core::session_metadata::read_session_metadata_on;
@@ -46,8 +48,11 @@ type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 #[cfg(target_os = "linux")]
 #[tokio::test]
 async fn a_jailed_shell_tab_works_in_the_worktree() {
-    if !tddy_sandbox_cgroups::unprivileged_userns_available() {
-        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
+    if !host_offers(
+        "cgroups",
+        tddy_sandbox_cgroups::unprivileged_userns_available(),
+        "unprivileged user namespaces are forbidden",
+    ) {
         return;
     }
 
@@ -86,8 +91,11 @@ async fn a_jailed_shell_tab_works_in_the_worktree() {
             docs/dev/todo/2026-06-28-tddy-sandbox-cgroups.md"]
 #[tokio::test]
 async fn a_jailed_shell_tab_cannot_write_outside_its_grants() {
-    if !tddy_sandbox_cgroups::unprivileged_userns_available() {
-        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
+    if !host_offers(
+        "cgroups",
+        tddy_sandbox_cgroups::unprivileged_userns_available(),
+        "unprivileged user namespaces are forbidden",
+    ) {
         return;
     }
 

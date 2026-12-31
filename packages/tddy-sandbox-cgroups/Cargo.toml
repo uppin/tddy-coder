@@ -22,4 +22,6 @@ libc = "0.2"
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
+# `host_offers`: what a jail suite does on a host that cannot create a jail.
+tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
 tempfile = "3"

@@ -273,12 +273,10 @@ fn seatbelt_denies_writes_outside_project_tree() {
 /// still let the V8/Node `claude` binary boot far enough to print its version (exit 0). This is the
 /// proof that the explicit read allow-list is complete enough to replace the wildcard.
 #[test]
+#[ignore = "needs claude on the PATH"]
 fn a_strict_profile_still_lets_the_claude_binary_report_its_version() {
     // Given
-    let Some(claude_bin) = which_claude() else {
-        eprintln!("skip: claude not found on PATH");
-        return;
-    };
+    let claude_bin = which_claude().expect("claude is not on the PATH");
     let tmp = tempfile::tempdir().unwrap();
     let project_root = tmp.path().join("project");
     let egress = tmp.path().join("egress");
@@ -317,12 +315,10 @@ fn a_strict_profile_still_lets_the_claude_binary_report_its_version() {
 /// of an out-of-tree path the plan never declared is denied (the command exits non-zero). This pins
 /// the read-confinement boundary the wildcard removal restores.
 #[test]
+#[ignore = "needs claude on the PATH"]
 fn a_strict_profile_denies_reading_a_path_not_on_the_allow_list() {
     // Given
-    let Some(claude_bin) = which_claude() else {
-        eprintln!("skip: claude not found on PATH");
-        return;
-    };
+    let claude_bin = which_claude().expect("claude is not on the PATH");
     let tmp = tempfile::tempdir().unwrap();
     let project_root = tmp.path().join("project");
     let egress = tmp.path().join("egress");

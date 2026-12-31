@@ -19,6 +19,7 @@
 
 use std::io::Read;
 use std::path::Path;
+use tddy_sandbox_fixtures::host_capability::host_offers;
 
 use tddy_sandbox_api::api::{
     system_baseline_reads, EnvSpec, MountSpec, NetworkSpec, PolicySpec, ReadReason, ReadSpec,
@@ -68,8 +69,11 @@ impl tddy_sandbox_api::api::PlanMaterializer for NothingToMaterialize {
 
 #[test]
 fn a_read_linked_into_a_restricted_mount_is_readable_and_not_writable_in_the_jail() {
-    if !unprivileged_userns_available() {
-        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
+    if !host_offers(
+        "cgroups",
+        unprivileged_userns_available(),
+        "unprivileged user namespaces are forbidden",
+    ) {
         return;
     }
 
@@ -107,8 +111,11 @@ fn a_read_linked_into_a_restricted_mount_is_readable_and_not_writable_in_the_jai
 
 #[test]
 fn a_mount_that_cannot_be_made_fails_the_spawn_naming_its_paths() {
-    if !unprivileged_userns_available() {
-        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
+    if !host_offers(
+        "cgroups",
+        unprivileged_userns_available(),
+        "unprivileged user namespaces are forbidden",
+    ) {
         return;
     }
 
@@ -150,8 +157,11 @@ fn a_mount_that_cannot_be_made_fails_the_spawn_naming_its_paths() {
 
 #[test]
 fn a_dynamically_linked_program_runs_in_a_jail_holding_the_platform_read_grants() {
-    if !unprivileged_userns_available() {
-        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
+    if !host_offers(
+        "cgroups",
+        unprivileged_userns_available(),
+        "unprivileged user namespaces are forbidden",
+    ) {
         return;
     }
 
@@ -180,8 +190,11 @@ fn a_dynamically_linked_program_runs_in_a_jail_holding_the_platform_read_grants(
 
 #[test]
 fn a_writable_mount_inside_a_read_only_grant_is_writable_and_the_grant_itself_is_not() {
-    if !unprivileged_userns_available() {
-        eprintln!("SKIP: host forbids unprivileged user namespaces (cannot create the jail here)");
+    if !host_offers(
+        "cgroups",
+        unprivileged_userns_available(),
+        "unprivileged user namespaces are forbidden",
+    ) {
         return;
     }
 

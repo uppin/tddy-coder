@@ -236,6 +236,9 @@ async function testWithHostTools(selection: string, { discards, failedTests }: T
     // Each config filters for its own tag alone, and the last one would decide.
     `--test_tag_filters=${HOST_CAPABILITIES.join(",")}`,
     "--test_arg=--show-output", // for bazel-skips.sh: libtest drops what a passing test printed
+    // The job offers these, so a test that finds one missing fails instead of skipping itself.
+    `--test_env=TDDY_HOST_OFFERS=${HOST_CAPABILITIES.join(",")}`,
+    "--test_output=all", // the job's log holds the log of a passing test too
   ];
   const { events, status } = await runTests(flags, tests, discards ? tests : []);
   const verdict = verdictOf(events, tests);

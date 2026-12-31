@@ -34,8 +34,10 @@ for label in "$@"; do
     # A passing test's output is under `---- <test> stdout ----` (`--show-output`).
     awk -v label="$label" '
       /^---- .* stdout ----$/ { test = $2 }
-      tolower($0) ~ /^skip(ping)?:/ {
-        printf "bazel-skips: ✗ %s: %s: %s\n", label, (test == "" ? "(no test named)" : test), $0
+      # Unless it captures the output, libtest writes the line after `test <name> ... `.
+      { said = $0; named = test; if (sub(/^test [^ ]+ \.\.\. /, "", said)) named = $2 }
+      tolower(said) ~ /^skip(ping)?:/ {
+        printf "bazel-skips: ✗ %s: %s: %s\n", label, (named == "" ? "(no test named)" : named), $0
         found = 1
       }
       END { exit found }

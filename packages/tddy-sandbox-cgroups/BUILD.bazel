@@ -16,5 +16,8 @@ tddy_rust_crate(
         "tests/bind_mount_acceptance.rs",
         "tests/stdio_piping_acceptance.rs",
     ],
-    dev_deps = ["//packages/tddy-fs-testing"],
+    dev_deps = [
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-sandbox-fixtures",
+    ],
 )
