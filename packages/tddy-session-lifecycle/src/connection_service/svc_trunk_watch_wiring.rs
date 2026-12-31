@@ -16,12 +16,10 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use tddy_credentials::SessionVaults;
 use tddy_daemon_kernel::live_sessions::LiveSessions;
-use tddy_github::conditional::{
-    ConditionalRead, GhCliConditionalRead, RestConditionalRead, GITHUB_API_BASE,
-};
-use tddy_github::pr_api::owner_repo_from_remote_url;
-use tddy_github::trunk_feed::{GhApi, GhApiOutput, RepoSlug, TrunkFeed, TrunkReadError};
-use tddy_github_inbox::{GithubInbox, InboxError, InboxTrunkFeed, RepoReaders};
+use tddy_github_api::api::conditional::{ConditionalRead, ConditionalTransports};
+use tddy_github_api::api::pr_api::owner_repo_from_remote_url;
+use tddy_github_api::api::trunk_feed::{GhApi, GhApiOutput, RepoSlug, TrunkFeed, TrunkReadError};
+use tddy_github_inbox_api::api::{GithubInboxFeed, GithubInboxReads, InboxError, RepoReaders};
 use tddy_session_activity::trunk_watch::{
     SubscriberLiveness, TrunkPoller, TrunkSource, TrunkSubscription, TrunkWatcher,
 };
@@ -42,13 +40,23 @@ const SHORTEST_STEP_WAIT: Duration = Duration::from_secs(1);
 /// How long a just-started session counts as live before the host's own snapshot must show it.
 const START_GRACE: Duration = Duration::from_secs(60);
 
+/// Builds the host's inbox over the readers the host registers.
+pub type InboxOverReaders =
+    Box<dyn FnOnce(Arc<dyn RepoReaders>) -> Arc<dyn GithubInboxFeed> + Send>;
+
+/// What the trunk and pull-request watches reach GitHub through.
+pub struct TrunkGithub {
+    pub inbox_over: InboxOverReaders,
+    pub transports: Arc<dyn ConditionalTransports>,
+}
+
 /// What the host keeps to watch trunks: the watcher, the sessions' liveness, and the inbox the
 /// trunk is read through. The same inbox reads the pull requests assigned to work items, watched
 /// by the wiring beside the trunk watcher.
 pub(crate) struct TrunkWatching {
     watcher: Arc<TrunkWatcher>,
     liveness: Arc<HostLiveness>,
-    inbox: Arc<GithubInbox>,
+    inbox: Arc<dyn GithubInboxFeed>,
     /// Registers how a repository is read, for the trunk watch and for a session's PR view alike.
     source: Arc<HostTrunkSource>,
     /// The pull requests assigned to work items, watched through the same inbox.
@@ -152,7 +160,7 @@ impl SubscriberLiveness for HostLiveness {
     }
 }
 
-/// `gh api -i` as an OS user, for [`GhCliConditionalRead`].
+/// `gh api -i` as an OS user, for the `gh` conditional transport.
 struct HostGh {
     cli: tddy_host_service::GithubCli,
     os_user: String,
@@ -204,7 +212,8 @@ impl HostVaults {
 struct HostTrunkSource {
     host: DaemonSessionHost,
     plumbing: Arc<dyn tddy_git_api::api::GitPlumbing>,
-    inbox: Arc<GithubInbox>,
+    inbox: Arc<dyn GithubInboxFeed>,
+    transports: Arc<dyn ConditionalTransports>,
     readers: Arc<HostRepoReaders>,
     vaults: Arc<HostVaults>,
 }
@@ -254,11 +263,11 @@ impl HostTrunkSource {
         let reader: Arc<dyn ConditionalRead> = if row.local_gh {
             let hostname = tddy_accounts::local_gh::github_hostname_of(&row.git_url)
                 .map_err(|e| e.to_string())?;
-            Arc::new(GhCliConditionalRead::new(Arc::new(HostGh {
+            self.transports.over_gh(Arc::new(HostGh {
                 cli: self.host.github_cli.clone(),
                 os_user: subscription.os_user.clone(),
                 hostname,
-            })))
+            }))
         } else {
             let subject = subscription
                 .github_subject
@@ -272,16 +281,13 @@ impl HostTrunkSource {
                 Arc::clone(&self.vaults),
                 subscription.clone(),
             );
-            Arc::new(RestConditionalRead::new(
-                GITHUB_API_BASE,
-                Arc::new(move || {
-                    project_account_token(&host, &vaults, &subscription, &subject)
-                        .map_err(TrunkReadError)
-                }),
-            ))
+            self.transports.over_rest(Arc::new(move || {
+                project_account_token(&host, &vaults, &subscription, &subject)
+                    .map_err(TrunkReadError)
+            }))
         };
         self.readers.register(repo, reader);
-        Ok(Arc::new(InboxTrunkFeed::new(Arc::clone(&self.inbox))))
+        Ok(Arc::clone(&self.inbox).trunk_feed())
     }
 }
 
@@ -332,6 +338,7 @@ impl DaemonSessionHost {
         bus: Arc<crate::session_notifications::SessionNotificationBus>,
         liveness: Arc<HostLiveness>,
         plumbing: Arc<dyn tddy_git_api::api::GitPlumbing>,
+        github: TrunkGithub,
     ) -> Self {
         let readers = Arc::new(HostRepoReaders::default());
         let vaults = Arc::new(HostVaults::default());
@@ -341,13 +348,12 @@ impl DaemonSessionHost {
         if let Some(attached) = self.installs.credential_vaults.clone() {
             vaults.put(attached);
         }
-        let inbox = Arc::new(GithubInbox::new(
-            Arc::clone(&readers) as Arc<dyn RepoReaders>
-        ));
+        let inbox = (github.inbox_over)(Arc::clone(&readers) as Arc<dyn RepoReaders>);
         let source = Arc::new(HostTrunkSource {
             host: self.clone(),
             plumbing,
             inbox: Arc::clone(&inbox),
+            transports: github.transports,
             readers,
             vaults: Arc::clone(&vaults),
         });
@@ -357,7 +363,7 @@ impl DaemonSessionHost {
             Arc::clone(&bus),
         ));
         let pr_wiring = Arc::new(super::svc_pr_watch_wiring::PrWatchWiring::new(
-            Arc::clone(&inbox),
+            Arc::clone(&inbox) as Arc<dyn GithubInboxReads>,
             Arc::clone(&liveness) as Arc<dyn SubscriberLiveness>,
             bus,
         ));

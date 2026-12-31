@@ -16,8 +16,8 @@
 pub use tddy_github_inbox_api::api;
 
 pub use api::{
-    Cached, EventKind, GithubInboxReads, InboxError, InboxEvent, InboxSubscription, PrCommit,
-    PrConversation, RowKey, StackWatchGuard,
+    Cached, EventKind, GithubInboxFeed, GithubInboxReads, InboxError, InboxEvent,
+    InboxSubscription, PrCommit, PrConversation, RepoReaders, RowKey, StackWatchGuard, StepReport,
 };
 
 mod feed;
@@ -35,7 +35,6 @@ use std::sync::Arc;
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use tddy_github_api::api::conditional::{ConditionalRead, RateLimit};
 use tddy_github_api::api::pr_api::{CheckRun, PrDetail};
 pub use tddy_github_api::api::trunk_feed::{RepoSlug, TrunkCommit};
 
@@ -67,23 +66,6 @@ impl Drop for StackWatch {
 /// Below this many remaining requests the feed stops polling until the rate-limit window resets;
 /// reads keep answering from their cached rows.
 pub const LOW_QUOTA_REMAINING: u32 = 100;
-
-/// Which transport reads a repository — the project's vault account over REST, or the host's `gh`.
-/// Resolved on every read, so a rotated credential is picked up without a restart.
-pub trait RepoReaders: Send + Sync {
-    fn reader_for(&self, repo: &RepoSlug) -> Result<Arc<dyn ConditionalRead>, InboxError>;
-}
-
-/// What one `step` did.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct StepReport {
-    /// GitHub requests the step made, across every repository.
-    pub requests: u32,
-    /// When the next step has something to do.
-    pub next_step_at_unix_ms: Option<u64>,
-    /// The tightest rate limit any answer reported.
-    pub rate_limit: Option<RateLimit>,
-}
 
 /// The daemon's GitHub inbox. One per daemon; every repository it reads has its own feed inside.
 pub struct GithubInbox {

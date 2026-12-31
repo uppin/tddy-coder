@@ -47,7 +47,8 @@ impl super::DaemonSessionHost {
             self.user_resolver(),
             session_token,
         )
-        .with_github_cli(self.github_cli.clone());
+        .with_github_cli(self.github_cli.clone())
+        .with_host_user_probe(self.account_identity_probe());
         match self.session_vault_settle() {
             Some(settle) => access.with_vault_settle(settle),
             None => access,
@@ -58,6 +59,7 @@ impl super::DaemonSessionHost {
     pub(crate) fn subject_account_access(&self, subject: &str) -> SessionAccountAccess {
         SessionAccountAccess::for_subject(&self.fs, self.credential_vaults(), subject)
             .with_github_cli(self.github_cli.clone())
+            .with_host_user_probe(self.account_identity_probe())
     }
 
     /// The identity a session of `project_id` is launched with: its commit pairs, the handler

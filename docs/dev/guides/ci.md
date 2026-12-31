@@ -81,7 +81,7 @@ on a pull request with the two of `master` they started from, and
 compiles nothing — a program Bazel ran itself, by its execution log, fails the check (`scripts/bazel-prebuilt.sh`). Only when a push to `master` has replaced one
 of those two and it is gone does the job build what is missing. On `master` it always runs. On a pull
 request it runs when the rig build does: when the change reaches a rig or the program the rigs start. Such a
-change builds the release binaries too, because the rigs run against them. It is not one of the ruleset's
+change builds the release binaries too, because the rigs run against them. It is one of the ruleset's
 required checks.
 
 **The check `Web tests with Rust programs`** (`release-e2e.yml`) waits for `Release build` and runs the web tests
@@ -97,7 +97,11 @@ checks.
 
 **The check `Web tests`** (`.github/workflows/bazel-web.yml`) builds, type-checks and tests the web packages with Bazel,
 on every ready pull request that changes more than documents and on every push to `master`
-([Web tests](#web-tests)). It is not one of the ruleset's required checks.
+([Web tests](#web-tests)). Its jobs `Web lint`, `Web build` and `Web tests` are the ruleset's required checks.
+The browser test shards are a matrix, and a skipped matrix job reports no name, so none of them can be required: the
+job `Web component tests` is their one fixed-name result. It passes when the plan needed no shard or every needed
+shard passed, and is red when a needed shard failed or was cancelled, or the plan gave no answer. It is **not yet
+required**.
 
 The required checks `Rust build`, `Rust lint` and `Rust tests` are the results of those steps, in this order.
 `Rust lint` and `Rust tests` are green only when each of their shards is. With no Rust change they pass. When the
@@ -107,7 +111,7 @@ checks:** tests that need something of the host (tag `external`). Changed ones a
 are linked in the test jobs, and so are programs, because nothing else shows that they still compile. The ones that need
 the host's tools, root or cgroups run in the job [with host tools](#tests-with-host-tools); **never run** are those that
 need a LiveKit server (the LiveKit suite of the e2e rigs among them), a QEMU guest or macOS.
-The e2e tests run here as well as in `E2E tests`, until that check is a required one. The LiveKit one runs only there, because
+The e2e tests run here as well as in `E2E tests`, which is now a required check too. The LiveKit one runs only there, because
 the check `Rust LiveKit e2e tests` is off.
 
 **A cancelled run has no required checks.** A push and a `ready_for_review` at the same moment start two runs of one
@@ -264,14 +268,14 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | `Rust tests with host tools` | the result of `Test changed Rust code with host tools` (`bazel.yml`): the selected tests that need the host's tools, root or cgroups ([Tests with host tools](#tests-with-host-tools)); not required | |
 | `Release build` | the shipped binaries with `-c opt` (`release-e2e.yml`): on `master` both platforms, on a pull request only when the change reaches one of them ([What runs today](#what-runs-today)); its packaging and desktop jobs pack a release run | |
 | `E2E rig build` | the e2e rigs with `-c opt` (`release-e2e.yml`, `scripts/bazel-e2e.sh`): on `master` always, on a pull request only when the change reaches a rig or the program the rigs start ([What runs today](#what-runs-today)); runs beside `Release build`, neither waits | |
-| `E2E tests` | the e2e tests run with what `Release build` and `E2E rig build` of the same run built (`release-e2e.yml`, `scripts/bazel-e2e.sh test --prebuilt`): on `master` always, on a pull request when the rig build runs; waits for both builds and compiles nothing ([What runs today](#what-runs-today)); not required | |
+| `E2E tests` | the e2e tests run with what `Release build` and `E2E rig build` of the same run built (`release-e2e.yml`, `scripts/bazel-e2e.sh test --prebuilt`): on `master` always, on a pull request when the rig build runs; waits for both builds and compiles nothing ([What runs today](#what-runs-today)); required | |
 | `Web tests with Rust programs` | the Bazel targets tagged `web-rust`, run with the programs `Release build` of the same run built (`release-e2e.yml`, `scripts/bazel-web-rust.sh --prebuilt`): on `master` always, on a pull request when the change reaches them; builds no Rust; not required | |
 | `Rust build (shipped)` | off: `scripts/bazel-bins.sh`: the deployment set (`dist`) of `bazel/binaries.tsv`, built with Bazel (`ci.yml`); the VM tests install it | 20 min |
 | `Rust LiveKit e2e tests` | `scripts/bazel-livekit.sh`: Bazel builds and runs the 36 `livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, `tddy-e2e-livekit`, the testkit's own suite, and the daemon, session-lifecycle and worktree-service suites — against one shared LiveKit server the script starts and stops; one JUnit case per Rust test (`scripts/bazel-junit.ts`) | |
 | `Generated code` | the result of `Check generated code and test the CI scripts`: `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |
-| `Web tests` | the Bazel targets tagged `web` of the packages that declare them, built, type-checked and tested (`bazel-web.yml`); see [Web tests](#web-tests) | |
-| `Web lint` | the Bazel web check beside it: every package's declaration build (`:types`), the type check of its tests where the package has one (`:types_tests`), the type check of its config files where it has component tests (`:types_configs`), and the guard over the whole graph | |
-| `Web build` | the dashboard bundle `//packages/tddy-web:dist`, built with Bazel (`bazel-web.yml`), with a check that it holds its entry document, script and style; then the static Storybook `//packages/tddy-storybook:static`, with a check that it holds every story file; see [Web tests](#web-tests) | |
+| `Web tests` | required; the Bazel targets tagged `web` of the packages that declare them, built, type-checked and tested (`bazel-web.yml`); see [Web tests](#web-tests) | |
+| `Web lint` | required; the Bazel web check beside it: every package's declaration build (`:types`), the type check of its tests where the package has one (`:types_tests`), the type check of its config files where it has component tests (`:types_configs`), and the guard over the whole graph | |
+| `Web build` | required; the dashboard bundle `//packages/tddy-web:dist`, built with Bazel (`bazel-web.yml`), with a check that it holds its entry document, script and style; then the static Storybook `//packages/tddy-storybook:static`, with a check that it holds every story file; see [Web tests](#web-tests) | |
 | `Web test shard 1/4`…`4/4` | the component groups of the affected packages, dealt across four shards (`bazel-web.yml`); see [Web tests](#web-tests) | |
 
 **`Rust build (shipped)` builds the deployment set the VM chain leg installs**; the shipped binaries the snapshot
@@ -339,6 +343,7 @@ specs of tddy-livekit-rpc-web and the test of tddy-rust-typescript-tests, are Ba
 | `Web test plan` | which shards a pull request starts (scripts/web-component-groups.ts); a few seconds, no Bazel |
 | `Web tests` | every Bazel web target except the component groups and the `web-rust` tests: the bun `:unit` of every package |
 | `Web test shard i of 4` | this shard's component groups, and in one shard the [Storybook specs](#web-checks); it starts when one of them is of an affected package, and the groups that no change reaches come from the cache |
+| `Web component tests` | the one fixed-name result of the four shards (`bazel-web.yml`): green when the plan needed no shard or every needed shard passed, red when one failed or was cancelled or the plan gave no answer; not required yet, proposed |
 | `Web tests with Rust programs` | the targets tagged `web-rust` (`release-e2e.yml`), when the change reaches them |
 
 All sit behind `build-gate.yml`, as every other check does: a draft skips them unless it carries `#forcebuild`.
@@ -1131,8 +1136,14 @@ CI reports status but does not block merges until a ruleset says so. The
 - `Rust tests`
 - `Rust build`
 - `Generated code`
+- `Web lint`
+- `Web build`
+- `Web tests`
+- `E2E tests`
 
-It requires none of the web checks ([Web checks](#web-checks)). The check `Release build` is
+It requires none of the other web checks ([Web checks](#web-checks)). **Proposed next:** `Web component tests`
+(`bazel-web.yml`), the one fixed-name result of the four `Web test shard i of 4` jobs; it exists so the browser tests
+can be required at all, and whether to require it is the operator's call. The check `Release build` is
 new, and not required until it has proven stable.
 
 `Storybook build` is not required. `Rust lint` and `Rust tests` come from the Bazel workflow
@@ -1172,7 +1183,11 @@ gh api -X POST repos/uppin/tddy-coder/rulesets --input - <<'JSON'
           { "context": "Rust lint" },
           { "context": "Rust build" },
           { "context": "Rust tests" },
-          { "context": "Generated code" }
+          { "context": "Generated code" },
+          { "context": "Web lint" },
+          { "context": "Web build" },
+          { "context": "Web tests" },
+          { "context": "E2E tests" }
         ]
       }
     }
@@ -1276,7 +1291,7 @@ Three comment triggers, handled by `.github/workflows/automerge.yml`:
 
 | Comment | Effect | Reaction |
 |---------|--------|----------|
-| `#automerge` | Merge — squashed — as soon as the four required checks pass | 🚀 |
+| `#automerge` | Merge — squashed — as soon as the required checks pass | 🚀 |
 | `#automerge-cancel` | Disarm it again | 👀 |
 | `#forcemerge` | Merge **now**, past red or still-running checks | 🎉 |
 

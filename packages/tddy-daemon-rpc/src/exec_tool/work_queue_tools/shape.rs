@@ -5,7 +5,7 @@
 //! with the tools themselves (`#orchestrators` 7/11); the shapes are unchanged.
 
 use serde_json::{json, Value};
-use tddy_github::pr_api::{PrSearchHit, PrState};
+use tddy_github_api::api::pr_api::{PrSearchHit, PrState};
 use tddy_work_queue::pr_insight;
 
 /// Shape a [`pr_insight::PrReadView`] for the wire.
@@ -112,7 +112,7 @@ pub(super) fn work_pr_search_json(hits: &[PrSearchHit]) -> Value {
 
 #[cfg(test)]
 mod tests {
-    use tddy_github::pr_api::{CheckRun, PrFile, PrIssueComment, PrReview};
+    use tddy_github_api::api::pr_api::{CheckRun, PrFile, PrIssueComment, PrReview};
 
     use super::*;
 

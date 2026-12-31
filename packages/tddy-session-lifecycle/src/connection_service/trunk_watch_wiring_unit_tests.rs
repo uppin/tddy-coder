@@ -41,6 +41,7 @@ fn a_host_with_a_project_at(git_url: &str) -> (DaemonSessionHost, tempfile::Temp
         Arc::new(crate::session_notifications::SessionNotificationBus::new()),
         Arc::new(crate::connection_service::HostLiveness::new()),
         tddy_git_testing::no_git_plumbing(),
+        crate::test_util::a_github_never_read(),
     );
     (host, data)
 }

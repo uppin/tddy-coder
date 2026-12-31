@@ -1,18 +1,16 @@
 //! Unit tests: `StreamWorkQueueStatus` re-reads when its queue changes, not only when GitHub does — an
 //! item added by anyone gets its status row (its wave, its PR state) at once.
 //!
-//! The handler reads GitHub through a stand-in site whose reader is never asked anything: the items
-//! here carry no branch, so their status needs no request.
+//! The handler reads GitHub through a stand-in site whose inbox is never asked for anything: the
+//! items here carry no branch, so their status needs no request.
 
 use std::sync::Arc;
 use std::time::Duration;
 
-use async_trait::async_trait;
 use futures_util::StreamExt;
 use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_core::session_work_queue::SessionWorkQueues;
-use tddy_github::conditional::{ConditionalAnswer, ConditionalRead, GithubReadError};
-use tddy_github_inbox::{GithubInbox, InboxError, RepoReaders, RepoSlug};
+use tddy_github_inbox_api::api::RepoSlug;
 use tddy_rpc::Request;
 use tddy_service::proto::work_queue::{
     StreamWorkQueueStatusRequest, WorkQueueAddress, WorkQueueStatusView,
@@ -22,34 +20,16 @@ use tddy_worktree_service::pull_request_view::{
 };
 
 use super::add_work_item_unit_tests::make_unit_connection;
+use super::scripted_inbox::ScriptedInbox;
 use super::WorkQueueRpcHandler;
 
 const PROJECT: &str = "proj-wake";
 const OWNER: &str = "queue-owner-wake";
 
-/// GitHub that is never asked: an item with no branch needs no request.
-struct NeverAsked;
-
-#[async_trait]
-impl ConditionalRead for NeverAsked {
-    async fn get(
-        &self,
-        path: &str,
-        _if_none_match: Option<&str>,
-    ) -> Result<ConditionalAnswer, GithubReadError> {
-        panic!("GitHub was asked for {path}")
-    }
-}
-
-impl RepoReaders for NeverAsked {
-    fn reader_for(&self, _repo: &RepoSlug) -> Result<Arc<dyn ConditionalRead>, InboxError> {
-        Ok(Arc::new(NeverAsked))
-    }
-}
-
-/// Every project's PRs live in `acme/app`, read through an inbox over [`NeverAsked`].
+/// Every project's PRs live in `acme/app`, read through an inbox that was given nothing to
+/// answer with: an item with no branch needs no request.
 struct ASite {
-    inbox: Arc<GithubInbox>,
+    inbox: Arc<ScriptedInbox>,
 }
 
 impl SessionPullRequests for ASite {
@@ -98,7 +78,7 @@ async fn the_status_stream_sends_a_new_snapshot_when_its_queue_changes() {
     let mut handler =
         WorkQueueRpcHandler::from_host(&make_unit_connection(temp.path().to_path_buf()));
     handler.pull_requests = Arc::new(ASite {
-        inbox: Arc::new(GithubInbox::new(Arc::new(NeverAsked))),
+        inbox: Arc::new(ScriptedInbox::default()),
     });
     let queues = SessionWorkQueues::with_fs(
         handler.sessions_base("u").unwrap().join("sessions"),

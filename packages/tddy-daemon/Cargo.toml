@@ -69,6 +69,7 @@ tddy-bsp = { path = "../tddy-bsp" }
 tddy-session-catalog = { path = "../tddy-session-catalog" }
 tddy-discovery = { path = "../tddy-discovery" }
 tddy-github = { path = "../tddy-github" }
+tddy-github-inbox = { path = "../tddy-github-inbox" }
 tddy-lsp = { path = "../tddy-lsp" }
 tddy-lsp-executor = { path = "../tddy-lsp-executor" }
 # Which worktrees the code index serves (`HostIndexedWorkspaces`, over the interface's port), the

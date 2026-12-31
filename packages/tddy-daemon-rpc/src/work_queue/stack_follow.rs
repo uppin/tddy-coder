@@ -19,8 +19,8 @@ use async_trait::async_trait;
 use serde_json::json;
 use tddy_core::changeset::{BadgeTone, WorkQueue};
 use tddy_core::work_queue_store::WorkQueueStore;
-use tddy_github::pr_api::{PrDetail, PrState};
-use tddy_github::stacks::GithubStack;
+use tddy_github_api::api::pr_api::{PrDetail, PrState};
+use tddy_github_api::api::stacks::GithubStack;
 use tddy_github_inbox_api::api::{
     EventKind, GithubInboxReads, InboxError, RepoSlug, StackWatchGuard,
 };
@@ -676,24 +676,22 @@ impl super::WorkQueueRpcHandler {
 
 #[cfg(test)]
 mod tests {
-    use std::collections::{HashMap, VecDeque};
     use std::time::Duration;
 
-    use async_trait::async_trait;
     use pretty_assertions::assert_eq;
     use tddy_core::changeset::{AssignedPr, GroupStack, WorkItem, WorkItemGroup};
     use tddy_core::session_work_queue::SessionWorkQueues;
-    use tddy_github::conditional::{ConditionalAnswer, ConditionalRead, GithubReadError};
-    use tddy_github_inbox::{paths, GithubInbox};
+    use tddy_github_api::api::stacks::StackPull;
     use tddy_session_activity::session_notifications::{
         RecordingSessionNotificationSubscriber, SessionNotificationBus,
     };
 
+    use super::super::scripted_inbox::ScriptedInbox;
     use super::*;
 
     const PROJECT: &str = "proj-stack-follow";
     const OWNER: &str = "queue-owner-stack-follow";
-    /// 2026-07-19, as the inbox tests' injected time.
+    /// 2026-07-19, the follower's injected time.
     const T0: u64 = 1_795_000_000_000;
     /// The stack every scripted answer in this module's world describes.
     const STACK: u64 = 1100;
@@ -705,96 +703,42 @@ mod tests {
         }
     }
 
-    /// GitHub answering each path from a queue (the last answer repeats), recording each request's
-    /// ETag — as the inbox's own tests script it.
-    #[derive(Default)]
-    struct AScriptedGithub {
-        answers: Mutex<HashMap<String, VecDeque<ConditionalAnswer>>>,
-        requests: Mutex<Vec<(String, Option<String>)>>,
-    }
-
-    impl AScriptedGithub {
-        fn answering(self, path: String, answer: ConditionalAnswer) -> Self {
-            self.answers
-                .lock()
-                .unwrap()
-                .entry(path)
-                .or_default()
-                .push_back(answer);
-            self
-        }
-
-        fn reads_of(&self, path: &str) -> usize {
-            self.requests
-                .lock()
-                .unwrap()
+    /// Stack #1100 holding `pulls`, bottom first.
+    fn a_stack_of(pulls: &[u64]) -> GithubStack {
+        GithubStack {
+            number: STACK,
+            base_ref: "master".to_string(),
+            open: true,
+            pulls: pulls
                 .iter()
-                .filter(|(requested, _)| requested == path)
-                .count()
+                .map(|n| StackPull {
+                    number: *n,
+                    head_branch: format!("feat/{n}"),
+                    head_sha: format!("sha-{n}"),
+                    url: format!("https://github.com/acme/app/pull/{n}"),
+                })
+                .collect(),
         }
-    }
-
-    #[async_trait]
-    impl ConditionalRead for AScriptedGithub {
-        async fn get(
-            &self,
-            path: &str,
-            if_none_match: Option<&str>,
-        ) -> Result<ConditionalAnswer, GithubReadError> {
-            self.requests
-                .lock()
-                .unwrap()
-                .push((path.to_string(), if_none_match.map(str::to_string)));
-            let mut answers = self.answers.lock().unwrap();
-            let queue = answers
-                .get_mut(path)
-                .unwrap_or_else(|| panic!("unscripted request to {path}"));
-            Ok(if queue.len() > 1 {
-                queue.pop_front().unwrap()
-            } else {
-                queue.front().cloned().expect("an answer")
-            })
-        }
-    }
-
-    struct ReadsThrough(Arc<AScriptedGithub>);
-
-    impl tddy_github_inbox::RepoReaders for ReadsThrough {
-        fn reader_for(&self, _repo: &RepoSlug) -> Result<Arc<dyn ConditionalRead>, InboxError> {
-            Ok(self.0.clone())
-        }
-    }
-
-    fn modified(body: impl Into<String>, etag: &str) -> ConditionalAnswer {
-        ConditionalAnswer::Modified {
-            body: body.into(),
-            etag: Some(etag.to_string()),
-            poll_interval_ms: Some(60_000),
-            rate_limit: None,
-        }
-    }
-
-    /// Stack #1100 holding `pulls`, bottom first — the shape the inbox's own tests script.
-    fn a_stack_of(pulls: &[u64]) -> String {
-        let pulls: Vec<String> = pulls
-            .iter()
-            .map(|n| {
-                format!(
-                    r#"{{"number":{n},"state":"open","draft":true,"merged_at":null,"html_url":"https://github.com/acme/app/pull/{n}","head":{{"ref":"feat/{n}","sha":"sha-{n}"}},"base":{{"ref":"master"}}}}"#
-                )
-            })
-            .collect();
-        format!(
-            r#"{{"number":1100,"url":"https://api.github.com/repos/acme/app/stacks/1100","base":{{"ref":"master"}},"open":true,"pull_requests":[{}]}}"#,
-            pulls.join(",")
-        )
     }
 
     /// Pull request `number`, open, on the branch the stack's pulls name it on.
-    fn a_pr_of(number: u64) -> String {
-        format!(
-            r#"{{"number":{number},"state":"open","title":"automation tools","body":"","html_url":"https://github.com/acme/app/pull/{number}","head":{{"ref":"feat/{number}","sha":"sha-{number}"}},"base":{{"ref":"master"}}}}"#
-        )
+    fn a_pr_of(number: u64) -> PrDetail {
+        PrDetail {
+            number,
+            url: format!("https://github.com/acme/app/pull/{number}"),
+            title: "automation tools".to_string(),
+            body: String::new(),
+            state: PrState::Open,
+            base_branch: "master".to_string(),
+            head_branch: format!("feat/{number}"),
+            head_sha: format!("sha-{number}"),
+            merge_commit_sha: None,
+            mergeable: None,
+            mergeable_state: String::new(),
+            additions: 0,
+            deletions: 0,
+            changed_files: 0,
+        }
     }
 
     fn an_item_on_pr(id: &str, number: u64, member_of: Option<&str>) -> WorkItem {
@@ -843,31 +787,16 @@ mod tests {
     struct AFollowedStack {
         _data: tempfile::TempDir,
         store: WorkQueueStore,
-        inbox: Arc<GithubInbox>,
-        github: Arc<AScriptedGithub>,
+        inbox: Arc<ScriptedInbox>,
     }
 
     impl AFollowedStack {
-        /// A GitHub whose events feed is quiet and whose stack #1100 answers `stack` in turn, then
-        /// answers the adopted PR's row once read.
-        fn a_github_answering(stack: Vec<ConditionalAnswer>) -> Arc<AScriptedGithub> {
-            let mut github = AScriptedGithub::default()
-                .answering(paths::events(&repo()), modified("[]", "e1"))
-                .answering(paths::events(&repo()), Self::not_modified());
-            for answer in stack {
-                github = github.answering(paths::stack(&repo(), STACK), answer);
-            }
-            Arc::new(github.answering(paths::pull(&repo(), 1110), modified(a_pr_of(1110), "p1")))
+        /// An inbox whose stack #1100 holds `pulls`, and which answers the adopted PR once read.
+        fn an_inbox_holding(pulls: &[u64]) -> Arc<ScriptedInbox> {
+            Arc::new(ScriptedInbox::holding(a_stack_of(pulls)).with_pull(a_pr_of(1110)))
         }
 
-        fn not_modified() -> ConditionalAnswer {
-            ConditionalAnswer::NotModified {
-                poll_interval_ms: Some(60_000),
-                rate_limit: None,
-            }
-        }
-
-        fn started(github: Arc<AScriptedGithub>) -> Self {
+        fn started(inbox: Arc<ScriptedInbox>) -> Self {
             let data = tempfile::tempdir().expect("temp data dir");
             SessionWorkQueues::with_fs(data.path().join("sessions"), tddy_fs_testing::disk_fs())
                 .create_for_session(OWNER, PROJECT, 0)
@@ -876,14 +805,10 @@ mod tests {
             store
                 .update(PROJECT, OWNER, |queue| *queue = the_grouped_stack())
                 .expect("the queue is filled");
-            let inbox = Arc::new(GithubInbox::new(Arc::new(ReadsThrough(Arc::clone(
-                &github,
-            )))));
             Self {
                 _data: data,
                 store,
                 inbox,
-                github,
             }
         }
 
@@ -901,7 +826,7 @@ mod tests {
                     os_user: "dev".to_string(),
                     bus,
                     actor: Actor::StackFollower,
-                    // The test frame's clock: its steps run from `T0`.
+                    // The test frame's clock, fixed at `T0`.
                     now_ms: Arc::new(|| T0),
                 },
                 site: PullRequestSite {
@@ -911,16 +836,16 @@ mod tests {
             })
         }
 
-        async fn step(&self, now: u64) {
-            self.inbox.step(now).await;
+        /// Stack #1100 comes to hold `pulls` on GitHub, and the inbox announces it.
+        fn joined_upstream(&self, pulls: &[u64]) {
+            self.inbox.changes_upstream(&repo(), a_stack_of(pulls));
         }
 
         /// Wait until stack #1100 has been read `reads` times.
         async fn wait_for_stack_reads(&self, reads: usize) {
-            let github = Arc::clone(&self.github);
-            let path = paths::stack(&repo(), STACK);
+            let inbox = Arc::clone(&self.inbox);
             until(
-                async move || github.reads_of(&path) >= reads,
+                async move || inbox.stack_reads() >= reads,
                 "the follower's first stack read",
             )
             .await;
@@ -974,21 +899,14 @@ mod tests {
 
     #[tokio::test]
     async fn an_upstream_stack_change_is_applied_to_the_group_without_a_tool_call() {
-        // Given — a followed stack #1100 the inbox answers first as the queue holds it, then with
-        // #1110 joined between #1096 and #1097
-        let github = AFollowedStack::a_github_answering(vec![
-            modified(a_stack_of(&[1096, 1097]), "s1"),
-            modified(a_stack_of(&[1096, 1110, 1097]), "s2"),
-        ]);
-        let world = AFollowedStack::started(github);
+        // Given — a followed stack #1100 the inbox first answers as the queue holds it
+        let inbox = AFollowedStack::an_inbox_holding(&[1096, 1097]);
+        let world = AFollowedStack::started(inbox);
         world.ensure(None);
         world.wait_for_stack_reads(1).await;
 
-        // When — the cadence runs after #1110 joined upstream
-        world.step(T0).await;
-        world
-            .step(T0 + tddy_github_inbox::STACK_POLL_INTERVAL_MS)
-            .await;
+        // When — #1110 joins between #1096 and #1097 upstream
+        world.joined_upstream(&[1096, 1110, 1097]);
         until(
             async || world.stack_members().len() == 3,
             "#1110's adoption into the group",
@@ -1015,21 +933,15 @@ mod tests {
         // Given — the same followed stack, with the queue owner's notifications recorded
         let recorded = Arc::new(RecordingSessionNotificationSubscriber::new());
         let bus = Arc::new(SessionNotificationBus::new().with_subscriber(Arc::clone(&recorded)));
-        let github = AFollowedStack::a_github_answering(vec![
-            modified(a_stack_of(&[1096, 1097]), "s1"),
-            modified(a_stack_of(&[1096, 1110, 1097]), "s2"),
-        ]);
-        let world = AFollowedStack::started(github);
+        let inbox = AFollowedStack::an_inbox_holding(&[1096, 1097]);
+        let world = AFollowedStack::started(inbox);
         world.ensure(Some(bus));
         world.wait_for_stack_reads(1).await;
 
-        // When — the cadence runs after #1110 joined upstream; the change is applied and then
-        // announced, so the wait is on the announcement — the last thing to happen, and proof
-        // the applied change it reports is already written
-        world.step(T0).await;
-        world
-            .step(T0 + tddy_github_inbox::STACK_POLL_INTERVAL_MS)
-            .await;
+        // When — #1110 joins upstream; the change is applied and then announced, so the wait is
+        // on the announcement — the last thing to happen, and proof the applied change it
+        // reports is already written
+        world.joined_upstream(&[1096, 1110, 1097]);
         until(
             async || !recorded.received().is_empty(),
             "the GroupStackChanged activity",
@@ -1072,9 +984,8 @@ mod tests {
     async fn the_follower_is_reattached_at_daemon_start_and_stops_when_no_group_stack_is_registered(
     ) {
         // Given — a queue whose group holds stack #1100, as a restarted daemon's store does
-        let github =
-            AFollowedStack::a_github_answering(vec![modified(a_stack_of(&[1096, 1097]), "s1")]);
-        let world = AFollowedStack::started(github);
+        let inbox = AFollowedStack::an_inbox_holding(&[1096, 1097]);
+        let world = AFollowedStack::started(inbox);
 
         // When — the daemon re-attaches its followers
         let first = world.ensure(None).expect("the re-attached follower starts");

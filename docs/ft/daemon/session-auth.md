@@ -174,8 +174,8 @@ GitHub can stop accepting a retained token (revoked, app de-authorised, rotated 
 every call made with it is answered HTTP 401, which previously surfaced only as a `WorkflowError`
 string. The daemon now classifies and records it:
 
-- `tddy_github::github_rest_common::is_rejected_credential` recognises a `returned HTTP 401`
-  failure. Every GitHub call made with a **vault** token goes through a recording client
+- `tddy-daemon-rpc` recognises a `returned HTTP 401`
+  failure (`tddy_github_api::api::github_rest_common::REJECTED_CREDENTIAL_ANSWER`). Every GitHub call made with a **vault** token goes through a recording client
   (`RecordingGithubClient` in `tddy-daemon-rpc`): a 401 is recorded against the vault owner and
   the error returned unchanged. A Local gh project's `gh` token is the host's, not the vault's,
   so its 401 records nothing.

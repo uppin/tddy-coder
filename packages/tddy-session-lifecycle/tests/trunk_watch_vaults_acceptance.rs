@@ -127,6 +127,7 @@ fn with_the_trunk_watch(host: DaemonSessionHost) -> DaemonSessionHost {
         Arc::new(SessionNotificationBus::new()),
         Arc::new(HostLiveness::new()),
         tddy_git_testing::no_git_plumbing(),
+        tddy_session_lifecycle::test_util::a_github_never_read(),
     )
 }
 

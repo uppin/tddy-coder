@@ -21,6 +21,8 @@ name: Bazel web
 #   Web test shard i/4  the component groups of one shard (bazel/web.bzl `tddy_component_tests`), and in one
 #                       of them the Storybook specs (//packages/tddy-web:storybook-specs). A shard starts
 #                       when it holds a group of an affected package; its other groups come from the cache
+#   Web component tests the result the check reports for the shards: they are a matrix, whose skipped legs
+#                       report no name, so the check is this one job
 #   Drop superseded results
 #                       deletes the cache entries that a newer one replaces (scripts/bazel-cache.ts)
 #
@@ -367,9 +369,42 @@ jobs:
           path: *cached
           key: bazel-changed-web-v1-${{ steps.cache.outputs.tools }}-shard-${{ matrix.shard }}-${{ steps.cache.outputs.branch }}-${{ github.run_id }}-${{ github.run_attempt }}
 
+  # The result the check `Web component tests` reports. The shards are a matrix, and a matrix job that is
+  # skipped reports no name, so they cannot be required themselves: this one always reports. Success
+  # when the plan needed no shard or every needed shard passed; red when a needed shard failed or was
+  # cancelled, or when the plan gave no answer.
+  web-component-tests:
+    name: ${{ contains(needs.*.result, 'cancelled') && 'Web component tests (cancelled run)' || 'Web component tests' }}
+    needs: [gate, component-tests-plan, web-test-shard]
+    if: ${{ always() && needs.gate.outputs.build != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      PLANNED: ${{ needs.component-tests-plan.result }}
+      SHARDS: ${{ needs.component-tests-plan.outputs.shards }}
+      OUTCOME: ${{ needs.web-test-shard.result }}
+      MODE: ${{ needs.gate.outputs.mode }}
+    steps:
+      - name: Take the result of the jobs
+        run: |
+          echo "planned=$PLANNED shards=$SHARDS outcome=$OUTCOME mode=$MODE"
+          if [ "$PLANNED" = skipped ] && [ "$MODE" = docs-only ]; then exit 0; fi
+          if [ "$PLANNED" != success ]; then
+            echo "::error::planning the shards ended '${PLANNED:-without a result}'"
+            exit 1
+          fi
+          if [ "$SHARDS" = '[]' ]; then exit 0; fi
+          if [ -z "$SHARDS" ]; then
+            echo "::error::the plan gave no answer which shards the change needs"
+            exit 1
+          fi
+          if [ "$OUTCOME" = success ]; then exit 0; fi
+          echo "::error::the change needs the shards $SHARDS, and they ended '${OUTCOME:-without a result}'"
+          exit 1
+
   drop-superseded:
     name: Drop superseded results
-    needs: [web-tests, web-test-shard]
+    needs: [web-tests, web-test-shard, web-component-tests]
     if: >-
       ${{ !cancelled() && needs.web-tests.result != 'skipped'
       && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}

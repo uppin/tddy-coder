@@ -25,6 +25,17 @@ impl DaemonSessionHost {
         self
     }
 
+    /// Ask `probe` who an account's token belongs to when a session needs a commit identity the
+    /// vault record does not carry (builder). Without it such a derivation is refused.
+    pub fn with_account_identity_probe(
+        mut self,
+        probe: tddy_agent_launch::session_acting_identity::AccountIdentityProbe,
+    ) -> Self {
+        self.debug_assert_rpc_families_not_installed("with_account_identity_probe");
+        self.installs.account_identity_probe = Some(probe);
+        self
+    }
+
     /// Ask this `gh` for a Local gh project's identity and token (builder), instead of the one on
     /// the spawned child's `PATH`.
     pub fn with_github_cli(mut self, github_cli: tddy_host_service::GithubCli) -> Self {

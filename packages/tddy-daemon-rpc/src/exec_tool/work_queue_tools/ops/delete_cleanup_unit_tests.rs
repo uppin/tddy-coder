@@ -17,7 +17,6 @@ use tddy_tool_engine::work_queue_tools::WorkQueueOp;
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 
 use super::super::github::GithubSource;
-use super::super::RealWorkQueueGithubClients;
 use super::OpEnv;
 
 const PROJECT: &str = "proj-delete-files";
@@ -87,9 +86,8 @@ fn github_source(_env: &OpEnv) -> GithubSource {
                 tddy_fs_testing::disk_fs(),
             )),
         ),
-        clients: Arc::new(RealWorkQueueGithubClients::on(std::sync::Arc::new(
-            tddy_fs_testing::DiskFs,
-        ))),
+        // Deleting a planned item reaches no GitHub.
+        clients: None,
     }
 }
 

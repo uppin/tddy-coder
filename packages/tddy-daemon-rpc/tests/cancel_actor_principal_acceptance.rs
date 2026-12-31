@@ -395,7 +395,7 @@ fn an_agent_token_from_a_key_nobody_trusts() -> String {
     )
     .expect("the stranger generates a key");
     stranger.signer().mint_agent(
-        &tddy_github::GitHubUser {
+        &tddy_github_session_token::GitHubUser {
             id: 7,
             login: TEST_USER.to_string(),
             avatar_url: String::new(),

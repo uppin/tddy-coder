@@ -8,7 +8,7 @@ change they asked for. It is the daemon's shared, quota-aware path for reading G
 
 | Module | Owns |
 |---|---|
-| `lib.rs` | `GithubInbox` (typed reads, `subscribe`, `step`), `RowKey`, `Cached`, `InboxEvent`, `EventKind`, `InboxError`, the `RepoReaders` port |
+| `lib.rs` | `GithubInbox` (typed reads, `subscribe`, `step`), `RowKey`, `Cached`, `InboxEvent`, `EventKind`, `InboxError`, the `RepoReaders` and `GithubInboxFeed` ports (declared in `api/`) |
 | `repo.rs` | one repository's state and the single-flight read path |
 | `rows.rs` | how each row is fetched and parsed conditionally |
 | `feed.rs` | the events feed, the pending-check poll and the updated-pulls sweep |

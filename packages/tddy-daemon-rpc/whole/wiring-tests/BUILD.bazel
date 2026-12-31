@@ -36,6 +36,7 @@ tddy_rust_crate(
         "//packages/tddy-daemon-auth",
         "//packages/tddy-daemon-livekit",
         "//packages/tddy-github",
+        "//packages/tddy-github/session-token:tddy-github-session-token",
         "//packages/tddy-projects",
         "//packages/tddy-testing-commons",
         "//packages/tddy-sandbox",

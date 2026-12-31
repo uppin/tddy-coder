@@ -120,6 +120,11 @@ pub(crate) struct HostInstalls {
     /// sealed — the credential the PR-status reads act with. `None` (no `auth_storage` configured)
     /// means a real login's PR status reads as *unavailable*, never as "no PR".
     pub(super) credential_vaults: Option<Arc<tddy_credentials::SessionVaults>>,
+    /// Asks GitHub who an account's token belongs to, installed by the composition root
+    /// ([`DaemonSessionHost::with_account_identity_probe`]). `None` refuses to derive a commit
+    /// identity.
+    pub(super) account_identity_probe:
+        Option<tddy_agent_launch::session_acting_identity::AccountIdentityProbe>,
     /// The daemon's one throttle over vault passphrases, shared with `UnlockVault`. `None`
     /// (unwired) means a start settles nothing — the launch gate's vault prompt has nothing to
     /// throttle through — and vault reads fail per-read, as before `#vault-prompt` 3/5.

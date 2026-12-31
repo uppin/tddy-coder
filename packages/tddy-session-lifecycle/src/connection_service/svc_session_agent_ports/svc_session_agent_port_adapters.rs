@@ -250,7 +250,9 @@ impl TurnLoopsThisDaemonCanOpen {
             tokens
                 .verifier()
                 .verify_now(session_token)
-                .is_ok_and(|claims| claims.principal == Some(tddy_github::TokenPrincipal::Agent))
+                .is_ok_and(|claims| {
+                    claims.principal == Some(tddy_github_session_token::TokenPrincipal::Agent)
+                })
         })
     }
 }

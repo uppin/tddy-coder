@@ -2,14 +2,14 @@
 //!
 //! Membership edits run under the queue's record lock through `tddy_work_queue::item_ops::groups`.
 //! A PR no item holds yet is adopted first (`adopt_pr_as_stack_node`, as the project's account). A
-//! stack number is read once from GitHub (`tddy_github::stacks::GithubStackApi`). `work_group_status`
+//! stack number is read once from GitHub (`tddy_github_api::api::stacks::GithubStackApi`). `work_group_status`
 //! reads the members' statuses through the inbox, as `work_queue_status` does, and folds the roll-up
 //! with `tddy_work_queue::group_rollup`.
 
 use serde_json::{json, Value};
 use tddy_core::changeset::WorkQueue;
-use tddy_github::pr_api::{GithubPrInsightApi, PrDetail, PrState};
-use tddy_github::stacks::GithubStack;
+use tddy_github_api::api::pr_api::{GithubPrInsightApi, PrDetail, PrState};
+use tddy_github_api::api::stacks::GithubStack;
 use tddy_tool_engine::work_group_tools::{GroupSlot, MemberSource, WorkGroupOp};
 use tddy_work_queue::item_ops::groups::{
     add_member, create_group, make_group, member_for_pull, members_in_order, move_member,

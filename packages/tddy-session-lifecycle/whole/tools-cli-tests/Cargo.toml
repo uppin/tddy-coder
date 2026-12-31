@@ -60,6 +60,7 @@ tddy-actions-testing = { path = "../../../tddy-actions/testing" }
 tddy-actions-tools = { path = "../../../tddy-actions/tools" }
 tddy-daemon-sandbox = { path = "../../../tddy-daemon-sandbox" }
 tddy-github = { path = "../../../tddy-github" }
+tddy-github-session-token = { path = "../../../tddy-github/session-token" }
 tddy-host-service = { path = "../../../tddy-host-service" }
 tddy-spawn = { path = "../../../tddy-spawn" }
 tddy-stdio = { path = "../../../tddy-stdio" }

@@ -490,6 +490,10 @@ impl BuildContext {
             sandbox_ports,
         )
         .with_workspace_sandbox_provisioner(std::sync::Arc::new(workspace_sandboxes))
+        // A commit identity a vault record lacks is asked of GitHub.
+        .with_account_identity_probe(super::github_ports::account_identity_probe(
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        ))
     }
 
     pub(super) fn install_session_host(

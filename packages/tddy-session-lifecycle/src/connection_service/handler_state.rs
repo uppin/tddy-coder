@@ -50,7 +50,7 @@ impl DaemonSessionHost {
     /// acting for a person long after their call (an armed schedule's watcher, `#workqueue` 14/14)
     /// signs a fresh short-lived token with at every use, rather than holding one that expires.
     #[must_use]
-    pub fn session_token_signer(&self) -> Option<tddy_github::SessionTokenSigner> {
+    pub fn session_token_signer(&self) -> Option<tddy_github_session_token::SessionTokenSigner> {
         self.installs
             .session_tokens
             .as_ref()
@@ -114,6 +114,15 @@ impl DaemonSessionHost {
     #[must_use]
     pub fn credential_vaults(&self) -> Option<Arc<tddy_credentials::SessionVaults>> {
         self.installs.credential_vaults.clone()
+    }
+
+    /// What asks GitHub who a token belongs to on this host, for a handler sharing this host's
+    /// state; `None` when nothing was installed.
+    #[must_use]
+    pub fn account_identity_probe(
+        &self,
+    ) -> Option<tddy_agent_launch::session_acting_identity::AccountIdentityProbe> {
+        self.installs.account_identity_probe.clone()
     }
 
     /// The `gh` this host asks for a Local gh project's identity and token, for a handler sharing
