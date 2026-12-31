@@ -17,7 +17,7 @@ use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_sandbox::tab_jails::{TabJailAgent, TabJailLaunch, TabJailPaths};
 use tddy_daemon_sandbox::tool_jail::{lower_tool_jail, ToolJailGrants, ToolJailInputs};
 use tddy_rpc::Code;
-use tddy_sandbox_runner::ExecPlan;
+use tddy_sandbox_runner_api::api::ExecPlan;
 use tddy_testing_commons::stub_scripts::a_stub_agent_script;
 use tddy_usage_records::{write_usage_context_on, UsageContextFile, USAGE_CONTEXT_FILE};
 

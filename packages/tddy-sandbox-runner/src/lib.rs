@@ -25,7 +25,7 @@ pub use stdio_framing::{
 
 pub use conversation_root::CONVERSATION_WORKTREES_DIR;
 pub use egress_policy::{EgressGuard, EgressRefusal};
-pub use exec_plan::{run_exec_plan, ExecPlan, ExecPlanFile};
+pub use exec_plan::run_exec_plan;
 pub use host_relay::{
     relay_egress_request, run_host_relay, run_host_relay_with_in_jail_tools,
     run_host_relay_with_rpc, HostRelayConfig, HostRpcHandler, HostTerminalEvent, HostToolHandler,

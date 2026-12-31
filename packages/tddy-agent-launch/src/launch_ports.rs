@@ -56,7 +56,7 @@ pub trait LaunchHost: Send + Sync {
         &self,
         session_id: &str,
         session_dir: &Path,
-    ) -> Arc<dyn tddy_sandbox_runner::HostRpcHandler>;
+    ) -> Arc<dyn tddy_sandbox_runner_api::api::HostRpcHandler>;
 
     /// This daemon's PR-stack handler, which a stack base or a stack link owned by a peer is asked
     /// of, or `FAILED_PRECONDITION` when the host was never given the RPC families.

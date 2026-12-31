@@ -118,6 +118,10 @@ fn a_caller_token() -> &'static str {
 fn a_daemon(sessions_base: std::path::PathBuf) -> TestDaemon {
     // Jails are spawned on this host's backend; the first install in a test process stands.
     let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
+    // And reached through the runner's host relay.
+    let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+        tddy_sandbox_runner::RunnerHostRelay,
+    ));
     let user = current_os_user();
     let yaml = format!(
         r#"

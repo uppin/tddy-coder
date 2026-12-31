@@ -27,7 +27,7 @@ struct Cli {
     /// that also runs the build reaches it through the host's CONNECT relay.
     #[arg(long)]
     workspace_tools: Option<PathBuf>,
-    /// Exec the tool plan in this JSON file (`tddy_sandbox_runner::ExecPlan`): a rendered argv, its
+    /// Exec the tool plan in this JSON file (`tddy_sandbox_runner::api::ExecPlan`): a rendered argv, its
     /// env and the files it reads, written by the daemon's jail launcher. The runner learns nothing
     /// about which tool it is; no agent flag (`--claude-binary`, `--claude-arg`, …) is read.
     #[arg(long, conflicts_with = "workspace_tools")]

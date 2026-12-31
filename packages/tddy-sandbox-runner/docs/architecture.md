@@ -5,6 +5,13 @@ and, under `--stdio`, the `SandboxService`, for the process that spawned it.
 Since `#flat-t4` 12 (PR #1571) it builds no framed endpoint itself: it opens
 both channels through the `StdioFraming` port.
 
+## The exec plan
+
+`ExecPlan` and `ExecPlanFile`, the values a launcher writes and `--exec-plan` reads, are in the
+crate's `:api` (`api/exec_plan.rs`), so a launcher names them without linking the runner. What
+touches the disk with a plan (reading it, resolving and unlinking its secret files, writing its
+files) stays in `src/exec_plan.rs`; the crate root exports `run_exec_plan`.
+
 ## The stdio framing slot
 
 `src/stdio_framing.rs` is an install slot copied from

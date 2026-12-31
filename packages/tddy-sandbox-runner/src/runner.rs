@@ -2005,7 +2005,7 @@ pub async fn run_workspace_tool_runner(
 /// `crate::exec_plan::run_exec_plan`); the egress shim, tool-IPC and `SessionChannel` are the same.
 pub(crate) async fn run_sandbox_runner_inner(
     args: SandboxRunnerArgs,
-    exec_plan: Option<crate::exec_plan::ExecPlan>,
+    exec_plan: Option<crate::api::ExecPlan>,
 ) -> Result<()> {
     boot_log("INFO", "boot: init_sandbox_egress_logging");
     init_sandbox_egress_logging();

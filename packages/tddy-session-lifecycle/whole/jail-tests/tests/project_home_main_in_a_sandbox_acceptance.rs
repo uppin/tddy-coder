@@ -48,8 +48,16 @@ impl World {
 async fn a_project_home_main_set_up_in_a_sandbox_is_listed_with_session_role_project_home() {
     // Jails are spawned on this host's backend; the first install in a test process stands.
     let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
+    // And reached through the runner's host relay.
+    let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+        tddy_sandbox_runner::RunnerHostRelay,
+    ));
     // Given
-    let world = ensure_project_home_world::a_daemon_with_a_project_and_coding_agents();
+    let world = ensure_project_home_world::a_daemon_with_a_project_and_coding_agents(|host| {
+        host.with_conversation_worktrees(std::sync::Arc::new(
+            tddy_subagent_worktree::GitConversationWorktrees,
+        ))
+    });
     let spec = StartSessionRequest {
         sandbox: true,
         ..a_claude_cli_spec()

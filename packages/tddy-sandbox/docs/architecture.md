@@ -197,7 +197,8 @@ the host's CONNECT relay with TLS still end-to-end.
 ### The `--exec-plan` jail: a process the runner knows nothing about
 
 `tddy-sandbox-runner --exec-plan <file>` runs one process the host rendered: the file is an
-`ExecPlan { argv, env, files, egress_shim }` (`tddy_sandbox_runner::exec_plan`), written by the
+`ExecPlan { argv, env, files, egress_shim }`, a value of the runner's `:api`
+(`tddy-sandbox-runner/api`; a launcher names it without linking the runner), written by the
 daemon's jail launcher at `<session>/sandbox/exec-plan.json`. Boot, the `SessionChannel` server, the
 egress shim and the in-jail tool-IPC server are the runner's shared body (`run_sandbox_runner_inner`);
 what the plan decides is the PTY:
@@ -207,7 +208,7 @@ what the plan decides is the PTY:
   control variable, plus the plan's `env` with each `TDDY_SECRET_<NAME>` resolved to `<NAME>` and its
   file unlinked (`resolve_secret_envs`), plus — when `egress_shim` is
   set and the policy started a shim — `HTTPS_PROXY` / `HTTP_PROXY` in both casings with `NO_PROXY`
-  bypassing loopback (`ExecPlan::child_env`);
+  bypassing loopback (`child_env` in the runner's `src/exec_plan.rs`);
 - the jail shuts down shortly after that one process exits, as the confined-action mode does.
 
 `--exec-plan` conflicts with `--workspace-tools`. An empty `argv` or an unreadable plan fails the

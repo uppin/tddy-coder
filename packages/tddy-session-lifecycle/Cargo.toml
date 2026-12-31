@@ -58,6 +58,8 @@ tddy-metrics = { path = "../tddy-metrics" }
 tddy-process-capture = { path = "../tddy-process-capture" }
 tddy-stdio = { path = "../tddy-stdio" }
 tddy-service = { path = "../tddy-service" }
+# `ExecuteToolResponse`, from the crate that owns it.
+tddy-service-interface = { path = "../tddy-service-interface" }
 # `#fs-port`: socket dirs, conversation listings and session-dir scans go through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 # `tddy-task` stands in for cargo for its `:api`, which Bazel builds against.

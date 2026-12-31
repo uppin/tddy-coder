@@ -19,6 +19,7 @@ use tddy_projects::project_storage;
 use tddy_service::proto::session::{
     EnsureProjectHomeSessionResponse, SessionEntry, StartSessionRequest,
 };
+use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 
 /// A daemon whose data dir holds one project (`origin/main` as its main branch ref), optionally
 /// recording a main session id, and a stub `claude` that echoes its argv.
@@ -139,12 +140,14 @@ pub fn a_daemon_with_a_project() -> World {
 }
 
 /// [`a_daemon_with_a_project`] with the daemon's coding agents installed, which a main set up in a
-/// sandbox is launched from.
+/// sandbox is launched from. `install` adds the ports the calling suite has implementations for.
 #[allow(dead_code)]
-pub fn a_daemon_with_a_project_and_coding_agents() -> World {
+pub fn a_daemon_with_a_project_and_coding_agents(
+    install: impl FnOnce(DaemonSessionHost) -> DaemonSessionHost,
+) -> World {
     let repo = a_repo_with_origin_main();
     World {
-        home: a_home_daemon_with_coding_agents(repo.path(), "", ""),
+        home: a_home_daemon_with_coding_agents(repo.path(), "", "", install),
         repo,
     }
 }

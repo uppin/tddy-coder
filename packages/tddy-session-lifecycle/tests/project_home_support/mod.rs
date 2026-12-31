@@ -153,6 +153,7 @@ pub fn a_home_daemon_with_coding_agents(
     repo: &Path,
     extra_row_yaml: &str,
     extra_config_yaml: &str,
+    install: impl FnOnce(DaemonSessionHost) -> DaemonSessionHost,
 ) -> HomeDaemon {
     build_home_daemon(
         repo,
@@ -160,7 +161,7 @@ pub fn a_home_daemon_with_coding_agents(
         extra_row_yaml,
         extra_config_yaml,
         true,
-        |host, _| host,
+        |host, _| install(host),
     )
 }
 

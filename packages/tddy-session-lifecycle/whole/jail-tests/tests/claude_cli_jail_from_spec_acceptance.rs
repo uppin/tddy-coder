@@ -25,7 +25,7 @@ use claude_jail_support::{
 };
 use pretty_assertions::assert_eq;
 use tddy_agent_launch::jail_launch::EXEC_PLAN_FILE;
-use tddy_sandbox_runner::ExecPlan;
+use tddy_sandbox_runner::api::ExecPlan;
 use tddy_testing_commons::a_stub_http_endpoint_answering_ok;
 
 const CREDENTIALS: &str = r#"{"claudeAiOauth":{"accessToken":"from-the-persistent-home"}}"#;

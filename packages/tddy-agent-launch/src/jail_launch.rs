@@ -11,7 +11,7 @@
 //! path names an agent: the sandboxed `claude-cli` start and relaunch are its first callers, and
 //! `#agent-tools 7/12` and `8/12` move the other jailed CLIs onto it.
 //!
-//! [`ExecPlan`]: tddy_sandbox_runner::ExecPlan
+//! [`ExecPlan`]: tddy_sandbox_runner_api::api::ExecPlan
 
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -32,7 +32,7 @@ use tddy_daemon_sandbox::tool_jail::{
 use tddy_rpc::Status;
 use tddy_sandbox_api::api::EgressPolicy;
 use tddy_sandbox_recipes::homes::{persistent_home_on, HomeError};
-use tddy_sandbox_runner::{EgressGuard, ExecPlan, ExecPlanFile};
+use tddy_sandbox_runner_api::api::{EgressGuard, ExecPlan, ExecPlanFile};
 use tddy_task_terminal::TerminalCapture;
 
 use crate::claude_cli_spawn_steps::{record_role_of_session_type_before_spawn, StandingRole};
