@@ -141,11 +141,9 @@ fn a_managed_host_without_recipes() -> AManagedHostWithoutRecipes {
         format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
     )
     .expect("the user mapping");
-    let config = tddy_daemon_kernel::config::DaemonConfig::load_on(
-        &tddy_fs_testing::DiskFs,
-        &config_path,
-    )
-    .expect("the config parses");
+    let config =
+        tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path)
+            .expect("the config parses");
     let base = sessions_base.path().to_path_buf();
     let resolved_base = base.clone();
     let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
