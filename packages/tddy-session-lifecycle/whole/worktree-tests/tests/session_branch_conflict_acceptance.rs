@@ -107,6 +107,7 @@ fn a_service(
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
+    .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
 }
 
 fn git(repo: &Path, args: &[&str]) {

@@ -120,6 +120,8 @@ session-stores = []
 
 [dev-dependencies]
 tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
+# `RepoGit`: the git of a suite's host that starts a session in a repository.
+tddy-git-testing = { path = "../tddy-git/testing" }
 tddy-task-contract = { path = "../tddy-task/contract" }
 tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 # The host-tools acceptance suite scripts the roster's remote shells (`#host-launch` 2/5):

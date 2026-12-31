@@ -134,7 +134,8 @@ fn an_orchestrator_of(session_type: &str, recipe: &str, agents: HostAgents) -> A
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
-    ));
+    ))
+    .with_host_git(tddy_git_testing::repo_git());
     let service = match agents {
         HostAgents::TheBuiltins => {
             let no_overrides = tempfile::tempdir().expect("an empty tools dir");

@@ -6,7 +6,14 @@ tddy_rust_crate(
     name = "tddy-session-lifecycle-whole-tools-cli-tests",
     testonly = True,
     lib = False,
+    # The hosts these suites build run `tddy-git`, as the daemon does (`tests/host_git/fixture.rs`).
+    crate_features = [
+        "default",
+        "real-git",
+    ],
     dev_deps = [
+        "//packages/tddy-git",
+        "//packages/tddy-git/api:api",
         "//packages/tddy-discovery/api:api",
         "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
         "//packages/tddy-fs-testing",

@@ -526,29 +526,31 @@ fn daemon_over_with_host_service(
     daemon
 }
 
-/// The worktree operations, git-operation runner and size calculator the daemon's runtime
+/// The worktree operations, git, git-operation runner and size calculator the daemon's runtime
 /// installs. A tests-only wiring part turns `real-worktrees` on; this crate's own suites may not
-/// name the implementation, so their hosts have none and refuse, by name, the work that needs it.
+/// name the implementations, so their hosts have the testing crate's git and no worktree
+/// operations, and refuse, by name, the work that needs those.
 #[cfg(feature = "real-worktrees")]
 fn with_worktree_operations(host: DaemonSessionHost, sessions_base: &Path) -> DaemonSessionHost {
-    host.with_host_worktrees(Arc::new(
-        tddy_worktree_service::host_worktrees::GitHostWorktrees,
-    ))
-    .with_session_git_op_runner(Arc::new(
-        tddy_worktree_service::host_worktrees::GitHostWorktrees,
-    ))
-    .with_worktree_size_calculator(Arc::new(
-        tddy_worktree_service::worktrees::WorktreeSizeCalculator::new(
-            tddy_worktree_service_rules::sizes::projects_stats_cache_root(sessions_base),
-            tddy_worktree_service::worktrees::DAEMON_SIZE_WALK_PERMITS,
-            tddy_fs_testing::disk_fs(),
-        ),
-    ))
+    host.with_host_git(Arc::new(tddy_git::GitCli))
+        .with_host_worktrees(Arc::new(
+            tddy_worktree_service::host_worktrees::GitHostWorktrees,
+        ))
+        .with_session_git_op_runner(Arc::new(
+            tddy_worktree_service::host_worktrees::GitHostWorktrees,
+        ))
+        .with_worktree_size_calculator(Arc::new(
+            tddy_worktree_service::worktrees::WorktreeSizeCalculator::new(
+                tddy_worktree_service_rules::sizes::projects_stats_cache_root(sessions_base),
+                tddy_worktree_service::worktrees::DAEMON_SIZE_WALK_PERMITS,
+                tddy_fs_testing::disk_fs(),
+            ),
+        ))
 }
 
 #[cfg(not(feature = "real-worktrees"))]
 fn with_worktree_operations(host: DaemonSessionHost, _sessions_base: &Path) -> DaemonSessionHost {
-    host
+    host.with_host_git(tddy_git_testing::repo_git())
 }
 
 /// The host service over `operator_home` a daemon built by [`daemon_over_customised`]

@@ -406,7 +406,10 @@ fn minimal_service_with_manager(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
     .with_session_tokens(this_daemons_session_tokens().clone())
+    .with_host_git(suite_host_git())
 }
+
+include!("../host_git/fixture.rs");
 
 /// Executable stub that dumps its argv, `TDDY_SOCKET` and the `TDDY_REMOTE_*` transport, then stays alive like an agent
 /// waiting for input — so a started main is still running when it is ensured again, and the idle

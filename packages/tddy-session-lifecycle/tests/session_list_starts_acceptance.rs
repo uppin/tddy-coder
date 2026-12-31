@@ -94,6 +94,7 @@ fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSession
     .with_artifact_manifests(std::sync::Arc::new(
         tddy_session_lifecycle::test_util::NoKnownRecipes,
     ))
+    .with_host_git(tddy_git_testing::repo_git())
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
@@ -193,6 +194,7 @@ impl tddy_session_split::worktree_cut::WorktreeCut for HeldWorktreeCut {
             tddy_session_split::service_util::WorktreePorts {
                 git: &tddy_workspace_bins::git_stub::git_program(),
                 fs: &tddy_fs_testing::disk_fs(),
+                host_git: &tddy_git_testing::repo_git(),
             },
             timeout,
             op_label,

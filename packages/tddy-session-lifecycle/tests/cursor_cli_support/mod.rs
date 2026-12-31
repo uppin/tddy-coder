@@ -594,7 +594,10 @@ fn a_session_host(config: DaemonConfig, tddy_home: PathBuf) -> DaemonSessionHost
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
+    .with_host_git(suite_host_git())
 }
+
+include!("../host_git/fixture.rs");
 
 fn register_project(projects_dir: &Path, repo_path: &Path) {
     std::fs::create_dir_all(projects_dir).unwrap();

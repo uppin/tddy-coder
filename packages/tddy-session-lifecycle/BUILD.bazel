@@ -102,12 +102,6 @@ tddy_rust_crate(
         "tests/tmux_tabs_acceptance.rs": "host-tools",
         "tests/tmux_wrapped_tab_acceptance.rs": "host-tools",
         "tests/yaml_only_agent_acceptance.rs": "host-tools",
-        # ssh
-        "tests/derived_host_start_acceptance.rs": "host-tools",
-        "tests/orchestrator_target_start_acceptance.rs": "host-tools",
-        "tests/ssh_exec_start_acceptance.rs": "host-tools",
-        # ssh-keygen
-        "tests/target_git_key_session_acceptance.rs": "host-tools",
     },
     per_test_data = {
         "tests/launcher_names_no_agent.rs": ["//packages/tddy-coding-agent-specs/files:specs"],

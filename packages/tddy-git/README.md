@@ -24,6 +24,12 @@ coupling — `packages/tddy-github/tests/git_plumbing_shape.rs` asserts against 
 | `remote` | `GIT_SSH_COMMAND`, fetch, push, default-remote detection, integration-base resolution |
 | `worktree` | linked worktrees under `.worktrees/`: create, reuse, find, list, remove |
 | `remote_checkout`, `ssh_exec` | a session's checkout on a target, under the target user's home, run through the `tddy-remote-shell` port, and the quoting/path helpers it uses |
+| `plumbing` | `GitCli`: the ports a session host is given (`HostGit` = `GitPlumbing`, `UserShellGit`, `TargetCheckouts`), each method one call of the function of the same name |
+
+Callers that are not wiring name the ports through `tddy-git/api` and take them as values. The
+`tddy-git/testing` library holds `NoGitPlumbing`, which panics on every call, and `RepoGit`, which runs
+`git` against a suite's own repository for the fetch, the default base, the worktree cut and the base
+commit, and panics on the rest.
 
 The modules are private and re-exported at the root, so every item is `tddy_git::<item>`. Details
 per function: [docs/architecture.md](docs/architecture.md).

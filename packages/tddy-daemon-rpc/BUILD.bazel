@@ -81,6 +81,7 @@ tddy_rust_crate(
         "//packages/tddy-workspace-bins",
         "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-credentials/testing:tddy-credentials-testing",
+        "//packages/tddy-git/testing:tddy-git-testing",
     ],
     # Reads tddy-session-lifecycle's and tddy-daemon's sources and manifests through `CARGO_MANIFEST_DIR/..`.
     per_test_data = {

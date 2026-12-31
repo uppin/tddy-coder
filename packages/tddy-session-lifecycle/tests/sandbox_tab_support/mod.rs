@@ -194,9 +194,12 @@ fn a_session_host(
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         ))
-        .with_tab_jail_spawn(tab_jails),
+        .with_tab_jail_spawn(tab_jails)
+        .with_host_git(suite_host_git()),
     )
 }
+
+include!("../host_git/fixture.rs");
 
 /// A `sleep` standing in for a jail's runner: it runs until it is stopped or killed. `dir` names the
 /// files its handle carries, which nothing reads.

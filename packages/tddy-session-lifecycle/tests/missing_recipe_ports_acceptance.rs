@@ -38,6 +38,7 @@ fn a_host_without_recipe_ports(sessions_base: PathBuf) -> DaemonSessionHost {
         builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
+    .with_host_git(tddy_git_testing::repo_git())
 }
 
 fn a_sessions_base() -> tempfile::TempDir {

@@ -137,7 +137,8 @@ pub(super) async fn a_sandboxed_workspace_session(sandbox: bool) -> SeededWorksp
         sessions.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
-    .with_workspace_sandbox_provisioner(provisioner as Arc<dyn WorkspaceSandboxProvisioner>);
+    .with_workspace_sandbox_provisioner(provisioner as Arc<dyn WorkspaceSandboxProvisioner>)
+    .with_host_git(tddy_git_testing::repo_git());
 
     let started = service
         .start_session(Request::direct(StartSessionRequest {

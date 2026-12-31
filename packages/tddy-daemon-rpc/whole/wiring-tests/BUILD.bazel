@@ -51,6 +51,7 @@ tddy_rust_crate(
         "//packages/tddy-model-registry",
         "//packages/tddy-projects",
         "//packages/tddy-testing-commons",
+        "//packages/tddy-git",
         "//packages/tddy-sandbox",
         "//packages/tddy-sandbox-runner",
         "//packages/tddy-sandbox/contract:tddy-sandbox-contract",

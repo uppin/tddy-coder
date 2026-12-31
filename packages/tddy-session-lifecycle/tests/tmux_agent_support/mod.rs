@@ -262,11 +262,14 @@ fn a_session_host_in(
         ))
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
-        )),
+        ))
+        .with_host_git(suite_host_git()),
     ));
     host.install_sandbox_rpc_bridge();
     host
 }
+
+include!("../host_git/fixture.rs");
 
 /// A git repo with an `origin`, registered as the test project under `sessions_base/projects`.
 fn a_registered_project(sessions_base: &Path) -> tempfile::TempDir {

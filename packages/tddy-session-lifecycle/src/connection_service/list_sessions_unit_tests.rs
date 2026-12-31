@@ -55,6 +55,7 @@ fn make_unit_service(sessions_base: std::path::PathBuf) -> DaemonSessionHost {
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
+    .with_host_git(tddy_git_testing::repo_git())
 }
 
 #[tokio::test]

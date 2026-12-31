@@ -1,7 +1,12 @@
-//! Test doubles of the [`GitPlumbing`] port: a plumbing that is never expected to run, for
-//! suites whose workflows never reach git (a stub backend's worktree step is skipped before any
-//! plumbing call). Every method panics, so a suite that starts reaching git fails loudly and
-//! must inject the real plumbing (or move to a wiring-tests part) instead.
+//! Test doubles of the [`GitPlumbing`] port. [`NoGitPlumbing`] is a plumbing that is never expected
+//! to run, for suites whose workflows never reach git (a stub backend's worktree step is skipped
+//! before any plumbing call): every method panics, so a suite that starts reaching git fails loudly
+//! and must inject a plumbing instead. [`RepoGit`] is that plumbing for a suite that starts a
+//! session in a repository of its own; a suite about the cut itself runs the daemon's, from a
+//! wiring-tests part.
+
+mod repo_git;
+pub use repo_git::{repo_git, RepoGit};
 
 use std::path::{Path, PathBuf};
 use std::process::Output;

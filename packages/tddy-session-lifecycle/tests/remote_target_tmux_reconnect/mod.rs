@@ -341,6 +341,8 @@ use super::cli_harness_support::{a_daemon_config, coding_agents_over};
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
+include!("../host_git/fixture.rs");
+
 /// Shells that refuse every target with `reason` (a locked vault, an unreachable target).
 struct RefusingShells {
     reason: String,
@@ -415,7 +417,8 @@ impl ADaemonWithATarget {
         ))
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
-        ));
+        ))
+        .with_host_git(suite_host_git());
         if let Some(launch_scripts) = launch_scripts {
             host = host.with_launch_scripts(launch_scripts);
         }

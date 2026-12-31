@@ -124,7 +124,7 @@ test //packages/tddy-session-split:tddy-session-split-unit
 test //packages/tddy-session-split:test-fs_port
 test //packages/tddy-session-split:test-split_agent_wiring_acceptance
 test //packages/tddy-session-split:test-split_room_hosting_port
-test //packages/tddy-session-split:test-supervised_worktree_ops
+test //packages/tddy-session-split/whole/wiring-tests:test-supervised_worktree_ops
 test //packages/tddy-session-tool-client:tddy-session-tool-client-unit
 test //packages/tddy-session-tool-client:test-approval_request_is_not_cut_at_the_remote_block_cap
 test //packages/tddy-session-tool-client:test-conversation_reply_protobuf_acceptance

@@ -45,7 +45,7 @@ test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-host_tools_acceptance
 test  //packages/tddy-daemon-rpc:test-link_stack_node_rpc_acceptance
 test  //packages/tddy-daemon-rpc:test-list_agents_allowlist_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-list_project_branches_acceptance
-test  //packages/tddy-daemon-rpc:test-list_project_branches_as_user
+test  //packages/tddy-session-split/whole/wiring-tests:test-list_project_branches_as_user
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-list_projects_local_only
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-list_projects_multi_daemon_aggregation
 test  //packages/tddy-daemon-rpc:test-list_sessions_across_hosts_acceptance

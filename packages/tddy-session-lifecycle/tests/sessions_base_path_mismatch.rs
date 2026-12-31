@@ -52,7 +52,8 @@ async fn daemon_finds_sessions_created_by_tddy_coder() {
         tddy_fs_testing::disk_fs(),
         sessions_base,
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
 
     // When
     let response = service
