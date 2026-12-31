@@ -8,7 +8,8 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::PROJECT_HOME_ROLE;
 use tddy_daemon_kernel::live_sessions::LiveSessions;
 use tddy_rpc::Status;
-use tddy_session_activity::session_reader::{list_sessions_in_dir_on, SessionEntry};
+use tddy_session_activity::session_reader::list_sessions_in_dir_on;
+use tddy_session_activity_api::api::session_records::SessionEntry;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
 
 /// This host's sessions of `project_id` whose agent may be running: held live, or held while

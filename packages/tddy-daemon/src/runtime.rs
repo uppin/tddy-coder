@@ -94,7 +94,7 @@ pub struct RuntimeOptions {
     /// (the operator channel and the notification stream), so a host's delivery never precedes
     /// either. Empty for a host that listens to nothing — the `tddy-daemon` binary among them.
     pub notification_subscribers:
-        Vec<Arc<dyn tddy_session_lifecycle::session_notifications::SessionNotificationSubscriber>>,
+        Vec<Arc<dyn tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber>>,
     /// The host's native webview evaluation for the app debug tools (`#app-debug` n5): Tddy Desktop
     /// hands it over so a desktop window's approved scripts run outside the page's CSP. `None` for
     /// every other host.
@@ -205,7 +205,7 @@ impl RuntimeOptions {
     pub fn with_notification_subscriber(
         mut self,
         subscriber: Arc<
-            dyn tddy_session_lifecycle::session_notifications::SessionNotificationSubscriber,
+            dyn tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber,
         >,
     ) -> Self {
         self.notification_subscribers.push(subscriber);

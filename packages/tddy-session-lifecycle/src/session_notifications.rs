@@ -1,8 +1,9 @@
 //! How this daemon names and publishes its sessions' notifications.
 //!
-//! The notification domain itself — the bus, the event, the subscriber trait and the three
-//! builders — moved to [`tddy_session_activity::session_notifications`] with `#unbundle` node 7,
-//! and is re-exported below so a call site names one module rather than two.
+//! The notification domain itself — the bus, the event and the three builders — moved to
+//! [`tddy_session_activity::session_notifications`] with `#unbundle` node 7, and is re-exported
+//! below so a call site names one module rather than two. The subscriber trait is a port,
+//! `tddy_session_activity_api::api::notification_subscriber`, and is named there.
 //!
 //! What could not go is here: a session's display label is read from
 //! [`crate::session_list_enrichment`], which serves `ListSessions` — family C, which stays in the

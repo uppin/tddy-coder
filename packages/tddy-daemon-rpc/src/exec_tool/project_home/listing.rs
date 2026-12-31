@@ -3,7 +3,8 @@ use std::path::Path;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::live_sessions::LiveSessions;
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
-use tddy_session_activity::session_reader::{list_sessions_in_dir_on, SessionEntry};
+use tddy_session_activity::session_reader::list_sessions_in_dir_on;
+use tddy_session_activity_api::api::session_records::SessionEntry;
 
 /// One session as the target resolver reads it: its `.session.yaml`, its changeset's branch, and the
 /// ref its worktree is diffed against.

@@ -259,7 +259,7 @@ impl DaemonProjectHome {
             return;
         }
         let notification = tddy_session_activity::codebase_connection::codebase_connection_activity(
-            &tddy_session_activity::codebase_connection::CodebaseHostSubscription {
+            &tddy_session_activity_rules::codebase_connection::CodebaseHostSubscription {
                 session_id: session_id.to_string(),
                 os_user: self.os_user.clone(),
                 project_id: home.project_id.clone(),

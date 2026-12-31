@@ -42,7 +42,7 @@ use tddy_daemon_kernel::notification_markdown::to_plain_text;
 use tddy_daemon_kernel::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_session_lifecycle::session_notifications::SessionNotificationSubscriber;
+use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
 
 mod tap;
 mod tauri_host;
