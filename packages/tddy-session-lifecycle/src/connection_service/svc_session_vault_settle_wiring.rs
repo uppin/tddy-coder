@@ -41,7 +41,7 @@ impl DaemonSessionHost {
             .installs
             .askpass
             .clone()
-            .map(|endpoint| endpoint as Arc<dyn tddy_accounts::VaultPassphraseAsker>);
+            .map(|endpoint| endpoint as Arc<dyn tddy_accounts_api::api::VaultPassphraseAsker>);
         self.installs.session_vault_settle = Some(SessionVaultSettle::new(
             vaults,
             throttle,

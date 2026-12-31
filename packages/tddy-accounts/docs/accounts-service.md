@@ -89,8 +89,8 @@ Closing it needs an atomic update on `SessionVault`; tracked in
 
 ## Resolving a project's account
 
-`resolve_account(assignments, provider, held) -> AccountResolution` answers which account a project
-uses for a provider. `assignments` is the project row's whole set
+`tddy_accounts_records::resolve_account(assignments, provider, held) -> AccountResolution` answers
+which account a project uses for a provider. `assignments` is the project row's whole set
 ([`ProjectData.accounts`](../../tddy-projects/docs/project-service.md#account-assignments)) and
 `held` is what this host's vault holds for the session doing the work. Both are plain data, so it is
 a pure function: reading the vault and gating the session happen before it.

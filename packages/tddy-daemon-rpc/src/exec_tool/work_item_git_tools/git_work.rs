@@ -499,8 +499,8 @@ pub(super) fn node_of<'a>(stack: &'a WorkQueue, node_id: &str) -> Result<&'a Wor
 /// work-item git tools.
 pub(super) fn vault_gate_of(
     work: &GitWork,
-) -> Option<(&'static str, tddy_accounts::VaultOperation)> {
-    use tddy_accounts::VaultOperation;
+) -> Option<(&'static str, tddy_accounts_api::api::VaultOperation)> {
+    use tddy_accounts_api::api::VaultOperation;
     match work {
         GitWork::Merge { .. } => Some((
             tddy_tool_engine::work_item_git_tools::PR_MERGE,

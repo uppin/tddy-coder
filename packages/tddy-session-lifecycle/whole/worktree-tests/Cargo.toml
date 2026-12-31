@@ -21,6 +21,7 @@ tempfile = "3"
 tokio-util = "0.7"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "signal", "process", "io-util", "test-util"] }
 tddy-accounts = { path = "../../../tddy-accounts" }
+tddy-accounts-records = { path = "../../../tddy-accounts/records" }
 tddy-actions-contract = { path = "../../../tddy-actions/contract" }
 tddy-actions-testing = { path = "../../../tddy-actions/testing" }
 tddy-actions-tools = { path = "../../../tddy-actions/tools" }

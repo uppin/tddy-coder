@@ -1,9 +1,9 @@
-use crate::linking::META_SUBJECT;
-use crate::provider_account::{
-    account_id_for, defaults_of, endpoints_for, preset, ProviderAccount, ProviderAccountError,
-};
 use crate::store::AccountsError;
 use crate::sync_status::SyncStatusSource;
+use tddy_accounts_records::{
+    account_id_for, defaults_of, endpoints_for, preset, ProviderAccount, ProviderAccountError,
+    META_SUBJECT,
+};
 use tddy_credential_sync_api::api::AccountSyncSummary;
 use tddy_credentials_api::api::{CredentialRecord, SecretString};
 use tddy_rpc::Status;

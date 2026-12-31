@@ -3,7 +3,7 @@
 //!
 //! The token is **not** in this process's environment and not in a file. `tddy-tools` asks over the
 //! session's own toolcall socket (`TDDY_SOCKET`); the host resolves the session's project account
-//! (`tddy_accounts::acting_identity`) and answers per call. A refusal — no account assigned, an
+//! (`tddy_accounts_records::acting_identity`) and answers per call. A refusal — no account assigned, an
 //! account this host does not hold, a locked vault — arrives as the host's own words and is what the
 //! PR tool returns to the agent. Nothing here reads `GITHUB_TOKEN` or `GH_TOKEN`, and with no socket
 //! there is no token: the absence of a host to ask is an error, not a cue to look elsewhere.

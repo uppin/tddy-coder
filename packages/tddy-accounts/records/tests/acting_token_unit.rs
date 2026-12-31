@@ -5,8 +5,8 @@
 //! [`acting_token`], which answers the account and its token from the record alone and never looks
 //! at the provider metadata — a record linked before `subject_id` existed still yields its token.
 
-use tddy_accounts::{acting_identity, acting_token, IdentityError, PROVIDER_GITHUB};
-use tddy_credentials_api::api::{
+use tddy_accounts_records::{acting_identity, acting_token, IdentityError, PROVIDER_GITHUB};
+use tddy_credentials_contract::{
     AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION,
 };
 
@@ -38,12 +38,13 @@ fn a_github_account_with(account: &str, login: &str, token: &str) -> CredentialR
     record.label = format!("{login}'s account");
     record.secret = SecretString::new(token);
     record.metadata.insert(
-        tddy_accounts::META_SUBJECT_ID.to_string(),
+        tddy_accounts_records::META_SUBJECT_ID.to_string(),
         format!("id-of-{login}"),
     );
-    record
-        .metadata
-        .insert(tddy_accounts::META_SUBJECT.to_string(), login.to_string());
+    record.metadata.insert(
+        tddy_accounts_records::META_SUBJECT.to_string(),
+        login.to_string(),
+    );
     record
 }
 
@@ -65,12 +66,14 @@ fn identifier_values_present_but_empty_still_yield_the_token() {
     // Given a record whose identifier values are present but empty (the paired
     // resolution refuses these exactly as it refuses absent ones)
     let mut record = a_github_account_without_identifiers();
-    record
-        .metadata
-        .insert(tddy_accounts::META_SUBJECT_ID.to_string(), String::new());
-    record
-        .metadata
-        .insert(tddy_accounts::META_SUBJECT.to_string(), String::new());
+    record.metadata.insert(
+        tddy_accounts_records::META_SUBJECT_ID.to_string(),
+        String::new(),
+    );
+    record.metadata.insert(
+        tddy_accounts_records::META_SUBJECT.to_string(),
+        String::new(),
+    );
     let held = vec![record];
     assert!(acting_identity(&assigning("acct-ada"), &github(), &held).is_err());
 
