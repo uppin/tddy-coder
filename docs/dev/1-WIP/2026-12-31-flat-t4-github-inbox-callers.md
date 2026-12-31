@@ -315,7 +315,8 @@ it. `signing.rs` takes the second in place of `RealGitHubAuthPort`; it uses only
 - **Open code issue `oversized-file-stack-follow.md`** is not worked on here: the module's production code changes imports
   only.
 - **Contract self-review:** every use in the callers of the five rows, tests included, was listed by grep. Each has a line in
-  steps 3 to 5 and is in an api, in the library, or behind a port. No row cascades. Nothing was built.
+  steps 3 to 5 and is in an api, in the library, or behind a port. No row cascades. `guard_test`
+  fails on exactly the five edges; the other three tests of `//tools/flat-dependencies` pass. Nothing else was built.
 
 ## TODO
 
