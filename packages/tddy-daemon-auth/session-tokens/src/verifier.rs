@@ -85,8 +85,7 @@ impl DirectorySessionTokenVerifier {
                 let key_id = SessionTokenVerifier::key_id_of(token)?;
                 log::warn!(
                     target: crate::AUTH_LOG_TARGET,
-                    "the key directory could not answer for key id {key_id} without waiting; \
-                     refusing the token"
+                    "the key directory could not answer for key id {key_id} without waiting; refusing the token"
                 );
                 Err(SessionTokenError::UnknownKeyId(key_id))
             }
