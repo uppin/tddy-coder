@@ -52,6 +52,7 @@ implements the ports and re-exports the interface at `tddy_worktree_service::api
 | `filesystem_space::FilesystemSpaceProbe` | `filesystem_space::DfFilesystemSpaceProbe` (`df -Pk` on this host) | `tddy-daemon`, into the host service |
 | `host_worktrees::HostWorktrees` (`SessionWorktreeRemoval`, `LocalWorktreeRemoval`, `TargetWorktreeRemoval`, `WorktreeLossReads`, `WorktreeMeasurement`) | `host_worktrees::GitHostWorktrees` | `tddy-daemon`, into the session host (`DaemonSessionHost::with_host_worktrees`) |
 | `host_worktrees::ProjectWorktreeSizes` | `worktrees::WorktreeSizeCalculator` | `tddy-daemon`, into the session host (`with_worktree_size_calculator`) |
+| `host_worktrees::RoomGit` (`WorktreeMeasurement`, `BoundedGit`) | `host_worktrees::GitHostWorktrees` | `tddy-daemon`, into the session room registry of `tddy-daemon-livekit` (`SessionRoomRegistry::new`) |
 
 A session host given no `HostWorktrees` refuses by name (`no_worktree_operations`). A removal is never
 skipped: a delete of a session that records a worktree of its own is refused before anything is removed,
