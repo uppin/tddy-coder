@@ -12,7 +12,6 @@ test on the host shows, reaches `master` unseen.
 | # | Check | Where | To switch it on |
 |---|---|---|---|
 | 1 | The `qemu` tests that need something of the host (tags `external` and `qemu`) | `NOT_OFFERED` in `scripts/bazel-affected.ts`, and the job `Test changed Rust code with host tools` in `bazel.yml` | run them in that job. They also need the setup [under the table](#what-the-qemu-tests-need) |
-| 2 | `Bazel cache` (the downloads every Bazel job restores) and its retention | `bazel.yml` | delete the prefix from `bazel-cache` |
 | 3 | `Rust build (shipped)`, whose deployment set the VM tests install | `ci.yml` | delete the prefix from `rust-build` |
 | 4 | `Rust LiveKit e2e tests` | `ci.yml` | delete the prefix from `rust-livekit-e2e` |
 | 5 | The VM tests | `vm-tests.yml` | `gh workflow enable vm-tests.yml`; the workflow is disabled on GitHub, its file is unchanged |

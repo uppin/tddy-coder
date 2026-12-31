@@ -18,7 +18,6 @@ const workflow = (file: string) => Bun.YAML.parse(read(`.github/workflows/${file
 
 /** The jobs that run only when asked for, by workflow. */
 const SWITCHED_OFF: Record<string, string[]> = {
-  "bazel.yml": ["bazel-cache", "bazel-cache-retention"],
   "ci.yml": Object.keys(workflow("ci.yml").jobs).filter((key) => !["gate", "generated-code", "generated-code-check"].includes(key)),
 };
 
@@ -37,22 +36,19 @@ describe("the checks that are switched off", () => {
 
     // Then
     expect(on.workflow_dispatch?.inputs?.disabled_checks?.default).toBe(false);
-    for (const key of keys.filter((key) => key !== "bazel-cache-retention")) expect([key, isOff(jobs, key)]).toEqual([key, true]);
+    for (const key of keys) expect([key, isOff(jobs, key)]).toEqual([key, true]);
   });
 
-  test("the cache retention job follows the cache job, which saves nothing while it is off", () => {
-    expect(workflow("bazel.yml").jobs["bazel-cache-retention"].if).toContain("needs.bazel-cache.outputs.saved == 'true'");
-  });
-
-  test("only the changed Rust code with its checks, and the tests of the CI scripts with theirs, run on a pull request or a push", () => {
+  test("only the changed Rust code with its checks and the downloads, and the tests of the CI scripts with theirs, run on a pull request or a push", () => {
     // When
-    const left = Object.keys(SWITCHED_OFF).flatMap((file) =>
-      Object.keys(workflow(file).jobs).filter((key) => !SWITCHED_OFF[file].includes(key)).map((key) => `${file}:${key}`),
-    );
+    const left = ["bazel.yml", "ci.yml"].flatMap((file) => {
+      const { jobs } = workflow(file);
+      return Object.keys(jobs).filter((key) => !isOff(jobs, key)).map((key) => `${file}:${key}`);
+    });
 
     // Then
     expect(left.sort()).toEqual([
-      ...["bazel-changed", "bazel-changed-host-tests", "bazel-changed-lint", "bazel-changed-retention", "bazel-changed-tests", "gate", "rust-build", "rust-host-tests", "rust-lint", "rust-tests"].map((key) => `bazel.yml:${key}`),
+      ...["bazel-cache", "bazel-cache-retention", "bazel-changed", "bazel-changed-host-tests", "bazel-changed-lint", "bazel-changed-retention", "bazel-changed-tests", "gate", "rust-build", "rust-host-tests", "rust-lint", "rust-tests"].map((key) => `bazel.yml:${key}`),
       "ci.yml:gate",
       "ci.yml:generated-code",
       "ci.yml:generated-code-check",
