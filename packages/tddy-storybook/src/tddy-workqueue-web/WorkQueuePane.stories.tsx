@@ -1,4 +1,4 @@
-import type React from "react";
+import React, { useState } from "react";
 import type { Meta, StoryObj } from "@storybook/react";
 import { create } from "@bufbuild/protobuf";
 import { SessionEntrySchema } from "tddy-client-web/gen/session_pb";
@@ -236,6 +236,8 @@ interface PaneProps {
 }
 
 function WorkQueuePane({ variant, hosts = HOSTS, prs = false }: PaneProps) {
+  // The revamp hides the PR-stack relations until asked for; the screenshot's pane drew them.
+  const [showRelations, setShowRelations] = useState(variant === "current");
   return (
     <div className="flex h-svh w-full flex-col bg-background">
       <style>{SESSION_INDICATOR_DOT_STYLES}</style>
@@ -278,7 +280,11 @@ function WorkQueuePane({ variant, hosts = HOSTS, prs = false }: PaneProps) {
         </div>
           </>
         )}
-        <WorkQueueToolbar onNewTask={noop} land={{ waveCount: 3, onLand: noop, results: [] }} />
+        <WorkQueueToolbar
+          onNewTask={noop}
+          land={{ waveCount: 3, onLand: noop, results: [] }}
+          relations={{ shown: showRelations, onToggle: () => setShowRelations((shown) => !shown) }}
+        />
         <WorkItemLinksContext.Provider value={prs ? PR_LINKS : null}>
         <LandPropagateContext.Provider value={LAND_PROPAGATE}>
           <WorkItemList
@@ -287,6 +293,7 @@ function WorkQueuePane({ variant, hosts = HOSTS, prs = false }: PaneProps) {
             onStartSession={noop}
             startingNodeId={null}
             connectors={CONNECTORS}
+            showConnectors={showRelations}
             renderSessionActivity={renderSessionActivity}
             onSetStatus={noop}
             onMove={noop}

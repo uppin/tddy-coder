@@ -243,6 +243,8 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
   // stored dependencies. Nothing is drawn until the daemon answers — never a guess.
   const graph = useWorkQueueGraph(workQueueClient, sessionToken, address, workQueueJson);
   const connectors = useMemo(() => connectorEdgesOf(graph), [graph]);
+  // The PR-stack relations stay out of the way until asked for from the queue's "⋯" menu.
+  const [showRelations, setShowRelations] = useState(false);
 
   const handleStartSession = (node: WorkItem) => {
     if (!client) return;
@@ -321,6 +323,11 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
             ? { waveCount, onLand: landPropagate.land, results: landPropagate.results }
             : undefined
         }
+        relations={
+          connectors.length > 0
+            ? { shown: showRelations, onToggle: () => setShowRelations((shown) => !shown) }
+            : undefined
+        }
       />
       {isAddingPlannedPr && (
         <AddWorkItemForm
@@ -379,6 +386,7 @@ export function WorkQueueView(props: WorkQueueViewProps): React.ReactElement {
         orchestratorSessionId={createdBySessionId}
         branchQueries={branchQueries}
         connectors={connectors}
+        showConnectors={showRelations}
         groupExpansion={groupExpansion}
         onStartGroupSession={handleStartGroupSession}
         startGroupBlockerByGroupId={startGroupBlockerByGroupId}

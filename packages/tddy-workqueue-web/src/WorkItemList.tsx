@@ -93,6 +93,11 @@ export interface WorkItemListProps {
    */
   connectors?: ConnectorEdge[];
   /**
+   * Whether the PR-stack relations are drawn in the right gutter. They still decide which tasks are
+   * bound to a line (no drag) when not drawn. Default: drawn — the queue view hides them until asked.
+   */
+  showConnectors?: boolean;
+  /**
    * Move a **free** task (no branch or PR, on no line) by `delta` rows — negative is up. Absent: no
    * task can be dragged. A task bound to a PR stack never calls it; its handle is disabled.
    */
@@ -154,6 +159,7 @@ export function WorkItemList({
   orchestratorSessionId = "",
   branchQueries = [],
   connectors = [],
+  showConnectors = true,
   onMove,
   groupExpansion,
   onStartGroupSession,
@@ -191,6 +197,7 @@ export function WorkItemList({
   );
   // A task on a line (either end of a line edge) belongs to its PR stack, as does one with a branch
   // or a PR: only a task with none of these is free to move.
+  const drawConnectors = showConnectors && connectors.length > 0;
   const onLine = new Set(connectors.filter((c) => c.kind === "line").flatMap((c) => [c.from, c.to]));
   const isBound = (node: WorkItem) =>
     Boolean(node.branch) || Boolean(node.pr) || Boolean(node.prStatus?.url) || onLine.has(node.itemId);
@@ -338,7 +345,7 @@ export function WorkItemList({
       ref={setInner}
       data-testid="work-item-stack"
       className="relative flex flex-col gap-3"
-      style={{ paddingRight: CONNECTOR_GUTTER }}
+      style={{ paddingRight: drawConnectors ? CONNECTOR_GUTTER : 0 }}
     >
       {ordered.length === 0 ? (
         <p className="text-sm text-muted-foreground">No planned PRs yet.</p>
@@ -394,10 +401,10 @@ export function WorkItemList({
         <div
           data-testid="work-item-drop-indicator"
           aria-hidden="true"
-          style={{ position: "absolute", left: 0, right: CONNECTOR_GUTTER, top: drag.indicatorY - 1, height: 3, borderRadius: 2, background: "var(--wq-graph-dependency, #2563eb)", pointerEvents: "none" }}
+          style={{ position: "absolute", left: 0, right: drawConnectors ? CONNECTOR_GUTTER : 0, top: drag.indicatorY - 1, height: 3, borderRadius: 2, background: "var(--wq-graph-dependency, #2563eb)", pointerEvents: "none" }}
         />
       )}
-      {connectors.length > 0 && (
+      {drawConnectors && (
         <WorkItemConnectors
           container={inner}
           edges={connectors}

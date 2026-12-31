@@ -127,9 +127,25 @@ it("every task has a drag handle at its right edge", () => {
   }
 });
 
+it("PR-stack relations are hidden until shown from the queue's ⋯ menu", () => {
+  // When
+  theQueue();
+
+  // Then — the rows are there, the brackets are not, and nothing reserves their gutter
+  row("n2").should("exist");
+  cy.get('[data-testid^="work-item-connector-"]').should("not.exist");
+  cy.get('[data-testid="work-queue-menu"]').click();
+  cy.get('[data-testid="work-queue-show-relations"]').should("have.text", "Show stack relations").click();
+  cy.get('[data-testid="work-item-connector-n1-n2"]', { timeout: 5000 }).should("exist");
+  cy.get('[data-testid="work-queue-show-relations"]').should("have.text", "Hide stack relations");
+});
+
 it("two tasks linked by a PR-stack line edge are joined by a bracket on their right sides", () => {
   // When
   theQueue();
+  cy.get('[data-testid="work-queue-menu"]').click();
+  cy.get('[data-testid="work-queue-show-relations"]').click();
+  cy.get("body").type("{esc}");
 
   // Then
   cy.get('[data-testid="work-item-connector-n1-n2"]', { timeout: 5000 }).should("exist").then(($c) => {

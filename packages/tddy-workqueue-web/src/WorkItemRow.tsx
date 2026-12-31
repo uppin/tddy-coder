@@ -14,6 +14,7 @@ import { WorkItemPrBadge } from "./WorkItemPrBadge";
 import { WorkItemRowBadges, isFinishedStatus } from "./WorkItemRowBadges";
 import { WorkItemRowDetails } from "./WorkItemRowDetails";
 import { WorkItemStatusIcon, taskStatusOf, type SessionActivity } from "./WorkItemStatusIcon";
+import { WorkItemStatusControl } from "./WorkItemStatusControl";
 import type { StartBlocker } from "./startBlockers";
 import type { WorkItem } from "./workQueue";
 
@@ -201,6 +202,7 @@ export function WorkItemRow({
   identityChildSession,
   dragHandle,
   renderActivity,
+  onSetStatus,
 }: WorkItemRowProps) {
   // A node whose recorded child session has been deleted is workable again, so it shows the CTA
   // rather than a status chip for a session that no longer exists.
@@ -243,8 +245,11 @@ export function WorkItemRow({
   // The detail body's own id, so the header toggle can name what it reveals (`aria-controls`) rather
   // than leaving a screen reader to infer the relationship from document order.
   const detailsId = `work-item-details-${node.itemId}`;
-  // The "⋯" menu holds Propagate, which needs a branch to rebase and the daemon's calls to do it.
-  const hasMenu = Boolean(node.branch) && React.useContext(LandPropagateContext) !== null;
+  // The "⋯" menu holds Propagate — which needs a branch to rebase and the daemon's calls to do it —
+  // and Set status, offered wherever the caller can set one.
+  const landPropagate = React.useContext(LandPropagateContext);
+  const canPropagate = Boolean(node.branch) && landPropagate !== null;
+  const hasMenu = canPropagate || Boolean(onSetStatus);
 
   // The attached session in the Start control's own box, the activity dot where Play's arrow was; the
   // phase is its tooltip and its accessible text.
@@ -370,12 +375,31 @@ export function WorkItemRow({
             pr={foundPr ? { number: foundPr.number, url: foundPr.url, state: foundPr.state } : undefined}
           />
         </div>
-        {dragHandle}
+        {/* The row's handles, stacked at its end so they take no line of their own: the drag handle,
+            and under it the "⋯" menu of the row's occasional actions. */}
+        <div className="flex flex-shrink-0 flex-col items-center gap-0.5">
+          {dragHandle}
+          {hasMenu && (
+            <OverflowMenu testId={`work-item-menu-${node.itemId}`} label={`More actions for ${node.title}`}>
+              {canPropagate && <PropagateMenuItem itemId={node.itemId} />}
+              {canPropagate && onSetStatus && <div role="separator" className="my-0.5 h-px bg-border" />}
+              <WorkItemStatusControl
+                itemId={node.itemId}
+                status={node.internalStatus}
+                started={Boolean(node.branch)}
+                onSetStatus={onSetStatus}
+              />
+            </OverflowMenu>
+          )}
+        </div>
       </div>
-      {/* Line 2: everything else the row states about its branch, and the controls that change it. */}
+      {/* Line 2: everything else the row states about its branch, and the controls that change it —
+          only when there is something to state. */}
       <div
         data-testid={`work-item-meta-${node.itemId}`}
-        className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1"
+        // Rendered only when something in it shows: hidden while every child renders empty (or is
+        // screen-reader-only), so a row with no badges is one line shorter.
+        className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1 [&:not(:has(>:not(:empty):not(.sr-only)))]:hidden"
       >
         {/* Everything the row states about its branch without the operator having to expand it —
             a sibling of the toggle above, never a child of it. */}
@@ -387,8 +411,6 @@ export function WorkItemRow({
           workItem={workItem}
           baseSync={baseSync}
         />
-        {/* TODO(workqueue-revamp): the status menu is hidden while the revamp decides where status is
-            set; `WorkItemStatusControl` and `onSetStatus` stay wired for that decision. */}
         <WorkItemCommitCounts itemId={node.itemId} />
         {canRepoint && (
           <Button
@@ -428,12 +450,6 @@ export function WorkItemRow({
                 : `waits on ${waitingOn.join(", ")} to create their branches`}
             </PopoverContent>
           </Popover>
-        )}
-        {/* The occasional actions, off the surface until asked for. */}
-        {hasMenu && (
-          <OverflowMenu testId={`work-item-menu-${node.itemId}`} label={`More actions for ${node.title}`}>
-            <PropagateMenuItem itemId={node.itemId} />
-          </OverflowMenu>
         )}
       </div>
       <PropagationNotice itemId={node.itemId} />
