@@ -396,6 +396,11 @@ only.
   test-only ones.
 - **`tddy-daemon-extensions`, `tddy-room-client`, `tddy-workflow`: library → contract.** Their rows said "pure contract".
   The rule treats both classes alike; no row changes.
+- **`tddy-sandbox-recipes`: deep module → library** (`#flat-t4`, 2026-12-31; row `P160` leaves). The code changed first: the
+  plan values moved from `tddy-sandbox/api` to `tddy-sandbox/contract`, the recipes take a route as their own `JailRoute`, and
+  the `otool -L` lookup moved to `tddy-daemon-sandbox`. What is left turns declared tools and a named shape into a jail plan,
+  reaches the filesystem and the host's environment only through the ports it is handed, keeps nothing between calls and
+  depends on libraries and contracts.
 - **The ten per-target overrides are gone.** The class comes from the package and from the name `api`. The seven
   `bin-*` programs of deep modules are judged as their package; a program that joins implementations moves to a wiring
   package. The three fixture binaries get `testonly = True`, which makes their edges test-only.

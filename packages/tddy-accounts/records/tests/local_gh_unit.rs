@@ -1,7 +1,7 @@
 //! Which GitHub host a Local gh project asks `gh` about, and the identity of the login it answers.
 
-use tddy_accounts::local_gh::{github_hostname_of, local_gh_git_identity, LocalGhError};
-use tddy_accounts::GitIdentity;
+use tddy_accounts_records::local_gh::{github_hostname_of, local_gh_git_identity, LocalGhError};
+use tddy_accounts_records::GitIdentity;
 
 #[test]
 fn the_github_host_of_an_https_url_is_its_host() {

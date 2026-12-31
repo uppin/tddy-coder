@@ -3,16 +3,15 @@
 use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use tddy_accounts_records::{
+    defaults_of, unclaimed_account_id, LinkedIdentity, ProviderAccount, META_DEFAULT_FOR,
+};
 use tddy_credentials_api::api::{
     AccountId, CredentialRecord, CredentialVault, CredentialVaults, ProviderId, VaultError,
     VaultState,
 };
 
-use crate::linking::LinkedIdentity;
-use crate::provider_account::{
-    defaults_of, unclaimed_account_id, ProviderAccount, ProviderAccountDefaults,
-    ProviderAccountStore, META_DEFAULT_FOR,
-};
+use crate::provider_account::{ProviderAccountDefaults, ProviderAccountStore};
 use crate::store::{AccountStore, AccountsError};
 
 /// Resolve a `session_token` to the subject whose vault it may open, or `None` when the token names

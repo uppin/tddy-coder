@@ -19,7 +19,7 @@ use std::time::Duration;
 use tddy_actions_testing::a_tool_host;
 
 use futures_util::StreamExt;
-use tddy_accounts::{endpoints_for, preset, ProviderAccount};
+use tddy_accounts_records::{endpoints_for, preset, ProviderAccount};
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::{builtin_specs, load_agent_registry};
 use tddy_core::session_metadata::read_session_metadata_on;

@@ -1,8 +1,9 @@
-# Provider accounts (`src/provider_account.rs`)
+# Provider accounts
 
 A model-provider account is an ordinary `CredentialRecord`: `provider` is the preset id, `secret`
-is the API key, and the endpoints it serves live in `metadata`. `src/provider_account.rs` is the one
-place that knows how a record spells one. Product view:
+is the API key, and the endpoints it serves live in `metadata`. `records/src/provider_account.rs`
+(library part `tddy-accounts-records`, which holds the types below) is the one place that knows how a
+record spells one; the ports are in `src/provider_account.rs`. Product view:
 [docs/ft/daemon/provider-accounts.md](../../../docs/ft/daemon/provider-accounts.md).
 
 ## Types
@@ -80,7 +81,7 @@ same `SessionVaultAccountStore`.
 
 ## Tests
 
-- `src/provider_account.rs` unit tests — the preset table, `endpoints_for` refusals, the codec, ids.
+- `records/src/provider_account.rs` unit tests — the preset table, `endpoints_for` refusals, the codec, ids.
 - `src/vault_store.rs` — simultaneous puts of one id each get their own; a held id is numbered; a
   default moves to the named account and the previous holder loses it; a GitHub record sharing the id
   is untouched.

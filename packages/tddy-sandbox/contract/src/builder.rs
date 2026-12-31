@@ -13,12 +13,12 @@
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
-use crate::api::error::SandboxError;
+use crate::error::SandboxError;
 
 // The read-grant vocabulary is the rules library's, shared down; re-exported here so the
 // `tddy_sandbox::builder::ReadSpec` path a caller had keeps working. The copy, symlink and secret
-// values are the contract crate's — the ports name them — re-exported for the same reason.
-pub use tddy_sandbox_contract::{CopySpec, SecretSource, SecretSpec, SymlinkSpec};
+// values are the crate root's — the ports name them — re-exported for the same reason.
+pub use crate::{CopySpec, SecretSource, SecretSpec, SymlinkSpec};
 pub use tddy_sandbox_rules::{ReadKind, ReadReason, ReadSpec};
 
 /// A host directory made available inside the jail (e.g. the project repo). On macOS the path is
@@ -101,7 +101,7 @@ pub struct NetworkSpec {
     /// Which hosts the jail may reach through its egress shim and host relay (`#agent-tools 3/12`).
     /// A plan lowered from tools carries the union of their declarations; a recipe-built agent jail
     /// carries [`EgressPolicy::Any`], today's behaviour, until its own node declares hosts.
-    pub egress: crate::api::network::EgressPolicy,
+    pub egress: crate::network::EgressPolicy,
 }
 
 /// cgroup v2 / resource limits (Linux).

@@ -21,7 +21,7 @@
 //! resolution: [`acting_identity`] is pure — it cannot ask GitHub anything — so
 //! [`IdentityError::Unusable`] is still what it answers. The commit path above this crate turns
 //! that refusal into a question: `GET /user` with the account's own token answers the provider id
-//! and login, which are stamped back into the vault record ([`crate::stamped_record`]) so the next
+//! and login, which are stamped back into the vault record (`tddy_accounts::stamped_record`) so the next
 //! resolution — and the next session start — finds them. Only a derivation that fails refuses the
 //! commit, as [`IdentityError::DerivationFailed`], naming the account and GitHub's reason.
 //!
@@ -46,7 +46,7 @@
 //! [`META_SUBJECT`]: crate::META_SUBJECT
 
 use crate::{resolve_account, AccountResolution, META_SUBJECT, META_SUBJECT_ID};
-use tddy_credentials_api::api::{AccountId, CredentialRecord, ProviderId};
+use tddy_credentials_contract::{AccountId, CredentialRecord, ProviderId};
 
 /// The one provider whose git identity convention this crate knows.
 ///

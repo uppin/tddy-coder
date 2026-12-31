@@ -14,7 +14,7 @@
 
 use std::sync::Arc;
 
-use tddy_accounts::{endpoints_for, preset, ProviderAccount};
+use tddy_accounts_records::{endpoints_for, preset, ProviderAccount};
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::provider_route::{RouteChoice, RouteSources, RoutedAgent};
 use tddy_credentials_api::api::{AccountId, SecretString};

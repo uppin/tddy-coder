@@ -110,7 +110,10 @@ tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 # commit identity `tddy-daemon-livekit::session_git_environment` turns into the agent's `GIT_*`
 # variables. `tddy-credentials` names the vault records the resolution reads; Bazel builds this
 # crate against its :api (`tddy_credentials_api`) alone.
+# Bazel builds this crate against the accounts interface (`tddy_accounts_api`) alone; a Cargo
+# manifest names no interface, so this line stands for it.
 tddy-accounts = { path = "../tddy-accounts" }
+tddy-accounts-records = { path = "../tddy-accounts/records" }
 tddy-credentials = { path = "../tddy-credentials" }
 # The moved session-file-I/O subsystem: the ten modules `connection_service` and eight of its
 # submodules read and write session files through. The edge runs this way round because none of the

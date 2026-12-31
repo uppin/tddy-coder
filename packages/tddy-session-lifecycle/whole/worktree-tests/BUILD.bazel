@@ -14,6 +14,7 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-accounts",
+        "//packages/tddy-accounts/records:tddy-accounts-records",
         "//packages/tddy-actions/contract:tddy-actions-contract",
         "//packages/tddy-actions/testing:tddy-actions-testing",
         "//packages/tddy-actions/tools:tddy-actions-tools",

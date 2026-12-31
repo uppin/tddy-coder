@@ -12,7 +12,7 @@ use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
 use prost::Message;
-use tddy_accounts::{endpoints_for, preset, ProviderAccount};
+use tddy_accounts_records::{endpoints_for, preset, ProviderAccount};
 use tddy_credentials::SessionVaults;
 use tddy_credentials::{AccountId, SecretString};
 use tddy_daemon::config::DaemonConfig;

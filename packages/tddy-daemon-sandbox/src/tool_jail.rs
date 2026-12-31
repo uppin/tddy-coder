@@ -24,10 +24,10 @@ use tddy_sandbox_api::api::{
     SecretSpec, SymlinkSpec,
 };
 use tddy_sandbox_recipes::{
-    lower_files_on, lower_home, lower_network, lower_policy, lower_secrets, lower_tools,
-    HostBinaryLibraries, JailPaths,
+    lower_files_on, lower_home, lower_network, lower_policy, lower_secrets, lower_tools, JailPaths,
 };
 
+use crate::host_binary_libraries::HostBinaryLibraries;
 use crate::sandbox_session::{build_sandbox_plan, SandboxRunnerSpawn};
 
 /// What one tool jail is lowered from.

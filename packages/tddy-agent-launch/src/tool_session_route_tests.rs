@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use tddy_accounts::{endpoints_for, preset, presets, PresetEndpoint, ProviderAccount};
+use tddy_accounts_records::{endpoints_for, preset, presets, PresetEndpoint, ProviderAccount};
 use tddy_coding_agent_specs::routed_agent;
 use tddy_core::provider_route::{
     resolve_route, RouteChoice, RouteEndpoints, RouteSecret, RouteSources, RouteTarget,

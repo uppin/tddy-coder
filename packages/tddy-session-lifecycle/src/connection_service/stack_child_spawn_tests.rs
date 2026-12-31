@@ -5,7 +5,7 @@
 
 use super::session_acting_identity::SessionAccountAccess;
 use super::*;
-use tddy_accounts::{META_SUBJECT, META_SUBJECT_ID, PROVIDER_GITHUB};
+use tddy_accounts_records::{META_SUBJECT, META_SUBJECT_ID, PROVIDER_GITHUB};
 use tddy_core::toolcall::ConversationSpawnHandler;
 use tddy_core::{WorkItem, WorkQueue};
 use tddy_credentials_api::api::{

@@ -28,7 +28,7 @@ use std::time::Duration;
 use tddy_actions_testing::a_tool_host;
 
 use futures_util::StreamExt;
-use tddy_accounts::{endpoints_for, preset, ProviderAccount};
+use tddy_accounts_records::{endpoints_for, preset, ProviderAccount};
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::CodingAgentRegistry;
 use tddy_core::pending_question::{write_pending_question_on, PendingQuestion};

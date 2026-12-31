@@ -13,6 +13,7 @@ pretty_assertions = { workspace = true }
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 tddy-accounts = { path = "../.." }
+tddy-accounts-records = { path = "../../records" }
 tddy-credentials = { path = "../../../tddy-credentials" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-rpc = { path = "../../../tddy-rpc" }

@@ -15,7 +15,7 @@
 //! to ([`CoderDeploymentProbe`]). That is a port for the reason `ProviderModelProbe` is one: the
 //! HTTP client is the daemon's, and this crate stays free of a network stack.
 //!
-//! [`ProviderAccount::from_record`]: crate::ProviderAccount::from_record
+//! [`ProviderAccount::from_record`]: tddy_accounts_records::ProviderAccount::from_record
 
 use std::collections::BTreeMap;
 use std::sync::Arc;

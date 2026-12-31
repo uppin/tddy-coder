@@ -4,11 +4,11 @@
 //! that there is one way in. A test that reached for a token by one route and an identity by
 //! another would be testing a shape this crate deliberately does not publish.
 
-use tddy_accounts::{
+use tddy_accounts_records::{
     acting_identity, ActingIdentity, GitIdentity, IdentityError, META_SUBJECT, META_SUBJECT_ID,
     PROVIDER_GITHUB,
 };
-use tddy_credentials_api::api::{
+use tddy_credentials_contract::{
     AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION,
 };
 

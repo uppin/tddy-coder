@@ -5,7 +5,7 @@
 
 use std::sync::Arc;
 
-use tddy_accounts::{endpoints_for, preset, ProviderAccount};
+use tddy_accounts_records::{endpoints_for, preset, ProviderAccount};
 use tddy_credentials_api::api::{AccountId, SecretString};
 use tddy_credentials_testing::InMemoryVaults;
 use tddy_discovery_api::api::harness_profile::HarnessProfile;

@@ -1,6 +1,7 @@
 //! Finding a provider account in what a vault holds, by its id or by its label.
 
-use tddy_accounts::{AccountsError, ProviderAccount};
+use tddy_accounts::AccountsError;
+use tddy_accounts_records::ProviderAccount;
 use tddy_credentials_api::api::{AccountId, CredentialRecord, ProviderId};
 
 use crate::session_acting_identity::SessionIdentityRefusal;
