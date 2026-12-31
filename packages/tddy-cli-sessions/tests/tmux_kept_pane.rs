@@ -82,6 +82,16 @@ impl KeptPane {
         .expect("the agent starts")
     }
 
+    /// Another session on the server, so it does not exit with the agent's session and can still be
+    /// asked about it.
+    fn stays_up(&self) {
+        let started = Command::new("tmux")
+            .args(["new-session", "-d", "-s", "bystander", "sleep 300"])
+            .status()
+            .expect("tmux runs");
+        assert!(started.success());
+    }
+
     fn file(&self, name: &str) -> PathBuf {
         self.dir.path().join(name)
     }
@@ -267,6 +277,7 @@ async fn a_kept_pane_whose_agent_never_started_is_a_failed_start() {
     let _env = TMUX_ENV.lock().await;
     // Given a tmux that refuses the pane's record of which process its agent is
     let kept = KeptPane::on_a_private_tmux();
+    kept.stays_up();
     let tmux = kept.file("tmux-refusing-pane-options");
     write_executable_script(
         &tmux,
