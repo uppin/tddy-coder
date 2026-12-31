@@ -6,10 +6,12 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use tddy_daemon_auth::{DaemonSigningKey, KeyDirectory, SessionTokens, SIGNING_KEY_FILE};
+use tddy_daemon_auth_session_tokens::{KeyDirectory, SessionTokens};
 use tddy_daemon_kernel::SessionsBaseResolver;
 use tddy_daemon_rpc::test_util::TestDaemon;
-use tddy_github_session_token::{Ed25519VerifyingKey, KeyId};
+use tddy_github_session_token::{
+    Ed25519SigningKey, Ed25519VerifyingKey, KeyId, SessionTokenSigner,
+};
 use tddy_rpc::Request;
 use tddy_service::proto::project::{ListProjectsRequest, ProjectService};
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
@@ -48,15 +50,9 @@ fn a_github_user(login: &str) -> tddy_github_session_token::GitHubUser {
     }
 }
 
-/// A daemon's signing identity, in a data directory of its own.
-fn a_daemon_key() -> (DaemonSigningKey, tempfile::TempDir) {
-    let home = tempfile::tempdir().unwrap();
-    let key = DaemonSigningKey::load_or_generate_on(
-        &tddy_fs_testing::DiskFs,
-        &home.path().join(SIGNING_KEY_FILE),
-    )
-    .expect("a daemon generates a keypair");
-    (key, home)
+/// A daemon's signing identity, over a key of its own: one `seed` per daemon.
+fn a_daemon_key(seed: u8) -> SessionTokenSigner {
+    SessionTokenSigner::new(Ed25519SigningKey::from_bytes(&[seed; 32]))
 }
 
 /// The fleet's key distribution as a fake: every daemon announces onto it and reads back from it.
@@ -67,11 +63,11 @@ struct AFleet {
 
 impl AFleet {
     /// A daemon joining the fleet with `key` — what its common-room advertisement does for real.
-    fn announce(&self, key: &DaemonSigningKey) {
+    fn announce(&self, key: &SessionTokenSigner) {
         self.announced
             .lock()
             .unwrap()
-            .insert(key.key_id(), key.verifying_key());
+            .insert(key.key_id().clone(), key.verifying_key());
     }
 }
 
@@ -89,17 +85,7 @@ fn a_peer_daemon(
     tokens: &SessionTokens,
     data_dir: std::path::PathBuf,
 ) -> TestDaemon {
-    let resolver = tddy_session_lifecycle::auth::build_auth_entries_with(
-        &config,
-        "127.0.0.1",
-        0,
-        tokens,
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        &tddy_session_lifecycle::test_util::NoSignInGitHub,
-    )
-    .expect("auth wiring should build")
-    .user_resolver
-    .expect("auth wiring should produce a session resolver");
+    let resolver = tokens.login_resolver();
     let base = data_dir.clone();
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |_| Some(base.clone()));
     TestDaemon::from_host(
@@ -127,19 +113,19 @@ fn a_peer_daemon(
 async fn a_peer_daemon_accepts_a_token_minted_by_a_daemon_whose_key_it_has_learned() {
     // Given two daemons in one fleet, each with a key of its own, both having announced it
     let fleet = Arc::new(AFleet::default());
-    let (minting_daemon, _minting_home) = a_daemon_key();
-    let (peer_key, _peer_home) = a_daemon_key();
+    let minting_daemon = a_daemon_key(1);
+    let peer_key = a_daemon_key(2);
     for daemon in [&minting_daemon, &peer_key] {
         fleet.announce(daemon);
     }
     let (config, dir) = a_daemon_config();
     let service = a_peer_daemon(
         config,
-        &SessionTokens::new(&peer_key, fleet.clone()),
+        &SessionTokens::new(peer_key, fleet.clone()),
         dir.path().to_path_buf(),
     );
     // and a token the other daemon minted
-    let token = minting_daemon.signer().mint(
+    let token = minting_daemon.mint(
         &a_github_user("u"),
         tddy_github_session_token::SESSION_TOKEN_TTL,
     );
@@ -162,16 +148,16 @@ async fn a_peer_daemon_accepts_a_token_minted_by_a_daemon_whose_key_it_has_learn
 #[tokio::test]
 async fn a_peer_daemon_rejects_a_token_signed_by_a_daemon_it_has_never_heard_of() {
     // Given a peer daemon whose fleet has never heard of the minting daemon
-    let (peer_key, _peer_home) = a_daemon_key();
+    let peer_key = a_daemon_key(1);
     let (config, dir) = a_daemon_config();
     let service = a_peer_daemon(
         config,
-        &SessionTokens::new(&peer_key, Arc::new(AFleet::default())),
+        &SessionTokens::new(peer_key, Arc::new(AFleet::default())),
         dir.path().to_path_buf(),
     );
     // and a token minted by that stranger
-    let (stranger, _stranger_home) = a_daemon_key();
-    let token = stranger.signer().mint(
+    let stranger = a_daemon_key(2);
+    let token = stranger.mint(
         &a_github_user("u"),
         tddy_github_session_token::SESSION_TOKEN_TTL,
     );

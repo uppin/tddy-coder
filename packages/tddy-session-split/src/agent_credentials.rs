@@ -8,7 +8,7 @@ use crate::split_session::SPLIT_AGENT_TOKEN_TTL;
 
 use tddy_rpc::Status;
 
-use tddy_daemon_auth::SessionTokens;
+use tddy_daemon_auth_session_tokens::SessionTokens;
 
 /// Mint the agent's own session token from the caller's, refusing anything the caller could not
 /// legitimately have presented.

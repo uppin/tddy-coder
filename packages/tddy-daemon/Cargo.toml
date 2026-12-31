@@ -148,6 +148,7 @@ tddy-credentials = { path = "../tddy-credentials" }
 # The moved auth subsystem: `runtime.rs` calls `build_auth_entries`, and the daemon re-exports the
 # three of its seven modules that something here still names.
 tddy-daemon-auth = { path = "../tddy-daemon-auth" }
+tddy-daemon-auth-session-tokens = { path = "../tddy-daemon-auth/session-tokens" }
 tddy-daemon-livekit = { path = "../tddy-daemon-livekit" }
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }

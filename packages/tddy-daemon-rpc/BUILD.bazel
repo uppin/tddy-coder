@@ -20,7 +20,7 @@ tddy_rust_crate(
         "//packages/tddy-coding-subagent",
         "//packages/tddy-core",
         "//packages/tddy-credentials",
-        "//packages/tddy-daemon-auth",
+        "//packages/tddy-daemon-auth/session-tokens:tddy-daemon-auth-session-tokens",
         "//packages/tddy-daemon-kernel",
         "//packages/tddy-daemon-kernel/api",
         "//packages/tddy-daemon-sandbox/api",

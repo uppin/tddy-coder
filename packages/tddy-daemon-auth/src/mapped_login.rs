@@ -26,7 +26,7 @@ pub fn mapped_login_authenticator(
 ) -> tddy_service::SessionTokenAuthenticator {
     if users.is_empty() {
         log::warn!(
-            target: crate::AUTH_LOG_TARGET,
+            target: tddy_daemon_auth_session_tokens::AUTH_LOG_TARGET,
             "serving {service_name} with an empty `users:` map — every call will be refused. \
              List the logins this daemon serves in users.yaml."
         );
@@ -56,9 +56,8 @@ pub fn mapped_login_gate(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::signing_key::{
-        DaemonSigningKey, SessionTokens, StandaloneKeyDirectory, SIGNING_KEY_FILE,
-    };
+    use crate::signing_key::{DaemonSigningKey, SIGNING_KEY_FILE};
+    use tddy_daemon_auth_session_tokens::{SessionTokens, StandaloneKeyDirectory};
     use tddy_daemon_kernel_config::UserMapping;
 
     /// A resolver over a key of its own, as the daemon's wiring layer would hold.
@@ -69,8 +68,8 @@ mod tests {
             &home.path().join(SIGNING_KEY_FILE),
         )
         .unwrap();
-        let tokens = SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory));
-        let resolver = crate::session_identity::session_user_resolver(&tokens);
+        let tokens = SessionTokens::new(key.signer(), Arc::new(StandaloneKeyDirectory));
+        let resolver = tokens.login_resolver();
         (resolver, key, home)
     }
 

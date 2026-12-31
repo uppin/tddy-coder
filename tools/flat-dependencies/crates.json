@@ -244,6 +244,11 @@
       "class": "deep_module",
       "note": "The daemon's identity boundary \u2014 GitHub OAuth, session tokens, the LiveKit token mint and the OAuth loopback tunnel. Extracted from tddy-daemon"
     },
+    "tddy-daemon-auth/session-tokens": {
+      "path": "packages/tddy-daemon-auth/session-tokens",
+      "class": "library",
+      "note": "A daemon's session tokens: the signer, the verifier over its own and its peers' keys, the key directory seam and agent-token renewal"
+    },
     "tddy-daemon-auth/whole/wiring-tests": {
       "path": "packages/tddy-daemon-auth/whole/wiring-tests",
       "class": "wiring_tests_only",

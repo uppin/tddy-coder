@@ -16,10 +16,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex, Once, OnceLock};
 
 use log::{Level, LevelFilter, Log, Metadata, Record};
-use tddy_daemon_auth::{
-    build_auth_entries_with, DaemonSigningKey, SessionTokens, StandaloneKeyDirectory,
-    AUTH_LOG_TARGET, SIGNING_KEY_FILE,
-};
+use tddy_daemon_auth::{build_auth_entries_with, DaemonSigningKey, SIGNING_KEY_FILE};
+use tddy_daemon_auth_session_tokens::{SessionTokens, StandaloneKeyDirectory, AUTH_LOG_TARGET};
 use tddy_daemon_kernel_config::DaemonConfig;
 
 #[test]
@@ -75,7 +73,7 @@ fn starts_a_daemon_on(auth_storage: &Path) {
         &auth_storage.join(SIGNING_KEY_FILE),
     )
     .expect("the daemon generates its keypair");
-    let tokens = SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory));
+    let tokens = SessionTokens::new(key.signer(), Arc::new(StandaloneKeyDirectory));
     build_auth_entries_with(
         &config,
         "127.0.0.1",

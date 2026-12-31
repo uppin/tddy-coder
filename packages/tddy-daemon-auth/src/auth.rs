@@ -19,13 +19,13 @@ use tddy_service::proto::token::{
     TokenService as TokenServiceTrait,
 };
 
+use tddy_daemon_auth_session_tokens::{SessionTokens, StandaloneKeyDirectory, AUTH_LOG_TARGET};
 use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_daemon_kernel_config::{DaemonConfig, GitHubConfig, LiveKitConfig};
 
 use crate::auth::entry_parts::provider_auth_entry;
 use crate::mapped_login::mapped_login_gate;
-use crate::session_identity::session_user_resolver;
-use crate::signing_key::{load_signing_key, SessionTokens, StandaloneKeyDirectory};
+use crate::signing_key::load_signing_key;
 
 /// Result of building auth: RPC entries, a resolver for session token -> GitHub login, and the
 /// credential vaults logins open (where `ConnectionService` reads each operator's GitHub token).
@@ -130,7 +130,7 @@ pub fn build_auth_entries(
     github: &dyn GitHubAuthPort,
 ) -> anyhow::Result<AuthBuildResult> {
     let key = load_signing_key(config, &*fs)?;
-    let tokens = SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory));
+    let tokens = SessionTokens::new(key.signer(), Arc::new(StandaloneKeyDirectory));
     build_auth_entries_with(config, web_host, web_port, &tokens, fs, github)
 }
 
@@ -191,7 +191,7 @@ pub fn build_auth_entries_admitting(
     // Verify the token's signature/expiry under the key it names and extract the login. Only
     // access-kind tokens authenticate an RPC — a long-lived refresh token is rejected here so it
     // cannot be used as an RPC credential.
-    let user_resolver = session_user_resolver(tokens);
+    let user_resolver = tokens.login_resolver();
     let Some(github) = &config.github else {
         return Ok(AuthBuildResult::without_sign_in(user_resolver, tokens));
     };
@@ -239,7 +239,7 @@ pub fn session_token_authenticator(
         }
         None => {
             log::warn!(
-                target: crate::AUTH_LOG_TARGET,
+                target: AUTH_LOG_TARGET,
                 "serving {service_name} with no way to verify a session token — every call will be \
                  refused. Configure `github:` to make it usable."
             );
@@ -472,7 +472,7 @@ impl LiveKitTokenServiceTrait for LiveKitTokenServiceImpl {
         let token = self.minter.mint(&room, &identity, MINTED_ROOM_TOKEN_TTL)?;
 
         log::info!(
-            target: crate::AUTH_LOG_TARGET,
+            target: AUTH_LOG_TARGET,
             "minted a {}s livekit token for {login} (os user {os_user}) in room {room}",
             MINTED_ROOM_TOKEN_TTL.as_secs()
         );

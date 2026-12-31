@@ -15,10 +15,12 @@
 //!
 //! Each daemon signs session tokens with an Ed25519 key of its own ([`DaemonSigningKey`]), and
 //! `config.livekit.api_secret` signs LiveKit room JWTs and nothing else. A token names the key that
-//! signed it, so a daemon verifying a peer's token resolves that key through a [`KeyDirectory`]
-//! rather than sharing a secret with it. The daemon holds **one** [`SessionTokens`] and every
-//! signer in it — the login flow, the local-socket mint, a split session's agent credential —
-//! comes from that one value: a second key would be a second identity no peer was told about.
+//! signed it, so a daemon verifying a peer's token resolves that key through a
+//! [`KeyDirectory`](tddy_daemon_auth_session_tokens::KeyDirectory) rather than sharing a secret with
+//! it. The daemon holds **one** [`SessionTokens`](tddy_daemon_auth_session_tokens::SessionTokens) and
+//! every signer in it — the login flow, the local-socket mint, a split session's agent credential —
+//! comes from that one value: a second key would be a second identity no peer was told about. That
+//! value and its verification live in `tddy-daemon-auth-session-tokens`; the key on disk lives here.
 //!
 //! # This crate is smaller than "auth" suggests
 //!
@@ -29,7 +31,6 @@
 //! here signs and verifies; what left with node 1 unlocks and loads.**
 
 pub mod account_linking_provider;
-pub mod agent_token_renewal;
 pub mod auth;
 pub mod codex_oauth_relay;
 pub mod dev_vault;
@@ -45,7 +46,6 @@ pub mod token_provider;
 pub mod vault_lifetimes;
 
 pub use account_linking_provider::github_account_linking_provider;
-pub use agent_token_renewal::{AgentTokenRenewalRefusal, RenewedAgentToken};
 /// The crate's own surface, at the crate root, so a caller writes `tddy_daemon_auth::…` for the
 /// four things the daemon's wiring layer needs and reaches into a module for nothing else.
 ///
@@ -66,21 +66,13 @@ pub use session_identity::{
     build_session_identity, github_sign_in_state, SessionIdentity, GITHUB_INTEGRATION_ID,
 };
 
-/// The daemon's own signing identity and the port that resolves peers' keys.
+/// The daemon's own signing identity.
 ///
 /// At the root for the same reason the four above are: `runtime.rs` wires the keypair, the
 /// directory implementation and the verifier together, and reaches into no module to do it.
-pub use signing_key::{
-    load_signing_key, signing_key_path, DaemonSigningKey, DirectorySessionTokenVerifier,
-    KeyDirectory, SessionTokens, StandaloneKeyDirectory, SIGNING_KEY_FILE,
-};
+pub use signing_key::{load_signing_key, signing_key_path, DaemonSigningKey, SIGNING_KEY_FILE};
 
 pub use vault_lifetimes::{credential_vault_storage, CredentialVaultStorage};
-
-/// The log target every record about the daemon's identity boundary goes out under — signing,
-/// verification, the key file and `auth_storage` — so an operator filters for one string, and the
-/// crates that wire the boundary (`tddy-daemon`'s runtime) log under the same one.
-pub const AUTH_LOG_TARGET: &str = "tddy_daemon::auth";
 
 #[cfg(test)]
 mod tests {

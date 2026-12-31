@@ -8,9 +8,8 @@ use tddy_daemon_auth::auth::{
     build_auth_entries, build_token_service_entry, LiveKitTokenServiceImpl, MINTED_IDENTITY_PREFIX,
 };
 use tddy_daemon_auth::session_identity::build_session_identity;
-use tddy_daemon_auth::signing_key::{
-    signing_key_path, DaemonSigningKey, StandaloneKeyDirectory, SIGNING_KEY_FILE,
-};
+use tddy_daemon_auth::signing_key::{signing_key_path, DaemonSigningKey, SIGNING_KEY_FILE};
+use tddy_daemon_auth_session_tokens::StandaloneKeyDirectory;
 use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_rpc::{Request, ServiceEntry, Status};
 use tddy_service::proto::auth::{

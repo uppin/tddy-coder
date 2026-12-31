@@ -136,6 +136,7 @@ members = [
     "packages/tddy-credentials",
     "packages/tddy-credential-sync",
     "packages/tddy-daemon-auth",
+    "packages/tddy-daemon-auth/session-tokens",
     "packages/tddy-daemon-auth/whole/wiring-tests",
     "packages/tddy-service/whole/wiring-tests",
     "packages/tddy-daemon-livekit",

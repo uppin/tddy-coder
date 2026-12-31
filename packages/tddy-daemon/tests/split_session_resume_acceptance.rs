@@ -38,7 +38,8 @@ use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon::common_room_key_directory::{advertised_signing_key, CommonRoomKeyDirectory};
 use tddy_daemon::config::DaemonConfig;
 use tddy_daemon::runtime::{spawn_common_room_discovery_task, split_room_hosting};
-use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
+use tddy_daemon_auth::DaemonSigningKey;
+use tddy_daemon_auth_session_tokens::{SessionTokens, StandaloneKeyDirectory};
 use tddy_daemon_livekit::livekit_peer_discovery::{
     CommonRoomPeerRegistry, LiveKitDiscoveryHandles, LiveKitEligibleDaemonSource,
 };
@@ -222,7 +223,7 @@ fn a_service(
     let room_slot = Arc::new(tokio::sync::RwLock::new(None));
     let directory = Arc::new(CommonRoomKeyDirectory::new(Arc::clone(&registry)));
     let advertised = advertised_signing_key(&key);
-    let tokens = SessionTokens::new(&key, directory);
+    let tokens = SessionTokens::new(key.signer(), directory);
     spawn_common_room_discovery_task(
         config_arc.clone(),
         registry.clone(),
@@ -1109,7 +1110,7 @@ async fn refuse_a_resume_that_cannot_read_the_roster(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
     .with_session_tokens(SessionTokens::new(
-        &the_signing_key_of(FACILITATING_INSTANCE_ID),
+        the_signing_key_of(FACILITATING_INSTANCE_ID).signer(),
         Arc::new(StandaloneKeyDirectory),
     ));
 

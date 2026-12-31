@@ -17,7 +17,8 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use ed25519_dalek::VerifyingKey;
-use tddy_daemon_auth::{DaemonSigningKey, DirectorySessionTokenVerifier, KeyDirectory};
+use tddy_daemon_auth::DaemonSigningKey;
+use tddy_daemon_auth_session_tokens::{DirectorySessionTokenVerifier, KeyDirectory};
 use tddy_github_api::api::session_token_v2::{KeyId, SessionTokenError};
 use tddy_github_api::api::GitHubUser;
 
@@ -100,7 +101,7 @@ fn the_verifier_for(
     daemon: &DaemonSigningKey,
     fleet: &Arc<InMemoryKeyDirectory>,
 ) -> DirectorySessionTokenVerifier {
-    DirectorySessionTokenVerifier::new(daemon, fleet.clone())
+    DirectorySessionTokenVerifier::new(daemon.verifying_key(), fleet.clone())
 }
 
 fn an_operator() -> GitHubUser {

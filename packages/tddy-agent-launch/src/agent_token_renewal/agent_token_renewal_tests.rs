@@ -5,9 +5,11 @@
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
-use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
+use tddy_daemon_auth_session_tokens::{SessionTokens, StandaloneKeyDirectory};
 use tddy_fs_testing::DiskFs;
-use tddy_github_session_token::{GitHubUser, AGENT_TOKEN_TTL};
+use tddy_github_session_token::{
+    Ed25519SigningKey, GitHubUser, SessionTokenSigner, AGENT_TOKEN_TTL,
+};
 use tddy_task_api::api::{TaskFilter, TaskState};
 use tddy_task_contract::MemTasks;
 
@@ -70,16 +72,10 @@ fn now_unix() -> u64 {
         .as_secs()
 }
 
-fn a_daemons_tokens() -> (SessionTokens, tempfile::TempDir) {
-    let home = tempfile::tempdir().expect("daemon key dir");
-    let key = DaemonSigningKey::load_or_generate_on(
-        &tddy_fs_testing::DiskFs,
-        &home.path().join("signing.key"),
-    )
-    .expect("daemon signing key");
-    (
-        SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory)),
-        home,
+fn a_daemons_tokens() -> SessionTokens {
+    SessionTokens::new(
+        SessionTokenSigner::new(Ed25519SigningKey::from_bytes(&[1; 32])),
+        Arc::new(StandaloneKeyDirectory),
     )
 }
 
@@ -129,7 +125,7 @@ async fn the_renewal_ends(site: &TokenRenewalSite) -> TaskState {
 #[test]
 fn a_token_with_more_than_the_margin_left_is_not_renewed_and_its_file_is_untouched() {
     // Given a freshly minted token on disk
-    let (daemon, _home) = a_daemons_tokens();
+    let daemon = a_daemons_tokens();
     let session_dir = tempfile::tempdir().expect("session dir");
     let token_file = session_token_file_path(session_dir.path());
     let token = daemon
@@ -159,7 +155,7 @@ fn a_token_with_more_than_the_margin_left_is_not_renewed_and_its_file_is_untouch
 #[test]
 fn a_token_minted_for_another_session_is_refused() {
     // Given a near-expiry token minted for another session
-    let (daemon, _home) = a_daemons_tokens();
+    let daemon = a_daemons_tokens();
     let session_dir = tempfile::tempdir().expect("session dir");
     let token_file = session_token_file_path(session_dir.path());
     let token =
@@ -188,7 +184,7 @@ fn a_token_minted_for_another_session_is_refused() {
 #[tokio::test(start_paused = true)]
 async fn a_renewal_dropped_before_its_agent_launched_is_cancelled() {
     // Given a begun renewal whose launch then fails
-    let (daemon, _home) = a_daemons_tokens();
+    let daemon = a_daemons_tokens();
     let site = a_site(&daemon);
     let session_dir = tempfile::tempdir().expect("session dir");
     let token = daemon
@@ -213,7 +209,7 @@ async fn a_renewal_dropped_before_its_agent_launched_is_cancelled() {
 #[tokio::test(start_paused = true)]
 async fn a_renewal_kept_after_its_agent_launched_keeps_running() {
     // Given a begun renewal
-    let (daemon, _home) = a_daemons_tokens();
+    let daemon = a_daemons_tokens();
     let site = a_site(&daemon);
     let session_dir = tempfile::tempdir().expect("session dir");
     let token = daemon
@@ -240,7 +236,7 @@ async fn a_renewal_kept_after_its_agent_launched_keeps_running() {
 #[tokio::test(start_paused = true)]
 async fn the_exit_hook_cancels_the_renewal_and_still_runs_the_wrapped_hook() {
     // Given a kept renewal and an agent exit hook of its own
-    let (daemon, _home) = a_daemons_tokens();
+    let daemon = a_daemons_tokens();
     let site = a_site(&daemon);
     let session_dir = tempfile::tempdir().expect("session dir");
     let token = daemon
@@ -292,7 +288,7 @@ fn without_a_renewal_the_exit_hook_is_returned_unchanged() {
 #[tokio::test(start_paused = true)]
 async fn beginning_again_waits_for_the_earlier_renewal_to_end() {
     // Given a session whose first renewal is kept running
-    let (daemon, _home) = a_daemons_tokens();
+    let daemon = a_daemons_tokens();
     let site = a_site(&daemon);
     let session_dir = tempfile::tempdir().expect("session dir");
     let mint = || {
@@ -334,7 +330,7 @@ async fn beginning_again_waits_for_the_earlier_renewal_to_end() {
 #[tokio::test(start_paused = true)]
 async fn a_restart_resumes_renewal_only_from_a_present_token_file() {
     // Given a session directory with no token file, then a blank one, then a real one
-    let (daemon, _home) = a_daemons_tokens();
+    let daemon = a_daemons_tokens();
     let site = a_site(&daemon);
     let session_dir = tempfile::tempdir().expect("session dir");
     let token_file = session_token_file_path(session_dir.path());
@@ -362,7 +358,7 @@ async fn a_restart_resumes_renewal_only_from_a_present_token_file() {
 #[tokio::test(start_paused = true)]
 async fn a_supervised_users_token_file_is_written_in_their_own_session_home_as_that_user() {
     // Given a session whose agent runs as mantas, and the token its launch exports
-    let (daemon, _home) = a_daemons_tokens();
+    let daemon = a_daemons_tokens();
     let site = a_site(&daemon);
     let shell = mantas_shell();
     let token = daemon
@@ -405,7 +401,7 @@ async fn a_supervised_users_token_file_is_written_in_their_own_session_home_as_t
 #[tokio::test]
 async fn a_due_token_in_a_users_session_home_is_renewed_there_as_that_user() {
     // Given mantas's session home holding a token with less than the margin left
-    let (daemon, _home) = a_daemons_tokens();
+    let daemon = a_daemons_tokens();
     let shell = mantas_shell();
     let token = daemon
         .signer()
@@ -451,7 +447,7 @@ async fn a_due_token_in_a_users_session_home_is_renewed_there_as_that_user() {
 #[tokio::test(start_paused = true)]
 async fn a_restart_resumes_renewal_from_the_token_file_in_a_users_session_home() {
     // Given mantas's session home holding the token a previous daemon renewed
-    let (daemon, _home) = a_daemons_tokens();
+    let daemon = a_daemons_tokens();
     let site = a_site(&daemon);
     let shell = mantas_shell();
     let token = daemon

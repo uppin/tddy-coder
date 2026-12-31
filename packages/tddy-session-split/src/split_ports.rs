@@ -151,7 +151,7 @@ pub struct SplitSessions {
     /// The binary a split agent is spawned with: its coding agent as it resolves on this
     /// host, refused when it is found nowhere (`#agent-tools 19/19`).
     pub agent_binary: AgentBinary,
-    pub session_tokens: Option<tddy_daemon_auth::SessionTokens>,
+    pub session_tokens: Option<tddy_daemon_auth_session_tokens::SessionTokens>,
     /// The host's coding-agent registry, operator overrides included: the split agent's spec is
     /// read from it ([`crate::agent_argv::split_agent_spec`]), never from the embedded one.
     pub coding_agents: Arc<tddy_coding_agent_specs::CodingAgentRegistry>,
@@ -200,7 +200,9 @@ impl SplitSessions {
 impl SplitSessions {
     /// The signer and verifier an agent's own credential is minted with, or the refusal a daemon
     /// that signs nothing gives.
-    pub(crate) fn session_tokens(&self) -> Result<&tddy_daemon_auth::SessionTokens, Status> {
+    pub(crate) fn session_tokens(
+        &self,
+    ) -> Result<&tddy_daemon_auth_session_tokens::SessionTokens, Status> {
         self.session_tokens.as_ref().ok_or_else(|| {
             Status::failed_precondition(
                 "this daemon signs no session tokens, so an agent's tool calls could not be \
@@ -210,9 +212,9 @@ impl SplitSessions {
         })
     }
 
-    /// The daemon's [`tddy_daemon_auth::SessionTokens`] when this host signs tokens, or `None` on
-    /// a host that signs nothing.
-    pub fn session_tokens_cloned(&self) -> Option<tddy_daemon_auth::SessionTokens> {
+    /// The daemon's [`tddy_daemon_auth_session_tokens::SessionTokens`] when this host signs tokens,
+    /// or `None` on a host that signs nothing.
+    pub fn session_tokens_cloned(&self) -> Option<tddy_daemon_auth_session_tokens::SessionTokens> {
         self.session_tokens.clone()
     }
 

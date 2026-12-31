@@ -28,7 +28,7 @@ pub const SESSION_TOKEN_TTL: Duration = Duration::from_secs(5 * 60);
 
 /// Lifetime of a session agent's own token ([`crate::SessionTokenSigner::mint_agent`]), at spawn
 /// and at every renewal. An agent holds no refresh token: its `tddy-tools --mcp` renews this one
-/// over the daemon socket before it runs out (`tddy_daemon_auth::SessionTokens::renew_agent`), so
+/// over the daemon socket before it runs out (`tddy_daemon_auth_session_tokens::SessionTokens::renew_agent`), so
 /// a session that outlives one TTL keeps its tools.
 pub const AGENT_TOKEN_TTL: Duration = Duration::from_secs(86_400);
 

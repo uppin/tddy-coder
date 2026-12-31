@@ -20,7 +20,7 @@ tddy-core = { path = "../tddy-core" }
 # `roster_seed_env_pairs`: the codec that hands the session-agent roster to the spawned agent
 # through one env var — the library part beside tddy-discovery, generic over prost::Message.
 tddy-discovery-roster-seed = { path = "../tddy-discovery/roster-seed" }
-tddy-daemon-auth = { path = "../tddy-daemon-auth" }
+tddy-daemon-auth-session-tokens = { path = "../tddy-daemon-auth/session-tokens" }
 # The daemon kernel's interface alone (`tddy_daemon_kernel_api`, `//packages/tddy-daemon-kernel/api`
 # in BUILD.bazel): the agent-tool socket and user-directory ports, the daemon's ids and the peer
 # surface a split start forwards over. The interface has no Cargo package, so this manifest keeps

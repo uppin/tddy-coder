@@ -22,7 +22,8 @@ use std::sync::{Arc, OnceLock};
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::{read_session_metadata_on, SessionMetadata};
-use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
+use tddy_daemon_auth::DaemonSigningKey;
+use tddy_daemon_auth_session_tokens::{SessionTokens, StandaloneKeyDirectory};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_sandbox::workspace_tool_sandbox::RUNNER_PID_FILE;
 use tddy_github::GitHubUser;
@@ -59,7 +60,7 @@ fn this_daemons_session_tokens() -> &'static SessionTokens {
             &home.path().join("signing_key.pem"),
         )
         .expect("the daemon generates its keypair");
-        SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory))
+        SessionTokens::new(key.signer(), Arc::new(StandaloneKeyDirectory))
     })
 }
 

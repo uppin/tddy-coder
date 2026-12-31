@@ -155,7 +155,7 @@ pub(crate) struct TurnLoopsThisDaemonCanOpen {
     pub(crate) roster: AgentRoster,
     /// The tokens this daemon signs and verifies with — what reads the agent principal off a token.
     /// `None` on a host built without them, which mints no agent token, so no caller is the agent.
-    pub(crate) session_tokens: Option<tddy_daemon_auth::SessionTokens>,
+    pub(crate) session_tokens: Option<tddy_daemon_auth_session_tokens::SessionTokens>,
 }
 
 #[async_trait]

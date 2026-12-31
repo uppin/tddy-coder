@@ -1020,7 +1020,6 @@ async fn a_room_participant_without_a_relay_token_is_refused_however_the_call_is
 async fn a_relay_token_minted_for_another_user_does_not_relay_for_this_one() {
     // Given a fleet daemon's relay token minted for another GitHub user
     let world = a_world().await;
-    let elsewhere = tempfile::tempdir().unwrap();
     let someone_else = tddy_github_session_token::GitHubUser {
         id: 9,
         login: "someone-else".to_string(),
@@ -1029,7 +1028,7 @@ async fn a_relay_token_minted_for_another_user_does_not_relay_for_this_one() {
     };
     let token = world
         .peers
-        .signing_identity_in(elsewhere.path())
+        .a_signing_identity()
         .signer()
         .mint_relay(&someone_else, Duration::from_secs(60));
 
@@ -1060,7 +1059,6 @@ async fn a_relayed_record_that_does_not_concern_its_anchor_is_dropped() {
     world
         .the_orchestrator_watches_its_sessions(&["turn_finished"], false)
         .await;
-    let elsewhere = tempfile::tempdir().unwrap();
     let user = tddy_github_session_token::GitHubUser {
         id: 7,
         login: TEST_USER.to_string(),
@@ -1069,7 +1067,7 @@ async fn a_relayed_record_that_does_not_concern_its_anchor_is_dropped() {
     };
     let token = world
         .peers
-        .signing_identity_in(elsewhere.path())
+        .a_signing_identity()
         .signer()
         .mint_relay(&user, Duration::from_secs(60));
 

@@ -8,7 +8,7 @@
 //!
 //! This module writes each local CLI session's minted agent token atomically (`0600`) to
 //! `<session_dir>/agent-session-token`, renews it periodically before `RENEWAL_MARGIN` (6 h) via
-//! [`tddy_daemon_auth::SessionTokens::renew_agent`], and stops cleanly when the session ends or
+//! [`tddy_daemon_auth_session_tokens::SessionTokens::renew_agent`], and stops cleanly when the session ends or
 //! renewal is refused. Expired tokens are never revived, and `hook_token` never mints tokens.
 
 use std::path::{Path, PathBuf};
@@ -19,7 +19,7 @@ use async_trait::async_trait;
 use tddy_cli_sessions::cli_session_manager::ExitHook;
 
 use crate::agent_session_home::AgentSessionHome;
-use tddy_daemon_auth::SessionTokens;
+use tddy_daemon_auth_session_tokens::SessionTokens;
 use tddy_github_session_token::SessionTokenVerifier;
 use tddy_rpc::Status;
 use tddy_task_api::api::{

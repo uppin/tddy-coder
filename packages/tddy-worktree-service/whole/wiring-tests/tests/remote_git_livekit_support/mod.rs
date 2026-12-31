@@ -5,7 +5,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tddy_daemon_auth::SessionTokens;
+use tddy_daemon_auth_session_tokens::SessionTokens;
 use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_livekit::{LiveKitParticipant, RoomOptions};
 use tddy_livekit_testkit::LiveKitTestkit;
@@ -259,7 +259,7 @@ async fn a_served_project_inner(
     // sign-in over it, and one resolver both they and `RemoteGitService` verify tokens with.
     let session = tddy_daemon_auth::build_session_identity(
         &config,
-        Arc::new(tddy_daemon_auth::StandaloneKeyDirectory),
+        Arc::new(tddy_daemon_auth_session_tokens::StandaloneKeyDirectory),
         tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
         &tddy_fs_testing::DiskFs,
     )

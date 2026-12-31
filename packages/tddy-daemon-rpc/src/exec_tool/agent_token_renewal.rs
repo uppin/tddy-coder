@@ -3,7 +3,7 @@
 //!
 //! It is not a tool: no listing offers it, and it is answered here, before routing, so it is never
 //! forwarded to a peer. Only the daemon that signed a token renews it
-//! ([`tddy_daemon_auth::SessionTokens::renew_agent`]).
+//! ([`tddy_daemon_auth_session_tokens::SessionTokens::renew_agent`]).
 
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::{Request, RequestTransport, Status};

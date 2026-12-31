@@ -8,7 +8,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_daemon_auth::SessionTokens;
+use tddy_daemon_auth_session_tokens::SessionTokens;
 use tddy_daemon_kernel_api::api::AgentToolSocketBinder;
 use tddy_daemon_kernel_config::daemon_hook_urls::local_daemon_hook_url;
 use tddy_daemon_kernel_config::toolchain::TddyToolchain;

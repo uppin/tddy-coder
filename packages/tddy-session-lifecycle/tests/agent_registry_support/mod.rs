@@ -1052,19 +1052,15 @@ fn a_daemon_config_without_agent_sections() -> (tempfile::TempDir, DaemonConfig)
 /// This daemon's signing identity (`#agent-tools 14/19`): a project's main is given a credential of
 /// its own, minted under the verified caller, so the daemon must be able to verify the caller's token
 /// and sign the agent's.
-fn this_daemons_session_tokens() -> &'static tddy_daemon_auth::SessionTokens {
-    static TOKENS: std::sync::OnceLock<tddy_daemon_auth::SessionTokens> =
+fn this_daemons_session_tokens() -> &'static tddy_daemon_auth_session_tokens::SessionTokens {
+    static TOKENS: std::sync::OnceLock<tddy_daemon_auth_session_tokens::SessionTokens> =
         std::sync::OnceLock::new();
     TOKENS.get_or_init(|| {
-        let home = tempfile::tempdir().expect("a directory for the daemon's key");
-        let key = tddy_daemon_auth::DaemonSigningKey::load_or_generate_on(
-            &tddy_fs_testing::DiskFs,
-            &home.path().join("signing_key.pem"),
-        )
-        .expect("the daemon generates its keypair");
-        tddy_daemon_auth::SessionTokens::new(
-            &key,
-            Arc::new(tddy_daemon_auth::StandaloneKeyDirectory),
+        tddy_daemon_auth_session_tokens::SessionTokens::new(
+            tddy_github_session_token::SessionTokenSigner::new(
+                tddy_github_session_token::Ed25519SigningKey::from_bytes(&[1; 32]),
+            ),
+            Arc::new(tddy_daemon_auth_session_tokens::StandaloneKeyDirectory),
         )
     })
 }

@@ -12,6 +12,7 @@ async-trait = "0.1"
 serde_json = "1"
 tddy-core = { path = "../../../tddy-core" }
 tddy-daemon-auth = { path = "../../../tddy-daemon-auth" }
+tddy-daemon-auth-session-tokens = { path = "../../../tddy-daemon-auth/session-tokens" }
 tddy-daemon-extensions = { path = "../../../tddy-daemon-extensions" }
 tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
 tddy-github-session-token = { path = "../../../tddy-github/session-token" }

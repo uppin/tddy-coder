@@ -60,7 +60,7 @@ impl DaemonSessionHost {
     /// The tokens this daemon signs and verifies with, or `None` on a daemon that signs nothing:
     /// what a relay call to a peer is minted with, and a peer's is verified with (n5).
     #[must_use]
-    pub fn session_tokens(&self) -> Option<tddy_daemon_auth::SessionTokens> {
+    pub fn session_tokens(&self) -> Option<tddy_daemon_auth_session_tokens::SessionTokens> {
         self.installs.session_tokens.clone()
     }
 

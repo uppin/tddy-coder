@@ -10,7 +10,7 @@ use crate::error::SessionTokenError;
 ///
 /// The seam between the format (this crate) and key distribution (the daemon's identity crate):
 /// the auth service verifies through one of these and never learns how a peer's key was found.
-/// `tddy_daemon_auth::DirectorySessionTokenVerifier` is the daemon's implementation.
+/// `tddy_daemon_auth_session_tokens::DirectorySessionTokenVerifier` is the daemon's implementation.
 #[async_trait]
 pub trait SessionTokenAuthority: Send + Sync {
     /// The claims of `token` once its signature and expiry have been checked under the key it

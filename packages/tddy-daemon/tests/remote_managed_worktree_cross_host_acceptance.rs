@@ -34,7 +34,8 @@ use serial_test::serial;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon::common_room_key_directory::{advertised_signing_key, CommonRoomKeyDirectory};
 use tddy_daemon::runtime::{spawn_common_room_discovery_task, split_room_hosting};
-use tddy_daemon_auth::{DaemonSigningKey, SessionTokens};
+use tddy_daemon_auth::DaemonSigningKey;
+use tddy_daemon_auth_session_tokens::SessionTokens;
 use tddy_daemon_livekit::livekit_peer_discovery::{
     CommonRoomPeerRegistry, LiveKitDiscoveryHandles, LiveKitEligibleDaemonSource,
 };
@@ -275,7 +276,7 @@ async fn a_daemon(
     let key = the_signing_key_of(instance_id);
     let directory = Arc::new(CommonRoomKeyDirectory::new(Arc::clone(&registry)));
     let advertised = advertised_signing_key(&key);
-    let tokens = SessionTokens::new(&key, directory);
+    let tokens = SessionTokens::new(key.signer(), directory);
     let user_resolver = a_resolver_verifying_with(&tokens);
     spawn_common_room_discovery_task(
         config_arc.clone(),

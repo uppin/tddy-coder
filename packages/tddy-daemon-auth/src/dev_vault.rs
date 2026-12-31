@@ -8,9 +8,8 @@
 //! good as plaintext on the daemon's disk. That is acceptable only where no real GitHub token can
 //! ever be sealed: a daemon whose provider is the stub. Any other daemon **does not start** with it.
 
+use tddy_daemon_auth_session_tokens::AUTH_LOG_TARGET;
 use tddy_daemon_kernel_config::GitHubConfig;
-
-use crate::AUTH_LOG_TARGET;
 
 /// Whether this daemon's vaults open without a passphrase. Refused — the daemon does not start —
 /// when the switch is on without `stub: true`; said at startup, as a warning, when it is on.

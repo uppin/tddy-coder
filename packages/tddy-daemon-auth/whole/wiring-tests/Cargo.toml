@@ -20,6 +20,7 @@ tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "test-
 tddy-accounts = { path = "../../../tddy-accounts" }
 tddy-credentials = { path = "../../../tddy-credentials" }
 tddy-daemon-auth = { path = "../.." }
+tddy-daemon-auth-session-tokens = { path = "../../session-tokens" }
 tddy-daemon-kernel-config = { path = "../../../tddy-daemon-kernel/config" }
 tddy-daemon-livekit = { path = "../../../tddy-daemon-livekit" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }

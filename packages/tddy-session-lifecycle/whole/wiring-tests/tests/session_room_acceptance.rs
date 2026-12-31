@@ -35,7 +35,8 @@ use livekit::{Room, RoomEvent};
 use prost::Message;
 use serial_test::serial;
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory, SIGNING_KEY_FILE};
+use tddy_daemon_auth::{DaemonSigningKey, SIGNING_KEY_FILE};
+use tddy_daemon_auth_session_tokens::{SessionTokens, StandaloneKeyDirectory};
 use tddy_daemon_extensions::{
     IntegrationState, IntegrationStatusBoard, NoSplitRooms, SplitRoomHosting,
 };
@@ -471,7 +472,7 @@ impl FacilitatingDaemon {
             &identity.path().join(SIGNING_KEY_FILE),
         )
         .expect("the daemon generates its keypair");
-        let tokens = SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory));
+        let tokens = SessionTokens::new(key.signer(), Arc::new(StandaloneKeyDirectory));
 
         // Wired as the daemon wires it: one room registry shared by the host and the plugin, the
         // plugin installed as the host's reach before the RPC families, and its own service built

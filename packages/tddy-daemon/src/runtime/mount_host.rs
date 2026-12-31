@@ -393,7 +393,7 @@ impl BuildContext {
     fn daemon_launcher_deps(
         &self,
         user_resolver: tddy_daemon_kernel::SessionUserResolver,
-        session_tokens: &tddy_daemon_auth::SessionTokens,
+        session_tokens: &tddy_daemon_auth_session_tokens::SessionTokens,
     ) -> tddy_session_lifecycle::coding_agent_launcher::DaemonLauncherDeps {
         tddy_session_lifecycle::coding_agent_launcher::DaemonLauncherDeps {
             config: self.config.clone(),

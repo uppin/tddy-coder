@@ -117,7 +117,7 @@ pub(crate) struct ProjectHomeHost {
     /// The tokens this daemon signs and verifies with: a relay call to a peer is minted with them,
     /// and a peer's relay call verified (n5). `None` on a daemon that signs nothing, which neither
     /// relays nor takes relayed records.
-    pub(crate) session_tokens: Option<tddy_daemon_auth::SessionTokens>,
+    pub(crate) session_tokens: Option<tddy_daemon_auth_session_tokens::SessionTokens>,
     /// The GitHub inbox and the project credentials it reads with — `work_queue_status` reads PRs
     /// through it (`#workqueue` 6/14).
     pub(crate) pull_requests:

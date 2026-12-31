@@ -12,10 +12,11 @@ use tddy_agent_launch::agent_token_renewal::{
     spawn_session_token_file_renewal, write_session_token_file, TokenRenewalStepOutcome,
     RENEWAL_TASK_KIND, SESSION_TOKEN_FILE_MODE,
 };
-use tddy_daemon_auth::{DaemonSigningKey, SessionTokens, StandaloneKeyDirectory};
+use tddy_daemon_auth_session_tokens::{SessionTokens, StandaloneKeyDirectory};
 use tddy_fs_testing::DiskFs;
 use tddy_github_session_token::{
-    GitHubUser, SessionTokenVerifier, TokenPrincipal, AGENT_TOKEN_TTL,
+    Ed25519SigningKey, GitHubUser, SessionTokenSigner, SessionTokenVerifier, TokenPrincipal,
+    AGENT_TOKEN_TTL,
 };
 use tddy_task_api::api::{TaskBody, TaskContext, TaskSpec, TaskStatus, Tasks};
 use tddy_task_contract::MemTasks;
@@ -40,16 +41,10 @@ fn an_operator() -> GitHubUser {
     }
 }
 
-fn a_daemon_tokens() -> (SessionTokens, tempfile::TempDir) {
-    let home = tempfile::tempdir().expect("daemon key dir");
-    let key = DaemonSigningKey::load_or_generate_on(
-        &tddy_fs_testing::DiskFs,
-        &home.path().join("signing.key"),
-    )
-    .expect("daemon signing key");
-    (
-        SessionTokens::new(&key, Arc::new(StandaloneKeyDirectory)),
-        home,
+fn a_daemon_tokens() -> SessionTokens {
+    SessionTokens::new(
+        SessionTokenSigner::new(Ed25519SigningKey::from_bytes(&[1; 32])),
+        Arc::new(StandaloneKeyDirectory),
     )
 }
 
@@ -64,7 +59,7 @@ fn file_mode(path: &std::path::Path) -> u32 {
 #[test]
 fn write_session_token_file_writes_an_owner_only_file_in_the_session_directory() {
     // Given a daemon's minted agent token and a session directory
-    let (daemon, _home) = a_daemon_tokens();
+    let daemon = a_daemon_tokens();
     let session_dir = tempfile::tempdir().expect("session dir");
     let token = daemon
         .signer()
@@ -88,7 +83,7 @@ fn write_session_token_file_writes_an_owner_only_file_in_the_session_directory()
 #[test]
 fn daemon_renewal_rewrites_the_owner_only_token_file_before_the_six_hour_margin() {
     // Given an active session whose token on disk has only ten minutes left
-    let (daemon, _home) = a_daemon_tokens();
+    let daemon = a_daemon_tokens();
     let session_dir = tempfile::tempdir().expect("session dir");
     let token_file = session_token_file_path(session_dir.path());
     let near_expiry =
@@ -147,7 +142,7 @@ fn daemon_renewal_rewrites_the_owner_only_token_file_before_the_six_hour_margin(
 #[test]
 fn daemon_renewal_never_revives_an_already_expired_token() {
     // Given an agent token issued 25 hours ago (already expired past 24 h TTL) on disk
-    let (daemon, _home) = a_daemon_tokens();
+    let daemon = a_daemon_tokens();
     let session_dir = tempfile::tempdir().expect("session dir");
     let token_file = session_token_file_path(session_dir.path());
     let expired = daemon.signer().mint_agent_with_issued_at(
@@ -186,7 +181,7 @@ fn daemon_renewal_never_revives_an_already_expired_token() {
 #[tokio::test(start_paused = true)]
 async fn cancelling_a_sessions_renewal_task_stops_future_rewrites() {
     // Given a running background renewal task for a session with a near-expiry token
-    let (daemon, _home) = a_daemon_tokens();
+    let daemon = a_daemon_tokens();
     let session_dir = tempfile::tempdir().expect("session dir");
     let token_file = session_token_file_path(session_dir.path());
     let near_expiry =
@@ -244,7 +239,7 @@ async fn cancelling_a_sessions_renewal_task_stops_future_rewrites() {
 #[tokio::test(start_paused = true)]
 async fn a_renewal_task_ends_by_itself_once_its_token_file_is_gone() {
     // Given a running renewal task for a session whose directory (and token file) was deleted
-    let (daemon, _home) = a_daemon_tokens();
+    let daemon = a_daemon_tokens();
     let session_dir = tempfile::tempdir().expect("session dir");
     let token_file = session_token_file_path(session_dir.path());
     let near_expiry =

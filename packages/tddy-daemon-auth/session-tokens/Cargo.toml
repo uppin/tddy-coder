@@ -1,0 +1,15 @@
+[package]
+name = "tddy-daemon-auth-session-tokens"
+version = "0.1.0"
+edition = "2021"
+description = "What a daemon signs and verifies session tokens with: the key-directory port, the verifier, the tokens and the agent-token renewal"
+
+[lib]
+name = "tddy_daemon_auth_session_tokens"
+path = "src/lib.rs"
+
+[dependencies]
+anyhow = "1"
+async-trait = "0.1"
+log = "0.4"
+tddy-github-session-token = { path = "../../tddy-github/session-token" }

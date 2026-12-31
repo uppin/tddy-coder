@@ -13,7 +13,7 @@ use crate::runtime::mount::workspace_roots::bsp_session_resolver;
 use crate::runtime::mount::workspace_roots::chat_workspace_roots;
 use crate::runtime::mount::workspace_roots::start_automation_runner;
 use crate::runtime::mount::workspace_roots::start_watch_waker;
-use tddy_daemon_auth::SessionTokens;
+use tddy_daemon_auth_session_tokens::SessionTokens;
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
 use tddy_daemon_livekit::common_room_supervisor::PeerDiscoveryHandles;
 use tddy_daemon_livekit::livekit_peer_discovery::{AdvertisedSigningKey, LiveKitDiscoveryHandles};

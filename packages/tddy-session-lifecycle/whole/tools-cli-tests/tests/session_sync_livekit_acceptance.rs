@@ -34,7 +34,7 @@ use prost::Message;
 use serial_test::serial;
 use tddy_core::agent_activity::{append_agent_activity_on, AgentActivityRecord, STATUS_COMPLETED};
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_daemon_auth::SessionTokens;
+use tddy_daemon_auth_session_tokens::SessionTokens;
 use tddy_daemon_extensions::IntegrationStatusBoard;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_livekit::session_delta_stores::RoomsHostedByThisDaemon;
@@ -224,7 +224,7 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
     // production — the RPCs in the room, the git transport, and the mint the transport calls.
     let session = tddy_daemon_auth::build_session_identity(
         &config,
-        Arc::new(tddy_daemon_auth::StandaloneKeyDirectory),
+        Arc::new(tddy_daemon_auth_session_tokens::StandaloneKeyDirectory),
         tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
         &tddy_fs::DiskFs,
     )

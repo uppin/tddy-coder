@@ -46,7 +46,7 @@ tddy-github = { path = "../tddy-github" }
 tddy-github-session-token = { path = "../tddy-github/session-token" }
 # A relay call to a peer daemon is minted with this daemon's `SessionTokens`, and a peer's verified
 # with them (n5). An existing workspace crate the lifecycle crate already depends on.
-tddy-daemon-auth = { path = "../tddy-daemon-auth" }
+tddy-daemon-auth-session-tokens = { path = "../tddy-daemon-auth/session-tokens" }
 tddy-github-inbox = { path = "../tddy-github-inbox" }
 # The generated `code_index` client `CodeNavigationServiceImpl` forwards through.
 tddy-index-daemon = { path = "../tddy-index-daemon" }
