@@ -295,7 +295,7 @@ both paths, so a browser and the desktop's webview are told the same flow.
 
 ### `common_room_key_directory` — the fleet's `KeyDirectory`
 
-The adapter between `tddy_daemon_auth::KeyDirectory` (an auth-owned trait) and the opaque
+The adapter between `tddy_daemon_auth_session_tokens::KeyDirectory` (an auth-owned trait) and the opaque
 `AdvertisedSigningKey` strings `tddy-daemon-livekit` carries. It can live in no other crate:
 `tddy-daemon-livekit`'s `dependency_boundary_unit` forbids it from reaching auth, and this is the
 crate that depends on both — which is why `unbundle_endpoint`'s closed module list admits it, and

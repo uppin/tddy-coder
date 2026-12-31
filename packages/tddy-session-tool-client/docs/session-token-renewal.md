@@ -27,7 +27,7 @@ expired lost every tool call at once, and an orchestrator — no shell — had n
 The first check runs at start with the expiry unknown, so a spawned agent renews once immediately.
 
 The daemon's side of the call is `tddy-daemon-rpc`'s `exec_tool/agent_token_renewal.rs`, and the
-re-mint itself is `tddy_daemon_auth::SessionTokens::renew_agent` — see
+re-mint itself is `tddy_daemon_auth_session_tokens::SessionTokens::renew_agent` — see
 [tddy-github session tokens](../../tddy-github/docs/session-token.md) for the token format and the
 lifetime, and [tddy-daemon-auth auth-service.md](../../tddy-daemon-auth/docs/auth-service.md) for
 the renewal's refusals.

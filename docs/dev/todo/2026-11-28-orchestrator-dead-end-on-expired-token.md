@@ -10,7 +10,7 @@ rewritten on every resume, which the short-lived `tddy-tools` runs read
 Two gaps remain:
 
 1. **A token that expires anyway, and renewal that stops.** Renewal refuses an expired token
-   (`packages/tddy-daemon-auth/src/agent_token_renewal.rs`, on purpose), so:
+   (`packages/tddy-daemon-auth/session-tokens/src/agent_token_renewal.rs`, on purpose), so:
    - **(a)** a machine asleep, or a daemon down, past the token's expiry leaves the orchestrator in
      the dead end; only a daemon-side resume re-mints the token (and rewrites the file, so a live
      tmux agent recovers without a restart).
