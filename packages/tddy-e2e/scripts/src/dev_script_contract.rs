@@ -43,9 +43,11 @@ pub fn in_binary_set(table: &str, binary: &str, set: &str) -> bool {
 /// Whether `./release` builds `binary`: it stages the `release` set of [`BINARIES_TABLE`] through
 /// [`STAGING_SCRIPT`].
 pub fn release_builds(repo_root: &Path, binary: &str) -> bool {
-    let stages_the_release_set = shell_code_lines(&read_repo_file(repo_root, "release"))
-        .iter()
-        .any(|line| line.contains(STAGING_SCRIPT) && line.contains("--set release"));
+    // The script builds its argument list first and makes its one call to the staging script after,
+    // so the two are not on one line.
+    let release_code = shell_code_lines(&read_repo_file(repo_root, "release"));
+    let stages_the_release_set = release_code.iter().any(|line| line.contains(STAGING_SCRIPT))
+        && release_code.iter().any(|line| line.contains("--set release"));
     let in_the_release_set = in_binary_set(
         &read_repo_file(repo_root, BINARIES_TABLE),
         binary,
