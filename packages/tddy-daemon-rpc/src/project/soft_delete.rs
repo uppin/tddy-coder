@@ -109,6 +109,7 @@ impl ProjectRpcHandler {
             Some(_) => {
                 let live = self.terminals.live_sessions().await;
                 sessions_blocking_a_delete(
+                    self.records.as_ref(),
                     &self.fs,
                     &caller.sessions_base,
                     &project_id,
@@ -211,6 +212,7 @@ impl ProjectRpcHandler {
         if req.preflight_only {
             let live = self.terminals.live_sessions().await;
             let blocking = sessions_blocking_a_delete(
+                self.records.as_ref(),
                 &self.fs,
                 &caller.sessions_base,
                 project_id,
@@ -234,7 +236,7 @@ impl ProjectRpcHandler {
         .map_err(|e| Status::internal(e.to_string()))?
         .ok_or_else(|| Status::not_found("project not found"))?;
         let stopped_session_ids = stop_project_home_sessions(
-            &self.fs,
+            self.records.as_ref(),
             &self.terminals,
             &caller.sessions_base,
             project_id,

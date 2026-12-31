@@ -11,8 +11,9 @@ use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_host_service::HostServiceImpl;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_session_activity::api::project_notifications::ProjectNotifications;
-use tddy_session_activity::api::session_answers::SessionAnswers;
+use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
+use tddy_session_activity_api::api::session_answers::SessionAnswers;
+use tddy_session_activity_api::api::session_records::SessionRecords;
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 use tddy_session_lifecycle::connection_service::PeerRoutedActivity;
@@ -110,13 +111,15 @@ pub(in crate::exec_tool) struct DaemonProjectHome {
     pub(super) leases: Arc<HomeTerminalLeases>,
     /// The permission prompts this host's hooks hold open, which `AnswerSessionPermission` answers.
     pub(super) answers: Arc<dyn SessionAnswers>,
+    /// This host's session records, which list the sessions a tool may address.
+    pub(super) records: Arc<dyn SessionRecords>,
     /// This host's project notification log, which the two inbox tools read (`#home-inbox` 7/8);
     /// `None` on a host with none installed.
     pub(in crate::exec_tool) notification_log: Option<Arc<dyn ProjectNotifications>>,
     /// This host's session watches, which the four watch tools keep (`#activity-wake` 2/3);
     /// `None` on a host with none installed.
     pub(in crate::exec_tool) session_watches:
-        Option<Arc<dyn tddy_session_activity::api::session_inbox::SessionFollowing>>,
+        Option<Arc<dyn tddy_session_activity_api::api::session_inbox::SessionFollowing>>,
     /// This host's activity surface, which `NotifyOperator` reports through (`#home-inbox` 11/11).
     pub(super) activity: Arc<PeerRoutedActivity>,
     /// This host's automations store, which the four automation tools keep (`#automations` 2/4);
@@ -242,8 +245,16 @@ impl DaemonProjectHome {
         let os_user = self.os_user.clone();
         let live = self.terminals.live_sessions().await;
         let fs = std::sync::Arc::clone(&self.fs);
+        let records = Arc::clone(&self.records);
         tokio::task::spawn_blocking(move || {
-            session_rows(&fs, &sessions_base, &tddy_data_dir, &os_user, &live)
+            session_rows(
+                records.as_ref(),
+                &fs,
+                &sessions_base,
+                &tddy_data_dir,
+                &os_user,
+                &live,
+            )
         })
         .await
         .map_err(|e| anyhow::anyhow!("reading the sessions failed: {e}"))?

@@ -36,8 +36,8 @@ use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_github_session_token::{GitHubUser, TokenPrincipal};
 use tddy_rpc::{Request, RequestTransport, Status};
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_session_activity::api::notification_relay::RelayPorts;
-use tddy_session_activity::api::project_notifications::{record_from_json, RelayedBatch};
+use tddy_session_activity_api::api::notification_relay::RelayPorts;
+use tddy_session_activity_api::api::project_notifications::{record_from_json, RelayedBatch};
 use tddy_session_activity_rules::notification_relay::{
     FollowRequest, RelayAck, RelayRequest, FOLLOW_SESSION_NOTIFICATIONS,
     RELAY_SESSION_NOTIFICATIONS,
@@ -409,7 +409,7 @@ impl ExecToolRpcHandler {
     /// a live watch of `anchor` names.
     async fn concerns(
         &self,
-        record: &tddy_session_activity::api::project_notifications::ProjectNotificationRecord,
+        record: &tddy_session_activity_api::api::project_notifications::ProjectNotificationRecord,
         anchor: &str,
         project_id: &str,
         os_user: &str,
@@ -425,7 +425,7 @@ impl ExecToolRpcHandler {
         let Some(watches) = self.project_home_host.session_watches.as_deref() else {
             return false;
         };
-        let owner = tddy_session_activity::api::session_watches::WatchOwner {
+        let owner = tddy_session_activity_api::api::session_watches::WatchOwner {
             project_id: project_id.to_string(),
             session_id: anchor.to_string(),
             os_user: os_user.to_string(),

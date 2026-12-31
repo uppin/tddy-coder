@@ -74,7 +74,7 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     /// The PR watcher — a PR assigned to an item is watched for the queue's owner; `None`
     /// on a host with no GitHub inbox.
     pub(super) pr_watcher:
-        Option<Arc<dyn tddy_session_activity::api::pull_request_watch::PullRequestWatch>>,
+        Option<Arc<dyn tddy_session_activity_api::api::pull_request_watch::PullRequestWatch>>,
     pub(super) caller_session_id: String,
     pub(super) session_token: String,
     /// The host's worktree operations, which a schedule's conditions are read with.
@@ -87,8 +87,7 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     pub(super) terminals:
         tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore,
     /// Where a firing schedule's outcomes are published for the queue's owner (`#workqueue` 14/14).
-    pub(super) notification_bus:
-        Option<Arc<tddy_session_activity::session_notifications::SessionNotificationBus>>,
+    pub(super) notification_bus: Option<crate::work_queue::activity::SessionPublisher>,
     /// Who a schedule this caller arms is watched as (`#workqueue` 14/14), and the vaults and
     /// resolver its identity is built from.
     pub(super) armer: crate::work_queue::schedule_watch::Armer,

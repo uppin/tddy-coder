@@ -6,6 +6,7 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Orchestrator sessions.
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::{Path, PathBuf};

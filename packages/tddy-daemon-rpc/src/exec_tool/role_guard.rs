@@ -12,7 +12,7 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::is_orchestrator_role;
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::ExecuteToolRequest;
-use tddy_session_activity::api::path_access::PathAccess;
+use tddy_session_activity_api::api::path_access::PathAccess;
 use tddy_tool_engine::read_only::is_project_home_allowed_tool;
 
 use super::path_guard::reject_exec_tool_path_traversal;

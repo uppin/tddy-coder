@@ -25,11 +25,11 @@ use tddy_daemon_kernel::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 use tddy_daemon_kernel::user_paths::sessions_base_for_user;
-use tddy_session_activity::api::project_notifications::ProjectNotificationRecord;
-use tddy_session_activity::api::session_watches::{
+use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
+use tddy_session_activity_api::api::project_notifications::ProjectNotificationRecord;
+use tddy_session_activity_api::api::session_watches::{
     WakeDelivery, WatchDelivery, WatchEndReason, WatchKind, WatchOwner,
 };
-use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
 use tddy_terminal_rpc_api::api::{TerminalSessionStore, MAIN_TERMINAL_ID};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
@@ -293,11 +293,11 @@ impl ExecToolRpcHandler {
             return Vec::new();
         }
         let live = self.project_home_host.terminals.live_sessions().await;
-        let Ok(sessions) = tddy_session_activity::session_reader::list_sessions_in_dir_on(
-            self.fs.as_ref(),
-            &sessions_base,
-            &live,
-        ) else {
+        let Ok(sessions) = self
+            .project_home_host
+            .records
+            .sessions_in(&sessions_base, &live)
+        else {
             return Vec::new();
         };
         let now = tddy_daemon_kernel::now_unix_ms();
@@ -419,8 +419,8 @@ mod tests {
     use tddy_daemon_kernel::session_notification::{
         SessionNotificationKind, SessionNotificationSource,
     };
-    use tddy_session_activity::api::project_notifications::ProjectNotificationRecord;
-    use tddy_session_activity::api::session_watches::{WatchEnd, WatchEndReason};
+    use tddy_session_activity_api::api::project_notifications::ProjectNotificationRecord;
+    use tddy_session_activity_api::api::session_watches::{WatchEnd, WatchEndReason};
 
     use super::*;
 

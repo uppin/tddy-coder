@@ -14,9 +14,9 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde_json::{json, Map, Value};
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_session_activity::api::project_notifications::ProjectNotifications;
-use tddy_session_activity::api::session_inbox::SessionFollowing;
-use tddy_session_activity::api::session_watches::{
+use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
+use tddy_session_activity_api::api::session_inbox::SessionFollowing;
+use tddy_session_activity_api::api::session_watches::{
     SessionWatch, WatchFilter, WatchKind, WatchOptions, WatchOwner,
 };
 use tddy_session_activity_rules::codebase_connection::CodebaseHostSubscription;

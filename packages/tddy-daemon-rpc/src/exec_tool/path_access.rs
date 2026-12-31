@@ -18,9 +18,8 @@ use tddy_daemon_kernel::session_notification::{
 };
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_session_activity::api::path_access::PathAccess;
-use tddy_session_activity::session_notification_publishing::resolve_session_label;
-use tddy_session_activity::session_notifications::SessionNotificationBus;
+use tddy_session_activity_api::api::path_access::PathAccess;
+use tddy_session_activity_api::api::session_labels::SessionLabels;
 use tddy_session_activity_rules::path_access::{
     PathAccessOutcome, PendingPathAccess, PATH_ACCESS_QUESTION_KIND, PATH_ACCESS_WAIT,
 };
@@ -37,11 +36,11 @@ use super::orchestrator_reach::granted_write_path;
 use super::project_home::caller::orchestrator_caller;
 use super::project_home::caller::record_call;
 use super::ExecToolRpcHandler;
+use crate::work_queue::activity::SessionPublisher;
 
 /// [`PathAccessPort`] over this host: the caller's reach, the request store and the notification
 /// bus.
 pub(super) struct DaemonPathAccess {
-    fs: Arc<dyn tddy_fs_contract::Fs>,
     os_user: String,
     sessions_base: PathBuf,
     /// The caller's read reach, built for this call.
@@ -49,7 +48,9 @@ pub(super) struct DaemonPathAccess {
     /// The git-gated reads of the other worktrees in `reach`.
     files: Option<Arc<dyn WorktreeFiles>>,
     requests: Arc<dyn PathAccess>,
-    bus: Option<Arc<SessionNotificationBus>>,
+    bus: Option<SessionPublisher>,
+    /// Names the session the way every other surface does.
+    labels: Arc<dyn SessionLabels>,
 }
 
 /// Withdraws a request when the call waiting on it is dropped (its caller went away), so a dead
@@ -83,8 +84,10 @@ fn readable(reach: &ReadReach, files: Option<&dyn WorktreeFiles>, path: &str) ->
 
 impl DaemonPathAccess {
     /// Tell the operator about `pending` on the bus, as a `path_access` pending question.
-    async fn announce(&self, bus: &SessionNotificationBus, pending: &PendingPathAccess) {
-        let label = resolve_session_label(&self.fs, None, &self.sessions_base, &pending.session_id);
+    async fn announce(&self, bus: &SessionPublisher, pending: &PendingPathAccess) {
+        let label = self
+            .labels
+            .label_for(&self.sessions_base, &pending.session_id);
         let paths: Vec<String> = pending
             .paths
             .iter()
@@ -170,8 +173,12 @@ impl PathAccessPort for DaemonPathAccess {
             request_id: &pending.request_id,
         };
 
-        if let Some(bus) = &self.bus {
-            self.announce(bus, &pending).await;
+        match &self.bus {
+            Some(bus) => self.announce(bus, &pending).await,
+            None => log::warn!(
+                "this host has no session notification bus: the operator is not told that session {} asks for paths",
+                pending.session_id
+            ),
         }
 
         Ok(
@@ -199,7 +206,6 @@ impl ExecToolRpcHandler {
     ) -> Result<DaemonPathAccess, Status> {
         let session_dir = unified_session_dir_path(sessions_base, &req.session_id);
         Ok(DaemonPathAccess {
-            fs: std::sync::Arc::clone(&self.fs),
             os_user: self.os_user_of(&req.session_token)?,
             sessions_base: sessions_base.to_path_buf(),
             reach: self
@@ -208,6 +214,7 @@ impl ExecToolRpcHandler {
             files: self.reach_files(),
             requests: Arc::clone(&self.project_home_host.path_access),
             bus: self.project_home_host.notification_bus.clone(),
+            labels: Arc::clone(&self.project_home_host.labels),
         })
     }
 

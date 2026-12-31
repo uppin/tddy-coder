@@ -9,8 +9,8 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_session_activity::api::project_notifications::ProjectNotifications;
-use tddy_session_activity::api::project_notifications::{
+use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
+use tddy_session_activity_api::api::project_notifications::{
     record_json_on, ProjectNotificationRecord, ProjectNotificationScope,
 };
 use tddy_tool_engine::project_home_inbox_tools::{

@@ -7,6 +7,7 @@
 //!
 //! Feature: docs/ft/daemon/session-notifications.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::sync::Arc;

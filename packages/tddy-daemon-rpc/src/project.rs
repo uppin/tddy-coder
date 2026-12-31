@@ -24,7 +24,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_host_service::multi_host::EligibleDaemonSource;
-use tddy_session_activity::api::session_inbox::SessionFollowing;
+use tddy_session_activity_api::api::session_inbox::SessionFollowing;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_spawn::spawn_worker::SpawnClient;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
@@ -46,6 +46,8 @@ pub struct ProjectRpcHandler {
     /// The terminals and jails this daemon holds: which sessions are live, and whose agent a
     /// project delete stops.
     terminals: tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore,
+    /// This host's session records, which list the sessions a project delete looks for.
+    records: Arc<dyn tddy_session_activity_api::api::session_records::SessionRecords>,
     /// This host's session watches, whose pending waits the operator lists and cancels;
     /// `None` on a host with none installed.
     pub(super) session_watches: Option<Arc<dyn SessionFollowing>>,
@@ -83,6 +85,7 @@ impl ProjectRpcHandler {
             },
             common_room_livekit_room: host.common_room_livekit_room(),
             terminals: host.terminal_sessions(),
+            records: host.session_records(),
             session_watches: host.session_watches(),
             automations: host.automations(),
             git_key_gate: host.git_key_gate(),

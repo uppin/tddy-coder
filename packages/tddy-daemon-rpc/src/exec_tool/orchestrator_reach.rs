@@ -24,7 +24,7 @@ use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_daemon_kernel::user_paths::{home_dir_for_user, projects_path_for_user};
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_session_activity::api::path_access::PathAccess;
+use tddy_session_activity_api::api::path_access::PathAccess;
 use tddy_session_activity_rules::path_grants::PathGrantMode;
 use tddy_tool_engine::reach::{execute_in_reach_on, is_reach_tool, ReadReach};
 use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;

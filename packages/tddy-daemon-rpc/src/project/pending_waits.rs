@@ -10,7 +10,7 @@ use tddy_service::proto::project::{
     CancelPendingWaitRequest, CancelPendingWaitResponse, ListPendingWaitsRequest,
     ListPendingWaitsResponse, PendingWait,
 };
-use tddy_session_activity::api::session_inbox::SessionFollowing;
+use tddy_session_activity_api::api::session_inbox::SessionFollowing;
 
 use super::ProjectRpcHandler;
 

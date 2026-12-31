@@ -19,14 +19,13 @@ use async_trait::async_trait;
 use tddy_daemon_kernel::session_notification::SessionNotification;
 use tddy_daemon_kernel::session_notification::{SessionMessage, SessionNotificationSource};
 use tddy_daemon_kernel::user_paths::sessions_base_for_user;
-use tddy_session_activity::api::project_notifications::{
+use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
+use tddy_session_activity_api::api::project_notifications::{
     ProjectNotificationRecord, SessionsBaseFor,
 };
-use tddy_session_activity::api::session_watches::WatchKind;
-use tddy_session_activity::idle_transitions::ActivityPhase;
-use tddy_session_activity::session_notification_publishing::resolve_session_label;
-use tddy_session_activity::session_notifications::SessionNotificationBus;
-use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
+use tddy_session_activity_api::api::session_labels::SessionLabels;
+use tddy_session_activity_api::api::session_watches::WatchKind;
+use tddy_session_activity_rules::idle_transitions::ActivityPhase;
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
 
@@ -36,6 +35,7 @@ use crate::exec_tool::project_home::turn::{
 use tddy_service::proto::session::{ResumeSessionRequest, Signal};
 
 use super::ExecToolRpcHandler;
+use crate::work_queue::activity::SessionPublisher;
 use tddy_automations_api::api::host_automations::AutomationRuns;
 use tddy_automations_api::api::limits::EXCLUDED_EVENT_KINDS;
 use tddy_automations_api::api::model::{Automation, ProjectScope};
@@ -152,7 +152,9 @@ pub(super) struct AutomationDelivery {
     tddy_data_dir: PathBuf,
     terminals: DaemonTerminalSessionStore,
     /// The bus a `post_message` is published on; `None` on a host with none.
-    bus: Option<Arc<SessionNotificationBus>>,
+    bus: Option<SessionPublisher>,
+    /// Names a target session the way every other surface does.
+    labels: Arc<dyn SessionLabels>,
     /// The host's session start paths, late-bound; a delivery before they are attached is refused.
     session_launch: Arc<OnceLock<LaunchSessions>>,
     /// Who an OS user is on GitHub, for the token a stop or resume acts under.
@@ -173,7 +175,8 @@ impl AutomationDelivery {
             fs: host.fs(),
             tddy_data_dir: host.tddy_data_dir().to_path_buf(),
             terminals: host.terminal_sessions(),
-            bus: host.session_notification_bus(),
+            bus: host.notification_publisher(),
+            labels: host.labels_without_agents(),
             session_launch,
             config: host.config().clone(),
             session_token_signer: host.session_token_signer(),
@@ -280,8 +283,9 @@ impl AutomationPorts for AutomationDelivery {
         if !self.terminals.live_sessions().await.contains(session_id) {
             return TargetState::Stopped;
         }
-        match tddy_session_activity::idle_transitions::phase_of(metadata.activity_status.as_deref())
-        {
+        match tddy_session_activity_rules::idle_transitions::phase_of(
+            metadata.activity_status.as_deref(),
+        ) {
             ActivityPhase::Active => TargetState::Busy,
             ActivityPhase::Gone => TargetState::Stopped,
             ActivityPhase::Idle => {
@@ -327,12 +331,9 @@ impl AutomationPorts for AutomationDelivery {
         bus.publish(SessionNotification {
             session_id: automation.created_by_session_id.clone(),
             os_user: automation.scope.os_user.clone(),
-            label: resolve_session_label(
-                &self.fs,
-                None,
-                &sessions_base,
-                &automation.created_by_session_id,
-            ),
+            label: self
+                .labels
+                .label_for(&sessions_base, &automation.created_by_session_id),
             kind: tddy_daemon_kernel::session_notification::SessionNotificationKind::AttentionRequired,
             source: SessionNotificationSource::Message,
             text: text.to_string(),

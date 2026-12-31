@@ -39,7 +39,6 @@ use prost::Message;
 use tddy_credentials_api::api::CredentialVaults;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::SessionUserResolver;
-use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_files_api::api::host_documents::HostDocuments;
 use tddy_session_lifecycle::connection_service::{wire_same, DaemonSessionHost};
 use tddy_session_lifecycle::peer_routing::PeerRouting;
@@ -70,7 +69,8 @@ pub struct WorkQueueRpcHandler {
         Arc<dyn tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests>,
     /// The PR watcher — a PR assigned to a work item is watched for the queue's owner;
     /// `None` on a host with no GitHub inbox.
-    pr_watcher: Option<Arc<dyn tddy_session_activity::api::pull_request_watch::PullRequestWatch>>,
+    pr_watcher:
+        Option<Arc<dyn tddy_session_activity_api::api::pull_request_watch::PullRequestWatch>>,
     /// What an armed schedule's watcher signs its own short-lived tokens with (`#workqueue` 14/14);
     /// `None` on a daemon that signs nothing.
     session_token_signer: Option<tddy_github_session_token::SessionTokenSigner>,
@@ -89,7 +89,7 @@ pub struct WorkQueueRpcHandler {
     >,
     /// Where a move of a work item is published for its queue's owner (`#workqueue` 8/14); `None`
     /// on a host with no bus.
-    notification_bus: Option<Arc<SessionNotificationBus>>,
+    notification_bus: Option<activity::SessionPublisher>,
     /// The bounded, coalescing lanes `QueryBranch`'s blocking legs run in, so its polling cannot
     /// fill the blocking pool the rest of the daemon needs.
     query_branch_lanes: blocking_lane::QueryBranchLanes,
@@ -129,7 +129,7 @@ impl WorkQueueRpcHandler {
             work_queue_github: Arc::new(OnceLock::new()),
             work_queue_engine: Default::default(),
             account_identity_probe: host.account_identity_probe(),
-            notification_bus: host.session_notification_bus(),
+            notification_bus: host.notification_publisher(),
             query_branch_lanes: blocking_lane::QueryBranchLanes::new(),
             staging_base_dir: host.staging_base_dir(),
             host_documents: host.host_documents(),

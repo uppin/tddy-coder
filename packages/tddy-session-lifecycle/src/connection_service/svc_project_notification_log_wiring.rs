@@ -3,7 +3,11 @@
 
 use std::sync::Arc;
 
+use tddy_daemon_kernel::session_notification::SessionNotification;
+use tddy_session_activity::api::notification_publisher::NotificationPublisher;
 use tddy_session_activity::api::project_notifications::ProjectNotifications;
+use tddy_session_activity::api::session_labels::SessionLabels;
+use tddy_session_activity::session_notification_publishing::SessionLabelRule;
 
 use super::DaemonSessionHost;
 
@@ -30,5 +34,19 @@ impl DaemonSessionHost {
         &self,
     ) -> Option<Arc<crate::session_notifications::SessionNotificationBus>> {
         self.installs.session_notification_bus.clone()
+    }
+
+    /// [`Self::session_notification_bus`] as the port a notification is raised through, for a
+    /// caller that only publishes.
+    pub fn notification_publisher(
+        &self,
+    ) -> Option<Arc<dyn NotificationPublisher<SessionNotification>>> {
+        self.session_notification_bus()
+            .map(|bus| bus as Arc<dyn NotificationPublisher<SessionNotification>>)
+    }
+
+    /// The label rule over this host's filesystem, without its coding agents.
+    pub fn labels_without_agents(&self) -> Arc<dyn SessionLabels> {
+        Arc::new(SessionLabelRule::new(self.fs(), None))
     }
 }

@@ -215,7 +215,8 @@ impl DaemonSessionHost {
 
     /// This host's session records, over its filesystem and its coding agents: what the launch and
     /// split topics ask of a sessions directory.
-    fn session_records(&self) -> Arc<dyn SessionRecords> {
+    #[must_use]
+    pub fn session_records(&self) -> Arc<dyn SessionRecords> {
         Arc::new(HostSessionRecords::new(
             Arc::clone(&self.fs),
             Some(self.launch_coding_agents().agents_shared()),

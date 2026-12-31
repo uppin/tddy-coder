@@ -12,6 +12,7 @@
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-11-17-session-messages.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::{Path, PathBuf};

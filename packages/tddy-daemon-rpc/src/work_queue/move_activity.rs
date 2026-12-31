@@ -8,10 +8,10 @@
 
 use std::sync::Arc;
 
+use super::activity::{
+    Actor, SessionPublisher, WorkQueueActivities, WorkQueueChange, WorkQueueEvent,
+};
 use tddy_core::changeset::WorkQueue;
-use tddy_session_activity::session_notifications::SessionNotificationBus;
-
-use super::activity::{Actor, WorkQueueActivities, WorkQueueChange, WorkQueueEvent};
 
 /// Who a move is published for: the queue, and the project and OS user its owner belongs to.
 pub(crate) struct MovedQueue<'a> {
@@ -22,7 +22,7 @@ pub(crate) struct MovedQueue<'a> {
 
 /// Publish the reorder of `item_id` between `before` and `after`, when it changed position.
 pub(crate) async fn publish_reorder(
-    bus: Option<&Arc<SessionNotificationBus>>,
+    bus: Option<&SessionPublisher>,
     queue: &MovedQueue<'_>,
     item_id: &str,
     before: &WorkQueue,
@@ -52,7 +52,7 @@ pub(crate) async fn publish_reorder(
 
 /// Publish the parents of `item_id` changing from `before` to `after`, when they changed.
 pub(crate) async fn publish_parents_changed(
-    bus: Option<&Arc<SessionNotificationBus>>,
+    bus: Option<&SessionPublisher>,
     queue: &MovedQueue<'_>,
     item_id: &str,
     parents: (Vec<String>, Vec<String>),
@@ -77,13 +77,13 @@ pub(crate) async fn publish_parents_changed(
 /// Where the land and propagate engines' outcomes go, and who they are by (`#workqueue` 14/14).
 #[derive(Clone)]
 pub(crate) struct ActivitySink {
-    pub(crate) bus: Arc<SessionNotificationBus>,
+    pub(crate) bus: SessionPublisher,
     pub(crate) actor: Actor,
 }
 
 impl ActivitySink {
     /// A sink on `bus` for `actor`, or none without a bus (a host that publishes nothing).
-    pub(crate) fn on(bus: Option<&Arc<SessionNotificationBus>>, actor: Actor) -> Option<Self> {
+    pub(crate) fn on(bus: Option<&SessionPublisher>, actor: Actor) -> Option<Self> {
         bus.map(|bus| Self {
             bus: Arc::clone(bus),
             actor,
@@ -111,14 +111,20 @@ impl ActivitySink {
 }
 
 pub(crate) async fn publish(
-    bus: Option<&Arc<SessionNotificationBus>>,
+    bus: Option<&SessionPublisher>,
     queue: &MovedQueue<'_>,
     item_id: &str,
     stack: &WorkQueue,
     change: WorkQueueChange,
     actor: Actor,
 ) {
-    let Some(bus) = bus else { return };
+    let Some(bus) = bus else {
+        log::warn!(
+            "this host has no session notification bus: session {} is not told that item {item_id} of its queue changed",
+            queue.queue_session_id
+        );
+        return;
+    };
     WorkQueueActivities::new(bus.clone())
         .publish(&WorkQueueEvent {
             queue_session_id: queue.queue_session_id.to_string(),
@@ -138,9 +144,9 @@ pub(crate) async fn publish(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::work_queue::activity::test_publisher::RecordingPublisher;
     use tddy_core::changeset::WorkItem;
     use tddy_daemon_kernel::session_notification::SessionNotificationKind;
-    use tddy_session_activity::session_notifications::RecordingSessionNotificationSubscriber;
 
     const OWNER: &str = "sess-owner";
 
@@ -163,10 +169,10 @@ mod tests {
 
     async fn published<F>(run: F) -> Vec<(SessionNotificationKind, String, String)>
     where
-        F: AsyncFnOnce(Option<&Arc<SessionNotificationBus>>, &MovedQueue<'_>),
+        F: AsyncFnOnce(Option<&SessionPublisher>, &MovedQueue<'_>),
     {
-        let recorded = Arc::new(RecordingSessionNotificationSubscriber::new());
-        let bus = Arc::new(SessionNotificationBus::new().with_subscriber(Arc::clone(&recorded)));
+        let recorded = Arc::new(RecordingPublisher::default());
+        let bus: SessionPublisher = recorded.clone();
         run(
             Some(&bus),
             &MovedQueue {

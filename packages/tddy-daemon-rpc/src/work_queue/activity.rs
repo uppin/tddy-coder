@@ -69,6 +69,9 @@ pub struct WorkQueueEvent {
     pub actor: Actor,
 }
 
+/// The sink this host's session notifications are raised onto.
+pub(crate) type SessionPublisher = Arc<dyn NotificationPublisher<SessionNotification>>;
+
 /// Publishes queue changes as activities of the owning session.
 pub struct WorkQueueActivities {
     bus: Arc<dyn NotificationPublisher<SessionNotification>>,
@@ -169,4 +172,32 @@ fn describe(event: &WorkQueueEvent) -> String {
         "Work item {} ({}) {change}, by {actor}",
         event.item_title, event.item_id
     )
+}
+
+/// The publisher the work queue's unit tests read what was raised from.
+#[cfg(test)]
+pub(crate) mod test_publisher {
+    use std::sync::Mutex;
+
+    use super::{NotificationPublisher, SessionNotification};
+
+    #[derive(Default)]
+    pub(crate) struct RecordingPublisher(Mutex<Vec<SessionNotification>>);
+
+    impl RecordingPublisher {
+        /// Every notification raised so far, in order.
+        pub(crate) fn received(&self) -> Vec<SessionNotification> {
+            self.0.lock().expect("the recorded notifications").clone()
+        }
+    }
+
+    #[async_trait::async_trait]
+    impl NotificationPublisher<SessionNotification> for RecordingPublisher {
+        async fn publish(&self, notification: SessionNotification) {
+            self.0
+                .lock()
+                .expect("the recorded notifications")
+                .push(notification);
+        }
+    }
 }
