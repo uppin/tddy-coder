@@ -17270,6 +17270,7 @@ dependencies = [
  "tddy-remote-shell",
  "tddy-remote-shell-testing",
  "tddy-rpc",
+ "tddy-session-activity",
  "tddy-service-interface",
  "tddy-session-lifecycle",
  "tddy-session-split",
