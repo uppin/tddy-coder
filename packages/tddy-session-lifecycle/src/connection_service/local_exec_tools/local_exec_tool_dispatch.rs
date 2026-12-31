@@ -1,10 +1,9 @@
 use super::super::DaemonSessionHost;
 
-use tddy_sandbox_runner::ExecuteToolResponse;
-
 use std::path::Path;
 
 use tddy_service::proto::exec_tools::ExecuteToolRequest;
+use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 
 impl DaemonSessionHost {
     /// [`LocalExecTools::run_exec_tool_locally`](super::LocalExecTools::run_exec_tool_locally) over this host's task registry and jails.

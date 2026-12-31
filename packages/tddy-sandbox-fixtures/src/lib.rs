@@ -102,7 +102,7 @@ exec cat
 /// Write the runner's `--exec-plan` file for a process that runs `argv`, with no env, no files and
 /// no egress shim, as `<dir>/exec-plan.json`, and return its path.
 ///
-/// The plan is the JSON `tddy_sandbox_runner::ExecPlan` reads; a runner test names the process it
+/// The plan is the JSON `tddy_sandbox_runner::api::ExecPlan` reads; a runner test names the process it
 /// wants in the PTY this way, instead of an agent flag.
 pub fn write_exec_plan(dir: &Path, argv: &[&str]) -> PathBuf {
     write_exec_plan_with_shim(dir, argv, false)

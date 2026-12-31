@@ -40,7 +40,7 @@ tddy_rust_crate(
         "//packages/tddy-rpc",
         "//packages/tddy-sandbox/api",
         "//packages/tddy-sandbox-recipes",
-        "//packages/tddy-sandbox-runner",
+        "//packages/tddy-sandbox-runner/api",
         "//packages/tddy-sandbox/rules:tddy-sandbox-rules",
         "//packages/tddy-semantic-index",
         "//packages/tddy-service-interface",

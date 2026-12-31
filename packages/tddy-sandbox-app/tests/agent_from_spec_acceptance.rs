@@ -20,7 +20,7 @@ use tddy_actions_contract::ToolHost;
 use tddy_sandbox_app::agent_spec::{
     agent_exec_plan, choose_agent_on, AgentChoiceError, AgentJail, ChosenAgent,
 };
-use tddy_sandbox_runner::ExecPlan;
+use tddy_sandbox_runner::api::ExecPlan;
 
 const SESSION_ID: &str = "0199c0de-0000-7000-8000-000000000010";
 

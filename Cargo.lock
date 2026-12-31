@@ -15683,6 +15683,7 @@ dependencies = [
  "tddy-sandbox-testing",
  "tddy-service",
  "tddy-service-acp",
+ "tddy-service-interface",
  "tddy-service-replay",
  "tddy-session-activity",
  "tddy-session-agents",

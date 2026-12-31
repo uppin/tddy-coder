@@ -201,6 +201,10 @@ fn an_agent_def_on_this_host(tddy_data_dir: &Path, name: &str) {
 fn a_daemon(sessions_base: PathBuf, discovery: Option<LiveKitDiscoveryHandles>) -> TestDaemon {
     // Jails are spawned on this host's backend; the first install in a test process stands.
     let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
+    // And reached through the runner's host relay.
+    let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+        tddy_sandbox_runner::RunnerHostRelay,
+    ));
     an_agent_def_on_this_host(&sessions_base, A_SPECIALIZED_AGENT);
     let repo = sessions_base.join("fixture-repo");
     a_git_repo_with_origin_at(&repo);

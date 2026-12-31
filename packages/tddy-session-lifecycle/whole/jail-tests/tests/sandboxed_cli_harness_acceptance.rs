@@ -393,6 +393,10 @@ fn session_host(
 ) -> DaemonSessionHost {
     // Jails are spawned on this host's backend; the first install in a test process stands.
     let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
+    // And reached through the runner's host relay.
+    let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+        tddy_sandbox_runner::RunnerHostRelay,
+    ));
     let agents = coding_agents_over(&sessions_base);
     let command = session_type.strip_suffix("-cli").unwrap_or(session_type);
     std::os::unix::fs::symlink(binary, sessions_base.join("tool-bin").join(command))

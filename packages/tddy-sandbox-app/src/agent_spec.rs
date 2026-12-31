@@ -25,7 +25,7 @@ use tddy_coding_agent_specs::{
     load_agent_registry, CodingAgentSpec, McpSlot, Placement, PlacementError, SpecError,
     CODING_AGENT_EXTENSION,
 };
-use tddy_sandbox_runner::{ExecPlan, ExecPlanFile};
+use tddy_sandbox_runner::api::{ExecPlan, ExecPlanFile};
 
 /// The directory under `<tddyhome>` whose tool files override the embedded ones.
 pub const TOOLS_SUBDIR: &str = "tools";

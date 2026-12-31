@@ -124,7 +124,7 @@ impl DaemonSessionHost {
         &self,
         session_id: &str,
         session_dir: &std::path::Path,
-    ) -> Arc<dyn tddy_sandbox_runner::HostRpcHandler> {
+    ) -> Arc<dyn tddy_sandbox_runner_api::api::HostRpcHandler> {
         let conn = self.registries.sandbox_rpc_bridge.get().cloned().expect(
             "sandbox RPC bridge not installed — runtime must call install_sandbox_rpc_bridge",
         );

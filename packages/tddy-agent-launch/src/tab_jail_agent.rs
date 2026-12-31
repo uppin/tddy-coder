@@ -25,7 +25,7 @@ use tddy_core::provider_route::HarnessRoute;
 use tddy_daemon_sandbox::tab_jails::{TabJailAgent, TabJailLaunch};
 use tddy_daemon_sandbox::tool_jail::{lower_tool_jail, ToolJailGrants, ToolJailInputs};
 use tddy_rpc::Status;
-use tddy_sandbox_runner::ExecPlan;
+use tddy_sandbox_runner_api::api::ExecPlan;
 
 use crate::cli_harness_jail::closure_defs;
 use crate::jail_launch::{jail_path, needs_egress_shim, write_exec_plan};

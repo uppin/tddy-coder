@@ -173,6 +173,10 @@ fn user_resolver_valid() -> UserResolver {
 fn a_daemon_with_no_common_room(sessions_base: PathBuf) -> TestDaemon {
     // Jails are spawned on this host's backend; the first install in a test process stands.
     let _ = tddy_daemon_sandbox_whole::install_platform_sandbox_backend();
+    // And reached through the runner's host relay.
+    let _ = tddy_daemon_sandbox::install_host_relay(std::sync::Arc::new(
+        tddy_sandbox_runner::RunnerHostRelay,
+    ));
     let repo = sessions_base.join("fixture-repo");
     a_git_repo_with_origin_at(&repo);
     register_project(&sessions_base, &repo);

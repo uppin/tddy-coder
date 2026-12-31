@@ -28,6 +28,7 @@
 | 2026-12-29 | **worse** by 3 (2287 → 2290): `#flat-t4` 3 (#1540), signature growth: `run_workspace_tool_runner` takes a `TasksFactory` from its wiring. Split deferred: a no-behaviour-change dependency cut, under 5 lines |
 | 2026-12-28 | 3239 → 3236 | **better, not closed** — #1544 (`#flat-t4`): values moved to the crate's `:api` and wiring; nothing else split |
 | 2026-12-30 | 2294 → 2303 | **worse** by 9 in #1594 (`#flat-t4` 31), counted to the first `#[cfg(test)]`: the in-jail executor holds the injected `ExecTools` port. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-exec-tools-injection-grew-oversized-files.md) |
+| 2026-12-31 | 2306 → 2306 | unchanged in #1623 (`#flat-t4` 47): one type path (`ExecPlan` from the crate's `:api`) |
 
 ## What the tool found
 
