@@ -99,6 +99,7 @@ async fn coder_publishes_session_metadata_to_participant() -> Result<()> {
         executor: Arc::new(EchoExecutor),
         worktree: tool_calls_dir.path().to_path_buf(),
         tasks: std::sync::Arc::new(tddy_task_contract::MemTasks::new()),
+        pty: Arc::new(tddy_pty::NativePtySpawner),
     };
 
     let session_token = livekit.generate_token(room_name, SESSION_IDENTITY)?;

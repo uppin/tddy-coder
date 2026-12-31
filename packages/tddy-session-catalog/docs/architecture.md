@@ -40,16 +40,17 @@ are in the tests-only part `whole/wiring-tests/`. It **must not depend on `tddy-
 `tddy-session-catalog/api` (`tddy_session_catalog_api`, re-exported as `tddy_session_catalog::api`)
 holds the catalog values (`CatalogCapabilities`, `BuildTargetCatalogEntry`, `BuildTargetSummary`),
 the `BuildCatalogProvider` port, and two ports over the catalog itself: `SessionCatalogs`
-(open and populate a session's catalog) and `BuildTargetListing` (list its build targets). Their
+(`open_and_populate` a session's catalog, or `populate` it for later reads without registering it in
+this process) and `BuildTargetListing` (list its build targets). Their
 errors are the catalog's own, as text. The api holds no `sqlx`.
 
 ### Consumers
 
 | Crate | Uses |
 |---|---|
-| `tddy-coder` | `run.rs`'s `spawn_session_catalog_populate`: on worktree-open, runs `PopulateCatalogTask` on a local registry to write the catalog, without registering it in the process-global map |
+| `tddy-coder` | the interface only: `run.rs`'s `spawn_session_catalog_populate` calls `SessionCatalogs::populate` on worktree-open |
 | `tddy-bsp` | the interface only: the enriched `BuildCatalogProvider` over `tddy-build` discovery (`provider.rs`), and `bsp.BspService`'s read methods through `SessionCatalogs` and `BuildTargetListing` (`service.rs`) |
-| `tddy-daemon`, `tddy-coder` (wiring) | register `tddy-bsp`'s provider with `register_build_catalog_provider` and hand the BSP service `SqliteSessionCatalogs` |
+| `tddy-daemon`, `tddy-coder-cli` (wiring; `tddy-demo` through the latter) | register `tddy-bsp`'s provider with `register_build_catalog_provider` and hand the BSP service `SqliteSessionCatalogs` |
 
 Through `tddy-coder` and `tddy-daemon`, SQLite also reaches `tddy-tools`, `tddy-session-lifecycle`,
 `tddy-daemon`, `tddy-demo` and `tddy-desktop`. `tddy-model-registry` also has an `sqlx` store of its

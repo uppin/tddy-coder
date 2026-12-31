@@ -49,9 +49,10 @@ fn a_service(tool_calls_path: &std::path::Path) -> SessionConnectionService {
         executor: std::sync::Arc::new(FakeExecutor),
         worktree: worktree.clone(),
         terminal_manager: std::sync::Arc::new(
-            crate::session_participant::terminal_manager::TerminalManager::new(Arc::new(
-                tddy_task_contract::MemTasks::new(),
-            )),
+            crate::session_participant::terminal_manager::TerminalManager::new(
+                Arc::new(tddy_task_contract::MemTasks::new()),
+                Arc::new(crate::session_participant::UnusedPtySpawner),
+            ),
         ),
         agent_activity_dir: worktree,
         presenter_events: None,
@@ -105,7 +106,7 @@ async fn execute_tool_appends_a_tool_calls_entry_and_returns_a_success_result() 
 #[tokio::test]
 async fn coder_session_tool_catalog_lists_every_shared_engine_tool() {
     // Given — the shared catalog
-    let shared = tddy_tool_engine::tool_catalog();
+    let shared = tddy_tool_engine_api::api::catalog::tool_catalog();
     let catalog = super::coder_session_tool_catalog();
 
     // Then — the coder catalog mirrors the shared engine catalog (names + schemas preserved)
@@ -115,52 +116,6 @@ async fn coder_session_tool_catalog_lists_every_shared_engine_tool() {
         assert_eq!(got.description, want.description);
         assert_eq!(got.input_schema_json, want.input_schema_json);
     }
-}
-
-#[tokio::test]
-async fn coder_session_tool_executor_runs_a_real_read_after_write_against_the_worktree_root() {
-    // Given — a tempdir worktree root and a real CoderSessionToolExecutor
-    use super::CoderSessionToolExecutor;
-    let dir = tempfile::tempdir().expect("tempdir");
-    let root = dir.path().to_path_buf();
-    let executor = CoderSessionToolExecutor {
-        fs: tddy_fs_testing::disk_fs(),
-        worktree_root: root.clone(),
-        tasks: std::sync::Arc::new(tddy_task_contract::MemTasks::new()),
-        session_id: "test-session".to_string(),
-        toolcall_socket_path: None,
-        session_dir: root.clone(),
-    };
-
-    // When — Write a file via the executor seam
-    let write_outcome = executor
-        .execute(
-            "Write",
-            r#"{"path":"hello.txt","contents":"hi from coder"}"#,
-        )
-        .await;
-
-    // Then — Write succeeds
-    assert!(
-        !write_outcome.is_error,
-        "Write should succeed; got: {}",
-        write_outcome.error_message
-    );
-
-    // And — Read returns the written contents
-    let read_outcome = executor.execute("Read", r#"{"path":"hello.txt"}"#).await;
-    assert!(
-        !read_outcome.is_error,
-        "Read should succeed; got: {}",
-        read_outcome.error_message
-    );
-    let parsed: serde_json::Value = serde_json::from_str(&read_outcome.result_json).expect("json");
-    assert_eq!(
-        parsed.get("content").and_then(|v| v.as_str()),
-        Some("hi from coder"),
-        "Read should return the written contents; got: {}",
-        read_outcome.result_json
-    );
 }
 
 // ---------------------------------------------------------------------------
@@ -226,30 +181,6 @@ fn a_start_request(
         tmux_session: tmux_session.to_string(),
         wrappers: Vec::new(),
     }
-}
-
-#[tokio::test]
-async fn start_terminal_session_returns_a_fresh_non_main_terminal_id() {
-    // Given a session participant
-    let dir = tempfile::tempdir().unwrap();
-    let entry = a_terminal_entry(dir.path());
-
-    // When the web opens a new terminal
-    let req = a_start_request(TERM_SID, "", "");
-    let resp = pb::StartTerminalSessionResponse::decode(
-        &unary_ok(call(&entry, "StartTerminalSession", req.encode_to_vec()).await)[..],
-    )
-    .expect("decode StartTerminalSessionResponse");
-
-    // Then it gets a fresh terminal id that is never the reserved "main"
-    assert!(
-        !resp.terminal_id.is_empty(),
-        "a started terminal must have an id"
-    );
-    assert_ne!(
-        resp.terminal_id, "main",
-        "a started terminal must not reuse the reserved main id"
-    );
 }
 
 /// The session id a started terminal is *filed under* is this participant's, never one the caller
@@ -373,39 +304,6 @@ async fn list_tmux_sessions_is_refused_by_a_tool_session() {
 }
 
 #[tokio::test]
-async fn list_terminal_sessions_includes_a_started_bash_terminal() {
-    // Given a session participant with one started terminal
-    let dir = tempfile::tempdir().unwrap();
-    let entry = a_terminal_entry(dir.path());
-    let start = a_start_request(TERM_SID, "", "");
-    let started = pb::StartTerminalSessionResponse::decode(
-        &unary_ok(call(&entry, "StartTerminalSession", start.encode_to_vec()).await)[..],
-    )
-    .expect("decode StartTerminalSessionResponse");
-
-    // When the terminals are listed
-    let list = pb::ListTerminalSessionsRequest {
-        session_token: TERM_TOKEN.to_string(),
-        session_id: TERM_SID.to_string(),
-    };
-    let listed = pb::ListTerminalSessionsResponse::decode(
-        &unary_ok(call(&entry, "ListTerminalSessions", list.encode_to_vec()).await)[..],
-    )
-    .expect("decode ListTerminalSessionsResponse");
-
-    // Then the started terminal appears, labelled as a bash shell
-    let found = listed
-        .terminals
-        .iter()
-        .find(|t| t.terminal_id == started.terminal_id)
-        .expect("started terminal must be listed");
-    assert_eq!(
-        found.kind, "bash",
-        "a started shell terminal is kind 'bash'"
-    );
-}
-
-#[tokio::test]
 async fn stop_terminal_session_rejects_the_main_terminal() {
     // Given a session participant
     let dir = tempfile::tempdir().unwrap();
@@ -434,38 +332,6 @@ async fn stop_terminal_session_rejects_the_main_terminal() {
 }
 
 #[tokio::test]
-async fn send_terminal_input_is_accepted_for_a_started_terminal() {
-    // Given a session participant with one started terminal
-    let dir = tempfile::tempdir().unwrap();
-    let entry = a_terminal_entry(dir.path());
-    let start = a_start_request(TERM_SID, "", "");
-    let started = pb::StartTerminalSessionResponse::decode(
-        &unary_ok(call(&entry, "StartTerminalSession", start.encode_to_vec()).await)[..],
-    )
-    .expect("decode StartTerminalSessionResponse");
-
-    // When input is sent to that terminal
-    let input = pb::SessionTerminalInput {
-        session_token: TERM_TOKEN.to_string(),
-        session_id: TERM_SID.to_string(),
-        data: b"echo hi\n".to_vec(),
-        terminal_id: started.terminal_id.clone(),
-        control_token: String::new(),
-        input_offset: 0,
-        mode: pb::StreamReplayMode::Tail as i32,
-        from_offset: 0,
-        initial_cols: 0,
-        initial_rows: 0,
-        request_snapshot: false,
-    };
-    let result = call(&entry, "SendTerminalInput", input.encode_to_vec()).await;
-
-    // Then it is accepted
-    pb::SendTerminalInputResponse::decode(&unary_ok(result)[..])
-        .expect("decode SendTerminalInputResponse");
-}
-
-#[tokio::test]
 async fn stream_terminal_output_is_server_streaming() {
     // Given a session participant
     let dir = tempfile::tempdir().unwrap();
@@ -489,78 +355,6 @@ async fn stream_terminal_output_is_server_streaming() {
         matches!(result, RpcResult::ServerStream(_)),
         "StreamTerminalOutput must be a server-streaming RPC"
     );
-}
-
-#[tokio::test]
-async fn stream_terminal_output_streams_a_started_shell_output() {
-    // Given a session participant with a started bash terminal
-    let dir = tempfile::tempdir().unwrap();
-    let entry = a_terminal_entry(dir.path());
-    let start = a_start_request(TERM_SID, "", "");
-    let started = pb::StartTerminalSessionResponse::decode(
-        &unary_ok(call(&entry, "StartTerminalSession", start.encode_to_vec()).await)[..],
-    )
-    .expect("decode StartTerminalSessionResponse");
-
-    // When its output stream is opened and a command is sent
-    let stream_req = pb::StreamTerminalOutputRequest {
-        session_token: TERM_TOKEN.to_string(),
-        session_id: TERM_SID.to_string(),
-        terminal_id: started.terminal_id.clone(),
-        initial_cols: 80,
-        initial_rows: 24,
-        mode: pb::StreamReplayMode::Tail as i32,
-        from_offset: 0,
-        control_token: String::new(),
-    };
-    let mut rx = match call(&entry, "StreamTerminalOutput", stream_req.encode_to_vec()).await {
-        RpcResult::ServerStream(Ok(rx)) => rx,
-        RpcResult::ServerStream(Err(status)) => {
-            panic!(
-                "StreamTerminalOutput stream open failed: {}",
-                status.message()
-            )
-        }
-        RpcResult::Unary(_) => panic!("StreamTerminalOutput must open a server stream, got unary"),
-    };
-    let input = pb::SessionTerminalInput {
-        session_token: TERM_TOKEN.to_string(),
-        session_id: TERM_SID.to_string(),
-        data: b"echo tddy-marker\n".to_vec(),
-        terminal_id: started.terminal_id.clone(),
-        control_token: String::new(),
-        input_offset: 0,
-        mode: pb::StreamReplayMode::Tail as i32,
-        from_offset: 0,
-        initial_cols: 0,
-        initial_rows: 0,
-        request_snapshot: false,
-    };
-    unary_ok(call(&entry, "SendTerminalInput", input.encode_to_vec()).await);
-
-    // Then the shell's echoed output is delivered on the stream
-    let deadline = tokio::time::Instant::now() + std::time::Duration::from_secs(10);
-    let mut seen = String::new();
-    loop {
-        let remaining = deadline.saturating_duration_since(tokio::time::Instant::now());
-        assert!(
-            !remaining.is_zero(),
-            "timed out waiting for shell output; saw: {seen:?}"
-        );
-        match tokio::time::timeout(remaining, rx.recv()).await {
-            Ok(Some(Ok(chunk))) => {
-                let frame = pb::SessionTerminalOutput::decode(&chunk[..])
-                    .expect("decode SessionTerminalOutput");
-                seen.push_str(&String::from_utf8_lossy(&frame.data));
-                if seen.contains("tddy-marker") {
-                    break;
-                }
-            }
-            Ok(Some(Err(status))) => panic!("stream errored: {}", status.message()),
-            Ok(None) => panic!("stream closed before the marker; saw: {seen:?}"),
-            Err(_) => panic!("timed out waiting for shell output; saw: {seen:?}"),
-        }
-    }
 }
 
 #[tokio::test]

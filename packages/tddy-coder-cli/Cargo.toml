@@ -27,7 +27,11 @@ tddy-actions = { path = "../tddy-actions" }
 async-trait = "0.1"
 clap = { version = "4", features = ["derive", "env"] }
 log = "0.4"
-tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "time"] }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "time", "sync"] }
+# The PTY spawner, the session catalogs and the exec-tool engine a run is handed.
+tddy-pty = { path = "../tddy-pty" }
+tddy-session-catalog = { path = "../tddy-session-catalog" }
+tddy-tool-engine = { path = "../tddy-tool-engine" }
 tddy-coder = { path = "../tddy-coder" }
 # The build engine the relayed build/build-list toolcalls and the build-catalog provider serve through.
 tddy-build = { path = "../tddy-build" }
@@ -59,5 +63,4 @@ tempfile = "3"
 pretty_assertions = { workspace = true }
 tddy-core = { path = "../tddy-core" }
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
-tddy-tool-engine = { path = "../tddy-tool-engine" }
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }

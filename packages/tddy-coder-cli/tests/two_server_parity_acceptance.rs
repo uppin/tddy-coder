@@ -61,7 +61,10 @@
 //! shared handlers are covered in `tddy-terminal-rpc` itself. Nothing in this repo compares the two
 //! running servers end to end.
 //!
-//! Run: `./test -p tddy-coder --test two_server_parity_acceptance`
+//! It lives beside `tddy-coder-cli`, the wiring that builds the PTY spawner both wirings' terminals
+//! start on.
+//!
+//! Run: `./test -p tddy-coder-cli --test two_server_parity_acceptance`
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -133,7 +136,10 @@ impl SessionUnderBothWirings {
     /// A session whose terminal has already produced `output`.
     async fn with_retained_output(output: &[u8]) -> Self {
         let worktree = tempfile::tempdir().expect("a worktree for the session's terminal");
-        let manager = Arc::new(TerminalManager::new(Arc::new(MemTasks::new())));
+        let manager = Arc::new(TerminalManager::new(
+            Arc::new(MemTasks::new()),
+            Arc::new(tddy_pty::NativePtySpawner),
+        ));
         let svc = Arc::new(a_session_service(&manager, worktree.path()));
 
         // `/bin/cat` idles until it is fed, so the ring below stays exactly as this fixture leaves
@@ -934,7 +940,10 @@ async fn the_terminal_coordinate_does_not_answer_under_the_connection_service_na
 async fn the_exec_tool_coordinate_does_not_stream_a_terminal() {
     // Given — a session participant's exec-tool coordinate
     let worktree = tempfile::tempdir().expect("a worktree for the session");
-    let manager = Arc::new(TerminalManager::new(Arc::new(MemTasks::new())));
+    let manager = Arc::new(TerminalManager::new(
+        Arc::new(MemTasks::new()),
+        Arc::new(tddy_pty::NativePtySpawner),
+    ));
     let exec_tools = Wiring::new(a_registered_entry(
         session_service_entries(a_session_service(&manager, worktree.path())),
         EXEC_TOOL_SERVICE,
@@ -1029,7 +1038,10 @@ async fn the_terminal_coordinate_refuses_to_report_a_control_lease_it_does_not_a
 async fn the_exec_tool_coordinate_answers_the_sessions_tool_catalog() {
     // Given — a session participant's registered coordinates
     let worktree = tempfile::tempdir().expect("a worktree for the session");
-    let manager = Arc::new(TerminalManager::new(Arc::new(MemTasks::new())));
+    let manager = Arc::new(TerminalManager::new(
+        Arc::new(MemTasks::new()),
+        Arc::new(tddy_pty::NativePtySpawner),
+    ));
     let exec_tools = Wiring::new(a_registered_entry(
         session_service_entries(a_session_service(&manager, worktree.path())),
         EXEC_TOOL_SERVICE,

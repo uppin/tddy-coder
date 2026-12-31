@@ -22,7 +22,7 @@ records an incident about: a session that opened tail-first over HTTP and head-f
 
 Node 6 solved the same shape for the terminal family by having the coder participant register
 `tddy-terminal-rpc`'s **own** entry constructor, so there is one implementation. Node 7 did not do
-that for activity, and `packages/tddy-coder/tests/two_server_parity_acceptance.rs` is what currently
+that for activity, and `packages/tddy-coder-cli/tests/two_server_parity_acceptance.rs` is what currently
 holds the two in line.
 
 ## 2. `fetch_delta`, written twice

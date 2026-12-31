@@ -1,4 +1,5 @@
-//! Per-session terminal manager for the coder participant — bash "tabs" backed by [`tddy_pty`].
+//! Per-session terminal manager for the coder participant — bash "tabs" backed by the injected
+//! [`PtySpawner`].
 //!
 //! The coder already runs as the target OS user, so terminals spawn the user's login shell
 //! (fallback `/bin/bash`) in the session worktree with no impersonation. Mirrors the daemon's design
@@ -10,7 +11,9 @@ use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
-use tddy_pty::{strip_resize, Bytes};
+use bytes::Bytes;
+use tddy_pty_api::api::{PtyEnvBase, PtyReady, PtyRegistry, PtySpawnSpec, PtySpawner};
+use tddy_pty_terminal::strip_resize;
 use tddy_task_api::api::{TaskChannel, TaskId, Tasks};
 use tddy_task_terminal::TerminalCapture;
 use tokio::sync::{broadcast, mpsc, watch, RwLock};
@@ -27,7 +30,7 @@ pub use tddy_terminal_rpc::api::MAIN_TERMINAL_ID;
 ///
 /// Output flows through the task's PTY channel: `stdout_tx` fans out live bytes and `capture`
 /// holds a rolling replay buffer for late subscribers. Resize is applied via the shared
-/// [`tddy_pty::PtyRegistry`], keyed by the owning task.
+/// [`PtyRegistry`], keyed by the owning task.
 pub struct PtyHandle {
     pub terminal_id: String,
     pub kind: String,
@@ -37,7 +40,7 @@ pub struct PtyHandle {
     pub capture: Arc<Mutex<TerminalCapture>>,
     pub pty_done: watch::Receiver<bool>,
     task_id: TaskId,
-    pty_registry: tddy_pty::PtyRegistry,
+    pty_registry: PtyRegistry,
     /// Shared per-terminal I/O channel — the input-offset ACK state lives here so an ACK published
     /// by the input path is visible to an already-open `StreamTerminalOutput` bridge.
     channel: Arc<TaskChannel>,
@@ -81,17 +84,19 @@ impl PtyHandle {
 /// Manages a session's started bash terminals, keyed by `terminal_id`.
 pub struct TerminalManager {
     tasks: Arc<dyn Tasks>,
-    pty_registry: tddy_pty::PtyRegistry,
+    pty: Arc<dyn PtySpawner>,
+    pty_registry: PtyRegistry,
     terminals: Arc<RwLock<HashMap<String, Arc<PtyHandle>>>>,
 }
 
 impl TerminalManager {
     /// A manager spawning its terminals on `tasks` — the task source the wiring hands the
-    /// session participant.
-    pub fn new(tasks: Arc<dyn Tasks>) -> Self {
+    /// session participant — through `pty`, the wiring's spawner.
+    pub fn new(tasks: Arc<dyn Tasks>, pty: Arc<dyn PtySpawner>) -> Self {
         Self {
             tasks,
-            pty_registry: tddy_pty::PtyRegistry::new(),
+            pty,
+            pty_registry: PtyRegistry::new(),
             terminals: Arc::new(RwLock::new(HashMap::new())),
         }
     }
@@ -106,19 +111,21 @@ impl TerminalManager {
     ) -> anyhow::Result<Arc<PtyHandle>> {
         let terminal_id = uuid::Uuid::now_v7().to_string();
         let (ready_tx, ready_rx) = tokio::sync::oneshot::channel();
-        let spec = tddy_pty::PtySpawnSpec {
+        let spec = PtySpawnSpec {
             argv: vec![shell_path.to_string()],
             worktree_path,
             session_id: session_id.to_string(),
             terminal_id: terminal_id.clone(),
             kind: "bash".to_string(),
             env: Vec::new(),
-            env_base: tddy_pty::PtyEnvBase::Inherited,
+            env_base: PtyEnvBase::Inherited,
             exit_code_in_output: None,
         };
 
-        let task =
-            tddy_pty::PtyRuntime::spawn(&*self.tasks, &self.pty_registry, spec, ready_tx).await;
+        let task = self
+            .pty
+            .spawn_with_exit_hook(&*self.tasks, &self.pty_registry, spec, ready_tx, None)
+            .await;
         let ready = ready_rx
             .await
             .map_err(|_| anyhow::anyhow!("PTY runtime did not signal ready"))?
@@ -158,7 +165,7 @@ impl TerminalManager {
         &self,
         terminal_id: &str,
         task: &Arc<tddy_task_api::api::TaskHandle>,
-        ready: tddy_pty::PtyReady,
+        ready: PtyReady,
         channel: Arc<TaskChannel>,
         stdin_tx: mpsc::UnboundedSender<Bytes>,
         pty_done_rx: watch::Receiver<bool>,

@@ -17,7 +17,7 @@ session participant registers the coordinate but answers **eight** of them;
 ## Why it matters
 
 The two servers of family K answer identically for the eight methods both serve — that is what
-`packages/tddy-coder/tests/two_server_parity_acceptance.rs` asserts, and why the parity suite exists
+`packages/tddy-coder-cli/tests/two_server_parity_acceptance.rs` asserts, and why the parity suite exists
 at all (the repo has a recorded incident from the two coordinates drifting:
 `packages/tddy-coder/docs/changesets/2026-08-02-activities-tail-first-autoscroll.md`).
 

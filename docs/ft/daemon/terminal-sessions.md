@@ -434,7 +434,7 @@ self-grant, so a watch event from it would tell every screen it is the controlle
 reaches that method at this participant. For the eight both serve — including a bidi `SNAPSHOT` open,
 which shows a coder-served terminal the same screen the daemon would — one session answers
 identically whichever server a client reaches, asserted at the wire by
-`packages/tddy-coder/tests/two_server_parity_acceptance.rs`.
+`packages/tddy-coder-cli/tests/two_server_parity_acceptance.rs`.
 
 ### `DeleteSession` / `SignalSession` — daemon-direct
 

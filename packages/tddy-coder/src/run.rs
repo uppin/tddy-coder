@@ -27,6 +27,7 @@ use crate::participant_host::{
 };
 use crate::plain;
 use crate::recipe::RunGit;
+use crate::session_build_server::{BuildServerSession, SessionBuildServer};
 use crate::tty::should_run_tui;
 use tddy_core::Presenter;
 
@@ -279,13 +280,14 @@ fn create_backend_for_args(
     args: &Args,
     agent: &str,
     specialized: &SpecializedAgentPorts,
+    tool_host: &Arc<dyn tddy_actions_contract::ToolHost>,
 ) -> anyhow::Result<SharedBackend> {
     let tools_dir = resolve_tddy_data_dir(args).join("tools");
     create_workflow_backend(
         BackendPorts {
             git: git.program.clone(),
             fs,
-            tool_host: Arc::new(tddy_actions::tool::ProcessToolHost::new(fs.clone())),
+            tool_host: Arc::clone(tool_host),
         },
         agent,
         binary_path_flags(args),
@@ -338,13 +340,18 @@ fn resolve_agent_repo_root(args: &Args) -> std::io::Result<PathBuf> {
     }
 }
 
-/// The engines a run works with, all built by the binary: what builds, what makes the task
-/// registries its sessions' tasks live in, and the build plugins targets lower through.
+/// The engines a run works with, all built by the binary: what makes the task registries its
+/// sessions' tasks live in, what runs actions, declared tools, exec tools and terminals, and what
+/// holds and serves a session's catalog and builds.
 #[derive(Clone)]
 pub struct RunEngines {
-    pub build_engine: std::sync::Arc<dyn tddy_build_api::api::BuildEngine>,
     pub tasks_factory: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
-    pub plugins: std::sync::Arc<tddy_build_api::api::PluginRegistry>,
+    pub action_runtime: std::sync::Arc<dyn tddy_actions_api::api::ActionRuntime>,
+    pub tool_host: std::sync::Arc<dyn tddy_actions_contract::ToolHost>,
+    pub exec_tools: std::sync::Arc<dyn tddy_tool_engine_api::api::exec_tools::ExecTools>,
+    pub pty: std::sync::Arc<dyn tddy_pty_api::api::PtySpawner>,
+    pub catalogs: std::sync::Arc<dyn tddy_session_catalog_api::api::SessionCatalogs>,
+    pub build_server: std::sync::Arc<dyn SessionBuildServer>,
 }
 
 /// Shared main entry: panic hook, Ctrl+C handler, run_with_args, exit logic.
@@ -399,8 +406,8 @@ pub fn run_main(
     tddy_core::session_actions::runtime::set_tasks_factory(std::sync::Arc::clone(
         &engines.tasks_factory,
     ));
-    tddy_core::session_actions::runtime::set_action_runtime(std::sync::Arc::new(
-        tddy_actions::ProcessRuntime,
+    tddy_core::session_actions::runtime::set_action_runtime(std::sync::Arc::clone(
+        &engines.action_runtime,
     ));
     // What the relays this process hosts answer `list-actions` and `invoke-action` with.
     tddy_core::toolcall::register_session_action_engine(std::sync::Arc::new(
@@ -1236,7 +1243,7 @@ pub fn run_with_args(
         return run_daemon(git, fs, args, shutdown, host, engines, specialized);
     }
     if args.acp {
-        return run_acp_agent(git, fs, args, shutdown, specialized);
+        return run_acp_agent(git, fs, args, shutdown, specialized, &engines.tool_host);
     }
     if args.goal.is_none() {
         // --stdio dedicates real stdin/stdout to RPC framing — never a TTY in practice, but must
@@ -1247,7 +1254,7 @@ pub fn run_with_args(
         if use_tui {
             return run_full_workflow_tui(git, fs, args, shutdown, host, engines, specialized);
         }
-        return run_full_workflow_plain(git, fs, args, shutdown, specialized);
+        return run_full_workflow_plain(git, fs, args, shutdown, specialized, &engines.tool_host);
     }
 
     let resolved_agent = match &args.agent {
@@ -1262,7 +1269,14 @@ pub fn run_with_args(
         args.model.as_deref().unwrap_or("(default)")
     );
 
-    let backend = create_backend_for_args(git, fs, args, &resolved_agent, specialized)?;
+    let backend = create_backend_for_args(
+        git,
+        fs,
+        args,
+        &resolved_agent,
+        specialized,
+        &engines.tool_host,
+    )?;
 
     if args.goal.as_deref() == Some("acceptance-tests") {
         let session_dir = args.session_dir.as_ref().context("session directory")?;
@@ -1530,9 +1544,10 @@ fn run_acp_agent(
     args: &Args,
     shutdown: Arc<AtomicBool>,
     specialized: &SpecializedAgentPorts,
+    tool_host: &Arc<dyn tddy_actions_contract::ToolHost>,
 ) -> anyhow::Result<()> {
     let agent_str = args.agent.as_deref().unwrap_or("claude").to_string();
-    let backend = create_backend_for_args(git, fs, args, &agent_str, specialized)?;
+    let backend = create_backend_for_args(git, fs, args, &agent_str, specialized, tool_host)?;
     let recipe = recipe_arc_for_args(git, fs, args)?;
     let data_dir = resolve_tddy_data_dir(args);
     crate::acp_agent::run_acp(fs, backend, recipe, data_dir, shutdown)
@@ -1542,10 +1557,10 @@ fn run_acp_agent(
 /// and auto-discovered `BUILD.yaml` build targets, on a detached background thread with its own
 /// runtime. Fire-and-forget: failures are logged, not propagated.
 ///
-/// Deliberately runs the [`tddy_session_catalog::PopulateCatalogTask`] on a local registry
-/// **without** registering the catalog in the process-global map — this coder flow only *writes*
-/// the catalog for later reads; it does not serve `list-actions` from it yet, so it leaves no
-/// live pool behind once the scan commits.
+/// Deliberately [`populate`](tddy_session_catalog_api::api::SessionCatalogs::populate)s, which
+/// runs the scan **without** registering the catalog in the process-global map — this coder flow
+/// only *writes* the catalog for later reads; it does not serve `list-actions` from it yet, so it
+/// leaves no live pool behind once the scan commits.
 fn spawn_session_catalog_populate(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_dir: std::path::PathBuf,
@@ -1553,6 +1568,7 @@ fn spawn_session_catalog_populate(
     tddy_data_dir: std::path::PathBuf,
     session_id: String,
     tasks_factory: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
+    catalogs: std::sync::Arc<dyn tddy_session_catalog_api::api::SessionCatalogs>,
 ) {
     let fs = fs.clone();
     std::thread::spawn(move || {
@@ -1567,38 +1583,22 @@ fn spawn_session_catalog_populate(
             }
         };
         rt.block_on(async move {
-            let db_path = tddy_session_catalog::read::catalog_db_path(&session_dir);
-            let pool = match tddy_session_catalog::store::open_pool(&db_path).await {
-                Ok(pool) => pool,
-                Err(e) => {
-                    log::warn!(target: "tddy_coder::run", "session catalog populate: open failed: {e}");
-                    return;
-                }
-            };
-            let task = tddy_session_catalog::PopulateCatalogTask {
+            let tasks = tasks_factory.new_tasks();
+            let sources = tddy_session_catalog_api::api::SessionCatalogSources {
+                fs: fs.clone(),
+                repo_root: repo_root.as_deref(),
+                tddy_data_dir: &tddy_data_dir,
+                tasks: &*tasks,
+                session_id: &session_id,
                 actions: std::sync::Arc::new(
                     tddy_core::session_actions::FsActionSummaryLister::new(fs.clone()),
                 ),
-                pool,
-                session_dir,
-                repo_root,
-                tddy_data_dir,
-                build_provider: tddy_session_catalog::build_catalog_provider(),
             };
-            let tasks = tasks_factory.new_tasks();
-            let handle = tasks
-                .spawn_with(
-                    Box::new(task),
-                    tddy_task_api::api::TaskSpec {
-                        kind: tddy_session_catalog::populate::POPULATE_TASK_KIND.to_string(),
-                        session_id: session_id.clone(),
-                        ..tddy_task_api::api::TaskSpec::default()
-                    },
-                )
-                .await;
-            // Keep this thread's runtime alive until the scan commits `catalog.db`.
-            let mut status = handle.status_watch();
-            let _ = status.wait_for(tddy_task_api::api::TaskStatus::is_terminal).await;
+            // Returns once the scan commits `catalog.db`, which keeps this thread's runtime alive
+            // until then.
+            if let Err(e) = catalogs.populate(&session_dir, sources).await {
+                log::warn!(target: "tddy_coder::run", "session catalog populate: open failed: {e}");
+            }
         });
     });
 }
@@ -1613,9 +1613,13 @@ fn run_daemon(
     specialized: &SpecializedAgentPorts,
 ) -> anyhow::Result<()> {
     let RunEngines {
-        build_engine,
         tasks_factory,
-        plugins,
+        action_runtime: _,
+        tool_host,
+        exec_tools,
+        pty,
+        catalogs,
+        build_server,
     } = engines;
     // Logger is already initialized in `run_main` with `effective_log_config(args)`.
     // Do not call `init_tddy_logger` again: `log::set_logger` only succeeds once; a second
@@ -1635,7 +1639,7 @@ fn run_daemon(
     if args.agent.is_none() {
         verify_tddy_tools_available(agent_str)?;
     }
-    let backend = create_backend_for_args(git, fs, args, agent_str, specialized)?;
+    let backend = create_backend_for_args(git, fs, args, agent_str, specialized, &tool_host)?;
     let has_token = args.livekit_token.is_some();
     let has_key_secret = args.livekit_api_key.is_some() && args.livekit_api_secret.is_some();
     let livekit_enabled = args.livekit_url.is_some()
@@ -1692,10 +1696,6 @@ fn run_daemon(
         let logs = session_artifact_dir.join("logs");
         let _ = tddy_fs_contract::Fs::create_dir_all(&**fs, &logs);
         tddy_core::toolcall::set_toolcall_log_dir(fs.clone(), &logs);
-        tddy_session_catalog::register_build_catalog_provider(tddy_bsp::build_catalog_provider(
-            build_engine.clone(),
-            plugins.clone(),
-        ));
         // Populate `<session_dir>/catalog.db` in the background (written for later reads).
         spawn_session_catalog_populate(
             fs,
@@ -1704,6 +1704,7 @@ fn run_daemon(
             resolve_tddy_data_dir(args),
             args.session_id.clone().unwrap_or_default(),
             std::sync::Arc::clone(&tasks_factory),
+            std::sync::Arc::clone(&catalogs),
         );
         // Capture the agent's own tool calls into this session's `agent-activity.jsonl` and
         // broadcast them (served live by the coder participant's `StreamSessionActivity`). The
@@ -2052,12 +2053,14 @@ fn run_daemon(
                         session_id: args.session_id.clone().unwrap_or_default(),
                         toolcall_socket_path: toolcall_socket_path_for_exec.clone(),
                         session_dir: session_artifact_dir.clone(),
+                        engine: std::sync::Arc::clone(&exec_tools),
                     },
                 ),
                 worktree: agent_working_dir.clone(),
                 terminal_manager: std::sync::Arc::new(
                     crate::session_participant::terminal_manager::TerminalManager::new(
                         tasks_factory.new_tasks(),
+                        std::sync::Arc::clone(&pty),
                     ),
                 ),
                 agent_activity_dir: session_artifact_dir.clone(),
@@ -2094,25 +2097,12 @@ fn run_daemon(
             // connection service; reads the same `<session_dir>/catalog.db` and repo root the
             // catalog populate above uses. Reflection over this surface picks it up automatically
             // (`session_view_adapter_surface` derives names from these entries).
-            livekit_base.push(tddy_rpc::ServiceEntry {
-                name: tddy_service::BspServiceServer::<tddy_bsp::BspServiceImpl>::NAME,
-                service: std::sync::Arc::new(tddy_service::BspServiceServer::new(
-                    tddy_bsp::BspServiceImpl::new(tddy_bsp::BspServiceDeps {
-                        fs: fs.clone(),
-                        engine: build_engine.clone(),
-                        registry: plugins.clone(),
-                        session_dir: session_artifact_dir.clone(),
-                        repo_root: std::env::current_dir()
-                            .unwrap_or_else(|_| std::path::PathBuf::from(".")),
-                        tddy_data_dir: tddy_data_dir.clone(),
-                        tasks: std::sync::Arc::clone(&tasks_factory),
-                        catalogs: std::sync::Arc::new(tddy_session_catalog::SqliteSessionCatalogs),
-                        actions: std::sync::Arc::new(
-                            tddy_core::session_actions::FsActionSummaryLister::new(fs.clone()),
-                        ),
-                    }),
-                )) as std::sync::Arc<dyn tddy_rpc::RpcService>,
-            });
+            livekit_base.push(build_server.service_entry(BuildServerSession {
+                session_dir: session_artifact_dir.clone(),
+                repo_root: std::env::current_dir()
+                    .unwrap_or_else(|_| std::path::PathBuf::from(".")),
+                tddy_data_dir: tddy_data_dir.clone(),
+            }));
             let livekit_multi = tddy_service::session_view_adapter_surface(
                 livekit_base,
                 view_factory
@@ -2468,9 +2458,9 @@ mod create_workflow_backend_specialized_agent_tests {
             BackendPorts {
                 git: git_program(),
                 fs: &tddy_fs_testing::disk_fs(),
-                tool_host: std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
-                    std::sync::Arc::new(tddy_fs_testing::DiskFs),
-                )),
+                tool_host: std::sync::Arc::new(
+                    tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),
+                ),
             },
             "explorer",
             BinaryPathFlags::default(),
@@ -2526,9 +2516,9 @@ mod create_workflow_backend_specialized_agent_tests {
             BackendPorts {
                 git: git_program(),
                 fs: &tddy_fs_testing::disk_fs(),
-                tool_host: std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
-                    std::sync::Arc::new(tddy_fs_testing::DiskFs),
-                )),
+                tool_host: std::sync::Arc::new(
+                    tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),
+                ),
             },
             "repo-explorer",
             BinaryPathFlags::default(),
@@ -2583,9 +2573,9 @@ mod create_workflow_backend_specialized_agent_tests {
             BackendPorts {
                 git: git_program(),
                 fs: &tddy_fs_testing::disk_fs(),
-                tool_host: std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
-                    std::sync::Arc::new(tddy_fs_testing::DiskFs),
-                )),
+                tool_host: std::sync::Arc::new(
+                    tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),
+                ),
             },
             "my-explorer",
             BinaryPathFlags::default(),
@@ -2619,9 +2609,9 @@ mod create_workflow_backend_specialized_agent_tests {
             BackendPorts {
                 git: git_program(),
                 fs: &tddy_fs_testing::disk_fs(),
-                tool_host: std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
-                    std::sync::Arc::new(tddy_fs_testing::DiskFs),
-                )),
+                tool_host: std::sync::Arc::new(
+                    tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),
+                ),
             },
             "repo-explorer",
             BinaryPathFlags::default(),
@@ -3175,9 +3165,13 @@ fn run_full_workflow_tui(
     specialized: &SpecializedAgentPorts,
 ) -> anyhow::Result<()> {
     let RunEngines {
-        build_engine,
         tasks_factory,
-        plugins,
+        action_runtime: _,
+        tool_host,
+        exec_tools,
+        pty,
+        catalogs,
+        build_server: _,
     } = engines;
     std::env::set_var("TDDY_QUIET", "1");
     log::set_max_level(log::LevelFilter::Debug);
@@ -3189,10 +3183,6 @@ fn run_full_workflow_tui(
         tddy_core::toolcall::set_toolcall_log_dir(fs.clone(), &logs);
     }
 
-    tddy_session_catalog::register_build_catalog_provider(tddy_bsp::build_catalog_provider(
-        build_engine.clone(),
-        plugins.clone(),
-    ));
     // Populate `<session_dir>/catalog.db` in the background (written for later reads).
     if let Some(catalog_session_dir) = args.session_dir.clone() {
         spawn_session_catalog_populate(
@@ -3202,6 +3192,7 @@ fn run_full_workflow_tui(
             resolve_tddy_data_dir(args),
             args.session_id.clone().unwrap_or_default(),
             std::sync::Arc::clone(&tasks_factory),
+            catalogs,
         );
     }
     let (socket_path, tool_call_rx) = match tddy_core::toolcall::start_toolcall_listener(
@@ -3296,6 +3287,7 @@ fn run_full_workflow_tui(
         ));
         let git_for_factory = git.program.clone();
         let fs_for_factory = fs.clone();
+        let tool_host_for_factory = Arc::clone(&tool_host);
         p.configure_deferred_workflow_start(
             Box::new(move |agent: &str| {
                 verify_tddy_tools_available(agent).map_err(|e| e.to_string())?;
@@ -3303,9 +3295,7 @@ fn run_full_workflow_tui(
                     BackendPorts {
                         git: git_for_factory.clone(),
                         fs: &fs_for_factory,
-                        tool_host: Arc::new(tddy_actions::tool::ProcessToolHost::new(
-                            fs_for_factory.clone(),
-                        )),
+                        tool_host: Arc::clone(&tool_host_for_factory),
                     },
                     agent,
                     BinaryPathFlags {
@@ -3337,7 +3327,7 @@ fn run_full_workflow_tui(
         p.show_backend_selection(q, idx);
     } else {
         let agent = args.agent.as_deref().unwrap();
-        let backend = create_backend_for_args(git, fs, args, agent, specialized)?;
+        let backend = create_backend_for_args(git, fs, args, agent, specialized, &tool_host)?;
         presenter.lock().unwrap().start_workflow(
             backend,
             cli_output_dir_param(args),
@@ -3442,11 +3432,13 @@ fn run_full_workflow_tui(
                     .session_dir
                     .clone()
                     .unwrap_or_else(|| std::path::PathBuf::from(".")),
+                engine: exec_tools,
             }),
             worktree: std::env::current_dir().unwrap_or_else(|_| std::path::PathBuf::from(".")),
             terminal_manager: std::sync::Arc::new(
                 crate::session_participant::terminal_manager::TerminalManager::new(
                     tasks_factory.new_tasks(),
+                    pty,
                 ),
             ),
             agent_activity_dir: args
@@ -3733,10 +3725,11 @@ fn run_full_workflow_plain(
     args: &Args,
     shutdown: Arc<AtomicBool>,
     specialized: &SpecializedAgentPorts,
+    tool_host: &Arc<dyn tddy_actions_contract::ToolHost>,
 ) -> anyhow::Result<()> {
     let ports = RunPorts { git, fs };
     let agent_str = resolve_agent_for_full_workflow_plain(args)?;
-    let backend = create_backend_for_args(git, fs, args, &agent_str, specialized)?;
+    let backend = create_backend_for_args(git, fs, args, &agent_str, specialized, tool_host)?;
 
     let recipe = recipe_arc_for_args(git, fs, args)?;
     let mut session_dir = args.session_dir.clone().context("session directory")?;

@@ -27,6 +27,23 @@ impl ToolExecutor for EchoExecutor {
     }
 }
 
+/// The participant's spawner: nothing here starts a terminal.
+struct UnusedPtySpawner;
+
+#[async_trait::async_trait]
+impl tddy_pty_api::api::PtySpawner for UnusedPtySpawner {
+    async fn spawn_with_exit_hook(
+        &self,
+        _tasks: &dyn tddy_task_api::api::Tasks,
+        _pty_registry: &tddy_pty_api::api::PtyRegistry,
+        _spec: tddy_pty_api::api::PtySpawnSpec,
+        _ready_tx: tokio::sync::oneshot::Sender<Result<tddy_pty_api::api::PtyReady, String>>,
+        _exit_hook: Option<tddy_pty_api::api::PtyExitHook>,
+    ) -> Arc<tddy_task_api::api::TaskHandle> {
+        unreachable!("no test here starts a terminal")
+    }
+}
+
 /// Records what it was asked to serve and serves nothing.
 #[derive(Default)]
 struct RecordingHost {
@@ -68,6 +85,7 @@ async fn a_session_participant_serves_once_under_its_session_identity_with_its_t
         executor: Arc::new(EchoExecutor),
         worktree: tool_calls.path().to_path_buf(),
         tasks: std::sync::Arc::new(tddy_task_contract::MemTasks::new()),
+        pty: Arc::new(UnusedPtySpawner),
     };
     let (_metadata_tx, metadata_rx) = tokio::sync::watch::channel(String::new());
 

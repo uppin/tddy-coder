@@ -10,8 +10,10 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_session_actions::session_actions::FsActionSummaryLister;
+use tddy_session_catalog::api::{SessionCatalogSources, SessionCatalogs};
 use tddy_session_catalog::{
-    BuildCatalogProvider, BuildTargetCatalogEntry, CatalogSources, SessionCatalog,
+    session_catalog_on, BuildCatalogProvider, BuildTargetCatalogEntry, CatalogSources,
+    SessionCatalog, SqliteSessionCatalogs,
 };
 use tddy_session_store::api::session_actions::{ActionSummary, DiscoveryQuery};
 use tddy_task_contract::MemTasks;
@@ -144,4 +146,44 @@ async fn opening_a_worktree_scans_and_exposes_a_queryable_targets_catalog() {
         "packages/foo:binary",
         "packages/foo:test",
     ]);
+}
+
+/// Populating a session's catalog writes it for later readers and registers nothing in this
+/// process.
+#[tokio::test]
+async fn populating_a_catalog_writes_it_without_registering_it() {
+    // Given — a session with one action manifest
+    let base = tempfile::tempdir().expect("tempdir");
+    let session_dir = base.path().join("session");
+    let tddy_data_dir = base.path().join("data");
+    fs::create_dir_all(&session_dir).expect("mkdir session");
+    fs::create_dir_all(&tddy_data_dir).expect("mkdir data");
+    write_action_manifest(&session_dir, "packages/foo/build", "foo-build", "Build foo");
+    let tasks = MemTasks::new();
+
+    // When — the catalog is populated, then opened as a reader in another process would
+    SqliteSessionCatalogs
+        .populate(
+            &session_dir,
+            SessionCatalogSources {
+                fs: tddy_fs_testing::disk_fs(),
+                repo_root: None,
+                tddy_data_dir: &tddy_data_dir,
+                tasks: &tasks,
+                session_id: "session-populate",
+                actions: Arc::new(FsActionSummaryLister::new(tddy_fs_testing::disk_fs())),
+            },
+        )
+        .await
+        .expect("populate must succeed");
+    let listed = SessionCatalog::open(&session_dir.join("catalog.db"))
+        .await
+        .expect("open the populated catalog")
+        .list(&DiscoveryQuery::default())
+        .await
+        .expect("catalog list must succeed");
+
+    // Then — it lists the action, and no catalog is registered for the session
+    listed.actions.assert_paths_exactly(&["packages/foo/build"]);
+    assert!(session_catalog_on(&*tddy_fs_testing::disk_fs(), &session_dir).is_none());
 }

@@ -107,6 +107,7 @@ async fn coder_serves_connection_service_from_participant() -> Result<()> {
         executor: Arc::new(EchoExecutor),
         worktree: tool_calls_dir.path().to_path_buf(),
         tasks: std::sync::Arc::new(tddy_task_contract::MemTasks::new()),
+        pty: Arc::new(tddy_pty::NativePtySpawner),
     };
 
     // When — the coder session participant connects
@@ -249,9 +250,11 @@ async fn coder_session_participant_executes_a_real_read_against_its_worktree() -
             session_id: SESSION_ID.to_string(),
             toolcall_socket_path: None,
             session_dir: worktree_root.clone(),
+            engine: Arc::new(tddy_tool_engine::EngineExecTools),
         }),
         worktree: worktree_root.clone(),
         tasks: std::sync::Arc::new(tddy_task_contract::MemTasks::new()),
+        pty: Arc::new(tddy_pty::NativePtySpawner),
     };
 
     let session_identity = "daemon-local-coder-real-aaaaaaaa-0000-4000-8000-000000000003";

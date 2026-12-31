@@ -43,7 +43,7 @@ model, the snapshot, the offset arithmetic and the acknowledgement framing are o
 The coder answers eight of the nine, `StreamSessionTerminalIO` among them, and refuses only
 `WatchTerminalControl` with `Unimplemented` (backlog:
 `2026-09-11-the-coder-terminal-coordinate-serves-seven-of-nine`, which records what a client sees as
-a result). `packages/tddy-coder/tests/two_server_parity_acceptance.rs` opens one session through both
+a result). `packages/tddy-coder-cli/tests/two_server_parity_acceptance.rs` opens one session through both
 servers and asserts the eight answer identically — history offsets, stream mode, control claim, and a
 bidi `SNAPSHOT` open (`both_wirings_open_one_terminal_with_the_same_snapshot_over_the_bidi_stream`).
 
@@ -422,4 +422,4 @@ host without it drops each shell or jailed tab that needs a shell, with a reason
 | `terminal_history_parity_acceptance.rs` | `GetTerminalHistory` frames and offsets |
 | `src/tddy_user_config.rs` (2 unit) | the `PATH` extra read from `~/.tddy/config.yaml`, and a missing file read as none |
 | `packages/tddy-session-lifecycle/tests/sandbox_terminal_parity_acceptance.rs` | a real sandbox session's served frames against literal expectations, across the `TAIL` and `FROM_OFFSET` replay modes, the prologue, forward fill and drifted-offset clamping |
-| `packages/tddy-coder/tests/two_server_parity_acceptance.rs` | the daemon and the coder answer one session identically |
+| `packages/tddy-coder-cli/tests/two_server_parity_acceptance.rs` | the daemon and the coder answer one session identically |

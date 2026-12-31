@@ -113,6 +113,14 @@ mod unbundle_service_entry_tests {
             {
                 unreachable!("the entry's name is decided at construction")
             }
+
+            async fn populate(
+                &self,
+                _session_dir: &Path,
+                _sources: tddy_session_catalog_api::api::SessionCatalogSources<'_>,
+            ) -> Result<(), String> {
+                unreachable!("the entry's name is decided at construction")
+            }
         }
 
         struct UnusedActions;

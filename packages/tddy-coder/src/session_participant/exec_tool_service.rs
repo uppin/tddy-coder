@@ -24,7 +24,7 @@ use super::connection_service_participant::SessionConnectionService;
 #[must_use]
 pub fn coder_exec_tool_entry(svc: Arc<SessionConnectionService>) -> ServiceEntry {
     ServiceEntry {
-        name: tddy_tool_engine::EXEC_TOOL_SERVICE,
+        name: tddy_tool_engine_api::api::exec_tool::EXEC_TOOL_SERVICE,
         service: Arc::new(CoderExecToolRpc { svc }) as Arc<dyn RpcService>,
     }
 }

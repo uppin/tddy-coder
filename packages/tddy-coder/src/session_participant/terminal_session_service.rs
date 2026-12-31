@@ -249,7 +249,7 @@ impl TerminalRoster for CoderTerminalRoster {
     /// # The id the PTY is registered under is this participant's, never the request's
     ///
     /// A started terminal is recorded in the PTY and task registries under a session id
-    /// ([`tddy_pty::PtySpawnSpec::session_id`], which becomes `TaskHandle::session_id` — the field
+    /// ([`tddy_pty_api::api::PtySpawnSpec::session_id`], which becomes `TaskHandle::session_id` — the field
     /// auth scoping keys on), so the id that reaches
     /// [`TerminalManager::start_terminal`](super::terminal_manager::TerminalManager::start_terminal)
     /// is `self.svc.session_id`: the one session this process runs. Taking the request's would let

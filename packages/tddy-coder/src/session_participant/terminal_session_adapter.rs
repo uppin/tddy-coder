@@ -5,7 +5,7 @@
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use tddy_pty::Bytes;
+use bytes::Bytes;
 use tddy_task_terminal::TerminalCapture;
 use tokio::sync::{broadcast, watch};
 
@@ -15,7 +15,7 @@ use crate::session_participant::terminal_manager::{PtyHandle, TerminalManager};
 ///
 /// [`TerminalSession::resizable`](tddy_terminal_rpc::api::TerminalSession::resizable) is left
 /// at its default `true`, which is the truth here: this is a real PTY whose `resize` reaches
-/// `tddy_pty::PtyRegistry` and delivers a `SIGWINCH`, so the bridge's post-resize drain discards
+/// `tddy_pty_api::api::PtyRegistry` and delivers a `SIGWINCH`, so the bridge's post-resize drain discards
 /// only bytes the redraw replaces. (The daemon's *sandbox* terminals are the ones that had to
 /// answer `false` — their resize is a no-op, so a drain there would eat live output.)
 pub struct CoderTerminalSession {

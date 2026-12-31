@@ -30,7 +30,12 @@ modes ask for: with API credentials the coder re-mints for its room and reconnec
 `serve_until_ended` serves and waits, logging a refusal rather than returning it, so the workflow
 keeps running without the room.
 
-`run_main(git, args, host)` and `run_with_args(git, args, shutdown, host)` take the git program and the host; every join site in
+`run_main(git, fs, args, host, engines, specialized)` and
+`run_with_args(git, fs, args, shutdown, host, engines, specialized)` take the git program and the host.
+`RunEngines` holds what else the run is handed: the task-registry factory, the action runtime, the tool
+host, the exec-tool engine, the PTY spawner, the session catalogs and the `SessionBuildServer` (the BSP
+entry a session's participant mounts). `tddy_coder_cli::wire_engines` builds them for `tddy-coder` and
+`tddy-demo`. Every join site in
 `run.rs` (daemon and TUI, with and without credentials) goes through it. The daemon-spawned session
 participant (`session_participant::spawn_session_participant_with`) joins once, under its session
 identity, with its token.
