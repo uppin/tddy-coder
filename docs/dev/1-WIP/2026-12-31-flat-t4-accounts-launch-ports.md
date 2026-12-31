@@ -77,8 +77,8 @@ It is best landed after #1651, which is the larger one. This PR replaces lines t
 
 ## Draft PR contract
 
-- [ ] Commit 1: this changeset.
-- [ ] Commit 2: `P7.json` is deleted. `guard_test` then fails on exactly that edge.
+- [x] Commit 1: this changeset.
+- [x] Commit 2: `P7.json` is deleted. `guard_test` was run and fails on exactly that edge.
 - No stubs are pushed.
 
 ## Green wave
