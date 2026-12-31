@@ -78,7 +78,7 @@ It needs no open PR to compile. It should start after #1651 and #1660 have lande
 ## Draft PR contract
 
 - [x] Commit 1: this changeset.
-- [ ] Commit 2: `P305.json` is deleted, and `guard_test` fails on exactly that edge.
+- [x] Commit 2: `P305.json` is deleted. `guard_test` was run and fails on exactly that edge.
 - No stubs are pushed.
 
 ## Green wave
@@ -261,7 +261,11 @@ They build a host without manifests and start a split session, or read a documen
   would come near the limit of 10,000 lines, and #1651 adds to it.
 - **One PR, with a stated place to split.** The row needs all the steps. Steps 1 and 5 alone cut nothing, and a second PR takes a
   second CI run.
-- **Self-review of the contract (2026-12-31):** to be recorded with commit 2.
+- **Self-review of the contract (2026-12-31):** commit 2 deletes one file. `guard_test` then names the edge
+  `tddy-session-lifecycle` to `tddy-session-files` alone, in 107 targets; the three other targets of `//tools/flat-dependencies` pass.
+  Each use of `tddy_session_files` that a grep finds in `tddy-session-lifecycle`, tests included, has a line in steps 1 to 5, or
+  names the interface already. Not proven until `/green` compiles and runs it: that the lists of steps 4 and 6 are complete, and that
+  the moved suites need nothing private of the host but `split_sessions()`.
 
 ## TODO
 
