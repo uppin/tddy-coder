@@ -20,7 +20,7 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_livekit::{BroadcastPublisher, RoomMetadataClient};
 use tddy_service_interface::session_activity::SESSION_ACTIVITY_TOPIC;
 use tddy_service_interface::worktree_activity::WORKTREE_ACTIVITY_TOPIC;
-use tddy_worktree_service::api::host_worktrees::RoomGit;
+use tddy_worktree_service_api::api::host_worktrees::RoomGit;
 
 /// How many consecutive failed metadata writes a room complains about before it goes quiet about
 /// them.

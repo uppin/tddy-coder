@@ -23,7 +23,7 @@ lower layer knows about LiveKit.
 | **`WORKTREE_ACTIVITY_TOPIC`** | Re-export of the topic constant from `tddy-service`, where the payload schema lives — `tddy-tools` receives on the same topic and depends on `tddy-service` unconditionally. |
 | **`WorktreeActivityEvent`**, **`WorktreeActivityKind`** | Re-exports of the generated broadcast types, so one import reaches both the topic and its payload. |
 | **`WorktreeSnapshot`** | `head_commit`, `branch`, `changed_paths`, `changed_files`, `lines_added`, `lines_removed`, `untracked_files`, `wip_tree`. Re-exported from `tddy_daemon_extensions::split_rooms`, where it is defined. |
-| **`snapshot_worktree`** / **`snapshot_worktree_within`** | Measure a local checkout; the `_within` form bounds the whole sequence of git commands by one deadline, not each command separately. Re-exported from `tddy_worktree_service::worktree_measurement`, where they live beside the deadline-bounded `git_output` / `git_stdout` this module's WIP-ref writers also run through; `GetWorktreeSnapshot` (`tddy-agent-launch`) measures with the same function. |
+| **`RoomGit`** (`tddy_worktree_service_api::api::host_worktrees`) | The port a room measures through: `WorktreeMeasurement` plus `BoundedGit` (git commands killed at a deadline). `SessionRoomRegistry::new(git, fs, room_git)` takes it, the daemon passes `GitHostWorktrees`, and `diff_between`, `changed_paths_between`, `write_wip_tree_within`, `tick_delta`, `publish_wip_ref` and `delete_wip_ref` take it first. This crate names the worktree api only; `GetWorktreeSnapshot` (`tddy-agent-launch`) takes the same measurement in the worktree service. |
 | **`activity_between`** | Two snapshots plus a starting `seq` → the events that announce the difference. Pure. |
 | **`room_metadata_json`** | The room's metadata document, `changed_paths` capped at **`MAX_METADATA_CHANGED_PATHS`** (200) with `changed_paths_truncated` when it is. |
 | **`WorktreeSource`** | One measurement, however obtained. Implemented by `LocalCheckout` (in `session_room::checkout_measurement`, with `Measurement` and `MeasuredWorktree`) and **`RemoteCheckout`**. |
@@ -48,9 +48,9 @@ lower layer knows about LiveKit.
 
 ## Measurement
 
-`snapshot_worktree_within` runs `git rev-parse HEAD`, `git rev-parse --abbrev-ref HEAD`,
+The measurement (`WorktreeMeasurement::snapshot_worktree_within`) runs `git rev-parse HEAD`, `git rev-parse --abbrev-ref HEAD`,
 `git diff --numstat HEAD` and `git status --porcelain` under a single deadline, killing any child
-that overruns it. The function lives in `tddy_worktree_service::worktree_measurement`. The numstat is parsed by `tddy_worktree_service::worktrees::parse_git_diff_numstat` — the same parser the
+that overruns it. The function behind the port is `tddy_worktree_service::worktree_measurement::snapshot_worktree_within`. The numstat is parsed by `tddy_worktree_service::worktrees::parse_git_diff_numstat` — the same parser the
 Worktrees screen reads — so a room and that screen can never quote different totals for one checkout.
 
 A checkout git cannot read snapshots as empty rather than failing: this feeds a periodic poll whose
@@ -211,7 +211,7 @@ exists to establish, pinned by `tests/dependency_boundary_unit.rs`.
 | Suite | Covers |
 |---|---|
 | `tests/session_room_livekit_acceptance.rs` | One daemon, real LiveKit: the tick ring, the WIP ref's parentage and its release at close, a call served the patch its tick produced, and a record broadcast into the room stamped with its tick. |
-| `tests/session_room_wiring_acceptance.rs` | The registry's contract without a LiveKit deployment: what `open` and `ensure_open` promise, and what they refuse. |
+| `whole/wiring-tests/tests/session_room_wiring_acceptance.rs` | The registry's contract without a LiveKit deployment: what `open` and `ensure_open` promise, and what they refuse. |
 | `tests/livekit_integration_status.rs` | `LiveKitSessionReach::open_now` against the status board: a room that cannot be opened reports `Unreachable` with the failure the caller received, no `livekit:` block opens no room and reports `Disabled`, a terminal or room services that cannot be provided fail the open and leave the entry alone, and a room opened on a reachable server reports `Connected` (real LiveKit). |
 | `tests/common_room_integration_status.rs` | The common-room discovery loop's reports: `Connected` once the room is joined, `Unreachable` when the server does not answer (real LiveKit). |
 | `tests/livekit_peer_daemons_acceptance.rs` | Common-room peer discovery listing another daemon. |
@@ -231,12 +231,12 @@ an absent `/var/run/docker.sock` makes these suites *fail*, loudly, naming
 
 | Suite | Covers |
 |---|---|
-| `tests/worktree_activity.rs` | Naming, snapshotting a real checkout, every event rule, metadata shape, the log line. No LiveKit. |
+| `whole/wiring-tests/tests/worktree_activity.rs` | Naming, snapshotting a real checkout, every event rule, metadata shape, the log line. No LiveKit. |
 | `whole/wiring-tests/tests/session_room_acceptance.rs` (of `tddy-session-lifecycle`, which owns the session host) | One daemon, real LiveKit: that a start dials LiveKit not at all; that a `ConnectSession` from a local caller answers within two seconds against a LiveKit that never answers or refuses connections, and a host without the plugin never contacts LiveKit; that a caller that arrived over LiveKit still hears a room failure naming the room; that `OpenSessionRoom` is loud, names the room and the daemon waiting in it, and refuses a session type this daemon does not facilitate; that a locally connected session becomes drivable over LiveKit in the background and reports `Connected`, or `Unreachable` when its room could not be opened; that a second open reuses the room and the terminal bridge and two at once produce one of each; plus first-joiner, file access, broadcast fan-out, idle silence, late-joiner metadata, attachments, no-credentials, and that a `workspace` session gets no room. |
 | `tests/session_room_cross_host_acceptance.rs` | Two daemons, a real split session: a forwarded read is indistinguishable from a local one, and a commit on the codebase daemon is broadcast in the facilitating daemon's room. |
-| `tests/session_activity_delta_acceptance.rs` | Real git repositories, ticks driven explicitly, no LiveKit: staging a WIP tree without touching the agent's index, delta scoping per call, the residual, and ring eviction. |
-| `tests/session_activity_wiring_acceptance.rs` | `read_head_commit` checked against what git itself reports, and what one tick produces. |
-| `tests/session_activity_attribution_acceptance.rs` | `tick_activity` as a pure function: which tick a call belongs to, decided without a room. |
+| `whole/wiring-tests/tests/session_activity_delta_acceptance.rs` | Real git repositories, ticks driven explicitly, no LiveKit: staging a WIP tree without touching the agent's index, delta scoping per call, the residual, and ring eviction. |
+| `whole/wiring-tests/tests/session_activity_wiring_acceptance.rs` | `read_head_commit` checked against what git itself reports, and what one tick produces. |
+| `whole/wiring-tests/tests/session_activity_attribution_acceptance.rs` | `tick_activity` as a pure function: which tick a call belongs to, decided without a room. |
 | `tests/agent_activity_stamping_acceptance.rs` | The real `ReportAgentActivity` handler: head-commit stamping, and crediting a call with the worktree-relative paths it declared. |
 | `tests/stream_agent_activity_delta_rpc_acceptance.rs` | The delta RPC across its scopes, including an unknown `call_id` distinguished from one that aged out. |
 

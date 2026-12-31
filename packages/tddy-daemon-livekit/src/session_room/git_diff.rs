@@ -6,7 +6,7 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_service_interface::proto::worktree_activity::{
     WorktreeActivityEvent, WorktreeActivityKind,
 };
-use tddy_worktree_service::api::host_worktrees::RoomGit;
+use tddy_worktree_service_api::api::host_worktrees::RoomGit;
 
 /// The patch between two trees, or between `HEAD` and a tree when `from` is a commit, limited to
 /// `paths`.

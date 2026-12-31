@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 
 use tddy_daemon_extensions::split_rooms::WorktreeSnapshot;
 use tddy_git_exec_contract::GitProgram;
-use tddy_worktree_service::api::host_worktrees::{BoundedGit, RoomGit, WorktreeMeasurement};
+use tddy_worktree_service_api::api::host_worktrees::{BoundedGit, RoomGit, WorktreeMeasurement};
 
 struct UnmeasuringRoomGit;
 

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tddy_daemon_extensions::split_rooms::WorktreeSnapshot;
 use tddy_git_exec_contract::GitProgram;
-use tddy_worktree_service::api::host_worktrees::RoomGit;
+use tddy_worktree_service_api::api::host_worktrees::RoomGit;
 
 /// One measurement of the hosted checkout, and what the session shares alongside it.
 pub struct MeasuredWorktree {
@@ -88,7 +88,7 @@ impl WorktreeSource for LocalCheckout {
     /// Measure the checkout without ever making the caller wait on git.
     ///
     /// The measurement runs on the blocking pool and bounds *itself* by `git_timeout`
-    /// ([`WorktreeMeasurement::snapshot_worktree_within`](tddy_worktree_service::api::host_worktrees::WorktreeMeasurement::snapshot_worktree_within)), killing any `git` that overruns. That is the difference
+    /// ([`WorktreeMeasurement::snapshot_worktree_within`](tddy_worktree_service_api::api::host_worktrees::WorktreeMeasurement::snapshot_worktree_within)), killing any `git` that overruns. That is the difference
     /// between "the waiter gave up" and "the work stopped": a repository that has stopped answering
     /// (a stale index lock, a filesystem that went away) costs this worktree its freshness for a
     /// tick and nothing else, rather than leaving a pool thread and up to four `git` children

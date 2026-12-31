@@ -7,7 +7,7 @@ use std::time::{Duration, Instant};
 use tddy_daemon_extensions::split_rooms::WorktreeSnapshot;
 use tddy_daemon_kernel_config::DEFAULT_SESSION_ROOM_GIT_TIMEOUT;
 use tddy_git_exec_contract::GitProgram;
-use tddy_worktree_service::api::host_worktrees::RoomGit;
+use tddy_worktree_service_api::api::host_worktrees::RoomGit;
 
 /// The tree object of `worktree_root`'s whole working tree, staged into a temporary index.
 ///

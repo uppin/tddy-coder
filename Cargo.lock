@@ -13329,7 +13329,6 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-workflow",
  "tddy-workspace-bins",
- "tddy-worktree-service",
  "tempfile",
  "tokio",
  "uuid",

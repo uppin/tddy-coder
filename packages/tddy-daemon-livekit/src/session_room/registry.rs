@@ -20,7 +20,7 @@ use tddy_livekit::{
     TokenGenerator,
 };
 use tddy_rpc::Status;
-use tddy_worktree_service::api::host_worktrees::RoomGit;
+use tddy_worktree_service_api::api::host_worktrees::RoomGit;
 
 use crate::session_room::same_worktree_on;
 use crate::session_room::SESSION_ROOM_TOKEN_TTL;
