@@ -155,3 +155,4 @@ test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-remote_codebase_clone_p
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-clone_placement_sync_notice
 test  //tools/flat-dependencies:guard_test
 test  //tools/flat-dependencies:lines_test
+test  //packages/tddy-daemon-rpc:test-no_git_operations_acceptance

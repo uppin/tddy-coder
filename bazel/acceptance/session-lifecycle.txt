@@ -158,3 +158,4 @@ nonhermetic-test seatbelt //packages/tddy-session-lifecycle:nonhermetic-test-cla
 nonhermetic-test seatbelt //packages/tddy-session-lifecycle:nonhermetic-test-sandbox_behavior_acceptance
 nonhermetic-test seatbelt //packages/tddy-session-lifecycle:nonhermetic-test-sandboxed_claude_launch_baseline
 nonhermetic-test seatbelt //packages/tddy-session-lifecycle:nonhermetic-test-sandboxed_session_lifecycle_acceptance
+test  //packages/tddy-session-lifecycle:test-no_git_operations_acceptance
