@@ -177,6 +177,10 @@ describe("the shards of Web tests", () => {
         writeFileSync(join(dir, "bun"), `#!/bin/sh\n${listing}\n`);
         writeFileSync(join(dir, "scripts", "bazel-run.sh"), '#!/bin/sh\nprintf "%s\\n" "$@" > asked\n');
         for (const file of ["bun", "scripts/bazel-run.sh"]) chmodSync(join(dir, file), 0o755);
+        // macOS takes seconds to exec a script it has just been written (2.4 s against 20 ms warm), which
+        // is most of the test's 5 s: run each stand-in once here, outside what is timed in the step.
+        for (const file of ["bun", "scripts/bazel-run.sh"]) Bun.spawnSync([join(dir, file)], { cwd: dir });
+        rmSync(join(dir, "asked"), { force: true });
         const script = run.replaceAll("${{ matrix.shard }}", "2");
         const done = Bun.spawnSync(["bash", "-e", "-c", script], { cwd: dir, env: { ...process.env, PATH: `${dir}:${process.env.PATH}` } });
         const asked = join(dir, "asked");

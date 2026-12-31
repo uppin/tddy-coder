@@ -2,9 +2,12 @@
 //! assistant created in the web a selectable `--agent <name>`, since `tddy-coder`'s
 //! `create_workflow_backend` resolves a named def before anything else.
 
+use async_trait::async_trait;
 use tddy_discovery_api::api::agent_def::{SpecializedAgentDef, SubagentTool};
+use tddy_rpc::Status;
 use tddy_service_interface::proto::models::{AssistantEntry, ProviderEntry};
 
+use crate::api::assistants::RegistryAssistants;
 use crate::error::ModelRegistryError;
 use crate::store::ModelRegistryStore;
 
@@ -110,6 +113,27 @@ pub async fn registry_agent_def_with_credential(
     let mut def = assistant_to_agent_def(assistant, &provider)?;
     def.api_key = store.credential_for(&assistant.provider_id, caller).await?;
     Ok(Some(def))
+}
+
+/// The store as its callers read it. Each refusal becomes the `Status` the RPC surface answers,
+/// which also logs a storage failure.
+#[async_trait]
+impl RegistryAssistants for ModelRegistryStore {
+    async fn assistants(&self) -> Result<Vec<AssistantEntry>, Status> {
+        Ok(self.list_assistants().await?)
+    }
+
+    async fn agent_defs(&self) -> Result<Vec<SpecializedAgentDef>, Status> {
+        Ok(registry_agent_defs(self).await?)
+    }
+
+    async fn agent_def_with_credential(
+        &self,
+        name: &str,
+        caller: &str,
+    ) -> Result<Option<SpecializedAgentDef>, Status> {
+        Ok(registry_agent_def_with_credential(self, name, caller).await?)
+    }
 }
 
 /// A proto string field carries "" for absent; the def's optional fields carry `None`.

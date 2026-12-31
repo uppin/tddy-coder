@@ -19,7 +19,7 @@ const BUILT = "bazel-out/k8-opt/bin/packages/tddy-web/dist";
 /** A Bazel that built the bundle: one output directory holding the files the bundle has. */
 function aBazelThatBuilt(files: Record<string, string>): FakeBazel {
   return aFakeBazel({
-    prints: { cquery: `${BUILT}\n` },
+    reports: { [TARGET]: BUILT },
     built: Object.fromEntries(Object.entries(files).map(([name, content]) => [`${BUILT}/${name}`, content])),
   });
 }
@@ -53,9 +53,8 @@ describe("bazel-web-dist.sh", () => {
     // Then
     expect(result.status).toBe(0);
     // `-c opt`, like the desktop app that embeds it, so that the two share one Vite run
-    expect(bazel.callsOf("build")).toEqual([["build", "-c", "opt", TARGET]]);
-    // `files` prints the path alone; a Starlark list prints it in brackets and quotes
-    expect(bazel.callsOf("cquery")).toEqual([["cquery", "-c", "opt", "--output=files", TARGET]]);
+    expect(bazel.callsOf("build")[0]).toEqual(["build", "--show_result=1000000", "-c", "opt", TARGET]);
+    expect(bazel.calls()).toHaveLength(1);
     expect(result.staged).toEqual(["assets/index-abc.js", "index.html"]);
     expect(readFileSync(join(result.out, "assets/index-abc.js"), "utf8")).toBe("console.log(1)");
   });
@@ -130,12 +129,12 @@ describe("bazel-web-dist.sh", () => {
 });
 
 describe("what a release calls", () => {
-  test("./release stages the bundle with this script and runs no bun; publish.sh takes it from ./release", () => {
+  test("./release stages the bundle through bazel-bins.sh --web-dist and runs no bun; publish.sh takes it from ./release", () => {
     // Given
     const codeOf = (path: string) => readFileSync(join(ROOT, path), "utf8").replace(/^\s*#.*$/gm, "");
 
     // Then
-    expect(codeOf("release")).toContain("scripts/bazel-web-dist.sh");
+    expect(codeOf("release")).toContain("--web-dist packages/tddy-web/dist");
     expect(codeOf("publish.sh")).not.toContain("scripts/bazel-web-dist.sh");
     expect(codeOf("release")).not.toContain("bun run build");
     expect(codeOf("publish.sh")).not.toContain("bun run build");

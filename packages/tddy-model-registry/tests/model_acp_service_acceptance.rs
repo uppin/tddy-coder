@@ -5,7 +5,7 @@
 //! against a stub provider endpoint, so a daemon that serves no ACP, or one that never builds the
 //! provider agent, fails here rather than in a browser.
 //!
-//! `tddy-acp`'s own suite pins the agent's behavior; this one pins the daemon's surface: the
+//! `provider_agent_acceptance.rs` pins the agent's behavior; this one pins the daemon's surface: the
 //! handshake, the registry target, the credential, and the tools an assistant actually runs.
 //!
 //! PRD: docs/ft/web/1-WIP/PRD-2026-08-16-models-and-assistants.md (AC10).

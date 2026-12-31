@@ -30,7 +30,7 @@ describe("toolStatusOf", () => {
 
 describe("toolResultText", () => {
   it("unwraps a JSON string into the tool's own prose", () => {
-    // Given — how `tddy-acp::provider_agent` carries non-JSON tool output
+    // Given — how `tddy-model-registry::provider_agent` carries non-JSON tool output
     const rawOutput = JSON.stringify("3 matches in src/main.rs");
 
     // When / Then

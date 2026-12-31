@@ -202,7 +202,7 @@ test //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_orchestrator_def
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_stacks_rpc_acceptance
 test //packages/tddy-daemon-rpc:test-project_update_delete_acceptance
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-query_branch_resolution_acceptance
-test //packages/tddy-daemon-rpc:test-registry_assistant_as_agent_acceptance
+test //packages/tddy-daemon-rpc/whole/wiring-tests:test-registry_assistant_as_agent_acceptance
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-relay_peer_forwarding_acceptance
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-remote_managed_worktree_exec_tool_acceptance
 test //packages/tddy-daemon-rpc:test-repoint_local_gh_token

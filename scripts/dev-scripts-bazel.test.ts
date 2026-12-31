@@ -74,7 +74,7 @@ function aBazelThatBuildsTheStack(exits: Record<string, number> = {}): FakeBazel
   const pathOf = (name: string) => `bazel-out/k8-fastbuild/bin/${name}`;
   return aFakeBazel({
     exits,
-    prints: { cquery: rows.map(({ name, label }) => `@@${label}\t${pathOf(name)}\n`).join("") },
+    reports: Object.fromEntries(rows.map(({ name, label }) => [label, pathOf(name)])),
     built: Object.fromEntries(
       rows.map(({ name }) => [
         pathOf(name),
@@ -101,7 +101,7 @@ class ACheckout {
       symlinkSync(join(ROOT, name), join(this.root, name));
     }
     mkdirSync(join(this.root, "scripts"));
-    for (const name of ["dev-livekit.sh", "dev-process.sh", "bazel-bins.sh", "bazel-run.sh", "bazel-package.sh"]) {
+    for (const name of ["dev-livekit.sh", "dev-process.sh", "bazel-bins.sh", "bazel-stage-lib.sh", "bazel-run.sh", "bazel-package.sh"]) {
       symlinkSync(join(ROOT, "scripts", name), join(this.root, "scripts", name));
     }
     mkdirSync(this.stubs);
@@ -285,7 +285,7 @@ function aBazelThatBuildsTheSandbox(): FakeBazel {
   const rows = rowsOfSet("release").filter(({ name }) => SANDBOX.includes(name));
   const pathOf = (name: string) => `bazel-out/k8-fastbuild/bin/${name}`;
   return aFakeBazel({
-    prints: { cquery: rows.map(({ name, label }) => `@@${label}\t${pathOf(name)}\n`).join("") },
+    reports: Object.fromEntries(rows.map(({ name, label }) => [label, pathOf(name)])),
     built: Object.fromEntries(rows.map(({ name }) => [pathOf(name), '#!/bin/sh\necho started "$0" "$@"\n'])),
   });
 }

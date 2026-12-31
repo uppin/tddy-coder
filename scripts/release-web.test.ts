@@ -8,7 +8,7 @@ import { dirname, join } from "node:path";
  * `./release` builds the tddy-web bundle alongside the release binaries, so
  * `./install --systemd` finds `packages/tddy-web/dist` without a separate web
  * build. `./release --headless` (and `./install --systemd --build --headless`)
- * skip the bundle; `--desktop` still builds it exactly once, before the
+ * skip the bundle; `--desktop` builds it in the same single Bazel build as the
  * application that embeds it.
  */
 
@@ -25,7 +25,7 @@ function aReleaseCheckout() {
     ".bazelversion",
     "scripts/bazel-run.sh",
     "scripts/bazel-bins.sh",
-    "scripts/bazel-web-dist.sh",
+    "scripts/bazel-stage-lib.sh",
     "bazel/binaries.tsv",
   ]) {
     mkdirSync(join(root, dirname(file)), { recursive: true });
@@ -49,12 +49,8 @@ function aReleaseCheckout() {
       '    p="$(path_for "$a")"',
       `    if [ "$a" = "${WEB_TARGET}" ]; then mkdir -p "$execroot/$p"; printf '<html></html>' > "$execroot/$p/index.html";`,
       '    else mkdir -p "$execroot/$(dirname "$p")"; printf \'%s\' "$a" > "$execroot/$p"; chmod +x "$execroot/$p"; fi ;; esac; done',
-      'elif [ "$command" = cquery ]; then',
-      '  case "$*" in *--output=files*) path_for "${@: -1}" ;; *)',
-      '    for a in "$@"; do case "$a" in set\\(*)',
-      '      inner="${a#set(}"; inner="${inner%)}"',
-      '      for label in $inner; do printf \'@@%s\\t%s\\n\' "$label" "$(path_for "$label")"; done ;; esac; done ;; esac',
-      'elif [ "$command" = info ]; then printf \'%s\\n\' "$execroot"; fi',
+      '  for a in "$@"; do case "$a" in //*) printf \'Target %s up-to-date:\\n  %s/%s\\n\' "$a" "$execroot" "$(path_for "$a")" ;; esac; done',
+      'fi',
       "",
     ].join("\n"),
   );
@@ -84,7 +80,9 @@ describe("./release and the web bundle", () => {
     expect(result.status).toBe(0);
     expect(readFileSync(join(root, "target/release/tddy-daemon"), "utf8")).toContain("tddy-daemon");
     expect(readFileSync(join(root, "packages/tddy-web/dist/index.html"), "utf8")).toBe("<html></html>");
-    expect(result.calls.filter((call) => call.split(" ").includes("build") && call.includes(WEB_TARGET))).toHaveLength(1);
+    // the whole release is one Bazel call, the bundle among its targets
+    expect(result.calls).toHaveLength(1);
+    expect(result.calls[0]).toContain(WEB_TARGET);
   });
 
   test("--headless stages the binaries and builds no bundle", () => {
@@ -115,13 +113,53 @@ describe("./release and the web bundle", () => {
     expect(result.calls).toEqual([]);
   });
 
-  test("--desktop builds the bundle once, before the application that embeds it", () => {
+  test("--desktop adds the application to the same one Bazel build, with no order kept by the script", () => {
+    // Given a fresh checkout
+    const { run, root } = aReleaseCheckout();
+
+    // When
+    const result = run(["--desktop"]);
+
+    // Then: one call holds the binaries, the bundle and the application
+    expect(result.calls).toHaveLength(1);
+    expect(result.calls[0]).toContain(WEB_TARGET);
+    expect(result.calls[0]).toContain("//packages/tddy-desktop/src-tauri:tddy-desktop-production");
+    expect(result.calls[0]).toContain("//packages/tddy-daemon:bin-tddy-daemon");
+    expect(readFileSync(join(root, "packages/tddy-web/dist/index.html"), "utf8")).toBe("<html></html>");
+    expect(existsSync(join(root, "target/release/tddy-desktop"))).toBe(true);
+  });
+
+  test("--headless is one Bazel call too", () => {
+    // Given a fresh checkout
+    const { run } = aReleaseCheckout();
+
+    // When
+    const result = run(["--headless"]);
+
+    // Then
+    expect(result.calls).toHaveLength(1);
+  });
+
+  test("--installers without --desktop is refused before Bazel runs", () => {
+    // Given a fresh checkout
+    const { run } = aReleaseCheckout();
+
+    // When
+    const result = run(["--installers"]);
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain("--installers requires --desktop");
+    expect(result.calls).toEqual([]);
+  });
+
+  test("the script keeps no build order and calls the staging script once", () => {
     // Given the release script without its comments
     const code = codeOf("release");
 
-    // Then: one bundle build, ahead of the desktop set's build
-    expect(code.split("scripts/bazel-web-dist.sh").length - 1).toBe(1);
-    expect(code.indexOf("scripts/bazel-web-dist.sh")).toBeLessThan(code.indexOf("--set desktop"));
+    // Then
+    expect(code).not.toContain("bazel-web-dist.sh");
+    expect(code.split("scripts/bazel-bins.sh").length - 1).toBe(1);
   });
 });
 

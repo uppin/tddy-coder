@@ -3,7 +3,7 @@
  * agent's reply into the chat pane — reusing `AcpService.Session` and `useAcpSession` rather than a
  * second chat implementation.
  *
- * The provider-backed ACP agent lives in `tddy-acp`; from the browser's side it is the same bidi
+ * The provider-backed ACP agent lives in `tddy-model-registry`; from the browser's side it is the same bidi
  * stream the pr-stack chat already speaks, so the same in-memory `AcpService` fake drives it.
  *
  * PRD: docs/ft/web/1-WIP/PRD-2026-08-16-models-and-assistants.md (AC10).

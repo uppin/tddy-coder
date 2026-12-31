@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { lstatSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { aFakeBazel, type FakeBazel } from "./fixtures/fake-bazel";
@@ -21,7 +21,7 @@ const ECHO_SERVER = "//packages/tddy-livekit-compat-tests:example-echo_server";
 function aBazelThatBuilds(outputs: Record<string, string>): FakeBazel {
   const targets = Object.entries(outputs);
   return aFakeBazel({
-    prints: { cquery: targets.map(([label, path]) => `@@${label}\t${path}\n`).join("") },
+    reports: outputs,
     built: Object.fromEntries(targets.map(([label, path]) => [path, label])),
   });
 }
@@ -69,8 +69,10 @@ describe("bazel-bins.sh", () => {
 
     // Then
     expect(result.status).toBe(0);
-    expect(bazel.callsOf("build")).toHaveLength(1);
+    // one Bazel call in all: the paths come from the build's own output, not from a cquery or an info
+    expect(bazel.calls().map((call) => call[0])).toEqual(["build"]);
     expect(bazel.callsOf("build")[0]).toEqual(expect.arrayContaining(["-c", "opt", ASKPASS, TOOLS]));
+    expect(bazel.callsOf("build")[0].some((arg) => /^--show_result=\d{4,}$/.test(arg))).toBe(true);
     expect(result.staged).toEqual(["tddy-askpass", "tddy-tools"]);
     expect(readFileSync(join(result.out, "tddy-tools"), "utf8")).toBe(TOOLS);
   });
@@ -154,7 +156,7 @@ describe("bazel-bins.sh", () => {
 
   test("a binary Bazel reports but did not write fails the run and is named", () => {
     // Given
-    const bazel = aFakeBazel({ prints: { cquery: `@@${ASKPASS}\tbazel-out/k8-fastbuild/bin/gone\n` } });
+    const bazel = aFakeBazel({ reports: { [ASKPASS]: "bazel-out/k8-fastbuild/bin/gone" } });
 
     // When
     const result = stage(bazel, ["--profile", "debug", "--bin", "tddy-askpass"]);
@@ -162,6 +164,83 @@ describe("bazel-bins.sh", () => {
     // Then
     expect(result.status).toBe(1);
     expect(result.stderr).toContain("tddy-askpass");
+  });
+});
+
+describe("bazel-bins.sh with --web-dist", () => {
+  const WEB = "//packages/tddy-web:dist";
+  const WEB_OUT = "bazel-out/k8-opt/bin/packages/tddy-web/dist";
+  const ASKPASS_OUT = "bazel-out/k8-opt/bin/packages/tddy-askpass/bin-tddy-askpass";
+
+  test("builds the bundle in the same one Bazel call and stages it beside the binaries", () => {
+    // Given
+    const bazel = aFakeBazel({
+      reports: { [ASKPASS]: ASKPASS_OUT, [WEB]: WEB_OUT },
+      built: { [ASKPASS_OUT]: ASKPASS, [`${WEB_OUT}/index.html`]: "<html></html>", [`${WEB_OUT}/assets/a.js`]: "1" },
+    });
+    const web = join(mkdtempSync(join(tmpdir(), "bazel-bins-web-")), "dist");
+
+    // When
+    const result = stage(bazel, ["--profile", "release", "--bin", "tddy-askpass", "--web-dist", web]);
+
+    // Then
+    expect(result.status).toBe(0);
+    expect(bazel.calls().map((call) => call[0])).toEqual(["build"]);
+    expect(bazel.callsOf("build")[0]).toEqual(expect.arrayContaining(["-c", "opt", ASKPASS, WEB]));
+    expect(result.staged).toEqual(["tddy-askpass"]);
+    expect(readFileSync(join(web, "assets/a.js"), "utf8")).toBe("1");
+  });
+
+  test("a label Bazel reports no path for stages nothing, binaries or bundle, and is named", () => {
+    // Given the bundle was reported and the binary was not
+    const bazel = aFakeBazel({
+      reports: { [WEB]: WEB_OUT },
+      built: { [`${WEB_OUT}/index.html`]: "<html></html>" },
+    });
+    const web = join(mkdtempSync(join(tmpdir(), "bazel-bins-web-")), "dist");
+
+    // When
+    const result = stage(bazel, ["--profile", "release", "--bin", "tddy-askpass", "--web-dist", web]);
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(ASKPASS);
+    expect(result.staged).toEqual([]);
+    expect(existsSync(web)).toBe(false);
+  });
+
+  test("a bundle Bazel reports no path for stages no binary either, and is named", () => {
+    // Given
+    const bazel = aFakeBazel({ reports: { [ASKPASS]: ASKPASS_OUT }, built: { [ASKPASS_OUT]: ASKPASS } });
+    const web = join(mkdtempSync(join(tmpdir(), "bazel-bins-web-")), "dist");
+
+    // When
+    const result = stage(bazel, ["--profile", "release", "--bin", "tddy-askpass", "--web-dist", web]);
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(WEB);
+    expect(result.staged).toEqual([]);
+  });
+});
+
+describe("the paths of a real `bazel build --show_result` (scripts/bazel-stage-lib.sh)", () => {
+  const SAMPLE = join(import.meta.dir, "fixtures", "bazel-show-result.txt");
+  const pathOf = (label: string) =>
+    spawnSync("bash", ["-c", `source "${join(import.meta.dir, "bazel-stage-lib.sh")}"; built_path "${SAMPLE}" "${label}"`], {
+      encoding: "utf8",
+    }).stdout.trim();
+
+  test("finds each target's output in a sample captured from the pinned Bazel", () => {
+    expect(pathOf("//packages/tddy-askpass:bin-tddy-askpass")).toEndWith(
+      "/bazel-out/darwin_arm64-opt/bin/packages/tddy-askpass/bin-tddy-askpass",
+    );
+    expect(pathOf("//packages/tddy-web:dist")).toEndWith("/bin/packages/tddy-web/dist");
+  });
+
+  test("prints nothing for a label the build did not report, never a neighbour's path", () => {
+    expect(pathOf("//packages/tddy-coder-cli:bin")).toBe("");
+    expect(pathOf("//packages/tddy-tools-cli:tddy-tools-cli")).toBe("");
   });
 });
 
