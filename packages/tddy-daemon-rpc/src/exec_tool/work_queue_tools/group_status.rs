@@ -35,21 +35,21 @@ impl DaemonStackTools {
                 &self.session_token,
             )
             .ok();
+        let engine = self.engine.get()?;
         let rows = match site {
             Some(site) => {
-                tddy_work_queue::inbox_reads::work_queue_status_view(
-                    site.inbox.as_ref(),
-                    &site.repo,
-                    &queue,
-                )
-                .await
-                .items
+                engine
+                    .work_queue_status_view(site.inbox.as_ref(), &site.repo, &queue)
+                    .await
+                    .items
             }
             None => {
                 let stored = queue.clone();
-                tokio::task::spawn_blocking(move || status_rows::stored_status_rows(&stored))
-                    .await
-                    .map_err(|e| format!("the group status failed to finish: {e}"))?
+                tokio::task::spawn_blocking(move || {
+                    status_rows::stored_status_rows(engine.as_ref(), &stored)
+                })
+                .await
+                .map_err(|e| format!("the group status failed to finish: {e}"))?
             }
         };
         let members =

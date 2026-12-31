@@ -26,9 +26,11 @@ use std::path::Path;
 
 use common::{a_planned_node, assert_rejected, node_ids, parents_of, stack_of, write_stack};
 use tddy_changeset_api::api::changeset::WorkItem;
+use tddy_work_queue::api::items::{
+    AddWorkItemInput, AdoptedPrFacts, SessionWorkQueue, UpdateWorkItemInput,
+};
 use tddy_work_queue::item_ops::{
     add_work_item, adopt_pr_as_stack_node, delete_work_item, move_work_item, update_work_item,
-    AddWorkItemInput, AdoptedPrFacts, SessionWorkQueue, UpdateWorkItemInput,
 };
 
 /// The session stack at `dir`, read and written on disk.

@@ -10,7 +10,8 @@
 
 use std::path::Path;
 use tddy_changeset_api::api::changeset::{Changeset, WorkQueue};
-use tddy_work_queue::item_ops::{add_work_item, AddWorkItemInput, SessionWorkQueue};
+use tddy_work_queue::api::items::{AddWorkItemInput, SessionWorkQueue};
+use tddy_work_queue::item_ops::add_work_item;
 
 /// The session stack at `dir`, read and written on disk.
 fn session(dir: &Path) -> SessionWorkQueue<'_> {

@@ -1,10 +1,10 @@
 //! Wire views of an item's chain health (`#workqueue` 12/14): the status stream's messages and the
-//! `work_queue_status` tool's JSON. The reading itself is `tddy_work_queue::chain_health_reads`.
+//! `work_queue_status` tool's JSON. The reading itself is the work queue engine's
+//! `queue_chain_health`.
 
 use serde_json::{json, Value};
 use tddy_service::proto::work_queue::{LeakView, LineStateView};
-use tddy_work_queue::chain_health::{Leak, LineState};
-use tddy_work_queue::chain_health_reads::ItemChainHealth;
+use tddy_work_queue_api::api::chain_health::{ItemChainHealth, Leak, LineState};
 
 pub(crate) fn leak_views(leaks: &[Leak]) -> Vec<LeakView> {
     leaks

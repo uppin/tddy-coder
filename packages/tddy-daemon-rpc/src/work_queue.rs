@@ -74,6 +74,10 @@ pub struct WorkQueueRpcHandler {
     /// a host with nothing attached, where whatever needs GitHub is refused.
     pub(crate) work_queue_github:
         Arc<OnceLock<Arc<dyn crate::exec_tool::work_queue_tools::WorkQueueGithubClients>>>,
+    /// What runs this family's stack operations, shared with the exec-tool handler
+    /// [`RpcHandlers::attach_work_queue_engine`](crate::RpcHandlers::attach_work_queue_engine)
+    /// fills; empty on a host with nothing attached, where a stack operation is refused.
+    pub(crate) work_queue_engine: crate::exec_tool::work_queue_tools::AttachedEngine,
     /// What asks GitHub who a token belongs to, for a schedule's commit identity.
     account_identity_probe: Option<
         tddy_session_lifecycle::connection_service::session_acting_identity::AccountIdentityProbe,
@@ -114,6 +118,7 @@ impl WorkQueueRpcHandler {
             pr_watcher: host.pr_watcher(),
             session_token_signer: host.session_token_signer(),
             work_queue_github: Arc::new(OnceLock::new()),
+            work_queue_engine: Default::default(),
             account_identity_probe: host.account_identity_probe(),
             notification_bus: host.session_notification_bus(),
             query_branch_lanes: blocking_lane::QueryBranchLanes::new(),
@@ -142,8 +147,11 @@ mod queue_changes;
 mod queue_watch;
 #[cfg(test)]
 mod repoint_github_token_unit_tests;
+mod schedule_runner;
 pub(crate) mod schedule_watch;
 pub(crate) mod schedules;
+#[cfg(test)]
+pub(crate) mod scripted_engine;
 #[cfg(test)]
 mod scripted_inbox;
 pub(crate) mod stack_follow;

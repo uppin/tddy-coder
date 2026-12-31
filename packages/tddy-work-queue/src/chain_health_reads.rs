@@ -12,18 +12,11 @@ use tddy_changeset_api::api::changeset::WorkQueue;
 use tddy_github_api::api::pr_api::{PrDetail, PrState};
 use tddy_github_inbox_api::api::{GithubInboxReads, PrCommit, RepoSlug};
 
-use crate::chain_health::{leaks, line_state, Leak, LineState};
+use crate::api::chain_health::ItemChainHealth;
+use crate::chain_health::{leaks, line_state};
 use crate::commit_flow::shared_for;
 use tddy_work_queue_rules::line_branches::{item_branches, ItemBranch};
 use tddy_work_queue_rules::lineage::LineEndpoint;
-
-/// One item's verdicts. `line` is `None` for an item that owns no open PR.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ItemChainHealth {
-    pub item_id: String,
-    pub leaks: Vec<Leak>,
-    pub line: Option<LineState>,
-}
 
 fn is_live(pr: &PrDetail) -> bool {
     matches!(pr.state, PrState::Open | PrState::Draft)

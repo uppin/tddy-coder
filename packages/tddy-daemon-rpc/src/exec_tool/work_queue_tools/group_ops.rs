@@ -11,7 +11,7 @@ use tddy_core::changeset::WorkQueue;
 use tddy_github_api::api::pr_api::{GithubPrInsightApi, PrDetail, PrState};
 use tddy_github_api::api::stacks::GithubStack;
 use tddy_tool_engine::work_group_tools::{GroupSlot, MemberSource, WorkGroupOp};
-use tddy_work_queue::item_ops::{adopt_pr_as_stack_node, AdoptedPrFacts, WorkQueueHome};
+use tddy_work_queue_api::api::items::AdoptedPrFacts;
 use tddy_work_queue_rules::groups::{
     add_member, create_group, make_group, member_for_pull, members_in_order, move_member,
     remove_member, MemberPlacement,
@@ -73,16 +73,14 @@ fn edit_queue(
     tool_name: &str,
     edit: impl FnOnce(&mut WorkQueue) -> Result<(), String>,
 ) -> Result<(), String> {
-    let home = env.home()?;
     let mut refusal: Option<String> = None;
-    home.update_stack(|queue| {
+    env.update_queue(&format!("{tool_name}: failed to write queue"), |queue| {
         let mut candidate = queue.clone();
         match edit(&mut candidate) {
             Ok(()) => *queue = candidate,
             Err(reason) => refusal = Some(reason),
         }
-    })
-    .map_err(|e| format!("{tool_name}: failed to write queue: {e}"))?;
+    })?;
     match refusal {
         Some(reason) => Err(reason),
         None => Ok(()),
@@ -113,10 +111,10 @@ fn group_mutation(env: &OpEnv, github: &GithubSource, op: WorkGroupOp) -> Result
                     item_id
                 }
                 None => {
-                    let home = env.home()?;
                     let mut group_id = String::new();
-                    home.update_stack(|queue| group_id = create_group(queue, &title, &description))
-                        .map_err(|e| format!("work_group_create: failed to write queue: {e}"))?;
+                    env.update_queue("work_group_create: failed to write queue", |queue| {
+                        group_id = create_group(queue, &title, &description);
+                    })?;
                     group_id
                 }
             };
@@ -337,19 +335,21 @@ fn adopt_pr(
 /// PR (`WorkItem.pr`) — the group member's reads key on it.
 fn adopt_from(env: &OpEnv, pull_number: u64, pr: &PrDetail) -> Result<String, String> {
     let home = env.home()?;
-    let node = adopt_pr_as_stack_node(
-        &home,
-        AdoptedPrFacts {
-            pull_number,
-            title: pr.title.clone(),
-            body: pr.body.clone(),
-            head_branch: pr.head_branch.clone(),
-            url: pr.url.clone(),
-            phase: pr_phase(pr.state).to_string(),
-        },
-        vec![],
-    )
-    .map_err(|e| format!("adopting PR #{pull_number} as a work item: {e}"))?;
+    let engine = env.engine.get()?;
+    let node = engine
+        .adopt_pr_as_stack_node(
+            &home,
+            AdoptedPrFacts {
+                pull_number,
+                title: pr.title.clone(),
+                body: pr.body.clone(),
+                head_branch: pr.head_branch.clone(),
+                url: pr.url.clone(),
+                phase: pr_phase(pr.state).to_string(),
+            },
+            vec![],
+        )
+        .map_err(|e| format!("adopting PR #{pull_number} as a work item: {e}"))?;
     let assigned = tddy_core::changeset::AssignedPr {
         number: pull_number,
         url: pr.url.clone(),
@@ -357,12 +357,12 @@ fn adopt_from(env: &OpEnv, pull_number: u64, pr: &PrDetail) -> Result<String, St
     };
     let node_id = node.node_id.clone();
     let mut failure: Option<String> = None;
-    home.update_stack(|queue| {
+    let context = format!("adopting PR #{pull_number}: assigning it to the new item");
+    env.update_queue(&context, |queue| {
         if let Err(e) = tddy_work_queue_rules::item_links::assign_pr(queue, &node_id, assigned) {
             failure = Some(e.to_string());
         }
-    })
-    .map_err(|e| format!("adopting PR #{pull_number}: assigning it to the new item: {e}"))?;
+    })?;
     if let Some(reason) = failure {
         return Err(format!("adopting PR #{pull_number}: {reason}"));
     }

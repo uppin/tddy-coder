@@ -109,6 +109,19 @@ pub enum InboxError {
     NotFound,
 }
 
+impl InboxError {
+    /// What an operator reads when the inbox could not produce a row.
+    pub fn reason(&self) -> String {
+        match self {
+            InboxError::Unavailable(reason) => reason.clone(),
+            InboxError::RateLimited { reset_at_unix_s } => {
+                format!("GitHub's rate limit is spent until {reset_at_unix_s} (unix seconds)")
+            }
+            InboxError::NotFound => "GitHub answered 404".to_string(),
+        }
+    }
+}
+
 /// A subscription: the events of one repository, filtered to some kinds. Dropping it unsubscribes;
 /// a repository with no subscriber left stops its feed.
 pub struct InboxSubscription {

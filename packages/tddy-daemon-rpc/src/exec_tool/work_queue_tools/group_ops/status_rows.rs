@@ -8,6 +8,8 @@ use serde_json::{json, Value};
 
 use tddy_service::proto::work_queue::WorkItemStatus;
 
+use tddy_work_queue_api::api::engine::WorkQueueEngine;
+
 /// One member's row, the shape a `work_queue_status` row carries.
 pub(crate) fn member_row(status: &WorkItemStatus) -> Value {
     json!({
@@ -31,7 +33,10 @@ pub(crate) fn member_row(status: &WorkItemStatus) -> Value {
 /// assigned PR's existence) carries, its wave and binding needs, no live PR state and no checks —
 /// the way `work_queue_status` answers when the inbox is unavailable. Each group's roll-up is
 /// folded from these rows.
-pub(crate) fn stored_status_rows(queue: &WorkQueue) -> Vec<WorkItemStatus> {
+pub(crate) fn stored_status_rows(
+    engine: &dyn WorkQueueEngine,
+    queue: &WorkQueue,
+) -> Vec<WorkItemStatus> {
     let derived = tddy_work_queue_rules::waves::queue_waves(
         &tddy_work_queue_rules::waves::wave_items(queue),
         &tddy_work_queue_rules::lineage::dependencies_of(queue),
@@ -74,7 +79,7 @@ pub(crate) fn stored_status_rows(queue: &WorkQueue) -> Vec<WorkItemStatus> {
             }
         })
         .collect();
-    tddy_work_queue::group_rollup::attach_to_rows(queue, derived.as_ref(), &mut rows);
+    engine.attach_to_rows(queue, derived.as_ref(), &mut rows);
     rows
 }
 

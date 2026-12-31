@@ -68,6 +68,12 @@ tddy_rust_crate(
         "//packages/tddy-session-agents",
         "//packages/tddy-service/replay:tddy-service-replay",
         "//packages/tddy-tool-engine",
+        # The work queue engine the suites on stack operations attach, as the daemon does.
+        "//packages/tddy-accounts",
+        "//packages/tddy-changeset/api:api",
+        "//packages/tddy-github/api:api",
+        "//packages/tddy-work-queue",
+        "//packages/tddy-work-queue/api:api",
         "//packages/tddy-workspace-bins",
     ],
     test_bins = {

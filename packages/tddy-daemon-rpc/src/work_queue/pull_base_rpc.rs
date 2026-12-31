@@ -13,6 +13,7 @@ use tddy_service::proto::types::BranchSession;
 use tddy_service::proto::work_queue::{PullBaseIntoBranchRequest, PullBaseIntoBranchResponse};
 use tddy_session_lifecycle::connection_service::{spawn_blocking_with_timeout, wire_same};
 use tddy_session_lifecycle::session_reader::DaemonSessionListing;
+use tddy_work_queue_api::api::items::{BaseSyncStrategy, PullBaseRequest, SessionWorkQueue};
 use tddy_worktree_service::branch_owner::find_session_owning_branch;
 
 impl WorkQueueRpcHandler {
@@ -54,7 +55,11 @@ impl WorkQueueRpcHandler {
             )
             })?;
 
-        let strategy = tddy_work_queue::item_ops::BaseSyncStrategy::from_wire(&req.strategy);
+        let engine = self
+            .work_queue_engine
+            .get()
+            .map_err(Status::failed_precondition)?;
+        let strategy = BaseSyncStrategy::from_wire(&req.strategy);
         let node_id = req.item_id.trim().to_string();
         let base_branch = req.base_branch.trim().to_string();
         let dirty_worktree_action = req.dirty_worktree_action.clone();
@@ -64,16 +69,17 @@ impl WorkQueueRpcHandler {
         let git = crate::resolved_git(&self.git)?;
         let plumbing = crate::git_plumbing();
         let fs = std::sync::Arc::clone(&self.fs);
+        let pulling = std::sync::Arc::clone(&engine);
         let report = tokio::task::spawn_blocking(move || {
-            tddy_work_queue::item_ops::pull_base_into_node_branch(
+            pulling.pull_base_into_node_branch(
                 &git,
                 &*plumbing,
-                &tddy_work_queue::item_ops::SessionWorkQueue {
+                &SessionWorkQueue {
                     fs,
                     session_dir: &session_dir_for_op,
                 },
                 &repo_root_for_op,
-                &tddy_work_queue::item_ops::PullBaseRequest {
+                &PullBaseRequest {
                     node_id: &node_id,
                     base_branch: &base_branch,
                     strategy,
@@ -126,6 +132,7 @@ impl WorkQueueRpcHandler {
                     None => BranchSession::default(),
                 };
                 let worktree = wire_same_anyhow(&worktree_leg(
+                    engine.as_ref(),
                     &resolver,
                     Some(&resolution_repo_root),
                     &resolution_branch,

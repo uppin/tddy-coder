@@ -2,7 +2,8 @@
 
 The PR-stack data model and its git/GitHub operations: everything that reads or writes a session's
 `Changeset.stack`, and the syncs that keep a node's branch and pull request in line with it. Its
-interface (`api/`) defines the `work_queue.WorkQueueService` handler trait; the adapter and the
+interface (`api/`) defines the `work_queue.WorkQueueService` handler trait and the engine port
+`WorkQueueEngine`, which `port.rs` implements and `tddy-daemon` injects; the adapter and the
 transport entry are `tddy-daemon-rpc`'s. What the queue decides without git, GitHub or a store is
 `tddy-work-queue-rules`' (`rules/`).
 
@@ -25,7 +26,7 @@ and the `pr_*` stack tools, which call everything below.
 | `docs.rs` | per-node `PRD.md` / `changeset.md` paths, writing and validation |
 | `rules/src/` | the queue's decisions: `lineage`, `waves`, `schedule`, `groups`, `group_session`, `group_stack_sync`, `internal_status`, `item_links` / `item_files` / `item_annotations`, `node_views` (`NodeView`, `effective_base_ref`), `line_branches`, `numbering`, `pull_numbers`, `op_journal` (`WorkQueueOpJournal`, `MergePhase`) |
 | `engine.rs` | `propagate`, `land` behind the `QueueGit` / `QueueGithub` ports (replaced `execute_stack_merge`, `execute_stack_repoint`) |
-| `schedule_runner.rs` | `ScheduleRunner`: fires an armed schedule exactly once |
+| `port.rs` | `LocalWorkQueueEngine`: the engine port, one call of this crate's functions per method |
 | `assess.rs` | assembling node views from the queue and its child sessions |
 | `git_ops.rs` | rebase / merge-base / force-push / commit / push helpers |
 | `pr_insight.rs` | read-side shaping for the PR-inspection tools; `pr_number_from_status_url` |

@@ -1,5 +1,5 @@
 //! Merge, propagate and land (`#workqueue` 14/14) as the daemon runs them: the engines of
-//! `tddy_work_queue::engine` over [`DaemonQueueWorld`], with the merge journal kept beside them.
+//! the work queue engine over [`DaemonQueueWorld`], with the merge journal kept beside them.
 //!
 //! `work_item_merge` is a land of one item, `work_item_repoint` a propagation of one item — one
 //! path with one set of checks. The direct tools do not evaluate the schedule conditions of n13
@@ -8,8 +8,8 @@
 use std::collections::HashMap;
 
 use serde_json::{json, Value};
-use tddy_work_queue::engine::{
-    land, propagate, EngineRefusal, LandItem, LandReport, PropagateRequest, Propagated,
+use tddy_work_queue_api::api::landing::{
+    EngineRefusal, LandItem, LandReport, PropagateRequest, Propagated,
 };
 use tddy_work_queue_rules::lineage::{dependencies_of, planned_line_parent, LineEndpoint};
 use tddy_work_queue_rules::op_journal::{MergePhase, WorkQueueOpJournal};
@@ -158,7 +158,7 @@ fn propagate_unannounced(
         }
     };
     let request = request_for(&world, item_id, &onto, force).map_err(EngineRefusal::Failed)?;
-    drive(propagate(&world, &world, &request))
+    drive(world.engine().propagate(&world, &world, &request))
 }
 
 /// What a propagation announces: where it went, or why it was refused.
@@ -248,7 +248,7 @@ fn run_land(
             .collect(),
     };
     write_journal(fs, env, &journal)?;
-    let report = drive(land(world, world, line));
+    let report = drive(world.engine().land(world, world, line));
     if let Some((_, sha)) = report.landed.last() {
         journal.merge_phase = MergePhase::PrMerged { sha: sha.clone() };
         write_journal(fs, env, &journal)?;

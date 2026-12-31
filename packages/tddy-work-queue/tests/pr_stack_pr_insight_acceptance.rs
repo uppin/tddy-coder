@@ -20,9 +20,8 @@ use common::{
     write_stack, written_at, REPO,
 };
 use tddy_github_api::api::pr_api::{PrFile, PrSearchQuery, PrState};
-use tddy_work_queue::pr_insight::{
-    read_pr, read_pr_comments, search_repository_prs, PrSearchInput, PrThreadComment, ReviewerState,
-};
+use tddy_work_queue::api::pull_requests::{PrSearchInput, PrThreadComment, ReviewerState};
+use tddy_work_queue::pr_insight::{read_pr, read_pr_comments, search_repository_prs};
 use tddy_work_queue_rules::pull_numbers::pull_number_for_node;
 
 const BRANCH_N1: &str = "feature/stack/n1";

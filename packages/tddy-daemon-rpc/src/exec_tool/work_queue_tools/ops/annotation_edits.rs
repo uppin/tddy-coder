@@ -4,7 +4,6 @@ use tddy_core::changeset::WorkQueue;
 use tddy_work_queue_rules::{item_annotations, item_links};
 
 use super::OpEnv;
-use tddy_work_queue::item_ops::WorkQueueHome;
 
 /// A refused annotation edit as the tool reports it — the same words the RPC uses.
 fn annotation_refusal_message(error: item_annotations::AnnotationError) -> String {
@@ -24,15 +23,13 @@ pub(crate) fn edit_annotations(
     edit: impl FnOnce(&mut WorkQueue) -> Result<(), item_annotations::AnnotationError>,
 ) -> Result<Value, String> {
     let mut refused = None;
-    env.home()?
-        .update_stack(|queue| {
-            let mut edited = queue.clone();
-            match edit(&mut edited) {
-                Ok(()) => *queue = edited,
-                Err(error) => refused = Some(error),
-            }
-        })
-        .map_err(|e| format!("annotate: {e}"))?;
+    env.update_queue("annotate", |queue| {
+        let mut edited = queue.clone();
+        match edit(&mut edited) {
+            Ok(()) => *queue = edited,
+            Err(error) => refused = Some(error),
+        }
+    })?;
     if let Some(error) = refused {
         return Err(annotation_refusal_message(error));
     }
@@ -55,15 +52,13 @@ pub(crate) fn edit_links(
     edit: impl FnOnce(&mut WorkQueue) -> Result<(), item_links::ItemLinkError>,
 ) -> Result<Value, String> {
     let mut refused = None;
-    env.home()?
-        .update_stack(|queue| {
-            let mut edited = queue.clone();
-            match edit(&mut edited) {
-                Ok(()) => *queue = edited,
-                Err(error) => refused = Some(error),
-            }
-        })
-        .map_err(|e| format!("link: {e}"))?;
+    env.update_queue("link", |queue| {
+        let mut edited = queue.clone();
+        match edit(&mut edited) {
+            Ok(()) => *queue = edited,
+            Err(error) => refused = Some(error),
+        }
+    })?;
     if let Some(error) = refused {
         return Err(error.to_string());
     }

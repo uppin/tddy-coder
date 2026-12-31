@@ -49,6 +49,7 @@ impl DaemonStackTools {
                 session_id: self.caller_session_id.clone(),
             },
             now_ms: real_now_ms(),
+            engine: self.engine.clone(),
         }
     }
 

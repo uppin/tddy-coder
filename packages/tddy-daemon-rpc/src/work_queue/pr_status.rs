@@ -76,14 +76,18 @@ impl WorkQueueRpcHandler {
                 PrStatusView::default()
             } else {
                 match site {
-                    Ok(site) => {
-                        tddy_work_queue::inbox_reads::pr_status_view_through_inbox(
-                            site.inbox.as_ref(),
-                            &site.repo,
-                            branch,
-                        )
-                        .await
-                    }
+                    Ok(site) => match self.work_queue_engine.get() {
+                        Ok(engine) => {
+                            engine
+                                .pr_status_view_through_inbox(
+                                    site.inbox.as_ref(),
+                                    &site.repo,
+                                    branch,
+                                )
+                                .await
+                        }
+                        Err(reason) => pr_status_unavailable(branch, reason),
+                    },
                     Err(reason) => pr_status_unavailable(branch, reason),
                 }
             }

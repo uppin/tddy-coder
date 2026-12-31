@@ -14,13 +14,14 @@
 //! PRD: docs/ft/web/1-WIP/PRD-2026-11-10-stack-web-by-id.md
 //! Changeset: docs/dev/1-WIP/2026-11-10-stack-web-by-id.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
 use support::{
-    a_host, Host, InProcessPeers, HOST_A, HOST_B, OTHER_PROJECT, SILENT_HOST, THIS_PROJECT,
+    Host, InProcessPeers, HOST_A, HOST_B, OTHER_PROJECT, SILENT_HOST, THIS_PROJECT,
     WORK_QUEUE_SERVICE,
 };
 use tddy_core::changeset::{WorkItem, WorkQueue};
@@ -32,6 +33,16 @@ use tddy_service::proto::work_queue::{
     ListProjectWorkQueuesResponse, WorkQueueAddress, WorkQueueService, WorkQueueSummary,
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
+use tddy_work_queue::port::LocalWorkQueueEngine;
+
+/// [`support::a_host`] with the work queue engine attached, as the daemon attaches it.
+fn a_host(instance_id: &str, peers: &Arc<InProcessPeers>) -> Host {
+    let host = support::a_host(instance_id, peers);
+    host.daemon
+        .handlers()
+        .attach_work_queue_engine(Arc::new(LocalWorkQueueEngine));
+    host
+}
 
 /// The orchestrator on host A whose changeset names A's stack.
 const ORCHESTRATOR_ON_A: &str = "0190b000-0000-7000-8000-00000000000a";

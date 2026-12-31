@@ -5,10 +5,12 @@
 use std::path::{Path, PathBuf};
 
 use async_trait::async_trait;
+use std::sync::Arc;
 use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_git::batch_mode_ssh_command;
 use tddy_projects::project_storage::ProjectData;
-use tddy_work_queue::engine::{EngineError, LocalBranchState, QueueGit, QueueGithub};
+use tddy_work_queue_api::api::engine::WorkQueueEngine;
+use tddy_work_queue_api::api::landing::{EngineError, LocalBranchState, QueueGit, QueueGithub};
 use tddy_worktree_service::git_key_gate::settle_the_remote_key;
 use tddy_worktree_service::session_git_ops::{GitOp, PushIdentity};
 use tddy_worktree_service::session_target::SessionTarget;
@@ -24,6 +26,7 @@ pub(crate) struct DaemonQueueWorld<'a> {
     repo_root: PathBuf,
     remote: String,
     gh: Box<dyn WorkQueueGithub>,
+    engine: Arc<dyn WorkQueueEngine>,
 }
 
 fn failed(why: String) -> EngineError {
@@ -38,6 +41,7 @@ impl<'a> DaemonQueueWorld<'a> {
         Ok(Self {
             queue: env.stack()?,
             gh: env.github_client()?,
+            engine: env.engine.get()?,
             env,
             project,
             repo_root,
@@ -59,6 +63,10 @@ impl<'a> DaemonQueueWorld<'a> {
 
     pub(crate) fn project(&self) -> &ProjectData {
         &self.project
+    }
+
+    pub(crate) fn engine(&self) -> &dyn WorkQueueEngine {
+        self.engine.as_ref()
     }
 
     fn item_on(&self, branch: &str) -> Result<&WorkItem, EngineError> {
@@ -202,26 +210,29 @@ impl QueueGit for DaemonQueueWorld<'_> {
         let worktree = self.worktree_of(branch)?;
         // The fork point is read, never invented: rebasing from a guessed base replays the wrong
         // commits.
-        let old_base = tddy_work_queue::git_ops::merge_base(
-            &(self.env.git)().map_err(|e| failed(e.to_string()))?,
-            &worktree,
-            branch,
-            &base_ref,
-        )
-        .map_err(|e| {
-            failed(format!(
-                "the fork point of {branch} on {onto} is unknown: {e}"
-            ))
-        })?;
-        tddy_work_queue::git_ops::rebase_onto(
-            &(self.env.git)().map_err(|e| failed(e.to_string()))?,
-            &*crate::git_plumbing(),
-            &self.repo_root,
-            &base_ref,
-            &old_base,
-            branch,
-        )
-        .map_err(|e| failed(format!("rebase of {branch} onto {onto} failed: {e}")))
+        let old_base = self
+            .engine
+            .merge_base(
+                &(self.env.git)().map_err(|e| failed(e.to_string()))?,
+                &worktree,
+                branch,
+                &base_ref,
+            )
+            .map_err(|e| {
+                failed(format!(
+                    "the fork point of {branch} on {onto} is unknown: {e}"
+                ))
+            })?;
+        self.engine
+            .rebase_onto(
+                &(self.env.git)().map_err(|e| failed(e.to_string()))?,
+                &*crate::git_plumbing(),
+                &self.repo_root,
+                &base_ref,
+                &old_base,
+                branch,
+            )
+            .map_err(|e| failed(format!("rebase of {branch} onto {onto} failed: {e}")))
     }
 
     async fn push_with_lease(&self, branch: &str, _expected_sha: &str) -> Result<(), EngineError> {

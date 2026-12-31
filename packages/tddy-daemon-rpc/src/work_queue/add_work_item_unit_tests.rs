@@ -88,25 +88,6 @@ fn write_unit_changeset(session_dir: &std::path::Path, recipe: Option<&str>) {
     );
 }
 
-/// Give the session a work queue it owns (the shape `require_a_stack` admits).
-fn write_unit_changeset_naming_a_store_stack(
-    _sessions_base: &std::path::Path,
-    session_dir: &std::path::Path,
-    _session_id: &str,
-    recipe: Option<&str>,
-) {
-    let changeset = Changeset {
-        recipe: recipe.map(str::to_string),
-        ..Changeset::default()
-    };
-    tddy_changeset_fixtures::work_queue_fixtures::write_changeset_with_stack(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        session_dir,
-        changeset,
-        Some(tddy_core::changeset::WorkQueue::default()),
-    );
-}
-
 fn a_request(session_id: &str, title: &str) -> Request<AddWorkItemRequest> {
     Request::direct(AddWorkItemRequest {
         session_token: "valid".to_string(),
@@ -204,71 +185,5 @@ async fn add_work_item_rejects_a_pr_stack_recipe_session_that_names_no_stack() {
     );
 }
 
-/// A session that names a stack is accepted (whatever its recipe) and gains the new planned PR.
-#[tokio::test]
-async fn add_work_item_succeeds_for_a_pr_stack_orchestrator_session() {
-    // Given
-    let temp = tempfile::tempdir().unwrap();
-    let service = make_unit_stack_service(temp.path().to_path_buf());
-    let session_dir = unified_session_dir_path(temp.path(), "pr-stack-session-1");
-    write_unit_changeset_naming_a_store_stack(
-        temp.path(),
-        &session_dir,
-        "pr-stack-session-1",
-        Some("pr-stack"),
-    );
-
-    // When
-    let result = service
-        .add_work_item(a_request("pr-stack-session-1", "Add auth middleware"))
-        .await;
-
-    // Then
-    let resp = result
-        .expect("a pr-stack orchestrator session must be accepted")
-        .into_inner();
-    let parsed: serde_json::Value =
-        serde_json::from_str(&resp.work_queue_json).expect("work_queue_json must be valid JSON");
-    assert_eq!(parsed["nodes"][0]["node_id"], "n1");
-    assert_eq!(parsed["nodes"][0]["title"], "Add auth middleware");
-    assert_eq!(parsed["nodes"][0]["parents"], serde_json::json!([]));
-    assert_eq!(
-        tddy_changeset_fixtures::work_queue_fixtures::stack_on_disk(
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            &session_dir
-        )
-        .nodes
-        .len(),
-        1
-    );
-}
-
-/// A session that names a stack is accepted whatever its recipe — including a legacy alias
-/// ("orchestrate-pr-stack") and including no pr-stack recipe at all.
-#[tokio::test]
-async fn add_work_item_succeeds_for_a_legacy_orchestrate_pr_stack_alias_session() {
-    // Given
-    let temp = tempfile::tempdir().unwrap();
-    let service = make_unit_stack_service(temp.path().to_path_buf());
-    let session_dir = unified_session_dir_path(temp.path(), "legacy-orchestrator-session");
-    write_unit_changeset_naming_a_store_stack(
-        temp.path(),
-        &session_dir,
-        "legacy-orchestrator-session",
-        Some("orchestrate-pr-stack"),
-    );
-
-    // When
-    let result = service
-        .add_work_item(a_request(
-            "legacy-orchestrator-session",
-            "Add auth middleware",
-        ))
-        .await;
-
-    // Then
-    assert!(
-        result.is_ok(),
-        "a legacy orchestrate-pr-stack alias session must still be accepted"
-    );
-}
+// A session that names a stack is accepted: `add_work_item_rpc_acceptance` in this crate's
+// wiring part, which attaches the work queue engine.

@@ -1,17 +1,15 @@
 //! The PR-stack operations: every writer of a session's `Changeset.stack`, and the git/GitHub
 //! syncs that keep a node's branch and pull request in line with it.
 //!
-//! Split by concern; every public item is re-exported here, so `tddy_work_queue::item_ops::*` is the
-//! one path callers name.
-
-use std::path::Path;
-use std::sync::Arc;
+//! Split by concern; every public function is re-exported here, so `tddy_work_queue::item_ops::*` is
+//! the one path callers name. The values they take and answer are the api's ([`crate::api::items`]).
 
 use tddy_changeset_api::api::changeset::{WorkItem, WorkQueue};
 use tddy_changeset_api::api::store::WorkQueueGraph;
-use tddy_changeset_api::api::work_queue_store::{WorkQueueStore, WorkQueueStoreError};
-use tddy_fs_contract::Fs;
+use tddy_changeset_api::api::work_queue_store::WorkQueueStoreError;
 use tddy_session_store_api::api::error::WorkflowError;
+
+use crate::api::items::{SessionWorkQueue, StoredWorkQueue};
 
 mod adopt;
 mod nodes;
@@ -19,18 +17,11 @@ mod order;
 mod pull_base;
 mod repoint;
 
-pub use adopt::{
-    adopt_pr_as_stack_node, adopt_pr_as_work_item, sync_node_to_github_pr, AdoptedPrFacts,
-};
-pub use nodes::{
-    add_work_item, delete_work_item, set_work_item_parents, update_work_item, AddWorkItemInput,
-    DeletedNode, UpdateWorkItemInput,
-};
+pub use adopt::{adopt_pr_as_stack_node, adopt_pr_as_work_item, sync_node_to_github_pr};
+pub use nodes::{add_work_item, delete_work_item, set_work_item_parents, update_work_item};
 pub use order::move_work_item;
-pub use pull_base::{
-    pull_base_into_node_branch, BaseSyncStrategy, PullBaseReport, PullBaseRequest,
-};
-pub use repoint::{repoint_work_item, RepointRequest};
+pub use pull_base::pull_base_into_node_branch;
+pub use repoint::repoint_work_item;
 
 use tddy_work_queue_rules::numbering::{assign_missing_display_order, next_display_order};
 
@@ -43,12 +34,6 @@ pub trait WorkQueueHome {
 
     /// Apply `f` to the stack and write it back, serialized against every other writer of it.
     fn update_stack<F: FnOnce(&mut WorkQueue)>(&self, f: F) -> Result<(), WorkflowError>;
-}
-
-/// The stack a session's own changeset records, read and written through the caller's filesystem.
-pub struct SessionWorkQueue<'a> {
-    pub fs: Arc<dyn Fs>,
-    pub session_dir: &'a Path,
 }
 
 impl WorkQueueHome for SessionWorkQueue<'_> {
@@ -69,14 +54,6 @@ impl<T: WorkQueueHome + ?Sized> WorkQueueHome for &T {
     fn update_stack<F: FnOnce(&mut WorkQueue)>(&self, f: F) -> Result<(), WorkflowError> {
         (**self).update_stack(f)
     }
-}
-
-/// One record of a project's stack store, named by project and stack id: a stack addressed
-/// directly, not through the session whose changeset names it.
-pub struct StoredWorkQueue<'a> {
-    pub store: &'a WorkQueueStore,
-    pub project_id: &'a str,
-    pub queue_id: &'a str,
 }
 
 fn store_error(e: WorkQueueStoreError) -> WorkflowError {

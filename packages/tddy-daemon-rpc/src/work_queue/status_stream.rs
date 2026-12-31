@@ -10,9 +10,7 @@ use super::WorkQueueRpcHandler;
 use tddy_github_inbox_api::api::EventKind;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::work_queue::{StreamWorkQueueStatusRequest, WorkQueueStatusView};
-use tddy_work_queue::chain_health_reads::queue_chain_health;
-use tddy_work_queue::inbox_reads::work_queue_status_view;
-use tddy_work_queue::lineage::line_edges_through_inbox;
+use tddy_work_queue_api::api::engine::ChainHealthSite;
 use tddy_work_queue_api::api::rpc::WorkQueueStatusStream;
 
 impl WorkQueueRpcHandler {
@@ -57,6 +55,10 @@ impl WorkQueueRpcHandler {
                 return Ok(Response::new(rx.into()));
             }
         };
+        let engine = self
+            .work_queue_engine
+            .get()
+            .map_err(Status::failed_precondition)?;
         // The trunk the line edges end at, and the checkout the behind counts are read in. Without
         // them an item carries no chain health: the rest of its status is unaffected.
         // The schedules' conditions are re-evaluated with every update as well (`#workqueue` 13/14);
@@ -100,28 +102,31 @@ impl WorkQueueRpcHandler {
                         return;
                     }
                 };
-                let mut view =
-                    work_queue_status_view(site.inbox.as_ref(), &site.repo, &record.stack).await;
-                if let Some(trunk) = &trunk {
-                    let line = line_edges_through_inbox(
-                        site.inbox.as_ref(),
-                        &site.repo,
-                        &record.stack,
-                        trunk,
-                    )
+                let mut view = engine
+                    .work_queue_status_view(site.inbox.as_ref(), &site.repo, &record.stack)
                     .await;
+                if let Some(trunk) = &trunk {
+                    let line = engine
+                        .line_edges_through_inbox(
+                            site.inbox.as_ref(),
+                            &site.repo,
+                            &record.stack,
+                            trunk,
+                        )
+                        .await;
                     let health = match crate::resolved_git(&git_env_source.git) {
                         Ok(git) => {
-                            queue_chain_health(
-                                &git,
-                                &crate::git_plumbing(),
-                                &*site.inbox,
-                                &site.repo,
-                                &record.stack,
-                                &line,
-                                repo_root.clone(),
-                            )
-                            .await
+                            let plumbing = crate::git_plumbing();
+                            let health_site = ChainHealthSite {
+                                git: &git,
+                                plumbing: &plumbing,
+                                inbox: &*site.inbox,
+                                repo: &site.repo,
+                                repo_root: repo_root.clone(),
+                            };
+                            engine
+                                .queue_chain_health(health_site, &record.stack, &line)
+                                .await
                         }
                         Err(e) => {
                             log::warn!("work-queue status: no chain health: {}", e.message());
@@ -150,6 +155,7 @@ impl WorkQueueRpcHandler {
                             session_token: &session_token,
                             trunk,
                             armed_by: &os_user_for_schedules,
+                            engine: &git_env_source.engine,
                         }
                         .evaluate_views(&record.stack)
                         .await;

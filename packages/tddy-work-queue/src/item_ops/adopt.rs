@@ -3,20 +3,9 @@
 use tddy_changeset_api::api::changeset::WorkItem;
 
 use super::{append_node_atomic, read_stack, reject_if_cyclic, validate_parents, WorkQueueHome};
+use crate::api::items::AdoptedPrFacts;
 use tddy_work_queue_rules::numbering::next_free_node_id;
 use tddy_work_queue_rules::pull_numbers::{pr_number_from_status_url, pull_number_for_node};
-
-/// The facts about an existing pull request that a stack node is built from.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct AdoptedPrFacts {
-    pub pull_number: u64,
-    pub title: String,
-    pub body: String,
-    pub head_branch: String,
-    pub url: String,
-    /// `WorkItem.pr_status.phase` vocabulary: `open` / `merged` / `closed`.
-    pub phase: String,
-}
 
 /// Push a node's title and/or body to its pull request, returning the PR number written to.
 ///

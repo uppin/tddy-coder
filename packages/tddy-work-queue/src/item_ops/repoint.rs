@@ -7,7 +7,7 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_changeset_api::api::changeset::{GithubPrStatus, WorkItem, WorkQueue};
 use tddy_changeset_api::api::store::{read_session_stack, update_stack_atomic};
 
-use super::SessionWorkQueue;
+use crate::api::items::{RepointRequest, SessionWorkQueue};
 use tddy_work_queue_rules::numbering::assign_missing_display_order;
 
 /// Repoint a single planned node onto a new base.
@@ -42,14 +42,6 @@ use tddy_work_queue_rules::numbering::assign_missing_display_order;
 /// updated node returned, with no rebase, no force-push and no PR re-target. There is nothing to
 /// rebase and no PR of its own to re-target — and an unstarted node is precisely the one this
 /// recovery exists for.
-/// Which node repoints onto what: the node, the branch its base chain ends at when no parent
-/// remains, and the target base a caller names (see [`repoint_work_item`]).
-pub struct RepointRequest<'a> {
-    pub node_id: &'a str,
-    pub default_branch: &'a str,
-    pub target_base_branch: Option<&'a str>,
-}
-
 pub fn repoint_work_item(
     git: &GitProgram,
     plumbing: &dyn GitPlumbing,

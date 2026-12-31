@@ -5,7 +5,8 @@
 //! workflow recipe. The decisions that need the record alone are `tddy-work-queue-rules`'.
 //!
 //! [`api`] is this crate's interface: the `work_queue.WorkQueueService` handler trait, so the session
-//! lifecycle can name it without depending on these operations.
+//! lifecycle can name it without depending on these operations, and the port to these operations,
+//! which [`port::LocalWorkQueueEngine`] implements.
 
 pub use tddy_work_queue_api::api;
 
@@ -20,5 +21,5 @@ pub mod group_rollup;
 pub mod inbox_reads;
 pub mod item_ops;
 pub mod lineage;
+pub mod port;
 pub mod pr_insight;
-pub mod schedule_runner;

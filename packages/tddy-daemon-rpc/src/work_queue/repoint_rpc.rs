@@ -149,6 +149,11 @@ impl WorkQueueRpcHandler {
             .map_err(Status::failed_precondition)?
             .clone();
 
+        let engine = self
+            .work_queue_engine
+            .get()
+            .map_err(Status::failed_precondition)?;
+
         let session_dir_for_op = session_dir.clone();
         let fs = std::sync::Arc::clone(&self.fs);
         let resolver = std::sync::Arc::clone(&self.git);
@@ -158,15 +163,15 @@ impl WorkQueueRpcHandler {
                 Some(token) => clients.client_for(&owner_repo, &token),
                 None => clients.client_without_credential(&owner_repo),
             };
-            tddy_work_queue::item_ops::repoint_work_item(
+            engine.repoint_work_item(
                 &resolver().map_err(|e| e.to_string())?,
                 &*crate::git_plumbing(),
-                &tddy_work_queue::item_ops::SessionWorkQueue {
+                &tddy_work_queue_api::api::items::SessionWorkQueue {
                     fs,
                     session_dir: &session_dir_for_op,
                 },
                 &repo_root,
-                &tddy_work_queue::item_ops::RepointRequest {
+                &tddy_work_queue_api::api::items::RepointRequest {
                     node_id: &node_id,
                     default_branch: &default_branch,
                     target_base_branch: target_base_branch.as_deref(),

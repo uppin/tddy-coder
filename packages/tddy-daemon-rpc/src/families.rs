@@ -116,6 +116,7 @@ impl RpcHandlers {
         let provider_accounts = exec_tool.provider_accounts_cell();
         let mut work_queue = WorkQueueRpcHandler::from_host(host);
         work_queue.work_queue_github = exec_tool.work_queue_github_cell();
+        work_queue.work_queue_engine = exec_tool.work_queue_engine_cell();
         Self {
             project: Arc::new(ProjectRpcHandler::from_host(host)),
             catalog: Arc::new(CatalogRpcHandler::from_host(host)),
@@ -149,6 +150,18 @@ impl RpcHandlers {
             .is_err()
         {
             log::error!("the stack tools' GitHub was attached twice; keeping the first attachment");
+        }
+    }
+
+    /// Run every stack operation of the stack tools, the work-queue family and the schedule
+    /// watchers through `engine` — the daemon's work queue, or a suite's. Nothing runs until this
+    /// is called: what runs a stack operation is refused. A second attach keeps the first.
+    pub fn attach_work_queue_engine(
+        &self,
+        engine: Arc<dyn tddy_work_queue_api::api::engine::WorkQueueEngine>,
+    ) {
+        if !self.exec_tool.work_queue_engine_cell().attach(engine) {
+            log::error!("the work queue engine was attached twice; keeping the first attachment");
         }
     }
 

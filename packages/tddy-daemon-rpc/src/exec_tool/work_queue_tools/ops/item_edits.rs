@@ -1,10 +1,6 @@
 use tddy_work_queue_rules::internal_status::{parse_status_request, set_item_status};
 
-use tddy_work_queue::item_ops::sync_node_to_github_pr;
-
-use tddy_work_queue::item_ops::UpdateWorkItemInput;
-
-use tddy_work_queue::item_ops::update_work_item;
+use tddy_work_queue_api::api::items::UpdateWorkItemInput;
 
 use tddy_tool_engine::work_queue_tools::PrAddress;
 
@@ -13,7 +9,6 @@ use serde_json::{json, Value};
 use super::super::github::GithubSource;
 
 use super::OpEnv;
-use tddy_work_queue::item_ops::WorkQueueHome;
 
 /// Edit a node's metadata and, when asked, push the same title/body to its pull request.
 ///
@@ -47,7 +42,8 @@ pub(crate) fn update_planned(
         None
     };
 
-    let node = update_work_item(
+    let engine = env.engine.get()?;
+    let node = engine.update_work_item(
         &home,
         UpdateWorkItemInput {
             node_id: node_id.clone(),
@@ -68,14 +64,15 @@ pub(crate) fn update_planned(
     if let Some(gh) = sync_client {
         // The preconditions held, so a failure here is GitHub itself refusing the write — the plan
         // is already edited and the pull request is not, which the caller has to be told.
-        let number = sync_node_to_github_pr(
-            &home,
-            &node_id,
-            title.as_deref(),
-            description.as_deref(),
-            &*gh,
-        )
-        .map_err(|e| format!("{e} (the node was updated; its pull request was not)"))?;
+        let number = engine
+            .sync_node_to_github_pr(
+                &home,
+                &node_id,
+                title.as_deref(),
+                description.as_deref(),
+                &*gh,
+            )
+            .map_err(|e| format!("{e} (the node was updated; its pull request was not)"))?;
         out["pr_synced"] = json!(number);
     }
     Ok(out)
@@ -96,11 +93,9 @@ pub(crate) fn set_status(
 ) -> Result<Value, String> {
     let request = parse_status_request(&kind, note.as_deref())?;
     let mut missing = false;
-    env.home()?
-        .update_stack(|stack| {
-            missing = set_item_status(stack, node_id, request.clone()).is_err();
-        })
-        .map_err(|e| format!("failed to write stack: {e}"))?;
+    env.update_queue("failed to write stack", |stack| {
+        missing = set_item_status(stack, node_id, request.clone()).is_err();
+    })?;
     if missing {
         Err(format!("node '{node_id}' not found"))
     } else {

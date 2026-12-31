@@ -8,24 +8,10 @@ use tddy_changeset_api::api::changeset::{WorkItem, WorkQueue};
 use tddy_changeset_api::api::store::{read_session_stack, update_stack_atomic};
 
 use super::repoint::{realign_node_to_effective_base, NodeBranch};
-use super::{
-    append_node_atomic, read_stack, reject_if_cyclic, validate_parents, SessionWorkQueue,
-    WorkQueueHome,
-};
+use super::{append_node_atomic, read_stack, reject_if_cyclic, validate_parents, WorkQueueHome};
+use crate::api::items::{AddWorkItemInput, DeletedNode, SessionWorkQueue, UpdateWorkItemInput};
 use tddy_work_queue_rules::groups;
 use tddy_work_queue_rules::numbering::{assign_missing_display_order, next_free_node_id};
-
-/// Input for [`add_work_item`]. A struct rather than positional params since several
-/// fields share the same `Option<String>` shape — grouping them removes the transposition risk.
-pub struct AddWorkItemInput {
-    pub title: String,
-    pub description: String,
-    pub branch_suggestion: Option<String>,
-    pub parents: Vec<String>,
-    /// Accepted but currently unused: `WorkItem` has no `child_recipe` field to carry it — the web
-    /// client defaults to `"tdd"` at start-session time regardless.
-    pub child_recipe: Option<String>,
-}
 
 /// Append one manually-created planned PR to an orchestrator session's persisted stack,
 /// choosing its ancestors (parent node ids) from the already-planned nodes.
@@ -84,30 +70,6 @@ pub fn add_work_item(
     )?;
 
     append_node_atomic(session_dir, new_node, OP)
-}
-
-/// Which of a node's metadata fields an update rewrites. A field left `None` is untouched, which is
-/// how a caller edits a title without having to restate the description.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct UpdateWorkItemInput {
-    pub node_id: String,
-    pub title: Option<String>,
-    pub description: Option<String>,
-    pub branch_suggestion: Option<String>,
-}
-
-/// What a deletion removed, and what it left behind.
-///
-/// `orphaned_branch` and `orphaned_session_id` are reported rather than cleaned up: deletion is a
-/// *plan* operation, and silently deleting a branch or a child session would destroy work the
-/// operator never asked to lose. Naming them lets the agent tell the operator what is now unowned.
-#[derive(Debug, Clone, PartialEq)]
-pub struct DeletedNode {
-    pub node: WorkItem,
-    /// Ids of the children that inherited the removed node's parents.
-    pub reparented_children: Vec<String>,
-    pub orphaned_branch: Option<String>,
-    pub orphaned_session_id: Option<String>,
 }
 
 /// Rewrite a node's `title`, `description` and/or `branch_suggestion`.

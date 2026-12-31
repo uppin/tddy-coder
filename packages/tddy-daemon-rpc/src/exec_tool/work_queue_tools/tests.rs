@@ -3,6 +3,7 @@ use tddy_changeset_fixtures::work_queue_fixtures::{a_stack_host, A_PROJECT};
 use tddy_core::changeset::{Changeset, WorkItem, WorkQueue};
 
 use super::ops;
+use super::AttachedEngine;
 use super::*;
 
 // ── Reads through an account that predates the provider identifiers ────────────────
@@ -265,6 +266,9 @@ impl VaultBackedHost {
             project_id: A_PROJECT.to_string(),
             queue_id: queue_id.map(str::to_string),
             sessions_base: self.host.base().to_path_buf(),
+            engine: AttachedEngine::holding(Arc::new(
+                crate::work_queue::scripted_engine::ScriptedEngine,
+            )),
         }
     }
 }

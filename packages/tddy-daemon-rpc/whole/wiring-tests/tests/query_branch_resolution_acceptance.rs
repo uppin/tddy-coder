@@ -35,6 +35,7 @@ use tddy_service::proto::work_queue::{
 };
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
+use tddy_work_queue::port::LocalWorkQueueEngine;
 
 const ORCHESTRATOR: &str = "orchestrator-1";
 const CHILD: &str = "child-1";
@@ -153,7 +154,7 @@ fn a_service(sessions_base: PathBuf, stub_github: bool) -> TestDaemon {
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |_| Some(base.clone()));
     let user_resolver: SessionUserResolver =
         Arc::new(|token| (token == TOKEN).then(|| "u".to_string()));
-    TestDaemon::from_host(
+    let daemon = TestDaemon::from_host(
         DaemonSessionHost::new(
             tddy_fs_testing::disk_fs(),
             config.clone(),
@@ -171,7 +172,11 @@ fn a_service(sessions_base: PathBuf, stub_github: bool) -> TestDaemon {
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         )),
-    )
+    );
+    daemon
+        .handlers()
+        .attach_work_queue_engine(Arc::new(LocalWorkQueueEngine));
+    daemon
 }
 
 fn write_changeset(sessions_base: &Path, session_id: &str, changeset: &Changeset) {

@@ -4,7 +4,7 @@
 //! One watcher per queue with schedules, subscribed to the GitHub inbox's events for the queue's
 //! repository (PR, checks, comments, pushes) — a subscription, never a poll, so the inbox's own quota
 //! discipline holds. Each event re-evaluates the queue's schedules and hands the met ones to a
-//! [`ScheduleRunner`](tddy_work_queue::schedule_runner::ScheduleRunner); a change to the queue itself
+//! `ScheduleRunner` (`super::schedule_runner`); a change to the queue itself
 //! (a schedule armed or disarmed) calls [`after_arming`], which evaluates at once and makes sure a
 //! watcher is running. A schedule is taken out of the store in the write that fires it, so however many
 //! events or watchers see it met, it fires once. The watcher ends when nothing is armed.
@@ -170,6 +170,7 @@ impl WatchInputs {
             session_token: &session_token,
             trunk: &trunk,
             armed_by: &self.os_user,
+            engine: &self.source.engine,
         }
         .evaluate_views(&record.stack)
         .await;

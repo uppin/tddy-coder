@@ -394,7 +394,6 @@ test //packages/tddy-work-queue:test-lineage_through_inbox_acceptance
 test //packages/tddy-work-queue/rules:test-lineage_unit
 test //packages/tddy-work-queue:test-queue_fetch_batch_mode
 test //packages/tddy-work-queue/rules:test-schedule_ops_unit
-test //packages/tddy-work-queue:test-schedule_runner_acceptance
 test //packages/tddy-work-queue/rules:test-schedule_unit
 test //packages/tddy-work-queue:test-user_session_spawn_guard
 test //packages/tddy-work-queue/rules:test-waves_unit

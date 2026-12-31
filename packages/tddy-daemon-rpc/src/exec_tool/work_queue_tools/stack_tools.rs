@@ -2,6 +2,7 @@ use crate::exec_tool::work_queue_tools::github::GithubSource;
 use crate::exec_tool::work_queue_tools::item_file_ops;
 use crate::exec_tool::work_queue_tools::ops;
 use crate::exec_tool::work_queue_tools::ops::OpEnv;
+use crate::exec_tool::work_queue_tools::AttachedEngine;
 use crate::exec_tool::work_queue_tools::AttachedGithub;
 use crate::exec_tool::ExecToolRpcHandler;
 use async_trait::async_trait;
@@ -62,6 +63,8 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     /// The `gh` a Local gh project's token is asked of.
     pub(super) github_cli: GithubCli,
     pub(super) github: AttachedGithub,
+    /// What runs the stack's operations.
+    pub(in crate::exec_tool) engine: AttachedEngine,
     /// What asks GitHub who a token belongs to, for a schedule's commit identity.
     pub(super) identity_probe: Option<
         tddy_session_lifecycle::connection_service::session_acting_identity::AccountIdentityProbe,
@@ -126,6 +129,7 @@ impl WorkQueueToolPort for DaemonStackTools {
             project_id: scope.project_id.clone(),
             queue_id: scope.queue_id.clone(),
             sessions_base: self.sessions_base.clone(),
+            engine: self.engine.clone(),
         };
         let github = GithubSource {
             fs: std::sync::Arc::clone(&self.fs),
@@ -242,6 +246,7 @@ impl ExecToolRpcHandler {
             .with_host_user_probe(self.project_home_host.account_identity_probe.clone()),
             github_cli: self.project_home_host.github_cli.clone(),
             github: self.project_home_host.work_queue_github.get().cloned(),
+            engine: self.work_queue_engine_cell(),
             identity_probe: self.project_home_host.account_identity_probe.clone(),
             pull_requests: Arc::clone(&self.project_home_host.pull_requests),
             pr_watcher: self.project_home_host.pr_watcher.clone(),

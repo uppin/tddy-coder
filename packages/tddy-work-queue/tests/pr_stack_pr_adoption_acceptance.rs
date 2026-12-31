@@ -22,7 +22,8 @@ use common::{
 use rstest::rstest;
 use std::path::Path;
 use tddy_github_api::api::pr_api::PrState;
-use tddy_work_queue::item_ops::{adopt_pr_as_work_item, SessionWorkQueue};
+use tddy_work_queue::api::items::SessionWorkQueue;
+use tddy_work_queue::item_ops::adopt_pr_as_work_item;
 
 /// The session stack at `dir`, read and written on disk.
 fn session(dir: &Path) -> SessionWorkQueue<'_> {
