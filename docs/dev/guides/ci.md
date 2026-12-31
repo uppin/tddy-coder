@@ -236,7 +236,7 @@ oldest results above 8 GB. Nothing reads these entries but the rig build.
 **Superseded entries are deleted** at the end of each run of `bazel.yml` and `release-e2e.yml` that saved one, and when
 a pull request closes (`closed-pull-request.yml`), by `scripts/bazel-cache.ts results-retention`. The newest entry of
 each kind stays for `master`, for every open pull request and for every branch. An older one stays while its own run is
-going, whose later jobs fail without it. A closed pull request or a deleted branch keeps none. Above 10 GB GitHub would drop what was read longest ago, whoever needs it, and three pull requests
+going, whose later jobs fail without it. A closed pull request or a deleted branch keeps none, except those of a run that is still going. Above 10 GB GitHub would drop what was read longest ago, whoever needs it, and three pull requests
 that rebuild everything come to more. So above 8.5 GB the oldest entries of pull requests and branches go too, never
 the newest of `master` or one of a run that is not finished. The next run of such a pull request starts from
 `master`'s entry. An entry of `master` that a newer one replaced stays while a pull request's run that may have started
