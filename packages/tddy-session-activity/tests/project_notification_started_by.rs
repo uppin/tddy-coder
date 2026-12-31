@@ -28,9 +28,8 @@ use tddy_daemon_kernel_api::api::session_notification::{
 use tddy_session_activity::project_notification_log::{
     record_json, ProjectNotificationLog, ProjectNotificationRecord, ProjectNotificationScope,
 };
-use tddy_session_activity::session_notifications::{
-    SessionNotificationBus, SessionNotificationSubscriber,
-};
+use tddy_session_activity::session_notifications::SessionNotificationBus;
+use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
 
 const PROJECT: &str = "project-a";
 const ADA: &str = "ada";

@@ -6,12 +6,10 @@ use std::sync::{mpsc, Arc, Mutex};
 use std::time::Duration;
 
 use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
-use tddy_session_activity::codebase_connection::{
-    CodebaseConnectionWatcher, CodebaseHostSubscription, SubscriberLiveness,
-};
-use tddy_session_activity::session_notifications::{
-    SessionNotificationBus, SessionNotificationSubscriber,
-};
+use tddy_session_activity::codebase_connection::{CodebaseConnectionWatcher, SubscriberLiveness};
+use tddy_session_activity::session_notifications::SessionNotificationBus;
+use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
+use tddy_session_activity_rules::codebase_connection::CodebaseHostSubscription;
 
 const SESSION: &str = "01a1fdd8-0000-7000-8000-0000000000c1";
 const STUDIO: &str = "mac-studio";
