@@ -65,8 +65,7 @@ pub fn open_vault_of(
         None => Err(
             refusal_for_closed(vaults.state(subject)).unwrap_or_else(|| {
                 AccountsError::Unavailable(
-                    "the credential vault closed and reopened while it was being read; \
-                     try again"
+                    "the credential vault closed and reopened while it was being read; try again"
                         .to_string(),
                 )
             }),
