@@ -11,9 +11,11 @@ and restoring them, and browsing and reading the files inside one — served as
 | `service.rs`, `service/inspector.rs` | 2 | `WorktreeServiceImpl` — the handlers, the state they read, and the `with_*` builders; the session inspector's sync and PR-stream handlers are in the child module `inspector` |
 | the inspector | `worktree_sync`, `pull_request_view` | a session worktree's sync state, ff-only pull and plain push; a session's PR view read through the GitHub inbox |
 | `stream.rs` | 1 | `MpscWorktreeStatsStream`, `worktree_file_frames` — the streaming adapters; `MpscResultStream` is re-exported from the interface |
-| the interface (`api/`) | `tddy_worktree_service_api` | what a caller names without this crate: `stream::MpscResultStream` (`into_receiver` hands back the channel it wraps), `branch_intent`, `filesystem_space` (values, the `df -Pk` parser and the `FilesystemSpaceProbe` port) and `session_worktree_removal` (the `SessionWorktreeRemoval` port) |
+| the interface (`api/`) | `tddy_worktree_service_api` | what a caller names without this crate: `stream::MpscResultStream` (`into_receiver` hands back the channel it wraps), `branch_intent`, `filesystem_space` (values, the `df -Pk` parser and the `FilesystemSpaceProbe` port), `session_worktree_removal` and `host_worktrees` (the ports a session host asks of worktrees), and the values and ports of `session_git_ops`, `session_pull_requests`, `git_key_gate`, `target_shells` and `remote_git` |
+| the rules (`rules/`) | `tddy_worktree_service_rules` | what a caller decides without starting a process: `session_target`, `session_git_ops`, `removed_marker`, `removal`, `loss`, `sizes`, `branch_owner`, `primary_checkout_claim` and `pack_execution` |
+| `host_worktrees.rs` | 1 | `GitHostWorktrees`, the session host's worktree ports over this crate's operations |
 | the worktrees | `worktrees`, `worktree_files` | `git worktree list` parsing, the stats cache, path validation against a repo root, and the code-pane file gate |
-| branches | `branch_owner`, `api/branch_intent`, `base_sync_cache` | who owns a branch, what a caller meant by one, and the memoised base comparison |
+| branches | `rules/branch_owner`, `api/branch_intent`, `base_sync_cache` | who owns a branch, what a caller meant by one, and the memoised base comparison |
 | `remote_git_service` | 1 | every project served as a git remote over any tddy-rpc transport |
 | `test_util.rs` | 1 | shared helpers, ungated, because the `tests/` suites reach for them |
 
@@ -48,7 +50,13 @@ implements the ports and re-exports the interface at `tddy_worktree_service::api
 | Port | Production implementation | Who injects it |
 |---|---|---|
 | `filesystem_space::FilesystemSpaceProbe` | `filesystem_space::DfFilesystemSpaceProbe` (`df -Pk` on this host) | `tddy-daemon`, into the host service |
-| `session_worktree_removal::SessionWorktreeRemoval` | `target_worktrees::ShellSessionWorktreeRemoval` (removal and prune through the session user's shell) | `tddy-session-lifecycle` and `tddy-agent-launch`, into `tddy-session-split`'s deletion |
+| `host_worktrees::HostWorktrees` (`SessionWorktreeRemoval`, `LocalWorktreeRemoval`, `TargetWorktreeRemoval`, `WorktreeLossReads`, `WorktreeMeasurement`) | `host_worktrees::GitHostWorktrees` | `tddy-daemon`, into the session host (`DaemonSessionHost::with_host_worktrees`) |
+| `host_worktrees::ProjectWorktreeSizes` | `worktrees::WorktreeSizeCalculator` | `tddy-daemon`, into the session host (`with_worktree_size_calculator`) |
+
+A session host given no `HostWorktrees` refuses by name (`no_worktree_operations`). A removal is never
+skipped: a delete of a session that records a worktree of its own is refused before anything is removed,
+and a close reports its removal step failed and records no removal. A host given no `ProjectWorktreeSizes`
+refuses the calls that list or refresh sizes.
 
 ## The code-pane file gate
 
@@ -91,63 +99,17 @@ that caller stayed behind — and **never share a gate**.
 ## `branch_owner` takes a port rather than knowing what a session is
 
 A branch belongs to a worktree; what *claims* one is a session, and sessions stay in `tddy-daemon`.
-So `find_session_owning_branch(fs, listing, sessions_base, branch)` reads sessions through a
-`SessionListing` port, and what crosses it is a `SessionClaim` — `session_id`, `is_active`, `status`,
+So `find_session_owning_branch(listing, sessions_base, branch)` (`rules/branch_owner`) reads sessions and
+the branch each records through a `SessionListing` port, and what crosses it is a `SessionClaim` — `session_id`, `is_active`, `status`,
 `updated_at`, the four fields the ownership rule judges on — rather than everything a session is. A
 port that carried more would make every later field of a session part of this crate's contract.
-`tddy-daemon`'s `session_reader::DaemonSessionListing` is the implementation.
+`tddy-session-activity`'s `session_reader::DaemonSessionListing` is the implementation.
 
 The rule itself is unchanged and still has one home: scan for a `Changeset.branch` match, prefer an
 **active** session, tie-break on the most recent `updated_at`, skip a session whose changeset cannot
 be read. It is synchronous, so async callers wrap it in `spawn_blocking_with_timeout`.
 
-## The home worktree (`home_worktree.rs`)
-
-A project's [project-home session](../../../docs/ft/daemon/project-concept.md#project-home-session)
-runs in its own dedicated checkout, detached at the project's trunk — not a per-session branch
-worktree, and no longer one checkout shared by every home session of the project:
-
-- `session_home_worktree_path(worktrees_root, project_id, session_id)` →
-  `<worktrees_root>/<project_id>/homes/<session_id>`, the worktree a project-home or orchestrator
-  session works in, cut for it alone
-  (`session_home_worktrees_root` names the `<project_id>/homes` area).
-- `ensure_session_home_worktree(main_repo, worktrees_root, project_id, session_id, main_branch_ref)`
-  creates it detached at the fetched ref when absent and returns it untouched when present — it is
-  that session's alone, so whatever state it is in is the session's own to refresh.
-- `home_worktree_path(worktrees_root, project_id)` → `<worktrees_root>/<project_id>/home`, the
-  **legacy shared** home sessions were placed on before each had its own. Nothing creates it any
-  more; a resumed session still recording it migrates to its own (in `tddy-agent-launch`), and
-  `DeleteWorktree` refuses it like every other home worktree.
-- `ensure_home_worktree_on(fs, main_repo, worktrees_root, project_id, main_branch_ref)` returns it when it
-  is already one of `main_repo`'s linked worktrees (`git worktree list --porcelain`, compared
-  canonicalized); otherwise fetches the ref, checks it resolves to a commit, and runs
-  `git worktree add --detach <path> <ref>`. A path there that is not that worktree is
-  `HomeWorktreeError::PathTaken`; an unresolvable ref is `UnknownRef`; any failing git command is
-  `Git` with git's stderr.
-- `fast_forward_home_worktree(home, main_branch_ref)` fetches and `git merge --ff-only`s — the home
-  worktree has no commits of its own, so anything but a fast-forward is an error, never a reset.
-- A ref is fetched only when its first segment names one of the repository's remotes
-  (`origin/main` → `git fetch origin main`); a local branch has nothing to fetch.
-
-## Base freshness (`base_freshness.rs`)
-
-An orchestrator checks its home worktree against its project's trunk by tool, rather than relying on
-the fast-forward a start or resume runs. Nothing here runs on a timer.
-
-- `base_freshness(home, trunk_ref)` fetches the trunk ref's branch, then reports a `BaseFreshness`:
-  `trunk_ref`, `home_commit`, `remote_tip`, `ahead`, `behind` and `fetched_at_unix_ms`. `behind`
-  counts what landed on the remote since the home's commit, not since the last fetch.
-- `refresh_home(home, trunk_ref)` fetches and fast-forwards the home to the tip, answering where it
-  then stands. A home with commits of its own is `RefreshRefusal::Diverged` (carrying where it
-  stands) and is left untouched; a failing git command is `RefreshRefusal::Git`.
-- `CutBase { commit, behind }` is the commit a session's worktree was cut from and how many commits
-  its upstream has that it does not. `CutBase::of_worktree` reads it; a branch with no upstream has
-  no remote tip to be behind and reads zero, while an unreadable `HEAD` or count is an error.
-  `CUT_BASE_COMMIT_ARGS` and `CUT_BASE_BEHIND_ARGS` are the git invocations, shared by the local cut
-  (run here) and the remote cut (run through the target's shell). `branch_of_worktree` reads the
-  branch checked out.
-
-## Session targets (`session_target.rs`)
+## Session targets (`rules/session_target`)
 
 `resolve_session_target(records, home, target_session_id)` is the one resolver from a session id a
 project-home session names to a `SessionTarget` (`session_id`, `project_id`, `worktree`, `branch`,
@@ -211,7 +173,7 @@ stand-in ssh target (real git on both sides) through the port; both share
 The service's free helpers (`blocking_within`, `worktree_row_from_diff`, the Remove/Clean error
 mappings) live in `service_helpers.rs`.
 
-## Session git operations (`session_git_ops.rs`)
+## Session git operations (`session_git_ops.rs`, values in `rules/session_git_ops`)
 
 The [project-home git tools](../../../docs/ft/daemon/project-concept.md#git-tools) run here, on a
 `session_target::SessionTarget`:
@@ -278,6 +240,7 @@ exists, and it can be bound only once. `apply_cached_pull_request` fills `Sessio
 | Level | Where |
 |---|---|
 | Unit | each module's own `#[cfg(test)]` — path validation, the stats cache, the branch-ownership rule |
+| Real removal through a scripted or supervised shell | `whole/wiring-tests` (`host_worktrees_target_commands`, `supervised_delete_worktree`) |
 | Integration | `tests/worktrees_rpc.rs`, `worktrees_acceptance.rs`, `worktree_files_rpc.rs`, `stream_worktree_stats_rpc.rs`, `stream_read_worktree_file_acceptance.rs`, `stream_read_worktree_file_rpc_acceptance.rs`, `worktree_session_actions_acceptance.rs`, `worktree_sync_acceptance.rs` (real repos: a bare origin, the session clone, a second clone), `pull_request_view_acceptance.rs` (a real inbox over a scripted GitHub) |
 | Component | `packages/tddy-web/cypress/component/WorktreesAppPage.cy.tsx` and the session-inspector suites |
 
@@ -296,7 +259,7 @@ exists, and it can be bound only once. `apply_cached_pull_request` fills `Sessio
 
 ## What a removal would lose (`worktree_loss.rs`)
 
-`read_local_worktree_loss(worktree, base)` and `read_target_worktree_loss(shell, worktree, base)` read
+The values are `rules/loss`. `read_local_worktree_loss(worktree, base)` and `read_target_worktree_loss(shell, worktree, base)` read
 the same `WorktreeLoss`: every `git status --porcelain -z --untracked-files=all` entry
 (`parse_porcelain_status`; ignored files are not listed) as a `DirtyFile` with its `DirtyChange`, and
 every commit on `HEAD` that no remote-tracking ref and not the recorded base holds — up to
@@ -305,7 +268,7 @@ every commit on `HEAD` that no remote-tracking ref and not the recorded base hol
 be reached is an error. A session close reads every worktree it would remove through these
 (`tddy-session-lifecycle`, `svc_close_session`).
 
-## The removal record (`worktree_removed_marker.rs`)
+## The removal record (`rules/removed_marker`)
 
 `worktree-removed` in a session directory holds the RFC 3339 time a close removed the session's
 worktrees (`record_worktree_removed_on`, `worktree_removal_recorded_on`, `clear_worktree_removed_on`). A file

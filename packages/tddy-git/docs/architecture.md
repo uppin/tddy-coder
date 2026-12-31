@@ -172,3 +172,54 @@ Worktrees live in `.worktrees/` relative to the repository root (**worktree_dir*
   `max(start_budget, REMOTE_GIT_TRANSFER_DEADLINE)`, so no outer bound cuts the transfer short.
 - **ssh_exec**: `shell_single_quote`. This crate spawns no `ssh` of its
   own; there is no fallback to the local filesystem when the remote command fails.
+
+## The home worktree (`home_worktree.rs`)
+
+A project's [project-home session](../../../docs/ft/daemon/project-concept.md#project-home-session)
+runs in its own dedicated checkout, detached at the project's trunk — not a per-session branch
+worktree, and no longer one checkout shared by every home session of the project:
+
+- `session_home_worktree_path(worktrees_root, project_id, session_id)` →
+  `<worktrees_root>/<project_id>/homes/<session_id>`, the worktree a project-home or orchestrator
+  session works in, cut for it alone
+  (`session_home_worktrees_root` names the `<project_id>/homes` area).
+- `ensure_session_home_worktree(main_repo, worktrees_root, project_id, session_id, main_branch_ref)`
+  creates it detached at the fetched ref when absent and returns it untouched when present — it is
+  that session's alone, so whatever state it is in is the session's own to refresh.
+- `home_worktree_path(worktrees_root, project_id)` → `<worktrees_root>/<project_id>/home`, the
+  **legacy shared** home sessions were placed on before each had its own. Nothing creates it any
+  more; a resumed session still recording it migrates to its own (in `tddy-agent-launch`), and
+  `DeleteWorktree` refuses it like every other home worktree.
+- `ensure_home_worktree_on(fs, main_repo, worktrees_root, project_id, main_branch_ref)` returns it when it
+  is already one of `main_repo`'s linked worktrees (`git worktree list --porcelain`, compared
+  canonicalized); otherwise fetches the ref, checks it resolves to a commit, and runs
+  `git worktree add --detach <path> <ref>`. A path there that is not that worktree is
+  `HomeWorktreeError::PathTaken`; an unresolvable ref is `UnknownRef`; any failing git command is
+  `Git` with git's stderr.
+- `fast_forward_home_worktree(home, main_branch_ref)` fetches and `git merge --ff-only`s — the home
+  worktree has no commits of its own, so anything but a fast-forward is an error, never a reset.
+- A ref is fetched only when its first segment names one of the repository's remotes
+  (`origin/main` → `git fetch origin main`); a local branch has nothing to fetch.
+
+## Base freshness (`base_freshness.rs`)
+
+An orchestrator checks its home worktree against its project's trunk by tool, rather than relying on
+the fast-forward a start or resume runs. Nothing here runs on a timer.
+
+- `base_freshness(home, trunk_ref)` fetches the trunk ref's branch, then reports a `BaseFreshness`:
+  `trunk_ref`, `home_commit`, `remote_tip`, `ahead`, `behind` and `fetched_at_unix_ms`. `behind`
+  counts what landed on the remote since the home's commit, not since the last fetch.
+- `refresh_home(home, trunk_ref)` fetches and fast-forwards the home to the tip, answering where it
+  then stands. A home with commits of its own is `RefreshRefusal::Diverged` (carrying where it
+  stands) and is left untouched; a failing git command is `RefreshRefusal::Git`.
+- `CutBase { commit, behind }` is the commit a session's worktree was cut from and how many commits
+  its upstream has that it does not. `CutBase::of_worktree` reads it; a branch with no upstream has
+  no remote tip to be behind and reads zero, while an unreadable `HEAD` or count is an error.
+  `CUT_BASE_COMMIT_ARGS` and `CUT_BASE_BEHIND_ARGS` are the git invocations, shared by the local cut
+  (run here) and the remote cut (run through the target's shell). `branch_of_worktree` reads the
+  branch checked out.
+
+A session host reaches these through `GitPlumbing` (`ensure_session_home_worktree`, which takes a
+`HomeWorktreeCut`, `fast_forward_home_worktree`, `cut_base`, `branch_of_worktree`, `base_freshness` and
+`refresh_home`), which `GitCli` implements. The values and the three path functions are in
+`tddy-git/contract`, offered again by `tddy-git/api`.
