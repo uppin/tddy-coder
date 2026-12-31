@@ -11,7 +11,7 @@
 use std::path::Path;
 
 use tddy_rpc::Status;
-use tddy_work_queue::schedule::ScheduleError;
+use tddy_work_queue_rules::schedule::ScheduleError;
 use tddy_worktree_service::pull_request_view::SessionPullRequests;
 
 use super::project_stacks::store_status;

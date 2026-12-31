@@ -21,9 +21,9 @@ use common::{
 };
 use tddy_github_api::api::pr_api::{PrFile, PrSearchQuery, PrState};
 use tddy_work_queue::pr_insight::{
-    pull_number_for_node, read_pr, read_pr_comments, search_repository_prs, PrSearchInput,
-    PrThreadComment, ReviewerState,
+    read_pr, read_pr_comments, search_repository_prs, PrSearchInput, PrThreadComment, ReviewerState,
 };
+use tddy_work_queue_rules::pull_numbers::pull_number_for_node;
 
 const BRANCH_N1: &str = "feature/stack/n1";
 const BASE: &str = "master";

@@ -7,13 +7,13 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_changeset_api::api::changeset::{WorkItem, WorkQueue};
 use tddy_changeset_api::api::store::{read_session_stack, update_stack_atomic};
 
-use super::groups;
-use super::order::assign_missing_display_order;
 use super::repoint::{realign_node_to_effective_base, NodeBranch};
 use super::{
-    append_node_atomic, next_free_node_id, read_stack, reject_if_cyclic, validate_parents,
-    SessionWorkQueue, WorkQueueHome,
+    append_node_atomic, read_stack, reject_if_cyclic, validate_parents, SessionWorkQueue,
+    WorkQueueHome,
 };
+use tddy_work_queue_rules::groups;
+use tddy_work_queue_rules::numbering::{assign_missing_display_order, next_free_node_id};
 
 /// Input for [`add_work_item`]. A struct rather than positional params since several
 /// fields share the same `Option<String>` shape — grouping them removes the transposition risk.

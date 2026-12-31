@@ -4,8 +4,10 @@
 
 The PR-stack data model and its git/GitHub operations: every writer of a session's
 PR stack (held in its project's stack store), the read-side views the orchestrator decides from, the per-PR documents, the
-syncs that keep a node's branch and pull request in line with its place in the stack, and the
-`work_queue.WorkQueueService` handler trait the daemon implements. Product
+syncs that keep a node's branch and pull request in line with its place in the stack. Its interface,
+`api/` (`tddy_work_queue_api`, reached as `tddy_work_queue::api`), is the `work_queue.WorkQueueService`
+handler trait the daemon implements. What the queue decides without git, GitHub or a store is the
+library `rules/` (`tddy-work-queue-rules`). Product
 behaviour is specified in [pr-stacking.md](../../../docs/ft/coder/pr-stacking.md) and
 [pr-stack-docs.md](../../../docs/ft/coder/pr-stack-docs.md).
 
@@ -22,30 +24,39 @@ through the project stack view and the daemon's `pr_*` tools.
 | `tddy-github` | the PR REST client, `tddy_github::pr_api` (`GithubPrApi`, `GithubPrInsightApi`, `RealGithubPrApi`, `PrState`, `owner_repo_from_remote_url`) |
 | `tddy-github-inbox` (api) | the `GithubInboxReads` port and the inbox's value types, taken as `dyn GithubInboxReads` |
 | `tddy-workflow` | `pr_docs`, the per-PR document paths and checks, re-exported at `docs` |
-| `tddy-rpc` | `Request`, `Response`, `Status`, `ServiceEntry` — the `rpc` module's handler signatures and transport entry |
-| `tddy-service` | the generated `work_queue` proto types and the `WorkQueueService` server trait `WorkQueueServiceImpl` implements. Already reachable through `tddy-github`, so the edge adds no cycle |
+| `tddy-service-interface` | the generated `work_queue` proto types |
+| `tddy-work-queue-rules` | the decisions over a queue's values (see below) |
 
-External: `log`, `async-trait`, `serde`, `serde_json` (the merge journal), `uuid` (a journalled operation's id). Dev-only: `tempfile`, `rstest`.
+`api/` depends on `tddy-rpc` (`Request`, `Response`, `Status`) and `tddy-service-interface`; `rules/`
+depends on `tddy-changeset-format` and `tddy-workflow`.
+
+External: `log`, `async-trait`, `uuid` (a journalled operation's id). Dev-only: `tempfile`, `rstest`.
 
 **It must never depend on `tddy-workflow-recipes`.** That crate's acceptance suites still exercise
 this one (a dev-dependency), and `recipe_catalogue_acceptance::the_recipes_crate_holds_no_stack_module`
 asserts the recipes crate holds no stack module of its own.
 
 **It must never depend on `tddy-session-lifecycle`.** The lifecycle crate names
-`WorkQueueHandler` from here so that it can reach the PR-stack family without depending on the crate
+`WorkQueueHandler` from this crate's interface so that it can reach the PR-stack family without depending on the crate
 that implements it (`tddy-daemon-rpc`); a dependency back would be a cycle.
 `packages/tddy-daemon-rpc/tests/rpc_handlers_shape.rs` asserts it:
 
 | Test | Asserts |
 |---|---|
-| `the_pr_stack_handler_trait_is_defined_by_the_pr_stack_crate` | `pub trait WorkQueueHandler` is declared in this crate's sources and not in `tddy-session-lifecycle`'s, whose `work_queue_rpc.rs` is a re-export facade |
-| `the_pr_stack_crate_serves_its_own_rpc_family` | the `[dependencies]` table names `tddy-rpc` and `tddy-service`, which `WorkQueueServiceImpl` is built from |
+| `the_pr_stack_handler_trait_is_defined_by_the_pr_stack_crate` | `pub trait WorkQueueHandler` is declared in this crate's `api/` and not in `tddy-session-lifecycle`'s sources |
+| `the_work_queue_service_adapter_is_declared_beside_its_handler` | `WorkQueueServiceImpl` is declared in `tddy-daemon-rpc` and nowhere in this crate |
 | `the_pr_stack_crate_depends_on_neither_the_lifecycle_crate_nor_the_recipes` | the `[dependencies]` table names neither `tddy-session-lifecycle` nor `tddy-workflow-recipes` |
 
 ## Modules
 
-All seven top-level modules are `pub`; `lib.rs` declares them and re-exports `rpc::WORK_QUEUE_SERVICE`
-at the crate root.
+Every top-level module is `pub`; `lib.rs` declares them and re-exports the interface as `api`.
+The modules named below without a path under `rules/src/` are in `src/`. In `rules/src/`: `lineage`
+(the planned and dependency edges), `waves`, `schedule`, `groups`, `group_session`, `group_stack_sync`
+(over `StackOnGithub` / `PullOnStack`, so it names no GitHub type), `internal_status`, `item_links`,
+`item_files`, `item_annotations`, `node_views` (`NodeView`, `ChildPhase`, `PrLiveStatus`,
+`effective_base_ref`), `line_branches` (`ItemBranch`, `item_branches`), `numbering`
+(`assign_missing_display_order`, `next_display_order`, `next_free_node_id`), `pull_numbers`
+(`pr_number_from_status_url`, `pull_number_for_node`) and `op_journal`.
 
 ### `item_ops/` — the stack operations
 
@@ -59,13 +70,13 @@ fixtures the concern modules' tests share.
 
 | Module | Owns |
 |---|---|
-| `order.rs` | display order: `assign_missing_display_order`, `move_work_item`; `next_display_order` (`pub(super)`, used by node creation and adoption) |
+| `order.rs` | display order: `move_work_item` |
 | `nodes.rs` | `add_work_item`, `update_work_item`, `delete_work_item`, `set_work_item_parents`, with `AddWorkItemInput`, `UpdateWorkItemInput`, `DeletedNode` |
 | `repoint.rs` | `repoint_work_item`; `realign_node_to_effective_base` (`pub(super)`) — the rebase / force-push / PR re-target that `set_work_item_parents` shares with a repoint |
 | `adopt.rs` | `adopt_pr_as_stack_node`, `adopt_pr_as_work_item`, `sync_node_to_github_pr`, `AdoptedPrFacts`. An adopted draft PR records `pr_status.phase = "open"` |
-| `groups.rs` | work item groups (`#pr-groups` 1/5): `create_group`, `make_group`, `add_member`, `remove_member`, `move_member`, `members_in_order`, `member_for_pull` (reuse-or-adopt lookup) and `forget_item` (what delete calls), with `MemberPlacement` and the refusals in `GroupError`. The invariants: an item is a member of at most one group, a group is never a member and owns no PR or branch, a member id appears once across the group |
+| `rules/src/groups.rs` | work item groups (`#pr-groups` 1/5): `create_group`, `make_group`, `add_member`, `remove_member`, `move_member`, `members_in_order`, `member_for_pull` (reuse-or-adopt lookup) and `forget_item` (what delete calls), with `MemberPlacement` and the refusals in `GroupError`. The invariants: an item is a member of at most one group, a group is never a member and owns no PR or branch, a member id appears once across the group |
 | `pull_base.rs` | `pull_base_into_node_branch`, `BaseSyncStrategy`, `PullBaseReport` |
-| `item_files.rs` | a work item's files, as queue data: `record_attached_file` (duplicate basenames refused, at most `MAX_FILES_PER_ITEM`), `record_detached_file`, `files_of`, with `WorkItemFileError` — the pure list ops the attach/detach RPC and tools record through; the bytes live in `tddy_changeset::session_work_queue_files` |
+| `rules/src/item_files.rs` | a work item's files, as queue data: `record_attached_file` (duplicate basenames refused, at most `MAX_FILES_PER_ITEM`), `record_detached_file`, `files_of`, with `WorkItemFileError` — the pure list ops the attach/detach RPC and tools record through; the bytes live in `tddy_changeset::session_work_queue_files` |
 
 `AddWorkItemInput::child_recipe` is accepted and not stored: `WorkItem` has no field to carry it.
 
@@ -79,7 +90,7 @@ recorded on `WorkItem`.
 ### `assess.rs` — the orchestrator's read model
 
 `assemble_views` reads the stack DAG, the child sessions' states and the GitHub PR states into one
-`NodeView` per node (`ChildPhase`, `PrLiveStatus`); `effective_base_ref` resolves a node's base as its
+`NodeView` per node (`ChildPhase`, `PrLiveStatus`, in `node_views`); `effective_base_ref` resolves a node's base as its
 nearest unmerged ancestor's branch, else the default branch. The recipe-era decision loop
 (`decide_next_action`, `OrchestratorAction`, `AssessTask`) was deleted in `#workqueue` 14/14: the land
 and propagate engines and the schedule runner act instead.
@@ -101,7 +112,7 @@ Read-side shaping behind the `work_pr_read`, `work_pr_comments` and `work_pr_sea
 `&dyn GithubPrInsightApi`, so each shape the agent sees is testable against a fake; the tool bodies
 in `tddy-tools` only resolve environment and serialize. `pr_number_from_status_url` parses a pull
 number out of a node's `pr_status.url` — the one identity a node's PR has — and
-`pull_number_for_node` applies it to a stack node.
+`pull_number_for_node` (both in `pull_numbers`) applies it to a stack node.
 
 ### `lineage.rs` — line edges and dependency edges *(added 2026-11-23)*
 
@@ -180,39 +191,29 @@ what keeps two runners from firing one arming twice. `op_journal` holds only the
 (`WorkQueueOpJournal`, `MergePhase`) the daemon writes beside a queue during a land;
 `execute_stack_merge` / `execute_stack_repoint` and `recover_in_flight_stack_op` were deleted.
 
-### `rpc.rs` — the PR-stack RPC family
-
-The one transport-facing module: family P's handler trait, its service adapter and its transport
-entry, defined beside the data model they serve.
+### `api/rpc.rs` — the PR-stack RPC family's handler contract
 
 | Item | What it is |
 |---|---|
 | `WORK_QUEUE_SERVICE` | the coordinate, `"work_queue.WorkQueueService"` |
-| `WorkQueueHandler` | the eight RPCs the host process answers — `add_work_item`, `get_pr_status`, `query_branch`, `resolve_work_item_base`, `link_work_item`, `repoint_work_item`, `reorder_work_item`, `pull_base_into_branch` |
-| `WorkQueueServiceImpl<H>` | the thin `WorkQueueService` adapter over an `Arc<H: WorkQueueHandler>` (`new(host)`); defined in `rpc/service.rs` with `build_pr_stack_entry`, re-exported from `rpc` |
-| `build_pr_stack_entry(service)` | registers `work_queue.WorkQueueService` on the RPC transport |
+| `WorkQueueHandler` | one method per RPC of the family, answered by the host process |
+| `ChannelStream`, `WorkQueueStatusStream`, `WorkQueueWatchStream` | the server streams it answers |
 
-The daemon's implementation is `tddy_daemon_rpc::WorkQueueRpcHandler`
+The daemon's implementation is `tddy_daemon_rpc::WorkQueueRpcHandler`, and the adapter over it
+(`WorkQueueServiceImpl`, `build_pr_stack_entry`) is the daemon crate's too
 ([tddy-daemon-rpc](../../tddy-daemon-rpc/docs/architecture.md)). `tddy-session-lifecycle` names the
-trait for session start's stack-base and stack-link paths, and re-exports the trait, adapter and
-entry builder from `work_queue_rpc` and its crate root; `tddy-workflow-recipes` re-exports
-`WORK_QUEUE_SERVICE`.
+trait for session start's stack-base and stack-link paths.
 
-### `internal_status.rs`, `op_journal.rs`, `merge_repoint.rs`
+### `internal_status.rs`, `op_journal.rs`
 
 `internal_status`: `derive_internal_status` / `reconcile_internal_status` — a node's action-needed
-signal, which the daemon's `work_queue_status` writes back. `op_journal`: `WorkQueueOpJournal`,
-`MergePhase` and the journal file's read / write / delete, plus `recover_in_flight_stack_op`.
-`merge_repoint`: `execute_stack_merge` (journalled merge of one node) and `execute_stack_repoint`
-(rebase and PR-base patch of each dependent). The daemon's `work_item_merge` journals through
-`WorkQueueOpJournal` beside the stack; `recover_in_flight_stack_op`, `execute_stack_merge` and
-`execute_stack_repoint` have no production caller today (see the backlog entry *Stack helpers with no
-production caller*).
+signal, which the daemon's `work_queue_status` writes back. `op_journal`: `WorkQueueOpJournal` and
+`MergePhase`.
 
 ## Tests
 
 The crate's unit tests live beside the code (`item_ops/{nodes,adopt}.rs`, `docs.rs`, `assess.rs`,
-`git_ops.rs`, `pr_insight.rs`, `rpc.rs`); the larger modules keep theirs in a `tests.rs` child (`git_ops/tests.rs`, `item_ops/nodes/tests.rs`, `assess/tests.rs`), sharing fixtures from `item_ops/mod.rs`'s test module.
+`git_ops.rs`, `pr_insight.rs`); the suites of the decisions live in `rules/tests/`; the larger modules keep theirs in a `tests.rs` child (`git_ops/tests.rs`, `item_ops/nodes/tests.rs`, `assess/tests.rs`), sharing fixtures from `item_ops/mod.rs`'s test module.
 Acceptance suites that exercise these operations still live in `tddy-workflow-recipes/tests/`, naming
 `tddy_work_queue` directly.
 

@@ -7,8 +7,8 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_changeset_api::api::changeset::{GithubPrStatus, WorkItem, WorkQueue};
 use tddy_changeset_api::api::store::{read_session_stack, update_stack_atomic};
 
-use super::order::assign_missing_display_order;
 use super::SessionWorkQueue;
+use tddy_work_queue_rules::numbering::assign_missing_display_order;
 
 /// Repoint a single planned node onto a new base.
 ///

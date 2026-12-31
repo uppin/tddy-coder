@@ -120,7 +120,9 @@ impl LaunchHost for DaemonSessionHost {
         DaemonSessionHost::sandbox_rpc_handler(self, session_id, session_dir)
     }
 
-    fn work_queue(&self) -> Result<Arc<dyn crate::WorkQueueHandler>, Status> {
+    fn work_queue(
+        &self,
+    ) -> Result<Arc<dyn tddy_work_queue_api::api::rpc::WorkQueueHandler>, Status> {
         Ok(self.rpc_families()?.work_queue_handler())
     }
 

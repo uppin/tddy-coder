@@ -2,8 +2,8 @@
 
 use serde_json::{json, Value};
 use tddy_core::changeset::WorkQueue;
-use tddy_work_queue::lineage;
-use tddy_work_queue::waves;
+use tddy_work_queue_rules::lineage;
+use tddy_work_queue_rules::waves;
 
 /// `work_queue_waves`' answer: the waves, the derived line, each item's binding needs and the first
 /// item the queue's own order steps back at. A cycle in the stored edges is the error, naming it.

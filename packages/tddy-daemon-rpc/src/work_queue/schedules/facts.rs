@@ -5,14 +5,15 @@ use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tddy_git_exec_contract::GitProgram;
 
+use tddy_changeset_format::changeset::{Schedule, ScheduleKind};
 use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_github_api::api::pr_api::{CheckStatus, PrDetail, PrState};
 use tddy_service::proto::work_queue::{ScheduleConditionView, ScheduleStatusView};
 use tddy_work_queue::commit_flow::{InboxEntry, Prediction};
 use tddy_work_queue::inbox_reads::inbox_error_reason;
-use tddy_work_queue::schedule::{
-    self, checks_verdict, ChecksVerdict, Condition, ConditionState, RunOutcome, Schedule,
-    ScheduleKind, ScheduleView, WorktreeVerdict,
+use tddy_work_queue_rules::schedule::{
+    self, checks_verdict, ChecksVerdict, Condition, ConditionState, RunOutcome, ScheduleView,
+    WorktreeVerdict,
 };
 use tddy_worktree_service::pull_request_view::PullRequestSite;
 use tddy_worktree_service::worktree_sync::{read_sync_state, SyncStatus};

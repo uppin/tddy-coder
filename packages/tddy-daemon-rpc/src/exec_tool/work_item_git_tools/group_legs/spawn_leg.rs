@@ -12,7 +12,9 @@ use tddy_tool_engine::project_home_tools::ProjectHomePort;
 use tddy_tool_engine::start_ledger::StartState;
 use tddy_tool_engine::start_session_args::StartSessionArgs;
 use tddy_tool_engine::work_queue_tools::WorkQueueToolPort;
-use tddy_work_queue::group_session::{brief_members, first_unmerged_member, group_session_brief};
+use tddy_work_queue_rules::group_session::{
+    brief_members, first_unmerged_member, group_session_brief,
+};
 
 use super::super::git_work;
 use super::{live_holder_of, the_branchs_worktree, DaemonStackGitTools};

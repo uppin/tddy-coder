@@ -1,7 +1,7 @@
 use serde_json::{json, Value};
 
 use tddy_core::changeset::WorkQueue;
-use tddy_work_queue::item_ops::{item_annotations, item_links};
+use tddy_work_queue_rules::{item_annotations, item_links};
 
 use super::OpEnv;
 use tddy_work_queue::item_ops::WorkQueueHome;

@@ -17,6 +17,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use async_trait::async_trait;
 use serde_json::json;
+use tddy_changeset_format::changeset::WorkItemBadge;
 use tddy_core::changeset::{BadgeTone, WorkQueue};
 use tddy_core::work_queue_store::WorkQueueStore;
 use tddy_github_api::api::pr_api::{PrDetail, PrState};
@@ -27,13 +28,14 @@ use tddy_github_inbox_api::api::{
 use tddy_service::proto::work_queue::WorkQueueAddress;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_activity::work_queue_activity::{Actor, WorkQueueChange};
-use tddy_work_queue::item_ops::group_stack_sync::{
-    apply_stack_change, followed_stacks, stack_change, stack_sync_badge_text, StackChange,
-};
-use tddy_work_queue::item_ops::groups::member_for_pull;
-use tddy_work_queue::item_ops::item_annotations::{set_badge, WorkItemBadge};
-use tddy_work_queue::item_ops::item_links;
 use tddy_work_queue::item_ops::{adopt_pr_as_stack_node, AdoptedPrFacts};
+use tddy_work_queue_rules::group_stack_sync::{
+    apply_stack_change, followed_stacks, stack_change, stack_sync_badge_text, PullOnStack,
+    StackChange, StackOnGithub,
+};
+use tddy_work_queue_rules::groups::member_for_pull;
+use tddy_work_queue_rules::item_annotations::set_badge;
+use tddy_work_queue_rules::item_links;
 use tddy_worktree_service::pull_request_view::PullRequestSite;
 use tokio::sync::Notify;
 
@@ -369,6 +371,21 @@ struct AppliedStack {
     activity: WorkQueueChange,
 }
 
+/// The stack GitHub answered, as a group is compared with it.
+fn compared_stack(stack: &GithubStack) -> StackOnGithub {
+    StackOnGithub {
+        number: stack.number,
+        pulls: stack
+            .pulls
+            .iter()
+            .map(|pull| PullOnStack {
+                number: pull.number,
+                head_branch: pull.head_branch.clone(),
+            })
+            .collect(),
+    }
+}
+
 /// Diff and apply one followed stack; `Ok(None)` when it is unchanged. The change is computed from
 /// a fresh read, the added PRs' items are resolved (reused, else adopted), and both the application
 /// and the badge are written on a candidate — a refusing apply leaves the queue unwritten.
@@ -382,6 +399,8 @@ async fn sync_stack(
     let snapshot = read_queue(queue)
         .await
         .ok_or_else(|| "the queue could not be read".to_string())?;
+    let github_stack = github_stack.map(compared_stack);
+    let github_stack = github_stack.as_ref();
     let change = stack_change(&snapshot, group_id, stack_index, github_stack)
         .map_err(|e| format!("stack #{stack_index} of '{group_id}': {e}"))?;
     if change.is_empty() {
@@ -456,7 +475,7 @@ async fn write_applied_change(
     queue: &FollowedQueue,
     group_id: &str,
     stack_index: usize,
-    github_stack: Option<&GithubStack>,
+    github_stack: Option<&StackOnGithub>,
     change: &StackChange,
     item_for_pull: &BTreeMap<u64, String>,
 ) -> Result<WorkQueue, String> {

@@ -224,8 +224,10 @@ pub async fn land(git: &dyn QueueGit, gh: &dyn QueueGithub, line: &[LandItem]) -
 
 /// What holds `view`'s schedule up, as `(condition, detail)`: the first blocked condition, else the
 /// first waiting one; `None` when every condition is met.
-pub fn held_up_on(view: &crate::schedule::ScheduleView) -> Option<(String, String)> {
-    use crate::schedule::ConditionState;
+pub fn held_up_on(
+    view: &tddy_work_queue_rules::schedule::ScheduleView,
+) -> Option<(String, String)> {
+    use tddy_work_queue_rules::schedule::ConditionState;
     [ConditionState::Blocked, ConditionState::Waiting]
         .into_iter()
         .find_map(|state| view.conditions.iter().find(|c| c.state == state))

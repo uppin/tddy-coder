@@ -2,10 +2,9 @@
 
 use tddy_changeset_api::api::changeset::WorkItem;
 
-use super::{
-    append_node_atomic, next_free_node_id, read_stack, reject_if_cyclic, validate_parents,
-    WorkQueueHome,
-};
+use super::{append_node_atomic, read_stack, reject_if_cyclic, validate_parents, WorkQueueHome};
+use tddy_work_queue_rules::numbering::next_free_node_id;
+use tddy_work_queue_rules::pull_numbers::{pr_number_from_status_url, pull_number_for_node};
 
 /// The facts about an existing pull request that a stack node is built from.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,7 +39,7 @@ pub fn sync_node_to_github_pr(
         .unwrap_or_default();
     // Resolving the number is also the "does this node have a PR at all" check: an unknown node and a
     // node that records no PR url both fail here, naming the node, before anything is sent.
-    let number = crate::pr_insight::pull_number_for_node(&stack, node_id)
+    let number = pull_number_for_node(&stack, node_id)
         .map_err(|e| format!("sync_node_to_github_pr: {e}"))?;
 
     gh.patch_pr_title_body(number, title, body).map_err(|e| {
@@ -148,10 +147,11 @@ fn reject_if_pull_number_tracked(
     facts: &AdoptedPrFacts,
 ) -> Result<(), String> {
     const OP: &str = "adopt_pr_as_stack_node";
-    let Some(tracking) = stack.nodes.iter().find(|n| {
-        crate::pr_insight::pr_number_from_status_url(n.pr_status.as_ref())
-            == Some(facts.pull_number)
-    }) else {
+    let Some(tracking) = stack
+        .nodes
+        .iter()
+        .find(|n| pr_number_from_status_url(n.pr_status.as_ref()) == Some(facts.pull_number))
+    else {
         return Ok(());
     };
     Err(format!(

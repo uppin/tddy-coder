@@ -65,8 +65,8 @@ conversation's worktree, and `resolve_exec_tool_worktree` refuses an unsafe id b
 ## Related Packages
 - [tddy-session-lifecycle](../tddy-session-lifecycle/docs/session-service.md) — the host these
   handlers are built from, and the `DaemonRpcFamilies` port
-- [tddy-work-queue](../tddy-work-queue/docs/architecture.md) — defines `WorkQueueHandler` and
-  `WorkQueueServiceImpl`
+- [tddy-work-queue](../tddy-work-queue/docs/architecture.md) — its interface defines
+  `WorkQueueHandler`; `WorkQueueServiceImpl`, the adapter over it, is this crate's
 - [tddy-projects](../tddy-projects/docs/project-service.md),
   [tddy-discovery](../tddy-discovery/docs/catalog-service.md),
   [tddy-tool-engine](../tddy-tool-engine/README.md) — the other three families' traits and service

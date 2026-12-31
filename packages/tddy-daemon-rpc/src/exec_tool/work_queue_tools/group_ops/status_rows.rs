@@ -32,10 +32,10 @@ pub(crate) fn member_row(status: &WorkItemStatus) -> Value {
 /// the way `work_queue_status` answers when the inbox is unavailable. Each group's roll-up is
 /// folded from these rows.
 pub(crate) fn stored_status_rows(queue: &WorkQueue) -> Vec<WorkItemStatus> {
-    let derived = tddy_work_queue::waves::queue_waves(
-        &tddy_work_queue::waves::wave_items(queue),
-        &tddy_work_queue::lineage::dependencies_of(queue),
-        &tddy_work_queue::waves::merged_items(queue),
+    let derived = tddy_work_queue_rules::waves::queue_waves(
+        &tddy_work_queue_rules::waves::wave_items(queue),
+        &tddy_work_queue_rules::lineage::dependencies_of(queue),
+        &tddy_work_queue_rules::waves::merged_items(queue),
     )
     .ok();
     let mut rows: Vec<WorkItemStatus> = queue

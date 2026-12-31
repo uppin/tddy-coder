@@ -1,4 +1,4 @@
-use tddy_work_queue::internal_status::{parse_status_request, set_item_status};
+use tddy_work_queue_rules::internal_status::{parse_status_request, set_item_status};
 
 use tddy_work_queue::item_ops::sync_node_to_github_pr;
 

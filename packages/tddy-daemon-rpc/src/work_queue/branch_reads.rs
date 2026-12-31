@@ -266,7 +266,7 @@ impl WorkQueueRpcHandler {
         if let Some(answered) = self
             .peer_routing
             .rpc_served_by_peer(
-                tddy_work_queue::WORK_QUEUE_SERVICE,
+                tddy_work_queue_api::api::rpc::WORK_QUEUE_SERVICE,
                 "ResolveWorkItemBase",
                 &req.daemon_instance_id,
                 &req,

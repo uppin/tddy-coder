@@ -24,7 +24,7 @@ use tddy_service::proto::work_queue::{
     WorkQueueSnapshot,
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
-use tddy_work_queue::rpc::WorkQueueWatchStream;
+use tddy_work_queue_api::api::rpc::WorkQueueWatchStream;
 
 const OWNER: &str = "queue-owner-watch";
 

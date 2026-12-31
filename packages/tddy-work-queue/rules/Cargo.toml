@@ -1,0 +1,17 @@
+[package]
+name = "tddy-work-queue-rules"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "What a work queue decides without git, GitHub or a store: lineage, waves, schedules, groups, item statuses and numbering."
+
+[dependencies]
+# The work queue and its items' records.
+tddy-changeset-format = { path = "../../tddy-changeset/format" }
+# The workflow state a node view records.
+tddy-workflow = { path = "../../tddy-workflow" }
+serde = { version = "1", features = ["derive"] }
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }
+serde_json = "1"

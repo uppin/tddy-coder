@@ -18,10 +18,12 @@ use tddy_service::proto::work_queue::{
     WorkQueueCommitCountsResponse,
 };
 use tddy_work_queue::commit_flow::{
-    self, CommitFlow, CommitFlowError, CommitSource, InboxEntry, ItemBranch, ItemCounts,
-    OutboxEntry, Prediction,
+    self, CommitFlow, CommitFlowError, CommitSource, InboxEntry, ItemCounts, OutboxEntry,
+    Prediction,
 };
-use tddy_work_queue::lineage;
+use tddy_work_queue::lineage::queue_graph;
+use tddy_work_queue_rules::line_branches::{item_branches, ItemBranch};
+use tddy_work_queue_rules::lineage::planned_line_edges;
 use tddy_worktree_service::pull_request_view::SessionPullRequests;
 
 /// What a commit-flow read runs over: the queue's branch-owning items with their line parents, the
@@ -58,13 +60,13 @@ pub(crate) async fn flow_site(
     );
     let (line, unavailable_reason) = match site {
         Ok(site) => (
-            lineage::queue_graph(site.inbox.as_ref(), &site.repo, inputs.queue, inputs.trunk)
+            queue_graph(site.inbox.as_ref(), &site.repo, inputs.queue, inputs.trunk)
                 .await
                 .line,
             String::new(),
         ),
         Err(status) => (
-            lineage::planned_line_edges(inputs.queue, inputs.trunk),
+            planned_line_edges(inputs.queue, inputs.trunk),
             status.message().to_string(),
         ),
     };
@@ -77,7 +79,7 @@ pub(crate) async fn flow_site(
             "the queue's owning session has no checkout to read commits in".to_string()
         })?;
     Ok(FlowSite {
-        items: commit_flow::item_branches(inputs.queue, &line),
+        items: item_branches(inputs.queue, &line),
         repo_root,
         unavailable_reason,
     })

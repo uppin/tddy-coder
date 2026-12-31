@@ -10,11 +10,11 @@ use pretty_assertions::assert_eq;
 use tddy_changeset_api::api::changeset::{WorkItem, WorkQueue};
 use tddy_github_api::api::conditional::{ConditionalAnswer, ConditionalRead, GithubReadError};
 use tddy_github_inbox::{paths, GithubInbox, InboxError, RepoReaders, RepoSlug};
-use tddy_work_queue::assess::PrLiveStatus;
 use tddy_work_queue::inbox_reads::{
     assemble_views_through_inbox, item_check_summaries, pr_status_view_through_inbox,
     ItemCheckSummary,
 };
+use tddy_work_queue_rules::node_views::PrLiveStatus;
 
 fn the_repo() -> RepoSlug {
     RepoSlug {

@@ -14,7 +14,13 @@ use tddy_service::proto::work_queue::{
     DependencyEdgeView, GetWorkQueueGraphRequest, LineEdgeView, SetWorkQueueDependenciesRequest,
     WorkItemLinksResponse, WorkQueueGraphResponse,
 };
-use tddy_work_queue::lineage::{self, LineageError, QueueGraph};
+use tddy_work_queue::lineage::queue_graph;
+use tddy_work_queue_rules::lineage::{self, LineageError, QueueGraph};
+
+/// The trunk's branch name from the project's integration base ref (`origin/main` → `main`).
+pub(crate) fn trunk_branch_of(integration_base_ref: &str) -> &str {
+    tddy_git_api::api::local_branch_name_for_remote(integration_base_ref, "origin")
+}
 
 pub(super) fn lineage_refusal(error: LineageError) -> Status {
     match error {
@@ -104,8 +110,7 @@ impl WorkQueueRpcHandler {
         );
         let response = match site {
             Ok(site) => {
-                let graph =
-                    lineage::queue_graph(site.inbox.as_ref(), &site.repo, &queue, trunk).await;
+                let graph = queue_graph(site.inbox.as_ref(), &site.repo, &queue, trunk).await;
                 let gh_stack = self
                     .gh_stack_of(&sessions_base, &call.address.queue_id, &queue)
                     .await;
@@ -149,7 +154,7 @@ impl WorkQueueRpcHandler {
                     "the project's trunk could not be resolved: {e:#}"
                 ))
             })?;
-        let trunk = lineage::trunk_branch_of(&integration_base).to_string();
+        let trunk = trunk_branch_of(&integration_base).to_string();
         Ok((sessions_base, record.stack, trunk))
     }
 

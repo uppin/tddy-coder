@@ -20,7 +20,7 @@ use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::session::{session_attachment::Source, StartSessionRequest};
 use tddy_service_interface::proto::types::HostDocumentScope;
 use tddy_service_interface::proto::work_queue::{GetWorkQueueRequest, GetWorkQueueResponse};
-use tddy_work_queue::rpc::WorkQueueHandler;
+use tddy_work_queue_api::api::rpc::{ChannelStream, WorkQueueHandler};
 
 const PROJECT: &str = "proj-spawn-files";
 const OWNER: &str = "queue-owner-spawn";
@@ -93,9 +93,9 @@ struct QueueOverStore {
 
 /// An ended stream: no watcher of a stub queue ever sees a revision.
 fn an_ended_stream<T: prost::Message + Default + Send + 'static>(
-) -> Result<tddy_work_queue::rpc::ChannelStream<T>, Status> {
+) -> Result<ChannelStream<T>, Status> {
     let (_, rx) = tokio::sync::mpsc::unbounded_channel();
-    Ok(tddy_work_queue::rpc::ChannelStream::from(rx))
+    Ok(ChannelStream::from(rx))
 }
 
 #[async_trait]
@@ -231,11 +231,7 @@ impl WorkQueueHandler for QueueOverStore {
         &self,
         _: Request<tddy_service_interface::proto::work_queue::StreamWorkQueueStatusRequest>,
     ) -> Result<
-        Response<
-            tddy_work_queue::rpc::ChannelStream<
-                tddy_service_interface::proto::work_queue::WorkQueueStatusView,
-            >,
-        >,
+        Response<ChannelStream<tddy_service_interface::proto::work_queue::WorkQueueStatusView>>,
         Status,
     > {
         Ok(Response::new(an_ended_stream()?))
@@ -245,11 +241,7 @@ impl WorkQueueHandler for QueueOverStore {
         &self,
         _: Request<tddy_service_interface::proto::work_queue::WatchWorkQueueRequest>,
     ) -> Result<
-        Response<
-            tddy_work_queue::rpc::ChannelStream<
-                tddy_service_interface::proto::work_queue::WorkQueueSnapshot,
-            >,
-        >,
+        Response<ChannelStream<tddy_service_interface::proto::work_queue::WorkQueueSnapshot>>,
         Status,
     > {
         Ok(Response::new(an_ended_stream()?))

@@ -22,7 +22,7 @@ use tddy_service::proto::work_queue::{
     WorkQueueFileSource,
 };
 use tddy_session_files_api::api::host_documents::{HostDocumentAddress, HostDocumentRoots};
-use tddy_work_queue::item_ops::item_files::{self, WorkItemFileError};
+use tddy_work_queue_rules::item_files::{self, WorkItemFileError};
 
 fn file_refusal(error: WorkItemFileError) -> Status {
     let message = error.to_string();

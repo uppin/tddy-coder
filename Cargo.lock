@@ -13339,6 +13339,7 @@ dependencies = [
  "tddy-app-debug",
  "tddy-automations",
  "tddy-changeset-fixtures",
+ "tddy-changeset-format",
  "tddy-code-restructuring",
  "tddy-coding-agent-specs",
  "tddy-coding-subagent",
@@ -13373,6 +13374,7 @@ dependencies = [
  "tddy-sandbox-testing",
  "tddy-service",
  "tddy-service-acp",
+ "tddy-service-interface",
  "tddy-service-replay",
  "tddy-session-activity",
  "tddy-session-files",
@@ -13387,6 +13389,7 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-tool-engine",
  "tddy-work-queue",
+ "tddy-work-queue-rules",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
  "tddy-worktree-service",
@@ -16548,6 +16551,7 @@ dependencies = [
  "pretty_assertions",
  "serde_json",
  "tddy-changeset",
+ "tddy-changeset-format",
  "tddy-coding-agent-specs",
  "tddy-fs-testing",
  "tddy-remote-shell",
@@ -16555,7 +16559,7 @@ dependencies = [
  "tddy-task-contract",
  "tddy-testing-commons",
  "tddy-tool-engine",
- "tddy-work-queue",
+ "tddy-work-queue-rules",
  "tempfile",
  "tokio",
 ]
@@ -16899,25 +16903,33 @@ name = "tddy-work-queue"
 version = "0.1.0"
 dependencies = [
  "async-trait",
- "futures-util",
  "log",
  "pretty_assertions",
  "rstest 0.24.0",
- "serde",
- "serde_json",
  "tddy-changeset-fixtures",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
  "tddy-github",
- "tddy-rpc",
  "tddy-sandbox-fixtures",
  "tddy-service-interface",
+ "tddy-work-queue-rules",
  "tddy-workflow",
  "tddy-workspace-bins",
  "tempfile",
  "tokio",
  "uuid",
+]
+
+[[package]]
+name = "tddy-work-queue-rules"
+version = "0.1.0"
+dependencies = [
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "tddy-changeset-format",
+ "tddy-workflow",
 ]
 
 [[package]]
@@ -16933,6 +16945,7 @@ dependencies = [
  "tddy-github-inbox",
  "tddy-sandbox-fixtures",
  "tddy-work-queue",
+ "tddy-work-queue-rules",
  "tddy-workspace-bins",
  "tempfile",
  "tokio",
