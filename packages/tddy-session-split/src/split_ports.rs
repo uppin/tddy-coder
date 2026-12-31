@@ -256,6 +256,16 @@ fn hand_to_watch(watch: Option<&dyn CodebaseHostWatch>, subscription: CodebaseHo
     }
 }
 
+/// Who bears a session token, as this daemon's keys prove it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TokenBearer {
+    /// A person's own token.
+    Person,
+    /// A token minted for a session's agent, naming the session it was minted for — `None` for an
+    /// agent token minted before tokens named their session, which proves no session.
+    Agent { session_id: Option<String> },
+}
+
 #[cfg(test)]
 mod codebase_watch_tests {
     use super::hand_to_watch;
@@ -297,14 +307,4 @@ mod codebase_watch_tests {
             vec![subscription]
         );
     }
-}
-
-/// Who bears a session token, as this daemon's keys prove it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TokenBearer {
-    /// A person's own token.
-    Person,
-    /// A token minted for a session's agent, naming the session it was minted for — `None` for an
-    /// agent token minted before tokens named their session, which proves no session.
-    Agent { session_id: Option<String> },
 }
