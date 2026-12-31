@@ -1,0 +1,232 @@
+import type { Meta, StoryObj } from "@storybook/react";
+import { create } from "@bufbuild/protobuf";
+import { X } from "lucide-react";
+import { SessionEntrySchema } from "tddy-client-web/gen/session_pb";
+import { SESSION_INDICATOR_DOT_STYLES, SessionIndicatorDot } from "tddy-session-web";
+import { Button } from "tddy-ui-web";
+import {
+  AutomationsSection,
+  HostsRosterSection,
+  LandPropagateContext,
+  LandWaves,
+  PendingWaitsIndicator,
+  WorkItemList,
+  type RosterHostRowView,
+  type WorkItem,
+} from "tddy-workqueue-web";
+
+/**
+ * The whole Work queue pane as the session sidebar shows it, composed from the same sections
+ * `SessionWorkQueueTab` mounts (Hosts → pending waits → Automations → queue → Land wave), fed with
+ * static data. Reproduces the operator's screenshot of 2026-12-31 — host names anonymised — as the
+ * baseline for the Work Queue revamp.
+ */
+
+const NOW = Date.UTC(2026, 11, 31, 6, 14);
+const HOUR = 60 * 60 * 1000;
+const GIB = 1024 ** 3;
+const NO_OPS = { start: false, stop: false, setShutdown: false, extendShutdown: false, cancelShutdown: false };
+const ALL_OPS = { start: true, stop: true, setShutdown: true, extendShutdown: true, cancelShutdown: true };
+
+const daemonHost = (hostId: string, label: string, overrides: Partial<RosterHostRowView> = {}): RosterHostRowView => ({
+  hostId,
+  label,
+  kind: "daemon",
+  manual: true,
+  viaSessionIds: [],
+  reachable: true,
+  unreachableReason: "",
+  power: "unknown",
+  shutdownAtUnixMs: null,
+  operations: NO_OPS,
+  runningTask: null,
+  disk: null,
+  diskNeedsNewerDaemon: false,
+  ...overrides,
+});
+
+const HOSTS: RosterHostRowView[] = [
+  daemonHost("laptop-01", "laptop-01", {
+    manual: false,
+    viaSessionIds: Array.from({ length: 24 }, (_, i) => `sess-${i}`),
+    disk: { freeBytes: 54 * GIB, totalBytes: 926.4 * GIB, low: false, observedUnixMs: NOW - 60_000 },
+  }),
+  daemonHost("board-a", "board-a (this daemon)"),
+  daemonHost("board-b", "board-b (this daemon)"),
+  daemonHost("remote-dev", "remote-dev (Coder)", {
+    kind: "coder",
+    power: "running",
+    shutdownAtUnixMs: NOW + 11 * HOUR,
+    operations: ALL_OPS,
+    disk: { freeBytes: 166.3 * GIB, totalBytes: 254.9 * GIB, low: false, observedUnixMs: NOW - 60_000 },
+  }),
+];
+
+const WAITS = [
+  {
+    waitId: "w-1",
+    ownerSessionId: "orchestrator",
+    watchIds: ["watch-1", "watch-2"],
+    sessionIds: [],
+    kinds: ["pr-checks"],
+    startedAtUnixMs: NOW - 7 * 60_000,
+    deadlineUnixMs: NOW + 53 * 60_000,
+  },
+];
+
+function item(itemId: string, title: string, overrides: Partial<WorkItem> = {}): WorkItem {
+  return {
+    itemId,
+    title,
+    description: "",
+    branchSuggestion: null,
+    branch: `feat/${itemId}`,
+    sessionId: `sess-${itemId}`,
+    parents: [],
+    prStatus: null,
+    childState: null,
+    childRecipe: "tdd",
+    internalStatus: null,
+    displayOrder: null,
+    pr: null,
+    linkedSessions: [],
+    labels: [],
+    badges: [],
+    files: [],
+    ...overrides,
+  };
+}
+
+const DONE = { kind: "done", note: null, source: "" };
+const MERGED = { kind: "merged", note: null, source: "" };
+
+const NODES: WorkItem[] = [
+  item("plan", "Plan: Bazel build for the Rust workspace", { internalStatus: DONE, displayOrder: 0 }),
+  item("b1", "build(bazel): add the crate_universe repin", { internalStatus: MERGED, displayOrder: 1 }),
+  item("b2", "build(bazel): build every crate with rules_rust", { internalStatus: MERGED, parents: ["b1"], displayOrder: 2 }),
+  item("b3", "build(bazel): binaries staged into target/debug", { internalStatus: MERGED, parents: ["b2"], displayOrder: 3 }),
+  item("b4", "build(bazel): bazel-test.sh behind ./test", { internalStatus: MERGED, parents: ["b3"], displayOrder: 4 }),
+  item("b5", "build(bazel): lint through bazel-lint.sh", { internalStatus: MERGED, parents: ["b4"], displayOrder: 5 }),
+  item("b6", "build(bazel): web packages under rules_js", { internalStatus: MERGED, parents: ["b5"], displayOrder: 6 }),
+  item("b7", "build(bazel): CI runs the Bazel checks", { internalStatus: MERGED, parents: ["b6"], displayOrder: 7 }),
+];
+
+const CONNECTORS = [
+  { kind: "line" as const, from: "b1", to: "b2" },
+  { kind: "line" as const, from: "b2", to: "b3" },
+  { kind: "line" as const, from: "b3", to: "b4" },
+  { kind: "line" as const, from: "b4", to: "b5" },
+  { kind: "line" as const, from: "b5", to: "b6" },
+  { kind: "line" as const, from: "b6", to: "b7" },
+  { kind: "dependency" as const, from: "b1", to: "b3" },
+  { kind: "dependency" as const, from: "b1", to: "b4" },
+  { kind: "dependency" as const, from: "b1", to: "b5" },
+  { kind: "dependency" as const, from: "b1", to: "b7" },
+];
+
+// Every member's session has exited: the drawer's grey dot, where Play's arrow was.
+const SESSIONS = Object.fromEntries(
+  NODES.map((n) => [
+    `sess-${n.itemId}`,
+    create(SessionEntrySchema, { sessionId: `sess-${n.itemId}`, isActive: false, status: "exited" }),
+  ]),
+);
+const renderSessionIndicator = (sessionId: string) => {
+  const session = SESSIONS[sessionId];
+  return session ? <SessionIndicatorDot session={session} sizeClassName="h-3 w-3" /> : null;
+};
+
+const LAND_PROPAGATE = { propagate: () => undefined, refusals: {}, propagating: new Set<string>() };
+const noop = () => undefined;
+
+function WorkQueuePane() {
+  return (
+    <div className="flex h-svh w-full flex-col bg-background">
+      <style>{SESSION_INDICATOR_DOT_STYLES}</style>
+      <div className="flex flex-shrink-0 items-center justify-between border-b border-border px-3 py-2">
+        <span className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Work queue</span>
+        <Button variant="ghost" size="icon-sm" aria-label="Close">
+          <X className="h-4 w-4" />
+        </Button>
+      </div>
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
+        <div className="px-2">
+          <HostsRosterSection
+            hosts={HOSTS}
+            candidates={[]}
+            nowUnixMs={NOW}
+            error={null}
+            onAdd={noop}
+            onRemove={noop}
+            onStart={noop}
+            onStop={noop}
+            onExtend={noop}
+            onCancelShutdown={noop}
+            renderTaskOutput={() => null}
+          />
+        </div>
+        <div className="flex items-start px-2 pt-2">
+          <PendingWaitsIndicator waits={WAITS} nowUnixMs={NOW} onCancel={noop} />
+        </div>
+        <div className="px-2">
+          <AutomationsSection automations={[]} nowUnixMs={NOW} error={null} />
+        </div>
+        <div className="flex flex-shrink-0 justify-end gap-2 p-3 pb-0">
+          <Button size="sm" variant="outline">
+            + New planned PR
+          </Button>
+        </div>
+        <LandPropagateContext.Provider value={LAND_PROPAGATE}>
+          <WorkItemList
+            nodes={NODES}
+            onStartSession={noop}
+            startingNodeId={null}
+            connectors={CONNECTORS}
+            renderSessionIndicator={renderSessionIndicator}
+            onSetStatus={noop}
+            onMove={noop}
+          />
+        </LandPropagateContext.Provider>
+      </div>
+      <LandWaves waveCount={3} onLand={noop} results={[]} />
+    </div>
+  );
+}
+
+// CSS-pixel viewports of the phones the Work Queue is tuned for, smallest first, plus the desktop
+// sidebar the pane was designed in.
+const MOBILE_VIEWPORTS = {
+  galaxyS3: { name: "Samsung Galaxy S3 360×640", styles: { width: "360px", height: "640px" }, type: "mobile" },
+  iphoneSe: { name: "iPhone SE 375×667", styles: { width: "375px", height: "667px" }, type: "mobile" },
+  iphone14: { name: "iPhone 14 390×844", styles: { width: "390px", height: "844px" }, type: "mobile" },
+  pixel2: { name: "Google Pixel 2 411×731", styles: { width: "411px", height: "731px" }, type: "mobile" },
+  pixel7: { name: "Google Pixel 7 412×915", styles: { width: "412px", height: "915px" }, type: "mobile" },
+  iphone14ProMax: { name: "iPhone 14 Pro Max 430×932", styles: { width: "430px", height: "932px" }, type: "mobile" },
+  sidebar440: { name: "Desktop sidebar 440×1000", styles: { width: "440px", height: "1000px" }, type: "desktop" },
+};
+
+const meta: Meta<typeof WorkQueuePane> = {
+  title: "WorkQueue/WorkQueuePane",
+  component: WorkQueuePane,
+  // The Work Queue is being optimised for phones: the pane fills the viewport, and the story opens
+  // in a phone-sized one. The toolbar's viewport menu switches between these sizes.
+  parameters: {
+    layout: "fullscreen",
+    viewport: { options: MOBILE_VIEWPORTS },
+  },
+  globals: { viewport: { value: "iphone14", isRotated: false } },
+};
+export default meta;
+
+type Story = StoryObj<typeof WorkQueuePane>;
+
+const onDevice = (value: keyof typeof MOBILE_VIEWPORTS): Story => ({
+  globals: { viewport: { value, isRotated: false } },
+});
+
+/** The pane as it reads today (operator's screenshot, 2026-12-31), host names anonymised. */
+export const Current: Story = {};
+export const CurrentOnGalaxyS3: Story = onDevice("galaxyS3");
+export const CurrentOnPixel2: Story = onDevice("pixel2");
+export const CurrentOnPixel7: Story = onDevice("pixel7");
+export const CurrentOnDesktopSidebar: Story = onDevice("sidebar440");

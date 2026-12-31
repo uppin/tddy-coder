@@ -20,6 +20,7 @@ export {
 } from "./WorkItemChainHealth";
 export { SchedulesPanel, toScheduleViewModel, type ScheduleViewModel, type ScheduleConditionView } from "./SchedulesPanel";
 export { LandWaves, PropagationRefusal, type LandResultView } from "./LandAndPropagate";
+export { LandPropagateContext, type LandPropagate } from "./landPropagate";
 export type { WorkItem, WorkItemGroup, GroupStack } from "./workQueue";
 export { WorkItemGroupRow, type WorkItemGroupRowProps } from "./WorkItemGroupRow";
 export { groupedRows, type GroupSection, type GroupedRows } from "./groupedRows";
