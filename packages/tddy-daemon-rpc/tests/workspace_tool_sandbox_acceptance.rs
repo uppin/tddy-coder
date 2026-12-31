@@ -20,7 +20,7 @@ use async_trait::async_trait;
 use futures_util::StreamExt;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
-use tddy_daemon_sandbox::workspace_tool_sandbox::{
+use tddy_daemon_sandbox_api::api::{
     ToolDispatchOutcome, WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxSpec,
 };
 use tddy_rpc::{Code, Request, Status};

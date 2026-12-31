@@ -437,7 +437,7 @@ pub async fn start_agent_clone_session_on(
 }
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxSpec;
+use tddy_daemon_sandbox_api::api::WorkspaceSandboxSpec;
 use tddy_projects_api::api::ProjectStore;
 pub use tddy_session_agents::peer_session_answer::resolve_worktree_root_for_session;
 

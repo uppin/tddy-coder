@@ -20,6 +20,7 @@ use tddy_daemon_extensions::{
 };
 use tddy_daemon_kernel_api::api::{AgentToolSocketBinder, UserDirs};
 use tddy_daemon_kernel_config::DaemonConfig;
+use tddy_daemon_sandbox_api::api::WorkspaceJails;
 use tddy_host_service::peer_routing::PeerRouting;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::session::{
@@ -144,10 +145,8 @@ pub struct SplitSessions {
     pub split_rooms: Arc<dyn SplitRoomHosting>,
     /// The host as a split session's room reaches it: the services that room serves.
     pub reachable_sessions: Arc<dyn ReachableSessions>,
-    pub workspace_sandboxes:
-        Arc<tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxRegistry>,
-    pub workspace_sandbox_provisioner:
-        Arc<dyn tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxProvisioner>,
+    /// The workspace jails this host holds, and what builds one.
+    pub workspace_jails: Arc<dyn WorkspaceJails>,
     pub cli_manager: Arc<CliSessionManager>,
     /// The binary a split agent is spawned with: its coding agent as it resolves on this
     /// host, refused when it is found nowhere (`#agent-tools 19/19`).

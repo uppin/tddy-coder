@@ -33,7 +33,7 @@ use super::*;
 use crate::test_util::{test_service, TestDaemon, TEST_TOKEN};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
-use tddy_daemon_sandbox::workspace_tool_sandbox::{
+use tddy_daemon_sandbox::api::{
     ToolDispatchOutcome, WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxSpec,
 };
 use tddy_sandbox_api::api::SandboxError;

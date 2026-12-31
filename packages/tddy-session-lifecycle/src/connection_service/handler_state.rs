@@ -302,8 +302,12 @@ impl DaemonSessionHost {
             peer_routing: self.peer_routing.clone(),
             split_rooms: Arc::clone(&self.ports.split_rooms),
             reachable_sessions: Arc::new(self.clone()),
-            workspace_sandboxes: Arc::clone(&self.workspace_sandboxes),
-            workspace_sandbox_provisioner: Arc::clone(&self.workspace_sandbox_provisioner),
+            workspace_jails: Arc::new(
+                tddy_daemon_sandbox::workspace_jails::HostWorkspaceJails::new(
+                    Arc::clone(&self.workspace_sandboxes),
+                    Arc::clone(&self.workspace_sandbox_provisioner),
+                ),
+            ),
             context_dirs: Arc::new(HostContextDirs {
                 fs: Arc::clone(&self.fs),
                 tree: Arc::clone(&self.sandbox_ports.context_tree),

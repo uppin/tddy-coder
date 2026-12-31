@@ -5,7 +5,7 @@
 //! refused, because answering from the host checkout the session was jailed away from would be
 //! worse than failing. Replacing the jail is the third option, and this is where it happens.
 //!
-//! Reached only from a [`ToolDispatchOutcome::TransportFailed`](tddy_daemon_sandbox::workspace_tool_sandbox::ToolDispatchOutcome::TransportFailed):
+//! Reached only from a [`ToolDispatchOutcome::TransportFailed`](tddy_daemon_sandbox::api::ToolDispatchOutcome::TransportFailed):
 //! a tool that ran and exited non-zero leaves the jail alone.
 //!
 //! Feature: `docs/ft/daemon/remote-codebase-mode.md` § Workspace tool sandbox.
@@ -13,9 +13,10 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex as StdMutex};
 
-use tddy_daemon_sandbox::workspace_tool_sandbox::{
-    WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxRegistry, WorkspaceSandboxSpec,
+use tddy_daemon_sandbox::api::{
+    WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxSpec,
 };
+use tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxRegistry;
 
 /// Rebuilds a dead workspace jail — once per death, however many tool calls witnessed it.
 ///

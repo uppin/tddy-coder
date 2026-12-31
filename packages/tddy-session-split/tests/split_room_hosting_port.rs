@@ -22,9 +22,7 @@ use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
 use tddy_daemon_kernel_api::api::{AgentToolSocketBinder, UserDirs};
 use tddy_daemon_kernel_config::toolchain::TddyToolchain;
 use tddy_daemon_kernel_config::DaemonConfig;
-use tddy_daemon_sandbox::workspace_tool_sandbox::{
-    JailedWorkspaceSandboxProvisioner, WorkspaceSandboxRegistry,
-};
+use tddy_daemon_sandbox_api::api::{WorkspaceJails, WorkspaceSandbox, WorkspaceSandboxSpec};
 use tddy_github_session_token::{GitHubUser, SessionTokenVerifier, SESSION_TOKEN_TTL};
 use tddy_host_service::multi_host::LocalOnlyEligibleDaemonSource;
 use tddy_host_service::peer_routing::PeerRouting;
@@ -346,13 +344,7 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
         peer_routing: peer_routing.clone(),
         split_rooms: Arc::clone(&split_rooms) as Arc<dyn SplitRoomHosting>,
         reachable_sessions: Arc::clone(&rest_of_the_host) as Arc<dyn ReachableSessions>,
-        workspace_sandboxes: Arc::new(WorkspaceSandboxRegistry::new()),
-        workspace_sandbox_provisioner: Arc::new(JailedWorkspaceSandboxProvisioner::new(
-            tddy_fs_testing::disk_fs(),
-            data_dir.path().join("tools"),
-            Arc::new(tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build()),
-            tddy_sandbox_testing::a_sandbox_ports(),
-        )),
+        workspace_jails: Arc::new(NoWorkspaceJails),
         cli_manager: Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         agent_binary: Arc::new(|_| Ok("/bin/cat".to_string())),
         session_tokens: Some(tokens.clone()),
@@ -488,6 +480,27 @@ struct NoAgentToolSockets;
 impl AgentToolSocketBinder for NoAgentToolSockets {
     fn ensure_bound_blocking(&self, _os_user: &str, _data_dir: &Path) -> anyhow::Result<PathBuf> {
         not_reached_before_the_room("bind an agent-tool socket")
+    }
+}
+
+/// A host with no workspace jails: no start here reaches one.
+struct NoWorkspaceJails;
+
+#[async_trait::async_trait]
+impl WorkspaceJails for NoWorkspaceJails {
+    async fn provision(&self, spec: &WorkspaceSandboxSpec) -> Result<(), Status> {
+        Err(Status::internal(format!(
+            "no workspace jail is wired: {}",
+            spec.session_id
+        )))
+    }
+
+    async fn get(&self, _session_id: &str) -> Option<Arc<dyn WorkspaceSandbox>> {
+        None
+    }
+
+    async fn remove(&self, _session_id: &str) -> Option<Arc<dyn WorkspaceSandbox>> {
+        None
     }
 }
 

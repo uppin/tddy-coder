@@ -40,7 +40,7 @@ use tddy_daemon_livekit::livekit_peer_discovery::{
 };
 use tddy_daemon_livekit::room_tokens::room_token_minter;
 use tddy_daemon_rpc::test_util::TestDaemon;
-use tddy_daemon_sandbox::workspace_tool_sandbox::{
+use tddy_daemon_sandbox::api::{
     ToolDispatchOutcome, WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxSpec,
 };
 use tddy_github::{GitHubUser, TokenKind};

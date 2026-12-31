@@ -270,9 +270,7 @@ impl TestDaemon {
     /// `Arc` tests keep inside a [`TestDaemon`].
     pub fn with_workspace_sandbox_provisioner(
         mut self,
-        provisioner: Arc<
-            dyn tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxProvisioner,
-        >,
+        provisioner: Arc<dyn tddy_daemon_sandbox::api::WorkspaceSandboxProvisioner>,
     ) -> Self {
         Arc::make_mut(&mut self.inner).set_workspace_sandbox_provisioner(provisioner);
         self
