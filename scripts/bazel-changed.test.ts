@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { spawnSync } from "node:child_process";
-import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, chmodSync, copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { type BuildEvent, discardTested, testsPass, verdictOf } from "./bazel-changed";
@@ -78,9 +78,22 @@ describe("discarding the programs of finished tests", () => {
       appendFileSync(events, text);
       discard.poll();
     };
-    return { discard, report, left: () => [TEST, OTHER_TEST, LIBRARY].filter((label) => existsSync(program(label))) };
+    /** Bazel runs the command again: it empties the file and writes it from the start. */
+    const restart = (text: string) => {
+      writeFileSync(events, text);
+      discard.poll();
+    };
+    const replace = (text: string) => {
+      writeFileSync(`${events}.new`, text);
+      renameSync(`${events}.new`, events);
+      discard.poll();
+    };
+    const link = (label: string) => writeFileSync(program(label), "12345");
+    return { discard, report, restart, replace, link, left: () => [TEST, OTHER_TEST, LIBRARY].filter((label) => existsSync(program(label))) };
   };
   const line = (event: BuildEvent) => `${JSON.stringify(event)}\n`;
+  /** The first event of every run of a command, retries included, holds an id of its own. */
+  const started = (uuid: string) => `${JSON.stringify({ id: { started: {} }, started: { uuid } })}\n`;
 
   test("a program goes once its test is done, passed or failed, and the others stay", () => {
     // Given
@@ -119,6 +132,49 @@ describe("discarding the programs of finished tests", () => {
 
     // Then
     expect(bazel.left()).toEqual([TEST, OTHER_TEST, LIBRARY]);
+  });
+
+  for (const how of ["restart", "replace"] as const) {
+    test(`a retry that starts the file over is read from its start (${how})`, () => {
+      // Given a first run that stopped within an event
+      const bazel = aRun();
+      bazel.report(started("first") + line(tested(TEST, "PASSED")) + line(tested(OTHER_TEST, "PASSED")).slice(0, 20));
+
+      // When
+      bazel[how](started("retry"));
+      bazel.report(line(tested(OTHER_TEST, "PASSED")));
+
+      // Then
+      expect(bazel.left()).toEqual([LIBRARY]);
+    });
+  }
+
+  test("a retry whose file is already longer than what was read is read from its start", () => {
+    // Given
+    const bazel = aRun();
+    bazel.report(started("first") + line(tested(TEST, "PASSED")));
+
+    // When
+    bazel.restart(started("retry") + line(tested(OTHER_TEST, "PASSED")) + line(skipped(LIBRARY)).repeat(10));
+
+    // Then
+    expect(bazel.left()).toEqual([LIBRARY]);
+  });
+
+  test("a program that a retry links again goes again", () => {
+    // Given
+    const bazel = aRun();
+    bazel.report(started("first") + line(tested(TEST, "PASSED")));
+
+    // When
+    bazel.link(TEST);
+    bazel.restart(started("retry"));
+    const whileItRuns = bazel.left();
+    bazel.report(line(tested(TEST, "PASSED")));
+
+    // Then
+    expect(whileItRuns).toContain(TEST);
+    expect(bazel.left()).toEqual([OTHER_TEST, LIBRARY]);
   });
 });
 

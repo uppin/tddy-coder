@@ -26,7 +26,7 @@
  * among them.
  */
 import { spawn, spawnSync } from "node:child_process";
-import { closeSync, existsSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { closeSync, existsSync, fstatSync, mkdtempSync, openSync, readFileSync, readSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -98,33 +98,52 @@ export function verdictOf(events: BuildEvent[], expectedTests: readonly string[]
 
 export const testsPass = ({ failedTests, missingTests, other }: Verdict) => failedTests.length + missingTests.length + other.length === 0;
 
+/** `length` bytes of an open file from `position` on, or as many as it has. */
+function bytesOf(file: number, position: number, length: number): Buffer {
+  const bytes = Buffer.alloc(length);
+  return bytes.subarray(0, readSync(file, bytes, 0, length, position));
+}
+
 /**
  * Follows Bazel's event file and deletes the program of every test in `tests` that is done. `poll` reads what is new.
- * Bazel starts no test twice in one run and nothing else uses a test's program, so it misses none of them.
+ * Within one run Bazel starts no test twice and nothing else uses a test's program, so it misses none of them.
+ *
+ * Bazel runs the command again by itself when the remote cache lost a file it counted on. It then writes the event
+ * file from the start and may link a program again, so everything here starts over too. The first line tells: it holds
+ * the id of the run. The size alone does not, because the new file may have outgrown the old one between two polls.
  */
 export function discardTested(events: string, bin: string, tests: readonly string[]) {
-  const waiting = new Set(tests);
   const total = { programs: 0, bytes: 0 };
-  let offset = 0;
-  let unfinished = Buffer.alloc(0);
+  const theStart = () => ({ waiting: new Set(tests), offset: 0, firstLine: Buffer.alloc(0), unfinished: Buffer.alloc(0) });
+  let attempt = theStart();
 
   const discard = (label: string) => {
     const program = join(bin, label.slice(2).replace(":", "/"));
-    if (!waiting.delete(label) || !existsSync(program)) return;
+    if (!attempt.waiting.delete(label) || !existsSync(program)) return;
     total.bytes += statSync(program).size;
     total.programs += 1;
     rmSync(program);
   };
+  const newLines = (): string[] => {
+    const file = openSync(events, "r");
+    try {
+      const { size } = fstatSync(file);
+      const startedOver = size < attempt.offset || !bytesOf(file, 0, attempt.firstLine.length).equals(attempt.firstLine);
+      if (startedOver) attempt = theStart();
+      const added = bytesOf(file, attempt.offset, size - attempt.offset);
+      const read = Buffer.concat([attempt.unfinished, added]);
+      const end = read.lastIndexOf("\n") + 1;
+      if (attempt.firstLine.length === 0) attempt.firstLine = Buffer.from(read.subarray(0, read.indexOf("\n") + 1));
+      attempt.offset += added.length;
+      attempt.unfinished = Buffer.from(read.subarray(end));
+      return read.subarray(0, end).toString().split("\n");
+    } finally {
+      closeSync(file);
+    }
+  };
   const poll = () => {
     if (!existsSync(events)) return;
-    const added = Buffer.alloc(statSync(events).size - offset);
-    const file = openSync(events, "r");
-    offset += readSync(file, added, 0, added.length, offset);
-    closeSync(file);
-    const read = Buffer.concat([unfinished, added]);
-    const end = read.lastIndexOf("\n") + 1;
-    unfinished = read.subarray(end);
-    for (const line of read.subarray(0, end).toString().split("\n")) {
+    for (const line of newLines()) {
       const label = line.includes('"testSummary"') ? (JSON.parse(line) as BuildEvent).id.testSummary?.label : undefined;
       if (label) discard(label);
     }
