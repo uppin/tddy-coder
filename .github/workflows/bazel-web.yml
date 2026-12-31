@@ -331,7 +331,10 @@ jobs:
           # shards that hold a group, so an empty list is an error too.
           listed="$(bun scripts/web-component-groups.ts targets --shard "${{ matrix.shard }}")"
           if [ -z "$listed" ]; then echo "shard ${{ matrix.shard }} has no component group" >&2; exit 1; fi
-          mapfile -t targets <<< "$listed"
+          # A read loop, not `mapfile`: the script-test of this step runs it with the bash of a developer
+          # machine, and macOS ships 3.2, which has no mapfile.
+          targets=()
+          while IFS= read -r target; do targets+=("$target"); done <<< "$listed"
           scripts/bazel-run.sh test --keep_going --run_under=/usr/bin/env --repo_contents_cache= \
             --local_test_jobs=2 "${targets[@]}"
 
