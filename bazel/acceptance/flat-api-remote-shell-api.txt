@@ -88,11 +88,11 @@ test //packages/tddy-daemon-rpc:test-orchestrator_session_files_acceptance
 test //packages/tddy-daemon-rpc:test-path_access_elicitation_acceptance
 test //packages/tddy-daemon-rpc:test-peer_session_starts_acceptance
 test //packages/tddy-daemon-rpc:test-planned_pr_mutation_rpc_acceptance
-test //packages/tddy-daemon-rpc:test-project_automations_rpc_acceptance
+test //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_automations_rpc_acceptance
 test //packages/tddy-daemon-rpc:test-project_home_answer_permission_acceptance
 test //packages/tddy-daemon-rpc:test-project_home_answer_question_acceptance
-test //packages/tddy-daemon-rpc:test-project_home_automation_events_acceptance
-test //packages/tddy-daemon-rpc:test-project_home_automation_tools_acceptance
+test //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_home_automation_events_acceptance
+test //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_home_automation_tools_acceptance
 test //packages/tddy-daemon-rpc:test-project_home_git_tools_acceptance
 test //packages/tddy-daemon-rpc:test-project_home_lifecycle_tools_acceptance
 test //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_home_metrics_tools_acceptance

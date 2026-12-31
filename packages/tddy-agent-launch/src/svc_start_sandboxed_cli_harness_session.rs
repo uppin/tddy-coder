@@ -289,6 +289,7 @@ impl LaunchSessions {
             &self.tddy_data_dir,
             &*self.task_registry,
             SemanticIndexStart {
+                indexer: &*self.semantic_indexer,
                 enabled: req.semantic_index,
                 session_id,
                 session_dir: &session_dir,

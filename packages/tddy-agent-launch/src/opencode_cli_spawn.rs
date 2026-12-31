@@ -88,6 +88,7 @@ pub(crate) async fn start_cli_harness_session(
         initial_prompt,
         agents,
         semantic_index,
+        semantic_indexer,
         create_remote_branch,
         task_registry,
         agent_clones,
@@ -226,6 +227,7 @@ pub(crate) async fn start_cli_harness_session(
         tddy_data_dir,
         task_registry,
         SemanticIndexStart {
+            indexer: semantic_indexer,
             enabled: semantic_index,
             session_id,
             session_dir: &session_dir,

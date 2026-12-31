@@ -1,15 +1,13 @@
 //! Daemon wiring for the "Semantic index" option: a managed session with `semantic_index = true`
-//! runs a blocking index into the session dir before launch (aborting the start if indexing fails)
-//! and points the in-jail `SemanticSearch` tool env at that per-session index DB.
+//! runs a blocking index into the session dir before launch (aborting the start if indexing fails).
 //!
 //! Feature: docs/ft/coder/semantic-index.md (criteria 7-9)
 //! Changeset: docs/dev/1-WIP/2026-07-22-semantic-index.md
 
-use std::path::Path;
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_semantic_index::semantic_index::{run_semantic_index_blocking, semantic_index_env};
+use tddy_semantic_index::semantic_index::run_semantic_index_blocking;
 use tddy_semantic_index::Embedder;
 use tddy_task_contract::MemTasks;
 use tempfile::TempDir;
@@ -56,23 +54,6 @@ fn a_worktree_with(rel: &str, contents: &str) -> TempDir {
     let dir = tempfile::tempdir().expect("tempdir");
     std::fs::write(dir.path().join(rel), contents).expect("write worktree file");
     dir
-}
-
-#[test]
-fn semantic_index_env_points_the_tool_at_the_session_dir_database() {
-    // Given — a session directory
-    let session = tempfile::tempdir().expect("session dir");
-
-    // When — deriving the SemanticSearch tool env for it
-    let (key, value) = semantic_index_env(session.path());
-
-    // Then — the tool is pointed at the per-session index DB inside the session dir
-    assert_eq!(key, "TDDY_SEMANTIC_INDEX_DB", "env var name");
-    assert_eq!(
-        Path::new(&value),
-        session.path().join("semantic-index.db"),
-        "index DB must live in the session dir"
-    );
 }
 
 #[tokio::test]

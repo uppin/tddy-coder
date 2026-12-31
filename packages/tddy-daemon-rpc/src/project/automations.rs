@@ -4,7 +4,8 @@
 
 use std::sync::Arc;
 
-use tddy_automations::{AutomationStore, ProjectScope, RunOutcome, SkipReason};
+use tddy_automations_api::api::host_automations::HostAutomations;
+use tddy_automations_api::api::model::{ProjectScope, RunOutcome, SkipReason};
 use tddy_rpc::{Request, Response, Status};
 use tddy_service::proto::project::{
     AutomationLastRun, AutomationPendingRun, ListProjectAutomationsRequest,
@@ -15,7 +16,7 @@ use super::ProjectRpcHandler;
 
 impl ProjectRpcHandler {
     /// This host's automations, or why it keeps none.
-    fn automations(&self) -> Result<Arc<AutomationStore>, Status> {
+    fn automations(&self) -> Result<Arc<dyn HostAutomations>, Status> {
         self.automations
             .clone()
             .ok_or_else(|| Status::failed_precondition("this host keeps no automations"))

@@ -15,9 +15,9 @@ use support::{
     a_message, a_turn, ada_in_project_a, an_automation, the_store_over, RecordingPorts, CHILD,
     MAIN, MINUTE_MS, NOW, ORCHESTRATOR,
 };
+use tddy_automations::api::ports::{SessionEvent, TargetState};
 use tddy_automations::{
-    AutomationEngine, AutomationPatch, PendingRun, RunOutcome, RunRecord, SessionEvent, SkipReason,
-    TargetState,
+    AutomationEngine, AutomationPatch, PendingRun, RunOutcome, RunRecord, SkipReason,
 };
 
 /// Half an hour after [`NOW`]: when a half-hourly automation created at `NOW` is first due.

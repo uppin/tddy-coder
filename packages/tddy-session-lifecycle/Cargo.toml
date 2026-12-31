@@ -8,10 +8,6 @@ description = "Session lifecycle RPC host and modules extracted from tddy-daemon
 name = "tddy_session_lifecycle"
 path = "src/lib.rs"
 
-[features]
-# Forwarded through `tddy-agent-launch`, which keeps the `tddy-semantic-index` edge: this crate never named it.
-local-model = ["tddy-agent-launch/local-model"]
-
 [dependencies]
 # The usage binding model and port (`//packages/tddy-usage/api` in BUILD.bazel); this stands in for
 # cargo, where the `:api` has no package of its own.
@@ -117,6 +113,9 @@ tddy-session-files = { path = "../tddy-session-files" }
 tddy-session-activity = { path = "../tddy-session-activity" }
 # `svc_automations_wiring`: the host carries this daemon's automations store (`#automations` 2/4).
 tddy-automations = { path = "../tddy-automations" }
+# `SemanticIndexer`: its interface alone (`//packages/tddy-semantic-index/api` in BUILD.bazel), which
+# has no Cargo package of its own.
+tddy-semantic-index = { path = "../tddy-semantic-index" }
 tddy-metrics-store = { path = "../tddy-metrics-store" }
 # The session-agent roster, the agent-status mapping, its inference from ACP frames, and the clone
 # store and mirror — `#unbundle` node 7. The daemon keeps `clone_worktree_path`, which resolves a

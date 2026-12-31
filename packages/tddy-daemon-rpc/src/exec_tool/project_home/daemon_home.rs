@@ -120,7 +120,8 @@ pub(in crate::exec_tool) struct DaemonProjectHome {
     pub(super) activity: Arc<PeerRoutedActivity>,
     /// This host's automations store, which the four automation tools keep (`#automations` 2/4);
     /// `None` on a host with none installed.
-    pub(in crate::exec_tool) automations: Option<Arc<tddy_automations::AutomationStore>>,
+    pub(in crate::exec_tool) automations:
+        Option<Arc<dyn tddy_automations_api::api::host_automations::HostAutomations>>,
     /// This host's recorded metrics (`#bounds` 12/13); `None` on a host that records none.
     pub(in crate::exec_tool) metrics_store:
         Option<Arc<dyn tddy_metrics_store_api::api::MetricHistory>>,

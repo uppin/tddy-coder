@@ -7,10 +7,8 @@ use std::path::Path;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
-use tddy_automations::{
-    Action, Automation, AutomationPorts, AutomationStore, NewAutomation, ProjectScope, TargetState,
-    Trigger,
-};
+use tddy_automations::api::ports::{AutomationPorts, TargetState};
+use tddy_automations::{Action, Automation, AutomationStore, NewAutomation, ProjectScope, Trigger};
 
 pub const PROJECT: &str = "project-a";
 pub const OTHER_PROJECT: &str = "project-b";
@@ -225,6 +223,19 @@ impl AutomationPorts for RecordingPorts {
                 text: text.to_string(),
             },
         )
+    }
+
+    async fn stop_session(&self, _: &Automation, session_id: &str) -> Result<(), String> {
+        panic!("no test over these ports stops a session, but {session_id} was stopped")
+    }
+
+    async fn resume_session(
+        &self,
+        _: &Automation,
+        session_id: &str,
+        _text: Option<&str>,
+    ) -> Result<(), String> {
+        panic!("no test over these ports resumes a session, but {session_id} was resumed")
     }
 }
 
