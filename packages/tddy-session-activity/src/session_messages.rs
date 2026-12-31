@@ -29,28 +29,8 @@ use crate::session_watches::matcher::WatchKind;
 use crate::session_watches::{SessionWatchStore, WatchOwner};
 use tddy_daemon_kernel_api::api::session_notification::SessionMessage;
 
-/// The longest a message's text may be, in bytes: 8 KiB.
-pub const MAX_MESSAGE_BYTES: usize = 8 * 1024;
-
 /// How many messages one read hands over; the rest wait for the next.
 pub const MAX_MESSAGES_PER_READ: usize = 50;
-
-/// Refuse a message `text` that is empty or longer than [`MAX_MESSAGE_BYTES`], saying what to send
-/// instead.
-pub fn refuse_a_bad_message_text(text: &str) -> Result<(), String> {
-    if text.is_empty() {
-        return Err(
-            "a message needs a text: give PostSessionMessage the message to send".to_string(),
-        );
-    }
-    if text.len() > MAX_MESSAGE_BYTES {
-        return Err(format!(
-            "a message is at most 8 KiB ({MAX_MESSAGE_BYTES} bytes), not {} — send less, or split it",
-            text.len()
-        ));
-    }
-    Ok(())
-}
 
 /// The `message` part of `record`, when it is one addressed to `session_id`.
 pub(crate) fn a_message_to<'a>(

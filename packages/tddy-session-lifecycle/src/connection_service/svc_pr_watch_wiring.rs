@@ -24,8 +24,9 @@ use tddy_github_inbox_api::api::{
     EventKind, GithubInboxReads, InboxEvent, InboxSubscription, PrConversation, RepoSlug, RowKey,
 };
 use tddy_session_activity::pr_activity::{
-    ChecksState, PrRepo, PrSnapshot, PrSnapshotSource, PrState, PrWatcher,
+    ChecksState, PrSnapshot, PrSnapshotSource, PrState, PrWatcher,
 };
+use tddy_session_activity_rules::pull_requests::PrRepo;
 
 use super::DaemonSessionHost;
 

@@ -117,7 +117,7 @@ impl SessionMessagePort for DaemonSessionMessages {
         caller: &HomeCaller,
         request: PostMessageRequest,
     ) -> Result<Value, String> {
-        tddy_session_activity::session_messages::refuse_a_bad_message_text(&request.text)?;
+        tddy_session_activity_rules::session_messages::refuse_a_bad_message_text(&request.text)?;
         let bus = self
             .bus
             .as_ref()

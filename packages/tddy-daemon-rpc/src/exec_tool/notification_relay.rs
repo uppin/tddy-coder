@@ -36,11 +36,12 @@ use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_github_session_token::{GitHubUser, TokenPrincipal};
 use tddy_rpc::{Request, RequestTransport, Status};
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_session_activity::notification_relay::{
-    FollowRequest, NotificationRelay, RelayAck, RelayPorts, RelayRequest,
-    FOLLOW_SESSION_NOTIFICATIONS, RELAY_SESSION_NOTIFICATIONS,
-};
+use tddy_session_activity::notification_relay::{NotificationRelay, RelayPorts};
 use tddy_session_activity::project_notification_log::{record_from_json, RelayedBatch};
+use tddy_session_activity_rules::notification_relay::{
+    FollowRequest, RelayAck, RelayRequest, FOLLOW_SESSION_NOTIFICATIONS,
+    RELAY_SESSION_NOTIFICATIONS,
+};
 use tddy_session_lifecycle::peer_routing::PeerRouting;
 use tddy_tool_engine::EXEC_TOOL_SERVICE;
 use tokio::task::JoinHandle;
@@ -469,7 +470,7 @@ impl ExecToolRpcHandler {
 /// Refuse one of the relay's internal names on `StreamExecuteTool`: a relay call is unary, so a
 /// stream naming one is never a relay call.
 pub(super) fn refuse_a_relay_name_on_a_stream(tool_name: &str) -> Result<(), Status> {
-    if tddy_session_activity::notification_relay::is_relay_tool(tool_name) {
+    if tddy_session_activity_rules::notification_relay::is_relay_tool(tool_name) {
         return Err(Status::permission_denied(format!(
             "{tool_name} is not a tool: it is answered only to another daemon over the common room"
         )));

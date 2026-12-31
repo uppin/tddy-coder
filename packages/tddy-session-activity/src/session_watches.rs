@@ -21,7 +21,6 @@ use serde::{Deserialize, Serialize};
 
 use crate::project_notification_log::ProjectNotificationRecord;
 
-pub mod activity;
 mod delivery;
 pub(crate) mod matcher;
 mod relay_gaps;

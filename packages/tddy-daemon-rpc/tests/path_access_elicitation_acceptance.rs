@@ -21,8 +21,9 @@ use tddy_service::proto::activity::{
     ActivityService as _, AnswerPathAccessRequest, ListPathAccessRequestsRequest, PathAccessRequest,
 };
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
-use tddy_session_activity::path_grants::{PathGrant, PathGrantMode, PathGrantStore};
+use tddy_session_activity::path_grants::PathGrantStore;
 use tddy_session_activity::session_notifications::RecordingSessionNotificationSubscriber;
+use tddy_session_activity_rules::path_grants::{PathGrant, PathGrantMode};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
 const WAIT: Duration = Duration::from_secs(10);

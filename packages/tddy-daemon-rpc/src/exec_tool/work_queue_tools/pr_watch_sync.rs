@@ -13,7 +13,7 @@ impl DaemonStackTools {
     /// assigned unsubscribed. Best effort — the queue itself is the source of truth, so a failure
     /// here changes no answer.
     pub(super) async fn sync_queue_pr_watches(&self, env: &OpEnv) {
-        use tddy_session_activity::pr_activity::PrRepo;
+        use tddy_session_activity_rules::pull_requests::PrRepo;
 
         let Some(watcher) = &self.pr_watcher else {
             return;
@@ -56,7 +56,9 @@ impl DaemonStackTools {
 }
 
 /// The repository a pull request's URL (`https://<host>/<owner>/<name>/pull/<n>`) names.
-pub(crate) fn pr_repo_of_url(url: &str) -> Option<tddy_session_activity::pr_activity::PrRepo> {
+pub(crate) fn pr_repo_of_url(
+    url: &str,
+) -> Option<tddy_session_activity_rules::pull_requests::PrRepo> {
     let after_scheme = url.split_once("://")?.1;
     let mut segments = after_scheme.split('/');
     let _host = segments.next()?;
@@ -65,7 +67,7 @@ pub(crate) fn pr_repo_of_url(url: &str) -> Option<tddy_session_activity::pr_acti
     if owner.is_empty() || name.is_empty() {
         return None;
     }
-    Some(tddy_session_activity::pr_activity::PrRepo {
+    Some(tddy_session_activity_rules::pull_requests::PrRepo {
         owner: owner.to_string(),
         name: name.to_string(),
     })

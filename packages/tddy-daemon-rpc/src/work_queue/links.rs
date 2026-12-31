@@ -178,7 +178,7 @@ impl WorkQueueRpcHandler {
         response: &Response<WorkItemLinksResponse>,
     ) -> Result<(), Status> {
         use std::collections::{HashMap, HashSet};
-        use tddy_session_activity::pr_activity::PrRepo;
+        use tddy_session_activity_rules::pull_requests::PrRepo;
 
         let Some(watcher) = &self.pr_watcher else {
             return Ok(());

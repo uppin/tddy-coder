@@ -23,9 +23,9 @@
 
 mod changes;
 pub use changes::{
-    pr_activity_text, pr_changes, ChecksState, PrChange, PrRepo, PrSnapshot, PrState,
-    PrSubscription,
+    pr_activity_text, pr_changes, ChecksState, PrChange, PrSnapshot, PrState, PrSubscription,
 };
+use tddy_session_activity_rules::pull_requests::PrRepo;
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};

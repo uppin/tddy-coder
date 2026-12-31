@@ -169,7 +169,7 @@ impl DaemonProjectHome {
             .clone()
             .ok_or("the caller's OS user maps to no GitHub login on this host")?;
         for (session_id, host, label) in elsewhere {
-            let follow = tddy_session_activity::notification_relay::FollowRequest {
+            let follow = tddy_session_activity_rules::notification_relay::FollowRequest {
                 follower_daemon_instance_id: peers.local_id.clone(),
                 project_id: home.project_id.clone(),
                 session_id: session_id.clone(),
@@ -313,9 +313,7 @@ pub(super) fn watch_json(watch: &SessionWatch, waiting: Option<usize>) -> Value 
 
 /// An activity filter as the tools' JSON takes it — the filter it was read from, statuses named as
 /// the tools take them.
-fn activity_json(
-    activity: &tddy_session_activity::session_watches::activity::ActivityFilter,
-) -> Value {
+fn activity_json(activity: &tddy_session_activity_rules::activity_filter::ActivityFilter) -> Value {
     let mut filter = Map::new();
     if !activity.tool_names.is_empty() {
         filter.insert("tool_names".to_string(), json!(activity.tool_names));
@@ -327,10 +325,8 @@ fn activity_json(
                 .statuses
                 .iter()
                 .map(|status| match status {
-                    tddy_session_activity::session_watches::activity::ActivityStatus::Completed =>
-                        "completed",
-                    tddy_session_activity::session_watches::activity::ActivityStatus::Error =>
-                        "error",
+                    tddy_changeset_format::agent_activity::ActivityStatus::Completed => "completed",
+                    tddy_changeset_format::agent_activity::ActivityStatus::Error => "error",
                 })
                 .collect::<Vec<_>>()),
         );
@@ -403,7 +399,7 @@ impl ProjectHomeWatchPort for DaemonProjectHome {
         // nothing, and a wait that narrowed by it would wait forever.
         let activity = match &request.activity {
             Some(value) => Some(
-                tddy_session_activity::session_watches::activity::ActivityFilter::from_json(value)
+                tddy_session_activity_rules::activity_filter::ActivityFilter::from_json(value)
                     .map_err(|refusal| format!("activity filter refused: {refusal}"))?,
             ),
             None => None,

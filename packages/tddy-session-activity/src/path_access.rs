@@ -15,62 +15,12 @@ use std::time::Duration;
 
 use tokio::sync::oneshot;
 
-use crate::path_grants::{PathGrant, PathGrantMode, PathGrantStore};
+use tddy_session_activity_rules::path_access::{
+    PathAccessAnswerError, PathAccessOutcome, PendingPathAccess,
+};
+use tddy_session_activity_rules::path_grants::{PathGrant, PathGrantMode};
 
-/// The pending-question kind an access request is announced as.
-pub const PATH_ACCESS_QUESTION_KIND: &str = "path_access";
-
-/// How long `RequestPathAccess` waits for the operator before answering denied.
-pub const PATH_ACCESS_WAIT: Duration = Duration::from_secs(600);
-
-/// The name a grant mode goes by on the wire and in the operator's copy: `read` or `write`.
-pub fn mode_name(mode: PathGrantMode) -> &'static str {
-    match mode {
-        PathGrantMode::Read => "read",
-        PathGrantMode::Write => "write",
-    }
-}
-
-/// One request waiting for the operator.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PendingPathAccess {
-    pub request_id: String,
-    pub session_id: String,
-    pub paths: Vec<PathBuf>,
-    pub mode: PathGrantMode,
-    pub reason: String,
-    pub requested_at_unix_ms: u64,
-}
-
-impl PendingPathAccess {
-    /// The request as `ListPathAccessRequests` carries it.
-    pub fn into_proto(self) -> tddy_service_interface::proto::activity::PathAccessRequest {
-        tddy_service_interface::proto::activity::PathAccessRequest {
-            request_id: self.request_id,
-            paths: self.paths.iter().map(|p| p.display().to_string()).collect(),
-            mode: mode_name(self.mode).to_string(),
-            reason: self.reason,
-            requested_at_unix_ms: self.requested_at_unix_ms,
-        }
-    }
-}
-
-/// How a request ended.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum PathAccessOutcome {
-    Allowed,
-    Denied,
-    TimedOut,
-}
-
-/// Why an answer was not taken.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum PathAccessAnswerError {
-    /// No request of that id waits for that session — answered already, timed out, or never made.
-    NotPending { request_id: String },
-    /// The grant could not be written; the request still waits.
-    GrantNotWritten(String),
-}
+use crate::path_grants::PathGrantStore;
 
 /// One request in flight: its record, where its grants go, and how to wake its waiter.
 #[derive(Debug)]

@@ -4,6 +4,7 @@
 //! Feature: docs/ft/daemon/project-concept.md#watching-sessions
 
 use crate::session_watches::MAX_EVENTS_PER_ANSWER;
+use tddy_session_activity_rules::activity_filter::ActivityFilter;
 
 /// What one stream call picks from what its watches matched: at most `max_events` records, of
 /// `kinds` (every kind when empty), of `session_ids` (every session when empty), and — for the
@@ -17,7 +18,7 @@ pub struct StreamPick {
     pub max_events: usize,
     /// The activity filter this call narrows its watches' with, intersected with theirs at the
     /// match; `None` narrows nothing.
-    pub activity: Option<super::activity::ActivityFilter>,
+    pub activity: Option<ActivityFilter>,
 }
 
 impl Default for StreamPick {

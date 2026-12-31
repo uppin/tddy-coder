@@ -4,6 +4,7 @@ use serde::{Deserialize, Serialize};
 use tddy_daemon_kernel_api::api::session_notification::{
     QuestionNotice, SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
+use tddy_session_activity_rules::activity_filter::ActivityFilter;
 
 /// One kind of event a watch can ask for, over the log's records.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
@@ -39,7 +40,7 @@ pub enum WatchKind {
     GithubPr,
     /// One of a session's activity items — a tool call as it starts and as it completes, with its
     /// status, tool name, input and (truncated) result. High-volume: narrowed by an
-    /// [`crate::session_watches::activity::ActivityFilter`].
+    /// [`ActivityFilter`].
     Activity,
     /// A split-repo session's codebase host disconnected or connected again. The watched
     /// session's activity, selected like any other kind — and the one a session's own agent is
@@ -173,7 +174,7 @@ pub struct WatchFilter {
     /// `None` for a watch that narrows by nothing. Absent from a file written before watches
     /// carried one.
     #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub activity: Option<super::activity::ActivityFilter>,
+    pub activity: Option<ActivityFilter>,
 }
 
 /// Whether `watch` still owes `record`: the record is past the watch's position, was not already

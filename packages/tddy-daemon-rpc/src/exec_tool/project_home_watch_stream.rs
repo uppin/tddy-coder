@@ -62,7 +62,7 @@ pub(super) async fn hold_and_take(
     // The wait's activity filter, validated here rather than stored: it narrows this call only.
     let activity = match &request.activity {
         Some(value) => Some(
-            tddy_session_activity::session_watches::activity::ActivityFilter::from_json(value)
+            tddy_session_activity_rules::activity_filter::ActivityFilter::from_json(value)
                 .map_err(|refusal| format!("activity filter refused: {refusal}"))?,
         ),
         None => None,

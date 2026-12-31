@@ -23,13 +23,12 @@ use tddy_daemon_kernel_api::api::session_notification::{
 use tddy_session_activity::project_notification_log::{
     ProjectNotificationLog, ProjectNotificationRecord, PROJECT_NOTIFICATION_CAPACITY,
 };
-use tddy_session_activity::session_messages::{
-    refuse_a_bad_message_text, InboxMessage, InboxRead, MAX_MESSAGE_BYTES,
-};
+use tddy_session_activity::session_messages::{InboxMessage, InboxRead};
 use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_activity::session_watches::{
     SessionWatchStore, WatchFilter, WatchKind, WatchOptions, WatchOwner,
 };
+use tddy_session_activity_rules::session_messages::{refuse_a_bad_message_text, MAX_MESSAGE_BYTES};
 
 const PROJECT: &str = "project-a";
 const ADA: &str = "ada";
