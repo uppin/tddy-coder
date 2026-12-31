@@ -53,38 +53,60 @@ js_binary(
     tags = ["web"],
 )
 
-# The static Storybook. `code` names the `:code` of every web package the stories reach, directly or
-# not: `:code` does not hand on the `:code` of others, and a missing one fails the build.
+# The `:code` of every web package the stories reach, directly or not: `:code` does not hand on the
+# `:code` of others, and a missing one fails the build. The static Storybook and the dev server share it.
+_STORYBOOK_CODE = [
+    ":code",
+    "//packages/tddy-chat-web:code",
+    "//packages/tddy-client-web:code",
+    "//packages/tddy-connectrpc-testkit:code",
+    "//packages/tddy-hosts-web:code",
+    "//packages/tddy-livekit-rpc-web:code",
+    "//packages/tddy-livekit-web:code",
+    "//packages/tddy-react-commons:code",
+    "//packages/tddy-rpc-playground-web:code",
+    "//packages/tddy-rpc-web:code",
+    "//packages/tddy-session-create-web:code",
+    "//packages/tddy-session-web:code",
+    "//packages/tddy-tauri-web:code",
+    "//packages/tddy-terminal-web:code",
+    "//packages/tddy-ui-web:code",
+    "//packages/tddy-workqueue-web:code",
+    "//packages/tddy-workspace-web:code",
+]
+
+# The npm links the Storybook tools need that the packages' `:code` does not carry.
+_STORYBOOK_NPM = [
+    # The build tools the Storybook configuration imports.
+    ":node_modules/@storybook/react-vite",
+    ":node_modules/@tailwindcss/vite",
+    ":node_modules/storybook",
+    # The theme's `shadcn/tailwind.css`; tddy-ui-web's `:code` does not carry it.
+    "//packages/tddy-ui-web:node_modules/shadcn",
+]
+
+# The Storybook dev server: `scripts/bazel-run.sh run //packages/tddy-storybook:dev [-- <storybook dev args>]`.
+# Bazel's Storybook, Vite and npm packages (the runfiles below) over the workspace's own source files, so
+# an edit hot-reloads; dev/driver.mjs writes the configuration that joins them. `bazel run` only.
+js_binary(
+    name = "dev",
+    # The tools and the npm packages come from these; the sources are the workspace's own files.
+    data = ["dev/driver.mjs"] + _STORYBOOK_CODE + _STORYBOOK_NPM,
+    entry_point = "dev/driver.mjs",
+    # Storybook reads and watches the workspace, outside the runfiles the fs patches confine a js_binary to.
+    patch_node_fs = False,
+    tags = [
+        "manual",
+        "web",
+    ],
+)
+
+# The static Storybook.
 tddy_storybook_bundle(
     name = "static",
-    code = [
-        ":code",
-        "//packages/tddy-chat-web:code",
-        "//packages/tddy-client-web:code",
-        "//packages/tddy-connectrpc-testkit:code",
-        "//packages/tddy-hosts-web:code",
-        "//packages/tddy-livekit-rpc-web:code",
-        "//packages/tddy-livekit-web:code",
-        "//packages/tddy-react-commons:code",
-        "//packages/tddy-rpc-playground-web:code",
-        "//packages/tddy-rpc-web:code",
-        "//packages/tddy-session-create-web:code",
-        "//packages/tddy-session-web:code",
-        "//packages/tddy-tauri-web:code",
-        "//packages/tddy-terminal-web:code",
-        "//packages/tddy-ui-web:code",
-        "//packages/tddy-workqueue-web:code",
-        "//packages/tddy-workspace-web:code",
-    ],
+    code = _STORYBOOK_CODE,
     driver = ":bundle-driver",
-    npm = [
-        # The build tools the Storybook configuration imports, which `:code` does not carry.
-        ":node_modules/@storybook/react-vite",
-        ":node_modules/@tailwindcss/vite",
-        ":node_modules/storybook",
-        # The theme's `shadcn/tailwind.css`; tddy-ui-web's `:code` does not carry it.
-        "//packages/tddy-ui-web:node_modules/shadcn",
-    ],
+    npm = _STORYBOOK_NPM,
     srcs = glob([".storybook/**"]) + glob(
         [
             "src/**/*.stories.ts",
