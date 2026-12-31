@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
 use tddy_actions_tools::ToolError;
-use tddy_coding_agent_specs::{load_agent_registry, CodingAgentSpec, CODING_AGENT_EXTENSION};
+use tddy_coding_agent_specs::{load_agent_registry, CODING_AGENT_EXTENSION};
 use tddy_usage_api::api::UsageSource;
 
 /// A `<tddyhome>/tools` directory.
@@ -102,7 +102,8 @@ fn the_builtin_claude_specs_bind_their_transcripts() {
     // Then
     for id in ["claude", "claude-acp"] {
         let spec =
-            CodingAgentSpec::of(registry.get(id).expect("built in")).expect("a coding agent");
+            tddy_coding_agent_specs::coding_agent_spec_of(registry.get(id).expect("built in"))
+                .expect("a coding agent");
         let usage = spec
             .agent
             .usage
@@ -276,7 +277,8 @@ fn the_builtin_claude_spec_taps_its_headless_results_for_their_cost() {
     let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &home.path().join("tools"))
         .expect("the built-ins load");
     let spec =
-        CodingAgentSpec::of(registry.get("claude").expect("built in")).expect("a coding agent");
+        tddy_coding_agent_specs::coding_agent_spec_of(registry.get("claude").expect("built in"))
+            .expect("a coding agent");
 
     // Then — the headless driver taps `result` events, and a second source reads their cost
     let headless = spec.agent.headless.expect("claude runs headless");
@@ -367,7 +369,8 @@ fn the_builtin_codex_specs_bind_their_rollouts() {
     // Then
     for id in ["codex", "codex-acp"] {
         let spec =
-            CodingAgentSpec::of(registry.get(id).expect("built in")).expect("a coding agent");
+            tddy_coding_agent_specs::coding_agent_spec_of(registry.get(id).expect("built in"))
+                .expect("a coding agent");
         let usage = spec
             .agent
             .usage
@@ -424,7 +427,8 @@ fn the_builtin_opencode_spec_binds_its_store() {
     let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &home.path().join("tools"))
         .expect("the built-ins load");
     let spec =
-        CodingAgentSpec::of(registry.get("opencode").expect("built in")).expect("a coding agent");
+        tddy_coding_agent_specs::coding_agent_spec_of(registry.get("opencode").expect("built in"))
+            .expect("a coding agent");
 
     // Then
     let usage = spec.agent.usage.expect("opencode declares usage");

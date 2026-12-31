@@ -9,7 +9,7 @@ use std::path::PathBuf;
 
 use pretty_assertions::assert_eq;
 use tddy_coding_agent_specs::{
-    load_agent_registry, CodingAgentSpec, HooksSlot, McpFormat, McpSlot, ToolSlot, Unsupported,
+    load_agent_registry, HooksSlot, McpFormat, McpSlot, ToolSlot, Unsupported,
 };
 
 #[test]
@@ -21,9 +21,11 @@ fn cursor_yamls_coding_agent_section_declares_the_placed_mcp_json_the_rules_file
         .expect("the built-ins load");
 
     // When
-    let section = CodingAgentSpec::of(registry.get("cursor").expect("cursor is built in"))
-        .expect("cursor is a coding agent")
-        .agent;
+    let section = tddy_coding_agent_specs::coding_agent_spec_of(
+        registry.get("cursor").expect("cursor is built in"),
+    )
+    .expect("cursor is a coding agent")
+    .agent;
 
     // Then — Cursor has no allow, deny or permission-prompt flag
     let unsupported = ToolSlot::Unsupported(Unsupported::Unsupported);
@@ -72,7 +74,7 @@ fn the_builtin_registry_holds_cursor_beside_claude_as_a_coding_agent() {
     let ids: Vec<String> = ["claude", "cursor"]
         .iter()
         .filter_map(|id| registry.get(id))
-        .filter_map(|def| CodingAgentSpec::of(def).ok())
+        .filter_map(|def| tddy_coding_agent_specs::coding_agent_spec_of(def).ok())
         .map(|spec| spec.id)
         .collect();
     assert_eq!(ids, vec!["claude".to_string(), "cursor".to_string()]);
@@ -84,16 +86,19 @@ fn a_cursor_start_on_a_target_trusts_its_workspace_and_a_local_start_does_not() 
     let home = tempfile::tempdir().unwrap();
     let registry = load_agent_registry(&tddy_fs_testing::DiskFs, &home.path().join("tools"))
         .expect("the built-ins load");
-    let spec = CodingAgentSpec::of(registry.get("cursor").expect("cursor is built in"))
-        .expect("cursor is a coding agent");
+    let spec = tddy_coding_agent_specs::coding_agent_spec_of(
+        registry.get("cursor").expect("cursor is built in"),
+    )
+    .expect("cursor is a coding agent");
     let binary = std::path::Path::new("agent");
     let values = [("chat_id", "chat-0042")];
 
     // When
-    let on_target = spec
-        .render_run_argv(binary, &values, &["on_target"])
-        .expect("renders");
-    let local = spec.render_run_argv(binary, &values, &[]).expect("renders");
+    let on_target =
+        tddy_coding_agent_specs::render_run_argv(&spec, binary, &values, &["on_target"])
+            .expect("renders");
+    let local =
+        tddy_coding_agent_specs::render_run_argv(&spec, binary, &values, &[]).expect("renders");
 
     // Then
     assert_eq!(

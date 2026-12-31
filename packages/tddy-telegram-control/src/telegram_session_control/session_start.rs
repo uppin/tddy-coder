@@ -183,7 +183,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
             }
         }
 
-        let offered = TelegramAgentChoices::of(&self.coding_agents);
+        let offered = TelegramAgentChoices::of(&*self.coding_agents);
         if offered.choices().is_empty() {
             return Err(TelegramPickRefusal::NoCodingAgents {
                 session_type: shortcut.unwrap_or("CLI agent").to_string(),

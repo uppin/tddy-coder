@@ -156,7 +156,8 @@ impl tddy_projects_api::api::ProjectStore for NoProjects {
 
 fn a_roster_with_no_common_room() -> AgentRoster {
     let config = DaemonConfig::default();
-    let coding_agents = Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty());
+    let coding_agents: Arc<dyn tddy_coding_agent_specs_api::api::CodingAgents> =
+        Arc::new(tddy_coding_agent_specs_api::api::NoCodingAgents);
     let clones = Arc::new(SessionAgentCloneStore::new());
     AgentRoster {
         projects: Arc::new(NoProjects),

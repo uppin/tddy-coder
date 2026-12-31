@@ -44,8 +44,7 @@ fn the_claude_host_agent_variant_loads_no_checkout_config_and_withdraws_every_na
     let claude = the_embedded_spec("claude");
 
     // When
-    let args = claude
-        .variant_args(HOST_AGENT_VARIANT)
+    let args = tddy_coding_agent_specs::variant_args(&claude, HOST_AGENT_VARIANT)
         .expect("claude declares a host_agent variant");
 
     // Then
@@ -74,7 +73,7 @@ fn a_variant_the_agent_does_not_declare_is_refused_naming_the_ones_it_does() {
     let claude = the_embedded_spec("claude");
 
     // When
-    let refused = claude.variant_args("headless_host");
+    let refused = tddy_coding_agent_specs::variant_args(&claude, "headless_host");
 
     // Then
     assert_eq!(
@@ -101,7 +100,7 @@ fn a_variant_that_withdraws_tools_through_an_unsupported_deny_slot_is_refused() 
     );
 
     // When
-    let refused = cursor.variant_args(HOST_AGENT_VARIANT);
+    let refused = tddy_coding_agent_specs::variant_args(&cursor, HOST_AGENT_VARIANT);
 
     // Then
     assert_eq!(
@@ -121,8 +120,7 @@ fn claudes_host_agent_loads_the_daemons_hooks_file_with_settings() {
     let hooks_file = std::path::Path::new("/sessions/s1/context/.claude/settings.local.json");
 
     // When the variant's hooks flags are rendered for that file
-    let args = claude
-        .variant_hooks_args(HOST_AGENT_VARIANT, hooks_file)
+    let args = tddy_coding_agent_specs::variant_hooks_args(&claude, HOST_AGENT_VARIANT, hooks_file)
         .expect("claude declares a host_agent variant");
 
     // Then the file is loaded explicitly with `--settings`
@@ -149,12 +147,12 @@ fn a_variant_declaring_no_hooks_flag_loads_no_hooks_file() {
     );
 
     // When its hooks flags are rendered
-    let args = claude
-        .variant_hooks_args(
-            HOST_AGENT_VARIANT,
-            std::path::Path::new("/any/.claude/settings.local.json"),
-        )
-        .expect("the variant is declared");
+    let args = tddy_coding_agent_specs::variant_hooks_args(
+        &claude,
+        HOST_AGENT_VARIANT,
+        std::path::Path::new("/any/.claude/settings.local.json"),
+    )
+    .expect("the variant is declared");
 
     // Then there are none
     assert_eq!(args, Vec::<String>::new());
@@ -166,7 +164,8 @@ fn hooks_flags_for_an_undeclared_variant_are_refused() {
     let cursor = the_embedded_spec("cursor");
 
     // When its host_agent hooks flags are asked for
-    let refused = cursor.variant_hooks_args(
+    let refused = tddy_coding_agent_specs::variant_hooks_args(
+        &cursor,
         HOST_AGENT_VARIANT,
         std::path::Path::new("/any/.claude/settings.local.json"),
     );

@@ -23,6 +23,7 @@
 | 2026-12-26 | 634 | **better** by 17 (651 → 634): `#flat-deps` 10/15 (#1380) moves the two registry ref lookups to `project_refs.rs`, where they pass the `Fs` port |
 | 2026-12-26 | 635 | **worse** by 1 (634 → 635): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-26 | 638 | **worse** by 3 (635 → 638): `#flat-deps` 14/15 (#1384), signature growth from passing the `Fs` port. Split deferred: under the 5-line bound this streak restores |
+| 2026-12-30 | 659 | **unchanged by** `#flat-t4` 55 (#1618), which edits three expressions and adds no line; 659 is what `wc -l` counts on its base |
 
 ## What the tool found
 

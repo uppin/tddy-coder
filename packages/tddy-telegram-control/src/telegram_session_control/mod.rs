@@ -110,10 +110,10 @@ pub struct TelegramSessionControlHarness<S: TelegramSender + Send + Sync> {
     session_rooms: Arc<dyn tddy_daemon_extensions::SessionRooms>,
     /// The host's coding agents: the CLI agents a start offers and each one's models.
     ///
-    /// Defaults to [`tddy_coding_agent_specs::CodingAgentRegistry::empty`] — a host without coding
+    /// Defaults to [`tddy_coding_agent_specs_api::api::NoCodingAgents`] — a host without coding
     /// agents, whose every CLI start is refused. `main` injects the host's own with
     /// [`Self::with_coding_agents`].
-    coding_agents: Arc<tddy_coding_agent_specs::CodingAgentRegistry>,
+    coding_agents: Arc<dyn tddy_coding_agent_specs_api::api::CodingAgents>,
     /// The daemon's generic session start, which a CLI start goes through.
     ///
     /// Defaults to [`tddy_daemon_extensions::NoSessionStarter`], which refuses every start. `main`
@@ -247,7 +247,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
                 TelegramElicitationReplayBridge::default(),
             )),
             session_rooms: Arc::new(tddy_daemon_extensions::NoSessionRooms),
-            coding_agents: Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty()),
+            coding_agents: Arc::new(tddy_coding_agent_specs_api::api::NoCodingAgents),
             session_starter: Arc::new(tddy_daemon_extensions::NoSessionStarter),
             held_sessions: Arc::new(tddy_daemon_kernel_api::api::live_sessions::NoHeldSessions),
             session_catalog: Arc::new(NoSessionCatalog),
@@ -269,7 +269,7 @@ impl<S: TelegramSender + Send + Sync> TelegramSessionControlHarness<S> {
     /// models of each, read from their specs.
     pub fn with_coding_agents(
         mut self,
-        agents: Arc<tddy_coding_agent_specs::CodingAgentRegistry>,
+        agents: Arc<dyn tddy_coding_agent_specs_api::api::CodingAgents>,
     ) -> Self {
         self.coding_agents = agents;
         self

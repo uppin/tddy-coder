@@ -364,6 +364,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-changeset/format",
     "tddy-service/acp",
     "tddy-service/replay",
+    "tddy-coding-agent-specs/api",
     "tddy-coding-agent-specs/files",
     "tddy-bsp/whole",
     "tddy-build/whole",

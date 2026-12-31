@@ -6,7 +6,7 @@ test  //packages/tddy-acp:test-provider_agent_acceptance
 build //packages/tddy-coding-subagent:tddy-coding-subagent
 test  //packages/tddy-coding-subagent:tddy-coding-subagent-unit
 test  //packages/tddy-coding-subagent:test-cancel_request_targets_one_parked_request
-test  //packages/tddy-coding-subagent:test-catalog_acceptance
+test  //packages/tddy-coding-subagent/whole/wiring-tests:test-catalog_acceptance
 test  //packages/tddy-coding-subagent:test-coding_agent_session_acceptance
 test  //packages/tddy-coding-subagent:test-conversation_updates_acceptance
 test  //packages/tddy-coding-subagent:test-fs_port
@@ -21,11 +21,11 @@ test  //packages/tddy-coding-subagent:test-permission_defer_acceptance
 test  //packages/tddy-coding-subagent:test-permission_frames_acceptance
 test  //packages/tddy-coding-subagent:test-permission_wording_acceptance
 test  //packages/tddy-coding-subagent:test-permission_yield_acceptance
-test  //packages/tddy-coding-subagent:test-registry_driven_agents
+test  //packages/tddy-coding-subagent/whole/wiring-tests:test-registry_driven_agents
 test  //packages/tddy-coding-subagent:test-session_hooks_lifetime
 test  //packages/tddy-coding-subagent:test-spec_confinement_unit
 test  //packages/tddy-coding-subagent:test-sweep_headless_dirs
-test  //packages/tddy-coding-subagent:test-transports_acceptance
+test  //packages/tddy-coding-subagent/whole/wiring-tests:test-transports_acceptance
 build //packages/tddy-daemon-kernel:tddy-daemon-kernel
 test  //packages/tddy-daemon-kernel:tddy-daemon-kernel-unit
 test  //packages/tddy-daemon-kernel:test-agent_notification_limits_unit

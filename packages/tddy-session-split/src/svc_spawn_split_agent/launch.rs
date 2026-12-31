@@ -215,23 +215,23 @@ impl SplitSessions {
         initial_prompt: &str,
     ) -> Result<(tddy_coding_agent_specs::CodingAgentSpec, Vec<String>), Status> {
         let spec = crate::agent_argv::split_agent_spec(&self.coding_agents)?;
-        let argv = spec
-            .render_run_argv(
-                std::path::Path::new(&(self.agent_binary)(&spec.id)?),
-                &[
-                    ("session_id", session_id),
-                    ("chat_id", session_id),
-                    ("model", req.model.trim()),
-                    ("permission_mode", req.permission_mode.trim()),
-                    ("prompt", initial_prompt.trim()),
-                ],
-                if req.dangerously_skip_permissions {
-                    &["dangerously_skip_permissions"][..]
-                } else {
-                    &[][..]
-                },
-            )
-            .map_err(|e| Status::internal(format!("rendering the split agent's argv: {e}")))?;
+        let argv = tddy_coding_agent_specs::render_run_argv(
+            &spec,
+            std::path::Path::new(&(self.agent_binary)(&spec.id)?),
+            &[
+                ("session_id", session_id),
+                ("chat_id", session_id),
+                ("model", req.model.trim()),
+                ("permission_mode", req.permission_mode.trim()),
+                ("prompt", initial_prompt.trim()),
+            ],
+            if req.dangerously_skip_permissions {
+                &["dangerously_skip_permissions"][..]
+            } else {
+                &[][..]
+            },
+        )
+        .map_err(|e| Status::internal(format!("rendering the split agent's argv: {e}")))?;
         Ok((spec, argv))
     }
 }

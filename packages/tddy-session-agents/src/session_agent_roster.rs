@@ -25,6 +25,7 @@ use tddy_changeset_api::api::session_agent::SessionAgentRecord;
 use tddy_changeset_api::api::session_metadata::{
     read_session_metadata_on, write_session_metadata_on,
 };
+use tddy_coding_agent_specs_api::api::CodingAgents;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session_agents_svc::{
     AgentCloneState, SessionAgentEntry, SessionAgentRoster,
@@ -62,7 +63,7 @@ pub struct SessionAgentRosterStore {
     activity: Arc<SessionAgentActivityStore>,
     /// The coding agents this host declares: what a coding agent's `transport` and
     /// `permission_policy` on the wire are read from (`#agent-tools 27/28`).
-    coding_agents: Arc<tddy_coding_agent_specs::CodingAgentRegistry>,
+    coding_agents: Arc<dyn CodingAgents>,
     /// Where each session's `.session.yaml` roster is read and written.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
@@ -75,7 +76,7 @@ pub struct SessionAgentRosterStore {
 pub struct SnapshotSources<'a> {
     pub clones: &'a SessionAgentCloneStore,
     pub activity: &'a SessionAgentActivityStore,
-    pub coding_agents: &'a tddy_coding_agent_specs::CodingAgentRegistry,
+    pub coding_agents: &'a dyn CodingAgents,
 }
 
 /// One session's roster, its revision, and the channel every subscriber reads it from.
@@ -107,7 +108,7 @@ impl SessionAgentRosterStore {
     pub fn new(
         clones: Arc<SessionAgentCloneStore>,
         activity: Arc<SessionAgentActivityStore>,
-        coding_agents: Arc<tddy_coding_agent_specs::CodingAgentRegistry>,
+        coding_agents: Arc<dyn CodingAgents>,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
@@ -315,7 +316,7 @@ impl SessionAgentRosterStore {
             SnapshotSources {
                 clones: &self.clones,
                 activity: &self.activity,
-                coding_agents: &self.coding_agents,
+                coding_agents: &*self.coding_agents,
             },
         )
     }
@@ -521,7 +522,7 @@ mod tests {
         SnapshotSources {
             clones,
             activity,
-            coding_agents: tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached(),
+            coding_agents: &tddy_coding_agent_specs_api::api::NoCodingAgents,
         }
     }
 
@@ -720,7 +721,7 @@ mod tests {
         let store = SessionAgentRosterStore::new(
             Arc::new(SessionAgentCloneStore::new()),
             Arc::new(SessionAgentActivityStore::new()),
-            Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty()),
+            Arc::new(tddy_coding_agent_specs_api::api::NoCodingAgents),
             tddy_fs_testing::disk_fs(),
         );
         store
@@ -731,7 +732,7 @@ mod tests {
         let restarted = SessionAgentRosterStore::new(
             Arc::new(SessionAgentCloneStore::new()),
             Arc::new(SessionAgentActivityStore::new()),
-            Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty()),
+            Arc::new(tddy_coding_agent_specs_api::api::NoCodingAgents),
             tddy_fs_testing::disk_fs(),
         );
         let roster = restarted

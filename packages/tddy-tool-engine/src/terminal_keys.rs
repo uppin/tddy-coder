@@ -14,7 +14,7 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 
-use tddy_coding_agent_specs::terminal_keys::named_key_bytes;
+use tddy_coding_agent_specs_files::terminal_keys::named_key_bytes;
 
 /// Start and end of a bracketed paste, as a terminal that enabled mode 2004 expects them.
 const PASTE_START: &[u8] = b"\x1b[200~";

@@ -6,6 +6,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use tddy_coding_agent_specs_api::api::CodingAgents;
 use tddy_coding_subagent::CodingAgentLaunch;
 use tddy_rpc::Status;
 use tddy_usage_api::api::{UsageAccounting, UsageContext, UsageSection};
@@ -25,7 +26,7 @@ pub(crate) struct AccountedBinding {
 /// refused when there are both and no accounting is installed.
 pub(crate) fn accounted_binding(
     fs: &dyn tddy_fs_contract::Fs,
-    coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
+    coding_agents: &dyn CodingAgents,
     session_dir: &Path,
     spec_id: &str,
     usage: Option<&Arc<dyn UsageAccounting>>,
@@ -102,7 +103,7 @@ pub(crate) fn register_usage_conversation(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_coding_agent_specs::CodingAgentRegistry;
+    use tddy_coding_agent_specs_api::api::CodingAgentSpec;
     use tddy_coding_subagent::CodingAgentDef;
     use tddy_rpc::Code;
     use tddy_usage_api::api::ConversationRecord;
@@ -147,12 +148,42 @@ mod tests {
         .expect("a usage context");
     }
 
-    fn a_spec_id_with_a_usage_binding(registry: &CodingAgentRegistry) -> String {
-        ["claude", "claude-acp", "cursor", "codex"]
-            .into_iter()
-            .find(|id| registry.get(id).is_some_and(|s| s.agent.usage.is_some()))
-            .expect("a built-in spec declares a usage binding")
-            .to_string()
+    /// A host that declares the one agent `claude`, whose spec declares a usage binding.
+    struct OnlyClaude(CodingAgentSpec);
+
+    impl CodingAgents for OnlyClaude {
+        fn all(&self) -> Vec<&CodingAgentSpec> {
+            vec![&self.0]
+        }
+
+        fn get(&self, id: &str) -> Option<&CodingAgentSpec> {
+            (id == self.0.id).then_some(&self.0)
+        }
+
+        fn for_session_type(&self, _session_type: &str) -> Option<&CodingAgentSpec> {
+            None
+        }
+
+        fn session_type_of(&self, _id: &str) -> Option<&str> {
+            None
+        }
+    }
+
+    fn a_host_declaring_an_accounted_agent() -> OnlyClaude {
+        let file: serde_yaml::Value =
+            serde_yaml::from_str(tddy_coding_agent_specs_files::CLAUDE_SPEC_YAML)
+                .expect("the spec is YAML");
+        let spec = CodingAgentSpec {
+            id: "claude".to_string(),
+            run: serde_yaml::from_value(file["run"].clone()).expect("its run section"),
+            agent: serde_yaml::from_value(file["extensions"]["coding_agent"].clone())
+                .expect("its coding_agent section"),
+        };
+        assert!(
+            spec.agent.usage.is_some(),
+            "claude declares a usage binding"
+        );
+        OnlyClaude(spec)
     }
 
     /// Accounting that finds nothing: what is registered and attached is what is under test.
@@ -174,7 +205,7 @@ mod tests {
     }
 
     fn accounted(
-        registry: &CodingAgentRegistry,
+        registry: &dyn CodingAgents,
         session_dir: &Path,
         spec_id: &str,
         usage: Option<&Arc<dyn UsageAccounting>>,
@@ -195,8 +226,8 @@ mod tests {
     #[test]
     fn a_registered_subagent_is_nested_under_the_sessions_main_conversation_with_its_reading() {
         // Given — a session whose main conversation is recorded
-        let registry = CodingAgentRegistry::builtin().expect("builtin specs");
-        let spec_id = a_spec_id_with_a_usage_binding(&registry);
+        let registry = a_host_declaring_an_accounted_agent();
+        let spec_id = registry.0.id.clone();
         let session_dir = tempfile::tempdir().unwrap();
         let home = tempfile::tempdir().unwrap();
         a_session_with_a_main_conversation(session_dir.path(), &spec_id);
@@ -243,8 +274,8 @@ mod tests {
     #[test]
     fn a_session_with_no_recorded_main_conversation_registers_nothing() {
         // Given
-        let registry = CodingAgentRegistry::builtin().expect("builtin specs");
-        let spec_id = a_spec_id_with_a_usage_binding(&registry);
+        let registry = a_host_declaring_an_accounted_agent();
+        let spec_id = registry.0.id.clone();
         let session_dir = tempfile::tempdir().unwrap();
 
         // When
@@ -263,8 +294,8 @@ mod tests {
     #[test]
     fn an_open_the_session_would_account_is_refused_without_usage_accounting() {
         // Given — a session whose main conversation is recorded, on a daemon with no accounting
-        let registry = CodingAgentRegistry::builtin().expect("builtin specs");
-        let spec_id = a_spec_id_with_a_usage_binding(&registry);
+        let registry = a_host_declaring_an_accounted_agent();
+        let spec_id = registry.0.id.clone();
         let session_dir = tempfile::tempdir().unwrap();
         a_session_with_a_main_conversation(session_dir.path(), &spec_id);
 

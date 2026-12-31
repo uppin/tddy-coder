@@ -18,7 +18,6 @@ use tddy_actions_tools::{ResolvedTool, TemplateParams, ToolDef};
 use tddy_agent_launch::spec_launch::{launch_host_pty, HostAgent, HostPtySession};
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_coding_agent_specs::slots::RenderedSlots;
-use tddy_coding_agent_specs::CodingAgentSpec;
 
 /// How long a launched agent has to write its environment file.
 const ENV_FILE_DEADLINE: Duration = Duration::from_secs(15);
@@ -68,7 +67,7 @@ extensions:
     ))
     .expect("the tool file deserializes");
     HostAgent {
-        spec: CodingAgentSpec::of(&def).expect("a valid coding agent"),
+        spec: tddy_coding_agent_specs::coding_agent_spec_of(&def).expect("a valid coding agent"),
         tool: ResolvedTool {
             id: "lark".to_string(),
             command: "lark".to_string(),

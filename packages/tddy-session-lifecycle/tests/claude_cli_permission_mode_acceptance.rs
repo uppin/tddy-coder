@@ -41,23 +41,23 @@ fn spec_claude_argv(
     if dangerously_skip_permissions {
         flags.push("dangerously_skip_permissions");
     }
-    tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()
-        .get("claude")
-        .expect("the claude spec loads")
-        .render_run_argv(
-            std::path::Path::new(binary),
-            &[
-                ("model", model.trim()),
-                ("session_id", session_id),
-                (
-                    "permission_mode",
-                    permission_mode.map(str::trim).unwrap_or(""),
-                ),
-                ("prompt", prompt.map(str::trim).unwrap_or("")),
-            ],
-            &flags,
-        )
-        .expect("the claude argv renders")
+    tddy_coding_agent_specs::render_run_argv(
+        tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()
+            .get("claude")
+            .expect("the claude spec loads"),
+        std::path::Path::new(binary),
+        &[
+            ("model", model.trim()),
+            ("session_id", session_id),
+            (
+                "permission_mode",
+                permission_mode.map(str::trim).unwrap_or(""),
+            ),
+            ("prompt", prompt.map(str::trim).unwrap_or("")),
+        ],
+        &flags,
+    )
+    .expect("the claude argv renders")
 }
 
 /// The launch argv a `claude` session runs, rendered from its YAML spec with the stub as its
@@ -73,19 +73,19 @@ fn a_claude_argv(
     if resume {
         flags.push("resume");
     }
-    tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()
-        .get("claude")
-        .expect("the claude spec loads")
-        .render_run_argv(
-            stub,
-            &[
-                ("model", TEST_MODEL),
-                ("session_id", session_id),
-                ("permission_mode", permission_mode.unwrap_or("")),
-            ],
-            &flags,
-        )
-        .expect("the claude argv renders")
+    tddy_coding_agent_specs::render_run_argv(
+        tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()
+            .get("claude")
+            .expect("the claude spec loads"),
+        stub,
+        &[
+            ("model", TEST_MODEL),
+            ("session_id", session_id),
+            ("permission_mode", permission_mode.unwrap_or("")),
+        ],
+        &flags,
+    )
+    .expect("the claude argv renders")
 }
 
 const TEST_MODEL: &str = "claude-opus-4-8";

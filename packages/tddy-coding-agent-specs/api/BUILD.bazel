@@ -1,0 +1,19 @@
+load("//bazel:rust.bzl", "tddy_rust_api")
+
+tddy_rust_api(
+    crate_name = "tddy_coding_agent_specs",
+    crates = [
+        "serde",
+        "serde_json",
+        "thiserror-1.0.69",
+    ],
+    dev_crates = [
+        "pretty_assertions",
+        "serde_yaml",
+    ],
+    deps = [
+        "//packages/tddy-actions/tools:tddy-actions-tools",
+        "//packages/tddy-agent-backend/api:api",
+        "//packages/tddy-usage/api",
+    ],
+)

@@ -10,7 +10,6 @@ use tddy_actions_tools::{ResolvedTool, TemplateParams, ToolDef, Transport};
 use tddy_agent_launch::spec_launch::{launch_host_pty, HostAgent, HostPtySession, SpecLaunchError};
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_coding_agent_specs::slots::RenderedSlots;
-use tddy_coding_agent_specs::CodingAgentSpec;
 
 /// A valid coding-agent tool file `id` whose `run.transport` is `transport`.
 fn an_agent_tool(id: &str, transport: &str) -> ToolDef {
@@ -51,8 +50,9 @@ fn resolved(id: &str) -> ResolvedTool {
 #[tokio::test]
 async fn a_spec_whose_transport_is_not_pty_is_refused_by_the_host_pty_launcher() {
     // Given — a headless agent declared with `transport: stdio`
-    let spec = CodingAgentSpec::of(&an_agent_tool("claude-headless", "stdio"))
-        .expect("a stdio agent is a valid coding agent");
+    let spec =
+        tddy_coding_agent_specs::coding_agent_spec_of(&an_agent_tool("claude-headless", "stdio"))
+            .expect("a stdio agent is a valid coding agent");
     let agent = HostAgent {
         spec,
         tool: resolved("claude-headless"),

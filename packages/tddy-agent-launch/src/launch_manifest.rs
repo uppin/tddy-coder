@@ -1042,7 +1042,7 @@ pub fn plan_target_agent(
         &slot_files,
         &mut plan,
     )?);
-    let mut passed = agent.spec.passed_env(std::env::vars_os());
+    let mut passed = tddy_coding_agent_specs::passed_env(&agent.spec, std::env::vars_os());
     passed.extend(plan.env);
     passed.extend(env);
     Ok(TargetAgentPlan {

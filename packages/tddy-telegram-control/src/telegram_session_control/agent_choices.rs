@@ -7,7 +7,7 @@
 
 use std::fmt;
 
-use tddy_coding_agent_specs::{Capability, CodingAgentRegistry, CodingAgentSpec};
+use tddy_coding_agent_specs_api::api::{Capability, CodingAgentSpec, CodingAgents};
 
 /// `/start-agent <prompt>`: start any CLI agent the host offers — the agent keyboard comes first.
 pub const START_AGENT_CMD: &str = "/start-agent";
@@ -38,7 +38,7 @@ pub struct TelegramAgentChoices {
 impl TelegramAgentChoices {
     /// Every agent of `registry` a CLI session can run — those that declare a session type
     /// `for_session_type` answers, so an ACP-only agent is not offered.
-    pub fn of(registry: &CodingAgentRegistry) -> Self {
+    pub fn of(registry: &dyn CodingAgents) -> Self {
         let choices = registry
             .all()
             .into_iter()

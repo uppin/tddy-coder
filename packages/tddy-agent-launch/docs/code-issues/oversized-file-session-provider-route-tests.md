@@ -14,3 +14,4 @@
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-28 | 851 → 851 | #1456 (`#flat-api` 1/9): touched by it and **unchanged by it** — the mechanical `tddy_service::` → `tddy_service_interface::` path rename only (rustfmt reflow on the renamed lines). First recorded here because the gate alerted on this file while the PR touched it; the overage predates the PR |
+| 2026-12-30 | 895 → 896 | `#flat-t4` 55 (#1618): **worse** by 1, a call-form change (`coding_agent_spec_of`). Not split |

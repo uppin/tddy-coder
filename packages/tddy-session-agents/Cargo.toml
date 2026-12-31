@@ -41,9 +41,11 @@ tddy-usage = { path = "../tddy-usage" }
 # `RegisteredConversation`: a conversation this daemon opens is registered where the session's usage
 # stream finds it (`#usage-binding 3/5`).
 tddy-usage-records = { path = "../tddy-usage/records" }
-# `CodingAgentRegistry`: which coding agents a host declares, read for its catalog and confinement
+# `CodingAgents`: which coding agents a host declares, read for its catalog and confinement
 # (`#agent-tools 27/28`).
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
+# `NO_AGENT_SESSION_TYPE`, the session type of a session that runs no agent.
+tddy-workflow = { path = "../tddy-workflow" }
 # `AcpUpdate`: the stream a streaming conversation's recorder writes from as it arrives.
 tddy-agent-backend = { path = "../tddy-agent-backend" }
 # `ModelRegistryStore` and `registry_agent_def_with_credential`: a registry assistant is an agent def
@@ -83,6 +85,10 @@ tddy-git-exec-contract = { path = "../tddy-git-exec/contract", features = ["toki
 
 [dev-dependencies]
 anyhow = "1"
+# The one shipped agent `usage_registration`'s tests declare, and the run section it parses into.
+tddy-actions-tools = { path = "../tddy-actions/tools" }
+tddy-coding-agent-specs-files = { path = "../tddy-coding-agent-specs/files" }
+serde_yaml = "0.9"
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }

@@ -17,7 +17,9 @@ use tddy_actions_tools::{
 use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
 use tddy_cli_sessions::cli_session_manager::{CliSessionManager, ExitHook};
 use tddy_coding_agent_specs::slots::{McpServerCommand, RenderedSlots, SlotError};
-use tddy_coding_agent_specs::{CodingAgentRegistry, CodingAgentSpec, SpecError};
+use tddy_coding_agent_specs::{
+    coding_agent_spec_of, CodingAgentRegistry, CodingAgentSpec, SpecError,
+};
 
 /// The coding agents this host can launch: the agent registry
 /// (`tddy_coding_agent_specs::load_agent_registry`) and the host its tools resolve against.
@@ -98,7 +100,7 @@ impl HostCodingAgents {
             .registry
             .get(id)
             .ok_or_else(|| SpecLaunchError::UnknownAgent(id.to_string()))?;
-        let spec = CodingAgentSpec::of(def).map_err(SpecLaunchError::Spec)?;
+        let spec = coding_agent_spec_of(def).map_err(SpecLaunchError::Spec)?;
         let (tool, deps) = match binary_override {
             None => {
                 let mut closure = self
@@ -137,7 +139,7 @@ impl HostCodingAgents {
             .registry
             .get(id)
             .ok_or_else(|| SpecLaunchError::UnknownAgent(id.to_string()))?;
-        let spec = CodingAgentSpec::of(def).map_err(SpecLaunchError::Spec)?;
+        let spec = coding_agent_spec_of(def).map_err(SpecLaunchError::Spec)?;
         let dep_ids: Vec<&str> = def.deps.iter().map(String::as_str).collect();
         let deps = self
             .registry
@@ -173,7 +175,7 @@ impl HostCodingAgents {
             .registry
             .get(id)
             .ok_or_else(|| SpecLaunchError::UnknownAgent(id.to_string()))?;
-        let spec = CodingAgentSpec::of(def).map_err(SpecLaunchError::Spec)?;
+        let spec = coding_agent_spec_of(def).map_err(SpecLaunchError::Spec)?;
         let dep_ids: Vec<&str> = def.deps.iter().map(String::as_str).collect();
         let deps = self
             .registry

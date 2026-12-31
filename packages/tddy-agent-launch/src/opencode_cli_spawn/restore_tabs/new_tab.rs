@@ -25,7 +25,8 @@ pub fn agent_tab_argv(
     resume: bool,
 ) -> Result<Vec<String>, SpecError> {
     let flags: &[&str] = if resume { &["resume"] } else { &[] };
-    spec.render_run_argv(
+    tddy_coding_agent_specs::render_run_argv(
+        spec,
         binary,
         &[
             ("session_id", conversation_id),

@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
 use tddy_actions_tools::{ToolError, Transport};
-use tddy_coding_agent_specs::{load_agent_registry, CodingAgentSpec, CODING_AGENT_EXTENSION};
+use tddy_coding_agent_specs::{load_agent_registry, CODING_AGENT_EXTENSION};
 
 /// A `<tddyhome>/tools` directory.
 struct AToolsDir {
@@ -82,7 +82,8 @@ fn the_builtin_claude_spec_loads_and_depends_on_tddy_tools() {
             .map(|t| t.binary.command.as_str()),
         Some("tddy-tools")
     );
-    let spec = CodingAgentSpec::of(claude).expect("claude is a coding agent");
+    let spec =
+        tddy_coding_agent_specs::coding_agent_spec_of(claude).expect("claude is a coding agent");
     assert_eq!(spec.run.transport, Transport::Pty);
     assert_eq!(spec.agent.models.default, "opus");
     assert_eq!(spec.agent.hooks.adapter, "claude-settings-local");
@@ -216,8 +217,9 @@ fn the_same_headless_section_naming_claude_stream_json_loads() {
         load_agent_registry(&tddy_fs_testing::DiskFs, tools.path()).expect("the override loads");
 
     // Then
-    let spec = CodingAgentSpec::of(registry.get("claude").expect("claude"))
-        .expect("claude is a coding agent");
+    let spec =
+        tddy_coding_agent_specs::coding_agent_spec_of(registry.get("claude").expect("claude"))
+            .expect("claude is a coding agent");
     assert_eq!(
         spec.headless().map(|headless| headless.adapter.as_str()),
         Some("claude-stream-json")
@@ -235,8 +237,10 @@ fn the_builtin_claude_spec_runs_headless_through_claude_stream_json_and_tolerate
         .expect("the built-ins load");
 
     // Then
-    let spec = CodingAgentSpec::of(registry.get("claude").expect("claude is built in"))
-        .expect("claude is a coding agent");
+    let spec = tddy_coding_agent_specs::coding_agent_spec_of(
+        registry.get("claude").expect("claude is built in"),
+    )
+    .expect("claude is a coding agent");
     assert_eq!(
         spec.headless()
             .map(|headless| (headless.adapter.as_str(), headless.exit_ok_if_structured)),

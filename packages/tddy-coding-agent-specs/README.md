@@ -8,7 +8,9 @@ context globs.
 
 - `specs/claude.yaml` — Claude Code CLI, embedded; overridable whole by `<tddyhome>/tools/claude.yaml`.
 - `CodingAgentExtension` — the `ExtensionOwner` for `coding_agent`.
-- `CodingAgentSpec::of(&ToolDef)` — the validated view of one agent.
+- `coding_agent_spec_of(&ToolDef)` — the validated `CodingAgentSpec` of one agent.
+- [`api/`](api) — the values of a spec and the `CodingAgents` lookup port, for a crate that reads specs
+  without the registry, the loader or the renderers. `NoCodingAgents` answers nothing.
 - `slots::render` — the MCP file, flag argv, instruction files and hooks file for one launch.
 
 Details: [docs/coding-agent-specs.md](docs/coding-agent-specs.md). Product contract:
