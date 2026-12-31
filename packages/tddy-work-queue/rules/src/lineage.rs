@@ -76,8 +76,7 @@ impl std::fmt::Display for LineageError {
             ),
             Self::Group(id) => write!(
                 f,
-                "item '{id}' is a group: a group has no needs of its own and cannot be needed — set \
-                 dependencies on its members"
+                "item '{id}' is a group: a group has no needs of its own and cannot be needed — set dependencies on its members"
             ),
         }
     }

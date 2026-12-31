@@ -29,8 +29,7 @@ pub fn pull_number_for_node(stack: &WorkQueue, node_id: &str) -> Result<u64, Str
     }
     pr_number_from_status_url(node.pr_status.as_ref()).ok_or_else(|| {
         format!(
-            "pull_number_for_node: node '{node_id}' records no pull request url, so it cannot be \
-             addressed by node id — name the pull number instead"
+            "pull_number_for_node: node '{node_id}' records no pull request url, so it cannot be addressed by node id — name the pull number instead"
         )
     })
 }
