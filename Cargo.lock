@@ -16264,6 +16264,7 @@ dependencies = [
  "tddy-session-split",
  "tddy-workspace-bins",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]

@@ -19,6 +19,7 @@ tddy-github-session-token = { path = "../../../tddy-github/session-token" }
 tddy-rpc = { path = "../../../tddy-rpc" }
 pretty_assertions = { workspace = true }
 tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros"] }
 tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }
 tddy-fs = { path = "../../../tddy-fs" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
