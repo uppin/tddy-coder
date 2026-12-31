@@ -16,6 +16,7 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use prost::Message;
+#[cfg(feature = "session-stores")]
 use tddy_automations_api::api::host_automations::HostAutomations;
 use tddy_daemon_extensions::PeerForwarder;
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;

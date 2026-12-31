@@ -13595,6 +13595,7 @@ dependencies = [
  "tddy-service-interface",
  "tddy-service-replay",
  "tddy-session-activity",
+ "tddy-session-activity-rules",
  "tddy-session-files",
  "tddy-session-lifecycle",
  "tddy-session-tool-client",
