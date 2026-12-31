@@ -17,8 +17,8 @@
 //!
 // Note: "drive the workflow fully via ACP by default" is now realized by a *different* path —
 // `AcpService` (protobuf mirror) served over the LiveKit session connection, where the browser
-// speaks ACP directly to the session's in-process Presenter view-adapter (`tddy_service::
-// TddyAcpService`), with no stdio subprocess hop. See `docs/ft/coder/acp-protobuf-rpc.md`. This
+// speaks ACP directly to the session's in-process Presenter view-adapter (`TddyAcpService` of
+// `tddy-service`), with no stdio subprocess hop. See `docs/ft/coder/acp-protobuf-rpc.md`. This
 // stdio JSON-RPC bridge is therefore *not* the default host path; it remains an opt-in library
 // component for driving an external `tddy-coder --acp` agent and translating it back to presenter
 // events (external-host interop), and is intentionally kept additive.

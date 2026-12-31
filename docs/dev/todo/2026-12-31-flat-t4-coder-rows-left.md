@@ -1,4 +1,4 @@
-# `tddy-coder` still names nine implementations it may not
+# `tddy-coder` still names seven implementations it may not
 
 **Status:** Open
 **Recorded:** 2026-12-31, PR #1627 (`#flat-t4` 54, first slice)
@@ -6,12 +6,8 @@
 Each item is one PR; those that edit `run.rs` land one at a time. All extend `RunEngines` and
 `packages/tddy-coder-cli/src/engines.rs`.
 
-- **coder-rpc-surface** (`P79`, `P80`): the gRPC, web and LiveKit entries that `run_daemon` and
-  `run_full_workflow_tui` build from `tddy-service`, and the OAuth provider of `web_serving.rs`, behind a
-  surface port the wiring implements. The largest; split off `P79` if it grows. The proto uses only need
-  `tddy-service-interface`.
-- **coder-tui** (`P84`): a `VirtualTuis` factory (the trait is in `tddy-tui/api`) and ports for the event
-  loop and `disable_raw_mode`. After coder-rpc-surface, which moves two of its three users.
+- **coder-tui** (`P84`): ports for the event loop and `disable_raw_mode`. No `VirtualTuis` factory is
+  needed: all three uses left for the wiring with the RPC surfaces (#1631).
 - **coder-terminal-rpc** (`P82`), needs PR #1622: build the terminal session entry in the wiring and
   inject it.
 - **coder-agent-specs** (`P76`): the values are in the api since PR #1618; the registry load and the

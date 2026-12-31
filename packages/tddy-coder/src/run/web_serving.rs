@@ -2,6 +2,7 @@
 //! the client configuration it hands the browser.
 
 use super::*;
+use crate::rpc_surfaces::WebSignIn;
 
 /// Validate LiveKit args: mutual exclusivity of token vs key/secret, and completeness.
 pub(super) fn validate_livekit_args(args: &Args) -> anyhow::Result<()> {
@@ -44,21 +45,15 @@ pub(super) fn validate_web_args(args: &Args) -> anyhow::Result<()> {
     }
 }
 
-/// Which GitHub provider these CLI args make the standalone web server register — the one
-/// decision both [`build_auth_service_entry`] and [`build_client_config`] read, so the `auth_flow`
-/// served at `/api/config` can never differ from the provider actually serving sign-in.
+/// Which GitHub sign-in these CLI args make the standalone web server register — the one decision
+/// both [`web_rpc_router`] and [`build_client_config`] read, so the `auth_flow` served at
+/// `/api/config` can never differ from the provider actually serving sign-in.
 ///
 /// Both kinds serve the redirect flow: this server has no public (device-flow) provider — a client
 /// id without a secret registers nothing.
-enum StandaloneAuthProvider<'a> {
-    /// `--github-stub`, or non-empty `--github-stub-codes`.
-    Stub,
-    /// `--github-client-id` and `--github-client-secret`.
-    Confidential { client_id: &'a str, secret: &'a str },
-}
-
+///
 /// `None` is a set of args that registers no `auth.AuthService`.
-fn standalone_auth_provider(args: &Args) -> Option<StandaloneAuthProvider<'_>> {
+pub(super) fn web_sign_in(args: &Args) -> Option<WebSignIn<'_>> {
     // `--github-stub-codes` only makes sense with the stub provider; treat non-empty codes as stub
     // mode so test harnesses still get AuthService if the boolean flag is omitted or dropped.
     let stub_mode = args.github_stub
@@ -67,40 +62,25 @@ fn standalone_auth_provider(args: &Args) -> Option<StandaloneAuthProvider<'_>> {
             .as_ref()
             .is_some_and(|s| !s.trim().is_empty());
     if stub_mode {
-        return Some(StandaloneAuthProvider::Stub);
+        // In stub mode with a web server, return a callback URL on the same origin
+        // so the browser stays on the same domain (no cross-origin redirect to github.com).
+        // Use web_public_url if set, otherwise derive from host+port.
+        let callback_url = if let Some(ref public_url) = args.web_public_url {
+            Some(auth_callback_on(public_url))
+        } else {
+            args.web_port.map(|port| {
+                let host = args.web_host.as_deref().unwrap_or("127.0.0.1");
+                format!("http://{}:{}/auth/callback", host, port)
+            })
+        };
+        return Some(WebSignIn::Stub {
+            client_id: args.github_client_id.as_deref().unwrap_or("stub-client-id"),
+            codes: args.github_stub_codes.as_deref(),
+            callback_url,
+        });
     }
     match (&args.github_client_id, &args.github_client_secret) {
         (Some(client_id), Some(secret)) => {
-            Some(StandaloneAuthProvider::Confidential { client_id, secret })
-        }
-        _ => None,
-    }
-}
-
-/// Build an optional AuthService RPC entry based on CLI args.
-pub(super) fn build_auth_service_entry(args: &Args) -> Option<tddy_rpc::ServiceEntry> {
-    match standalone_auth_provider(args)? {
-        StandaloneAuthProvider::Stub => {
-            let client_id = args.github_client_id.as_deref().unwrap_or("stub-client-id");
-            // In stub mode with a web server, return a callback URL on the same origin
-            // so the browser stays on the same domain (no cross-origin redirect to github.com).
-            // Use web_public_url if set, otherwise derive from host+port.
-            let stub = if let Some(ref public_url) = args.web_public_url {
-                let callback_url = auth_callback_on(public_url);
-                tddy_github::StubGitHubProvider::new_with_callback(&callback_url, client_id)
-            } else if let Some(port) = args.web_port {
-                let host = args.web_host.as_deref().unwrap_or("127.0.0.1");
-                let callback_url = format!("http://{}:{}/auth/callback", host, port);
-                tddy_github::StubGitHubProvider::new_with_callback(&callback_url, client_id)
-            } else {
-                tddy_github::StubGitHubProvider::new("https://github.com", client_id)
-            };
-            if let Some(ref codes) = args.github_stub_codes {
-                stub.register_code_mappings(codes);
-            }
-            Some(auth_service_entry_for(stub))
-        }
-        StandaloneAuthProvider::Confidential { client_id, secret } => {
             let redirect_uri = match (&args.github_redirect_uri, &args.web_public_url) {
                 (Some(redirect_uri), _) => redirect_uri.clone(),
                 (None, Some(public_url)) => auth_callback_on(public_url),
@@ -109,9 +89,13 @@ pub(super) fn build_auth_service_entry(args: &Args) -> Option<tddy_rpc::ServiceE
                     args.web_port.unwrap_or(8080)
                 ),
             };
-            let real = tddy_github::RealGitHubProvider::new(client_id, secret, &redirect_uri);
-            Some(auth_service_entry_for(real))
+            Some(WebSignIn::Confidential {
+                client_id,
+                secret,
+                redirect_uri,
+            })
         }
+        _ => None,
     }
 }
 
@@ -120,16 +104,23 @@ fn auth_callback_on(public_url: &str) -> String {
     format!("{}/auth/callback", public_url.trim_end_matches('/'))
 }
 
-/// `provider` served as this process's `auth.AuthService`.
-fn auth_service_entry_for<P: tddy_github::GitHubOAuthProvider>(
-    provider: P,
-) -> tddy_rpc::ServiceEntry {
-    let auth_service_impl = tddy_github::AuthServiceImpl::new(provider);
-    let auth_server = tddy_service::AuthServiceServer::new(auth_service_impl);
-    tddy_rpc::ServiceEntry {
-        name: "auth.AuthService",
-        service: std::sync::Arc::new(auth_server) as std::sync::Arc<dyn tddy_rpc::RpcService>,
-    }
+/// The router a `--web-port` server serves its RPCs on: the sign-in these args ask for, and a token
+/// service when the coder holds API credentials.
+pub(super) fn web_rpc_router(
+    args: &Args,
+    host: &dyn SessionParticipantHost,
+    surfaces: &dyn RpcSurfaces,
+) -> anyhow::Result<axum::Router> {
+    let has_key_secret = args.livekit_api_key.is_some() && args.livekit_api_secret.is_some();
+    let token_service = if has_key_secret {
+        Some(token_service_from_args(args, host)?)
+    } else {
+        None
+    };
+    let multi = surfaces.web(web_sign_in(args), token_service);
+    Ok(tddy_connectrpc::connect_router(tddy_rpc::RpcBridge::new(
+        multi,
+    )))
 }
 
 /// Build client config for the web frontend (served at /api/config).
@@ -152,8 +143,8 @@ pub(super) fn build_client_config(args: &Args) -> crate::web_server::ClientConfi
         // The standalone web server provisions no `--workspace-tools` jail, so it advertises no
         // sandboxed-codebase placement: the key is left off the wire entirely.
         sandboxed_codebase: None,
-        // Exactly the flow `build_auth_service_entry` registers: both of this server's providers
-        // serve the redirect flow, and no provider means no sign-in configured.
-        auth_flow: standalone_auth_provider(args).map(|_| "redirect".to_string()),
+        // Exactly the sign-in `web_rpc_router` registers: both of this server's providers serve
+        // the redirect flow, and no provider means no sign-in configured.
+        auth_flow: web_sign_in(args).map(|_| "redirect".to_string()),
     }
 }

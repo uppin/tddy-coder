@@ -8,6 +8,7 @@ use pretty_assertions::assert_eq;
 use tddy_coder::participant_host::{
     ParticipantAuth, ParticipantJoin, ParticipantOptions, ServedParticipant, SessionParticipantHost,
 };
+use tddy_coder::rpc_surfaces::{GrpcSurface, PresenterViews, RoomSurface, RpcSurfaces, WebSignIn};
 use tddy_coder::session_participant::{
     spawn_session_participant_with, SessionParticipantOptions, ToolDef, ToolExecutor, ToolOutcome,
 };
@@ -41,6 +42,32 @@ impl tddy_pty_api::api::PtySpawner for UnusedPtySpawner {
         _exit_hook: Option<tddy_pty_api::api::PtyExitHook>,
     ) -> Arc<tddy_task_api::api::TaskHandle> {
         unreachable!("no test here starts a terminal")
+    }
+}
+
+/// The participant's surfaces: its session entries as they are. A session participant serves no
+/// other transport.
+struct SessionEntriesOnly;
+
+impl RpcSurfaces for SessionEntriesOnly {
+    fn grpc(&self, _surface: GrpcSurface) -> tonic::service::Routes {
+        unreachable!("a session participant serves no gRPC port")
+    }
+    fn stdio(&self, _views: PresenterViews) -> Arc<dyn tddy_rpc::RpcService> {
+        unreachable!("a session participant serves nothing over stdio")
+    }
+    fn web(
+        &self,
+        _sign_in: Option<WebSignIn<'_>>,
+        _token_service: Option<tddy_rpc::ServiceEntry>,
+    ) -> tddy_rpc::MultiRpcService {
+        unreachable!("a session participant serves no web port")
+    }
+    fn room(&self, _surface: RoomSurface) -> tddy_rpc::MultiRpcService {
+        unreachable!("a spawned session participant serves no presenter")
+    }
+    fn session(&self, entries: Vec<tddy_rpc::ServiceEntry>) -> tddy_rpc::MultiRpcService {
+        tddy_rpc::MultiRpcService::new(entries)
     }
 }
 
@@ -86,6 +113,7 @@ async fn a_session_participant_serves_once_under_its_session_identity_with_its_t
         worktree: tool_calls.path().to_path_buf(),
         tasks: std::sync::Arc::new(tddy_task_contract::MemTasks::new()),
         pty: Arc::new(UnusedPtySpawner),
+        surfaces: Arc::new(SessionEntriesOnly),
     };
     let (_metadata_tx, metadata_rx) = tokio::sync::watch::channel(String::new());
 

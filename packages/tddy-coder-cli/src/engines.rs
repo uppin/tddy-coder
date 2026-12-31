@@ -24,6 +24,7 @@ pub fn wire_engines(fs: Arc<dyn tddy_fs::Fs>) -> RunEngines {
         plugins.clone(),
     ));
     let catalogs = Arc::new(tddy_session_catalog::SqliteSessionCatalogs);
+    let surfaces = Arc::new(crate::ServiceSurfaces::new(fs.clone()));
     let build_server = Arc::new(BspBuildServer {
         actions: Arc::new(tddy_core::session_actions::FsActionSummaryLister::new(
             fs.clone(),
@@ -42,6 +43,7 @@ pub fn wire_engines(fs: Arc<dyn tddy_fs::Fs>) -> RunEngines {
         pty: Arc::new(tddy_pty::NativePtySpawner),
         catalogs,
         build_server,
+        surfaces,
     }
 }
 

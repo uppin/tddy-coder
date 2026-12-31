@@ -70,14 +70,15 @@ pub trait SessionParticipantHost: Send + Sync {
         options: ParticipantOptions,
     ) -> Result<ServedParticipant, String>;
 
-    /// A provider that mints room tokens for other participants from API credentials, for the
-    /// token service the coder serves next to its surface. A host with no room transport refuses.
-    fn token_provider(
+    /// The open `token.TokenService` the coder serves next to its surface, minting room tokens for
+    /// other participants from API credentials. Open: it asks for no session token, so the caller
+    /// must say why that registration may be. A host with no room transport refuses.
+    fn open_token_service(
         &self,
         api_key: &str,
         api_secret: &str,
         ttl: Duration,
-    ) -> Result<Arc<dyn tddy_service::TokenProvider>, String> {
+    ) -> Result<tddy_rpc::ServiceEntry, String> {
         let _ = (api_key, api_secret, ttl);
         Err("no room transport is wired into this build; cannot mint room tokens".to_string())
     }
@@ -159,6 +160,19 @@ impl SessionParticipantHost for NoParticipantHost {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn with_nothing_wired_minting_room_tokens_is_refused() {
+        let refused = NoParticipantHost
+            .open_token_service("devkey", "a-secret", PARTICIPANT_TOKEN_TTL)
+            .err()
+            .expect("nothing can mint room tokens");
+
+        assert_eq!(
+            refused,
+            "no room transport is wired into this build; cannot mint room tokens"
+        );
+    }
 
     #[tokio::test]
     async fn with_nothing_wired_serving_is_refused_naming_the_identity_and_url() {
