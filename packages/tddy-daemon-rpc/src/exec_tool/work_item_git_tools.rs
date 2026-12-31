@@ -217,11 +217,15 @@ impl ExecToolRpcHandler {
                 .unwrap_or_else(|| {
                     Arc::new(group_legs::HomeGroupSessionStarts { home: home.clone() })
                 }),
-            worktree_free_space: self
-                .worktree_free_space_cell()
-                .get()
-                .cloned()
-                .unwrap_or_else(|| Arc::new(group_legs::DfWorktreeFreeSpace)),
+            worktree_free_space: match self.worktree_free_space_cell().get() {
+                Some(attached) => Ok(Arc::clone(attached)),
+                None => home
+                    .host_worktrees("the measurement of the free disk space")
+                    .map(|worktrees| {
+                        Arc::new(group_legs::HostWorktreeFreeSpace { worktrees })
+                            as Arc<dyn group_legs::WorktreeFreeSpace>
+                    }),
+            },
             home,
             store: store.clone(),
             sessions_base: sessions_base.to_path_buf(),
@@ -343,8 +347,8 @@ pub(super) struct DaemonStackGitTools {
     /// or the suite's recording double.
     group_session_start: Arc<dyn group_legs::GroupSessionStarts>,
     /// How the member-worktree leg reads the free space where the worktrees live: this host's
-    /// `df`, or the suite's fixed reading.
-    worktree_free_space: Arc<dyn group_legs::WorktreeFreeSpace>,
+    /// `df`, or the suite's fixed reading; on a host given neither, the refusal saying so.
+    worktree_free_space: Result<Arc<dyn group_legs::WorktreeFreeSpace>, String>,
     /// Settles the queue fetch's SSH key before git runs (`#key-unlock` 5/7); `None` fetches as
     /// before.
     git_key_gate: Option<Arc<dyn tddy_worktree_service_api::api::git_key_gate::GitKeyGate>>,

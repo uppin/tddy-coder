@@ -15,8 +15,10 @@ use tddy_worktree_service_rules::loss::{WorktreeLoss, WorktreeSyncError};
 use tddy_worktree_service_rules::removal::RemoveWorktreeError;
 use tddy_worktree_service_rules::sizes::WorktreeSnapshotRow;
 
+use super::filesystem_space::FilesystemSpaceProbe;
 use super::session_worktree_removal::SessionWorktreeRemoval;
 use super::worktree_files::WorktreeFiles;
+use super::worktree_inspection::{RemoteKeySettling, WorktreeInspection};
 
 /// Removing a worktree of this host.
 pub trait LocalWorktreeRemoval: Send + Sync {
@@ -133,6 +135,9 @@ pub trait HostWorktrees:
     + WorktreeLossReads
     + WorktreeMeasurement
     + WorktreeFiles
+    + WorktreeInspection
+    + RemoteKeySettling
+    + FilesystemSpaceProbe
 {
 }
 

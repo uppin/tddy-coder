@@ -19,8 +19,6 @@ use tddy_tool_engine::session_follow::{SessionActivity, ToolCallBodies, Transcri
 use tddy_tool_engine::start_ledger::{StartHandle, StartLedgerRecord};
 use tddy_tool_engine::start_options::{StartOptions, StartOptionsQuery};
 use tddy_tool_engine::start_session_args::{StartContext, StartSessionArgs};
-use tddy_worktree_service::service::project_main_repo_on_host;
-use tddy_worktree_service::worktrees::{list_worktree_diff_rows, worktree_path_is_listed};
 use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 use tddy_worktree_service_rules::removal::no_worktree_operations;
 use tddy_worktree_service_rules::session_git_ops::PushIdentity;
@@ -260,16 +258,21 @@ impl ProjectHomePort for DaemonProjectHome {
         tddy_worktree_service_rules::session_git_ops::GitOpOutcome,
         tddy_worktree_service_rules::session_git_ops::GitOpError,
     > {
-        let custom = self.launch.session_git_op_runner.clone();
+        let Some(runner) = self.launch.session_git_op_runner.clone() else {
+            return Err(
+                tddy_worktree_service_rules::session_git_ops::GitOpError::Git(
+                    no_worktree_operations("the git operation on the session's worktree")
+                        .message()
+                        .to_string(),
+                ),
+            );
+        };
         let resolver = Arc::clone(&self.launch.git);
-        tokio::task::spawn_blocking(move || match custom {
-            Some(runner) => runner.run_git_op(&target, op, &identity),
-            None => {
-                let git = resolver().map_err(|e| {
-                    tddy_worktree_service_rules::session_git_ops::GitOpError::Git(e.to_string())
-                })?;
-                tddy_worktree_service::session_git_ops::run_git_op(&git, &target, op, &identity)
-            }
+        tokio::task::spawn_blocking(move || {
+            let git = resolver().map_err(|e| {
+                tddy_worktree_service_rules::session_git_ops::GitOpError::Git(e.to_string())
+            })?;
+            runner.run_git_op(&git, &target, op, &identity)
         })
         .await
         .map_err(|e| {
@@ -282,15 +285,19 @@ impl ProjectHomePort for DaemonProjectHome {
     /// The worktrees of `project_id` on this host, from the snapshot the Worktrees screen's stream
     /// opens with, so the tool and the screen cannot disagree (`#start-parity` 3/9).
     async fn list_worktrees(&self, project_id: &str) -> anyhow::Result<Vec<WorktreeEntry>> {
-        let main_repo = project_main_repo_on_host(
-            &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
-            &tddy_daemon_kernel::user_paths::OsUserDirs,
-            &self.tddy_data_dir,
-            &self.os_user,
-            &self.daemon_instance_id,
-            project_id,
-        )
-        .map_err(|status| anyhow::anyhow!(status.message().to_string()))?;
+        let worktrees = self
+            .host_worktrees("ListWorktrees")
+            .map_err(anyhow::Error::msg)?;
+        let main_repo = worktrees
+            .project_main_repo_on_host(
+                &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
+                &tddy_daemon_kernel::user_paths::OsUserDirs,
+                &self.tddy_data_dir,
+                &self.os_user,
+                &self.daemon_instance_id,
+                project_id,
+            )
+            .map_err(|status| anyhow::anyhow!(status.message().to_string()))?;
         let calculator = self.worktree_sizes("ListWorktrees")?;
         let project_id = project_id.to_string();
         let git = (self.launch.git)()?;
@@ -367,25 +374,32 @@ impl ProjectHomePort for DaemonProjectHome {
         project_id: &str,
         path: Option<&str>,
     ) -> anyhow::Result<tddy_tool_engine::project_home_disk_refresh::RefreshQueued> {
-        let main_repo = project_main_repo_on_host(
-            &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
-            &tddy_daemon_kernel::user_paths::OsUserDirs,
-            &self.tddy_data_dir,
-            &self.os_user,
-            &self.daemon_instance_id,
-            project_id,
-        )
-        .map_err(|status| anyhow::anyhow!(status.message().to_string()))?;
+        let worktrees = self
+            .host_worktrees("RefreshWorktreeDiskUsage")
+            .map_err(anyhow::Error::msg)?;
+        let main_repo = worktrees
+            .project_main_repo_on_host(
+                &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
+                &tddy_daemon_kernel::user_paths::OsUserDirs,
+                &self.tddy_data_dir,
+                &self.os_user,
+                &self.daemon_instance_id,
+                project_id,
+            )
+            .map_err(|status| anyhow::anyhow!(status.message().to_string()))?;
         let calculator = self.worktree_sizes("RefreshWorktreeDiskUsage")?;
         let wanted = path.map(PathBuf::from);
         let git = Arc::clone(&self.launch.git);
         let targets = tokio::task::spawn_blocking(move || -> anyhow::Result<Vec<PathBuf>> {
             match wanted {
-                None => Ok(list_worktree_diff_rows(&git()?, &main_repo)
+                None => Ok(worktrees
+                    .list_worktree_diff_rows(&git()?, &main_repo)
                     .into_iter()
                     .map(|row| row.path)
                     .collect()),
-                Some(path) if worktree_path_is_listed(&git()?, &main_repo, &path) => Ok(vec![path]),
+                Some(path) if worktrees.worktree_path_is_listed(&git()?, &main_repo, &path) => {
+                    Ok(vec![path])
+                }
                 Some(path) => anyhow::bail!(
                     "worktree path {} is not in git worktree list",
                     path.display()

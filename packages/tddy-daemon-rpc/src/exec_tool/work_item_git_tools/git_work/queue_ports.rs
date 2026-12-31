@@ -11,7 +11,6 @@ use tddy_git::batch_mode_ssh_command;
 use tddy_projects::project_storage::ProjectData;
 use tddy_work_queue_api::api::engine::WorkQueueEngine;
 use tddy_work_queue_api::api::landing::{EngineError, LocalBranchState, QueueGit, QueueGithub};
-use tddy_worktree_service::git_key_gate::settle_the_remote_key;
 use tddy_worktree_service_rules::session_git_ops::{GitOp, PushIdentity};
 use tddy_worktree_service_rules::session_target::SessionTarget;
 
@@ -104,16 +103,26 @@ pub(crate) async fn fetch_the_queue_remote(
     let Some(gate) = env.git_key_gate.as_ref() else {
         return git(&env.git, repo_root, &["fetch", "--quiet", remote]).map(drop);
     };
-    settle_the_remote_key(
-        &(env.git)().map_err(|e| e.to_string())?,
-        gate.as_ref(),
-        repo_root,
-        remote,
-        &env.os_user,
-        env.key_asking.clone(),
-    )
-    .await
-    .map_err(|e| e.0)?;
+    let Some(worktrees) = env.worktrees.as_ref() else {
+        return Err(
+            tddy_worktree_service_rules::removal::no_worktree_operations(&format!(
+                "the settling of {remote}'s SSH key"
+            ))
+            .message()
+            .to_string(),
+        );
+    };
+    worktrees
+        .settle_the_remote_key(
+            &(env.git)().map_err(|e| e.to_string())?,
+            gate.as_ref(),
+            repo_root,
+            remote,
+            &env.os_user,
+            env.key_asking.clone(),
+        )
+        .await
+        .map_err(|e| e.0)?;
     let output = (env.git)()
         .map_err(|e| e.to_string())?
         .command()
@@ -266,16 +275,19 @@ impl QueueGit for DaemonQueueWorld<'_> {
             is_active: false,
             codebase: None,
         };
-        tddy_worktree_service::session_git_ops::run_git_op(
-            &(self.env.git)().map_err(|e| failed(e.to_string()))?,
-            &target,
-            GitOp::Push {
-                force_with_lease: true,
-            },
-            &identity,
-        )
-        .map(drop)
-        .map_err(|e| {
+        self.env
+            .git_op_runner(&format!("the push of {branch}"))
+            .map_err(failed)?
+            .run_git_op(
+                &(self.env.git)().map_err(|e| failed(e.to_string()))?,
+                &target,
+                GitOp::Push {
+                    force_with_lease: true,
+                },
+                &identity,
+            )
+            .map(drop)
+            .map_err(|e| {
             failed(format!(
                 "force-push of {branch} to {} failed: {e}",
                 self.remote

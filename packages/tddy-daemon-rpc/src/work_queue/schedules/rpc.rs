@@ -67,6 +67,7 @@ impl WorkQueueRpcHandler {
         let ctx = ScheduleCtx {
             fs: &self.fs,
             git: &self.git,
+            worktrees: self.worktrees.as_deref(),
             store: &store,
             pull_requests: self.pull_requests.as_ref(),
             os_user: &call.os_user,

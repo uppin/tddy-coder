@@ -14,7 +14,7 @@ use tddy_tool_engine::project_home_tools::ProjectHomePort;
 use tddy_tool_engine::work_group_session_tools::{
     disk_allows_a_worktree, member_worktree_branch, MemberWorktreeRefusal,
 };
-use tddy_worktree_service::filesystem_space::LOW_FREE_SPACE_BYTES;
+use tddy_worktree_service_api::api::filesystem_space::LOW_FREE_SPACE_BYTES;
 use tddy_worktree_service_rules::session_target::TargetRecord;
 
 use super::{live_holder_of, the_branchs_worktree, DaemonStackGitTools, WorktreeFreeSpace};
@@ -45,7 +45,7 @@ impl DaemonStackGitTools {
             item_id: item_id.to_string(),
             caller_session_id: caller.session_id.clone(),
             records,
-            free_space: Arc::clone(&self.worktree_free_space),
+            free_space: self.worktree_free_space.clone(),
         };
         let fs = std::sync::Arc::clone(&self.fs);
         tokio::task::spawn_blocking(move || run_member_worktree(&fs, &env))
@@ -69,7 +69,8 @@ struct MemberWorktreeEnv {
     item_id: String,
     caller_session_id: String,
     records: Vec<TargetRecord>,
-    free_space: Arc<dyn WorktreeFreeSpace>,
+    /// The free-space reading, or why this host has none.
+    free_space: Result<Arc<dyn WorktreeFreeSpace>, String>,
 }
 
 /// The blocking half of [`DaemonStackGitTools::work_group_member_worktree`]: the access rule, the
@@ -118,7 +119,8 @@ fn run_member_worktree(
     }
     // A worktree created on a nearly full disk dies mid-write; the floor is the daemon's own
     // low-space line, and the refusal names what is free and what is needed.
-    let free = env.free_space.free_bytes(&repo_root).ok_or_else(|| {
+    let free_space = env.free_space.as_ref().map_err(|why| refused(why.clone()))?;
+    let free = free_space.free_bytes(&repo_root).ok_or_else(|| {
         refused(format!(
             "the free disk space at {} could not be measured",
             repo_root.display()

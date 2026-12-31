@@ -46,7 +46,7 @@ use tddy_tool_engine::project_home_watch_tools::{
     execute_project_home_watch_tool, is_project_home_watch_tool,
 };
 use tddy_tool_engine::start_ledger::StartLedger;
-use tddy_worktree_service_api::api::host_worktrees::ProjectWorktreeSizes;
+use tddy_worktree_service_api::api::host_worktrees::{HostWorktrees, ProjectWorktreeSizes};
 use tddy_worktree_service_rules::removal::no_worktree_operations;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
@@ -137,6 +137,14 @@ impl DaemonProjectHome {
         self.worktree_sizes
             .clone()
             .ok_or_else(|| anyhow::anyhow!(no_worktree_operations(what).message().to_string()))
+    }
+
+    /// The host's worktree operations, or the refusal of `what` on a host given none.
+    pub(super) fn host_worktrees(&self, what: &str) -> Result<Arc<dyn HostWorktrees>, String> {
+        self.launch
+            .worktrees
+            .clone()
+            .ok_or_else(|| no_worktree_operations(what).message().to_string())
     }
 
     /// Run `req`'s project-home tool for `home`.

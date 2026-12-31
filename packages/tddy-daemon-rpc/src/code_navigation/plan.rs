@@ -20,7 +20,7 @@ use tddy_service::proto::code_navigation::{
     plan_run_event, PlanOperation, PlanOperationApplied, PlanOperationStatus, PlanRunEvent,
     PlanRunFailure, PlanRunOutcome, PlanSnapshot,
 };
-use tddy_worktree_service::worktree_files::read_worktree_file_utf8_on;
+use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 use tokio::sync::mpsc::Sender;
 use tonic::transport::Channel;
 
@@ -35,6 +35,7 @@ const PLAN_POLL_INTERVAL: Duration = Duration::from_secs(1);
 pub(super) async fn read_plan_rows(
     git: &GitProgram,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    files: &std::sync::Arc<dyn WorktreeFiles>,
     plans: &dyn PlanListing,
     root: &Path,
     rel_path: &str,
@@ -42,9 +43,9 @@ pub(super) async fn read_plan_rows(
     let (root, rel_path) = (root.to_path_buf(), rel_path.to_string());
     let git = git.clone();
     let fs = std::sync::Arc::clone(fs);
-    let content = tokio::task::spawn_blocking(move || {
-        read_worktree_file_utf8_on(&git, &*fs, &root, &rel_path)
-    })
+    let files = std::sync::Arc::clone(files);
+    let content =
+        tokio::task::spawn_blocking(move || files.read_utf8(&git, &*fs, &root, &rel_path))
     .await
     .map_err(|err| Status::internal(format!("reading the plan: {err}")))??;
     if content.truncated {

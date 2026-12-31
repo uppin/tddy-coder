@@ -434,13 +434,15 @@ async fn the_home_worktree_is_never_a_git_target() {
 
 // ── the project's remote and account (`#orchestrators` 10/11) ────────────────────────────────
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 /// The token a Local gh project's account resolves to: what the host's `gh` stub answers.
 const PROJECTS_ACCOUNT_TOKEN: &str = "gho_the_projects_account";
 
 /// Records every [`PushIdentity`] handed to a git op while running the real
-/// [`tddy_worktree_service::session_git_ops::run_git_op`] on `tddy-git-stub`.
+/// [`GitHostWorktrees`](tddy_worktree_service::host_worktrees::GitHostWorktrees) on the git it is
+/// handed (`tddy-git-stub`).
 #[derive(Default)]
 struct RecordingGitOpRunner {
     pushes: std::sync::Mutex<Vec<tddy_worktree_service_rules::session_git_ops::PushIdentity>>,
@@ -449,6 +451,7 @@ struct RecordingGitOpRunner {
 impl tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner for RecordingGitOpRunner {
     fn run_git_op(
         &self,
+        git: &tddy_git_exec_contract::GitProgram,
         target: &tddy_worktree_service_rules::session_target::SessionTarget,
         op: tddy_worktree_service_rules::session_git_ops::GitOp,
         push_identity: &tddy_worktree_service_rules::session_git_ops::PushIdentity,
@@ -462,8 +465,8 @@ impl tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner for Rec
         ) {
             self.pushes.lock().unwrap().push(push_identity.clone());
         }
-        tddy_worktree_service::session_git_ops::run_git_op(
-            &tddy_workspace_bins::git_stub::git_program(),
+        tddy_worktree_service::host_worktrees::GitHostWorktrees.run_git_op(
+            git,
             target,
             op,
             push_identity,

@@ -2,28 +2,40 @@
 //! calls the function of the same name with the same arguments.
 
 use std::ffi::OsStr;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
 use tddy_daemon_extensions::WorktreeSnapshot;
+use tddy_daemon_kernel_api::api::UserDirs;
 use tddy_git_exec_contract::GitProgram;
+use tddy_projects_api::api::ProjectStore;
 use tddy_remote_shell_api::api::RemoteShell;
 use tddy_rpc::Status;
 use tddy_worktree_service_api::api::host_worktrees::{
     BoundedGit, HostWorktrees, LocalWorktreeRemoval, RoomGit, TargetWorktreeRemoval,
     WorktreeLossReads, WorktreeMeasurement,
 };
+use tddy_worktree_service_api::api::filesystem_space::{FilesystemSpace, FilesystemSpaceProbe};
+use tddy_worktree_service_api::api::git_key_gate::{GitKeyGate, KeyAsking};
+use tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner;
 use tddy_worktree_service_api::api::session_worktree_removal::{
     SessionWorktreeRemoval, WorktreeRemovalOutcome,
 };
 use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
+use tddy_worktree_service_api::api::worktree_inspection::{RemoteKeySettling, WorktreeInspection};
 use tddy_worktree_service_rules::files::{WorktreeEntry, WorktreeFileContent};
-use tddy_worktree_service_rules::loss::{WorktreeLoss, WorktreeSyncError};
-use tddy_worktree_service_rules::removal::RemoveWorktreeError;
+use tddy_worktree_service_rules::loss::{SyncState, WorktreeLoss, WorktreeSyncError};
+use tddy_worktree_service_rules::removal::{CleanWorktreeError, RemoveWorktreeError};
+use tddy_worktree_service_rules::session_git_ops::{
+    GitOp, GitOpError, GitOpOutcome, PushIdentity,
+};
+use tddy_worktree_service_rules::session_target::SessionTarget;
+use tddy_worktree_service_rules::sizes::WorktreeDiffRow;
 
 use crate::{
-    bazel_cache, target_worktrees, worktree_files, worktree_loss, worktree_measurement, worktrees,
+    bazel_cache, filesystem_space, git_key_gate, service, session_git_ops, target_worktrees,
+    worktree_diff, worktree_files, worktree_loss, worktree_measurement, worktree_sync, worktrees,
 };
 
 /// The worktree operations of a daemon, on this host and on a session's target.
@@ -31,6 +43,90 @@ use crate::{
 pub struct GitHostWorktrees;
 
 impl HostWorktrees for GitHostWorktrees {}
+
+impl WorktreeInspection for GitHostWorktrees {
+    fn clean_worktree_under_repo(
+        &self,
+        git: &GitProgram,
+        repo_root: &Path,
+        worktree_path: &Path,
+    ) -> Result<(), CleanWorktreeError> {
+        worktrees::clean_worktree_under_repo(git, repo_root, worktree_path)
+    }
+
+    fn worktree_path_is_listed(
+        &self,
+        git: &GitProgram,
+        repo_root: &Path,
+        worktree_path: &Path,
+    ) -> bool {
+        worktrees::worktree_path_is_listed(git, repo_root, worktree_path)
+    }
+
+    fn list_worktree_diff_rows(&self, git: &GitProgram, main_repo: &Path) -> Vec<WorktreeDiffRow> {
+        worktree_diff::list_worktree_diff_rows(git, main_repo)
+    }
+
+    fn read_sync_state(
+        &self,
+        git: &GitProgram,
+        worktree: &Path,
+    ) -> Result<SyncState, WorktreeSyncError> {
+        worktree_sync::read_sync_state(git, worktree)
+    }
+
+    fn project_main_repo_on_host(
+        &self,
+        projects: &dyn ProjectStore,
+        user_dirs: &dyn UserDirs,
+        tddy_data_dir: &Path,
+        os_user: &str,
+        local_id: &str,
+        project_id: &str,
+    ) -> Result<PathBuf, Status> {
+        service::project_main_repo_on_host(
+            projects,
+            user_dirs,
+            tddy_data_dir,
+            os_user,
+            local_id,
+            project_id,
+        )
+    }
+}
+
+#[async_trait]
+impl RemoteKeySettling for GitHostWorktrees {
+    async fn settle_the_remote_key(
+        &self,
+        git: &GitProgram,
+        gate: &dyn GitKeyGate,
+        worktree: &Path,
+        remote: &str,
+        os_user: &str,
+        asking: KeyAsking,
+    ) -> Result<(), WorktreeSyncError> {
+        git_key_gate::settle_the_remote_key(git, gate, worktree, remote, os_user, asking).await
+    }
+}
+
+impl FilesystemSpaceProbe for GitHostWorktrees {
+    fn local_filesystem_space(&self, path: &Path) -> Option<FilesystemSpace> {
+        filesystem_space::local_filesystem_space(path)
+    }
+}
+
+impl SessionGitOpRunner for GitHostWorktrees {
+    fn run_git_op(
+        &self,
+        git: &GitProgram,
+        target: &SessionTarget,
+        op: GitOp,
+        push_identity: &PushIdentity,
+    ) -> Result<GitOpOutcome, GitOpError> {
+        session_git_ops::run_git_op(git, target, op, push_identity)
+    }
+}
 
 impl WorktreeFiles for GitHostWorktrees {
     fn listed_files(&self, git: &GitProgram, worktree_root: &Path) -> Result<Vec<String>, Status> {

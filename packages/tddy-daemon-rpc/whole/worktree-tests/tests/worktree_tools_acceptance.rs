@@ -7,6 +7,7 @@
 //! Changeset: docs/dev/1-WIP/2026-10-25-start-parity-worktree-list.md,
 //! docs/dev/1-WIP/2026-11-10-session-lifecycle-tools.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::Path;

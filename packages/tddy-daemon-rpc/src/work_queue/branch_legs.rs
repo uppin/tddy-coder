@@ -3,6 +3,8 @@
 
 use tddy_work_queue_api::api::engine::WorkQueueEngine;
 
+use super::base_sync_cache::{self, BaseSyncKey};
+
 /// Compare `branch` against `base_branch`, reading through the process-wide cache.
 ///
 /// Resolving the two refs is a pair of `rev-parse`s and runs every time — it is what produces the
@@ -23,8 +25,8 @@ pub(crate) fn base_sync_through_cache(
         branch,
         base_branch,
     )?;
-    let key = tddy_worktree_service::base_sync_cache::BaseSyncKey::new(repo_root, &refs);
-    tddy_worktree_service::base_sync_cache::shared().get_or_probe(key, || {
+    let key = BaseSyncKey::new(repo_root, &refs);
+    base_sync_cache::shared().get_or_probe(key, || {
         tddy_core::base_sync::compare_base_sync_refs(&git, plumbing.as_ref(), repo_root, &refs)
     })
 }

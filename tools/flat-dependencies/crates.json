@@ -294,6 +294,11 @@
       "class": "wiring_tests_only",
       "note": "Tests of tddy-daemon-rpc that wire its handlers to tddy-session-tool-client's transport, the LiveKit plugin's peer routing or a jail backend"
     },
+    "tddy-daemon-rpc-whole-worktree-tests": {
+      "path": "packages/tddy-daemon-rpc/whole/worktree-tests",
+      "class": "wiring_tests_only",
+      "note": "Tests of tddy-daemon-rpc's handlers over tddy-worktree-service's real worktree operations"
+    },
     "tddy-daemon-sandbox": {
       "path": "packages/tddy-daemon-sandbox",
       "class": "deep_module",

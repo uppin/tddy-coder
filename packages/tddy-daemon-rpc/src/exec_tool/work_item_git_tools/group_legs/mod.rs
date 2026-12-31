@@ -9,7 +9,8 @@
 //! - `work_group_member_worktree` — the session the group records alone (the access rule is
 //!   [`tddy_tool_engine::work_group_session_tools::member_worktree_branch`], nothing else): it
 //!   answers the member's existing worktree or creates one behind the free-space gate
-//!   ([`WorktreeFreeSpace`], [`tddy_worktree_service::filesystem_space::LOW_FREE_SPACE_BYTES`])
+//!   ([`WorktreeFreeSpace`],
+//!   [`tddy_worktree_service_api::api::filesystem_space::LOW_FREE_SPACE_BYTES`])
 //!   ([`member_worktree_leg`]).
 //!
 //! Both run their git and disk work blocking, like [`super::git_work::run_git_work`].
@@ -21,7 +22,7 @@ mod member_worktree_leg;
 mod ports;
 mod spawn_leg;
 
-pub(crate) use ports::{DfWorktreeFreeSpace, HomeGroupSessionStarts};
+pub(crate) use ports::{HomeGroupSessionStarts, HostWorktreeFreeSpace};
 pub use ports::{GroupSessionStarts, WorktreeFreeSpace};
 
 use std::path::Path;

@@ -11,3 +11,4 @@ pub mod session_worktree_removal;
 pub mod stream;
 pub mod target_shells;
 pub mod worktree_files;
+pub mod worktree_inspection;

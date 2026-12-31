@@ -14,9 +14,10 @@ use tddy_work_queue_rules::schedule::{
     self, checks_verdict, ChecksVerdict, Condition, ConditionState, RunOutcome, ScheduleView,
     WorktreeVerdict,
 };
-use tddy_worktree_service::worktree_sync::read_sync_state;
+use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
 use tddy_worktree_service_api::api::session_pull_requests::PullRequestSite;
 use tddy_worktree_service_rules::loss::SyncStatus;
+use tddy_worktree_service_rules::removal::no_worktree_operations;
 
 pub(super) fn now_iso() -> String {
     let secs = SystemTime::now()
@@ -113,6 +114,7 @@ pub(super) fn checks_of(runs: &[tddy_github_api::api::pr_api::CheckRun]) -> Chec
 
 pub(super) fn worktree_of(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    worktrees: Option<&dyn HostWorktrees>,
     git: &GitProgram,
     item: &WorkItem,
     sessions_base: &Path,
@@ -127,7 +129,14 @@ pub(super) fn worktree_of(
         .map_err(|e| format!("session metadata: {e}"))?
         .repo_path
         .ok_or_else(|| "the item's session has no worktree".to_string())?;
-    let state = read_sync_state(git, Path::new(&worktree)).map_err(|e| e.to_string())?;
+    let worktrees = worktrees.ok_or_else(|| {
+        no_worktree_operations("the read of the item's worktree")
+            .message()
+            .to_string()
+    })?;
+    let state = worktrees
+        .read_sync_state(git, Path::new(&worktree))
+        .map_err(|e| e.to_string())?;
     Ok(if !state.dirty_files.is_empty() {
         WorktreeVerdict::Dirty
     } else if state.status == SyncStatus::InSync {

@@ -84,6 +84,12 @@ pub(crate) struct GitEnv {
     /// (`#key-unlock` 5/7); `None` fetches as before.
     pub(crate) git_key_gate:
         Option<Arc<dyn tddy_worktree_service_api::api::git_key_gate::GitKeyGate>>,
+    /// The host's worktree operations, which settle that key; `None` refuses a fetch that needs it.
+    pub(crate) worktrees:
+        Option<Arc<dyn tddy_worktree_service_api::api::host_worktrees::HostWorktrees>>,
+    /// What runs a push of a node's worktree; `None` refuses it by name.
+    pub(crate) git_ops:
+        Option<Arc<dyn tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner>>,
     /// Who the fetch's key is settled for: the calling session's owner, or nobody.
     pub(crate) key_asking: tddy_worktree_service_api::api::git_key_gate::KeyAsking,
     /// The daemon's configured `git.ssh_command`, which the settled fetch's batch-mode ssh keeps.
@@ -391,6 +397,21 @@ impl GitEnv {
         tddy_work_queue_rules::pull_numbers::pull_number_for_node(stack, &node.node_id)
     }
 
+    /// What pushes a node's worktree, or the refusal of `what` on a host given nothing that does.
+    pub(crate) fn git_op_runner(
+        &self,
+        what: &str,
+    ) -> Result<
+        Arc<dyn tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner>,
+        String,
+    > {
+        self.git_ops.clone().ok_or_else(|| {
+            tddy_worktree_service_rules::removal::no_worktree_operations(what)
+                .message()
+                .to_string()
+        })
+    }
+
     pub(crate) fn realign(
         &self,
         node: &WorkItem,
@@ -407,6 +428,8 @@ impl GitEnv {
         let worktree = self.worktree_for(node, &repo_root)?;
         self.refuse_dirty_or_running(node, &worktree)?;
         let engine = self.engine.get()?;
+        // Asked for before the rebase: a branch that could not be pushed is not rewritten.
+        let git_ops = self.git_op_runner(&format!("the push of {branch}"))?;
         let old_base = engine
             .merge_base(
                 &(self.git)().map_err(|e| e.to_string())?,
@@ -441,15 +464,16 @@ impl GitEnv {
             is_active: false,
             codebase: None,
         };
-        tddy_worktree_service::session_git_ops::run_git_op(
-            &(self.git)().map_err(|e| e.to_string())?,
-            &target,
-            GitOp::Push {
-                force_with_lease: true,
-            },
-            &identity,
-        )
-        .map_err(|e| format!("force-push of {branch} to {remote} failed: {e}"))?;
+        git_ops
+            .run_git_op(
+                &(self.git)().map_err(|e| e.to_string())?,
+                &target,
+                GitOp::Push {
+                    force_with_lease: true,
+                },
+                &identity,
+            )
+            .map_err(|e| format!("force-push of {branch} to {remote} failed: {e}"))?;
         let gh = self.github_client()?;
         if let Some(pr) = gh
             .get_open_pr(branch)

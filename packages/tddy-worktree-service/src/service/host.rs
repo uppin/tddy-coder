@@ -18,6 +18,7 @@ use tddy_task_idle::IdleTimeoutTracker;
 
 use tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests;
 use tddy_worktree_service_api::api::target_shells::TargetShells;
+use tddy_worktree_service_api::api::worktree_inspection::ListedWorktrees;
 use tddy_worktree_service_rules::sizes::projects_stats_cache_root;
 
 use tddy_daemon_extensions::NoSessionRooms;
@@ -288,5 +289,17 @@ impl WorktreeServiceImpl {
 
     pub(crate) fn request_timeout(&self) -> Duration {
         self.config.spawn_worker_request_timeout()
+    }
+}
+
+/// The same check, for the code services that open a worktree it lets through.
+impl ListedWorktrees for WorktreeServiceImpl {
+    fn resolve_listed_worktree(
+        &self,
+        session_token: &str,
+        project_id: &str,
+        worktree_path: &str,
+    ) -> Result<PathBuf, Status> {
+        WorktreeServiceImpl::resolve_listed_worktree(self, session_token, project_id, worktree_path)
     }
 }
