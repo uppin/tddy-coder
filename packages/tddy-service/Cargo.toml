@@ -11,7 +11,6 @@ path = "src/lib.rs"
 [dependencies]
 tddy-service-acp = { path = "../tddy-service/acp" }
 tddy-service-replay = { path = "../tddy-service/replay" }
-tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 async-trait = "0.1"
 futures-util = "0.3"
@@ -30,15 +29,8 @@ reqwest = { version = "0.12", default-features = false, features = ["blocking", 
 
 [dev-dependencies]
 serde_json = "1"
-tddy-git-testing = { path = "../tddy-git/testing" }
-tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
-async-stream = "0.3"
-# Test-only: `integration_tests.rs` builds a `TddRecipe`. It is a dev-dependency because
-# `tddy-workflow-recipes` now depends on `tddy-github`, which depends on this crate for its
-# generated `proto::auth` types — a production edge here would make that a package cycle.
-tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
 tempfile = "3"
 rstest = { workspace = true }
 pretty_assertions = { workspace = true }

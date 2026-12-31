@@ -1,6 +1,6 @@
 //! What the daemon does when the supervisor it was told to clone a project through is not there.
 //!
-//! Split from `tddy-session-lifecycle/tests/supervisor_spawn_delegation.rs` with the project
+//! Split from `tddy-session-lifecycle`'s `supervisor_spawn_delegation.rs` with the project
 //! handlers: a declared supervisor that cannot be reached fails the clone instead of quietly cloning
 //! the repository as the daemon's own user. Background: `docs/ft/supervisor/tddy-supervisor.md`;
 //! the fail-closed rule is in `packages/tddy-supervisor/docs/architecture.md`.

@@ -6,7 +6,9 @@ description = "VT100-backed Playwright-style harness for in-process VirtualTui t
 
 [dependencies]
 tddy-e2e-screen = { path = "../tddy-e2e/screen" }
-tddy-service = { path = "../tddy-service" }
+# The session values are `tddy-tui`'s api (`//packages/tddy-tui/api` in BUILD.bazel); this stands in for cargo,
+# where the `:api` has no package of its own.
+tddy-tui = { path = "../tddy-tui" }
 crossterm = "0.29"
 tokio = { version = "1", features = ["sync", "time", "macros", "rt", "rt-multi-thread"] }
 anyhow = "1"

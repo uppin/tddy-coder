@@ -52,11 +52,20 @@ with `--mouse` the VirtualTui re-sends `EnableMouseCapture` after every full rep
 | `view_state` | Spinner tick, scroll offsets, selection indices, frozen status anchors |
 | `virtual_tui` | Headless terminal, input parsing, `apply_event`, frame diff + cursor-only throttle; `VIRTUAL_TUI_REPAINT_REQUEST` |
 | `event_loop` | Crossterm loop, optional external intents and byte capture, caret `Show` when editing |
+| `virtual_tui_session` | `start_virtual_tui_session` (channels and thread of one `VirtualTui`) and `PresenterVirtualTuis` |
+
+## Interface (`api/`)
+
+`tddy_tui::api` holds what a transport names to stream a virtual TUI without rendering one: `VirtualTuiSession` (input
+and output channels, shutdown flag), the `VirtualTuis` port (`open`, `None` when there is no view to attach to) and
+`VIRTUAL_TUI_REPAINT_REQUEST`. `PresenterVirtualTuis` implements the port over one presenter's view factory, its
+filesystem and the mouse flag; `tddy-coder` builds it and hands it to `tddy-service`'s terminal service.
 
 ## Related packages
 
 - **tddy-core**: `PresenterState`, `PresenterEvent`, workflow events, `AppMode`
-- **tddy-service / gRPC**: terminal byte streaming consumes the same render output as the local TUI
+- **tddy-service / gRPC**: terminal byte streaming consumes the same render output as the local TUI, through the
+  `VirtualTuis` port; it depends on the interface only
 
 ## Further reading
 

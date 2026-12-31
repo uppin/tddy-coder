@@ -282,7 +282,7 @@
     "tddy-daemon-rpc-whole-wiring-tests": {
       "path": "packages/tddy-daemon-rpc/whole/wiring-tests",
       "class": "wiring_tests_only",
-      "note": "Tests of tddy-daemon-rpc that drive tddy-session-tool-client's implementation against the daemon RPC handlers"
+      "note": "Tests of tddy-daemon-rpc that wire its handlers to tddy-session-tool-client's transport, the LiveKit plugin's peer routing or a jail backend"
     },
     "tddy-daemon-sandbox": {
       "path": "packages/tddy-daemon-sandbox",
@@ -772,7 +772,12 @@
     "tddy-service": {
       "path": "packages/tddy-service",
       "class": "deep_module",
-      "note": "The TddyRemote, echo and terminal services and their implementations: it replays agent activity through tddy-core and drives a VirtualTui of tddy-tui. Corrected from library, see \u00a7 Corrections"
+      "note": "The TddyRemote, echo and terminal services and their implementations: it replays agent activity through tddy-core and streams a VirtualTui through tddy-tui's api. Corrected from library, see \u00a7 Corrections"
+    },
+    "tddy-service/whole/wiring-tests": {
+      "path": "packages/tddy-service/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of the TddyRemote service and the session view surface over a presenter running a real TDD recipe, which the service crate's own tests may not name (no product code)"
     },
     "tddy-service-acp": {
       "path": "packages/tddy-service/acp",
@@ -857,7 +862,7 @@
     "tddy-session-lifecycle-whole-wiring-tests": {
       "path": "packages/tddy-session-lifecycle/whole/wiring-tests",
       "class": "wiring_tests_only",
-      "note": "Suites of tddy-session-lifecycle that check what the OS's real agent capturer leaves on disk"
+      "note": "Suites of tddy-session-lifecycle that wire it to the LiveKit plugin, the hosts roster, the session tool client or the OS's real agent capturer"
     },
     "tddy-session-split": {
       "path": "packages/tddy-session-split",
@@ -1072,7 +1077,7 @@
     "tddy-tui-testkit": {
       "path": "packages/tddy-tui-testkit",
       "class": "wiring_tests_only",
-      "note": "VT100-backed Playwright-style harness for VirtualTui tests: wraps a real tddy-service VirtualTuiSession, and only the tests-only wiring node tddy-livekit-compat-tests uses it. Corrected from library for tests, see \u00a7 Corrections"
+      "note": "VT100-backed Playwright-style harness for VirtualTui tests: wraps a real VirtualTuiSession of tddy-tui's api, and only the tests-only wiring node tddy-livekit-compat-tests uses it. Corrected from library for tests, see \u00a7 Corrections"
     },
     "tddy-usage": {
       "path": "packages/tddy-usage",

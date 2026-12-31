@@ -5,9 +5,7 @@ targets:
     deps:
       - "tddy-core:lib"
       - "tddy-workflow:lib"
-      - "tddy-workflow-recipes:lib"
       - "tddy-rpc:lib"
-      - "tddy-tui:lib"
     config:
       type: rust_library
       package: tddy-service

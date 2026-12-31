@@ -61,9 +61,11 @@ pub(crate) fn terminal_and_codex_oauth_for_livekit(
         let _ = meta_cl.send(json);
     });
     let terminal_service = tddy_service::TerminalServiceVirtualTui::with_output_hook(
-        fs.clone(),
-        view_factory,
-        mouse,
+        std::sync::Arc::new(tddy_tui::PresenterVirtualTuis::new(
+            fs.clone(),
+            view_factory,
+            mouse,
+        )),
         hook,
     );
     (terminal_service, metadata_tx, metadata_rx)

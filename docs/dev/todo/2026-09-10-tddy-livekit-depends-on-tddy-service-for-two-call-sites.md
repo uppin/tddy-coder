@@ -19,7 +19,7 @@ behind a feature does not exempt it. The result is `packages/tddy-session-tool-c
 that exists because of a proto placement.
 
 **The fix is one change, and it also closes
-[the three `tddy-service` → `tddy-tui` edges](./2026-09-10-three-crates-gained-a-transitive-tddy-tui-dependency.md):
+[the three `tddy-service` → `tddy-tui` edges](../changesets/2026-12-30-flat-t4-service-own-edges.md):
 split the generated protos out of `tddy-service` into a crate that depends on nothing.** Then
 `tddy-livekit` names the proto crate, the cycle disappears, and `tddy-session-tool-client` could be
 folded back into `tddy-service` if that is still wanted.

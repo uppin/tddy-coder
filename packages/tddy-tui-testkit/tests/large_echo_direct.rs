@@ -7,7 +7,7 @@ use std::sync::atomic::Ordering;
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
-use tddy_service::start_virtual_tui_session;
+use tddy_tui::start_virtual_tui_session;
 use tddy_tui_testkit::{encode_resize, ScreenParser};
 use tokio::time::{timeout_at, Instant};
 

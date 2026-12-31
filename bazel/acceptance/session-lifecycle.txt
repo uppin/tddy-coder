@@ -53,7 +53,7 @@ test  //packages/tddy-session-lifecycle:test-operator_session_starter_unit
 test  //packages/tddy-session-lifecycle:test-orchestrator_session_acceptance
 test  //packages/tddy-session-lifecycle:test-passphrase_notices_acceptance
 test  //packages/tddy-session-lifecycle:test-pr_stack_spawn_args
-test  //packages/tddy-session-lifecycle:test-remote_managed_worktree_acceptance
+test  //packages/tddy-session-lifecycle/whole/wiring-tests:test-remote_managed_worktree_acceptance
 test  //packages/tddy-session-lifecycle:test-resume_session_requires_a_recorded_tool_path
 test  //packages/tddy-session-lifecycle:test-rpc_families_port_acceptance
 test  //packages/tddy-session-lifecycle:test-sandbox_agent_tab_acceptance
@@ -81,14 +81,14 @@ test  //packages/tddy-session-lifecycle:test-session_uploads_rpc
 test  //packages/tddy-session-lifecycle:test-session_workflow_files_rpc
 test  //packages/tddy-session-lifecycle:test-sessions_base_path_mismatch
 test  //packages/tddy-session-lifecycle:test-signal_session
-test  //packages/tddy-session-lifecycle:test-split_session_roster_routing_acceptance
+test  //packages/tddy-session-lifecycle/whole/wiring-tests:test-split_session_roster_routing_acceptance
 test  //packages/tddy-session-lifecycle:test-stack_node_link_failure_tolerance_acceptance
 test  //packages/tddy-session-lifecycle:test-staging_rpc_acceptance
 test  //packages/tddy-session-lifecycle:test-start_cancel_acceptance
 test  //packages/tddy-session-lifecycle:test-start_phase_acceptance
 test  //packages/tddy-session-lifecycle:test-start_task_log_acceptance
 test  //packages/tddy-session-lifecycle:test-stream_agent_activity_delta_rpc_acceptance
-test  //packages/tddy-session-lifecycle:test-supervisor_spawn_delegation
+test  //packages/tddy-session-lifecycle/whole/wiring-tests:test-supervisor_spawn_delegation
 test  //packages/tddy-session-lifecycle:test-target_agent_tab_acceptance
 test  //packages/tddy-session-lifecycle:test-target_shell_tab_acceptance
 test  //packages/tddy-session-lifecycle:test-task_service_acceptance
@@ -98,7 +98,7 @@ test  //packages/tddy-session-lifecycle:test-terminal_input_while_holding_contro
 test  //packages/tddy-session-lifecycle:test-terminal_mode_replay_acceptance
 test  //packages/tddy-session-lifecycle:test-terminal_session_acceptance
 test  //packages/tddy-session-lifecycle:test-terminal_session_usage_acceptance
-test  //packages/tddy-session-lifecycle:test-token_renewal_constants_agree
+test  //packages/tddy-session-lifecycle/whole/wiring-tests:test-token_renewal_constants_agree
 test  //packages/tddy-session-lifecycle:test-tool_session_git_identity
 test  //packages/tddy-session-lifecycle:test-tool_session_liveness_acceptance
 test  //packages/tddy-session-lifecycle:test-tool_session_local_gh
@@ -120,10 +120,10 @@ nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-c
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-coder_target_session_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-delete_session
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-derived_host_start_acceptance
-nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-host_launch_one_call_start_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle/whole/wiring-tests:nonhermetic-test-host_launch_one_call_start_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-orchestrator_target_start_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-primary_checkout_claim_acceptance
-nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-refused_delete_keeps_the_session_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle/whole/wiring-tests:nonhermetic-test-refused_delete_keeps_the_session_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-remote_hooks_session_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-remote_target_session_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-resume_tab_roster_acceptance
@@ -135,7 +135,7 @@ nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-t
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tmux_wrapped_tab_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-yaml_only_agent_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-ssh_exec_start_acceptance
-nonhermetic-test livekit //packages/tddy-session-lifecycle:nonhermetic-test-session_room_acceptance
+nonhermetic-test livekit //packages/tddy-session-lifecycle/whole/wiring-tests:nonhermetic-test-session_room_acceptance
 nonhermetic-test livekit //packages/tddy-session-lifecycle/whole/tools-cli-tests:nonhermetic-test-session_sync_livekit_acceptance
 test  //packages/tddy-session-lifecycle/whole/tools-cli-tests:test-tool_session_host_socket
 test  //packages/tddy-model-registry:test-model_registry_service_acceptance

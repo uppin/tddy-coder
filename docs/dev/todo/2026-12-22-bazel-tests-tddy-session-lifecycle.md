@@ -22,7 +22,7 @@ run against one shared server.
 | `tests/coder_target_session_acceptance.rs` | `tmux` (on the target, which is this host) |
 | `tests/delete_session.rs` | `tmux` |
 | `tests/primary_checkout_claim_acceptance.rs` | `tmux` |
-| `tests/refused_delete_keeps_the_session_acceptance.rs` | `tmux` |
+| `whole/wiring-tests/tests/refused_delete_keeps_the_session_acceptance.rs` | `tmux` |
 | `tests/resume_tab_roster_acceptance.rs` | `tmux` |
 | `tests/shutdown_terminations.rs` | `tmux` |
 | `tests/tab_roster_acceptance.rs` | `tmux` |
@@ -33,7 +33,7 @@ run against one shared server.
 | `whole/tools-cli-tests/tests/cli_spec_features_acceptance.rs` | `tmux` (one case: a tmux start) |
 | `tests/close_target_session.rs` | `ssh` (the os-user target's ssh config) |
 | `tests/derived_host_start_acceptance.rs` | `ssh` |
-| `tests/host_launch_one_call_start_acceptance.rs` | `ssh` |
+| `whole/wiring-tests/tests/host_launch_one_call_start_acceptance.rs` | `ssh` |
 | `tests/orchestrator_target_start_acceptance.rs` | `ssh` |
 | `tests/remote_hooks_session_acceptance.rs` | `ssh` |
 | `tests/remote_target_session_acceptance.rs` | `ssh` |

@@ -488,11 +488,11 @@ mod tests {
     /// An installed extension's TOML support with a configured server, standing in for one so
     /// [`has_an_index`] is pinned without loading a grammar.
     struct ATomlSupportWithAServer {
-        id: tddy_lsp::LanguageId,
+        id: tddy_lsp_api::api::LanguageId,
     }
 
     impl tddy_code_restructuring::LanguageSupport for ATomlSupportWithAServer {
-        fn id(&self) -> &tddy_lsp::LanguageId {
+        fn id(&self) -> &tddy_lsp_api::api::LanguageId {
             &self.id
         }
 
@@ -501,15 +501,15 @@ mod tests {
                 .is_some_and(|extension| extension == "toml")
         }
 
-        fn launch(&self) -> Option<tddy_lsp::LaunchSpec> {
-            Some(tddy_lsp::LaunchSpec::new("/opt/fake-ls"))
+        fn launch(&self) -> Option<tddy_lsp_api::api::LaunchSpec> {
+            Some(tddy_lsp_api::api::LaunchSpec::new("/opt/fake-ls"))
         }
 
         fn workspace_root(
             &self,
             _file: &Path,
             root: &Path,
-        ) -> Result<std::path::PathBuf, tddy_lsp::LspError> {
+        ) -> Result<std::path::PathBuf, tddy_lsp_api::api::LspError> {
             Ok(root.to_path_buf())
         }
 
@@ -525,7 +525,7 @@ mod tests {
     fn supports_serving_toml() -> SupportRegistry {
         let mut supports = SupportRegistry::new();
         supports.register(Box::new(ATomlSupportWithAServer {
-            id: tddy_lsp::LanguageId::new("demo-toml"),
+            id: tddy_lsp_api::api::LanguageId::new("demo-toml"),
         }));
         supports
     }

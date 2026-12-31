@@ -163,9 +163,6 @@ tddy-changeset-fixtures = { path = "../tddy-changeset/fixtures" }
 tddy-usage-records = { path = "../tddy-usage/records" }
 # `test-util`: a paused clock drives the split-start keep-alive test past the old 300 s budget.
 tokio = { version = "1", features = ["test-util"] }
-# The acceptance suites dispatch through the very client the in-jail MCP server uses, over the same
-# in-jail socket, rather than re-implementing its wire format.
-tddy-session-tool-client = { path = "../tddy-session-tool-client" }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 # The test builders (`a_session_metadata`, `a_changeset`, …) live with the types they build; `tddy_core::testing` re-exports them.
 tddy-core = { path = "../tddy-core", features = ["testing"] }
@@ -173,23 +170,10 @@ tddy-core = { path = "../tddy-core", features = ["testing"] }
 # in BUILD.bazel); this stands in for cargo, where the `:api` has no package of its own.
 tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-sandbox-fixtures = { path = "../tddy-sandbox-fixtures" }
-# `host_launch_one_call_start_acceptance`: a home session caches and installs a host's launch
-# script through the real roster before a child session starts on that host.
-tddy-host-roster = { path = "../tddy-host-roster" }
 # The target-tab suites stand a machine on this host in for a session's target, behind the port a
 # target tab is reached through (`#session-liveness` 6/8).
 tddy-remote-shell = { path = "../tddy-remote-shell" }
-# Dev-only since the spawn subsystem left: `supervisor_spawn_delegation.rs` builds a
-# `SpawnSessionRequest` directly to pin what the daemon asks the supervisor for, and its two
-# fail-closed tests mount `ConnectionServiceImpl`, so the suite stays with the service it exercises.
-tddy-supervisor = { path = "../tddy-supervisor" }
 tddy-github = { path = "../tddy-github" }
-# LiveKit is a plugin: the host is built against its ports, and the suites that run a real room
-# wire the plugin in themselves.
-tddy-daemon-livekit = { path = "../tddy-daemon-livekit" }
-tddy-livekit = { path = "../tddy-livekit" }
-tddy-livekit-testkit = { path = "../tddy-livekit-testkit" }
-livekit = "0.12"
 serial_test = "3"
 pretty_assertions = { workspace = true }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json"] }

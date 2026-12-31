@@ -93,46 +93,9 @@ pub use service::{session_view_adapter_surface, TddyRemoteService};
 pub use service_acp::TddyAcpService;
 pub use service_coordinates::SESSION_FILES_SERVICE;
 pub use tddy_rpc::Status;
-pub use terminal_service::{
-    start_virtual_tui_session, TerminalServiceVirtualTui, VirtualTuiSession,
-};
+pub use terminal_service::TerminalServiceVirtualTui;
 pub use token_service::{SessionTokenAuthenticator, TokenProvider, TokenServiceImpl};
 pub use tonic_status::{to_rpc_status, to_tonic_status};
 
 #[cfg(test)]
 mod integration_tests;
-
-#[cfg(test)]
-mod test_util {
-    /// Spawn a gRPC server on an ephemeral port. Returns the endpoint URL
-    /// and the server's JoinHandle. Yields once to let the server start.
-    pub async fn spawn_server(
-        router: tonic::transport::server::Router,
-    ) -> (
-        String,
-        tokio::task::JoinHandle<Result<(), tonic::transport::Error>>,
-    ) {
-        let listener = tokio::net::TcpListener::bind("[::1]:0").await.unwrap();
-        let port = listener.local_addr().unwrap().port();
-        let endpoint = format!("http://[::1]:{}", port);
-
-        let handle = tokio::spawn(async move {
-            router
-                .serve_with_incoming(tokio_stream::wrappers::TcpListenerStream::new(listener))
-                .await
-        });
-
-        tokio::task::yield_now().await;
-        (endpoint, handle)
-    }
-
-    /// Spawn a gRPC server on an ephemeral port and return a connected client.
-    pub async fn spawn_server_and_connect(
-        router: tonic::transport::server::Router,
-    ) -> crate::gen::tddy_remote_client::TddyRemoteClient<tonic::transport::Channel> {
-        let (endpoint, _handle) = spawn_server(router).await;
-        crate::gen::tddy_remote_client::TddyRemoteClient::connect(endpoint)
-            .await
-            .unwrap()
-    }
-}

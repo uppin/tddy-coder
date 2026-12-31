@@ -137,7 +137,6 @@ describe("the LiveKit suites", () => {
         "packages/tddy-daemon",
         "packages/tddy-livekit-compat-tests",
         "packages/tddy-livekit-testkit",
-        "packages/tddy-session-lifecycle/tests/session_room_acceptance.rs",
         "packages/tddy-session-lifecycle/whole",
         "packages/tddy-worktree-service/whole/wiring-tests/tests/real_git_interop.rs",
         "packages/tddy-worktree-service/whole/wiring-tests/tests/remote_git_livekit_acceptance.rs",

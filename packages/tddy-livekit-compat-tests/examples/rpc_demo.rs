@@ -25,8 +25,9 @@ use crossterm::terminal::{EnterAlternateScreen, LeaveAlternateScreen};
 use tddy_core::backend::stub_shared_backend;
 use tddy_core::Presenter;
 use tddy_service::TerminalServiceVirtualTui;
-use tddy_service::{start_virtual_tui_session, VirtualTuiSession};
+use tddy_tui::api::VirtualTuiSession;
 use tddy_tui::raw::{disable_raw_mode, enable_raw_mode_keep_sig};
+use tddy_tui::{start_virtual_tui_session, PresenterVirtualTuis};
 use tddy_tui_testkit::input_encoding::{encode_resize, event_to_bytes};
 use tddy_workflow_recipes::TddRecipe;
 
@@ -241,8 +242,11 @@ fn connect_livekit(
     .map_err(|e| anyhow::anyhow!("client token: {}", e))?;
 
     // Start server participant
-    let terminal_service =
-        TerminalServiceVirtualTui::new(tddy_fs_testing::disk_fs(), factory, mouse);
+    let terminal_service = TerminalServiceVirtualTui::new(Arc::new(PresenterVirtualTuis::new(
+        tddy_fs_testing::disk_fs(),
+        factory,
+        mouse,
+    )));
     let shutdown_server = shutdown.clone();
     let url_s = url.clone();
     rt.spawn(async move {

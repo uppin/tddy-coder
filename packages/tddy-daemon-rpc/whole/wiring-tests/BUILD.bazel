@@ -2,7 +2,8 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 
 # Wiring tests of `tddy-daemon-rpc` that exercise `tddy-session-tool-client`'s real client transport
 # against `tddy-daemon-rpc`'s handlers: a deep module may not depend on another deep module's
-# implementation (even in tests), while a tests-only wiring part may.
+# implementation (even in tests), while a tests-only wiring part may. So too the suites that install
+# `tddy-daemon-livekit`'s peer routing.
 tddy_rust_crate(
     name = "tddy-daemon-rpc-whole-wiring-tests",
     testonly = True,
@@ -10,17 +11,20 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-actions",
         # What the shared fixtures of `tddy-daemon-rpc/tests/support` name, and the OS capturer,
-        # process reader and SQLite store the two suites on them install.
+        # process reader and SQLite store the suites on them install.
         "//packages/tddy-agent-launch",
         "@crates//:anyhow",
         "//packages/tddy-automations",
+        "//packages/tddy-changeset/fixtures:tddy-changeset-fixtures",
         "//packages/tddy-credentials",
+        "//packages/tddy-daemon-kernel/api",
         "//packages/tddy-metrics",
         "//packages/tddy-metrics-store",
         "//packages/tddy-metrics-store/api:api",
         "//packages/tddy-process-capture",
         "//packages/tddy-process-capture/api:api",
         "//packages/tddy-session-activity",
+        "//packages/tddy-ssh-key/api:api",
         "//packages/tddy-task/api:api",
         "//packages/tddy-worktree-service",
         "//packages/tddy-daemon-sandbox",
@@ -63,8 +67,9 @@ tddy_rust_crate(
         "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
     },
     stage_test_bins = True,
-    # `project_home_metrics_tools_acceptance` and `terminate_session_capture_acceptance` share
-    # `tddy-daemon-rpc`'s daemon fixtures with `#[path]`, so its tests directory compiles into them.
+    # `project_home_metrics_tools_acceptance`, `terminate_session_capture_acceptance` and
+    # `cross_host_back_channel_after_restart` share `tddy-daemon-rpc`'s daemon fixtures with `#[path]`, so its tests
+    # directory compiles into them.
     test_compile_data = ["//packages/tddy-daemon-rpc:tddy-daemon-rpc-cargo-files"],
     # The ripgrep a workspace jail's `Grep` runs comes from Bazel (`TDDY_RG_BINARY`), not the host's `PATH`.
     test_data = ["//bazel:ripgrep"],

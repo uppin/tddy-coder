@@ -44,7 +44,7 @@ reaches its facilitating daemon), `tddy-rpc`, `prost`, `uuid`, and `tokio`'s `sy
 
 ⚠ **`tddy-service` depends on `tddy-tui`**, so this crate's **eight** reverse-dependencies now build
 the TUI transitively — the in-jail ones to follow a roster. There was no move that avoided it;
-[recorded](../../../../docs/dev/todo/2026-09-10-three-crates-gained-a-transitive-tddy-tui-dependency.md)
+[recorded](../../../../docs/dev/changesets/2026-12-30-flat-t4-service-own-edges.md)
 with the two other crates that acquired the same edge in this node, all three fixed by splitting the
 protos out of `tddy-service`.
 

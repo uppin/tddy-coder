@@ -1873,7 +1873,9 @@ fn run_daemon(
         if let Some(ref factory) = view_factory {
             grpc_router = grpc_router.add_service(
                 tddy_service::tonic_terminal::terminal_service_server::TerminalServiceServer::new(
-                    tddy_service::TerminalServiceVirtualTui::new(fs.clone(), factory.clone(), args.mouse),
+                    tddy_service::TerminalServiceVirtualTui::new(Arc::new(
+                        tddy_tui::PresenterVirtualTuis::new(fs.clone(), factory.clone(), args.mouse),
+                    )),
                 ),
             );
         }
@@ -3369,11 +3371,9 @@ fn run_full_workflow_tui(
     if let Some(port) = args.grpc {
         // From the view factory, as on every other transport: a client that connects after a question was asked is told it.
         let service = tddy_service::TddyRemoteService::with_view_factory(view_factory.clone());
-        let terminal_svc = tddy_service::TerminalServiceVirtualTui::new(
-            fs.clone(),
-            view_factory.clone(),
-            args.mouse,
-        );
+        let terminal_svc = tddy_service::TerminalServiceVirtualTui::new(Arc::new(
+            tddy_tui::PresenterVirtualTuis::new(fs.clone(), view_factory.clone(), args.mouse),
+        ));
         std::thread::spawn(move || {
             let rt = tokio::runtime::Builder::new_multi_thread()
                 .enable_all()

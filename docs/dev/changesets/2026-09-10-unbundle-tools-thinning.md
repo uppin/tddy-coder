@@ -312,7 +312,7 @@ directly already, and most in `tddy-discovery`, which has eight — the in-jail 
 to follow a roster. `tddy-session-tool-client` is the one that *avoided* it, by existing at all: the
 client above `tddy-service` links no TUI, which is why the original destination was a debt even
 before it turned out to be a cycle. There was no move that avoided the other two, so all three are
-[recorded](../todo/2026-09-10-three-crates-gained-a-transitive-tddy-tui-dependency.md) and all three
+[recorded](2026-12-30-flat-t4-service-own-edges.md) and all three
 are fixed by the same change — splitting the protos out of `tddy-service`.
 
 ## Files over budget
@@ -382,7 +382,7 @@ Recorded in `docs/dev/todo/`:
 [the `execute-tool-stdio-fixture` bin forces three dev-deps into `[dependencies]`](../todo/2026-09-10-the-execute-tool-stdio-fixture-bin-forces-three-dev-deps-into-dependencies.md),
 [`relay.rs` has no production caller](../todo/2026-09-10-tddy-tools-relay-rs-has-no-production-caller.md),
 [`tddy-livekit` depends on `tddy-service` for two call sites](../todo/2026-09-10-tddy-livekit-depends-on-tddy-service-for-two-call-sites.md),
-[three crates gained a transitive `tddy-tui` dependency](../todo/2026-09-10-three-crates-gained-a-transitive-tddy-tui-dependency.md),
+[three crates gained a transitive `tddy-tui` dependency](2026-12-30-flat-t4-service-own-edges.md),
 [two duplications left standing](../todo/2026-09-10-two-duplications-left-standing-by-the-tools-thinning.md),
 [schema validation still logs under a `tddy_tools::` target](../todo/2026-09-10-schema-validation-still-logs-under-the-tddy-tools-target-after-moving-crates.md),
 [`local_pty_relay` never returns when its stdin is an open pipe](../todo/2026-09-10-local-pty-relay-never-returns-when-its-stdin-is-an-open-pipe.md).
