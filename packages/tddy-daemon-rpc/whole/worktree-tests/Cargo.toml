@@ -60,6 +60,7 @@ tddy-service-acp = { path = "../../../tddy-service/acp" }
 tddy-service-interface = { path = "../../../tddy-service-interface" }
 tddy-service-replay = { path = "../../../tddy-service/replay" }
 tddy-session-activity = { path = "../../../tddy-session-activity" }
+tddy-session-activity-rules = { path = "../../../tddy-session-activity/rules" }
 tddy-session-files = { path = "../../../tddy-session-files" }
 tddy-session-lifecycle = { path = "../../../tddy-session-lifecycle" }
 tddy-session-tool-client = { path = "../../../tddy-session-tool-client" }

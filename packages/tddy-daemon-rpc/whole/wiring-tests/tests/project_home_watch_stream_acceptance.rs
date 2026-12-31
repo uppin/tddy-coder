@@ -17,6 +17,7 @@
 //! what the lapse returns (an unacknowledged event is handed once, by whichever of the wake or
 //! a tool answer acts first).
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::{Path, PathBuf};

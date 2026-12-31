@@ -38,7 +38,7 @@ use tddy_service::proto::activity::{
     AwaitQuestionOutcome, IsSessionTerminalServedRequest, QuestionAnswer,
 };
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
-use tddy_session_activity::orchestrator_presence::PEER_PRESENCE_TIMEOUT;
+use tddy_session_activity_rules::orchestrator_presence::PEER_PRESENCE_TIMEOUT;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
 const HOOK_TOKEN: &str = "tok-child-hook";

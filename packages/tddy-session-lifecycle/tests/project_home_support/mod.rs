@@ -129,8 +129,12 @@ pub fn a_home_daemon_keeping_session_watches(
                 .expect("the session watches open"),
             );
             *kept.lock().unwrap() = Some((Arc::clone(&watches), Arc::clone(&log)));
+            let following = tddy_session_activity::session_watches::logged::LoggedSessionWatches {
+                store: watches,
+                log: Arc::clone(&log),
+            };
             host.with_project_notification_log(log)
-                .with_session_watches(watches)
+                .with_session_watches(Arc::new(following))
         },
     );
     let (watches, log) = kept

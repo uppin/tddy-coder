@@ -404,10 +404,25 @@ impl DaemonSessionHost {
         self.registries.path_access_requests.clone()
     }
 
+    /// [`Self::path_access_requests`] as the port an orchestrator's requests and grants go through.
+    pub fn path_access(&self) -> Arc<dyn tddy_session_activity::api::path_access::PathAccess> {
+        Arc::new(self.path_access_requests())
+    }
+
     /// The permission prompts this daemon's claude-cli hooks hold open, shared by
     /// `AwaitQuestionAnswer` and the project-home `AnswerSessionPermission` tool (`#home-inbox` 6/8).
     pub fn pending_answers(&self) -> Arc<tddy_session_activity::pending_answers::PendingAnswers> {
         Arc::clone(&self.registries.pending_answers)
+    }
+
+    /// What delivers an orchestrator's answers to the hooks of [`Self::pending_answers`].
+    pub fn session_answers(
+        &self,
+    ) -> Arc<dyn tddy_session_activity::api::session_answers::SessionAnswers> {
+        Arc::new(tddy_session_activity::answers::HostSessionAnswers {
+            pending: self.pending_answers(),
+            fs: self.fs(),
+        })
     }
 
     /// The task registry this host shares with its session manager.

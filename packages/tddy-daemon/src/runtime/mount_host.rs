@@ -372,7 +372,7 @@ impl BuildContext {
         ))))
         .with_session_notification_bus(session_notification_bus)
         .with_remote_hook_followers(shared.target_hook_followers.clone())
-        .with_project_notification_log(Arc::clone(&shared.project_notification_log))
+        .with_project_notification_log(shared.project_notification_log.clone())
         .with_session_tokens(session_tokens.clone())
         .with_askpass_endpoint(askpass_endpoint)
         .with_git_key_gate(Arc::clone(&served.git_key_gate))

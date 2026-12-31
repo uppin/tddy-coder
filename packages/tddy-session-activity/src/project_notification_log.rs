@@ -28,11 +28,11 @@
 
 mod evicted_messages;
 mod paging;
-mod record;
+mod port;
 mod relayed;
 mod storage;
 
-pub use relayed::{HeldRecord, RelayedAppend, RelayedBatch};
+pub use relayed::HeldRecord;
 
 use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
@@ -46,9 +46,7 @@ use tokio::time::Instant;
 use tddy_changeset_api::api::session_lifecycle::{
     unified_session_dir_path, validate_session_id_segment,
 };
-use tddy_daemon_kernel_api::api::session_notification::{
-    SessionNotificationKind, SessionNotificationSource,
-};
+use tddy_daemon_kernel_api::api::session_notification::SessionNotificationSource;
 use tddy_session_store_api::api::error::WorkflowError;
 use tddy_tool_engine_api::api::follow::{page_size, parse_cursor};
 use tddy_tool_engine_api::api::inbox::MAX_WAIT_MS;
@@ -56,15 +54,12 @@ use tddy_tool_engine_api::api::inbox::MAX_WAIT_MS;
 use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
 use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
 
+use crate::api::project_notifications::{
+    NotificationRead, NotificationWait, ProjectNotificationRecord, ProjectNotificationScope,
+    SessionsBaseFor, PROJECT_NOTIFICATION_CAPACITY,
+};
 use crate::project_notification_log::paging::lost_after;
 use crate::project_notification_log::paging::page_of;
-pub use crate::project_notification_log::record::{
-    NotificationRead, NotificationWait, ProjectNotificationRecord, ProjectNotificationScope,
-};
-pub use storage::{record_from_json, record_json, record_json_on};
-
-/// How many records a project's log keeps; older ones are evicted and counted.
-pub const PROJECT_NOTIFICATION_CAPACITY: usize = 1_000;
 
 /// The longest [`ProjectNotificationLog::wait`] is held, whatever it is asked for: the tools' cap
 /// ([`MAX_WAIT_MS`]), the remote-call clamp that keeps one call under every transport's deadline.
@@ -75,10 +70,6 @@ pub const MAX_NOTIFICATION_WAIT: Duration = Duration::from_millis(MAX_WAIT_MS);
 pub fn clamp_wait(requested: Duration) -> Duration {
     requested.min(MAX_NOTIFICATION_WAIT)
 }
-
-/// Resolves an OS user to the sessions directory its sessions live in, to read a notifying
-/// session's project from its metadata. `None` for a user that does not resolve.
-pub type SessionsBaseFor = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 
 /// The project notification log of one daemon: a bus subscriber and the reader of what it kept.
 pub struct ProjectNotificationLog {
@@ -393,7 +384,7 @@ impl SessionNotificationSubscriber for ProjectNotificationLog {
     }
 
     fn wants(&self, notification: &SessionNotification) -> bool {
-        Self::records(notification)
+        ProjectNotificationRecord::is_kept_of(notification)
     }
 
     async fn deliver(&self, notification: &SessionNotification) -> anyhow::Result<()> {
@@ -402,26 +393,6 @@ impl SessionNotificationSubscriber for ProjectNotificationLog {
 }
 
 impl ProjectNotificationLog {
-    /// Whether the log keeps `notification` as a record — and so whether a consumer of the log's
-    /// records (`#automations` 3/4) is to be told of it.
-    pub fn records(notification: &SessionNotification) -> bool {
-        // A trunk commit, a queue move, a PR change or an idle/active transition is activity, but kept: its owner's self-watch
-        // reads it here. So is a tool call's end while a watch asks for `activity` on its session
-        // — the only tool-call notification a log records, and only while something watches.
-        notification.kind == SessionNotificationKind::AttentionRequired
-            || matches!(
-                notification.source,
-                SessionNotificationSource::TrunkCommit
-                    | SessionNotificationSource::WorkQueue
-                    | SessionNotificationSource::GithubPr
-                    // An idle/active transition is a watch kind of its own (`#automations` 1/4).
-                    | SessionNotificationSource::BecameIdle
-                    | SessionNotificationSource::BecameActive
-            )
-            || (notification.source == SessionNotificationSource::AgentToolCall
-                && notification.activity.is_some())
-    }
-
     fn append(&self, notification: &SessionNotification) -> anyhow::Result<()> {
         let Some((project_id, orchestrator)) = self.project_of(notification)? else {
             // A session started without a project is a normal session, not a fault: nothing to

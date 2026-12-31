@@ -11,12 +11,11 @@ use tddy_service::proto::work_queue::{
     LandStepView, LandWorkQueueRequest, LandWorkQueueResponse, PropagateWorkItemRequest,
     PropagateWorkItemResponse,
 };
-use tddy_session_activity::session_notifications::SessionNotificationBus;
-use tddy_session_activity::work_queue_activity::{Actor, WorkQueueChange};
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 use tddy_work_queue_api::api::landing::EngineRefusal;
 use tddy_worktree_service_rules::session_target::TargetRecord;
 
+use super::activity::{Actor, SessionPublisher, WorkQueueChange};
 use super::links::LinkCall;
 use super::move_activity::{ActivitySink, MovedQueue};
 use super::schedule_runner::{FireSchedule, ScheduleRunner};
@@ -84,7 +83,7 @@ pub(crate) struct GitEnvSource {
     pub(crate) terminals:
         tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore,
     /// Where the engines' outcomes are published for the queue's owner (`#workqueue` 14/14).
-    pub(crate) notification_bus: Option<std::sync::Arc<SessionNotificationBus>>,
+    pub(crate) notification_bus: Option<SessionPublisher>,
     /// Settles the queue fetch's SSH key before git runs (`#key-unlock` 5/7); `None` fetches as
     /// before.
     pub(crate) git_key_gate:
@@ -229,7 +228,7 @@ pub(crate) struct DaemonFireSchedule {
     pub(crate) store: tddy_core::work_queue_store::WorkQueueStore,
     pub(crate) address: tddy_service::proto::work_queue::WorkQueueAddress,
     pub(crate) os_user: String,
-    pub(crate) notification_bus: Option<std::sync::Arc<SessionNotificationBus>>,
+    pub(crate) notification_bus: Option<SessionPublisher>,
     pub(crate) action: std::sync::Arc<dyn FireAction>,
 }
 

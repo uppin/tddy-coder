@@ -18,13 +18,12 @@ use tddy_daemon_kernel_api::api::session_notification::QuestionNotice;
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
+use tddy_session_activity::api::session_watches::{
+    StreamBatch, StreamRefusal, WatchFilter, WatchKind, WatchOptions, WatchOwner,
+};
 use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_activity::session_notifications::SessionNotificationBus;
-use tddy_session_activity::session_watches::stream_call::StreamRefusal;
-use tddy_session_activity::session_watches::{
-    SessionWatchStore, StreamBatch, WatchFilter, WatchKind, WatchOptions, WatchOwner,
-    STREAM_LEASE_GRACE,
-};
+use tddy_session_activity::session_watches::{SessionWatchStore, STREAM_LEASE_GRACE};
 
 const PROJECT: &str = "project-a";
 const ADA: &str = "ada";

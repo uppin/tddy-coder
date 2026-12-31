@@ -8,22 +8,12 @@
 //! The orchestrator may run on another host: the child's changeset names it in
 //! `orchestrator_daemon_instance_id`. The port is told which host to ask, and the daemon that wires
 //! it answers a peer by asking that peer (`ActivityService.IsSessionTerminalServed`), bounded by
-//! [`PEER_PRESENCE_TIMEOUT`] (`#home-inbox` 10/11).
+//! `PEER_PRESENCE_TIMEOUT` of the rules crate (`#home-inbox` 10/11).
 //!
 //! A port because the terminal store and the peer transport are the daemon's
 //! (`tddy-session-lifecycle`).
 
-use std::time::Duration;
-
 use async_trait::async_trait;
-
-/// How long a daemon waits for a peer to say whether it serves an orchestrator's terminal.
-///
-/// The hook is held on the child's host while it asks, so this is the longest the question can delay
-/// Claude's own prompt. A peer that does not answer within it, or answers with an error, is absent.
-/// Deliberately shorter than the peer-forward deadline (`CommonRoom::forward_timeout`), which is
-/// sized for calls the peer spends real work on.
-pub const PEER_PRESENCE_TIMEOUT: Duration = Duration::from_secs(3);
 
 /// Whether an orchestrating session is active on the daemon that runs it.
 #[async_trait]

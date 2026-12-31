@@ -18,6 +18,7 @@
 //!
 //! Feature: docs/ft/daemon/project-concept.md § Watching sessions; session messages.
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::{Path, PathBuf};
@@ -41,11 +42,11 @@ use tddy_service::proto::exec_tools::{
     ExecToolService, ExecuteToolRequest, ExecuteToolResponse, ListExecToolsRequest,
 };
 use tddy_service::proto::session::{ListSessionsRequest, SessionService as _};
-use tddy_session_activity::notification_relay::{
+use tddy_session_activity::api::project_notifications::PROJECT_NOTIFICATION_CAPACITY;
+use tddy_session_activity::session_notifications::SessionNotificationBus;
+use tddy_session_activity_rules::notification_relay::{
     FOLLOW_SESSION_NOTIFICATIONS, RELAY_SESSION_NOTIFICATIONS,
 };
-use tddy_session_activity::project_notification_log::PROJECT_NOTIFICATION_CAPACITY;
-use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_lifecycle::test_util::{test_config, TEST_TOKEN, TEST_USER};
 use tddy_testing_commons::wait::{a_capture_showing, PTY_STUB_OUTPUT};
 

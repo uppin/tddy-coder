@@ -13,6 +13,7 @@
 //! Changeset: docs/dev/1-WIP/2026-11-30-codebase-connection-activity-events.md — the follow's
 //! partial success (`follow_elsewhere`).
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::sync::Arc;
