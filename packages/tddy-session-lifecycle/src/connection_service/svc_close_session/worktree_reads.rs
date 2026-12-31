@@ -338,12 +338,16 @@ mod tests {
 
     use async_trait::async_trait;
     use tddy_daemon_extensions::WorktreeSnapshot;
+    use tddy_daemon_kernel_api::api::UserDirs;
     use tddy_git_exec_contract::GitProgram;
+    use tddy_projects_api::api::ProjectStore;
     use tddy_remote_shell::{
         ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, RemoteShell,
         RemoteShellError, ShellAddress, StreamedExec,
     };
     use tddy_rpc::Status;
+    use tddy_worktree_service_api::api::filesystem_space::{FilesystemSpace, FilesystemSpaceProbe};
+    use tddy_worktree_service_api::api::git_key_gate::{GitKeyGate, KeyAsking};
     use tddy_worktree_service_api::api::host_worktrees::{
         HostWorktrees, LocalWorktreeRemoval, TargetWorktreeRemoval, WorktreeLossReads,
         WorktreeMeasurement,
@@ -351,12 +355,6 @@ mod tests {
     use tddy_worktree_service_api::api::session_worktree_removal::{
         SessionWorktreeRemoval, WorktreeRemovalOutcome,
     };
-    use tddy_daemon_kernel_api::api::UserDirs;
-    use tddy_projects_api::api::ProjectStore;
-    use tddy_worktree_service_api::api::filesystem_space::{
-        FilesystemSpace, FilesystemSpaceProbe,
-    };
-    use tddy_worktree_service_api::api::git_key_gate::{GitKeyGate, KeyAsking};
     use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
     use tddy_worktree_service_api::api::worktree_inspection::{
         RemoteKeySettling, WorktreeInspection,

@@ -46,8 +46,8 @@ pub(super) async fn read_plan_rows(
     let files = std::sync::Arc::clone(files);
     let content =
         tokio::task::spawn_blocking(move || files.read_utf8(&git, &*fs, &root, &rel_path))
-    .await
-    .map_err(|err| Status::internal(format!("reading the plan: {err}")))??;
+            .await
+            .map_err(|err| Status::internal(format!("reading the plan: {err}")))??;
     if content.truncated {
         return Err(Status::failed_precondition(
             "the plan file is too large to open as a plan",

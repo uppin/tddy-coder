@@ -119,7 +119,10 @@ fn run_member_worktree(
     }
     // A worktree created on a nearly full disk dies mid-write; the floor is the daemon's own
     // low-space line, and the refusal names what is free and what is needed.
-    let free_space = env.free_space.as_ref().map_err(|why| refused(why.clone()))?;
+    let free_space = env
+        .free_space
+        .as_ref()
+        .map_err(|why| refused(why.clone()))?;
     let free = free_space.free_bytes(&repo_root).ok_or_else(|| {
         refused(format!(
             "the free disk space at {} could not be measured",

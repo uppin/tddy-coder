@@ -401,10 +401,8 @@ impl GitEnv {
     pub(crate) fn git_op_runner(
         &self,
         what: &str,
-    ) -> Result<
-        Arc<dyn tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner>,
-        String,
-    > {
+    ) -> Result<Arc<dyn tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner>, String>
+    {
         self.git_ops.clone().ok_or_else(|| {
             tddy_worktree_service_rules::removal::no_worktree_operations(what)
                 .message()

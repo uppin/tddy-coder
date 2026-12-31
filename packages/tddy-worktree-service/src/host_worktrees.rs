@@ -12,12 +12,12 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_projects_api::api::ProjectStore;
 use tddy_remote_shell_api::api::RemoteShell;
 use tddy_rpc::Status;
+use tddy_worktree_service_api::api::filesystem_space::{FilesystemSpace, FilesystemSpaceProbe};
+use tddy_worktree_service_api::api::git_key_gate::{GitKeyGate, KeyAsking};
 use tddy_worktree_service_api::api::host_worktrees::{
     BoundedGit, HostWorktrees, LocalWorktreeRemoval, RoomGit, TargetWorktreeRemoval,
     WorktreeLossReads, WorktreeMeasurement,
 };
-use tddy_worktree_service_api::api::filesystem_space::{FilesystemSpace, FilesystemSpaceProbe};
-use tddy_worktree_service_api::api::git_key_gate::{GitKeyGate, KeyAsking};
 use tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner;
 use tddy_worktree_service_api::api::session_worktree_removal::{
     SessionWorktreeRemoval, WorktreeRemovalOutcome,
@@ -27,9 +27,7 @@ use tddy_worktree_service_api::api::worktree_inspection::{RemoteKeySettling, Wor
 use tddy_worktree_service_rules::files::{WorktreeEntry, WorktreeFileContent};
 use tddy_worktree_service_rules::loss::{SyncState, WorktreeLoss, WorktreeSyncError};
 use tddy_worktree_service_rules::removal::{CleanWorktreeError, RemoveWorktreeError};
-use tddy_worktree_service_rules::session_git_ops::{
-    GitOp, GitOpError, GitOpOutcome, PushIdentity,
-};
+use tddy_worktree_service_rules::session_git_ops::{GitOp, GitOpError, GitOpOutcome, PushIdentity};
 use tddy_worktree_service_rules::session_target::SessionTarget;
 use tddy_worktree_service_rules::sizes::WorktreeDiffRow;
 

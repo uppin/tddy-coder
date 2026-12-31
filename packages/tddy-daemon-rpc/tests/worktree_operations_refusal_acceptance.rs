@@ -88,9 +88,7 @@ async fn clearing_a_worktree_is_refused_and_nothing_is_removed() {
     let (worktree, untracked) = world.a_worktree_with_an_untracked_file();
 
     // When
-    let refusal = world
-        .refusal_of("ClearWorktree", path_arg(&worktree))
-        .await;
+    let refusal = world.refusal_of("ClearWorktree", path_arg(&worktree)).await;
 
     // Then
     assert_refused_for_no_operations(&refusal);

@@ -140,7 +140,10 @@ impl DaemonProjectHome {
     }
 
     /// The host's worktree operations, or the refusal of `what` on a host given none.
-    pub(in crate::exec_tool) fn host_worktrees(&self, what: &str) -> Result<Arc<dyn HostWorktrees>, String> {
+    pub(in crate::exec_tool) fn host_worktrees(
+        &self,
+        what: &str,
+    ) -> Result<Arc<dyn HostWorktrees>, String> {
         self.launch
             .worktrees
             .clone()

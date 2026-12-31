@@ -22,8 +22,8 @@ mod member_worktree_leg;
 mod ports;
 mod spawn_leg;
 
-pub(crate) use ports::{HomeGroupSessionStarts, HostWorktreeFreeSpace};
 pub use ports::{GroupSessionStarts, WorktreeFreeSpace};
+pub(crate) use ports::{HomeGroupSessionStarts, HostWorktreeFreeSpace};
 
 use std::path::Path;
 

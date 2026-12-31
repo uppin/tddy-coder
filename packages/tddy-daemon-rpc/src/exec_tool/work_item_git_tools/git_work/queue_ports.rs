@@ -288,11 +288,11 @@ impl QueueGit for DaemonQueueWorld<'_> {
             )
             .map(drop)
             .map_err(|e| {
-            failed(format!(
-                "force-push of {branch} to {} failed: {e}",
-                self.remote
-            ))
-        })
+                failed(format!(
+                    "force-push of {branch} to {} failed: {e}",
+                    self.remote
+                ))
+            })
     }
 }
 

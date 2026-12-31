@@ -71,8 +71,7 @@ pub(crate) struct ScheduleCtx<'a> {
     pub git: &'a tddy_git_exec_contract::GitResolver,
     /// The host's worktree operations, a propagation's worktree is read with; `None` cannot be
     /// judged, and says so.
-    pub worktrees:
-        Option<&'a dyn tddy_worktree_service_api::api::host_worktrees::HostWorktrees>,
+    pub worktrees: Option<&'a dyn tddy_worktree_service_api::api::host_worktrees::HostWorktrees>,
     pub store: &'a WorkQueueStore,
     pub pull_requests: &'a dyn SessionPullRequests,
     pub os_user: &'a str,
