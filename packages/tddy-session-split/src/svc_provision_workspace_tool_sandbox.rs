@@ -18,14 +18,7 @@ impl SplitSessions {
     ) -> Result<(), Status> {
         let spec =
             crate::workspace_session::workspace_sandbox_spec(&*self.fs, sessions_base, session_id)?;
-        let jail = self
-            .workspace_sandbox_provisioner
-            .provision(&spec)
-            .await
-            .map_err(tddy_daemon_sandbox::sandbox_session::sandbox_error_to_status)?;
-        self.workspace_sandboxes
-            .insert(session_id.to_string(), jail)
-            .await;
+        self.workspace_jails.provision(&spec).await?;
         log::info!(
             "StartSession: workspace session {session_id} runs its tools in a jail holding {}",
             spec.worktree_path.display()

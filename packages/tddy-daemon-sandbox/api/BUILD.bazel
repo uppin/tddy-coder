@@ -4,8 +4,11 @@ load("//bazel:rust.bzl", "tddy_rust_api")
 # spawned through, which the wiring installs an implementation of.
 tddy_rust_api(
     crate_name = "tddy_daemon_sandbox",
+    proc_macro_crates = ["async-trait"],
     deps = [
         "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-rpc",
         "//packages/tddy-sandbox/api",
+        "//packages/tddy-service-interface",
     ],
 )

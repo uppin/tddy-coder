@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use tddy_daemon_sandbox::workspace_tool_sandbox::{
+use tddy_daemon_sandbox::api::{
     WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxSpec,
 };
 use tddy_sandbox_api::api::SandboxError;

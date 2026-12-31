@@ -137,7 +137,7 @@ impl SplitSessions {
         os_user: &str,
         checkout_session_id: &str,
     ) {
-        if let Some(jail) = self.workspace_sandboxes.remove(checkout_session_id).await {
+        if let Some(jail) = self.workspace_jails.remove(checkout_session_id).await {
             jail.stop();
         }
         let projects_dir = self
@@ -190,7 +190,7 @@ impl SplitSessions {
         checkout_session_id: &str,
     ) -> Result<(), Status> {
         if self
-            .workspace_sandboxes
+            .workspace_jails
             .get(checkout_session_id)
             .await
             .is_some()

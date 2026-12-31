@@ -13,9 +13,10 @@ use std::path::Path;
 use std::sync::Arc;
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_daemon_sandbox::workspace_tool_sandbox::{
-    ToolDispatchOutcome, WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxRegistry,
+use tddy_daemon_sandbox::api::{
+    ToolDispatchOutcome, WorkspaceSandbox, WorkspaceSandboxProvisioner,
 };
+use tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxRegistry;
 use tddy_service::proto::exec_tools::ExecuteToolRequest;
 use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
@@ -489,7 +490,7 @@ pub(crate) enum ExecToolRoute {
     HostWorktree,
     /// The session's own jail on this host: a sandboxed `workspace` session
     /// (`docs/ft/daemon/remote-codebase-mode.md` § Workspace tool sandbox).
-    Jail(Arc<dyn tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandbox>),
+    Jail(Arc<dyn tddy_daemon_sandbox::api::WorkspaceSandbox>),
     /// Neither, and the call is answered with this as its error. A session recorded as sandboxed
     /// whose jail this daemon does not hold is refused rather than served from the bare host: a
     /// tool that ran unconfined on a session that asked to be confined is the one failure nobody

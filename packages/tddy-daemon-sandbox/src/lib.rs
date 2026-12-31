@@ -70,6 +70,7 @@ pub mod tab_jails;
 pub mod task_service;
 mod task_view;
 pub mod tool_jail;
+pub mod workspace_jails;
 pub mod workspace_tool_sandbox;
 
 #[cfg(test)]

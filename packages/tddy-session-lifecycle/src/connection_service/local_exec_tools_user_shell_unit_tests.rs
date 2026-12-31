@@ -16,9 +16,10 @@ use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_daemon_sandbox::workspace_tool_sandbox::{
-    WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxRegistry, WorkspaceSandboxSpec,
+use tddy_daemon_sandbox::api::{
+    WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxSpec,
 };
+use tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxRegistry;
 use tddy_remote_shell::{
     ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, RemoteShell, RemoteShellError,
     ShellAddress, StreamedExec,

@@ -57,7 +57,6 @@ uuid = { version = "1", features = ["v4", "v7"] }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 
 [dev-dependencies]
-tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
@@ -68,5 +67,3 @@ tempfile = "3"
 prost = "0.13"
 # `NoRoomTransport`: the agent topic a split start is built with, with no room transport wired.
 tddy-room-client = { path = "../tddy-room-client" }
-# `a_tool_host`: the workspace jail provisioner the split fixture is built over.
-tddy-actions-testing = { path = "../tddy-actions/testing" }

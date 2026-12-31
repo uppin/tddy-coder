@@ -95,8 +95,7 @@ pub struct DaemonSessionHost {
     workspace_sandboxes: Arc<tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxRegistry>,
     /// What builds those jails. Injected the way `host_stats` and `room_directory` are, so the
     /// dispatch, refusal and ordering contracts are testable without booting one.
-    workspace_sandbox_provisioner:
-        Arc<dyn tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxProvisioner>,
+    workspace_sandbox_provisioner: Arc<dyn tddy_daemon_sandbox::api::WorkspaceSandboxProvisioner>,
     /// The sandbox's host effects: the materialiser, probe and context-dir builder every jail
     /// this host spawns is built and spawned with. Injected by the composition root.
     sandbox_ports: tddy_sandbox_api::api::SandboxPorts,

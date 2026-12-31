@@ -13,8 +13,8 @@ is created on the peer. `RoomPollTokenMinter` (`agent_credentials.rs`) and `Host
 module's `SessionTokenMinter` and `RemoteSnapshotSource`.
 
 The topic runs over `SplitSessions` (`split_ports.rs`), an owned handle over the host's split fields
-(`config`, `tddy_data_dir`, `session_files`, `context_dirs`, `peer_routing`, `split_rooms`, `reachable_sessions`, `workspace_sandboxes`,
-`workspace_sandbox_provisioner`, `claude_cli_manager`, `session_tokens`, `agent_tool_sockets`), plus the agent topic's
+(`config`, `tddy_data_dir`, `session_files`, `context_dirs`, `peer_routing`, `split_rooms`, `reachable_sessions`, `workspace_jails`,
+`claude_cli_manager`, `session_tokens`, `agent_tool_sockets`), plus the agent topic's
 `AgentRoster` handle and `host: Arc<dyn SplitHost>`. `SplitSessions` is `Clone` and built per call by
 `DaemonSessionHost::split_sessions()` in `tddy-session-lifecycle`. `trait SplitHost: AgentHostCallbacks`
 has `start_workspace_session`, `delete_session`, `session_files` and `session_agents`; the host
@@ -30,7 +30,7 @@ implements it once.
 | `svc_split_context_from_codebase_host.rs` | the split agent's context read from the codebase host, and `PrefetchedContext`, the `ContextSource` over the bytes it fetched |
 | `svc_start_sandboxed_codebase_session.rs` | a workspace start combined with `spawn_split_agent`, through `SplitHost::start_workspace_session` |
 | `svc_resume_split_wiring.rs` | the split half of a resume: `resume_split_wiring` and `split_roster_from_codebase_host` (reads the roster through `SplitHost::session_agents`) |
-| `svc_provision_workspace_tool_sandbox.rs` | `provision_workspace_tool_sandbox` |
+| `svc_provision_workspace_tool_sandbox.rs` | `provision_workspace_tool_sandbox`, through the `WorkspaceJails` port (`tddy-daemon-sandbox/api`) the host installs as `SplitSessions.workspace_jails` |
 | `attached_initial_prompt.rs` | `attached_initial_prompt`, over the `LaunchSessionFiles` port; the split agent and the launch topic's CLI starts call it |
 | `svc_resolve_tddy_tools_path.rs` | `resolve_tddy_tools_path` and `agent_tool_socket_of(os_user)`, both on the handle; the binary is looked for, through the filesystem port, in the `TddyToolchain` that `SplitSessions.toolchain` carries (`resolve_tddy_tools_path(fs, toolchain)` is the same lookup without the handle). `agent_tool_socket_of` is `AgentToolSocketBinder::ensure_bound_blocking` (the port `SplitSessions.agent_tool_sockets` holds) for the session's OS user — the socket a split, jailed-codebase or co-located agent reports its hooks and makes its tool calls over (`TDDY_REMOTE_DAEMON_SOCKET`, the hooks' `--daemon-socket`); a user the daemon cannot give one (under the supervisor, one `users.yaml` does not map) fails the start `FAILED_PRECONDITION` naming `users.yaml`. `spawn_split_agent`, `resume_split_wiring` and `start_sandboxed_codebase_session` take the `os_user` for it |
 | `coding_agent_wiring.rs` | `CodingAgentToolHost { config, toolchain, fs, tddy_data_dir, agent_tool_sockets, tokens }::tool_server(session_id, os_user, caller_token)`: a managed ACP agent's `tddy-tools --mcp` server and its `TDDY_REMOTE_*` env, reaching the daemon over `os_user`'s agent-tool socket (`ensure_bound_blocking`, since the tool-server resolver is synchronous) |

@@ -432,9 +432,7 @@ impl DaemonSessionHost {
     /// kernel sandbox on the machine running it.
     pub fn with_workspace_sandbox_provisioner(
         mut self,
-        provisioner: Arc<
-            dyn tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxProvisioner,
-        >,
+        provisioner: Arc<dyn tddy_daemon_sandbox::api::WorkspaceSandboxProvisioner>,
     ) -> Self {
         self.set_workspace_sandbox_provisioner(provisioner);
         self
@@ -442,9 +440,7 @@ impl DaemonSessionHost {
 
     pub(crate) fn set_workspace_sandbox_provisioner(
         &mut self,
-        provisioner: Arc<
-            dyn tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxProvisioner,
-        >,
+        provisioner: Arc<dyn tddy_daemon_sandbox::api::WorkspaceSandboxProvisioner>,
     ) {
         self.workspace_sandbox_provisioner = provisioner;
     }

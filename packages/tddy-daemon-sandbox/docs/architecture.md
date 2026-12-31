@@ -9,13 +9,16 @@ names no platform backend: the backend choice lives in wiring, behind a port in 
 
 | Part | Class | Role |
 |------|-------|------|
-| `packages/tddy-daemon-sandbox/api` (`tddy_daemon_sandbox_api`) | `:api` | Values and a port only — no state, no spawn. Holds `SessionScopedResource`, `RUNNER_PID_FILE`, `workspace_sandbox_platform_support()`, the `SandboxBackend` port, and `NoSandboxBackend` / `SandboxBackendAlreadyInstalled`. |
-| `packages/tddy-daemon-sandbox` (`tddy_daemon_sandbox`) | deep | Plan building, session and tool-sandbox orchestration, and spawning through the port. It re-exports each api value at its old path, and holds the backend install slot (`src/sandbox_backend_slot.rs`, beside the stdio-framing slot). It depends on no backend crate. |
+| `packages/tddy-daemon-sandbox/api` (`tddy_daemon_sandbox_api`) | `:api` | Values and ports only — no state, no spawn. Holds `SessionScopedResource`, `RUNNER_PID_FILE`, `workspace_sandbox_platform_support()`, the `SandboxBackend` port, `NoSandboxBackend` / `SandboxBackendAlreadyInstalled`, and the workspace jails (`workspace_jail.rs`): `ToolDispatchOutcome`, `WorkspaceSandboxSpec` and the `WorkspaceSandbox`, `WorkspaceSandboxProvisioner` and `WorkspaceJails` ports. |
+| `packages/tddy-daemon-sandbox` (`tddy_daemon_sandbox`) | deep | Plan building, session and tool-sandbox orchestration, and spawning through the port. It re-exports the api as `tddy_daemon_sandbox::api`, holds the jail registry and `HostWorkspaceJails` (`src/workspace_jails.rs`, `WorkspaceJails` over the registry and a provisioner), and holds the backend install slot (`src/sandbox_backend_slot.rs`, beside the stdio-framing slot). It depends on no backend crate. |
 | `packages/tddy-daemon-sandbox/whole` (`tddy_daemon_sandbox_whole`) | wiring | `PlatformSandboxBackend`: QEMU when `TDDY_SANDBOX_BACKEND=qemu`, else Seatbelt on macOS and cgroups + namespaces on Linux, checked per spawn. `install_platform_sandbox_backend()` installs it. |
 
 Light callers that need only the shared values depend on the `:api`, not the deep crate:
 `tddy-cli-sessions` (`SessionScopedResource`), `tddy-daemon-livekit` and `tddy-session-activity`
-(`RUNNER_PID_FILE`, `workspace_sandbox_platform_support`).
+(`RUNNER_PID_FILE`, `workspace_sandbox_platform_support`), `tddy-daemon-rpc` and
+`tddy-session-split` (the workspace jails). `tddy-session-lifecycle` builds `HostWorkspaceJails`
+over the host's own registry and provisioner and hands it to the split topic, so a jail a split
+start provisions is the one tool dispatch finds.
 
 ## The backend port and install slot
 

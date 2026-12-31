@@ -1,8 +1,14 @@
-//! The interface of `tddy-daemon-sandbox`: values and a port only — no state, no spawn.
+//! The interface of `tddy-daemon-sandbox`: values and ports only — no state, no spawn.
 
 use std::sync::Arc;
 
 use tddy_sandbox_api::api::{PlanMaterializer, SandboxError, SandboxHandle, SandboxPlan};
+
+pub mod workspace_jail;
+pub use workspace_jail::{
+    ToolDispatchOutcome, WorkspaceJails, WorkspaceSandbox, WorkspaceSandboxProvisioner,
+    WorkspaceSandboxSpec,
+};
 
 /// A resource whose lifetime is tied to a sandbox session and whose cleanup happens on `Drop`.
 ///
