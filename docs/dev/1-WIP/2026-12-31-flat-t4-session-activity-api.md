@@ -6,10 +6,11 @@
 
 ## Responsibility
 
-- First of three PRs that take the callers of `tddy-session-activity` off its implementation.
+- First of two PRs that take callers of `tddy-session-activity` off its implementation.
 - `tddy-agent-launch` and `tddy-session-split` stop naming `tddy-session-activity`, tests included. They name its api.
 - The api gets the session listing, the row enrichment, session deletion, the answer-wait record, the presenter observers,
-  the codebase-host watch and the notification subscriber. They are shaped for the callers of 70b and 70c as well.
+  the codebase-host watch and the notification subscriber. They are shaped for
+  `tddy-daemon-rpc` (70b) and `tddy-session-lifecycle` (n81) as well.
 - No behaviour changes: every port method calls the function that is called today, with the same arguments.
 
 ## Rows cut
@@ -19,12 +20,10 @@
 | P26 | `tddy-agent-launch` | `tddy-session-activity` |
 | P331 | `tddy-session-split` | `tddy-session-activity` |
 
-The other two rows the node map names, each in a PR planned now:
+The other two rows the node map names:
 
-| PR | Branch | Row |
-|---|---|---|
-| 70b | `feature/flat-t4/session-activity-daemon-rpc` | P144 `tddy-daemon-rpc` |
-| 70c | `feature/flat-t4/session-activity-lifecycle` | P303 `tddy-session-lifecycle` |
+- P144 (`tddy-daemon-rpc`) is cut by 70b, `feature/flat-t4/session-activity-daemon-rpc`, planned now. n85 loses the row.
+- P303 (`tddy-session-lifecycle`) stays with n81. The reason, and what n81 gets from here, is in _P303_ below.
 
 P246 (`tddy-session-activity` to `tddy-coding-agent-specs`) belongs to #1640 and P256 to #1635. Neither is touched here.
 
@@ -62,7 +61,7 @@ P246 (`tddy-session-activity` to `tddy-coding-agent-specs`) belongs to #1640 and
 
 ## Placement
 
-**Streak:** `#flat-t4`, node 70, slice 1 of 3
+**Streak:** `#flat-t4`, node 70, slice 1 of 2
 **Unit:** standalone
 **Base:** `master`
 **Branch:** `feature/flat-t4/session-activity-api`
@@ -71,7 +70,7 @@ onto `master` before `/green`.
 
 ## Dependencies
 
-Landing order: **#1629, #1633, #1634, #1635 to #1638, #1640, then 70, 70b, 70c.**
+Landing order: **#1629, #1633, #1634, #1635 to #1638, #1640, then 70, 70b.**
 
 | PR | What it shares with this one |
 |---|---|
@@ -184,8 +183,8 @@ Implemented in `tddy-session-activity`:
 
 ### 3. Injection, and what happens without it
 
-`tddy-session-lifecycle` holds the implementation until 70c, so `handler_state.rs` builds the ports from what it hands
-over today. 70c moves the construction to `tddy-daemon`.
+`tddy-session-lifecycle` holds the implementation until n81 cuts P303, so `handler_state.rs` builds the ports from what it
+hands over today. n81 moves the construction to `tddy-daemon`.
 
 | Field | Today | Becomes |
 |---|---|---|
@@ -275,7 +274,7 @@ New tests:
 
 The api is shaped for all of them. What each caller uses, from a grep of `src/` and `tests/`:
 
-| Area | agent-launch, split (here) | daemon-rpc (70b) | session-lifecycle (70c) |
+| Area | agent-launch, split (here) | daemon-rpc (70b) | session-lifecycle (n81) |
 |---|---|---|---|
 | Records | listing, branch claims, row, deletion, label, answer wait | listing, branch claims, `work_queue_json_of`, label | label, the two worktree questions of a close |
 | Notifications | bus (publish), subscriber | the same, `ProjectNotificationLog` and its records, the relay | the same, and `has_activity_interest` of the relay |
@@ -285,14 +284,46 @@ The api is shaped for all of them. What each caller uses, from a grep of `src/` 
 | Work queue | none | `WorkQueueActivities` and its event | none |
 | Service | `TranscriptLine`, the refusal text, own SSH keys, presenter observers | none | `ActivityServiceImpl` and its ports |
 
-The changesets of 70b and 70c list the names. 70b adds ports to the api and changes none of this PR's.
+The names for 70b are in its changeset. It adds ports to the api and changes none of this PR's.
+
+## P303: why not now, and what n81 gets
+
+None of the code P303 needs comes from the PRs n81 waits for (n66, n73, n78, n80). What makes it more than a PR is its
+suites:
+
+- Without the row, `tddy-session-lifecycle` cannot build the session records or the activity service, not even in a test:
+  the guard takes no new `T` row. Of its 119 suites (36,522 lines without comments) 78 start, list or delete a session or ask the activity
+  service (27,086 lines, by grep), and so do 10 unit-test modules (3,605 lines). A double of the records would weaken them,
+  so they move to tests-only wiring parts. At 10,000 lines a part, that is three or more parts.
+- n81 cuts P290, P304 and P306 as well, whose suites are expected to be largely the same. Moving them once is cheaper.
+
+What it does then, on top of 70, 70b and #1640:
+
+1. **The service.** `ActivityPorts`, `AnswerWaitPorts`, `WantsSessionActivity`, `OrchestratorPresence` and
+   `PEER_PRESENCE_TIMEOUT` go to the api; every field is an interface type or, after 70b, a port. A factory port there,
+   `fn activity_service(&self, parts: ActivityParts) -> Arc<dyn LocalActivity>`, builds what `svc_activity_ports.rs` builds
+   with the `with_…` methods. `LocalActivity` is `ActivityService` with its streams named, plus `record_transcript_line`.
+   It takes the agents as `Arc<dyn CodingAgents>`, so #1640 has to land first.
+2. **The watchers.** Ports for `TrunkWatcher` (`subscribe`, `step`), `PrWatcher` (`watched_repos`, `watched_prs`,
+   `on_pr_changed`, `sweep`) and `CodebaseConnectionWatcher` (`settle`). `TrunkSource`, `PrSnapshotSource` and
+   `SubscriberLiveness`, which the host implements, go to the api. `TrunkPoller` is a type the host makes: the factory of
+   the trunk watcher takes the feed, the repository and the branch in its place.
+3. **Rules.** The freeze watchdog (`FreezeWatchdog`, `FreezeVerdict`, `Observation`) is a state machine without I/O that its
+   caller owns.
+4. **Construction** of `HostSessionRecords`, the answers, the path access and the stores moves from `handler_state.rs` and
+   `svc_host_groups.rs` to `tddy-daemon`. The suites of `tddy-daemon-rpc` that rely on a host's own records then need the
+   support hook that #1637 and 70b use.
+5. **Re-exports go** (`lib.rs`, `src/session_notifications.rs`): `tddy-daemon`, `tddy-desktop`, `tddy-telegram-control` and
+   the suites name the owner. `username_for_uid` needs a home that `coding_agent_launcher.rs` may use.
 
 ## Decisions
 
-- **Three PRs, not one.** P26 and P331 share one injection point and the deletion chain, so they go together. P144 is a
-  different surface (stores, about 90 names, some 20 suites), and P303 needs both. One PR would not be reviewable.
-- **P144 and P303 do not wait for their stacks (n85, n81).** Nothing they use from `tddy-session-activity` passes through
-  the crates those stacks cut. So 70b and 70c are planned now, and n85 and n81 lose these rows.
+- **Two PRs, not one.** P26 and P331 share one injection point and the deletion chain, so they go together. P144 is a
+  different surface: the stores, about 90 names and 18 suites. One PR would not be reviewable.
+- **P144 does not wait for its stack (n84, n31, n85).** Nothing it uses from `tddy-session-activity` passes through the
+  crates that stack cuts, and its suites keep a host with real records for as long as P303 stands.
+- **P303 stays with n81**, for the reason in its section. Alternative: a PR per wiring part now, then the cut. It would move
+  about 30,000 test lines ahead of the node that has three other rows on them.
 - **One port object for the session records, holding the coding agents.** Every function behind it takes the registry. As
   a parameter it would put the registry, or the lookup port of #1640, in each signature and each caller.
 - **Reads and writes go behind ports, not into a library over `&dyn Fs`.** The records are files, and a library does no
