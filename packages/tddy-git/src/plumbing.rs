@@ -3,7 +3,10 @@
 use std::path::{Path, PathBuf};
 use std::process::Output;
 
-use tddy_git_api::api::{GitPlumbing, GitRemoteSshEnv, WorktreeInfo};
+use tddy_git_api::api::{
+    BaseFreshness, CutBase, GitPlumbing, GitRemoteSshEnv, HomeWorktreeCut, HomeWorktreeError,
+    RefreshRefusal, WorktreeInfo,
+};
 use tddy_git_exec_contract::GitProgram;
 
 /// The `git` command line as a [`GitPlumbing`]: a unit struct, since the free functions it calls
@@ -276,5 +279,57 @@ impl GitPlumbing for GitCli {
         repo_root: &Path,
     ) -> Result<Vec<WorktreeInfo>, String> {
         crate::list_worktrees(git, repo_root)
+    }
+
+    fn ensure_session_home_worktree(
+        &self,
+        git: &GitProgram,
+        fs: &dyn tddy_fs_contract::Fs,
+        cut: HomeWorktreeCut<'_>,
+    ) -> Result<PathBuf, HomeWorktreeError> {
+        crate::ensure_session_home_worktree(
+            git,
+            fs,
+            cut.main_repo,
+            cut.worktrees_root,
+            cut.project_id,
+            cut.session_id,
+            cut.main_branch_ref,
+        )
+    }
+
+    fn fast_forward_home_worktree(
+        &self,
+        git: &GitProgram,
+        home: &Path,
+        main_branch_ref: &str,
+    ) -> Result<(), HomeWorktreeError> {
+        crate::fast_forward_home_worktree(git, home, main_branch_ref)
+    }
+
+    fn cut_base(&self, git: &GitProgram, worktree: &Path) -> Result<CutBase, String> {
+        crate::cut_base_of_worktree(git, worktree)
+    }
+
+    fn branch_of_worktree(&self, git: &GitProgram, worktree: &Path) -> Result<String, String> {
+        crate::branch_of_worktree(git, worktree)
+    }
+
+    fn base_freshness(
+        &self,
+        git: &GitProgram,
+        home: &Path,
+        trunk_ref: &str,
+    ) -> Result<BaseFreshness, String> {
+        crate::base_freshness(git, home, trunk_ref)
+    }
+
+    fn refresh_home(
+        &self,
+        git: &GitProgram,
+        home: &Path,
+        trunk_ref: &str,
+    ) -> Result<BaseFreshness, RefreshRefusal> {
+        crate::refresh_home(git, home, trunk_ref)
     }
 }

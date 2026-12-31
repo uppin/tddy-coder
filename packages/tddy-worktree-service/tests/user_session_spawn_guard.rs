@@ -40,11 +40,6 @@ const ALLOWED: &[Allowed] = &[
                  0700 user homes when supervised",
     },
     Allowed {
-        file: "src/home_worktree.rs",
-        code: ".command()",
-        reason: "known debt (tddy-userd): project-home worktree git call runs in-process",
-    },
-    Allowed {
         file: "src/remote_git_service/child_relay.rs",
         code: "let mut command = tokio::process::Command::new(program);",
         reason: "known debt (tddy-userd): local git pack-protocol relay runs in-process",

@@ -20,9 +20,10 @@ use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_projects_api::api::ProjectData;
 use tddy_rpc::Code;
 use tddy_service_interface::proto::remote_git::{GitClientFrame, GitOpen};
+use tddy_worktree_service::api::remote_git::{ProjectsDirResolver, UserResolver};
 use tddy_worktree_service::remote_git_service::{
     open_from_first_frame, resolve_git_verb, resolve_project_repo, AuthorizedGitRequest, GitVerb,
-    ProjectsDirResolver, RemoteGitServiceImpl, UserResolver,
+    RemoteGitServiceImpl,
 };
 
 const VALID_TOKEN: &str = "valid-token";

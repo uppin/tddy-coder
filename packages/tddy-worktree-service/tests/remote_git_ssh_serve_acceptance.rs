@@ -7,9 +7,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 use tddy_rpc::Code;
-use tddy_worktree_service::remote_git_service::{
-    pack_execution_for_session, resolve_git_verb, GitChildRelay, PackExecution,
-};
+use tddy_worktree_service::remote_git_service::{resolve_git_verb, GitChildRelay};
+use tddy_worktree_service_rules::pack_execution::{pack_execution_for_session, PackExecution};
 
 fn host_path_env() -> Vec<(String, String)> {
     vec![(

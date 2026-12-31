@@ -6,7 +6,8 @@
 use std::path::Path;
 
 use pretty_assertions::assert_eq;
-use tddy_worktree_service::base_freshness::{branch_of_worktree, CutBase};
+use tddy_git::{branch_of_worktree, cut_base_of_worktree};
+use tddy_git::api::CutBase;
 
 fn git(cwd: &Path, args: &[&str]) -> String {
     let out = tddy_workspace_bins::git_stub::command()
@@ -82,7 +83,7 @@ fn a_cut_reports_its_commit_and_how_far_behind_its_upstream_it_is() {
 
     // When its cut base is read
     let base =
-        CutBase::of_worktree(&tddy_workspace_bins::git_stub::git_program(), &tracking).unwrap();
+        cut_base_of_worktree(&tddy_workspace_bins::git_stub::git_program(), &tracking).unwrap();
 
     // Then it names the commit it was cut from and is one behind
     assert_eq!(
@@ -101,7 +102,7 @@ fn a_branch_with_no_upstream_is_zero_behind() {
 
     // When its cut base is read
     let base =
-        CutBase::of_worktree(&tddy_workspace_bins::git_stub::git_program(), &untracked).unwrap();
+        cut_base_of_worktree(&tddy_workspace_bins::git_stub::git_program(), &untracked).unwrap();
 
     // Then it has no remote tip to be behind
     assert_eq!(

@@ -16,7 +16,9 @@ use tddy_rpc::Status;
 
 use tddy_task_idle::IdleTimeoutTracker;
 
-use crate::pull_request_view::SessionPullRequests;
+use tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests;
+use tddy_worktree_service_api::api::target_shells::TargetShells;
+use tddy_worktree_service_rules::sizes::projects_stats_cache_root;
 
 use tddy_daemon_extensions::NoSessionRooms;
 
@@ -56,7 +58,7 @@ impl WorktreeServiceImpl {
             projects,
             user_dirs,
         } = ports;
-        let cache_root = worktrees::projects_stats_cache_root(&tddy_data_dir);
+        let cache_root = projects_stats_cache_root(&tddy_data_dir);
         Self {
             git,
             session_worktrees,
@@ -96,7 +98,7 @@ impl WorktreeServiceImpl {
     #[must_use]
     pub fn with_target_shells(
         mut self,
-        shells: Arc<dyn crate::target_worktrees::TargetShells>,
+        shells: Arc<dyn TargetShells>,
     ) -> Self {
         self.target_shells = shells;
         self

@@ -27,16 +27,18 @@ use tddy_service_interface::proto::worktree::{
 };
 use tddy_task_idle::IdleTimeoutTracker;
 
-use crate::pull_request_view::SessionPullRequests;
+use tddy_worktree_service_api::api::git_key_gate::GitKeyGate;
+use tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests;
+use tddy_worktree_service_api::api::target_shells::TargetShells;
+use tddy_worktree_service_rules::sizes::{WorktreeDiffRow, WorktreeSizeStatus};
+
 use crate::service_helpers::{
     blocking_within, forget_a_recorded_removal, map_clean_worktree_error,
     map_remove_worktree_error, proto_worktree_size_status, worktree_row_from_diff,
 };
 use crate::stream::{worktree_file_frames, MpscResultStream, MpscWorktreeStatsStream};
 use crate::worktree_sync::{pull_fast_forward, push_branch, read_sync_state};
-use crate::worktrees::{
-    self, WorktreeDiffRow, WorktreeSizeCalculator, WorktreeSizeStatus, WorktreeStatsCache,
-};
+use crate::worktrees::{self, WorktreeSizeCalculator, WorktreeStatsCache};
 
 /// What must stop watching a checkout before it is taken away: the daemon's session rooms, through
 /// the shared [`SessionRooms`] port.
@@ -88,14 +90,14 @@ pub struct WorktreeServiceImpl {
     /// Bumped on the streaming and sizing RPCs, so relay mode's idle timer sees worktree traffic.
     idle_tracker: Option<Arc<IdleTimeoutTracker>>,
     /// The shells of target sessions' targets — see [`crate::target_worktrees`].
-    target_shells: Arc<dyn crate::target_worktrees::TargetShells>,
+    target_shells: Arc<dyn TargetShells>,
     /// Target rows measured outside a stream — see [`crate::target_worktree_stats`].
     target_row_bus: Arc<crate::target_worktree_stats::TargetRowBus>,
     /// Where a session's PRs are read, bound once the host that owns the inbox exists — see
     /// [`Self::attach_pull_requests`].
     pull_requests: Arc<OnceLock<Arc<dyn SessionPullRequests>>>,
     /// Settles a remote's SSH key before Pull and Push run git (`#key-unlock` 5/7).
-    git_key_gate: Option<Arc<dyn crate::git_key_gate::GitKeyGate>>,
+    git_key_gate: Option<Arc<dyn GitKeyGate>>,
     /// The per-user path layout (`#flat-ports` p10): the kernel's real resolver, built and
     /// injected by the wiring crate.
     user_dirs: Arc<dyn UserDirs>,

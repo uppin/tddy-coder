@@ -1169,6 +1169,11 @@
       "class": "deep_module",
       "note": "The git worktrees a daemon serves \u2014 listing, cleaning, sizing, restoring and reading them \u2014 served as worktree.WorktreeService"
     },
+    "tddy-worktree-service-rules": {
+      "path": "packages/tddy-worktree-service/rules",
+      "class": "library",
+      "note": "The worktree service's process-free rules: session targets, branch and primary-checkout claims, the removal marker, and the removal, loss and size values. File I/O only through the filesystem port"
+    },
     "tddy-worktree-service/whole/wiring-tests": {
       "path": "packages/tddy-worktree-service/whole/wiring-tests",
       "class": "wiring_tests_only",

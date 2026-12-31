@@ -124,6 +124,7 @@ members = [
     "packages/tddy-host-service/whole/wiring-tests",
     "packages/tddy-host-roster",
     "packages/tddy-worktree-service",
+    "packages/tddy-worktree-service/rules",
     "packages/tddy-worktree-service/whole/wiring-tests",
     "packages/tddy-model-registry",
     "packages/tddy-telegram",

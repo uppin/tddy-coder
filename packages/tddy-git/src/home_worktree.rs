@@ -9,56 +9,9 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home session.
 
-use std::fmt;
 use std::path::{Path, PathBuf};
+use tddy_git_contract::{home_worktree_path, session_home_worktree_path, HomeWorktreeError};
 use tddy_git_exec_contract::GitProgram;
-
-/// Why a home worktree could not be created or brought current.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum HomeWorktreeError {
-    /// `main_branch_ref` does not resolve in the main repository after fetching it.
-    UnknownRef(String),
-    /// A path exists where the home worktree belongs, and it is not that worktree.
-    PathTaken(PathBuf),
-    /// A git command failed; the message is git's.
-    Git(String),
-}
-
-impl fmt::Display for HomeWorktreeError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::UnknownRef(r) => write!(f, "main branch ref {r} does not resolve"),
-            Self::PathTaken(p) => write!(f, "{} exists and is not the home worktree", p.display()),
-            Self::Git(msg) => write!(f, "git failed: {msg}"),
-        }
-    }
-}
-
-impl std::error::Error for HomeWorktreeError {}
-
-/// The home worktree's path for `project_id` under `worktrees_root`.
-pub fn home_worktree_path(worktrees_root: &Path, project_id: &str) -> PathBuf {
-    worktrees_root.join(project_id).join("home")
-}
-
-/// The home worktree the session `session_id` of `project_id` works in, under `worktrees_root`:
-/// one detached checkout per project-home or orchestrator session, so no session's removal can
-/// take another's checkout with it.
-pub fn session_home_worktree_path(
-    worktrees_root: &Path,
-    project_id: &str,
-    session_id: &str,
-) -> PathBuf {
-    worktrees_root
-        .join(project_id)
-        .join("homes")
-        .join(session_id)
-}
-
-/// The area under `worktrees_root` that holds every session's own home worktree of `project_id`.
-pub fn session_home_worktrees_root(worktrees_root: &Path, project_id: &str) -> PathBuf {
-    worktrees_root.join(project_id).join("homes")
-}
 
 /// Create the home worktree (detached at the fetched `main_branch_ref`) unless it already exists,
 /// and return its path. An existing home worktree is returned untouched.

@@ -12,3 +12,4 @@ path = "src/lib.rs"
 [dependencies]
 tddy-fs-contract = { path = "../../tddy-fs/contract" }
 tddy-git-exec-contract = { path = "../../tddy-git-exec/contract" }
+serde = { version = "1", features = ["derive"] }

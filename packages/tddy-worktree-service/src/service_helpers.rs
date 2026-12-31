@@ -9,10 +9,9 @@ use tddy_service_interface::proto::worktree::{
     WorktreeCommitLine, WorktreeDirtyFile, WorktreeRow, WorktreeSyncState, WorktreeSyncStatus,
 };
 
-use crate::worktree_sync::{CommitLine, DirtyChange, SyncState, SyncStatus};
-use crate::worktrees::{
-    CleanWorktreeError, RemoveWorktreeError, WorktreeDiffRow, WorktreeSizeStatus,
-};
+use tddy_worktree_service_rules::loss::{CommitLine, DirtyChange, SyncState, SyncStatus};
+use tddy_worktree_service_rules::removal::{CleanWorktreeError, RemoveWorktreeError};
+use tddy_worktree_service_rules::sizes::{WorktreeDiffRow, WorktreeSizeStatus};
 
 /// Run blocking git/filesystem work under a wall-clock cap, so a hung git cannot block an RPC
 /// forever.
@@ -157,7 +156,7 @@ pub(crate) fn forget_a_recorded_removal(
     fs: &dyn tddy_fs_contract::Fs,
     session_dir: &std::path::Path,
 ) -> Result<(), Status> {
-    crate::worktree_removed_marker::clear_worktree_removed_on(fs, session_dir).map_err(|e| {
+    tddy_worktree_service_rules::removed_marker::clear_worktree_removed_on(fs, session_dir).map_err(|e| {
         Status::internal(format!(
             "the worktree was restored, but the record of its removal in {} could not be cleared: {e}",
             session_dir.display()

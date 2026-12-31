@@ -10,4 +10,9 @@ pub use refs::{
 };
 // The port and the values it names are a contract, so the port's test double can name them.
 pub use tddy_git_contract::{GitPlumbing, GitRemoteSshEnv, WorktreeInfo};
+pub use tddy_git_contract::{
+    home_worktree_path, session_home_worktree_path, session_home_worktrees_root, BaseFreshness,
+    CutBase, HomeWorktreeCut, HomeWorktreeError, RefreshRefusal, CUT_BASE_BEHIND_ARGS,
+    CUT_BASE_COMMIT_ARGS,
+};
 pub use worktree::{home_checkout_session_id, is_home_checkout, worktree_dir};

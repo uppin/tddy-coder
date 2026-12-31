@@ -7,7 +7,8 @@
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_worktree_service::base_freshness::{base_freshness, refresh_home, RefreshRefusal};
+use tddy_git::{base_freshness, refresh_home};
+use tddy_git::api::RefreshRefusal;
 
 fn git(cwd: &Path, args: &[&str]) -> String {
     let out = tddy_workspace_bins::git_stub::command()

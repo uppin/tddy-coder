@@ -7,45 +7,10 @@
 //! commits of its own is refused, never reset.
 
 use std::path::Path;
+use tddy_git_contract::{
+    BaseFreshness, CutBase, RefreshRefusal, CUT_BASE_BEHIND_ARGS, CUT_BASE_COMMIT_ARGS,
+};
 use tddy_git_exec_contract::GitProgram;
-
-/// Where a home worktree stands against its trunk's remote tip, just fetched.
-#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize)]
-pub struct BaseFreshness {
-    /// The trunk ref compared against (`origin/master`).
-    pub trunk_ref: String,
-    /// The home worktree's `HEAD`.
-    pub home_commit: String,
-    /// The trunk ref's commit after the fetch.
-    pub remote_tip: String,
-    /// Commits the home has that the tip does not.
-    pub ahead: u32,
-    /// Commits the tip has that the home does not.
-    pub behind: u32,
-    pub fetched_at_unix_ms: u64,
-}
-
-/// Why a home worktree was not brought to its trunk's tip.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RefreshRefusal {
-    /// The home has commits the tip does not: a fast-forward cannot reach the tip.
-    Diverged(BaseFreshness),
-    /// A git command failed; the message is git's.
-    Git(String),
-}
-
-impl std::fmt::Display for RefreshRefusal {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        match self {
-            Self::Diverged(at) => write!(
-                f,
-                "the home worktree has {} commit(s) {} does not; it is only ever fast-forwarded, so it was left at {}",
-                at.ahead, at.trunk_ref, at.home_commit
-            ),
-            Self::Git(message) => write!(f, "git failed: {message}"),
-        }
-    }
-}
 
 /// Fetch `trunk_ref`'s branch and report where `home` stands against it.
 pub fn base_freshness(
@@ -122,34 +87,19 @@ fn standing(git: &GitProgram, home: &Path, trunk_ref: &str) -> Result<BaseFreshn
     })
 }
 
-/// The commit a session's worktree was cut from, and how far it was behind its remote tip.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct CutBase {
-    pub commit: String,
-    pub behind: u32,
-}
-
-/// The git invocations that read a worktree's [`CutBase`]: its `HEAD`, then the commits its
-/// upstream has that it does not. Shared by the local cut (run here) and the remote cut (run
-/// through the target's shell), so both report the same thing.
-pub const CUT_BASE_COMMIT_ARGS: [&str; 2] = ["rev-parse", "HEAD"];
-pub const CUT_BASE_BEHIND_ARGS: [&str; 3] = ["rev-list", "--count", "HEAD..@{upstream}"];
-
-impl CutBase {
-    /// Read `worktree`'s cut base. A branch with no upstream has no remote tip to be behind, so
-    /// it is zero behind; a worktree whose `HEAD` cannot be read, or an upstream count that is not
-    /// a number, is an error.
-    pub fn of_worktree(git: &GitProgram, worktree: &Path) -> Result<Self, String> {
-        use crate::home_worktree::git_in;
-        let commit = git_in(git, worktree, &CUT_BASE_COMMIT_ARGS).map_err(|e| e.to_string())?;
-        let behind = match git_in(git, worktree, &CUT_BASE_BEHIND_ARGS) {
-            Ok(count) => count
-                .parse()
-                .map_err(|_| format!("unreadable behind count: {count}"))?,
-            Err(_no_upstream) => 0,
-        };
-        Ok(Self { commit, behind })
-    }
+/// Read `worktree`'s cut base. A branch with no upstream has no remote tip to be behind, so it is
+/// zero behind; a worktree whose `HEAD` cannot be read, or an upstream count that is not a number,
+/// is an error.
+pub fn cut_base_of_worktree(git: &GitProgram, worktree: &Path) -> Result<CutBase, String> {
+    use crate::home_worktree::git_in;
+    let commit = git_in(git, worktree, &CUT_BASE_COMMIT_ARGS).map_err(|e| e.to_string())?;
+    let behind = match git_in(git, worktree, &CUT_BASE_BEHIND_ARGS) {
+        Ok(count) => count
+            .parse()
+            .map_err(|_| format!("unreadable behind count: {count}"))?,
+        Err(_no_upstream) => 0,
+    };
+    Ok(CutBase { commit, behind })
 }
 
 /// The branch checked out in `worktree`.

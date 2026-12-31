@@ -7,38 +7,26 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 use tokio::sync::{broadcast, Semaphore};
 
-/// Lifecycle of a worktree's on-disk size calculation.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum WorktreeSizeStatus {
-    /// Never calculated and no walk currently in flight.
-    None,
-    /// A size walk is in progress (queued or running).
-    Calculating,
-    /// A size has been computed (in memory or persisted) and is available.
-    Cached,
-}
+use async_trait::async_trait;
+use tddy_git_exec_contract::GitProgram;
+use tddy_worktree_service_api::api::host_worktrees::ProjectWorktreeSizes;
+use tddy_worktree_service_rules::sizes::{
+    WorktreeSizeState, WorktreeSizeStatus, WorktreeSnapshotRow,
+};
 
-/// The current known size state of a single worktree.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorktreeSizeState {
-    pub status: WorktreeSizeStatus,
-    pub disk_bytes: Option<u64>,
-    pub calculated_at_unix_ms: Option<i64>,
-    /// The filesystem holding the worktree, measured in the same walk: `None` when it could not be
-    /// measured (a failed `df`, an unreachable target) or has never been measured at all.
-    pub filesystem_free_bytes: Option<u64>,
-    pub filesystem_total_bytes: Option<u64>,
-}
+#[async_trait]
+impl ProjectWorktreeSizes for WorktreeSizeCalculator {
+    fn project_worktree_snapshot(
+        &self,
+        git: &GitProgram,
+        main_repo: &Path,
+        project_id: &str,
+    ) -> Vec<WorktreeSnapshotRow> {
+        crate::worktree_diff::project_worktree_snapshot(git, main_repo, self, project_id)
+    }
 
-impl WorktreeSizeState {
-    fn none() -> Self {
-        Self {
-            status: WorktreeSizeStatus::None,
-            disk_bytes: None,
-            calculated_at_unix_ms: None,
-            filesystem_free_bytes: None,
-            filesystem_total_bytes: None,
-        }
+    async fn enqueue(&self, project_id: &str, path: &Path) {
+        WorktreeSizeCalculator::enqueue(self, project_id, path).await;
     }
 }
 

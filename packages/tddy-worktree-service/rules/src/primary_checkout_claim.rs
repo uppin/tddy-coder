@@ -13,7 +13,6 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
 use tddy_rpc::Status;
 
 /// One session's claim on a directory, reduced to what the primary-checkout rule reads.
@@ -52,21 +51,21 @@ pub trait SessionListing: Send + Sync {
 /// spelling of it does.
 ///
 /// A session holds the checkout when it works in exactly that directory, is not a `workspace`
-/// session, and is live in `live_sessions`. A stopped holder holds nothing: its checkout is free
-/// until it runs again. When several sessions match, the first live one is reported — one holder
-/// is enough to refuse a second, and which of them is named does not change the answer.
+/// session, and `is_live` says its process is alive. A stopped holder holds nothing: its checkout is
+/// free until it runs again. When several sessions match, the first live one is reported — one
+/// holder is enough to refuse a second, and which of them is named does not change the answer.
 ///
-/// `fs` is the filesystem port this crate reaches disk through: both sides of the comparison are
-/// canonicalized through it.
+/// `main_repo_paths` are the registered projects' primary checkouts. `fs` is the filesystem port
+/// this crate reaches disk through: both sides of the comparison are canonicalized through it.
 pub fn primary_checkout_holder(
     fs: &dyn tddy_fs_contract::Fs,
-    projects: &[tddy_projects_api::api::ProjectData],
-    live_sessions: &LiveSessions,
+    main_repo_paths: &[&Path],
+    is_live: &dyn Fn(&str) -> bool,
     listing: &dyn SessionListing,
     path: &Path,
 ) -> Option<SessionClaim> {
-    let is_a_primary_checkout = projects.iter().any(|project| {
-        fs.canonicalize(Path::new(&project.main_repo_path))
+    let is_a_primary_checkout = main_repo_paths.iter().any(|main_repo_path| {
+        fs.canonicalize(main_repo_path)
             .ok()
             .is_some_and(|primary| primary == path)
     });
@@ -75,7 +74,7 @@ pub fn primary_checkout_holder(
     }
     listing.sessions().ok()?.into_iter().find(|session| {
         !session.is_workspace
-            && live_sessions.contains(&session.session_id)
+            && is_live(&session.session_id)
             && session
                 .repo_path
                 .as_ref()
@@ -103,23 +102,6 @@ pub fn refusal(path: &Path, holder: &SessionClaim) -> Status {
 mod tests {
     use super::*;
     use std::fs;
-
-    fn a_project_at(path: &Path) -> tddy_projects_api::api::ProjectData {
-        tddy_projects_api::api::ProjectData {
-            project_id: "proj-1".to_string(),
-            name: "proj-1".to_string(),
-            git_url: String::new(),
-            main_repo_path: path.to_string_lossy().into_owned(),
-            main_branch_ref: None,
-            remote_name: None,
-            host_repo_paths: std::collections::HashMap::new(),
-            accounts: Vec::new(),
-            local_gh: false,
-            home_session_id: None,
-            orchestrator_defaults: None,
-            lifecycle: Default::default(),
-        }
-    }
 
     struct TheSessions(Vec<SessionClaim>);
 
@@ -151,7 +133,7 @@ mod tests {
     fn a_live_agent_session_in_the_primary_checkout_holds_it() {
         // Given a project registered at `dir`, and a live session recorded in it
         let dir = tempfile::tempdir().unwrap();
-        let projects = vec![a_project_at(dir.path())];
+        let projects = [dir.path()];
         let sessions = TheSessions(vec![a_claim("the-holder", dir.path())]);
 
         // When the holder is asked about the checkout's canonical spelling (macOS's temp
@@ -159,7 +141,7 @@ mod tests {
         let holder = primary_checkout_holder(
             &tddy_fs_testing::DiskFs,
             &projects,
-            &LiveSessions::of(["the-holder"]),
+            &|id: &str| id == "the-holder",
             &sessions,
             &dir.path().canonicalize().unwrap(),
         );
@@ -176,14 +158,14 @@ mod tests {
         // Given a project registered elsewhere
         let dir = tempfile::tempdir().unwrap();
         let elsewhere = tempfile::tempdir().unwrap();
-        let projects = vec![a_project_at(elsewhere.path())];
+        let projects = [elsewhere.path()];
         let sessions = TheSessions(vec![a_claim("the-holder", dir.path())]);
 
         // When
         let holder = primary_checkout_holder(
             &tddy_fs_testing::DiskFs,
             &projects,
-            &LiveSessions::of(["the-holder"]),
+            &|id: &str| id == "the-holder",
             &sessions,
             dir.path(),
         );
@@ -196,14 +178,14 @@ mod tests {
     fn a_stopped_holder_holds_nothing() {
         // Given the only session in the primary checkout is not live
         let dir = tempfile::tempdir().unwrap();
-        let projects = vec![a_project_at(dir.path())];
+        let projects = [dir.path()];
         let sessions = TheSessions(vec![a_claim("stopped-holder", dir.path())]);
 
         // When
         let holder = primary_checkout_holder(
             &tddy_fs_testing::DiskFs,
             &projects,
-            &LiveSessions::none(),
+            &|_: &str| false,
             &sessions,
             dir.path(),
         );
@@ -216,14 +198,14 @@ mod tests {
     fn a_workspace_session_in_the_primary_checkout_neither_takes_nor_is_refused_by_the_claim() {
         // Given a live workspace session in the primary checkout
         let dir = tempfile::tempdir().unwrap();
-        let projects = vec![a_project_at(dir.path())];
+        let projects = [dir.path()];
         let sessions = TheSessions(vec![a_workspace_at(dir.path())]);
 
         // When
         let holder = primary_checkout_holder(
             &tddy_fs_testing::DiskFs,
             &projects,
-            &LiveSessions::of(["the-shell"]),
+            &|id: &str| id == "the-shell",
             &sessions,
             dir.path(),
         );
@@ -236,7 +218,7 @@ mod tests {
     fn a_session_in_another_directory_of_the_same_project_holds_nothing() {
         // Given a live agent session on a worktree cut beside the primary checkout
         let dir = tempfile::tempdir().unwrap();
-        let projects = vec![a_project_at(dir.path())];
+        let projects = [dir.path()];
         let worktree = dir.path().join(".worktrees/other");
         fs::create_dir_all(&worktree).unwrap();
         let sessions = TheSessions(vec![a_claim("on-its-own-worktree", &worktree)]);
@@ -245,7 +227,7 @@ mod tests {
         let holder = primary_checkout_holder(
             &tddy_fs_testing::DiskFs,
             &projects,
-            &LiveSessions::of(["on-its-own-worktree"]),
+            &|id: &str| id == "on-its-own-worktree",
             &sessions,
             dir.path(),
         );
@@ -262,14 +244,14 @@ mod tests {
         let link_dir = tempfile::tempdir().unwrap();
         let link = link_dir.path().join("to-the-checkout");
         std::os::unix::fs::symlink(dir.path(), &link).unwrap();
-        let projects = vec![a_project_at(dir.path())];
+        let projects = [dir.path()];
         let sessions = TheSessions(vec![a_claim("the-holder", &link)]);
 
         // When the holder is asked about the checkout's canonical spelling
         let holder = primary_checkout_holder(
             &tddy_fs_testing::DiskFs,
             &projects,
-            &LiveSessions::of(["the-holder"]),
+            &|id: &str| id == "the-holder",
             &sessions,
             &dir.path().canonicalize().unwrap(),
         );

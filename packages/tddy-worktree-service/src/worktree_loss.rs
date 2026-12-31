@@ -17,30 +17,10 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_remote_shell_api::api::{ExecOutput, ExecRequest, RemoteShell};
 use tddy_rpc::Status;
 
-use crate::worktree_sync::{
-    git_stdout, run_git, CommitLine, DirtyChange, DirtyFile, WorktreeSyncError,
+use crate::worktree_sync::{git_stdout, run_git};
+use tddy_worktree_service_rules::loss::{
+    CommitLine, DirtyChange, DirtyFile, WorktreeLoss, WorktreeSyncError, LISTED_UNPUSHED_COMMITS,
 };
-
-/// How many unpushed commits a loss lists; [`WorktreeLoss::unpushed_count`] counts them all.
-pub const LISTED_UNPUSHED_COMMITS: usize = 20;
-
-/// What removing one worktree would lose.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct WorktreeLoss {
-    /// Uncommitted files, in `git status` order.
-    pub dirty_files: Vec<DirtyFile>,
-    /// Commits no remote and not the base hold, newest first, at most [`LISTED_UNPUSHED_COMMITS`].
-    pub unpushed: Vec<CommitLine>,
-    /// How many such commits there are in all.
-    pub unpushed_count: u32,
-}
-
-impl WorktreeLoss {
-    /// Whether removing the worktree would lose nothing.
-    pub fn is_empty(&self) -> bool {
-        self.dirty_files.is_empty() && self.unpushed_count == 0
-    }
-}
 
 /// The `git status` whose output [`parse_porcelain_status`] reads: every staged, unstaged, deleted,
 /// renamed and untracked-not-ignored path, NUL-separated so a path may hold any byte but NUL.

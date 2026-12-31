@@ -7,7 +7,10 @@ use std::path::{Path, PathBuf};
 use std::process::Output;
 use std::sync::Arc;
 
-use tddy_git_contract::{GitPlumbing, GitRemoteSshEnv, WorktreeInfo};
+use tddy_git_contract::{
+    BaseFreshness, CutBase, GitPlumbing, GitRemoteSshEnv, HomeWorktreeCut, HomeWorktreeError,
+    RefreshRefusal, WorktreeInfo,
+};
 use tddy_git_exec_contract::GitProgram;
 
 /// A [`GitPlumbing`] no call is expected on: every method panics with the same message.
@@ -265,6 +268,50 @@ impl GitPlumbing for NoGitPlumbing {
         _git: &GitProgram,
         _repo_root: &Path,
     ) -> Result<Vec<WorktreeInfo>, String> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
+
+    fn ensure_session_home_worktree(
+        &self,
+        _git: &GitProgram,
+        _fs: &dyn tddy_fs_contract::Fs,
+        _cut: HomeWorktreeCut<'_>,
+    ) -> Result<PathBuf, HomeWorktreeError> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
+
+    fn fast_forward_home_worktree(
+        &self,
+        _git: &GitProgram,
+        _home: &Path,
+        _main_branch_ref: &str,
+    ) -> Result<(), HomeWorktreeError> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
+
+    fn cut_base(&self, _git: &GitProgram, _worktree: &Path) -> Result<CutBase, String> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
+
+    fn branch_of_worktree(&self, _git: &GitProgram, _worktree: &Path) -> Result<String, String> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
+
+    fn base_freshness(
+        &self,
+        _git: &GitProgram,
+        _home: &Path,
+        _trunk_ref: &str,
+    ) -> Result<BaseFreshness, String> {
+        unimplemented!("NoGitPlumbing: no git call expected")
+    }
+
+    fn refresh_home(
+        &self,
+        _git: &GitProgram,
+        _home: &Path,
+        _trunk_ref: &str,
+    ) -> Result<BaseFreshness, RefreshRefusal> {
         unimplemented!("NoGitPlumbing: no git call expected")
     }
 }
