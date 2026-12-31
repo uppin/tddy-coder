@@ -75,7 +75,7 @@ It needs no open PR. Expected overlap:
 ## Draft PR contract
 
 - [x] Commit 1: this changeset.
-- [ ] Commit 2: `P160.json` is deleted, and `guard_test` fails on exactly that edge.
+- [x] Commit 2: `P160.json` is deleted. `guard_test` was run and fails on exactly that edge.
 - No stubs are pushed.
 
 ## Green wave
@@ -197,7 +197,10 @@ temporary directory, as the tests of `sandbox_plan_builder.rs` do.
   contract's own types.
 - **The interface re-exports the contract's modules.** It does so today for `ports` and the copy, symlink and secret values. It is
   the form of this package, not a compatibility path.
-- **Self-review of the contract (2026-12-31):** to be recorded with commit 2.
+- **Self-review of the contract (2026-12-31):** commit 2 deletes one file. `guard_test` then names the edge
+  `tddy-daemon-sandbox` to `tddy-sandbox-recipes` and no other. A grep for `tddy_sandbox_recipes` in `tddy-daemon-sandbox` finds the five
+  files of the plan and one doc comment, and only wiring packages name the crate besides. Not proven until `/green` compiles it:
+  that `builder.rs` and `network.rs` need nothing of the interface crate.
 
 ## TODO
 
