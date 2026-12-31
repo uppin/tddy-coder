@@ -87,24 +87,22 @@ pub enum DeltaError {
 impl std::fmt::Display for DeltaError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
-            DeltaError::NoFrames => write!(
-                f,
-                "the delta stream ended without a frame; a patch of no bytes is one empty frame, \
-                 not none"
-            ),
+            DeltaError::NoFrames => {
+                f.write_str("the delta stream ended without a frame; ")?;
+                f.write_str("a patch of no bytes is one empty frame, not none")
+            }
             DeltaError::Inconsistent {
                 field,
                 first,
                 later,
-            } => write!(
-                f,
-                "the delta's frames disagree about {field}: the first said {first}, a later one \
-                 said {later}"
-            ),
-            DeltaError::Truncated { declared, received } => write!(
-                f,
-                "the delta declared {declared} bytes and {received} arrived"
-            ),
+            } => {
+                write!(f, "the delta's frames disagree about {field}: ")?;
+                write!(f, "the first said {first}, a later one said {later}")
+            }
+            DeltaError::Truncated { declared, received } => {
+                write!(f, "the delta declared {declared} bytes ")?;
+                write!(f, "and {received} arrived")
+            }
         }
     }
 }

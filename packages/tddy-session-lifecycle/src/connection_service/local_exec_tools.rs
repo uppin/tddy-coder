@@ -28,6 +28,12 @@ use crate::workspace_session;
 use tddy_session_agents::session_agent_clone::{HostedAgentClones, HostedClone};
 use tddy_tool_engine as tool_engine;
 
+/// Why a host with no conversation worktree source refuses a conversation's call.
+const NO_WORKTREE_SOURCE: &str = "this host has no conversation worktree source installed";
+/// What a refused conversation call says it will not do instead.
+const NO_SESSION_WORKTREE_FALLBACK: &str =
+    "refusing to run the call in the session worktree instead";
+
 /// The three places this daemon runs a tool, and the registry every run is recorded in.
 ///
 /// Shared, not copied: `Clone` hands out the same task registry, jails and hosted clones, so a
@@ -281,8 +287,7 @@ impl LocalExecTools {
         };
         let Some(source) = self.conversation_worktrees.as_ref() else {
             return refused(format!(
-                "conversation {conversation}: this host has no conversation worktree source \
-                 installed; refusing to run the call in the session worktree instead"
+                "conversation {conversation}: {NO_WORKTREE_SOURCE}; {NO_SESSION_WORKTREE_FALLBACK}"
             ));
         };
         let worktrees = source.of_session(
@@ -296,7 +301,7 @@ impl LocalExecTools {
             Err(e) => {
                 return refused(format!(
                     "conversation {conversation}: its worktree could not be prepared ({e}); \
-                     refusing to run the call in the session worktree instead"
+                     {NO_SESSION_WORKTREE_FALLBACK}"
                 ))
             }
         };
