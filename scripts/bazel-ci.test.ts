@@ -472,6 +472,34 @@ describe("the Bazel workflow", () => {
     expect(exitCode).not.toBe(0);
   });
 
+  test("the compile job hands its lock file to every job that works on what it compiled, before Bazel starts there", () => {
+    // Given a compile job that ran Bazel, so it has a lock file
+    const home = mkdtempSync(join(tmpdir(), "lock-"));
+    const [compiled, follows] = ["compiled", "follows"].map((name) => join(home, name));
+    for (const dir of [compiled, follows, join(home, "changed"), join(home, ".cache/bazel-changed")]) mkdirSync(dir, { recursive: true });
+    writeFileSync(join(compiled, "MODULE.bazel.lock"), "resolved");
+    const runIn = (cwd: string, script = "exit 3") =>
+      spawnSync("bash", ["-e", "-c", `curl() { :; }\n${script}`], { cwd, env: { PATH: process.env.PATH, HOME: home, RUNNER_TEMP: home } });
+    const takesCompiled = (step: Step) => step.name === "Take what was compiled";
+    const followers = Object.values(workflow("bazel.yml").jobs).filter((of) => steps(of).some(takesCompiled));
+
+    // When
+    runIn(compiled, stepRunning(job("bazel-changed"), /bazel-changed\/selection/)?.run);
+    const taken = followers.map((of) => {
+      rmSync(join(follows, "MODULE.bazel.lock"), { force: true });
+      runIn(follows, steps(of)[steps(of).findIndex(takesCompiled) + 1].run);
+      return existsSync(join(follows, "MODULE.bazel.lock")) && readFileSync(join(follows, "MODULE.bazel.lock"), "utf8");
+    });
+
+    // Then
+    expect(followers.length).toBeGreaterThanOrEqual(3);
+    expect(taken).toEqual(followers.map(() => "resolved"));
+    for (const of of followers) {
+      expect(steps(of).findIndex(takesCompiled)).toBeLessThan(indexRunning(of, /bazel-changed\.ts|bazel-run\.sh/));
+    }
+    rmSync(home, { recursive: true });
+  });
+
   test("the tests' programs are not fetched, but linked again when a test has to run", () => {
     // When
     const settings = stepRunning(job("bazel-changed-tests"), /rewind_lost_inputs/)?.run ?? "";
