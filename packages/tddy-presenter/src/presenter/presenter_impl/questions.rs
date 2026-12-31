@@ -380,6 +380,24 @@ impl Presenter {
         self.questions.current_index = 0;
         self.questions.collected_answers.clear();
         self.advance_to_next_question();
+        if self.questions.awaiting_open_answer {
+            self.start_next_turn_with_queued_prompt();
+        }
+    }
+
+    /// Answer the open question with the oldest prompt queued during the turn that just ended.
+    ///
+    /// The agent's text is on screen before its turn ends, so an operator can send the next prompt
+    /// before the workflow waits for it. A chat never completes, so this wait is the only moment
+    /// its queue is emptied. Called after the mode broadcast: the views see the turn end first.
+    fn start_next_turn_with_queued_prompt(&mut self) {
+        let Some(answer_tx) = self.workflow.answer_tx.clone() else {
+            return;
+        };
+        if let Some(prompt) = self.take_queued_prompt() {
+            self.questions.awaiting_open_answer = false;
+            let _ = answer_tx.send(prompt);
+        }
     }
 
     /// Put the session document up for review.

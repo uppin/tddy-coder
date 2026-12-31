@@ -5,7 +5,7 @@ use std::path::PathBuf;
 use std::sync::mpsc;
 use std::thread;
 
-use super::{format_session_id_for_log, Presenter, QUEUED_INSTRUCTION_PREFIX};
+use super::{format_session_id_for_log, Presenter};
 use crate::presenter::activity_prompt_log;
 use crate::presenter::presenter_events::PresenterEvent;
 use crate::presenter::state::{ActivityKind, AppMode};
@@ -416,10 +416,12 @@ impl Presenter {
         self.flush_agent_output_buffer();
         self.workflow.result = Some(result.clone());
         self.broadcast(PresenterEvent::WorkflowComplete(result.clone()));
-        if result.is_ok() && !self.state.inbox.is_empty() {
-            let item = self.state.inbox.remove(0);
-            let prefixed = format!("{}{}", QUEUED_INSTRUCTION_PREFIX, item);
-            self.broadcast(PresenterEvent::InboxChanged(self.state.inbox.clone()));
+        let queued_prompt = if result.is_ok() {
+            self.take_queued_prompt()
+        } else {
+            None
+        };
+        if let Some(queued_prompt) = queued_prompt {
             self.state.mode = AppMode::Running;
             self.broadcast_mode_changed();
             // Workflow thread has exited; restart with dequeued prompt.
@@ -441,7 +443,7 @@ impl Presenter {
                     backend,
                     output_dir,
                     session_dir,
-                    Some(prefixed),
+                    Some(queued_prompt),
                     self.workflow.conversation_output.clone(),
                     self.workflow.debug_output.clone(),
                     self.workflow.debug,
