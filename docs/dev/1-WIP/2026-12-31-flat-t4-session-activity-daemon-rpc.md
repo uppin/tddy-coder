@@ -284,7 +284,7 @@ They keep every assertion. To the new `whole/activity-tests`, because they open 
 - The other suites get their answers, path access and records from the host, which builds them, so they do not move. Before
   `/green` moves a suite it runs those once; one that fails for want of a store moves too, and is added here. The list comes
   from reading, not a run.
-- **New:** a wake that the boxed delivery refuses leaves its events for the next answer; the two warnings of step 4; the two
+- **New:** a wake that the boxed delivery refuses leaves its events for the next answer; the three warnings of step 4; the two
   record functions of `ProjectNotifications` (`tests/follow_unreachable_record.rs` has their cases).
 
 ### 7. Manifests and docs
@@ -311,7 +311,7 @@ They keep every assertion. To the new `whole/activity-tests`, because they open 
 - **Labels without agents are kept apart.** The three callers pass `None` today, so a session without a name or a worktree can
   be called by its workflow goal here and by its short id in the drawer. The port keeps that. Whether it should is a
   question for a later change, not for a refactor.
-- **Two silent drops become warnings.** They are log lines; what is returned does not change.
+- **Three silent drops become warnings.** They are log lines; what is returned does not change.
 - **One PR.** P144 is gone only with the last use. By area it would be three PRs that each rewrite `ProjectHomeHost`, the host
   accessors and the support file.
 - **4/5, not 5/5**: about 60 files, but each edit is a type or a path. The two risky places are the boxed wake delivery and
