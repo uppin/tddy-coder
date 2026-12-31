@@ -91,6 +91,14 @@ pub(crate) struct GitEnvSource {
         Option<std::sync::Arc<dyn tddy_worktree_service_api::api::git_key_gate::GitKeyGate>>,
     /// The daemon's configured `git.ssh_command`, which the settled fetch's batch-mode ssh keeps.
     pub(crate) configured_ssh: Option<String>,
+    /// The host's worktree operations: what the schedules read a worktree with, and what settles
+    /// the fetch's key.
+    pub(crate) worktrees:
+        Option<std::sync::Arc<dyn tddy_worktree_service_api::api::host_worktrees::HostWorktrees>>,
+    /// What runs a push of a node's worktree; `None` refuses it by name.
+    pub(crate) git_ops: Option<
+        std::sync::Arc<dyn tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner>,
+    >,
     /// The filesystem port the queue's sessions' records are read through.
     pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The git the queue's git steps run, resolved at each use.
@@ -144,6 +152,8 @@ impl GitEnvSource {
             git_key_gate: self.git_key_gate.clone(),
             key_asking,
             configured_ssh: self.configured_ssh.clone(),
+            worktrees: self.worktrees.clone(),
+            git_ops: self.git_ops.clone(),
             engine: self.engine.clone(),
         })
     }
@@ -329,6 +339,8 @@ impl WorkQueueRpcHandler {
             terminals: self.terminals.clone(),
             notification_bus: self.notification_bus.clone(),
             git_key_gate: self.git_key_gate.clone(),
+            worktrees: self.worktrees.clone(),
+            git_ops: self.git_ops.clone(),
             configured_ssh: self
                 .config
                 .git
@@ -447,6 +459,7 @@ impl WorkQueueRpcHandler {
         let held_up = ScheduleCtx {
             fs: &self.fs,
             git: &self.git,
+            worktrees: self.worktrees.as_deref(),
             store: &store,
             pull_requests: self.pull_requests.as_ref(),
             os_user: &call.os_user,

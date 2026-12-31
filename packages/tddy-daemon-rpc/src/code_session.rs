@@ -1,7 +1,7 @@
 //! `code_navigation.CodeSession` — the code pane's bidirectional stream to its worktree's index.
 //!
 //! The first frame is `open`, authorised exactly as every other navigation method
-//! ([`WorktreeServiceImpl::resolve_listed_worktree`]). Opening asks the index daemon to **warm** the
+//! ([`ListedWorktrees::resolve_listed_worktree`]). Opening asks the index daemon to **warm** the
 //! worktree (`code_index.Warm`, drained here: it is the trigger, not the progress) and then follows
 //! the root (`code_index.WatchRoot`), relaying every message as a `progress` event for as long as the
 //! stream is open — so a reload after an edit shows here too.
@@ -43,7 +43,7 @@ use tddy_service::proto::code_navigation::code_session_request::Frame;
 use tddy_service::proto::code_navigation::{
     CodeQuery, CodeQueryAnswer, CodeQueryHeld, CodeSessionEvent, CodeSessionRequest,
 };
-use tddy_worktree_service::WorktreeServiceImpl;
+use tddy_worktree_service_api::api::worktree_inspection::ListedWorktrees;
 use tokio::sync::mpsc;
 use tokio::task::{AbortHandle, JoinError, JoinSet};
 use tokio_stream::wrappers::ReceiverStream;
@@ -67,7 +67,7 @@ type Events = mpsc::Sender<Result<CodeSessionEvent, Status>>;
 /// Serves one code session over `frames`, returning the stream its events are sent on. A session
 /// that cannot open, or breaks, ends that stream with the reason as its last item.
 pub(crate) fn start(
-    worktrees: Arc<WorktreeServiceImpl>,
+    worktrees: Arc<dyn ListedWorktrees>,
     index_daemon: Option<Arc<dyn IndexChannelSource>>,
     workspaces: Arc<dyn IndexedWorkspaces>,
     frames: tddy_rpc::Streaming<CodeSessionRequest>,
@@ -75,7 +75,7 @@ pub(crate) fn start(
     let (events, rx) = mpsc::channel(EVENT_BUFFER);
     tokio::spawn(async move {
         if let Err(status) = run(
-            &worktrees,
+            worktrees.as_ref(),
             index_daemon.as_ref(),
             workspaces.as_ref(),
             frames,
@@ -92,7 +92,7 @@ pub(crate) fn start(
 
 /// Opens the session from its first frame, then serves it until the pane leaves.
 async fn run(
-    worktrees: &WorktreeServiceImpl,
+    worktrees: &dyn ListedWorktrees,
     index_daemon: Option<&Arc<dyn IndexChannelSource>>,
     workspaces: &dyn IndexedWorkspaces,
     mut frames: tddy_rpc::Streaming<CodeSessionRequest>,

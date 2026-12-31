@@ -166,8 +166,11 @@ fn a_daemon_named(
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
-    // The worktree operations the daemon's runtime installs.
+    // The worktree operations and git-operation runner the daemon's runtime installs.
     .with_host_worktrees(Arc::new(
+        tddy_worktree_service::host_worktrees::GitHostWorktrees,
+    ))
+    .with_session_git_op_runner(Arc::new(
         tddy_worktree_service::host_worktrees::GitHostWorktrees,
     ));
     let daemon = TestDaemon::from_host(host);

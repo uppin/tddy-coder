@@ -172,6 +172,20 @@ impl DaemonSessionHost {
         self
     }
 
+    /// The worktree operations this host was given, for the RPC handlers built over it.
+    #[must_use]
+    pub fn installed_worktrees(&self) -> Option<Arc<dyn HostWorktrees>> {
+        self.installs.host_worktrees.clone()
+    }
+
+    /// The runner of git operations on a session's worktree this host was given.
+    #[must_use]
+    pub fn session_git_op_runner(
+        &self,
+    ) -> Option<Arc<dyn tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner>> {
+        self.installs.session_git_op_runner.clone()
+    }
+
     /// The worktree operations this host was given, or the refusal naming `what` was not done.
     pub(crate) fn host_worktrees(
         &self,

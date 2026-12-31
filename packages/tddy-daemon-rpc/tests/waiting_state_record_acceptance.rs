@@ -293,7 +293,7 @@ impl PausedConversation {
     /// The session's live activity, as a web client follows it: records published after this call, no snapshot.
     async fn follow_live_activity(
         &self,
-    ) -> tddy_worktree_service::stream::MpscResultStream<
+    ) -> tddy_worktree_service_api::api::stream::MpscResultStream<
         tddy_service::proto::activity::AgentActivityRecord,
     > {
         self.service

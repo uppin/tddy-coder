@@ -10,6 +10,7 @@
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-11-10-orchestrator-sessions.md
 //! Changeset: docs/dev/changesets/2026-11-12-orchestrator-role.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::{Path, PathBuf};

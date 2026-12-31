@@ -501,18 +501,8 @@ fn daemon_over_with_host_service(
     .with_artifact_manifests(Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
-    ))
-    // The worktree operations and size calculator the daemon's runtime installs.
-    .with_host_worktrees(Arc::new(
-        tddy_worktree_service::host_worktrees::GitHostWorktrees,
-    ))
-    .with_worktree_size_calculator(Arc::new(
-        tddy_worktree_service::worktrees::WorktreeSizeCalculator::new(
-            tddy_worktree_service_rules::sizes::projects_stats_cache_root(sessions_base),
-            tddy_worktree_service::worktrees::DAEMON_SIZE_WALK_PERMITS,
-            tddy_fs_testing::disk_fs(),
-        ),
     ));
+    let host = with_worktree_operations(host, sessions_base);
     let daemon = match host_service {
         Some(host_service) => {
             let (host, handlers) = RpcHandlers::install(customise(host));
@@ -526,6 +516,31 @@ fn daemon_over_with_host_service(
     };
     daemon.as_arc().install_sandbox_rpc_bridge();
     daemon
+}
+
+/// The worktree operations, git-operation runner and size calculator the daemon's runtime
+/// installs. A tests-only wiring part turns `real-worktrees` on; this crate's own suites may not
+/// name the implementation, so their hosts have none and refuse, by name, the work that needs it.
+#[cfg(feature = "real-worktrees")]
+fn with_worktree_operations(host: DaemonSessionHost, sessions_base: &Path) -> DaemonSessionHost {
+    host.with_host_worktrees(Arc::new(
+        tddy_worktree_service::host_worktrees::GitHostWorktrees,
+    ))
+    .with_session_git_op_runner(Arc::new(
+        tddy_worktree_service::host_worktrees::GitHostWorktrees,
+    ))
+    .with_worktree_size_calculator(Arc::new(
+        tddy_worktree_service::worktrees::WorktreeSizeCalculator::new(
+            tddy_worktree_service_rules::sizes::projects_stats_cache_root(sessions_base),
+            tddy_worktree_service::worktrees::DAEMON_SIZE_WALK_PERMITS,
+            tddy_fs_testing::disk_fs(),
+        ),
+    ))
+}
+
+#[cfg(not(feature = "real-worktrees"))]
+fn with_worktree_operations(host: DaemonSessionHost, _sessions_base: &Path) -> DaemonSessionHost {
+    host
 }
 
 /// The host service over `operator_home` a daemon built by [`daemon_over_customised`]

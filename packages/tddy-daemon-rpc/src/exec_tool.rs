@@ -131,6 +131,12 @@ pub(crate) struct ProjectHomeHost {
     /// The size calculator the Worktrees screen streams from, shared with the host, so a project-home
     /// `ListWorktrees` call reads the same calculation state (`#start-parity` 3/9).
     pub(crate) worktree_sizes: Option<Arc<dyn ProjectWorktreeSizes>>,
+    /// The host's worktree operations, for the stack tools; `None` refuses the work needing them.
+    pub(crate) worktrees:
+        Option<Arc<dyn tddy_worktree_service_api::api::host_worktrees::HostWorktrees>>,
+    /// What runs a push from a stack tool; `None` refuses it by name.
+    pub(crate) git_ops:
+        Option<Arc<dyn tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner>>,
     /// The catalogue, project and host RPCs `DescribeSessionStartOptions` answers its lists from,
     /// called in-process on this host (`#start-parity` 5/9).
     pub(crate) catalog: Arc<CatalogRpcHandler>,
@@ -248,6 +254,8 @@ impl ExecToolRpcHandler {
                 credential_vaults: host.credential_vaults(),
                 github_cli: host.github_cli(),
                 worktree_sizes: host.worktree_size_calculator(),
+                worktrees: host.installed_worktrees(),
+                git_ops: host.session_git_op_runner(),
                 catalog: Arc::new(CatalogRpcHandler::from_host(host)),
                 projects: Arc::new(ProjectRpcHandler::from_host(host)),
                 host_service: Arc::new(OnceLock::new()),

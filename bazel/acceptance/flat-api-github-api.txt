@@ -216,7 +216,6 @@ test //packages/tddy-worktree-service/whole/wiring-tests:nonhermetic-test-target
 test //packages/tddy-worktree-service/whole/wiring-tests:nonhermetic-test-target_worktree_stats_acceptance
 test //packages/tddy-worktree-service:tddy-worktree-service-unit
 test //packages/tddy-git:test-base_freshness_acceptance
-test //packages/tddy-worktree-service:test-base_sync_cache_unit
 test //packages/tddy-worktree-service:test-bazel_cache_gc_acceptance
 test //packages/tddy-worktree-service:test-bazel_cache_release_acceptance
 test //packages/tddy-worktree-service:test-branch_owner_unit

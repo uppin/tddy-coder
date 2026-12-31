@@ -8,6 +8,11 @@ tddy_rust_crate(
     name = "tddy-daemon-rpc-whole-wiring-tests",
     testonly = True,
     lib = False,
+    # The suites' hosts, built by `tddy-daemon-rpc/tests/support`, run the real worktree operations.
+    crate_features = [
+        "default",
+        "real-worktrees",
+    ],
     dev_deps = [
         "//packages/tddy-actions",
         # What the shared fixtures of `tddy-daemon-rpc/tests/support` name, and the OS capturer,

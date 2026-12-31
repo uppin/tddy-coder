@@ -332,18 +332,22 @@ fn change_name(change: DirtyChange) -> &'static str {
 
 #[cfg(test)]
 mod tests {
-    use std::path::Path;
+    use std::path::{Path, PathBuf};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
 
     use async_trait::async_trait;
     use tddy_daemon_extensions::WorktreeSnapshot;
+    use tddy_daemon_kernel_api::api::UserDirs;
     use tddy_git_exec_contract::GitProgram;
+    use tddy_projects_api::api::ProjectStore;
     use tddy_remote_shell::{
         ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, RemoteShell,
         RemoteShellError, ShellAddress, StreamedExec,
     };
     use tddy_rpc::Status;
+    use tddy_worktree_service_api::api::filesystem_space::{FilesystemSpace, FilesystemSpaceProbe};
+    use tddy_worktree_service_api::api::git_key_gate::{GitKeyGate, KeyAsking};
     use tddy_worktree_service_api::api::host_worktrees::{
         HostWorktrees, LocalWorktreeRemoval, TargetWorktreeRemoval, WorktreeLossReads,
         WorktreeMeasurement,
@@ -352,9 +356,13 @@ mod tests {
         SessionWorktreeRemoval, WorktreeRemovalOutcome,
     };
     use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
+    use tddy_worktree_service_api::api::worktree_inspection::{
+        RemoteKeySettling, WorktreeInspection,
+    };
     use tddy_worktree_service_rules::files::{WorktreeEntry, WorktreeFileContent};
-    use tddy_worktree_service_rules::loss::{WorktreeLoss, WorktreeSyncError};
-    use tddy_worktree_service_rules::removal::RemoveWorktreeError;
+    use tddy_worktree_service_rules::loss::{SyncState, WorktreeLoss, WorktreeSyncError};
+    use tddy_worktree_service_rules::removal::{CleanWorktreeError, RemoveWorktreeError};
+    use tddy_worktree_service_rules::sizes::WorktreeDiffRow;
 
     use super::{read_host_worktree_via_shell, remove_local_worktree_via_shell};
 
@@ -380,6 +388,75 @@ mod tests {
     }
 
     impl HostWorktrees for ScriptedWorktrees {}
+
+    impl WorktreeInspection for ScriptedWorktrees {
+        fn clean_worktree_under_repo(
+            &self,
+            _git: &GitProgram,
+            _repo_root: &Path,
+            _worktree_path: &Path,
+        ) -> Result<(), CleanWorktreeError> {
+            panic!("clean_worktree_under_repo: a close cleans no worktree")
+        }
+
+        fn worktree_path_is_listed(
+            &self,
+            _git: &GitProgram,
+            _repo_root: &Path,
+            _worktree_path: &Path,
+        ) -> bool {
+            panic!("worktree_path_is_listed: a close lists no worktree")
+        }
+
+        fn list_worktree_diff_rows(
+            &self,
+            _git: &GitProgram,
+            _main_repo: &Path,
+        ) -> Vec<WorktreeDiffRow> {
+            panic!("list_worktree_diff_rows: a close lists no worktree")
+        }
+
+        fn read_sync_state(
+            &self,
+            _git: &GitProgram,
+            _worktree: &Path,
+        ) -> Result<SyncState, WorktreeSyncError> {
+            panic!("read_sync_state: a close reads no sync state")
+        }
+
+        fn project_main_repo_on_host(
+            &self,
+            _projects: &dyn ProjectStore,
+            _user_dirs: &dyn UserDirs,
+            _tddy_data_dir: &Path,
+            _os_user: &str,
+            _local_id: &str,
+            _project_id: &str,
+        ) -> Result<PathBuf, Status> {
+            panic!("project_main_repo_on_host: a close looks up no project")
+        }
+    }
+
+    #[async_trait]
+    impl RemoteKeySettling for ScriptedWorktrees {
+        async fn settle_the_remote_key(
+            &self,
+            _git: &GitProgram,
+            _gate: &dyn GitKeyGate,
+            _worktree: &Path,
+            _remote: &str,
+            _os_user: &str,
+            _asking: KeyAsking,
+        ) -> Result<(), WorktreeSyncError> {
+            panic!("settle_the_remote_key: a close reaches no remote")
+        }
+    }
+
+    impl FilesystemSpaceProbe for ScriptedWorktrees {
+        fn local_filesystem_space(&self, _path: &Path) -> Option<FilesystemSpace> {
+            panic!("local_filesystem_space: a close measures no filesystem")
+        }
+    }
 
     impl WorktreeFiles for ScriptedWorktrees {
         fn listed_files(

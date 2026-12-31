@@ -19,7 +19,7 @@ mod run;
 /// Run `op` on `target`, applying the activity gate first.
 ///
 /// The gate is checked before any git process starts, so a refused operation changes nothing.
-pub fn run_git_op(
+pub(crate) fn run_git_op(
     git: &GitProgram,
     target: &SessionTarget,
     op: GitOp,

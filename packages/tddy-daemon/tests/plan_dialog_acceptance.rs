@@ -552,6 +552,7 @@ fn the_entry_for(
         tddy_fs_testing::disk_fs(),
         tddy_workspace_bins::git_stub::git_resolver(),
         Arc::new(project.worktree_service.clone()),
+        Arc::new(tddy_worktree_service::host_worktrees::GitHostWorktrees),
         index_daemon.map(|registry| Arc::new(registry) as Arc<dyn IndexChannelSource>),
         Arc::new(tddy_index_daemon::HostIndexedWorkspaces::rust_only(
             tddy_fs_testing::disk_fs(),
