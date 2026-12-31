@@ -15,10 +15,10 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 use std::path::{Component, Path};
 use tddy_git_exec_contract::GitProgram;
-use tddy_worktree_service::session_target::HomeCaller;
 use tddy_worktree_service::worktree_files::{
     list_worktree_directory_entries_on, read_worktree_file_utf8_on,
 };
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 /// The arguments of the two tools that name a target session.
 #[derive(Deserialize)]

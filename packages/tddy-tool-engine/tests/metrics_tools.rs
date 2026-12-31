@@ -23,8 +23,8 @@ use tddy_tool_engine::start_ledger::{StartHandle, StartLedgerRecord};
 use tddy_tool_engine::start_options::{StartOptions, StartOptionsQuery};
 use tddy_tool_engine::start_session_args::StartSessionArgs;
 use tddy_tool_engine::ToolOutcome;
-use tddy_worktree_service::session_git_ops::PushIdentity;
-use tddy_worktree_service::session_target::{HomeCaller, SessionTarget, TargetRecord};
+use tddy_worktree_service_rules::session_git_ops::PushIdentity;
+use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget, TargetRecord};
 
 /// 2026-12-04T12:00:00Z.
 fn noon() -> SystemTime {

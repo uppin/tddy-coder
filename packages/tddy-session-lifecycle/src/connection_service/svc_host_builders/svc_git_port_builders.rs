@@ -57,11 +57,11 @@ impl DaemonSessionHost {
     }
 
     /// Substitute what runs project-home session git ops (`PushSessionBranch`, etc.) (builder).
-    /// `None` (the default) runs `tddy_worktree_service::session_git_ops::run_git_op`.
+    /// `None` (the default) runs `tddy_worktree_service_rules::session_git_ops::run_git_op`.
     #[must_use]
     pub fn with_session_git_op_runner(
         mut self,
-        runner: Arc<dyn tddy_worktree_service::session_git_ops::SessionGitOpRunner>,
+        runner: Arc<dyn tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner>,
     ) -> Self {
         self.debug_assert_rpc_families_not_installed("with_session_git_op_runner");
         self.installs.session_git_op_runner = Some(runner);

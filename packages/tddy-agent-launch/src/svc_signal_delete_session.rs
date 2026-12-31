@@ -7,7 +7,8 @@ use tddy_service_interface::proto::session::{
     DeleteSessionRequest, DeleteSessionResponse, SignalSessionRequest, SignalSessionResponse,
 };
 use tddy_session_activity::session_deletion;
-use tddy_worktree_service::worktree_removed_marker::worktree_removal_recorded_on;
+use tddy_worktree_service_rules::removal::no_worktree_operations;
+use tddy_worktree_service_rules::removed_marker::worktree_removal_recorded_on;
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -345,6 +346,9 @@ impl LaunchSessions {
         // close records its outcome in.
         self.session_closes.refuse_while_closing(session_id)?;
         let sessions_base = self.sessions_base_for_delete(os_user)?;
+        // A host that cannot remove the session's worktree refuses here, before a process is ended
+        // or a peer is asked anything.
+        self.refuse_a_delete_that_cannot_remove_the_worktree(&sessions_base, session_id)?;
         // Every part a peer holds is checked before anything here is torn down: a delete one of
         // them would refuse is refused with the session and its agent still running.
         self.refuse_a_delete_a_peer_would_refuse(&sessions_base, session_id)
@@ -396,7 +400,7 @@ impl LaunchSessions {
             tddy_session_split::as_user_session_deletion::AsUserDeletion {
                 git: &self.git_program()?,
                 fs: &self.fs,
-                removal: &tddy_worktree_service::target_worktrees::ShellSessionWorktreeRemoval,
+                worktrees: self.worktrees.as_deref(),
             },
             os_user,
             &sessions_base,
@@ -462,6 +466,30 @@ impl LaunchSessions {
         Ok(())
     }
 
+    /// The refusal of a delete this host could not finish: the session records a worktree of its
+    /// own and no worktree operations were given to remove it with.
+    fn refuse_a_delete_that_cannot_remove_the_worktree(
+        &self,
+        sessions_base: &std::path::Path,
+        session_id: &str,
+    ) -> Result<(), Status> {
+        if self.worktrees.is_some() {
+            return Ok(());
+        }
+        let session_dir = unified_session_dir_path(sessions_base, session_id);
+        let worktree = session_deletion::own_worktree_of(
+            &*self.fs,
+            &session_dir,
+            Some(self.coding_agents.agents()),
+        );
+        match worktree {
+            Some(worktree) => Err(no_worktree_operations(&format!(
+                "the delete of session {session_id}, whose worktree {worktree} would be left behind,"
+            ))),
+            None => Ok(()),
+        }
+    }
+
     /// Remove the session's worktree on its target, while its record still names it.
     async fn remove_the_target_worktree(
         &self,
@@ -477,11 +505,9 @@ impl LaunchSessions {
                 &subject,
                 self.coder_credentials.as_ref(),
             )?;
-            tddy_worktree_service::target_worktrees::remove_target_worktree(
-                shell.as_ref(),
-                &worktree,
-            )
-            .await?;
+            self.host_worktrees(&format!("the removal of the target worktree {worktree}"))?
+                .remove_target_worktree(shell.as_ref(), &worktree)
+                .await?;
         }
         Ok(())
     }

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_projects_api::api::ProjectStore;
-use tddy_worktree_service::worktrees;
+use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
 
 use super::is_daemon_managed_worktree;
 
@@ -61,6 +61,7 @@ pub(crate) fn remove_managed_worktree_dir(
 pub(super) fn remove_session_worktree(
     git: &GitProgram,
     fs: &dyn tddy_fs_contract::Fs,
+    worktrees: &dyn HostWorktrees,
     projects: Option<(&dyn ProjectStore, &Path)>,
     session_id: &str,
     metadata: &Option<tddy_changeset_api::api::session_metadata::SessionMetadata>,
@@ -75,7 +76,7 @@ pub(super) fn remove_session_worktree(
             match store.find_project(pd, project_id) {
                 Ok(Some(ref project)) => {
                     let repo_root = PathBuf::from(&project.main_repo_path);
-                    match worktrees::remove_worktree_under_repo(git, &repo_root, &worktree) {
+                    match worktrees.remove_worktree_under_repo(git, &repo_root, &worktree) {
                         Ok(()) => {
                             log::info!(
                                 "delete_session_directory: git worktree remove {:?} for {}",
@@ -119,7 +120,7 @@ pub(super) fn remove_session_worktree(
             if is_daemon_managed_worktree(&worktree) {
                 match remove_managed_worktree_dir(fs, &worktree, session_id) {
                     FallbackRemovalOutcome::Removed | FallbackRemovalOutcome::AlreadyGone => {
-                        tddy_worktree_service::bazel_cache::release_on_this_host(&worktree);
+                        worktrees.release_bazel_cache_on_this_host(&worktree);
                         prune_worktree_registration(
                             git,
                             projects,

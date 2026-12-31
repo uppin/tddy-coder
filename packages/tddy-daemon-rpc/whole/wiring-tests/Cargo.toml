@@ -38,6 +38,7 @@ tddy-process-capture = { path = "../../../tddy-process-capture" }
 tddy-session-activity = { path = "../../../tddy-session-activity" }
 tddy-task = { path = "../../../tddy-task" }
 tddy-worktree-service = { path = "../../../tddy-worktree-service" }
+tddy-worktree-service-rules = { path = "../../../tddy-worktree-service/rules" }
 tddy-actions = { path = "../../../tddy-actions" }
 tddy-actions-testing = { path = "../../../tddy-actions/testing" }
 tddy-connectrpc = { path = "../../../tddy-connectrpc" }

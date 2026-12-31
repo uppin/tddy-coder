@@ -52,6 +52,7 @@ const GATE_SOURCE_DIRS: &[&str] = &[
     "tddy-session-lifecycle/src",
     "tddy-worktree-service/src",
     "tddy-worktree-service/api",
+    "tddy-worktree-service/rules/src",
 ];
 
 /// [`GATE_SOURCE_DIRS`] as paths.
@@ -159,7 +160,7 @@ fn no_gate_in_the_session_crates_compares_a_session_type_with_an_agents_name() {
     assert!(
         covers("tddy-session-activity/src/service/hook_reports.rs")
             && covers("tddy-agent-launch/src/svc_start_session_core.rs")
-            && covers("tddy-worktree-service/src/branch_owner.rs")
+            && covers("tddy-worktree-service/rules/src/branch_owner.rs")
             && covers("tddy-worktree-service/api/branch_intent.rs"),
         "the scan must cover every gate crate, but it read {sources:#?}"
     );

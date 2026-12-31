@@ -443,22 +443,22 @@ const PROJECTS_ACCOUNT_TOKEN: &str = "gho_the_projects_account";
 /// [`tddy_worktree_service::session_git_ops::run_git_op`] on `tddy-git-stub`.
 #[derive(Default)]
 struct RecordingGitOpRunner {
-    pushes: std::sync::Mutex<Vec<tddy_worktree_service::session_git_ops::PushIdentity>>,
+    pushes: std::sync::Mutex<Vec<tddy_worktree_service_rules::session_git_ops::PushIdentity>>,
 }
 
-impl tddy_worktree_service::session_git_ops::SessionGitOpRunner for RecordingGitOpRunner {
+impl tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner for RecordingGitOpRunner {
     fn run_git_op(
         &self,
-        target: &tddy_worktree_service::session_target::SessionTarget,
-        op: tddy_worktree_service::session_git_ops::GitOp,
-        push_identity: &tddy_worktree_service::session_git_ops::PushIdentity,
+        target: &tddy_worktree_service_rules::session_target::SessionTarget,
+        op: tddy_worktree_service_rules::session_git_ops::GitOp,
+        push_identity: &tddy_worktree_service_rules::session_git_ops::PushIdentity,
     ) -> Result<
-        tddy_worktree_service::session_git_ops::GitOpOutcome,
-        tddy_worktree_service::session_git_ops::GitOpError,
+        tddy_worktree_service_rules::session_git_ops::GitOpOutcome,
+        tddy_worktree_service_rules::session_git_ops::GitOpError,
     > {
         if matches!(
             op,
-            tddy_worktree_service::session_git_ops::GitOp::Push { .. }
+            tddy_worktree_service_rules::session_git_ops::GitOp::Push { .. }
         ) {
             self.pushes.lock().unwrap().push(push_identity.clone());
         }

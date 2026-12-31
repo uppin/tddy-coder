@@ -13,7 +13,7 @@ use std::time::Duration;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::activity::{SessionUsageSnapshot, UsageConversation};
 use tddy_usage_api::api::{ConversationRecord, UsageAccounting};
-use tddy_worktree_service::stream::MpscResultStream;
+use tddy_worktree_service_api::api::stream::MpscResultStream;
 use tokio::sync::{mpsc, watch};
 
 use crate::service::ports::UsageBindings;

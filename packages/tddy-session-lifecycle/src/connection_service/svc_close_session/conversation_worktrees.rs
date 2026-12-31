@@ -4,6 +4,7 @@ use crate::connection_service::svc_close_session::worktree_reads::conversation_d
 use crate::connection_service::svc_close_session::worktree_reads::read_local_worktree;
 use crate::connection_service::svc_close_session::worktree_reads::unavailable;
 use std::path::Path;
+use std::sync::Arc;
 use tddy_service::proto::session::{CloseSessionWorktree, CloseSessionWorktreeOwner};
 use tddy_session_split::service_util::supervised_shell_for_user;
 use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
@@ -11,6 +12,7 @@ use tddy_subagent_worktree_api::api::conversation_worktrees::{
     ConversationWorktreeSource, SessionConversations,
 };
 use tddy_subagent_worktree_api::api::layout::SUBAGENT_WORKTREES_DIR;
+use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
 
 /// Every clone-placed conversation worktree under the session worktree `session_worktree`, each
 /// read for what removing it would lose (above the commit the conversation started from). A
@@ -18,6 +20,7 @@ use tddy_subagent_worktree_api::api::layout::SUBAGENT_WORKTREES_DIR;
 /// session's worktree would delete whatever it holds. A host with no conversation worktree
 /// `source` cannot read them, so it reports them the same way.
 pub(super) async fn conversation_worktrees_in(
+    host: &Arc<dyn HostWorktrees>,
     source: Option<&dyn ConversationWorktreeSource>,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     session_worktree: &Path,
@@ -26,7 +29,7 @@ pub(super) async fn conversation_worktrees_in(
 ) -> Vec<PlannedWorktree> {
     let directory = session_worktree.join(SUBAGENT_WORKTREES_DIR);
     let names = if let Some(shell) = supervised_shell_for_user(fs, os_user) {
-        match conversation_directory_names_via_shell(shell.as_ref(), &directory).await {
+        match conversation_directory_names_via_shell(host, shell.as_ref(), &directory).await {
             Ok(names) => names,
             Err(error) => return vec![unlistable_conversations(&directory, &error)],
         }
@@ -50,7 +53,14 @@ pub(super) async fn conversation_worktrees_in(
     let worktrees = source.of_session(git, std::sync::Arc::clone(fs), session_worktree, session_id);
     let mut planned = Vec::new();
     for name in names {
-        plan_conversation_worktree(session_worktree, worktrees.as_ref(), &mut planned, name).await;
+        plan_conversation_worktree(
+            host,
+            session_worktree,
+            worktrees.as_ref(),
+            &mut planned,
+            name,
+        )
+        .await;
     }
     planned
 }
@@ -58,6 +68,7 @@ pub(super) async fn conversation_worktrees_in(
 /// Plan the conversation worktree in directory `name` of the session worktree's conversations, read
 /// for what removing it would lose — or why it cannot be — and add it to `planned`.
 async fn plan_conversation_worktree(
+    host: &Arc<dyn HostWorktrees>,
     session_worktree: &Path,
     worktrees: &dyn SessionConversations,
     planned: &mut Vec<PlannedWorktree>,
@@ -78,7 +89,7 @@ async fn plan_conversation_worktree(
         Ok(Some(found)) => (
             CloseSessionWorktree {
                 branch: found.branch().to_string(),
-                ..read_local_worktree(found.root(), Some(found.base())).await
+                ..read_local_worktree(host, found.root(), Some(found.base())).await
             },
             Removal::Conversation(found),
         ),
@@ -95,7 +106,7 @@ async fn plan_conversation_worktree(
             ),
             without_base(),
         ),
-        Ok(None) => (read_local_worktree(&root, None).await, without_base()),
+        Ok(None) => (read_local_worktree(host, &root, None).await, without_base()),
         Err(error) => (
             unavailable(CloseSessionWorktree::default(), error.to_string()),
             without_base(),

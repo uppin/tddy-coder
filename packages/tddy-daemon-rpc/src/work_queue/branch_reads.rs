@@ -21,7 +21,7 @@ use tddy_service::proto::work_queue::{
 use tddy_session_lifecycle::connection_service::{resolve_os_user, wire_same};
 use tddy_session_lifecycle::session_reader::DaemonSessionListing;
 use tddy_work_queue_api::api::engine::WorkQueueEngine;
-use tddy_worktree_service::branch_owner::find_session_owning_branch;
+use tddy_worktree_service_rules::branch_owner::find_session_owning_branch;
 
 /// What a `QueryBranch` leg's lane answered, as the leg reports it: a **refusal** — the lane was
 /// full, `Unavailable` — fails the whole query, because answering "no worktree" or "no remote" for a
@@ -139,7 +139,6 @@ impl WorkQueueRpcHandler {
                 "QueryBranch: scan sessions by branch",
                 move || {
                     find_session_owning_branch(
-                        fs.as_ref(),
                         &DaemonSessionListing::new(std::sync::Arc::clone(&fs), live),
                         &sessions_base_for_scan,
                         &branch_for_scan,

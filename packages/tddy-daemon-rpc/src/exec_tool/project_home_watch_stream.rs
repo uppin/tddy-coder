@@ -25,7 +25,7 @@ use tddy_tool_engine::project_home_watch_stream_tools::{
     ProjectHomeWatchStreamPort, WatchStreamRequest,
 };
 use tddy_tool_engine::project_home_watch_tools::NO_SESSION_WATCHES;
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 use tokio::time::Instant;
 
 use super::watch_wake::wake_event_text;

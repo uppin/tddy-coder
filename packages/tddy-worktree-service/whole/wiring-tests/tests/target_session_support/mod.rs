@@ -17,10 +17,10 @@ use tddy_projects_api::api::ProjectData;
 use tddy_remote_shell::{RemoteShell, SshShell};
 use tddy_rpc::Status;
 use tddy_testing_commons::remote_target::StandInSshTarget;
-use tddy_worktree_service::target_worktrees::TargetShells;
 use tddy_worktree_service::test_util::TestDataDir;
 use tddy_worktree_service::test_util::TEST_TOKEN;
 use tddy_worktree_service::WorktreeServiceImpl;
+use tddy_worktree_service_api::api::target_shells::TargetShells;
 
 pub const SESSION_ID: &str = "01a1fcba-5ee1-7240-9d69-a7512de61640";
 /// The session's branch, on the target's clone.

@@ -501,6 +501,17 @@ fn daemon_over_with_host_service(
     .with_artifact_manifests(Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
+    // The worktree operations and size calculator the daemon's runtime installs.
+    .with_host_worktrees(Arc::new(
+        tddy_worktree_service::host_worktrees::GitHostWorktrees,
+    ))
+    .with_worktree_size_calculator(Arc::new(
+        tddy_worktree_service::worktrees::WorktreeSizeCalculator::new(
+            tddy_worktree_service_rules::sizes::projects_stats_cache_root(sessions_base),
+            tddy_worktree_service::worktrees::DAEMON_SIZE_WALK_PERMITS,
+            tddy_fs_testing::disk_fs(),
+        ),
     ));
     let daemon = match host_service {
         Some(host_service) => {
@@ -834,12 +845,12 @@ pub fn a_host_with_worktree_cut(
 }
 
 /// [`a_host_as_current_user_with_gh_at`] with a custom
-/// [`SessionGitOpRunner`](tddy_worktree_service::session_git_ops::SessionGitOpRunner).
+/// [`SessionGitOpRunner`](tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner).
 pub fn a_host_as_current_user_with_gh_and_git_op_runner_at(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
     gh: &Path,
-    runner: Arc<dyn tddy_worktree_service::session_git_ops::SessionGitOpRunner>,
+    runner: Arc<dyn tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner>,
 ) -> Host {
     let gh = gh.to_path_buf();
     host_built_with(
@@ -886,7 +897,7 @@ pub fn a_host_as_current_user_with_gh_and_key_gate_at(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
     gh: &Path,
-    gate: Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>,
+    gate: Arc<dyn tddy_worktree_service_api::api::git_key_gate::GitKeyGate>,
 ) -> Host {
     let gh = gh.to_path_buf();
     host_built_with(

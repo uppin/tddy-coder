@@ -15,7 +15,7 @@ use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_activity::work_queue_activity::{Actor, WorkQueueChange};
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 use tddy_work_queue_api::api::landing::EngineRefusal;
-use tddy_worktree_service::session_target::TargetRecord;
+use tddy_worktree_service_rules::session_target::TargetRecord;
 
 use super::links::LinkCall;
 use super::move_activity::{ActivitySink, MovedQueue};
@@ -88,7 +88,7 @@ pub(crate) struct GitEnvSource {
     /// Settles the queue fetch's SSH key before git runs (`#key-unlock` 5/7); `None` fetches as
     /// before.
     pub(crate) git_key_gate:
-        Option<std::sync::Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
+        Option<std::sync::Arc<dyn tddy_worktree_service_api::api::git_key_gate::GitKeyGate>>,
     /// The daemon's configured `git.ssh_command`, which the settled fetch's batch-mode ssh keeps.
     pub(crate) configured_ssh: Option<String>,
     /// The filesystem port the queue's sessions' records are read through.
@@ -116,14 +116,16 @@ impl GitEnvSource {
         // Who the fetch's key is settled for (`#key-unlock` 5/7): the operator whose call it is,
         // or — a schedule firing in the background, no one to ask — nobody.
         let key_asking = match &actor {
-            Actor::User { login } => tddy_worktree_service::git_key_gate::KeyAsking::Caller {
-                operator: login.clone(),
-                session_id: None,
-                operation: tddy_ssh_key_api::api::KeyOperation::Fetch,
-                wait: tddy_ssh_key_api::api::PromptWait::MidSession,
-            },
+            Actor::User { login } => {
+                tddy_worktree_service_api::api::git_key_gate::KeyAsking::Caller {
+                    operator: login.clone(),
+                    session_id: None,
+                    operation: tddy_ssh_key_api::api::KeyOperation::Fetch,
+                    wait: tddy_ssh_key_api::api::PromptWait::MidSession,
+                }
+            }
             Actor::Schedule { .. } | Actor::StackFollower | Actor::Agent { .. } => {
-                tddy_worktree_service::git_key_gate::KeyAsking::Nobody
+                tddy_worktree_service_api::api::git_key_gate::KeyAsking::Nobody
             }
         };
         Ok(GitEnv {

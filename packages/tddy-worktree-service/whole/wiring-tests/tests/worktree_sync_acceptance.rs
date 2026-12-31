@@ -5,9 +5,8 @@
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_worktree_service::worktree_sync::{
-    pull_fast_forward, push_branch, read_sync_state, DirtyChange, DirtyFile, SyncStatus,
-};
+use tddy_worktree_service::worktree_sync::{pull_fast_forward, push_branch, read_sync_state};
+use tddy_worktree_service_rules::loss::{DirtyChange, DirtyFile, SyncStatus};
 
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = tddy_workspace_bins::git_stub::command()
@@ -71,7 +70,7 @@ fn commit(dir: &Path, file: &str, subject: &str) {
     git(dir, &["commit", "-m", subject]);
 }
 
-fn subjects(lines: &[tddy_worktree_service::worktree_sync::CommitLine]) -> Vec<&str> {
+fn subjects(lines: &[tddy_worktree_service_rules::loss::CommitLine]) -> Vec<&str> {
     lines.iter().map(|line| line.subject.as_str()).collect()
 }
 

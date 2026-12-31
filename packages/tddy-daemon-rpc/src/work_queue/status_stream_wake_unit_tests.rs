@@ -15,7 +15,7 @@ use tddy_rpc::Request;
 use tddy_service::proto::work_queue::{
     StreamWorkQueueStatusRequest, WorkQueueAddress, WorkQueueStatusView,
 };
-use tddy_worktree_service::pull_request_view::{
+use tddy_worktree_service_api::api::session_pull_requests::{
     PullRequestSite, PullRequestSummary, SessionPullRequests,
 };
 

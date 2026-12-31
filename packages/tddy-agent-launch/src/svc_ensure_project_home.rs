@@ -36,6 +36,7 @@ use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::PROJECT_HOME_ROLE;
+use tddy_git::fast_forward_home_worktree;
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::session::start_phase::Step as StartStep;
@@ -46,7 +47,6 @@ use tddy_service_interface::proto::session::{
 };
 use tddy_session_activity::session_reader;
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
-use tddy_worktree_service::home_worktree::fast_forward_home_worktree;
 
 use crate::launch_ports::LaunchSessions;
 use crate::project_home_start_spec::{

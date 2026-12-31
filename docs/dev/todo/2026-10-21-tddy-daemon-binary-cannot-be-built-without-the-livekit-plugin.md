@@ -7,7 +7,7 @@
 After `#satellite` no daemon library crate names a LiveKit crate: the ratchet
 (`packages/tddy-daemon-extensions/tests/livekit_is_a_satellite.rs`) allows them only in `PLUGINS` and
 the wiring crates. A host with every port at its null object serves local sessions
-(`packages/tddy-session-lifecycle/tests/host_without_integrations.rs`).
+(`packages/tddy-session-lifecycle/whole/worktree-tests/tests/host_without_integrations.rs`).
 
 What is still missing is the switch: `tddy-daemon` depends on `tddy-daemon-livekit` unconditionally,
 and `runtime.rs` wires it unconditionally, so a build without LiveKit is not possible.

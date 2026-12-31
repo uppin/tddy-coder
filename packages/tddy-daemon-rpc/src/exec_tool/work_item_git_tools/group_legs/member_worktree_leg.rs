@@ -15,7 +15,7 @@ use tddy_tool_engine::work_group_session_tools::{
     disk_allows_a_worktree, member_worktree_branch, MemberWorktreeRefusal,
 };
 use tddy_worktree_service::filesystem_space::LOW_FREE_SPACE_BYTES;
-use tddy_worktree_service::session_target::TargetRecord;
+use tddy_worktree_service_rules::session_target::TargetRecord;
 
 use super::{live_holder_of, the_branchs_worktree, DaemonStackGitTools, WorktreeFreeSpace};
 

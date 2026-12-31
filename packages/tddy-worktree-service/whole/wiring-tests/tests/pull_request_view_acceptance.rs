@@ -14,11 +14,12 @@ use tddy_github_inbox::{paths, GithubInbox, InboxError, RepoReaders, RepoSlug};
 use tddy_rpc::{Request, Status};
 use tddy_service_interface::proto::session::SessionEntry;
 use tddy_service_interface::proto::worktree::{SessionWorktreeRequest, WorktreeService};
-use tddy_worktree_service::pull_request_view::{
-    apply_cached_pull_request, pull_request_summary, pull_request_view, watch_pull_request,
-    PullRequestSite, PullRequestSummary, SessionPullRequests,
-};
+use tddy_worktree_service::pull_request_view::{pull_request_view, watch_pull_request};
 use tddy_worktree_service::test_util::{current_os_user, test_service, TEST_TOKEN};
+use tddy_worktree_service_api::api::session_pull_requests::{
+    apply_cached_pull_request, pull_request_summary, PullRequestSite, PullRequestSummary,
+    SessionPullRequests,
+};
 use tokio_stream::StreamExt;
 
 const T0: u64 = 1_795_000_000_000;

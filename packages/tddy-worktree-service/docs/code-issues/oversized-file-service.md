@@ -34,6 +34,7 @@
 | 2026-12-26 | 737 | **worse** by 4 (733 → 737): `#flat-deps` 13/15 (#1383), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-27 | 737 | **unchanged** by #1457 (`#flat-api` 2/9): the idle tracker's import switched from `tddy-task` to the library part `tddy-task-idle`, same line count. Not split here |
 | 2026-12-28 | 737 → 745 | **worse** by 8: #1481 (`#flat-ports` 10/16) — the service holds the injected `HeldSessions` port (`live_sessions` via the kernel api) beside the `Fs` port (field, constructor parameter, default `NoHeldSessions`). Not split: stacked #1488 (kernel-peers) shares the file; deferred to the stack sweep |
+| 2026-12-31 | 743 → 745 | **worse** by 2 in #1635 (`#flat-t4` 23b): the two removed modules' paths. Split not done: the node adds only injection |
 
 ## Engine refusal (2026-11-21)
 

@@ -42,7 +42,7 @@ use tddy_tool_engine::work_group_session_tools::is_work_group_session_tool;
 use tddy_tool_engine::work_item_git_tools::is_stack_git_tool;
 use tddy_tool_engine::work_queue_tools::{is_stack_tool, WorkQueueCaller};
 use tddy_tool_engine::EXEC_TOOL_SERVICE;
-use tddy_worktree_service::session_target::{CodebaseHalf, HomeCaller};
+use tddy_worktree_service_rules::session_target::{CodebaseHalf, HomeCaller};
 
 use super::home_caller_confirmation::{
     confirm_home_caller, confirmation_deadline, ConfirmedCaller, SessionsAsker,

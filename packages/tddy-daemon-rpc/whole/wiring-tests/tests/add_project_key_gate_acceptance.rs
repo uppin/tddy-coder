@@ -22,7 +22,7 @@ use tddy_service::proto::project::{
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 use tddy_ssh_key_api::api::{KeyOperation, PromptWait, SshDestination};
-use tddy_worktree_service::git_key_gate::{GitKeyGate, KeyAsking};
+use tddy_worktree_service::api::git_key_gate::{GitKeyGate, KeyAsking};
 
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;

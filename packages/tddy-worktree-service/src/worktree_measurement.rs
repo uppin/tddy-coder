@@ -15,7 +15,8 @@ use log::warn;
 use tddy_daemon_extensions::WorktreeSnapshot;
 use tddy_daemon_kernel_config::DEFAULT_SESSION_ROOM_GIT_TIMEOUT;
 
-use crate::worktrees::{parse_git_diff_numstat, WorktreeNumstat};
+use crate::worktrees::parse_git_diff_numstat;
+use tddy_worktree_service_rules::sizes::WorktreeNumstat;
 
 /// Measure `worktree_root` as it stands right now, within [`DEFAULT_SESSION_ROOM_GIT_TIMEOUT`].
 ///

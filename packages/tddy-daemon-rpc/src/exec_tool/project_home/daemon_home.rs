@@ -46,8 +46,9 @@ use tddy_tool_engine::project_home_watch_tools::{
     execute_project_home_watch_tool, is_project_home_watch_tool,
 };
 use tddy_tool_engine::start_ledger::StartLedger;
-use tddy_worktree_service::session_target::HomeCaller;
-use tddy_worktree_service::worktrees::WorktreeSizeCalculator;
+use tddy_worktree_service_api::api::host_worktrees::ProjectWorktreeSizes;
+use tddy_worktree_service_rules::removal::no_worktree_operations;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 /// [`ProjectHomePort`] over this host, for one caller: the host's session list and start run as the
 /// caller's token, and the session store is read for the worktrees the resolver needs.
@@ -86,7 +87,7 @@ pub(in crate::exec_tool) struct DaemonProjectHome {
     /// What a follow registered on another host is asked with (n5).
     pub(in crate::exec_tool) relay_credentials: super::super::notification_relay::RelayCredentials,
     /// The daemon's worktree size calculator, the one the Worktrees screen reads.
-    pub(super) worktree_sizes: Arc<WorktreeSizeCalculator>,
+    pub(super) worktree_sizes: Option<Arc<dyn ProjectWorktreeSizes>>,
     /// The host's catalogue, project and host RPCs, which `DescribeSessionStartOptions` answers its
     /// lists from in-process (`#start-parity` 5/9).
     pub(super) catalog: Arc<CatalogRpcHandler>,
@@ -128,6 +129,16 @@ pub(in crate::exec_tool) struct DaemonProjectHome {
 }
 
 impl DaemonProjectHome {
+    /// The host's worktree sizes, or the refusal of `what` on a host given none.
+    pub(super) fn worktree_sizes(
+        &self,
+        what: &str,
+    ) -> anyhow::Result<Arc<dyn ProjectWorktreeSizes>> {
+        self.worktree_sizes
+            .clone()
+            .ok_or_else(|| anyhow::anyhow!(no_worktree_operations(what).message().to_string()))
+    }
+
     /// Run `req`'s project-home tool for `home`.
     pub(in crate::exec_tool) async fn execute(
         &self,

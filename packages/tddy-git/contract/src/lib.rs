@@ -7,6 +7,9 @@ use std::process::Output;
 
 use tddy_git_exec_contract::GitProgram;
 
+mod home;
+pub use home::*;
+
 /// The ssh environment a daemon-run git operation contacts its remote with, once the key it
 /// needs has been settled into an agent (`#key-unlock`): the agent's socket, reached in batch
 /// mode. `ambient` — no socket named — is every operation that has not settled a key: it keeps
@@ -287,4 +290,43 @@ pub trait GitPlumbing: Send + Sync + Debug {
         git: &GitProgram,
         repo_root: &Path,
     ) -> Result<Vec<WorktreeInfo>, String>;
+
+    /// Create the session's own home worktree — detached at the fetched main branch ref — unless it
+    /// already exists, and return its path.
+    fn ensure_session_home_worktree(
+        &self,
+        git: &GitProgram,
+        fs: &dyn tddy_fs_contract::Fs,
+        cut: HomeWorktreeCut<'_>,
+    ) -> Result<PathBuf, HomeWorktreeError>;
+
+    /// Fetch `main_branch_ref` and fast-forward the home worktree to it.
+    fn fast_forward_home_worktree(
+        &self,
+        git: &GitProgram,
+        home: &Path,
+        main_branch_ref: &str,
+    ) -> Result<(), HomeWorktreeError>;
+
+    /// The commit `worktree` was cut from, and how far behind its upstream it is.
+    fn cut_base(&self, git: &GitProgram, worktree: &Path) -> Result<CutBase, String>;
+
+    /// The branch checked out in `worktree`.
+    fn branch_of_worktree(&self, git: &GitProgram, worktree: &Path) -> Result<String, String>;
+
+    /// Fetch the trunk's branch and report where `home` stands against it.
+    fn base_freshness(
+        &self,
+        git: &GitProgram,
+        home: &Path,
+        trunk_ref: &str,
+    ) -> Result<BaseFreshness, String>;
+
+    /// Fetch the trunk's branch and fast-forward `home` to it, reporting where it then stands.
+    fn refresh_home(
+        &self,
+        git: &GitProgram,
+        home: &Path,
+        trunk_ref: &str,
+    ) -> Result<BaseFreshness, RefreshRefusal>;
 }

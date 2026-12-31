@@ -12,11 +12,13 @@ use tddy_service_interface::proto::worktree::{
 };
 
 use super::WorktreeServiceImpl;
-use crate::git_key_gate::{settle_the_remote_key, KeyAsking};
+use crate::git_key_gate::settle_the_remote_key;
 use crate::pull_request_view::watch_pull_request;
 use crate::service_helpers::{blocking_within, sync_state_to_proto};
 use crate::stream::MpscResultStream;
-use crate::worktree_sync::{sync_remote_of, SyncState, WorktreeSyncError};
+use crate::worktree_sync::sync_remote_of;
+use tddy_worktree_service_api::api::git_key_gate::KeyAsking;
+use tddy_worktree_service_rules::loss::{SyncState, WorktreeSyncError};
 
 impl WorktreeServiceImpl {
     /// Run a sync-state read or action in session `req.session_id`'s own worktree, off the async

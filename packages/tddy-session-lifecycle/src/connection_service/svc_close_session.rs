@@ -162,10 +162,14 @@ impl DaemonSessionHost {
             PathBuf::from(project.main_repo_path),
             worktree.to_path_buf(),
         );
+        let worktrees = self
+            .host_worktrees("the removal of the session's worktree")
+            .map_err(|refusal| refusal.message().to_string())?;
         if let Some(shell) =
             tddy_session_split::service_util::supervised_shell_for_user(&self.fs, &ctx.os_user)
         {
             return worktree_reads::remove_local_worktree_via_shell(
+                &worktrees,
                 shell.as_ref(),
                 &repo,
                 &worktree,
@@ -173,7 +177,7 @@ impl DaemonSessionHost {
             )
             .await;
         }
-        let there = tddy_worktree_service::worktrees::path_is_present_on(&*self.fs, &worktree)
+        let there = tddy_worktree_service_rules::removal::path_is_present_on(&*self.fs, &worktree)
             .map_err(|error| error.to_string())?;
         if there && !planned_present {
             return Err(close_task::reappeared());
@@ -182,9 +186,7 @@ impl DaemonSessionHost {
         let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
         let fs = std::sync::Arc::clone(&self.fs);
         tokio::task::spawn_blocking(move || {
-            tddy_worktree_service::worktrees::force_remove_worktree_under_repo(
-                &git, &*fs, &repo, &worktree,
-            )
+            worktrees.force_remove_worktree_under_repo(&git, &*fs, &repo, &worktree)
         })
         .await
         .map_err(|e| format!("the removal did not finish: {e}"))?

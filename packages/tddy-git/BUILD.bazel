@@ -11,6 +11,7 @@ tddy_rust_crate(
     deps = [
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-git/contract:tddy-git-contract",
         "//packages/tddy-remote-shell/api:api",
         # The POSIX shell quoting this crate's `ssh_exec` re-exports (the `tddy-ssh-key` part).
         "//packages/tddy-ssh-key/login-run:tddy-ssh-key-login-run",

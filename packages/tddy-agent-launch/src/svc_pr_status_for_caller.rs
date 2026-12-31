@@ -303,8 +303,7 @@ impl LaunchSessions {
             self.config.spawn_worker_request_timeout(),
             "StartSession: scan sessions by branch",
             move || {
-                tddy_worktree_service::branch_owner::find_session_owning_branch(
-                    &*fs,
+                tddy_worktree_service_rules::branch_owner::find_session_owning_branch(
                     &tddy_session_activity::session_reader::DaemonSessionListing::new(
                         fs.clone(),
                         live,
@@ -401,26 +400,27 @@ impl LaunchSessions {
         let tddy_data_dir = self.tddy_data_dir.clone();
         let os_user = os_user.to_string();
         let fs = Arc::clone(&self.fs);
-        let held_by =
-            if let Some(shell) = service_util::supervised_shell_for_user(&self.fs, &os_user) {
-                crate::supervised_start_checks::find_held_primary_checkout_via_shell(
-                    &self.fs,
-                    shell.as_ref(),
-                    &tddy_data_dir,
-                    &projects_dir,
-                    sessions_base,
-                    &os_user,
-                    &repo_path,
-                    &intent,
-                    &selected_branch,
-                    &project_id,
-                    cuts_on_this_host,
-                    &live,
-                )
-                .await?
-            } else {
-                let git = self.git_program()?;
-                service_util::spawn_blocking_with_timeout(
+        let held_by = if let Some(shell) =
+            service_util::supervised_shell_for_user(&self.fs, &os_user)
+        {
+            crate::supervised_start_checks::find_held_primary_checkout_via_shell(
+                &self.fs,
+                shell.as_ref(),
+                &tddy_data_dir,
+                &projects_dir,
+                sessions_base,
+                &os_user,
+                &repo_path,
+                &intent,
+                &selected_branch,
+                &project_id,
+                cuts_on_this_host,
+                &live,
+            )
+            .await?
+        } else {
+            let git = self.git_program()?;
+            service_util::spawn_blocking_with_timeout(
                     self.config.spawn_worker_request_timeout(),
                     "StartSession: the primary checkout a start would work in, and who holds it",
                     move || {
@@ -444,25 +444,33 @@ impl LaunchSessions {
                             fs: fs.clone(),
                             sessions_base,
                         };
+                        let main_repo_paths: Vec<&Path> = projects
+                            .iter()
+                            .map(|project| Path::new(&project.main_repo_path))
+                            .collect();
                         Ok(
-                            tddy_worktree_service::primary_checkout_claim::primary_checkout_holder(
-                                &*fs, &projects, &live, &listing, &held,
+                            tddy_worktree_service_rules::primary_checkout_claim::primary_checkout_holder(
+                                &*fs,
+                                &main_repo_paths,
+                                &|session_id: &str| live.contains(session_id),
+                                &listing,
+                                &held,
                             )
                             .map(|holder| (held, holder)),
                         )
                     },
                 )
                 .await?
-            };
+        };
         if let Some((held, holder)) = held_by {
             log::info!(
                 "StartSession: refusing a start on the primary checkout {}: held by session {}",
                 held.display(),
                 holder.session_id
             );
-            return Err(tddy_worktree_service::primary_checkout_claim::refusal(
-                &held, &holder,
-            ));
+            return Err(
+                tddy_worktree_service_rules::primary_checkout_claim::refusal(&held, &holder),
+            );
         }
         Ok(())
     }

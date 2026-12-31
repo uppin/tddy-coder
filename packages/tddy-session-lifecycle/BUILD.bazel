@@ -62,7 +62,8 @@ tddy_rust_crate(
         "//packages/tddy-work-queue/api:api",
         "//packages/tddy-workflow",
         "//packages/tddy-workflow-recipes/api",
-        "//packages/tddy-worktree-service",
+        "//packages/tddy-worktree-service/api:api",
+        "//packages/tddy-worktree-service/rules:tddy-worktree-service-rules",
     ],
     dev_deps = [
         "//packages/tddy-git/testing:tddy-git-testing",
@@ -87,11 +88,7 @@ tddy_rust_crate(
     nonhermetic_tests = {
         # tmux
         "tests/claude_cli_tmux_reattach_acceptance.rs": "host-tools",
-        "tests/claude_cli_tmux_session_acceptance.rs": "host-tools",
         "tests/cli_harness_tmux_acceptance.rs": "host-tools",
-        "tests/close_session.rs": "host-tools",
-        "tests/coder_target_session_acceptance.rs": "host-tools",
-        "tests/delete_session.rs": "host-tools",
         "tests/primary_checkout_claim_acceptance.rs": "host-tools",
         "tests/resume_tab_roster_acceptance.rs": "host-tools",
         "tests/shutdown_terminations.rs": "host-tools",
@@ -101,11 +98,8 @@ tddy_rust_crate(
         "tests/tmux_wrapped_tab_acceptance.rs": "host-tools",
         "tests/yaml_only_agent_acceptance.rs": "host-tools",
         # ssh
-        "tests/close_target_session.rs": "host-tools",
         "tests/derived_host_start_acceptance.rs": "host-tools",
         "tests/orchestrator_target_start_acceptance.rs": "host-tools",
-        "tests/remote_hooks_session_acceptance.rs": "host-tools",
-        "tests/remote_target_session_acceptance.rs": "host-tools",
         "tests/ssh_exec_start_acceptance.rs": "host-tools",
         # ssh-keygen
         "tests/target_git_key_session_acceptance.rs": "host-tools",

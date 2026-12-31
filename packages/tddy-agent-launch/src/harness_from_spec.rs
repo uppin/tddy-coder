@@ -22,7 +22,7 @@ use tddy_coding_agent_specs::{
 use tddy_core::adapters::{LaunchAdapters, ResumeTokenAdapter};
 use tddy_core::provider_route::RoutedAgent;
 use tddy_rpc::Status;
-use tddy_worktree_service::branch_intent::BranchIntentPolicy;
+use tddy_worktree_service_api::api::branch_intent::BranchIntentPolicy;
 
 use crate::cursor_from_spec::NodeLauncher;
 use crate::launch_ports::LaunchSessions;

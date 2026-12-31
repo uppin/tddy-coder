@@ -51,6 +51,7 @@ tddy-task-terminal = { path = "../tddy-task/terminal" }
 tddy-discovery = { path = "../tddy-discovery" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-worktree-service = { path = "../tddy-worktree-service" }
+tddy-worktree-service-rules = { path = "../tddy-worktree-service/rules" }
 # `agent_notification_limits`: `NotifyOperator` refuses what `tddy-tools notify` refuses
 # (`#home-inbox` 11/11). Already in this crate's tree (through `tddy-task`), so no crate is added.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
@@ -59,6 +60,7 @@ futures-util = "0.3"
 # Signalling a timed-out shell's whole *process group* — `kill(-pid, …)`, which neither `std` nor
 # `tokio` exposes. Same escalation `tddy-daemon-sandbox` applies to a jail leader.
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract", features = ["tokio"] }
+tddy-git-contract = { path = "../tddy-git/contract" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

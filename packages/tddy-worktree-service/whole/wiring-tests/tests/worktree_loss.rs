@@ -12,10 +12,11 @@ use rstest::rstest;
 use tddy_remote_shell::LocalShell;
 use tddy_remote_shell_testing::InMemoryShell;
 use tddy_worktree_service::worktree_loss::{
-    parse_porcelain_status, read_local_worktree_loss, read_target_worktree_loss, WorktreeLoss,
-    LISTED_UNPUSHED_COMMITS,
+    parse_porcelain_status, read_local_worktree_loss, read_target_worktree_loss,
 };
-use tddy_worktree_service::worktree_sync::{CommitLine, DirtyChange, DirtyFile};
+use tddy_worktree_service_rules::loss::{
+    CommitLine, DirtyChange, DirtyFile, WorktreeLoss, LISTED_UNPUSHED_COMMITS,
+};
 
 fn git(dir: &Path, args: &[&str]) -> String {
     let out = tddy_workspace_bins::git_stub::command()

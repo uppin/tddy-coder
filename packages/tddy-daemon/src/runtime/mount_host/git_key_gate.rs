@@ -23,7 +23,7 @@ impl BuildContext {
         host_service: &Arc<tddy_host_service::HostServiceImpl>,
     ) -> (
         Arc<AskpassEndpoint>,
-        Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>,
+        Arc<dyn tddy_worktree_service::api::git_key_gate::GitKeyGate>,
     ) {
         let askpass_endpoint = Arc::new(AskpassEndpoint::new(
             Arc::clone(host_prompts),

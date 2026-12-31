@@ -38,7 +38,7 @@ use tddy_tool_engine::host_tools::{
 };
 use tddy_tool_engine::task_tools::{execute_task_tool, READ_TASK_OUTPUT};
 use tddy_tool_engine::ToolOutcome;
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 const SESSION: &str = "orchestrator-1";
 const LAPTOP: &str = "laptop";

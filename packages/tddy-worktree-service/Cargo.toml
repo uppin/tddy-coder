@@ -51,6 +51,8 @@ tddy-remote-shell = { path = "../tddy-remote-shell" }
 # `SessionRooms`: the port a removal closes the checkout's rooms through.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
+# The process-free rules: values and claims callers share without naming this crate.
+tddy-worktree-service-rules = { path = "rules" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

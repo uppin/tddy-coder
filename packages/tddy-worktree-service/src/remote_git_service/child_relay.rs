@@ -5,7 +5,6 @@ use crate::remote_git_service::pumps::OutputStream;
 use crate::remote_git_service::pumps::PumpProgress;
 use crate::remote_git_service::pumps::Pumps;
 use crate::remote_git_service::request::remote_pack_shell_command;
-use crate::remote_git_service::request::PackExecution;
 use crate::remote_git_service::GitChildRelay;
 use crate::remote_git_service::GIT_FRAME_CHANNEL_CAPACITY;
 use std::path::PathBuf;
@@ -15,6 +14,7 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_remote_shell_api::api::{RemoteShell, ShellStdin, SshShells, StreamedExec};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::remote_git::GitServerFrame;
+use tddy_worktree_service_rules::pack_execution::PackExecution;
 use tokio::io::AsyncWriteExt;
 use tokio::sync::{mpsc, oneshot, Mutex};
 

@@ -22,7 +22,7 @@ use tddy_service_interface::proto::activity::{
     SessionUsageSnapshot, StreamAcpReplayRequest, StreamMode, StreamSessionActivityRequest,
     StreamSessionNotificationsRequest, StreamSessionUsageRequest,
 };
-use tddy_worktree_service::stream::MpscResultStream;
+use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 #[async_trait]
 impl tddy_service_interface::proto::activity::ActivityService for ActivityServiceImpl {

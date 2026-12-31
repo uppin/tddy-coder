@@ -48,7 +48,7 @@ use tddy_service::proto::session_files::SessionFilesService;
 
 use super::SESSION_FILES_SERVICE;
 
-use tddy_worktree_service::stream::MpscResultStream;
+use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 use tddy_daemon_kernel::peer_forwarding::PeerRoute;
 

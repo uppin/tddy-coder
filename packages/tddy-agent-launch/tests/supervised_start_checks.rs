@@ -14,7 +14,7 @@ use tddy_core::{write_changeset_on, Changeset};
 use tddy_daemon_kernel::live_sessions::LiveSessions;
 use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
-use tddy_worktree_service::primary_checkout_claim::{SessionClaim, SessionListing};
+use tddy_worktree_service_rules::primary_checkout_claim::{SessionClaim, SessionListing};
 
 const USER_REPO: &str = "/nonexistent-on-host/home/alice/repos/app";
 const PARENT_ID: &str = "01a29f00-0000-7000-8000-000000000010";

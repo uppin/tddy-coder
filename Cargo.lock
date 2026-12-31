@@ -12351,7 +12351,7 @@ dependencies = [
  "tddy-workflow",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
- "tddy-worktree-service",
+ "tddy-worktree-service-rules",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -13136,6 +13136,7 @@ dependencies = [
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
  "tddy-worktree-service",
+ "tddy-worktree-service-rules",
  "tddy-zed-extensions",
  "teloxide",
  "tempfile",
@@ -13372,6 +13373,7 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git",
+ "tddy-git-contract",
  "tddy-git-exec-contract",
  "tddy-github",
  "tddy-github-inbox",
@@ -13410,6 +13412,7 @@ dependencies = [
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
  "tddy-worktree-service",
+ "tddy-worktree-service-rules",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -13483,6 +13486,7 @@ dependencies = [
  "tddy-work-queue",
  "tddy-workspace-bins",
  "tddy-worktree-service",
+ "tddy-worktree-service-rules",
  "tempfile",
  "tokio",
 ]
@@ -13846,6 +13850,7 @@ dependencies = [
  "tddy-remote-shell-testing",
  "tddy-ssh-key-login-run",
  "tddy-workspace-bins",
+ "tempfile",
  "tokio",
 ]
 
@@ -13863,6 +13868,7 @@ dependencies = [
 name = "tddy-git-contract"
 version = "0.1.0"
 dependencies = [
+ "serde",
  "tddy-fs-contract",
  "tddy-git-exec-contract",
 ]
@@ -15445,7 +15451,7 @@ dependencies = [
  "tddy-usage-records",
  "tddy-workflow",
  "tddy-workspace-bins",
- "tddy-worktree-service",
+ "tddy-worktree-service-rules",
  "tempfile",
  "tokio",
  "tonic 0.12.3",
@@ -15484,6 +15490,8 @@ dependencies = [
  "tddy-session-activity",
  "tddy-usage",
  "tddy-usage-records",
+ "tddy-workspace-bins",
+ "tddy-worktree-service",
  "tempfile",
  "tokio",
 ]
@@ -15770,7 +15778,7 @@ dependencies = [
  "tddy-workflow",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
- "tddy-worktree-service",
+ "tddy-worktree-service-rules",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
@@ -15953,6 +15961,63 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-session-lifecycle-whole-worktree-tests"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "bytes",
+ "futures-util",
+ "libc",
+ "pretty_assertions",
+ "prost 0.13.5",
+ "serde_json",
+ "serde_yaml",
+ "serial_test",
+ "tddy-accounts",
+ "tddy-actions-contract",
+ "tddy-actions-testing",
+ "tddy-actions-tools",
+ "tddy-agent-launch",
+ "tddy-cli-sessions",
+ "tddy-coding-agent-specs",
+ "tddy-core",
+ "tddy-credentials",
+ "tddy-daemon-auth",
+ "tddy-daemon-auth-session-tokens",
+ "tddy-daemon-extensions",
+ "tddy-daemon-kernel",
+ "tddy-daemon-kernel-config",
+ "tddy-daemon-sandbox",
+ "tddy-discovery",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
+ "tddy-git",
+ "tddy-git-testing",
+ "tddy-github-session-token",
+ "tddy-host-service",
+ "tddy-projects",
+ "tddy-rpc",
+ "tddy-sandbox-contract",
+ "tddy-sandbox-fixtures",
+ "tddy-sandbox-testing",
+ "tddy-service",
+ "tddy-session-activity",
+ "tddy-session-lifecycle",
+ "tddy-session-split",
+ "tddy-spawn",
+ "tddy-subagent-worktree",
+ "tddy-task",
+ "tddy-terminal-rpc",
+ "tddy-testing-commons",
+ "tddy-workspace-bins",
+ "tddy-worktree-service",
+ "tddy-worktree-service-rules",
+ "tempfile",
+ "tokio",
+ "tokio-util",
+]
+
+[[package]]
 name = "tddy-session-split"
 version = "0.1.0"
 dependencies = [
@@ -15992,6 +16057,7 @@ dependencies = [
  "tddy-task",
  "tddy-task-contract",
  "tddy-workspace-bins",
+ "tddy-worktree-service-rules",
  "tempfile",
  "tokio",
  "tokio-util",
@@ -16487,6 +16553,7 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-workspace-bins",
  "tddy-worktree-service",
+ "tddy-worktree-service-rules",
  "tempfile",
  "tokio",
 ]
@@ -16572,6 +16639,7 @@ dependencies = [
  "tddy-discovery",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-git-contract",
  "tddy-git-exec-contract",
  "tddy-remote-shell",
  "tddy-remote-shell-redact",
@@ -16587,6 +16655,7 @@ dependencies = [
  "tddy-workflow",
  "tddy-workspace-bins",
  "tddy-worktree-service",
+ "tddy-worktree-service-rules",
  "tempfile",
  "tokio",
 ]
@@ -17123,10 +17192,24 @@ dependencies = [
  "tddy-task-idle",
  "tddy-testing-commons",
  "tddy-workspace-bins",
+ "tddy-worktree-service-rules",
  "tempfile",
  "tokio",
  "tokio-stream",
  "uuid",
+]
+
+[[package]]
+name = "tddy-worktree-service-rules"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "log",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
+ "tddy-rpc",
+ "tempfile",
 ]
 
 [[package]]
@@ -17140,6 +17223,7 @@ dependencies = [
  "pretty_assertions",
  "rstest 0.24.0",
  "serial_test",
+ "tddy-coding-agent-specs",
  "tddy-connectrpc",
  "tddy-core",
  "tddy-daemon-auth",
@@ -17160,10 +17244,12 @@ dependencies = [
  "tddy-rpc",
  "tddy-service-interface",
  "tddy-session-lifecycle",
+ "tddy-session-split",
  "tddy-session-worktree",
  "tddy-testing-commons",
  "tddy-workspace-bins",
  "tddy-worktree-service",
+ "tddy-worktree-service-rules",
  "tempfile",
  "tokio",
  "tokio-stream",

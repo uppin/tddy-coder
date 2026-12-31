@@ -20,6 +20,10 @@ pub use plumbing::GitCli;
 
 mod divergence;
 pub use divergence::count_divergence;
+mod home_worktree;
+pub use home_worktree::*;
+mod base_freshness;
+pub use base_freshness::*;
 mod refs;
 pub use refs::*;
 mod rev;

@@ -11,7 +11,7 @@
 //! - a rebase (`work_item_repoint`, `work_item_set_parents`) is refused, untouched, while that worktree has
 //!   uncommitted changes or the node's session is running, then force-pushes with lease to the
 //!   project's remote with the project account's token
-//!   ([`tddy_worktree_service::session_git_ops::PushIdentity`]);
+//!   ([`tddy_worktree_service_rules::session_git_ops::PushIdentity`]);
 //! - `work_item_resolve_conflicts` finds the conflicting paths with `git merge-tree --write-tree`,
 //!   leaving the worktree exactly as it was, and with `delegate` hands them to the node's session
 //!   through `SendSessionMessage` (running) or `ResumeSession` with the message (stopped) —
@@ -347,7 +347,7 @@ pub(super) struct DaemonStackGitTools {
     worktree_free_space: Arc<dyn group_legs::WorktreeFreeSpace>,
     /// Settles the queue fetch's SSH key before git runs (`#key-unlock` 5/7); `None` fetches as
     /// before.
-    git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
+    git_key_gate: Option<Arc<dyn tddy_worktree_service_api::api::git_key_gate::GitKeyGate>>,
     /// The GitHub user whose call the fetch's key is settled for.
     github_user: String,
     /// The daemon's configured `git.ssh_command`, which the settled fetch's batch-mode ssh keeps.

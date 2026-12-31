@@ -73,7 +73,7 @@ uses it to refuse every other tool for a read-only (project-home) session in `Ex
 `DiffSessionWorktree` (`project_home_tool_defs`) and runs them (`execute_project_home_tool`) over a
 `ProjectHomePort` the daemon implements: `list_sessions`, `start_session` and `target_records` (every
 session's project, worktree, branch, base ref and activity, which
-`tddy_worktree_service::session_target` resolves). Target and path refusals are `is_error` outcomes
+`tddy_worktree_service_rules::session_target` resolves). Target and path refusals are `is_error` outcomes
 naming the reason; the role gate is the daemon's. `session_offered_catalog(is_project_home, choices)`
 is the one answer to "which exec tools is this session offered" (the project-home catalog for a
 project-home session, its `StartSession` schema offering the daemon's eligible hosts and recipes;

@@ -22,7 +22,7 @@ use tddy_task_api::api::{TaskHandle, Tasks};
 use tddy_tool_engine::host_tools::{
     execute_host_tool, not_on_roster, HostToolPort, ScheduleShutdown,
 };
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 /// How long a start or stop answer waits for its task to begin — its first log line, or its
 /// end — so the answer's "follow it with ReadTaskOutput / WaitForTask" holds at once: the task

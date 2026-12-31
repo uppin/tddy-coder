@@ -13,7 +13,7 @@ use tddy_service_acp::proto::{
     acp_agent_message, content_block, session_update, AcpAgentMessage, ContentChunk,
 };
 use tddy_tool_engine::session_follow::{SessionActivity, ToolCallBodies, TranscriptItem};
-use tddy_worktree_service::session_target::SessionTarget;
+use tddy_worktree_service_rules::session_target::SessionTarget;
 
 fn session_dir(sessions_base: &Path, target: &SessionTarget) -> PathBuf {
     unified_session_dir_path(sessions_base, &target.session_id)

@@ -12,7 +12,7 @@
   session directory, and the stream ends `CANCELLED` (`packages/tddy-agent-launch/src/start_task.rs`,
   `undo_a_cancelled_start`; pinned by
   `cancelling_during_the_worktree_cut_leaves_no_session_directory_or_worktree` in
-  `packages/tddy-session-lifecycle/tests/start_cancel_acceptance.rs`). So nothing is left behind,
+  `packages/tddy-session-lifecycle/whole/worktree-tests/tests/start_cancel_acceptance.rs`). So nothing is left behind,
   but the operator waits for the cut, and on a large repository that can take a while.
 - **Why deferred:** the session id is minted inside each session type's branch of
   `start_session_on_request` (workspace, claude-cli, cursor-cli, each CLI harness, the tool session),

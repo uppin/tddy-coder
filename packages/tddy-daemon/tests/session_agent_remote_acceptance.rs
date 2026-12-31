@@ -64,7 +64,8 @@ impl tddy_discovery_api::api::warmup::AgentWarmup for AnAnsweringWarmup {
         Ok(())
     }
 }
-use tddy_worktree_service::remote_git_service::{ProjectsDirResolver, RemoteGitServiceImpl};
+use tddy_worktree_service::api::remote_git::ProjectsDirResolver;
+use tddy_worktree_service::remote_git_service::RemoteGitServiceImpl;
 
 fn room() -> &'static str {
     static ROOM: std::sync::OnceLock<String> = std::sync::OnceLock::new();

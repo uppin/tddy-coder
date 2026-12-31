@@ -1,25 +1,10 @@
-use crate::worktree_sizes::{WorktreeSizeCalculator, WorktreeSizeState};
+use crate::worktree_sizes::WorktreeSizeCalculator;
 use crate::worktrees::git_worktree_list_stdout;
 use crate::worktrees::parse_git_worktree_list;
 use log::info;
 use std::path::Path;
-use std::path::PathBuf;
 use tddy_git_exec_contract::GitProgram;
-
-/// One `git diff --numstat HEAD` run: the paths it named, in git's order, and the totals over them.
-///
-/// The paths are what the Worktrees screen throws away and a session room's metadata keeps, so both
-/// read the same measurement rather than each running their own diff and disagreeing about it.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct WorktreeNumstat {
-    /// The paths exactly as git printed them. Without `-z`, git C-quotes any path that is not plain
-    /// ASCII (`"src/caf\303\251.rs"`) and writes a rename as `{old => new}`, so these are for
-    /// display and comparison between two runs — not for opening a file with.
-    pub paths: Vec<String>,
-    pub changed_files: u32,
-    pub lines_added: i64,
-    pub lines_removed: i64,
-}
+use tddy_worktree_service_rules::sizes::{WorktreeDiffRow, WorktreeNumstat, WorktreeSnapshotRow};
 
 /// Run `git diff --numstat HEAD` in `cwd` and parse it.
 ///
@@ -71,20 +56,6 @@ pub fn parse_git_diff_numstat(stdout: &str) -> WorktreeNumstat {
     summary
 }
 
-/// A worktree's identity plus its git diff summary, but **without** the on-disk size walk.
-///
-/// The streaming size RPC ([`crate::connection_service`]) builds rows from this and fills each
-/// worktree's disk size lazily via [`WorktreeSizeCalculator`], so it never pays for the eager
-/// directory walk that [`WorktreeStatsCache::refresh_stats_for_project`] performs.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorktreeDiffRow {
-    pub path: PathBuf,
-    pub branch_label: String,
-    pub changed_files: u32,
-    pub lines_added: i64,
-    pub lines_removed: i64,
-}
-
 /// List `main_repo`'s worktrees with each one's `git diff --numstat` summary, skipping disk-size
 /// calculation. Reuses the same `git worktree list` parse and diff summary as the stats refresh.
 pub fn list_worktree_diff_rows(git: &GitProgram, main_repo: &Path) -> Vec<WorktreeDiffRow> {
@@ -107,14 +78,6 @@ pub fn list_worktree_diff_rows(git: &GitProgram, main_repo: &Path) -> Vec<Worktr
             }
         })
         .collect()
-}
-
-/// What the Worktrees screen's snapshot holds for one worktree: its diff summary and the size state
-/// the daemon's calculator has for it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct WorktreeSnapshotRow {
-    pub diff: WorktreeDiffRow,
-    pub size: WorktreeSizeState,
 }
 
 /// The snapshot of `main_repo`'s worktrees that `StreamWorktreeStats` opens with and the project-home

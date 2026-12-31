@@ -41,7 +41,7 @@ use tddy_tool_engine::session_message_tools::{
     ReadMessagesRequest, SessionMessagePort, NO_SESSION_MESSAGES,
 };
 use tddy_tool_engine::ToolOutcome;
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use super::ExecToolRpcHandler;
 

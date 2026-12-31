@@ -92,7 +92,7 @@ pub fn coder_credential_source(
 pub fn worktree_target_shells(
     vaults: Option<Arc<tddy_credentials::SessionVaults>>,
     user_resolver: tddy_daemon_kernel::SessionUserResolver,
-) -> Arc<dyn tddy_worktree_service::target_worktrees::TargetShells> {
+) -> Arc<dyn tddy_worktree_service::api::target_shells::TargetShells> {
     let credentials: Arc<dyn CoderCredentialSource> = match vaults {
         Some(vaults) => coder_credential_source(vaults, user_resolver),
         None => Arc::new(tddy_agent_launch::coder_target::NoCoderAccounts),

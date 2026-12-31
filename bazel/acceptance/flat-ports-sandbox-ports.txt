@@ -52,7 +52,7 @@ test //packages/tddy-agent-launch:test-start_keepalive
 test //packages/tddy-agent-launch:test-start_key_unlock_acceptance
 test //packages/tddy-agent-launch:test-start_task_log_lines
 test //packages/tddy-agent-launch:test-start_vault_unlock_acceptance
-test //packages/tddy-agent-launch:test-supervised_delete_worktree
+test //packages/tddy-worktree-service/whole/wiring-tests:test-supervised_delete_worktree
 test //packages/tddy-agent-launch:test-supervised_signals
 test //packages/tddy-agent-launch:test-supervised_start_checks
 test //packages/tddy-agent-launch:test-target_agent_git_ssh_acceptance

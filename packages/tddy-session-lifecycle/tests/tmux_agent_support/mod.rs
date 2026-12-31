@@ -86,9 +86,25 @@ pub async fn a_daemon_whose_agent(temperament: AgentTemperament) -> TmuxAgentDae
     a_daemon_of(temperament, None, nothing_more).await
 }
 
+/// [`a_daemon_whose_agent`] with `install` applied to its host.
+pub async fn a_daemon_whose_agent_installing(
+    temperament: AgentTemperament,
+    install: HostInstall,
+) -> TmuxAgentDaemon {
+    a_daemon_of(temperament, None, install).await
+}
+
 /// A daemon in a common room whose one peer is `peer`.
 pub async fn a_daemon_in_a_room_with(peer: Arc<scripted_peer::ScriptedPeer>) -> TmuxAgentDaemon {
     a_daemon_of(AgentTemperament::HoldsItsPane, Some(peer), nothing_more).await
+}
+
+/// [`a_daemon_in_a_room_with`] with `install` applied to its host.
+pub async fn a_daemon_in_a_room_installing(
+    peer: Arc<scripted_peer::ScriptedPeer>,
+    install: HostInstall,
+) -> TmuxAgentDaemon {
+    a_daemon_of(AgentTemperament::HoldsItsPane, Some(peer), install).await
 }
 
 async fn a_daemon_of(

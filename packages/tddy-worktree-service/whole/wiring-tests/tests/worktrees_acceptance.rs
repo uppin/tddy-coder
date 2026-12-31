@@ -4,9 +4,8 @@ use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
-use tddy_worktree_service::worktrees::{
-    projects_stats_cache_root, remove_worktree_under_repo, WorktreeStatsCache,
-};
+use tddy_worktree_service::worktrees::{remove_worktree_under_repo, WorktreeStatsCache};
+use tddy_worktree_service_rules::sizes::projects_stats_cache_root;
 
 fn require_git() {
     let ok = tddy_workspace_bins::git_stub::command()

@@ -11,11 +11,11 @@ use std::path::{Path, PathBuf};
 use async_trait::async_trait;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
+use tddy_git_contract::BaseFreshness;
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_tool_engine::base_freshness_tools::{execute_base_freshness_tool, BaseFreshnessPort};
-use tddy_worktree_service::base_freshness::{base_freshness, refresh_home, BaseFreshness};
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use super::project_home::caller::{orchestrator_caller, record_call};
 use super::ExecToolRpcHandler;
@@ -53,8 +53,9 @@ impl BaseFreshnessPort for DaemonBaseFreshness {
     async fn check_base_freshness(&self, caller: &HomeCaller) -> Result<BaseFreshness, String> {
         let (home, trunk) = self.home_and_trunk(caller)?;
         let git = std::sync::Arc::clone(&self.git);
+        let plumbing = crate::git_plumbing();
         tokio::task::spawn_blocking(move || {
-            base_freshness(&git().map_err(|e| e.to_string())?, &home, &trunk)
+            plumbing.base_freshness(&git().map_err(|e| e.to_string())?, &home, &trunk)
         })
         .await
         .map_err(|e| e.to_string())?
@@ -63,7 +64,8 @@ impl BaseFreshnessPort for DaemonBaseFreshness {
     async fn refresh_home(&self, caller: &HomeCaller) -> Result<BaseFreshness, String> {
         let (home, trunk) = self.home_and_trunk(caller)?;
         let git = (self.git)().map_err(|e| e.to_string())?;
-        tokio::task::spawn_blocking(move || refresh_home(&git, &home, &trunk))
+        let plumbing = crate::git_plumbing();
+        tokio::task::spawn_blocking(move || plumbing.refresh_home(&git, &home, &trunk))
             .await
             .map_err(|e| e.to_string())?
             .map_err(|refusal| refusal.to_string())

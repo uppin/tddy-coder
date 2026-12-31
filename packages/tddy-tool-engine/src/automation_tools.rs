@@ -11,7 +11,7 @@
 
 use async_trait::async_trait;
 use serde_json::{json, Value};
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use crate::automations_api::model::{Action, AutomationPatch, NewAutomation, Trigger};
 use crate::catalog::ToolDef;

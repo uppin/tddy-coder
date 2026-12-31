@@ -77,6 +77,7 @@ impl SessionCatalog for RealSessionCatalog {
             session_id,
             None,
             Some(&self.coding_agents),
+            Some(&tddy_worktree_service::host_worktrees::GitHostWorktrees),
         )
         .map_err(|s| anyhow::anyhow!("{}", s.message))
     }
@@ -93,8 +94,7 @@ impl SessionCatalog for RealSessionCatalog {
             live,
         );
         Ok(
-            tddy_worktree_service::branch_owner::find_session_owning_branch(
-                &*self.fs,
+            tddy_worktree_service_rules::branch_owner::find_session_owning_branch(
                 &listing,
                 sessions_base,
                 branch,

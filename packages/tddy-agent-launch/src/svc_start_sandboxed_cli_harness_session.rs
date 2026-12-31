@@ -20,7 +20,7 @@ use tddy_service_interface::proto::session::{StartSessionRequest, StartSessionRe
 use tddy_session_agents::seed_codebase::{SeedCodebase, SeededAgentClones};
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_session_split::service_util::InitialChangeset;
-use tddy_worktree_service::branch_intent::BranchIntentRequest;
+use tddy_worktree_service_api::api::branch_intent::BranchIntentRequest;
 
 use crate::cli_agent_steps::conversation::refuse_a_role_the_agent_cannot_hold;
 use crate::cli_agent_steps::conversation::ConversationStart;

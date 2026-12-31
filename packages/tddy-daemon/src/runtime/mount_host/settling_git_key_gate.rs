@@ -13,7 +13,7 @@ use tddy_ssh_key::{
     settle_key_for_ssh_host, KeyLoading, KeyPrompting, OperatorPassphrase, PromptContext,
     SshDestination,
 };
-use tddy_worktree_service::git_key_gate::{GitKeyGate, KeyAsking};
+use tddy_worktree_service::api::git_key_gate::{GitKeyGate, KeyAsking};
 
 /// Resolves the ssh-agent socket of an OS user (`clone_ssh_env::agent_socket_for`).
 pub type AgentSocketFor = Arc<dyn Fn(&str) -> Result<Option<PathBuf>, String> + Send + Sync>;

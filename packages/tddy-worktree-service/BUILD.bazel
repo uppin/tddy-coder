@@ -24,6 +24,7 @@ tddy_rust_crate(
         "//packages/tddy-service-interface",
         "//packages/tddy-ssh-key/api:api",
         "//packages/tddy-task/idle:tddy-task-idle",
+        "//packages/tddy-worktree-service/rules:tddy-worktree-service-rules",
     ],
     dev_deps = [
         "//packages/tddy-fs-testing",

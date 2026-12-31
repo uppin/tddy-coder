@@ -38,7 +38,7 @@ use tddy_session_activity::codebase_connection::CodebaseHostSubscription;
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_session_files_api::api::context_sync::ContextDirs;
 use tddy_session_files_api::api::launch_session_files::LaunchSessionFiles;
-use tddy_worktree_service_api::api::session_worktree_removal::SessionWorktreeRemoval;
+use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
 use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
@@ -120,9 +120,9 @@ pub type AgentBinary = Arc<dyn Fn(&str) -> Result<String, Status> + Send + Sync>
 pub struct SplitSessions {
     /// The git a split session's worktrees are made and removed with.
     pub git: GitResolver,
-    /// The removal of a session's worktree through its user's shell, injected by the composition
-    /// root.
-    pub worktree_removal: Arc<dyn SessionWorktreeRemoval>,
+    /// What removes a session's worktree, on this host or through its user's shell, injected by
+    /// the composition root. A delete of a session with a worktree is refused on a host with none.
+    pub worktrees: Option<Arc<dyn HostWorktrees>>,
     /// The filesystem a split session reads and writes through: the host's.
     pub fs: Arc<dyn tddy_fs_contract::Fs>,
     /// What fills a split session's context directory, over the host's filesystem and context

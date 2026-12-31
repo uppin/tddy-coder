@@ -52,7 +52,7 @@ use tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_rpc::{Response, Status};
 use tddy_service_interface::proto::activity::AgentActivityDeltaChunk;
 use tddy_usage_api::api::UsageAccounting;
-use tddy_worktree_service::stream::MpscResultStream;
+use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 pub use crate::api::session_deltas::{DeltaLookup, DeltaScope, MeasuredDelta, SessionDeltaStores};
 pub use crate::api::session_labels::SessionLabels;

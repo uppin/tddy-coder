@@ -33,6 +33,8 @@ use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_subagent_worktree_api::api::conversation_call::ConversationCalls;
 use tddy_subagent_worktree_api::api::conversation_worktrees::ConversationWorktreeSource;
 use tddy_task_api::api::Tasks;
+use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
+use tddy_worktree_service_rules::removal::no_worktree_operations;
 
 use crate::host_session_socket::HostSessionSockets;
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
@@ -86,7 +88,7 @@ pub trait LaunchHost: Send + Sync {
     /// this and never waits on GitHub (`#workqueue` 4/14).
     fn pull_requests(
         &self,
-    ) -> Arc<dyn tddy_worktree_service::pull_request_view::SessionPullRequests>;
+    ) -> Arc<dyn tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests>;
 
     /// An orchestrator-role session of `project_id` is running — just started, or just resumed
     /// — so the host watches the project's remote trunk for it until it stops (`#orchestra` 5/9).
@@ -227,7 +229,10 @@ pub struct LaunchSessions {
     pub conversation_worktrees: Option<Arc<dyn ConversationWorktreeSource>>,
     /// What runs project-home session git ops in place of `run_git_op`; `None` in production.
     pub session_git_op_runner:
-        Option<Arc<dyn tddy_worktree_service::session_git_ops::SessionGitOpRunner>>,
+        Option<Arc<dyn tddy_worktree_service_api::api::session_git_ops::SessionGitOpRunner>>,
+    /// What starts git and drives a target on behalf of a session's worktree, installed by the
+    /// composition root. `None` refuses, by name, the work that needs it.
+    pub worktrees: Option<Arc<dyn HostWorktrees>>,
     /// The clock session-start deadlines and cancel grace are measured on; `RuntimeStartClock` in
     /// production.
     pub start_clock: Arc<dyn crate::start_deadline::StartClock>,
@@ -304,6 +309,13 @@ impl LaunchSessions {
             return Ok(());
         };
         settle.before_resume(&owner, session_id).await
+    }
+
+    /// The worktree operations this host was given, or the refusal naming `what` was not done.
+    pub(crate) fn host_worktrees(&self, what: &str) -> Result<Arc<dyn HostWorktrees>, Status> {
+        self.worktrees
+            .clone()
+            .ok_or_else(|| no_worktree_operations(what))
     }
 
     /// The git this host runs, or why it cannot be resolved.

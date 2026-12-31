@@ -156,7 +156,7 @@ fn worktree_tools_are_the_ones_that_need_a_checkout() {
 fn retargeting_names_the_codebase_host_and_session_and_keeps_the_rest() {
     // Given a diff aimed at a split session's agent half, and that session's codebase half
     let args = r#"{"session_id":"agent-half","path":"src/lib.rs"}"#;
-    let codebase = tddy_worktree_service::session_target::CodebaseHalf {
+    let codebase = tddy_worktree_service_rules::session_target::CodebaseHalf {
         daemon_instance_id: "udoo".to_string(),
         session_id: "codebase-half".to_string(),
     };

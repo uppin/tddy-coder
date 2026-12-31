@@ -235,7 +235,7 @@ test //packages/tddy-agent-launch:test-host_launch_worktree_overlay_acceptance
 test //packages/tddy-agent-launch:test-remote_hook_follower_acceptance
 test //packages/tddy-agent-launch:test-slot_files_over_shell_acceptance
 test //packages/tddy-agent-launch:test-start_key_unlock_acceptance
-test //packages/tddy-agent-launch:test-supervised_delete_worktree
+test //packages/tddy-worktree-service/whole/wiring-tests:test-supervised_delete_worktree
 test //packages/tddy-agent-launch:test-supervised_signals
 test //packages/tddy-agent-launch:test-supervised_start_checks
 test //packages/tddy-agent-launch:test-target_git_key_acceptance

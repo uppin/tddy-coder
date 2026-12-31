@@ -291,6 +291,16 @@ impl TestDaemon {
         self
     }
 
+    /// Install what removes, reads and snapshots sessions' worktrees — same contract as
+    /// [`DaemonSessionHost::with_host_worktrees`].
+    pub fn with_host_worktrees(
+        mut self,
+        worktrees: Arc<dyn tddy_worktree_service_api::api::host_worktrees::HostWorktrees>,
+    ) -> Self {
+        self.inner = Arc::new((*self.inner).clone().with_host_worktrees(worktrees));
+        self
+    }
+
     pub fn with_staging_base_dir(mut self, staging_base_dir: PathBuf) -> Self {
         Arc::make_mut(&mut self.inner).set_staging_base_dir(staging_base_dir);
         self

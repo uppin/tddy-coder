@@ -338,6 +338,11 @@ impl BuildContext {
         // The worktree service's own calculator, so the project-home worktree tools list the same
         // calculation state the Worktrees screen streams.
         .with_worktree_size_calculator(served.worktree_service_impl.worktree_size_calculator())
+        // What starts git and drives a target for a session's worktree: removals, loss reads and
+        // snapshots.
+        .with_host_worktrees(Arc::new(
+            tddy_worktree_service::host_worktrees::GitHostWorktrees,
+        ))
         .with_split_rooms(split_rooms)
         // What keeps each subagent conversation's work in a git worktree of its own, and what keeps
         // a hosted agent clone equal to its session.

@@ -7,7 +7,7 @@ use tddy_session_activity::answers::{
     answer_permission, answer_question, AnswerContext, AnsweringCaller, QuestionAnswer,
 };
 use tddy_tool_engine::project_home_answer_tools::ProjectHomeAnswerPort;
-use tddy_worktree_service::session_target::{HomeCaller, SessionTarget};
+use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget};
 
 #[async_trait]
 impl ProjectHomeAnswerPort for DaemonProjectHome {

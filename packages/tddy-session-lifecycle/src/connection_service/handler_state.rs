@@ -298,9 +298,7 @@ impl DaemonSessionHost {
     pub(crate) fn split_sessions(&self) -> SplitSessions {
         SplitSessions {
             git: git_resolver(),
-            worktree_removal: std::sync::Arc::new(
-                tddy_worktree_service::target_worktrees::ShellSessionWorktreeRemoval,
-            ),
+            worktrees: self.installs.host_worktrees.clone(),
             fs: std::sync::Arc::clone(&self.fs),
             projects: self.project_store(),
             config: self.config.clone(),
@@ -399,6 +397,7 @@ impl DaemonSessionHost {
             worktree_cut: self.installs.worktree_cut.clone(),
             conversation_worktrees: self.installs.conversation_worktrees.clone(),
             session_git_op_runner: self.installs.session_git_op_runner.clone(),
+            worktrees: self.installs.host_worktrees.clone(),
             start_clock: self
                 .installs
                 .start_clock

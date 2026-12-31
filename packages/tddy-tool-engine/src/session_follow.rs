@@ -20,7 +20,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use tddy_changeset_format::agent_activity::SequencedActivity;
 use tddy_changeset_format::pending_question::PendingQuestion;
-use tddy_worktree_service::session_target::{HomeCaller, SessionTarget};
+use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget};
 
 use crate::catalog::ToolDef;
 use crate::project_home_tools::resolve_target;

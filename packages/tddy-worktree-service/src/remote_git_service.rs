@@ -38,39 +38,14 @@ use tddy_service_interface::proto::remote_git::{GitClientFrame, GitOpen, GitServ
 
 use crate::remote_git_service::request::GitChildCommand;
 use tddy_daemon_kernel_config::DaemonConfig;
+use tddy_worktree_service_api::api::remote_git::{
+    PackExecutionContext, PackExecutionResolver, ProjectsDirResolver, UserResolver,
+};
+use tddy_worktree_service_rules::pack_execution::{pack_execution_for_session, PackExecution};
 
 /// The log target every line in this module carries, so an operator can follow one clone through
 /// the journal.
 const LOG_TARGET: &str = "tddy_daemon::remote_git_service";
-
-/// Resolves a `session_token` to a GitHub login. The daemon's own resolver
-/// ([`crate::auth`]) verifies the signature under the key the token names, the expiry, and that
-/// the token is access-kind.
-pub type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
-
-/// Resolves an OS user to that user's project registry directory
-/// (`~/.tddy/projects/`). Mirrors `DaemonSessionHost`'s sessions-base resolver.
-pub type ProjectsDirResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
-
-/// Resolves an OS user to that user's sessions base (`~/.tddy/`). Used to discover SSH-backed
-/// sessions when choosing where pack verbs run.
-pub type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
-
-/// Everything [`PackExecutionResolver`] needs to decide local vs remote pack spawn for one open.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct PackExecutionContext {
-    pub os_user: String,
-    pub project_ref: String,
-    pub local_repo_path: PathBuf,
-    /// The sessions this daemon holds a live agent for, read just before the resolver runs: the
-    /// resolver is synchronous, so the async holders are read for it. A resolver prefers a running
-    /// session to a recent one by it.
-    pub live_sessions: tddy_daemon_kernel_api::api::live_sessions::LiveSessions,
-}
-
-/// Maps an admitted open to [`PackExecution`]. Production wiring lists the OS user's sessions and
-/// picks an SSH-backed row for the project; tests inject a stub.
-pub type PackExecutionResolver = Arc<dyn Fn(PackExecutionContext) -> PackExecution + Send + Sync>;
 
 /// Today's behaviour: always pack the registry's local `main_repo_path`.
 pub fn local_only_pack_execution_resolver() -> PackExecutionResolver {
@@ -118,8 +93,8 @@ const PUMP_STALL_TIMEOUT: Duration = Duration::from_secs(10);
 
 pub use crate::remote_git_service::child_relay::{PackSpawner, RealPackSpawner};
 pub use crate::remote_git_service::request::{
-    git_argv, git_argv_as_user, git_child_command, open_from_first_frame,
-    pack_execution_for_session, resolve_git_verb, resolve_project_repo, GitVerb, PackExecution,
+    git_argv, git_argv_as_user, git_child_command, open_from_first_frame, resolve_git_verb,
+    resolve_project_repo, GitVerb,
 };
 
 /// Everything an authorized `Serve` open resolved to. Nothing is spawned until this exists.

@@ -8,16 +8,14 @@ use std::path::{Path, PathBuf};
 use async_trait::async_trait;
 use tddy_core::orchestration_mark::OrchestrationMark;
 use tddy_core::session_lifecycle::unified_session_dir_path;
+use tddy_git_contract::home_worktree_path;
 use tddy_rpc::Request;
 use tddy_service::proto::session::DeleteSessionRequest;
 use tddy_tool_engine::project_home_lifecycle_tools::ProjectHomeLifecyclePort;
-use tddy_worktree_service::home_worktree;
-use tddy_worktree_service::home_worktree::home_worktree_path;
 use tddy_worktree_service::service::project_main_repo_on_host;
-use tddy_worktree_service::session_target::SessionTarget;
-use tddy_worktree_service::worktrees::{
-    clean_worktree_under_repo, remove_worktree_under_repo, CleanWorktreeError, RemoveWorktreeError,
-};
+use tddy_worktree_service::worktrees::{clean_worktree_under_repo, remove_worktree_under_repo};
+use tddy_worktree_service_rules::removal::{CleanWorktreeError, RemoveWorktreeError};
+use tddy_worktree_service_rules::session_target::SessionTarget;
 
 use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 
@@ -149,7 +147,7 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         let main_repo = self.main_repo(project_id)?;
         let worktrees_root = tddy_git_api::api::worktree_dir(&main_repo);
         let shared = home_worktree_path(&worktrees_root, project_id);
-        let homes = home_worktree::session_home_worktrees_root(&worktrees_root, project_id);
+        let homes = tddy_git_contract::session_home_worktrees_root(&worktrees_root, project_id);
         let same = |candidate: &Path| {
             path == candidate
                 || self

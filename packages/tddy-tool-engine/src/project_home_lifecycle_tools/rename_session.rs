@@ -11,7 +11,7 @@
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tddy_changeset_format::session_display_name::normalize_display_name;
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use super::ProjectHomeLifecyclePort;
 use crate::catalog::ToolDef;

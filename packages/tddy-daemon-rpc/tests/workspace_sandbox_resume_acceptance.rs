@@ -17,7 +17,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
+use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_daemon_sandbox_api::api::{
     ToolDispatchOutcome, WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxSpec,
 };
@@ -44,6 +44,22 @@ const JAIL_MARKER: &str = "ran-inside-the-workspace-jail";
 /// it here so the delete-time teardown is assertable without a kernel sandbox on the host running
 /// the test.
 const RUNNER_PID_FILE: &str = "runner.pid";
+
+/// The test daemon over `sessions_base`, with the worktree operations the daemon's runtime installs.
+fn test_service(
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+    sessions_base: PathBuf,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+) -> TestDaemon {
+    let daemon = TestDaemon::from_host(
+        tddy_session_lifecycle::test_util::test_host(fs, sessions_base, sandbox_ports)
+            .with_host_worktrees(Arc::new(
+                tddy_worktree_service::host_worktrees::GitHostWorktrees,
+            )),
+    );
+    daemon.as_arc().install_sandbox_rpc_bridge();
+    daemon
+}
 
 // ---------------------------------------------------------------------------
 // Test doubles

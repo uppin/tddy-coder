@@ -149,7 +149,7 @@ impl SplitSessions {
                     crate::as_user_session_deletion::AsUserDeletion {
                         git: &git,
                         fs: &self.fs,
-                        removal: &*self.worktree_removal,
+                        worktrees: self.worktrees.as_deref(),
                     },
                     os_user,
                     sessions_base,

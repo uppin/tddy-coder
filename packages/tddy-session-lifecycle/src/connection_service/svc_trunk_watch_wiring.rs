@@ -25,7 +25,7 @@ use tddy_session_activity::trunk_watch::{
 };
 
 use tddy_rpc::Status;
-use tddy_worktree_service::pull_request_view::{
+use tddy_worktree_service_api::api::session_pull_requests::{
     pull_request_summary, PullRequestSite, PullRequestSummary, SessionPullRequests,
 };
 

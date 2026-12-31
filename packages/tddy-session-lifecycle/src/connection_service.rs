@@ -43,8 +43,9 @@ pub use service_util::{await_supervised_with_timeout, spawn_blocking_with_timeou
 
 /// Stream adapter backed by an unbounded mpsc channel carrying `Result<T, Status>` items — used for
 /// server-streaming RPCs (e.g. `StreamExecuteTool`) whose frames may carry a mid-stream status. The
-/// one definition is `tddy-worktree-service`'s; this path stays for the callers that name it here.
-pub use tddy_worktree_service::stream::MpscResultStream;
+/// one definition is the worktree service's interface; this path stays for the callers that name it
+/// here.
+pub use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 pub use crate::connection_service::roster_keepalive::ROSTER_KEEPALIVE_INTERVAL;
 
@@ -116,9 +117,10 @@ pub struct DaemonSessionHost {
     agent_tool_sockets: Arc<tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets>,
     /// The worktree size calculator the Worktrees screen streams from and the project-home worktree
     /// tools list from. One instance per daemon: a listing that reads another calculator would not
-    /// see the calculations in flight. Replaced by [`Self::with_worktree_size_calculator`] with the
-    /// one the daemon's worktree service holds.
-    worktree_size_calculator: Arc<tddy_worktree_service::worktrees::WorktreeSizeCalculator>,
+    /// see the calculations in flight. Installed by [`Self::with_worktree_size_calculator`] with
+    /// the one the daemon's worktree service holds; `None` refuses the worktree listings.
+    worktree_size_calculator:
+        Option<Arc<dyn tddy_worktree_service_api::api::host_worktrees::ProjectWorktreeSizes>>,
     /// The host's GitHub CLI, asked as a session's OS user for a **Local gh** project's identity
     /// and token. Production looks `gh` up on the spawned child's `PATH` at each call.
     github_cli: tddy_host_service::GithubCli,

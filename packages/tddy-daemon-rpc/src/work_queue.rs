@@ -62,7 +62,8 @@ pub struct WorkQueueRpcHandler {
     terminals: tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore,
     /// The host's GitHub inbox and the project credentials it reads a repository with
     /// (`#workqueue` 6/14): PR status, the status stream and an assigned PR are read through it.
-    pull_requests: Arc<dyn tddy_worktree_service::pull_request_view::SessionPullRequests>,
+    pull_requests:
+        Arc<dyn tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests>,
     /// The PR watcher — a PR assigned to a work item is watched for the queue's owner;
     /// `None` on a host with no GitHub inbox.
     pr_watcher: Option<Arc<tddy_session_activity::pr_activity::PrWatcher>>,
@@ -96,7 +97,7 @@ pub struct WorkQueueRpcHandler {
     host_documents: Arc<dyn HostDocuments>,
     /// Settles the queue fetch's SSH key before git runs (`#key-unlock` 5/7); `None` fetches as
     /// before.
-    git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
+    git_key_gate: Option<Arc<dyn tddy_worktree_service_api::api::git_key_gate::GitKeyGate>>,
 }
 
 impl WorkQueueRpcHandler {

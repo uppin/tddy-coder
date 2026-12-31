@@ -39,7 +39,7 @@ test  //packages/tddy-session-lifecycle:test-harness_clis_from_spec_acceptance
 test  //packages/tddy-session-lifecycle:test-headless_claude_subagent_from_spec_acceptance
 test  //packages/tddy-session-lifecycle:test-headless_subagents_from_spec_acceptance
 test  //packages/tddy-session-lifecycle:test-host_coding_agents
-test  //packages/tddy-session-lifecycle:test-host_without_integrations
+test  //packages/tddy-session-lifecycle/whole/worktree-tests:test-host_without_integrations
 test  //packages/tddy-session-lifecycle:test-launcher_names_no_agent
 test  //packages/tddy-session-lifecycle:test-list_sessions_enriched
 test  //packages/tddy-session-lifecycle:test-list_sessions_managed_codebase_acceptance
@@ -48,9 +48,10 @@ test  //packages/tddy-session-lifecycle:test-managed_codebase_workflow_acceptanc
 test  //packages/tddy-session-lifecycle:test-managed_workflow_github_token
 test  //packages/tddy-session-lifecycle:test-managed_workflow_transition
 test  //packages/tddy-session-lifecycle:test-no_agent_name_gates
+test  //packages/tddy-session-lifecycle:test-no_worktree_operations_acceptance
 test  //packages/tddy-session-lifecycle:test-opencode_cli_session
 test  //packages/tddy-session-lifecycle:test-operator_session_starter_unit
-test  //packages/tddy-session-lifecycle:test-orchestrator_session_acceptance
+test  //packages/tddy-session-lifecycle/whole/worktree-tests:test-orchestrator_session_acceptance
 test  //packages/tddy-session-lifecycle:test-passphrase_notices_acceptance
 test  //packages/tddy-session-lifecycle:test-pr_stack_spawn_args
 test  //packages/tddy-session-lifecycle/whole/wiring-tests:test-remote_managed_worktree_acceptance
@@ -75,7 +76,7 @@ test  //packages/tddy-session-lifecycle:test-session_notification_label_unit
 test  //packages/tddy-session-lifecycle:test-session_notification_presenter_unit
 test  //packages/tddy-session-lifecycle:test-session_notifications_stream_acceptance
 test  //packages/tddy-session-lifecycle:test-session_process_roots
-test  //packages/tddy-session-lifecycle:test-session_start_deadline_acceptance
+test  //packages/tddy-session-lifecycle/whole/worktree-tests:test-session_start_deadline_acceptance
 test  //packages/tddy-session-lifecycle:test-session_tool_env_acceptance
 test  //packages/tddy-session-lifecycle:test-session_uploads_rpc
 test  //packages/tddy-session-lifecycle:test-session_workflow_files_rpc
@@ -84,7 +85,7 @@ test  //packages/tddy-session-lifecycle:test-signal_session
 test  //packages/tddy-session-lifecycle/whole/wiring-tests:test-split_session_roster_routing_acceptance
 test  //packages/tddy-session-lifecycle:test-stack_node_link_failure_tolerance_acceptance
 test  //packages/tddy-session-lifecycle:test-staging_rpc_acceptance
-test  //packages/tddy-session-lifecycle:test-start_cancel_acceptance
+test  //packages/tddy-session-lifecycle/whole/worktree-tests:test-start_cancel_acceptance
 test  //packages/tddy-session-lifecycle:test-start_phase_acceptance
 test  //packages/tddy-session-lifecycle:test-start_task_log_acceptance
 test  //packages/tddy-session-lifecycle:test-stream_agent_activity_delta_rpc_acceptance
@@ -108,25 +109,25 @@ test  //packages/tddy-session-lifecycle:test-usage_context_acceptance
 test  //packages/tddy-session-lifecycle:test-warp_cli_session
 test  //packages/tddy-session-lifecycle:test-workspace_seed_admission_integration
 test  //packages/tddy-session-lifecycle:test-workspace_session_acceptance
-test  //packages/tddy-session-lifecycle:test-workspace_session_deletion_acceptance
+test  //packages/tddy-session-lifecycle/whole/worktree-tests:test-workspace_session_deletion_acceptance
 test  //packages/tddy-session-lifecycle:test-workspace_session_placement_acceptance
 test  //packages/tddy-session-lifecycle:test-workspace_session_start_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle/whole/tools-cli-tests:nonhermetic-test-cli_spec_features_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle/whole/tools-cli-tests:nonhermetic-test-close_session_conversations
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-claude_cli_tmux_reattach_acceptance
-nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-claude_cli_tmux_session_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle/whole/worktree-tests:nonhermetic-test-claude_cli_tmux_session_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-cli_harness_tmux_acceptance
-nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-close_session
-nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-close_target_session
-nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-coder_target_session_acceptance
-nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-delete_session
+nonhermetic-test host-tools //packages/tddy-session-lifecycle/whole/worktree-tests:nonhermetic-test-close_session
+nonhermetic-test host-tools //packages/tddy-session-lifecycle/whole/worktree-tests:nonhermetic-test-close_target_session
+nonhermetic-test host-tools //packages/tddy-session-lifecycle/whole/worktree-tests:nonhermetic-test-coder_target_session_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle/whole/worktree-tests:nonhermetic-test-delete_session
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-derived_host_start_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle/whole/wiring-tests:nonhermetic-test-host_launch_one_call_start_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-orchestrator_target_start_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-primary_checkout_claim_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle/whole/wiring-tests:nonhermetic-test-refused_delete_keeps_the_session_acceptance
-nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-remote_hooks_session_acceptance
-nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-remote_target_session_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle/whole/worktree-tests:nonhermetic-test-remote_hooks_session_acceptance
+nonhermetic-test host-tools //packages/tddy-session-lifecycle/whole/worktree-tests:nonhermetic-test-remote_target_session_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-resume_tab_roster_acceptance
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-shutdown_terminations
 nonhermetic-test host-tools //packages/tddy-session-lifecycle:nonhermetic-test-tab_roster_acceptance

@@ -179,7 +179,7 @@ impl tddy_host_roster::HostDirectory for RosterHostDirectory {
 /// alias through its transport, a Coder workspace through the owner's vault credentials. A daemon
 /// host id names no shell — its disk is measured through [`RosterDaemonDisk`] instead.
 pub(super) struct RosterShells {
-    pub(super) shells: Arc<dyn tddy_worktree_service::target_worktrees::TargetShells>,
+    pub(super) shells: Arc<dyn tddy_worktree_service::api::target_shells::TargetShells>,
 }
 
 #[async_trait]

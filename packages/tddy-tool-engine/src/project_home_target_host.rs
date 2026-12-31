@@ -87,7 +87,7 @@ pub fn is_worktree_target_tool(name: &str) -> bool {
 /// replaced, every other argument kept.
 pub fn retarget_args(
     args_json: &str,
-    codebase: &tddy_worktree_service::session_target::CodebaseHalf,
+    codebase: &tddy_worktree_service_rules::session_target::CodebaseHalf,
 ) -> String {
     let Ok(Value::Object(mut args)) = serde_json::from_str::<Value>(args_json) else {
         return args_json.to_string();

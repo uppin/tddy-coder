@@ -20,7 +20,7 @@ use tddy_tool_engine::work_queue_access::WorkQueueAccess;
 use tddy_tool_engine::work_queue_tools::{
     WorkQueueCaller, WorkQueueOp, WorkQueueScope, WorkQueueToolPort,
 };
-use tddy_worktree_service::pull_request_view::SessionPullRequests;
+use tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests;
 
 /// What the blocking `op` reaches GitHub as — the tool name and vault operation the async
 /// pre-gate settles — or `None` for a store-local op, an inbox read, or a schedule, which

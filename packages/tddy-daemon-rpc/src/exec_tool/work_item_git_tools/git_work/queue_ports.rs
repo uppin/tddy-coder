@@ -12,8 +12,8 @@ use tddy_projects::project_storage::ProjectData;
 use tddy_work_queue_api::api::engine::WorkQueueEngine;
 use tddy_work_queue_api::api::landing::{EngineError, LocalBranchState, QueueGit, QueueGithub};
 use tddy_worktree_service::git_key_gate::settle_the_remote_key;
-use tddy_worktree_service::session_git_ops::{GitOp, PushIdentity};
-use tddy_worktree_service::session_target::SessionTarget;
+use tddy_worktree_service_rules::session_git_ops::{GitOp, PushIdentity};
+use tddy_worktree_service_rules::session_target::SessionTarget;
 
 use super::super::super::work_queue_tools::WorkQueueGithub;
 use super::{git, project_push_token, GitEnv};

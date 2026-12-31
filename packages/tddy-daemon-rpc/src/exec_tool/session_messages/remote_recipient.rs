@@ -16,7 +16,7 @@ use tddy_service::proto::session::{ListSessionsRequest, ListSessionsResponse};
 use tddy_session_activity::session_messages::InboxMessage;
 use tddy_session_lifecycle::peer_routing::PeerRouting;
 use tddy_tool_engine::session_message_tools::PostMessageRequest;
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 use tokio::task::JoinSet;
 
 use super::DaemonSessionMessages;

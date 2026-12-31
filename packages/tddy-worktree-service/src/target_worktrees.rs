@@ -22,47 +22,8 @@ use tddy_changeset_api::api::store::read_changeset_on;
 use tddy_remote_shell_api::api::RemoteShell;
 use tddy_rpc::Status;
 
-pub use crate::api::session_worktree_removal::{SessionWorktreeRemoval, WorktreeRemovalOutcome};
-
-/// The production [`SessionWorktreeRemoval`]: [`remove_session_worktree_via_shell`] and
-/// [`prune_worktree_registration_via_shell`].
-#[derive(Debug, Clone, Copy, Default)]
-pub struct ShellSessionWorktreeRemoval;
-
-#[async_trait]
-impl SessionWorktreeRemoval for ShellSessionWorktreeRemoval {
-    async fn remove_session_worktree(
-        &self,
-        shell: &dyn RemoteShell,
-        repo: Option<&str>,
-        worktree: &str,
-        allow_rm_fallback: bool,
-    ) -> Result<WorktreeRemovalOutcome, String> {
-        remove_session_worktree_via_shell(shell, repo, worktree, allow_rm_fallback).await
-    }
-
-    async fn prune_worktree_registration(
-        &self,
-        shell: &dyn RemoteShell,
-        repo: &str,
-    ) -> Result<(), String> {
-        prune_worktree_registration_via_shell(shell, repo).await
-    }
-}
-
-/// The shell of a session's target, resolved for `subject` — who the calling session's token
-/// resolved to, the owner of the vault a Coder target's account is read from (as
-/// `CoderCredentialSource::credentials_for`'s `subject`).
-#[async_trait]
-pub trait TargetShells: Send + Sync {
-    /// The shell that reaches `target`. A target that cannot be reached now — a locked Coder
-    /// vault, an unknown account — is an error whose message says why.
-    async fn shell_for(
-        &self,
-        target: &SessionTarget,
-        subject: &str,
-    ) -> Result<Arc<dyn RemoteShell>, Status>;
-}
+use tddy_worktree_service_api::api::session_worktree_removal::WorktreeRemovalOutcome;
+use tddy_worktree_service_api::api::target_shells::TargetShells;
 
 /// A daemon that reaches no target: every target session's worktree action is refused, saying so.
 pub struct NoTargetShells;

@@ -55,7 +55,8 @@ pub struct ProjectRpcHandler {
         Option<Arc<dyn tddy_automations_api::api::host_automations::HostAutomations>>,
     /// Settles the add-project clone's SSH key, asking the caller (`#key-unlock` 5/7): the host's
     /// gate. `None` clones as before.
-    pub(super) git_key_gate: Option<Arc<dyn tddy_worktree_service::git_key_gate::GitKeyGate>>,
+    pub(super) git_key_gate:
+        Option<Arc<dyn tddy_worktree_service_api::api::git_key_gate::GitKeyGate>>,
 }
 
 /// Where a clone runs: the backend this daemon was started with, and the forked worker that backend

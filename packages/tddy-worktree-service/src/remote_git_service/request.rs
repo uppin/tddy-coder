@@ -67,39 +67,6 @@ pub fn resolve_project_repo(
     Ok(repo_path)
 }
 
-/// Where a Serve spawn runs pack verbs. Local is today's `main_repo_path`. Remote streams the
-/// verb through the remote-shell port (`tddy_remote_shell_api::api::RemoteShell`, its ssh
-/// transport) — this crate cannot take `tddy_tool_engine::Shell` because that crate already depends
-/// on this one.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum PackExecution {
-    Local {
-        repo_path: PathBuf,
-    },
-    Remote {
-        ssh_config_host: String,
-        remote_repo_path: String,
-    },
-}
-
-/// Empty `ssh_config_host` is LocalShell. A set alias packs on the SSH target, never locally.
-pub fn pack_execution_for_session(
-    local_repo: PathBuf,
-    ssh_config_host: &str,
-    remote_repo_path: &str,
-) -> PackExecution {
-    if ssh_config_host.is_empty() {
-        PackExecution::Local {
-            repo_path: local_repo,
-        }
-    } else {
-        PackExecution::Remote {
-            ssh_config_host: ssh_config_host.to_string(),
-            remote_repo_path: remote_repo_path.to_string(),
-        }
-    }
-}
-
 /// The argv the child is spawned with, front-loaded with a `setpriv` privilege drop when the
 /// target OS user differs from the daemon's own identity (reusing
 /// [`tddy_daemon_kernel_privilege::wrap_argv_for_privilege_drop`], so the PTY and pipe paths cannot diverge).

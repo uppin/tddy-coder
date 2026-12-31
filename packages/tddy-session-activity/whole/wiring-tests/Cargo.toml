@@ -29,3 +29,5 @@ tddy-service-replay = { path = "../../../tddy-service/replay" }
 tddy-session-activity = { path = "../.." }
 tddy-usage = { path = "../../../tddy-usage" }
 tddy-usage-records = { path = "../../../tddy-usage/records" }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
+tddy-worktree-service = { path = "../../../tddy-worktree-service" }

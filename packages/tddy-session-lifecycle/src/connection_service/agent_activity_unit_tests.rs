@@ -740,7 +740,7 @@ async fn report_agent_activity_stores_a_non_json_input_string_as_a_string_scalar
 /// Await the next stream item with a bounded timeout so a missing record fails loudly instead
 /// of hanging the test.
 async fn next_record(
-    stream: &mut tddy_worktree_service::stream::MpscResultStream<
+    stream: &mut tddy_worktree_service_api::api::stream::MpscResultStream<
         tddy_service::proto::activity::AgentActivityRecord,
     >,
 ) -> tddy_service::proto::activity::AgentActivityRecord {
@@ -753,7 +753,7 @@ async fn next_record(
 
 /// Await the next replay frame with a bounded timeout, decoding its inner ACP `AcpAgentMessage`.
 async fn next_replay_frame(
-    stream: &mut tddy_worktree_service::stream::MpscResultStream<
+    stream: &mut tddy_worktree_service_api::api::stream::MpscResultStream<
         tddy_service::proto::activity::AcpReplayFrame,
     >,
 ) -> tddy_service_acp::proto::AcpAgentMessage {
@@ -894,7 +894,7 @@ async fn stream_acp_replay_delivers_a_live_frame_after_the_snapshot() {
 /// Pull one raw `AcpReplayFrame` envelope (the count-carrying wrapper), with a timeout so a
 /// count-mode subscription that never broadcasts a count fails fast instead of hanging.
 async fn next_replay_envelope(
-    stream: &mut tddy_worktree_service::stream::MpscResultStream<
+    stream: &mut tddy_worktree_service_api::api::stream::MpscResultStream<
         tddy_service::proto::activity::AcpReplayFrame,
     >,
 ) -> tddy_service::proto::activity::AcpReplayFrame {

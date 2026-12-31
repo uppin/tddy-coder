@@ -2,7 +2,7 @@ use crate::runtime::mount::Hosted;
 use crate::runtime::mount::Shared;
 use crate::runtime::*;
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
-use tddy_session_lifecycle::remote_git_service::ProjectsDirResolver;
+use tddy_worktree_service::api::remote_git::ProjectsDirResolver;
 
 pub(super) fn bsp_session_resolver(
     user_resolver: &SessionUserResolver,

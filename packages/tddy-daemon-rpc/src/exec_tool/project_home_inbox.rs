@@ -16,7 +16,7 @@ use tddy_tool_engine::project_home_inbox_tools::{
     NotificationsPage, ProjectHomeInboxPort, NO_NOTIFICATION_LOG,
 };
 use tddy_tool_engine::session_follow::FollowPage;
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 

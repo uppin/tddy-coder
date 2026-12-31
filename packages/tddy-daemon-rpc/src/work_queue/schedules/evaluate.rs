@@ -14,7 +14,7 @@ use tddy_work_queue_rules::schedule::{
     WorktreeVerdict,
 };
 use tddy_work_queue_rules::waves;
-use tddy_worktree_service::pull_request_view::PullRequestSite;
+use tddy_worktree_service_api::api::session_pull_requests::PullRequestSite;
 
 use super::super::commit_flow::{flow_site, read_flow, FlowInputs};
 

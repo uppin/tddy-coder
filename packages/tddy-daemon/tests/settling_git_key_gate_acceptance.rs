@@ -21,7 +21,7 @@ use tddy_ssh_key::{
     AskpassOutcome, KeyLifetime, KeyLoading, KeyOperation, KeySite, OperatorPassphrase, Passphrase,
     PassphraseRequest, PromptContext, PromptWait, SshDestination,
 };
-use tddy_worktree_service::git_key_gate::{GitKeyGate, KeyAsking};
+use tddy_worktree_service::api::git_key_gate::{GitKeyGate, KeyAsking};
 
 const THE_PASSPHRASE: &str = "correct horse";
 const SESSION: &str = "01900000-0000-7000-8000-AABB00000701";

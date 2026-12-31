@@ -25,6 +25,7 @@ tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 pretty_assertions = { workspace = true }
+tempfile = "3"
 tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
 # The remote checkout is driven through the in-memory double of the port, from its testing part.
 tddy-remote-shell-testing = { path = "../tddy-remote-shell/testing" }

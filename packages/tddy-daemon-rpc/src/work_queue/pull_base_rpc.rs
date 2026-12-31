@@ -14,7 +14,7 @@ use tddy_service::proto::work_queue::{PullBaseIntoBranchRequest, PullBaseIntoBra
 use tddy_session_lifecycle::connection_service::{spawn_blocking_with_timeout, wire_same};
 use tddy_session_lifecycle::session_reader::DaemonSessionListing;
 use tddy_work_queue_api::api::items::{BaseSyncStrategy, PullBaseRequest, SessionWorkQueue};
-use tddy_worktree_service::branch_owner::find_session_owning_branch;
+use tddy_worktree_service_rules::branch_owner::find_session_owning_branch;
 
 impl WorkQueueRpcHandler {
     pub(super) async fn pull_base_into_branch_rpc(
@@ -115,7 +115,6 @@ impl WorkQueueRpcHandler {
             "PullBaseIntoBranch: re-read the branch",
             move || {
                 let session = match find_session_owning_branch(
-                    fs.as_ref(),
                     &DaemonSessionListing::new(std::sync::Arc::clone(&fs), live),
                     &resolution_sessions_base,
                     &resolution_branch,

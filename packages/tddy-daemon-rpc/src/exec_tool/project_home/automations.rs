@@ -21,7 +21,7 @@ use tddy_tool_engine::automation_tools::{
 };
 use tddy_tool_engine::project_home_tools::SessionToolRole;
 use tddy_tool_engine::ToolOutcome;
-use tddy_worktree_service::session_target::HomeCaller;
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use super::super::ExecToolRpcHandler;
 use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
