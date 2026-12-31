@@ -300,8 +300,8 @@ impl LocalExecTools {
             Ok(call) => call,
             Err(e) => {
                 return refused(format!(
-                    "conversation {conversation}: its worktree could not be prepared ({e}); \
-                     {NO_SESSION_WORKTREE_FALLBACK}"
+                    "conversation {conversation}: its worktree could not be prepared ({e}); {}",
+                    NO_SESSION_WORKTREE_FALLBACK
                 ))
             }
         };
