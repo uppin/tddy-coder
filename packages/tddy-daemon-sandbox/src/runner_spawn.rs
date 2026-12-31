@@ -64,7 +64,7 @@ pub fn build_sandbox_plan(
             mounts: params.mounts,
             recipe: None,
             host_home: params.host_home,
-            route: params.route,
+            route: params.route.map(jail_route),
             context_dir: params.context_dir,
             stdio: params.stdio,
         },
@@ -77,6 +77,33 @@ pub fn build_sandbox_plan(
         plan
     };
     Ok(plan)
+}
+
+/// What a jail is given of the harness route its agent runs on.
+#[cfg(any(target_os = "macos", target_os = "linux"))]
+fn jail_route(
+    route: tddy_agent_backend_api::api::provider_route::HarnessRoute,
+) -> tddy_sandbox_recipes::JailRoute {
+    use tddy_sandbox_api::api::{SecretSource, SecretSpec};
+    tddy_sandbox_recipes::JailRoute {
+        env: route.env,
+        secrets: route
+            .secret_env
+            .into_iter()
+            .map(|(env_name, secret)| SecretSpec {
+                env_name,
+                source: SecretSource::Value(secret.expose().to_string()),
+            })
+            .collect(),
+        files: route
+            .files
+            .into_iter()
+            .map(|file| tddy_sandbox_recipes::JailRouteFile {
+                name: file.name,
+                contents: file.contents,
+            })
+            .collect(),
+    }
 }
 
 #[cfg(target_os = "macos")]
@@ -133,4 +160,72 @@ pub fn spawn_sandbox_runner(
         platform: std::env::consts::OS.to_string(),
         message: "platform sandboxes are not available on this OS".to_string(),
     })
+}
+
+#[cfg(all(test, any(target_os = "macos", target_os = "linux")))]
+mod tests {
+    use super::*;
+    use std::path::Path;
+    use tddy_agent_backend_api::api::provider_route::{HarnessRoute, RouteFile, RouteSecret};
+    use tddy_sandbox_api::api::{SecretSource, SecretSpec};
+
+    fn a_routed_spawn(dir: &Path) -> SandboxRunnerSpawn {
+        SandboxRunnerSpawn {
+            project_root: dir.join("repo"),
+            scratch_dir: dir.join("scratch"),
+            egress_dir: dir.join("egress"),
+            profile_path: dir.join("profile.sb"),
+            runner_argv: vec!["/opt/tddy-sandbox-runner".to_string()],
+            env: std::collections::BTreeMap::new(),
+            loopback_allow_ports: Vec::new(),
+            ipc_socket: None,
+            mounts: Vec::new(),
+            host_home: None,
+            cgroup: Default::default(),
+            route: Some(HarnessRoute {
+                env: vec![("BASE_URL".to_string(), "https://api.meta.ai".to_string())],
+                secret_env: vec![("AUTH_TOKEN".to_string(), RouteSecret::new("a-key"))],
+                files: vec![RouteFile {
+                    name: "opencode.json".to_string(),
+                    contents: "{}".to_string(),
+                }],
+                ..HarnessRoute::default()
+            }),
+            context_dir: None,
+            stdio: false,
+        }
+    }
+
+    #[test]
+    fn a_routed_spawns_plan_carries_the_routes_environment_secret_and_file() {
+        // Given
+        let dir = tempfile::tempdir().expect("dir");
+
+        // When
+        let plan = build_sandbox_plan(
+            &tddy_fs_testing::DiskFs,
+            &tddy_sandbox_testing::a_sandbox_ports(),
+            a_routed_spawn(dir.path()),
+        )
+        .expect("a plan");
+
+        // Then
+        assert_eq!(
+            plan.spec.env.get("BASE_URL").map(String::as_str),
+            Some("https://api.meta.ai")
+        );
+        assert!(plan.spec.env.values().all(|value| value != "a-key"));
+        assert_eq!(
+            plan.env.secrets,
+            vec![SecretSpec {
+                env_name: "AUTH_TOKEN".to_string(),
+                source: SecretSource::Value("a-key".to_string()),
+            }]
+        );
+        assert_eq!(
+            std::fs::read_to_string(dir.path().join("scratch/provider-route/opencode.json"))
+                .expect("the route file is written"),
+            "{}"
+        );
+    }
 }

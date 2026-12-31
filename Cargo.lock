@@ -15201,7 +15201,8 @@ dependencies = [
  "tddy-actions-tools",
  "tddy-fs-contract",
  "tddy-fs-testing",
- "tddy-sandbox",
+ "tddy-sandbox-contract",
+ "tddy-sandbox-rules",
  "tempfile",
 ]
 

@@ -8,21 +8,26 @@ use std::collections::BTreeMap;
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
-use tddy_agent_backend_api::api::provider_route::{HarnessRoute, RouteFile, RouteSecret};
-use tddy_sandbox_api::api::{ExecReadProbe, ReadReason, ReadSpec};
-use tddy_sandbox_api::api::{SandboxError, SandboxPlan};
-use tddy_sandbox_recipes::{build_runner_plan, RunnerPlanRequest};
+use tddy_sandbox_contract::builder::SandboxPlan;
+use tddy_sandbox_contract::error::SandboxError;
+use tddy_sandbox_contract::ports::ExecReadProbe;
+use tddy_sandbox_contract::{SecretSource, SecretSpec};
+use tddy_sandbox_recipes::{build_runner_plan, JailRoute, JailRouteFile, RunnerPlanRequest};
+use tddy_sandbox_rules::{ReadReason, ReadSpec};
 
 const KEY: &str = "a-meta-key";
 
-fn a_route_with_a_config_file(name: &str) -> HarnessRoute {
-    HarnessRoute {
-        files: vec![RouteFile {
+fn a_route_with_a_config_file(name: &str) -> JailRoute {
+    JailRoute {
+        files: vec![JailRouteFile {
             name: name.to_string(),
             contents: r#"{"provider":"meta"}"#.to_string(),
         }],
-        secret_env: vec![("META_API_KEY".to_string(), RouteSecret::new(KEY))],
-        ..HarnessRoute::default()
+        secrets: vec![SecretSpec {
+            env_name: "META_API_KEY".to_string(),
+            source: SecretSource::Value(KEY.to_string()),
+        }],
+        ..JailRoute::default()
     }
 }
 
@@ -32,7 +37,7 @@ struct TheLinuxProbe;
 
 impl ExecReadProbe for TheLinuxProbe {
     fn process_exec_reads(&self, binary: &Path) -> Vec<ReadSpec> {
-        let mut reads = tddy_sandbox_api::api::system_baseline_reads();
+        let mut reads = tddy_sandbox_rules::system_baseline_reads();
         reads.extend(self.binary_exec_reads(binary));
         reads
     }
@@ -46,7 +51,7 @@ impl ExecReadProbe for TheLinuxProbe {
     }
 }
 
-fn a_routed_plan(scratch: &Path, route: Option<HarnessRoute>) -> Result<SandboxPlan, SandboxError> {
+fn a_routed_plan(scratch: &Path, route: Option<JailRoute>) -> Result<SandboxPlan, SandboxError> {
     build_runner_plan(
         &tddy_fs_testing::DiskFs,
         &TheLinuxProbe,

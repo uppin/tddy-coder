@@ -29,10 +29,10 @@ use tddy_sandbox_api::api::{
     EgressPolicy, MountSpec, ReadReason, ReadSpec, SandboxError, SandboxPlan,
 };
 use tddy_sandbox_recipes::{
-    build_process_plan, lower_network, lower_tools, HostBinaryLibraries, ProcessPlanRequest,
-    SandboxRecipe,
+    build_process_plan, lower_network, lower_tools, ProcessPlanRequest, SandboxRecipe,
 };
 
+use crate::host_binary_libraries::HostBinaryLibraries;
 use crate::sandbox_session::spawn_sandbox_plan;
 
 /// How often a jailed command is polled for its exit.

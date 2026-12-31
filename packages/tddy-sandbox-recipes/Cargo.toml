@@ -15,7 +15,9 @@ tddy-fs-contract = { path = "../tddy-fs/contract" }
 # layer does.
 tddy-actions-contract = { path = "../tddy-actions/contract" }
 tddy-actions-tools = { path = "../tddy-actions/tools" }
-tddy-sandbox = { path = "../tddy-sandbox" }
+# The plan values, the builder and the exec-read port; and the pure read rules.
+tddy-sandbox-contract = { path = "../tddy-sandbox/contract" }
+tddy-sandbox-rules = { path = "../tddy-sandbox/rules" }
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

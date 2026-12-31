@@ -11,7 +11,8 @@ use tddy_actions_contract::ToolHost;
 use tddy_actions_tools::{
     FileItem, HomeSection, PolicySection, RouteGuard, SecretItem, SecretItemSource,
 };
-use tddy_sandbox_api::api::{MountSpec, SecretSource, SecretSpec, SymlinkSpec};
+use tddy_sandbox_contract::builder::MountSpec;
+use tddy_sandbox_contract::{SecretSource, SecretSpec, SymlinkSpec};
 use tddy_sandbox_recipes::{
     lower_files_on, lower_home, lower_policy, lower_secrets, FileGrants, HomeGrant, JailPaths,
 };

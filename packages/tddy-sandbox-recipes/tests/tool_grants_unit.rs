@@ -8,8 +8,9 @@ use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
 use tddy_actions_tools::ResolvedTool;
-use tddy_sandbox_api::api::{ReadReason, ReadSpec, SymlinkSpec};
+use tddy_sandbox_contract::SymlinkSpec;
 use tddy_sandbox_recipes::{lower_tools, BinaryLibraries};
+use tddy_sandbox_rules::{ReadReason, ReadSpec};
 
 const JAIL_BIN: &str = "/sessions/s1/sandbox/.work/bin";
 
