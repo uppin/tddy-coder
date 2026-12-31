@@ -153,8 +153,8 @@ no recipe too. The method keeps that order.
   `OneGoalRecipes`, the port over it. The shape is that of `EmptyPresenterTestRecipe`. It is a file of the tests: `test_util` is
   production code and gets no recipe. `NoKnownRecipes`, already there, also implements the new port.
 - `ARegistryDaemon`'s builder installs the fixture and takes another source, which `cli_spec_features_acceptance` gives it.
-- New tests: a managed start, and a resume of a managed session, on a host with no recipes are refused by name, and the start
-  leaves no session directory; every supported name resolves through the port to a recipe of that name.
+- New tests: a managed start, and a resume of a managed session, on a host with no recipes are refused by name, and no
+  agent is started; every supported name resolves through the port to a recipe of that name.
 
 ### 5. One list of names
 
@@ -181,7 +181,7 @@ no recipe too. The method keeps that order.
 - **`Option` and a refusal, not a constructor argument.** The form of #1605 and #1635.
 - **One suite moves, three get a fixture.** What the three assert is a tmux reattach, an overlay and an agent's hooks. Any recipe serves.
 - **The list of names is included**, because it is small: a few lines in six files, and a deleted one.
-- **Self-review of the contract (2026-12-31):** commit 2 deletes one file. Each of the three uses that a grep of
+- **Self-review of the contract (2026-12-31):** commit 2 deletes one file, and `guard_test` fails on that edge alone. Each of the three uses that a grep of
   `tddy_workflow_recipes` finds in `tddy-agent-launch` has a line in step 3; its suites have none. Not proven until `/green` runs them:
   that no eighth suite reaches the resolver. The list comes from a grep for a request or a record that names a recipe.
 
