@@ -8,7 +8,7 @@ use bytes::Bytes;
 use prost::Message;
 use std::sync::Arc;
 use tddy_rpc::{Code, RequestMetadata, ResponseBody, RpcBridge, RpcMessage};
-use tddy_service::proto::tasks::{
+use tddy_service_interface::proto::tasks::{
     task_list_event, CancelTaskRequest, CancelTaskResponse, GetTaskRequest, GetTaskResponse,
     ListTasksRequest, ListTasksResponse, SendInputRequest, SendInputResponse, TaskListEvent,
     TaskOutputEvent, TaskServiceServer, TaskStatusProto, WatchTaskListRequest, WatchTaskRequest,

@@ -55,8 +55,8 @@ impl WorkQueueRpcHandler {
         >,
         repo_root: Option<&std::path::Path>,
         branch: &str,
-    ) -> tddy_service::proto::work_queue::PrStatusView {
-        use tddy_service::proto::work_queue::PrStatusView;
+    ) -> tddy_service_interface::proto::work_queue::PrStatusView {
+        use tddy_service_interface::proto::work_queue::PrStatusView;
 
         // A missing checkout leaves the lookup un-performable, so it is *unavailable* with a reason —
         // reporting `exists = false` would claim the branch has no PR when in fact nothing was ever
@@ -119,7 +119,7 @@ impl WorkQueueRpcHandler {
         repo_root: Option<&std::path::Path>,
         branch: &str,
         base_branch: &str,
-    ) -> Option<tddy_service::proto::work_queue::BranchBaseSync> {
+    ) -> Option<tddy_service_interface::proto::work_queue::BranchBaseSync> {
         if base_branch.is_empty() {
             return Some(base_sync_unavailable(
                 "",
@@ -203,11 +203,11 @@ pub(crate) fn owner_repo_from_repo_root(
 fn pr_status_unavailable(
     branch: &str,
     reason: String,
-) -> tddy_service::proto::work_queue::PrStatusView {
+) -> tddy_service_interface::proto::work_queue::PrStatusView {
     if WarnGate::shared().should_warn(branch, &reason) {
         log::warn!("PR status unavailable for branch {branch}: {reason}");
     }
-    tddy_service::proto::work_queue::PrStatusView {
+    tddy_service_interface::proto::work_queue::PrStatusView {
         unavailable: true,
         unavailable_reason: reason,
         ..Default::default()

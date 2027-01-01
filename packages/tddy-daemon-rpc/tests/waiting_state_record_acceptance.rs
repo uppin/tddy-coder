@@ -20,11 +20,11 @@ use tddy_core::{AcpAgentCommand, McpServerSpec, SessionMetadata};
 use tddy_daemon_rpc::test_util::{test_service_with_coding_agent_launcher, TestDaemon};
 use tddy_discovery::subagent::SubagentError;
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     ActivityService as _, StreamMode, StreamSessionActivityRequest,
 };
-use tddy_service::proto::catalog::{CatalogService, ListSubagentsRequest};
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::catalog::{CatalogService, ListSubagentsRequest};
+use tddy_service_interface::proto::session_agents_svc::{
     AgentConversationChunk, AnswerAgentPermissionRequest, AnswerAgentPermissionResponse,
     AttachSessionAgentRequest, OpenAgentConversationRequest, PromptAgentConversationRequest,
     ResumeAgentConversationRequest, SessionAgentService as _,
@@ -292,7 +292,7 @@ impl PausedConversation {
     async fn follow_live_activity(
         &self,
     ) -> tddy_worktree_service_api::api::stream::MpscResultStream<
-        tddy_service::proto::activity::AgentActivityRecord,
+        tddy_service_interface::proto::activity::AgentActivityRecord,
     > {
         self.service
             .activity_service()

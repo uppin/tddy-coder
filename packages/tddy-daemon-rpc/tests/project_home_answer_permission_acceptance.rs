@@ -24,11 +24,11 @@ use support::{a_host, a_workspace_in, Host, InProcessPeers, HOST_A, THIS_PROJECT
 use tddy_core::pending_question::{write_pending_question_on, PendingQuestion};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     ActivityService as _, AwaitQuestionAnswerRequest, AwaitQuestionAnswerResponse,
     AwaitQuestionOutcome,
 };
-use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
+use tddy_service_interface::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
 const HOOK_TOKEN: &str = "tok-child-hook";

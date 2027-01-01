@@ -20,8 +20,12 @@ use host_git::test_service;
 use tddy_daemon_rpc::exec_tool::EXEC_TOOL_FRAME_BYTES;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::Request;
-use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolChunk, ExecuteToolRequest};
-use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
+use tddy_service_interface::proto::exec_tools::{
+    ExecToolService, ExecuteToolChunk, ExecuteToolRequest,
+};
+use tddy_service_interface::proto::session::{
+    SessionService as SessionServiceTrait, StartSessionRequest,
+};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 const PROJECT_ID: &str = "019d105b-ac0f-78d3-9a89-409731145a39";
 

@@ -29,16 +29,16 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_rpc::{Code, Request, Status};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     session_attachment::Source as AttachmentSource, start_session_event::Event as StartEvent,
     SessionAttachment, SessionService as SessionServiceTrait, StagedAttachmentRef,
     StartSessionEvent, StartSessionRequest,
 };
-use tddy_service::proto::session_files::{
+use tddy_service_interface::proto::session_files::{
     HostDocumentChunk, ReadHostDocumentRequest, SessionFilesService as SessionFilesServiceTrait,
     UploadStagedAttachmentChunkRequest,
 };
-use tddy_service::proto::types::HostDocumentScope;
+use tddy_service_interface::proto::types::HostDocumentScope;
 use tddy_session_files::host_documents::MAX_HOST_DOCUMENT_BYTES;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 

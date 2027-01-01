@@ -7,7 +7,7 @@ use super::*;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::SessionMetadata;
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
-use tddy_service::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
+use tddy_service_interface::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
 
 const TEST_HOOK_TOKEN: &str = "tok-unit-hook-abc123";
 const TEST_OS_USER: &str = "u";

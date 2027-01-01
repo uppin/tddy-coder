@@ -25,7 +25,7 @@ use async_trait::async_trait;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     AcpReplayFrame, ActivityService, AgentActivityDeltaChunk, AgentActivityDeltaRequest,
     AgentActivityRecord, AwaitQuestionAnswerRequest, AwaitQuestionAnswerResponse,
     GetAcpReplayPageRequest, GetAcpReplayPageResponse, GetAcpToolCallDetailRequest,
@@ -46,9 +46,9 @@ use tddy_daemon_kernel::peer_forwarding::PeerRoute;
 /// The coordinate a forward is addressed at on the peer. A forwarded call has to land on the same
 /// method of the same service there, which is where the peer declares these eight.
 ///
-/// Read from `tddy-service` so the entry this daemon mounts, the peer it forwards to and every
+/// Read from `tddy-service-interface` so the entry this daemon mounts, the peer it forwards to and every
 /// out-of-process subscriber are named from one place.
-const ACTIVITY_SERVICE: &str = tddy_service::session_activity::ACTIVITY_SERVICE;
+const ACTIVITY_SERVICE: &str = tddy_service_interface::session_activity::ACTIVITY_SERVICE;
 
 /// The peer query whether a daemon serves an orchestrator's main terminal
 /// (`ActivityService.IsSessionTerminalServed`), as the peer's routing names it.
@@ -64,9 +64,11 @@ impl DaemonSessionHost {
     pub fn activity_entry(&self) -> tddy_rpc::ServiceEntry {
         tddy_rpc::ServiceEntry {
             name: ACTIVITY_SERVICE,
-            service: Arc::new(tddy_service::ActivityServiceServer::new(
-                self.activity_service(),
-            )) as Arc<dyn tddy_rpc::RpcService>,
+            service: Arc::new(
+                tddy_service_interface::proto::activity::ActivityServiceServer::new(
+                    self.activity_service(),
+                ),
+            ) as Arc<dyn tddy_rpc::RpcService>,
         }
     }
 
@@ -377,8 +379,9 @@ impl ActivityService for PeerRoutedActivity {
     /// names, on the host that holds it.
     async fn rename_own_session(
         &self,
-        request: Request<tddy_service::proto::activity::RenameOwnSessionRequest>,
-    ) -> Result<Response<tddy_service::proto::activity::RenameOwnSessionResponse>, Status> {
+        request: Request<tddy_service_interface::proto::activity::RenameOwnSessionRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::activity::RenameOwnSessionResponse>, Status>
+    {
         self.local.rename_own_session(request).await
     }
 
@@ -386,8 +389,9 @@ impl ActivityService for PeerRoutedActivity {
     /// key for, and asks the host that holds it.
     async fn settle_own_ssh_key(
         &self,
-        request: Request<tddy_service::proto::activity::SettleOwnSshKeyRequest>,
-    ) -> Result<Response<tddy_service::proto::activity::SettleOwnSshKeyResponse>, Status> {
+        request: Request<tddy_service_interface::proto::activity::SettleOwnSshKeyRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::activity::SettleOwnSshKeyResponse>, Status>
+    {
         self.local.settle_own_ssh_key(request).await
     }
 
@@ -395,17 +399,20 @@ impl ActivityService for PeerRoutedActivity {
     /// the one serving its session pane.
     async fn list_path_access_requests(
         &self,
-        request: Request<tddy_service::proto::activity::ListPathAccessRequestsRequest>,
-    ) -> Result<Response<tddy_service::proto::activity::ListPathAccessRequestsResponse>, Status>
-    {
+        request: Request<tddy_service_interface::proto::activity::ListPathAccessRequestsRequest>,
+    ) -> Result<
+        Response<tddy_service_interface::proto::activity::ListPathAccessRequestsResponse>,
+        Status,
+    > {
         self.local.list_path_access_requests(request).await
     }
 
     /// Not routed, for the same reason.
     async fn answer_path_access(
         &self,
-        request: Request<tddy_service::proto::activity::AnswerPathAccessRequest>,
-    ) -> Result<Response<tddy_service::proto::activity::AnswerPathAccessResponse>, Status> {
+        request: Request<tddy_service_interface::proto::activity::AnswerPathAccessRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::activity::AnswerPathAccessResponse>, Status>
+    {
         self.local.answer_path_access(request).await
     }
 
@@ -486,7 +493,7 @@ impl ActivityService for PeerRoutedActivity {
         let req = request.get_ref();
         if let Some(peer) = self.forward_target("GetAcpToolCallDetail", &req.daemon_instance_id)? {
             let answer = self
-                .forwarded::<_, tddy_service::proto::activity::GetAcpToolCallDetailResponse>(
+                .forwarded::<_, tddy_service_interface::proto::activity::GetAcpToolCallDetailResponse>(
                     "GetAcpToolCallDetail",
                     &peer,
                     req,
@@ -508,7 +515,7 @@ impl ActivityService for PeerRoutedActivity {
         let req = request.get_ref();
         if let Some(peer) = self.forward_target("GetAcpReplayPage", &req.daemon_instance_id)? {
             let answer = self
-                .forwarded::<_, tddy_service::proto::activity::GetAcpReplayPageResponse>(
+                .forwarded::<_, tddy_service_interface::proto::activity::GetAcpReplayPageResponse>(
                     "GetAcpReplayPage",
                     &peer,
                     req,

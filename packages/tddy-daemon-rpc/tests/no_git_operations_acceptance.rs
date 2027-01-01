@@ -3,7 +3,7 @@
 
 use tddy_daemon_rpc::test_util::test_service;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::project::{ListProjectsRequest, ProjectService as _};
+use tddy_service_interface::proto::project::{ListProjectsRequest, ProjectService as _};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
 #[tokio::test]

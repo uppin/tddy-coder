@@ -22,7 +22,7 @@ use std::sync::{Arc, Mutex, OnceLock};
 use super::lineage::trunk_branch_of;
 use tddy_core::work_queue_store::WorkQueueStore;
 use tddy_github_inbox_api::api::EventKind;
-use tddy_service::proto::work_queue::WorkQueueAddress;
+use tddy_service_interface::proto::work_queue::WorkQueueAddress;
 use tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests;
 
 use super::land::{fire_met_in_background, DaemonFireSchedule, GitEnvSource};

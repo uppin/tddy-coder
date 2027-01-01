@@ -12,7 +12,7 @@ use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_core::session_work_queue::SessionWorkQueues;
 use tddy_github_inbox_api::api::RepoSlug;
 use tddy_rpc::Request;
-use tddy_service::proto::work_queue::{
+use tddy_service_interface::proto::work_queue::{
     StreamWorkQueueStatusRequest, WorkQueueAddress, WorkQueueStatusView,
 };
 use tddy_worktree_service_api::api::session_pull_requests::{

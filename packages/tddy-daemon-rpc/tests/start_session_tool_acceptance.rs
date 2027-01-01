@@ -15,7 +15,7 @@ use support::{
     InProcessPeers, HOST_A, HOST_B, SILENT_HOST, THIS_PROJECT,
 };
 use tddy_rpc::Request;
-use tddy_service::proto::exec_tools::{
+use tddy_service_interface::proto::exec_tools::{
     ExecToolService, ExecuteToolRequest, ExecuteToolResponse, ListExecToolsRequest,
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;

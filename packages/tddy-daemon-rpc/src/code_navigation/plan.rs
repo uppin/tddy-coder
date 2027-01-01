@@ -16,7 +16,7 @@ use tddy_code_restructuring_api::api::plan_listing::{
 use tddy_index_daemon_interface::proto::code_index as index;
 use tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
 use tddy_rpc::Status;
-use tddy_service::proto::code_navigation::{
+use tddy_service_interface::proto::code_navigation::{
     plan_run_event, PlanOperation, PlanOperationApplied, PlanOperationStatus, PlanRunEvent,
     PlanRunFailure, PlanRunOutcome, PlanSnapshot,
 };
@@ -75,7 +75,7 @@ pub(super) async fn open_snapshot(
             plans: vec![rel_path.to_string()],
         })
         .await
-        .map_err(tddy_service::to_rpc_status)?;
+        .map_err(tddy_service_interface::to_rpc_status)?;
     current_snapshot(client, workspace_root, rel_path, rows).await
 }
 
@@ -92,7 +92,7 @@ pub(super) async fn current_snapshot(
             plan: rel_path.to_string(),
         })
         .await
-        .map_err(tddy_service::to_rpc_status)?
+        .map_err(tddy_service_interface::to_rpc_status)?
         .into_inner();
     Ok(snapshot_of(rel_path, rows, &status))
 }
@@ -193,7 +193,7 @@ pub(super) async fn relay_run(
                 None => continue,
             },
             Ok(None) => return,
-            Err(status) => run_failure(&tddy_service::to_rpc_status(status), &rows),
+            Err(status) => run_failure(&tddy_service_interface::to_rpc_status(status), &rows),
         };
         let terminal = matches!(
             relayed.event,

@@ -10,7 +10,7 @@ use std::time::Duration;
 
 use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     ListSessionsRequest, ResumeSessionRequest, SessionService as SessionServiceTrait,
     StartSessionRequest,
 };

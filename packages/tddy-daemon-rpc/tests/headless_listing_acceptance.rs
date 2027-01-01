@@ -4,8 +4,8 @@
 
 use tddy_daemon_rpc::test_util::test_service;
 use tddy_rpc::Request;
-use tddy_service::proto::catalog::{CatalogService, ListSubagentsRequest, SubagentInfo};
-use tddy_service::proto::types::AgentKind;
+use tddy_service_interface::proto::catalog::{CatalogService, ListSubagentsRequest, SubagentInfo};
+use tddy_service_interface::proto::types::AgentKind;
 
 async fn rows_offered_for(profiles: &[(&str, &str)]) -> Vec<SubagentInfo> {
     let home = tempfile::tempdir().expect("home");

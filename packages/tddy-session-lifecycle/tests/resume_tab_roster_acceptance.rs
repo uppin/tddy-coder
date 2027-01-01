@@ -34,7 +34,7 @@ use tddy_agent_launch::restore_tabs::{agent_launch_node, RESUMABLE_PROPERTY};
 use tddy_core::tab_roster::{
     LaunchNode, TabEntry, CONVERSATION_ID_PROPERTY, SESSION_PROPERTY, TMUX_KIND,
 };
-use tddy_service::proto::session::{RestoredTab, RestoredTabOutcome};
+use tddy_service_interface::proto::session::{RestoredTab, RestoredTabOutcome};
 use tddy_terminal_rpc::api::MAIN_TERMINAL_ID;
 
 use resume_roster_support::{

@@ -4,7 +4,7 @@
 
 use super::branch_reads::degrade_unless_refused;
 use tddy_rpc::{Code, Status};
-use tddy_service::proto::work_queue::{BranchRemote, BranchWorktree};
+use tddy_service_interface::proto::work_queue::{BranchRemote, BranchWorktree};
 
 fn a_full_lane() -> Status {
     Status::unavailable("QueryBranch: read the branch's worktree: too many git reads are already running; try again shortly")

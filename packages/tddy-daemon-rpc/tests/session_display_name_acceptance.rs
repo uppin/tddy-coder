@@ -18,8 +18,8 @@ use pretty_assertions::assert_eq;
 use support::{a_host, a_workspace_in, Host, InProcessPeers, HOST_A, HOST_B, THIS_PROJECT};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
+use tddy_service_interface::proto::session::{
     ListSessionsRequest, RenameSessionRequest, SessionService as _, StartSessionRequest,
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;

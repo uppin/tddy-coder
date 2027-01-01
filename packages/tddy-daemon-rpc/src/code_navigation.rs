@@ -30,7 +30,7 @@ use tddy_index_daemon_interface::proto::code_index as index;
 use tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
 use tddy_index_daemon_interface::IndexedWorkspaces;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::code_navigation::{
+use tddy_service_interface::proto::code_navigation::{
     CodeIndexProgress, CodeNavigationService, CodeNavigationServiceServer, CodeSessionEvent,
     CodeSessionRequest, DefinitionRequest, DefinitionResponse, HoverRequest, HoverResponse,
     OpenPlanRequest, PlanRunEvent, PlanSnapshot, ReferencesRequest, ReferencesResponse,
@@ -174,7 +174,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
         let answer = query
             .definition(&mut client)
             .await
-            .map_err(tddy_service::to_rpc_status)?;
+            .map_err(tddy_service_interface::to_rpc_status)?;
         Ok(Response::new(web_definition(answer)))
     }
 
@@ -197,7 +197,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
         let answer = query
             .references(&mut client)
             .await
-            .map_err(tddy_service::to_rpc_status)?;
+            .map_err(tddy_service_interface::to_rpc_status)?;
         Ok(Response::new(web_references(answer)))
     }
 
@@ -220,7 +220,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
         let answer = query
             .hover(&mut client)
             .await
-            .map_err(tddy_service::to_rpc_status)?;
+            .map_err(tddy_service_interface::to_rpc_status)?;
         Ok(Response::new(web_hover(answer)))
     }
 
@@ -260,7 +260,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
                 workspace_root: worktree.display().to_string(),
             })
             .await
-            .map_err(tddy_service::to_rpc_status)?
+            .map_err(tddy_service_interface::to_rpc_status)?
             .into_inner();
         tokio::spawn(forward_progress(progress, tx));
         Ok(Response::new(ReceiverStream::new(rx)))
@@ -395,7 +395,7 @@ impl CodeNavigationService for CodeNavigationServiceImpl {
                 stop_after: None,
             })
             .await
-            .map_err(tddy_service::to_rpc_status)?
+            .map_err(tddy_service_interface::to_rpc_status)?
             .into_inner();
         let (tx, rx) = tokio::sync::mpsc::channel(WATCH_BUFFER);
         tokio::spawn(plan::relay_run(events, rows, tx));
@@ -429,7 +429,7 @@ async fn forward_progress(
         let item = match next {
             Ok(Some(update)) => Ok(web_progress(update)),
             Ok(None) => return,
-            Err(status) => Err(tddy_service::to_rpc_status(status)),
+            Err(status) => Err(tddy_service_interface::to_rpc_status(status)),
         };
         let broken = item.is_err();
         if tx.send(item).await.is_err() || broken {

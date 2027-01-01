@@ -366,7 +366,7 @@ impl DaemonStackTools {
                     store: self.store.clone(),
                     sessions_base: self.sessions_base.clone(),
                     os_user: self.os_user.clone(),
-                    address: tddy_service::proto::work_queue::WorkQueueAddress {
+                    address: tddy_service_interface::proto::work_queue::WorkQueueAddress {
                         project_id: env.project_id.clone(),
                         queue_id: queue_id
                             .clone()

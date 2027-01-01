@@ -22,8 +22,10 @@ use project_home_support::{
 use std::path::{Path, PathBuf};
 use tddy_daemon_kernel_config::daemon_hook_urls;
 use tddy_rpc::Request;
-use tddy_service::proto::session::StartSessionRequest;
-use tddy_service::proto::session::{ResumeSessionRequest, SessionService as SessionServiceTrait};
+use tddy_service_interface::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::{
+    ResumeSessionRequest, SessionService as SessionServiceTrait,
+};
 use tddy_testing_commons::wait::{a_capture_showing, PTY_STUB_OUTPUT};
 
 impl World {

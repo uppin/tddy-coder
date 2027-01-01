@@ -12,13 +12,13 @@ use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_daemon_kernel::peer_forwarding::PeerRoute;
 use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::exec_tools::{
+use tddy_service_interface::proto::exec_tools::{
     ApprovalRequest, ApprovalResponse, ConversationWorktreeRequest, ConversationWorktreeResponse,
     ExecuteToolChunk, ExecuteToolRequest, ExecuteToolResponse, ListExecToolsRequest,
     ListExecToolsResponse, ListSessionToolCallsRequest, ListSessionToolCallsResponse,
     ToolCallInfo as ExecToolCallInfo, ToolDef as ExecToolDef,
 };
-use tddy_service::proto::exec_tools::{
+use tddy_service_interface::proto::exec_tools::{
     ExecuteToolChunk as ConnExecuteToolChunk, ExecuteToolRequest as ConnExecuteToolRequest,
     ExecuteToolResponse as ConnExecuteToolResponse,
     ListExecToolsResponse as ConnListExecToolsResponse,

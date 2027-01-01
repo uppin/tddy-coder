@@ -3,7 +3,7 @@
 use super::WorkQueueRpcHandler;
 use async_trait::async_trait;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::work_queue::{
+use tddy_service_interface::proto::work_queue::{
     AddWorkItemRequest, AddWorkItemResponse, GetPrStatusRequest, GetPrStatusResponse,
     GetWorkQueueRequest, GetWorkQueueResponse, LinkWorkItemRequest, LinkWorkItemResponse,
     ListProjectWorkQueuesRequest, ListProjectWorkQueuesResponse, PullBaseIntoBranchRequest,
@@ -11,7 +11,7 @@ use tddy_service::proto::work_queue::{
     ReorderWorkItemResponse, RepointWorkItemRequest, RepointWorkItemResponse,
     ResolveWorkItemBaseRequest, ResolveWorkItemBaseResponse,
 };
-use tddy_service::proto::work_queue::{
+use tddy_service_interface::proto::work_queue::{
     AssignWorkItemPrRequest, ClearWorkItemBadgeRequest, LinkWorkItemSessionRequest,
     SetWorkItemBadgeRequest, SetWorkItemLabelsRequest, SetWorkItemStatusRequest,
     UnassignWorkItemPrRequest, UnlinkWorkItemSessionRequest, WorkItemLinksResponse,
@@ -106,14 +106,14 @@ impl WorkQueueHandler for WorkQueueRpcHandler {
 
     async fn stream_work_queue_status(
         &self,
-        request: Request<tddy_service::proto::work_queue::StreamWorkQueueStatusRequest>,
+        request: Request<tddy_service_interface::proto::work_queue::StreamWorkQueueStatusRequest>,
     ) -> Result<Response<WorkQueueStatusStream>, Status> {
         self.stream_work_queue_status_rpc(request).await
     }
 
     async fn watch_work_queue(
         &self,
-        request: Request<tddy_service::proto::work_queue::WatchWorkQueueRequest>,
+        request: Request<tddy_service_interface::proto::work_queue::WatchWorkQueueRequest>,
     ) -> Result<Response<WorkQueueWatchStream>, Status> {
         self.watch_work_queue_rpc(request).await
     }
@@ -176,103 +176,122 @@ impl WorkQueueHandler for WorkQueueRpcHandler {
 
     async fn attach_work_item_file(
         &self,
-        request: Request<tddy_service::proto::work_queue::AttachWorkItemFileRequest>,
+        request: Request<tddy_service_interface::proto::work_queue::AttachWorkItemFileRequest>,
     ) -> Result<Response<WorkItemLinksResponse>, Status> {
         self.attach_work_item_file_rpc(request).await
     }
 
     async fn detach_work_item_file(
         &self,
-        request: Request<tddy_service::proto::work_queue::DetachWorkItemFileRequest>,
+        request: Request<tddy_service_interface::proto::work_queue::DetachWorkItemFileRequest>,
     ) -> Result<Response<WorkItemLinksResponse>, Status> {
         self.detach_work_item_file_rpc(request).await
     }
 
     async fn set_work_queue_dependencies(
         &self,
-        request: Request<tddy_service::proto::work_queue::SetWorkQueueDependenciesRequest>,
+        request: Request<
+            tddy_service_interface::proto::work_queue::SetWorkQueueDependenciesRequest,
+        >,
     ) -> Result<Response<WorkItemLinksResponse>, Status> {
         self.set_work_queue_dependencies_rpc(request).await
     }
 
     async fn get_work_queue_graph(
         &self,
-        request: Request<tddy_service::proto::work_queue::GetWorkQueueGraphRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkQueueGraphResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::GetWorkQueueGraphRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkQueueGraphResponse>, Status>
+    {
         self.get_work_queue_graph_rpc(request).await
     }
 
     async fn get_work_queue_waves(
         &self,
-        request: Request<tddy_service::proto::work_queue::GetWorkQueueWavesRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkQueueWavesResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::GetWorkQueueWavesRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkQueueWavesResponse>, Status>
+    {
         self.get_work_queue_waves_rpc(request).await
     }
 
     async fn get_work_item_inbox(
         &self,
-        request: Request<tddy_service::proto::work_queue::GetWorkItemCommitFlowRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemInboxResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::GetWorkItemCommitFlowRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemInboxResponse>, Status>
+    {
         self.get_work_item_inbox_rpc(request).await
     }
 
     async fn get_work_item_outbox(
         &self,
-        request: Request<tddy_service::proto::work_queue::GetWorkItemCommitFlowRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemOutboxResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::GetWorkItemCommitFlowRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemOutboxResponse>, Status>
+    {
         self.get_work_item_outbox_rpc(request).await
     }
 
     async fn get_work_queue_commit_counts(
         &self,
-        request: Request<tddy_service::proto::work_queue::GetWorkQueueGraphRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkQueueCommitCountsResponse>, Status>
-    {
+        request: Request<tddy_service_interface::proto::work_queue::GetWorkQueueGraphRequest>,
+    ) -> Result<
+        Response<tddy_service_interface::proto::work_queue::WorkQueueCommitCountsResponse>,
+        Status,
+    > {
         self.get_work_queue_commit_counts_rpc(request).await
     }
 
     async fn schedule_work_item(
         &self,
-        request: Request<tddy_service::proto::work_queue::ScheduleWorkItemRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::ScheduleWorkItemResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::ScheduleWorkItemRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::ScheduleWorkItemResponse>, Status>
+    {
         self.schedule_work_item_rpc(request).await
     }
 
     async fn schedule_work_queue_wave(
         &self,
-        request: Request<tddy_service::proto::work_queue::ScheduleWorkQueueWaveRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::ListWorkQueueSchedulesResponse>, Status>
-    {
+        request: Request<tddy_service_interface::proto::work_queue::ScheduleWorkQueueWaveRequest>,
+    ) -> Result<
+        Response<tddy_service_interface::proto::work_queue::ListWorkQueueSchedulesResponse>,
+        Status,
+    > {
         self.schedule_work_queue_wave_rpc(request).await
     }
 
     async fn unschedule_work_item(
         &self,
-        request: Request<tddy_service::proto::work_queue::UnscheduleWorkItemRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::ListWorkQueueSchedulesResponse>, Status>
-    {
+        request: Request<tddy_service_interface::proto::work_queue::UnscheduleWorkItemRequest>,
+    ) -> Result<
+        Response<tddy_service_interface::proto::work_queue::ListWorkQueueSchedulesResponse>,
+        Status,
+    > {
         self.unschedule_work_item_rpc(request).await
     }
 
     async fn list_work_queue_schedules(
         &self,
-        request: Request<tddy_service::proto::work_queue::ListWorkQueueSchedulesRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::ListWorkQueueSchedulesResponse>, Status>
-    {
+        request: Request<tddy_service_interface::proto::work_queue::ListWorkQueueSchedulesRequest>,
+    ) -> Result<
+        Response<tddy_service_interface::proto::work_queue::ListWorkQueueSchedulesResponse>,
+        Status,
+    > {
         self.list_work_queue_schedules_rpc(request).await
     }
 
     async fn propagate_work_item(
         &self,
-        request: Request<tddy_service::proto::work_queue::PropagateWorkItemRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::PropagateWorkItemResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::PropagateWorkItemRequest>,
+    ) -> Result<
+        Response<tddy_service_interface::proto::work_queue::PropagateWorkItemResponse>,
+        Status,
+    > {
         self.propagate_work_item_rpc(request).await
     }
 
     async fn land_work_queue(
         &self,
-        request: Request<tddy_service::proto::work_queue::LandWorkQueueRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::LandWorkQueueResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::LandWorkQueueRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::LandWorkQueueResponse>, Status>
+    {
         self.land_work_queue_rpc(request).await
     }
 

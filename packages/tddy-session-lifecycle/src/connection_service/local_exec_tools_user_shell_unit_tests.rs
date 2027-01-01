@@ -25,7 +25,7 @@ use tddy_remote_shell::{
     ShellAddress, StreamedExec,
 };
 use tddy_sandbox_api::api::SandboxError;
-use tddy_service::proto::exec_tools::ExecuteToolRequest;
+use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_task_contract::MemTasks;
 

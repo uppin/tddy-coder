@@ -10,7 +10,7 @@ use tddy_core::orchestration_mark::OrchestrationMark;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_git_contract::home_worktree_path;
 use tddy_rpc::Request;
-use tddy_service::proto::session::DeleteSessionRequest;
+use tddy_service_interface::proto::session::DeleteSessionRequest;
 use tddy_tool_engine::project_home_lifecycle_tools::ProjectHomeLifecyclePort;
 use tddy_worktree_service_rules::removal::{CleanWorktreeError, RemoveWorktreeError};
 use tddy_worktree_service_rules::session_target::SessionTarget;

@@ -15,11 +15,13 @@ use support::{
     THIS_PROJECT,
 };
 use tddy_rpc::Request;
-use tddy_service::proto::catalog::{
+use tddy_service_interface::proto::catalog::{
     CatalogService, ListAgentModelsRequest, ListAgentsRequest, ListSubagentsRequest,
 };
-use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
-use tddy_service::proto::project::{ListProjectBranchesRequest, ProjectService};
+use tddy_service_interface::proto::exec_tools::{
+    ExecToolService, ExecuteToolRequest, ExecuteToolResponse,
+};
+use tddy_service_interface::proto::project::{ListProjectBranchesRequest, ProjectService};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
 const DESCRIBE: &str = "DescribeSessionStartOptions";

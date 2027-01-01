@@ -1,50 +1,50 @@
 use async_trait::async_trait;
 
-use tddy_service::proto::session_files::{
+use tddy_service_interface::proto::session_files::{
     HostDocumentChunk, ReadHostDocumentResponse, ReadSessionWorkflowFileRequest,
     ReadSessionWorkflowFileResponse, UploadSessionFileChunkRequest, UploadSessionFileChunkResponse,
     UploadStagedAttachmentChunkRequest, UploadStagedAttachmentChunkResponse,
 };
 
-use tddy_service::proto::session_files::ReadHostDocumentRequest;
+use tddy_service_interface::proto::session_files::ReadHostDocumentRequest;
 
-use tddy_service::proto::session_files::DeleteStagedAttachmentResponse;
+use tddy_service_interface::proto::session_files::DeleteStagedAttachmentResponse;
 
-use tddy_service::proto::session_files::DeleteStagedAttachmentRequest;
+use tddy_service_interface::proto::session_files::DeleteStagedAttachmentRequest;
 
-use tddy_service::proto::session_files::ListStagedAttachmentsResponse;
+use tddy_service_interface::proto::session_files::ListStagedAttachmentsResponse;
 
-use tddy_service::proto::session_files::ListStagedAttachmentsRequest;
+use tddy_service_interface::proto::session_files::ListStagedAttachmentsRequest;
 
-use tddy_service::proto::session_files::DeleteSessionUploadResponse;
+use tddy_service_interface::proto::session_files::DeleteSessionUploadResponse;
 
-use tddy_service::proto::session_files::DeleteSessionUploadRequest;
+use tddy_service_interface::proto::session_files::DeleteSessionUploadRequest;
 
-use tddy_service::proto::session_files::ListSessionUploadsResponse;
+use tddy_service_interface::proto::session_files::ListSessionUploadsResponse;
 
-use tddy_service::proto::session_files::ListSessionUploadsRequest;
+use tddy_service_interface::proto::session_files::ListSessionUploadsRequest;
 
-use tddy_service::proto::session_files::ReadContextFileBatchRequest;
+use tddy_service_interface::proto::session_files::ReadContextFileBatchRequest;
 
-use tddy_service::proto::session_files::ContextFileBatchChunk;
+use tddy_service_interface::proto::session_files::ContextFileBatchChunk;
 
-use tddy_service::proto::session_files::ReadContextFileRequest;
+use tddy_service_interface::proto::session_files::ReadContextFileRequest;
 
-use tddy_service::proto::session_files::ContextFileChunk;
+use tddy_service_interface::proto::session_files::ContextFileChunk;
 
-use tddy_service::proto::session_files::ContextManifestRequest;
+use tddy_service_interface::proto::session_files::ContextManifestRequest;
 
-use tddy_service::proto::session_files::ContextManifestEntry;
+use tddy_service_interface::proto::session_files::ContextManifestEntry;
 
-use tddy_service::proto::session_files::ListSessionWorkflowFilesResponse;
+use tddy_service_interface::proto::session_files::ListSessionWorkflowFilesResponse;
 
 use tddy_rpc::Response;
 
-use tddy_service::proto::session_files::ListSessionWorkflowFilesRequest;
+use tddy_service_interface::proto::session_files::ListSessionWorkflowFilesRequest;
 
 use tddy_rpc::Request;
 
-use tddy_service::proto::session_files::SessionFilesService;
+use tddy_service_interface::proto::session_files::SessionFilesService;
 
 use super::SESSION_FILES_SERVICE;
 

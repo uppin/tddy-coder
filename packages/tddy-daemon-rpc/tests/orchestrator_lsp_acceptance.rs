@@ -12,10 +12,12 @@ use std::time::Duration;
 
 use support::{a_host, a_workspace_in, Host, InProcessPeers, HOST_A, THIS_PROJECT};
 use tddy_rpc::Request;
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     ActivityService as _, AnswerPathAccessRequest, ListPathAccessRequestsRequest,
 };
-use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::exec_tools::{
+    ExecToolService, ExecuteToolRequest, ExecuteToolResponse,
+};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
 const WAIT: Duration = Duration::from_secs(10);

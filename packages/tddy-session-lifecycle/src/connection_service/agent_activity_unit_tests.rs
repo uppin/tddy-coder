@@ -15,7 +15,7 @@ use tddy_core::SessionMetadata;
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
 // `#unbundle` node 7 moved these onto `activity.ActivityService`, so `use super::*` — which
 // reaches `connection.proto`'s types — no longer carries them.
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     ActivityService as _, GetAcpReplayPageRequest, GetAcpToolCallDetailRequest,
     ReportAgentActivityRequest, StreamAcpReplayRequest, StreamMode, StreamSessionActivityRequest,
 };
@@ -656,7 +656,7 @@ async fn stream_session_activity_in_live_only_mode_skips_the_snapshot_and_delive
             session_token: "valid".to_string(),
             session_id: session_id.to_string(),
             daemon_instance_id: String::new(),
-            mode: tddy_service::proto::activity::StreamMode::LiveOnly as i32,
+            mode: tddy_service_interface::proto::activity::StreamMode::LiveOnly as i32,
         }))
         .await
         .unwrap()
@@ -741,9 +741,9 @@ async fn report_agent_activity_stores_a_non_json_input_string_as_a_string_scalar
 /// of hanging the test.
 async fn next_record(
     stream: &mut tddy_worktree_service_api::api::stream::MpscResultStream<
-        tddy_service::proto::activity::AgentActivityRecord,
+        tddy_service_interface::proto::activity::AgentActivityRecord,
     >,
-) -> tddy_service::proto::activity::AgentActivityRecord {
+) -> tddy_service_interface::proto::activity::AgentActivityRecord {
     tokio::time::timeout(Duration::from_secs(1), stream.next())
         .await
         .expect("no agent-activity record arrived within the timeout")
@@ -754,7 +754,7 @@ async fn next_record(
 /// Await the next replay frame with a bounded timeout, decoding its inner ACP `AcpAgentMessage`.
 async fn next_replay_frame(
     stream: &mut tddy_worktree_service_api::api::stream::MpscResultStream<
-        tddy_service::proto::activity::AcpReplayFrame,
+        tddy_service_interface::proto::activity::AcpReplayFrame,
     >,
 ) -> tddy_service_acp::proto::AcpAgentMessage {
     let envelope = tokio::time::timeout(Duration::from_secs(1), stream.next())
@@ -895,9 +895,9 @@ async fn stream_acp_replay_delivers_a_live_frame_after_the_snapshot() {
 /// count-mode subscription that never broadcasts a count fails fast instead of hanging.
 async fn next_replay_envelope(
     stream: &mut tddy_worktree_service_api::api::stream::MpscResultStream<
-        tddy_service::proto::activity::AcpReplayFrame,
+        tddy_service_interface::proto::activity::AcpReplayFrame,
     >,
-) -> tddy_service::proto::activity::AcpReplayFrame {
+) -> tddy_service_interface::proto::activity::AcpReplayFrame {
     tokio::time::timeout(Duration::from_secs(1), stream.next())
         .await
         .expect("no replay frame arrived within the timeout")

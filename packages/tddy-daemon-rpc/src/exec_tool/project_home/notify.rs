@@ -2,7 +2,9 @@ use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 use async_trait::async_trait;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Request;
-use tddy_service::proto::activity::{ActivityService as _, ReportOperatorNotificationRequest};
+use tddy_service_interface::proto::activity::{
+    ActivityService as _, ReportOperatorNotificationRequest,
+};
 use tddy_tool_engine::project_home_notify_tools::{OperatorNotice, ProjectHomeNotifyPort};
 use tddy_worktree_service_rules::session_target::HomeCaller;
 

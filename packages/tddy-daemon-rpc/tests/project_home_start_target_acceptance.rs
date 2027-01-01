@@ -17,7 +17,9 @@ use std::sync::Arc;
 
 use support::{a_workspace_in, InProcessPeers, HOST_A, THIS_PROJECT};
 use tddy_rpc::Request;
-use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::exec_tools::{
+    ExecToolService, ExecuteToolRequest, ExecuteToolResponse,
+};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
 const START_SESSION: &str = "StartSession";

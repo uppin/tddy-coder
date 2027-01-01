@@ -13,7 +13,7 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_git_contract::BaseFreshness;
 use tddy_rpc::Status;
-use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_tool_engine::base_freshness_tools::{execute_base_freshness_tool, BaseFreshnessPort};
 use tddy_worktree_service_rules::session_target::HomeCaller;
 

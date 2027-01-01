@@ -11,7 +11,7 @@ use std::time::Duration;
 use pretty_assertions::assert_eq;
 use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     ListSessionsRequest, ResumeSessionRequest, SessionService as SessionServiceTrait,
 };
 use tddy_terminal_rpc::proto::terminal_session::StreamReplayMode;
@@ -434,8 +434,8 @@ impl ADaemonWithATarget {
     async fn liveness_on(
         host: &DaemonSessionHost,
         session_id: &str,
-    ) -> tddy_service::proto::session::SessionLiveness {
-        use tddy_service::proto::session::SessionService as _;
+    ) -> tddy_service_interface::proto::session::SessionLiveness {
+        use tddy_service_interface::proto::session::SessionService as _;
         host.list_sessions(Request::direct(ListSessionsRequest {
             session_token: super::cli_harness_support::VALID_TOKEN.to_string(),
             include_peers: false,
@@ -453,7 +453,7 @@ impl ADaemonWithATarget {
 
     /// Whether `session_id` lists active on `host`.
     async fn is_listed_active_on(host: &DaemonSessionHost, session_id: &str) -> bool {
-        use tddy_service::proto::session::SessionService as _;
+        use tddy_service_interface::proto::session::SessionService as _;
         host.list_sessions(Request::direct(ListSessionsRequest {
             session_token: super::cli_harness_support::VALID_TOKEN.to_string(),
             include_peers: false,
@@ -613,7 +613,7 @@ async fn daemon_start_leaves_an_unreachable_target_and_watches_it() {
             false,
             true,
             false,
-            tddy_service::proto::session::SessionLiveness::Unreachable
+            tddy_service_interface::proto::session::SessionLiveness::Unreachable
         ),
         "left: {left_reason:?}"
     );
@@ -945,7 +945,7 @@ async fn daemon_start_reattaches_a_target_session_recorded_running() {
 #[serial_test::serial]
 async fn a_streamed_resume_of_a_target_session_reports_each_remote_call_it_ran() {
     use futures_util::StreamExt;
-    use tddy_service::proto::session::resume_session_event::Event;
+    use tddy_service_interface::proto::session::resume_session_event::Event;
     // Given a target session whose daemon went away and whose tmux session on the target is gone
     let daemon = a_daemon_with_a_reachable_target();
     let session_id = daemon
@@ -965,10 +965,10 @@ async fn a_streamed_resume_of_a_target_session_reports_each_remote_call_it_ran()
     // When it is resumed as a stream
     let mut stream = fresh
         .stream_resume_session(Request::direct(
-            tddy_service::proto::session::StreamResumeSessionRequest {
+            tddy_service_interface::proto::session::StreamResumeSessionRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: session_id.clone(),
-                mode: tddy_service::proto::session::ResumeMode::Resume as i32,
+                mode: tddy_service_interface::proto::session::ResumeMode::Resume as i32,
                 legacy_connect: false,
             },
         ))
@@ -1029,7 +1029,7 @@ async fn a_restarted_daemon_lists_a_session_recorded_running_that_nothing_holds_
         ),
         (
             false,
-            tddy_service::proto::session::SessionLiveness::WasLive
+            tddy_service_interface::proto::session::SessionLiveness::WasLive
         )
     );
 }

@@ -11,7 +11,7 @@ use serde_json::{json, Value};
 use std::path::PathBuf;
 use tddy_core::changeset::WorkItemFile;
 use tddy_git_exec_contract::GitProgram;
-use tddy_service::proto::types::HostDocumentScope;
+use tddy_service_interface::proto::types::HostDocumentScope;
 use tddy_session_files_api::api::host_documents::{
     HostDocumentAddress, HostDocumentRoots, HostDocuments,
 };

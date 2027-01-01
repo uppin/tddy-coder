@@ -4,10 +4,10 @@
 //! `error` naming why, so a pane never waits on an index that will not come.
 
 use tddy_rpc::Status;
-use tddy_service::proto::code_navigation::code_query_answer::Result as Answered;
-use tddy_service::proto::code_navigation::code_session_event::Event;
-use tddy_service::proto::code_navigation::code_session_request::Frame;
-use tddy_service::proto::code_navigation::{
+use tddy_service_interface::proto::code_navigation::code_query_answer::Result as Answered;
+use tddy_service_interface::proto::code_navigation::code_session_event::Event;
+use tddy_service_interface::proto::code_navigation::code_session_request::Frame;
+use tddy_service_interface::proto::code_navigation::{
     CodeIndexProgress, CodeIndexState, CodeQueryAnswer, CodeSessionRequest,
 };
 use tokio_stream::StreamExt;

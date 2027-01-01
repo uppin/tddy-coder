@@ -44,7 +44,7 @@ use tddy_daemon_kernel::daemon_identity::{
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_rpc::Status;
-use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 use tddy_session_lifecycle::connection_service::start_choices;

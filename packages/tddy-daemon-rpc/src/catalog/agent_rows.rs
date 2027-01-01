@@ -9,9 +9,9 @@ use tddy_daemon_kernel_api::api::agent_list_mapping::agent_allowlist_rows;
 use tddy_discovery::harness_profile::{harness_profile_rows, load_harness_profiles_on};
 use tddy_model_registry_api::api::assistants::RegistryAssistants;
 use tddy_rpc::Status;
-use tddy_service::proto::catalog::AgentInfo as CatalogAgentInfo;
-use tddy_service::proto::catalog::SessionTypeInfo;
-use tddy_service::proto::types::AgentKind;
+use tddy_service_interface::proto::catalog::AgentInfo as CatalogAgentInfo;
+use tddy_service_interface::proto::catalog::SessionTypeInfo;
+use tddy_service_interface::proto::types::AgentKind;
 
 /// Every agent this daemon lists, in `ListAgents` order.
 ///

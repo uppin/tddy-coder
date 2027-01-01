@@ -22,13 +22,13 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_discovery::subagent::{SpecializedModelLoops, SubagentError};
 use tddy_rpc::Request;
-use tddy_service::proto::catalog::{CatalogService, ListSubagentsRequest, SubagentInfo};
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::catalog::{CatalogService, ListSubagentsRequest, SubagentInfo};
+use tddy_service_interface::proto::session_agents_svc::{
     AgentConversationChunk, AttachSessionAgentRequest, CancelAgentConversationRequest,
     CancelAgentConversationResponse, OpenAgentConversationRequest, PromptAgentConversationRequest,
     SessionAgentService as _,
 };
-use tddy_service::proto::types::AgentKind;
+use tddy_service_interface::proto::types::AgentKind;
 use tddy_session_lifecycle::coding_agent_launcher::DaemonCodingAgentLauncher;
 use tddy_session_lifecycle::test_util::{test_host, TEST_TOKEN};
 
@@ -309,7 +309,10 @@ impl CodingAgentSession {
     async fn attach(
         &self,
         agent_id: &str,
-    ) -> Result<tddy_service::proto::session_agents_svc::SessionAgentRoster, tddy_rpc::Status> {
+    ) -> Result<
+        tddy_service_interface::proto::session_agents_svc::SessionAgentRoster,
+        tddy_rpc::Status,
+    > {
         self.service
             .session_agents_service()
             .attach_session_agent(Request::direct(AttachSessionAgentRequest {

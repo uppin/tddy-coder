@@ -37,10 +37,10 @@ use tddy_index_daemon_interface::proto::code_index as index;
 use tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
 use tddy_index_daemon_interface::IndexedWorkspaces;
 use tddy_rpc::Status;
-use tddy_service::proto::code_navigation::code_query_answer::Result as Answered;
-use tddy_service::proto::code_navigation::code_session_event::Event;
-use tddy_service::proto::code_navigation::code_session_request::Frame;
-use tddy_service::proto::code_navigation::{
+use tddy_service_interface::proto::code_navigation::code_query_answer::Result as Answered;
+use tddy_service_interface::proto::code_navigation::code_session_event::Event;
+use tddy_service_interface::proto::code_navigation::code_session_request::Frame;
+use tddy_service_interface::proto::code_navigation::{
     CodeQuery, CodeQueryAnswer, CodeQueryHeld, CodeSessionEvent, CodeSessionRequest,
 };
 use tddy_worktree_service_api::api::worktree_inspection::ListedWorktrees;
@@ -124,7 +124,7 @@ async fn run(
             workspace_root: workspace_root.clone(),
         })
         .await
-        .map_err(tddy_service::to_rpc_status)?
+        .map_err(tddy_service_interface::to_rpc_status)?
         .into_inner();
     Session::new(source, client, workspace_root, events.clone(), warming)
         .serve(frames, progress)
@@ -246,7 +246,7 @@ impl Session {
                     Some(frame) => self.on_frame(frame?).await?,
                     None => return Ok(()),
                 },
-                update = progress.message() => match update.map_err(tddy_service::to_rpc_status)? {
+                update = progress.message() => match update.map_err(tddy_service_interface::to_rpc_status)? {
                     Some(update) => self.on_progress(update).await?,
                     None => {
                         return Err(Status::unavailable(

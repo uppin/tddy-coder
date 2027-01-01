@@ -18,7 +18,7 @@ use tddy_core::{PermissionDecision, PermissionHandler, PermissionOptionView, Per
 use tddy_daemon_rpc::ExecToolRpcHandler;
 use tddy_discovery::subagent::{PermissionAnswer, PermissionRequestView};
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::exec_tools::{ApprovalRequest, ExecToolService};
+use tddy_service_interface::proto::exec_tools::{ApprovalRequest, ExecToolService};
 use tddy_session_lifecycle::test_util::{test_host, TEST_TOKEN};
 use tddy_tool_engine::ExecToolServiceImpl;
 

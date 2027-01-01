@@ -17,8 +17,8 @@ use tddy_daemon_kernel::user_paths::{
 };
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::project::ProjectEntry as ConnProjectEntry;
-use tddy_service::proto::project::{
+use tddy_service_interface::proto::project::ProjectEntry as ConnProjectEntry;
+use tddy_service_interface::proto::project::{
     CreateProjectRequest, CreateProjectResponse, ListProjectBranchesRequest,
     ListProjectBranchesResponse, ListProjectsRequest, ListProjectsResponse, ProjectEntry,
     SetProjectDefaultBranchRequest, SetProjectDefaultBranchResponse,
@@ -360,8 +360,9 @@ impl ProjectRpcHandler {
     /// a property of the logical project, so every host holding a row for it has to learn about it.
     pub(crate) async fn set_project_accounts_at_project_coordinate(
         &self,
-        request: Request<tddy_service::proto::project::SetProjectAccountsRequest>,
-    ) -> Result<Response<tddy_service::proto::project::SetProjectAccountsResponse>, Status> {
+        request: Request<tddy_service_interface::proto::project::SetProjectAccountsRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::project::SetProjectAccountsResponse>, Status>
+    {
         let req = request.into_inner();
         let github_user = (self.user_resolver)(&req.session_token)
             .ok_or_else(|| Status::unauthenticated("invalid or expired session"))?;
@@ -458,7 +459,7 @@ impl ProjectRpcHandler {
         )
         .await;
         Ok(Response::new(
-            tddy_service::proto::project::SetProjectAccountsResponse {
+            tddy_service_interface::proto::project::SetProjectAccountsResponse {
                 project: Some(wire_same(&entries::project_entry_from(
                     &stored,
                     local_id,

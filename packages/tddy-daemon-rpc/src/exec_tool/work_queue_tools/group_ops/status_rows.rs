@@ -1,12 +1,12 @@
-use tddy_service::proto::work_queue::GroupRollupView;
+use tddy_service_interface::proto::work_queue::GroupRollupView;
 
-use tddy_service::proto::work_queue::PrStatusView;
+use tddy_service_interface::proto::work_queue::PrStatusView;
 
 use tddy_core::changeset::WorkQueue;
 
 use serde_json::{json, Value};
 
-use tddy_service::proto::work_queue::WorkItemStatus;
+use tddy_service_interface::proto::work_queue::WorkItemStatus;
 
 use tddy_work_queue_api::api::engine::WorkQueueEngine;
 

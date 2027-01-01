@@ -25,7 +25,7 @@ use tddy_github_api::api::stacks::GithubStack;
 use tddy_github_inbox_api::api::{
     EventKind, GithubInboxReads, InboxError, RepoSlug, StackWatchGuard,
 };
-use tddy_service::proto::work_queue::WorkQueueAddress;
+use tddy_service_interface::proto::work_queue::WorkQueueAddress;
 use tddy_work_queue_api::api::items::{AdoptedPrFacts, StoredWorkQueue};
 use tddy_work_queue_rules::group_stack_sync::{
     apply_stack_change, followed_stacks, stack_change, stack_sync_badge_text, PullOnStack,

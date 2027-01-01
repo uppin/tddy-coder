@@ -14,7 +14,7 @@ use tddy_agent_launch::conversation_spawn::session_tool_role;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_rpc::Status;
-use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
 use tddy_session_activity_api::api::session_inbox::SessionFollowing;
 use tddy_session_activity_api::api::session_watches::{

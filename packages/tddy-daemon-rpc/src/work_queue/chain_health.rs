@@ -3,7 +3,7 @@
 //! `queue_chain_health`.
 
 use serde_json::{json, Value};
-use tddy_service::proto::work_queue::{LeakView, LineStateView};
+use tddy_service_interface::proto::work_queue::{LeakView, LineStateView};
 use tddy_work_queue_api::api::chain_health::{ItemChainHealth, Leak, LineState};
 
 pub(crate) fn leak_views(leaks: &[Leak]) -> Vec<LeakView> {

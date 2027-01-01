@@ -4,7 +4,7 @@
 //! only caller.
 
 use tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES;
-use tddy_service::proto::exec_tools::{ExecuteToolChunk, ExecuteToolResponse};
+use tddy_service_interface::proto::exec_tools::{ExecuteToolChunk, ExecuteToolResponse};
 
 /// Bytes of tool result carried per `StreamExecuteTool` frame.
 ///

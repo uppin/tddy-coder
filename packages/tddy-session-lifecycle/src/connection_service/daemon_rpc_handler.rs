@@ -1,15 +1,15 @@
 use futures_util::StreamExt;
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::session_agents_svc::{
     CancelAgentConversationRequest, OpenAgentConversationRequest, PromptAgentConversationRequest,
     ReportAgentConversationStateRequest, ResumeAgentConversationRequest,
     StreamSessionAgentsRequest,
 };
 // The calls below are `SessionAgentService` trait methods on the daemon's family-B surface, so the
 // trait must be in scope.
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     ActivityService as _, ReportAgentActivityRequest, ReportSessionStatusRequest,
 };
-use tddy_service::proto::session_agents_svc::SessionAgentService as _;
+use tddy_service_interface::proto::session_agents_svc::SessionAgentService as _;
 
 use crate::connection_service::daemon_rpc_handler;
 use crate::connection_service::DaemonSessionHost;
@@ -40,8 +40,8 @@ impl BoundJailSession {
 const SESSION_AGENT_SERVICE: &str = tddy_session_agents::SERVICE_NAME;
 
 /// The coordinate a jailed `tddy-tools session-hook` reports its hooks at (`#agent-tools 7/12`),
-/// read from `tddy-service` so the hook, the runner's relay and this bridge agree on the name.
-const ACTIVITY_SERVICE: &str = tddy_service::session_activity::ACTIVITY_SERVICE;
+/// read from `tddy-service-interface` so the hook, the runner's relay and this bridge agree on the name.
+const ACTIVITY_SERVICE: &str = tddy_service_interface::session_activity::ACTIVITY_SERVICE;
 
 /// Refuses a relayed hook report that names a session other than the one the jail was built for: a
 /// jail reports its own hooks, and no other session's.

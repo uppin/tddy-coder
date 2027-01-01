@@ -26,7 +26,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_sandbox::sandbox_session::{SandboxSessionState, SandboxSessionStateInit};
 use tddy_daemon_sandbox::tab_jails::TabJailSpawn;
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     DeleteSessionRequest, ListSessionsRequest, SessionService as SessionServiceTrait,
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
@@ -501,7 +501,7 @@ impl SandboxedTabDaemon {
     }
 
     /// The session, as `ListSessions` reports it.
-    async fn listed_session(&self) -> tddy_service::proto::session::SessionEntry {
+    async fn listed_session(&self) -> tddy_service_interface::proto::session::SessionEntry {
         self.host
             .list_sessions(Request::direct(ListSessionsRequest {
                 session_token: VALID_TOKEN.to_string(),

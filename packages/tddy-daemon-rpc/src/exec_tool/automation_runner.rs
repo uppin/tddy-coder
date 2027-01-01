@@ -32,7 +32,7 @@ use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore
 use crate::exec_tool::project_home::turn::{
     paste_and_submit_to, terminal_submit_key, until_the_terminal_has_drawn,
 };
-use tddy_service::proto::session::{ResumeSessionRequest, Signal};
+use tddy_service_interface::proto::session::{ResumeSessionRequest, Signal};
 
 use super::ExecToolRpcHandler;
 use crate::work_queue::activity::SessionPublisher;

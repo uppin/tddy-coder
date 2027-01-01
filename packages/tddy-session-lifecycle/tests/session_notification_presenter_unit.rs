@@ -14,8 +14,8 @@
 use tddy_daemon_kernel::session_notification::{
     SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_service::gen::server_message::Event;
-use tddy_service::gen::{
+use tddy_service_interface::gen::server_message::Event;
+use tddy_service_interface::gen::{
     app_mode_proto, AppModeProto, AppModeRunning, AppModeSelect, BackendSelected, GoalStarted,
     ModeChanged, ServerMessage, StateChanged,
 };

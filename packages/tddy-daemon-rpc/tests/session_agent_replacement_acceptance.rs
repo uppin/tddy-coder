@@ -23,8 +23,8 @@ use tddy_core::SessionMetadata;
 use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
 use tddy_discovery::subagent::normalize_replaced_tools;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::catalog::{CatalogService, ListSubagentsRequest};
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::catalog::{CatalogService, ListSubagentsRequest};
+use tddy_service_interface::proto::session_agents_svc::{
     AttachSessionAgentRequest, DetachSessionAgentRequest, SessionAgentRoster,
     SessionAgentService as _,
 };

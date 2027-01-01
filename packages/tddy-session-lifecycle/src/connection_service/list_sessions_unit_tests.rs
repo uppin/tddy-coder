@@ -8,7 +8,7 @@ use std::fs;
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
-use tddy_service::proto::session::ListSessionsRequest;
+use tddy_service_interface::proto::session::ListSessionsRequest;
 
 fn make_unit_config() -> crate::config::DaemonConfig {
     let yaml = "";

@@ -4,7 +4,7 @@
 
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_rpc::{Response, Status};
-use tddy_service::proto::project::{AddProjectToHostResponse, CreateProjectResponse};
+use tddy_service_interface::proto::project::{AddProjectToHostResponse, CreateProjectResponse};
 
 use super::ProjectRpcHandler;
 

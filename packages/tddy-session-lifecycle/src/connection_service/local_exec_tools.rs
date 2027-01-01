@@ -17,7 +17,7 @@ use tddy_daemon_sandbox::api::{
     ToolDispatchOutcome, WorkspaceSandbox, WorkspaceSandboxProvisioner,
 };
 use tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxRegistry;
-use tddy_service::proto::exec_tools::ExecuteToolRequest;
+use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
 use tddy_subagent_worktree_api::api::conversation_worktrees::ConversationWorktreeSource;

@@ -16,7 +16,7 @@ use tddy_core::session_metadata::{
     read_session_metadata_on, write_session_metadata_on, SessionMetadata,
 };
 use tddy_projects::project_storage;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     EnsureProjectHomeSessionResponse, SessionEntry, StartSessionRequest,
 };
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;

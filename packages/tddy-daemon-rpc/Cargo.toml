@@ -74,7 +74,6 @@ tddy-changeset-format = { path = "../tddy-changeset/format" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-limits = { path = "../tddy-limits" }
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-service = { path = "../tddy-service" }
 tddy-spawn = { path = "../tddy-spawn" }
 # The key values the git legs name (`SshDestination`, `KeyOperation`, `PromptWait`) — now the key
 # crate's interface (`tddy_ssh_key_api`, the `api/` subpackage Bazel builds); a Cargo manifest

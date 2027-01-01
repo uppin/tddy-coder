@@ -71,6 +71,7 @@ tddy_rust_crate(
         "//packages/tddy-host-service",
         "//packages/tddy-rpc",
         "//packages/tddy-service",
+        "//packages/tddy-service-interface",
         "//packages/tddy-session-lifecycle",
         "//packages/tddy-session-tool-client",
         "//packages/tddy-spawn",

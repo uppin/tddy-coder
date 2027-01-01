@@ -20,11 +20,11 @@ use tddy_daemon_kernel::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
 use tddy_rpc::Status;
-use tddy_service::proto::app_debug::{
+use tddy_service_interface::proto::app_debug::{
     answer_request_request::Answer, set_log_level, window_request::Body, GetLogLevel, ReadLogs,
     SetLogLevel, WindowRequest,
 };
-use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_tool_engine::app_debug_tools::{
     execute_app_debug_tool, is_app_debug_tool, AppDebugCall, AppDebugPort, APP_DEBUG_EVAL,
     APP_DEBUG_GET_LOG_LEVEL, APP_DEBUG_LIST_WINDOWS, APP_DEBUG_READ_LOGS, APP_DEBUG_SET_LOG_LEVEL,

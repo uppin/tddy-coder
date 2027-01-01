@@ -21,7 +21,7 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource};
 use tddy_rpc::{Code, RpcMessage, RpcResult, RpcService, Status};
-use tddy_service::proto::session_files::{
+use tddy_service_interface::proto::session_files::{
     DeleteStagedAttachmentRequest, ListSessionWorkflowFilesRequest,
     ListSessionWorkflowFilesResponse, ListStagedAttachmentsRequest, ListStagedAttachmentsResponse,
     UploadStagedAttachmentChunkRequest, UploadStagedAttachmentChunkResponse,
@@ -32,7 +32,7 @@ use tddy_session_lifecycle::test_util::{test_service, TestDaemon, TEST_TOKEN};
 /// The generated server the daemon's entry wraps around its routing surface — the thing that
 /// actually answers at a coordinate, and whose `NAME` comes from `session_files.proto` rather than
 /// from a caller.
-type ServedCoordinate = tddy_service::SessionFilesServiceServer<PeerRoutedSessionFiles>;
+type ServedCoordinate = tddy_service_interface::SessionFilesServiceServer<PeerRoutedSessionFiles>;
 
 /// A peer this daemon can see in the common room, and therefore route to.
 const A_PEER_DAEMON: &str = "the-other-host";

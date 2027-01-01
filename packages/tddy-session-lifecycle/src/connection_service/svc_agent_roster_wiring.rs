@@ -1,7 +1,7 @@
 use crate::connection_service::DaemonSessionHost;
 use tddy_rpc::Request;
 use tddy_rpc::Status;
-use tddy_service::proto::session::GetWorktreeSnapshotRequest;
+use tddy_service_interface::proto::session::GetWorktreeSnapshotRequest;
 
 /// The daemon measuring a checkout that lives on one of its peers.
 ///

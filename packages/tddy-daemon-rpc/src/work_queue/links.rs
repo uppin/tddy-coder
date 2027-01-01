@@ -10,7 +10,7 @@ use super::project_stacks::{store_status, work_queue_target, WorkQueueTarget};
 use super::WorkQueueRpcHandler;
 use tddy_core::changeset::{AssignedPr, LinkedSession, WorkQueue};
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::work_queue::{
+use tddy_service_interface::proto::work_queue::{
     AssignWorkItemPrRequest, LinkWorkItemSessionRequest, UnassignWorkItemPrRequest,
     UnlinkWorkItemSessionRequest, WorkItemLinksResponse, WorkQueueAddress,
 };

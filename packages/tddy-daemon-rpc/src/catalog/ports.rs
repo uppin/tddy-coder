@@ -3,7 +3,7 @@
 
 use async_trait::async_trait;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::catalog::{
+use tddy_service_interface::proto::catalog::{
     ListAgentModelsRequest, ListAgentModelsResponse, ListAgentsRequest, ListAgentsResponse,
     ListSubagentsRequest, ListSubagentsResponse, ListToolsRequest, ListToolsResponse,
     SubagentInfo as CatalogSubagentInfo, ToolInfo as CatalogToolInfo,

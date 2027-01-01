@@ -6,7 +6,7 @@
 
 use tddy_projects::project_storage;
 use tddy_rpc::{Code, Request, Response, Status};
-use tddy_service::proto::project::{UpdateProjectRequest, UpdateProjectResponse};
+use tddy_service_interface::proto::project::{UpdateProjectRequest, UpdateProjectResponse};
 
 use super::soft_delete::{not_on_any_reachable_host, required_project_id, ProjectCaller};
 use super::ProjectRpcHandler;

@@ -66,6 +66,7 @@ tddy-fs = { path = "../../../tddy-fs" }
 tddy-host-service = { path = "../../../tddy-host-service" }
 tddy-rpc = { path = "../../../tddy-rpc" }
 tddy-service = { path = "../../../tddy-service" }
+tddy-service-interface = { path = "../../../tddy-service-interface" }
 tddy-session-lifecycle = { path = "../../../tddy-session-lifecycle" }
 tddy-session-tool-client = { path = "../../../tddy-session-tool-client" }
 tddy-spawn = { path = "../../../tddy-spawn" }

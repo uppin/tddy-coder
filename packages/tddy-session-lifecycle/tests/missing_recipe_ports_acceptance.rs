@@ -11,8 +11,8 @@ use futures_util::StreamExt;
 use pretty_assertions::assert_eq;
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_rpc::{Code, Request, Status};
-use tddy_service::proto::demo_vm::StartDemoVmRequest;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::demo_vm::StartDemoVmRequest;
+use tddy_service_interface::proto::session::{
     ListSessionsRequest, ResumeSessionRequest, SessionService, StartSessionRequest,
     WatchSessionsRequest,
 };

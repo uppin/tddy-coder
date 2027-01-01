@@ -10,7 +10,7 @@ use std::sync::Arc;
 
 use support::{a_host, a_workspace_in, Host, InProcessPeers, HOST_A, THIS_PROJECT};
 use tddy_rpc::Request;
-use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
+use tddy_service_interface::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
 /// Why every refusal here was given.

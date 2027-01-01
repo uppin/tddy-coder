@@ -1,6 +1,6 @@
 use crate::connection_service::svc_close_session::close_task::CloseRun;
 use bytes::Bytes;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     close_session_event, CloseSessionEvent, CloseSessionStep, CloseSessionStepKind,
     CloseSessionStepState,
 };

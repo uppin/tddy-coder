@@ -13,7 +13,7 @@ use tddy_github_session_token::{
     Ed25519SigningKey, Ed25519VerifyingKey, KeyId, SessionTokenSigner,
 };
 use tddy_rpc::Request;
-use tddy_service::proto::project::{ListProjectsRequest, ProjectService};
+use tddy_service_interface::proto::project::{ListProjectsRequest, ProjectService};
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 

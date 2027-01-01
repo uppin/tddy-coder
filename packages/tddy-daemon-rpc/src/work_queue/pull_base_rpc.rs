@@ -9,8 +9,10 @@ use super::project_stacks::{require_a_stack, work_queue_target};
 use super::{wire_same_anyhow, WorkQueueRpcHandler};
 use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::types::BranchSession;
-use tddy_service::proto::work_queue::{PullBaseIntoBranchRequest, PullBaseIntoBranchResponse};
+use tddy_service_interface::proto::types::BranchSession;
+use tddy_service_interface::proto::work_queue::{
+    PullBaseIntoBranchRequest, PullBaseIntoBranchResponse,
+};
 use tddy_session_lifecycle::connection_service::{spawn_blocking_with_timeout, wire_same};
 use tddy_session_lifecycle::session_reader::DaemonSessionListing;
 use tddy_work_queue_api::api::items::{BaseSyncStrategy, PullBaseRequest, SessionWorkQueue};
@@ -21,7 +23,9 @@ impl WorkQueueRpcHandler {
         &self,
         request: Request<PullBaseIntoBranchRequest>,
     ) -> Result<Response<PullBaseIntoBranchResponse>, Status> {
-        use tddy_service::proto::work_queue::{BranchRemote, BranchResolution, BranchWorktree};
+        use tddy_service_interface::proto::work_queue::{
+            BranchRemote, BranchResolution, BranchWorktree,
+        };
 
         let req = request.into_inner();
         let os_user_owned = self.authenticated_os_user(&req.session_token)?;
@@ -173,7 +177,7 @@ impl WorkQueueRpcHandler {
         // too long would leave the operator with no idea that it did, so the description degrades
         // and the report below still says what happened.
         .unwrap_or_else(|status| {
-            use tddy_service::proto::work_queue::BranchBaseSync;
+            use tddy_service_interface::proto::work_queue::BranchBaseSync;
             let reason = format!(
                 "the branch could not be re-read after the pull: {}",
                 status.message()

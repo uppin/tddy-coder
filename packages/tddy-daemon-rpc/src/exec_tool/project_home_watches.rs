@@ -119,7 +119,7 @@ impl DaemonProjectHome {
         let listing = PeerSessionLists {
             routing: peers.routing.clone(),
             local_id: peers.local_id.clone(),
-            request: tddy_service::proto::exec_tools::ExecuteToolRequest {
+            request: tddy_service_interface::proto::exec_tools::ExecuteToolRequest {
                 tool_name: tddy_tool_engine::project_home_tools::LIST_PROJECT_SESSIONS.to_string(),
                 args_json: "{}".to_string(),
                 daemon_instance_id: String::new(),

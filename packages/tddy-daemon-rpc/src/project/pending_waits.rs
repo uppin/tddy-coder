@@ -6,7 +6,7 @@
 use std::sync::Arc;
 
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::project::{
+use tddy_service_interface::proto::project::{
     CancelPendingWaitRequest, CancelPendingWaitResponse, ListPendingWaitsRequest,
     ListPendingWaitsResponse, PendingWait,
 };

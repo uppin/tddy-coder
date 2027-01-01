@@ -1,38 +1,38 @@
 use async_trait::async_trait;
-use tddy_service::proto::work_queue::{
+use tddy_service_interface::proto::work_queue::{
     GetWorkQueueRequest, GetWorkQueueResponse, ListProjectWorkQueuesRequest,
     ListProjectWorkQueuesResponse, QueryBranchResponse, ReorderWorkItemRequest,
     ReorderWorkItemResponse, RepointWorkItemRequest, RepointWorkItemResponse,
     ResolveWorkItemBaseRequest, ResolveWorkItemBaseResponse,
 };
 
-use tddy_service::proto::work_queue::PullBaseIntoBranchResponse;
+use tddy_service_interface::proto::work_queue::PullBaseIntoBranchResponse;
 
-use tddy_service::proto::work_queue::PullBaseIntoBranchRequest;
+use tddy_service_interface::proto::work_queue::PullBaseIntoBranchRequest;
 
-use tddy_service::proto::work_queue::LinkWorkItemResponse;
+use tddy_service_interface::proto::work_queue::LinkWorkItemResponse;
 
-use tddy_service::proto::work_queue::LinkWorkItemRequest;
+use tddy_service_interface::proto::work_queue::LinkWorkItemRequest;
 
-use tddy_service::proto::work_queue::QueryBranchRequest;
+use tddy_service_interface::proto::work_queue::QueryBranchRequest;
 
-use tddy_service::proto::work_queue::GetPrStatusResponse;
+use tddy_service_interface::proto::work_queue::GetPrStatusResponse;
 
-use tddy_service::proto::work_queue::GetPrStatusRequest;
+use tddy_service_interface::proto::work_queue::GetPrStatusRequest;
 
 use tddy_rpc::Status;
 
-use tddy_service::proto::work_queue::AddWorkItemResponse;
+use tddy_service_interface::proto::work_queue::AddWorkItemResponse;
 
 use tddy_rpc::Response;
 
-use tddy_service::proto::work_queue::AddWorkItemRequest;
+use tddy_service_interface::proto::work_queue::AddWorkItemRequest;
 
 use tddy_rpc::Request;
 
 use super::TestDaemon;
 
-use tddy_service::proto::work_queue::WorkQueueService;
+use tddy_service_interface::proto::work_queue::WorkQueueService;
 
 #[async_trait]
 impl WorkQueueService for TestDaemon {
@@ -140,7 +140,7 @@ impl WorkQueueService for TestDaemon {
 
     async fn stream_work_queue_status(
         &self,
-        request: Request<tddy_service::proto::work_queue::StreamWorkQueueStatusRequest>,
+        request: Request<tddy_service_interface::proto::work_queue::StreamWorkQueueStatusRequest>,
     ) -> Result<Response<Self::StreamWorkQueueStatusStream>, Status> {
         self.handlers
             .work_queue_service()
@@ -152,7 +152,7 @@ impl WorkQueueService for TestDaemon {
 
     async fn watch_work_queue(
         &self,
-        request: Request<tddy_service::proto::work_queue::WatchWorkQueueRequest>,
+        request: Request<tddy_service_interface::proto::work_queue::WatchWorkQueueRequest>,
     ) -> Result<Response<Self::WatchWorkQueueStream>, Status> {
         self.handlers
             .work_queue_service()
@@ -162,8 +162,9 @@ impl WorkQueueService for TestDaemon {
 
     async fn assign_work_item_pr(
         &self,
-        request: Request<tddy_service::proto::work_queue::AssignWorkItemPrRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemLinksResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::AssignWorkItemPrRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemLinksResponse>, Status>
+    {
         self.handlers
             .work_queue_service()
             .assign_work_item_pr(request)
@@ -172,8 +173,9 @@ impl WorkQueueService for TestDaemon {
 
     async fn unassign_work_item_pr(
         &self,
-        request: Request<tddy_service::proto::work_queue::UnassignWorkItemPrRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemLinksResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::UnassignWorkItemPrRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemLinksResponse>, Status>
+    {
         self.handlers
             .work_queue_service()
             .unassign_work_item_pr(request)
@@ -182,8 +184,9 @@ impl WorkQueueService for TestDaemon {
 
     async fn link_work_item_session(
         &self,
-        request: Request<tddy_service::proto::work_queue::LinkWorkItemSessionRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemLinksResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::LinkWorkItemSessionRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemLinksResponse>, Status>
+    {
         self.handlers
             .work_queue_service()
             .link_work_item_session(request)
@@ -192,8 +195,9 @@ impl WorkQueueService for TestDaemon {
 
     async fn unlink_work_item_session(
         &self,
-        request: Request<tddy_service::proto::work_queue::UnlinkWorkItemSessionRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemLinksResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::UnlinkWorkItemSessionRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemLinksResponse>, Status>
+    {
         self.handlers
             .work_queue_service()
             .unlink_work_item_session(request)
@@ -202,8 +206,9 @@ impl WorkQueueService for TestDaemon {
 
     async fn set_work_item_labels(
         &self,
-        request: Request<tddy_service::proto::work_queue::SetWorkItemLabelsRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemLinksResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::SetWorkItemLabelsRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemLinksResponse>, Status>
+    {
         self.handlers
             .work_queue_service()
             .set_work_item_labels(request)
@@ -212,8 +217,9 @@ impl WorkQueueService for TestDaemon {
 
     async fn set_work_item_badge(
         &self,
-        request: Request<tddy_service::proto::work_queue::SetWorkItemBadgeRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemLinksResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::SetWorkItemBadgeRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemLinksResponse>, Status>
+    {
         self.handlers
             .work_queue_service()
             .set_work_item_badge(request)
@@ -222,8 +228,9 @@ impl WorkQueueService for TestDaemon {
 
     async fn clear_work_item_badge(
         &self,
-        request: Request<tddy_service::proto::work_queue::ClearWorkItemBadgeRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemLinksResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::ClearWorkItemBadgeRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemLinksResponse>, Status>
+    {
         self.handlers
             .work_queue_service()
             .clear_work_item_badge(request)
@@ -232,8 +239,9 @@ impl WorkQueueService for TestDaemon {
 
     async fn set_work_item_status(
         &self,
-        request: Request<tddy_service::proto::work_queue::SetWorkItemStatusRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemLinksResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::SetWorkItemStatusRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemLinksResponse>, Status>
+    {
         self.handlers
             .work_queue_service()
             .set_work_item_status(request)
@@ -242,8 +250,9 @@ impl WorkQueueService for TestDaemon {
 
     async fn attach_work_item_file(
         &self,
-        request: Request<tddy_service::proto::work_queue::AttachWorkItemFileRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemLinksResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::AttachWorkItemFileRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemLinksResponse>, Status>
+    {
         self.handlers
             .work_queue_service()
             .attach_work_item_file(request)
@@ -252,8 +261,9 @@ impl WorkQueueService for TestDaemon {
 
     async fn detach_work_item_file(
         &self,
-        request: Request<tddy_service::proto::work_queue::DetachWorkItemFileRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemLinksResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::DetachWorkItemFileRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemLinksResponse>, Status>
+    {
         self.handlers
             .work_queue_service()
             .detach_work_item_file(request)
@@ -262,8 +272,11 @@ impl WorkQueueService for TestDaemon {
 
     async fn set_work_queue_dependencies(
         &self,
-        request: Request<tddy_service::proto::work_queue::SetWorkQueueDependenciesRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemLinksResponse>, Status> {
+        request: Request<
+            tddy_service_interface::proto::work_queue::SetWorkQueueDependenciesRequest,
+        >,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemLinksResponse>, Status>
+    {
         self.handlers
             .work_queue_service()
             .set_work_queue_dependencies(request)
@@ -272,8 +285,9 @@ impl WorkQueueService for TestDaemon {
 
     async fn get_work_queue_graph(
         &self,
-        request: Request<tddy_service::proto::work_queue::GetWorkQueueGraphRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkQueueGraphResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::GetWorkQueueGraphRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkQueueGraphResponse>, Status>
+    {
         self.handlers
             .work_queue_service()
             .get_work_queue_graph(request)
@@ -282,8 +296,9 @@ impl WorkQueueService for TestDaemon {
 
     async fn get_work_queue_waves(
         &self,
-        request: Request<tddy_service::proto::work_queue::GetWorkQueueWavesRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkQueueWavesResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::GetWorkQueueWavesRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkQueueWavesResponse>, Status>
+    {
         self.handlers
             .work_queue_service()
             .get_work_queue_waves(request)
@@ -292,8 +307,9 @@ impl WorkQueueService for TestDaemon {
 
     async fn get_work_item_inbox(
         &self,
-        request: Request<tddy_service::proto::work_queue::GetWorkItemCommitFlowRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemInboxResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::GetWorkItemCommitFlowRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemInboxResponse>, Status>
+    {
         self.handlers
             .work_queue_service()
             .get_work_item_inbox(request)
@@ -302,8 +318,9 @@ impl WorkQueueService for TestDaemon {
 
     async fn get_work_item_outbox(
         &self,
-        request: Request<tddy_service::proto::work_queue::GetWorkItemCommitFlowRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkItemOutboxResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::GetWorkItemCommitFlowRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::WorkItemOutboxResponse>, Status>
+    {
         self.handlers
             .work_queue_service()
             .get_work_item_outbox(request)
@@ -312,9 +329,11 @@ impl WorkQueueService for TestDaemon {
 
     async fn get_work_queue_commit_counts(
         &self,
-        request: Request<tddy_service::proto::work_queue::GetWorkQueueGraphRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::WorkQueueCommitCountsResponse>, Status>
-    {
+        request: Request<tddy_service_interface::proto::work_queue::GetWorkQueueGraphRequest>,
+    ) -> Result<
+        Response<tddy_service_interface::proto::work_queue::WorkQueueCommitCountsResponse>,
+        Status,
+    > {
         self.handlers
             .work_queue_service()
             .get_work_queue_commit_counts(request)
@@ -323,8 +342,9 @@ impl WorkQueueService for TestDaemon {
 
     async fn schedule_work_item(
         &self,
-        request: Request<tddy_service::proto::work_queue::ScheduleWorkItemRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::ScheduleWorkItemResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::ScheduleWorkItemRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::ScheduleWorkItemResponse>, Status>
+    {
         self.handlers
             .work_queue_service()
             .schedule_work_item(request)
@@ -333,9 +353,11 @@ impl WorkQueueService for TestDaemon {
 
     async fn schedule_work_queue_wave(
         &self,
-        request: Request<tddy_service::proto::work_queue::ScheduleWorkQueueWaveRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::ListWorkQueueSchedulesResponse>, Status>
-    {
+        request: Request<tddy_service_interface::proto::work_queue::ScheduleWorkQueueWaveRequest>,
+    ) -> Result<
+        Response<tddy_service_interface::proto::work_queue::ListWorkQueueSchedulesResponse>,
+        Status,
+    > {
         self.handlers
             .work_queue_service()
             .schedule_work_queue_wave(request)
@@ -344,9 +366,11 @@ impl WorkQueueService for TestDaemon {
 
     async fn unschedule_work_item(
         &self,
-        request: Request<tddy_service::proto::work_queue::UnscheduleWorkItemRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::ListWorkQueueSchedulesResponse>, Status>
-    {
+        request: Request<tddy_service_interface::proto::work_queue::UnscheduleWorkItemRequest>,
+    ) -> Result<
+        Response<tddy_service_interface::proto::work_queue::ListWorkQueueSchedulesResponse>,
+        Status,
+    > {
         self.handlers
             .work_queue_service()
             .unschedule_work_item(request)
@@ -355,9 +379,11 @@ impl WorkQueueService for TestDaemon {
 
     async fn list_work_queue_schedules(
         &self,
-        request: Request<tddy_service::proto::work_queue::ListWorkQueueSchedulesRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::ListWorkQueueSchedulesResponse>, Status>
-    {
+        request: Request<tddy_service_interface::proto::work_queue::ListWorkQueueSchedulesRequest>,
+    ) -> Result<
+        Response<tddy_service_interface::proto::work_queue::ListWorkQueueSchedulesResponse>,
+        Status,
+    > {
         self.handlers
             .work_queue_service()
             .list_work_queue_schedules(request)
@@ -366,8 +392,11 @@ impl WorkQueueService for TestDaemon {
 
     async fn propagate_work_item(
         &self,
-        request: Request<tddy_service::proto::work_queue::PropagateWorkItemRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::PropagateWorkItemResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::PropagateWorkItemRequest>,
+    ) -> Result<
+        Response<tddy_service_interface::proto::work_queue::PropagateWorkItemResponse>,
+        Status,
+    > {
         self.handlers
             .work_queue_service()
             .propagate_work_item(request)
@@ -376,8 +405,9 @@ impl WorkQueueService for TestDaemon {
 
     async fn land_work_queue(
         &self,
-        request: Request<tddy_service::proto::work_queue::LandWorkQueueRequest>,
-    ) -> Result<Response<tddy_service::proto::work_queue::LandWorkQueueResponse>, Status> {
+        request: Request<tddy_service_interface::proto::work_queue::LandWorkQueueRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::work_queue::LandWorkQueueResponse>, Status>
+    {
         self.handlers
             .work_queue_service()
             .land_work_queue(request)

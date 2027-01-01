@@ -66,7 +66,7 @@ pub(super) async fn stop_project_home_sessions(
     os_user: &str,
 ) -> Result<Vec<String>, Status> {
     use tddy_agent_launch::terminate_task::StopCause;
-    use tddy_service::proto::session::StopOutcome;
+    use tddy_service_interface::proto::session::StopOutcome;
     let live = terminals.live_sessions().await;
     let mut stops = tokio::task::JoinSet::new();
     for session in running_sessions(records, sessions_base, project_id, &live)? {

@@ -55,6 +55,7 @@ tddy-sandbox-fixtures = { path = "../../../tddy-sandbox-fixtures" }
 tddy-sandbox-contract = { path = "../../../tddy-sandbox/contract" }
 tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
 tddy-service = { path = "../../../tddy-service" }
+tddy-service-interface = { path = "../../../tddy-service-interface" }
 tddy-session-activity = { path = "../../../tddy-session-activity" }
 tddy-session-lifecycle = { path = "../.." }
 tddy-session-split = { path = "../../../tddy-session-split" }

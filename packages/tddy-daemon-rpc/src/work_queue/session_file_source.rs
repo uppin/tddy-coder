@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_service::proto::types::HostDocumentScope;
+use tddy_service_interface::proto::types::HostDocumentScope;
 use tddy_tool_engine::work_queue_tools::SessionFileScope;
 
 /// The host-document scope and session id a session-file ref resolves under, after the gate.

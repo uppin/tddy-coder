@@ -277,7 +277,7 @@ impl DaemonTerminalSessionStore {
                 tddy_agent_launch::svc_signal_delete_session::TerminationReport {
                     message: format!("session {session_id} has already ended"),
                     task_id: String::new(),
-                    outcome: tddy_service::proto::session::StopOutcome::AlreadyGone,
+                    outcome: tddy_service_interface::proto::session::StopOutcome::AlreadyGone,
                     capture_path: None,
                 },
             );

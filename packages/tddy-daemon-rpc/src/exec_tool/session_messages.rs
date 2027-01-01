@@ -28,7 +28,7 @@ use tddy_daemon_kernel::session_notification::{
 };
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_rpc::Status;
-use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
 use tddy_session_activity_api::api::session_inbox::SessionFollowing;
 use tddy_session_activity_api::api::session_labels::SessionLabels;

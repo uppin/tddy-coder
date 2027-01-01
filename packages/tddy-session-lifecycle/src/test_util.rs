@@ -17,10 +17,10 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     CloseSessionPreview, CloseSessionRequest, PreviewCloseSessionRequest,
 };
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     ConnectSessionRequest, ConnectSessionResponse, DeleteSessionRequest, DeleteSessionResponse,
     EnsureProjectHomeSessionRequest, EnsureProjectHomeSessionResponse, GetWorktreeSnapshotRequest,
     GetWorktreeSnapshotResponse, ListSessionsRequest, ListSessionsResponse, RenameSessionRequest,
@@ -399,7 +399,7 @@ impl SessionService for TestDaemon {
 
     async fn stream_resume_session(
         &self,
-        request: Request<tddy_service::proto::session::StreamResumeSessionRequest>,
+        request: Request<tddy_service_interface::proto::session::StreamResumeSessionRequest>,
     ) -> Result<Response<Self::StreamResumeSessionStream>, Status> {
         self.inner
             .session_lifecycle_service()
@@ -409,7 +409,7 @@ impl SessionService for TestDaemon {
 
     async fn stream_ensure_project_home_session(
         &self,
-        request: Request<tddy_service::proto::session::EnsureProjectHomeSessionRequest>,
+        request: Request<tddy_service_interface::proto::session::EnsureProjectHomeSessionRequest>,
     ) -> Result<Response<Self::StreamEnsureProjectHomeSessionStream>, Status> {
         self.inner
             .session_lifecycle_service()
@@ -539,7 +539,7 @@ impl SessionService for TestDaemon {
 
     async fn watch_sessions(
         &self,
-        request: Request<tddy_service::proto::session::WatchSessionsRequest>,
+        request: Request<tddy_service_interface::proto::session::WatchSessionsRequest>,
     ) -> Result<Response<Self::WatchSessionsStream>, Status> {
         self.inner
             .session_lifecycle_service()
@@ -549,8 +549,9 @@ impl SessionService for TestDaemon {
 
     async fn dismiss_session_start(
         &self,
-        request: Request<tddy_service::proto::session::DismissSessionStartRequest>,
-    ) -> Result<Response<tddy_service::proto::session::DismissSessionStartResponse>, Status> {
+        request: Request<tddy_service_interface::proto::session::DismissSessionStartRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::session::DismissSessionStartResponse>, Status>
+    {
         self.inner
             .session_lifecycle_service()
             .dismiss_session_start(request)
@@ -606,7 +607,7 @@ pub async fn wait_until_peer_discovered(
     peer_instance_id: &str,
     timeout: std::time::Duration,
 ) {
-    use tddy_service::proto::host::HostService as _;
+    use tddy_service_interface::proto::host::HostService as _;
 
     // The service's *own* config, roster and token resolver — so a token this suite already uses
     // resolves here exactly as it does on the call being waited for. `tddy_data_dir` is irrelevant:
@@ -625,7 +626,7 @@ pub async fn wait_until_peer_discovered(
     loop {
         let daemons = hosts
             .list_eligible_daemons(tddy_rpc::Request::direct(
-                tddy_service::proto::host::ListEligibleDaemonsRequest {
+                tddy_service_interface::proto::host::ListEligibleDaemonsRequest {
                     session_token: session_token.to_string(),
                 },
             ))

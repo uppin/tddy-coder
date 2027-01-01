@@ -20,7 +20,7 @@ use std::time::Duration;
 
 use support::{a_host, a_workspace_in, Host, InProcessPeers, HOST_A, HOST_B, THIS_PROJECT};
 use tddy_rpc::Request;
-use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
+use tddy_service_interface::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
 use tddy_session_lifecycle::sandbox_session::{SandboxSessionState, SandboxSessionStateInit};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 use tddy_task_handle::terminal_capture::TerminalCapture;

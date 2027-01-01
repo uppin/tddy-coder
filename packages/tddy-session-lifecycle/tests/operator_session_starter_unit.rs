@@ -5,8 +5,10 @@ use pretty_assertions::assert_eq;
 use tddy_daemon_extensions::{
     OperatorBranchChoice, OperatorBranchConflict, OperatorSessionStart, OperatorStartOutcome,
 };
-use tddy_service::proto::session::{BranchConflict, StartSessionRequest, StartSessionResponse};
-use tddy_service::proto::types::BranchSession;
+use tddy_service_interface::proto::session::{
+    BranchConflict, StartSessionRequest, StartSessionResponse,
+};
+use tddy_service_interface::proto::types::BranchSession;
 use tddy_session_lifecycle::connection_service::operator_session_starter::{
     operator_start_outcome, operator_start_request,
 };

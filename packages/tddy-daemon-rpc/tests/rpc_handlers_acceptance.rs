@@ -22,10 +22,10 @@ use tddy_daemon_rpc::{
 use tddy_discovery::CatalogServiceImpl;
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::catalog::{CatalogService, ListToolsRequest};
-use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
-use tddy_service::proto::project::{ListProjectsRequest, ProjectService};
-use tddy_service::proto::work_queue::{QueryBranchRequest, WorkQueueService};
+use tddy_service_interface::proto::catalog::{CatalogService, ListToolsRequest};
+use tddy_service_interface::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
+use tddy_service_interface::proto::project::{ListProjectsRequest, ProjectService};
+use tddy_service_interface::proto::work_queue::{QueryBranchRequest, WorkQueueService};
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::relay_idle::IdleTimeoutTracker;

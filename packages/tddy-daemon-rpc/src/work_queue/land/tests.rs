@@ -71,7 +71,7 @@ async fn a_met_armed_merge_runs_the_engine_once_and_is_disarmed_in_the_store() {
     let engine = Arc::new(ARecordingEngine::default());
     let runner = ScheduleRunner::new(Arc::new(DaemonFireSchedule {
         store: store.clone(),
-        address: tddy_service::proto::work_queue::WorkQueueAddress {
+        address: tddy_service_interface::proto::work_queue::WorkQueueAddress {
             project_id: A_PROJECT.to_string(),
             queue_id: "owner".to_string(),
             daemon_instance_id: String::new(),
@@ -138,7 +138,7 @@ async fn two_runners_seeing_the_same_arming_met_run_the_engine_once() {
     let runner = || {
         ScheduleRunner::new(Arc::new(DaemonFireSchedule {
             store: store.clone(),
-            address: tddy_service::proto::work_queue::WorkQueueAddress {
+            address: tddy_service_interface::proto::work_queue::WorkQueueAddress {
                 project_id: A_PROJECT.to_string(),
                 queue_id: "owner".to_string(),
                 daemon_instance_id: String::new(),
@@ -192,7 +192,7 @@ async fn a_firing_tells_the_queues_owner_once_naming_who_armed_it() {
             host.base(),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ),
-        address: tddy_service::proto::work_queue::WorkQueueAddress {
+        address: tddy_service_interface::proto::work_queue::WorkQueueAddress {
             project_id: A_PROJECT.to_string(),
             queue_id: "owner".to_string(),
             daemon_instance_id: String::new(),

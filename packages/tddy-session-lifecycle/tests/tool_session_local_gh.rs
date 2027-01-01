@@ -24,7 +24,7 @@ use tddy_core::{write_session_github_source_on, SessionGithubSource};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_host_service::GithubCli;
 use tddy_rpc::Request;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     GithubSource, ResumeSessionRequest, SessionService as SessionServiceTrait, StartSessionRequest,
 };
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;

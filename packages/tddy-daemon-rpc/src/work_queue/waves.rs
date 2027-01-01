@@ -5,7 +5,7 @@ use super::lineage::lineage_refusal;
 use super::project_stacks::store_status;
 use super::WorkQueueRpcHandler;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::work_queue::{
+use tddy_service_interface::proto::work_queue::{
     GetWorkQueueWavesRequest, ItemReadinessView, WaveView, WorkQueueWavesResponse,
 };
 use tddy_work_queue_rules::{lineage, waves};

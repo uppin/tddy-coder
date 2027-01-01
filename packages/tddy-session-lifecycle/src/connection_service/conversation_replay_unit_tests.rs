@@ -14,7 +14,7 @@ use tddy_core::agent_activity::{AgentActivityRecord, STATUS_COMPLETED};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::conversation_frames::{ConversationFrame, ConversationFrames};
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     ActivityService as _, GetAcpReplayPageRequest, GetAcpToolCallDetailRequest,
     StreamAcpReplayRequest, StreamMode,
 };

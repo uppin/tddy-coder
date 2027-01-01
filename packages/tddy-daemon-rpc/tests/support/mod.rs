@@ -25,13 +25,15 @@ use tddy_daemon_rpc::RpcHandlers;
 use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource};
 use tddy_projects::project_storage::{write_projects_on, ProjectData};
 use tddy_rpc::{Request, RequestMetadata, RequestTransport, Status};
-use tddy_service::proto::activity::{ActivityService as _, IsSessionTerminalServedRequest};
-use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::activity::{
+    ActivityService as _, IsSessionTerminalServedRequest,
+};
+use tddy_service_interface::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
+use tddy_service_interface::proto::session::{
     ListSessionsRequest, SessionService as SessionServiceTrait, StartSessionRequest,
 };
-use tddy_service::proto::tasks::{CancelTaskRequest, CancelTaskResponse};
-use tddy_service::proto::work_queue::{
+use tddy_service_interface::proto::tasks::{CancelTaskRequest, CancelTaskResponse};
+use tddy_service_interface::proto::work_queue::{
     AddWorkItemRequest, GetWorkQueueRequest, ListProjectWorkQueuesRequest, WorkQueueService,
 };
 #[cfg(feature = "session-stores")]
@@ -62,7 +64,7 @@ pub const ANOTHER_USERS_TOKEN: &str = "another-users-token";
 pub const ANOTHER_USER: &str = "someone-else";
 pub const SESSION_SERVICE: &str = "session.SessionService";
 pub const TASKS_SERVICE: &str = "tasks.TaskService";
-pub const ACTIVITY_SERVICE: &str = tddy_service::session_activity::ACTIVITY_SERVICE;
+pub const ACTIVITY_SERVICE: &str = tddy_service_interface::session_activity::ACTIVITY_SERVICE;
 pub const WORK_QUEUE_SERVICE: &str = "work_queue.WorkQueueService";
 
 // ── the hosts ────────────────────────────────────────────────────────────────────────────────

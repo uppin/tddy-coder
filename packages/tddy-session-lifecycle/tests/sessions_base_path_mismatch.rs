@@ -15,7 +15,9 @@ use std::path::PathBuf;
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_rpc::Request;
-use tddy_service::proto::session::{ListSessionsRequest, SessionService as SessionServiceTrait};
+use tddy_service_interface::proto::session::{
+    ListSessionsRequest, SessionService as SessionServiceTrait,
+};
 use tddy_session_lifecycle::test_util::{test_service, TEST_TOKEN};
 
 /// Simulates the path that `sessions_base_for_user` returns: `~/.tddy`.

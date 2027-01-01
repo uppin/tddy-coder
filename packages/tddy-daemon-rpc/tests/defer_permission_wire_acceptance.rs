@@ -18,8 +18,8 @@ use tddy_core::{AcpAgentCommand, McpServerSpec, SessionMetadata};
 use tddy_daemon_rpc::test_util::{test_service_with_coding_agent_launcher, TestDaemon};
 use tddy_discovery::subagent::SubagentError;
 use tddy_rpc::{Code, Request, Status};
-use tddy_service::proto::catalog::{CatalogService, ListSubagentsRequest};
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::catalog::{CatalogService, ListSubagentsRequest};
+use tddy_service_interface::proto::session_agents_svc::{
     AgentConversationChunk, AnswerAgentPermissionRequest, AnswerAgentPermissionResponse,
     AttachSessionAgentRequest, OpenAgentConversationRequest, PromptAgentConversationRequest,
     ResumeAgentConversationRequest, SessionAgentService as _,

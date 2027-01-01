@@ -13,7 +13,7 @@ use std::sync::Arc;
 use tddy_core::work_queue_store::WorkQueueRecord;
 use tddy_core::work_queue_store::WorkQueueStore;
 use tddy_host_service::GithubCli;
-use tddy_service::proto::exec_tools::ExecuteToolRequest;
+use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 use tddy_session_files_api::api::host_documents::HostDocuments;
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 use tddy_tool_engine::work_queue_access::WorkQueueAccess;

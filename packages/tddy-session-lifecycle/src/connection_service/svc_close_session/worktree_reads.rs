@@ -1,9 +1,9 @@
 use std::path::Path;
 use std::sync::Arc;
 use tddy_remote_shell::RemoteShell;
-use tddy_service::proto::session::CloseSessionCommit;
-use tddy_service::proto::session::CloseSessionDirtyFile;
-use tddy_service::proto::session::CloseSessionWorktree;
+use tddy_service_interface::proto::session::CloseSessionCommit;
+use tddy_service_interface::proto::session::CloseSessionDirtyFile;
+use tddy_service_interface::proto::session::CloseSessionWorktree;
 use tddy_session_split::service_util::supervised_shell_for_user;
 use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
 use tddy_worktree_service_rules::loss::{DirtyChange, WorktreeLoss};

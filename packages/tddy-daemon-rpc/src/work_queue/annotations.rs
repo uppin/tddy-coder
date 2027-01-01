@@ -11,7 +11,7 @@ use super::WorkQueueRpcHandler;
 use tddy_changeset_format::changeset::WorkItemBadge;
 use tddy_core::changeset::BadgeTone;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::work_queue::{
+use tddy_service_interface::proto::work_queue::{
     ClearWorkItemBadgeRequest, SetWorkItemBadgeRequest, SetWorkItemLabelsRequest,
     SetWorkItemStatusRequest, WorkItemLinksResponse,
 };
@@ -48,7 +48,7 @@ impl WorkQueueRpcHandler {
         &self,
         method: &str,
         session_token: &str,
-        queue: Option<&tddy_service::proto::work_queue::WorkQueueAddress>,
+        queue: Option<&tddy_service_interface::proto::work_queue::WorkQueueAddress>,
         req: &R,
     ) -> Result<Result<LinkCall, WorkItemLinksResponse>, Status> {
         let call = self.link_call(session_token, queue)?;

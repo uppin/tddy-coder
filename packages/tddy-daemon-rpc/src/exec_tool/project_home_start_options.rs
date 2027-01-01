@@ -11,14 +11,14 @@ use tddy_discovery::catalog_service::CatalogHandler;
 use tddy_host_service::HostServiceImpl;
 use tddy_projects_api::api::ProjectHandler;
 use tddy_rpc::Request;
-use tddy_service::proto::accounts::ProviderRouteOption;
-use tddy_service::proto::catalog::{
+use tddy_service_interface::proto::accounts::ProviderRouteOption;
+use tddy_service_interface::proto::catalog::{
     ListAgentModelsRequest, ListAgentsRequest, ListSubagentsRequest,
 };
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     HostService, ListDerivedHostsRequest, ListSshConfigHostsRequest, ProbeOutcome,
 };
-use tddy_service::proto::project::ListProjectBranchesRequest;
+use tddy_service_interface::proto::project::ListProjectBranchesRequest;
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_tool_engine::start_options::{
     models_agent, provider_harness, DerivedHostChoice, LabelledChoice, ModelChoices,
@@ -127,7 +127,7 @@ pub(super) async fn describe_start_options(
 /// The agents this host's catalogue offers, as the agent picker lists them.
 async fn listed_agents(
     catalog: &CatalogRpcHandler,
-) -> anyhow::Result<Vec<tddy_service::proto::catalog::AgentInfo>> {
+) -> anyhow::Result<Vec<tddy_service_interface::proto::catalog::AgentInfo>> {
     let listed = catalog
         .list_agents(Request::direct(ListAgentsRequest {}))
         .await
@@ -306,7 +306,7 @@ async fn derived_hosts(
         .map(|host| DerivedHostChoice {
             id: host.id,
             label: host.label,
-            kind: tddy_service::proto::host::DerivedHostKind::try_from(host.kind)
+            kind: tddy_service_interface::proto::host::DerivedHostKind::try_from(host.kind)
                 .ok()
                 .and_then(tddy_host_service::derived_hosts::kind_segment)
                 .unwrap_or_default()

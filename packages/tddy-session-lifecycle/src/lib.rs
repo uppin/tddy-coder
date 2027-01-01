@@ -59,10 +59,10 @@ pub use tddy_session_files::{
     stack_doc_attachments,
 };
 pub mod worktree_tonic_adapter {
-    pub use tddy_service::proto::worktree::WorktreeServiceTonicAdapter;
+    pub use tddy_service_interface::proto::worktree::WorktreeServiceTonicAdapter;
 }
 pub mod host_tonic_adapter {
-    pub use tddy_service::proto::host::HostServiceTonicAdapter;
+    pub use tddy_service_interface::proto::host::HostServiceTonicAdapter;
 }
 
 /// Which daemon serves an addressed request, shared with the families served above this crate. The

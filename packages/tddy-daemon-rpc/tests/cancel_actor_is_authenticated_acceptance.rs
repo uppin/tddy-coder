@@ -18,13 +18,13 @@ use tddy_core::{AcpAgentCommand, McpServerSpec, SessionMetadata};
 use tddy_daemon_rpc::test_util::{test_service_with_coding_agent_launcher, TestDaemon};
 use tddy_discovery::subagent::SubagentError;
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::catalog::{CatalogService, ListSubagentsRequest};
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_acp::proto::{acp_agent_message, session_update, AcpAgentMessage};
+use tddy_service_interface::proto::catalog::{CatalogService, ListSubagentsRequest};
+use tddy_service_interface::proto::session_agents_svc::{
     AgentConversationChunk, AttachSessionAgentRequest, CancelAgentConversationRequest,
     CancelAgentConversationResponse, OpenAgentConversationRequest, PromptAgentConversationRequest,
     ResumeAgentConversationRequest, SessionAgentService as _,
 };
-use tddy_service_acp::proto::{acp_agent_message, session_update, AcpAgentMessage};
 use tddy_service_replay::subagent_conversation_replay::read_conversation_transcript;
 use tddy_session_lifecycle::coding_agent_launcher::DaemonCodingAgentLauncher;
 use tddy_session_lifecycle::test_util::{TEST_TOKEN, TEST_USER};

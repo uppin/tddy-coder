@@ -5,7 +5,7 @@ use crate::connection_service::svc_close_session::worktree_reads::read_local_wor
 use crate::connection_service::svc_close_session::worktree_reads::unavailable;
 use std::path::Path;
 use std::sync::Arc;
-use tddy_service::proto::session::{CloseSessionWorktree, CloseSessionWorktreeOwner};
+use tddy_service_interface::proto::session::{CloseSessionWorktree, CloseSessionWorktreeOwner};
 use tddy_session_split::service_util::supervised_shell_for_user;
 use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
 use tddy_subagent_worktree_api::api::conversation_worktrees::{

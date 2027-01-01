@@ -5,7 +5,7 @@
 
 use tddy_daemon_rpc::test_util::test_service;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::session_agents_svc::{
     AnswerAgentPermissionRequest, SessionAgentService as _,
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
