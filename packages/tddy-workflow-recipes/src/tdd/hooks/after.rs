@@ -5,10 +5,8 @@
 use std::error::Error;
 use std::path::Path;
 
-use tddy_core::changeset::{
-    append_session_and_update_state, read_changeset_on, update_state, BranchWorktreeIntent,
-    Changeset,
-};
+use tddy_changeset_format::session_entries::append_session_and_update_state;
+use tddy_core::changeset::{read_changeset_on, update_state, BranchWorktreeIntent, Changeset};
 use tddy_core::error::WorkflowError;
 use tddy_core::workflow::context::Context;
 use tddy_core::workflow::ids::WorkflowState;

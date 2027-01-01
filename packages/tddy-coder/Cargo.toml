@@ -85,4 +85,5 @@ pretty_assertions = { workspace = true }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 tddy-git-testing = { path = "../tddy-git/testing" }
+tddy-changeset-format = { path = "../tddy-changeset/format" }
 tddy-actions-testing = { path = "../tddy-actions/testing" }

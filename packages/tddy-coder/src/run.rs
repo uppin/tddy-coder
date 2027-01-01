@@ -4322,7 +4322,8 @@ mod changeset_agent_resume_tests {
     use super::apply_agent_from_changeset_if_needed;
     use super::Args;
     use serial_test::serial;
-    use tddy_core::changeset::{append_session_and_update_state, write_changeset_on, Changeset};
+    use tddy_changeset_format::session_entries::append_session_and_update_state;
+    use tddy_core::changeset::{write_changeset_on, Changeset};
     use tddy_core::WorkflowState;
 
     /// Backend `agent` should follow the plan session recorded in `changeset.yaml` on resume.

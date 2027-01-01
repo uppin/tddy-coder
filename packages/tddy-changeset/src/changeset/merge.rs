@@ -151,12 +151,10 @@ pub fn clarification_qa_from_backend(
         .collect()
 }
 
-pub use crate::changeset::session_entries::append_session_and_update_state;
-
 #[cfg(test)]
 mod resolve_agent_tests {
     use super::*;
-    use crate::changeset::session_entries::append_session_and_update_state;
+    use tddy_changeset_format::session_entries::append_session_and_update_state;
 
     #[test]
     fn resolve_agent_prefers_plan_tag_session() {

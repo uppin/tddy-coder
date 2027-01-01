@@ -24,6 +24,5 @@ pub use work_queue::*;
 
 pub use tddy_changeset_api::api::store::WorkQueueGraph;
 
-pub(crate) mod session_entries;
 #[cfg(test)]
 mod stack_tests;
