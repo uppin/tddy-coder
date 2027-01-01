@@ -166,7 +166,7 @@ pub(crate) struct CarriedInterfaces {
 
 impl CarriedInterfaces {
     /// Each label the package at `directory` gains, with the attribute it goes in.
-    pub(crate) fn into_package(&self, directory: &str) -> Vec<(&'static str, String)> {
+    pub(crate) fn for_package(&self, directory: &str) -> Vec<(&'static str, String)> {
         if directory != self.directory {
             return Vec::new();
         }

@@ -58,7 +58,7 @@ pub(crate) fn declared(
     let mut build_files = BTreeMap::new();
     for (directory, manifest) in &manifests.after {
         let before = manifests.before.get(directory).map(String::as_str);
-        let mut declarations = carried.into_package(directory);
+        let mut declarations = carried.for_package(directory);
         for dependency in added_to(before.unwrap_or_default(), manifest) {
             let declared = declaration_of(workspace, &manifests, directory, &dependency)?;
             declarations.extend(declared);
