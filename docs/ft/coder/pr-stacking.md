@@ -347,6 +347,33 @@ as a local write.
   to a peer daemon over the common room, addressed at the queue's host and carrying a relay token minted
   for the queue's GitHub user; its body and the host's answer are typed, JSON-encoded in one place.
 
+### Item state from a Coder target *(added 2027-01-01, `#queue-truth` 5/12)*
+
+A session on a Coder target runs no daemon, so its item state cannot be written by one. The daemon that
+holds the session — the one running `coder ssh` — reads it.
+
+- **The state file.** The target keeps `.tddy/item-state.json` in the session's worktree, rewritten whole
+  (temp file + `mv`), latest state wins: `{ "version": 1, "written_at_unix_ms": …, "signals": [ { "key",
+  "text", "tone" } ] }`. A file of another version, or one that is not the format, is refused loudly and
+  nothing of it is applied. A key under `session.` is the daemon's own (`session.lifecycle`,
+  `session.events`) and is refused too, so a target cannot forge its session's lifecycle. The format is the
+  contract the target's report command writes; the reader is `tddy_changeset_format::target_item_state`.
+- **Short, independent reads.** For each followed target session the daemon reads the file with one
+  command through the session's remote shell, bounded to 10 s, every 15 s and whenever the session raises a
+  notification (a hook line the follower delivered is read while it is fresh). A missed read loses nothing:
+  the file is state, the follower's stream is history. A read applies only what changed since the last one,
+  as `target-state`, through the queue's routing door — this daemon's store for a queue held here, the
+  outbox and the direct call for a queue on another daemon — and a signal the file drops is cleared.
+- **A stalled feed shows on the item.** Each read also measures the hook log's size against the bytes the
+  follower has delivered. A follower behind for more than 60 s, or reads failing for more than 2 minutes,
+  set `session.events` in `danger` — *events stalled since HH:MM UTC* — on the session's item, which wakes
+  the queue's owner like any danger signal; it is cleared when a read finds the follower caught up. This
+  measure needs no stream to end, so it sees a stream that stays open and delivers nothing; the follower's
+  own stalled, unreachable and resumed states and the operator notification for them are the hook relay's
+  (`fix/remote-session-events-relay`).
+- **Limits.** A signal text is at most 80 characters, as for every signal; a state file is read up to
+  64 KiB and a longer one is refused as malformed.
+
 ### A queue's lineage: line edges and dependency edges *(added 2026-11-23)*
 
 A queue's structure has **two kinds of edge**, never conflated:

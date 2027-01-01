@@ -10,7 +10,8 @@ use tddy_work_queue_api::api::state_sync::{FeedAnnouncement, FeedAnnouncer};
 /// This node adds the `session.events` signal on the item — which wakes the queue's owner — and
 /// does not add a second notification source beside it.
 // TODO(queue-truth): publish a lag the follower cannot see (a stream that stays open and delivers
-// nothing) as that `hook_relay` notification, once it is in this branch's base.
+// nothing) as that `hook_relay` notification once it is in this branch's base — see
+// `docs/dev/todo/2027-01-02-target-feed-lag-not-yet-a-hook-relay-notification.md`.
 pub struct LoggedFeedAnnouncer;
 
 #[async_trait]
