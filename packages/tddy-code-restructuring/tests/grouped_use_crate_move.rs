@@ -18,7 +18,7 @@ use tddy_code_restructuring::crate_move::{
 };
 use tddy_code_restructuring::registry::Workspace;
 use tddy_code_restructuring::{
-    Destination, FileEdit, ModuleHome, MovingCluster, Overlay, Position, Reexport,
+    Destination, DestinationKind, FileEdit, ModuleHome, MovingCluster, Overlay, Position, Reexport,
     RestructureError, WorkspaceEdit,
 };
 
@@ -189,6 +189,7 @@ fn a_cluster_of(members: &[&[&str]], reexport: Reexport) -> MovingCluster {
             dir: "crates/destination".to_string(),
             package: "destination".to_string(),
             extern_name: "destination".to_string(),
+            kind: DestinationKind::Crate,
         },
         reexport,
         creates: None,

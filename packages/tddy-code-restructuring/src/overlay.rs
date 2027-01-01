@@ -57,8 +57,9 @@ impl Overlay {
     /// Fold one resolved edit in, as `apply_workspace_edit` would fold it into the tree.
     ///
     /// A creation seeds an empty entry so a later read does not look for a file that was never
-    /// written; a rename moves the entry, and drops the old key so reading it falls through to the
-    /// path on disk rather than answering with text that has moved away.
+    /// written; a rename moves the entry, or the text on disk of a file no edit changed, and drops
+    /// the old key so reading it falls through to the path on disk rather than answering with text
+    /// that has moved away.
     pub fn record(
         &mut self,
         fs: &dyn tddy_fs_contract::Fs,
@@ -81,7 +82,17 @@ impl Overlay {
         }
         for change in &edit.changes {
             if let FileEdit::Rename { from, to } = change {
-                if let Some(contents) = self.files.remove(Path::new(from)) {
+                let held = self.files.remove(Path::new(from));
+                let on_disk = root.join(from);
+                let is_a_file = || {
+                    fs.metadata_follow(&on_disk)
+                        .is_ok_and(|found| found.kind == tddy_fs_contract::FsKind::File)
+                };
+                let contents = match held {
+                    None if is_a_file() => Some(fs.read_to_string(&on_disk)?),
+                    held => held,
+                };
+                if let Some(contents) = contents {
                     self.files.insert(PathBuf::from(to), contents);
                 }
                 self.introduced.remove(Path::new(from));
@@ -262,6 +273,27 @@ mod tests {
                 .unwrap(),
             "ONE\ntwo\nthree\n"
         );
+    }
+
+    #[test]
+    fn reads_a_renamed_file_no_edit_changed_at_its_new_path() {
+        // Given a file the overlay holds nothing for
+        let root = workspace();
+        let mut overlay = Overlay::new();
+
+        // When an edit only renames it
+        let edit = WorkspaceEdit {
+            changes: vec![FileEdit::Rename {
+                from: "a.rs".to_string(),
+                to: "b.rs".to_string(),
+            }],
+        };
+        let disk = tddy_fs_testing::DiskFs;
+        overlay.record(&disk, root.path(), &edit).unwrap();
+
+        // Then the next operation of the plan reads it where it is now
+        let read = overlay.read_on(&disk, root.path(), Path::new("b.rs"));
+        assert_eq!(read.unwrap(), "one\ntwo\nthree\n");
     }
 
     #[test]

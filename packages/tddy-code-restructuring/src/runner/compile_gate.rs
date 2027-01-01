@@ -66,9 +66,26 @@ pub(super) fn baseline_packages(
         .filter(|op| op.op.moves_across_crates() || op.op == RefactorKind::MoveTestBinaryToCrate)
         .filter_map(|op| op.to.as_deref());
     for to in destinations {
-        packages.extend(destination_package(fs, root, to)?);
+        match destination_package(fs, root, to)? {
+            Some(package) => packages.extend([package]),
+            None => packages.extend(package_of_an_interface(fs, root, to)?),
+        }
     }
     Ok(packages)
+}
+
+/// The package the interface `to` belongs to: an interface has a build file and no manifest, and its
+/// package's build covers it. None for a crate the move creates, which has neither yet.
+fn package_of_an_interface(
+    fs: &dyn tddy_fs_contract::Fs,
+    root: &Path,
+    to: &str,
+) -> Result<BTreeSet<TouchedPackage>> {
+    let build_files = crate::rust_build::BUILD_FILES
+        .iter()
+        .map(|name| format!("{}/{name}", to.trim_end_matches('/')))
+        .filter(|file| fs.metadata_follow(&root.join(file)).is_ok());
+    owning_packages(fs, root, build_files)
 }
 
 /// The package `to`'s manifest declares, `None` when `to` has no manifest yet.
@@ -353,6 +370,35 @@ mod tests {
 
     /// A destination that exists but whose manifest names no package is not a crate the move
     /// creates, so the baseline does not quietly leave it out.
+    #[test]
+    fn an_interface_destination_adds_the_package_it_belongs_to() {
+        // Given a crate whose interface only a build file describes
+        let workspace = a_workspace_with_only_the_origin_crate();
+        let interface = workspace.path().join("crates/other/api");
+        std::fs::create_dir_all(&interface).expect("the interface");
+        std::fs::write(interface.join("BUILD.bazel"), "").expect("its build file");
+        std::fs::write(
+            workspace.path().join("crates/other/Cargo.toml"),
+            "[package]\nname = \"other\"\n",
+        )
+        .expect("the manifest");
+
+        // When a plan moves a module there
+        let plan = Plan::parse(
+            "{\"v\":1,\"snapshot\":{}}\n\
+             {\"op\":\"move_module_to_crate\",\"anchor\":{\"kind\":\"symbol\",\
+             \"file\":\"crates/origin/src/prompt.rs\",\"path\":\"prompt\"},\
+             \"to\":\"crates/other/api\"}\n",
+        )
+        .expect("the plan parses");
+        let packages = baseline_packages(&tddy_fs_testing::DiskFs, workspace.path(), &plan)
+            .expect("the manifests are readable");
+
+        // Then the baseline builds that crate beside the one the module leaves
+        let names: Vec<&str> = packages.iter().map(|found| found.name.as_str()).collect();
+        assert_eq!(names, vec!["origin", "other"]);
+    }
+
     #[test]
     fn a_destination_whose_manifest_declares_no_package_is_refused() {
         // Given a test-binary move to a directory whose manifest declares no `[package] name`

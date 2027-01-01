@@ -13,8 +13,8 @@ use tddy_code_restructuring::crate_move::{
 };
 use tddy_code_restructuring::registry::Workspace;
 use tddy_code_restructuring::{
-    Anchor, Destination, FileEdit, ModuleHome, MovingCluster, Overlay, Position, Reexport,
-    RefactorKind, RefactorOp, RestructureError, WorkspaceEdit,
+    Anchor, Destination, DestinationKind, FileEdit, ModuleHome, MovingCluster, Overlay, Position,
+    Reexport, RefactorKind, RefactorOp, RestructureError, WorkspaceEdit,
 };
 
 const ORIGIN: &str = "crates/origin";
@@ -184,6 +184,7 @@ fn the_destination() -> Destination {
         dir: "crates/destination".to_string(),
         package: "destination".to_string(),
         extern_name: "destination".to_string(),
+        kind: DestinationKind::Crate,
     }
 }
 

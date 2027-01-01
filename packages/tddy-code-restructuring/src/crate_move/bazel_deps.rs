@@ -35,7 +35,7 @@ pub(super) enum Table {
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
 pub(super) struct Added {
     pub(super) table: Table,
-    name: String,
+    pub(super) name: String,
     pub(super) line: String,
 }
 
@@ -93,7 +93,8 @@ pub(super) fn joined(directory: &str, file: &str) -> String {
 }
 
 /// The manifests of the destination and of what `edit` changes, by directory, before and after it.
-struct Manifests {
+#[derive(Default)]
+pub(super) struct Manifests {
     before: BTreeMap<String, String>,
     after: BTreeMap<String, String>,
     /// The directories of the crates files are moved out of.
@@ -110,11 +111,7 @@ impl Manifests {
                 _ => None,
             })
             .collect();
-        let mut manifests = Manifests {
-            before: BTreeMap::new(),
-            after: BTreeMap::new(),
-            origins: BTreeSet::new(),
-        };
+        let mut manifests = Manifests::default();
         for change in &edit.changes {
             match change {
                 FileEdit::Change { path, edits } => {
@@ -219,15 +216,15 @@ fn added_to(before: &str, after: &str) -> Vec<Added> {
 }
 
 /// The build file of one package, as it is found or as it is created.
-struct BuildFile {
-    path: String,
+pub(super) struct BuildFile {
+    pub(super) path: String,
     /// `None` when the edit creates the file.
-    before: Option<String>,
+    pub(super) before: Option<String>,
     text: String,
 }
 
 impl BuildFile {
-    fn of(
+    pub(super) fn of(
         workspace: &Workspace<'_>,
         manifests: &Manifests,
         directory: &str,
@@ -256,7 +253,7 @@ impl BuildFile {
     }
 
     /// This file's text with each label of `declarations` in the attribute beside it.
-    fn declaring(&self, declarations: &[(&'static str, String)]) -> Result<String> {
+    pub(super) fn declaring(&self, declarations: &[(&'static str, String)]) -> Result<String> {
         let mut text = self.text.clone();
         for (attribute, label) in declarations {
             let targets = declaring_calls(&text, attribute);
@@ -326,7 +323,7 @@ pub(super) fn declaring_calls(text: &str, attribute: &'static str) -> Vec<(usize
 
 /// The attribute and label `dependency` of the package at `directory` is declared with, `None` when
 /// the build derives it from the manifest by itself.
-fn declaration_of(
+pub(super) fn declaration_of(
     workspace: &Workspace<'_>,
     manifests: &Manifests,
     directory: &str,
@@ -474,7 +471,7 @@ fn a_new_build_file(
 }
 
 /// `edit` with each build file written: changed where it differs, created where it is new.
-fn with_build_files(
+pub(super) fn with_build_files(
     mut edit: WorkspaceEdit,
     build_files: BTreeMap<String, (Option<String>, String)>,
 ) -> WorkspaceEdit {

@@ -119,8 +119,8 @@ pub(crate) fn sorted(
                 continue;
             }
 
-            let destination_src = Path::new(&member.destination.dir).join("src");
-            let files = spanned_files(workspace, &file, &destination_src)?;
+            let destination_src = member.destination.modules_dir();
+            let files = spanned_files(workspace, &file, Path::new(&destination_src))?;
             let (reached, outside) =
                 read_paths(workspace, origin, &co_moving, &module_path, &files)?;
             let Some(follows) = members

@@ -411,6 +411,10 @@ mod bazel_deps;
 mod contract_crates;
 #[cfg(test)]
 mod contract_crates_tests;
+#[cfg(test)]
+mod interface_destination_tests;
+
+mod interface_destination;
 
 mod build_file;
 
@@ -459,7 +463,7 @@ pub fn facade_line(
     reexport: Reexport,
     reached: &[String],
 ) -> Option<String> {
-    let crate_name = &destination.extern_name;
+    let crate_name = destination.outside_path();
     match reexport {
         // A group is ordered and de-duplicated so the same survey always writes the same line: the
         // reference set arrives in whatever order the server listed it, and a facade that reordered
@@ -499,9 +503,9 @@ pub(crate) struct FacadeEntry {
 /// import`). Naming what moved can do neither. The visibility is the declaration's own, so a facade
 /// never makes a module more visible than it was.
 pub(crate) fn facade_lines_for_plan(moved: &[FacadeEntry]) -> Vec<String> {
-    let mut groups: Vec<(&str, &str, BTreeSet<&str>)> = Vec::new();
+    let mut groups: Vec<(String, &str, BTreeSet<&str>)> = Vec::new();
     for entry in moved {
-        let name = entry.destination.extern_name.as_str();
+        let name = entry.destination.outside_path();
         let visibility = entry.visibility.as_str();
         match groups
             .iter_mut()
@@ -540,6 +544,7 @@ mod facade_tests {
             dir: format!("crates/{extern_name}"),
             package: extern_name.to_string(),
             extern_name: extern_name.to_string(),
+            kind: destination::DestinationKind::Crate,
         }
     }
 
@@ -653,6 +658,7 @@ mod tests {
             dir: format!("packages/{package}"),
             package: package.to_string(),
             extern_name: package.replace('-', "_"),
+            kind: destination::DestinationKind::Crate,
         }
     }
 

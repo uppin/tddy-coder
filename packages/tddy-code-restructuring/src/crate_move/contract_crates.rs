@@ -18,7 +18,7 @@ use crate::rust_build::MODULE_FILE;
 use crate::RestructureError;
 
 /// The rule that declares an interface.
-const INTERFACE_RULE: &str = "tddy_rust_api";
+pub(super) const INTERFACE_RULE: &str = "tddy_rust_api";
 
 /// The interfaces a package's build file lists, each crate name with the label it is listed by.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
@@ -59,6 +59,11 @@ impl ContractCrates {
     /// Whether `name` is one of these interfaces.
     pub(crate) fn declares(&self, name: &str) -> bool {
         self.label_of(name, true).is_some()
+    }
+
+    /// Whether the package's code, and not only its tests, may name `name`.
+    pub(super) fn declares_for_code(&self, name: &str) -> bool {
+        self.for_code.contains_key(name)
     }
 
     /// The label of `name`, as the package's tests (`in_test`) or its other code may depend on it.
@@ -136,7 +141,7 @@ fn label_passed_on(
 }
 
 /// The crate name of the interface `label` names, `None` when it names something else.
-fn interface_at(workspace: &Workspace<'_>, label: &str) -> Result<Option<String>> {
+pub(super) fn interface_at(workspace: &Workspace<'_>, label: &str) -> Result<Option<String>> {
     let Some(path) = label.strip_prefix("//") else {
         return Ok(None);
     };
