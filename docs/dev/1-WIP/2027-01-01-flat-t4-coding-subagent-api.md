@@ -24,7 +24,7 @@ These are all the rows of `tddy-coding-subagent`.
 
 ## How large it is
 
-By grep for `tddy_coding_subagent` on `2ec3cf22d`, comments left out:
+By grep for `tddy_coding_subagent` on `557d3bbc4`, comments left out:
 
 | Crate | `src/` | `tests/` |
 |---|---|---|
@@ -62,8 +62,8 @@ sixth, in `coding_subagent_acceptance.rs`.
 | `tddy-coding-subagent:api` | none | 380 / 12 |
 | `tddy-coding-subagent/headless-files` | none | 100 / 325 |
 | `tddy-session-agents` | 7,158 / 3,114 | 7,150 / 3,114 |
-| `tddy-session-lifecycle` | 20,516 / 36,783 (over the limit) | 20,515 / 36,100 |
-| `tddy-session-lifecycle/whole/wiring-tests` | 0 / 6,484 | 0 / 7,200 |
+| `tddy-session-lifecycle` | 20,541 / 36,708 (over the limit) | 20,540 / 36,000 |
+| `tddy-session-lifecycle/whole/wiring-tests` | 0 / 6,855 | 0 / 7,570 |
 | `tddy-daemon-rpc` | 27,194 / 22,447 (over the limit) | 27,165 / 18,970 |
 | `tddy-daemon-rpc/whole/coding-agent-tests` | none | 0 / 3,550 |
 | `tddy-daemon-rpc/whole/wiring-tests` | 0 / 21,575 (over the limit) | the same |
@@ -99,9 +99,10 @@ Overlap with #1666 (`ba02d28b2`):
 
 | Other PR | Files expected to overlap |
 |---|---|
-| #1655 (n37b) | `handler_state.rs`, `svc_host_groups.rs`, `mount_host.rs`; `BUILD.bazel` and `Cargo.toml` of `tddy-session-lifecycle`, its `whole/wiring-tests`, `tddy-daemon-rpc` and its `whole/worktree-tests`; `bazel/acceptance/*.txt`; `Cargo.lock` |
 | #1664 (n64b, planned) | `handler_state.rs`, `svc_host_groups.rs`, `mount_host.rs` |
 | #1665 (n44, planned) | `handler_state.rs`, `Cargo.lock` |
+
+#1655 (n37b), which edits the same host files, landed during planning; this plan is checked against it.
 
 Waiting for this node: n73 (`session-agents-api`).
 
