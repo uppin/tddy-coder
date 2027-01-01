@@ -65,6 +65,18 @@ impl BuildContext {
         // so both share this one.
         let target_hook_followers =
             tddy_agent_launch::remote_hook_follower::RemoteHookFollowers::new();
+        // Records each session's lifecycle on its work item (`#queue-truth` 1/12). The changes it
+        // makes are announced on the bus below, which is attached to them once it is built.
+        let queue_activity_bus =
+            Arc::new(tddy_session_lifecycle::queue_state_sync::SharedBus::default());
+        let queue_lifecycle = Arc::new(
+            tddy_session_lifecycle::queue_state_sync::SessionLifecycleSubscriber::new(
+                queue_lifecycle_recorders(
+                    Arc::clone(sessions_base_resolver),
+                    Arc::clone(&queue_activity_bus),
+                ),
+            ),
+        );
         let session_notification_bus = {
             let bus = tddy_session_lifecycle::session_notifications::SessionNotificationBus::new()
                 .with_subscriber(Arc::new(
@@ -86,6 +98,7 @@ impl BuildContext {
             // After the log, so a wake reads a record the log already holds.
             let bus = bus.with_subscriber(Arc::new(wake_trigger));
             let bus = bus.with_subscriber(Arc::new(automation_trigger));
+            let bus = bus.with_subscriber(Arc::clone(&queue_lifecycle));
             // The subscribers an embedding host registered, after both built-ins in registration order.
             let bus = self
                 .options
@@ -96,6 +109,12 @@ impl BuildContext {
                 });
             Arc::new(bus)
         };
+        let session_notification_publisher: Arc<
+            dyn tddy_session_activity::api::notification_publisher::NotificationPublisher<
+                tddy_daemon_kernel::session_notification::SessionNotification,
+            >,
+        > = session_notification_bus.clone();
+        queue_activity_bus.attach(&session_notification_publisher);
         // The session liveness the watchers on a timer prune by, and the codebase-connection
         // watcher built on it: one answer to "which sessions are live", shared with the trunk
         // watch the host drives below.
@@ -156,4 +175,32 @@ fn open_session_watches(
             tddy_data_dir,
         )?,
     ))
+}
+
+/// What records the lifecycles of an OS user's sessions on their work items: the queue's door over
+/// that user's sessions directory, announcing on `bus`, and the resolver that finds a session's item
+/// there. `None` for a user with no sessions base.
+fn queue_lifecycle_recorders(
+    sessions_base_resolver: tddy_daemon_kernel::SessionsBaseResolver,
+    bus: Arc<tddy_session_lifecycle::queue_state_sync::SharedBus>,
+) -> tddy_session_lifecycle::queue_state_sync::LifecycleRecorders {
+    use tddy_session_lifecycle::queue_state_sync::{ChangesetItemResolver, QueueActivityPublisher};
+    use tddy_work_queue::api::state_sync::SessionLifecycleRecorder;
+    use tddy_work_queue::state_sync::{QueueLifecycleSync, StoreStateSync};
+
+    Arc::new(move |os_user: &str| {
+        let sessions_base = sessions_base_resolver(os_user)?;
+        let fs: Arc<dyn tddy_fs_contract::Fs> = Arc::new(tddy_fs::DiskFs);
+        let door = StoreStateSync::new(
+            tddy_changeset_api::api::session_work_queue::SessionWorkQueues::with_fs(
+                sessions_base.join("sessions"),
+                Arc::clone(&fs),
+            ),
+            Arc::new(QueueActivityPublisher::new(Arc::clone(&bus), os_user)),
+            Arc::new(tddy_daemon_kernel::now_unix_ms),
+        );
+        let resolver = ChangesetItemResolver::new(fs, sessions_base);
+        let recorder = QueueLifecycleSync::new(Arc::new(door), Arc::new(resolver));
+        Some(Arc::new(recorder) as Arc<dyn SessionLifecycleRecorder>)
+    })
 }

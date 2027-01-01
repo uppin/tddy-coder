@@ -138,7 +138,6 @@ interface WireStackNode {
   linked_sessions?: { session_id: string; daemon_instance_id?: string }[];
   labels?: string[];
   badges?: WorkItemBadge[];
-  // TODO(state-sync): implement — `parseWorkQueue` reads these into `WorkItem.signals`.
   signals?: { key: string; text: string; tone: BadgeTone; source: string; since_unix_ms: number }[];
   files?: { basename: string; size_bytes: number }[];
   /** A group's members as the wire carries them — both legs optional. */
@@ -194,6 +193,13 @@ export function parseWorkQueue(workQueueJson: string | undefined | null): Stack 
     })),
     labels: n.labels ?? [],
     badges: n.badges ?? [],
+    signals: (n.signals ?? []).map((signal) => ({
+      key: signal.key,
+      text: signal.text,
+      tone: signal.tone,
+      source: signal.source,
+      sinceUnixMs: signal.since_unix_ms,
+    })),
     files: (n.files ?? []).map((file) => ({
       basename: file.basename,
       sizeBytes: file.size_bytes,

@@ -8,7 +8,7 @@
 
 use async_trait::async_trait;
 use tddy_changeset_format::changeset::QueueChange;
-use tddy_work_queue_rules::item_signals::SignalWrite;
+use tddy_work_queue_rules::item_signals::{SessionLifecycle, SignalWrite};
 
 /// The work item a session works on: the queue (named by its owner session) and the item in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -82,4 +82,17 @@ pub trait QueueActivitySink: Send + Sync {
 /// item.
 pub trait SessionItemResolver: Send + Sync {
     fn item_of(&self, session_id: &str) -> Option<SessionItemRef>;
+}
+
+/// Records a session's lifecycle on the work item it works on — the source of the
+/// `session.lifecycle` signal. The daemon's session-notification subscriber feeds it, so that
+/// subscriber names this port and never the implementation behind the door.
+#[async_trait]
+pub trait SessionLifecycleRecorder: Send + Sync {
+    /// Record `lifecycle` for `session_id`'s item; a session of no item changes nothing.
+    async fn on_lifecycle(
+        &self,
+        session_id: &str,
+        lifecycle: &SessionLifecycle,
+    ) -> Result<(), StateSyncError>;
 }

@@ -143,7 +143,7 @@ export function WorkItemRowBadges({
           )}
         </>
       )}
-      <WorkItemAnnotations itemId={node.itemId} labels={node.labels} badges={node.badges} />
+      <WorkItemAnnotations itemId={node.itemId} labels={node.labels} badges={node.badges} signals={node.signals} />
     </span>
   );
 }
