@@ -2001,7 +2001,8 @@ mod tests {
         });
 
         // When
-        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).decide("Bash", &input);
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default())
+            .decide("Bash", &input);
 
         // Then
         let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
@@ -2021,7 +2022,8 @@ mod tests {
         });
 
         // When
-        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).decide("Bash", &input);
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default())
+            .decide("Bash", &input);
 
         // Then
         let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
@@ -2041,7 +2043,8 @@ mod tests {
         });
 
         // When
-        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).decide("Bash", &input);
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default())
+            .decide("Bash", &input);
 
         // Then
         let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
@@ -2132,7 +2135,8 @@ mod tests {
             let input = serde_json::json!({
                 "command": format!("ls -la {} | grep -E '\\.rs$'", subdir.display())
             });
-            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).decide("Bash", &input)
+            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default())
+                .decide("Bash", &input)
         };
         std::env::remove_var("TDDY_REPO_DIR");
         std::fs::remove_dir_all(&dir).ok();
@@ -2164,7 +2168,8 @@ mod tests {
             let input = serde_json::json!({
                 "command": format!("mkdir -p {}", mkdir_target.display())
             });
-            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).decide("Bash", &input)
+            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default())
+                .decide("Bash", &input)
         };
         std::env::remove_var("TDDY_REPO_DIR");
         std::fs::remove_dir_all(&dir).ok();
@@ -2196,7 +2201,8 @@ mod tests {
                 "file_path": file_path.display().to_string(),
                 "content": "// test"
             });
-            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).decide("Write", &input)
+            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default())
+                .decide("Write", &input)
         };
         std::env::remove_var("TDDY_REPO_DIR");
         std::fs::remove_dir_all(&dir).ok();
@@ -2226,7 +2232,8 @@ mod tests {
                 "plan": "# PRD\n\n## Summary\nTest",
                 "allowedPrompts": []
             });
-            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).decide("ExitPlanMode", &input)
+            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default())
+                .decide("ExitPlanMode", &input)
         };
         std::env::remove_var("TDDY_REPO_DIR");
         std::fs::remove_dir_all(&dir).ok();
@@ -2260,7 +2267,8 @@ mod tests {
             let input = serde_json::json!({
                 "questions": [{"header": "Scope", "question": "Which?", "options": [], "multiSelect": false}]
             });
-            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).decide("AskUserQuestion", &input)
+            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default())
+                .decide("AskUserQuestion", &input)
         };
         std::env::remove_var("TDDY_REPO_DIR");
         std::fs::remove_dir_all(&dir).ok();
@@ -2283,7 +2291,8 @@ mod tests {
         });
 
         // When
-        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).decide("Bash", &input);
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default())
+            .decide("Bash", &input);
 
         // Then
         let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
@@ -2425,16 +2434,15 @@ mod tests {
         std::env::set_var("GITHUB_TOKEN", "ghp_from_the_environment");
 
         // When the agent calls the create-pull-request tool
-        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).github_create_pull_request(
-            Parameters(GithubCreatePullRequestToolInput {
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default())
+            .github_create_pull_request(Parameters(GithubCreatePullRequestToolInput {
                 owner: "acme".to_string(),
                 repo: "repo".to_string(),
                 title: "t".to_string(),
                 head: "h".to_string(),
                 base: "b".to_string(),
                 body: "b".to_string(),
-            }),
-        );
+            }));
         std::env::remove_var("TDDY_TOOLS_TEST_ALLOW_SOCKET");
         std::env::remove_var("TDDY_SOCKET");
 
