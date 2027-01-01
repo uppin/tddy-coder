@@ -140,7 +140,9 @@ co-mover is co-moving and one to a module that stays is an edge. A `pub(in crate
 is carried as `SurveyedPath.restriction` (read by `Sighting.in_visibility`): never an edge, never a
 manifest line, respelled `pub(crate)` when the module stays and `pub(in crate::<landing>)` when it moves.
 A cluster's callers are collected across its members (`SetTotals.callers`) and written together by
-`moving::caller_changes`, one edit per statement.
+`moving::caller_changes`, one edit per statement. A name inside a `use` group is surveyed by its
+whole path (`use_group::path_in_its_group`), so `use origin::module::{A, B};` is a caller although no name
+in it has the module in front.
 
 Edges are collected outside `#[cfg(test)]` only. The manifest pass puts a crate in `[dev-dependencies]`
 when only `#[cfg(test)]` code names it (and drops it when the rest of the file names it too).

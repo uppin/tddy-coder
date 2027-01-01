@@ -804,6 +804,102 @@ fn a_callers_group_whose_every_leaf_moves_is_re_prefixed_in_place() {
     );
 }
 
+/// A flat origin whose `livekit_rooms_stream` declares two items, and whose `caller` holds `caller`.
+fn an_origin_whose_rooms_declare_two_items(caller: &str) -> AWorkspace {
+    a_flat_origin_whose_spawner_holds("pub fn spawn() {}\n", caller).with(
+        "crates/origin/src/livekit_rooms_stream.rs",
+        "pub struct RoomRoster;\npub struct Feed;\n",
+    )
+}
+
+/// The edit that moves `livekit_rooms_stream` without a facade, `from` naming both of its items.
+fn the_rooms_moved_from_under(workspace: &AWorkspace, from: &str) -> WorkspaceEdit {
+    let declared_in = "crates/origin/src/livekit_rooms_stream.rs";
+    let mut engine = nothing_reaches_the_cluster()
+        .reaching(workspace, "RoomRoster", declared_in, &[from])
+        .reaching(workspace, "Feed", declared_in, &[from]);
+    moved(
+        workspace,
+        &mut engine,
+        &a_cluster_of(&[&["livekit_rooms_stream"]], Reexport::None),
+    )
+}
+
+/// A group of the moved module's own items writes the module before the brace, so no leaf has it in
+/// front of its name. Such a caller was left naming the crate the module left.
+#[test]
+fn a_callers_group_of_the_moved_modules_own_items_is_re_pointed() {
+    // Given a caller importing two items of one module in a group
+    let workspace = an_origin_whose_rooms_declare_two_items(
+        "use crate::livekit_rooms_stream::{Feed, RoomRoster as Rooms};\n\n\
+         pub fn both() -> (Feed, Rooms) {\n    (Feed, Rooms)\n}\n",
+    );
+
+    // When the module moves
+    let edit = the_rooms_moved_from_under(&workspace, CALLER);
+
+    // Then the group names it where it landed
+    assert_eq!(
+        the_header_of(&after(&workspace, &edit, CALLER)),
+        "use destination::livekit_rooms_stream::{Feed, RoomRoster as Rooms};"
+    );
+}
+
+#[test]
+fn a_callers_nested_group_of_the_moved_modules_own_items_leaves_the_group_it_is_in() {
+    // Given a caller whose group holds a module that stays and a nested group of the one that moves
+    let workspace = an_origin_whose_rooms_declare_two_items(
+        "use crate::{agent_roster::Roster, livekit_rooms_stream::{Feed, RoomRoster}};\n\n\
+         pub fn all() -> (Roster, Feed, RoomRoster) {\n    (Roster, Feed, RoomRoster)\n}\n",
+    );
+
+    // When the module moves
+    let edit = the_rooms_moved_from_under(&workspace, CALLER);
+
+    // Then what stays is kept and no path names the module in the crate it left
+    let header = the_header_of(&after(&workspace, &edit, CALLER));
+    assert!(
+        header.starts_with("use crate::{agent_roster::Roster};\n"),
+        "{header}"
+    );
+    assert!(
+        header.contains("use destination::livekit_rooms_stream::"),
+        "{header}"
+    );
+    assert!(!header.contains("crate::livekit_rooms_stream"), "{header}");
+}
+
+#[test]
+fn another_crates_group_of_the_moved_modules_own_items_takes_the_dependency_it_needs() {
+    // Given a crate whose only way to the module is such a group
+    let consumer = "crates/consumer/src/lib.rs";
+    let workspace = an_origin_whose_rooms_declare_two_items("")
+        .with(
+            "crates/consumer/Cargo.toml",
+            "[package]\nname = \"consumer\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n\
+             [dependencies]\norigin = { path = \"../origin\" }\n",
+        )
+        .with(
+            consumer,
+            "use origin::livekit_rooms_stream::{Feed, RoomRoster};\n\n\
+             pub fn both() -> (Feed, RoomRoster) {\n    (Feed, RoomRoster)\n}\n",
+        );
+
+    // When the module moves
+    let edit = the_rooms_moved_from_under(&workspace, consumer);
+
+    // Then the crate names the destination, and depends on it
+    assert_eq!(
+        the_header_of(&after(&workspace, &edit, consumer)),
+        "use destination::livekit_rooms_stream::{Feed, RoomRoster};"
+    );
+    let manifest = after(&workspace, &edit, "crates/consumer/Cargo.toml");
+    assert!(
+        manifest.contains("destination = { path = \"../destination\" }"),
+        "{manifest}"
+    );
+}
+
 /// Test 16 (probe) — the `#carve` 21 R8 `AttachmentProgressSink` shape: a name the origin's module
 /// globs in from another crate (`pub(crate) use shared::progress::*;`) is defined in that crate, so
 /// it is no edge back and the moved file names it there.
