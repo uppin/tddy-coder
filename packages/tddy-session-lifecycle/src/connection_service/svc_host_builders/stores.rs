@@ -25,16 +25,18 @@ pub(super) fn default_agent_tool_sockets(
     )
 }
 
-/// The roster store of a host that has installed no coding agents yet, over the checkouts
-/// `session_agent_clones` holds: an installed registry replaces it (`with_coding_agents`).
+/// The roster store of a host, over the checkouts `session_agent_clones` holds and the coding
+/// agents the host was constructed over: a coding agent's row reads its transport and permission
+/// policy off its spec. `with_coding_agents` replaces both together.
 pub(super) fn default_session_agent_rosters(
     session_agent_clones: &Arc<tddy_session_agents::session_agent_clone::SessionAgentCloneStore>,
+    coding_agents: &tddy_agent_launch::spec_launch::HostCodingAgents,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 ) -> Arc<crate::session_agent_roster::SessionAgentRosterStore> {
     Arc::new(crate::session_agent_roster::SessionAgentRosterStore::new(
         Arc::clone(session_agent_clones),
         Arc::new(crate::session_agent_status::SessionAgentActivityStore::new()),
-        Arc::new(tddy_coding_agent_specs_api::api::NoCodingAgents),
+        coding_agents.agents_shared(),
         fs,
     ))
 }
