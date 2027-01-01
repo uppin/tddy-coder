@@ -439,8 +439,9 @@ mod list_tools_tests {
 
     #[test]
     fn list_tools_includes_mcp_exec_and_cli_tools() {
-        let names: Vec<String> = all_session_tools(&tddy_fs_testing::disk_fs())
-            .into_iter()
+        let names: Vec<String> =
+            all_session_tools(&tddy_fs_testing::disk_fs(), Default::default())
+                .into_iter()
             .map(|t| t.name)
             .collect();
         for expected in ["spawn_conversation", "Read", "Shell", "submit"] {

@@ -1,9 +1,6 @@
 //! Permission server implementing the approval_prompt MCP tool and GitHub PR REST tools.
 
-use crate::exec_tool_admission::{
-    admitted_exec_tool_names, is_advertised, project_home_remote_tool_defs, stack_remote_tool_defs,
-    static_exec_tool_names,
-};
+use crate::exec_tool_admission::{admitted_exec_tool_names, static_exec_tool_names, ExecCatalog};
 use crate::mcp_primitives::{
     cancel_remote_conversation, schema_object, subagent_route, RemoteToolDef,
 };
@@ -19,9 +16,7 @@ use tddy_discovery::roster::seed_subagents_or_report;
 use tddy_discovery::subagent::{
     resolve_replaced_tools_for_defs, TurnRequest, SUBAGENT_MAX_TURNS_CEILING, SUBAGENT_MIN_TURNS,
 };
-use tddy_tool_engine::work_group_session_tools::is_work_group_session_tool;
-use tddy_tool_engine::work_item_git_tools::is_stack_git_tool;
-use tddy_tool_engine::work_queue_tools::is_stack_tool;
+use tddy_tool_engine_api::api::agent_tools::AgentToolDefs;
 // The conversation runtime the seven `subagent_*` tools drive: the table of open conversations, the
 // turns that outlived the calls that started them, and the accounting of both. It moved to
 // `tddy-discovery` with the roster at `#unbundle` node 5 — it is logic over that crate's own
@@ -158,10 +153,14 @@ pub struct PermissionServer {
     socket_path: Option<PathBuf>,
     /// The conversation this server answers for, when a managed conversation launched it.
     conversation_id: Option<String>,
+    /// The exec tools this server can forward: the static catalog and the ones it was given.
+    exec: std::sync::Arc<ExecCatalog>,
 }
 
 impl PermissionServer {
-    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Self {
+    /// A server over `fs` that can forward the static exec catalog and `tools`.
+    pub fn new(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>, tools: AgentToolDefs) -> Self {
+        let exec = std::sync::Arc::new(ExecCatalog::new(tools));
         let socket_path = permission_relay_socket_path();
         let conversation_id = permission_conversation_id();
         let mut tool_router = Self::tool_router();
@@ -180,7 +179,7 @@ impl PermissionServer {
             // them dispatches; `tools/list` withholds them unless the daemon admits them for the session.
             let catalog: Vec<RemoteToolDef> = exec_tool_catalog()
                 .into_iter()
-                .chain(project_home_remote_tool_defs())
+                .chain(exec.given_tool_defs())
                 .filter(|tool| !replaced.contains(&tool.name))
                 .collect();
             tool_router.merge(dynamic_tool_router(&catalog));
@@ -220,6 +219,7 @@ impl PermissionServer {
             tool_router,
             socket_path,
             conversation_id,
+            exec,
         }
     }
 
@@ -278,7 +278,7 @@ impl PermissionServer {
                 tool.input_schema = subagent_new_session_schema(&visible.addressable_agents);
             }
         }
-        tools.retain(|tool| is_advertised(tool.name.as_ref(), admitted));
+        tools.retain(|tool| self.exec.is_advertised(tool.name.as_ref(), admitted));
         tools
     }
 
@@ -297,6 +297,7 @@ impl PermissionServer {
     /// offered a tool an operator withdrew.
     pub fn advertised_tool_defs(
         fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        tools: AgentToolDefs,
     ) -> Vec<RemoteToolDef> {
         fn map_tool(t: rmcp::model::Tool) -> RemoteToolDef {
             RemoteToolDef {
@@ -312,7 +313,7 @@ impl PermissionServer {
             .map(map_tool)
             .collect();
         defs.extend(exec_tool_catalog());
-        defs.extend(stack_remote_tool_defs());
+        defs.extend(ExecCatalog::new(tools).work_queue_tool_defs());
         if !crate::session_agents::session_agent_roster().is_empty() {
             defs.extend(
                 subagent_tool_router(fs)
@@ -362,18 +363,12 @@ impl PermissionServer {
             // `async fn`, and it is safe on the Inspector's invoke path because it is a pure read
             // of process-local state under a deadline it caps itself.
             "subagent_status" => subagent_status_tool(args).await,
-            // The plan and read tools are the daemon's exec tools, addressed by stack id
-            // (`#orchestrators` 7/11): forwarded to it like any other exec tool, never run here.
-            stack_tool if is_stack_tool(stack_tool) => {
-                dispatch_dynamic_tool(stack_tool, args).await
-            }
-            // The git tools are the daemon's exec tools too (`#orchestrators` 10/11): forwarded
-            // to it like any other exec tool, never run here.
-            git_tool if is_stack_git_tool(git_tool) => dispatch_dynamic_tool(git_tool, args).await,
-            // The group-session tools (`#pr-groups` 5/5) are the daemon's exec tools as well: the
-            // daemon serves the member-worktree tool to a group's own session alone.
-            group_session_tool if is_work_group_session_tool(group_session_tool) => {
-                dispatch_dynamic_tool(group_session_tool, args).await
+            // The plan, read and git tools (`#orchestrators` 7/11 and 10/11) and the group-session
+            // tools (`#pr-groups` 5/5) are the daemon's exec tools, addressed by stack id: forwarded
+            // to it like any other exec tool, never run here. The daemon serves the member-worktree
+            // tool to a group's own session alone.
+            forwarded if self.exec.is_forwarded_by_name(forwarded) => {
+                dispatch_dynamic_tool(forwarded, args).await
             }
             "spawn_conversation" => self.spawn_conversation(Parameters(parse(args)?)).await,
             "spawn_conversation_status" => {
@@ -990,8 +985,8 @@ pub async fn dispatch_dynamic_tool(tool_name: &str, args: serde_json::Value) -> 
 /// The exec tools forwarded to Claude Code when a session-tool transport (sandbox IPC or daemon
 /// HTTP) is configured, in the MCP shape.
 ///
-/// There is one catalog and it is [`tddy_tool_engine::tool_catalog`] — the crate that executes
-/// these tools also defines them. This function is the single place their `ToolDef` is mapped to
+/// There is one catalog and it is [`tddy_tool_engine_api::api::catalog::tool_catalog`], in the
+/// interface of the crate that executes these tools. This function is the single place their `ToolDef` is mapped to
 /// the `RemoteToolDef` the MCP router advertises, exactly as [`lsp_tool_defs`] maps
 /// `tddy_lsp_executor`'s. Until `#unbundle` node 5 the ten entries were hand-copied here and kept
 /// in step by a guard test on each side; the copy is gone, so the names cannot drift.
@@ -1001,7 +996,7 @@ pub async fn dispatch_dynamic_tool(tool_name: &str, args: serde_json::Value) -> 
 /// every transport (HTTP, unix socket, the sandbox socket and LiveKit), and a failed ask refuses
 /// `tools/list`.
 pub fn exec_tool_catalog() -> Vec<RemoteToolDef> {
-    tddy_tool_engine::tool_catalog()
+    tddy_tool_engine_api::api::catalog::tool_catalog()
         .into_iter()
         .map(|tool| RemoteToolDef {
             name: tool.name,
@@ -1961,7 +1956,7 @@ mod tests {
     #[serial]
     fn mcp_server_declares_that_its_tool_list_can_change() {
         // Given a server whose advertised set follows the live roster rather than the router
-        let server = PermissionServer::new(tddy_fs_testing::disk_fs());
+        let server = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default());
 
         // When the client reads the tools capability the handshake declares
         let tools = server
@@ -1980,7 +1975,7 @@ mod tests {
     #[serial]
     fn mcp_server_get_info_mentions_github_pr_tools() {
         // When
-        let info = PermissionServer::new(tddy_fs_testing::disk_fs()).get_info();
+        let info = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).get_info();
         let text = info
             .instructions
             .as_deref()
@@ -2006,7 +2001,7 @@ mod tests {
         });
 
         // When
-        let result = PermissionServer::new(tddy_fs_testing::disk_fs()).decide("Bash", &input);
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).decide("Bash", &input);
 
         // Then
         let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
@@ -2026,7 +2021,7 @@ mod tests {
         });
 
         // When
-        let result = PermissionServer::new(tddy_fs_testing::disk_fs()).decide("Bash", &input);
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).decide("Bash", &input);
 
         // Then
         let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
@@ -2046,7 +2041,7 @@ mod tests {
         });
 
         // When
-        let result = PermissionServer::new(tddy_fs_testing::disk_fs()).decide("Bash", &input);
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).decide("Bash", &input);
 
         // Then
         let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
@@ -2067,7 +2062,7 @@ mod tests {
         });
 
         // When
-        let result = PermissionServer::new(tddy_fs_testing::disk_fs())
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default())
             .decide("mcp__tddy-tools__submit", &input);
 
         // Then
@@ -2088,7 +2083,7 @@ mod tests {
         });
 
         // When
-        let result = PermissionServer::new(tddy_fs_testing::disk_fs())
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default())
             .decide("mcp__tddy-tools__get_schema", &input);
 
         // Then
@@ -2107,7 +2102,7 @@ mod tests {
         let input = serde_json::json!({ "query": "drop tables" });
 
         // When
-        let result = PermissionServer::new(tddy_fs_testing::disk_fs())
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default())
             .decide("mcp__evil-server__destroy", &input);
 
         // Then
@@ -2137,7 +2132,7 @@ mod tests {
             let input = serde_json::json!({
                 "command": format!("ls -la {} | grep -E '\\.rs$'", subdir.display())
             });
-            PermissionServer::new(tddy_fs_testing::disk_fs()).decide("Bash", &input)
+            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).decide("Bash", &input)
         };
         std::env::remove_var("TDDY_REPO_DIR");
         std::fs::remove_dir_all(&dir).ok();
@@ -2169,7 +2164,7 @@ mod tests {
             let input = serde_json::json!({
                 "command": format!("mkdir -p {}", mkdir_target.display())
             });
-            PermissionServer::new(tddy_fs_testing::disk_fs()).decide("Bash", &input)
+            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).decide("Bash", &input)
         };
         std::env::remove_var("TDDY_REPO_DIR");
         std::fs::remove_dir_all(&dir).ok();
@@ -2201,7 +2196,7 @@ mod tests {
                 "file_path": file_path.display().to_string(),
                 "content": "// test"
             });
-            PermissionServer::new(tddy_fs_testing::disk_fs()).decide("Write", &input)
+            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).decide("Write", &input)
         };
         std::env::remove_var("TDDY_REPO_DIR");
         std::fs::remove_dir_all(&dir).ok();
@@ -2231,7 +2226,7 @@ mod tests {
                 "plan": "# PRD\n\n## Summary\nTest",
                 "allowedPrompts": []
             });
-            PermissionServer::new(tddy_fs_testing::disk_fs()).decide("ExitPlanMode", &input)
+            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).decide("ExitPlanMode", &input)
         };
         std::env::remove_var("TDDY_REPO_DIR");
         std::fs::remove_dir_all(&dir).ok();
@@ -2265,7 +2260,7 @@ mod tests {
             let input = serde_json::json!({
                 "questions": [{"header": "Scope", "question": "Which?", "options": [], "multiSelect": false}]
             });
-            PermissionServer::new(tddy_fs_testing::disk_fs()).decide("AskUserQuestion", &input)
+            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).decide("AskUserQuestion", &input)
         };
         std::env::remove_var("TDDY_REPO_DIR");
         std::fs::remove_dir_all(&dir).ok();
@@ -2288,7 +2283,7 @@ mod tests {
         });
 
         // When
-        let result = PermissionServer::new(tddy_fs_testing::disk_fs()).decide("Bash", &input);
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).decide("Bash", &input);
 
         // Then
         let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
@@ -2337,7 +2332,7 @@ mod tests {
     fn mcp_server_omits_replaced_exec_tools_from_its_advertised_catalog() {
         // Given / When
         let tools = with_subagent_replacing(&["Grep", "Glob", "SemanticSearch"], || {
-            PermissionServer::new(tddy_fs_testing::disk_fs()).tool_names()
+            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).tool_names()
         });
 
         // Then
@@ -2356,7 +2351,7 @@ mod tests {
     fn mcp_server_keeps_advertising_exec_tools_a_subagent_did_not_replace() {
         // Given / When
         let tools = with_subagent_replacing(&["Grep", "Glob", "SemanticSearch"], || {
-            PermissionServer::new(tddy_fs_testing::disk_fs()).tool_names()
+            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).tool_names()
         });
 
         // Then
@@ -2375,7 +2370,7 @@ mod tests {
     fn mcp_server_advertises_the_full_exec_catalog_when_nothing_is_replaced() {
         // Given / When
         let tools = with_subagent_replacing(&[], || {
-            PermissionServer::new(tddy_fs_testing::disk_fs()).tool_names()
+            PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).tool_names()
         });
 
         // Then
@@ -2392,7 +2387,7 @@ mod tests {
     #[serial]
     async fn spawn_conversation_errors_when_tddy_socket_is_unset() {
         // Given a permission server with no relay socket
-        let server = PermissionServer::new(tddy_fs_testing::disk_fs());
+        let server = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default());
 
         // When the agent calls spawn_conversation
         let result = server
@@ -2430,7 +2425,7 @@ mod tests {
         std::env::set_var("GITHUB_TOKEN", "ghp_from_the_environment");
 
         // When the agent calls the create-pull-request tool
-        let result = PermissionServer::new(tddy_fs_testing::disk_fs()).github_create_pull_request(
+        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).github_create_pull_request(
             Parameters(GithubCreatePullRequestToolInput {
                 owner: "acme".to_string(),
                 repo: "repo".to_string(),
@@ -2496,7 +2491,18 @@ mod tests {
     #[tokio::test]
     #[serial]
     async fn call_tool_by_name_dispatches_mcp_tool_and_rejects_unknown() {
-        let server = PermissionServer::new(tddy_fs_testing::disk_fs());
+        // A server given one work-queue tool: that is what makes the name one it forwards.
+        let server = PermissionServer::new(
+            tddy_fs_testing::disk_fs(),
+            AgentToolDefs {
+                work_queue: vec![tddy_tool_engine_api::api::catalog::ToolDef {
+                    name: "work_queue_status".to_string(),
+                    description: "The status of a work queue.".to_string(),
+                    input_schema_json: r#"{"type":"object"}"#.to_string(),
+                }],
+                ..Default::default()
+            },
+        );
 
         // work_queue_status is forwarded to the daemon; with no daemon configured the session-tool
         // client answers with its own error JSON (a real result string), proving the dispatch

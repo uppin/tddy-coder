@@ -56,6 +56,9 @@ tddy-session-tool-client = { path = "../tddy-session-tool-client" }
 tddy-task = { path = "../tddy-task" }
 tddy-task-contract = { path = "../tddy-task/contract" }
 tddy-tools = { path = "../tddy-tools" }
+# The exec tools' definitions: this binary is what hands them to the library, which names only the
+# engine's interface.
+tddy-tool-engine = { path = "../tddy-tool-engine" }
 # The goal schemas `submit`, `get-schema`, `list-schemas` and `persist-changeset-workflow` run
 # over: the library takes the port, the binary passes the implementation.
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
@@ -81,7 +84,6 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-service = { path = "../tddy-service" }
 tddy-stdio = { path = "../tddy-stdio" }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
-tddy-tool-engine = { path = "../tddy-tool-engine" }
 # subagent_mcp_acceptance.rs: mocks the FastContext /v1/chat/completions endpoint.
 wiremock = "0.6"
 # session_hook_cli.rs: the `/rpc/{service}/{method}` router the daemon itself serves `session-hook`'s

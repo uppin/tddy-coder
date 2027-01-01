@@ -35,7 +35,7 @@ fn with_subagent_replacing<R>(replaced: &[&str], f: impl FnOnce() -> R) -> R {
 fn a_replaced_exec_tool_is_still_refused_and_is_not_dispatched_over_ssh() {
     // Given — Read is withdrawn, and the session names an SSH Host alias
     let tools = with_subagent_replacing(&["Read"], || {
-        PermissionServer::new(tddy_fs_testing::disk_fs()).tool_names()
+        PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default()).tool_names()
     });
 
     // Then — the MCP server still omits Read; an SSH alias is not a way around replaces

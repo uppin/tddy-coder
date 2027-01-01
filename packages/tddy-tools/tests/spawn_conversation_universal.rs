@@ -9,7 +9,7 @@ use tddy_tool_engine_api::api::start_session_args::{
 use tddy_tools::server::PermissionServer;
 
 fn advertised_schema(name: &str) -> serde_json::Value {
-    let def = PermissionServer::advertised_tool_defs(&tddy_fs_testing::disk_fs())
+    let def = PermissionServer::advertised_tool_defs(&tddy_fs_testing::disk_fs(), Default::default())
         .into_iter()
         .find(|def| def.name == name)
         .unwrap_or_else(|| panic!("{name} is advertised over MCP"));

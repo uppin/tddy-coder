@@ -67,7 +67,7 @@ fn a_session_with_one_attached_agent() {
 
 /// The advertised `subagent_new_session` input schema, as `tools/list` reports it.
 fn the_advertised_new_session_schema() -> serde_json::Value {
-    let tool = PermissionServer::new(tddy_fs_testing::disk_fs())
+    let tool = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default())
         .advertised_tools()
         .into_iter()
         .find(|tool| tool.name == "subagent_new_session")

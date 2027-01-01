@@ -1,6 +1,6 @@
 # complexity: schema_offering
 
-**Location:** `packages/tddy-tool-engine/src/start_session_args/schema.rs:49` — `schema_offering`
+**Location:** `packages/tddy-tool-engine/api/start_session_args/schema.rs:49` — `schema_offering`
 **Category:** complexity
 **Detected:** 2026-10-25 — `/pr-wrap` on #751 (`#start-parity` 2/9), function length by brace matching (fn line to closing brace)
 **Metrics:** **178 lines** · budget 60 · **~3× over**; nesting 3, one closure, no loops beyond iterator chains

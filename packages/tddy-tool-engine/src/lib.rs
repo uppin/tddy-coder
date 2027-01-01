@@ -7,6 +7,7 @@
 //! participant `ExecuteTool` / `ListExecTools`).
 
 pub(crate) use tddy_automations_api::api as automations_api;
+pub mod agent_tool_defs;
 pub mod app_debug_tools;
 pub mod automation_tools;
 pub mod base_freshness_tools;
