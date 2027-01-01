@@ -4,13 +4,24 @@
 //! port when the queue is elsewhere. The same read measures the hook log against the follower, so a
 //! stalled follower shows on the item and is told to the operator.
 
+use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
-use tddy_work_queue_rules::target_staleness::FeedWatch;
+use tddy_changeset_api::api::changeset::BadgeTone;
+use tddy_changeset_api::api::target_item_state::{parse_target_state, TargetSignal};
+use tddy_work_queue_rules::item_signals::{SignalValue, SignalWrite};
+use tddy_work_queue_rules::target_staleness::{
+    stalled_text, FeedChange, FeedObservation, FeedWatch, SESSION_EVENTS_KEY,
+};
 
 use crate::api::state_sync::{
-    FeedAnnouncer, FollowerProgress, QueueStateSync, SessionItemRef, StateSyncError, TargetFiles,
+    FeedAnnouncement, FeedAnnouncer, FollowerProgress, QueueStateSync, SessionItemRef,
+    StateSyncError, TargetFiles,
 };
+
+/// The keys under this prefix are the daemon's own (`session.lifecycle`, `session.events`): a state
+/// file naming one is refused, so a target cannot forge the daemon's view of its session.
+const DAEMON_KEY_PREFIX: &str = "session.";
 
 /// The source a target's state is written as.
 pub const TARGET_STATE_SOURCE: &str = "target-state";
@@ -26,6 +37,8 @@ pub struct TargetStateReconciler {
     announcer: Arc<dyn FeedAnnouncer>,
     clock: Arc<dyn Fn() -> u64 + Send + Sync>,
     feed: Mutex<FeedWatch>,
+    /// The keys the state file set on the last pass that read it, so a key it drops is cleared.
+    reported: Mutex<BTreeSet<String>>,
 }
 
 /// What a reconciler is built from.
@@ -50,23 +63,117 @@ impl TargetStateReconciler {
             announcer: parts.announcer,
             clock: parts.clock,
             feed: Mutex::new(FeedWatch::default()),
+            reported: Mutex::default(),
         }
     }
 
     /// One pass: read the state file and write what changed; measure the feed and show or clear a
-    /// stall. A state file this daemon cannot read is an error, and nothing is applied.
+    /// stall. A state file this daemon cannot read is an error, and none of it is applied; the
+    /// feed's own signal is still written. A stall or its end is announced once, before the write,
+    /// so a failing door never keeps the operator from hearing it.
     pub async fn reconcile(&self) -> Result<(), StateSyncError> {
-        // TODO(target-sync): implement
-        let _ = (
-            &self.session_id,
-            &self.item,
-            &self.files,
-            &self.follower,
-            &self.door,
-            &self.announcer,
-            &self.clock,
-            &self.feed,
-        );
-        Ok(())
+        let now = (self.clock)();
+        let state = self.files.read_state_file().await;
+        let size = self.files.hook_log_size().await;
+        let observation = match (&state, &size) {
+            (Err(reason), _) | (_, Err(reason)) => FeedObservation::ReadFailed {
+                reason: reason.clone(),
+            },
+            (_, Ok(log_size)) => FeedObservation::Read {
+                log_size: *log_size,
+                follower_offset: self.follower.offset(),
+            },
+        };
+        let (change, stalled_since) = {
+            let mut feed = self.feed.lock().unwrap();
+            let change = feed.observe(now, &observation);
+            (change, feed.stall.as_ref().map(|(since, _)| *since))
+        };
+        if let Some(change) = &change {
+            self.announcer.announce(self.announcement(change)).await;
+        }
+
+        let mut writes = vec![feed_signal(stalled_since)];
+        let mut unreadable = None;
+        if let Ok(text) = &state {
+            match self.state_file_writes(text.as_deref()) {
+                Ok(file_writes) => writes.extend(file_writes),
+                Err(refusal) => unreadable = Some(refusal),
+            }
+        }
+        self.door
+            .apply(&self.item, &writes, TARGET_STATE_SOURCE)
+            .await?;
+        unreadable.map_or(Ok(()), Err)
     }
+
+    fn announcement(&self, change: &FeedChange) -> FeedAnnouncement {
+        match change {
+            FeedChange::Stalled {
+                since_unix_ms,
+                reason,
+            } => FeedAnnouncement::Stalled {
+                session_id: self.session_id.clone(),
+                since_unix_ms: *since_unix_ms,
+                reason: reason.clone(),
+            },
+            FeedChange::Recovered => FeedAnnouncement::Recovered {
+                session_id: self.session_id.clone(),
+            },
+        }
+    }
+
+    /// The writes the state file's text makes: each signal it holds set, each key it held on the
+    /// last pass and no longer does cleared. An absent file holds no signal.
+    fn state_file_writes(&self, text: Option<&str>) -> Result<Vec<SignalWrite>, StateSyncError> {
+        let signals = match text {
+            None => Vec::new(),
+            Some(text) => parse_target_state(text)
+                .map_err(|e| StateSyncError::Refused(e.to_string()))?
+                .signals,
+        };
+        if let Some(own) = signals
+            .iter()
+            .find(|signal| signal.key.starts_with(DAEMON_KEY_PREFIX))
+        {
+            return Err(StateSyncError::Refused(format!(
+                "the state file names {}, a key of the daemon's own",
+                own.key
+            )));
+        }
+        let keys: BTreeSet<String> = signals.iter().map(|s| s.key.clone()).collect();
+        let mut reported = self.reported.lock().unwrap();
+        let dropped = reported.difference(&keys).cloned().collect::<Vec<_>>();
+        *reported = keys;
+        Ok(signals
+            .into_iter()
+            .map(set_signal)
+            .chain(dropped.into_iter().map(clear_signal))
+            .collect())
+    }
+}
+
+/// The feed's signal: `events stalled since …` in danger while stalled, cleared otherwise.
+fn feed_signal(stalled_since_unix_ms: Option<u64>) -> SignalWrite {
+    SignalWrite {
+        key: SESSION_EVENTS_KEY.to_string(),
+        value: stalled_since_unix_ms.map(|since| SignalValue {
+            text: stalled_text(since),
+            tone: BadgeTone::Danger,
+        }),
+    }
+}
+
+fn set_signal(signal: TargetSignal) -> SignalWrite {
+    SignalWrite {
+        key: signal.key,
+        value: Some(SignalValue {
+            text: signal.text,
+            tone: signal.tone,
+        }),
+    }
+}
+
+fn clear_signal(key: String) -> SignalWrite {
+    SignalWrite { key, value: None }
 }

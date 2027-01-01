@@ -48,11 +48,19 @@ impl std::fmt::Display for TargetStateError {
     }
 }
 
-/// Read a state file's text.
+/// Read a state file's text. The version is read first, so a file of a version this reader does not
+/// know is refused as such — whatever else its shape holds — and never guessed at.
 pub fn parse_target_state(text: &str) -> Result<TargetStateFile, TargetStateError> {
-    // TODO(target-sync): implement
-    let _ = text;
-    Err(TargetStateError::Malformed(
-        "not implemented yet".to_string(),
-    ))
+    let value: serde_json::Value =
+        serde_json::from_str(text).map_err(|e| TargetStateError::Malformed(e.to_string()))?;
+    let version = value
+        .get("version")
+        .and_then(serde_json::Value::as_u64)
+        .ok_or_else(|| TargetStateError::Malformed("no numeric \"version\"".to_string()))?;
+    if version != u64::from(TARGET_STATE_VERSION) {
+        return Err(TargetStateError::UnknownVersion(
+            u32::try_from(version).unwrap_or(u32::MAX),
+        ));
+    }
+    serde_json::from_value(value).map_err(|e| TargetStateError::Malformed(e.to_string()))
 }
