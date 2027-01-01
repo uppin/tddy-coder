@@ -229,4 +229,14 @@ impl RefactorKind {
             RefactorKind::MoveModuleToCrate | RefactorKind::MoveClusterToCrate
         )
     }
+
+    /// Whether resolving this operation can ask the language server anything.
+    ///
+    /// Cargo and Bazel build each test binary as a crate root of its own, which nothing in the
+    /// workspace can name, so [`RefactorKind::MoveTestBinaryToCrate`] has no caller to ask about and
+    /// is resolved from the tree alone.
+    #[must_use]
+    pub fn asks_the_server(self) -> bool {
+        self != RefactorKind::MoveTestBinaryToCrate
+    }
 }

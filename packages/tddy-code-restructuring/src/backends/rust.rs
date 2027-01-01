@@ -1201,7 +1201,11 @@ impl LanguageBackend for RustBackend {
     }
 
     fn resolve(&mut self, op: &RefactorOp, workspace: &Workspace<'_>) -> Result<Resolution> {
-        self.stage_projection(workspace)?;
+        // What the earlier operations changed stays due for the next operation that asks: having the
+        // server load a large workspace again takes minutes, and it may never finish.
+        if op.op.asks_the_server() {
+            self.stage_projection(workspace)?;
+        }
         let resolution =
             self.closing_what_it_opens(|backend| backend.resolve_opening(op, workspace))?;
         self.projection.record(&resolution.edit);

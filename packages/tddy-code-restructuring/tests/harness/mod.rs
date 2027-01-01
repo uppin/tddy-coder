@@ -428,7 +428,7 @@ impl AFixtureWorkspace {
     }
 
     /// `apply` moves files with `git mv`, which needs them in an index.
-    fn tracked_by_git(self) -> Self {
+    pub fn tracked_by_git(self) -> Self {
         for arguments in [
             vec!["init", "--quiet"],
             vec!["add", "-A"],
