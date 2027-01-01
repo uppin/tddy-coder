@@ -1,6 +1,8 @@
 import { describe, expect, test } from "bun:test";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 
 /**
  * The Bazel CI cache in the workflow: Bazel's repository cache (downloads); CI keeps no disk cache.
@@ -115,6 +117,28 @@ describe("the Bazel cache", () => {
     expect(steps(of)[prune].run).toContain("--max-gb");
     expect(steps(of)[prune].run).toContain("prune ~/.cache/bazel-repository-cache");
     expect(steps(of)[prune].run).not.toContain("--also");
+  });
+
+  test("the marker lists the downloads that were restored, under the path the trim is given, so an unchanged set is not saved again", () => {
+    // Given
+    const home = mkdtempSync(join(tmpdir(), "bazel-cache-marker-"));
+    const restored = join(home, ".cache/bazel-repository-cache/content_addressable/sha256/aa/file");
+    mkdirSync(dirname(restored), { recursive: true });
+    writeFileSync(restored, "x");
+    const outputs = join(home, "outputs");
+    const env = { ...process.env, HOME: home, RUNNER_TEMP: home, BAZEL_CACHE_MAX_GB: "4", GITHUB_OUTPUT: outputs };
+    const runStep = (pattern: RegExp) => spawnSync("bash", ["-euo", "pipefail", "-c", steps(cacheJob()).find(runs(pattern))?.run ?? "exit 9"], { cwd: ROOT, env, encoding: "utf8" });
+
+    // When: the fetch in between uses the one download there is
+    const marked = runStep(/bazel-cache-marker"$/m);
+    const later = new Date(Date.now() + 5_000);
+    utimesSync(restored, later, later);
+    const trimmed = runStep(/bazel-cache\.ts prune/);
+
+    // Then
+    expect([marked.status, trimmed.status, trimmed.stderr]).toEqual([0, 0, expect.stringContaining("nothing new")]);
+    expect(readFileSync(outputs, "utf8")).toContain("save=false");
+    rmSync(home, { recursive: true, force: true });
   });
 
   test("the saving job fetches what every target needs, so the trim keeps what each building job reads", () => {

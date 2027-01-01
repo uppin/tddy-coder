@@ -134,7 +134,7 @@ describe("bazel-vm-tests.sh", () => {
 
     // Then
     expect(result.status).toBe(1);
-    expect(result.output).toContain("`expected_passing` in .github/workflows/vm-tests.yml");
+    expect(result.output).toContain("--expect (in .github/workflows/vm-tests.yml)");
   });
 
   test("a suite nobody listed is refused before Bazel runs", () => {

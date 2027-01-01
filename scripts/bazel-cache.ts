@@ -1,6 +1,6 @@
 import { execFileSync } from "node:child_process";
-import { appendFileSync, readdirSync, rmSync, statSync } from "node:fs";
-import { join } from "node:path";
+import { appendFileSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { dirname, join } from "node:path";
 
 /**
  * The Bazel CI cache's two decisions: what to drop from the repository cache before `master` saves it,
@@ -9,15 +9,16 @@ import { join } from "node:path";
  * cache (`common:ci --disk_cache=`), because a second copy of every output does not fit the runner.
  *
  * Only `master` writes the cache. Before a save, the repository cache is trimmed to this run's working set
- * (Bazel touches a download on every cache hit, so an entry whose mtime is older than a marker written
- * before the build was neither read nor written) and refused above a size ceiling. After a save, every
+ * (Bazel touches a download on every cache hit, so one whose mtime is older than a marker written
+ * before the build was neither read nor written), and refused above a size ceiling or when it holds what it held before. After a save, every
  * older `master` entry of the same os/arch prefix is deleted, so one entry per prefix remains; a `bazel-`
  * entry on any other ref is deleted too.
  *
  * CLI (.github/workflows/bazel.yml):
  *
  *   bun scripts/bazel-cache.ts prune <repository-cache-dir> --marker <file> --max-gb <n>
- *       trims, prints `save=true|false` for $GITHUB_OUTPUT and the kept size
+ *       trims, prints `save=true|false` for $GITHUB_OUTPUT and the kept size. The marker, written before the fetch, lists
+ *       the files there were
  *   bun scripts/bazel-cache.ts retention --prefix <bazel-v1-<os>-<arch>-…->
  *       lists the repository's caches with `gh cache list` and deletes with `gh cache delete`
  *   bun scripts/bazel-cache.ts results-retention [--closed <pull request>]
@@ -28,12 +29,18 @@ import { join } from "node:path";
 /** One file of the cache. */
 export type CacheFile = { path: string; mtimeMs: number; size: number };
 
-/** The entries this run did not touch: modified before the marker was written. */
+/**
+ * The downloads this run did not use: of which no file was modified since the marker was written. A download is a
+ * directory: its content, `file`, and an empty `id-…` for each place it came from. Bazel touches only `file` when it
+ * uses one, but downloads it again when the `id-…` is missing. So the files of a directory stay or go together.
+ */
 export function entriesToPrune(entries: CacheFile[], markerMs: number): CacheFile[] {
-  return entries.filter((entry) => entry.mtimeMs < markerMs);
+  const used = new Set(entries.filter((entry) => entry.mtimeMs >= markerMs).map((entry) => dirname(entry.path)));
+  return entries.filter((entry) => !used.has(dirname(entry.path)));
 }
 
-export type PruneResult = { removed: number; removedBytes: number; keptBytes: number };
+/** `added`: how many of the files it kept were not there before the fetch. */
+export type PruneResult = { removed: number; removedBytes: number; keptBytes: number; added: number };
 
 /** Every regular file under `dir`, recursively. */
 function listFiles(dir: string): CacheFile[] {
@@ -50,8 +57,8 @@ function listFiles(dir: string): CacheFile[] {
   return files;
 }
 
-/** Delete, under `dir`, every file modified before `markerMs`; report what was removed and kept. */
-export function pruneCache(dir: string, markerMs: number): PruneResult {
+/** Delete, under `dir`, every download not used since `markerMs`; report what was removed and kept. `before`: the files there were then. */
+export function pruneCache(dir: string, markerMs: number, before: string[]): PruneResult {
   let isDirectory = false;
   try {
     isDirectory = statSync(dir).isDirectory();
@@ -62,20 +69,26 @@ export function pruneCache(dir: string, markerMs: number): PruneResult {
   const files = listFiles(dir);
   const doomed = entriesToPrune(files, markerMs);
   for (const file of doomed) rmSync(file.path);
+  const known = new Set([...before, ...doomed.map(({ path }) => path)]);
+  const added = files.filter(({ path }) => !known.has(path)).length;
   const total = files.reduce((sum, file) => sum + file.size, 0);
   const removedBytes = doomed.reduce((sum, file) => sum + file.size, 0);
-  return { removed: doomed.length, removedBytes, keptBytes: total - removedBytes };
+  return { removed: doomed.length, removedBytes, keptBytes: total - removedBytes, added };
 }
 
-export type SizeVerdict = { save: boolean; message: string };
+export type SaveVerdict = { save: boolean; warn: boolean; message: string };
 
 const GIB = 1024 ** 3;
 
-/** Whether a cache of `bytes` may be saved under a ceiling of `maxGb` GiB; the message names both. */
-export function sizeVerdict(bytes: number, maxGb: number): SizeVerdict {
-  const size = `${(bytes / GIB).toFixed(1)} GiB`;
-  if (bytes > maxGb * GIB) return { save: false, message: `Bazel cache is ${size}, over the ${maxGb} GiB ceiling — not saved` };
-  return { save: true, message: `Bazel cache is ${size}, within the ${maxGb} GiB ceiling` };
+/**
+ * Whether to save a trimmed cache: under a ceiling of `maxGb` GiB, and only when it differs from what was restored, as
+ * most pushes change no download. The message names the size and the reason.
+ */
+export function saveVerdict({ keptBytes, added, removed }: PruneResult, maxGb: number): SaveVerdict {
+  const size = `Bazel cache is ${(keptBytes / GIB).toFixed(1)} GiB`;
+  if (keptBytes > maxGb * GIB) return { save: false, warn: true, message: `${size}, over the ${maxGb} GiB ceiling — not saved` };
+  if (added === 0 && removed === 0) return { save: false, warn: false, message: `${size}, with nothing new in it — not saved again` };
+  return { save: true, warn: false, message: `${size}, within the ${maxGb} GiB ceiling` };
 }
 
 /** One Actions cache entry, as `gh cache list --json id,key,ref,createdAt,sizeInBytes` reports it. */
@@ -250,13 +263,13 @@ function gh(args: string[]): string {
 }
 
 function prune(args: Extract<CliArgs, { command: "prune" }>): void {
-  const markerMs = statSync(args.marker).mtimeMs;
-  const result = pruneCache(args.dir, markerMs);
-  const verdict = sizeVerdict(result.keptBytes, args.maxGb);
+  const { mtimeMs } = statSync(args.marker);
+  const result = pruneCache(args.dir, mtimeMs, readFileSync(args.marker, "utf8").split("\n"));
+  const verdict = saveVerdict(result, args.maxGb);
   process.stderr.write(
-    `bazel-cache: removed ${result.removed} untouched file(s), ${result.removedBytes} bytes; kept ${result.keptBytes} bytes\n${verdict.message}\n`,
+    `bazel-cache: removed ${result.removed} untouched file(s), ${result.removedBytes} bytes; kept ${result.keptBytes} bytes, with ${result.added} new file(s)\n${verdict.message}\n`,
   );
-  if (!verdict.save) process.stdout.write(`::warning::${verdict.message}\n`);
+  if (verdict.warn) process.stdout.write(`::warning::${verdict.message}\n`);
   writeOutputs({ save: verdict.save, "kept-bytes": result.keptBytes });
 }
 

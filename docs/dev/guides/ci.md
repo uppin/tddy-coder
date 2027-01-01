@@ -212,6 +212,10 @@ two of them, and compiles only what neither holds:
   nothing.
 - **It is read together with `master`'s,** and a copy of that in every pull request's would fill the 10 GB. The jobs
   after the compile job restore both: the pull request's of this run, and the one of `master` that this run started from.
+- **Bazel's lock file goes with it.** The compile job adds `MODULE.bazel.lock` to its entry, and the jobs after it start
+  from that file. Without it each resolves `MODULE.bazel` and `Cargo.lock` again and downloads 0.3 GB for it: fetching and
+  analysing the whole workspace took 99 to 103 s without the file and 59 to 60 s with it. A file made for another
+  `Cargo.lock` saves nothing (100 to 102 s), which is why it is the run's own and not `master`'s.
 - **When `master`'s entry changes between two runs,** the next run starts from the new one, compiles what is gone from
   it and keeps that in its own. When it changes during a run, the clean-up leaves the old one until the run is finished.
   Should it be gone all the same, the later jobs take the newest and compile the rest. No job fails for it.
@@ -270,14 +274,8 @@ from it is going, and is the first to go above 8.5 GB.
 the repository. Their job is `Check generated code and test the CI scripts` (`ci.yml`), and `Generated code` is its
 result. The ruleset requires it since 2026-12-28, so a pull request with auto-merge waits for it.
 
-Every check on this page but the changed-code steps, the CI script tests, `Release build` and the web checks of
-`bazel-web.yml` is switched off, and comes back one PR at a time
-([the plan](../todo/2026-12-27-ci-runs-only-the-changed-rust-code.md)). The rest of this page describes the checks as
-they are when switched on. To run them on a branch, start the workflow by hand:
-
-```bash
-gh workflow run ci.yml --ref <branch> -f disabled_checks=true    # also bazel.yml
-```
+Two things no job runs yet: the `qemu` tests that need something of the host, and the coverage capture. They come back one
+PR at a time ([the plan](../todo/2026-12-27-ci-runs-only-the-changed-rust-code.md)).
 
 `#forcebuild` on a draft starts what a ready pull request gets.
 
@@ -299,15 +297,13 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 | `E2E rig build` | the e2e rigs with `-c opt` (`release-e2e.yml`, `scripts/bazel-e2e.sh`): on `master` always, on a pull request only when the change reaches a rig or the program the rigs start ([What runs today](#what-runs-today)); runs beside `Release build`, neither waits | |
 | `E2E tests` | the e2e tests run with what `Release build` and `E2E rig build` of the same run built (`release-e2e.yml`, `scripts/bazel-e2e.sh test --prebuilt`): on `master` always, on a pull request when the rig build runs; waits for both builds and compiles nothing ([What runs today](#what-runs-today)); required | |
 | `Web tests with Rust programs` | the Bazel targets tagged `web-rust`, run with the programs `Release build` of the same run built (`release-e2e.yml`, `scripts/bazel-web-rust.sh --prebuilt`): on `master` always, on a pull request when the change reaches them; builds no Rust; not required | |
-| `Rust build (shipped)` | off: `scripts/bazel-bins.sh`: the deployment set (`dist`) of `bazel/binaries.tsv`, built with Bazel (`ci.yml`); the VM tests install it | 20 min |
 | `Generated code` | the result of `Check generated code and test the CI scripts`: `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |
 | `Web tests` | required; the Bazel targets tagged `web` of the packages that declare them, built, type-checked and tested (`bazel-web.yml`); see [Web tests](#web-tests) | |
 | `Web lint` | required; the Bazel web check beside it: every package's declaration build (`:types`), the type check of its tests where the package has one (`:types_tests`), the type check of its config files where it has component tests (`:types_configs`), and the guard over the whole graph | |
 | `Web build` | required; the dashboard bundle `//packages/tddy-web:dist`, built with Bazel (`bazel-web.yml`), with a check that it holds its entry document, script and style; then the static Storybook `//packages/tddy-storybook:static`, with a check that it holds every story file; see [Web tests](#web-tests) | |
 | `Web test shard 1/4`…`4/4` | the component groups of the affected packages, dealt across four shards (`bazel-web.yml`); see [Web tests](#web-tests) | |
 
-**`Rust build (shipped)` builds the deployment set the VM chain leg installs**; the shipped binaries the snapshot
-packaging and desktop jobs collect come from the check `Release build`. The suites
+The shipped binaries the snapshot packaging and desktop jobs collect come from the check `Release build`. The suites
 that exec a workspace binary by path reach it through
 [`tddy-workspace-bins`](../../../packages/tddy-workspace-bins/src/lib.rs)
 (`workspace_bin` / `workspace_example` / `built_workspace_bin`), which resolves the profile
@@ -450,10 +446,10 @@ to the list. `scripts/ci-web-only.test.ts` fails when an exported file is not li
 when such a `BUILD.bazel` declares anything but `exports_files`.
 
 **Reading a web-only PR's checks.** `Rust tests`, `Rust lint` and `Rust build` do not follow the mode. Their compile
-job asks Bazel what changed, and with no Rust target among it the three pass after about a minute and a half. The jobs that do
-follow the mode (the VM suites) report as **skipped**, and GitHub
-counts a skipped check as satisfied. The check `Release build` does not follow the mode either: on a
-web-only pull request the change reaches no shipped binary, so it passes without building.
+job asks Bazel what changed, and with no Rust target among it the three pass after about a minute and a half. The check
+`Release build` does not follow the mode either: on a web-only pull request the change reaches no shipped binary, so it
+passes without building. Only jobs of `bazel-web.yml` follow the mode: when a change is docs only, `Web build` and the
+web test jobs report as **skipped**, and GitHub counts a skipped check as satisfied.
 
 ## Bazel check
 
@@ -469,7 +465,7 @@ blocks a merge.
 | `Test changed Rust code with host tools`, and its check `Rust tests with host tools` | the selected tests that need the host; not required ([Tests with host tools](#tests-with-host-tools)) |
 | `Test changed Rust code with LiveKit`, and its check `Rust LiveKit e2e tests` | the selected tests that need a LiveKit server; not required ([Tests with LiveKit](#tests-with-livekit)) |
 | `Drop superseded results` | keeps the newest cache entries of those jobs ([superseded entries](#superseded-entries)) |
-| `Bazel cache`, `Bazel cache retention` | switched off. When on, on a `master` push only: fetches every download and saves the cache. Not part of any required check: a failure here turns the run red |
+| `Bazel cache`, `Bazel cache retention` | on a `master` push only: fetches every download, and saves the cache when a download changed. Not part of any required check: a failure here turns the run red |
 
 - **When**: every pull request (the same trigger list `ci.yml` has), every push to `master` and a
   manual dispatch. `#forcebuild` dispatches it too, on a draft's head.
@@ -671,7 +667,7 @@ deliberately, and each exclusion is coverage you still have to get locally:
 
 | Excluded | Why |
 |----------|-----|
-| The QEMU suites of `./vm-tests` not in the CI legs | `#[ignore]`d by design; need a QEMU guest and a base image that is never downloaded. Four of the ten suites run, in part or whole, in the separate VM workflow below |
+| The QEMU suites of `./vm-tests` that the nightly run leaves out | `#[ignore]`d by design; need a QEMU guest and a base image that is never downloaded. Four of the ten suites run, in part or whole, once a night ([VM tests](#vm-tests-separate-workflow)) |
 | macOS-only paths | `seatbelt` targets are built in the Bazel check, never run — the runner is Linux |
 | Cypress **e2e** specs, except the [Storybook specs](#web-checks) | They start a Rust program, join a LiveKit server, or both |
 | `tddy-desktop` tests | It has none that run without Tauri. Its front end is tddy-web's bundle, `//packages/tddy-web:dist`, which `Web build` builds and checks on a web change, and which the release run compiles into the app |
@@ -682,57 +678,34 @@ every test that runs, and an `excluded` line there fails the `Generated code` jo
 
 ## VM tests (separate workflow)
 
-`.github/workflows/vm-tests.yml` runs the QEMU-backed production tests, and it
-is **not a required check**. Separate from `ci.yml` on purpose: these boot real
-guests, and a CI run should report its own result rather than stay in progress
-until a VM finishes.
+`.github/workflows/vm-tests.yml` runs the QEMU-backed production tests **once a night on `master`** (01:23 UTC), and
+by hand on any branch:
 
-**It is switched off since 2026-12-27** (operator's decision: its jobs took runners the required checks
-waited for). The file is unchanged and the workflow is disabled in GitHub, so no pull request or push
-starts it: `gh workflow enable vm-tests.yml` turns it back on. Until then no test that boots a guest runs
-in CI. Run them on a host with KVM (`./vm-tests`). The `qemu` tests that boot none are tagged `external`, so no
-CI job runs them either.
+```bash
+gh workflow run vm-tests.yml --ref <branch>
+```
 
-Only the chain leg needs anything from CI, and only that leg waits for it —
-`scripts/wait-for-rust-build.sh` polls for the `tddy-dist` artifact `Rust
-build` publishes for the same commit. Its hour is not a total; it starts when
-the build stops being queued. A build waiting for a runner is therefore waited
-for however long the queue takes — the leg's own `timeout-minutes` ends that —
-a build that has been running for an hour fails, an hour in which no run of
-the commit builds fails too, and a build that failed ends the wait at once.
-Cancelled CI runs of the same
-trigger and commit — the stale twin a draft-gate race leaves behind — are
-ignored when it picks the run, since their `Rust build` never completes. So is a run whose `Rust
-build` was skipped or that finished without one — the `ready_for_review` run of a PR readied after
-its push, which is newer than the push's run and skips every Rust job: the candidates are tried
-newest-first, and the first that builds, or is still running and may, is the one waited on. The two cheap legs start
-immediately. The alternative is `workflow_run`, which would give a real
-dependency edge instead of a poll, but GitHub always takes a `workflow_run`
-workflow from the **default branch**: the file could not be changed and tested
-from a PR, and its runs do not appear in the PR's checks.
+No pull request and no push starts it (operator's decision: its jobs took runners the required checks waited for), so
+what it finds is already on `master`. Its result shows in two places:
 
-They run on pull requests **and on pushes to `master`**.
+- **The check `VM tests`** on the commit it ran on, which is the newest of `master` at that time.
+- **One issue, "The nightly VM tests fail on master"**, which is open while they fail. A failed run opens it, further
+  ones add a comment, and the next green run closes it (`scripts/vm-nightly-issue.ts`). Runs on other branches and
+  cancelled runs leave it alone.
 
-Every leg runs `scripts/bazel-vm-tests.sh` (below), so Bazel builds what it tests:
-the job sets up Bazel with `.github/actions/bazel-setup` (the repository cache
-`bazel.yml` saves on master is restored, never saved; there are no build outputs to
-restore, so each leg compiles its test targets). On Linux the tests start the QEMU
-of `//bazel:qemu`, which the script builds; `xorriso` and ssh come from the nix dev
-shell the script runs in.
+It is one job. Every suite needs the same compiled code, so Bazel compiles it once and the suites run one after
+another; a suite that fails stops none of those after it. The job sets up Bazel with `.github/actions/bazel-setup` (the
+downloads `bazel.yml` saves on `master`; there are no build outputs to restore) and takes `xorriso` and the ssh client
+from the runner's Ubuntu. The tests start the QEMU of `//bazel:qemu`. Nothing of it comes from nix.
 
-Three legs boot guests, out of the ten suites in `./vm-tests`: two that a bare
-cloud image can reach, and one that bakes the full chain. A fourth boots none. All
-four are legs of one matrix job, so they share the KVM handling:
-
-| Check | Runs | Proves |
+| Step | Runs | Proves |
 |-------|------|--------|
+| `VM images (qemu-img)` | every qemu target's tests that are not `#[ignore]`d (81), then `vm_library_acceptance`'s one ignored test | Overlays, the image library, manifests, seed ISOs: what drives `qemu-img` and boots nothing |
 | `VM boot control` | all of `vm_boot_control_acceptance` (6 tests) | The launcher, serial-console control, 9p, SSH login with the per-VM key, graceful shutdown |
 | `Cloudinit VM boot` | one test of `cloud_init_acceptance`, `a_baked_prepared_base_boots_as_a_vm_that_answers_over_ssh` | That a bake produces a *usable* layer: cloud-init bakes a prepared base, a VM is created from it, boots, and answers `id -un` over SSH as the account the bake provisioned |
 | `Cloudinit + nix + tddy` | all of `tddy_image_chain_acceptance` (1 test) | Cloud-init layers all the way to a serving daemon: bake `tddy-nix-base`, bake the test host on it, install the binaries with the real `./install --systemd --headless`, then assert the supervisor is `active` as `root`, the daemon dropped to `tddy`, and the daemon **answers HTTP on its own web port** — a process in the table proves it started, only a response proves it serves |
 
-| `VM images (qemu-img)` | every qemu target's tests that are not `#[ignore]`d (81), then `vm_library_acceptance`'s one ignored test | Overlays, the image library, manifests, seed ISOs: what drives `qemu-img` and boots nothing, with the QEMU of `//bazel:qemu` |
-
-None of the three guest legs bakes an image chain by hand, and none needs a pre-baked one.
+None of the guest suites needs a pre-baked image. On a host with KVM, `./vm-tests` runs all ten.
 
 ### Running the suites with Bazel
 
@@ -760,25 +733,13 @@ skipping, or the number passed is not `--expect`'s.
 
 ### Where the deployed binaries come from
 
-`Rust build` stages them from the build it already performs — in the run's own
-profile (debug on a PR, release on master, see [Master builds
-release](#master-builds-release)): the five binaries `recipes::deployed_binaries`
-names plus the four files `./install` reads out of a checkout, uploaded flat as
-`tddy-dist`. The chain leg downloads it, points `TDDY_PREBUILT_DIST_DIR` at it,
-and `BuiltBinaries::from_dist_dir` checks it is complete before a guest boots.
-The set carries no loader closure: Bazel links the binaries against its Debian
-Bullseye sysroot and the system loader, so the guest has everything they name.
-(`from_dist_dir` still carries a `nix-closure.tar.gz` that a dist directory holds.)
-
-The profile is deliberate. On a PR the leg asserts wiring — the unit, the
-privilege drop, the daemon serving — none of which changes with opt-level, and
-a second full compile in release bought none of it. On master the staged set is
-release, because master builds and tests release and the leg should install what
-the release pipeline will ship. The gap a PR run still leaves — nothing there
-proves the *shipped* artifact installs and serves, so a release-only failure (an
-optimisation-level miscompile, a bug masked by `debug_assertions`) would go
-unseen on a PR — is closed by master's own run and by the release-artifact smoke
-test at publish time (#snapshot 3/4), not by compiling release on every PR.
+The job builds them itself, from the commit it tests: `scripts/bazel-bins.sh --profile release --set dist`, the way
+`./release` does, so it installs what ships. `scripts/stage-release-set.sh` stages what `./install` installs plus
+`tddy-supervisor`, and the step adds the four files `./install` reads out of a checkout. The last suite gets that
+directory as `TDDY_PREBUILT_DIST_DIR`, and `BuiltBinaries::from_dist_dir` checks it is complete before a guest boots.
+The set carries no loader closure: Bazel links the binaries against its Debian Bullseye sysroot and the system loader,
+so the guest has everything they name. (`from_dist_dir` still carries a `nix-closure.tar.gz` that a dist directory
+holds.)
 
 It deliberately does **not** use the testkit's builder guest either. That guest
 exists because a macOS host cannot emit Linux ELF — not a constraint on an
@@ -807,7 +768,7 @@ qemu-system-aarch64: failed to initialize kvm: No such file or directory
 So no VM test can run there: QEMU would fall back to TCG and blow every boot
 budget by an order of magnitude. aarch64 guests remain a developer-machine
 concern. (Both runner classes report the same 145 G disk with ~110 G free, which
-is far more headroom than the VM legs need.)
+is far more headroom than the VM tests need.)
 
 ### Two traps this workflow guards against
 
@@ -817,7 +778,7 @@ GitHub runner is `root:kvm 0660`, visible but not openable. That fallback is
 correct but roughly an order of magnitude slower, which would blow the suite's
 180-second boot budget. The workflow installs a udev rule making the node `0666`
 and then **fails fast** if a read-write open still does not succeed, so a runner
-without virtualisation reports that in seconds instead of running out the leg's
+without virtualisation reports that in seconds instead of running out the job's
 timeout.
 
 **A missing image used to pass.** Every one of these tests opened with
@@ -832,18 +793,17 @@ Reporting a *deliberate* absence stays where it belongs: `scripts/bazel-vm-tests
 checks the variable once, up front, and says so in one line rather than each test
 deciding for itself.
 
-Each leg also passes its `expected_passing` to the script as `--expect` (6, 1, 1,
-and 81 then 1 for the `qemu-img` leg), so a filter that matches nothing, a suite
-that lost tests or a test added to the `qemu-img` set turns the leg red until the
-number is brought up to date. A false green is worse than a red one.
+Each step also passes the number of tests that must pass as `--expect`, so a filter that matches nothing, a suite
+that lost tests or a test added to the `qemu-img` set turns it red until the number is brought up to date. A false green
+is worse than a red one.
 
 ### What it would take to run the rest
 
 | Suite | Blocker |
 |-------|---------|
 | `tddy_host_vm_acceptance` (the bake) | Several hours even accelerated: installs a 9p kernel, installs Nix, and runs a cold `./release` of the whole workspace including `libwebrtc` inside a guest with 2 vCPUs and 8 GB. Per `docs/ft/vm/tddy-vm.md`, it has never been run end to end. Its output is a multi-GB qcow2 chain that does not fit the 10 GB Actions cache, so it would need external blob storage (ghcr.io via ORAS, or Releases) |
-| `vm_cgroups_acceptance`, and the follow-on `tddy_host_vm_acceptance` tests | Consume a baked prepared-base. `vm_cgroups_acceptance` shares its chain with the `Cloudinit + nix + tddy` leg, so what blocks it now is only its extra per-test guest boots, not the bake |
-| `cloud_init_acceptance` (the two tests CI does not run) | Nothing structural — each bakes from the bare cloud image like the one that does run. They are left out because a second and third bake buys inspection of an artifact the `Cloudinit VM boot` check already boots |
+| `vm_cgroups_acceptance`, and the follow-on `tddy_host_vm_acceptance` tests | Consume a baked prepared-base. `vm_cgroups_acceptance` shares its chain with the `Cloudinit + nix + tddy` suite, so what blocks it now is only its extra per-test guest boots, not the bake |
+| `cloud_init_acceptance` (the two tests CI does not run) | Nothing structural — each bakes from the bare cloud image like the one that does run. They are left out because a second and third bake buys inspection of an artifact the `Cloudinit VM boot` step already boots |
 | the two `tddy-vm-build` CLI suites | Not yet triaged for whether they transitively need a baked base |
 
 ## The shared LiveKit server
@@ -924,8 +884,6 @@ only its final binaries leave the jobs:
   everything the snapshot holds: the packaging and desktop jobs run on every
   release run. The desktop app is built by the build job beside the release
   binaries — the same command and cache — and the desktop jobs only wrap it.
-- `Rust build (shipped)` (`ci.yml`) builds only the `dist` set in the gate's
-  profile, for the VM tests to install.
 - The web suites that need Rust build their `tddy-coder` / `echo_server` fixtures with
   `scripts/bazel-bins.sh --profile release` and point the suites at them through
   `TDDY_WORKSPACE_BIN_DIR`.
@@ -950,8 +908,7 @@ gh workflow run release-e2e.yml --ref <branch> -f profile=release
 
 The desktop and packaging jobs take the web bundle from the same run's `Web
 bundle for the snapshot` job, so one dispatch is enough. The run publishes
-nothing: `snapshot.yml` publishes pushes to `master` only. `ci.yml` takes the
-same input; there it decides only the profile the fixtures build in.
+nothing: `snapshot.yml` publishes pushes to `master` only.
 
 A dispatch builds the branch head, not the merge with `master`: whatever the
 release build needs from `master` has to be in the branch.
@@ -1107,35 +1064,19 @@ because the unit suite cross-checks them.
 
 ## Caching and the 10 GB budget
 
-GitHub gives the repo 10 GB of Actions cache, evicted LRU. Two caches compete
-for it:
-
-- The nix store is cached by `nix-community/cache-nix-action`, keyed on
-  `flake.nix` + `flake.lock`, capped at 5 GB. **`Rust build` is the only job
-  that writes it**. **The arm64
-  jobs keep no nix cache** and substitute the dev shell from the binary caches: a
-  store of their own was a second ~1.5 GB entry. Letting several jobs save the same
-  key means they race for it — and the loser does not fail, it does the
-  whole job first (garbage-collect the store, tar all of `/nix`) and only then
-  discovers the key is taken. One writer avoids that work entirely, since the
-  action's garbage collection only runs on the save path.
-- `purge` is deliberately unset. GitHub already evicts caches LRU past the
-  budget and drops entries untouched for 7 days, so purging is a racier version
-  of what the platform does for free.
-
-A PR that changes `flake.lock` pays a cold shell build once, and master
-repopulates the cache on merge.
+GitHub gives the repo 10 GB of Actions cache, evicted LRU. **No job keeps a nix cache**: the one that needs the dev
+shell (`snapshot.yml`) substitutes it from the binary caches.
 
 **The Bazel cache** (`bazel.yml`, Ubuntu 24.04 x86_64) has a retention of its own, because
-each entry is a multi-GB tarball. It caches downloads only, not
+each entry is about a gigabyte. It caches downloads only, not
 build outputs:
 
 | | |
 |---|---|
 | Key | `bazel-v1-<os>-<arch>-<ImageOS>-<hash of MODULE.bazel, .bazelversion, .bazelrc, Cargo.lock>-<run id>` (e.g. `bazel-v1-Linux-X64-ubuntu24-…`; the C/C++ toolchain is Bazel's, pinned by checksum in the hashed `MODULE.bazel`, #1369); restored by that prefix without the run id, then by `bazel-v1-<os>-<arch>-<ImageOS>-` |
 | Holds | Bazel's `--repository_cache` only (downloads: `--config=ci` turns the repo contents cache off). No `--disk_cache`: `--config=ci` turns it off, since a second copy of every output does not fit the runner, the 4 GB ceiling is below a full build's working set, and Bazel 9.3.3 writes a disk cache even under `--noremote_upload_local_results`, so a PR cannot read one without filling it |
-| Writer | the `Bazel cache` job on a push to `master` only (`actions/cache/save`); it builds nothing and fetches what every target needs (`bazel build --nobuild //...`), since a job that builds reads only what its own targets need. Every other job, on pull requests and dispatches too, restores (`actions/cache/restore`) and never saves, so no PR entry competes for the budget |
-| Trim | a marker is written before the fetch; afterwards `scripts/bazel-cache.ts prune` deletes every repository-cache file older than it — what the fetch neither read nor wrote. A repository-cache hit bumps the download it reads (measured, skill lesson 83), so nothing a later run needs is lost. A failed fetch saves nothing and the previous entry stays |
+| Writer | the `Bazel cache` job on a push to `master` only (`actions/cache/save`); it builds nothing and fetches what every target needs (`bazel build --nobuild //...`), since a job that builds reads only what its own targets need. It saves only when the trimmed cache differs from the one it restored: most pushes change no download. Every other job, on pull requests and dispatches too, restores (`actions/cache/restore`) and never saves, so no PR entry competes for the budget |
+| Trim | a marker that lists the restored files is written before the fetch; afterwards `scripts/bazel-cache.ts prune` deletes every download the fetch neither read nor wrote. A download is a directory: its content, `file`, and an empty `id-…` that names where it came from. A hit bumps only `file` (measured, skill lesson 83), and without the `id-…` Bazel downloads the content again, so a directory stays or goes whole. A failed fetch saves nothing and the previous entry stays |
 | Ceiling | `BAZEL_CACHE_MAX_GB` (4), counting the trimmed repository cache; above it the save is skipped with a warning naming the size |
 | Retention | after a save, the `Bazel cache retention` job runs `scripts/bazel-cache.ts retention`: of the `master` entries with this os/arch/image prefix it keeps the newest, and it deletes any `bazel-v1-` entry on another ref. Nothing outside `bazel-v1-` is touched |
 | GitHub's own rules | an entry unread for 7 days is removed (a quiet `master` cools the cache; the next push rebuilds it); past the repository limit GitHub evicts by last access |
@@ -1176,9 +1117,7 @@ new, and not required until it has proven stable.
 `Storybook build` is not required. `Rust lint` and `Rust tests` come from the Bazel workflow
 ([Bazel check](#bazel-check)).
 
-Do **not** add `VM boot control` or `Cloudinit VM boot` to that list yet — they
-are still being proven out, and a required check that flakes on QEMU would block
-every merge.
+`VM tests` can never join that list: it runs once a night on `master`, so no pull request has it.
 
 `Generated code` was red the moment it was added, on inherited drift no PR
 introduced: `packages/tddy-rust-typescript-tests/gen` was a subset frozen at some
@@ -1240,7 +1179,7 @@ and refuse to arm auto-merge on it. The ruleset has **no** bypass actors;
 
 ## Draft PRs
 
-A draft PR does not build. `ci.yml`, `bazel.yml` and `vm-tests.yml` start with a `gate` job
+A draft PR does not build. `ci.yml` and `bazel.yml` start with a `gate` job
 (`.github/workflows/build-gate.yml`), and every other job waits on its answer:
 
 | Run | Builds? |
@@ -1257,8 +1196,7 @@ gh pr comment <N> --body '#forcebuild'
 ```
 
 `.github/workflows/forcebuild.yml` picks the comment up, checks the commenter's permission (same
-`write` bar as [Automerge](#automerge)), dispatches `ci.yml`, `bazel.yml` and `vm-tests.yml`, in
-that order (the last one only while it is [switched on](#vm-tests-separate-workflow)), on the PR's head branch and reacts 🚀 (😕 on failure). The dispatched runs' check runs attach to the head commit, where
+`write` bar as [Automerge](#automerge)), dispatches `ci.yml` and `bazel.yml` on the PR's head branch and reacts 🚀 (😕 on failure). The dispatched runs' check runs attach to the head commit, where
 `scripts/ci-status.sh` counts their tests. GitHub does **not** list them among the PR's own checks: a commit
 whose dispatched CI run passed had none of its checks in the PR's rollup. Read the runs themselves
 (`gh run list --branch <branch> --event workflow_dispatch`).

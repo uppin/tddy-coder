@@ -74,12 +74,6 @@ jobs:
           extra_nix_config: |
             accept-flake-config = true
 
-      - uses: nix-community/cache-nix-action@v7
-        with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
-          save: false # ci.yml's rust-build is the sole writer; see the comment there
-
       # The run whose artifacts get published: for a hand dispatch the latest successful release push run on
       # master; for a workflow_run trigger the release push run of the same commit — the triggering run may be
       # CI's or Bazel's, and the binaries are the release run's artifacts, so its run of that commit is looked up.

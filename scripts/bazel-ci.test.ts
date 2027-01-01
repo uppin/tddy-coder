@@ -473,6 +473,34 @@ describe("the Bazel workflow", () => {
     expect(exitCode).not.toBe(0);
   });
 
+  test("the compile job hands its lock file to every job that works on what it compiled, before Bazel starts there", () => {
+    // Given a compile job that ran Bazel, so it has a lock file
+    const home = mkdtempSync(join(tmpdir(), "lock-"));
+    const [compiled, follows] = ["compiled", "follows"].map((name) => join(home, name));
+    for (const dir of [compiled, follows, join(home, "changed"), join(home, ".cache/bazel-changed")]) mkdirSync(dir, { recursive: true });
+    writeFileSync(join(compiled, "MODULE.bazel.lock"), "resolved");
+    const runIn = (cwd: string, script = "exit 3") =>
+      spawnSync("bash", ["-e", "-c", `curl() { :; }\n${script}`], { cwd, env: { PATH: process.env.PATH, HOME: home, RUNNER_TEMP: home } });
+    const takesCompiled = (step: Step) => step.name === "Take what was compiled";
+    const followers = Object.values(workflow("bazel.yml").jobs).filter((of) => steps(of).some(takesCompiled));
+
+    // When
+    runIn(compiled, stepRunning(job("bazel-changed"), /bazel-changed\/selection/)?.run);
+    const taken = followers.map((of) => {
+      rmSync(join(follows, "MODULE.bazel.lock"), { force: true });
+      runIn(follows, steps(of)[steps(of).findIndex(takesCompiled) + 1].run);
+      return existsSync(join(follows, "MODULE.bazel.lock")) && readFileSync(join(follows, "MODULE.bazel.lock"), "utf8");
+    });
+
+    // Then
+    expect(followers.length).toBeGreaterThanOrEqual(3);
+    expect(taken).toEqual(followers.map(() => "resolved"));
+    for (const of of followers) {
+      expect(steps(of).findIndex(takesCompiled)).toBeLessThan(indexRunning(of, /bazel-changed\.ts|bazel-run\.sh/));
+    }
+    rmSync(home, { recursive: true });
+  });
+
   test("the tests' programs are not fetched, but linked again when a test has to run", () => {
     // When
     const settings = stepRunning(job("bazel-changed-tests"), /rewind_lost_inputs/)?.run ?? "";
@@ -806,40 +834,8 @@ describe("around the Bazel workflow", () => {
       .flatMap(steps)
       .flatMap((step) => [...(step.run ?? "").matchAll(/^\s*gh workflow run (\S+)/gm)].map((match) => match[1]));
 
-  test("#forcebuild starts it with the rest: CI, Bazel, then the VM tests", () => {
-    expect(dispatchedBy("forcebuild.yml")).toEqual(["ci.yml", "bazel.yml", "vm-tests.yml"]);
-  });
-
-  test.each([
-    ["active", ["ci.yml", "bazel.yml", "vm-tests.yml"]],
-    ["disabled_manually", ["ci.yml", "bazel.yml"]],
-  ])("#forcebuild succeeds while the VM tests workflow is %s, and starts it only when it is switched on", (state, started) => {
-    // Given a `gh` that refuses to dispatch a workflow that is switched off, as GitHub does
-    const dir = mkdtempSync(join(tmpdir(), "forcebuild-"));
-    writeFileSync(
-      join(dir, "gh"),
-      `#!/usr/bin/env bash
-case "$1 $2" in
-  "pr view") echo "feature/a false" ;;
-  "api repos/a/b/actions/workflows/vm-tests.yml") echo ${state} ;;
-  "workflow run") [ "$3" != vm-tests.yml ] || [ ${state} = active ] || exit 1; echo "$3" >> "${dir}/started" ;;
-  *) exit 2 ;;
-esac
-`,
-      { mode: 0o755 },
-    );
-    const dispatch = steps(workflow("forcebuild.yml").jobs.forcebuild).find((step) => step.id === "dispatch");
-
-    // When
-    const result = spawnSync("bash", ["-c", dispatch?.run ?? "exit 3"], {
-      env: { PATH: `${dir}:${process.env.PATH}`, REPO: "a/b", PR: "1" },
-      encoding: "utf8",
-    });
-
-    // Then
-    expect(result.status).toBe(0);
-    expect(readFileSync(join(dir, "started"), "utf8").trim().split("\n")).toEqual(started);
-    rmSync(dir, { recursive: true });
+  test("#forcebuild starts it with CI", () => {
+    expect(dispatchedBy("forcebuild.yml")).toEqual(["ci.yml", "bazel.yml"]);
   });
 
   test("CI's script tests run the Bazel check's tests", () => {

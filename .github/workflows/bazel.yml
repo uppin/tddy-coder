@@ -34,8 +34,8 @@ name: Bazel
 #
 # A Bazel cache (the repository cache's downloads) is written by `master` only: on a push to master,
 # `Bazel cache` fetches everything every target needs, trims the repository cache to what that
-# fetch read or wrote, refuses it above BAZEL_CACHE_MAX_GB, and saves it; every job of every run
-# restores the newest entry of its os/arch, and no other job saves. There is no disk cache in CI
+# fetch read or wrote, and saves it when that differs from what it restored and is not above
+# BAZEL_CACHE_MAX_GB; every job of every run restores the newest entry of its os/arch, and no other job saves. There is no disk cache in CI
 # (`common:ci --disk_cache=`): it holds a second copy of every output, and with it a build of every target
 # fills the runner's disk. After a save, `Bazel cache retention`
 # deletes the older entries, so one entry per os/arch remains. See
@@ -43,11 +43,6 @@ name: Bazel
 #
 # The steps the jobs share are written once, as YAML anchors, so the cache key cannot drift between
 # them.
-
-# Most of this workflow is switched off (operator, 2026-12-27): CI builds, tests and lints only the changed Rust code. A job whose
-# condition starts with `inputs.disabled_checks` runs only in a manual run that asks for it. To switch one back
-# on, delete that prefix from its `if`. TODO(re-enable): docs/dev/todo/2026-12-27-ci-runs-only-the-changed-rust-code.md
-# The retention job follows `bazel-cache`.
 
 on:
   # The pull_request trigger is ci.yml's: every ready pull request builds and tests here.
@@ -57,13 +52,6 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
-    inputs:
-      disabled_checks:
-        description: >-
-          Run the checks that are switched off since 2026-12-27 (docs/dev/guides/ci.md § What runs today).
-        type: boolean
-        required: false
-        default: false
 
 # One run per branch: a new push to a pull request cancels the run in flight — the older result is
 # worthless once the branch moves.
@@ -347,12 +335,13 @@ jobs:
       # From here on also after a failed or a cancelled compilation: the next run of the branch starts from what
       # this one got done. Not on master, where an entry that is not whole would replace one that is.
       # 8 GB are about 2 GB in the Actions cache; the whole workspace is 6.3 GB.
-      - name: Add the selection, and drop the oldest results above 8 GB
+      - name: Add the selection and the lock file, and drop the oldest results above 8 GB
         if: ${{ always() && steps.compile.outcome != 'skipped' && (env.ON_MASTER != 'true' || steps.compile.outcome == 'success') }}
         run: |
           set -euo pipefail
           rm -rf ~/.cache/bazel-changed/selection
           cp -r "$RUNNER_TEMP/changed" ~/.cache/bazel-changed/selection
+          cp MODULE.bazel.lock ~/.cache/bazel-changed/
           curl --silent --show-error --fail -X POST 'http://127.0.0.1:8917/finish?above=8000000000'
           du -sh ~/.cache/bazel-changed ~/.cache/bazel-changed-of-master
           df -h /
@@ -435,6 +424,12 @@ jobs:
           path: ~/.cache/bazel-changed
           key: ${{ needs.bazel-changed.outputs.compiled }}
           fail-on-cache-miss: true
+
+      # What Bazel resolved from MODULE.bazel and Cargo.lock. Without it each job resolves them again, for about 40
+      # seconds. It is of use only for the same two files, so it comes from this run and not from master.
+      - &compiled-lock
+        name: Take the lock file Bazel wrote there
+        run: cp ~/.cache/bazel-changed/MODULE.bazel.lock .
 
       # The results of earlier runs, as in the compile job: those of master aside, those of this branch in the
       # directory this job adds to. On master both are the same entry.
@@ -569,6 +564,7 @@ jobs:
       - *compiled-of-master
       - *compiled-aside
       - *compiled
+      - *compiled-lock
       - *results-of-master
       - *results-aside
       - *results-of-branch
@@ -633,6 +629,7 @@ jobs:
       - *compiled-of-master
       - *compiled-aside
       - *compiled
+      - *compiled-lock
       - *results-of-master
       - *results-aside
       - *results-of-branch
@@ -689,6 +686,7 @@ jobs:
       - *compiled-of-master
       - *compiled-aside
       - *compiled
+      - *compiled-lock
       - *results-of-master
       - *results-aside
       - *results-of-branch
@@ -815,7 +813,7 @@ jobs:
   bazel-cache:
     name: Bazel cache
     needs: gate
-    if: inputs.disabled_checks && needs.gate.outputs.build == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master' # TODO(re-enable)
+    if: needs.gate.outputs.build == 'true' && github.event_name == 'push' && github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
@@ -843,9 +841,12 @@ jobs:
       - *cache-restore
 
       # Everything Bazel reads or writes from here on is newer than this marker; the prune before
-      # the save deletes what is older. After the restore, whose files keep their saved mtimes.
+      # the save deletes what is older. After the restore, whose files keep their saved mtimes. It lists
+      # them, so that the prune can tell whether the fetch added any.
       - name: Mark the start of the fetch
-        run: touch "$RUNNER_TEMP/bazel-cache-marker"
+        run: |
+          mkdir -p ~/.cache/bazel-repository-cache
+          find ~/.cache/bazel-repository-cache -type f > "$RUNNER_TEMP/bazel-cache-marker"
 
       - *ci-config
 
@@ -858,9 +859,9 @@ jobs:
           //... -//:all @rules_rust//tools/upstream_wrapper:rustfmt
 
       # Trim the repository cache (downloads, keyed by checksum) to this run's working set and check the
-      # ceiling; `save=false` above it. Bazel touches a download on every cache hit, so what this run
-      # did not read is older than the marker (skill lesson 83). After a failed fetch the working set
-      # is incomplete, so nothing is saved and the previous entry stays.
+      # ceiling; `save=false` above it, and when the set is the one that was restored. Bazel touches a
+      # download on every cache hit, so what this run did not read is older than the marker (skill lesson 83).
+      # After a failed fetch the working set is incomplete, so nothing is saved and the previous entry stays.
       - name: Trim the Bazel repository cache
         id: prune
         if: github.event_name == 'push' && github.ref == 'refs/heads/master'

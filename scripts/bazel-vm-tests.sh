@@ -217,7 +217,7 @@ read -r binaries passed empty <<<"$(awk '/^test result: / {
   } END { print binaries + 0, passed + 0, empty + 0 }' "$log")"
 
 if [[ -n "$expected" && "$passed" -ne "$expected" ]]; then
-  fail "expected $expected passing tests, got $passed. If tests were added or removed on purpose, change the number given to --expect (\`expected_passing\` in .github/workflows/vm-tests.yml)"
+  fail "expected $expected passing tests, got $passed. If tests were added or removed on purpose, change the number given to --expect (in .github/workflows/vm-tests.yml)"
 fi
 [[ "$passed" -gt 0 ]] || fail "no test passed: nothing ran"
 if [[ -z "$filter" ]]; then
