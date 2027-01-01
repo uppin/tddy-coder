@@ -12930,7 +12930,9 @@ name = "tddy-coding-subagent-headless-files"
 version = "0.1.0"
 dependencies = [
  "log",
+ "pretty_assertions",
  "tddy-fs-contract",
+ "tddy-fs-testing",
 ]
 
 [[package]]

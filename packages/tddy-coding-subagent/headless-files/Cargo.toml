@@ -6,3 +6,7 @@ edition = "2021"
 [dependencies]
 log = "0.4"
 tddy-fs-contract = { path = "../../tddy-fs/contract" }
+
+[dev-dependencies]
+pretty_assertions = { workspace = true }
+tddy-fs-testing = { path = "../../tddy-fs-testing" }
