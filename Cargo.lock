@@ -13489,6 +13489,7 @@ dependencies = [
  "pretty_assertions",
  "serde_json",
  "serial_test",
+ "tddy-actions-testing",
  "tddy-agent-backend",
  "tddy-agent-launch",
  "tddy-coding-agent-specs",

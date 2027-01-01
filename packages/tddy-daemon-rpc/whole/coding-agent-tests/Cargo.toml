@@ -39,3 +39,4 @@ tddy-tool-engine = { path = "../../../tddy-tool-engine" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
 tddy-worktree-service = { path = "../../../tddy-worktree-service" }
 tddy-service-interface = { path = "../../../tddy-service-interface" }
+tddy-actions-testing = { path = "../../../tddy-actions/testing" }

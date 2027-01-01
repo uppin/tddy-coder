@@ -33,6 +33,7 @@ tddy_rust_crate(
         "//packages/tddy-workspace-bins",
         "//packages/tddy-worktree-service/api:api",
         "//packages/tddy-service-interface",
+        "//packages/tddy-actions/testing:tddy-actions-testing",
     ],
     # The suites start the stub ACP agent, and their daemon's toolchain finds `tddy-tools`.
     test_bins = {
