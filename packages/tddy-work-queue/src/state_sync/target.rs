@@ -7,6 +7,8 @@
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
+use async_trait::async_trait;
+
 use tddy_changeset_api::api::changeset::BadgeTone;
 use tddy_changeset_api::api::target_item_state::{parse_target_state, TargetSignal};
 use tddy_work_queue_rules::item_signals::{SignalValue, SignalWrite};
@@ -16,7 +18,7 @@ use tddy_work_queue_rules::target_staleness::{
 
 use crate::api::state_sync::{
     FeedAnnouncement, FeedAnnouncer, FollowerProgress, QueueStateSync, SessionItemRef,
-    StateSyncError, TargetFiles,
+    StateSyncError, TargetFiles, TargetReconcile,
 };
 
 /// The keys under this prefix are the daemon's own (`session.lifecycle`, `session.events`): a state
@@ -176,4 +178,11 @@ fn set_signal(signal: TargetSignal) -> SignalWrite {
 
 fn clear_signal(key: String) -> SignalWrite {
     SignalWrite { key, value: None }
+}
+
+#[async_trait]
+impl TargetReconcile for TargetStateReconciler {
+    async fn reconcile(&self) -> Result<(), StateSyncError> {
+        TargetStateReconciler::reconcile(self).await
+    }
 }

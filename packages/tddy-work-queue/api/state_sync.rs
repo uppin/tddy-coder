@@ -253,3 +253,10 @@ pub enum FeedAnnouncement {
 pub trait FeedAnnouncer: Send + Sync {
     async fn announce(&self, announcement: FeedAnnouncement);
 }
+
+/// One pass over a target session's state: the daemon runs it every 15 s and on every line the
+/// session's follower delivers.
+#[async_trait]
+pub trait TargetReconcile: Send + Sync {
+    async fn reconcile(&self) -> Result<(), StateSyncError>;
+}

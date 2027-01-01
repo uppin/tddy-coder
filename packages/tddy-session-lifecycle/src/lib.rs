@@ -99,6 +99,7 @@ pub mod session_notifications;
 pub use tddy_session_split::{split_session, workspace_session};
 pub mod session_dir_recorded_history;
 
+pub mod target_state_sync;
 pub mod terminal_session_adapter;
 pub use tddy_tool_engine::tool_call_log;
 pub mod rpc_families;
