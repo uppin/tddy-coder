@@ -185,7 +185,13 @@ pub(crate) struct Seeded {
     text: String,
     /// What it read as before, for a file that exists.
     before: Option<String>,
+    /// What is done to the text once the move has written into it.
+    finish: Option<Finish>,
 }
+
+/// A change made to a file after the move's own. The language server's positions are those of the file
+/// on disk, so a source file it was asked about gains nothing before they are read.
+type Finish = Box<dyn Fn(&str) -> String>;
 
 impl Seeded {
     pub(crate) fn created(path: String, text: String) -> Seeded {
@@ -193,6 +199,7 @@ impl Seeded {
             path,
             text,
             before: None,
+            finish: None,
         }
     }
 
@@ -201,6 +208,29 @@ impl Seeded {
             path,
             text,
             before: Some(before),
+            finish: None,
+        }
+    }
+
+    /// The file at `path`, which reads `text` while the move is resolved and is given to `finish` after.
+    pub(crate) fn finished(
+        path: String,
+        text: String,
+        finish: impl Fn(&str) -> String + 'static,
+    ) -> Seeded {
+        Seeded {
+            path,
+            before: Some(text.clone()),
+            text,
+            finish: Some(Box::new(finish)),
+        }
+    }
+
+    /// The change that leaves this file reading `text`, finished.
+    fn finishing(&self, text: &str) -> Option<FileEdit> {
+        match &self.finish {
+            Some(finish) => self.reading(&finish(text)),
+            None => self.reading(text),
         }
     }
 
@@ -245,12 +275,17 @@ pub(crate) struct Skeleton {
 impl Skeleton {
     /// Every file as the one edit that creates the destination.
     pub(crate) fn creation(&self) -> WorkspaceEdit {
+        self.written(|file| file.finishing(&file.text))
+    }
+
+    /// What the move is resolved against: [`Self::creation`] without what is done after it.
+    pub(crate) fn seeding(&self) -> WorkspaceEdit {
+        self.written(|file| file.reading(&file.text))
+    }
+
+    fn written(&self, change: impl Fn(&Seeded) -> Option<FileEdit>) -> WorkspaceEdit {
         let mut changes = self.creations();
-        changes.extend(
-            self.files
-                .iter()
-                .filter_map(|file| file.reading(&file.text)),
-        );
+        changes.extend(self.files.iter().filter_map(change));
         WorkspaceEdit { changes }
     }
 
@@ -284,7 +319,7 @@ pub(crate) fn folded(skeleton: &Skeleton, changes: Vec<FileEdit>) -> Result<Vec<
     }
 
     for (file, edits) in skeleton.files.iter().zip(&into_seeded) {
-        folded.extend(file.reading(&crate::apply::edited(file.text.clone(), edits)?));
+        folded.extend(file.finishing(&crate::apply::edited(file.text.clone(), edits)?));
     }
     Ok(folded)
 }

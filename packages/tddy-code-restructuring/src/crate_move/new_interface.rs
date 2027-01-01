@@ -132,11 +132,9 @@ pub(super) fn skeleton(workspace: &Workspace<'_>, creation: &NewCrate) -> Result
             build_file::with_flag(&build, rule, "has_api"),
             build,
         ),
-        Seeded::changed(
-            root_path,
-            with_the_re_export(&root, &format!("pub use {extern_name}::api;\n")),
-            root,
-        ),
+        Seeded::finished(root_path, root, move |root| {
+            with_the_re_export(root, &format!("pub use {extern_name}::api;\n"))
+        }),
     ];
     files.extend(the_guard_s_list(workspace, dir)?);
     Ok(Skeleton { files })

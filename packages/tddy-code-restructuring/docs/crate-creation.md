@@ -40,7 +40,9 @@ crate above it (`crate_move/new_interface.rs`), not a Cargo crate:
 It is refused when `name` is not `<package>-api`, when the directory is an interface or holds files, when
 no crate is above it, when that crate's build file calls no `tddy_rust_crate` or gives `has_api` already,
 and when its root binds `api` to something else. `Skeleton` lists the files of either kind: one it creates
-or one it changes, each with the text the move is resolved against.
+or one it changes, each with the text the move is resolved against. The crate's `src/lib.rs` is resolved
+against as it is on disk, because the language server's positions are those of that text, and gains its
+re-export after the move's own edits (`Seeded::finished`).
 
 ## The plan line
 

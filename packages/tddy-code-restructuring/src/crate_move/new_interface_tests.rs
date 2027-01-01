@@ -60,6 +60,24 @@ fn gives_the_crate_its_interface() {
 }
 
 #[test]
+fn re_points_what_the_crate_s_root_re_exports_of_the_module() {
+    // Given a root that re-exports an item of the module, below where it gains the interface
+    let workspace = a_workspace_whose_crate_has_no_interface().whose_item_of_is_named_in(
+        "crates/destination/src/prompt.rs",
+        "Prompt",
+        ROOT,
+        "//! What the crate is.\n\npub mod prompt;\npub mod screen;\n\npub use prompt::Prompt;\n",
+    );
+
+    // Then the root gains the interface and names the item in it
+    assert_eq!(
+        workspace.reading_after(INTO_A_NEW_INTERFACE, ROOT),
+        "//! What the crate is.\n\npub use destination_api::api;\n\npub mod screen;\n\npub use \
+         destination_api::api::prompt::Prompt;\n"
+    );
+}
+
+#[test]
 fn creates_no_cargo_crate() {
     // Given a crate with no interface
     let workspace = a_workspace_whose_crate_has_no_interface();

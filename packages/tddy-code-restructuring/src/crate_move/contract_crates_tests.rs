@@ -117,8 +117,19 @@ impl AWorkspace {
     }
 
     /// The crate file `caller`, reading `text`, which names `item` of the moving module.
-    pub(super) fn whose_item_is_named_in(mut self, item: &str, caller: &str, text: &str) -> Self {
-        let module = self.workspace().read("crates/origin/src/prompt.rs");
+    pub(super) fn whose_item_is_named_in(self, item: &str, caller: &str, text: &str) -> Self {
+        self.whose_item_of_is_named_in("crates/origin/src/prompt.rs", item, caller, text)
+    }
+
+    /// The crate file `caller`, reading `text`, which names `item` of the moving module `module`.
+    pub(super) fn whose_item_of_is_named_in(
+        mut self,
+        module: &str,
+        item: &str,
+        caller: &str,
+        text: &str,
+    ) -> Self {
+        let module = self.workspace().read(module);
         let module = module.expect("the moving module is written first");
         let declared = module.find(item).expect("the module declares the item");
         self.references.push(ItemReferences {

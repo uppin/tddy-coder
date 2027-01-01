@@ -164,7 +164,7 @@ fn creating(
 
     let skeleton = creation.skeleton(workspace, &origin)?;
     let mut overlay = workspace.overlay.clone();
-    overlay.record(workspace.fs, workspace.root, &skeleton.creation())?;
+    overlay.record(workspace.fs, workspace.root, &skeleton.seeding())?;
     let seeded = Workspace {
         root: workspace.root,
         overlay: &overlay,
