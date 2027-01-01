@@ -50,6 +50,7 @@ pub(crate) struct StackToolArgs {
     pub(crate) note: Option<String>,
     pub(crate) wave: Option<u32>,
     pub(crate) skip_review: bool,
+    pub(crate) merge_method: Option<String>,
     pub(crate) basename: Option<String>,
     pub(crate) artifact_relative_path: Option<String>,
     pub(crate) repo_file_path: Option<String>,
@@ -184,10 +185,18 @@ pub(crate) fn work_queue_op_of(
             item_id: required(tool_name, args.item_id, "item_id")?,
             kind: required(tool_name, args.kind, "kind")?,
             skip_review: args.skip_review,
+            merge_method: crate::work_item_git_tools::merge_method_of(
+                tool_name,
+                args.merge_method.as_deref(),
+            )?,
         },
         crate::work_queue_schedule_tools::WORK_QUEUE_SCHEDULE_WAVE => WorkQueueOp::ScheduleWave {
             wave: required(tool_name, args.wave, "wave")?,
             skip_review: args.skip_review,
+            merge_method: crate::work_item_git_tools::merge_method_of(
+                tool_name,
+                args.merge_method.as_deref(),
+            )?,
         },
         crate::work_queue_schedule_tools::WORK_ITEM_UNSCHEDULE => WorkQueueOp::Unschedule {
             item_id: required(tool_name, args.item_id, "item_id")?,

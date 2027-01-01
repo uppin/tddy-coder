@@ -303,7 +303,7 @@ The operator is only in your session. No worker relies on them reading its view.
 | Situation | Do |
 |---|---|
 | A former approval gate (a plan, tests, a link change, a deferral, a reply, a fork) | never ask, never park: take the recommended option — yours or the worker's — and record it in the PR's `## Decisions` ([AGENTS.md](../../../AGENTS.md#decisions--no-operator-approval-gates)) |
-| Ready to land (green and mergeable) | land it yourself, no approval: a standalone PR (base master) with `gh pr merge <N> --auto --squash` (not the `#automerge` comment: `master` gets no run for what it merges), a stack bottom-up with `gh stack merge`; never `#forcemerge` |
+| Ready to land (green and mergeable) | land it yourself, no approval: a standalone PR (base master) with `gh pr merge <N> --auto --squash` (not the `#automerge` comment: `master` gets no run for what it merges), a stack bottom-up with `gh stack merge`; never `#forcemerge`. Through the work queue (`work_item_merge`, `work_queue_land`, an armed `work_item_schedule` or `work_queue_schedule_wave` merge) a PR is **squashed by default**; name `merge_method` (`merge` or `rebase`) only when another method is wanted. The queue's merge is GitHub's REST merge, which refuses a registered-stack member — land that with `gh stack merge` |
 | What truly needs the operator (a credential or login, a path grant, others' resources) | do not do it yourself; name it in your own reply's closing **Waiting on you** list — which task or PR, what to do, where to do it, since when — and keep everything else moving |
 | A hand move the tooling refused | not done by hand: record a TODO and continue |
 | Notifications | only on completion or a real block — never routine progress |

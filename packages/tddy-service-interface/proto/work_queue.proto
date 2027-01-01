@@ -855,6 +855,8 @@ message ScheduleWorkItemRequest {
   string kind = 4;
   // Merge only: go once CI is green without an approval — never past a change request.
   bool skip_review = 5;
+  // Merge only: "squash" | "merge" | "rebase"; squash when empty. The armed merge keeps it.
+  string merge_method = 6;
 }
 
 message ScheduleWorkQueueWaveRequest {
@@ -863,6 +865,8 @@ message ScheduleWorkQueueWaveRequest {
   // 1-based, as `GetWorkQueueWaves` numbers them.
   uint32 wave = 3;
   bool skip_review = 4;
+  // "squash" | "merge" | "rebase"; squash when empty.
+  string merge_method = 5;
 }
 
 message UnscheduleWorkItemRequest {
@@ -896,6 +900,9 @@ message ScheduleStatusView {
   // The first blocked condition's name, else the first waiting one's; empty when all are met.
   string held_up_on = 7;
   repeated ScheduleConditionView conditions = 8;
+  // A merge only: how it merges when it fires — "squash" | "merge" | "rebase". Empty for a
+  // propagation.
+  string merge_method = 9;
 }
 
 message ScheduleWorkItemResponse {
@@ -939,6 +946,8 @@ message LandWorkQueueRequest {
   // 1-based, as `GetWorkQueueWaves` numbers them.
   uint32 from_wave = 3;
   uint32 to_wave = 4;
+  // "squash" | "merge" | "rebase"; squash when empty.
+  string merge_method = 5;
 }
 
 // One step of a land: every landed item in line order, then every propagation, then where it stopped.

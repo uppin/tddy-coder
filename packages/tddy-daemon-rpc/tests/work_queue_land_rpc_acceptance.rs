@@ -69,6 +69,7 @@ async fn landing_a_backwards_or_zero_based_wave_range_is_refused() {
                 queue: Some(address.clone()),
                 from_wave,
                 to_wave,
+                merge_method: String::new(),
             }))
             .await
             .expect_err("the range is invalid");

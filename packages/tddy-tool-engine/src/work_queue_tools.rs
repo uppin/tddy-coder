@@ -33,6 +33,7 @@ mod defs;
 
 use async_trait::async_trait;
 use serde_json::{json, Value};
+use tddy_changeset_format::changeset::MergeMethod;
 use tddy_changeset_format::work_queue_store::WorkQueueRecord;
 
 #[cfg(test)]
@@ -252,11 +253,14 @@ pub enum WorkQueueOp {
         /// `merge` or `propagate`.
         kind: String,
         skip_review: bool,
+        /// How an armed merge merges; squash unless named. Unused by a propagation.
+        merge_method: MergeMethod,
     },
     /// `work_queue_schedule_wave` (`#workqueue` 13/14): arm a merge on each open-PR item of a wave.
     ScheduleWave {
         wave: u32,
         skip_review: bool,
+        merge_method: MergeMethod,
     },
     /// `work_item_unschedule` (`#workqueue` 13/14).
     Unschedule {

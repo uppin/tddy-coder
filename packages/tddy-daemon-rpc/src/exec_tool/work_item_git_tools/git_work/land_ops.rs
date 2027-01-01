@@ -8,6 +8,7 @@
 use std::collections::HashMap;
 
 use serde_json::{json, Value};
+use tddy_core::changeset::MergeMethod;
 use tddy_work_queue_api::api::landing::{
     EngineRefusal, LandItem, LandReport, PropagateRequest, Propagated,
 };
@@ -227,12 +228,14 @@ fn land_item_of(
     })
 }
 
-/// Land `line` and keep the merge journal and the items' phases in step with what landed.
+/// Land `line`, every PR merged by `method`, and keep the merge journal and the items' phases in step
+/// with what landed.
 fn run_land(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     env: &GitEnv,
     world: &DaemonQueueWorld<'_>,
     line: &[LandItem],
+    method: MergeMethod,
 ) -> Result<LandReport, String> {
     let Some(first) = line.first() else {
         return Ok(LandReport::default());
@@ -247,7 +250,7 @@ fn run_land(
             .collect(),
     };
     write_journal(fs, env, &journal)?;
-    let report = drive(world.engine().land(world, world, line));
+    let report = drive(world.engine().land(world, world, line, method));
     if let Some((_, sha)) = report.landed.last() {
         journal.merge_phase = MergePhase::PrMerged { sha: sha.clone() };
         write_journal(fs, env, &journal)?;
@@ -272,17 +275,18 @@ fn report_json(report: &LandReport) -> Value {
     })
 }
 
-/// `work_item_merge`: land one item and propagate what sits on it.
+/// `work_item_merge`: land one item by `method` and propagate what sits on it.
 pub(crate) fn merge_item(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     env: &GitEnv,
     item_id: &str,
+    method: MergeMethod,
 ) -> Result<Value, String> {
     let world = DaemonQueueWorld::new(env).inspect_err(|why| refused_land(env, item_id, why))?;
     let trunk = env.default_branch(world.project());
     let line = [land_item_of(&world, item_id, &trunk, None)
         .inspect_err(|why| refused_land(env, item_id, why))?];
-    let report = run_land(fs, env, &world, &line)?;
+    let report = run_land(fs, env, &world, &line, method)?;
     match report.landed.first() {
         None => Err(match &report.stopped_at {
             Some((_, why)) => format!("merge pr: {why}"),
@@ -292,6 +296,7 @@ pub(crate) fn merge_item(
             let mut answer = report_json(&report);
             answer["merged"] = json!(true);
             answer["sha"] = json!(sha);
+            answer["merge_method"] = json!(method.as_github());
             Ok(answer)
         }
     }
@@ -321,14 +326,15 @@ fn items_in_waves(world: &DaemonQueueWorld<'_>, from: u32, to: u32) -> Result<Ve
         .collect())
 }
 
-/// Land waves `from..=to`. `held_up` names, per item, the merge condition that is not met (judged by
-/// the caller from the live facts); the run stops at the first of those.
+/// Land waves `from..=to`, every PR merged by `method`. `held_up` names, per item, the merge condition
+/// that is not met (judged by the caller from the live facts); the run stops at the first of those.
 pub(crate) fn land_range(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     env: &GitEnv,
     from: u32,
     to: u32,
     held_up: &HashMap<String, (String, String)>,
+    method: MergeMethod,
 ) -> Result<LandReport, String> {
     let world = DaemonQueueWorld::new(env)?;
     let trunk = env.default_branch(world.project());
@@ -336,7 +342,7 @@ pub(crate) fn land_range(
     for id in items_in_waves(&world, from, to)? {
         line.push(land_item_of(&world, &id, &trunk, held_up.get(&id))?);
     }
-    run_land(fs, env, &world, &line)
+    run_land(fs, env, &world, &line, method)
 }
 
 /// `work_queue_land`: [`land_range`], answered as the tool's JSON.
@@ -346,8 +352,13 @@ pub(crate) fn land_waves(
     from: u32,
     to: u32,
     held_up: &HashMap<String, (String, String)>,
+    method: MergeMethod,
 ) -> Result<Value, String> {
-    land_range(fs, env, from, to, held_up).map(|report| report_json(&report))
+    land_range(fs, env, from, to, held_up, method).map(|report| {
+        let mut answer = report_json(&report);
+        answer["merge_method"] = json!(method.as_github());
+        answer
+    })
 }
 
 #[cfg(test)]

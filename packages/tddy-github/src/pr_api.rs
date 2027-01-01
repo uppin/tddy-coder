@@ -128,9 +128,14 @@ impl RealGithubPrApi {
 /// The body of GitHub's `PUT pulls/{n}/merge` for `merge_method` (`#queue-truth` 2/12): one of
 /// `squash`, `merge` or `rebase`; any other name is refused before anything is sent.
 pub fn merge_request_body(merge_method: &str) -> Result<String, WorkflowError> {
-    // TODO(merge-method): implement
-    let _ = merge_method;
-    Ok(r#"{"merge_method":"merge"}"#.to_string())
+    match merge_method {
+        "squash" | "merge" | "rebase" => {
+            Ok(serde_json::json!({ "merge_method": merge_method }).to_string())
+        }
+        other => Err(WorkflowError::WriteFailed(format!(
+            "merge_pr_with: GitHub has no merge method `{other}` (squash, merge or rebase)"
+        ))),
+    }
 }
 
 #[cfg(test)]
@@ -643,27 +648,25 @@ impl GithubPrApi for RealGithubPrApi {
     }
 
     fn merge_pr(&self, number: u64) -> Result<String, WorkflowError> {
-        let token = self.require_token("RealGithubPrApi::merge_pr")?;
+        self.merge_pr_with(number, "merge")
+    }
+
+    fn merge_pr_with(&self, number: u64, merge_method: &str) -> Result<String, WorkflowError> {
+        let token = self.require_token("RealGithubPrApi::merge_pr_with")?;
         let body = github_rest_common::curl_github_put_json_with_token(
             &*self.fs,
             &self.api_base,
             &self.repo,
             &format!("pulls/{number}/merge"),
-            r#"{"merge_method":"merge"}"#,
+            &merge_request_body(merge_method)?,
             &token,
         )?;
         let v: serde_json::Value = serde_json::from_str(&body)
-            .map_err(|e| WorkflowError::WriteFailed(format!("merge_pr: JSON parse: {e}")))?;
+            .map_err(|e| WorkflowError::WriteFailed(format!("merge_pr_with: JSON parse: {e}")))?;
         Ok(v.get("sha")
             .and_then(|s| s.as_str())
             .unwrap_or("")
             .to_string())
-    }
-
-    fn merge_pr_with(&self, number: u64, merge_method: &str) -> Result<String, WorkflowError> {
-        // TODO(merge-method): implement — PUT `merge_request_body(merge_method)`.
-        let _ = merge_request_body(merge_method)?;
-        self.merge_pr(number)
     }
 
     fn patch_pr_base(&self, number: u64, new_base: &str) -> Result<(), WorkflowError> {
@@ -1043,4 +1046,3 @@ fn search_qualifiers(op: &str, query: &PrSearchQuery) -> Result<String, Workflow
     }
     Ok(qualifiers.join(" "))
 }
-

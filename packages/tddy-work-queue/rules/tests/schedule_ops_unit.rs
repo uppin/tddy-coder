@@ -1,7 +1,7 @@
 //! Arming, disarming and the check/review verdicts (`#workqueue` 13/14).
 
 use pretty_assertions::assert_eq;
-use tddy_changeset_format::changeset::{ScheduleKind, WorkItem, WorkQueue};
+use tddy_changeset_format::changeset::{MergeMethod, ScheduleKind, WorkItem, WorkQueue};
 use tddy_work_queue_rules::schedule::{
     arm, arm_wave, checks_verdict, disarm, iso8601_utc, review_verdict, ChecksVerdict,
     ReviewVerdict, RunOutcome, ScheduleError,
@@ -65,6 +65,7 @@ fn arming_a_wave_stamps_each_open_item_and_leaves_the_rest_unarmed() {
         &["n1".to_string(), "n2".to_string(), "n3".to_string()],
         |id| id != "n2",
         false,
+        MergeMethod::Squash,
         "t",
         "octocat",
     )

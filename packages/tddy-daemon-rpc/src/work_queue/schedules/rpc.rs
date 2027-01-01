@@ -3,6 +3,7 @@
 use super::*;
 
 use serde_json::{json, Value};
+use tddy_changeset_format::changeset::MergeMethod;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::work_queue::{
     ListWorkQueueSchedulesRequest, ListWorkQueueSchedulesResponse, ScheduleStatusView,
@@ -21,6 +22,7 @@ pub(crate) mod json {
             "item_id": view.item_id,
             "kind": view.kind,
             "skip_review": view.skip_review,
+            "merge_method": view.merge_method,
             "armed_at": view.armed_at,
             "armed_by": view.armed_by,
             "status": view.status,
@@ -101,9 +103,11 @@ impl WorkQueueRpcHandler {
             return Ok(Response::new(answered));
         }
         let (item_id, kind, skip_review) = (req.item_id.clone(), req.kind.clone(), req.skip_review);
+        let method = MergeMethod::named(Some(&req.merge_method))
+            .map_err(|why| Status::invalid_argument(why))?;
         let schedule = self
             .with_schedules(&req.session_token, req.queue.as_ref(), move |ctx| {
-                Box::pin(async move { ctx.arm_item(&item_id, &kind, skip_review).await })
+                Box::pin(async move { ctx.arm_item(&item_id, &kind, skip_review, method).await })
             })
             .await?;
         self.fire_met_schedules(&call, &req.session_token).await;
@@ -129,9 +133,11 @@ impl WorkQueueRpcHandler {
             return Ok(Response::new(answered));
         }
         let (wave, skip_review) = (req.wave, req.skip_review);
+        let method = MergeMethod::named(Some(&req.merge_method))
+            .map_err(|why| Status::invalid_argument(why))?;
         let answered = self
             .with_schedules(&req.session_token, req.queue.as_ref(), move |ctx| {
-                Box::pin(async move { ctx.arm_wave(wave, skip_review).await })
+                Box::pin(async move { ctx.arm_wave(wave, skip_review, method).await })
             })
             .await?;
         self.fire_met_schedules(&call, &req.session_token).await;

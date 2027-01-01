@@ -69,6 +69,27 @@ pub enum MergeMethod {
 }
 
 impl MergeMethod {
+    /// The method GitHub's `name` (`squash`, `merge` or `rebase`) stands for; `None` for any other.
+    pub fn from_github(name: &str) -> Option<Self> {
+        match name {
+            "squash" => Some(Self::Squash),
+            "merge" => Some(Self::Merge),
+            "rebase" => Some(Self::Rebase),
+            _ => None,
+        }
+    }
+
+    /// The method a caller named: squash when it named none (`None` or blank), else GitHub's name —
+    /// anything other than `squash`, `merge` or `rebase` is refused, naming what was given.
+    pub fn named(name: Option<&str>) -> Result<Self, String> {
+        match name.map(str::trim).filter(|name| !name.is_empty()) {
+            None => Ok(Self::Squash),
+            Some(name) => Self::from_github(name).ok_or_else(|| {
+                format!("merge_method must be 'squash', 'merge' or 'rebase', not '{name}'")
+            }),
+        }
+    }
+
     /// GitHub's name for it: `squash`, `merge` or `rebase`.
     pub fn as_github(self) -> &'static str {
         match self {

@@ -8,7 +8,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_changeset_format::changeset::{WorkItem, WorkQueue};
+use tddy_changeset_format::changeset::{MergeMethod, WorkItem, WorkQueue};
 use tddy_fs_contract::Fs;
 use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
@@ -237,8 +237,14 @@ pub trait QueueLanding: Send + Sync {
         gh: &dyn QueueGithub,
         request: &PropagateRequest,
     ) -> Result<Propagated, EngineRefusal>;
-    async fn land(&self, git: &dyn QueueGit, gh: &dyn QueueGithub, line: &[LandItem])
-        -> LandReport;
+    /// Land `line`, every item merged by `method` (`#queue-truth` 2/12).
+    async fn land(
+        &self,
+        git: &dyn QueueGit,
+        gh: &dyn QueueGithub,
+        line: &[LandItem],
+        method: MergeMethod,
+    ) -> LandReport;
 }
 
 /// All of it, as one injection.

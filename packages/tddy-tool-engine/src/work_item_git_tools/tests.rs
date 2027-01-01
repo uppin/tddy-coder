@@ -163,7 +163,8 @@ async fn work_item_merge_is_run_on_the_named_stack_for_its_node() {
         vec![op(
             OTHER_STACK,
             WorkItemGitOp::Merge {
-                node_id: "n1".to_string()
+                node_id: "n1".to_string(),
+                merge_method: MergeMethod::Squash
             }
         )]
     );

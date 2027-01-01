@@ -20,6 +20,8 @@ use tddy_work_queue_rules::lineage::{LineEndpoint, QueueGraph};
 use tddy_work_queue_rules::node_views::NodeView;
 use tddy_work_queue_rules::waves::QueueWaves;
 
+use tddy_changeset_api::api::changeset::MergeMethod;
+
 use crate::api::chain_health::ItemChainHealth;
 use crate::api::commit_flow::{CommitFlowError, InboxEntry, ItemCounts, OutboxEntry};
 use crate::api::engine::{
@@ -324,7 +326,8 @@ impl QueueLanding for LocalWorkQueueEngine {
         git: &dyn QueueGit,
         gh: &dyn QueueGithub,
         line: &[LandItem],
+        method: MergeMethod,
     ) -> LandReport {
-        engine::land(git, gh, line).await
+        engine::land_with(git, gh, line, method).await
     }
 }

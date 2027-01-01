@@ -237,6 +237,13 @@ impl GithubPrApi for RecordingGithubClient {
     fn merge_pr(&self, number: u64) -> Result<String, tddy_core::WorkflowError> {
         self.checked(|client| client.merge_pr(number))
     }
+    fn merge_pr_with(
+        &self,
+        number: u64,
+        merge_method: &str,
+    ) -> Result<String, tddy_core::WorkflowError> {
+        self.checked(|client| client.merge_pr_with(number, merge_method))
+    }
     fn patch_pr_base(&self, number: u64, new_base: &str) -> Result<(), tddy_core::WorkflowError> {
         self.checked(|client| client.patch_pr_base(number, new_base))
     }

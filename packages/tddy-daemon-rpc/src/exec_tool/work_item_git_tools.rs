@@ -411,9 +411,19 @@ impl WorkItemGitToolPort for DaemonStackGitTools {
                 }
                 Ok(answer)
             }
-            WorkItemGitOp::Merge { node_id } => {
-                self.run_blocking(caller, queue_id, git_work::GitWork::Merge { node_id })
-                    .await
+            WorkItemGitOp::Merge {
+                node_id,
+                merge_method,
+            } => {
+                self.run_blocking(
+                    caller,
+                    queue_id,
+                    git_work::GitWork::Merge {
+                        node_id,
+                        merge_method,
+                    },
+                )
+                .await
             }
             WorkItemGitOp::Close { node_id } => {
                 self.run_blocking(caller, queue_id, git_work::GitWork::Close { node_id })
@@ -435,7 +445,11 @@ impl WorkItemGitToolPort for DaemonStackGitTools {
                 )
                 .await
             }
-            WorkItemGitOp::Land { from_wave, to_wave } => {
+            WorkItemGitOp::Land {
+                from_wave,
+                to_wave,
+                merge_method,
+            } => {
                 let held_up = self
                     .stacks
                     .merge_holdups(&caller.project_id, queue_id)
@@ -447,6 +461,7 @@ impl WorkItemGitToolPort for DaemonStackGitTools {
                         from_wave,
                         to_wave,
                         held_up,
+                        merge_method,
                     },
                 )
                 .await

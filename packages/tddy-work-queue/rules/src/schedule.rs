@@ -306,22 +306,23 @@ pub fn arm_merge(
     armed_at: &str,
     armed_by: &str,
 ) -> Result<Schedule, ScheduleError> {
-    // TODO(merge-method): implement
-    let _ = method;
-    arm(
+    let mut schedule = arm(
         queue,
         item_id,
         ScheduleKind::Merge { skip_review },
         armed_at,
         armed_by,
-    )
+    )?;
+    schedule.merge_method = Some(method);
+    if let Some(stored) = queue.schedules.iter_mut().find(|s| s.item_id == item_id) {
+        stored.merge_method = Some(method);
+    }
+    Ok(schedule)
 }
 
 /// How `schedule` merges when it fires: its recorded method, else squash (`#queue-truth` 2/12).
 pub fn merge_method_of(schedule: &Schedule) -> MergeMethod {
-    // TODO(merge-method): implement
-    let _ = schedule;
-    MergeMethod::Merge
+    schedule.merge_method.unwrap_or_default()
 }
 
 /// Disarm `item_id`.
@@ -334,13 +335,14 @@ pub fn disarm(queue: &mut WorkQueue, item_id: &str) -> Result<(), ScheduleError>
     Ok(())
 }
 
-/// Arm a merge on each item of `wave` that `has_open_pr` says is open, bottom-up (the wave's items in
-/// line order). Returns the schedules armed.
+/// Arm a merge by `method` on each item of `wave` that `has_open_pr` says is open, bottom-up (the
+/// wave's items in line order). Returns the schedules armed.
 pub fn arm_wave(
     queue: &mut WorkQueue,
     wave_items: &[String],
     has_open_pr: impl Fn(&str) -> bool,
     skip_review: bool,
+    method: MergeMethod,
     armed_at: &str,
     armed_by: &str,
 ) -> Result<Vec<Schedule>, ScheduleError> {
@@ -353,10 +355,11 @@ pub fn arm_wave(
         .collect();
     let mut armed = Vec::new();
     for planned in schedule_wave(&items, skip_review, armed_by) {
-        armed.push(arm(
+        armed.push(arm_merge(
             queue,
             &planned.item_id,
-            planned.kind,
+            skip_review,
+            method,
             armed_at,
             armed_by,
         )?);
