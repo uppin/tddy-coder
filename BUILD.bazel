@@ -273,7 +273,6 @@ filegroup(
         "//packages/tddy-credentials/testing:tddy-credentials-testing-cargo-files",
         "//packages/tddy-git/contract:tddy-git-contract-cargo-files",
         "//packages/tddy-projects/whole/wiring-tests:tddy-projects-whole-wiring-tests-cargo-files",
-        "//packages/tddy-projects/api:api-cargo-files",
         "//packages/tddy-projects/contract:tddy-projects-contract-cargo-files",
         "//packages/tddy-host-service/whole/wiring-tests:tddy-host-service-whole-wiring-tests-cargo-files",
         "//packages/tddy-github/session-token:tddy-github-session-token-cargo-files",
