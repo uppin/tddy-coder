@@ -108,12 +108,6 @@ impl ARecordingDaemon {
         agent_run_on(&tddy_fs_testing::DiskFs, &self.session_dir)
     }
 
-    fn updated_at(&self) -> String {
-        read_session_metadata_on(&tddy_fs_testing::DiskFs, &self.session_dir)
-            .unwrap()
-            .updated_at
-    }
-
     /// Stop the manager announcing, let the recorder write everything announced so far, and read
     /// what it left: the run and the session's `updated_at`. An end can overtake its run's start
     /// (they travel on two channels), so the record and its stamp are not written in one step;
