@@ -145,6 +145,13 @@ A cluster's callers are collected across its members (`SetTotals.callers`) and w
 whole path (`use_group::path_in_its_group`), so `use origin::module::{A, B};` is a caller although no name
 in it has the module in front.
 
+A caller's glob of the module, `use origin::module::*;`, is read from the text (`crate_move::glob_callers`):
+the server reports the names the caller's code uses and nothing at the `*`. Every file holding a reference to
+the module, or to a method or field of its items, is read, and each glob that resolves to the module, as
+written or through a re-export of the origin, is re-pointed. A glob that is a member of the module's own group
+(`use origin::module::{self, *};`) is `MalformedPlan` naming the file and line. A glob in a file the server
+reports no reference from, which is an unused import, is not seen.
+
 A destination that depended on the origin is a caller too. `Destination::path_written_in` decides what the
 calling file writes: `crate::` in the destination's own library, the extern name everywhere else, which
 includes the destination's `tests/`, `examples/`, `benches/`, `src/main.rs` and `src/bin/`, each a crate of
