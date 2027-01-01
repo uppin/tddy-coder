@@ -83,7 +83,7 @@ After it, P131 (65 files in common) and P289 (64 files in common) can start with
 ## Draft PR contract
 
 - [x] Commit 1: this changeset.
-- [ ] Commit 2: `P143.json` and `P302.json` are deleted, and `guard_test` fails on exactly those edges.
+- [x] Commit 2: `P143.json` and `P302.json` are deleted. `guard_test` was run and fails on exactly those edges.
 - No stubs are pushed.
 
 ## Green wave
@@ -123,3 +123,5 @@ No suite moves and no assertion changes.
 - **Open, for the orchestrator:** the streak's rule is the Edit tool only for Rust. 718 lines in 273 files by single edits is slow. A
   scripted replacement of the path prefix `tddy_service::` moves no code, but the rule as written forbids it, so the builder needs a ruling
   before starting.
+- **Self-review of the contract, by the planner:** the two rows deleted are the two in the table, the guard reports these two edges and no
+  other, and no stub or manifest is changed. No row is left out. The repoint was checked by grep only: nothing was compiled.
