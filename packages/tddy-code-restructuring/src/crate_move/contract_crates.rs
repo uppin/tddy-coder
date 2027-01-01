@@ -290,6 +290,19 @@ impl Crossing {
     }
 }
 
+/// The label the crate rule of `text` lists for a target named like the crate `name`.
+fn label_listed_for(text: &str, name: &str) -> Option<String> {
+    let calls = build_file::calls(text);
+    ["deps", "dev_deps"]
+        .into_iter()
+        .flat_map(|attribute| declaring_calls(text, attribute))
+        .flat_map(|(index, attribute)| build_file::labels_of(text, &calls[index], attribute))
+        .find(|label| {
+            let target = label.rsplit([':', '/']).next().unwrap_or_default();
+            target.replace('-', "_") == name
+        })
+}
+
 /// The refusal of a move whose `moved` code (`module`, `test`) names `name`, which the `origin` it leaves
 /// does not declare: in its manifest or, where Bazel builds it, its build file.
 pub(crate) fn undeclared(
@@ -304,7 +317,10 @@ pub(crate) fn undeclared(
     });
     let manifest = format!("{}/Cargo.toml", origin.dir);
     let declared_by_none = match build_file {
-        Ok(Some((path, _))) => format!("neither {manifest} nor {path} declares"),
+        Ok(Some((path, text))) => match label_listed_for(&text, name) {
+            Some(label) => format!("{path} lists as `{label}` but {manifest} does not declare"),
+            None => format!("neither {manifest} nor {path} declares"),
+        },
         Ok(None) => format!("{manifest} does not declare"),
         Err(unreadable) => return unreadable,
     };

@@ -408,3 +408,32 @@ fn a_moved_test_names_the_interface_another_crate_passes_on() {
         the_destination_listing("dev_deps", &["//crates/roster/api"])
     );
 }
+
+#[test]
+fn says_which_file_lacks_a_crate_only_the_build_file_lists() {
+    // Given a module naming a crate with a manifest, which the origin lists for Bazel alone
+    let workspace = a_workspace_with_interfaces()
+        .with(
+            "crates/origin/BUILD.bazel",
+            &ORIGIN_BUILD.replace("//crates/shared/api:api", "//crates/wall-clock"),
+        )
+        .with(
+            "crates/wall-clock/Cargo.toml",
+            "[package]\nname = \"wall-clock\"\n",
+        )
+        .whose_moving_module_reads("use wall_clock::Tick;\n\npub fn of(_: Tick) {}\n");
+
+    // When the move is resolved
+    let refusal = workspace
+        .resolving(MOVING_PROMPT)
+        .expect_err("a manifest has to declare a crate that has one");
+
+    // Then the file to correct is named, and the label that is already right
+    assert!(
+        refusal.contains(
+            "names `wall_clock`, which crates/origin/BUILD.bazel lists as `//crates/wall-clock` but \
+             crates/origin/Cargo.toml does not declare"
+        ),
+        "{refusal}"
+    );
+}
