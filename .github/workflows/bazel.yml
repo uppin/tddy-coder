@@ -17,12 +17,16 @@ name: Bazel
 #                         one job, beside them: the changed tests and the dependent ones that need the host's tools,
 #                         root or a delegated cgroup (`host-tests.txt` of scripts/bazel-affected.ts). Started only
 #                         when there is one
+#   Test changed Rust code with LiveKit
+#                         one job, beside them: the changed tests and the dependent ones that need a LiveKit server
+#                         (`livekit-tests.txt`), against one server. Started only when there is one
 #   Drop superseded results
 #                         keeps the newest entry of each of these jobs for every open pull request and for master
 #   Rust build, Rust tests, Rust lint
 #                         the checks the ruleset requires: the results of those jobs
-#   Rust tests with host tools
-#                         the result of the job with host tools; the ruleset does not require it
+#   Rust tests with host tools, Rust LiveKit e2e tests
+#                         the results of the job with host tools and of the job with LiveKit; the ruleset requires
+#                         neither
 #
 # Runs on Ubuntu 24.04. The C/C++ toolchain, libclang and the media libraries (PipeWire, SPA,
 # GLib, Wayland, GBM, EGL, XCB) come from Bazel (#1369); the jobs install only what Bazel does not
@@ -105,6 +109,7 @@ jobs:
       test-shards: ${{ steps.shards.outputs.test-shards }}
       lint-shards: ${{ steps.shards.outputs.lint-shards }}
       host-tests: ${{ steps.host.outputs.host-tests }}
+      livekit-tests: ${{ steps.livekit.outputs.livekit-tests }}
     env:
       ON_MASTER: ${{ github.event_name == 'push' && github.ref == 'refs/heads/master' }}
     steps:
@@ -223,6 +228,16 @@ jobs:
           cp "$RUNNER_TEMP/changed/host-tests.txt" "$RUNNER_TEMP/changed-targets/host-tests.txt"
           if [ -s "$RUNNER_TEMP/changed/host-tests.txt" ]; then tests=true; else tests=false; fi
           echo "host-tests=$tests" >> "$GITHUB_OUTPUT"
+
+      - name: Say whether there are tests that need LiveKit
+        id: livekit
+        if: steps.scope.outputs.scope != 'none'
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/changed-targets"
+          cp "$RUNNER_TEMP/changed/livekit-tests.txt" "$RUNNER_TEMP/changed-targets/livekit-tests.txt"
+          if [ -s "$RUNNER_TEMP/changed/livekit-tests.txt" ]; then tests=true; else tests=false; fi
+          echo "livekit-tests=$tests" >> "$GITHUB_OUTPUT"
 
       - name: Keep the lists
         if: steps.scope.outputs.scope != 'none'
@@ -353,7 +368,7 @@ jobs:
   # of each of the jobs above for every open pull request and for master, whose every run reads.
   bazel-changed-retention:
     name: Drop superseded results
-    needs: [bazel-changed, bazel-changed-tests, bazel-changed-host-tests, bazel-changed-lint]
+    needs: [bazel-changed, bazel-changed-tests, bazel-changed-host-tests, bazel-changed-livekit-tests, bazel-changed-lint]
     if: >-
       ${{ !cancelled() && needs.bazel-changed.result != 'skipped' && needs.bazel-changed.outputs.scope != 'none'
       && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
@@ -596,6 +611,61 @@ jobs:
       - *save-results
       - *disk-at-the-end
 
+  # The tests that need a LiveKit server, against one server that scripts/bazel-livekit.sh starts and stops, on what the
+  # compile job compiled. Docker and curl, which that takes, are on the image. Not a required check:
+  # `Rust LiveKit e2e tests` reports it.
+  bazel-changed-livekit-tests:
+    name: Test changed Rust code with LiveKit
+    needs: bazel-changed
+    if: needs.bazel-changed.outputs.livekit-tests == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    env:
+      KIND: tests-livekit # names the cache entry of its results, as for the shards
+    steps:
+      - uses: actions/checkout@v7
+      - *setup-bun
+      - *bazelisk
+      - *cache-key
+      - *cache-restore
+      - *ci-config
+      - *prepare-host
+      - *compiled-of-master
+      - *compiled-aside
+      - *compiled
+      - *results-of-master
+      - *results-aside
+      - *results-of-branch
+      - *serve-results
+      - *without-programs
+
+      - name: Run the tests that need LiveKit
+        id: work
+        run: >-
+          bun scripts/bazel-changed.ts test --livekit --selection ~/.cache/bazel-changed/selection
+          --discard-tested --failed-tests "$RUNNER_TEMP/failed-tests.txt"
+
+      - name: Convert the test logs to JUnit
+        if: ${{ !cancelled() && steps.work.outcome != 'skipped' }}
+        run: >-
+          bun scripts/bazel-junit.ts --output-path "$(scripts/bazel-run.sh info output_path)" --out junit.xml
+          --summary "$RUNNER_TEMP/bazel-report/livekit.txt"
+
+      - name: Keep the test report
+        if: ${{ !cancelled() && steps.work.outcome != 'skipped' }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: bazel-report-livekit
+          path: ${{ runner.temp }}/bazel-report/livekit.txt
+          if-no-files-found: error
+          overwrite: true
+          retention-days: 14
+
+      - *annotate
+      - *finish-results
+      - *save-results
+      - *disk-at-the-end
+
   bazel-changed-lint:
     name: Lint changed Rust code (${{ matrix.shard }})
     needs: bazel-changed
@@ -712,6 +782,19 @@ jobs:
     timeout-minutes: 5
     env:
       OUTCOME: ${{ needs.bazel-changed.outputs.host-tests == 'true' && needs.bazel-changed-host-tests.result || needs.bazel-changed.result }}
+    steps:
+      - *required-check
+
+  # The result of the job with LiveKit, in the same way: green when no test of it was selected, and the compile job
+  # succeeded. Not required by the ruleset either.
+  rust-livekit-tests:
+    name: ${{ contains(needs.*.result, 'cancelled') && 'Rust LiveKit e2e tests (cancelled run)' || 'Rust LiveKit e2e tests' }}
+    needs: [gate, bazel-changed, bazel-changed-livekit-tests]
+    if: ${{ always() && needs.gate.outputs.build != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      OUTCOME: ${{ needs.bazel-changed.outputs.livekit-tests == 'true' && needs.bazel-changed-livekit-tests.result || needs.bazel-changed.result }}
     steps:
       - *required-check
 
