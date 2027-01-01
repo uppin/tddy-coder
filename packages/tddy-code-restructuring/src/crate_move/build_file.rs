@@ -286,6 +286,35 @@ fn into_list(text: &str, list: &Range<usize>, labels: &[&String]) -> String {
 
 /// `text` with `attribute = [labels]` added as `call`'s last argument.
 fn with_attribute(text: &str, call: &Call, attribute: &str, labels: &[&String]) -> String {
+    let quoted = quoted(labels);
+    with_argument(text, call, attribute, |indent| match indent {
+        Some(indent) => {
+            let lines: String = quoted
+                .iter()
+                .map(|label| format!("{indent}        {label},\n"))
+                .collect();
+            format!("[\n{lines}{indent}    ]")
+        }
+        None => format!("[{}]", quoted.join(", ")),
+    })
+}
+
+/// `text` with `attribute = True` added as the last argument of its call number `index`.
+pub(crate) fn with_flag(text: &str, index: usize, attribute: &str) -> String {
+    match calls(text).get(index) {
+        Some(call) => with_argument(text, call, attribute, |_| "True".to_string()),
+        None => text.to_string(),
+    }
+}
+
+/// `text` with `attribute` added as `call`'s last argument. `value` writes what it is set to, given
+/// the indentation of a call written one argument to a line.
+fn with_argument(
+    text: &str,
+    call: &Call,
+    attribute: &str,
+    value: impl Fn(Option<&str>) -> String,
+) -> String {
     let close = call.body.end;
     let last = tokens(&text[call.body.clone()])
         .last()
@@ -293,11 +322,7 @@ fn with_attribute(text: &str, call: &Call, attribute: &str, labels: &[&String]) 
     let needs_comma = last.is_some_and(|(_, what)| what != ',');
     match indentation_before(text, close) {
         Some(indent) => {
-            let lines: String = quoted(labels)
-                .iter()
-                .map(|label| format!("{indent}        {label},\n"))
-                .collect();
-            let argument = format!("{indent}    {attribute} = [\n{lines}{indent}    ],\n");
+            let argument = format!("{indent}    {attribute} = {},\n", value(Some(indent)));
             let added = spliced(text, close - indent.len(), &argument);
             match last {
                 Some((at, _)) if needs_comma => spliced(&added, at + 1, ","),
@@ -309,7 +334,7 @@ fn with_attribute(text: &str, call: &Call, attribute: &str, labels: &[&String]) 
             spliced(
                 text,
                 close,
-                &format!("{separator}{attribute} = [{}]", quoted(labels).join(", ")),
+                &format!("{separator}{attribute} = {}", value(None)),
             )
         }
     }

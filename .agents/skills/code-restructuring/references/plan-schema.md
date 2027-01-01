@@ -158,6 +158,7 @@ files that code left behind still reaches, and reports every widening as a `visi
 
 `to` may be a crate's interface, `packages/x/api`: a directory with a `BUILD.bazel` and no `Cargo.toml`.
 The module then sits beside its `mod.rs`, and must name nothing of the crate it leaves but `crate::api::…`.
+To create one that is not there, add `name`: the package of `packages/x` with `-api` after it.
 
 `name` on `move_module_to_crate` and `move_cluster_to_crate` is the `[package] name` of a crate the move
 creates at `to`; a later operation of the plan moves into it without `name`. The skeleton is `[package]` with

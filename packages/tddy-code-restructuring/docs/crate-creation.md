@@ -20,6 +20,30 @@ created and carries no `name`.
 | `Destination::read_in` | `crate_move/destination.rs` |
 | one creation per cluster | `MovingCluster.creates`, set by `cluster::named_by` |
 
+## An interface
+
+Where `to` ends in `/api` and the workspace has a `MODULE.bazel`, the line creates the interface of the
+crate above it (`crate_move/new_interface.rs`), not a Cargo crate:
+
+```jsonl
+{"op":"move_module_to_crate","anchor":{ … },"to":"packages/tddy-foo/api","name":"tddy-foo-api","reexport":"none"}
+```
+
+| File | What the creation writes |
+|---|---|
+| `<dir>/BUILD.bazel` | a `tddy_rust_api` call with the crate's name |
+| `<dir>/lib.rs`, `<dir>/mod.rs` | the crate root and the module the moved code is declared in |
+| the crate's build file | `has_api = True` in its `tddy_rust_crate` call |
+| the crate's `src/lib.rs` | `pub use tddy_foo_api::api;` before its first item |
+| the root build file | the directory in `FLAT_DEPENDENCY_PACKAGES`, after the crate's other parts |
+
+It is refused when `name` is not `<package>-api`, when the directory is an interface or holds files, when
+no crate is above it, when that crate's build file calls no `tddy_rust_crate` or gives `has_api` already,
+and when its root binds `api` to something else. `Skeleton` lists the files of either kind: one it creates
+or one it changes, each with the text the move is resolved against. The crate's `src/lib.rs` is resolved
+against as it is on disk, because the language server's positions are those of that text, and gains its
+re-export after the move's own edits (`Seeded::finished`).
+
 ## The plan line
 
 `name` is the new crate's `[package] name` on `move_module_to_crate` and `move_cluster_to_crate`. The codec
