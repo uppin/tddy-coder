@@ -59,6 +59,10 @@ pub(crate) struct CliSessionStart<'a> {
     pub route_sources: &'a RouteSources,
     /// The filesystem the start reads and writes through.
     pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// The launch scripts cached in the tddy home, which a start on a target reads; `None`, on a
+    /// host given none, refuses such a start.
+    pub launch_scripts:
+        Option<Arc<dyn tddy_host_roster_api::api::launch_scripts::CachedLaunchScripts>>,
     /// Where the answer wait the session's hooks are written with is recorded.
     pub answer_waits: &'a dyn tddy_session_activity_api::api::session_records::AnswerWaitRecord,
     pub progress: &'a AttachmentProgressSink,
@@ -102,6 +106,8 @@ pub(crate) struct CliSessionStart<'a> {
     pub renewal_site: crate::agent_token_renewal::TokenRenewalSite,
     /// Optional local worktree cut override (`None` in production).
     pub worktree_cut: Option<Arc<dyn tddy_session_split::worktree_cut::WorktreeCut>>,
+    /// The git the session's worktree is cut and pushed with.
+    pub host_git: Arc<dyn tddy_git_api::api::HostGit>,
 }
 
 /// The shell that reaches `target`, resolved as `subject`: an ssh target's transport, or a

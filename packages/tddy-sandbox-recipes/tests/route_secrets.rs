@@ -6,21 +6,23 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use tddy_agent_backend_api::api::provider_route::{HarnessRoute, RouteSecret};
-use tddy_sandbox_api::api::{ExecReadProbe, ReadReason, ReadSpec};
-use tddy_sandbox_recipes::{build_runner_plan, RunnerPlanRequest};
+use tddy_sandbox_contract::builder::SandboxPlan;
+use tddy_sandbox_contract::ports::ExecReadProbe;
+use tddy_sandbox_contract::{SecretSource, SecretSpec};
+use tddy_sandbox_recipes::{build_runner_plan, JailRoute, RunnerPlanRequest};
+use tddy_sandbox_rules::{ReadReason, ReadSpec};
 
-fn a_meta_route() -> HarnessRoute {
-    HarnessRoute {
+fn a_meta_route() -> JailRoute {
+    JailRoute {
         env: vec![(
             "ANTHROPIC_BASE_URL".to_string(),
             "https://api.meta.ai".to_string(),
         )],
-        secret_env: vec![(
-            "ANTHROPIC_AUTH_TOKEN".to_string(),
-            RouteSecret::new("a-meta-key"),
-        )],
-        ..HarnessRoute::default()
+        secrets: vec![SecretSpec {
+            env_name: "ANTHROPIC_AUTH_TOKEN".to_string(),
+            source: SecretSource::Value("a-meta-key".to_string()),
+        }],
+        ..JailRoute::default()
     }
 }
 
@@ -30,7 +32,7 @@ struct TheLinuxProbe;
 
 impl ExecReadProbe for TheLinuxProbe {
     fn process_exec_reads(&self, binary: &Path) -> Vec<ReadSpec> {
-        let mut reads = tddy_sandbox_api::api::system_baseline_reads();
+        let mut reads = tddy_sandbox_rules::system_baseline_reads();
         reads.extend(self.binary_exec_reads(binary));
         reads
     }
@@ -44,7 +46,7 @@ impl ExecReadProbe for TheLinuxProbe {
     }
 }
 
-fn a_routed_plan(route: Option<HarnessRoute>) -> tddy_sandbox_api::api::SandboxPlan {
+fn a_routed_plan(route: Option<JailRoute>) -> SandboxPlan {
     let dir = tempfile::tempdir().expect("dir");
     build_runner_plan(
         &tddy_fs_testing::DiskFs,

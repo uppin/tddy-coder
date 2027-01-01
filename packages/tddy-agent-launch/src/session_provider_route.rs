@@ -12,7 +12,7 @@
 
 use std::path::Path;
 
-use tddy_accounts::AccountsError;
+use tddy_accounts_records::AccountsError;
 use tddy_coding_agent_specs::{routed_agent, CodingAgentRegistry};
 use tddy_core::provider_route::{
     agent_routable, choose_route, resolve_route, HarnessRoute, RouteChoice, RouteEndpoints,

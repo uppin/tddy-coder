@@ -7,8 +7,14 @@ tddy_rust_crate(
     name = "tddy-session-lifecycle-whole-worktree-tests",
     testonly = True,
     lib = False,
+    # The hosts these suites build run `tddy-git`, as the daemon does (`tests/host_git/fixture.rs`).
+    crate_features = [
+        "default",
+        "real-git",
+    ],
     dev_deps = [
         "//packages/tddy-accounts",
+        "//packages/tddy-accounts/records:tddy-accounts-records",
         "//packages/tddy-actions/contract:tddy-actions-contract",
         "//packages/tddy-actions/testing:tddy-actions-testing",
         "//packages/tddy-actions/tools:tddy-actions-tools",
@@ -25,11 +31,14 @@ tddy_rust_crate(
         "//packages/tddy-daemon-sandbox",
         "//packages/tddy-discovery/api:api",
         "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-changeset/fixtures:tddy-changeset-fixtures",
+        "//packages/tddy-stdio",
         "//packages/tddy-fs-testing",
         "//packages/tddy-git",
         "//packages/tddy-git/api:api",
         "//packages/tddy-git/testing:tddy-git-testing",
         "//packages/tddy-github/session-token:tddy-github-session-token",
+        "//packages/tddy-host-roster/api:api",
         "//packages/tddy-host-service",
         "//packages/tddy-projects",
         "//packages/tddy-rpc",
@@ -50,6 +59,9 @@ tddy_rust_crate(
         "//packages/tddy-worktree-service/rules:tddy-worktree-service-rules",
         "//packages/tddy-credentials/api:api",
         "//packages/tddy-credentials/testing:tddy-credentials-testing",
+        "//packages/tddy-workflow-recipes/api:api",
+        "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-workflow",
     ],
     # Host tools Bazel does not deliver (`tmux`, `ssh`): `bazel test --config=host-tools`, which forwards the host's
     # `PATH`.
@@ -61,6 +73,11 @@ tddy_rust_crate(
         "tests/delete_session.rs": "host-tools",
         # ssh
         "tests/close_target_session.rs": "host-tools",
+        "tests/derived_host_start_acceptance.rs": "host-tools",
+        "tests/orchestrator_target_start_acceptance.rs": "host-tools",
+        "tests/ssh_exec_start_acceptance.rs": "host-tools",
+        # ssh-keygen
+        "tests/target_git_key_session_acceptance.rs": "host-tools",
         "tests/remote_hooks_session_acceptance.rs": "host-tools",
         "tests/remote_target_session_acceptance.rs": "host-tools",
     },

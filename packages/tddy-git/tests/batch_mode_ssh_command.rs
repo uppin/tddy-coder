@@ -1,7 +1,7 @@
 //! The `GIT_SSH_COMMAND` a daemon-run git operation runs with once its key is settled
 //! (`#key-unlock` 5/7): never one that could prompt.
 
-use tddy_git::batch_mode_ssh_command;
+use tddy_git::api::batch_mode_ssh_command;
 
 #[test]
 fn with_no_configured_command_git_runs_plain_ssh_in_batch_mode() {

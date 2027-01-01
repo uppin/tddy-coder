@@ -2,7 +2,7 @@ use crate::project_storage::find_project_on;
 use crate::project_storage::read_projects_on;
 use crate::project_storage::write_projects_on;
 use std::path::Path;
-use tddy_git_api::api::GitPlumbing;
+use tddy_git_contract::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
 
 /// Resolves the default remote name for a registered project.
@@ -79,7 +79,7 @@ pub fn effective_integration_base_ref_for_project(
         .ok_or_else(|| anyhow::anyhow!("unknown project: {}", project_id))?;
     match &project.main_branch_ref {
         Some(r) => {
-            tddy_git_api::api::validate_chain_pr_integration_base_ref(r)
+            tddy_git_contract::validate_chain_pr_integration_base_ref(r)
                 .map_err(|e| anyhow::anyhow!("invalid main_branch_ref: {}", e))?;
             log::info!(
                 "effective_integration_base_ref_for_project: project_id={} ref={}",
@@ -117,7 +117,7 @@ pub fn effective_integration_base_ref_for_project(
 
 /// Sets (or replaces) the stored default integration base ref for `project_id`.
 ///
-/// Validates `main_branch_ref` with [`tddy_git_api::api::validate_chain_pr_integration_base_ref`] **before**
+/// Validates `main_branch_ref` with [`tddy_git_contract::validate_chain_pr_integration_base_ref`] **before**
 /// touching the registry, so a rejected ref never mutates `projects.yaml`. Errors when `project_id`
 /// is unknown.
 pub fn set_project_default_branch(
@@ -131,7 +131,7 @@ pub fn set_project_default_branch(
         project_id,
         main_branch_ref
     );
-    tddy_git_api::api::validate_chain_pr_integration_base_ref(main_branch_ref)
+    tddy_git_contract::validate_chain_pr_integration_base_ref(main_branch_ref)
         .map_err(|e| anyhow::anyhow!("invalid main_branch_ref: {}", e))?;
     let mut projects = read_projects_on(fs, projects_dir)?;
     let project = projects

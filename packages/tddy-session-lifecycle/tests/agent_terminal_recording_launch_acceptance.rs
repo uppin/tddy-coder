@@ -102,6 +102,7 @@ fn minimal_service_with_manager(
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
+    .with_host_git(tddy_git_testing::repo_git())
 }
 
 fn create_test_repo_with_origin(dir: &std::path::Path) {

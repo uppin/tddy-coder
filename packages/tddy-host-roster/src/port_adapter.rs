@@ -5,6 +5,11 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use tddy_host_roster_api::api::launch_scripts::HostLaunchScript as ModelScript;
+use tddy_host_roster_api::api::roster_values::{
+    DiskReading, Reachability, RosterError, RosterHostKind, RosterHostView, RosterOrigin,
+};
+use tddy_host_roster_scripts::repo_key_for;
 use tddy_host_service_api::api::host_lifecycle::{HostLifecycleState, HostPower};
 use tddy_host_service_api::api::host_roster_port::{HostRosterPort, RosterCaller};
 use tddy_rpc::Status;
@@ -15,10 +20,6 @@ use tddy_service_interface::proto::host::{
 };
 use tokio::sync::mpsc;
 
-use crate::model::{
-    DiskReading, HostLaunchScript as ModelScript, Reachability, RosterError, RosterHostKind,
-    RosterHostView, RosterOrigin,
-};
 use crate::poller::RosterPoller;
 use crate::roster::HostRoster;
 
@@ -343,7 +344,7 @@ impl HostRosterPort for RosterPort {
             .map_err(roster_status)?;
         Ok((
             set.scripts.iter().map(script_of).collect(),
-            crate::model::repo_key_for(repo),
+            repo_key_for(repo),
         ))
     }
 }

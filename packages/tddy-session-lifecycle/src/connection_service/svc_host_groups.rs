@@ -80,6 +80,16 @@ pub(crate) struct HostPorts {
     pub(super) artifact_manifests: Option<
         Arc<dyn tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifests>,
     >,
+    /// What finds the workflow recipe a managed session is driven by. `None`, which refuses such a
+    /// start or resume, until the composition root installs one with
+    /// [`DaemonSessionHost::with_workflow_recipes`].
+    pub(super) workflow_recipes:
+        Option<Arc<dyn tddy_workflow_recipes_api::api::recipe_resolver::WorkflowRecipes>>,
+    /// What reads the launch scripts cached in the tddy home, for a start or resume on a target.
+    /// `None`, which refuses such a launch, until the composition root installs one with
+    /// [`DaemonSessionHost::with_launch_scripts`].
+    pub(super) launch_scripts:
+        Option<Arc<dyn tddy_host_roster_api::api::launch_scripts::CachedLaunchScripts>>,
     /// What captures an agent that outlives its stop grace or goes quiet mid-turn. One that
     /// refuses every capture until [`DaemonSessionHost::with_agent_capturer`].
     pub(super) agent_capturer: Arc<dyn tddy_process_capture_api::api::AgentCapturer>,
@@ -108,6 +118,8 @@ impl HostPorts {
             demo_vm: None,
             demo_plans: None,
             artifact_manifests: None,
+            workflow_recipes: None,
+            launch_scripts: None,
             agent_capturer: Arc::new(super::svc_agent_capture_wiring::NoAgentCapturer),
             semantic_indexer: Arc::new(super::svc_semantic_index_wiring::NoSemanticIndexer),
         }
@@ -125,10 +137,9 @@ pub(crate) struct HostInstalls {
     /// identity.
     pub(super) account_identity_probe:
         Option<tddy_agent_launch::session_acting_identity::AccountIdentityProbe>,
-    /// The daemon's one throttle over vault passphrases, shared with `UnlockVault`. `None`
-    /// (unwired) means a start settles nothing — the launch gate's vault prompt has nothing to
-    /// throttle through — and vault reads fail per-read, as before `#vault-prompt` 3/5.
-    pub(super) unlock_throttle: Option<Arc<dyn tddy_credentials_api::api::UnlockGate>>,
+    /// What a locked vault's owner is asked for its passphrase through. `None` (unwired) means a
+    /// start settles nothing and vault reads fail per-read, as before `#vault-prompt` 3/5.
+    pub(super) vault_gate: Option<Arc<dyn tddy_accounts_api::api::VaultGate>>,
     /// This daemon's session-token signer and the verifier for every daemon's tokens — the same
     /// value `tddy_daemon_auth::build_auth_entries_with` built the RPC gate from. What mints an
     /// agent's own credential for a split or jailed-codebase session. `None` means this daemon
@@ -160,10 +171,11 @@ pub(crate) struct HostInstalls {
     /// `WaitProjectNotifications` and `ReadProjectNotifications` tools read (`#home-inbox` 7/8).
     /// `None` on a host with none installed, whose tools then refuse.
     pub(super) project_notification_log:
-        Option<Arc<tddy_session_activity::project_notification_log::ProjectNotificationLog>>,
-    /// The project-home watch tools' store (`#activity-wake` 2/3); `None` on a host with none.
+        Option<Arc<dyn tddy_session_activity::api::project_notifications::ProjectNotifications>>,
+    /// The project-home watch tools' watches, waits and inbox (`#activity-wake` 2/3); `None` on a
+    /// host with none.
     pub(super) session_watches:
-        Option<Arc<tddy_session_activity::session_watches::SessionWatchStore>>,
+        Option<Arc<dyn tddy_session_activity::api::session_inbox::SessionFollowing>>,
     /// This host's automations (`#automations` 2/4), installed by the composition root.
     pub(super) automations:
         Option<Arc<dyn tddy_automations_api::api::host_automations::HostAutomations>>,
@@ -176,6 +188,10 @@ pub(crate) struct HostInstalls {
     /// work that needs it.
     pub(super) host_worktrees:
         Option<Arc<dyn tddy_worktree_service_api::api::host_worktrees::HostWorktrees>>,
+    /// The git sessions' worktrees are cut, read and pushed with, installed by the composition
+    /// root ([`DaemonSessionHost::with_host_git`]). `None` refuses, by name, the work that needs
+    /// it.
+    pub(super) host_git: Option<Arc<dyn tddy_git_api::api::HostGit>>,
     /// What a running session settles its owner's locked vault with — the agent's GitHub token, a
     /// resume, the work-item and work-queue tools (`#vault-prompt` 5/5); `None` refuses a locked
     /// vault at once, as before.
@@ -233,6 +249,9 @@ pub(crate) struct HostInstalls {
     /// ([`DaemonSessionHost::with_session_mirrors`]). `None` refuses to hold a clone.
     pub(super) session_mirrors:
         Option<Arc<dyn tddy_session_sync_api::api::mirrors::SessionMirrors>>,
+    /// What runs a model agent's conversation, installed by the composition root
+    /// ([`DaemonSessionHost::with_model_loops`]). `None` refuses to open one.
+    pub(super) model_loops: Option<Arc<dyn tddy_discovery_api::api::subagent::ModelLoops>>,
     /// What runs project-home session git ops in place of `run_git_op`; `None` except when a test
     /// installs a double ([`DaemonSessionHost::with_session_git_op_runner`]).
     pub(super) session_git_op_runner:
@@ -286,8 +305,11 @@ pub(crate) struct HostRegistries {
     /// This host's notification relay once it starts, shared with the exec-tool handler that
     /// starts it (`n5`): the activity service asks its follow interests whether anything wants a
     /// session's `activity` events, and the relay itself starts later, on the daemon's wiring.
-    pub(super) notification_relay:
-        Arc<std::sync::OnceLock<Arc<tddy_session_activity::notification_relay::NotificationRelay>>>,
+    pub(super) notification_relay: Arc<
+        std::sync::OnceLock<
+            Arc<dyn tddy_session_activity::api::notification_relay::NotificationRelaying>,
+        >,
+    >,
     /// This host's own handle, installed once the top-level `Arc` exists (`runtime::build`), from
     /// which each jail's sandbox-IPC bridge is built. Weak: it is a field of the host itself.
     pub(super) sandbox_rpc_bridge:

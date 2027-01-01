@@ -18,11 +18,6 @@
       "class": "deep_module",
       "note": "accounts.AccountsService \u2014 what a person can see and curate in a daemon's credential store"
     },
-    "tddy-acp": {
-      "path": "packages/tddy-acp",
-      "class": "deep_module",
-      "note": "Shared ACP glue for tddy: unified client, the workflow ACP agent, and event/intent mapping"
-    },
     "tddy-acp-stub": {
       "path": "packages/tddy-acp-stub",
       "class": "library_for_tests",
@@ -489,10 +484,20 @@
       "class": "wiring_tests_only",
       "note": "Tests of tddy-screen-sharing over a real, sealed credential vault and the real sync engine, which the screen-sharing crate's own tests may not name (no product code)"
     },
+    "tddy-accounts/records": {
+      "path": "packages/tddy-accounts/records",
+      "class": "library",
+      "note": "The rules that turn vault records into an identity or a provider account: no store, no I/O"
+    },
     "tddy-accounts/whole/wiring-tests": {
       "path": "packages/tddy-accounts/whole/wiring-tests",
       "class": "wiring_tests_only",
       "note": "Tests of tddy-accounts over a real, sealed credential vault, which the accounts crate's own tests may not name (no product code)"
+    },
+    "tddy-host-roster/scripts": {
+      "path": "packages/tddy-host-roster/scripts",
+      "class": "library",
+      "note": "What a launch script's writer and reader both compute from text: its place on a target, its keys and hashes, the tddy-tools shim and the examples (part of tddy-host-roster)"
     },
     "tddy-host-roster/whole/wiring-tests": {
       "path": "packages/tddy-host-roster/whole/wiring-tests",
@@ -636,8 +641,13 @@
     },
     "tddy-projects": {
       "path": "packages/tddy-projects",
-      "class": "deep_module",
-      "note": "The repositories a daemon knows, their hosts and their branches \u2014 project.ProjectService. Extracted from tddy-daemon"
+      "class": "library",
+      "note": "The project registry: projects.yaml over the filesystem port it is handed, and the rules of a project row, see \u00a7 Corrections"
+    },
+    "tddy-projects-contract": {
+      "path": "packages/tddy-projects/contract",
+      "class": "contract",
+      "note": "A project row and the ProjectStore port (part of tddy-projects)"
     },
     "tddy-pty": {
       "path": "packages/tddy-pty",
@@ -727,7 +737,7 @@
     "tddy-sandbox-contract": {
       "path": "packages/tddy-sandbox/contract",
       "class": "contract",
-      "note": "The sandbox host-effect ports' contract: the PlanMaterializer, ExecReadProbe, ContextDirBuilder and ContextTree traits a wiring crate injects the implementation of, the SandboxPorts handle, and the copy, symlink and secret values they are asked about; no behaviour of its own."
+      "note": "The sandbox host-effect ports' contract: the PlanMaterializer, ExecReadProbe, ContextDirBuilder and ContextTree traits a wiring crate injects the implementation of, the SandboxPorts handle, the copy, symlink and secret values they are asked about, and the plan values: the plan and its builder, the egress policy and the error; no I/O."
     },
     "tddy-sandbox-testing": {
       "path": "packages/tddy-sandbox/testing",
@@ -766,8 +776,8 @@
     },
     "tddy-sandbox-recipes": {
       "path": "packages/tddy-sandbox-recipes",
-      "class": "deep_module",
-      "note": "Generic sandbox recipes and tool-jail lowering composed on tddy-sandbox builders"
+      "class": "library",
+      "note": "Generic sandbox recipes and tool-jail lowering composed on the sandbox contract's builder: a fixed table from declared tools and a named shape to a plan. It reads and writes the jail's files only through the filesystem port it is handed."
     },
     "tddy-sandbox-runner": {
       "path": "packages/tddy-sandbox-runner",

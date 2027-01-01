@@ -113,6 +113,19 @@ pub struct DirectoryHarnessProfiles;
 
 impl HarnessProfileSource for DirectoryHarnessProfiles {}
 
+impl DirectoryHarnessProfiles {
+    /// The canonical read itself, which never refuses: a per-file problem is skipped with a
+    /// warning, and only an unwired source has anything else to say.
+    #[must_use]
+    pub fn profiles_in(
+        &self,
+        fs: &dyn tddy_fs_contract::Fs,
+        dir: &std::path::Path,
+    ) -> Vec<HarnessProfile> {
+        directory_harness_profiles(fs, dir)
+    }
+}
+
 /// The unwired [`HarnessProfileSource`]: refuses a start instead of answering it. An unwired
 /// host must not run a start whose `agent` would resolve against a made-up answer — an empty
 /// list reads exactly like "this name is no profile", and the start would run as sent. Every

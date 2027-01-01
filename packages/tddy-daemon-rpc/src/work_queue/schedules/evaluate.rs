@@ -202,6 +202,7 @@ impl ScheduleCtx<'_> {
                 queue,
                 trunk: self.trunk,
                 engine: self.engine,
+                host_git: self.host_git,
             },
         )
         .await;

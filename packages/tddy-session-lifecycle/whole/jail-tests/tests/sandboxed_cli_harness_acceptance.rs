@@ -22,7 +22,7 @@ use tddy_actions_testing::a_tool_host;
 use tddy_sandbox_fixtures::host_capability::host_offers;
 
 use futures_util::StreamExt;
-use tddy_accounts::{endpoints_for, preset, ProviderAccount};
+use tddy_accounts_records::{endpoints_for, preset, ProviderAccount};
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::load_agent_registry;
 use tddy_core::session_metadata::read_session_metadata_on;
@@ -430,6 +430,7 @@ fn session_host(
     .with_conversation_worktrees(std::sync::Arc::new(
         tddy_subagent_worktree::GitConversationWorktrees,
     ))
+    .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))

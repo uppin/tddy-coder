@@ -64,7 +64,7 @@ test //packages/tddy-session-activity:test-cross_host_presence_unit
 test //packages/tddy-session-activity:test-cursor_transcript_activity
 test //packages/tddy-session-activity:test-follow_unreachable_record
 test //packages/tddy-session-activity:test-fs_port
-test //packages/tddy-session-activity:test-group_stack_changed_activity
+test //packages/tddy-daemon-rpc:test-group_stack_changed_activity
 test //packages/tddy-session-activity:test-hook_decision_question_permission
 test //packages/tddy-session-activity:test-idle_transition_events_acceptance
 test //packages/tddy-session-activity:test-idle_transition_watch_kinds_acceptance
@@ -100,7 +100,7 @@ test //packages/tddy-session-activity:test-session_watches_unit
 test //packages/tddy-session-activity/whole/wiring-tests:test-stack_plan_json_from_store
 test //packages/tddy-session-activity:test-trunk_feed
 test //packages/tddy-session-activity:test-trunk_watch_acceptance
-test //packages/tddy-session-activity:test-work_queue_activity_acceptance
+test //packages/tddy-daemon-rpc:test-work_queue_activity_acceptance
 test //packages/tddy-session-activity/whole/wiring-tests:test-worktree_removal_eligibility
 test //packages/tddy-session-activity/whole/wiring-tests:test-session_list_cli_rows
 test //packages/tddy-session-activity/whole/wiring-tests:test-session_list_queue_and_orchestrator
@@ -124,7 +124,7 @@ test //packages/tddy-session-split:tddy-session-split-unit
 test //packages/tddy-session-split:test-fs_port
 test //packages/tddy-session-split:test-split_agent_wiring_acceptance
 test //packages/tddy-session-split:test-split_room_hosting_port
-test //packages/tddy-session-split:test-supervised_worktree_ops
+test //packages/tddy-session-split/whole/wiring-tests:test-supervised_worktree_ops
 test //packages/tddy-session-tool-client:tddy-session-tool-client-unit
 test //packages/tddy-session-tool-client:test-approval_request_is_not_cut_at_the_remote_block_cap
 test //packages/tddy-session-tool-client:test-conversation_reply_protobuf_acceptance

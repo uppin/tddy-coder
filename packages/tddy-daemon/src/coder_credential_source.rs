@@ -7,7 +7,8 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_accounts::{AccountsError, CoderAccount, CoderAccountError, CoderAccounts};
+use tddy_accounts::{CoderAccount, CoderAccountError, CoderAccounts};
+use tddy_accounts_records::AccountsError;
 use tddy_credentials::{AccountId, VaultState};
 use tddy_host_service::coder_derived_hosts::{CoderAccountRef, CoderAccountSource};
 use tddy_host_service::coder_workspaces::{

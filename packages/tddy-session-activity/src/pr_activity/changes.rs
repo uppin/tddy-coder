@@ -2,12 +2,7 @@
 //! `pr_activity` by its file gate (`docs/dev/changesets/2026-11-30-watch-any-activity.md`), and
 //! re-exported from there, so every path that names a change keeps working.
 
-/// A repository, `owner/name`.
-#[derive(Debug, Clone, PartialEq, Eq, Hash, PartialOrd, Ord)]
-pub struct PrRepo {
-    pub owner: String,
-    pub name: String,
-}
+use tddy_session_activity_rules::pull_requests::PrRepo;
 
 /// One session subscribed to one pull request.
 #[derive(Debug, Clone, PartialEq, Eq)]

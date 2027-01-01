@@ -24,7 +24,7 @@ use std::time::Duration;
 use tddy_actions_testing::a_tool_host;
 
 use futures_util::StreamExt;
-use tddy_accounts::{endpoints_for, preset, ProviderAccount};
+use tddy_accounts_records::{endpoints_for, preset, ProviderAccount};
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::load_agent_registry;
 use tddy_core::session_metadata::{
@@ -609,13 +609,18 @@ fn a_session_host(config: DaemonConfig, tddy_home: PathBuf) -> DaemonSessionHost
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
+        tddy_agent_launch::host_coding_agents::no_coding_agents(std::sync::Arc::new(
+            tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),
+        )),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
+    .with_host_git(suite_host_git())
 }
+
+include!("../host_git/fixture.rs");
 
 fn register_project(projects_dir: &Path, repo_path: &Path) {
     std::fs::create_dir_all(projects_dir).unwrap();

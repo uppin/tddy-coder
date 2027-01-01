@@ -32,6 +32,10 @@ crate, generic over `prost::Message` (a library may not depend on an interface, 
 messages live in `tddy-service-interface`); `roster::roster_seed` keeps the
 `SessionAgentRoster` spelling of it and the wrapper that reads the environment.
 
+A host that runs a model agent without naming the turn loop opens it through the interface's
+`ModelLoops` port, with the conversation in one `ModelLoop` value; `subagent::SpecializedModelLoops`
+is the implementation, each conversation a `SpecializedSubagentSession` of its own.
+
 `agent_def::load_agent_defs_on` classifies each `<tddyhome>/agents/*.yaml` through
 `read_agent_def_document` → `AgentDefDocument` (a definition, a harness profile, or malformed); a
 profile — any document with a top-level `harness:` key, `harness_profile::names_a_harness` — is

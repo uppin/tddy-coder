@@ -1,0 +1,18 @@
+[package]
+name = "tddy-projects-contract"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "A project row and the project-registry port, with no storage of its own."
+
+[lib]
+name = "tddy_projects_contract"
+path = "src/lib.rs"
+
+[dependencies]
+tddy-git-contract = { path = "../../tddy-git/contract" }
+tddy-git-exec-contract = { path = "../../tddy-git-exec/contract" }
+tddy-rpc = { path = "../../tddy-rpc" }
+anyhow = "1"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+serde = { version = "1", features = ["derive"] }

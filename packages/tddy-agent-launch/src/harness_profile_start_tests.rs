@@ -73,7 +73,7 @@ mod through_the_tool_session_route {
 
     use std::sync::Arc;
 
-    use tddy_accounts::{endpoints_for, preset, ProviderAccount};
+    use tddy_accounts_records::{endpoints_for, preset, ProviderAccount};
     use tddy_core::provider_route::RouteSources;
     use tddy_core::provider_route_file::route_from_json;
     use tddy_credentials_api::api::{AccountId, SecretString};
@@ -104,6 +104,7 @@ mod through_the_tool_session_route {
         );
         let agents = crate::host_coding_agents::host_coding_agents(
             &tddy_fs_testing::disk_fs(),
+            Arc::new(tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build()),
             std::path::Path::new("/nonexistent-tddy-home"),
         )
         .expect("the built-in coding agents load");

@@ -12,8 +12,7 @@
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::ORCHESTRATOR_ROLE;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
-use tddy_git::api::home_worktree_path;
-use tddy_git::ensure_session_home_worktree;
+use tddy_git_api::api::{home_worktree_path, HomeWorktreeCut};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::StartSessionRequest;
 use tddy_session_split::split_ports::TokenBearer;
@@ -122,28 +121,37 @@ impl LaunchSessions {
             os_user,
             &metadata.project_id,
         )?;
+        let host_git = self.host_git()?;
         let repo_root = tddy_session_split::service_util::project_repo_root_for_user(
-            &self.fs, &project, os_user,
+            &self.fs, &*host_git, &project, os_user,
         )
         .await?;
         let worktrees_root = tddy_git_api::api::worktree_dir(&repo_root);
         let placed_on_the_shared_home = metadata.repo_path.as_deref().map(std::path::Path::new)
             == Some(home_worktree_path(&worktrees_root, &project.project_id).as_path());
         if placed_on_the_shared_home {
-            let trunk =
-                main_branch_ref_of(&self.git_program()?, &*self.fs, &projects_dir, &project)?;
-            let worktree = ensure_session_home_worktree(
+            let trunk = main_branch_ref_of(
                 &self.git_program()?,
+                &*host_git,
                 &*self.fs,
-                &repo_root,
-                &worktrees_root,
-                &project.project_id,
-                &metadata.session_id,
-                &trunk,
-            )
-            .map_err(|error| {
-                Status::failed_precondition(format!("the session's home worktree: {error}"))
-            })?;
+                &projects_dir,
+                &project,
+            )?;
+            let worktree = host_git
+                .ensure_session_home_worktree(
+                    &self.git_program()?,
+                    &*self.fs,
+                    HomeWorktreeCut {
+                        main_repo: &repo_root,
+                        worktrees_root: &worktrees_root,
+                        project_id: &project.project_id,
+                        session_id: &metadata.session_id,
+                        main_branch_ref: &trunk,
+                    },
+                )
+                .map_err(|error| {
+                    Status::failed_precondition(format!("the session's home worktree: {error}"))
+                })?;
             let sessions_base = tddy_daemon_kernel::user_paths::sessions_base_for_user(
                 os_user,
                 Some(&self.tddy_data_dir),
@@ -191,6 +199,7 @@ impl LaunchSessions {
             })?;
         crate::svc_ensure_project_home::fast_forward_home(
             &self.git_program()?,
+            &*host_git,
             &*self.fs,
             &projects_dir,
             &home,

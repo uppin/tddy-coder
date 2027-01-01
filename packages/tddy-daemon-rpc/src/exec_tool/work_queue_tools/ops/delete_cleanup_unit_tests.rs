@@ -73,6 +73,7 @@ fn github_source(_env: &OpEnv) -> GithubSource {
     GithubSource {
         fs: std::sync::Arc::new(tddy_fs_testing::DiskFs),
         git: tddy_workspace_bins::git_stub::git_resolver(),
+        host_git: None,
         projects_dir: PathBuf::from("/nonexistent-projects"),
         project_id: PROJECT.to_string(),
         os_user: "testdev".to_string(),

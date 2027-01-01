@@ -2,14 +2,12 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 
 tddy_rust_crate(
     name = "tddy-projects",
-    has_api = True,
     deps = [
-        "//packages/tddy-core",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
-        "//packages/tddy-git/api:api",
+        "//packages/tddy-git/contract:tddy-git-contract",
+        "//packages/tddy-projects/contract:tddy-projects-contract",
         "//packages/tddy-rpc",
-        "//packages/tddy-service-interface",
     ],
     dev_deps = [
         "//packages/tddy-fs-testing",

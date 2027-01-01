@@ -17,7 +17,7 @@ mod project_home_support;
 
 use ensure_project_home_world::{a_claude_cli_spec, a_daemon_with_a_project, World};
 use project_home_support::{
-    a_caller_token, current_os_user, this_daemons_session_tokens, PROJECT_ID,
+    a_caller_token, current_os_user, this_daemons_session_tokens, PROJECT_ID, STUB_ECHOED_ALL,
 };
 use std::path::{Path, PathBuf};
 use tddy_daemon_kernel_config::daemon_hook_urls;
@@ -50,13 +50,7 @@ impl World {
             .get(session_id)
             .await
             .expect("the agent is running");
-        // The stub's last dump line, so everything before it is in the capture too.
-        let shown = a_capture_showing(
-            &handle.capture,
-            "ENVDUMPENV TDDY_REMOTE_DAEMON_SOCKET=[",
-            PTY_STUB_OUTPUT,
-        )
-        .await;
+        let shown = a_capture_showing(&handle.capture, STUB_ECHOED_ALL, PTY_STUB_OUTPUT).await;
         ALaunch { shown }
     }
 

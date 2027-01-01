@@ -69,10 +69,3 @@ A suite that spawns a real jail must install a backend, so it cannot live in a d
 - darwin's `profile_loopback_validity` suite: `packages/tddy-sandbox-darwin/whole/wiring-tests`
 
 Each installs the platform backend (beside its framing install) before spawning.
-
-## Still open
-
-`tddy-daemon-sandbox` still depends on `tddy-sandbox-recipes` (row `P160`). Cutting it needs a
-recipes `:api` plus a `SandboxRecipes` port installed beside `SandboxBackend` — follow-up node
-SR2, after C1 #1539 puts `HarnessRoute` in an api. Folding recipes into daemon-sandbox was
-rejected: it deletes a crate and grows a deep module.

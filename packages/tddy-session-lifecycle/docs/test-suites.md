@@ -16,7 +16,8 @@ that live below this crate: `action_service_acceptance` and `action_sandbox_acce
 The suites that wire this crate to another deep module's implementation live in
 [`whole/wiring-tests`](../whole/wiring-tests/README.md), a tests-only part: the session room over real
 LiveKit, the suites that install the LiveKit plugin's peer routing, the one-call host launch through
-the real hosts roster, and the check that the session tool client's token-renewal constants match
+the real hosts roster, the managed-codebase workflow over the real
+recipes, and the check that the session tool client's token-renewal constants match
 `tddy-agent-launch`'s. They share the fixtures of `tests/` with `#[path]`.
 
 `./test -p tddy-session-lifecycle` therefore exercises the crate. That is the point of them being

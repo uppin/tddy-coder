@@ -14,6 +14,7 @@
 
 use std::collections::BTreeSet;
 
+use super::contract_crates::ContractCrates;
 use super::destination::Destination;
 use super::manifest_edits;
 use super::source_scan::{items_of_module, sightings};
@@ -60,7 +61,7 @@ pub(crate) struct PathSurvey {
 ///
 /// A path is surveyed when it is relative to the file's own crate (`crate`, `self`, `super`) or
 /// names a crate. A `use` item's first segment is a crate unless the file binds the name itself; in
-/// code a path is only read as one when the origin's manifest declares its first segment, because
+/// code a path is only read as one when the origin's manifest or build file declares its first segment, because
 /// `PermissionMode::Plan` and `mpsc::channel` are paths too, and a dependency line for either would
 /// be a manifest edit nobody asked for.
 ///
@@ -75,7 +76,12 @@ pub(crate) fn survey_moved_file(
     module_path: &[String],
 ) -> Result<PathSurvey> {
     let manifest = workspace.read(&format!("{}/Cargo.toml", origin.dir))?;
-    let bound = names_bound_by(text, &manifest);
+    let interfaces = ContractCrates::of(workspace, &origin.dir)?;
+    let is_declared = |name: &str| {
+        target_tables::declares_dependency_in_any_table(&manifest, name)
+            || interfaces.declares(name)
+    };
+    let bound = names_bound_by(text, &is_declared);
     let mut paths = Vec::new();
 
     for sighting in sightings(text) {
@@ -88,8 +94,7 @@ pub(crate) fn survey_moved_file(
             if is_a_built_in_root(head) || bound.contains(head) {
                 continue;
             }
-            if !sighting.in_use && !target_tables::declares_dependency_in_any_table(&manifest, head)
-            {
+            if !sighting.in_use && !is_declared(head) {
                 continue;
             }
         }
@@ -128,12 +133,12 @@ pub(crate) fn survey_moved_file(
 /// segment is no crate — `use Kind::*;` in a function over an `enum Kind` of the same file.
 ///
 /// A name bound only by importing an item of the crate with that same name (`use async_trait::
-/// async_trait;`), where `manifest` declares the crate, does not shadow the crate: see
+/// async_trait;`), where the origin declares the crate, does not shadow the crate: see
 /// [`bound_only_by_their_own_crate`].
-fn names_bound_by(text: &str, manifest: &str) -> BTreeSet<String> {
+fn names_bound_by(text: &str, is_declared: &dyn Fn(&str) -> bool) -> BTreeSet<String> {
     let mut bound = names_bound_in(text);
     for own in bound_only_by_their_own_crate(text) {
-        if target_tables::declares_dependency_in_any_table(manifest, &own) {
+        if is_declared(&own) {
             bound.remove(&own);
         }
     }

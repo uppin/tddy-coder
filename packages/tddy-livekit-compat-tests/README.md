@@ -17,6 +17,6 @@ eval $(./run-livekit-testkit-server | grep '^export ')
 scripts/bazel-livekit.sh //packages/tddy-livekit-compat-tests:all //packages/tddy-livekit-testkit:all
 ```
 
-Without `LIVEKIT_TESTKIT_WS_URL`, the script starts one server for the run. On a PR, the
-`Rust LiveKit e2e tests` check runs every suite that needs a server, this package's among them,
-against one shared server.
+Without `LIVEKIT_TESTKIT_WS_URL`, the script starts one server for the run. On CI, the
+`Rust LiveKit e2e tests` check runs the suites that need a server and that the change reaches, this
+package's among them, against one shared server.

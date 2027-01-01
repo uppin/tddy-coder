@@ -54,7 +54,7 @@ test //packages/tddy-agent-launch:test-start_task_log_lines
 test //packages/tddy-session-lifecycle/whole/wiring-tests:test-start_vault_unlock_acceptance
 test //packages/tddy-worktree-service/whole/wiring-tests:test-supervised_delete_worktree
 test //packages/tddy-agent-launch:test-supervised_signals
-test //packages/tddy-agent-launch:test-supervised_start_checks
+test //packages/tddy-session-lifecycle/whole/wiring-tests:test-supervised_start_checks
 test //packages/tddy-agent-launch:test-target_agent_git_ssh_acceptance
 test //packages/tddy-agent-launch:test-target_back_channel_shell_acceptance
 test //packages/tddy-agent-launch:test-target_git_key_acceptance
@@ -102,7 +102,7 @@ test //packages/tddy-sandbox-recipes:test-fs_port
 test //packages/tddy-sandbox-recipes:test-lower_jail_sections_unit
 test //packages/tddy-sandbox-recipes:test-lower_mirror_over_a_seeded_home_unit
 test //packages/tddy-sandbox-recipes:test-lower_network_unit
-test //packages/tddy-sandbox-recipes:test-persistent_home_unit
+test //packages/tddy-actions/tools:test-persistent_home_unit
 test //packages/tddy-sandbox-recipes:test-route_files
 test //packages/tddy-sandbox-recipes:test-route_secrets
 test //packages/tddy-sandbox-recipes:test-tool_grants_unit

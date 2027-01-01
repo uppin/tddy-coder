@@ -68,6 +68,8 @@ pub(crate) struct GitEnv {
     pub(crate) fs: Arc<dyn tddy_fs_contract::Fs>,
     /// The git the queue's git steps run, resolved at each use.
     pub(crate) git: tddy_git_exec_contract::GitResolver,
+    /// The host's git operations.
+    pub(crate) host_git: Arc<dyn tddy_git_api::api::HostGit>,
     pub(crate) store: WorkQueueStore,
     pub(crate) projects_dir: PathBuf,
     pub(crate) project_id: String,
@@ -231,7 +233,13 @@ impl GitEnv {
     }
 
     pub(crate) fn default_branch(&self, project: &ProjectData) -> String {
-        project_default_branch(&self.git, &self.fs, &self.projects_dir, project)
+        project_default_branch(
+            &self.git,
+            &*self.host_git,
+            &self.fs,
+            &self.projects_dir,
+            project,
+        )
     }
 
     pub(crate) fn target_for(&self, node: &WorkItem) -> Option<SessionTarget> {
@@ -439,7 +447,7 @@ impl GitEnv {
         engine
             .rebase_onto(
                 &(self.git)().map_err(|e| e.to_string())?,
-                &*crate::git_plumbing(),
+                &*self.host_git,
                 &repo_root,
                 base_ref,
                 &old_base,
@@ -499,8 +507,8 @@ pub(super) fn node_of<'a>(stack: &'a WorkQueue, node_id: &str) -> Result<&'a Wor
 /// work-item git tools.
 pub(super) fn vault_gate_of(
     work: &GitWork,
-) -> Option<(&'static str, tddy_accounts::VaultOperation)> {
-    use tddy_accounts::VaultOperation;
+) -> Option<(&'static str, tddy_accounts_api::api::VaultOperation)> {
+    use tddy_accounts_api::api::VaultOperation;
     match work {
         GitWork::Merge { .. } => Some((
             tddy_tool_engine::work_item_git_tools::PR_MERGE,
@@ -532,6 +540,7 @@ pub(super) fn vault_gate_of(
 
 pub(crate) fn project_default_branch(
     git: &tddy_git_exec_contract::GitResolver,
+    plumbing: &dyn tddy_git_api::api::GitPlumbing,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     projects_dir: &Path,
     project: &ProjectData,
@@ -541,7 +550,7 @@ pub(crate) fn project_default_branch(
         .and_then(|git| {
             tddy_projects::project_storage::effective_integration_base_ref_for_project(
                 &git,
-                &*crate::git_plumbing(),
+                plumbing,
                 fs.as_ref(),
                 projects_dir,
                 &project.project_id,

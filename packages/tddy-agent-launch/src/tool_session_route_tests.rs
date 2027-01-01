@@ -4,7 +4,7 @@
 
 use std::sync::Arc;
 
-use tddy_accounts::{endpoints_for, preset, presets, PresetEndpoint, ProviderAccount};
+use tddy_accounts_records::{endpoints_for, preset, presets, PresetEndpoint, ProviderAccount};
 use tddy_coding_agent_specs::routed_agent;
 use tddy_core::provider_route::{
     resolve_route, RouteChoice, RouteEndpoints, RouteSecret, RouteSources, RouteTarget,
@@ -42,6 +42,7 @@ fn ada_holding_a_meta_account() -> SessionAccountAccess {
 fn the_host_agents() -> Arc<crate::spec_launch::HostCodingAgents> {
     crate::host_coding_agents::host_coding_agents(
         &tddy_fs_testing::disk_fs(),
+        Arc::new(tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build()),
         std::path::Path::new("/nonexistent-tddy-home"),
     )
     .expect("the built-in coding agents load")

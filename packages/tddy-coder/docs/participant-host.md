@@ -36,7 +36,8 @@ keeps running without the room.
 `run_with_args(git, fs, args, shutdown, host, engines, specialized)` take the git program and the host.
 `RunEngines` holds what else the run is handed: the task-registry factory, the action runtime, the tool
 host, the exec-tool engine, the PTY spawner, the session catalogs and the `SessionBuildServer` (the BSP
-entry a session's participant mounts) and the `RpcSurfaces`. `tddy_coder_cli::wire_engines` builds them
+entry a session's participant mounts), the `RpcSurfaces` and the `LocalTui` (the UI a run draws in the
+terminal it was started in). `tddy_coder_cli::wire_engines` builds them
 for `tddy-coder` and `tddy-demo`. Every join site in
 `run.rs` (daemon and TUI, with and without credentials) goes through it. The daemon-spawned session
 participant (`session_participant::spawn_session_participant_with`) joins once, under its session

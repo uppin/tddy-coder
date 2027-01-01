@@ -16,6 +16,7 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use prost::Message;
+#[cfg(feature = "session-stores")]
 use tddy_automations_api::api::host_automations::HostAutomations;
 use tddy_daemon_extensions::PeerForwarder;
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
@@ -33,10 +34,14 @@ use tddy_service::proto::tasks::{CancelTaskRequest, CancelTaskResponse};
 use tddy_service::proto::work_queue::{
     AddWorkItemRequest, GetWorkQueueRequest, ListProjectWorkQueuesRequest, WorkQueueService,
 };
+#[cfg(feature = "session-stores")]
 use tddy_session_activity::project_notification_log::ProjectNotificationLog;
+#[cfg(feature = "session-stores")]
 use tddy_session_activity::session_notifications::{
     RecordingSessionNotificationSubscriber, SessionNotificationBus,
 };
+#[cfg(feature = "session-stores")]
+use tddy_session_activity::session_watches::logged::LoggedSessionWatches;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::peer_routing::PeerRouting;
 use tddy_session_lifecycle::test_util::{test_config, TEST_TOKEN, TEST_USER};
@@ -499,6 +504,9 @@ fn daemon_over_with_host_service(
         tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_artifact_manifests(Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes))
+    .with_launch_scripts(Arc::new(
+        tddy_session_lifecycle::test_util::NoCachedLaunchScripts,
+    ))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ));
@@ -518,29 +526,31 @@ fn daemon_over_with_host_service(
     daemon
 }
 
-/// The worktree operations, git-operation runner and size calculator the daemon's runtime
+/// The worktree operations, git, git-operation runner and size calculator the daemon's runtime
 /// installs. A tests-only wiring part turns `real-worktrees` on; this crate's own suites may not
-/// name the implementation, so their hosts have none and refuse, by name, the work that needs it.
+/// name the implementations, so their hosts have the testing crate's git and no worktree
+/// operations, and refuse, by name, the work that needs those.
 #[cfg(feature = "real-worktrees")]
 fn with_worktree_operations(host: DaemonSessionHost, sessions_base: &Path) -> DaemonSessionHost {
-    host.with_host_worktrees(Arc::new(
-        tddy_worktree_service::host_worktrees::GitHostWorktrees,
-    ))
-    .with_session_git_op_runner(Arc::new(
-        tddy_worktree_service::host_worktrees::GitHostWorktrees,
-    ))
-    .with_worktree_size_calculator(Arc::new(
-        tddy_worktree_service::worktrees::WorktreeSizeCalculator::new(
-            tddy_worktree_service_rules::sizes::projects_stats_cache_root(sessions_base),
-            tddy_worktree_service::worktrees::DAEMON_SIZE_WALK_PERMITS,
-            tddy_fs_testing::disk_fs(),
-        ),
-    ))
+    host.with_host_git(Arc::new(tddy_git::GitCli))
+        .with_host_worktrees(Arc::new(
+            tddy_worktree_service::host_worktrees::GitHostWorktrees,
+        ))
+        .with_session_git_op_runner(Arc::new(
+            tddy_worktree_service::host_worktrees::GitHostWorktrees,
+        ))
+        .with_worktree_size_calculator(Arc::new(
+            tddy_worktree_service::worktrees::WorktreeSizeCalculator::new(
+                tddy_worktree_service_rules::sizes::projects_stats_cache_root(sessions_base),
+                tddy_worktree_service::worktrees::DAEMON_SIZE_WALK_PERMITS,
+                tddy_fs_testing::disk_fs(),
+            ),
+        ))
 }
 
 #[cfg(not(feature = "real-worktrees"))]
 fn with_worktree_operations(host: DaemonSessionHost, _sessions_base: &Path) -> DaemonSessionHost {
-    host
+    host.with_host_git(tddy_git_testing::repo_git())
 }
 
 /// The host service over `operator_home` a daemon built by [`daemon_over_customised`]
@@ -993,6 +1003,7 @@ pub fn a_host_running_claude_as(
 /// [`a_host`], whose daemon keeps a project notification log on its notification bus
 /// (`#home-inbox` 7/8): publish onto the returned bus to record a notification, as the daemon's
 /// publish sites do. The log persists under the host's sessions directory.
+#[cfg(feature = "session-stores")]
 pub fn a_host_logging_notifications(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -1026,6 +1037,7 @@ pub fn a_host_logging_notifications(
 
 /// [`a_host_logging_notifications`], whose daemon also keeps session watches over that log
 /// (`#activity-wake` 2/3): an orchestrator's watch tools work, and its answers carry `watchEvents`.
+#[cfg(feature = "session-stores")]
 pub fn a_host_watching_sessions(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -1057,6 +1069,10 @@ pub fn a_host_watching_sessions(
             let notifications =
                 Arc::new(SessionNotificationBus::new().with_subscriber(Arc::clone(&log)));
             *published_on.lock().unwrap() = Some(Arc::clone(&notifications));
+            let watches = Arc::new(LoggedSessionWatches {
+                store: watches,
+                log: Arc::clone(&log),
+            });
             host.with_session_notification_bus(notifications)
                 .with_project_notification_log(log)
                 .with_session_watches(watches)
@@ -1069,6 +1085,7 @@ pub fn a_host_watching_sessions(
 /// [`a_host_watching_sessions`], whose daemon also wakes its idle watching orchestrators with
 /// `timings` (`#activity-wake` 3/3): the wake trigger rides the bus after the log, and the waker
 /// runs on the host's exec-tool handler.
+#[cfg(feature = "session-stores")]
 pub fn a_host_waking_orchestrators(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -1080,6 +1097,7 @@ pub fn a_host_waking_orchestrators(
 /// [`a_host_waking_orchestrators`], whose daemon also relays its sessions' notifications to the
 /// hosts they concern and takes the ones relayed to it (`n5`, cross-host watches): retrying a host
 /// that did not take a batch after `retry`.
+#[cfg(feature = "session-stores")]
 pub fn a_host_relaying(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -1091,6 +1109,7 @@ pub fn a_host_relaying(
 
 /// [`a_host_relaying`], whose daemon routes against `roster` rather than the shared static one —
 /// a world where the room lists a host under an id its records do not use.
+#[cfg(feature = "session-stores")]
 pub fn a_host_relaying_on_roster(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -1115,6 +1134,7 @@ pub fn a_host_relaying_on_roster(
 /// [`a_host_relaying`]'s shape minus the relay: the daemon holds the fleet's signing identity (it
 /// can verify a peer's relay call) but starts no relay of its own, so a follow here is refused —
 /// a host that answers its listing yet cannot follow.
+#[cfg(feature = "session-stores")]
 pub fn a_host_signing_without_relay(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -1138,6 +1158,7 @@ pub fn a_host_signing_without_relay(
 /// [`a_host_relaying_on_roster`], in full: the daemon answers the common room under
 /// `registered_as`, is configured by `config`, and routes against `roster` — the whole shape a
 /// world where a daemon's routing id is not the id its records hold needs.
+#[cfg(feature = "session-stores")]
 pub fn a_host_relaying_shaped(
     instance_id: &str,
     registered_as: &str,
@@ -1165,6 +1186,7 @@ pub fn a_host_relaying_shaped(
 /// [`a_host_waking_orchestrators`], whose session watches are leased to a stream for `lease` after
 /// its last call (`#activity-wake` 4/5): `WaitSessionWatchEvents` works, and a lapse needs no
 /// 15-second wait.
+#[cfg(feature = "session-stores")]
 pub fn a_host_streaming_watches(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -1177,6 +1199,7 @@ pub fn a_host_streaming_watches(
 }
 
 /// [`a_host_waking_orchestrators`], its session watch store shaped by `watches_of`.
+#[cfg(feature = "session-stores")]
 fn a_host_waking_orchestrators_with(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -1191,6 +1214,7 @@ fn a_host_waking_orchestrators_with(
 
 /// [`a_host_waking_orchestrators_with`], with `customise` given the host — and its sessions
 /// directory — before its handlers are installed on it.
+#[cfg(feature = "session-stores")]
 fn a_host_waking_orchestrators_customised(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -1213,6 +1237,7 @@ fn a_host_waking_orchestrators_customised(
 
 /// [`a_host_waking_orchestrators_customised`], whose daemon routes against `roster` rather than
 /// the shared static one — a world where the room's membership is not the static three.
+#[cfg(feature = "session-stores")]
 fn a_host_waking_orchestrators_on_roster(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -1241,6 +1266,7 @@ fn a_host_waking_orchestrators_on_roster(
 /// [`a_host_waking_orchestrators_on_roster`], in full: the daemon answers the common room under
 /// the shape's `registered_as`, is configured by the shape's config, and routes against the
 /// shape's roster.
+#[cfg(feature = "session-stores")]
 fn a_host_waking_orchestrators_shaped(
     shape: DaemonShape,
     peers: &Arc<InProcessPeers>,
@@ -1266,13 +1292,16 @@ fn a_host_waking_orchestrators_shaped(
             )
             .expect("the notification log opens"),
         );
-        let watches = Arc::new(watches_of(
-            tddy_session_activity::session_watches::SessionWatchStore::open_on(
-                tddy_fs_testing::disk_fs(),
-                &data_dir,
-            )
-            .expect("the session watches open"),
-        ));
+        let watches = Arc::new(LoggedSessionWatches {
+            store: Arc::new(watches_of(
+                tddy_session_activity::session_watches::SessionWatchStore::open_on(
+                    tddy_fs_testing::disk_fs(),
+                    &data_dir,
+                )
+                .expect("the session watches open"),
+            )),
+            log: Arc::clone(&log),
+        });
         let (trigger, wake_cues) = tddy_daemon_rpc::exec_tool::watch_wake::WakeTrigger::channel();
         *cues_out.lock().unwrap() = Some(wake_cues);
         let notifications = Arc::new(
@@ -1300,6 +1329,7 @@ fn a_host_waking_orchestrators_shaped(
 
 /// [`a_host`], whose daemon's notification bus records everything published on it
 /// (`#home-inbox` 11/11): what an agent's `NotifyOperator` reached.
+#[cfg(feature = "session-stores")]
 pub fn a_host_recording_notifications(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
@@ -1449,6 +1479,7 @@ fn host_built_with_host_service(
 /// [`a_host_watching_sessions`], whose daemon also keeps automations (`#automations` 2/4): what
 /// `automations` opens in a directory under the host's data directory, installed on the host the
 /// automation tools and the engine read.
+#[cfg(feature = "session-stores")]
 pub fn a_host_running_automations(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,

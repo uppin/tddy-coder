@@ -5,7 +5,7 @@
 
 use super::session_acting_identity::SessionAccountAccess;
 use super::*;
-use tddy_accounts::{META_SUBJECT, META_SUBJECT_ID, PROVIDER_GITHUB};
+use tddy_accounts_records::{META_SUBJECT, META_SUBJECT_ID, PROVIDER_GITHUB};
 use tddy_core::toolcall::ConversationSpawnHandler;
 use tddy_core::{WorkItem, WorkQueue};
 use tddy_credentials_api::api::{
@@ -108,7 +108,8 @@ fn a_pr_stack_orchestrator() -> Orchestrator {
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
-    ));
+    ))
+    .with_host_git(tddy_git_testing::repo_git());
 
     let orchestrator = Orchestrator {
         service,

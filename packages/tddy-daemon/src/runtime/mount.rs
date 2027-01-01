@@ -162,7 +162,12 @@ impl BuildContext {
             None => connection_impl,
         };
         let connection_impl = connection_impl
-            .with_session_watches(Arc::clone(&shared.session_watches))
+            .with_session_watches(Arc::new(
+                tddy_session_activity::session_watches::logged::LoggedSessionWatches {
+                    store: Arc::clone(&shared.session_watches),
+                    log: Arc::clone(&shared.project_notification_log),
+                },
+            ))
             .with_trunk_watch(
                 Arc::clone(&shared.session_notification_bus),
                 Arc::clone(&shared.session_liveness),
@@ -258,7 +263,7 @@ impl BuildContext {
         {
             use tddy_daemon_rpc::exec_tool::host_tools::HostToolSources;
             let sources = Arc::new(HostToolSources::new(
-                Arc::clone(&served.host_roster),
+                served.host_roster.clone(),
                 Arc::clone(&served.host_lifecycles),
                 Arc::new(hosted.task_registry.clone()),
             ));

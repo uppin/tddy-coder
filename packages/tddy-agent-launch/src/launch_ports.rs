@@ -23,6 +23,7 @@ use tddy_daemon_extensions::{ReachableSessions, RoomAdmission, SessionReach, Ses
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::relay_idle::RpcActivity;
 use tddy_daemon_kernel::SessionUserResolver;
+use tddy_git_api::api::HostGit;
 use tddy_host_service::peer_routing::PeerRouting;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::SessionAttachment;
@@ -33,6 +34,7 @@ use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_subagent_worktree_api::api::conversation_call::ConversationCalls;
 use tddy_subagent_worktree_api::api::conversation_worktrees::ConversationWorktreeSource;
 use tddy_task_api::api::Tasks;
+use tddy_workflow_recipes_api::api::recipe_resolver::WorkflowRecipes;
 use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
 use tddy_worktree_service_rules::removal::no_worktree_operations;
 
@@ -147,16 +149,13 @@ pub struct LaunchSessions {
     /// The daemon's open credential vaults. `None` on a host that keeps none, whose starts read
     /// no vault and settle nothing (`#vault-prompt` 3/5).
     pub vaults: Option<Arc<dyn tddy_credentials_api::api::CredentialVaults>>,
-    /// The daemon's one throttle over vault passphrases, shared with `UnlockVault`. `None` on a
+    /// What asks a locked vault's owner for its passphrase before a start reads it. `None` on a
     /// host with none wired, whose starts settle nothing and read fail per-read, as before.
-    pub unlock_throttle: Option<Arc<dyn tddy_credentials_api::api::UnlockGate>>,
+    pub vault_gate: Option<Arc<dyn tddy_accounts_api::api::VaultGate>>,
     /// What a resume settles its owner's locked vault with before resolving the session's
-    /// account (`#vault-prompt` 5/5): the installed settle, sharing the throttle above. `None`
+    /// account (`#vault-prompt` 5/5): the installed settle, over the gate above. `None`
     /// on a host with none installed, whose resumes read the vault as it stands, as before.
     pub session_vault_settle: Option<crate::session_vault_settle::SessionVaultSettle>,
-    /// What the operator calls this daemon (its durable base instance id): the vault texts name
-    /// it. Surfaces that show a directory label resolve it from here.
-    pub daemon_label: String,
     pub workspace_sandboxes:
         Arc<tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxRegistry>,
     /// The relay's idle tracker, bumped on every RPC this topic serves.
@@ -205,6 +204,10 @@ pub struct LaunchSessions {
     /// Reads a Coder account's credentials from its owner's vault, for a session whose target
     /// is a Coder workspace (`coder_target::shell_for_coder_target`).
     pub coder_credentials: Arc<dyn tddy_host_service::coder_workspaces::CoderCredentialSource>,
+    /// The launch scripts cached in the tddy home, which a CLI agent's launch on a target reads.
+    /// `None` on a host the composition root gave none, which refuses such a launch.
+    pub launch_scripts:
+        Option<Arc<dyn tddy_host_roster_api::api::launch_scripts::CachedLaunchScripts>>,
     /// The jails of the host's jailed shell tabs (`#session-liveness` 5/8): a restored
     /// `sandbox` → `shell` tab is registered here, and a delete stops its session's.
     pub tab_jails: Arc<tddy_daemon_sandbox::tab_jails::TabJails>,
@@ -232,6 +235,12 @@ pub struct LaunchSessions {
     /// What starts git and drives a target on behalf of a session's worktree, installed by the
     /// composition root. `None` refuses, by name, the work that needs it.
     pub worktrees: Option<Arc<dyn HostWorktrees>>,
+    /// The git sessions' worktrees are cut, read and pushed with, installed by the composition
+    /// root. `None` refuses the work that needs it.
+    pub host_git: Option<Arc<dyn HostGit>>,
+    /// The workflow recipes a managed session is driven by, installed by the composition root.
+    /// `None` refuses, by name, a start or resume that names a recipe.
+    pub workflow_recipes: Option<Arc<dyn WorkflowRecipes>>,
     /// The clock session-start deadlines and cancel grace are measured on; `RuntimeStartClock` in
     /// production.
     pub start_clock: Arc<dyn crate::start_deadline::StartClock>,
@@ -314,6 +323,20 @@ impl LaunchSessions {
         self.worktrees
             .clone()
             .ok_or_else(|| no_worktree_operations(what))
+    }
+
+    /// The git operations this host was given, or the refusal that it was given none.
+    pub(crate) fn host_git(&self) -> Result<Arc<dyn HostGit>, Status> {
+        self.host_git
+            .clone()
+            .ok_or_else(tddy_session_split::service_util::no_git_operations)
+    }
+
+    /// The workflow recipes this host was given, or the refusal that it was given none.
+    pub(crate) fn workflow_recipes(&self) -> Result<Arc<dyn WorkflowRecipes>, Status> {
+        self.workflow_recipes.clone().ok_or_else(|| {
+            Status::failed_precondition("this session host was given no workflow recipes")
+        })
     }
 
     /// The git this host runs, or why it cannot be resolved.

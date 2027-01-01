@@ -30,9 +30,9 @@ use tddy_service_interface::proto::activity::{
     ActivityService as _, AwaitQuestionAnswerRequest, AwaitQuestionAnswerResponse,
     AwaitQuestionOutcome,
 };
-use tddy_session_activity::answers::{
-    answer_question, AnswerContext, AnswerRefusal, AnsweredQuestion, AnsweringCaller,
-    QuestionAnswer,
+use tddy_session_activity::answers::{answer_question, AnswerContext};
+use tddy_session_activity::api::session_answers::{
+    AnswerRefusal, AnsweredQuestion, AnsweringCaller, QuestionAnswer,
 };
 use tddy_session_activity::orchestrator_presence::OrchestratorPresence;
 use tddy_session_activity::pending_answers::PendingAnswers;

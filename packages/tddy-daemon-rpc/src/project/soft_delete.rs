@@ -60,11 +60,14 @@ impl ProjectRpcHandler {
         caller: &ProjectCaller,
         row: &ProjectData,
     ) -> ProjectEntry {
-        let default_remote = match crate::resolved_git(&self.git) {
-            Ok(git) => {
+        let listing_git = crate::resolved_git(&self.git)
+            .and_then(|git| Ok((git, crate::installed_host_git(&self.host_git)?)));
+        let default_remote = match listing_git {
+            Ok((git, host_git)) => {
                 entries::resolve_default_remote_or_empty(
                     &git,
                     &self.fs,
+                    &host_git,
                     &caller.projects_dir,
                     &row.project_id,
                     &PathBuf::from(&row.main_repo_path),
@@ -109,6 +112,7 @@ impl ProjectRpcHandler {
             Some(_) => {
                 let live = self.terminals.live_sessions().await;
                 sessions_blocking_a_delete(
+                    self.records.as_ref(),
                     &self.fs,
                     &caller.sessions_base,
                     &project_id,
@@ -211,6 +215,7 @@ impl ProjectRpcHandler {
         if req.preflight_only {
             let live = self.terminals.live_sessions().await;
             let blocking = sessions_blocking_a_delete(
+                self.records.as_ref(),
                 &self.fs,
                 &caller.sessions_base,
                 project_id,
@@ -234,7 +239,7 @@ impl ProjectRpcHandler {
         .map_err(|e| Status::internal(e.to_string()))?
         .ok_or_else(|| Status::not_found("project not found"))?;
         let stopped_session_ids = stop_project_home_sessions(
-            &self.fs,
+            self.records.as_ref(),
             &self.terminals,
             &caller.sessions_base,
             project_id,

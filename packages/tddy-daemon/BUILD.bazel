@@ -18,6 +18,8 @@ tddy_rust_crate(
     }),
     deps = [
         "//packages/tddy-accounts",
+        "//packages/tddy-accounts/api:api",
+        "//packages/tddy-accounts/records:tddy-accounts-records",
         "//packages/tddy-actions",
         "//packages/tddy-agent-launch",
         "//packages/tddy-app-debug",
@@ -54,6 +56,7 @@ tddy_rust_crate(
         "//packages/tddy-github-inbox",
         "//packages/tddy-github-inbox/api:api",
         "//packages/tddy-host-roster",
+        "//packages/tddy-host-roster/api:api",
         "//packages/tddy-host-service",
         "//packages/tddy-index-daemon",
         "//packages/tddy-index-daemon-interface",

@@ -5,6 +5,7 @@
 
 use crate::codex_binaries::resolve_codex_binary;
 use crate::livekit_terminal::codex_oauth_hook_for_livekit;
+use crate::local_tui::{LocalTui, LocalTuiSession};
 use crate::provider_route_arg::load_provider_route;
 use crate::rpc_surfaces::{GrpcSurface, PresenterChannels, RoomSurface, RpcSurfaces};
 use crate::spec_backend_build::{create_workflow_backend, BackendPorts, BinaryPathFlags};
@@ -33,8 +34,6 @@ use crate::tty::should_run_tui;
 use tddy_core::Presenter;
 
 use crate::workflow_host::workflow_host;
-
-use crate::disable_raw_mode;
 
 mod web_serving;
 use web_serving::{build_client_config, validate_livekit_args, validate_web_args, web_rpc_router};
@@ -328,7 +327,8 @@ fn resolve_agent_repo_root(args: &Args) -> std::io::Result<PathBuf> {
 
 /// The engines a run works with, all built by the binary: what makes the task registries its
 /// sessions' tasks live in, what runs actions, declared tools, exec tools and terminals, what
-/// holds and serves a session's catalog and builds, and what answers on each of its transports.
+/// holds and serves a session's catalog and builds, what answers on each of its transports, and what
+/// draws in its terminal.
 #[derive(Clone)]
 pub struct RunEngines {
     pub tasks_factory: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
@@ -339,6 +339,7 @@ pub struct RunEngines {
     pub catalogs: std::sync::Arc<dyn tddy_session_catalog_api::api::SessionCatalogs>,
     pub build_server: std::sync::Arc<dyn SessionBuildServer>,
     pub surfaces: std::sync::Arc<dyn RpcSurfaces>,
+    pub local_tui: std::sync::Arc<dyn LocalTui>,
 }
 
 /// Shared main entry: panic hook, Ctrl+C handler, run_with_args, exit logic.
@@ -465,13 +466,14 @@ pub fn run_main(
     }
 
     let original_hook = std::panic::take_hook();
+    let local_tui = engines.local_tui.clone();
     std::panic::set_hook(Box::new(move |info| {
         let _ = crossterm::execute!(
             std::io::stderr(),
             crossterm::terminal::LeaveAlternateScreen,
             crossterm::cursor::Show,
         );
-        let _ = disable_raw_mode();
+        let _ = local_tui.restore_terminal();
         original_hook(info);
     }));
 
@@ -479,6 +481,7 @@ pub fn run_main(
     let ctrlc_pressed = Arc::new(AtomicBool::new(false));
     let shutdown_for_handler = shutdown.clone();
     let ctrlc_pressed_for_handler = ctrlc_pressed.clone();
+    let local_tui = engines.local_tui.clone();
 
     ctrlc::set_handler(move || {
         tddy_core::kill_running_turns();
@@ -489,7 +492,7 @@ pub fn run_main(
             crossterm::terminal::LeaveAlternateScreen,
             crossterm::cursor::Show,
         );
-        let _ = disable_raw_mode();
+        let _ = local_tui.restore_terminal();
         let _ = std::io::stderr().flush();
     })
     .expect("failed to set Ctrl+C handler");
@@ -1608,6 +1611,7 @@ fn run_daemon(
         catalogs,
         build_server,
         surfaces,
+        local_tui: _,
     } = engines;
     // Logger is already initialized in `run_main` with `effective_log_config(args)`.
     // Do not call `init_tddy_logger` again: `log::set_logger` only succeeds once; a second
@@ -3076,6 +3080,7 @@ fn run_full_workflow_tui(
         catalogs,
         build_server: _,
         surfaces,
+        local_tui,
     } = engines;
     std::env::set_var("TDDY_QUIET", "1");
     log::set_max_level(log::LevelFilter::Debug);
@@ -3476,13 +3481,13 @@ fn run_full_workflow_tui(
         });
         shutdown.store(true, Ordering::Relaxed);
     } else {
-        tddy_tui::run_event_loop(
-            fs.clone(),
-            conn,
+        local_tui.run(
+            LocalTuiSession {
+                view: conn,
+                debug: is_debug_mode(args),
+                mouse: args.mouse,
+            },
             shutdown.as_ref(),
-            None,
-            is_debug_mode(args),
-            args.mouse,
         )?;
     }
 

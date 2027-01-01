@@ -3,14 +3,14 @@
 //!
 //! Feature: docs/ft/coder/managed-codebase-subagents.md § A coding subagent's permission request is the caller's to answer
 
-use tddy_discovery::subagent::{PermissionAnswer, PermissionRequestView, TurnRequest};
+use tddy_discovery_api::api::subagent::{PermissionAnswer, PermissionRequestView, TurnRequest};
 
 /// Why a permission answer the main agent sent is refused, when the answer was delivered while a turn
 /// holds the conversation: the answer reached its request, and the turn holding it carries on, with its
 /// outcome going to the call that deferred the request. Not a failure of the answer, so it is said as one.
 /// The wording is the shared one, so the daemon and the coding agent say the same thing.
 pub(crate) fn answer_delivered_while_held(request_id: &str) -> String {
-    tddy_discovery::subagent::answer_delivered_while_held(request_id)
+    tddy_discovery_api::api::subagent::answer_delivered_while_held(request_id)
 }
 
 /// The request as the final frame carries it: JSON, or empty when the turn did not pause on one.

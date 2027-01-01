@@ -76,7 +76,7 @@ fn a_target() -> ATarget {
     let shim = dir.path().join("tddy-tools");
     std::fs::write(
         &shim,
-        tddy_host_roster::tddy_tools_shim(
+        tddy_host_roster_scripts::tddy_tools_shim(
             HOOK_TOKEN,
             &hook_log.to_string_lossy(),
             &messages.to_string_lossy(),

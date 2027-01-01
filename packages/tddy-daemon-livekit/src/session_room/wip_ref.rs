@@ -199,8 +199,9 @@ pub fn publish_wip_ref(
 ) -> Result<String, String> {
     let deadline = Instant::now() + DEFAULT_SESSION_ROOM_GIT_TIMEOUT;
     let mut args = vec!["commit-tree", wip_tree];
-    // Parentless only when the checkout has no HEAD to parent on — an unborn branch, or a HEAD the
-    // measurement could not read. A commit-tree given an empty parent fails outright, and a WIP ref
+    // Parentless only when the checkout has no HEAD to parent on: an unborn branch. A HEAD that git
+    // did not read never gets here, because that tick is not measured at all (see
+    // `LocalCheckout::measure`). A commit-tree given an empty parent fails outright, and a WIP ref
     // that exists is worth more to a client than one that never appears; what it loses is the
     // shortcut of naming its base through the object graph, which the record's `head_commit` (empty
     // for the same reason) already tells it.

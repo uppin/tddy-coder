@@ -680,8 +680,9 @@ and by `scripts/bazel-affected.ts`. Each capability has its own `.bazelrc` confi
   `declared_tools_workspace_jail_acceptance` still runs the host's `rg`.
 
 On CI the `host-tools`, `host-root` and `cgroups` tests run for the code a change reaches, in the job
-`Test changed Rust code with host tools` ([ci.md § Tests with host tools](ci.md#tests-with-host-tools)). The `livekit`,
-`qemu` and `seatbelt` sets are not run by it.
+`Test changed Rust code with host tools` ([ci.md § Tests with host tools](ci.md#tests-with-host-tools)), and the
+`livekit` tests in the job `Test changed Rust code with LiveKit`
+([ci.md § Tests with LiveKit](ci.md#tests-with-livekit)). No job runs the `qemu` and `seatbelt` sets.
 
 A missing host tool fails the run loudly. In an acceptance list `qemu-test <label>` and `nonhermetic-test <tag> <label>` build the
 target hermetically. The runner then **runs** the capabilities the caller names, each in a

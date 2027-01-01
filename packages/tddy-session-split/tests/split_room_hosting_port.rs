@@ -655,6 +655,7 @@ fn an_agent_roster_with_nothing_attached(
         model_registry: None,
         conversation_worktrees: None,
         session_mirrors: None,
+        model_loops: None,
         coding_agent_launcher: None,
         usage: None,
         coding_agents: Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty()),

@@ -21,7 +21,7 @@ use tddy_changeset_api::api::pending_question::PendingQuestion;
 use tddy_discovery_api::api::subagent::AnsweredBy;
 
 use super::{PendingAnswers, ANSWERED_REQUESTS_KEPT};
-use crate::answers::QuestionAnswer;
+use crate::api::session_answers::QuestionAnswer;
 
 /// Answers as they reached a waiting hook, and who gave them.
 #[derive(Debug, Clone, PartialEq)]

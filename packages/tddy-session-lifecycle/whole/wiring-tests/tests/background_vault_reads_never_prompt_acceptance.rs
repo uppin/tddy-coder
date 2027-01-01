@@ -17,7 +17,8 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use tddy_accounts::vault_gate::{VaultPassphraseAsker, VaultPassphraseRequest};
-use tddy_accounts::{META_SUBJECT, META_SUBJECT_ID, PROVIDER_GITHUB};
+use tddy_accounts::DaemonVaultGate;
+use tddy_accounts_records::{META_SUBJECT, META_SUBJECT_ID, PROVIDER_GITHUB};
 use tddy_agent_launch::session_vault_settle::SessionVaultSettle;
 use tddy_credentials::{
     AccountId, CredentialRecord, ProviderId, SecretString, SessionVaults, UnlockThrottle,
@@ -120,12 +121,12 @@ fn a_host_with_a_vault_settle(
     let config =
         DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path).expect("config must parse");
     let base = data_dir.to_path_buf();
-    let settle = SessionVaultSettle::new(
+    let gate = DaemonVaultGate::new(
         vaults.clone(),
         Arc::new(UnlockThrottle::default()),
         "workstation",
-        Some(owner),
     );
+    let settle = SessionVaultSettle::new(Arc::new(gate), Some(owner));
     DaemonSessionHost::new(
         tddy_fs_testing::disk_fs(),
         config.clone(),
@@ -144,6 +145,7 @@ fn a_host_with_a_vault_settle(
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
+    .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))

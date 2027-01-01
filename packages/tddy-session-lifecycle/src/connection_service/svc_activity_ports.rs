@@ -163,9 +163,12 @@ impl DaemonSessionHost {
 /// of. The changeset `docs/dev/1-WIP/2026-11-30-watch-any-activity.md` records them: an activity
 /// record is published — and so recorded — only while something asks.
 struct SessionsAWatchOrFollowAsksFor {
-    watches: Option<Arc<tddy_session_activity::session_watches::SessionWatchStore>>,
-    relay:
-        Arc<std::sync::OnceLock<Arc<tddy_session_activity::notification_relay::NotificationRelay>>>,
+    watches: Option<Arc<dyn tddy_session_activity::api::session_inbox::SessionFollowing>>,
+    relay: Arc<
+        std::sync::OnceLock<
+            Arc<dyn tddy_session_activity::api::notification_relay::NotificationRelaying>,
+        >,
+    >,
     tddy_data_dir: PathBuf,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }

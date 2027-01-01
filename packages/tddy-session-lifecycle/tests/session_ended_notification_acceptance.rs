@@ -19,9 +19,10 @@ use tddy_daemon_kernel::session_notification::{
     SessionNotificationKind, SessionNotificationSource,
 };
 use tddy_daemon_kernel::SessionsBaseResolver;
-use tddy_session_activity::project_notification_log::{
-    ProjectNotificationLog, ProjectNotificationRecord, ProjectNotificationScope,
+use tddy_session_activity::api::project_notifications::{
+    ProjectNotificationRecord, ProjectNotificationScope,
 };
+use tddy_session_activity::project_notification_log::ProjectNotificationLog;
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
 use tddy_session_lifecycle::session_notifications::{
     forward_agent_ends, RecordingSessionNotificationSubscriber, SessionNotificationBus,

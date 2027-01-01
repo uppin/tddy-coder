@@ -6,7 +6,7 @@
 use super::session_acting_identity::*;
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use tddy_accounts::{
+use tddy_accounts_records::{
     AccountsError, IdentityError, LinkedIdentity, META_SUBJECT, META_SUBJECT_ID, PROVIDER_GITHUB,
 };
 use tddy_credentials_api::api::{
@@ -502,13 +502,6 @@ fn a_daemon_side_operation_with_no_vaults_names_that() {
 
 // ── One resolution: the account is chosen at the session's start and pinned ───────────────
 
-fn vault_of(vaults: &Arc<InMemoryVaults>) -> tddy_accounts::SessionVaultAccountStore {
-    tddy_accounts::SessionVaultAccountStore::new(
-        vaults.clone(),
-        Arc::new(|t: &str| (t == ADAS_SESSION).then(|| ADA.to_string())),
-    )
-}
-
 #[tokio::test]
 async fn a_start_refused_because_the_vault_was_locked_keeps_refusing_after_it_is_unlocked() {
     // Given a session started while Ada's vault was locked: no pairs, the vault's refusal
@@ -603,9 +596,10 @@ async fn the_started_accounts_token_is_never_replaced_by_another_accounts_when_i
     let handler = credential_handler_over(access, &assigned("acct-ada"));
 
     // When Ada's record is removed from the vault
-    use tddy_accounts::AccountStore;
-    vault_of(&vaults)
-        .remove(ADAS_SESSION, &github(), &AccountId::new("acct-ada"))
+    vaults
+        .use_open(ADA)
+        .expect("Ada's vault is open")
+        .remove(&github(), &AccountId::new("acct-ada"))
         .expect("the record is removed");
     let token = handler.github_token().await;
 

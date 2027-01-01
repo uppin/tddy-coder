@@ -25,10 +25,11 @@ use async_trait::async_trait;
 use futures_util::{Stream, StreamExt};
 use pretty_assertions::assert_eq;
 use prost::Message;
-use tddy_accounts::{META_SUBJECT, META_SUBJECT_ID, PROVIDER_GITHUB};
+use tddy_accounts::DaemonVaultGate;
+use tddy_accounts_records::{META_SUBJECT, META_SUBJECT_ID, PROVIDER_GITHUB};
 use tddy_agent_launch::session_acting_identity::SessionAccountAccess;
 use tddy_agent_launch::session_vault_settle::SessionVaultSettle;
-use tddy_agent_launch::start_vault_unlock::{settle_the_start_vault, StartVault};
+use tddy_agent_launch::start_vault_unlock::settle_the_start_vault;
 use tddy_core::toolcall::GithubCredentialHandler;
 use tddy_credentials::{
     AccountId, Clock, CredentialRecord, ProviderId, SecretString, SessionVaults, UnlockThrottle,
@@ -124,7 +125,7 @@ impl AHandDrivenClock {
 struct ThePeer {
     vaults: Arc<SessionVaults>,
     clock: AHandDrivenClock,
-    throttle: Arc<UnlockThrottle>,
+    gate: Arc<DaemonVaultGate>,
     endpoint: Arc<AskpassEndpoint>,
     settle: SessionVaultSettle,
     service: Arc<HostServiceImpl>,
@@ -170,13 +171,12 @@ fn the_peer_whose_vault_is_locked() -> ThePeer {
         tddy_fs_testing::disk_fs(),
     ));
     let endpoint = Arc::new(AskpassEndpoint::new(prompts.clone(), keypair.clone()));
-    let throttle = Arc::new(UnlockThrottle::default());
-    let settle = SessionVaultSettle::new(
+    let gate = Arc::new(DaemonVaultGate::new(
         vaults.clone(),
-        throttle.clone(),
+        Arc::new(UnlockThrottle::default()),
         PEER,
-        Some(endpoint.clone()),
-    );
+    ));
+    let settle = SessionVaultSettle::new(gate.clone(), Some(endpoint.clone()));
     let (logins, callers) = callers();
     let service = HostServiceImpl::new(
         config_of(PEER),
@@ -190,7 +190,7 @@ fn the_peer_whose_vault_is_locked() -> ThePeer {
     ThePeer {
         vaults,
         clock,
-        throttle,
+        gate,
         endpoint,
         settle,
         service: Arc::new(service),
@@ -204,11 +204,7 @@ impl ThePeer {
     async fn starts_the_session(&self) -> Result<(), Status> {
         let (tx, _events) = tokio::sync::mpsc::unbounded_channel();
         settle_the_start_vault(
-            StartVault {
-                vaults: self.vaults.as_ref(),
-                throttle: self.throttle.as_ref(),
-                daemon_label: PEER,
-            },
+            self.gate.as_ref(),
             &StartSessionRequest::default(),
             Some(OWNER),
             Some(self.endpoint.as_ref()),

@@ -18,14 +18,17 @@ use tddy_daemon_kernel_api::api::session_notification::{QuestionNotice, SessionE
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_session_activity::project_notification_log::{
-    ProjectNotificationLog, ProjectNotificationRecord, PROJECT_NOTIFICATION_CAPACITY,
+use tddy_session_activity::api::project_notifications::{
+    ProjectNotificationRecord, PROJECT_NOTIFICATION_CAPACITY,
 };
-use tddy_session_activity::session_notifications::SessionNotificationBus;
-use tddy_session_activity::session_watches::{
-    SessionWatchStore, WatchEnd, WatchEndReason, WatchFilter, WatchKind, WatchOptions, WatchOwner,
+use tddy_session_activity::api::session_watches::{
+    SessionWatches, WatchEnd, WatchEndReason, WatchFilter, WatchKind, WatchOptions, WatchOwner,
     MAX_EVENTS_PER_ANSWER,
 };
+use tddy_session_activity::project_notification_log::ProjectNotificationLog;
+use tddy_session_activity::session_notifications::SessionNotificationBus;
+use tddy_session_activity::session_watches::logged::LoggedSessionWatches;
+use tddy_session_activity::session_watches::SessionWatchStore;
 
 const PROJECT: &str = "project-a";
 const ADA: &str = "ada";
@@ -118,7 +121,10 @@ impl AHost {
         self.bus.publish(notification).await;
     }
 
-    async fn delivery_at(&self, now: u64) -> tddy_session_activity::session_watches::WatchDelivery {
+    async fn delivery_at(
+        &self,
+        now: u64,
+    ) -> tddy_session_activity::api::session_watches::WatchDelivery {
         self.watches
             .take_delivery(&the_orchestrator(), &self.log, now)
             .await
@@ -557,6 +563,39 @@ async fn nothing_waiting_never_calls_the_delivery() {
     assert_eq!(outcome, Ok(false));
 }
 
+#[tokio::test]
+async fn a_wake_the_ports_boxed_delivery_refuses_leaves_its_events_for_the_next_answer() {
+    // Given the host's watches as its tools hold them, with a finished turn waiting
+    let host = AHost::of_one_project();
+    host.waking_watch(&[CHILD], &WatchKind::ALL).await;
+    host.publishes(a_finished_turn(CHILD, "turn 1")).await;
+    let watches: Arc<dyn SessionWatches> = Arc::new(LoggedSessionWatches {
+        store: Arc::new(host.watches),
+        log: Arc::clone(&host.log),
+    });
+
+    // When the wake is refused
+    let outcome = watches
+        .deliver_wake(
+            &the_orchestrator(),
+            NOW,
+            Box::new(|_delivery| Box::pin(async { Err("the terminal is gone".to_string()) })),
+        )
+        .await;
+
+    // Then the next answer still carries the turn
+    let next = watches
+        .take_delivery_leaving(&the_orchestrator(), NOW, &[])
+        .await;
+    assert_eq!(
+        (outcome, texts(&next.events)),
+        (
+            Err("the terminal is gone".to_string()),
+            vec!["turn 1".to_string()]
+        )
+    );
+}
+
 // ── relay gaps (n5, cross-host watches) ──────────────────────────────────────────────────────
 
 /// A remote host's batch: `count` turn ends of a child it holds whose orchestrator is ours, after
@@ -565,7 +604,7 @@ fn a_relayed_batch(
     from_seq: u64,
     count: u64,
     lost: u64,
-) -> tddy_session_activity::project_notification_log::RelayedBatch {
+) -> tddy_session_activity::api::project_notifications::RelayedBatch {
     let records: Vec<ProjectNotificationRecord> = (from_seq..from_seq + count)
         .map(|seq| ProjectNotificationRecord {
             seq,
@@ -587,7 +626,7 @@ fn a_relayed_batch(
             relay_lost: 0,
         })
         .collect();
-    tddy_session_activity::project_notification_log::RelayedBatch {
+    tddy_session_activity::api::project_notifications::RelayedBatch {
         origin: "host-b".to_string(),
         project_id: PROJECT.to_string(),
         os_user: ADA.to_string(),

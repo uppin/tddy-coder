@@ -58,7 +58,7 @@ fn toml_string(value: &str) -> String {
 
 /// The display name each preset is declared under as a Codex provider (`model_providers.<id>.name`).
 /// Exactly the presets that can serve OpenAI Responses — `meta` and `openai-compatible` in
-/// `tddy_accounts::presets()` — with those labels. A preset missing here is refused by
+/// `tddy_accounts_records::presets()` — with those labels. A preset missing here is refused by
 /// [`resolve_route`], never named by a guess.
 const CODEX_ROUTE_PRESET_NAMES: &[(&str, &str)] =
     &[("meta", "Meta"), ("openai-compatible", "OpenAI-compatible")];

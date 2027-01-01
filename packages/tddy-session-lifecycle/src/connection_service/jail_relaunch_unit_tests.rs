@@ -256,7 +256,8 @@ async fn a_sandboxed_workspace_session_served_by(
     )
     .with_workspace_sandbox_provisioner(
         Arc::clone(&provisioner) as Arc<dyn WorkspaceSandboxProvisioner>
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
 
     let started = service
         .start_session(Request::direct(StartSessionRequest {

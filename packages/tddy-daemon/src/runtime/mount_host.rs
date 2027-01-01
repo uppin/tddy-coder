@@ -335,6 +335,14 @@ impl BuildContext {
         .with_artifact_manifests(Arc::new(
             tddy_workflow_recipes::recipe_resolve::RecipeManifests,
         ))
+        // The recipes a managed session's start or resume is driven by.
+        .with_workflow_recipes(Arc::new(
+            tddy_workflow_recipes::recipe_resolve::RecipeManifests,
+        ))
+        // The launch scripts a start or resume on a target reads from the tddy home.
+        .with_launch_scripts(Arc::new(tddy_host_roster::LaunchScriptStore::new(
+            Arc::new(tddy_fs::DiskFs),
+        )))
         // The worktree service's own calculator, so the project-home worktree tools list the same
         // calculation state the Worktrees screen streams.
         .with_worktree_size_calculator(served.worktree_service_impl.worktree_size_calculator())
@@ -343,6 +351,9 @@ impl BuildContext {
         .with_host_worktrees(Arc::new(
             tddy_worktree_service::host_worktrees::GitHostWorktrees,
         ))
+        // The git sessions' worktrees are cut, read and pushed with; a host without it refuses
+        // the work by name.
+        .with_host_git(Arc::new(tddy_git::GitCli))
         // What runs a commit, a push and the like on a session's worktree; a host without it
         // refuses them by name.
         .with_session_git_op_runner(Arc::new(
@@ -360,6 +371,7 @@ impl BuildContext {
             tddy_discovery::harness_profile::DirectoryHarnessProfiles,
         ))
         .with_agent_warmup(Arc::new(tddy_discovery::warmup::WarmupProbes))
+        .with_model_loops(Arc::new(tddy_discovery::subagent::SpecializedModelLoops))
         .with_coding_agent_launcher(Arc::new(
             tddy_session_lifecycle::coding_agent_launcher::DaemonCodingAgentLauncher::for_daemon(
                 self.daemon_launcher_deps(user_resolver, session_tokens),
@@ -372,7 +384,7 @@ impl BuildContext {
         ))))
         .with_session_notification_bus(session_notification_bus)
         .with_remote_hook_followers(shared.target_hook_followers.clone())
-        .with_project_notification_log(Arc::clone(&shared.project_notification_log))
+        .with_project_notification_log(shared.project_notification_log.clone())
         .with_session_tokens(session_tokens.clone())
         .with_askpass_endpoint(askpass_endpoint)
         .with_git_key_gate(Arc::clone(&served.git_key_gate))
@@ -418,6 +430,7 @@ impl BuildContext {
             tokens: Some(session_tokens.clone()),
             agent_tool_sockets: Arc::clone(&self.agent_tool_sockets),
             fs: Arc::new(tddy_fs::DiskFs),
+            coding_agents: Arc::clone(&self.coding_agents),
         }
     }
 
@@ -521,16 +534,24 @@ impl BuildContext {
         }
         if let Some(vaults) = self.identity.credential_vaults.clone() {
             tddy_daemon_auth::vault_lifetimes::spawn_credential_sweep(&vaults);
-            connection_impl = connection_impl.with_credential_vaults(vaults);
+            // The launch gate's vault prompt shares the throttle the auth entries gate
+            // `UnlockVault` through, so a wrong passphrase typed into either counts against the
+            // same backoff (`#vault-prompt` 3/5). The label is the durable base instance id the
+            // operator knows this daemon by, never the per-run routing id.
+            let gate = tddy_accounts::DaemonVaultGate::new(
+                vaults.clone(),
+                self.identity.unlock_throttle.clone(),
+                tddy_daemon_kernel::daemon_identity::local_base_instance_id_for_config(
+                    &self.config,
+                ),
+            );
+            connection_impl = connection_impl
+                .with_credential_vaults(vaults)
+                .with_vault_gate(Arc::new(gate));
         }
-        // The same throttle the auth entries gate `UnlockVault` through: the launch gate's
-        // vault prompt shares it, so a wrong passphrase typed into either counts against the
-        // same backoff (`#vault-prompt` 3/5).
-        connection_impl =
-            connection_impl.with_unlock_throttle(self.identity.unlock_throttle.clone());
         // What a running session settles its owner's locked vault with before its agent's
         // `github-token`, a resume, or a work-queue git tool reads it (`#vault-prompt` 5/5):
-        // the vaults and the one throttle above, asking through the installed askpass endpoint.
+        // the gate above, asking through the installed askpass endpoint.
         connection_impl = connection_impl.install_session_vault_settle();
         // The families served above the host are built from it and installed on it **last**:
         // they share its `Arc`s, so a `with_*` after this line would leave them holding the value

@@ -25,8 +25,10 @@ use tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests;
 /// What the blocking `op` reaches GitHub as — the tool name and vault operation the async
 /// pre-gate settles — or `None` for a store-local op, an inbox read, or a schedule, which
 /// ask nobody (`#vault-prompt` 5/5). Background reads stay refused while the vault is locked.
-fn vault_gate_of(op: &WorkQueueOp) -> Option<(&'static str, tddy_accounts::VaultOperation)> {
-    use tddy_accounts::VaultOperation;
+fn vault_gate_of(
+    op: &WorkQueueOp,
+) -> Option<(&'static str, tddy_accounts_api::api::VaultOperation)> {
+    use tddy_accounts_api::api::VaultOperation;
     use tddy_tool_engine::work_queue_tools as tools;
     match op {
         WorkQueueOp::ReadPr { .. } => Some((tools::PR_READ, VaultOperation::WorkQueue)),
@@ -51,6 +53,8 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     pub(super) fs: Arc<dyn tddy_fs_contract::Fs>,
     /// The git this host runs, resolved at each use; the work-item git tools read it too.
     pub(in crate::exec_tool) git: tddy_git_exec_contract::GitResolver,
+    /// The host's git operations; `None` refuses, by name, the work that needs them.
+    pub(in crate::exec_tool) host_git: crate::HostGitSlot,
     /// This host's stacks, `<sessions base>/projects/<project_id>/stacks/<queue_id>.yaml`.
     pub(super) store: WorkQueueStore,
     /// The caller's sessions, where a node's child session is read.
@@ -73,7 +77,8 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     pub(super) pull_requests: Arc<dyn SessionPullRequests>,
     /// The PR watcher — a PR assigned to an item is watched for the queue's owner; `None`
     /// on a host with no GitHub inbox.
-    pub(super) pr_watcher: Option<Arc<tddy_session_activity::pr_activity::PrWatcher>>,
+    pub(super) pr_watcher:
+        Option<Arc<dyn tddy_session_activity_api::api::pull_request_watch::PullRequestWatch>>,
     pub(super) caller_session_id: String,
     pub(super) session_token: String,
     /// The host's worktree operations, which a schedule's conditions are read with.
@@ -86,8 +91,7 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     pub(super) terminals:
         tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore,
     /// Where a firing schedule's outcomes are published for the queue's owner (`#workqueue` 14/14).
-    pub(super) notification_bus:
-        Option<Arc<tddy_session_activity::session_notifications::SessionNotificationBus>>,
+    pub(super) notification_bus: Option<crate::work_queue::activity::SessionPublisher>,
     /// Who a schedule this caller arms is watched as (`#workqueue` 14/14), and the vaults and
     /// resolver its identity is built from.
     pub(super) armer: crate::work_queue::schedule_watch::Armer,
@@ -140,6 +144,7 @@ impl WorkQueueToolPort for DaemonStackTools {
         let github = GithubSource {
             fs: std::sync::Arc::clone(&self.fs),
             git: std::sync::Arc::clone(&self.git),
+            host_git: self.host_git.clone(),
             projects_dir: self.store.projects_dir().to_path_buf(),
             project_id: scope.project_id.clone(),
             os_user: self.os_user.clone(),
@@ -237,6 +242,7 @@ impl ExecToolRpcHandler {
         DaemonStackTools {
             fs: std::sync::Arc::clone(&self.fs),
             git: std::sync::Arc::clone(&self.git),
+            host_git: self.host_git.clone(),
             store: WorkQueueStore::with_fs(sessions_base, std::sync::Arc::clone(&self.fs)),
             sessions_base: sessions_base.to_path_buf(),
             os_user,

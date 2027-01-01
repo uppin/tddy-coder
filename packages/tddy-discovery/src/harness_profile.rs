@@ -31,9 +31,5 @@ pub use crate::api::harness_profile::{
 /// skipped silently, and a malformed profile is skipped with a warning naming it.
 #[must_use]
 pub fn load_harness_profiles_on(fs: &dyn tddy_fs_contract::Fs, dir: &Path) -> Vec<HarnessProfile> {
-    // The canonical source's own read never refuses (a per-file problem is skipped with a
-    // warning); only an unwired source refuses, and this is the canonical one.
-    DirectoryHarnessProfiles
-        .load_profiles_on(fs, dir)
-        .expect("the canonical directory read never refuses")
+    DirectoryHarnessProfiles.profiles_in(fs, dir)
 }

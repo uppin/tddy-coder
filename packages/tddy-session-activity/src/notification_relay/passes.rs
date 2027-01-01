@@ -40,7 +40,7 @@ fn relayed_records(batch: &[&(HeldRecord, String)]) -> Result<Vec<RelayedRecord>
     batch
         .iter()
         .map(|(held, anchor)| {
-            crate::project_notification_log::record_json(&held.record)
+            crate::api::project_notifications::record_json(&held.record)
                 .map(|json| RelayedRecord {
                     record_json: json.to_string(),
                     anchor_session_id: anchor.clone(),

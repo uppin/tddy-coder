@@ -331,7 +331,10 @@ one line, e.g. `acme/app#42 (Add login): checks failed: lint, test`.
   PR event — a wait or a monitor returns it, never an injected turn; `is_a_sessions_own` keeps it
   out of the drawer's stream, Telegram and `ReadProjectNotifications`.
 
-## Work-queue changes (`work_queue_activity`)
+## Work-queue changes
+
+The values and the publisher are `tddy-daemon-rpc`'s `work_queue::activity`, which publishes on the
+host's `NotificationPublisher` port.
 
 `WorkQueueActivities::publish` (`#workqueue` 8/14, 14/14) publishes one change of one work item —
 `WorkQueueEvent { queue_session_id, project_id, os_user, item_id, item_title, change, actor }`, with
@@ -465,7 +468,7 @@ Telegram surface is unaffected, and web-started and resumed sessions publish nor
 | `session_watch_wake_and_pick_unit` | `tddy-session-activity` | a watch waking nobody unless it opts in; the wake carrying only waking watches' events; stream picks by count, kind and session leaving the rest pending; watch operations of the project completing while a wake's paste is held open; neither a collection nor a stream call during the paste handed the pasted record; a watch cancelled during the paste staying cancelled |
 | `session_messages_unit` | `tddy-session-activity` | a message record round-tripping through the log; the inbox position advancing past what is read; an inbox watch matching only what is addressed to its owner; delivered once across reads and watches; the kind matching only message records; the 8 KiB limit |
 | `session_messages_acceptance` | `tddy-daemon-rpc` | the tools through the exec-tool harness with real session records: a child messaging its orchestrator and being read; `reply_to` carried and a reply to a message never received refused; every out-of-rule address refused naming the reaches; the message absent from `ReadProjectNotifications`; each message read once; an orchestrator's `message` watch and the wake; a session's own inbox watch and no other; a Cursor session reading its messages |
-| `work_queue_activity_acceptance` | `tddy-session-activity` | a user reorder and a parents change published on the queue owner, naming the item, the change and the actor; the owner's own moves not waking it; the kind named `work_queue` |
+| `work_queue_activity_acceptance` | `tddy-daemon-rpc` | a user reorder and a parents change published on the queue owner, naming the item, the change and the actor; the owner's own moves not waking it; the kind named `work_queue` |
 
 ⚠ The bus's classification, fan-out and stream are asserted from `tddy-session-lifecycle` and
 `tddy-telegram-control`, not from this crate. Recorded in

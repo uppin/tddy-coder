@@ -7,9 +7,11 @@ use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
 use tddy_host_roster::{
-    example_launch_script, launch_script_sha256, HostRosterStore, LaunchScriptStore,
-    RosterHostKind, LAUNCH_SCRIPTS_FILE,
+    example_launch_script, HostRosterStore, LaunchScriptStore, LAUNCH_SCRIPTS_FILE,
 };
+use tddy_host_roster_api::api::launch_scripts::CachedLaunchScripts;
+use tddy_host_roster_api::api::roster_values::RosterHostKind;
+use tddy_host_roster_scripts::launch_script_sha256;
 
 fn a_store() -> (tempfile::TempDir, LaunchScriptStore) {
     let dir = tempfile::tempdir().expect("a tddy home");
@@ -222,6 +224,36 @@ fn the_coder_and_ssh_examples_are_bash_probe_scripts_with_no_real_host_data() {
         assert!(!example.contains("token"), "{example}");
     }
     assert_ne!(coder, ssh);
+}
+
+#[test]
+fn the_scripts_port_answers_what_the_stores_file_holds() {
+    // Given a script cached for a host and a worktree script cached for a repository there
+    let (dir, store) = a_store();
+    let tddy_home = dir.path();
+    store
+        .put_launch_script(tddy_home, "host-a", "tddy-start-session", "echo a", 1)
+        .expect("the host script is put");
+    store
+        .put_worktree_launch_script(tddy_home, "host-a", "org-repo", "setup", "echo w", 2)
+        .expect("the worktree script is put");
+
+    // When both are read through the port a launch reads them through
+    let port: &dyn CachedLaunchScripts = &store;
+    let through_the_port = (
+        port.host_scripts(tddy_home)
+            .expect("the host sets are read"),
+        port.worktree_scripts(tddy_home)
+            .expect("the worktree sets are read"),
+    );
+
+    // Then they are the sets the store itself loads
+    let record = store.load(tddy_home).expect("the store loads");
+    assert_eq!((through_the_port.0.len(), through_the_port.1.len()), (1, 1));
+    assert_eq!(
+        through_the_port,
+        (record.launch_scripts, record.worktree_scripts)
+    );
 }
 
 #[test]

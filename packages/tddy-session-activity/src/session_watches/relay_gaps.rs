@@ -6,7 +6,8 @@
 
 use std::collections::BTreeMap;
 
-use crate::project_notification_log::{ProjectNotificationLog, ProjectNotificationRecord};
+use crate::api::project_notifications::ProjectNotificationRecord;
+use crate::project_notification_log::ProjectNotificationLog;
 use crate::session_watches::SessionWatch;
 
 /// The relay gaps among `records` that `watch` has not reported yet: each gap's `seq` and how many

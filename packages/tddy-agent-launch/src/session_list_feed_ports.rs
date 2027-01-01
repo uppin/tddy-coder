@@ -31,6 +31,7 @@ use crate::session_list_starts::{spawn_start_nudger, RegistryStartLister, StartL
 /// This host's sessions for one OS user, as the feed lists them.
 pub struct OwnSessionLister {
     git: GitResolver,
+    host_git: Arc<dyn tddy_git_api::api::HostGit>,
     fs: Arc<dyn tddy_fs_contract::Fs>,
     session_files: Arc<dyn tddy_session_files_api::api::launch_session_files::LaunchSessionFiles>,
     sessions_base: PathBuf,
@@ -60,11 +61,8 @@ impl SessionLister for OwnSessionLister {
             .with_unreachable(self.cli_manager.unreachable_agent_sessions().await);
         let git = (self.git)().map_err(|e| Status::internal(e.to_string()))?;
         read_and_enrich_own_sessions(
-            self.session_files.context_docs(
-                git,
-                Arc::new(tddy_git::GitCli),
-                Arc::clone(&self.fs),
-            )?,
+            self.session_files
+                .context_docs(git, self.host_git.clone(), Arc::clone(&self.fs))?,
             self.sessions_base.clone(),
             self.local_daemon_id.clone(),
             Arc::clone(&self.session_agent_inference),
@@ -288,11 +286,13 @@ impl LaunchSessions {
         });
         let sessions_dir = sessions_base.join(tddy_core::output::SESSIONS_SUBDIR);
         let git = Arc::clone(&self.git);
+        let host_git = self.host_git()?;
         let (feed, created) =
             self.session_list_feeds
                 .get_or_create_with(os_user, session_token, move |token| {
                     let own: Arc<dyn SessionLister> = Arc::new(OwnSessionLister {
                         git,
+                        host_git,
                         fs,
                         session_files,
                         sessions_base,
@@ -349,7 +349,7 @@ impl LaunchSessions {
         read_and_enrich_own_sessions(
             self.session_files.context_docs(
                 self.git_program()?,
-                Arc::new(tddy_git::GitCli),
+                self.host_git()?,
                 Arc::clone(&self.fs),
             )?,
             sessions_base,

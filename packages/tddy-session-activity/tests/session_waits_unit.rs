@@ -6,10 +6,11 @@
 //! Feature: docs/dev/1-WIP/2026-11-30-visible-cancellable-waits.md
 
 use pretty_assertions::assert_eq;
-use tddy_session_activity::session_watches::waits::{
+use tddy_session_activity::api::session_waits::{
     ReplacedWait, WaitScope, WaitStopCause, WaitStopRefusal,
 };
-use tddy_session_activity::session_watches::{SessionWatchStore, WatchKind, WatchOwner};
+use tddy_session_activity::api::session_watches::{WatchKind, WatchOwner};
+use tddy_session_activity::session_watches::SessionWatchStore;
 
 const PROJECT: &str = "project-a";
 const ADA: &str = "ada";

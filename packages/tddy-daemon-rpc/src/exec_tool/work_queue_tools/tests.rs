@@ -224,6 +224,7 @@ impl VaultBackedHost {
         GithubSource {
             fs: self.host.fs(),
             git: tddy_workspace_bins::git_stub::git_resolver(),
+            host_git: Some(tddy_git_testing::repo_git()),
             projects_dir: self.host.projects_dir(),
             project_id: A_PROJECT.to_string(),
             os_user: "somebody".to_string(),

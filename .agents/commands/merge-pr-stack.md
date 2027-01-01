@@ -599,8 +599,8 @@ because a QEMU flake would block every merge. Report a red one; do not treat it 
 **A red check is work, not a stop.** Pull the failing test names with `--failures`, reproduce
 locally (`./test -p <package>`, `./test -- <test_name>`), fix it in the PR that broke — not by
 patching over it in a successor, and not by force-merging. Classify before fixing: change-caused and
-lint failures go in the fix queue; a **flaky** one is red too — fix the race in the PR that owns it; the known instance is the LiveKit testkit's port TOCTOU
-(`packages/tddy-livekit-testkit/src/livekit_testkit.rs:26`). No check retries a test. **Never cancel or force a workflow;
+lint failures go in the fix queue; a **flaky** one is red too — fix it at its cause in the PR that owns it,
+never re-run it to green. No check retries a test. **Never cancel or force a workflow;
 re-run only a genuine infra failure, once, recorded.** If the same check fails on a third consecutive
 push to one PR, stop and rediagnose (with the orchestrator when there is one) instead of pushing
 again.

@@ -3,7 +3,6 @@
 # build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
 test //tools/flat-dependencies:guard_test
 test //tools/flat-dependencies:lines_test
-test //packages/tddy-acp:tddy-acp-unit
 test //packages/tddy-model-registry:test-provider_agent_acceptance
 test //packages/tddy-agent-launch:nonhermetic-test-agent_git_ssh_acceptance
 test //packages/tddy-agent-launch:nonhermetic-test-clone_askpass_acceptance
@@ -56,7 +55,7 @@ test //packages/tddy-agent-launch:test-start_task_log_lines
 test //packages/tddy-session-lifecycle/whole/wiring-tests:test-start_vault_unlock_acceptance
 test //packages/tddy-worktree-service/whole/wiring-tests:test-supervised_delete_worktree
 test //packages/tddy-agent-launch:test-supervised_signals
-test //packages/tddy-agent-launch:test-supervised_start_checks
+test //packages/tddy-session-lifecycle/whole/wiring-tests:test-supervised_start_checks
 test //packages/tddy-agent-launch:test-target_agent_git_ssh_acceptance
 test //packages/tddy-agent-launch:test-target_back_channel_shell_acceptance
 test //packages/tddy-agent-launch:test-target_git_key_acceptance

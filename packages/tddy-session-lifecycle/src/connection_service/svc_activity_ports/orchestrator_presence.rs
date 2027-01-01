@@ -8,7 +8,8 @@ use tddy_rpc::Status;
 use tddy_service::proto::activity::{
     IsSessionTerminalServedRequest, IsSessionTerminalServedResponse,
 };
-use tddy_session_activity::orchestrator_presence::{OrchestratorPresence, PEER_PRESENCE_TIMEOUT};
+use tddy_session_activity::orchestrator_presence::OrchestratorPresence;
+use tddy_session_activity_rules::orchestrator_presence::PEER_PRESENCE_TIMEOUT;
 use tddy_terminal_rpc::api::TerminalSessionStore as _;
 use tddy_terminal_rpc::api::MAIN_TERMINAL_ID;
 

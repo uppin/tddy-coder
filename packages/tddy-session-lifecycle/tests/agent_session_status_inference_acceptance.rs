@@ -112,7 +112,8 @@ async fn listed_sessions(sessions_base: std::path::PathBuf) -> Vec<ProtoSessionE
         tddy_fs_testing::disk_fs(),
         sessions_base,
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
     service
         .list_sessions(Request::direct(ListSessionsRequest {
             session_token: TEST_TOKEN.to_string(),

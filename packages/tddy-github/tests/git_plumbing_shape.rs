@@ -97,12 +97,17 @@ fn tddy_git_depends_on_no_workspace_crate_but_the_leaf_ports() {
         "`tddy-git` depends on workspace crates other than the leaf ports: {beyond:?}"
     );
 
-    // And its port names nothing but the two contracts, which name no workspace crate
+    // And its port names nothing but the three contracts, which name no workspace crate
     for (port, allowed) in [
         (
             "tddy-git/contract",
-            &["tddy-fs-contract", "tddy-git-exec-contract"][..],
+            &[
+                "tddy-fs-contract",
+                "tddy-git-exec-contract",
+                "tddy-remote-shell-contract",
+            ][..],
         ),
+        ("tddy-remote-shell/contract", &[][..]),
         ("tddy-fs/contract", &[][..]),
         ("tddy-git-exec/contract", &[][..]),
     ] {

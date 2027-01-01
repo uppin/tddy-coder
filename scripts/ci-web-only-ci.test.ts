@@ -25,7 +25,6 @@ const text = (file: string) => readFileSync(join(WORKFLOWS, file), "utf8");
 
 /** ci.yml jobs that compile or test Rust. */
 const RUST_JOBS = [
-  "rust-livekit-e2e",
   "rust-build",
 ];
 

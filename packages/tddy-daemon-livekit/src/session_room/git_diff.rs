@@ -146,6 +146,14 @@ pub fn room_metadata_json(
     attachments: &[String],
     at_unix_ms: u64,
 ) -> String {
+    room_metadata(snapshot, attachments, at_unix_ms).to_string()
+}
+
+fn room_metadata(
+    snapshot: &WorktreeSnapshot,
+    attachments: &[String],
+    at_unix_ms: u64,
+) -> serde_json::Value {
     let truncated = snapshot.changed_paths.len() > MAX_METADATA_CHANGED_PATHS;
     let mut metadata = serde_json::json!({
         "head_commit": snapshot.head_commit,
@@ -163,6 +171,16 @@ pub fn room_metadata_json(
             object.insert("changed_paths_truncated".to_string(), true.into());
         }
     }
+    metadata
+}
+
+/// The metadata of a room that opens before its checkout could be measured: the empty summary, with
+/// `summary_unavailable: true` so a reader does not take it for a clean checkout without a commit.
+///
+/// The first tick that measures the checkout writes the real summary, and the key is gone.
+pub fn unavailable_room_metadata_json(attachments: &[String], at_unix_ms: u64) -> String {
+    let mut metadata = room_metadata(&WorktreeSnapshot::default(), attachments, at_unix_ms);
+    metadata["summary_unavailable"] = true.into();
     metadata.to_string()
 }
 

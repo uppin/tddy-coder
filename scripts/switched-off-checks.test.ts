@@ -52,7 +52,7 @@ describe("the checks that are switched off", () => {
 
     // Then
     expect(left.sort()).toEqual([
-      ...["bazel-changed", "bazel-changed-host-tests", "bazel-changed-lint", "bazel-changed-retention", "bazel-changed-tests", "gate", "rust-build", "rust-host-tests", "rust-lint", "rust-tests"].map((key) => `bazel.yml:${key}`),
+      ...["bazel-changed", "bazel-changed-host-tests", "bazel-changed-lint", "bazel-changed-livekit-tests", "bazel-changed-retention", "bazel-changed-tests", "gate", "rust-build", "rust-host-tests", "rust-lint", "rust-livekit-tests", "rust-tests"].map((key) => `bazel.yml:${key}`),
       "ci.yml:gate",
       "ci.yml:generated-code",
       "ci.yml:generated-code-check",

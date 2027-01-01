@@ -9,7 +9,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 pub use file_store::FileProjectStore;
-pub use tddy_projects_api::api::{
+pub use tddy_projects_contract::{
     refuse_if_deleted, AccountAssignment, OrchestratorDefaults, ProjectData, ProjectLifecycle,
     ProjectStore,
 };
@@ -69,7 +69,7 @@ pub fn add_project_on(
 ) -> anyhow::Result<()> {
     log::info!("add_project: project_id={}", project.project_id);
     if let Some(ref r) = project.main_branch_ref {
-        tddy_git_api::api::validate_chain_pr_integration_base_ref(r)
+        tddy_git_contract::validate_chain_pr_integration_base_ref(r)
             .map_err(|e| anyhow::anyhow!("invalid main_branch_ref: {}", e))?;
     }
     let mut projects = read_projects_on(fs, projects_dir)?;

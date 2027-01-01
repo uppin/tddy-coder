@@ -83,8 +83,13 @@ impl LaunchSessions {
         )?;
         Ok(Some(CutBranch {
             git: Arc::clone(&self.git),
-            repo_root: service_util::project_repo_root_for_user(&self.fs, &project, os_user)
-                .await?,
+            repo_root: service_util::project_repo_root_for_user(
+                &self.fs,
+                &*self.host_git()?,
+                &project,
+                os_user,
+            )
+            .await?,
             branch: branch.to_string(),
             as_user: crate::cli_agent_steps::conversation::session_user_shell(&self.fs, os_user),
         }))

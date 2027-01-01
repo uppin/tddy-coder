@@ -11,9 +11,9 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_accounts::{
-    unclaimed_account_id, AccountStore, AccountsError, AccountsServiceImpl, ProviderAccount,
-    ProviderAccountStore, ProviderEndpoints, ProviderModelProbe,
+use tddy_accounts::{AccountStore, AccountsServiceImpl, ProviderAccountStore, ProviderModelProbe};
+use tddy_accounts_records::{
+    unclaimed_account_id, AccountsError, ProviderAccount, ProviderEndpoints,
 };
 use tddy_credentials_api::api::{AccountId, CredentialRecord, ProviderId, SecretString};
 use tddy_rpc::{Code, Request, Status};

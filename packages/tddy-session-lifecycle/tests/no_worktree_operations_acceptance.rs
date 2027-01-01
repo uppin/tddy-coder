@@ -32,7 +32,8 @@ async fn a_workspace_session() -> AWorkspaceSession {
         tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
     let session_id = daemon
         .start_session(Request::direct(StartSessionRequest {
             session_token: TEST_TOKEN.to_string(),

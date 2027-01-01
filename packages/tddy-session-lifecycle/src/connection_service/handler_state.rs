@@ -215,7 +215,8 @@ impl DaemonSessionHost {
 
     /// This host's session records, over its filesystem and its coding agents: what the launch and
     /// split topics ask of a sessions directory.
-    fn session_records(&self) -> Arc<dyn SessionRecords> {
+    #[must_use]
+    pub fn session_records(&self) -> Arc<dyn SessionRecords> {
         Arc::new(HostSessionRecords::new(
             Arc::clone(&self.fs),
             Some(self.launch_coding_agents().agents_shared()),
@@ -272,7 +273,7 @@ impl DaemonSessionHost {
             git: git_resolver(),
             fs: std::sync::Arc::clone(&self.fs),
             projects: self.project_store(),
-            remote_git_repo_path: tddy_projects::project_provision::resolve_remote_git_repo_path(),
+            remote_git_repo_path: tddy_daemon_kernel_config::resolve_remote_git_repo_path(),
             config: self.config.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),
             user_dirs: Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
@@ -304,6 +305,7 @@ impl DaemonSessionHost {
             host: Arc::new(self.clone()),
             conversation_worktrees: self.installs.conversation_worktrees.clone(),
             session_mirrors: self.installs.session_mirrors.clone(),
+            model_loops: self.installs.model_loops.clone(),
         }
     }
 
@@ -406,6 +408,7 @@ impl DaemonSessionHost {
                 host: self.clone(),
             })),
             coder_credentials: self.coder_credentials(),
+            launch_scripts: self.ports.launch_scripts.clone(),
             harness_profiles: Arc::clone(&self.ports.harness_profiles),
             agent_warmup: Arc::clone(&self.ports.agent_warmup),
             semantic_indexer: Arc::clone(&self.ports.semantic_indexer),
@@ -418,6 +421,8 @@ impl DaemonSessionHost {
             conversation_worktrees: self.installs.conversation_worktrees.clone(),
             session_git_op_runner: self.installs.session_git_op_runner.clone(),
             worktrees: self.installs.host_worktrees.clone(),
+            host_git: self.installs.host_git.clone(),
+            workflow_recipes: self.ports.workflow_recipes.clone(),
             start_clock: self
                 .installs
                 .start_clock
@@ -435,15 +440,8 @@ impl DaemonSessionHost {
                 .clone()
                 .map(|bus| bus as Arc<dyn NotificationPublisher<SessionNotification>>),
             vaults: self.installs.credential_vaults.clone(),
-            unlock_throttle: self.installs.unlock_throttle.clone(),
+            vault_gate: self.installs.vault_gate.clone(),
             session_vault_settle: self.installs.session_vault_settle.clone(),
-            // What the operator calls this daemon: the durable base instance id (the configured
-            // one, or the hostname) — the per-run routing id may carry a startup suffix, which no
-            // vault text should name. Surfaces that show a directory label resolve it from here.
-            daemon_label:
-                tddy_daemon_kernel::daemon_identity::local_base_instance_id_for_config(
-                    &self.config,
-                ),
         }
     }
 }

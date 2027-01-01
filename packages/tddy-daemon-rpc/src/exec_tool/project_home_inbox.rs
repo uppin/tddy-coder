@@ -9,8 +9,9 @@
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_session_activity::project_notification_log::{
-    record_json_on, ProjectNotificationLog, ProjectNotificationRecord, ProjectNotificationScope,
+use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
+use tddy_session_activity_api::api::project_notifications::{
+    record_json_on, ProjectNotificationRecord, ProjectNotificationScope,
 };
 use tddy_tool_engine::project_home_inbox_tools::{
     NotificationsPage, ProjectHomeInboxPort, NO_NOTIFICATION_LOG,
@@ -22,7 +23,7 @@ use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;
 
 impl DaemonProjectHome {
     /// The log this host keeps, or a refusal when none is installed.
-    fn log(&self) -> Result<&ProjectNotificationLog, String> {
+    fn log(&self) -> Result<&dyn ProjectNotifications, String> {
         self.notification_log
             .as_deref()
             .ok_or_else(|| NO_NOTIFICATION_LOG.to_string())

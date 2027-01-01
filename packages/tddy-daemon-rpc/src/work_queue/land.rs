@@ -11,12 +11,11 @@ use tddy_service::proto::work_queue::{
     LandStepView, LandWorkQueueRequest, LandWorkQueueResponse, PropagateWorkItemRequest,
     PropagateWorkItemResponse,
 };
-use tddy_session_activity::session_notifications::SessionNotificationBus;
-use tddy_session_activity::work_queue_activity::{Actor, WorkQueueChange};
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 use tddy_work_queue_api::api::landing::EngineRefusal;
 use tddy_worktree_service_rules::session_target::TargetRecord;
 
+use super::activity::{Actor, SessionPublisher, WorkQueueChange};
 use super::links::LinkCall;
 use super::move_activity::{ActivitySink, MovedQueue};
 use super::schedule_runner::{FireSchedule, ScheduleRunner};
@@ -84,7 +83,7 @@ pub(crate) struct GitEnvSource {
     pub(crate) terminals:
         tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore,
     /// Where the engines' outcomes are published for the queue's owner (`#workqueue` 14/14).
-    pub(crate) notification_bus: Option<std::sync::Arc<SessionNotificationBus>>,
+    pub(crate) notification_bus: Option<SessionPublisher>,
     /// Settles the queue fetch's SSH key before git runs (`#key-unlock` 5/7); `None` fetches as
     /// before.
     pub(crate) git_key_gate:
@@ -103,6 +102,8 @@ pub(crate) struct GitEnvSource {
     pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The git the queue's git steps run, resolved at each use.
     pub(crate) git: tddy_git_exec_contract::GitResolver,
+    /// The host's git operations; `None` refuses, by name, the work that needs them.
+    pub(crate) host_git: crate::HostGitSlot,
     /// What runs the engines' operations.
     pub(crate) engine: AttachedEngine,
 }
@@ -139,6 +140,7 @@ impl GitEnvSource {
         Ok(GitEnv {
             fs: std::sync::Arc::clone(&self.fs),
             git: std::sync::Arc::clone(&self.git),
+            host_git: crate::installed_host_git(&self.host_git)?,
             projects_dir: store.projects_dir().to_path_buf(),
             records: records_of(&self.fs, sessions_base, &queue, &live),
             store,
@@ -229,7 +231,7 @@ pub(crate) struct DaemonFireSchedule {
     pub(crate) store: tddy_core::work_queue_store::WorkQueueStore,
     pub(crate) address: tddy_service::proto::work_queue::WorkQueueAddress,
     pub(crate) os_user: String,
-    pub(crate) notification_bus: Option<std::sync::Arc<SessionNotificationBus>>,
+    pub(crate) notification_bus: Option<SessionPublisher>,
     pub(crate) action: std::sync::Arc<dyn FireAction>,
 }
 
@@ -334,6 +336,7 @@ impl WorkQueueRpcHandler {
             github_cli: self.github_cli.clone(),
             fs: std::sync::Arc::clone(&self.fs),
             git: std::sync::Arc::clone(&self.git),
+            host_git: self.host_git.clone(),
             clients: self.work_queue_github.get().cloned(),
             engine: self.work_queue_engine.clone(),
             terminals: self.terminals.clone(),
@@ -459,6 +462,7 @@ impl WorkQueueRpcHandler {
         let held_up = ScheduleCtx {
             fs: &self.fs,
             git: &self.git,
+            host_git: &self.host_git,
             worktrees: self.worktrees.as_deref(),
             store: &store,
             pull_requests: self.pull_requests.as_ref(),

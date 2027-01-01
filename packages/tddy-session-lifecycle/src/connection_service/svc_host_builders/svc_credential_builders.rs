@@ -18,16 +18,12 @@ impl DaemonSessionHost {
         self
     }
 
-    /// Throttle the launch gate's vault prompt through `throttle` (builder): the daemon's one
-    /// [`tddy_credentials_api::api::UnlockGate`], shared with `UnlockVault`, so a wrong passphrase
-    /// typed into either counts against the same backoff (`#vault-prompt` 3/5). Without it a
-    /// start settles nothing and reads fail per-read, as before.
-    pub fn with_unlock_throttle(
-        mut self,
-        throttle: Arc<dyn tddy_credentials_api::api::UnlockGate>,
-    ) -> Self {
-        self.debug_assert_rpc_families_not_installed("with_unlock_throttle");
-        self.installs.unlock_throttle = Some(throttle);
+    /// Ask for a locked vault's passphrase through `gate` (builder), before a start or a running
+    /// session reads it (`#vault-prompt` 3/5). Without it a start settles nothing and reads fail
+    /// per-read, as before.
+    pub fn with_vault_gate(mut self, gate: Arc<dyn tddy_accounts_api::api::VaultGate>) -> Self {
+        self.debug_assert_rpc_families_not_installed("with_vault_gate");
+        self.installs.vault_gate = Some(gate);
         self
     }
 

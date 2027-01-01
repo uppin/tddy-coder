@@ -249,10 +249,6 @@ impl DaemonCodingAgentLauncher {
         // `#agent-tools 9/12`: every headless harness — Cursor, Codex and Oz as well as Claude — is
         // planned from its spec once the coding agents are installed (`cursor.yaml`, `codex.yaml`,
         // `oz.yaml`).
-        // A tool file that does not load must not start any agent some other way.
-        if let Some(reason) = &self.coding_agents_error {
-            return Err(Self::refuse(launch, reason));
-        }
         // Nothing is planned by hand: an agent no installed spec declares has no argv to start a
         // headless CLI with (`agents.resolve` says so).
         self.headless_plan_from_spec(launch, wiring, conversation.as_str(), &self.coding_agents)

@@ -3,7 +3,9 @@ load("//bazel:rust.bzl", "tddy_rust_crate")
 tddy_rust_crate(
     name = "tddy-session-lifecycle",
     deps = [
-        "//packages/tddy-accounts",
+        "//packages/tddy-accounts/api:api",
+        "//packages/tddy-accounts/records:tddy-accounts-records",
+        "//packages/tddy-agent-skills/start-slash:tddy-agent-skills-start-slash",
         "//packages/tddy-actions/contract:tddy-actions-contract",
         "//packages/tddy-agent-launch",
         "//packages/tddy-automations/api",
@@ -28,6 +30,7 @@ tddy_rust_crate(
         "//packages/tddy-github/api:api",
         "//packages/tddy-github/session-token:tddy-github-session-token",
         "//packages/tddy-github-inbox/api:api",
+        "//packages/tddy-host-roster/api:api",
         "//packages/tddy-host-service",
         "//packages/tddy-metrics/api",
         "//packages/tddy-metrics-store/api:api",
@@ -44,6 +47,7 @@ tddy_rust_crate(
         "//packages/tddy-service-interface",
         "//packages/tddy-session-activity",
         "//packages/tddy-session-activity/api:api",
+        "//packages/tddy-session-activity/rules:tddy-session-activity-rules",
         "//packages/tddy-session-agents",
         "//packages/tddy-session-files",
         "//packages/tddy-session-split",
@@ -100,12 +104,6 @@ tddy_rust_crate(
         "tests/tmux_tabs_acceptance.rs": "host-tools",
         "tests/tmux_wrapped_tab_acceptance.rs": "host-tools",
         "tests/yaml_only_agent_acceptance.rs": "host-tools",
-        # ssh
-        "tests/derived_host_start_acceptance.rs": "host-tools",
-        "tests/orchestrator_target_start_acceptance.rs": "host-tools",
-        "tests/ssh_exec_start_acceptance.rs": "host-tools",
-        # ssh-keygen
-        "tests/target_git_key_session_acceptance.rs": "host-tools",
     },
     per_test_data = {
         "tests/launcher_names_no_agent.rs": ["//packages/tddy-coding-agent-specs/files:specs"],

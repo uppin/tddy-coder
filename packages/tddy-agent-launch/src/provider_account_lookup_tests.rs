@@ -2,7 +2,7 @@
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-10-18-provider-route-agent-def-route.md
 
-use tddy_accounts::{endpoints_for, preset, AccountsError, ProviderAccount};
+use tddy_accounts_records::{endpoints_for, preset, AccountsError, ProviderAccount};
 use tddy_credentials_api::api::{AccountId, CredentialRecord, SecretString};
 
 use crate::provider_account_lookup::find_provider_account;

@@ -8,7 +8,6 @@ use std::sync::Arc;
 use serde_json::{json, Value};
 
 use tddy_core::work_queue_store::WorkQueueStore;
-use tddy_git::add_worktree_for_existing_branch_on;
 use tddy_projects::project_storage::find_project_on;
 use tddy_tool_engine::project_home_tools::ProjectHomePort;
 use tddy_tool_engine::work_group_session_tools::{
@@ -37,6 +36,8 @@ impl DaemonStackGitTools {
             .map_err(|e| format!("work_group_member_worktree: {e:#}"))?;
         let env = MemberWorktreeEnv {
             git: std::sync::Arc::clone(&self.stacks.git),
+            host_git: crate::installed_host_git(&self.stacks.host_git)
+                .map_err(|status| format!("work_group_member_worktree: {}", status.message()))?,
             store: self.store.clone(),
             projects_dir: self.projects_dir.clone(),
             project_id: caller.project_id.clone(),
@@ -61,6 +62,7 @@ impl DaemonStackGitTools {
 /// free-space reading.
 struct MemberWorktreeEnv {
     git: tddy_git_exec_contract::GitResolver,
+    host_git: Arc<dyn tddy_git_api::api::HostGit>,
     store: WorkQueueStore,
     projects_dir: PathBuf,
     project_id: String,
@@ -103,7 +105,7 @@ fn run_member_worktree(
             ))
         })?;
     let repo_root = PathBuf::from(&project.main_repo_path);
-    if let Some(existing) = the_branchs_worktree(&env.git, &repo_root, &branch) {
+    if let Some(existing) = the_branchs_worktree(&env.git, &*env.host_git, &repo_root, &branch) {
         if let Some(session_id) = live_holder_of(&env.records, &env.caller_session_id, &existing) {
             return Err(refused(format!(
                 "the worktree at {} for branch '{branch}' is held by the live session {session_id} \
@@ -131,14 +133,16 @@ fn run_member_worktree(
     })?;
     disk_allows_a_worktree(free, LOW_FREE_SPACE_BYTES).map_err(&refused)?;
     let git = (env.git)().map_err(|e| refused(e.to_string()))?;
-    let created = add_worktree_for_existing_branch_on(
-        &git,
-        fs.as_ref(),
-        &repo_root,
-        &worktree_name_for_branch(&branch),
-        &branch,
-    )
-    .map_err(&refused)?;
+    let created = env
+        .host_git
+        .add_worktree_for_existing_branch_on(
+            &git,
+            fs.as_ref(),
+            &repo_root,
+            &worktree_name_for_branch(&branch),
+            &branch,
+        )
+        .map_err(&refused)?;
     Ok(json!({
         "item_id": env.item_id,
         "branch": branch,

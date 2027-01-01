@@ -5,6 +5,11 @@ edition = "2021"
 publish = false
 description = "Tests of tddy-session-lifecycle that wire it to other deep modules' implementations: no product code"
 
+[features]
+# The suites' hosts run `tddy-git`, as the daemon does (`tests/host_git/fixture.rs`).
+default = ["real-git"]
+real-git = []
+
 [dependencies]
 
 [dev-dependencies]
@@ -21,6 +26,7 @@ serial_test = "3"
 tempfile = "3"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "signal", "process", "io-util", "test-util"] }
 tddy-accounts = { path = "../../../tddy-accounts" }
+tddy-accounts-records = { path = "../../../tddy-accounts/records" }
 tddy-actions-testing = { path = "../../../tddy-actions/testing" }
 tddy-actions-tools = { path = "../../../tddy-actions/tools" }
 tddy-agent-launch = { path = "../../../tddy-agent-launch" }
@@ -39,6 +45,7 @@ tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-github = { path = "../../../tddy-github" }
 tddy-github-session-token = { path = "../../../tddy-github/session-token" }
 tddy-host-roster = { path = "../../../tddy-host-roster" }
+tddy-host-roster-scripts = { path = "../../../tddy-host-roster/scripts" }
 tddy-host-service = { path = "../../../tddy-host-service" }
 tddy-livekit = { path = "../../../tddy-livekit" }
 tddy-livekit-testkit = { path = "../../../tddy-livekit-testkit" }
@@ -68,3 +75,12 @@ tokio-util = "0.7"
 tddy-git-testing = { path = "../../../tddy-git/testing" }
 tddy-projects = { path = "../../../tddy-projects" }
 tddy-ssh-key = { path = "../../../tddy-ssh-key" }
+# The suites that assert the commands `tddy-git` sends a shell, against the real implementation.
+tddy-git = { path = "../../../tddy-git" }
+tddy-remote-shell-testing = { path = "../../../tddy-remote-shell/testing" }
+tddy-workflow = { path = "../../../tddy-workflow" }
+tddy-worktree-service-rules = { path = "../../../tddy-worktree-service/rules" }
+anyhow = "1"
+tddy-workflow-recipes = { path = "../../../tddy-workflow-recipes" }
+tddy-fs-contract = { path = "../../../tddy-fs/contract" }
+tddy-git-exec-contract = { path = "../../../tddy-git-exec/contract" }

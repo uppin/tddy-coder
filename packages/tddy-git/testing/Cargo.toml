@@ -9,6 +9,8 @@ name = "tddy_git_testing"
 path = "src/lib.rs"
 
 [dependencies]
+async-trait = "0.1"
+tddy-remote-shell-contract = { path = "../../tddy-remote-shell/contract" }
 tddy-fs-contract = { path = "../../tddy-fs/contract" }
 tddy-git-contract = { path = "../contract" }
 tddy-git-exec-contract = { path = "../../tddy-git-exec/contract" }

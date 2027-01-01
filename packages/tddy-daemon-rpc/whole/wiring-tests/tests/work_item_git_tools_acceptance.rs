@@ -1571,16 +1571,19 @@ fn the_owners_locked_vault() -> TheOwnersVault {
         .retain(
             OWNER_LOGIN,
             CredentialRecord {
-                provider: ProviderId::new(tddy_accounts::PROVIDER_GITHUB),
+                provider: ProviderId::new(tddy_accounts_records::PROVIDER_GITHUB),
                 account: AccountId::new(VAULT_ACCOUNT),
                 label: "ada's account".to_string(),
                 secret: SecretString::new(VAULT_ACCOUNT_TOKEN),
                 metadata: std::collections::BTreeMap::from([
                     (
-                        tddy_accounts::META_SUBJECT_ID.to_string(),
+                        tddy_accounts_records::META_SUBJECT_ID.to_string(),
                         "101".to_string(),
                     ),
-                    (tddy_accounts::META_SUBJECT.to_string(), "ada".to_string()),
+                    (
+                        tddy_accounts_records::META_SUBJECT.to_string(),
+                        "ada".to_string(),
+                    ),
                 ]),
                 updated_at: 1_700_000_000,
                 version: FIRST_VERSION,
@@ -1630,10 +1633,13 @@ impl TheOwnersVault {
                 tddy_fs_testing::disk_fs(),
             )),
         );
-        tddy_agent_launch::session_vault_settle::SessionVaultSettle::new(
+        let gate = tddy_accounts::DaemonVaultGate::new(
             self.vaults.clone(),
             Arc::new(tddy_credentials::UnlockThrottle::default()),
             HOST_A,
+        );
+        tddy_agent_launch::session_vault_settle::SessionVaultSettle::new(
+            Arc::new(gate),
             Some(Arc::new(endpoint)),
         )
     }
@@ -1722,7 +1728,7 @@ async fn a_world_whose_projects_account_is_in_a_locked_vault(vault: &TheOwnersVa
     world.a.edit_project_row(|row| {
         row.local_gh = false;
         row.accounts = vec![tddy_projects::project_storage::AccountAssignment {
-            provider: tddy_accounts::PROVIDER_GITHUB.to_string(),
+            provider: tddy_accounts_records::PROVIDER_GITHUB.to_string(),
             account_id: VAULT_ACCOUNT.to_string(),
         }];
     });

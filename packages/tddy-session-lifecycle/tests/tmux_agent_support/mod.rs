@@ -175,7 +175,7 @@ async fn a_daemon_of(
     }
 }
 
-/// A daemon config, and the coding agents the host installs: `claude` is the stub.
+/// A daemon config, and the coding agents the host installs: `claude` and `warp` are the stub.
 type AConfigAndItsAgents = (
     DaemonConfig,
     Arc<tddy_agent_launch::spec_launch::HostCodingAgents>,
@@ -199,7 +199,7 @@ fn a_config_running(stub_agent: &Path) -> (tempfile::TempDir, AConfigAndItsAgent
     let agents = tddy_session_lifecycle::test_util::coding_agents_with_binaries(
         &tddy_fs_testing::disk_fs(),
         tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
-        &[("claude", stub_agent)],
+        &[("claude", stub_agent), ("warp", stub_agent)],
     );
     (dir, (config, agents))
 }
@@ -262,11 +262,14 @@ fn a_session_host_in(
         ))
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
-        )),
+        ))
+        .with_host_git(suite_host_git()),
     ));
     host.install_sandbox_rpc_bridge();
     host
 }
+
+include!("../host_git/fixture.rs");
 
 /// A git repo with an `origin`, registered as the test project under `sessions_base/projects`.
 fn a_registered_project(sessions_base: &Path) -> tempfile::TempDir {
@@ -330,6 +333,26 @@ impl TmuxAgentDaemon {
         (session_id, name)
     }
 
+    /// [`Self::a_running_tmux_session`] of the Warp harness, whose pane is kept after its agent exits.
+    pub async fn a_running_warp_tmux_session(&self) -> (String, String) {
+        let request = StartSessionRequest {
+            session_type: "warp-cli".to_string(),
+            model: String::new(),
+            ..a_claude_cli_start_request(true, false)
+        };
+        let session_id = self
+            .host
+            .start_session(Request::direct(request))
+            .await
+            .expect("StartSession of a warp session with run_in_tmux must succeed")
+            .into_inner()
+            .session_id;
+        let name = self.tmux_session_of(&session_id);
+        self.until_the_agent_ran_in_tmux_session(&self.tmux, &name)
+            .await;
+        (session_id, name)
+    }
+
     /// A tmux-run session whose agent runs in `worktree` — a checkout the daemon did not cut for
     /// it: the start was handed it as its `repo_path`, the way a session started on another
     /// session's worktree or on a project's home worktree runs. Answers its id and tmux session.
@@ -375,7 +398,7 @@ impl TmuxAgentDaemon {
             .expect("the session's .session.yaml is readable")
     }
 
-    /// The pid the session recorded for its agent: its pane's process.
+    /// The pid the session recorded for its agent.
     pub fn agent_pid_of(&self, session_id: &str) -> u32 {
         self.metadata_of(session_id)
             .pid

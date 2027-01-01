@@ -7,7 +7,7 @@
 //!
 //! Implemented: `citation_lines_to_discovery_data` and `extract_final_answer`.
 
-use tddy_core::changeset::{DiscoveryData, RelevantCode};
+use tddy_changeset_format::changeset::{DiscoveryData, RelevantCode};
 
 /// Parse `path:N-M` citation lines from a `<final_answer>` block into a `DiscoveryData`.
 ///

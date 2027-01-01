@@ -218,6 +218,7 @@ fn a_daemon_with_no_common_room(sessions_base: PathBuf) -> TestDaemon {
         .with_conversation_worktrees(std::sync::Arc::new(
             tddy_subagent_worktree::GitConversationWorktrees,
         ))
+        .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         ))

@@ -15,7 +15,6 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
-use tddy_actions::tool::ProcessToolHost;
 use tddy_actions_contract::ToolHost;
 use tddy_coding_agent_specs::load_agent_registry;
 use tddy_core::{write_session_provider_account_on, SessionProviderAccount};
@@ -45,11 +44,15 @@ impl ToolHost for EveryBinaryAt {
     }
 
     fn is_executable_file(&self, path: &Path) -> bool {
-        ProcessToolHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)).is_executable_file(path)
+        tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs())
+            .build()
+            .is_executable_file(path)
     }
 
     fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf> {
-        ProcessToolHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)).canonicalize(path)
+        tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs())
+            .build()
+            .canonicalize(path)
     }
 }
 
@@ -75,7 +78,9 @@ fn the_claude_session_agent() -> CliSessionAgent {
 
 /// Access to the vault of Ada, the session's owner, by her subject alone: a tab is opened with no
 /// session token in hand, only the GitHub user the token resolved to.
-fn adas_vault_by_subject(accounts: &[tddy_accounts::ProviderAccount]) -> SessionAccountAccess {
+fn adas_vault_by_subject(
+    accounts: &[tddy_accounts_records::ProviderAccount],
+) -> SessionAccountAccess {
     let vaults = adas_vaults_holding(accounts, true);
     SessionAccountAccess::for_subject(&tddy_fs_testing::disk_fs(), Some(vaults), ADA)
 }

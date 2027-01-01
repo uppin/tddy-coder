@@ -26,3 +26,9 @@ up to two records (the new holder and the one that lost the harness). It holds t
 change, but not against `set_label` or a sync writing the same record between the list and the put.
 It carries the same `TODO(keyring)`. The `SessionVault::update` named above closes both; when it
 lands, have the default change use it per record and remove that marker too.
+
+## A third site: the identity stamp
+
+`stamp_account_identity` in `packages/tddy-accounts/records/src/vault_records.rs` (moved there by
+`#flat-t4` 34c, over the `CredentialVault` port) reads the record and writes it back the same way, and
+carries the same `TODO(keyring)`.

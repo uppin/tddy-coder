@@ -9,8 +9,11 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use serde_json::{json, Value};
-use tddy_host_roster::HostRoster;
-use tddy_host_roster::{DiskReading, Reachability, RosterEntry, RosterHostView, RosterOrigin};
+use tddy_host_roster_api::api::launch_scripts::HostLaunchScript;
+use tddy_host_roster_api::api::roster_values::{
+    DiskReading, Reachability, RosterEntry, RosterHostKind, RosterHostView, RosterOrigin,
+};
+use tddy_host_roster_api::api::session_roster::SessionHostsRoster;
 use tddy_host_service::host_lifecycle::{
     HostLifecycle, HostLifecycleCapabilities, HostLifecycleResolver, HostLifecycleState, HostPower,
     StartedTask,
@@ -32,14 +35,14 @@ const TASK_BEGIN_WAIT: Duration = Duration::from_secs(10);
 
 /// The sources the daemon's host tools run over, attached once by the composition root.
 pub struct HostToolSources {
-    roster: Arc<HostRoster>,
+    roster: Arc<dyn SessionHostsRoster>,
     lifecycles: Arc<dyn HostLifecycleResolver>,
     tasks: Arc<dyn Tasks>,
 }
 
 impl HostToolSources {
     pub fn new(
-        roster: Arc<HostRoster>,
+        roster: Arc<dyn SessionHostsRoster>,
         lifecycles: Arc<dyn HostLifecycleResolver>,
         tasks: Arc<dyn Tasks>,
     ) -> Self {
@@ -63,7 +66,7 @@ impl HostToolSources {
 
 /// The host tools of this daemon, for one caller.
 pub struct DaemonHostTools {
-    roster: Arc<HostRoster>,
+    roster: Arc<dyn SessionHostsRoster>,
     lifecycles: Arc<dyn HostLifecycleResolver>,
     tasks: Arc<dyn Tasks>,
     caller: RosterCaller,
@@ -71,7 +74,7 @@ pub struct DaemonHostTools {
 
 impl DaemonHostTools {
     pub fn new(
-        roster: Arc<HostRoster>,
+        roster: Arc<dyn SessionHostsRoster>,
         lifecycles: Arc<dyn HostLifecycleResolver>,
         tasks: Arc<dyn Tasks>,
         caller: RosterCaller,
@@ -450,7 +453,7 @@ impl HostToolPort for DaemonHostTools {
 }
 
 /// One cached launch script as the tools answer it.
-fn script_json(script: &tddy_host_roster::HostLaunchScript) -> Value {
+fn script_json(script: &HostLaunchScript) -> Value {
     json!({
         "name": script.name,
         "body": script.body,
@@ -462,12 +465,12 @@ fn script_json(script: &tddy_host_roster::HostLaunchScript) -> Value {
 }
 
 /// A roster kind as the tools answer it, like [`entry_json`].
-fn kind_json(kind: tddy_host_roster::RosterHostKind) -> Value {
+fn kind_json(kind: RosterHostKind) -> Value {
     match kind {
-        tddy_host_roster::RosterHostKind::Daemon => json!("daemon"),
-        tddy_host_roster::RosterHostKind::Ssh => json!("ssh"),
-        tddy_host_roster::RosterHostKind::Coder => json!("coder"),
-        tddy_host_roster::RosterHostKind::Vm => json!("vm"),
+        RosterHostKind::Daemon => json!("daemon"),
+        RosterHostKind::Ssh => json!("ssh"),
+        RosterHostKind::Coder => json!("coder"),
+        RosterHostKind::Vm => json!("vm"),
     }
 }
 

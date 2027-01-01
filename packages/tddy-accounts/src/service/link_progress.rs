@@ -1,4 +1,4 @@
-use crate::linking::{LinkError, LinkProgress, LinkedIdentity};
+use crate::linking::{LinkError, LinkProgress};
 use crate::service::account_answers::summary_of;
 use crate::service::link_answers::link_status_for;
 use crate::service::link_answers::pending;
@@ -6,6 +6,7 @@ use crate::service::link_answers::state_only;
 use crate::service::link_answers::store_link;
 use crate::service::AccountsServiceImpl;
 use crate::service::Linking;
+use tddy_accounts_records::LinkedIdentity;
 use tddy_credentials_api::api::{AccountId, ProviderId};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::accounts::{

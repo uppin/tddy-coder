@@ -2,7 +2,7 @@
 //!
 //! The vault is the in-memory one — the same fixture the GitHub identity tests use — because what
 //! is pinned here is that the route reads **the session owner's** vault, with that vault's
-//! refusals. The account record is written through `tddy_accounts`'s own codec
+//! refusals. The account record is written through `tddy_accounts_records`'s own codec
 //! (#provider-route 1/9), so these tests turn green only once that codec exists.
 //!
 //! Feature: docs/ft/daemon/claude-cli-session.md (Running on a provider account)
@@ -14,7 +14,7 @@
 
 use std::sync::Arc;
 
-use tddy_accounts::{endpoints_for, preset, ProviderAccount};
+use tddy_accounts_records::{endpoints_for, preset, ProviderAccount};
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::provider_route::{RouteChoice, RouteSources, RoutedAgent};
 use tddy_credentials_api::api::{AccountId, SecretString};
@@ -113,6 +113,7 @@ fn the_routed(id: &str) -> RoutedAgent {
 pub(crate) fn the_host_agents() -> Arc<crate::spec_launch::HostCodingAgents> {
     crate::host_coding_agents::host_coding_agents(
         &tddy_fs_testing::disk_fs(),
+        Arc::new(tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build()),
         std::path::Path::new("/nonexistent-tddy-home"),
     )
     .expect("the built-in coding agents load")

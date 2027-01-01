@@ -1,10 +1,7 @@
 mod opening;
 
 use crate::metrics_api::MetricsRecorder;
-use crate::session_room::checkout_measurement::MeasuredWorktree;
 use crate::session_room::delta_store::SessionDeltaStore;
-use crate::session_room::git_diff::room_metadata_json;
-use crate::session_room::poll::unix_ms;
 use crate::session_room::remote_checkout::LiveKitCredentials;
 use crate::session_room::wip_ref::{delete_wip_ref, wip_ref_name};
 use std::collections::HashMap;
@@ -413,7 +410,7 @@ impl SessionRoomRegistry {
 async fn create_room(
     credentials: &LiveKitCredentials,
     room_name: &str,
-    measured: &MeasuredWorktree,
+    opening_metadata: &str,
 ) -> Result<RoomMetadataClient, Status> {
     const CREATE_ROOM_TIMEOUT: Duration = Duration::from_secs(30);
     let metadata = RoomMetadataClient::with_api_key(
@@ -423,10 +420,7 @@ async fn create_room(
     );
     tokio::time::timeout(
         CREATE_ROOM_TIMEOUT,
-        metadata.create_with_metadata(
-            room_name,
-            &room_metadata_json(&measured.snapshot, &measured.attachments, unix_ms()),
-        ),
+        metadata.create_with_metadata(room_name, opening_metadata),
     )
     .await
     .map_err(|_| {

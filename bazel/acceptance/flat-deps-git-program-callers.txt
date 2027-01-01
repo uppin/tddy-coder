@@ -61,7 +61,7 @@ test //packages/tddy-agent-launch:test-start_task_log_lines
 test //packages/tddy-session-lifecycle/whole/wiring-tests:test-start_vault_unlock_acceptance
 test //packages/tddy-worktree-service/whole/wiring-tests:test-supervised_delete_worktree
 test //packages/tddy-agent-launch:test-supervised_signals
-test //packages/tddy-agent-launch:test-supervised_start_checks
+test //packages/tddy-session-lifecycle/whole/wiring-tests:test-supervised_start_checks
 test //packages/tddy-agent-launch:test-target_agent_git_ssh_acceptance
 test //packages/tddy-agent-launch:test-target_back_channel_shell_acceptance
 test //packages/tddy-agent-launch:test-target_git_key_acceptance
@@ -99,7 +99,7 @@ test //packages/tddy-projects:test-project_orchestrator_defaults_storage
 test //packages/tddy-projects:test-project_provision_from_facilitator
 test //packages/tddy-projects:test-project_soft_delete_storage
 test //packages/tddy-projects:test-project_storage_add_or_get
-test //packages/tddy-projects:test-remote_git_repo_resolution
+test //packages/tddy-daemon-kernel/config:test-remote_git_repo_resolution
 test //packages/tddy-session-activity:tddy-session-activity-unit
 test //packages/tddy-session-activity:test-activity_watch_unit
 test //packages/tddy-session-activity:test-answer_refusal_messages
@@ -183,7 +183,7 @@ test //packages/tddy-session-split:tddy-session-split-unit
 test //packages/tddy-session-split:test-fs_port
 test //packages/tddy-session-split:test-split_agent_wiring_acceptance
 test //packages/tddy-session-split:test-split_room_hosting_port
-test //packages/tddy-session-split:test-supervised_worktree_ops
+test //packages/tddy-session-split/whole/wiring-tests:test-supervised_worktree_ops
 test //packages/tddy-session-sync:tddy-session-sync-unit
 test //packages/tddy-session-sync:test-attach_acceptance
 test //packages/tddy-session-sync:test-attach_room_join

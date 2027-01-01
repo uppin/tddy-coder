@@ -3,8 +3,8 @@
 //!
 //! Feature: docs/ft/web/agent-activity-pane.md § The user answers a deferred permission request
 
-use tddy_discovery::openai::TokenUsage;
-use tddy_discovery::subagent::{
+use tddy_discovery_api::api::openai::TokenUsage;
+use tddy_discovery_api::api::subagent::{
     PermissionChoice, PermissionRequestView, PermissionToolCall, PromptOutcome, StopReason,
 };
 use tddy_service_acp::proto::{acp_agent_message, session_update, AcpAgentMessage, ToolCall};

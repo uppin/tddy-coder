@@ -148,7 +148,7 @@ impl WorkQueueRpcHandler {
         let integration_base =
             tddy_projects::project_storage::effective_integration_base_ref_for_project(
                 &crate::resolved_git(&self.git)?,
-                &*crate::git_plumbing(),
+                &*crate::installed_host_git(&self.host_git)?,
                 self.fs.as_ref(),
                 &store.projects_dir(),
                 &call.address.project_id,

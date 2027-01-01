@@ -25,11 +25,11 @@ use tddy_daemon_kernel::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 use tddy_daemon_kernel::user_paths::sessions_base_for_user;
-use tddy_session_activity::project_notification_log::ProjectNotificationRecord;
-use tddy_session_activity::session_watches::{
-    WatchDelivery, WatchEndReason, WatchKind, WatchOwner,
-};
 use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
+use tddy_session_activity_api::api::project_notifications::ProjectNotificationRecord;
+use tddy_session_activity_api::api::session_watches::{
+    WakeDelivery, WatchDelivery, WatchEndReason, WatchKind, WatchOwner,
+};
 use tddy_terminal_rpc_api::api::{TerminalSessionStore, MAIN_TERMINAL_ID};
 use tokio::sync::mpsc;
 use tokio::task::JoinHandle;
@@ -270,10 +270,7 @@ impl ExecToolRpcHandler {
     /// The owners a cue concerns: every session of the cue session's project on this host that
     /// holds a live watch — the cue's own session included, for when its own status changed.
     async fn owners_concerned(&self, cue: &WakeCue) -> Vec<WatchOwner> {
-        let (Some(watches), Some(log)) = (
-            self.project_home_host.session_watches.as_deref(),
-            self.project_home_host.notification_log.as_deref(),
-        ) else {
+        let Some(watches) = self.project_home_host.session_watches.as_deref() else {
             return Vec::new();
         };
         let Some(sessions_base) = sessions_base_for_user(&cue.os_user, Some(&self.tddy_data_dir))
@@ -296,11 +293,11 @@ impl ExecToolRpcHandler {
             return Vec::new();
         }
         let live = self.project_home_host.terminals.live_sessions().await;
-        let Ok(sessions) = tddy_session_activity::session_reader::list_sessions_in_dir_on(
-            self.fs.as_ref(),
-            &sessions_base,
-            &live,
-        ) else {
+        let Ok(sessions) = self
+            .project_home_host
+            .records
+            .sessions_in(&sessions_base, &live)
+        else {
             return Vec::new();
         };
         let now = tddy_daemon_kernel::now_unix_ms();
@@ -314,7 +311,7 @@ impl ExecToolRpcHandler {
                 session_id: session.session_id,
                 os_user: cue.os_user.clone(),
             };
-            if watches.has_live_waking_watches(&owner, log, now).await {
+            if watches.has_live_waking_watches(&owner, now).await {
                 concerned.push(owner);
             }
         }
@@ -365,10 +362,7 @@ impl ExecToolRpcHandler {
     /// Paste `owner`'s waiting delivery into its main terminal when it is idle. `true` only when
     /// a turn was pasted, which starts the owner's gap.
     async fn try_wake(&self, owner: &WatchOwner) -> bool {
-        let (Some(watches), Some(log)) = (
-            self.project_home_host.session_watches.as_deref(),
-            self.project_home_host.notification_log.as_deref(),
-        ) else {
+        let Some(watches) = self.project_home_host.session_watches.as_deref() else {
             return false;
         };
         let Some(sessions_base) = sessions_base_for_user(&owner.os_user, Some(&self.tddy_data_dir))
@@ -387,21 +381,22 @@ impl ExecToolRpcHandler {
             return false;
         };
         let pasted = Arc::new(AtomicBool::new(false));
-        let outcome = watches
-            .deliver_wake_with(owner, log, tddy_daemon_kernel::now_unix_ms(), |delivery| {
-                let terminals = self.project_home_host.terminals.clone();
-                let session_id = owner.session_id.clone();
-                let pasted = Arc::clone(&pasted);
-                async move {
-                    if delivery.events.is_empty() && delivery.lost == 0 {
-                        return Ok(());
-                    }
-                    pasted.store(true, Ordering::SeqCst);
-                    paste_and_submit_to(&terminals, &session_id, &wake_text(&delivery), &submit_key)
-                        .await
-                        .map(|_echo_seen| ())
+        let terminals = self.project_home_host.terminals.clone();
+        let session_id = owner.session_id.clone();
+        let delivered = Arc::clone(&pasted);
+        let deliver: WakeDelivery = Box::new(move |delivery| {
+            Box::pin(async move {
+                if delivery.events.is_empty() && delivery.lost == 0 {
+                    return Ok(());
                 }
+                delivered.store(true, Ordering::SeqCst);
+                paste_and_submit_to(&terminals, &session_id, &wake_text(&delivery), &submit_key)
+                    .await
+                    .map(|_echo_seen| ())
             })
+        });
+        let outcome = watches
+            .deliver_wake(owner, tddy_daemon_kernel::now_unix_ms(), deliver)
             .await;
         match outcome {
             Ok(_) => pasted.load(Ordering::SeqCst),
@@ -424,8 +419,8 @@ mod tests {
     use tddy_daemon_kernel::session_notification::{
         SessionNotificationKind, SessionNotificationSource,
     };
-    use tddy_session_activity::project_notification_log::ProjectNotificationRecord;
-    use tddy_session_activity::session_watches::{WatchEnd, WatchEndReason};
+    use tddy_session_activity_api::api::project_notifications::ProjectNotificationRecord;
+    use tddy_session_activity_api::api::session_watches::{WatchEnd, WatchEndReason};
 
     use super::*;
 

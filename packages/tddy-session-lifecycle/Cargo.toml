@@ -8,6 +8,11 @@ description = "Session lifecycle RPC host and modules extracted from tddy-daemon
 name = "tddy_session_lifecycle"
 path = "src/lib.rs"
 
+[features]
+# The suites' shared fixtures give a host `tddy-git` when this is on; only the tests-only wiring
+# parts under `whole/` turn it on.
+real-git = []
+
 [dependencies]
 # The usage binding model and port (`//packages/tddy-usage/api` in BUILD.bazel); this stands in for
 # cargo, where the `:api` has no package of its own.
@@ -47,6 +52,8 @@ tddy-github-inbox = { path = "../tddy-github-inbox" }
 # Defines `WorkQueueHandler`, which session start names for the stack paths it serves.
 tddy-work-queue = { path = "../tddy-work-queue" }
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
+# The shipped recipe names the start-options catalogue offers.
+tddy-agent-skills-start-slash = { path = "../tddy-agent-skills/start-slash" }
 tddy-workflow = { path = "../tddy-workflow" }
 tddy-rpc = { path = "../tddy-rpc" }
 # The metrics `with_metrics` installs on the host (see `connection_service/svc_metrics_wiring`).
@@ -94,6 +101,9 @@ sha2 = "0.10"
 # The moved host service, a runtime dependency (`runtime.rs` builds and registers it), and the
 # worktree service's process-free rules.
 tddy-host-service = { path = "../tddy-host-service" }
+# The cached launch scripts a launch on a target reads: only the roster's interface, which Bazel
+# wires (`api:api`); the implementation's package stands in for it here.
+tddy-host-roster = { path = "../tddy-host-roster" }
 tddy-worktree-service-rules = { path = "../tddy-worktree-service/rules" }
 # A daemon's session tokens: the signing and verifying a session host mints agent tokens with.
 tddy-daemon-auth-session-tokens = { path = "../tddy-daemon-auth/session-tokens" }
@@ -102,7 +112,10 @@ tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 # commit identity `tddy-daemon-livekit::session_git_environment` turns into the agent's `GIT_*`
 # variables. `tddy-credentials` names the vault records the resolution reads; Bazel builds this
 # crate against its :api (`tddy_credentials_api`) alone.
+# Bazel builds this crate against the accounts interface (`tddy_accounts_api`) alone; a Cargo
+# manifest names no interface, so this line stands for it.
 tddy-accounts = { path = "../tddy-accounts" }
+tddy-accounts-records = { path = "../tddy-accounts/records" }
 tddy-credentials = { path = "../tddy-credentials" }
 # The moved session-file-I/O subsystem: the ten modules `connection_service` and eight of its
 # submodules read and write session files through. The edge runs this way round because none of the
@@ -112,6 +125,7 @@ tddy-session-files = { path = "../tddy-session-files" }
 # `#unbundle` node 7. The daemon keeps the label resolution built on `session_list_enrichment`,
 # and re-exports the rest through the same two module paths.
 tddy-session-activity = { path = "../tddy-session-activity" }
+tddy-session-activity-rules = { path = "../tddy-session-activity/rules" }
 # `svc_automations_wiring`: the host carries this daemon's automations store (`#automations` 2/4).
 tddy-automations = { path = "../tddy-automations" }
 # `SemanticIndexer`: its interface alone (`//packages/tddy-semantic-index/api` in BUILD.bazel), which

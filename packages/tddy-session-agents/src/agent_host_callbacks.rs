@@ -16,6 +16,7 @@ use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 use tddy_agent_backend_api::api::conversation_drivers::ConversationDrivers;
+use tddy_discovery_api::api::subagent::ModelLoops;
 use tddy_git_exec_contract::GitResolver;
 
 use crate::seed_codebase;
@@ -151,9 +152,23 @@ pub struct AgentRoster {
     /// What keeps a hosted clone equal to its session, installed by the composition root. `None`
     /// refuses to hold a clone.
     pub session_mirrors: Option<Arc<dyn SessionMirrors>>,
+    /// What runs a model agent's conversation, installed by the composition root. `None` refuses
+    /// such an open.
+    pub model_loops: Option<Arc<dyn ModelLoops>>,
 }
 
 impl AgentRoster {
+    /// The installed model loops. A host with none is refused: it must not answer as if the agent
+    /// had ended.
+    pub(crate) fn model_loops(&self) -> Result<&dyn ModelLoops, Status> {
+        self.model_loops.as_deref().ok_or_else(|| {
+            Status::failed_precondition(
+                "this host has no model loops installed, so a conversation with a model agent \
+                 cannot be opened",
+            )
+        })
+    }
+
     /// The installed conversation worktree source. A host with none is refused: a clone-placed
     /// conversation never works on the session worktree instead.
     pub(crate) fn conversation_worktree_source(

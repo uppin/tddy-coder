@@ -154,7 +154,7 @@ impl tddy_projects_api::api::ProjectStore for NoProjects {
     }
 }
 
-fn a_roster_with_no_common_room() -> AgentRoster {
+pub(crate) fn a_roster_with_no_common_room() -> AgentRoster {
     let config = DaemonConfig::default();
     let coding_agents: Arc<dyn tddy_coding_agent_specs_api::api::CodingAgents> =
         Arc::new(tddy_coding_agent_specs_api::api::NoCodingAgents);
@@ -187,6 +187,7 @@ fn a_roster_with_no_common_room() -> AgentRoster {
         model_registry: None,
         conversation_worktrees: None,
         session_mirrors: None,
+        model_loops: None,
         coding_agent_launcher: None,
         usage: None,
         coding_agents,
