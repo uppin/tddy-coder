@@ -131,7 +131,14 @@ fn a_write_that_leaves_a_signal_as_it_was_is_no_change() {
     // Given
     let mut queue = a_queue_at_revision(1, an_item("n1"));
     let write = set("session.lifecycle", "running", BadgeTone::Info);
-    apply_signal_writes(&mut queue, "n1", &[write.clone()], "session-lifecycle", NOW).unwrap();
+    apply_signal_writes(
+        &mut queue,
+        "n1",
+        std::slice::from_ref(&write),
+        "session-lifecycle",
+        NOW,
+    )
+    .unwrap();
     let before = queue.clone();
 
     // When
