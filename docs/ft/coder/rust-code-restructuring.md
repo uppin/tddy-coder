@@ -1321,6 +1321,10 @@ The first line creates `packages/tddy-restructure-plan`; the second moves into i
   omitted, never invented) — an empty `<to>/src/lib.rs`, and the root `members` entry. Nothing else is
   authored: no `description`, no `[lib]`, no `publish`, no dependency version or feature list. The files
   and the move are one edit, so a crate is never created without its code or the reverse.
+- **Where it is listed.** In a Bazel workspace whose root `BUILD.bazel` keeps lists of its crates, the new
+  crate joins them: `packages/x` joins `_ON_BAZEL`, from which the others are made; a part of a crate,
+  `packages/x/part`, joins `FLAT_DEPENDENCY_PACKAGES` and the `workspace-cargo-files` target. Its class in
+  `tools/flat-dependencies/crates.json` is the author's to choose, and the flat-dependency guard asks for it.
 - **What fills it.** The move resolves as it does into an existing crate: each `pub mod <module>;` is
   declared in sorted order, and the manifest gains the crates the moved code names, from the origin's
   tables, with the path back to the origin when a module stays behind.

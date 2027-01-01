@@ -18,7 +18,7 @@ use crate::plan::RefactorOp;
 use crate::registry::Workspace;
 use crate::RestructureError;
 
-use super::{new_interface, Result};
+use super::{new_interface, package_lists, Result};
 
 /// The crate a move creates: where, and under which `[package] name`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -107,7 +107,8 @@ impl NewCrate {
     }
 
     /// The skeleton the move resolves into: `[package]` with this name and the origin's `version`
-    /// and `edition` lines verbatim, and an empty `src/lib.rs`.
+    /// and `edition` lines verbatim, an empty `src/lib.rs`, and the crate in the lists the root build
+    /// file keeps.
     pub(crate) fn skeleton(
         &self,
         workspace: &Workspace<'_>,
@@ -124,12 +125,12 @@ impl NewCrate {
                 manifest.push('\n');
             }
         }
-        Ok(Skeleton {
-            files: vec![
-                Seeded::created(format!("{}/Cargo.toml", self.dir), manifest),
-                Seeded::created(format!("{}/src/lib.rs", self.dir), String::new()),
-            ],
-        })
+        let mut files = vec![
+            Seeded::created(format!("{}/Cargo.toml", self.dir), manifest),
+            Seeded::created(format!("{}/src/lib.rs", self.dir), String::new()),
+        ];
+        files.extend(package_lists::with_the_crate(workspace, self)?);
+        Ok(Skeleton { files })
     }
 }
 

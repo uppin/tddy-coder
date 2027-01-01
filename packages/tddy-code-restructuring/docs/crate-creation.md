@@ -19,6 +19,7 @@ created and carries no `name`.
 | the codec's refusals over the whole plan | `plan/codec/crate_move_fields.rs`, called from `parse_ops` |
 | `Destination::read_in` | `crate_move/destination.rs` |
 | one creation per cluster | `MovingCluster.creates`, set by `cluster::named_by` |
+| the root build file's lists of crates | `crate_move/package_lists.rs` |
 
 ## An interface
 
@@ -73,7 +74,7 @@ A move **without** `name` into a missing crate is refused as "not a crate" and s
 
 ## The skeleton
 
-Two `FileEdit::Create` entries, `<to>/Cargo.toml` and `<to>/src/lib.rs`, and this manifest:
+Two `FileEdit::Create` entries, `<to>/Cargo.toml` and `<to>/src/lib.rs`, with this manifest:
 
 ```toml
 [package]
@@ -85,6 +86,22 @@ name = "<name>"
 The lines are copied as written, so `version.workspace = true` stays that way. An origin without one omits
 that line; it is never invented. `src/lib.rs` starts empty, and nothing else is authored: no
 `description`, no `[lib]`, no `publish`, no version or feature list for a dependency.
+
+## The root build file's lists
+
+Bazel builds a package wherever it is, so a crate missing from a list still builds. What misses it is the
+flat-dependency guard and the tests that read the workspace as cargo does. In a workspace with a
+`MODULE.bazel`, the skeleton changes the root build file as well (`crate_move/package_lists.rs`):
+
+| What is created | `_ON_BAZEL` | `workspace-cargo-files` | `FLAT_DEPENDENCY_PACKAGES` |
+|---|---|---|---|
+| `packages/x`, named `x` | in order | through `_ON_BAZEL` | through `_ON_BAZEL` |
+| a part, `packages/x/part`, or a crate named unlike its directory | — | its `-cargo-files` label | its directory |
+| an interface, `packages/x/api` | — | — (cargo does not see it) | its directory |
+
+A part goes after the crate's other parts, or last. A list that is not there, or is not written one entry
+to a line, is left as it is. The crate's row in `tools/flat-dependencies/crates.json` is not written: its
+class is a design decision, and the guard names a crate without one.
 
 ## What fills it
 

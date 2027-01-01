@@ -429,6 +429,8 @@ mod glob_callers_tests;
 mod interface_destination_tests;
 #[cfg(test)]
 mod new_interface_tests;
+#[cfg(test)]
+mod package_lists_tests;
 pub(crate) mod sharers;
 
 pub(crate) mod unlisted;
@@ -459,6 +461,7 @@ pub use cluster::*;
 
 mod new_crate;
 mod new_interface;
+mod package_lists;
 pub use new_crate::NewCrate;
 #[cfg(test)]
 mod manifest_pass_tests;

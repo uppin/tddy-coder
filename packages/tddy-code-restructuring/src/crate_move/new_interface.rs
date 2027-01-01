@@ -10,14 +10,12 @@ use super::build_file;
 use super::destination::declared_package_name;
 use super::manifest_edits::module_declaration;
 use super::new_crate::{NewCrate, Seeded, Skeleton};
-use super::{malformed, Result};
+use super::{malformed, package_lists, Result};
 use crate::registry::Workspace;
 use crate::rust_build::{BUILD_FILES, MODULE_FILE};
 
 /// The rule of a crate that can have an interface.
 const CRATE_RULE: &str = "tddy_rust_crate";
-/// The list of the root build file that the flat-dependency guard reads packages from.
-const GUARDED_PACKAGES: &str = "FLAT_DEPENDENCY_PACKAGES";
 
 /// Whether `creation` is of an interface: an `api/` in a workspace Bazel builds.
 pub(super) fn is_created_by(workspace: &Workspace<'_>, creation: &NewCrate) -> Result<bool> {
@@ -136,7 +134,7 @@ pub(super) fn skeleton(workspace: &Workspace<'_>, creation: &NewCrate) -> Result
             with_the_re_export(root, &format!("pub use {extern_name}::api;\n"))
         }),
     ];
-    files.extend(the_guard_s_list(workspace, dir)?);
+    files.extend(package_lists::with_the_interface(workspace, dir)?);
     Ok(Skeleton { files })
 }
 
@@ -158,69 +156,4 @@ fn with_the_re_export(root: &str, line: &str) -> String {
     let (header, items) = root.split_at(at);
     let separator = if items.is_empty() { "" } else { "\n" };
     format!("{header}{line}{separator}{items}")
-}
-
-/// The root build file with the interface at `dir` in the list the flat-dependency guard reads. None
-/// in a workspace without that list.
-fn the_guard_s_list(workspace: &Workspace<'_>, dir: &str) -> Result<Option<Seeded>> {
-    let Some(below) = dir.strip_prefix("packages/") else {
-        return Ok(None);
-    };
-    let Some((path, text)) = build_file_at(workspace, "")? else {
-        return Ok(None);
-    };
-    let listed = listed_below(&text, below);
-    Ok((listed != text).then(|| Seeded::changed(path, listed, text)))
-}
-
-/// `root` with `package` in its guard's list: after the other parts of its crate, or last.
-fn listed_below(root: &str, package: &str) -> String {
-    let found = root
-        .find(&format!("\n{GUARDED_PACKAGES} ="))
-        .map(|at| at + 1)
-        .or_else(|| root.starts_with(GUARDED_PACKAGES).then_some(0));
-    let Some(list) = found else {
-        return root.to_string();
-    };
-    let Some(end) = root[list..].find("\n]").map(|at| list + at + 1) else {
-        return root.to_string();
-    };
-    let siblings = format!("\"{}/", crate_of(package));
-    let mut at = end;
-    let mut offset = list;
-    for line in root[list..end].split_inclusive('\n') {
-        offset += line.len();
-        if line.trim_start().starts_with(&siblings) {
-            at = offset;
-        }
-    }
-    format!("{}    \"{package}\",\n{}", &root[..at], &root[at..])
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_flat_dependency_guard_s_list_gains_the_interface_beside_its_crate_s_parts() {
-        // Given the list of the root build file
-        let root = "FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [\n    \"tddy-a/contract\",\n    \
-                    \"tddy-b/records\",\n]\n\nother = [\n    \"tddy-a/x\",\n]\n";
-
-        // Then an interface goes after its crate's other parts, or last when it has none
-        assert_eq!(
-            listed_below(root, "tddy-a/api"),
-            root.replace(
-                "\"tddy-a/contract\",\n",
-                "\"tddy-a/contract\",\n    \"tddy-a/api\",\n"
-            )
-        );
-        assert_eq!(
-            listed_below(root, "tddy-c/api"),
-            root.replace(
-                "\"tddy-b/records\",\n",
-                "\"tddy-b/records\",\n    \"tddy-c/api\",\n"
-            )
-        );
-    }
 }
