@@ -16,6 +16,9 @@ tddy_rust_crate(
         "session-stores",
     ],
     dev_deps = [
+        "//packages/tddy-coding-subagent/headless-files:tddy-coding-subagent-headless-files",
+        "//packages/tddy-coding-subagent/api:api",
+        "//packages/tddy-agent-backend",
         "//packages/tddy-actions",
         # What the shared fixtures of `tddy-daemon-rpc/tests/support` name, and the OS capturer,
         # process reader and SQLite store the suites on them install.
@@ -118,7 +121,4 @@ tddy_rust_crate(
         "tests/sandboxed_codebase_seatbelt_acceptance.rs": "seatbelt",
         "tests/workspace_tool_sandbox_seatbelt_acceptance.rs": "seatbelt",
     },
-    deps = [
-        "//packages/tddy-coding-subagent/headless-files:tddy-coding-subagent-headless-files",
-    ],
 )

@@ -15,6 +15,7 @@ pub use crate::session::cancel::CancelHandle;
 pub use approval_routes::ApprovalRoutes;
 pub use parked_permissions::ParkedPermissions;
 pub use permissions::DenyAndRecord;
+pub use session::driven_sessions::DrivenCodingAgentSessions;
 pub use session::CodingAgentSession;
 pub use tddy_coding_subagent_api::api::catalog::{coding_agent_defs_from, CodingAgentDef};
 pub use tddy_coding_subagent_api::api::confinement::{

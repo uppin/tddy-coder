@@ -35,7 +35,7 @@ pub(super) fn subagent_info(
 /// One coding agent as the `ListSubagents` row a picker attaches from: the roster entry attaching
 /// it produces ([`coding_agent_record`]), spelled for the wire, so the two cannot disagree.
 pub(super) fn coding_agent_info(
-    def: &tddy_coding_subagent::CodingAgentDef,
+    def: &tddy_coding_subagent_api::api::CodingAgentDef,
     daemon_instance_id: &str,
     coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,
 ) -> Result<SubagentInfo, tddy_core::AgentIdError> {
@@ -44,7 +44,7 @@ pub(super) fn coding_agent_info(
         .harness
         .as_deref()
         .and_then(|harness| coding_agents.get(harness))
-        .map(tddy_coding_subagent::transport_and_policy_wire_of_spec)
+        .map(tddy_coding_subagent_api::api::transport_and_policy_wire_of_spec)
         .unwrap_or_default();
     Ok(SubagentInfo {
         agent_id: record.agent_id,

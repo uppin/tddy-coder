@@ -41,11 +41,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tddy_agent_launch::spec_launch::HostCodingAgents;
-use tddy_coding_subagent::{
-    AgentTransport, ApprovalRoutes, CodingAgentLaunch, CodingAgentLauncher, LaunchedAgent,
-    CONVERSATION_ID_ENV, TDDY_TOOLS_MCP_ARG, TDDY_TOOLS_SERVER,
+use tddy_coding_subagent_api::api::{
+    AgentTransport, ApprovalRouting, CodingAgentLaunch, CodingAgentLauncher,
+    HeadlessConversationFiles, LaunchedAgent, CONVERSATION_ID_ENV, TDDY_TOOLS_MCP_ARG,
+    TDDY_TOOLS_SERVER,
 };
-use tddy_coding_subagent_headless_files::headless_files::HEADLESS_DIR;
 use tddy_core::provider_route::{HarnessRoute, RouteChoice, RouteSources};
 use tddy_core::{AcpAgentCommand, HeadlessCommand, McpServerSpec};
 use tddy_daemon_kernel::config::DaemonConfig;
@@ -89,6 +89,8 @@ pub struct DaemonLauncherDeps {
     pub agent_tool_sockets: Arc<tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets>,
     /// The filesystem port every program lookup and headless-file write of a launch runs through.
     pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// Where a headless conversation keeps its files.
+    pub headless_files: Arc<dyn HeadlessConversationFiles>,
     /// The daemon's one coding-agent registry, which every launch is planned from.
     pub coding_agents: Arc<HostCodingAgents>,
 }
@@ -101,6 +103,8 @@ struct HeadlessWiring {
     /// This daemon's durable instance id, which every conversation directory it creates is tagged
     /// with, so its start-up sweep removes only its own.
     owner: String,
+    /// What claims a conversation's directory and records what is written outside it.
+    files: Arc<dyn HeadlessConversationFiles>,
 }
 
 /// Starts the harness a launch names, as the session's OS user, on the session's worktree.
@@ -116,7 +120,7 @@ pub struct DaemonCodingAgentLauncher {
     headless: Option<HeadlessWiring>,
     /// Where a headless conversation's permission approvals are bound at launch. `None` leaves them
     /// unbound, so every approval for such a conversation is refused.
-    approval_routes: Option<Arc<ApprovalRoutes>>,
+    approval_routes: Option<Arc<dyn ApprovalRouting>>,
     /// The coding agents declared as tools (`#agent-tools 6/12`): with them, every headless harness
     /// is rendered from its spec's `coding_agent.headless` section (`#agent-tools 15/19`: a launcher
     /// without them refuses a headless launch — nothing is planned by hand), and, since
@@ -156,18 +160,27 @@ impl DaemonCodingAgentLauncher {
 
     /// With the daemon's config and data directory, a headless coding agent can be opened through
     /// this launcher: a conversation keeps its MCP config under `data_dir`, tagged with the
-    /// instance id `config` names.
+    /// instance id `config` names, through `files`.
     #[must_use]
-    pub fn with_headless_wiring(mut self, config: DaemonConfig, data_dir: PathBuf) -> Self {
+    pub fn with_headless_wiring(
+        mut self,
+        config: DaemonConfig,
+        data_dir: PathBuf,
+        files: Arc<dyn HeadlessConversationFiles>,
+    ) -> Self {
         let owner = local_base_instance_id_for_config(&config);
-        self.headless = Some(HeadlessWiring { data_dir, owner });
+        self.headless = Some(HeadlessWiring {
+            data_dir,
+            owner,
+            files,
+        });
         self
     }
 
     /// Bind each headless conversation's permission approvals through `routes` (builder): the launch
     /// registers the session it runs for and the credential its agent is minted with.
     #[must_use]
-    pub fn with_approval_routes(mut self, routes: Arc<ApprovalRoutes>) -> Self {
+    pub fn with_approval_routes(mut self, routes: Arc<dyn ApprovalRouting>) -> Self {
         self.approval_routes = Some(routes);
         self
     }
@@ -186,10 +199,11 @@ impl DaemonCodingAgentLauncher {
             tokens,
             agent_tool_sockets,
             fs,
+            headless_files,
             coding_agents,
         } = deps;
         let relay_dir = tddy_data_dir.join(RELAY_SOCKET_DIR);
-        let headless_dir = tddy_data_dir.join(HEADLESS_DIR);
+        let headless_dir = headless_files.conversations_dir(&tddy_data_dir);
         let headless_config = config.clone();
         let supervisor_socket = match spawn_backend {
             tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor { socket_path } => {
@@ -232,7 +246,7 @@ impl DaemonCodingAgentLauncher {
             tool_server,
             coding_agents,
         )
-        .with_headless_wiring(headless_config, headless_dir);
+        .with_headless_wiring(headless_config, headless_dir, headless_files);
         match supervisor_socket {
             Some(socket_path) => launcher.with_supervisor_relay(RelayEndpoint {
                 spawner: Arc::new(crate::coding_agent_relay::SupervisorRelay { socket_path }),
@@ -404,7 +418,7 @@ impl CodingAgentLauncher for DaemonCodingAgentLauncher {
     /// [`Self::launch_transport`] with the hooks of every adapter the agent's spec declares
     /// (`coding_agent.acp.hooks_adapter`), prepared on the command before it is spawned or relayed:
     /// `codex-acp-login` hands back its `codex login` retry-once hooks and their open bracket. An
-    /// agent that declares none gets [`tddy_coding_subagent::no_launch_hooks`]. The route is
+    /// agent that declares none gets [`tddy_coding_subagent_api::api::no_launch_hooks`]. The route is
     /// already rendered into the command by [`Self::acp_plan_from_spec`]; a route carrying files
     /// is refused there, naming its shape.
     async fn launch_agent(
@@ -485,7 +499,7 @@ mod headless_tests;
 mod tests {
     use super::*;
     use std::path::Path;
-    use tddy_coding_subagent::CodingAgentDef;
+    use tddy_coding_subagent_api::api::CodingAgentDef;
     use tddy_core::provider_route::RouteSecret;
     use tddy_supervisor_api::api::error::SupervisorError;
     use tddy_supervisor_api::api::request::{SpawnRelayedRequest, SpawnedProcess};

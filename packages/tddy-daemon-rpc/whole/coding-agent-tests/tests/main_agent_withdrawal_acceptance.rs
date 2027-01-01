@@ -13,10 +13,12 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use serial_test::serial;
-use tddy_coding_subagent::{CodingAgentLaunch, CodingAgentLauncher};
+use tddy_coding_subagent_api::api::{CodingAgentLaunch, CodingAgentLauncher};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::{AcpAgentCommand, McpServerSpec, SessionMetadata};
-use tddy_daemon_rpc::test_util::{test_service_with_coding_agent_launcher, TestDaemon};
+mod coding_agent_host;
+use coding_agent_host::test_service_with_coding_agent_launcher;
+use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_discovery::subagent::SubagentError;
 use tddy_rpc::{Code, Request, Status};
 use tddy_service_interface::proto::catalog::{CatalogService, ListSubagentsRequest};
@@ -75,7 +77,7 @@ impl ScenarioLauncher {
 impl CodingAgentLauncher for ScenarioLauncher {
     async fn session_meta_for(
         &self,
-        _launch: &tddy_coding_subagent::CodingAgentLaunch,
+        _launch: &CodingAgentLaunch,
     ) -> Result<
         Option<serde_json::Map<String, serde_json::Value>>,
         tddy_discovery::subagent::SubagentError,

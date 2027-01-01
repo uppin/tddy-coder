@@ -1,6 +1,7 @@
 //! `CodingAgentSession` — a `SubagentSession` whose turns a coding agent takes, over ACP or headless.
 
 pub(crate) mod cancel;
+pub(crate) mod driven_sessions;
 mod message_shape;
 mod subagent_session;
 mod turn_rules;
@@ -26,7 +27,8 @@ use crate::session::message_shape::collect_tool_calls;
 use crate::session::message_shape::MessageShape;
 use crate::session::turn_rules::refused_while_pending;
 use crate::session::turn_rules::stop_reason_of;
-use tddy_coding_subagent_api::api::sessions::UsageReading;
+use tddy_coding_subagent_api::api::approvals::PermissionParking;
+use tddy_coding_subagent_api::api::sessions::{CodingAgentConversation, UsageReading};
 
 /// The prompt a conversation is answering, shared with its cancel handles. A turn holds the slot
 /// for as long as it runs, so a cancel waits for the turn to end before it returns.
@@ -71,6 +73,16 @@ pub struct CodingAgentSession {
     /// How this conversation's totals are read: its agent's usage binding and what it resolves
     /// against. `None` reports no usage ([`SubagentSession::cumulative_usage`]).
     usage_reading: Option<UsageReading>,
+}
+
+impl CodingAgentConversation for CodingAgentSession {
+    fn permission_parking(&self) -> Arc<dyn PermissionParking> {
+        self.permissions.clone()
+    }
+
+    fn report_usage_from(&mut self, reading: UsageReading) {
+        self.usage_reading = Some(reading);
+    }
 }
 
 /// This conversation's own row of `reading`, summed over every source of the binding. Zero while no

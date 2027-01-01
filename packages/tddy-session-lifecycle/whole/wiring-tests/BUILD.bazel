@@ -13,6 +13,8 @@ tddy_rust_crate(
         "real-git",
     ],
     dev_deps = [
+        "//packages/tddy-coding-subagent/api:api",
+        "//packages/tddy-coding-subagent/headless-files:tddy-coding-subagent-headless-files",
         "//packages/tddy-accounts",
         "//packages/tddy-accounts/records:tddy-accounts-records",
         "//packages/tddy-actions/testing:tddy-actions-testing",

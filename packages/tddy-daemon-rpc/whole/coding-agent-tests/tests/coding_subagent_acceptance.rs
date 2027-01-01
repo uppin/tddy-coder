@@ -14,11 +14,12 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use serial_test::serial;
-use tddy_coding_subagent::{CodingAgentLaunch, CodingAgentLauncher};
+use tddy_coding_subagent_api::api::{CodingAgentLaunch, CodingAgentLauncher};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::SessionMetadata;
 use tddy_core::{AcpAgentCommand, McpServerSpec};
 use tddy_daemon_kernel_config::DaemonConfig;
+mod coding_agent_host;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_discovery::subagent::{SpecializedModelLoops, SubagentError};
 use tddy_rpc::Request;
@@ -118,7 +119,7 @@ impl CodingAgentLauncher for RecordingLauncher {
     /// withdrawal of its agent's declared `acp.withdraw_native`.
     async fn session_meta_for(
         &self,
-        launch: &tddy_coding_subagent::CodingAgentLaunch,
+        launch: &CodingAgentLaunch,
     ) -> Result<
         Option<serde_json::Map<String, serde_json::Value>>,
         tddy_discovery::subagent::SubagentError,
@@ -279,7 +280,11 @@ impl ASession {
         )
         .with_model_loops(Arc::new(SpecializedModelLoops));
         if self.with_launcher {
-            host = host.with_coding_agent_launcher(launcher.clone());
+            host = host.with_coding_agent_launcher(
+                launcher.clone(),
+                coding_agent_host::host_coding_agent_sessions(),
+                coding_agent_host::host_headless_files(),
+            );
         }
         let service = TestDaemon::from_host(host);
         service.as_arc().install_sandbox_rpc_bridge();

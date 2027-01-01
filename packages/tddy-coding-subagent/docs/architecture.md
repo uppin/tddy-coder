@@ -5,6 +5,14 @@ A **coding agent** (Claude Code over `claude-agent-acp`, Codex over `codex-acp`,
 conversation table drives exactly like a model definition's loop. Product behaviour:
 [Session agent roster § Coding agents](../../../docs/ft/daemon/session-agent-roster.md#coding-agents).
 
+What a host names without running an agent is the crate's interface, `tddy-coding-subagent/api`: the
+launcher port, the values of a launch, what is read from an agent's spec (catalog, transports,
+confinement) and the ports `ApprovalRouting`, `PermissionParking`, `CodingAgentConversation` and
+`CodingAgentSessions`. The files of a headless conversation are the deep module
+`tddy-coding-subagent/headless-files`, behind the port `HeadlessConversationFiles`. Other deep modules
+name the interface only; wiring names the implementations, and installs `ApprovalRoutes`,
+`DrivenCodingAgentSessions` and `FsHeadlessConversationFiles`.
+
 The crate names `tddy-discovery/api` for the `SubagentSession` trait and outcome types, and
 `tddy-agent-backend/api` for the `ConversationDriver` port, the ACP values and the launch hooks; it
 depends on neither implementation. Whoever starts an agent spawns and opens its driver and hands the
@@ -16,12 +24,13 @@ the daemon implements (`tddy-session-lifecycle::coding_agent_launcher`).
 
 | Module | Role |
 |---|---|
-| `catalog` | `CodingAgentDef { name, label, harness, model, provider_account }` read from the host's specs through the `CodingAgents` port (`coding_agent_defs_from(registry, profiles, allowed)`; the caller reads the profiles): a harness profile on an agent the registry declares with a transport, then a bare `allowed_agents` id the registry declares an ACP agent, on that spec's default model; profiles first, a profile shadows an allowed id of the same name, an undeclared harness is never offered. |
-| `confinement` | `confinement_of_spec(spec)` — `WithdrawsNativeTools` or `CannotWithdraw`, from the spec's ACP deny slot (`tool_deny: unsupported` is `CannotWithdraw`); `refuse_unless_registry_confinable(registry, harness, managed)` is the one refusal attach and the headless launch use — it refuses a headless agent (a headless flag for its own tools is not an ACP withdrawal) and an undeclared harness too; `refuse_unless_spec_confinable(spec, managed, confinable)` is the ACP launch's; `confinable_acp_agents(registry)` names the alternatives a refusal offers. The crate names no agent (`tests/no_agent_names.rs`); `OPENCODE_CONFIG_CONTENT` stays for the inline route. `CodingAgentLauncher::session_meta_for(launch)` is the ACP `_meta` the session opens with — a required method, answered from the specs the launcher holds |
-| `launcher` | `CodingAgentLauncher` port and `CodingAgentLaunch` (def, session id/user/token, worktree, managed); `LaunchedAgent { transport, hooks: PreparedAcpHooks }` and `no_launch_hooks()` |
+| `api::catalog` | `CodingAgentDef { name, label, harness, model, provider_account }` read from the host's specs through the `CodingAgents` port (`coding_agent_defs_from(registry, profiles, allowed)`; the caller reads the profiles): a harness profile on an agent the registry declares with a transport, then a bare `allowed_agents` id the registry declares an ACP agent, on that spec's default model; profiles first, a profile shadows an allowed id of the same name, an undeclared harness is never offered. |
+| `api::confinement` | `confinement_of_spec(spec)` — `WithdrawsNativeTools` or `CannotWithdraw`, from the spec's ACP deny slot (`tool_deny: unsupported` is `CannotWithdraw`); `refuse_unless_registry_confinable(registry, harness, managed)` is the one refusal attach and the headless launch use — it refuses a headless agent (a headless flag for its own tools is not an ACP withdrawal) and an undeclared harness too; `refuse_unless_spec_confinable(spec, managed, confinable)` is the ACP launch's; `confinable_acp_agents(registry)` names the alternatives a refusal offers. The crate names no agent (`tests/no_agent_names.rs`); `OPENCODE_CONFIG_CONTENT` stays for the inline route. `CodingAgentLauncher::session_meta_for(launch)` is the ACP `_meta` the session opens with — a required method, answered from the specs the launcher holds |
+| `api::launcher` | `CodingAgentLauncher` port and `CodingAgentLaunch` (def, session id/user/token, worktree, managed); `LaunchedAgent { transport, hooks: PreparedAcpHooks }` and `no_launch_hooks()` |
+| `session::driven_sessions` | `DrivenCodingAgentSessions` — `CodingAgentSessions` over the `ConversationDrivers` it is given; each ACP conversation gets one `ParkedPermissions`, shared by the driver and the session |
 | `permissions` | `DenyAndRecord` — the ACP `PermissionHandler` that rejects every request and records it for the turn's messages |
 | `session` | `CodingAgentSession` — one `dyn ConversationDriver` per conversation: over ACP one agent process, headless one CLI invocation per turn |
-| `transports` | `transport_of_spec(spec)` (`Acp` for a `coding_agent.acp` section, `Headless` for a `coding_agent.headless` one, `None` for PTY-only), `permission_policy_of_spec(spec)` (`AsksCaller` for ACP; a headless agent's `headless.permission_policy`, `None` when it declares none), `transport_and_policy_wire_of_spec` — the catalog row's `transport` / `permission_policy` spellings. |
+| `api::transports` | `transport_of_spec(spec)` (`Acp` for a `coding_agent.acp` section, `Headless` for a `coding_agent.headless` one, `None` for PTY-only), `permission_policy_of_spec(spec)` (`AsksCaller` for ACP; a headless agent's `headless.permission_policy`, `None` when it declares none), `transport_and_policy_wire_of_spec` — the catalog row's `transport` / `permission_policy` spellings. |
 | `approval_routes` | `ApprovalRoutes` — the daemon's map of headless conversations to the launch that owns them and the `ParkedPermissions` their approvals park on |
 | `parked_permissions` | `ParkedPermissions` — the agent's permission requests, parked oldest first until answered; `answer` (the main agent's), `answer_recording(answer, by)` (first answer wins, a later one refused naming who answered), `defer_to_user`, `cancel_request`, `cancel_pending` |
 | `user_permission_answers` | `PermissionAnswering` for `ParkedPermissions` — the handle the daemon answers a deferred request through. The trait and `AnsweredBy { MainAgent, User(login) }` live in `tddy_discovery::subagent` and are re-exported here |
@@ -102,9 +111,9 @@ which drops the session and stops the process.
 `PermissionRequestView.tool_call.kind` is the request's ACP tool kind (`PermissionRequest.kind`, by
 its wire name), `other` when the agent named none.
 
-`launcher::claim_headless_conversation_dir(dir, daemon_instance_id)` creates a headless
+In `tddy-coding-subagent/headless-files`, `claim_headless_conversation_dir_on(fs, dir, daemon_instance_id)` creates a headless
 conversation's directory tagged with the creating daemon (`daemon-instance`), and
-`launcher::sweep_headless_dirs(tddy_data_dir, daemon_instance_id)` removes every
+`sweep_headless_dirs_on(fs, tddy_data_dir, daemon_instance_id)` removes every
 `headless/<conversation>/` tagged with that id, leaving another daemon's and untagged ones alone; a
 missing `headless/` is not an error. The sweep isolates its entries from one another: a conversation
 whose owner file cannot be read, or whose recorded files or directory cannot be removed, is logged at
@@ -114,10 +123,10 @@ conversations. Only a failure to read `headless/` itself (other than not existin
 ## Headless sessions
 
 `CodingAgentSession::over(conversation, model)` holds a headless conversation with a permission handle
-of its own. `tddy-session-agents` builds a `HeadlessDriver` (the agent is the command's renderer) over
+of its own. `tddy-session-agents` asks `CodingAgentSessions::headless` for one over
 the launcher's `headless_command_for` when the host spec of `def.harness` declares a headless transport
 (`transport_of_spec`). Turns, outcome mapping and transcript recording are the ACP session's.
-`permissions()` returns the session's `ParkedPermissions`, which the opener registers in
+`permission_parking()` returns the session's `ParkedPermissions`, which the opener registers in
 `ApprovalRoutes` (`register_permissions`) so a headless claude's approval parks where the yield
 machinery of `#coagents` 3/8 reads it.
 

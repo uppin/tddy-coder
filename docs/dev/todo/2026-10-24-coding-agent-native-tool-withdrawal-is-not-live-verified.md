@@ -1,7 +1,7 @@
 # 2026-10-24 — A managed coding agent's native-tool withdrawal is not verified against the real adapters
 
 **Category:** Open risk, from `#coagents` 2/8 (#721)
-**Source:** `packages/tddy-coding-subagent/src/confinement.rs` (`withdrawal_session_meta`, `opencode_withdrawal_config`)
+**Source:** `packages/tddy-coding-subagent/api/confinement.rs` (`withdrawal_session_meta`, `opencode_withdrawal_config`)
 
 In a managed-codebase session a coding agent must not touch the worktree except through
 `tddy-tools --mcp`. Its native tools are withdrawn per harness, following each adapter's

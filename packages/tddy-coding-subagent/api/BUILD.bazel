@@ -2,16 +2,15 @@ load("//bazel:rust.bzl", "tddy_rust_api")
 
 tddy_rust_api(
     crate_name = "tddy_coding_subagent",
-    deps = [
-        "//packages/tddy-coding-agent-specs/api:api",
-        "//packages/tddy-discovery/api:api",
-        "//packages/tddy-agent-backend/api:api",
-        "//packages/tddy-usage/api",
-    ],
-    proc_macro_crates = [
-        "async-trait",
-    ],
     crates = [
         "serde_json",
+        "tokio",
     ],
+    deps = [
+        "//packages/tddy-agent-backend/api:api",
+        "//packages/tddy-coding-agent-specs/api:api",
+        "//packages/tddy-discovery/api:api",
+        "//packages/tddy-usage/api",
+    ],
+    proc_macro_crates = ["async-trait"],
 )

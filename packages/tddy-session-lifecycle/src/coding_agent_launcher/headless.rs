@@ -14,10 +14,10 @@ use tddy_coding_agent_specs::headless::SpecHeadlessRenderer;
 use tddy_coding_agent_specs::slots::headless_mcp::mcp_written_paths;
 use tddy_coding_agent_specs::CodingAgentSpec;
 use tddy_coding_agent_specs::McpSlot;
-use tddy_coding_subagent::refuse_unless_registry_confinable;
-use tddy_coding_subagent::CodingAgentLaunch;
-use tddy_coding_subagent_api::api::launcher::{SESSION_TOKEN_ENV, TDDY_TOOLS_MCP_ARG};
-use tddy_coding_subagent_headless_files::headless_files::record_written_files_on;
+use tddy_coding_subagent_api::api::{
+    refuse_unless_registry_confinable, CodingAgentLaunch, HeadlessConversationFiles,
+    SESSION_TOKEN_ENV, TDDY_TOOLS_MCP_ARG,
+};
 use tddy_core::adapters::{AdapterRegistry, LaunchAdapters};
 use tddy_core::provider_route::HarnessRoute;
 use tddy_core::usage_tap::UsageTapSpec;
@@ -80,7 +80,7 @@ impl DaemonCodingAgentLauncher {
         let mut server = self.tool_server_spec(launch)?;
         let files = self.claim_conversation_files(launch, wiring, conversation)?;
         let scratch_dir = files.dir.clone();
-        self.record_written_files(launch, &agent.spec, &scratch_dir)?;
+        self.record_written_files(launch, wiring, &agent.spec, &scratch_dir)?;
         // What the spec declares, not which agent it is: an agent that routes its permission prompts
         // to the tool server says so (`headless.approval_tool`), and one whose MCP slot is inline
         // registers the server on its argv, where a credential must not be: the server's variables
@@ -262,6 +262,7 @@ impl DaemonCodingAgentLauncher {
     fn record_written_files(
         &self,
         launch: &CodingAgentLaunch,
+        wiring: &HeadlessWiring,
         spec: &CodingAgentSpec,
         scratch_dir: &Path,
     ) -> Result<(), SubagentError> {
@@ -296,7 +297,7 @@ impl DaemonCodingAgentLauncher {
             )
             .map_err(|reason| Self::refuse(launch, &reason.to_string()))?;
         }
-        record_written_files_on(&*self.fs, scratch_dir, &written).map_err(|e| {
+        wiring.files.record_written(scratch_dir, &written).map_err(|e| {
             Self::refuse(
                 launch,
                 &format!("the files its turns will write could not be recorded: {e}"),
@@ -313,12 +314,7 @@ impl DaemonCodingAgentLauncher {
         conversation: &str,
     ) -> Result<ClaimedFiles, SubagentError> {
         let dir = wiring.data_dir.join(conversation);
-        tddy_coding_subagent_headless_files::headless_files::claim_headless_conversation_dir_on(
-            &*self.fs,
-            &dir,
-            &wiring.owner,
-        )
-        .map_err(|e| {
+        wiring.files.claim(&dir, &wiring.owner).map_err(|e| {
             Self::refuse(
                 launch,
                 &format!(
@@ -409,8 +405,8 @@ impl Drop for ClaimedFiles {
         if self.kept {
             return;
         }
-        // The port the claim ran through: the directory was claimed on the real disk by
-        // `tddy-coding-subagent`, so its removal lands on the same filesystem it was made on.
+        // The port the claim ran through: the directory was claimed on the real disk through the
+        // headless-files port, so its removal lands on the same filesystem it was made on.
         if let Err(e) = self.fs.remove_dir_all(&self.dir) {
             log::warn!(
                 "could not remove the files of a headless launch that failed, at {}: {e}",
@@ -426,15 +422,11 @@ impl Drop for ClaimedFiles {
 /// (the one that survives a restart), so a daemon sharing the data directory under another id keeps
 /// its own. Returns the conversations whose files were removed.
 pub fn sweep_headless_files_left_by_this_daemon(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    files: &dyn HeadlessConversationFiles,
     config: &DaemonConfig,
     tddy_data_dir: &Path,
 ) -> io::Result<Vec<String>> {
-    tddy_coding_subagent_headless_files::headless_files::sweep_headless_dirs_on(
-        &**fs,
-        tddy_data_dir,
-        &local_base_instance_id_for_config(config),
-    )
+    files.sweep(tddy_data_dir, &local_base_instance_id_for_config(config))
 }
 
 /// The environment a headless CLI takes from `route`: its plain pairs and its secret pairs. A headless

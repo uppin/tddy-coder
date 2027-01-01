@@ -153,7 +153,6 @@ tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 # the `claude_cli_from_spec_acceptance.rs` suite resolves against one too.
 tddy-actions-contract = { path = "../tddy-actions/contract" }
 tddy-git-exec = { path = "../tddy-git-exec" }
-tddy-coding-subagent-headless-files = { path = "../tddy-coding-subagent/headless-files" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
@@ -161,6 +160,7 @@ http = "1"
 tokio-stream = "0.1"
 
 [dev-dependencies]
+tddy-coding-subagent-headless-files = { path = "../tddy-coding-subagent/headless-files" }
 # `MemTasks`, the in-memory fake of the `Tasks` port.
 tddy-task-contract = { path = "../tddy-task/contract" }
 # `CancellationToken`, which the suites' project cloners take.

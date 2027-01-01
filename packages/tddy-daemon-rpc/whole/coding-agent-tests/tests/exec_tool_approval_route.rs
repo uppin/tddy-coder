@@ -14,6 +14,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_coding_subagent::{ApprovalRoutes, ParkedPermissions};
+use tddy_coding_subagent_api::api::ApprovalRouting;
 use tddy_core::{PermissionDecision, PermissionHandler, PermissionOptionView, PermissionRequest};
 use tddy_daemon_rpc::ExecToolRpcHandler;
 use tddy_discovery::subagent::{PermissionAnswer, PermissionRequestView};
@@ -42,7 +43,7 @@ fn a_daemon_with_routes(routes: &Arc<ApprovalRoutes>) -> Daemon {
         sessions.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
-    .with_approval_routes(Arc::clone(routes));
+    .with_approval_routes(routes.clone());
     let handler = ExecToolRpcHandler::from_host(&host);
     Daemon {
         _sessions: sessions,
@@ -109,7 +110,7 @@ async fn a_tagged_approval_is_answered_by_the_conversations_parked_permission_ov
     let routes = Arc::new(ApprovalRoutes::default().with_timeout(WAIT));
     routes.register_launch(CONVERSATION, SESSION, TEST_TOKEN);
     let permissions = Arc::new(ParkedPermissions::default());
-    routes.register_permissions(CONVERSATION, Arc::clone(&permissions));
+    routes.register_permissions(CONVERSATION, permissions.clone());
     let daemon = a_daemon_with_routes(&routes);
     let answering = tokio::spawn({
         let permissions = Arc::clone(&permissions);
@@ -147,7 +148,7 @@ async fn an_approval_is_refused_for_a_token_that_does_not_own_the_conversation()
     let routes = Arc::new(ApprovalRoutes::default().with_timeout(WAIT));
     routes.register_launch(CONVERSATION, SESSION, OWNER_TOKEN);
     let permissions = Arc::new(ParkedPermissions::default());
-    routes.register_permissions(CONVERSATION, Arc::clone(&permissions));
+    routes.register_permissions(CONVERSATION, permissions.clone());
     let daemon = a_daemon_with_routes(&routes);
     let agent = tokio::spawn({
         let permissions = Arc::clone(&permissions);
@@ -188,7 +189,7 @@ async fn an_approval_is_denied_when_the_conversation_does_not_answer_in_time() {
     let routes = Arc::new(ApprovalRoutes::default().with_timeout(Duration::from_millis(200)));
     routes.register_launch(CONVERSATION, SESSION, TEST_TOKEN);
     let permissions = Arc::new(ParkedPermissions::default());
-    routes.register_permissions(CONVERSATION, Arc::clone(&permissions));
+    routes.register_permissions(CONVERSATION, permissions.clone());
     let daemon = a_daemon_with_routes(&routes);
 
     // When: the agent asks for approval and the answer never comes.

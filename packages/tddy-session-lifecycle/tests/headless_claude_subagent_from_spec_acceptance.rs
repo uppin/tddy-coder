@@ -18,7 +18,7 @@ use tddy_actions_testing::a_tool_host;
 use pretty_assertions::assert_eq;
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::load_agent_registry;
-use tddy_coding_subagent::{CodingAgentDef, CodingAgentLaunch, CodingAgentLauncher};
+use tddy_coding_subagent_api::api::{CodingAgentDef, CodingAgentLaunch, CodingAgentLauncher};
 use tddy_core::{ConversationDriver, HeadlessDriver};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_session_lifecycle::coding_agent_as_user::DropContext;
@@ -169,7 +169,15 @@ fn a_launcher_with_coding_agents(data_dir: &Path, stub: &AStubClaude) -> DaemonC
         }),
         Arc::new(HostCodingAgents::new(registry, Arc::new(host))),
     )
-    .with_headless_wiring(a_daemon_config(), data_dir.join("headless"))
+    .with_headless_wiring(
+        a_daemon_config(),
+        data_dir.join("headless"),
+        Arc::new(
+            tddy_coding_subagent_headless_files::FsHeadlessConversationFiles::new(
+                tddy_fs_testing::disk_fs(),
+            ),
+        ),
+    )
 }
 
 #[tokio::test]

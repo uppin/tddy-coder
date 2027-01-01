@@ -37,7 +37,7 @@ pub enum AgentTransport {
 /// runs with and the bracket around each open they need (`PreparedAcpHooks`): what the agent's
 /// declared `coding_agent.acp.hooks_adapter` prepared — `codex-acp-login`'s one `codex login` retry
 /// on an auth-like `session/new` error. The session that opens over the agent holds them for exactly
-/// its lifetime ([`crate::CodingAgentSession::with_conversation`]).
+/// its lifetime.
 pub struct LaunchedAgent {
     pub transport: AgentTransport,
     pub hooks: PreparedAcpHooks,
@@ -162,7 +162,7 @@ pub trait CodingAgentLauncher: Send + Sync {
 
     /// The command a headless coding agent's CLI runs for every turn of `launch`'s conversation: the
     /// program, the environment it adds, its working directory and any MCP config it reads. Asked
-    /// only for a headless harness ([`crate::transports::transport_of_spec`]). The session sets the
+    /// only for a headless harness ([`super::transports::transport_of_spec`]). The session sets the
     /// model itself, so the CLI runs the model the session reports.
     ///
     /// By default refused: a launcher that starts only ACP agents has no headless command to give.

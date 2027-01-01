@@ -21,8 +21,11 @@ use tddy_actions_testing::a_tool_host;
 use pretty_assertions::assert_eq;
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::load_agent_registry;
-use tddy_coding_subagent::{CodingAgentDef, CodingAgentLaunch, CodingAgentLauncher};
-use tddy_coding_subagent_headless_files::headless_files::close_headless_conversation_on;
+use tddy_coding_subagent_api::api::{CodingAgentDef, CodingAgentLaunch, CodingAgentLauncher};
+use tddy_coding_subagent_headless_files::headless_files::{
+    claim_headless_conversation_dir_on, close_headless_conversation_on, HEADLESS_OWNER_FILE,
+};
+use tddy_coding_subagent_headless_files::FsHeadlessConversationFiles;
 use tddy_core::{ConversationDriver, HeadlessDriver};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_session_lifecycle::coding_agent_as_user::DropContext;
@@ -220,7 +223,16 @@ fn a_launcher_with_coding_agents(
         }),
         Arc::new(HostCodingAgents::new(registry, Arc::new(host))),
     )
-    .with_headless_wiring(a_daemon_config(), tddy_data_dir.join("headless"))
+    .with_headless_wiring(
+        a_daemon_config(),
+        tddy_data_dir.join("headless"),
+        Arc::new(the_headless_files()),
+    )
+}
+
+/// The headless conversation files on this host's disk, as the daemon installs them.
+fn the_headless_files() -> FsHeadlessConversationFiles {
+    FsHeadlessConversationFiles::new(tddy_fs_testing::disk_fs())
 }
 
 /// One turn of conversation `conversation` of `harness`, planned by `launcher`.
@@ -378,7 +390,7 @@ async fn the_startup_sweep_removes_a_recorded_file_of_a_conversation_the_daemon_
 
     // When
     let swept = sweep_headless_files_left_by_this_daemon(
-        &tddy_fs_testing::disk_fs(),
+        &the_headless_files(),
         &a_daemon_config(),
         data_dir.path(),
     )
@@ -447,4 +459,67 @@ async fn a_headless_codex_conversation_carries_no_tddy_env_and_resolves_through_
             )),
         )
     );
+}
+
+#[tokio::test]
+async fn the_start_up_sweep_removes_what_this_daemon_planned_and_leaves_another_daemons_files() {
+    // Given a data directory where this daemon planned a headless conversation, and another daemon
+    // sharing the directory has one of its own
+    let data_dir = tempfile::tempdir().expect("data dir");
+    let headless = data_dir.path().join("headless");
+    let worktree = a_git_worktree();
+    let stubs = the_stub_clis();
+    a_launcher_with_coding_agents(data_dir.path(), &stubs)
+        .headless_command_for(&a_headless_launch("codex", "conv-1", worktree.path()))
+        .await
+        .expect("the codex CLI is settled");
+    claim_headless_conversation_dir_on(
+        &tddy_fs_testing::DiskFs,
+        &headless.join("conv-of-another-daemon"),
+        "another-daemon",
+    )
+    .expect("another daemon's conversation");
+
+    // When this daemon starts again, and sweeps
+    let swept = sweep_headless_files_left_by_this_daemon(
+        &the_headless_files(),
+        &a_daemon_config(),
+        data_dir.path(),
+    )
+    .expect("the sweep succeeds");
+
+    // Then its own conversation's files are gone, and the other daemon's are not
+    assert_eq!(swept, vec!["conv-1".to_string()]);
+    assert!(!headless.join("conv-1").exists());
+    assert!(headless.join("conv-of-another-daemon").exists());
+}
+
+#[tokio::test]
+async fn a_headless_plan_tags_its_conversations_files_with_this_daemons_durable_id() {
+    // Given a daemon configured with an instance id, and a per-run suffix on its routing id
+    let data_dir = tempfile::tempdir().expect("data dir");
+    let headless = data_dir.path().join("headless");
+    let worktree = a_git_worktree();
+    let stubs = the_stub_clis();
+    let config: DaemonConfig = serde_yaml::from_str(
+        "users:\n  - github_user: u\n    os_user: u\n\
+         daemon_instance_id: dev\ndaemon_instance_id_append_startup_timestamp: true\n",
+    )
+    .expect("daemon config should parse");
+    let launcher = a_launcher_with_coding_agents(data_dir.path(), &stubs).with_headless_wiring(
+        config,
+        headless.clone(),
+        Arc::new(the_headless_files()),
+    );
+
+    // When
+    launcher
+        .headless_command_for(&a_headless_launch("codex", "conv-1", worktree.path()))
+        .await
+        .expect("the codex CLI is settled");
+
+    // Then the tag is the id that survives a restart, not this run's routing id
+    let owner = std::fs::read_to_string(headless.join("conv-1").join(HEADLESS_OWNER_FILE))
+        .expect("the conversation's files are tagged");
+    assert_eq!(owner, "dev");
 }

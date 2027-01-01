@@ -435,7 +435,7 @@ fn roster_entry(
         .harness
         .as_deref()
         .and_then(|harness| sources.coding_agents.get(harness))
-        .map(tddy_coding_subagent::transport_and_policy_wire_of_spec)
+        .map(tddy_coding_subagent_api::api::transport_and_policy_wire_of_spec)
         .unwrap_or_default();
     SessionAgentEntry {
         agent_id: record.agent_id.clone(),

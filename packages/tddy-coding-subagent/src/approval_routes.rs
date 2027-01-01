@@ -16,8 +16,7 @@ use std::time::Duration;
 use tddy_agent_backend_api::api::acp::{
     PermissionDecision, PermissionOptionView, PermissionRequest,
 };
-
-use crate::parked_permissions::ParkedPermissions;
+use tddy_coding_subagent_api::api::approvals::{ApprovalRouting, ParkedRequest, PermissionParking};
 
 /// The option an approval allows the tool call with.
 const ALLOW: &str = "allow";
@@ -48,11 +47,11 @@ impl Default for ApprovalRoutes {
 
 #[derive(Default)]
 struct Route {
-    /// Set by [`ApprovalRoutes::register_launch`]: the session the conversation runs for, and the
+    /// Set by [`ApprovalRouting::register_launch`]: the session the conversation runs for, and the
     /// credential its agent was minted with. Never logged.
     launch: Option<Launch>,
-    /// Set by [`ApprovalRoutes::register_permissions`] once the session is open.
-    permissions: Option<Arc<ParkedPermissions>>,
+    /// Set by [`ApprovalRouting::register_permissions`] once the session is open.
+    permissions: Option<Arc<dyn PermissionParking>>,
 }
 
 struct Launch {
@@ -73,9 +72,37 @@ impl ApprovalRoutes {
         self
     }
 
-    /// Bind `conversation_id` to `session_id`, and to the credential `session_token` its agent was
-    /// minted with, so only a caller presenting both may answer for it.
-    pub fn register_launch(&self, conversation_id: &str, session_id: &str, session_token: &str) {
+    /// The permissions `conversation_id` answers from, when the caller owns it.
+    fn owner_of(
+        &self,
+        conversation_id: &str,
+        session_id: &str,
+        session_token: &str,
+    ) -> Result<Arc<dyn PermissionParking>, String> {
+        let routes = self.routes();
+        let route = routes.get(conversation_id).ok_or_else(|| {
+            format!("conversation '{conversation_id}' is not open on this daemon")
+        })?;
+        let (Some(launch), Some(permissions)) = (&route.launch, &route.permissions) else {
+            return Err(format!(
+                "conversation '{conversation_id}' has no open session to answer a permission for"
+            ));
+        };
+        if !same_credential(&launch.session_id, session_id)
+            || !same_credential(&launch.session_token, session_token)
+        {
+            return Err(format!(
+                "conversation '{conversation_id}' does not belong to the session presenting this \
+                 credential"
+            ));
+        }
+        Ok(Arc::clone(permissions))
+    }
+}
+
+#[async_trait::async_trait]
+impl ApprovalRouting for ApprovalRoutes {
+    fn register_launch(&self, conversation_id: &str, session_id: &str, session_token: &str) {
         self.routes()
             .entry(conversation_id.to_string())
             .or_default()
@@ -85,18 +112,14 @@ impl ApprovalRoutes {
         });
     }
 
-    /// Route approvals for `conversation_id` to `permissions`, the handle its open session parks
-    /// its agent's permission requests on.
-    pub fn register_permissions(&self, conversation_id: &str, permissions: Arc<ParkedPermissions>) {
+    fn register_permissions(&self, conversation_id: &str, permissions: Arc<dyn PermissionParking>) {
         self.routes()
             .entry(conversation_id.to_string())
             .or_default()
             .permissions = Some(permissions);
     }
 
-    /// Forget `conversation_id`, so a later approval for it is refused. A request still parked on it
-    /// is cancelled, so the agent is not left waiting on an answer nothing will give.
-    pub fn remove(&self, conversation_id: &str) {
+    fn remove(&self, conversation_id: &str) {
         let removed = self.routes().remove(conversation_id);
         if let Some(Route {
             permissions: Some(permissions),
@@ -114,7 +137,7 @@ impl ApprovalRoutes {
     /// no open session, or does not belong to the caller. `Ok(true)` is an allow; `Ok(false)` is a
     /// rejection, a cancellation or a timeout, and a request that timed out is cancelled so it is not
     /// left parked.
-    pub async fn request(
+    async fn request(
         &self,
         conversation_id: &str,
         session_id: &str,
@@ -143,7 +166,10 @@ impl ApprovalRoutes {
                 },
             ],
         };
-        let (request_id, answered) = permissions.park(request);
+        let ParkedRequest {
+            request_id,
+            decided: answered,
+        } = permissions.park(request);
         // Until the request is answered, dropping this approval cancels that request alone. A
         // client that disconnects drops the call in flight, and the agent must not be left waiting
         // on an answer nobody is waiting to give.
@@ -172,40 +198,13 @@ impl ApprovalRoutes {
             }
         }
     }
-
-    /// The permissions `conversation_id` answers from, when the caller owns it.
-    fn owner_of(
-        &self,
-        conversation_id: &str,
-        session_id: &str,
-        session_token: &str,
-    ) -> Result<Arc<ParkedPermissions>, String> {
-        let routes = self.routes();
-        let route = routes.get(conversation_id).ok_or_else(|| {
-            format!("conversation '{conversation_id}' is not open on this daemon")
-        })?;
-        let (Some(launch), Some(permissions)) = (&route.launch, &route.permissions) else {
-            return Err(format!(
-                "conversation '{conversation_id}' has no open session to answer a permission for"
-            ));
-        };
-        if !same_credential(&launch.session_id, session_id)
-            || !same_credential(&launch.session_token, session_token)
-        {
-            return Err(format!(
-                "conversation '{conversation_id}' does not belong to the session presenting this \
-                 credential"
-            ));
-        }
-        Ok(Arc::clone(permissions))
-    }
 }
 
 /// A request parked for an approval that is still waiting on it. Dropped while still armed, it
 /// cancels exactly that request; disarmed once the request has been answered, when there is nothing
 /// left to cancel.
 struct Parking {
-    permissions: Arc<ParkedPermissions>,
+    permissions: Arc<dyn PermissionParking>,
     request_id: String,
     armed: bool,
 }

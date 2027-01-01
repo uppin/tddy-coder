@@ -1,7 +1,7 @@
 # 2026-10-25 — Two hostname-named daemons sharing a data dir sweep each other's headless files
 
 **Category:** Deferred from `#coagents` 9/9 (#776, sweep)
-**Source:** `packages/tddy-coding-subagent/src/launcher.rs` (`sweep_headless_dirs`); `packages/tddy-session-lifecycle/src/coding_agent_launcher.rs` (`sweep_headless_files_left_by_this_daemon`, `HeadlessWiring.owner`)
+**Source:** `packages/tddy-coding-subagent/headless-files/src/headless_files.rs` (`sweep_headless_dirs_on`); `packages/tddy-session-lifecycle/src/coding_agent_launcher.rs` (`sweep_headless_files_left_by_this_daemon`, `HeadlessWiring.owner`)
 
 Each `headless/<conversation>/` directory is tagged with the creating daemon's durable instance id
 (`local_base_instance_id_for_config`: the configured `daemon_instance_id`, else the **hostname**),

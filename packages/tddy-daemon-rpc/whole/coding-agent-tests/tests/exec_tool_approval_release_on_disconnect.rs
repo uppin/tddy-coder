@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_coding_subagent::{ApprovalRoutes, ParkedPermissions};
+use tddy_coding_subagent_api::api::ApprovalRouting;
 use tddy_daemon_rpc::ExecToolRpcHandler;
 use tddy_rpc::Request;
 use tddy_service_interface::proto::exec_tools::{ApprovalRequest, ExecToolService};
@@ -56,13 +57,13 @@ async fn a_disconnected_clients_parked_approval_is_released_not_left_until_close
     let routes = Arc::new(ApprovalRoutes::default().with_timeout(WAIT));
     routes.register_launch(CONVERSATION, SESSION, TEST_TOKEN);
     let permissions = Arc::new(ParkedPermissions::default());
-    routes.register_permissions(CONVERSATION, Arc::clone(&permissions));
+    routes.register_permissions(CONVERSATION, permissions.clone());
     let host = test_host(
         tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
-    .with_approval_routes(Arc::clone(&routes));
+    .with_approval_routes(routes.clone());
     let service = Arc::new(ExecToolServiceImpl::new(Arc::new(
         ExecToolRpcHandler::from_host(&host),
     )));

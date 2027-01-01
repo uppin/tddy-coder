@@ -14,8 +14,11 @@ use std::sync::Arc;
 
 use serial_test::serial;
 
-use tddy_coding_subagent::{ApprovalRoutes, CodingAgentLaunch, CodingAgentLauncher};
+use tddy_agent_backend::backend::conversation_drivers::LocalConversationDrivers;
+use tddy_coding_subagent::{ApprovalRoutes, DrivenCodingAgentSessions};
+use tddy_coding_subagent_api::api::{ApprovalRouting, CodingAgentLaunch, CodingAgentLauncher};
 use tddy_coding_subagent_headless_files::headless_files::headless_conversation_dir;
+use tddy_coding_subagent_headless_files::FsHeadlessConversationFiles;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::{AcpAgentCommand, HeadlessCommand, McpServerSpec, SessionMetadata};
 use tddy_daemon_rpc::test_util::TestDaemon;
@@ -46,7 +49,7 @@ struct PlanningLauncher {
 impl CodingAgentLauncher for PlanningLauncher {
     async fn session_meta_for(
         &self,
-        _launch: &tddy_coding_subagent::CodingAgentLaunch,
+        _launch: &CodingAgentLaunch,
     ) -> Result<
         Option<serde_json::Map<String, serde_json::Value>>,
         tddy_discovery::subagent::SubagentError,
@@ -173,9 +176,15 @@ fn a_session_offering_a_headless_claude() -> AHeadlessSession {
             sessions.path().to_path_buf(),
             tddy_sandbox_testing::a_sandbox_ports(),
         )
-        .with_approval_routes(Arc::clone(&routes))
+        .with_approval_routes(routes.clone())
         .with_conversation_worktrees(Arc::new(tddy_subagent_worktree::GitConversationWorktrees))
-        .with_coding_agent_launcher(launcher),
+        .with_coding_agent_launcher(
+            launcher,
+            Arc::new(DrivenCodingAgentSessions::new(Arc::new(
+                LocalConversationDrivers::new(tddy_fs_testing::disk_fs()),
+            ))),
+            Arc::new(FsHeadlessConversationFiles::new(tddy_fs_testing::disk_fs())),
+        ),
     );
     service.as_arc().install_sandbox_rpc_bridge();
     AHeadlessSession {

@@ -17,11 +17,90 @@ use std::sync::OnceLock;
 use tddy_actions_testing::a_tool_host;
 
 use super::*;
-use crate::coding_agent_launcher::headless::sweep_headless_files_left_by_this_daemon;
 use tddy_coding_agent_specs::load_agent_registry;
-use tddy_coding_subagent::CodingAgentDef;
-use tddy_coding_subagent_headless_files::headless_files::HEADLESS_DIR;
+use tddy_coding_subagent_api::api::{CodingAgentDef, PermissionParking};
 use tddy_core::provider_route::{RouteFile, RouteSecret};
+
+/// Headless conversation files that only make a conversation's directory: what the launcher writes
+/// into it is the launcher's own. The tag, the record and the sweep are the implementation's, tested
+/// with it and in the wiring tests.
+struct ClaimedDirectories;
+
+impl HeadlessConversationFiles for ClaimedDirectories {
+    fn conversations_dir(&self, tddy_data_dir: &Path) -> PathBuf {
+        tddy_data_dir.join("headless")
+    }
+
+    fn claim(&self, dir: &Path, _daemon_instance_id: &str) -> std::io::Result<()> {
+        std::fs::create_dir_all(dir)
+    }
+
+    fn record_written(&self, _dir: &Path, _files: &[PathBuf]) -> std::io::Result<()> {
+        Ok(())
+    }
+
+    fn close(
+        &self,
+        _tddy_data_dir: &Path,
+        _conversation_id: &str,
+    ) -> std::io::Result<Vec<PathBuf>> {
+        Ok(Vec::new())
+    }
+
+    fn sweep(
+        &self,
+        _tddy_data_dir: &Path,
+        _daemon_instance_id: &str,
+    ) -> std::io::Result<Vec<String>> {
+        Ok(Vec::new())
+    }
+}
+
+/// Approval routes that only keep which conversations are registered and not removed.
+#[derive(Default)]
+struct RegisteredConversations(std::sync::Mutex<std::collections::BTreeSet<String>>);
+
+impl RegisteredConversations {
+    fn registered(&self) -> Vec<String> {
+        self.0.lock().expect("routes").iter().cloned().collect()
+    }
+}
+
+#[async_trait::async_trait]
+impl ApprovalRouting for RegisteredConversations {
+    fn register_launch(&self, conversation_id: &str, _session_id: &str, _session_token: &str) {
+        self.0
+            .lock()
+            .expect("routes")
+            .insert(conversation_id.to_string());
+    }
+
+    fn register_permissions(
+        &self,
+        conversation_id: &str,
+        _permissions: Arc<dyn PermissionParking>,
+    ) {
+        self.0
+            .lock()
+            .expect("routes")
+            .insert(conversation_id.to_string());
+    }
+
+    fn remove(&self, conversation_id: &str) {
+        self.0.lock().expect("routes").remove(conversation_id);
+    }
+
+    async fn request(
+        &self,
+        _conversation_id: &str,
+        _session_id: &str,
+        _session_token: &str,
+        _tool_name: &str,
+        _input: &serde_json::Value,
+    ) -> Result<bool, String> {
+        Err("this double answers no approval".to_string())
+    }
+}
 
 /// The model every headless launch in these tests runs.
 const MODEL: &str = "sonnet";
@@ -138,7 +217,11 @@ fn a_headless_launcher(data_dir: &Path, route: Option<HarnessRoute>) -> DaemonCo
         }),
         the_coding_agents(),
     )
-    .with_headless_wiring(a_daemon_config(), data_dir.to_path_buf())
+    .with_headless_wiring(
+        a_daemon_config(),
+        data_dir.to_path_buf(),
+        Arc::new(ClaimedDirectories),
+    )
 }
 
 /// The names in `dir`, empty when nothing was written there.
@@ -551,107 +634,15 @@ async fn a_headless_plan_whose_mcp_config_cannot_be_written_leaves_no_approval_r
     std::fs::write(data_dir.path().join(CONVERSATION), "in the way").expect("a file in the way");
     let worktree = tempfile::tempdir().expect("worktree");
     let launch = a_headless_launch("claude", worktree.path());
-    let routes = Arc::new(ApprovalRoutes::default());
+    let routes = Arc::new(RegisteredConversations::default());
 
     // When
     a_headless_launcher(data_dir.path(), None)
-        .with_approval_routes(Arc::clone(&routes))
+        .with_approval_routes(routes.clone())
         .headless_command_for(&launch)
         .await
         .expect_err("an MCP config that cannot be written refuses the launch");
 
     // Then no route was left for the conversation
-    let refusal = routes
-        .request(
-            CONVERSATION,
-            SESSION_ID,
-            MINTED_TOKEN,
-            "Bash",
-            &serde_json::json!({ "command": "cargo test" }),
-        )
-        .await
-        .expect_err("no approval is answered for a launch that failed");
-    assert!(
-        refusal.contains("is not open on this daemon"),
-        "the route was never left behind: {refusal}"
-    );
-}
-
-#[tokio::test]
-async fn the_start_up_sweep_removes_what_this_daemon_planned_and_leaves_another_daemons_files() {
-    // Given a data directory where this daemon planned a headless conversation, and another daemon
-    // sharing the directory has one of its own
-    let tddy_data_dir = tempfile::tempdir().expect("data dir");
-    let headless = tddy_data_dir.path().join(HEADLESS_DIR);
-    let worktree = tempfile::tempdir().expect("worktree");
-    a_headless_launcher(&headless, None)
-        .headless_command_for(&a_headless_launch("claude", worktree.path()))
-        .await
-        .expect("the claude CLI is settled");
-    tddy_coding_subagent_headless_files::headless_files::claim_headless_conversation_dir_on(
-        &tddy_fs_testing::DiskFs,
-        &headless.join("conv-of-another-daemon"),
-        "another-daemon",
-    )
-    .expect("another daemon's conversation");
-
-    // When this daemon starts again, and sweeps
-    let swept = sweep_headless_files_left_by_this_daemon(
-        &tddy_fs_testing::disk_fs(),
-        &a_daemon_config(),
-        tddy_data_dir.path(),
-    )
-    .expect("the sweep succeeds");
-
-    // Then its own conversation's files are gone, and the other daemon's are not
-    assert_eq!(swept, vec![CONVERSATION.to_string()]);
-    assert!(!headless.join(CONVERSATION).exists());
-    assert!(headless.join("conv-of-another-daemon").exists());
-}
-
-#[tokio::test]
-async fn a_headless_plan_tags_its_conversations_files_with_this_daemons_durable_id() {
-    // Given a daemon configured with an instance id, and a per-run suffix on its routing id
-    let headless = tempfile::tempdir().expect("headless dir");
-    let worktree = tempfile::tempdir().expect("worktree");
-    let config: DaemonConfig = serde_yaml::from_str(
-        "users:\n  - github_user: u\n    os_user: u\n\
-         daemon_instance_id: dev\ndaemon_instance_id_append_startup_timestamp: true\n",
-    )
-    .expect("daemon config should parse");
-    let launcher = DaemonCodingAgentLauncher::with_identity(
-        tddy_fs_testing::disk_fs(),
-        the_daemons_own_identity(),
-        Arc::new(|_| Ok(None)),
-        Arc::new(|launch| {
-            Ok((
-                PathBuf::from(TDDY_TOOLS_PATH),
-                vec![
-                    (SESSION_TOKEN_ENV_NAME.to_string(), MINTED_TOKEN.to_string()),
-                    (
-                        "TDDY_REMOTE_SESSION_ID".to_string(),
-                        launch.session_id.clone(),
-                    ),
-                ],
-            ))
-        }),
-        the_coding_agents(),
-    )
-    .with_headless_wiring(config, headless.path().to_path_buf());
-
-    // When
-    launcher
-        .headless_command_for(&a_headless_launch("claude", worktree.path()))
-        .await
-        .expect("the claude CLI is settled");
-
-    // Then the tag is the id that survives a restart, not this run's routing id
-    let owner = std::fs::read_to_string(
-        headless
-            .path()
-            .join(CONVERSATION)
-            .join(tddy_coding_subagent_headless_files::headless_files::HEADLESS_OWNER_FILE),
-    )
-    .expect("the conversation's files are tagged");
-    assert_eq!(owner, "dev");
+    assert_eq!(routes.registered(), Vec::<String>::new());
 }

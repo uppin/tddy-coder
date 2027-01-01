@@ -8,6 +8,10 @@ tddy_rust_crate(
     testonly = True,
     lib = False,
     dev_deps = [
+        "//packages/tddy-coding-subagent/api:api",
+        "//packages/tddy-coding-subagent/headless-files:tddy-coding-subagent-headless-files",
+        "//packages/tddy-daemon-kernel/api",
+        "//packages/tddy-daemon-kernel/config:tddy-daemon-kernel-config",
         "//packages/tddy-agent-backend",
         "//packages/tddy-agent-launch",
         "//packages/tddy-coding-agent-specs",

@@ -28,7 +28,7 @@ use pretty_assertions::assert_eq;
 use prost::Message as _;
 use serde_json::json;
 use serial_test::serial;
-use tddy_coding_subagent::{CodingAgentLaunch, CodingAgentLauncher};
+use tddy_coding_subagent_api::api::{CodingAgentLaunch, CodingAgentLauncher};
 use tddy_connectrpc::connect_router;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::{AcpAgentCommand, McpServerSpec, SessionMetadata};
@@ -373,7 +373,7 @@ struct ALauncherRecordingTheLaunches {
 impl CodingAgentLauncher for ALauncherRecordingTheLaunches {
     async fn session_meta_for(
         &self,
-        _launch: &tddy_coding_subagent::CodingAgentLaunch,
+        _launch: &CodingAgentLaunch,
     ) -> Result<
         Option<serde_json::Map<String, serde_json::Value>>,
         tddy_discovery::subagent::SubagentError,

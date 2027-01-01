@@ -23,8 +23,9 @@ use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::{
     load_agent_registry, routed_agent, CODEX_ACP_SPEC_YAML, CODEX_SPEC_YAML, OPENCODE_SPEC_YAML,
 };
-use tddy_coding_subagent::{
-    AgentTransport, CodingAgentDef, CodingAgentLaunch, CodingAgentLauncher, CodingAgentSession,
+use tddy_coding_subagent::CodingAgentSession;
+use tddy_coding_subagent_api::api::{
+    no_launch_hooks, AgentTransport, CodingAgentDef, CodingAgentLaunch, CodingAgentLauncher,
     LaunchedAgent,
 };
 use tddy_core::provider_route::{
@@ -291,7 +292,7 @@ async fn open(
         meta,
         usage_tap: None,
     };
-    let hooks = tddy_coding_subagent::no_launch_hooks();
+    let hooks = no_launch_hooks();
     let permissions = std::sync::Arc::new(tddy_coding_subagent::ParkedPermissions::default());
     let driver = tddy_core::AcpDriver::spawn(
         std::sync::Arc::new(tddy_fs_testing::DiskFs),

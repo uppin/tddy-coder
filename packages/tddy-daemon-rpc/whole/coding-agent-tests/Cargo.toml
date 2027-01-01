@@ -8,6 +8,7 @@ description = "Wiring tests of tddy-daemon-rpc over real coding-agent conversati
 [dependencies]
 
 [dev-dependencies]
+tddy-coding-subagent-headless-files = { path = "../../../tddy-coding-subagent/headless-files" }
 async-trait = "0.1"
 futures-util = "0.3"
 pretty_assertions = { workspace = true }
