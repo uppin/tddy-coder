@@ -198,7 +198,7 @@ describe("around the required Rust checks", () => {
       .flatMap((step) => [...(step.run ?? "").matchAll(/^\s*gh workflow run (\S+)/gm)].map((match) => match[1]));
 
   test("#forcebuild starts Bazel with the rest, and #forcebazel is gone", () => {
-    expect(dispatchedBy("forcebuild.yml")).toEqual(["ci.yml", "bazel.yml", "vm-tests.yml"]);
+    expect(dispatchedBy("forcebuild.yml")).toEqual(["ci.yml", "bazel.yml"]);
     expect(files()).not.toContain("forcebazel.yml");
     expect(jobsNamed("Bazel result")).toEqual([]);
   });

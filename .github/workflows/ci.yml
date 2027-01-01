@@ -1,22 +1,15 @@
 name: CI
 
-# CI builds the binaries the other workflows download and run: the deployment
-# set the VM tests install (`Rust build (shipped)`), in the gate's profile. The
-# shipped binaries, the web bundle and the packaging and desktop jobs of a
-# release run are the check `Release build` in release-e2e.yml. The Rust test and
-# lint checks, the LiveKit one among them, run in bazel.yml; nothing in this file
-# builds Rust with cargo.
+# CI checks the generated code and tests the CI scripts. The shipped binaries, the
+# web bundle and the packaging and desktop jobs of a release run are the check
+# `Release build` in release-e2e.yml. The Rust test and lint checks, the LiveKit
+# one among them, run in bazel.yml; nothing in this file builds Rust.
 #
 # See docs/dev/guides/ci.md for how to query results from a terminal or an agent.
 #
 # Except a draft: the `gate` job skips every other job on a draft PR until it is
 # marked ready for review, or until someone comments `#forcebuild` on it
 # (build-gate.yml, forcebuild.yml). See docs/dev/guides/ci.md § Draft PRs.
-
-# This workflow is switched off but for `Generated code`, whose job also runs the tests of the CI scripts
-# (operator, 2026-12-27): CI builds, tests and lints only the changed Rust code. A job whose
-# condition starts with `inputs.disabled_checks` runs only in a manual run that asks for it. To switch one back
-# on, delete that prefix from its `if`. TODO(re-enable): docs/dev/todo/2026-12-27-ci-runs-only-the-changed-rust-code.md
 
 on:
   pull_request:
@@ -25,141 +18,25 @@ on:
   push:
     branches: [master]
   workflow_dispatch:
-    inputs:
-      profile:
-        description: >-
-          Build profile, `debug` or `release`. Leave empty for the usual one: release on master,
-          debug elsewhere. Ask for `release` on a branch to run the jobs that otherwise run only on
-          master; a manual run publishes nothing.
-        required: false
-        default: ""
-      disabled_checks:
-        description: >-
-          Run the checks that are switched off since 2026-12-27 (docs/dev/guides/ci.md § What runs today).
-        type: boolean
-        required: false
-        default: false
 
 # One run per PR. A new push cancels the run still in flight rather than
 # queueing behind it — the older result is worthless once the branch moves.
 #
 # `ref_name`, not `ref`: a `#forcebuild` dispatch runs on refs/heads/<branch>
 # while the PR's own runs report `head_ref` = <branch>; both must share a group.
-# A manual run that asks for a profile is neither: it gets a group of its own, so
-# that it does not cancel the PR's run and a push does not cancel it.
 #
 # A push to master cancels nothing: a run in progress finishes, and of those that wait GitHub keeps the newest.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && 'push-' || '' }}${{ github.head_ref || github.ref_name }}${{ github.event.inputs.profile && format('-{0}', github.event.inputs.profile) || '' }}
+  group: ci-${{ github.workflow }}-${{ github.event_name == 'push' && 'push-' || '' }}${{ github.head_ref || github.ref_name }}
   cancel-in-progress: ${{ github.event_name != 'push' }}
 
 permissions:
   contents: read
   pull-requests: read # the build gate reads a draft's comments for #forcebuild
 
-env:
-  RUST_BACKTRACE: 1
-
 jobs:
   gate:
     uses: ./.github/workflows/build-gate.yml
-
-  # Was the check `Rust build`; renamed while it is off, so that its skipped run does not pass for that check.
-  rust-build:
-    name: Rust build (shipped)
-    needs: gate
-    if: inputs.disabled_checks && needs.gate.outputs.build == 'true' && needs.gate.outputs.mode == 'full' # TODO(re-enable)
-    runs-on: ubuntu-latest
-    env:
-      PROFILE: ${{ needs.gate.outputs.profile }}
-    # Runs first. The workflow that downloads its artifact (the VM chain leg)
-    # waits on this build of the binaries it installs. The shipped binaries and
-    # the packaging and desktop jobs of a release run are the check `Release
-    # build` (release-e2e.yml), which builds and stages its own.
-    timeout-minutes: 150
-    steps:
-      - uses: actions/checkout@v7
-
-      - name: Reclaim runner disk
-        run: |
-          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
-                      /usr/local/share/boost "${AGENT_TOOLSDIRECTORY:-/opt/hostedtoolcache}"
-          df -h /
-
-      - uses: cachix/install-nix-action@v31
-        with:
-          extra_nix_config: |
-            accept-flake-config = true
-
-      # Bazel takes nothing from the dev shell. This job is the only one that
-      # writes the nix cache the other nix jobs restore (see docs/dev/guides/ci.md
-      # § Caching and the 10 GB budget).
-      #
-      # A single writer means no two
-      # jobs can race to save the same key — previously several Rust jobs ran
-      # concurrently and all tried.
-      #
-      # `purge` is deliberately off. GitHub already evicts caches LRU past the
-      # 10 GB budget and drops entries untouched for 7 days, so purging is a
-      # racier version of what the platform does for free.
-      - uses: nix-community/cache-nix-action@v7
-        with:
-          primary-key: nix-${{ runner.os }}-${{ hashFiles('flake.nix', 'flake.lock') }}
-          restore-prefixes-first-match: nix-${{ runner.os }}-
-          gc-max-store-size-linux: 5G
-          save: ${{ github.ref == 'refs/heads/master' }}
-
-      - uses: ./.github/actions/bazel-setup
-
-      # The deployment set, staged under the Cargo names in target/<profile>
-      # (bazel/binaries.tsv): every binary `./install` ships plus
-      # tddy-supervisor. The shipped set and `echo_server` are the check
-      # `Release build`'s (release-e2e.yml); the tests the Bazel and VM checks
-      # run stage their own fixtures from Bazel.
-      - name: Build the binaries
-        run: >-
-          scripts/bazel-bins.sh --profile "$PROFILE"
-          --set dist
-          --out "target/$PROFILE"
-
-      # The deployment set the VM chain leg installs: every binary
-      # `recipes::deployed_binaries` names, plus the files `./install` reads out
-      # of a checkout, flat and under the staged names
-      # `BuiltBinaries::from_dist_dir` expects. The AppArmor profile is renamed
-      # rather than flattened under its own basename, which would land on top of
-      # the tddy-daemon binary.
-      #
-      # The profile the run built: a PR stages debug, master stages release — since #snapshot 2/4
-      # master builds release (the check `Release build`), so the VM chain leg installs the
-      # profile master's own run built. ("release" here is the same build `./release` makes: both
-      # go through scripts/bazel-bins.sh; `./install` never inspects what it installs.)
-      #
-      # Bazel links these against its Debian Bullseye sysroot and the system loader, so the guest
-      # needs no closure shipped beside them.
-      - name: Stage the deployment set
-        run: |
-          mkdir -p dist
-          profile_dir="target/${{ needs.gate.outputs.profile }}"
-          # `recipes::deployed_binaries`, which is itself pinned against ./install's
-          # INSTALLED_BINARIES by a unit test — the script refuses to run with any of
-          # them missing, and a short list only announces itself after a bake and a boot.
-          for b in tddy-supervisor tddy-daemon tddy-coder tddy-tools \
-                   tddy-remote-git-repo tddy-askpass tddy-session-sync tddy-sandbox-runner \
-                   tddy-index-daemon tddy-ios-emulator tddy-git-clone; do
-            cp "$profile_dir/$b" dist/
-          done
-          cp install daemon.yaml.production supervisor.yaml.production dist/
-          cp packages/tddy-daemon/apparmor/tddy-daemon dist/apparmor-tddy-daemon
-          strip dist/tddy-* 2>/dev/null || true
-          du -sh dist
-
-      - name: Upload the deployment set
-        uses: actions/upload-artifact@v7
-        with:
-          name: tddy-dist
-          path: dist
-          if-no-files-found: error
-          retention-days: 1
 
   generated-code:
     name: Check generated code and test the CI scripts
@@ -276,7 +153,8 @@ jobs:
           ./scripts/bazel-changed-shards.test.ts
           ./scripts/bazel-junit.test.ts
           ./scripts/ci-status.test.ts
-          ./scripts/wait-for-rust-build.test.ts
+          ./scripts/vm-nightly-ci.test.ts
+          ./scripts/vm-nightly-issue.test.ts
           ./scripts/bazel-coverage-check.test.ts
           ./scripts/run-ci-script-checks.test.ts
           ./scripts/no-npm-no-yarn.test.ts
