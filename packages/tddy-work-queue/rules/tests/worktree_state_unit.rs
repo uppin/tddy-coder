@@ -4,7 +4,12 @@ use pretty_assertions::assert_eq;
 use tddy_changeset_format::changeset::WorktreeCleanup;
 use tddy_work_queue_rules::worktree_state::{cleanable, cleanup_state, WorktreeObservation};
 
-fn seen(exists: bool, session_running: bool, dirty: bool, unpushed_commits: u32) -> WorktreeObservation {
+fn seen(
+    exists: bool,
+    session_running: bool,
+    dirty: bool,
+    unpushed_commits: u32,
+) -> WorktreeObservation {
     WorktreeObservation {
         exists,
         session_running,
