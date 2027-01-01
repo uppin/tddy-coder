@@ -239,3 +239,58 @@ async fn a_path_to_an_interface_is_re_pointed_where_the_build_file_lists_it() {
         "{refusal}"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn an_item_is_looked_for_in_every_module_a_facade_passes_on() {
+    // Given a `mid` that passes on all of two modules of `kernel`, the item being in the second
+    let workspace = an_app_over_a_mid_holding(
+        "pub use kernel::{config, paths};\npub use config::*;\npub use paths::*;\n",
+        "use mid::home;\nuse mid::Settings;\n",
+    );
+
+    // When it is re-pointed
+    let after = the_file_after(&workspace, a_repoint_of_the_file(A_RS), A_RS).await;
+
+    // Then each item is named where it is
+    assert_eq!(
+        after,
+        "use kernel::paths::home;\nuse kernel::config::Settings;\n"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_crate_the_build_file_does_not_list_is_not_named() {
+    // Given a package whose manifest declares `kernel`, and whose build file lists `mid` and, or not, `kernel`
+    let before = "use mid::config::Settings;\n";
+    let over = |labels: &str| {
+        let build = format!(
+            "load(\"//bazel:rust.bzl\", \"tddy_rust_crate\")\n\ntddy_rust_crate(\n    name = \"app\",\n    deps = [{labels}],\n)\n"
+        );
+        an_app_declaring(
+            ALL_DEPENDENCIES,
+            "",
+            before,
+            &[
+                ("../MODULE.bazel", "module(name = \"w\")\n"),
+                ("BUILD.bazel", &build),
+            ],
+        )
+    };
+    let unlisted = over("\"//mid\"");
+    let plan = unlisted.a_plan_of(&[a_repoint_of_the_file(A_RS)]);
+
+    // When each is re-pointed
+    let (_, account) = deep_checking(&unlisted, plan).await;
+    let stays = the_file_after(&unlisted, a_repoint_of_the_file(A_RS), A_RS).await;
+    let listed = over("\"//mid\", \"//kernel:kernel\"");
+    let moves = the_file_after(&listed, a_repoint_of_the_file(A_RS), A_RS).await;
+
+    // Then the path follows only where Bazel can build it, and the note names the file to change
+    assert_eq!(stays, before);
+    assert_eq!(moves, "use kernel::config::Settings;\n");
+    let notes = the_notes_of(&account).join("\n");
+    assert!(
+        notes.contains("`kernel`") && notes.contains("`BUILD.bazel` does not list"),
+        "{notes}"
+    );
+}

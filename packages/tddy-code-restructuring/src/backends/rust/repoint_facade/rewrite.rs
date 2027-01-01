@@ -17,6 +17,7 @@ use crate::crate_move::header::written_prefix;
 use crate::crate_move::manifest_edits::{self, Table};
 use crate::crate_move::source_scan::sightings;
 use crate::crate_move::survey::{PathSurvey, SurveyedPath};
+use crate::crate_move::unlisted::Unlisted;
 use crate::Result;
 
 use super::refusals;
@@ -59,6 +60,8 @@ pub(super) struct Declared<'a> {
     pub(super) manifest: &'a str,
     /// The interfaces its build file lists, which no manifest names.
     pub(super) interfaces: &'a ContractCrates,
+    /// The crates its manifest declares and its build file leaves out.
+    pub(super) unlisted: &'a Unlisted,
 }
 
 /// What `survey` of `text` calls for. `origin` is the extern name of the file's package, whose
@@ -122,6 +125,16 @@ fn obstacle(
             &path.defining_crate,
         ));
     }
+    if declared.unlisted.has(&path.defining_crate, path.in_test)
+        && !declared.interfaces.declares(&path.defining_crate)
+    {
+        return Some(refusals::unlisted_crate(
+            file,
+            line,
+            &path.written,
+            &path.defining_crate,
+        ));
+    }
     if !spelled_on_one_line(text, at, &path.written) {
         return Some(refusals::spelled_across(file, line, &path.written));
     }
@@ -155,6 +168,7 @@ fn is_declared(declared: &Declared<'_>, krate: &str, in_test: bool) -> bool {
     let Declared {
         manifest,
         interfaces,
+        ..
     } = declared;
     if in_test {
         manifest_edits::declares_dependency_in_either_table(manifest, krate)
@@ -224,6 +238,7 @@ mod tests {
         let declared = Declared {
             manifest: A_MANIFEST_OF_APP,
             interfaces: &ContractCrates::default(),
+            unlisted: &Unlisted::default(),
         };
         path_edits(text, survey, &declared, "app", "app/src/a.rs").map(|decided| decided.rewrites)
     }

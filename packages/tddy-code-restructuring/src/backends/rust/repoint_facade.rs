@@ -22,6 +22,7 @@ use std::path::Path;
 use super::early_return::masked_to_code;
 use super::RustBackend;
 use crate::crate_move::contract_crates::ContractCrates;
+use crate::crate_move::unlisted::Unlisted;
 use crate::crate_move::use_group::use_statements;
 use crate::crate_move::{manifest_edits, reexports, survey, Destination};
 use crate::edit::{FileEdit, Resolution, TextEdit, WorkspaceEdit};
@@ -68,9 +69,11 @@ fn resolve_files(op: &RefactorOp, workspace: &Workspace<'_>) -> Result<Resolutio
     for file in &files {
         let text = workspace.read(file)?;
         let (origin, survey) = surveyed(workspace, file, &text)?;
+        let manifest = workspace.read(&format!("{}/Cargo.toml", origin.dir))?;
         let declared = rewrite::Declared {
-            manifest: &workspace.read(&format!("{}/Cargo.toml", origin.dir))?,
+            manifest: &manifest,
             interfaces: &ContractCrates::of(workspace, &origin.dir)?,
+            unlisted: &Unlisted::of(workspace, &origin.dir, &manifest)?,
         };
 
         let decided = rewrite::path_edits(&text, &survey, &declared, &origin.extern_name, file)?;

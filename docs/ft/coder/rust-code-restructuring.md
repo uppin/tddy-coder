@@ -718,7 +718,8 @@ facade is written, removed or edited, no manifest is changed, and no server is a
   a group whose members need different qualifiers is split — the members that stay keep the group,
   each re-pointed member becomes its own `use`.
 - **Refused, naming the path, the file and the line, with nothing written:** a defining crate neither
-  the package's `Cargo.toml` nor, for an interface, its `BUILD.bazel` declares; a facade that renames an item used in a body; a path spelled across
+  the package's `Cargo.toml` nor, for an interface, its `BUILD.bazel` declares, or one a Bazel
+  workspace's `BUILD.bazel` does not list; a facade that renames an item used in a body; a path spelled across
   whitespace or a comment; a rewrite that would bind a name the scope already binds (`E0252`); and a
   group that must be split but carries an attribute or doc comment above it. For the first four, a path
   through **another** crate's `pub use` is not refused: it still resolves, so it is left as written and a

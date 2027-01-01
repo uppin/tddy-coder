@@ -49,6 +49,7 @@ pub(crate) fn followed(
         workspace,
         visited: BTreeSet::new(),
         as_other_crates_write_it: false,
+        searching_globs: false,
     };
     Ok(walk
         .follow_absolute(origin, &segments)?
@@ -75,6 +76,7 @@ pub(crate) fn as_its_crate_offers_it(
         workspace,
         visited: BTreeSet::new(),
         as_other_crates_write_it: true,
+        searching_globs: false,
     };
     Ok(walk
         .follow_absolute(origin, &segments)?
@@ -118,6 +120,8 @@ struct Walk<'a, 'w> {
     /// Whether an item found in a crate the walk entered is given by the path it was entered with, rather
     /// than by the module that defines it, which may be private there.
     as_other_crates_write_it: bool,
+    /// Whether the walk is asking which of a module's globs brings a name in.
+    searching_globs: bool,
 }
 
 impl Walk<'_, '_> {
@@ -184,13 +188,21 @@ impl Walk<'_, '_> {
             }
             let mut target = self.absolute(krate, module, &items, &leaf.segments)?;
             target.extend(tail.iter().cloned());
+            // The leaf brings in a module. Whether the rest is in there decides which glob a name came
+            // through, so a search through globs is not told of a path nobody has seen.
+            if self.searching_globs && !tail.is_empty() {
+                return self.follow_absolute(krate, &target);
+            }
             return Ok(Some(self.followed_or_as_written(krate, target)?));
         }
 
         for leaf in items.uses.iter().filter(|leaf| leaf.glob) {
             let mut candidate = self.absolute(krate, module, &items, &leaf.segments)?;
             candidate.extend(rest.iter().cloned());
-            if let Some(found) = self.follow_absolute(krate, &candidate)? {
+            let outer = std::mem::replace(&mut self.searching_globs, true);
+            let found = self.follow_absolute(krate, &candidate);
+            self.searching_globs = outer;
+            if let Some(found) = found? {
                 return Ok(Some(found));
             }
         }

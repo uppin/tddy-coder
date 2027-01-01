@@ -5,7 +5,7 @@
 //! Every one names what made it refuse — the path, the file and the line where it is written — so a
 //! reader can find the line rather than only learn that the operation declined.
 //!
-//! The first four are sentences rather than errors: a path through this crate's own facade is refused
+//! The first five are sentences rather than errors: a path through this crate's own facade is refused
 //! with one ([`refused`]), and a path through another crate's is left as written and noted with it.
 
 use crate::RestructureError;
@@ -33,6 +33,15 @@ pub(super) fn undeclared_crate(file: &str, line: u32, path: &str, krate: &str) -
     format!(
         "{file}:{line}: `{path}` is defined in `{krate}`, which neither this package's `Cargo.toml` \
          nor its `BUILD.bazel` declares — add the dependency, or leave the path as it is"
+    )
+}
+
+/// The defining crate is one the manifest declares and the package's build file leaves out, so Bazel
+/// would not find it.
+pub(super) fn unlisted_crate(file: &str, line: u32, path: &str, krate: &str) -> String {
+    format!(
+        "{file}:{line}: `{path}` is defined in `{krate}`, which this package's `Cargo.toml` declares \
+         and its `BUILD.bazel` does not list — add its label there, or leave the path as it is"
     )
 }
 

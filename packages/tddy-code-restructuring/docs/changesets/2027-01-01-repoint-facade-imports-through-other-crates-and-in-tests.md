@@ -8,8 +8,11 @@
 - A file under `tests/`, `examples/` or `benches/` may be anchored. Its own `crate::` paths stay.
 - An interface that only a `BUILD.bazel` declares may be named.
 
-Two faults are fixed with it:
+Faults fixed with it:
 
 - two paths on one line were both written at the first one's place, which garbled the line;
 - a path was re-pointed into the defining crate's private module (`kernel::hidden::Key` for
-  `mod hidden; pub use hidden::Key;`), which does not compile.
+  `mod hidden; pub use hidden::Key;`), which does not compile;
+- a name was taken for an item of the first module a facade passes on with a glob (`pub use model::*;`,
+  `model` coming from another crate), whether or not it is there. The cross-crate moves read the same walk;
+- a crate was named that the manifest declares and the package's `BUILD.bazel` does not list.
