@@ -347,12 +347,13 @@ jobs:
       # From here on also after a failed or a cancelled compilation: the next run of the branch starts from what
       # this one got done. Not on master, where an entry that is not whole would replace one that is.
       # 8 GB are about 2 GB in the Actions cache; the whole workspace is 6.3 GB.
-      - name: Add the selection, and drop the oldest results above 8 GB
+      - name: Add the selection and the lock file, and drop the oldest results above 8 GB
         if: ${{ always() && steps.compile.outcome != 'skipped' && (env.ON_MASTER != 'true' || steps.compile.outcome == 'success') }}
         run: |
           set -euo pipefail
           rm -rf ~/.cache/bazel-changed/selection
           cp -r "$RUNNER_TEMP/changed" ~/.cache/bazel-changed/selection
+          cp MODULE.bazel.lock ~/.cache/bazel-changed/
           curl --silent --show-error --fail -X POST 'http://127.0.0.1:8917/finish?above=8000000000'
           du -sh ~/.cache/bazel-changed ~/.cache/bazel-changed-of-master
           df -h /
@@ -435,6 +436,12 @@ jobs:
           path: ~/.cache/bazel-changed
           key: ${{ needs.bazel-changed.outputs.compiled }}
           fail-on-cache-miss: true
+
+      # What Bazel resolved from MODULE.bazel and Cargo.lock. Without it each job resolves them again, for about 40
+      # seconds. It is of use only for the same two files, so it comes from this run and not from master.
+      - &compiled-lock
+        name: Take the lock file Bazel wrote there
+        run: cp ~/.cache/bazel-changed/MODULE.bazel.lock .
 
       # The results of earlier runs, as in the compile job: those of master aside, those of this branch in the
       # directory this job adds to. On master both are the same entry.
@@ -569,6 +576,7 @@ jobs:
       - *compiled-of-master
       - *compiled-aside
       - *compiled
+      - *compiled-lock
       - *results-of-master
       - *results-aside
       - *results-of-branch
@@ -633,6 +641,7 @@ jobs:
       - *compiled-of-master
       - *compiled-aside
       - *compiled
+      - *compiled-lock
       - *results-of-master
       - *results-aside
       - *results-of-branch
@@ -689,6 +698,7 @@ jobs:
       - *compiled-of-master
       - *compiled-aside
       - *compiled
+      - *compiled-lock
       - *results-of-master
       - *results-aside
       - *results-of-branch
