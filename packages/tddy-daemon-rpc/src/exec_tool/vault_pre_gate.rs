@@ -5,7 +5,8 @@
 //! Only a tool reaching GitHub with a vault account settles: a Local gh project reads the
 //! host's `gh` login, and a tool that only reads the queue (`work_queue_list`) reads no vault.
 
-use tddy_accounts::{VaultOperation, PROVIDER_GITHUB};
+use tddy_accounts_api::api::VaultOperation;
+use tddy_accounts_records::PROVIDER_GITHUB;
 use tddy_agent_launch::session_vault_settle::SessionVaultSettle;
 use tddy_projects::project_storage::ProjectData;
 use tddy_rpc::Status;

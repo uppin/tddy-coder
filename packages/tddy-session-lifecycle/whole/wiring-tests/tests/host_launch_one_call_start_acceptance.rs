@@ -28,10 +28,10 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use tddy_host_roster::{
-    AutoHost, DiskProbe, DiskProbeFailure, HostDescription, HostDirectory, HostDisk, HostRoster,
-    HostRosterDeps, HostRosterStore, RosterClock, RosterError, RosterHostKind, RosterSessionSource,
-    ShellForHost,
+    AutoHost, DiskProbe, DiskProbeFailure, HostDescription, HostDirectory, HostRoster,
+    HostRosterDeps, HostRosterStore, RosterClock, RosterSessionSource, ShellForHost,
 };
+use tddy_host_roster_api::api::roster_values::{HostDisk, RosterError, RosterHostKind};
 use tddy_host_service::host_lifecycle::{HostLifecycle, HostLifecycleError, HostLifecycleResolver};
 use tddy_host_service::host_roster_port::RosterCaller;
 use tddy_remote_shell::{RemoteShell, SshShell};
@@ -132,13 +132,19 @@ fn a_daemon_with_a_home_and_a_target() -> ADaemonWithAHomeAndATarget {
     write_executable(&stub, &a_stub_agent(&runs));
 
     let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
-    let service = Arc::new(session_host(
-        a_daemon_config(),
-        SESSION_TYPE,
-        &stub,
-        sessions_base.clone(),
-        Arc::clone(&manager),
-    ));
+    // As the daemon runtime does: a start on the machine reads the launch scripts cached here.
+    let service = Arc::new(
+        session_host(
+            a_daemon_config(),
+            SESSION_TYPE,
+            &stub,
+            sessions_base.clone(),
+            Arc::clone(&manager),
+        )
+        .with_launch_scripts(Arc::new(tddy_host_roster::LaunchScriptStore::new(
+            Arc::new(tddy_fs_testing::DiskFs),
+        ))),
+    );
     service.install_sandbox_rpc_bridge();
     let target = StandInSshTarget::behind_ssh();
     write_executable(&target.agents_dir().join(AGENT_ID), &a_stub_agent(&runs));
@@ -188,7 +194,7 @@ impl ADaemonWithAHomeAndATarget {
                 &Self::the_owner(),
                 HOME_SESSION,
                 &the_host_id(),
-                tddy_host_roster::START_SCRIPT_NAME,
+                tddy_host_roster_scripts::START_SCRIPT_NAME,
                 A_START_SCRIPT,
             )
             .await

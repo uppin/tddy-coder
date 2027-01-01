@@ -17,7 +17,7 @@ pub mod cli_harness_tmux;
 mod cli_resume_token;
 pub mod cli_route_launch;
 mod cli_session_pointer;
-mod cli_session_worktree;
+pub mod cli_session_worktree;
 mod clone_backend;
 mod clone_planner;
 pub mod clone_ssh_env;

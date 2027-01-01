@@ -213,6 +213,7 @@ impl crate::launch_ports::LaunchSessions {
                 wiring,
                 tddy_data_dir: &self.tddy_data_dir,
                 fs: std::sync::Arc::clone(&self.fs),
+                launch_scripts: self.launch_scripts.clone(),
                 startup_window: self.config.spawn_startup_grace_period(),
                 start_timeout: self.config.remote_agent_start_timeout(),
                 hook_delivery: self.hook_report_delivery.clone(),
@@ -341,6 +342,7 @@ async fn resume_cli_harness_session(
         tmux_relives,
         reattach_only,
         legacy_connect,
+        launch_scripts,
     } = session;
     let fs = &fs;
     let SplitLaunchParts {
@@ -409,9 +411,8 @@ async fn resume_cli_harness_session(
     // resume.
     let tddy_home = crate::launch_manifest::tddy_home_of_session_dir(session_dir)
         .map_err(|err| Status::internal(format!("session {session_id}: {err}")))?;
-    let launch_scripts = tddy_host_roster::LaunchScriptStore::new(std::sync::Arc::clone(fs));
     let launch_gate = crate::launch_manifest::gate_for_launch(
-        &launch_scripts,
+        launch_scripts.as_deref(),
         &tddy_home,
         session_id,
         meta.target.as_ref(),
@@ -526,7 +527,7 @@ async fn resume_cli_harness_session(
         .map(|(_, project)| project.git_url)
         .unwrap_or_default();
         crate::launch_manifest::worktree_scripts_for_launch(
-            &launch_scripts,
+            launch_scripts.as_deref(),
             &tddy_home,
             meta.target.as_ref(),
             &repo_url,

@@ -8,10 +8,10 @@ use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
+use tddy_host_roster_api::api::roster_values::{HostDisk, RosterHostKind};
 use tddy_remote_shell_api::api::ExecRequest;
 use tddy_rpc::{Code, Status};
 
-use crate::model::{HostDisk, RosterHostKind};
 use crate::ports::{DaemonDiskSource, DiskProbe, DiskProbeFailure, ShellForHost};
 
 /// A peer's refusal to answer `GetHostDisk`, as the roster's disk failure names it. The generated

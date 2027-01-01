@@ -1,7 +1,6 @@
 [workspace]
 resolver = "2"
 members = [
-    "packages/tddy-acp",
     "packages/tddy-acp-stub",
     "packages/tddy-app-debug",
     "packages/tddy-askpass",
@@ -73,6 +72,7 @@ members = [
     "packages/tddy-service-interface",
     "packages/tddy-accounts",
     "packages/tddy-accounts/whole/wiring-tests",
+    "packages/tddy-accounts/records",
     "packages/tddy-github/whole/wiring-tests",
     "packages/tddy-screen-sharing/whole/wiring-tests",
     "packages/tddy-session-tool-client",
@@ -123,6 +123,7 @@ members = [
     "packages/tddy-host-service",
     "packages/tddy-host-service/whole/wiring-tests",
     "packages/tddy-host-roster",
+    "packages/tddy-host-roster/scripts",
     "packages/tddy-worktree-service",
     "packages/tddy-worktree-service/rules",
     "packages/tddy-worktree-service/whole/wiring-tests",
@@ -135,6 +136,8 @@ members = [
     "packages/tddy-spawn",
     "packages/tddy-spawn/whole/wiring-tests",
     "packages/tddy-credentials",
+    "packages/tddy-credentials/contract",
+    "packages/tddy-credentials/testing",
     "packages/tddy-credential-sync",
     "packages/tddy-daemon-auth",
     "packages/tddy-daemon-auth/session-tokens",
@@ -158,6 +161,7 @@ members = [
     "packages/tddy-session-catalog/whole/wiring-tests",
     "packages/tddy-subagent-worktree/whole/wiring-tests",
     "packages/tddy-projects",
+    "packages/tddy-projects/contract",
     "packages/tddy-workflow-recipes",
     "packages/tddy-work-queue",
     "packages/tddy-work-queue/rules",

@@ -5,13 +5,13 @@
 
 use super::session_acting_identity::SessionAccountAccess;
 use super::*;
-use tddy_accounts::{META_SUBJECT, META_SUBJECT_ID, PROVIDER_GITHUB};
+use tddy_accounts_records::{META_SUBJECT, META_SUBJECT_ID, PROVIDER_GITHUB};
 use tddy_core::toolcall::ConversationSpawnHandler;
 use tddy_core::{WorkItem, WorkQueue};
-use tddy_credentials::{
-    AccountId, CredentialRecord, CredentialStore, ProviderId, SecretString, SessionVaults,
-    FIRST_VERSION,
+use tddy_credentials_api::api::{
+    AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION,
 };
+use tddy_credentials_testing::InMemoryVaults;
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
 use tddy_testing_commons::remote_target::write_executable;
 use tddy_testing_commons::wait::eventually;
@@ -45,7 +45,6 @@ struct Orchestrator {
     /// What the orchestrator's owner's session reads a vault with; none until the test gives the
     /// owner one.
     account_access: SessionAccountAccess,
-    _vault: Option<tempfile::TempDir>,
     _repo: tempfile::TempDir,
     _config_dir: tempfile::TempDir,
     _stub_dir: tempfile::TempDir,
@@ -109,7 +108,8 @@ fn a_pr_stack_orchestrator() -> Orchestrator {
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
-    ));
+    ))
+    .with_host_git(tddy_git_testing::repo_git());
 
     let orchestrator = Orchestrator {
         service,
@@ -125,7 +125,6 @@ fn a_pr_stack_orchestrator() -> Orchestrator {
             Arc::new(|_| None),
             VALID_TOKEN,
         ),
-        _vault: None,
         _repo: repo,
         _config_dir: config_dir,
         _stub_dir: stub_dir,
@@ -239,17 +238,9 @@ impl Orchestrator {
         )
         .expect("assign the account");
 
-        let vault = tempfile::tempdir().expect("vault dir");
-        let passphrase = SecretString::new("correct horse battery staple");
-        let store = CredentialStore::create_on(
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            &CredentialStore::path_in(vault.path(), OWNER),
-            &passphrase,
+        let vaults = InMemoryVaults::open_for(
             OWNER,
-        )
-        .expect("the owner's vault is created");
-        store
-            .put(CredentialRecord {
+            vec![CredentialRecord {
                 provider: ProviderId::new(PROVIDER_GITHUB),
                 account: AccountId::new(account),
                 label: "ada's account".to_string(),
@@ -260,22 +251,14 @@ impl Orchestrator {
                 ]),
                 updated_at: 1_700_000_000,
                 version: FIRST_VERSION,
-            })
-            .expect("the record is retained");
-        let vaults = Arc::new(SessionVaults::new(
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            vault.path(),
-        ));
-        vaults
-            .unlock(OWNER, &passphrase)
-            .expect("the owner's passphrase opens the vault");
+            }],
+        );
         self.account_access = SessionAccountAccess::new(
             &tddy_fs_testing::disk_fs(),
             Some(vaults),
             Arc::new(|token: &str| (token == OWNER_SESSION).then(|| OWNER.to_string())),
             OWNER_SESSION,
         );
-        self._vault = Some(vault);
         self
     }
 

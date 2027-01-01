@@ -178,6 +178,21 @@ impl DaemonSessionHost {
         self.installs.host_worktrees.clone()
     }
 
+    /// Install the git sessions' worktrees are cut, read and pushed with (builder). A host given
+    /// none refuses the work that needs it, by name.
+    #[must_use]
+    pub fn with_host_git(mut self, host_git: Arc<dyn tddy_git_api::api::HostGit>) -> Self {
+        self.debug_assert_rpc_families_not_installed("with_host_git");
+        self.installs.host_git = Some(host_git);
+        self
+    }
+
+    /// The git operations this host was given, for the RPC handlers built over it.
+    #[must_use]
+    pub fn host_git(&self) -> Option<Arc<dyn tddy_git_api::api::HostGit>> {
+        self.installs.host_git.clone()
+    }
+
     /// The runner of git operations on a session's worktree this host was given.
     #[must_use]
     pub fn session_git_op_runner(
@@ -287,6 +302,18 @@ impl DaemonSessionHost {
         warmup: Arc<dyn tddy_discovery_api::api::warmup::AgentWarmup>,
     ) -> Self {
         self.ports.agent_warmup = warmup;
+        self
+    }
+
+    /// Install what runs a model agent's conversation (builder). Without it an open of one is
+    /// refused by name; a coding agent's conversation needs none.
+    #[must_use]
+    pub fn with_model_loops(
+        mut self,
+        loops: Arc<dyn tddy_discovery_api::api::subagent::ModelLoops>,
+    ) -> Self {
+        self.debug_assert_rpc_families_not_installed("with_model_loops");
+        self.installs.model_loops = Some(loops);
         self
     }
 
@@ -404,10 +431,25 @@ impl DaemonSessionHost {
         self.registries.path_access_requests.clone()
     }
 
+    /// [`Self::path_access_requests`] as the port an orchestrator's requests and grants go through.
+    pub fn path_access(&self) -> Arc<dyn tddy_session_activity::api::path_access::PathAccess> {
+        Arc::new(self.path_access_requests())
+    }
+
     /// The permission prompts this daemon's claude-cli hooks hold open, shared by
     /// `AwaitQuestionAnswer` and the project-home `AnswerSessionPermission` tool (`#home-inbox` 6/8).
     pub fn pending_answers(&self) -> Arc<tddy_session_activity::pending_answers::PendingAnswers> {
         Arc::clone(&self.registries.pending_answers)
+    }
+
+    /// What delivers an orchestrator's answers to the hooks of [`Self::pending_answers`].
+    pub fn session_answers(
+        &self,
+    ) -> Arc<dyn tddy_session_activity::api::session_answers::SessionAnswers> {
+        Arc::new(tddy_session_activity::answers::HostSessionAnswers {
+            pending: self.pending_answers(),
+            fs: self.fs(),
+        })
     }
 
     /// The task registry this host shares with its session manager.

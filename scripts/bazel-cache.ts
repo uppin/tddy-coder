@@ -144,7 +144,8 @@ const newestFirst = (caches: CacheEntry[]) => caches.toSorted((a, b) => Date.par
  * closed pull request or a deleted branch none. `branches` are full refs, `refs/heads/…`.
  *
  * The later jobs of a run fail without the entry of its first one. So an entry stays while its run is going, also when
- * a newer one replaced it: two runs of `master` can overlap, as a push and a run started by hand do.
+ * a newer one replaced it: two runs of `master` can overlap, as a push and a run started by hand do. And also when its
+ * pull request is merged meanwhile: the next clean-up after the run deletes it.
  *
  * The entry of a pull request lacks what the one of `master` holds that its run started from, and the later jobs of
  * the run need both. So one of `master` stays if it was replaced after `pullRequestRunSince`: when the oldest of the
@@ -156,8 +157,9 @@ export function resultsToDelete(caches: CacheEntry[], live: { openPullRequests: 
   return newestFirst(caches.filter((cache) => cache.key.startsWith("bazel-changed-"))).filter((cache) => {
     const { ref } = cache;
     const pullRequest = /^refs\/pull\/(\d+)\//.exec(ref)?.[1];
-    if (pullRequest && !live.openPullRequests.includes(Number(pullRequest))) return true;
-    if (ref.startsWith("refs/heads/") && !live.branches.includes(ref)) return true;
+    const closed = pullRequest !== undefined && !live.openPullRequests.includes(Number(pullRequest));
+    const deleted = ref.startsWith("refs/heads/") && !live.branches.includes(ref);
+    if (closed || deleted) return !ofRunningRun(cache, live.isRunning);
     const replaced = replacedAt.get(lineOf(cache));
     replacedAt.set(lineOf(cache), Date.parse(cache.createdAt));
     if (replaced === undefined || ofRunningRun(cache, live.isRunning)) return false;

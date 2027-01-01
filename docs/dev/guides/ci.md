@@ -18,6 +18,8 @@ and 2026-12-28), in these steps of `bazel.yml`:
    test is done: together they take about 73 GB.
 4. **`Test changed Rust code with host tools`** starts from it as well, in one job, and runs the selected tests that need
    something of the host ([below](#tests-with-host-tools)). It starts only when there is one.
+5. **`Test changed Rust code with LiveKit`** starts from it in the same way, in one job, and runs the selected tests
+   that need a LiveKit server ([below](#tests-with-livekit)). It starts only when there is one.
 
 A crate is selected whole when its production code, its `BUILD.bazel` or its `Cargo.toml` changed or it lost a file,
 and a test alone when only it changed. A file that Rust targets read without compiling it as a source counts for each
@@ -109,10 +111,10 @@ compile job fails, the other jobs never start and all three checks are red. A ch
 `Rust tests` and `Rust lint` red. **Not seen:** a link error in a changed program no test starts. **Not in the required
 checks:** tests that need something of the host (tag `external`). Changed ones are linted. Those that depend on a change
 are linked in the test jobs, and so are programs, because nothing else shows that they still compile. The ones that need
-the host's tools, root or cgroups run in the job [with host tools](#tests-with-host-tools); **never run** are those that
-need a LiveKit server (the LiveKit suite of the e2e rigs among them), a QEMU guest or macOS.
-The e2e tests run here as well as in `E2E tests`, which is now a required check too. The LiveKit one runs only there, because
-the check `Rust LiveKit e2e tests` is off.
+the host's tools, root or cgroups run in the job [with host tools](#tests-with-host-tools), and those that need a
+LiveKit server in the job [with LiveKit](#tests-with-livekit); **never run** are those that need a QEMU guest or macOS.
+The e2e tests run here as well as in `E2E tests`, which is now a required check too. The LiveKit suite of the e2e rigs
+runs only there.
 
 **A cancelled run has no required checks.** A push and a `ready_for_review` at the same moment start two runs of one
 commit, and one cancels the other. The cancelled run reports `Rust build (cancelled run)` and so on instead of the
@@ -157,12 +159,34 @@ and the job starts only when that list is not empty.
 - **Its report** is the artifact `bazel-report-host-tools`, which `scripts/ci-status.sh` prints as
   `Rust tests with host tools`.
 
+<a id="tests-with-livekit"></a>
+### Tests with LiveKit
+
+The job `Test changed Rust code with LiveKit` runs the tests tagged `external` and `livekit`, and none of `e2e`,
+`qemu`, `web`, `web-rust`, `host-tools`, `host-root` and `cgroups`. They are selected like every other test, and
+`scripts/bazel-affected.ts` lists them in `livekit-tests.txt`; the job starts only when that list is not empty. The
+`e2e` rig runs in `E2E tests`, and the `web-rust` specs in `Web tests with Rust programs`. A test that needs a server
+and also the host's tools, root or cgroups is offered by neither job; there is none.
+
+- **It is one job**, without shards, with 60 minutes. It does to the host what the other jobs do, and runs
+  `scripts/bazel-changed.ts test --livekit`, which hands the listed tests to `scripts/bazel-livekit.sh`: that starts
+  [one server](#the-shared-livekit-server) for them and stops it on every exit.
+- **A server that does not answer fails the tests.** `LiveKitTestkit::start()` returns an error then, and these tests
+  have no way to skip themselves.
+- **A flaky test among these is not noticed**, as for the tests with host tools: they are tagged `external`. No test is
+  tried twice.
+- **Its check is `Rust LiveKit e2e tests`**, which passes when no such test was selected. The ruleset does not
+  require it, and no required check waits for the job. On `master` a red one makes the run of `bazel.yml` fail, as for
+  the job with host tools.
+- **Its report** is the artifact `bazel-report-livekit`, which `scripts/ci-status.sh` prints as
+  `Rust LiveKit e2e tests`.
+
 ### The shards
 
 The compile job lists what changed in the artifact `changed-targets` of the run, one Bazel label a line:
 `changed-targets.txt` has the changed targets, `changed-tests.txt` the tests that run, and `linked-dependents.txt` the
 programs and host tests that are only linked; `host-tests.txt` has the tests that run
-[with host tools](#tests-with-host-tools). It then deals the first list to six shards of the lint and the other two
+[with host tools](#tests-with-host-tools), and `livekit-tests.txt` those that run [with LiveKit](#tests-with-livekit). It then deals the first list to six shards of the lint and the other two
 to six shards of the tests (`scripts/bazel-changed-shards.ts`), and starts a job for each shard that got a target.
 
 - **The shard of a target follows from its label alone** (its SHA-256 modulo 6). So it stays in its shard in every run,
@@ -236,7 +260,7 @@ oldest results above 8 GB. Nothing reads these entries but the rig build.
 **Superseded entries are deleted** at the end of each run of `bazel.yml` and `release-e2e.yml` that saved one, and when
 a pull request closes (`closed-pull-request.yml`), by `scripts/bazel-cache.ts results-retention`. The newest entry of
 each kind stays for `master`, for every open pull request and for every branch. An older one stays while its own run is
-going, whose later jobs fail without it. A closed pull request or a deleted branch keeps none. Above 10 GB GitHub would drop what was read longest ago, whoever needs it, and three pull requests
+going, whose later jobs fail without it. A closed pull request or a deleted branch keeps none, except those of a run that is still going. Above 10 GB GitHub would drop what was read longest ago, whoever needs it, and three pull requests
 that rebuild everything come to more. So above 8.5 GB the oldest entries of pull requests and branches go too, never
 the newest of `master` or one of a run that is not finished. The next run of such a pull request starts from
 `master`'s entry. An entry of `master` that a newer one replaced stays while a pull request's run that may have started
@@ -270,12 +294,12 @@ the Bazel workflow's ([Bazel check](#bazel-check)).
 |-------|--------------|-----------------|
 | `Rust build`, `Rust tests`, `Rust lint` | the results of the jobs for the changed Rust code (`bazel.yml`); see [What runs today](#what-runs-today) | |
 | `Rust tests with host tools` | the result of `Test changed Rust code with host tools` (`bazel.yml`): the selected tests that need the host's tools, root or cgroups ([Tests with host tools](#tests-with-host-tools)); not required | |
+| `Rust LiveKit e2e tests` | the result of `Test changed Rust code with LiveKit` (`bazel.yml`): the selected tests that need a LiveKit server, against one server ([Tests with LiveKit](#tests-with-livekit)); not required | |
 | `Release build` | the shipped binaries with `-c opt` (`release-e2e.yml`): on `master` both platforms, on a pull request only when the change reaches one of them ([What runs today](#what-runs-today)); its packaging and desktop jobs pack a release run | |
 | `E2E rig build` | the e2e rigs with `-c opt` (`release-e2e.yml`, `scripts/bazel-e2e.sh`): on `master` always, on a pull request only when the change reaches a rig or the program the rigs start ([What runs today](#what-runs-today)); runs beside `Release build`, neither waits | |
 | `E2E tests` | the e2e tests run with what `Release build` and `E2E rig build` of the same run built (`release-e2e.yml`, `scripts/bazel-e2e.sh test --prebuilt`): on `master` always, on a pull request when the rig build runs; waits for both builds and compiles nothing ([What runs today](#what-runs-today)); required | |
 | `Web tests with Rust programs` | the Bazel targets tagged `web-rust`, run with the programs `Release build` of the same run built (`release-e2e.yml`, `scripts/bazel-web-rust.sh --prebuilt`): on `master` always, on a pull request when the change reaches them; builds no Rust; not required | |
 | `Rust build (shipped)` | off: `scripts/bazel-bins.sh`: the deployment set (`dist`) of `bazel/binaries.tsv`, built with Bazel (`ci.yml`); the VM tests install it | 20 min |
-| `Rust LiveKit e2e tests` | `scripts/bazel-livekit.sh`: Bazel builds and runs the 36 `livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, `tddy-e2e-livekit`, the testkit's own suite, and the daemon, session-lifecycle and worktree-service suites — against one shared LiveKit server the script starts and stops; one JUnit case per Rust test (`scripts/bazel-junit.ts`) | |
 | `Generated code` | the result of `Check generated code and test the CI scripts`: `bun install --frozen-lockfile`, the CI script tests, then `scripts/generated-code.sh check` | ~3 min |
 | `Web tests` | required; the Bazel targets tagged `web` of the packages that declare them, built, type-checked and tested (`bazel-web.yml`); see [Web tests](#web-tests) | |
 | `Web lint` | required; the Bazel web check beside it: every package's declaration build (`:types`), the type check of its tests where the package has one (`:types_tests`), the type check of its config files where it has component tests (`:types_configs`), and the guard over the whole graph | |
@@ -301,8 +325,8 @@ of what depends on it, dealt to shards ([the shards](#the-shards)). The tests th
 `external`) are not in that check; they are linted when they change. Each carries a capability:
 `host-tools` (tmux, OpenSSH), `host-root` and `cgroups` (a delegated cgroup subtree, after
 `kernel.apparmor_restrict_unprivileged_userns=0`), which CI runs in the job
-[with host tools](#tests-with-host-tools); and `qemu` (with the QEMU of `//bazel:qemu`, which Bazel builds), `livekit`
-and `seatbelt`, which that job does not offer. Run them with `scripts/bazel-acceptance.sh --capabilities`
+[with host tools](#tests-with-host-tools); `livekit`, which CI runs in the job [with LiveKit](#tests-with-livekit); and
+`qemu` (with the QEMU of `//bazel:qemu`, which Bazel builds) and `seatbelt`, which no job offers. Run them with `scripts/bazel-acceptance.sh --capabilities`
 ([bazel.md § Non-hermetic tests](bazel.md#non-hermetic-tests)).
 
 **Every test of the workspace is in Bazel.** What runs, and what a test needs, is written once per
@@ -311,18 +335,16 @@ crate in its acceptance list under `bazel/acceptance/`: a `test` line for every 
 left out: an `excluded` line would name it, and `scripts/bazel-excluded-tests.test.ts` and
 `scripts/rust-tests-ci.test.ts` fail the `Generated code` job while one exists. A new test joins
 the list with its crate's next PR, and CI runs it when the change reaches it: `Test changed Rust code`, or for one
-tagged `external` with `host-tools`, `host-root` or `cgroups` the job [with host tools](#tests-with-host-tools) — no
+tagged `external`, the job [with host tools](#tests-with-host-tools) or [with LiveKit](#tests-with-livekit) — no
 workflow edit, no filterset, no skip list.
 
-**The LiveKit suites are the check `Rust LiveKit e2e tests`** of this workflow, one shared server
-for the leg ([The shared LiveKit server](#the-shared-livekit-server)). The check runs the 36
-`livekit` targets the acceptance lists name — `tddy-livekit-compat-tests`, the testkit's own
-suite, and the daemon, session-lifecycle and worktree-service suites — through
-`scripts/bazel-livekit.sh`, which selects its suites from those lists
-(`scripts/bazel-livekit.test.ts` pins that the selection is exactly those 37). A new LiveKit
-contract suite joins `tddy-livekit-compat-tests` and its crate's acceptance list; its Bazel target
-(a `nonhermetic-test livekit` entry) is what the check runs. Logic suites never go there — they
-run in the crate that owns the logic, over a cheap transport, in `Rust tests`.
+**The LiveKit suites are the check `Rust LiveKit e2e tests`** ([Tests with LiveKit](#tests-with-livekit)). The
+acceptance lists name 36 `livekit` targets — `tddy-livekit-compat-tests`, `tddy-e2e-livekit`, the testkit's own suite,
+and the daemon, session-lifecycle and worktree-service suites. CI's job can run 35 of them; the one of
+`tddy-e2e-livekit` is an e2e rig and runs in `E2E tests`. A new LiveKit contract suite joins
+`tddy-livekit-compat-tests` and its crate's acceptance list; its Bazel target (a `nonhermetic-test livekit` entry) is
+what the check runs. Logic suites never go there — they run in the crate that owns the logic, over a cheap transport,
+in `Rust tests`.
 
 A LiveKit test names its room with `LiveKitTestkit::unique_room("<purpose>")`, never a fixed
 literal: on CI every LiveKit test runs in parallel against one shared server, so the room name is
@@ -429,7 +451,7 @@ when such a `BUILD.bazel` declares anything but `exports_files`.
 
 **Reading a web-only PR's checks.** `Rust tests`, `Rust lint` and `Rust build` do not follow the mode. Their compile
 job asks Bazel what changed, and with no Rust target among it the three pass after about a minute and a half. The jobs that do
-follow the mode (the LiveKit leg, the VM suites) report as **skipped**, and GitHub
+follow the mode (the VM suites) report as **skipped**, and GitHub
 counts a skipped check as satisfied. The check `Release build` does not follow the mode either: on a
 web-only pull request the change reaches no shipped binary, so it passes without building.
 
@@ -445,6 +467,7 @@ blocks a merge.
 |---|---|
 | `Compile changed Rust code`, `Test changed Rust code`, `Lint changed Rust code` | see [What runs today](#what-runs-today) (`scripts/bazel-changed.ts`) |
 | `Test changed Rust code with host tools`, and its check `Rust tests with host tools` | the selected tests that need the host; not required ([Tests with host tools](#tests-with-host-tools)) |
+| `Test changed Rust code with LiveKit`, and its check `Rust LiveKit e2e tests` | the selected tests that need a LiveKit server; not required ([Tests with LiveKit](#tests-with-livekit)) |
 | `Drop superseded results` | keeps the newest cache entries of those jobs ([superseded entries](#superseded-entries)) |
 | `Bazel cache`, `Bazel cache retention` | on a `master` push only: fetches every download, and saves the cache when a download changed. Not part of any required check: a failure here turns the run red |
 
@@ -825,7 +848,7 @@ number is brought up to date. A false green is worse than a red one.
 
 ## The shared LiveKit server
 
-The `Rust LiveKit e2e tests` leg runs the whole LiveKit set through `scripts/bazel-livekit.sh`, which
+The job `Test changed Rust code with LiveKit` runs its tests through `scripts/bazel-livekit.sh`, which
 owns the server: with `LIVEKIT_TESTKIT_WS_URL` set it uses that server and leaves it running; without
 it, the script starts one of its own with `scripts/livekit-ci-server.sh` and stops it on every exit, a
 failed run included. `start` runs the pinned image, waits for the Twirp API (bounded by
@@ -838,9 +861,9 @@ number inside and outside the container, because LiveKit embeds its container po
 when Docker reports it taken, and records the id of the container it created in the same file. `stop` removes that
 id and nothing else, so it is safe to run twice, after a failed start, and beside the runs of other worktrees.
 
-No job of `bazel.yml` starts a server: only this check, `release-e2e.yml` and a developer run one.
+On CI only that job, `release-e2e.yml` and a developer start a server.
 
-Locally the script is the way in: `scripts/bazel-livekit.sh` — or `scripts/bazel-livekit.sh <label>`
+Locally the script is the way in: `scripts/bazel-livekit.sh`, which runs every test the acceptance lists name — or `scripts/bazel-livekit.sh <label>`
 for one suite — builds the `livekit` targets (`--config=livekit`, four tests at a time against the
 one server) and cleans its server up. Bazel runs the script's Bazel through
 `scripts/bazel-run.sh`'s empty environment, so the URL reaches the tests as an explicit

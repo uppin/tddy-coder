@@ -51,7 +51,8 @@ impl WorkQueueRpcHandler {
             })?;
         let owner_repo = owner_repo_from_repo_root(&self.git, &repo_root).unwrap_or_default();
         let git = crate::resolved_git(&self.git)?;
-        let default_branch = crate::git_plumbing()
+        let host_git = crate::installed_host_git(&self.host_git)?;
+        let default_branch = host_git
             .resolve_default_integration_base_ref(&git, &repo_root)
             .map_err(|e| {
                 Status::failed_precondition(format!("could not resolve default branch: {e}"))
@@ -165,7 +166,7 @@ impl WorkQueueRpcHandler {
             };
             engine.repoint_work_item(
                 &resolver().map_err(|e| e.to_string())?,
-                &*crate::git_plumbing(),
+                &*host_git,
                 &tddy_work_queue_api::api::items::SessionWorkQueue {
                     fs,
                     session_dir: &session_dir_for_op,

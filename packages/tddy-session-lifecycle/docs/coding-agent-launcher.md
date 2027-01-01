@@ -5,7 +5,9 @@
 for one coding-agent conversation. Product behaviour:
 [Session agent roster § Coding agents](../../../docs/ft/daemon/session-agent-roster.md#coding-agents).
 The runtime installs it with `DaemonCodingAgentLauncher::for_daemon(DaemonLauncherDeps { config,
-tddy_data_dir, spawn_backend, vaults, user_resolver, tokens })` — `spawn_backend` is the
+tddy_data_dir, spawn_backend, vaults, user_resolver, tokens, agent_tool_sockets, fs,
+coding_agents })` — `coding_agents` is the registry the daemon loaded at startup (the launcher loads
+none of its own), `spawn_backend` is the
 `SpawnBackendChoice` the daemon read from its environment at startup, and a `Supervisor` choice is
 what gives the launcher its relay — and hands it to the host with
 `DaemonSessionHost::with_coding_agent_launcher`; `tddy-session-agents` reaches it through
@@ -22,8 +24,8 @@ A coding agent can write, so a launch the daemon cannot honour **exactly** is re
 
 ## The harness command
 
-A launcher holding the daemon's coding agents (`with_coding_agents`, which `for_daemon` installs
-through `host_coding_agents`) plans an ACP launch from the agent's spec (`acp_plan_from_spec`,
+A launcher is constructed with its coding agents (the last parameter of `new` and `with_identity`;
+`for_daemon` passes `DaemonLauncherDeps.coding_agents`) and plans an ACP launch from the agent's spec (`acp_plan_from_spec`,
 `#agent-tools 11/12`): the command renders from `coding_agent.acp.command`, the MCP servers from the
 `acp-session` slot (`acp_mcp_servers_from_spec`, sent as `session/new` `mcp_servers`) and a managed
 session's withdrawal from `tool_deny` (`acp_session_meta_from_spec`, the `session_meta_for`
@@ -107,8 +109,8 @@ or `oz` from the agent's declaration (`claude.yaml`, `cursor.yaml`, `codex.yaml`
 rather than starting anything weaker:
 
 - the launcher must be wired (`with_headless_wiring(config, <tddy_data_dir>/headless)`, which
-  `for_daemon` does) and hold the host's coding agents (`with_coding_agents`; a tool file that does
-  not load refuses every headless launch, and nothing is planned by hand), the harness confinable for
+  `for_daemon` does); its coding agents are the ones it was constructed with (a tool file that does
+  not load stops the daemon's start, and nothing is planned by hand), the harness confinable for
   the session (`refuse_unless_registry_confinable` — no headless spec is, since a headless flag for its own tools
   is not an ACP withdrawal, so a managed session refuses), and the
   launch must carry a plain conversation id;

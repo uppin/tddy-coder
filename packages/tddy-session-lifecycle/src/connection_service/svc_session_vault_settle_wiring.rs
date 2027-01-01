@@ -22,32 +22,21 @@ impl DaemonSessionHost {
         self.installs.session_vault_settle.clone()
     }
 
-    /// Install the settle the composition root wires from what it already installed: the
-    /// credential vaults, the daemon's one unlock throttle (the same `Arc` `UnlockVault` gates
-    /// through, so a wrong passphrase typed into either counts against the same backoff), the
-    /// askpass endpoint, and the durable base instance id the operator knows this daemon by.
-    /// No vaults or no throttle installs nothing: a locked vault is then refused at once, as
-    /// before. No askpass installs a settle nobody can be asked through, which refuses a locked
-    /// vault at once too.
+    /// Install the settle the composition root wires from what it already installed: the vault
+    /// gate and the askpass endpoint. No gate installs nothing: a locked vault is then refused at
+    /// once, as before. No askpass installs a settle nobody can be asked through, which refuses a
+    /// locked vault at once too.
     #[must_use]
     pub fn install_session_vault_settle(mut self) -> Self {
-        let (Some(vaults), Some(throttle)) = (
-            self.installs.credential_vaults.clone(),
-            self.installs.unlock_throttle.clone(),
-        ) else {
+        let Some(gate) = self.installs.vault_gate.clone() else {
             return self;
         };
         let asker = self
             .installs
             .askpass
             .clone()
-            .map(|endpoint| endpoint as Arc<dyn tddy_accounts::VaultPassphraseAsker>);
-        self.installs.session_vault_settle = Some(SessionVaultSettle::new(
-            vaults,
-            throttle,
-            tddy_daemon_kernel::daemon_identity::local_base_instance_id_for_config(self.config()),
-            asker,
-        ));
+            .map(|endpoint| endpoint as Arc<dyn tddy_accounts_api::api::VaultPassphraseAsker>);
+        self.installs.session_vault_settle = Some(SessionVaultSettle::new(gate, asker));
         self
     }
 }

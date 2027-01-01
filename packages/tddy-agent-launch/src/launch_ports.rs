@@ -23,6 +23,7 @@ use tddy_daemon_extensions::{ReachableSessions, RoomAdmission, SessionReach, Ses
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::relay_idle::RpcActivity;
 use tddy_daemon_kernel::SessionUserResolver;
+use tddy_git_api::api::HostGit;
 use tddy_host_service::peer_routing::PeerRouting;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::SessionAttachment;
@@ -33,12 +34,16 @@ use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_subagent_worktree_api::api::conversation_call::ConversationCalls;
 use tddy_subagent_worktree_api::api::conversation_worktrees::ConversationWorktreeSource;
 use tddy_task_api::api::Tasks;
+use tddy_workflow_recipes_api::api::recipe_resolver::WorkflowRecipes;
 use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
 use tddy_worktree_service_rules::removal::no_worktree_operations;
 
 use crate::host_session_socket::HostSessionSockets;
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
-use tddy_session_activity::presenter_observer_spawn::PresenterObserverDeps;
+use tddy_daemon_kernel::session_notification::SessionNotification;
+use tddy_session_activity_api::api::notification_publisher::NotificationPublisher;
+use tddy_session_activity_api::api::presenter_observers::PresenterObservers;
+use tddy_session_activity_api::api::session_records::SessionRecords;
 use tddy_session_agents::agent_host_callbacks::AgentRoster;
 use tddy_session_files_api::api::attachment_progress::AttachmentMaterialization;
 use tddy_session_files_api::api::launch_session_files::LaunchSessionFiles;
@@ -131,8 +136,8 @@ pub struct LaunchSessions {
     /// The split topic's handle: a start or resume of a split or jailed-codebase session, and a
     /// delete of its paired checkout, go through it.
     pub split_sessions: SplitSessions,
-    /// What the presenter observer of a freshly spawned workflow session reads.
-    pub presenter_observer_deps: PresenterObserverDeps,
+    /// Who follows the presenter of a freshly spawned workflow session.
+    pub presenter_observers: Arc<dyn PresenterObservers>,
     pub user_resolver: SessionUserResolver,
     pub spawn_client: Option<Arc<SpawnClient>>,
     /// Which privileged backend spawns and clones on this host, chosen once at startup. Read beside
@@ -143,17 +148,14 @@ pub struct LaunchSessions {
     pub askpass: Option<Arc<tddy_host_service::askpass::AskpassEndpoint>>,
     /// The daemon's open credential vaults. `None` on a host that keeps none, whose starts read
     /// no vault and settle nothing (`#vault-prompt` 3/5).
-    pub vaults: Option<Arc<tddy_credentials::SessionVaults>>,
-    /// The daemon's one throttle over vault passphrases, shared with `UnlockVault`. `None` on a
+    pub vaults: Option<Arc<dyn tddy_credentials_api::api::CredentialVaults>>,
+    /// What asks a locked vault's owner for its passphrase before a start reads it. `None` on a
     /// host with none wired, whose starts settle nothing and read fail per-read, as before.
-    pub unlock_throttle: Option<Arc<tddy_credentials::UnlockThrottle>>,
+    pub vault_gate: Option<Arc<dyn tddy_accounts_api::api::VaultGate>>,
     /// What a resume settles its owner's locked vault with before resolving the session's
-    /// account (`#vault-prompt` 5/5): the installed settle, sharing the throttle above. `None`
+    /// account (`#vault-prompt` 5/5): the installed settle, over the gate above. `None`
     /// on a host with none installed, whose resumes read the vault as it stands, as before.
     pub session_vault_settle: Option<crate::session_vault_settle::SessionVaultSettle>,
-    /// What the operator calls this daemon (its durable base instance id): the vault texts name
-    /// it. Surfaces that show a directory label resolve it from here.
-    pub daemon_label: String,
     pub workspace_sandboxes:
         Arc<tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxRegistry>,
     /// The relay's idle tracker, bumped on every RPC this topic serves.
@@ -170,13 +172,9 @@ pub struct LaunchSessions {
     /// (`#agent-tools 19/19`): a host that installed none is given an empty registry, whose every
     /// agent session is refused for naming no spec — nothing is launched by hand.
     pub coding_agents: Arc<crate::spec_launch::HostCodingAgents>,
-    /// The orchestrators' session watches and the log they read, which the idle reaper asks
-    /// whether a project-home session holds a live watch (`#activity-wake` 3/3). `None` on a host
-    /// with none: nothing is held up.
-    pub session_watches: Option<(
-        Arc<tddy_session_activity::session_watches::SessionWatchStore>,
-        Arc<tddy_session_activity::project_notification_log::ProjectNotificationLog>,
-    )>,
+    /// The host's session records: the listing, the row enrichment, deletion, the session's label
+    /// and the answer wait a launch records.
+    pub session_records: Arc<dyn SessionRecords>,
     /// Where a start's harness profiles resolve from — the `<tddyhome>/agents` directory read
     /// through the discovery port, which the composition root wires. [`NoHarnessProfiles`]
     /// (no profiles) until it does.
@@ -206,6 +204,10 @@ pub struct LaunchSessions {
     /// Reads a Coder account's credentials from its owner's vault, for a session whose target
     /// is a Coder workspace (`coder_target::shell_for_coder_target`).
     pub coder_credentials: Arc<dyn tddy_host_service::coder_workspaces::CoderCredentialSource>,
+    /// The launch scripts cached in the tddy home, which a CLI agent's launch on a target reads.
+    /// `None` on a host the composition root gave none, which refuses such a launch.
+    pub launch_scripts:
+        Option<Arc<dyn tddy_host_roster_api::api::launch_scripts::CachedLaunchScripts>>,
     /// The jails of the host's jailed shell tabs (`#session-liveness` 5/8): a restored
     /// `sandbox` → `shell` tab is registered here, and a delete stops its session's.
     pub tab_jails: Arc<tddy_daemon_sandbox::tab_jails::TabJails>,
@@ -233,6 +235,12 @@ pub struct LaunchSessions {
     /// What starts git and drives a target on behalf of a session's worktree, installed by the
     /// composition root. `None` refuses, by name, the work that needs it.
     pub worktrees: Option<Arc<dyn HostWorktrees>>,
+    /// The git sessions' worktrees are cut, read and pushed with, installed by the composition
+    /// root. `None` refuses the work that needs it.
+    pub host_git: Option<Arc<dyn HostGit>>,
+    /// The workflow recipes a managed session is driven by, installed by the composition root.
+    /// `None` refuses, by name, a start or resume that names a recipe.
+    pub workflow_recipes: Option<Arc<dyn WorkflowRecipes>>,
     /// The clock session-start deadlines and cancel grace are measured on; `RuntimeStartClock` in
     /// production.
     pub start_clock: Arc<dyn crate::start_deadline::StartClock>,
@@ -259,8 +267,7 @@ pub struct LaunchSessions {
     /// The bus a termination's capture is published on (`#hard-stop` 2/5). `None` on a host
     /// with none installed — and on every test host but one that records what a publish
     /// reached — whose stops capture without announcing.
-    pub session_notification_bus:
-        Option<Arc<tddy_session_activity::session_notifications::SessionNotificationBus>>,
+    pub session_notification_bus: Option<Arc<dyn NotificationPublisher<SessionNotification>>>,
 }
 
 /// The closes running on this host (docs/ft/daemon/session-liveness.md § Closing a session), as the
@@ -318,6 +325,20 @@ impl LaunchSessions {
             .ok_or_else(|| no_worktree_operations(what))
     }
 
+    /// The git operations this host was given, or the refusal that it was given none.
+    pub(crate) fn host_git(&self) -> Result<Arc<dyn HostGit>, Status> {
+        self.host_git
+            .clone()
+            .ok_or_else(tddy_session_split::service_util::no_git_operations)
+    }
+
+    /// The workflow recipes this host was given, or the refusal that it was given none.
+    pub(crate) fn workflow_recipes(&self) -> Result<Arc<dyn WorkflowRecipes>, Status> {
+        self.workflow_recipes.clone().ok_or_else(|| {
+            Status::failed_precondition("this session host was given no workflow recipes")
+        })
+    }
+
     /// The git this host runs, or why it cannot be resolved.
     pub(crate) fn git_program(&self) -> Result<GitProgram, Status> {
         (self.git)().map_err(|e| Status::internal(e.to_string()))
@@ -369,15 +390,15 @@ impl LaunchSessions {
         }
     }
 
-    /// Start the presenter observer for a freshly spawned workflow session (see
-    /// [`PresenterObserverDeps::maybe_spawn_presenter_observer`]), over this handle's sinks.
+    /// Start the presenter observer for a freshly spawned workflow session, through the host's
+    /// [`PresenterObservers`].
     pub(crate) fn maybe_spawn_presenter_observer(
         &self,
         os_user: &str,
         session_id: &str,
         grpc_port: u16,
     ) {
-        self.presenter_observer_deps
+        self.presenter_observers
             .maybe_spawn_presenter_observer(os_user, session_id, grpc_port);
     }
 

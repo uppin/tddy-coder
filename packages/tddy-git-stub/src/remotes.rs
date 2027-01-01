@@ -6,6 +6,10 @@
 use std::fs;
 use std::path::{Path, PathBuf};
 
+mod objects;
+
+use objects::copy_objects;
+
 use crate::args::{unsupported, Args, Tok};
 use crate::config::{ConfigFile, Key};
 use crate::cx::Cx;
@@ -129,51 +133,6 @@ fn open_remote(cx: &Cx, path: &Path) -> R<Repo> {
         cwd,
     };
     Repo::discover(&remote_cx)
-}
-
-/// Copy every loose object from `src` to `dst` that `dst` is missing, returning how
-/// many objects the destination now holds (the figure `clone` reports as progress).
-fn copy_objects(src: &Repo, dst: &Repo) -> R<usize> {
-    let from = src.common_dir.join("objects");
-    let to = dst.common_dir.join("objects");
-    let Ok(entries) = fs::read_dir(&from) else {
-        return Ok(0);
-    };
-    for entry in entries {
-        let entry = entry?;
-        let name = entry.file_name().to_string_lossy().to_string();
-        if name.len() != 2 || !name.chars().all(|c| c.is_ascii_hexdigit()) {
-            continue;
-        }
-        let Ok(files) = fs::read_dir(entry.path()) else {
-            continue;
-        };
-        for file in files {
-            let file = file?;
-            let dest = to.join(&name).join(file.file_name());
-            if dest.is_file() {
-                continue;
-            }
-            if let Some(parent) = dest.parent() {
-                fs::create_dir_all(parent)?;
-            }
-            fs::copy(file.path(), &dest)?;
-        }
-    }
-    let mut count = 0;
-    if let Ok(entries) = fs::read_dir(&to) {
-        for entry in entries {
-            let Ok(entry) = entry else { continue };
-            let name = entry.file_name().to_string_lossy().to_string();
-            if name.len() != 2 || !name.chars().all(|c| c.is_ascii_hexdigit()) {
-                continue;
-            }
-            if let Ok(files) = fs::read_dir(entry.path()) {
-                count += files.filter_map(Result::ok).count();
-            }
-        }
-    }
-    Ok(count)
 }
 
 fn remote_names(repo: &Repo) -> R<Vec<String>> {
@@ -840,61 +799,72 @@ fn fetch_remote(
     if let Some(prog) = upload_pack {
         run_upload_pack(cx, &prog, &remote_path)?;
     }
-    let _ = copy_objects(&remote_repo, repo)?;
-    if specs.is_empty() {
-        if let Some(tracking_name) = tracking_remote {
-            for head_ref in refs::list(&remote_repo, "refs/heads/")? {
-                let short = head_ref
-                    .name
-                    .strip_prefix("refs/heads/")
-                    .unwrap_or(&head_ref.name);
-                let tracking = format!("refs/remotes/{tracking_name}/{short}");
-                refs::write_direct(repo, &tracking, &head_ref.oid)?;
-            }
+    let updates = ref_updates(&remote_repo, tracking_remote, specs)?;
+    copy_objects(&remote_repo, repo)?;
+    for update in updates {
+        if let Some(name) = &update.write_to {
+            refs::write_direct(repo, name, &update.oid)?;
         }
-        return Ok(());
-    }
-    for spec in specs {
-        let (src, dst) = match spec.strip_prefix('+').unwrap_or(spec).split_once(':') {
-            Some((src, dst)) => (src, Some(dst)),
-            None => (spec.strip_prefix('+').unwrap_or(spec), None),
-        };
-        if src.is_empty() {
-            return Err(Fail::Usage("fetch refspec needs a source".into()));
-        }
-        let full = if src.starts_with("refs/") {
-            src.to_string()
-        } else {
-            format!("refs/heads/{src}")
-        };
-        let label = full.strip_prefix("refs/heads/").unwrap_or(&full);
-        if let Some(oid) = refs::resolve(&remote_repo, &full)? {
-            match dst {
-                Some(dst) if !dst.is_empty() => {
-                    let dst_full = if dst.starts_with("refs/") {
-                        dst.to_string()
-                    } else {
-                        format!("refs/heads/{dst}")
-                    };
-                    refs::write_direct(repo, &dst_full, &oid)?;
-                }
-                _ => {
-                    if full.starts_with("refs/heads/") {
-                        if let Some(tracking_name) = tracking_remote {
-                            let tracking = format!("refs/remotes/{tracking_name}/{label}");
-                            refs::write_direct(repo, &tracking, &oid)?;
-                        }
-                    }
-                }
-            }
-            let fetch_head = repo.git_path("FETCH_HEAD");
-            let line = format!("{oid}\tbranch '{label}' of {url}\n");
-            write_atomically(&fetch_head, line.as_bytes())?;
-        } else {
-            return Err(Fail::fatal(format!("couldn't find remote ref {src}")));
+        if let Some(label) = &update.fetch_head_label {
+            let line = format!("{}\tbranch '{label}' of {url}\n", update.oid);
+            write_atomically(&repo.git_path("FETCH_HEAD"), line.as_bytes())?;
         }
     }
     Ok(())
+}
+
+/// What a fetch does with one ref of the remote, read before any object is copied.
+struct RefUpdate {
+    oid: Oid,
+    /// The local ref that takes the id, if the refspec or the remote's tracking names one.
+    write_to: Option<String>,
+    /// The name `FETCH_HEAD` records it under; a fetch without refspecs records none.
+    fetch_head_label: Option<String>,
+}
+
+fn ref_updates(remote: &Repo, tracking: Option<&str>, specs: &[&str]) -> R<Vec<RefUpdate>> {
+    let tracking_ref = |label: &str| tracking.map(|name| format!("refs/remotes/{name}/{label}"));
+    if specs.is_empty() {
+        if tracking.is_none() {
+            return Ok(Vec::new());
+        }
+        let heads = refs::list(remote, "refs/heads/")?.into_iter();
+        return Ok(heads
+            .map(|head| RefUpdate {
+                oid: head.oid,
+                write_to: tracking_ref(&short_branch(&head.name)),
+                fetch_head_label: None,
+            })
+            .collect());
+    }
+    let full_name = |name: &str| match name.starts_with("refs/") {
+        true => name.to_string(),
+        false => format!("refs/heads/{name}"),
+    };
+    let mut updates = Vec::new();
+    for spec in specs {
+        let spec = spec.strip_prefix('+').unwrap_or(spec);
+        let (src, dst) = spec.split_once(':').unwrap_or((spec, ""));
+        if src.is_empty() {
+            return Err(Fail::Usage("fetch refspec needs a source".into()));
+        }
+        let full = full_name(src);
+        let label = full.strip_prefix("refs/heads/").unwrap_or(&full);
+        let Some(oid) = refs::resolve(remote, &full)? else {
+            return Err(Fail::fatal(format!("couldn't find remote ref {src}")));
+        };
+        let write_to = match dst {
+            "" if full.starts_with("refs/heads/") => tracking_ref(label),
+            "" => None,
+            dst => Some(full_name(dst)),
+        };
+        updates.push(RefUpdate {
+            oid,
+            write_to,
+            fetch_head_label: Some(label.to_string()),
+        });
+    }
+    Ok(updates)
 }
 
 /// Run a configured upload-pack program and wait for it, the way `git fetch` serves a local
@@ -1113,6 +1083,20 @@ fn clone(cx: &Cx, args: &[String]) -> R<()> {
         cwd: dst_canon.clone(),
     };
     let dst_repo = Repo::open(&dst_cx, git_dir.clone(), work_tree.clone())?;
+    // Every ref is read before the objects are copied: see `copy_objects`.
+    let remote_head = head::read(&remote_repo).ok();
+    let heads = refs::list(&remote_repo, "refs/heads/")?;
+    let head_branch = match (branch, &remote_head) {
+        (Some(b), _) => b,
+        (None, Some(head::Head::Branch { name, .. })) => short_branch(name),
+        (None, _) => "main".to_string(),
+    };
+    let head_name = format!("refs/heads/{head_branch}");
+    let head_oid = heads
+        .iter()
+        .find(|head| head.name == head_name)
+        .or(heads.last())
+        .map(|head| head.oid);
     let objects = copy_objects(&remote_repo, &dst_repo)?;
     if !quiet {
         cx.err(&format!("remote: Enumerating objects: {objects}, done.\n"));
@@ -1124,22 +1108,7 @@ fn clone(cx: &Cx, args: &[String]) -> R<()> {
         ));
         cx.err("Resolving deltas: 100% (0/0), done.\n");
     }
-    let remote_head = head::read(&remote_repo).ok();
-    let head_branch = match (branch, remote_head) {
-        (Some(b), _) => b,
-        (None, Some(head::Head::Branch { name, .. })) => name
-            .strip_prefix("refs/heads/")
-            .unwrap_or(&name)
-            .to_string(),
-        (None, _) => "main".to_string(),
-    };
-    let head_oid =
-        refs::resolve(&remote_repo, &format!("refs/heads/{head_branch}"))?.or_else(|| {
-            refs::list(&remote_repo, "refs/heads/")
-                .ok()
-                .and_then(|mut v| v.pop().map(|r| r.oid))
-        });
-    for head_ref in refs::list(&remote_repo, "refs/heads/")? {
+    for head_ref in &heads {
         let short = head_ref
             .name
             .strip_prefix("refs/heads/")
@@ -1155,7 +1124,7 @@ fn clone(cx: &Cx, args: &[String]) -> R<()> {
         if let Some(oid) = head_oid {
             let _ = oid;
         }
-        let head_text = match head::read(&remote_repo).ok() {
+        let head_text = match remote_head {
             Some(head::Head::Branch { name, .. }) => format!("ref: {name}\n"),
             Some(head::Head::Detached(oid)) => format!("{oid}\n"),
             None => format!("ref: refs/heads/{head_branch}\n"),

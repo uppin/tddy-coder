@@ -32,7 +32,7 @@ pub fn start_choices(
                 label: daemon.label,
             })
             .collect(),
-        recipes: tddy_workflow_recipes_api::api::recipe_names::SUPPORTED_RECIPE_NAMES
+        recipes: tddy_agent_skills_start_slash::SHIPPED_WORKFLOW_RECIPE_CLI_NAMES
             .iter()
             .map(|recipe| recipe.to_string())
             .collect(),

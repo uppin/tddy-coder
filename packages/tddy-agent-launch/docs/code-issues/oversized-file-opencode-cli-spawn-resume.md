@@ -25,6 +25,7 @@ operator ruling defers all splits in this streak) — **unclaimed**
 | 2026-12-26 | 607 | **better** by 5 (612 → 607): `#flat-deps` 15/15 (#1385) passes the `Fs` port here and moves a block into a child module. Still over budget |
 | 2026-12-30 | 609 → 605 | **better** by 4 in #1599 (`#flat-t4` 29): the session user's shell is the port, so the casts go. Still over budget |
 | 2026-12-30 | 605 → 606 | **worse** by 1 (#flat-t4 65): the call passes `&OsUserDirs` (or the reflowed feed argument) to a signature that now takes the port. Split deferred: under the 5-line bound |
+| 2026-12-31 | 606 → 607 | **worse** by 1 in #1656 (`#flat-t4` 53): the resume takes the launch scripts it is given. Split not done: the node adds only injection |
 
 ## What would close it
 

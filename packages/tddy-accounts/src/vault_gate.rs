@@ -9,6 +9,10 @@
 //!
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-20-vault-prompt-unlock-gate.md
 
+use std::sync::Arc;
+
+use async_trait::async_trait;
+use tddy_accounts_api::api::VaultGate;
 use tddy_credentials_api::api::{
     CredentialVaults, SecretString, UnlockGate, VaultError, VaultState,
 };
@@ -18,6 +22,49 @@ pub use tddy_accounts_api::api::{
     VaultOperation, VaultPassphraseAsker, VaultPassphraseRequest, VaultPromptAbout, VaultPrompting,
     VaultRefusal, VaultRefusalReason, MAX_VAULT_PASSPHRASE_TRIES,
 };
+
+/// The daemon's [`VaultGate`]: [`settle_vault`] over the vaults it keeps, its one unlock throttle
+/// and the label the operator knows it by.
+pub struct DaemonVaultGate {
+    vaults: Arc<dyn CredentialVaults>,
+    throttle: Arc<dyn UnlockGate>,
+    daemon_label: String,
+}
+
+impl DaemonVaultGate {
+    /// A gate over `vaults`, throttled by `throttle` (the one `UnlockVault` is gated through),
+    /// naming this daemon `daemon_label`.
+    #[must_use]
+    pub fn new(
+        vaults: Arc<dyn CredentialVaults>,
+        throttle: Arc<dyn UnlockGate>,
+        daemon_label: impl Into<String>,
+    ) -> Self {
+        Self {
+            vaults,
+            throttle,
+            daemon_label: daemon_label.into(),
+        }
+    }
+}
+
+#[async_trait]
+impl VaultGate for DaemonVaultGate {
+    async fn settle(
+        &self,
+        subject: &str,
+        prompting: VaultPrompting<'_>,
+    ) -> Result<(), VaultRefusal> {
+        settle_vault(
+            &*self.vaults,
+            &*self.throttle,
+            &self.daemon_label,
+            subject,
+            prompting,
+        )
+        .await
+    }
+}
 
 /// Let an operation that reads `subject`'s vault on this daemon (`daemon_label`) through: at once
 /// when it is open; when it is locked and `prompting` may ask, once its owner's passphrase opened

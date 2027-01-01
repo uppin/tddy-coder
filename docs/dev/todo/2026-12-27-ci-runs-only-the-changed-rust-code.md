@@ -13,9 +13,8 @@ test on the host shows, reaches `master` unseen.
 |---|---|---|---|
 | 1 | The `qemu` tests that need something of the host (tags `external` and `qemu`) | `NOT_OFFERED` in `scripts/bazel-affected.ts`, and the job `Test changed Rust code with host tools` in `bazel.yml` | run them in that job. They also need the setup [under the table](#what-the-qemu-tests-need) |
 | 3 | `Rust build (shipped)`, whose deployment set the VM tests install | `ci.yml` | delete the prefix from `rust-build` |
-| 4 | `Rust LiveKit e2e tests` | `ci.yml` | delete the prefix from `rust-livekit-e2e` |
-| 5 | The VM tests | `vm-tests.yml` | `gh workflow enable vm-tests.yml`; the workflow is disabled on GitHub, its file is unchanged |
-| 6 | The coverage capture: a real capture through Bazel (`scripts/bazel-coverage-check.ts`). Run it by hand until it is back | no job runs it | a step, with a time limit of its own, in a job that has already built `tddy-tools` |
+| 4 | The VM tests | `vm-tests.yml` | `gh workflow enable vm-tests.yml`; the workflow is disabled on GitHub, its file is unchanged |
+| 5 | The coverage capture: a real capture through Bazel (`scripts/bazel-coverage-check.ts`). Run it by hand until it is back | no job runs it | a step, with a time limit of its own, in a job that has already built `tddy-tools` |
 
 ### What the `qemu` tests need
 

@@ -9,6 +9,7 @@ name = "tddy_accounts"
 path = "src/lib.rs"
 
 [dependencies]
+tddy-accounts-records = { path = "records" }
 tddy-credential-sync = { path = "../tddy-credential-sync" }
 tddy-rpc = { path = "../tddy-rpc" }
 tddy-service-interface = { path = "../tddy-service-interface" }

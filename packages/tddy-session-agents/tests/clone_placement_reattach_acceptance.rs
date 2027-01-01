@@ -18,7 +18,7 @@ use tddy_changeset_api::api::session_agent::{
 use tddy_changeset_api::api::session_metadata::{
     write_session_metadata_on, InitialToolSessionMetadataOpts, SessionMetadata,
 };
-use tddy_discovery::subagent::SubagentSession;
+use tddy_discovery_api::api::subagent::SubagentSession;
 use tddy_rpc::{Code, Request, Status};
 use tddy_service_interface::proto::session_agents_svc::AgentPlacement;
 use tddy_service_interface::proto::session_agents_svc::{
@@ -149,7 +149,7 @@ impl AgentSessions for NotReachedByAttach {
     fn answerer(
         &self,
         _session_token: &str,
-    ) -> Result<tddy_discovery::subagent::AnsweredBy, Status> {
+    ) -> Result<tddy_discovery_api::api::subagent::AnsweredBy, Status> {
         Err(Status::internal(
             "this test cancels no pending request, so it names no answerer",
         ))

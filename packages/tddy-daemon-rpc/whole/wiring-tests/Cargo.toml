@@ -6,9 +6,11 @@ publish = false
 description = "Wiring tests of tddy-daemon-rpc that drive tddy-session-tool-client's implementation against the daemon RPC handlers: no product code"
 
 [features]
-# Turns on the real worktree operations on the hosts `tddy-daemon-rpc/tests/support` builds.
-default = ["real-worktrees"]
+# Turns on the real worktree operations and the real session activity stores on the hosts
+# `tddy-daemon-rpc/tests/support` builds.
+default = ["real-worktrees", "session-stores"]
 real-worktrees = []
+session-stores = []
 
 [dependencies]
 
@@ -41,6 +43,7 @@ tddy-metrics = { path = "../../../tddy-metrics" }
 tddy-metrics-store = { path = "../../../tddy-metrics-store" }
 tddy-process-capture = { path = "../../../tddy-process-capture" }
 tddy-session-activity = { path = "../../../tddy-session-activity" }
+tddy-session-activity-rules = { path = "../../../tddy-session-activity/rules" }
 tddy-task = { path = "../../../tddy-task" }
 tddy-worktree-service = { path = "../../../tddy-worktree-service" }
 tddy-worktree-service-rules = { path = "../../../tddy-worktree-service/rules" }
@@ -73,7 +76,7 @@ tddy-sandbox-contract = { path = "../../../tddy-sandbox/contract" }
 tddy-fs-contract = { path = "../../../tddy-fs/contract" }
 tddy-tool-engine = { path = "../../../tddy-tool-engine" }
 tddy-work-queue = { path = "../../../tddy-work-queue" }
-tddy-accounts = { path = "../../../tddy-accounts" }
+tddy-accounts-records = { path = "../../../tddy-accounts/records" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
 tddy-changeset-fixtures = { path = "../../../tddy-changeset/fixtures" }
 tddy-ssh-key = { path = "../../../tddy-ssh-key" }

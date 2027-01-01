@@ -355,60 +355,60 @@ describe("bazel-changed.ts", () => {
   });
 });
 
+const ROOT = join(import.meta.dir, "..");
+
+/**
+ * A copy of the script in a repository of its own, whose capability check answers as told on any host and records
+ * what it was asked: the real one looks for tmux and ssh on a fixed PATH, which not every host has.
+ */
+const aRepository = ({ offersTheTools = true } = {}) => {
+  const root = mkdtempSync(join(tmpdir(), "host-repo-"));
+  mkdirSync(join(root, "scripts"));
+  for (const file of ["scripts/bazel-changed.ts", "scripts/bazel-changed-shards.ts", "scripts/bazel-affected.ts", "scripts/real-git.ts", "scripts/workspace-lines.ts", "scripts/bazel-run.sh", "scripts/bazel-skips.sh", "scripts/bazel-livekit.sh", "scripts/livekit-ci-server.sh", "snapshot-mode", ".bazelversion"]) {
+    copyFileSync(join(ROOT, file), join(root, file));
+    chmodSync(join(root, file), 0o755);
+  }
+  writeFileSync(join(root, "scripts/bazel-capabilities.sh"), `#!/usr/bin/env bash\necho "$* on $PATH" >> '${root}/asked'\nexit ${offersTheTools ? 0 : 1}\n`, { mode: 0o755 });
+  return root;
+};
+
+type Ran = { status?: "PASSED" | "FAILED"; printed?: string };
+/** A Bazel that, like Bazel, reports each test it was given and leaves its log. */
+const aBazelThatRuns = (ran: Record<string, Ran>) => {
+  const testlogs = mkdtempSync(join(tmpdir(), "testlogs-"));
+  const inner = aFakeBazel({ prints: { info: `${testlogs}\n` } });
+  const dir = mkdtempSync(join(tmpdir(), "host-bazel-"));
+  const events = join(dir, "events");
+  const status = Object.values(ran).some((test) => test.status === "FAILED") ? 3 : 0;
+  const writes = Object.entries(ran).map(([label, { status = "PASSED", printed = "" }], i) => {
+    const log = join(dir, `log-${i}`);
+    writeFileSync(log, `---- a_test stdout ----\n${printed}\n`);
+    const target = join(testlogs, ...label.slice(2).split(":"));
+    appendFileSync(events, `${JSON.stringify(tested(label, status))}\n`);
+    return `mkdir -p '${target}' && cp '${log}' '${target}/test.log'`;
+  });
+  appendFileSync(events, `${JSON.stringify(finished(status))}\n`);
+  const launcher = join(dir, "bazel");
+  writeFileSync(
+    launcher,
+    [
+      "#!/bin/bash",
+      `'${inner.env.TDDY_BAZEL}' "$@"`,
+      `for arg; do case "$arg" in --build_event_json_file=*) events="\${arg#*=}" ;; esac; done`,
+      `if [ -n "$events" ]; then cp '${events}' "$events"`,
+      ...writes,
+      `exit ${status}; fi`,
+      "",
+    ].join("\n"),
+    { mode: 0o755 },
+  );
+  return { ...inner, env: { TDDY_BAZEL: launcher } };
+};
+
 describe("bazel-changed.ts test --host-tools", () => {
   const TMUX = "//packages/app:nonhermetic-test-tabs";
   const JAIL = "//packages/app:nonhermetic-test-jail";
   const CLEAN_PATH = "/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin";
-  const ROOT = join(import.meta.dir, "..");
-
-  /**
-   * A copy of the script in a repository of its own, whose capability check answers as told on any host and records
-   * what it was asked: the real one looks for tmux and ssh on a fixed PATH, which not every host has.
-   */
-  const aRepository = ({ offersTheTools = true } = {}) => {
-    const root = mkdtempSync(join(tmpdir(), "host-repo-"));
-    mkdirSync(join(root, "scripts"));
-    for (const file of ["scripts/bazel-changed.ts", "scripts/bazel-changed-shards.ts", "scripts/bazel-affected.ts", "scripts/real-git.ts", "scripts/workspace-lines.ts", "scripts/bazel-run.sh", "scripts/bazel-skips.sh", "snapshot-mode", ".bazelversion"]) {
-      copyFileSync(join(ROOT, file), join(root, file));
-      chmodSync(join(root, file), 0o755);
-    }
-    writeFileSync(join(root, "scripts/bazel-capabilities.sh"), `#!/usr/bin/env bash\necho "$* on $PATH" >> '${root}/asked'\nexit ${offersTheTools ? 0 : 1}\n`, { mode: 0o755 });
-    return root;
-  };
-
-  type Ran = { status?: "PASSED" | "FAILED"; printed?: string };
-  /** A Bazel that, like Bazel, reports each test it was given and leaves its log. */
-  const aBazelThatRuns = (ran: Record<string, Ran>) => {
-    const testlogs = mkdtempSync(join(tmpdir(), "testlogs-"));
-    const inner = aFakeBazel({ prints: { info: `${testlogs}\n` } });
-    const dir = mkdtempSync(join(tmpdir(), "host-bazel-"));
-    const events = join(dir, "events");
-    const status = Object.values(ran).some((test) => test.status === "FAILED") ? 3 : 0;
-    const writes = Object.entries(ran).map(([label, { status = "PASSED", printed = "" }], i) => {
-      const log = join(dir, `log-${i}`);
-      writeFileSync(log, `---- a_test stdout ----\n${printed}\n`);
-      const target = join(testlogs, ...label.slice(2).split(":"));
-      appendFileSync(events, `${JSON.stringify(tested(label, status))}\n`);
-      return `mkdir -p '${target}' && cp '${log}' '${target}/test.log'`;
-    });
-    appendFileSync(events, `${JSON.stringify(finished(status))}\n`);
-    const launcher = join(dir, "bazel");
-    writeFileSync(
-      launcher,
-      [
-        "#!/bin/bash",
-        `'${inner.env.TDDY_BAZEL}' "$@"`,
-        `for arg; do case "$arg" in --build_event_json_file=*) events="\${arg#*=}" ;; esac; done`,
-        `if [ -n "$events" ]; then cp '${events}' "$events"`,
-        ...writes,
-        `exit ${status}; fi`,
-        "",
-      ].join("\n"),
-      { mode: 0o755 },
-    );
-    return { ...inner, env: { TDDY_BAZEL: launcher } };
-  };
-
   const aHostSelection = (...labels: string[]) => {
     const dir = mkdtempSync(join(tmpdir(), "host-selection-"));
     writeFileSync(join(dir, "host-tests.txt"), labels.map((label) => `${label}\n`).join(""));
@@ -494,5 +494,81 @@ describe("bazel-changed.ts test --host-tools", () => {
       spawnSync(process.execPath, [join(import.meta.dir, "bazel-changed.ts"), ...args, "--selection", aHostSelection()]).status;
 
     expect([refused("test", "--host-tools", "--shard", "1of6"), refused("lint", "--host-tools"), refused("build", "--host-tools")]).toEqual([2, 2, 2]);
+  });
+});
+
+describe("bazel-changed.ts test --livekit", () => {
+  const ROOM = "//packages/app:nonhermetic-test-room";
+  const CALL = "//packages/app:nonhermetic-test-call";
+  const SERVER = "ws://127.0.0.1:17880";
+
+  const aLiveKitSelection = (...labels: string[]) => {
+    const dir = mkdtempSync(join(tmpdir(), "livekit-selection-"));
+    writeFileSync(join(dir, "livekit-tests.txt"), labels.map((label) => `${label}\n`).join(""));
+    return dir;
+  };
+
+  /** With a server already running, which scripts/bazel-livekit.sh then uses: it starts none. */
+  const testLiveKit = (root: string, selection: string, env: Record<string, string>) => {
+    const { status, stderr } = spawnSync(process.execPath, [join(root, "scripts/bazel-changed.ts"), "test", "--livekit", "--selection", selection], {
+      env: { PATH: process.env.PATH, HOME: process.env.HOME, LIVEKIT_TESTKIT_WS_URL: SERVER, ...env },
+      encoding: "utf8",
+    });
+    return { status, stderr };
+  };
+
+  test("runs exactly the listed tests through scripts/bazel-livekit.sh, against one server", () => {
+    // Given
+    const bazel = aBazelThatRuns({ [ROOM]: {}, [CALL]: {} });
+
+    // When
+    const result = testLiveKit(aRepository(), aLiveKitSelection(ROOM, CALL), bazel.env);
+
+    // Then
+    expect(result.status).toBe(0);
+    const [call, ...others] = bazel.callsOf("test");
+    expect(others).toEqual([]);
+    expect(call.slice(call.indexOf("--") + 1)).toEqual([ROOM, CALL]);
+    expect(call).toEqual(expect.arrayContaining(["--config=livekit", "--keep_going", "--skip_incompatible_explicit_targets", `--test_env=LIVEKIT_TESTKIT_WS_URL=${SERVER}`]));
+  });
+
+  test("a failed test fails the run", () => {
+    expect(testLiveKit(aRepository(), aLiveKitSelection(ROOM), aBazelThatRuns({ [ROOM]: { status: "FAILED" } }).env).status).toBe(1);
+  });
+
+  test("a listed test without a result fails the run", () => {
+    // Given a Bazel that reports only one of the two
+    const bazel = aBazelThatRuns({ [ROOM]: {} });
+
+    // When
+    const result = testLiveKit(aRepository(), aLiveKitSelection(ROOM, CALL), bazel.env);
+
+    // Then
+    expect(result.status).toBe(1);
+    expect(result.stderr).toContain(`tests without a result:\n  ${CALL}\n`);
+  });
+
+  test("an empty list passes without starting Bazel, which would run every LiveKit test", () => {
+    // Given
+    const bazel = aBazelThatRuns({});
+
+    // When
+    const result = testLiveKit(aRepository(), aLiveKitSelection(), bazel.env);
+
+    // Then
+    expect(result.status).toBe(0);
+    expect(bazel.calls()).toEqual([]);
+  });
+
+  test("takes no shard, is only for test, and not together with the host's tools", () => {
+    const refused = (...args: string[]) =>
+      spawnSync(process.execPath, [join(import.meta.dir, "bazel-changed.ts"), ...args, "--selection", aLiveKitSelection()]).status;
+
+    expect([
+      refused("test", "--livekit", "--shard", "1of6"),
+      refused("test", "--livekit", "--host-tools"),
+      refused("lint", "--livekit"),
+      refused("build", "--livekit"),
+    ]).toEqual([2, 2, 2, 2]);
   });
 });

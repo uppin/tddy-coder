@@ -8,6 +8,7 @@
 //! install is per session, never per host: two sessions share a target, and a shared
 //! copy could only carry one session's hook token.
 
+use tddy_host_roster_scripts::{shim_dir_in_worktree, tddy_tools_shim, TDDY_TOOLS_SHIM_NAME};
 use tddy_remote_shell::{ExecRequest, RemoteShell};
 
 /// What [`install_target_shim`] placed and found.
@@ -30,12 +31,12 @@ pub async fn install_target_shim(
     worktree: &std::path::Path,
     hook_token: &str,
 ) -> Result<ShimInstall, String> {
-    let shim_dir = tddy_host_roster::shim_dir_in_worktree(worktree)
+    let shim_dir = shim_dir_in_worktree(worktree)
         .to_string_lossy()
         .into_owned();
     let hook_log = tddy_core::remote_hook_log_in(worktree);
     let messages = tddy_core::remote_messages_file_in(worktree);
-    let body = tddy_host_roster::tddy_tools_shim(hook_token, &hook_log, &messages);
+    let body = tddy_tools_shim(hook_token, &hook_log, &messages);
     let output = shell
         .exec(ExecRequest::new(install_command(&shim_dir)).with_stdin(body))
         .await
@@ -65,7 +66,7 @@ pub fn install_command(shim_dir: &str) -> String {
     format!(
         "mkdir -p {dir} && cat > {dir}/{name} && chmod +x {dir}/{name} && sh -lc 'printf \"%s\" \"$PATH\"'",
         dir = crate::remote_hook_follower::shell_quote(shim_dir),
-        name = tddy_host_roster::TDDY_TOOLS_SHIM_NAME,
+        name = TDDY_TOOLS_SHIM_NAME,
     )
 }
 
@@ -86,7 +87,7 @@ mod tests {
         let worktree = "/home/coder/work/tree";
         let hook_log = tddy_core::remote_hook_log_in(std::path::Path::new(worktree));
         let messages = tddy_core::remote_messages_file_in(std::path::Path::new(worktree));
-        let body = tddy_host_roster::tddy_tools_shim("hook-token-1", &hook_log, &messages);
+        let body = tddy_tools_shim("hook-token-1", &hook_log, &messages);
         shell.answers(
             install_command("/home/coder/work/tree/.tddy/bin"),
             ExecOutput::succeeded("/usr/bin:/bin"),

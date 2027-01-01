@@ -133,6 +133,21 @@ describe("the retention of compiled results", () => {
     expect(resultsToDelete(caches, { isRunning: () => false, openPullRequests: [8], branches: [MASTER] }).map((c) => c.id)).toEqual([1]);
   });
 
+  test("keeps those of a run that is going when its pull request is merged or its branch deleted, until it is finished", () => {
+    // Given
+    const caches = [
+      entry(1, `${RESULTS}pr-7-30-1`, pull(7), "2026-12-27T10:00:00Z"),
+      entry(2, `${RESULTS}release-pr-7-40-1`, pull(7), "2026-12-27T11:00:00Z"),
+      entry(3, `${RESULTS}branch-ci-gone-50-1`, "refs/heads/ci/gone", "2026-12-27T12:00:00Z"),
+    ];
+    const deleted = (...running: number[]) =>
+      resultsToDelete(caches, { isRunning: (run) => running.includes(run), openPullRequests: [], branches: [MASTER] }).map(({ id }) => id).sort();
+
+    // Then
+    expect(deleted(40, 50)).toEqual([1]);
+    expect(deleted()).toEqual([1, 2, 3]);
+  });
+
   test("keeps the newest entry of a branch, and none of a branch that is deleted", () => {
     // Given
     const caches = [

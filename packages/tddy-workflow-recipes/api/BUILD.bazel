@@ -8,5 +8,6 @@ tddy_rust_api(
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-git/api:api",
         "//packages/tddy-session-store/api:api",
+        "//packages/tddy-workflow-engine/api:api",
     ],
 )

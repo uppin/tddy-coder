@@ -47,7 +47,8 @@ state:
         tddy_fs_testing::disk_fs(),
         sessions_base,
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
 
     // When
     let response = service
@@ -101,7 +102,8 @@ async fn list_sessions_sets_pending_elicitation_from_session_metadata() {
         tddy_fs_testing::disk_fs(),
         sessions_base,
         tddy_sandbox_testing::a_sandbox_ports(),
-    );
+    )
+    .with_host_git(tddy_git_testing::repo_git());
 
     // When
     let response = service

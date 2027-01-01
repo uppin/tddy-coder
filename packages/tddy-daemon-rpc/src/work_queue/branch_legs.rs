@@ -12,22 +12,22 @@ use super::base_sync_cache::{self, BaseSyncKey};
 /// `git merge-tree`, is cached.
 pub(crate) fn base_sync_through_cache(
     git: &tddy_git_exec_contract::GitResolver,
+    plumbing: &dyn tddy_git_api::api::GitPlumbing,
     repo_root: &std::path::Path,
     branch: &str,
     base_branch: &str,
 ) -> Result<tddy_core::base_sync::BranchBaseSync, String> {
     let git = git().map_err(|e| e.to_string())?;
-    let plumbing = crate::git_plumbing();
     let refs = tddy_core::base_sync::resolve_base_sync_refs(
         &git,
-        plumbing.as_ref(),
+        plumbing,
         repo_root,
         branch,
         base_branch,
     )?;
     let key = BaseSyncKey::new(repo_root, &refs);
     base_sync_cache::shared().get_or_probe(key, || {
-        tddy_core::base_sync::compare_base_sync_refs(&git, plumbing.as_ref(), repo_root, &refs)
+        tddy_core::base_sync::compare_base_sync_refs(&git, plumbing, repo_root, &refs)
     })
 }
 
@@ -73,6 +73,7 @@ pub(crate) fn base_sync_unavailable(
 pub(crate) fn worktree_leg(
     engine: &dyn WorkQueueEngine,
     git: &tddy_git_exec_contract::GitResolver,
+    plumbing: &dyn tddy_git_api::api::GitPlumbing,
     repo_root: Option<&std::path::Path>,
     branch: &str,
 ) -> tddy_service::proto::work_queue::BranchWorktree {
@@ -81,7 +82,6 @@ pub(crate) fn worktree_leg(
     let Ok(git) = git() else {
         return BranchWorktree::default();
     };
-    let plumbing = crate::git_plumbing();
     let Some(path) =
         repo_root.and_then(|root| plumbing.worktree_path_for_branch(&git, root, branch))
     else {

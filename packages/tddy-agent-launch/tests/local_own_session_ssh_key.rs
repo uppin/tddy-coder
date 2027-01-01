@@ -21,7 +21,7 @@ use tddy_core::toolcall::SshKeyResponse;
 use tddy_host_service::host_prompts::PromptAbout;
 use tddy_host_service::ssh_agent::AgentSocketResolver;
 use tddy_rpc::Status;
-use tddy_session_activity::service::own_session_ssh_key::OwnSessionSshKeys as _;
+use tddy_session_activity_api::api::own_session_ssh_keys::OwnSessionSshKeys as _;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_ssh_key::{KeyLifetime, KeyLoading, KeyOperation, KeySite, PromptContext};
 

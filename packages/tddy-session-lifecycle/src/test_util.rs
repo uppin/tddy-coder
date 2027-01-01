@@ -7,6 +7,7 @@
 
 mod github_doubles;
 mod held_agents;
+mod no_cached_launch_scripts;
 mod no_known_recipes;
 mod signing;
 
@@ -59,6 +60,7 @@ impl tddy_discovery_api::api::warmup::AgentWarmup for AnAnsweringWarmup {
 }
 
 pub use crate::test_util::github_doubles::{a_github_never_read, NoSignInGitHub};
+pub use crate::test_util::no_cached_launch_scripts::NoCachedLaunchScripts;
 pub use crate::test_util::no_known_recipes::NoKnownRecipes;
 
 const CONFIG_YAML: &str = "";
@@ -97,6 +99,33 @@ fn new_connection_service(
     service
 }
 
+/// The host [`builtin_coding_agents`] resolves on: no environment variable and an empty `PATH`, its
+/// two file questions answered from the given filesystem port.
+struct FsOnlyToolHost {
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+}
+
+impl tddy_actions_contract::ToolHost for FsOnlyToolHost {
+    fn env_var(&self, _name: &str) -> Option<String> {
+        None
+    }
+
+    fn path_dirs(&self) -> Vec<PathBuf> {
+        Vec::new()
+    }
+
+    fn is_executable_file(&self, path: &std::path::Path) -> bool {
+        self.fs.metadata_follow(path).is_ok_and(|meta| {
+            meta.kind == tddy_fs_contract::FsKind::File
+                && meta.mode.is_none_or(|mode| mode & 0o111 != 0)
+        })
+    }
+
+    fn canonicalize(&self, path: &std::path::Path) -> std::io::Result<PathBuf> {
+        self.fs.canonicalize(path)
+    }
+}
+
 /// The coding agents of a fixture host: every built-in spec, with no `<tddyhome>/tools` overrides,
 /// resolved the way the daemon resolves them ([`tddy_agent_launch::host_coding_agents`]) — so
 /// `tddy-tools` is the build's own (`CARGO_BIN_EXE_tddy-tools`, or the sibling of the test binary in
@@ -111,6 +140,7 @@ pub fn builtin_coding_agents(
 ) -> Arc<tddy_agent_launch::spec_launch::HostCodingAgents> {
     tddy_agent_launch::host_coding_agents::host_coding_agents(
         fs,
+        Arc::new(FsOnlyToolHost { fs: Arc::clone(fs) }),
         std::path::Path::new("/nonexistent-tddy-home"),
     )
     .expect("the built-in coding agents load")
@@ -234,6 +264,7 @@ pub fn test_host_with_config(
     ))
     .with_agent_warmup(std::sync::Arc::new(AnAnsweringWarmup))
     .with_artifact_manifests(std::sync::Arc::new(NoKnownRecipes))
+    .with_launch_scripts(std::sync::Arc::new(NoCachedLaunchScripts))
 }
 
 pub use crate::test_util::signing::{
@@ -298,6 +329,13 @@ impl TestDaemon {
         worktrees: Arc<dyn tddy_worktree_service_api::api::host_worktrees::HostWorktrees>,
     ) -> Self {
         self.inner = Arc::new((*self.inner).clone().with_host_worktrees(worktrees));
+        self
+    }
+
+    /// Install the git sessions' worktrees are cut with — same contract as
+    /// [`DaemonSessionHost::with_host_git`].
+    pub fn with_host_git(mut self, host_git: Arc<dyn tddy_git_api::api::HostGit>) -> Self {
+        self.inner = Arc::new((*self.inner).clone().with_host_git(host_git));
         self
     }
 

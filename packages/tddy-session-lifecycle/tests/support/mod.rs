@@ -92,6 +92,16 @@ impl PrivateTmux {
             .unwrap()
     }
 
+    /// The process tmux runs in session `name`'s pane.
+    pub fn pane_process(&self, name: &str) -> u32 {
+        let pane = format!("={name}:");
+        let out = self.tmux(&["display-message", "-p", "-t", &pane, "#{pane_pid}"]);
+        String::from_utf8_lossy(&out.stdout)
+            .trim()
+            .parse()
+            .expect("tmux prints the pane's pid")
+    }
+
     pub fn pane_text(&self, name: &str) -> String {
         String::from_utf8_lossy(&self.tmux(&["capture-pane", "-p", "-t", name]).stdout).into_owned()
     }
@@ -271,4 +281,7 @@ pub fn session_host(
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
+    .with_host_git(suite_host_git())
 }
+
+include!("../host_git/fixture.rs");

@@ -6,11 +6,18 @@ tddy_rust_crate(
     name = "tddy-session-lifecycle-whole-tools-cli-tests",
     testonly = True,
     lib = False,
+    # The hosts these suites build run `tddy-git`, as the daemon does (`tests/host_git/fixture.rs`).
+    crate_features = [
+        "default",
+        "real-git",
+    ],
     dev_deps = [
+        "//packages/tddy-git",
+        "//packages/tddy-git/api:api",
         "//packages/tddy-discovery/api:api",
         "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
         "//packages/tddy-fs-testing",
-        "//packages/tddy-accounts",
+        "//packages/tddy-accounts/records:tddy-accounts-records",
         "//packages/tddy-connectrpc",
         "//packages/tddy-tool-engine",
         "//packages/tddy-usage",
@@ -49,6 +56,13 @@ tddy_rust_crate(
         "//packages/tddy-worktree-service",
         "//packages/tddy-worktree-service/api:api",
         "//packages/tddy-workspace-bins",
+        "//packages/tddy-credentials/api:api",
+        "//packages/tddy-credentials/testing:tddy-credentials-testing",
+        "//packages/tddy-workflow-recipes",
+        "//packages/tddy-workflow-recipes/api:api",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-workflow",
     ],
     # Joins a LiveKit server (`LIVEKIT_TESTKIT_WS_URL`): a `livekit` target, run with `--config=livekit`
     # through `scripts/bazel-livekit.sh`.

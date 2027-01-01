@@ -22,7 +22,7 @@
 //! and attributing them to a person's GitHub account would put commits in a person's name that
 //! the person never made. The two identities are separate on purpose; this module owns one of them.
 
-use tddy_accounts::{ActingIdentity, GitIdentity};
+use tddy_accounts_records::{ActingIdentity, GitIdentity};
 
 /// The four `git` environment variables a session's commits are made under.
 ///

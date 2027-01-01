@@ -341,8 +341,7 @@ pub(super) struct DaemonStackGitTools {
     github_cli: GithubCli,
     github: AttachedGithub,
     /// Where a change of a work item is published for its queue's owner (`#workqueue` 8/14, 14/14).
-    notification_bus:
-        Option<Arc<tddy_session_activity::session_notifications::SessionNotificationBus>>,
+    notification_bus: Option<crate::work_queue::activity::SessionPublisher>,
     /// How the group session spawn starts the session (`#pr-groups` 5/5): this host's start path,
     /// or the suite's recording double.
     group_session_start: Arc<dyn group_legs::GroupSessionStarts>,

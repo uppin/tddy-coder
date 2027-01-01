@@ -13,11 +13,10 @@
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-12-20-vault-prompt-unlock-gate.md
 
 use async_trait::async_trait;
-use tddy_accounts::{
-    settle_vault, VaultOperation, VaultPassphraseAsker, VaultPassphraseRequest, VaultPromptAbout,
+use tddy_accounts_api::api::{
+    VaultGate, VaultOperation, VaultPassphraseAsker, VaultPassphraseRequest, VaultPromptAbout,
     VaultPrompting,
 };
-use tddy_credentials::{SessionVaults, UnlockThrottle};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::start_phase::Step as StartStep;
 use tddy_service_interface::proto::session::StartSessionRequest;
@@ -106,15 +105,6 @@ impl VaultPassphraseAsker for StartVaultAsker<'_> {
     }
 }
 
-/// The vault a start on this daemon reads: the daemon's open vaults, its one unlock throttle, and
-/// the label the operator knows the daemon by.
-#[derive(Clone, Copy)]
-pub struct StartVault<'a> {
-    pub vaults: &'a SessionVaults,
-    pub throttle: &'a UnlockThrottle,
-    pub daemon_label: &'a str,
-}
-
 /// Whether a start `req` may ask for its owner's vault passphrase: [`VaultPrompting::FailFast`]
 /// for a daemon with no askpass endpoint or a caller with no GitHub user;
 /// [`VaultPrompting::AskOperator`] otherwise — waiting `AtStart` for a start made at the
@@ -151,7 +141,7 @@ pub fn start_vault_prompting<'a>(
 }
 
 /// Settle the vault of the start `req`'s owner (`operator`) before the start dispatches: through
-/// [`tddy_accounts::settle_vault`], asking through a [`StartVaultAsker`] over `asker` that reports to
+/// `gate`, asking through a [`StartVaultAsker`] over `asker` that reports to
 /// `progress`, honours `cancel` and knows the start ends at `expires_at`. A refusal is the start's
 /// operator-facing failure, naming the vault and the daemon.
 #[allow(clippy::too_many_arguments)]
@@ -159,17 +149,15 @@ impl crate::launch_ports::LaunchSessions {
     /// Settle the vault a start on this daemon reads, before the CLI/tool dispatch: a locked one
     /// is asked for once, here, so every later vault read in the start finds it open.
     ///
-    /// Nothing is settled on a host that keeps no vaults, or with no throttle wired: the start
-    /// reads fail per-read, as before `#vault-prompt` 3/5.
+    /// Nothing is settled on a host with no gate (one that keeps no vaults): the start reads fail
+    /// per-read, as before `#vault-prompt` 3/5.
     pub(crate) async fn settle_the_start_vault(
         &self,
         req: &StartSessionRequest,
         progress: &AttachmentProgressSink,
         bounds: crate::start_key_unlock::StartBounds<'_>,
     ) -> Result<(), Status> {
-        let (Some(vaults), Some(throttle)) =
-            (self.vaults.as_deref(), self.unlock_throttle.as_deref())
-        else {
+        let Some(gate) = self.vault_gate.as_deref() else {
             return Ok(());
         };
         let asker = self
@@ -178,11 +166,7 @@ impl crate::launch_ports::LaunchSessions {
             .map(|inner| StartVaultAsker::new(inner, progress, bounds.cancel, bounds.expires_at));
         let operator = self.operator_of(req);
         settle_the_start_vault(
-            StartVault {
-                vaults,
-                throttle,
-                daemon_label: &self.daemon_label,
-            },
+            gate,
             req,
             operator.as_deref(),
             asker
@@ -197,7 +181,7 @@ impl crate::launch_ports::LaunchSessions {
 }
 
 pub async fn settle_the_start_vault(
-    vault: StartVault<'_>,
+    gate: &dyn VaultGate,
     req: &StartSessionRequest,
     operator: Option<&str>,
     asker: Option<&dyn VaultPassphraseAsker>,
@@ -213,13 +197,7 @@ pub async fn settle_the_start_vault(
             .as_ref()
             .map(|asker| asker as &dyn VaultPassphraseAsker),
     );
-    settle_vault(
-        vault.vaults,
-        vault.throttle,
-        vault.daemon_label,
-        operator.unwrap_or_default(),
-        prompting,
-    )
-    .await
-    .map_err(|refusal| refusal.status())
+    gate.settle(operator.unwrap_or_default(), prompting)
+        .await
+        .map_err(|refusal| refusal.status())
 }

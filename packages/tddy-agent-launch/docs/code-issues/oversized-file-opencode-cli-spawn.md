@@ -24,6 +24,7 @@ wiring, slot files and pointer, launch, workflow hand-off) are the obvious seams
 | 2026-12-26 | 567 | **worse** by 4 (563 → 567): `#flat-deps` 15/15 (#1385), signature growth from passing the `Fs` port. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-30 | 567 → 563 | **better** by 4 in #1599 (`#flat-t4` 29): the session user's shell is the port, so the casts go. Still over budget |
 | 2026-12-31 | 563 -> 565 | **worse** by 2 in #1620 (`#flat-t4` 52): the start passes the `SemanticIndexer` port on. Split deferred: under 5 lines |
+| 2026-12-31 | 565 → 567 | **worse** by 2 in #1641 (`#flat-t4` 70): the start passes the answer-wait record. Split deferred: under 5 lines |
 
 ## What the tool found
 

@@ -125,7 +125,7 @@ async fn a_cancelled_prompt_fails_the_agents_git_at_once() {
 #[test]
 fn the_local_agent_environment_routes_git_ssh_through_the_wrapper_and_carries_no_askpass() {
     // Given the environment a local session's agent runs git with
-    let identity = tddy_accounts::GitIdentity {
+    let identity = tddy_accounts_records::GitIdentity {
         name: "Ada".to_string(),
         email: "ada@example.com".to_string(),
     };

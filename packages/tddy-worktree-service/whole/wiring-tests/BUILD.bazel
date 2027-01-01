@@ -38,6 +38,7 @@ tddy_rust_crate(
         "//packages/tddy-remote-shell/api:api",
         "//packages/tddy-remote-shell/testing:tddy-remote-shell-testing",
         "//packages/tddy-rpc",
+        "//packages/tddy-session-activity",
         "//packages/tddy-service-interface",
         "//packages/tddy-session-lifecycle",
         "//packages/tddy-testing-commons",

@@ -20,9 +20,11 @@ use crate::coder_deployment_probe::HttpCoderDeploymentProbe;
 use crate::provider_model_probe::HttpProviderModelProbe;
 use tddy_accounts::{
     deadline_after, forget_expired, AccountLinker, AccountsServiceImpl, CoderAccounts,
-    LinkChallenge, LinkError, LinkProgress, LinkedAccountStore, LinkedIdentity,
-    ProviderAccountDefaults, SessionSubjectResolver, SessionVaultAccountStore, META_SUBJECT_ID,
+    LinkChallenge, LinkError, LinkProgress, LinkedAccountStore, ProviderAccountDefaults,
+    SessionVaultAccountStore,
 };
+use tddy_accounts_api::api::SessionSubjectResolver;
+use tddy_accounts_records::{LinkedIdentity, META_SUBJECT_ID};
 use tddy_credentials::{
     AccountId, CredentialRecord, ProviderId, SessionVault, SessionVaults, VaultError, VaultState,
 };

@@ -24,7 +24,7 @@ use ensure_project_home_world::{
     a_claude_cli_spec, a_daemon_with_a_github_project_watching_trunks,
     a_daemon_with_a_project_and_coding_agents, World,
 };
-use project_home_support::{a_caller_token, git, PROJECT_ID};
+use project_home_support::{a_caller_token, git, PROJECT_ID, STUB_ECHOED_ALL};
 use real_worktrees::with_real_worktrees;
 use tddy_core::{read_changeset_on, write_changeset_on, Changeset};
 use tddy_git::ensure_home_worktree_on;
@@ -160,12 +160,7 @@ impl World {
             .await
             .expect("the agent is running");
         ALaunch {
-            shown: a_capture_showing(
-                &handle.capture,
-                "ENVDUMP TDDY_REMOTE_DAEMON_SOCKET=[",
-                PTY_STUB_OUTPUT,
-            )
-            .await,
+            shown: a_capture_showing(&handle.capture, STUB_ECHOED_ALL, PTY_STUB_OUTPUT).await,
         }
     }
 }

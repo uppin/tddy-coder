@@ -1,18 +1,20 @@
 # build(bazel): build github, discovery, work-queue and the other service-client crates with Bazel (#bazel-rust-2 7/19)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/service-clients.txt
 build //packages/tddy-accounts:tddy-accounts
+build //packages/tddy-accounts/records:tddy-accounts-records
 test  //packages/tddy-accounts:tddy-accounts-unit
+test  //packages/tddy-accounts/records:tddy-accounts-records-unit
 test  //packages/tddy-accounts:test-account_link_attempt_lifetime
 test  //packages/tddy-accounts:test-account_link_poll_pacing
 test  //packages/tddy-accounts:test-account_linking_acceptance
 test  //packages/tddy-accounts:test-account_linking_unit
-test  //packages/tddy-accounts:test-account_resolution_acceptance
+test  //packages/tddy-accounts/records:test-account_resolution_acceptance
 test  //packages/tddy-accounts:test-accounts_service_acceptance
-test  //packages/tddy-accounts:test-acting_identity_unit
-test  //packages/tddy-accounts:test-acting_token_unit
+test  //packages/tddy-accounts/records:test-acting_identity_unit
+test  //packages/tddy-accounts/records:test-acting_token_unit
 test  //packages/tddy-accounts:test-coder_account_acceptance
-test  //packages/tddy-accounts:test-local_gh_unit
-test  //packages/tddy-accounts:test-project_resolved_identity_acceptance
+test  //packages/tddy-accounts/records:test-local_gh_unit
+test  //packages/tddy-accounts/records:test-project_resolved_identity_acceptance
 test  //packages/tddy-accounts:test-provider_account_defaults_acceptance
 test  //packages/tddy-accounts:test-provider_accounts_acceptance
 test  //packages/tddy-accounts:test-provider_routes_acceptance
@@ -52,7 +54,7 @@ test  //packages/tddy-projects:test-project_orchestrator_defaults_storage
 test  //packages/tddy-projects:test-project_provision_from_facilitator
 test  //packages/tddy-projects:test-project_soft_delete_storage
 test  //packages/tddy-projects:test-project_storage_add_or_get
-test  //packages/tddy-projects:test-remote_git_repo_resolution
+test  //packages/tddy-daemon-kernel/config:test-remote_git_repo_resolution
 build //packages/tddy-remote-git-repo:tddy-remote-git-repo
 test  //packages/tddy-remote-git-repo:tddy-remote-git-repo-unit
 test  //packages/tddy-remote-git-repo:test-credentials_acceptance

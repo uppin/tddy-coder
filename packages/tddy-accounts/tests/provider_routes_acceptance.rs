@@ -9,10 +9,8 @@
 
 use std::sync::Arc;
 
-use tddy_accounts::{
-    endpoints_for, preset, AccountStore, AccountsError, AccountsServiceImpl, ProviderAccount,
-    RouteSupport,
-};
+use tddy_accounts::{AccountStore, AccountsServiceImpl, RouteSupport};
+use tddy_accounts_records::{endpoints_for, preset, AccountsError, ProviderAccount};
 use tddy_credentials_api::api::{AccountId, CredentialRecord, ProviderId, SecretString};
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::accounts::{

@@ -67,7 +67,8 @@ impl WorkQueueRpcHandler {
         let session_dir_for_op = session_dir.clone();
         let repo_root_for_op = repo_root.clone();
         let git = crate::resolved_git(&self.git)?;
-        let plumbing = crate::git_plumbing();
+        let host_git = crate::installed_host_git(&self.host_git)?;
+        let plumbing = std::sync::Arc::clone(&host_git);
         let fs = std::sync::Arc::clone(&self.fs);
         let pulling = std::sync::Arc::clone(&engine);
         let report = tokio::task::spawn_blocking(move || {
@@ -133,12 +134,12 @@ impl WorkQueueRpcHandler {
                 let worktree = wire_same_anyhow(&worktree_leg(
                     engine.as_ref(),
                     &resolver,
+                    &*host_git,
                     Some(&resolution_repo_root),
                     &resolution_branch,
                 ))?;
                 let git = resolver()?;
-                let plumbing = crate::git_plumbing();
-                let remote = match plumbing.remote_branch_ref_sha(
+                let remote = match host_git.remote_branch_ref_sha(
                     &git,
                     &resolution_repo_root,
                     &resolution_branch,
@@ -152,7 +153,7 @@ impl WorkQueueRpcHandler {
                 let base_sync = Some(
                     match tddy_core::base_sync::branch_base_sync(
                         &git,
-                        plumbing.as_ref(),
+                        &*host_git,
                         &resolution_repo_root,
                         &resolution_branch,
                         &resolution_base_branch,

@@ -1,5 +1,4 @@
 use std::path::PathBuf;
-use tddy_git_api::api::GitPlumbing as _;
 
 use crate::work_queue_parent;
 use tddy_session_split::service_util;
@@ -62,6 +61,7 @@ impl LaunchSessions {
                 crate::supervised_start_checks::resolve_local_chain_base_ref(
                     &self.git_program()?,
                     &self.fs,
+                    &self.host_git()?,
                     lookup,
                 )
                 .await
@@ -298,16 +298,13 @@ impl LaunchSessions {
         .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let branch_for_scan = branch.clone();
         let live = self.live_sessions().await;
-        let fs = self.fs.clone();
+        let records = Arc::clone(&self.session_records);
         let owner = service_util::spawn_blocking_with_timeout(
             self.config.spawn_worker_request_timeout(),
             "StartSession: scan sessions by branch",
             move || {
                 tddy_worktree_service_rules::branch_owner::find_session_owning_branch(
-                    &tddy_session_activity::session_reader::DaemonSessionListing::new(
-                        fs.clone(),
-                        live,
-                    ),
+                    &*records.branch_claims(live),
                     &sessions_base,
                     &branch_for_scan,
                 )
@@ -328,11 +325,12 @@ impl LaunchSessions {
         let repo_root = PathBuf::from(&project.main_repo_path);
         let branch_for_suggestion = branch.clone();
         let git = self.git_program()?;
+        let host_git = self.host_git()?;
         let suggested_branch_name = service_util::spawn_blocking_with_timeout(
             self.config.spawn_worker_request_timeout(),
             "StartSession: first free suffixed branch name",
             move || {
-                Ok(tddy_git::GitCli.first_free_suffixed_branch_name(
+                Ok(host_git.first_free_suffixed_branch_name(
                     &git,
                     &repo_root,
                     &branch_for_suggestion,
@@ -400,15 +398,22 @@ impl LaunchSessions {
         let tddy_data_dir = self.tddy_data_dir.clone();
         let os_user = os_user.to_string();
         let fs = Arc::clone(&self.fs);
+        let host_git = self.host_git()?;
         let held_by = if let Some(shell) =
             service_util::supervised_shell_for_user(&self.fs, &os_user)
         {
             crate::supervised_start_checks::find_held_primary_checkout_via_shell(
                 &self.fs,
-                shell.as_ref(),
+                crate::supervised_start_checks::UserShell {
+                    git: &*host_git,
+                    shell: shell.as_ref(),
+                },
                 &tddy_data_dir,
                 &projects_dir,
-                sessions_base,
+                crate::supervised_start_checks::DiskSessionListing {
+                    records: Arc::clone(&self.session_records),
+                    sessions_base,
+                },
                 &os_user,
                 &repo_path,
                 &intent,
@@ -420,12 +425,14 @@ impl LaunchSessions {
             .await?
         } else {
             let git = self.git_program()?;
+            let records = Arc::clone(&self.session_records);
             service_util::spawn_blocking_with_timeout(
                     self.config.spawn_worker_request_timeout(),
                     "StartSession: the primary checkout a start would work in, and who holds it",
                     move || {
                         let Some(held) = crate::supervised_start_checks::the_primary_checkout_of(
                             &git,
+                            &*host_git,
                             &*fs,
                             &tddy_projects::project_storage::FileProjectStore::new(fs.clone()),
                             &tddy_data_dir,
@@ -441,7 +448,7 @@ impl LaunchSessions {
                         let projects =
                             tddy_projects::project_storage::read_projects_on(&*fs, &projects_dir)?;
                         let listing = crate::supervised_start_checks::DiskSessionListing {
-                            fs: fs.clone(),
+                            records,
                             sessions_base,
                         };
                         let main_repo_paths: Vec<&Path> = projects

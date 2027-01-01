@@ -6,4 +6,4 @@
 # The two tddy-index-daemon plan-apply files run in hermetic-cargo.txt: their cause was no `cargo` on the test's PATH.
 test  //packages/tddy-zed-extensions:test-language_server_acceptance
 test  //packages/tddy-host-roster:test-host_launch_tools_shim_acceptance
-test  //packages/tddy-agent-launch:test-host_launch_delivery_acceptance
+test  //packages/tddy-session-lifecycle/whole/wiring-tests:test-host_launch_delivery_acceptance

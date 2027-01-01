@@ -15,13 +15,14 @@ use rstest::rstest;
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
+use tddy_session_activity::api::project_notifications::{
+    ProjectNotificationScope, PROJECT_NOTIFICATION_CAPACITY,
+};
 use tddy_session_activity::project_notification_log::{
-    clamp_wait, ProjectNotificationLog, ProjectNotificationScope, MAX_NOTIFICATION_WAIT,
-    PROJECT_NOTIFICATION_CAPACITY,
+    clamp_wait, ProjectNotificationLog, MAX_NOTIFICATION_WAIT,
 };
-use tddy_session_activity::session_notifications::{
-    SessionNotificationBus, SessionNotificationSubscriber,
-};
+use tddy_session_activity::session_notifications::SessionNotificationBus;
+use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
 
 const PROJECT: &str = "project-a";
 const ADA: &str = "ada";

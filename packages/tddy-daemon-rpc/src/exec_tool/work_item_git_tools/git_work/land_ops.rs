@@ -15,11 +15,10 @@ use tddy_work_queue_rules::lineage::{dependencies_of, planned_line_parent, LineE
 use tddy_work_queue_rules::op_journal::{MergePhase, WorkQueueOpJournal};
 use tddy_work_queue_rules::waves::queue_waves;
 
-use tddy_session_activity::work_queue_activity::WorkQueueChange;
-
 use super::journal::{remove_journal, write_journal};
 use super::queue_ports::DaemonQueueWorld;
 use super::{node_of, GitEnv};
+use crate::work_queue::activity::WorkQueueChange;
 use crate::work_queue::move_activity::MovedQueue;
 
 /// Drive an engine future from the blocking thread the git work runs on.

@@ -1,7 +1,7 @@
 //! A Local gh session's credential: the daemon reads the host's `gh` login for its own operations,
 //! and never hands the token to the session.
 
-use tddy_accounts::local_gh::github_hostname_of;
+use tddy_accounts_records::local_gh::github_hostname_of;
 use tddy_host_service::GithubCli;
 
 /// The token of the host's `gh` login, asked as `os_user` about the GitHub host `git_url` names —

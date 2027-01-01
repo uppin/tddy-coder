@@ -23,6 +23,7 @@ tddy_rust_crate(
         "//packages/tddy-service/acp:tddy-service-acp",
         "//packages/tddy-service/replay:tddy-service-replay",
         "//packages/tddy-session-activity",
+        "//packages/tddy-session-activity/api:api",
         "//packages/tddy-session-files/api",
         "//packages/tddy-workspace-bins",
         "//packages/tddy-worktree-service",

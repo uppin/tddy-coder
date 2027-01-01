@@ -129,8 +129,12 @@ pub fn a_home_daemon_keeping_session_watches(
                 .expect("the session watches open"),
             );
             *kept.lock().unwrap() = Some((Arc::clone(&watches), Arc::clone(&log)));
+            let following = tddy_session_activity::session_watches::logged::LoggedSessionWatches {
+                store: watches,
+                log: Arc::clone(&log),
+            };
             host.with_project_notification_log(log)
-                .with_session_watches(watches)
+                .with_session_watches(Arc::new(following))
         },
     );
     let (watches, log) = kept
@@ -392,17 +396,29 @@ fn minimal_service_with_manager(
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         manager,
-        tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
+        tddy_agent_launch::host_coding_agents::no_coding_agents(std::sync::Arc::new(
+            tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),
+        )),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_artifact_manifests(std::sync::Arc::new(
+        tddy_session_lifecycle::test_util::NoKnownRecipes,
+    ))
+    .with_workflow_recipes(std::sync::Arc::new(
         tddy_session_lifecycle::test_util::NoKnownRecipes,
     ))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
     .with_session_tokens(this_daemons_session_tokens().clone())
+    .with_host_git(suite_host_git())
 }
+
+include!("../host_git/fixture.rs");
+
+/// The stub `claude`'s last line. A test that reads what the stub echoed waits for this one: a
+/// capture that shows any earlier line may still lack the lines after it.
+pub const STUB_ECHOED_ALL: &str = "STUB ECHOED ALL";
 
 /// Executable stub that dumps its argv, `TDDY_SOCKET` and the `TDDY_REMOTE_*` transport, then stays alive like an agent
 /// waiting for input — so a started main is still running when it is ensured again, and the idle
@@ -438,6 +454,7 @@ fn write_argv_and_env_script(dir: &Path) -> PathBuf {
             dump_env("TDDY_REMOTE_SESSION_TOKEN_FILE"),
             dump_env("TDDY_REMOTE_DAEMON_URL"),
             dump_env("TDDY_REMOTE_DAEMON_SOCKET"),
+            format!("echo \"{STUB_ECHOED_ALL}\"\n"),
             "exec cat >/dev/null\n".to_string(),
         ]
         .concat(),

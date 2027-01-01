@@ -10,10 +10,9 @@
   `codex_acp_cli_path`. An operator with `claude-agent-acp` installed anywhere other than where `bunx`
   finds it cannot use the backend at all. Give it the same resolution chain.
 - **`acp.rs` and `codex_acp.rs` are ~80% duplicated.** Identical `acp::Client` impls, identical
-  progress accumulators, identical `run_acp_worker` thread/`LocalSet` loops. `packages/tddy-acp`
-  exists as the extraction target and says so in its `lib.rs` doc comment, but currently holds only
-  `mapping.rs`. The models changeset adds a *third* ACP implementation there rather than unifying;
-  the unification is still owed.
+  progress accumulators, identical `run_acp_worker` thread/`LocalSet` loops. Both are in
+  `tddy-agent-backend`, which is where to unify them. The models changeset adds a *third* ACP
+  implementation rather than unifying; the unification is still owed.
 - **`ListAgentModels` has no peer forwarding.** `connection_service.rs:6247` — the
   `daemon_instance_id` field participates only in the cache key, so the session-creation model
   dropdown cannot enumerate a remote host's catalog even though `ListEligibleDaemons` +

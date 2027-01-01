@@ -166,8 +166,9 @@ async fn two_runners_seeing_the_same_arming_met_run_the_engine_once() {
 
 #[tokio::test]
 async fn a_firing_tells_the_queues_owner_once_naming_who_armed_it() {
+    use crate::work_queue::activity::test_publisher::RecordingPublisher;
+    use crate::work_queue::activity::SessionPublisher;
     use tddy_daemon_kernel::session_notification::SessionNotificationKind;
-    use tddy_session_activity::session_notifications::RecordingSessionNotificationSubscriber;
     // Given n1 armed to merge by octocat, and a bus the owner's activities are recorded on
     let host = a_stack_host(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let merge = an_armed("n1", ScheduleKind::Merge { skip_review: false });
@@ -184,8 +185,8 @@ async fn a_firing_tells_the_queues_owner_once_naming_who_armed_it() {
             ..WorkQueue::default()
         },
     );
-    let recorded = Arc::new(RecordingSessionNotificationSubscriber::new());
-    let bus = Arc::new(SessionNotificationBus::new().with_subscriber(Arc::clone(&recorded)));
+    let recorded = Arc::new(RecordingPublisher::default());
+    let bus: SessionPublisher = recorded.clone();
     let runner = ScheduleRunner::new(Arc::new(DaemonFireSchedule {
         store: tddy_core::work_queue_store::WorkQueueStore::with_fs(
             host.base(),

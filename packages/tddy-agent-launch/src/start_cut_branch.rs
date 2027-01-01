@@ -66,7 +66,7 @@ impl LaunchSessions {
             .map(str::trim)
             .filter(|b| !b.is_empty());
         let cut_its_own_worktree = changeset.worktree.as_deref().is_some_and(|w| {
-            tddy_session_activity::session_deletion::is_daemon_managed_worktree(Path::new(w))
+            tddy_session_activity_rules::managed_worktree::is_daemon_managed_worktree(Path::new(w))
         });
         if intent != Some(BranchWorktreeIntent::NewBranchFromBase) || !cut_its_own_worktree {
             return Ok(None);
@@ -83,8 +83,13 @@ impl LaunchSessions {
         )?;
         Ok(Some(CutBranch {
             git: Arc::clone(&self.git),
-            repo_root: service_util::project_repo_root_for_user(&self.fs, &project, os_user)
-                .await?,
+            repo_root: service_util::project_repo_root_for_user(
+                &self.fs,
+                &*self.host_git()?,
+                &project,
+                os_user,
+            )
+            .await?,
             branch: branch.to_string(),
             as_user: crate::cli_agent_steps::conversation::session_user_shell(&self.fs, os_user),
         }))

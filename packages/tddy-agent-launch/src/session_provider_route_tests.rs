@@ -1,8 +1,8 @@
-//! Unit tests: a session's provider route, resolved at its start from the owner's real vault.
+//! Unit tests: a session's provider route, resolved at its start from the owner's vault.
 //!
-//! The vault is a real sealed one on a temporary directory — the same fixture the GitHub identity
-//! tests use — because what is pinned here is that the route reads **the session owner's** vault,
-//! with that vault's refusals. The account record is written through `tddy_accounts`'s own codec
+//! The vault is the in-memory one — the same fixture the GitHub identity tests use — because what
+//! is pinned here is that the route reads **the session owner's** vault, with that vault's
+//! refusals. The account record is written through `tddy_accounts_records`'s own codec
 //! (#provider-route 1/9), so these tests turn green only once that codec exists.
 //!
 //! Feature: docs/ft/daemon/claude-cli-session.md (Running on a provider account)
@@ -14,10 +14,11 @@
 
 use std::sync::Arc;
 
-use tddy_accounts::{endpoints_for, preset, ProviderAccount};
+use tddy_accounts_records::{endpoints_for, preset, ProviderAccount};
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::provider_route::{RouteChoice, RouteSources, RoutedAgent};
-use tddy_credentials::{AccountId, CredentialStore, SecretString, SessionVaults};
+use tddy_credentials_api::api::{AccountId, SecretString};
+use tddy_credentials_testing::InMemoryVaults;
 use tddy_rpc::{Code, Status};
 use tddy_service_interface::proto::session::StartSessionRequest;
 
@@ -55,46 +56,29 @@ pub(crate) fn adas_meta_account() -> ProviderAccount {
 pub(crate) fn a_daemon_where_ada_holds(
     accounts: &[ProviderAccount],
     unlocked: bool,
-) -> (tempfile::TempDir, SessionAccountAccess) {
-    let (dir, vaults) = adas_vaults_holding(accounts, unlocked);
-    let access = SessionAccountAccess::new(
+) -> SessionAccountAccess {
+    SessionAccountAccess::new(
         &tddy_fs_testing::disk_fs(),
-        Some(vaults),
+        Some(adas_vaults_holding(accounts, unlocked)),
         Arc::new(|t: &str| (t == ADAS_SESSION).then(|| ADA.to_string())),
         ADAS_SESSION,
-    );
-    (dir, access)
+    )
 }
 
 /// The vaults of a daemon on which Ada's holds `accounts`, unlocked (`unlocked: true`) or not.
 pub(crate) fn adas_vaults_holding(
     accounts: &[ProviderAccount],
     unlocked: bool,
-) -> (tempfile::TempDir, Arc<SessionVaults>) {
-    let dir = tempfile::tempdir().expect("a temporary directory");
-    let passphrase = SecretString::new(ADAS_PASSPHRASE);
-    let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        &CredentialStore::path_in(dir.path(), ADA),
-        &passphrase,
-        ADA,
-    )
-    .expect("Ada's vault is created");
-    for account in accounts {
-        store
-            .put(account.to_record(1_760_000_000))
-            .expect("the record is retained");
-    }
-    let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        dir.path(),
-    ));
+) -> Arc<InMemoryVaults> {
+    let records = accounts
+        .iter()
+        .map(|account| account.to_record(1_760_000_000))
+        .collect();
     if unlocked {
-        vaults
-            .unlock(ADA, &passphrase)
-            .expect("Ada's passphrase opens her vault");
+        InMemoryVaults::open_for(ADA, records)
+    } else {
+        InMemoryVaults::locked_for(ADA, ADAS_PASSPHRASE, records)
     }
-    (dir, vaults)
 }
 
 fn on_account(id: &str) -> RouteSources {
@@ -129,6 +113,7 @@ fn the_routed(id: &str) -> RoutedAgent {
 pub(crate) fn the_host_agents() -> Arc<crate::spec_launch::HostCodingAgents> {
     crate::host_coding_agents::host_coding_agents(
         &tddy_fs_testing::disk_fs(),
+        Arc::new(tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build()),
         std::path::Path::new("/nonexistent-tddy-home"),
     )
     .expect("the built-in coding agents load")
@@ -137,7 +122,7 @@ pub(crate) fn the_host_agents() -> Arc<crate::spec_launch::HostCodingAgents> {
 #[test]
 fn a_claude_cli_start_on_a_meta_account_launches_with_the_route_env() {
     // Given Ada holds her Meta account in an unlocked vault
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], true);
 
     // When a claude-cli start chooses it
     let route = resolve_session_route(
@@ -166,7 +151,7 @@ fn a_claude_cli_start_on_a_meta_account_launches_with_the_route_env() {
 #[test]
 fn a_start_that_chooses_nothing_runs_on_the_vendor() {
     // Given
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], true);
 
     // When
     let route = resolve_session_route(
@@ -184,7 +169,7 @@ fn a_start_that_chooses_nothing_runs_on_the_vendor() {
 #[test]
 fn a_locked_vault_refuses_a_routed_start_before_anything_spawns() {
     // Given Ada's vault exists and is not unlocked on this daemon
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], false);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], false);
 
     // When
     let refusal = resolve_session_route(
@@ -203,7 +188,7 @@ fn a_locked_vault_refuses_a_routed_start_before_anything_spawns() {
 #[test]
 fn an_account_the_vault_does_not_hold_is_refused() {
     // Given
-    let (_dir, access) = a_daemon_where_ada_holds(&[], true);
+    let access = a_daemon_where_ada_holds(&[], true);
 
     // When
     let refusal = resolve_session_route(
@@ -221,7 +206,7 @@ fn an_account_the_vault_does_not_hold_is_refused() {
 #[test]
 fn a_harness_that_cannot_run_on_the_account_is_refused_with_the_reason() {
     // Given
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], true);
 
     // When
     let refusal = resolve_session_route(
@@ -267,7 +252,7 @@ fn a_start_request_names_its_session_level_choice() {
 #[test]
 fn a_resumed_claude_cli_session_reapplies_its_account() {
     // Given a session started on Ada's Meta account, recorded in its directory
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
     write_session_provider_account_on(
         &tddy_fs_testing::DiskFs,
@@ -317,7 +302,7 @@ fn a_resumed_session_with_no_record_runs_on_the_vendor() {
 #[test]
 fn a_routed_start_records_its_account_and_model_but_never_its_key() {
     // Given Ada holds her Meta account in an unlocked vault
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
 
     // When a claude-cli start chooses it and records it in the session directory
@@ -351,7 +336,7 @@ fn a_routed_start_records_its_account_and_model_but_never_its_key() {
 #[test]
 fn a_start_on_an_account_with_no_model_is_refused() {
     // Given
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], true);
 
     // When
     let refusal = start_route(
@@ -370,7 +355,7 @@ fn a_start_on_an_account_with_no_model_is_refused() {
 #[test]
 fn a_sandboxed_start_on_an_account_runs_on_that_account() {
     // Given Ada holds her Meta account in an unlocked vault and a session directory to start in
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let sessions = tempfile::tempdir().expect("a sessions directory");
     let session_dir = sessions.path().join("session");
 
@@ -409,7 +394,7 @@ fn a_sandboxed_start_on_an_account_runs_on_that_account() {
 #[test]
 fn a_sandboxed_start_that_chooses_nothing_runs_on_the_vendor() {
     // Given Ada holds an account but the session chooses none, and a session directory to start in
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let sessions = tempfile::tempdir().expect("a sessions directory");
     let session_dir = sessions.path().join("session");
 
@@ -432,7 +417,7 @@ fn a_sandboxed_start_that_chooses_nothing_runs_on_the_vendor() {
 #[test]
 fn a_resumed_sandboxed_session_reapplies_its_account_as_a_route() {
     // Given a sandboxed session started on Ada's Meta account, recorded in its directory
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
     write_session_provider_account_on(
         &tddy_fs_testing::DiskFs,
@@ -468,7 +453,7 @@ fn a_resumed_sandboxed_session_reapplies_its_account_as_a_route() {
 #[test]
 fn a_resume_whose_account_was_removed_is_refused_rather_than_run_on_the_vendor() {
     // Given a session recorded on Ada's Meta account, which her vault no longer holds
-    let (_dir, access) = a_daemon_where_ada_holds(&[], true);
+    let access = a_daemon_where_ada_holds(&[], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
     write_session_provider_account_on(
         &tddy_fs_testing::DiskFs,
@@ -496,7 +481,7 @@ fn a_resume_whose_account_was_removed_is_refused_rather_than_run_on_the_vendor()
 #[test]
 fn a_resumed_session_on_its_vendor_gets_no_route_env() {
     // Given a session directory with no account record
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
 
     // When / Then
@@ -544,7 +529,7 @@ fn start_a_claude_cli_session_dir(
 #[test]
 fn a_routed_claude_cli_start_records_its_account_in_the_session_dir_it_creates() {
     // Given Ada holds her Meta account in an unlocked vault
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let sessions_base = tempfile::tempdir().expect("a sessions base");
 
     // When a claude-cli start on it creates its session directory
@@ -573,7 +558,7 @@ fn a_routed_claude_cli_start_records_its_account_in_the_session_dir_it_creates()
 #[test]
 fn a_refused_claude_cli_start_creates_no_session_dir() {
     // Given Ada's vault is locked
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], false);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], false);
     let sessions_base = tempfile::tempdir().expect("a sessions base");
 
     // When a claude-cli start chooses her account
@@ -600,7 +585,7 @@ fn a_refused_claude_cli_start_creates_no_session_dir() {
 #[test]
 fn a_claude_cli_start_on_its_vendor_creates_its_session_dir_with_no_record() {
     // Given
-    let (_dir, access) = a_daemon_where_ada_holds(&[], true);
+    let access = a_daemon_where_ada_holds(&[], true);
     let sessions_base = tempfile::tempdir().expect("a sessions base");
 
     // When
@@ -631,7 +616,7 @@ fn a_claude_cli_start_on_its_vendor_creates_its_session_dir_with_no_record() {
 #[test]
 fn an_opencode_cli_start_on_an_account_carries_its_route_inline_and_writes_no_file() {
     // Given Ada holds her Meta account, and OpenCode's session directory is empty
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
     let opencode = the_spec("opencode");
 
@@ -674,7 +659,7 @@ fn an_opencode_cli_start_on_an_account_carries_its_route_inline_and_writes_no_fi
 #[test]
 fn an_opencode_start_that_chooses_nothing_writes_nothing_and_records_nothing() {
     // Given
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
     let opencode = the_spec("opencode");
 
@@ -700,7 +685,7 @@ fn an_opencode_start_that_chooses_nothing_writes_nothing_and_records_nothing() {
 #[test]
 fn an_opencode_start_records_its_account_and_model_but_never_its_key() {
     // Given
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
     let opencode = the_spec("opencode");
 
@@ -742,7 +727,7 @@ fn an_opencode_start_on_an_account_that_serves_neither_openai_protocol_is_refuse
             .expect("anthropic endpoints"),
         api_key: SecretString::new("an-anthropic-key"),
     };
-    let (_dir, access) = a_daemon_where_ada_holds(&[account], true);
+    let access = a_daemon_where_ada_holds(&[account], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
     let opencode = the_spec("opencode");
 
@@ -768,7 +753,7 @@ fn an_opencode_start_on_an_account_that_serves_neither_openai_protocol_is_refuse
 #[test]
 fn a_resumed_opencode_session_regenerates_its_inline_config_from_the_vault_as_it_stands() {
     // Given a session recorded on the Meta account
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
     write_session_provider_account_on(
         &tddy_fs_testing::DiskFs,
@@ -804,7 +789,7 @@ fn a_resumed_opencode_session_regenerates_its_inline_config_from_the_vault_as_it
 #[test]
 fn a_resumed_opencode_session_on_its_own_setup_gets_no_route() {
     // Given a session directory with no account record
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let session_dir = tempfile::tempdir().expect("a session directory");
     let opencode = the_spec("opencode");
 
@@ -863,7 +848,7 @@ fn a_cli_session_type_carries_the_route_support_its_spec_declares() {
 #[test]
 fn an_agent_asked_for_by_a_host_with_no_coding_agents_is_refused_when_a_route_is_asked() {
     // Given Ada holds her account, and the host has no coding agents installed
-    let (_dir, access) = a_daemon_where_ada_holds(&[adas_meta_account()], true);
+    let access = a_daemon_where_ada_holds(&[adas_meta_account()], true);
     let on_host = on_the_claude_agent(None);
 
     // When a start chooses the account, and one chooses nothing

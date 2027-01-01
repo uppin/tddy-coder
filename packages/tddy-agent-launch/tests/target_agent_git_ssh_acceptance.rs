@@ -245,7 +245,7 @@ async fn a_cancelled_prompt_fails_the_target_agents_git_at_once() {
 #[test]
 fn the_target_agent_environment_routes_git_ssh_through_the_wrapper() {
     // Given the git environment a target session's agent is launched with
-    let identity = tddy_accounts::GitIdentity {
+    let identity = tddy_accounts_records::GitIdentity {
         name: "Ada".to_string(),
         email: "ada@example.com".to_string(),
     };

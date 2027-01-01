@@ -35,6 +35,8 @@ pub(crate) struct FlowSite {
     pub unavailable_reason: String,
     /// What reads the commit flow of `repo_root`.
     pub engine: Arc<dyn WorkQueueEngine>,
+    /// The git that read goes through.
+    pub host_git: Arc<dyn tddy_git_api::api::HostGit>,
 }
 
 /// Where the line edges and the checkout come from, for the queue `queue_id` (its owning session).
@@ -50,6 +52,7 @@ pub(crate) struct FlowInputs<'a> {
     pub queue: &'a WorkQueue,
     pub trunk: &'a str,
     pub engine: &'a AttachedEngine,
+    pub host_git: &'a crate::HostGitSlot,
 }
 
 pub(crate) async fn flow_site(
@@ -57,6 +60,8 @@ pub(crate) async fn flow_site(
     inputs: FlowInputs<'_>,
 ) -> Result<FlowSite, String> {
     let engine = inputs.engine.get()?;
+    let host_git = crate::installed_host_git(inputs.host_git)
+        .map_err(|status| status.message().to_string())?;
     let site = inputs.pull_requests.site_for_session(
         inputs.os_user,
         inputs.caller_session_id,
@@ -89,6 +94,7 @@ pub(crate) async fn flow_site(
         repo_root,
         unavailable_reason,
         engine,
+        host_git,
     })
 }
 
@@ -101,9 +107,8 @@ pub(crate) async fn read_flow<T: Send + 'static>(
         + Send
         + 'static,
 ) -> Result<T, String> {
-    let flow = site
-        .engine
-        .commit_flow(git, &crate::git_plumbing(), &site.repo_root);
+    let plumbing: Arc<dyn tddy_git_api::api::GitPlumbing> = site.host_git.clone();
+    let flow = site.engine.commit_flow(git, &plumbing, &site.repo_root);
     let items = site.items.clone();
     tokio::task::spawn_blocking(move || {
         flow.fetch()?;
@@ -248,6 +253,7 @@ impl WorkQueueRpcHandler {
                 queue: &queue,
                 trunk: &trunk,
                 engine: &self.work_queue_engine,
+                host_git: &self.host_git,
             },
         )
         .await

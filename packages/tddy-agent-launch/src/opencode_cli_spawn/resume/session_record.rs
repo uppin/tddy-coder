@@ -42,6 +42,10 @@ pub(super) struct ResumedSession<'a> {
     pub(in crate::opencode_cli_spawn) wiring: ResumedWiring,
     /// Where the main terminal's recording is kept.
     pub(in crate::opencode_cli_spawn) tddy_data_dir: &'a Path,
+    /// The launch scripts cached in the tddy home, which a resume on a target reads; `None`, on
+    /// a host given none, refuses such a resume.
+    pub(in crate::opencode_cli_spawn) launch_scripts:
+        Option<Arc<dyn tddy_host_roster_api::api::launch_scripts::CachedLaunchScripts>>,
     /// The filesystem the resume reads and writes through.
     pub(in crate::opencode_cli_spawn) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// How long a target session's resumed agent must stay up to count as started.

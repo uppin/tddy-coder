@@ -178,9 +178,10 @@ impl WorkQueueRpcHandler {
         response: &Response<WorkItemLinksResponse>,
     ) -> Result<(), Status> {
         use std::collections::{HashMap, HashSet};
-        use tddy_session_activity::pr_activity::PrRepo;
+        use tddy_session_activity_rules::pull_requests::PrRepo;
 
         let Some(watcher) = &self.pr_watcher else {
+            log::debug!("this host watches no pull requests: the queue's edit syncs none");
             return Ok(());
         };
         let stack: WorkQueue = serde_json::from_str(&response.get_ref().work_queue_json)

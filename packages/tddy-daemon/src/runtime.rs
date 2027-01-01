@@ -94,7 +94,7 @@ pub struct RuntimeOptions {
     /// (the operator channel and the notification stream), so a host's delivery never precedes
     /// either. Empty for a host that listens to nothing — the `tddy-daemon` binary among them.
     pub notification_subscribers:
-        Vec<Arc<dyn tddy_session_lifecycle::session_notifications::SessionNotificationSubscriber>>,
+        Vec<Arc<dyn tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber>>,
     /// The host's native webview evaluation for the app debug tools (`#app-debug` n5): Tddy Desktop
     /// hands it over so a desktop window's approved scripts run outside the page's CSP. `None` for
     /// every other host.
@@ -205,7 +205,7 @@ impl RuntimeOptions {
     pub fn with_notification_subscriber(
         mut self,
         subscriber: Arc<
-            dyn tddy_session_lifecycle::session_notifications::SessionNotificationSubscriber,
+            dyn tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber,
         >,
     ) -> Self {
         self.notification_subscribers.push(subscriber);
@@ -418,8 +418,12 @@ pub async fn build(
     // The daemon's one coding-agent registry (built-ins and `<tddy home>/tools`), loaded once, before
     // anything is assembled over it: a registry that does not load stops the start, whatever is
     // mounted. Telegram, the reserved-ids step and the session host share this instance.
+    let agents_fs: std::sync::Arc<dyn tddy_fs::Fs> = std::sync::Arc::new(tddy_fs::DiskFs);
     let coding_agents = tddy_agent_launch::host_coding_agents::host_coding_agents(
-        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        &agents_fs,
+        std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
+            std::sync::Arc::clone(&agents_fs),
+        )),
         &identity.keys.tddy_data_dir,
     )?;
     // The git every service below runs, resolved once: one that cannot be resolved stops the start.

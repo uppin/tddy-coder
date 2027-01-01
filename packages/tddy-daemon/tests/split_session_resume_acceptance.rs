@@ -261,6 +261,7 @@ fn a_service(
         ),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
+    .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
@@ -1107,6 +1108,7 @@ async fn refuse_a_resume_that_cannot_read_the_roster(
         ),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
+    .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))

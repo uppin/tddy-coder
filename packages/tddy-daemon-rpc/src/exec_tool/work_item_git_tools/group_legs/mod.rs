@@ -34,8 +34,6 @@ use tddy_tool_engine::work_group_tools::WORK_GROUP_SPAWN_SESSION;
 use tddy_tool_engine::work_queue_tools::{addressed_stack_id, WorkQueueCaller};
 use tddy_worktree_service_rules::session_target::TargetRecord;
 
-use tddy_git::worktree_path_for_branch;
-
 use super::{git_work, DaemonStackGitTools};
 
 /// The two group-session tools' arguments, as the daemon legs read them. `group_id` (and, for the
@@ -128,11 +126,12 @@ pub(super) async fn execute_group_session_tool(
 /// is not the member's to reuse (and its holder is not the branch's). `None` when there is none.
 pub(super) fn the_branchs_worktree(
     git: &tddy_git_exec_contract::GitResolver,
+    plumbing: &dyn tddy_git_api::api::GitPlumbing,
     repo_root: &Path,
     branch: &str,
 ) -> Option<std::path::PathBuf> {
     let program = git().ok()?;
-    let worktree = worktree_path_for_branch(&program, repo_root, branch)?;
+    let worktree = plumbing.worktree_path_for_branch(&program, repo_root, branch)?;
     (git_work::git(git, &worktree, &["rev-parse", "--abbrev-ref", "HEAD"])
         .ok()
         .as_deref()

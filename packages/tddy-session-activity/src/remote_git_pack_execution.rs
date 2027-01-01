@@ -10,7 +10,8 @@ use tddy_worktree_service_api::api::remote_git::{
 };
 use tddy_worktree_service_rules::pack_execution::{pack_execution_for_session, PackExecution};
 
-use crate::session_reader::{list_sessions_in_dir_on, SessionEntry};
+use crate::session_reader::list_sessions_in_dir_on;
+use tddy_session_activity_api::api::session_records::SessionEntry;
 
 /// Production resolver: when a project has an SSH-backed session, pack verbs run on that target.
 pub fn pack_execution_resolver_from_sessions(

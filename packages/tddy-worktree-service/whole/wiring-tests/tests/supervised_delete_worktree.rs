@@ -11,8 +11,20 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::{write_changeset_on, write_session_metadata_on, Changeset, SessionMetadata};
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_remote_shell_testing::{ExecOutput, InMemoryShell};
+use tddy_session_activity::session_records::HostSessionRecords;
 use tddy_session_split::as_user_session_deletion::delete_session_directory_via_shell;
 use tddy_worktree_service::host_worktrees::GitHostWorktrees;
+
+/// The records of a host with the shipped coding agents, over the real disk.
+fn the_session_records() -> HostSessionRecords {
+    HostSessionRecords::new(
+        tddy_fs_testing::disk_fs(),
+        Some(Arc::new(
+            tddy_coding_agent_specs::CodingAgentRegistry::builtin()
+                .expect("the built-in coding agents load"),
+        )),
+    )
+}
 
 fn write_project_and_session(
     sessions_base: &Path,
@@ -143,7 +155,7 @@ async fn delete_session_directory_via_shell_removes_owned_worktree_via_shell_and
             &tddy_projects::project_storage::FileProjectStore::new(tddy_fs_testing::disk_fs()),
             &projects_dir,
         )),
-        Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
+        &the_session_records(),
     )
     .await
     .expect("supervised delete must succeed");
@@ -190,7 +202,7 @@ async fn delete_session_directory_via_shell_leaves_non_owned_checkout_untouched(
             &tddy_projects::project_storage::FileProjectStore::new(tddy_fs_testing::disk_fs()),
             &projects_dir,
         )),
-        Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
+        &the_session_records(),
     )
     .await
     .expect("delete must succeed");
@@ -234,7 +246,7 @@ async fn delete_session_directory_via_shell_prunes_registration_when_checkout_li
             &tddy_projects::project_storage::FileProjectStore::new(tddy_fs_testing::disk_fs()),
             &projects_dir,
         )),
-        Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
+        &the_session_records(),
     )
     .await
     .expect("delete must succeed");

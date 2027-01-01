@@ -22,7 +22,26 @@ use tddy_service_interface::proto::activity::{
     SessionUsageSnapshot, StreamAcpReplayRequest, StreamMode, StreamSessionActivityRequest,
     StreamSessionNotificationsRequest, StreamSessionUsageRequest,
 };
+use tddy_session_activity_rules::path_access::{PathAccessAnswerError, PendingPathAccess};
+use tddy_session_activity_rules::path_grants::mode_name;
 use tddy_worktree_service_api::api::stream::MpscResultStream;
+
+/// A request as `ListPathAccessRequests` carries it.
+fn path_access_request_proto(
+    pending: PendingPathAccess,
+) -> tddy_service_interface::proto::activity::PathAccessRequest {
+    tddy_service_interface::proto::activity::PathAccessRequest {
+        request_id: pending.request_id,
+        paths: pending
+            .paths
+            .iter()
+            .map(|p| p.display().to_string())
+            .collect(),
+        mode: mode_name(pending.mode).to_string(),
+        reason: pending.reason,
+        requested_at_unix_ms: pending.requested_at_unix_ms,
+    }
+}
 
 #[async_trait]
 impl tddy_service_interface::proto::activity::ActivityService for ActivityServiceImpl {
@@ -91,7 +110,7 @@ impl tddy_service_interface::proto::activity::ActivityService for ActivityServic
                     .path_access
                     .pending(&req.session_id)
                     .into_iter()
-                    .map(crate::path_access::PendingPathAccess::into_proto)
+                    .map(path_access_request_proto)
                     .collect(),
             },
         ))
@@ -108,12 +127,10 @@ impl tddy_service_interface::proto::activity::ActivityService for ActivityServic
         self.path_access
             .answer(&req.session_id, &req.request_id, req.allow)
             .map_err(|e| match e {
-                crate::path_access::PathAccessAnswerError::NotPending { request_id } => {
-                    Status::not_found(format!(
-                        "access request {request_id} is not waiting for an answer"
-                    ))
-                }
-                crate::path_access::PathAccessAnswerError::GrantNotWritten(e) => {
+                PathAccessAnswerError::NotPending { request_id } => Status::not_found(format!(
+                    "access request {request_id} is not waiting for an answer"
+                )),
+                PathAccessAnswerError::GrantNotWritten(e) => {
                     Status::internal(format!("the grant could not be written: {e}"))
                 }
             })?;

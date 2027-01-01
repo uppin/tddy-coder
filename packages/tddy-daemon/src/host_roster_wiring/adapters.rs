@@ -4,9 +4,9 @@ use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 use tddy_host_roster::{
-    DaemonDiskSource, DiskProbeFailure, HostDescription, HostDisk, RosterClock, RosterError,
-    RosterHostKind, ShellForHost,
+    DaemonDiskSource, DiskProbeFailure, HostDescription, RosterClock, ShellForHost,
 };
+use tddy_host_roster_api::api::roster_values::{HostDisk, RosterError, RosterHostKind};
 use tddy_host_service::coder_derived_hosts::{CoderAccountSource, CoderDerivedHosts};
 use tddy_host_service::coder_workspaces::{CoderCredentialError, CoderCredentialSource};
 use tddy_host_service::derived_hosts::{DerivedHostKind, DerivedHostSource, SshConfigDerivedHosts};

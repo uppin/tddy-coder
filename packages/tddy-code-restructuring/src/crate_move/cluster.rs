@@ -17,6 +17,7 @@ use super::module_home;
 
 use super::new_crate::{self, NewCrate};
 
+use super::contract_crates::{CarriedInterfaces, Crossing};
 use super::malformed;
 use crate::crate_move::{carried, moving, test_modules};
 use crate::edit::{FileEdit, TextEdit, VisibilityChange};
@@ -132,12 +133,13 @@ pub(crate) fn resolved_cluster(
     workspace: &Workspace<'_>,
     cluster: &MovingCluster,
 ) -> Result<(WorkspaceEdit, Vec<VisibilityChange>)> {
-    let (edit, report) = match &cluster.creates {
+    let (edit, report, interfaces) = match &cluster.creates {
         None => widened_cluster(engine, workspace, cluster),
         Some(creation) => creating(engine, workspace, cluster, creation),
     }?;
     // A Bazel workspace's build files say what each crate depends on, as its manifest does.
-    Ok((super::bazel_deps::declared(workspace, edit)?, report))
+    let edit = super::bazel_deps::declared(workspace, edit, &interfaces)?;
+    Ok((edit, report))
 }
 
 /// [`resolve_cluster`] for a set that moves into a crate it creates: the creation is refused where
@@ -149,7 +151,7 @@ fn creating(
     workspace: &Workspace<'_>,
     cluster: &MovingCluster,
     creation: &NewCrate,
-) -> Result<(WorkspaceEdit, Vec<VisibilityChange>)> {
+) -> Result<(WorkspaceEdit, Vec<VisibilityChange>, CarriedInterfaces)> {
     let first = cluster
         .members
         .first()
@@ -173,16 +175,17 @@ fn creating(
     by_name
         .members
         .sort_by(|left, right| left.path.cmp(&right.path));
-    let (edit, report) = widened_cluster(engine, &seeded, &by_name)?;
+    let (edit, report, interfaces) = widened_cluster(engine, &seeded, &by_name)?;
     let folded = WorkspaceEdit {
         changes: new_crate::folded(&skeleton, edit.changes)?,
     };
-    Ok((folded, report))
+    Ok((folded, report, interfaces))
 }
 
 /// [`resolve_cluster`]'s edit with the visibilities the move has to widen written into it, and the
 /// report of them: every declaration of a moving file that something staying outside still reaches
-/// becomes `pub`, because nothing narrower reaches across a crate boundary.
+/// becomes `pub`, because nothing narrower reaches across a crate boundary. Beside it, the interfaces
+/// the destination's build file has to list, which the edit does not do yet.
 ///
 /// # Errors
 ///
@@ -192,17 +195,19 @@ pub(crate) fn widened_cluster(
     engine: &mut dyn ModuleReferences,
     workspace: &Workspace<'_>,
     cluster: &MovingCluster,
-) -> Result<(WorkspaceEdit, Vec<VisibilityChange>)> {
-    let (edit, surveys) = cluster_edits(engine, workspace, cluster)?;
-    super::widening::widened(workspace, cluster, edit, &surveys)
+) -> Result<(WorkspaceEdit, Vec<VisibilityChange>, CarriedInterfaces)> {
+    let (edit, surveys, interfaces) = cluster_edits(engine, workspace, cluster)?;
+    let (edit, report) = super::widening::widened(workspace, cluster, edit, &surveys)?;
+    Ok((edit, report, interfaces))
 }
 
-/// The edit of a whole cluster before any visibility is widened, and each member's survey.
+/// The edit of a whole cluster before any visibility is widened, each member's survey, and the
+/// interfaces it carries.
 fn cluster_edits(
     engine: &mut dyn ModuleReferences,
     workspace: &Workspace<'_>,
     cluster: &MovingCluster,
-) -> Result<(WorkspaceEdit, Vec<super::Survey>)> {
+) -> Result<(WorkspaceEdit, Vec<super::Survey>, CarriedInterfaces)> {
     let members = read_members(workspace, cluster)?;
     let mut the_set = carried::TheSet::of(workspace, &members)?;
     let following = test_modules::following_of(engine, workspace, &members)?;
@@ -253,7 +258,7 @@ fn cluster_edits(
 
     // Read off the first member because every member shares them: `read_members` refuses a set
     // whose members leave different crates, and the destination is the set's own field.
-    absorb_across_the_set(
+    let interfaces = absorb_across_the_set(
         workspace,
         members,
         &mut merged,
@@ -267,6 +272,7 @@ fn cluster_edits(
             changes: merged.changes(),
         },
         surveys.into_iter().chain(children).collect(),
+        interfaces,
     ))
 }
 
@@ -291,7 +297,7 @@ fn absorb_after_the_loop(
 }
 
 /// The edits every member of the set shares: the destination's manifest, its dependents, and the workspace
-/// members list.
+/// members list. Answers the interfaces the set carries, which are in no manifest.
 fn absorb_across_the_set(
     workspace: &Workspace<'_>,
     members: Vec<super::Move>,
@@ -299,9 +305,16 @@ fn absorb_across_the_set(
     crates_named: BTreeSet<String>,
     mut dev_crates_named: BTreeSet<String>,
     keeps_naming_it: BTreeSet<String>,
-) -> Result<()> {
+) -> Result<CarriedInterfaces> {
     let across_the_set = &members[0];
     dev_crates_named.retain(|named| !crates_named.contains(named));
+    let mut crossing = Crossing::between(
+        workspace,
+        &across_the_set.origin,
+        &across_the_set.destination,
+    )?;
+    let crates_named = crossing.left_to_manifests(workspace, crates_named, false)?;
+    let dev_crates_named = crossing.left_to_manifests(workspace, dev_crates_named, true)?;
     merged.absorb(across_the_set.destination_manifest(
         workspace,
         &crates_named,
@@ -309,7 +322,7 @@ fn absorb_across_the_set(
     )?);
     merged.absorb_all(across_the_set.dependents_on_the_destination(workspace, &keeps_naming_it)?);
     merged.absorb_all(across_the_set.workspace_members(workspace)?);
-    Ok(())
+    Ok(crossing.carried())
 }
 
 /// Every member as the move it is, refusing a set that cannot be resolved as one.

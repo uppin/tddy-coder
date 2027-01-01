@@ -26,9 +26,11 @@
 //! `#[serial]` so they own it alone. The ones under § Session creation is a local operation need no
 //! container at all — their whole subject is that nothing is dialled.
 
+use std::ffi::OsStr;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use livekit::prelude::RoomOptions;
 use livekit::{Room, RoomEvent};
@@ -37,15 +39,17 @@ use serial_test::serial;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_auth::{DaemonSigningKey, SIGNING_KEY_FILE};
 use tddy_daemon_auth_session_tokens::{SessionTokens, StandaloneKeyDirectory};
+use tddy_daemon_extensions::split_rooms::WorktreeSnapshot;
 use tddy_daemon_extensions::{
     IntegrationState, IntegrationStatusBoard, NoSplitRooms, SplitRoomHosting,
 };
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_livekit::room_tokens::room_token_minter;
 use tddy_daemon_livekit::session_room::{
-    session_room_name, SessionRoomRegistry, WORKTREE_ACTIVITY_TOPIC,
+    session_room_name, wip_ref_name, SessionRoomRegistry, WORKTREE_ACTIVITY_TOPIC,
 };
 use tddy_daemon_livekit::{LiveKitSessionReach, LiveKitSplitRooms, LIVEKIT_INTEGRATION_ID};
+use tddy_git_exec_contract::GitProgram;
 use tddy_livekit::{LiveKitRpcClientFactory, RpcClient};
 use tddy_livekit_testkit::LiveKitTestkit;
 use tddy_rpc::{Request, RequestMetadata, RequestTransport, RpcMessage, RpcResult};
@@ -64,6 +68,8 @@ use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::test_util::{RpcFamiliesNotUnderTest, TEST_TOKEN};
 use tddy_testing_commons::stub_scripts::a_stub_agent_script;
 use tddy_testing_commons::wait::eventually_awaiting;
+use tddy_worktree_service::host_worktrees::GitHostWorktrees;
+use tddy_worktree_service_api::api::host_worktrees::{BoundedGit, RoomGit, WorktreeMeasurement};
 
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
@@ -356,6 +362,60 @@ enum ThePlugin {
     NotWired,
 }
 
+/// The room git of every daemon here: the real one, which a test can keep from reading HEAD, as a disk
+/// that does not answer in time does.
+#[derive(Default)]
+struct AGitThatMayNotReadHead {
+    head_is_out_of_reach: AtomicBool,
+    measurements: AtomicUsize,
+}
+
+impl WorktreeMeasurement for AGitThatMayNotReadHead {
+    fn snapshot_worktree_within(
+        &self,
+        git: &GitProgram,
+        root: &Path,
+        budget: Duration,
+    ) -> WorktreeSnapshot {
+        let mut snapshot = GitHostWorktrees.snapshot_worktree_within(git, root, budget);
+        if self.head_is_out_of_reach.load(Ordering::SeqCst) {
+            snapshot.head_commit = String::new();
+        }
+        self.measurements.fetch_add(1, Ordering::SeqCst);
+        snapshot
+    }
+}
+
+impl BoundedGit for AGitThatMayNotReadHead {
+    fn output(
+        &self,
+        git: &GitProgram,
+        root: &Path,
+        args: &[&str],
+        envs: &[(&str, &OsStr)],
+        deadline: Instant,
+    ) -> Result<Vec<u8>, String> {
+        GitHostWorktrees.output(git, root, args, envs, deadline)
+    }
+
+    fn stdout(&self, git: &GitProgram, root: &Path, args: &[&str], deadline: Instant) -> String {
+        GitHostWorktrees.stdout(git, root, args, deadline)
+    }
+
+    fn stdout_with(
+        &self,
+        git: &GitProgram,
+        root: &Path,
+        args: &[&str],
+        envs: &[(&str, &OsStr)],
+        deadline: Instant,
+    ) -> String {
+        GitHostWorktrees.stdout_with(git, root, args, envs, deadline)
+    }
+}
+
+impl RoomGit for AGitThatMayNotReadHead {}
+
 /// The daemon running the agent: it hosts the session room and answers tool calls in it.
 struct FacilitatingDaemon {
     service: DaemonSessionHost,
@@ -368,6 +428,8 @@ struct FacilitatingDaemon {
     /// terminal at all.
     agents: Arc<tddy_session_lifecycle::claude_cli_session::CliSessionManager>,
     config: DaemonConfig,
+    /// What the rooms measure their checkouts with.
+    room_git: Arc<AGitThatMayNotReadHead>,
     /// This daemon's lobby — see [`a_lobby_of_its_own`].
     common_room: String,
     /// The daemon's signing identity — what the browser's token is signed with, and what it mints
@@ -477,10 +539,11 @@ impl FacilitatingDaemon {
         // Wired as the daemon wires it: one room registry shared by the host and the plugin, the
         // plugin installed as the host's reach before the RPC families, and its own service built
         // over the finished host.
+        let room_git = Arc::new(AGitThatMayNotReadHead::default());
         let rooms = Arc::new(SessionRoomRegistry::new(
             tddy_workspace_bins::git_stub::git_program(),
             tddy_fs_testing::disk_fs(),
-            Arc::new(tddy_worktree_service::host_worktrees::GitHostWorktrees),
+            Arc::clone(&room_git) as Arc<dyn RoomGit>,
         ));
         let integrations = IntegrationStatusBoard::new();
         let reach = LiveKitSessionReach::new(
@@ -517,6 +580,7 @@ impl FacilitatingDaemon {
         .with_artifact_manifests(std::sync::Arc::new(
             tddy_session_lifecycle::test_util::NoKnownRecipes,
         ))
+        .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         ))
@@ -546,6 +610,7 @@ impl FacilitatingDaemon {
             integrations,
             agents,
             config,
+            room_git,
             common_room,
             tokens,
             split_rooms,
@@ -1527,6 +1592,92 @@ async fn a_session_gets_its_room_when_something_first_connects_to_it() {
         vec![rpc_identity(INSTANCE_ID)],
         "the facilitating daemon must be the sole participant of the room its connect opened"
     );
+}
+
+impl FacilitatingDaemon {
+    /// Waits until `count` more measurements have ended. The loop measures again only after it has
+    /// finished with a tick, so a second one proves that the first was acted on.
+    async fn measure_again(&self, count: usize) {
+        let measured = || self.room_git.measurements.load(Ordering::SeqCst);
+        let before = measured();
+        eventually_awaiting(
+            &format!("{count} more measurement(s) of the checkout"),
+            ACTIVITY_TIMEOUT,
+            || async {
+                let more = measured() - before;
+                (more >= count)
+                    .then_some(())
+                    .ok_or_else(|| format!("there were {more}"))
+            },
+        )
+        .await;
+    }
+}
+
+/// The commit `name` resolves to in `dir`, or `None` when nothing does.
+fn commit_named(dir: &Path, name: &str) -> Option<String> {
+    let output = tddy_workspace_bins::git_stub::command()
+        .args(["rev-parse", "--verify", "--quiet", name])
+        .current_dir(dir)
+        .output()
+        .expect("git must be on PATH");
+    output
+        .status
+        .success()
+        .then(|| String::from_utf8_lossy(&output.stdout).trim().to_string())
+}
+
+#[tokio::test]
+#[serial]
+async fn a_session_gets_its_room_while_git_cannot_read_its_head_and_its_summary_once_it_can() {
+    // Given a started session, on a disk so slow that git cannot read the checkout's HEAD in time
+    let daemon = FacilitatingDaemon::with_livekit().await;
+    let started = daemon.start_agent_session().await;
+    let worktree = daemon.worktree_of(&started.session_id);
+    let wip_ref = wip_ref_name(&started.session_id);
+    daemon
+        .room_git
+        .head_is_out_of_reach
+        .store(true, Ordering::SeqCst);
+
+    // When a client connects to it
+    daemon
+        .connect_to(&started.session_id)
+        .await
+        .expect("a checkout that answers slowly must not keep a session from being reached");
+
+    // Then the room is there and says that it has no summary yet...
+    let probe = AgentProbe::join(
+        &daemon,
+        &session_room_name(&started.session_id),
+        "probe-slow-disk",
+    )
+    .await;
+    assert_eq!(probe.room_metadata()["summary_unavailable"], true);
+
+    // ...and its ticks publish nothing: without a HEAD the session's work would be a commit without
+    // a parent, and a syncer that meets one stops for good
+    daemon.measure_again(2).await;
+    assert_eq!(commit_named(&worktree, &wip_ref), None);
+
+    // And when git reads HEAD again, a tick fills the summary in and publishes the work on top of it
+    daemon
+        .room_git
+        .head_is_out_of_reach
+        .store(false, Ordering::SeqCst);
+    let head = head_commit_of(&worktree);
+    eventually_awaiting(
+        "the room's metadata to carry the checkout's summary",
+        ACTIVITY_TIMEOUT,
+        || async {
+            let metadata = probe.room_metadata();
+            (metadata["head_commit"] == head && metadata.get("summary_unavailable").is_none())
+                .then_some(())
+                .ok_or_else(|| format!("the room's metadata was {metadata}"))
+        },
+    )
+    .await;
+    assert_eq!(commit_named(&worktree, &format!("{wip_ref}^")), Some(head));
 }
 
 #[tokio::test]

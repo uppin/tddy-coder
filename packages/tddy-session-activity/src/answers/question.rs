@@ -28,18 +28,10 @@ use tddy_changeset_api::api::pending_question::{read_pending_question_on, Pendin
 use tddy_changeset_api::api::session_lifecycle::unified_session_dir_path;
 use tddy_discovery_api::api::subagent::AnsweredBy;
 
-use super::{
-    clear_answered_pending_question, require_orchestrator, AnswerContext, AnswerRefusal,
-    AnsweringCaller,
+use super::{clear_answered_pending_question, require_orchestrator, AnswerContext};
+use crate::api::session_answers::{
+    AnswerRefusal, AnsweredQuestion, AnsweringCaller, QuestionAnswer,
 };
-
-/// One answer to one question of an `AskUserQuestion` call: `question_index` (from 0),
-/// `selected` labels, and `other` free text. The wire type, so the hook, the registry and the tool
-/// speak one shape.
-pub use tddy_service_interface::proto::activity::QuestionAnswer;
-
-/// The tool a permission (not a question) is answered with, named by [`AnswerRefusal::NotAQuestion`].
-pub const ANSWER_SESSION_PERMISSION: &str = "AnswerSessionPermission";
 
 /// The `tool_call_id` the child's activity records an answer to `request_id` under:
 /// `question:<request_id>`, beside `6/8`'s `permission:<request_id>`.
@@ -67,17 +59,6 @@ pub fn answered_question_output(answered_by: &str, answers: &[QuestionAnswer]) -
         })
         .collect();
     json!({ "answeredBy": answered_by, "answers": answers })
-}
-
-/// An answer that was delivered.
-#[derive(Debug, Clone, PartialEq)]
-pub struct AnsweredQuestion {
-    pub session_id: String,
-    pub request_id: String,
-    /// The orchestrator's session id.
-    pub answered_by: String,
-    pub answers: Vec<QuestionAnswer>,
-    pub at_unix_ms: u64,
 }
 
 /// Whether `answers` answer `question`'s recorded `questions`; otherwise why not, in words an

@@ -39,6 +39,17 @@ So too the suites that run a daemon's handlers with the peer routing of `tddy-da
   `cross_host_stack_parent`, `cross_host_back_channel_after_restart` (which shares
   `tddy-daemon-rpc`'s `tests/support/` with `#[path]`).
 
+The suites that follow sessions through the real notification log, watch store and bus of
+`tddy-session-activity`, which `tddy-daemon-rpc` reads only through that crate's `api/` and `rules/`
+(`P144` cut). The hosts that keep those stores are built by `tests/support` under the
+`session-stores` feature, which only this part turns on:
+
+- watches: `activity_watch`, `cross_host_watch`, `watch_follow_unreachable_host`,
+  `project_home_session_watch`, `project_home_session_ended`, `project_home_watch_stream`,
+  `project_home_watch_wake`, `project_home_watch_wait_windows`;
+- waits and inbox: `project_home_wait`, `project_home_pending_waits`, `session_messages`;
+- notifications: `notify_operator_tool`, `path_access_elicitation`.
+
 And the suite that runs a daemon's handlers over the real model registry, which `tddy-daemon-rpc`
 reads only through `//packages/tddy-model-registry/api` (`P141` cut):
 

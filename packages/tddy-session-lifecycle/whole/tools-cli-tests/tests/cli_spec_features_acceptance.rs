@@ -344,6 +344,10 @@ async fn a_managed_claude_copys_shell_run_tddy_tools_submit_reaches_its_session_
     let daemon = a_registry_daemon()
         .with_tool("acme.yaml", &builtin_yaml_as("claude", COPY_ID))
         .with_a_stub_that_submits_from_its_shell()
+        // The real recipes: the answer to the submit carries the recipe's goal.
+        .with_workflow_recipes(std::sync::Arc::new(
+            tddy_workflow_recipes::recipe_resolve::RecipeManifests,
+        ))
         .build();
 
     // When — a managed `tdd` start on the host

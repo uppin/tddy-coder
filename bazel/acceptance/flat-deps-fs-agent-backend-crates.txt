@@ -141,13 +141,13 @@ test //packages/tddy-projects:test-project_orchestrator_defaults_storage
 test //packages/tddy-projects:test-project_provision_from_facilitator
 test //packages/tddy-projects:test-project_soft_delete_storage
 test //packages/tddy-projects:test-project_storage_add_or_get
-test //packages/tddy-projects:test-remote_git_repo_resolution
+test //packages/tddy-daemon-kernel/config:test-remote_git_repo_resolution
 test //packages/tddy-sandbox-recipes:tddy-sandbox-recipes-unit
 test //packages/tddy-sandbox-recipes:test-fs_port
 test //packages/tddy-sandbox-recipes:test-lower_jail_sections_unit
 test //packages/tddy-sandbox-recipes:test-lower_mirror_over_a_seeded_home_unit
 test //packages/tddy-sandbox-recipes:test-lower_network_unit
-test //packages/tddy-sandbox-recipes:test-persistent_home_unit
+test //packages/tddy-actions/tools:test-persistent_home_unit
 test //packages/tddy-sandbox-recipes:test-route_files
 test //packages/tddy-sandbox-recipes:test-route_secrets
 test //packages/tddy-sandbox-recipes:test-tool_grants_unit

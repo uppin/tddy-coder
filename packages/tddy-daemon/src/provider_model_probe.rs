@@ -8,7 +8,8 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use serde::Deserialize;
-use tddy_accounts::{ProviderEndpoints, ProviderModelProbe};
+use tddy_accounts::ProviderModelProbe;
+use tddy_accounts_records::ProviderEndpoints;
 use tddy_credentials::SecretString;
 
 /// [`ProviderModelProbe`] over `reqwest`.

@@ -1,20 +1,15 @@
 //! Installing a host's cached launch scripts on that host and probing them there
 //! (#host-launch 2/5). The probe is dry: it starts no agent and creates no worktree.
 
+use tddy_host_roster_api::api::launch_scripts::{HostLaunchScript, HostLaunchScriptSet};
+use tddy_host_roster_api::api::roster_values::RosterError;
+use tddy_host_roster_scripts::{LAUNCH_BIN_DIR, START_SCRIPT_NAME};
 use tddy_remote_shell_api::api::{ExecOutput, ExecRequest, RemoteShell};
-
-use crate::model::{HostLaunchScriptSet, RosterError};
-
-/// Where launch scripts live on a target.
-pub const LAUNCH_BIN_DIR: &str = "~/.tddy/bin";
-
-/// The start script's file name on a target.
-pub const START_SCRIPT_NAME: &str = "tddy-start-session";
 
 /// What a successful install did: the scripts now on the host and the probe's output.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct LaunchInstallOutcome {
-    pub installed: Vec<crate::model::HostLaunchScript>,
+    pub installed: Vec<HostLaunchScript>,
     pub probe_output: String,
 }
 

@@ -10,13 +10,13 @@ use tddy_service::proto::project::{
     CancelPendingWaitRequest, CancelPendingWaitResponse, ListPendingWaitsRequest,
     ListPendingWaitsResponse, PendingWait,
 };
-use tddy_session_activity::session_watches::SessionWatchStore;
+use tddy_session_activity_api::api::session_inbox::SessionFollowing;
 
 use super::ProjectRpcHandler;
 
 impl ProjectRpcHandler {
     /// The session watches this host keeps, or why it keeps none.
-    fn watches(&self) -> Result<Arc<SessionWatchStore>, Status> {
+    fn watches(&self) -> Result<Arc<dyn SessionFollowing>, Status> {
         self.session_watches
             .clone()
             .ok_or_else(|| Status::failed_precondition("this host keeps no session watches"))

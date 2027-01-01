@@ -18,13 +18,16 @@ tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 # The reserved token-renewal call name an agent's `tddy-tools --mcp` sends (`exec_tool/agent_token_renewal.rs`).
 tddy-session-tool-client = { path = "../tddy-session-tool-client" }
 tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }
-# `AccountsServiceImpl` is the `ProviderAccountsPort` `DescribeSessionStartOptions` reads
-# (`#start-parity` 5/9); already reached through `tddy-session-lifecycle`, so no new direction.
+# Production code names the accounts interface (`tddy_accounts_api`, the `api/` subpackage Bazel
+# builds) and the record rules; a Cargo manifest names no interface, so this line stands for it.
 tddy-accounts = { path = "../tddy-accounts" }
+tddy-accounts-records = { path = "../tddy-accounts/records" }
 tddy-coding-subagent = { path = "../tddy-coding-subagent" }
 # The project-home tools resolve targets from the same `.session.yaml` store the ListSessions RPC reads
-# (`#project-home` 5/7).
+# (`#project-home` 5/7). Production code reads the ports of its `api/` and the pure `rules/`, which the
+# host wires; Bazel carries no edge to the implementation.
 tddy-session-activity = { path = "../tddy-session-activity" }
+tddy-session-activity-rules = { path = "../tddy-session-activity/rules" }
 # `automations`: the engine over the host's store, with this daemon's delivery ports (`#automations` 2/4).
 tddy-automations = { path = "../tddy-automations" }
 tddy-metrics-store = { path = "../tddy-metrics-store" }
@@ -41,6 +44,7 @@ tddy-session-files = { path = "../tddy-session-files" }
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }
 tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
 tddy-discovery = { path = "../tddy-discovery" }
+# Bazel builds this crate against the :api (`tddy_credentials_api`) alone: the vault is a port.
 tddy-credentials = { path = "../tddy-credentials" }
 tddy-github = { path = "../tddy-github" }
 tddy-github-session-token = { path = "../tddy-github/session-token" }
@@ -76,14 +80,16 @@ tddy-spawn = { path = "../tddy-spawn" }
 # crate's interface (`tddy_ssh_key_api`, the `api/` subpackage Bazel builds); a Cargo manifest
 # names no interface, so none is listed here.
 tddy-tool-engine = { path = "../tddy-tool-engine" }
-# The member-worktree leg's linked worktrees (`#pr-groups` 5/5): reuse, find and add.
+# Bazel names only its interface (`tddy_git_api`, the `api/` subpackage): git comes from the host.
+# A Cargo manifest names no interface, so the crate stays listed here.
 tddy-git = { path = "../tddy-git" }
 tddy-git-contract = { path = "../tddy-git/contract" }
 # `ReadSessionTerminal`'s port resolves a session's main terminal through the terminal store and
 # reads its screen as `TextGrid`s (`#home-inbox` 2/8).
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tddy-task = { path = "../tddy-task" }
-# The hosts roster the host tools work (#host-roster 9/10).
+# The hosts roster the host tools work (#host-roster 9/10): only its interface, which Bazel wires
+# (`api:api`); the implementation's package stands in for it here.
 tddy-host-roster = { path = "../tddy-host-roster" }
 # The base-sync cache's refs and answer (Bazel wires the `api:api` target; the implementation's
 # package stands in for it here).
@@ -109,9 +115,14 @@ uuid = { version = "1", features = ["v4"] }
 # The shared test support installs the real worktree operations when this is on; only the
 # tests-only wiring part `whole/worktree-tests` turns it on.
 real-worktrees = []
+# The shared test support builds hosts over the session activity stores when this is on; only the
+# tests-only wiring part `whole/wiring-tests` turns it on.
+session-stores = []
 
 [dev-dependencies]
 tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
+# `RepoGit`: the git of a suite's host that starts a session in a repository.
+tddy-git-testing = { path = "../tddy-git/testing" }
 tddy-task-contract = { path = "../tddy-task/contract" }
 tddy-stdio-testing = { path = "../tddy-stdio-testing" }
 # The host-tools acceptance suite scripts the roster's remote shells (`#host-launch` 2/5):
@@ -123,7 +134,7 @@ tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `start_session_tool_acceptance` reads the recipe names the start-options catalogue offers.
-tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
+tddy-agent-skills-start-slash = { path = "../tddy-agent-skills/start-slash" }
 # `work_queue_fixtures`: the sessions layout a PR stack lives in.
 tddy-changeset-fixtures = { path = "../tddy-changeset/fixtures" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "test-util"] }
@@ -153,3 +164,4 @@ tddy-core = { path = "../tddy-core", features = ["testing"] }
 # mounts it and `axum` serves it, as the daemon does. Both are existing workspace crates.
 tddy-connectrpc = { path = "../tddy-connectrpc" }
 axum = "0.8"
+tddy-credentials-testing = { path = "../tddy-credentials/testing" }

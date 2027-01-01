@@ -28,14 +28,15 @@ use std::time::Duration;
 use tddy_actions_testing::a_tool_host;
 
 use futures_util::StreamExt;
-use tddy_accounts::{endpoints_for, preset, ProviderAccount};
+use tddy_accounts_records::{endpoints_for, preset, ProviderAccount};
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::CodingAgentRegistry;
 use tddy_core::pending_question::{write_pending_question_on, PendingQuestion};
 use tddy_core::session_metadata::{
     read_session_metadata_on, write_session_metadata_on, SessionMetadata,
 };
-use tddy_credentials::{AccountId, CredentialStore, SecretString, SessionVaults};
+use tddy_credentials_api::api::{AccountId, SecretString};
+use tddy_credentials_testing::InMemoryVaults;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_service::proto::activity::{
@@ -53,6 +54,11 @@ use tddy_terminal_rpc::proto::terminal_session::{
     TerminalSessionService as TerminalSessionServiceTrait,
 };
 use tddy_testing_commons::wait::eventually;
+use tddy_workflow_recipes_api::api::recipe_resolver::WorkflowRecipes;
+
+#[path = "../support/one_goal_recipe.rs"]
+mod one_goal_recipe;
+use one_goal_recipe::OneGoalRecipes;
 
 pub const VALID_TOKEN: &str = "valid-token";
 pub const TEST_PROJECT_ID: &str = "yaml-only-agent-project";
@@ -64,7 +70,6 @@ pub const ACME_MODEL: &str = "acme-1";
 pub const META_ACCOUNT: &str = "meta-hackathon";
 pub const META_KEY: &str = "a-meta-key-for-acme";
 pub const META_ANTHROPIC_ROOT: &str = "https://api.meta.ai";
-const PASSPHRASE: &str = "correct horse battery staple";
 /// The variables the stub reports, `UNSET` when it was not given one.
 const REPORTED_ENV: &str = "ANTHROPIC_BASE_URL ANTHROPIC_AUTH_TOKEN ANTHROPIC_MODEL";
 
@@ -428,15 +433,14 @@ pub struct ARegistryDaemon {
     config: DaemonConfig,
     /// The fixture host's `$HOME`.
     host_home: PathBuf,
-    /// The owner's unlocked vaults, when built with a Meta account.
-    vaults: Option<Arc<SessionVaults>>,
+    /// What the host was given that a restart gives it again.
+    installs: AHostsInstalls,
     _repo_dir: tempfile::TempDir,
     _tddy_home_dir: tempfile::TempDir,
     _host_home_dir: tempfile::TempDir,
     _stub_dir: tempfile::TempDir,
     _marker_dir: tempfile::TempDir,
     _config_dir: tempfile::TempDir,
-    _vault_dir: Option<tempfile::TempDir>,
 }
 
 /// A daemon whose `<tddyhome>/tools` holds `tools` (`(file name, YAML)`), with the stub installed
@@ -450,7 +454,17 @@ pub fn a_daemon_with_tools(tools: &[(&str, &str)]) -> ARegistryDaemon {
         .build()
 }
 
-/// How an [`ARegistryDaemon`] is built: no tools, no profiles and no vault until a test adds them.
+/// The per-test ports of an [`ARegistryDaemon`]'s host.
+#[derive(Clone)]
+struct AHostsInstalls {
+    /// The owner's unlocked vaults, when built with a Meta account.
+    vaults: Option<Arc<InMemoryVaults>>,
+    /// The workflow recipes a managed start is driven by.
+    recipes: Arc<dyn WorkflowRecipes>,
+}
+
+/// How an [`ARegistryDaemon`] is built: no tools, no profiles and no vault until a test adds them,
+/// and [`OneGoalRecipes`] until it gives another source.
 #[derive(Default)]
 pub struct ARegistryDaemonBuilder {
     tools: Vec<(String, String)>,
@@ -458,6 +472,7 @@ pub struct ARegistryDaemonBuilder {
     meta_account: bool,
     create_chat: StubCreateChat,
     submits: bool,
+    recipes: Option<Arc<dyn WorkflowRecipes>>,
 }
 
 pub fn a_registry_daemon() -> ARegistryDaemonBuilder {
@@ -492,6 +507,12 @@ impl ARegistryDaemonBuilder {
     /// The stub runs [`STUB_SUBMIT`] from its own shell once started (`#agent-tools 17/19`).
     pub fn with_a_stub_that_submits_from_its_shell(mut self) -> Self {
         self.submits = true;
+        self
+    }
+
+    /// The host's managed sessions are driven by `recipes`.
+    pub fn with_workflow_recipes(mut self, recipes: Arc<dyn WorkflowRecipes>) -> Self {
+        self.recipes = Some(recipes);
         self
     }
 
@@ -536,10 +557,10 @@ fn a_daemon_built_from(spec: ARegistryDaemonBuilder) -> ARegistryDaemon {
     let (config_dir, config) = a_daemon_config_without_agent_sections();
     let registry = CodingAgentRegistry::load(&tddy_fs_testing::DiskFs, &tools_dir)
         .expect("the coding-agent registry loads");
-    let vault_dir = spec.meta_account.then(|| tempfile::tempdir().unwrap());
-    let vaults = vault_dir
-        .as_ref()
-        .map(|dir| vaults_holding_the_meta_account(dir.path()));
+    let installs = AHostsInstalls {
+        vaults: spec.meta_account.then(vaults_holding_the_meta_account),
+        recipes: spec.recipes.unwrap_or_else(|| Arc::new(OneGoalRecipes)),
+    };
     let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let service = a_running_daemon(
         &config,
@@ -547,7 +568,7 @@ fn a_daemon_built_from(spec: ARegistryDaemonBuilder) -> ARegistryDaemon {
         &registry,
         &stub_bin,
         &host_home,
-        vaults.clone(),
+        installs.clone(),
         Arc::clone(&manager),
     );
     ARegistryDaemon {
@@ -559,14 +580,13 @@ fn a_daemon_built_from(spec: ARegistryDaemonBuilder) -> ARegistryDaemon {
         spawn_marker,
         config,
         host_home,
-        vaults,
+        installs,
         _repo_dir: repo_dir,
         _tddy_home_dir: tddy_home_dir,
         _host_home_dir: host_home_dir,
         _stub_dir: stub_dir,
         _marker_dir: marker_dir,
         _config_dir: config_dir,
-        _vault_dir: vault_dir,
     }
 }
 
@@ -578,11 +598,12 @@ fn a_running_daemon(
     registry: &CodingAgentRegistry,
     stub_bin: &Path,
     host_home: &Path,
-    vaults: Option<Arc<SessionVaults>>,
+    installs: AHostsInstalls,
     manager: Arc<CliSessionManager>,
 ) -> Arc<DaemonSessionHost> {
-    let host = a_session_host(config.clone(), tddy_home.to_path_buf(), manager);
-    let host = match vaults {
+    let host = a_session_host(config.clone(), tddy_home.to_path_buf(), manager)
+        .with_workflow_recipes(installs.recipes);
+    let host = match installs.vaults {
         Some(vaults) => host.with_credential_vaults(vaults),
         None => host,
     };
@@ -601,16 +622,7 @@ fn a_running_daemon(
 }
 
 /// The vaults of a daemon on which the owner has unlocked a vault holding [`META_ACCOUNT`].
-fn vaults_holding_the_meta_account(dir: &Path) -> Arc<SessionVaults> {
-    let owner = current_os_user();
-    let passphrase = SecretString::new(PASSPHRASE);
-    let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        &CredentialStore::path_in(dir, &owner),
-        &passphrase,
-        &owner,
-    )
-    .expect("the owner's vault is created");
+fn vaults_holding_the_meta_account() -> Arc<InMemoryVaults> {
     let meta = preset("meta").expect("the meta preset");
     let account = ProviderAccount {
         account: AccountId::new(META_ACCOUNT),
@@ -619,17 +631,7 @@ fn vaults_holding_the_meta_account(dir: &Path) -> Arc<SessionVaults> {
         endpoints: endpoints_for(meta, None, None).expect("meta endpoints"),
         api_key: SecretString::new(META_KEY),
     };
-    store
-        .put(account.to_record(1_760_000_000))
-        .expect("the record is retained");
-    let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        dir,
-    ));
-    vaults
-        .unlock(&owner, &passphrase)
-        .expect("the passphrase opens the vault");
-    vaults
+    InMemoryVaults::open_for(&current_os_user(), vec![account.to_record(1_760_000_000)])
 }
 
 impl ARegistryDaemon {
@@ -867,7 +869,7 @@ impl ARegistryDaemon {
             &self.registry,
             &self.stub_bin,
             &self.host_home,
-            self.vaults.clone(),
+            self.installs.clone(),
             Arc::clone(&self.manager),
         );
         self
@@ -1101,17 +1103,25 @@ fn a_session_host(
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         manager,
-        tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
+        tddy_agent_launch::host_coding_agents::no_coding_agents(std::sync::Arc::new(
+            tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),
+        )),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_artifact_manifests(std::sync::Arc::new(
         tddy_session_lifecycle::test_util::NoKnownRecipes,
     ))
+    .with_launch_scripts(std::sync::Arc::new(
+        tddy_session_lifecycle::test_util::NoCachedLaunchScripts,
+    ))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
     .with_session_tokens(this_daemons_session_tokens().clone())
+    .with_host_git(suite_host_git())
 }
+
+include!("../host_git/fixture.rs");
 
 fn register_project(projects_dir: &Path, repo_path: &Path) {
     std::fs::create_dir_all(projects_dir).unwrap();

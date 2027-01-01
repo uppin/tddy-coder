@@ -826,6 +826,9 @@ and no cargo at all.
 - **Which Bazel.** `TDDY_BAZEL` when it names one, otherwise `bazel` or `bazelisk` on
   `/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin`. It runs with `--nohome_rc`, a clean
   environment and the version `.bazelversion` names, as `scripts/bazel-run.sh` runs it.
+- **An interface crate is carried by its label.** A package's `api/` has a `BUILD.bazel` and no
+  `Cargo.toml`, so code that names one (`tddy_x_api::…`) takes its label along into the destination's
+  `BUILD.bazel`, and no `Cargo.toml` changes. A crate neither file declares is refused, naming both.
 - **What is refused, before anything is written:** no Bazel to run; a touched package with no
   `BUILD.bazel` (or `BUILD`); a dependency a move adds that has no rule to be declared in.
 - **No cargo, rust-analyzer's included.** A Bazel root's server is started with `CARGO` and

@@ -15,7 +15,6 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::is_orchestrator_role;
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_session_activity::lsp_roots::{AddedLspRoot, SessionLspRoots};
 use tddy_tool_engine::lsp_root_tools::{
     execute_lsp_root_tool, is_orchestrator_lsp_tool, lsp_root_for_on, AddLspRootArgs, AddedRoot,
     LspRootPort, ADD_LSP_ROOT,
@@ -25,6 +24,7 @@ use tddy_tool_engine::path_access_tools::{
 };
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
+use super::lsp_root_store::{AddedLspRoot, SessionLspRoots};
 use super::path_access::DaemonPathAccess;
 use super::project_home::caller::orchestrator_caller;
 use super::project_home::caller::record_call;

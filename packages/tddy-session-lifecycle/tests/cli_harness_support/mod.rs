@@ -94,11 +94,17 @@ pub fn session_host(
     .with_artifact_manifests(std::sync::Arc::new(
         tddy_session_lifecycle::test_util::NoKnownRecipes,
     ))
+    .with_launch_scripts(std::sync::Arc::new(
+        tddy_session_lifecycle::test_util::NoCachedLaunchScripts,
+    ))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
     .with_login_shells(Arc::new(tddy_terminal_rpc::login_shell::OsLoginShells))
+    .with_host_git(suite_host_git())
 }
+
+include!("../host_git/fixture.rs");
 
 /// The coding agents a daemon keeping its state in `tddy_home` launches from, as the daemon runtime
 /// binds them: the agent registry loaded from `<tddyhome>/tools`, resolved against a host whose `PATH`

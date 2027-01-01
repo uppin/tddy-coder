@@ -69,6 +69,8 @@ pub(crate) struct ScheduleCtx<'a> {
     pub fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The git the conditions are read with, resolved at each use.
     pub git: &'a tddy_git_exec_contract::GitResolver,
+    /// The host's git operations; `None` refuses, by name, the commit reads.
+    pub host_git: &'a crate::HostGitSlot,
     /// The host's worktree operations, a propagation's worktree is read with; `None` cannot be
     /// judged, and says so.
     pub worktrees: Option<&'a dyn tddy_worktree_service_api::api::host_worktrees::HostWorktrees>,

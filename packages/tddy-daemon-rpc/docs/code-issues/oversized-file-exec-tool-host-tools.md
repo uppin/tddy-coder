@@ -17,6 +17,7 @@ handlers they mirror are the obvious seam
 | Run | Production lines | Note |
 |---|---|---|
 | 2026-12-14 | 463 → 503 | #1239: the worktree-scope put/get RPC handlers, mirroring the host-scope ones. Not split: operator ruling defers all splits in this streak |
+| 2026-12-31 | 507 → 510 | **worse** by 3 in #1656 (`#flat-t4` 53): the host tools hold the roster's port and import its api. Split not done: the node adds only injection |
 
 ## What would close it
 

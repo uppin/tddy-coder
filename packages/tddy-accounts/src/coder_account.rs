@@ -15,13 +15,15 @@
 //! to ([`CoderDeploymentProbe`]). That is a port for the reason `ProviderModelProbe` is one: the
 //! HTTP client is the daemon's, and this crate stays free of a network stack.
 //!
-//! [`ProviderAccount::from_record`]: crate::ProviderAccount::from_record
+//! [`ProviderAccount::from_record`]: tddy_accounts_records::ProviderAccount::from_record
 
 use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use async_trait::async_trait;
+use tddy_accounts_api::api::SessionSubjectResolver;
+use tddy_accounts_records::{refusal_for_closed, refusal_of, AccountsError};
 use tddy_credentials_api::api::{
     AccountId, CredentialRecord, CredentialVault, CredentialVaults, ProviderId, SecretString,
     FIRST_VERSION,
@@ -30,8 +32,6 @@ use tddy_rpc::Status;
 use tddy_service_interface::proto::accounts::ConnectCoderAccountRequest;
 
 use crate::service::AccountsServiceImpl;
-use crate::store::AccountsError;
-use crate::vault_store::{refusal_for_closed, refusal_of, SessionSubjectResolver};
 
 /// The `provider` every Coder account's vault record carries, and the group it lists under.
 pub const CODER_PROVIDER: &str = "coder";

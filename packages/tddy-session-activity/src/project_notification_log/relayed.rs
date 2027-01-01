@@ -16,35 +16,11 @@ use std::collections::HashMap;
 
 use tokio::sync::Notify;
 
-use super::{append_held, storage, Held, ProjectNotificationLog, ProjectNotificationRecord};
+use super::{append_held, storage, Held, ProjectNotificationLog};
+use crate::api::project_notifications::{ProjectNotificationRecord, RelayedAppend, RelayedBatch};
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-
-/// What another host relayed for one project and one OS user.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RelayedBatch {
-    /// The host the records' sessions run on.
-    pub origin: String,
-    pub project_id: String,
-    /// This host's OS user the records belong to.
-    pub os_user: String,
-    /// The records as the origin holds them, oldest first: each `seq` is the origin's.
-    pub records: Vec<ProjectNotificationRecord>,
-    /// How many of the origin's records for this host it evicted before relaying them.
-    pub lost: u64,
-    /// The highest origin `seq` the batch covers.
-    pub through_seq: u64,
-}
-
-/// What appending a batch did.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RelayedAppend {
-    /// The highest origin `seq` the project now holds for the batch's origin: what is acknowledged.
-    pub received_through: u64,
-    /// The records appended, as this host now holds them; the ones already held are left out.
-    pub appended: Vec<ProjectNotificationRecord>,
-}
 
 /// One of this host's records, and the OS user whose session made it.
 #[derive(Debug, Clone, PartialEq, Eq)]

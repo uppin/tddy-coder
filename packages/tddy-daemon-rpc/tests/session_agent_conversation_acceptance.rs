@@ -9,6 +9,7 @@
 //! daemon lives in `session_agent_remote_acceptance.rs`.
 
 use std::path::Path;
+use std::sync::Arc;
 use std::time::Duration;
 
 use futures_util::StreamExt;
@@ -16,7 +17,8 @@ use pretty_assertions::assert_eq;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::SessionMetadata;
 use tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES;
-use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
+use tddy_daemon_rpc::test_util::TestDaemon;
+use tddy_discovery::subagent::SpecializedModelLoops;
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::catalog::{CatalogService, ListSubagentsRequest};
 use tddy_service::proto::session_agents_svc::{
@@ -24,7 +26,7 @@ use tddy_service::proto::session_agents_svc::{
     OpenAgentConversationRequest, PromptAgentConversationRequest, ResumeAgentConversationRequest,
     SessionAgentService as _,
 };
-use tddy_session_lifecycle::test_util::TEST_TOKEN;
+use tddy_session_lifecycle::test_util::{test_host, TEST_TOKEN};
 
 // ---------------------------------------------------------------------------
 // Builders
@@ -132,11 +134,15 @@ async fn a_session_conversing_with_a_local_agent(model: StubModel) -> Conversing
     )
     .expect("write session metadata");
 
-    let service = test_service(
-        tddy_fs_testing::disk_fs(),
-        sessions.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+    let service = TestDaemon::from_host(
+        test_host(
+            tddy_fs_testing::disk_fs(),
+            sessions.path().to_path_buf(),
+            tddy_sandbox_testing::a_sandbox_ports(),
+        )
+        .with_model_loops(Arc::new(SpecializedModelLoops)),
     );
+    service.as_arc().install_sandbox_rpc_bridge();
     // Read the way a client reads it: a hand-spelled "explorer@some-host" would pass while the
     // daemon stamped something else entirely.
     let agent_id = service

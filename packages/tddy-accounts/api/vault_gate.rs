@@ -68,6 +68,18 @@ pub enum VaultPrompting<'a> {
     },
 }
 
+/// What lets an operation that reads `subject`'s vault on this daemon through.
+#[async_trait]
+pub trait VaultGate: Send + Sync {
+    /// At once when the vault is open; when it is locked and `prompting` may ask, once its owner's
+    /// passphrase opened it; otherwise refused.
+    async fn settle(
+        &self,
+        subject: &str,
+        prompting: VaultPrompting<'_>,
+    ) -> Result<(), VaultRefusal>;
+}
+
 /// Why a gate let nothing through.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum VaultRefusalReason {
