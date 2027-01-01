@@ -32,8 +32,8 @@ By grep for `tddy_coding_subagent` on `2ec3cf22d`, comments left out:
 | `tddy-session-lifecycle` | `coding_agent_launcher.rs` and its `acp.rs`, `headless.rs`, `headless_tests.rs`; `connection_service/` `svc_agent_host_ports.rs`, `svc_host_builders.rs`, `svc_host_groups.rs` | 3 suites |
 | `tddy-daemon-rpc` | `exec_tool.rs`, `catalog/subagent_row.rs`, `test_util.rs` | 9 suites |
 
-Wiring-level suites that name it: six files of `tddy-daemon-rpc/whole/wiring-tests`, one of `tddy-session-agents/whole/wiring-tests`.
-`tddy-daemon-rpc/whole/worktree-tests` lists the dependency and no file of it names the crate.
+Wiring-level suites that name it: seven files of `tddy-daemon-rpc/whole/wiring-tests`, one of `tddy-session-agents/whole/wiring-tests`.
+`tddy-daemon-rpc/whole/worktree-tests` lists the dependency and no file of it names the crate: the entry goes.
 
 `with_coding_agent_launcher` is called in five places: `mount_host.rs`, `tddy-daemon-rpc/src/test_util.rs` (two), and, in
 `tddy-daemon-rpc/whole/wiring-tests`, `conversation_host/mod.rs` and `headless_failed_open_leaves_nothing_behind.rs`. #1666 adds a
@@ -108,7 +108,7 @@ Waiting for this node: n73 (`session-agents-api`).
 ## Draft PR contract
 
 - [x] Commit 1: this changeset.
-- [ ] Commit 2: `P127.json`, `P259.json` and `P285.json` are deleted; `guard_test` fails on exactly those edges.
+- [x] Commit 2: `P127.json`, `P259.json` and `P285.json` are deleted. `guard_test` was run and fails on exactly those edges.
 - No stubs are pushed.
 
 ## Green wave
@@ -124,7 +124,7 @@ Everything in the first table moves with its text and its docs unchanged.
 
 | Module | Items, as they are today |
 |---|---|
-| `launcher` | `TDDY_TOOLS_SERVER`, `TDDY_TOOLS_MCP_ARG`, `CONVERSATION_ID_ENV`, `SESSION_TOKEN_ENV`; `enum AgentTransport { Command(AcpAgentCommand), Stream(UnixStream) }`; `struct LaunchedAgent { pub transport: AgentTransport, pub hooks: PreparedAcpHooks }`; `fn no_launch_hooks() -> PreparedAcpHooks`; `struct CodingAgentLaunch { def, session_id, session_os_user, worktree, managed, session_token, conversation_id, session_dir }` with its redacting `Debug`; `trait CodingAgentLauncher` with its seven methods and their defaults |
+| `launcher` | `TDDY_TOOLS_SERVER`, `TDDY_TOOLS_MCP_ARG`, `CONVERSATION_ID_ENV`, `SESSION_TOKEN_ENV`; `enum AgentTransport { Command(AcpAgentCommand), Stream(UnixStream) }`; `struct LaunchedAgent { pub transport: AgentTransport, pub hooks: PreparedAcpHooks }`; `fn no_launch_hooks() -> PreparedAcpHooks`; `struct CodingAgentLaunch { def, session_id, session_os_user, worktree, managed, session_token, conversation_id, session_dir }` with its redacting `Debug`; `trait CodingAgentLauncher` with its six methods and their defaults |
 | `catalog` | `struct CodingAgentDef { name, label, harness, model, provider_account }`; `fn coding_agent_defs_from(registry: &dyn CodingAgents, profiles: &[HarnessProfile], allowed_agent_ids: &[(String, Option<String>)]) -> Vec<CodingAgentDef>` |
 | `transports` | `enum Transport`, `enum PermissionPolicy`; `fn transport_of_spec(spec: &CodingAgentSpec) -> Option<Transport>`; `fn permission_policy_of_spec(spec: &CodingAgentSpec) -> Option<PermissionPolicy>`; `fn transport_and_policy_wire_of_spec(spec: &CodingAgentSpec) -> (String, String)`; its unit test |
 | `confinement` | `enum Confinement`; `fn confinement_of_spec(spec: &CodingAgentSpec) -> Confinement`; `fn refuse_unless_spec_confinable(spec: &CodingAgentSpec, managed: bool, confinable: &[&str]) -> Result<(), String>`; `fn confinable_acp_agents(registry: &dyn CodingAgents) -> Vec<String>`; `fn refuse_unless_registry_confinable(registry: &dyn CodingAgents, harness: &str, managed: bool) -> Result<(), String>` |
@@ -337,6 +337,10 @@ packages go in batches of about 10 targets.
 - **Nine suites get a part of their own.** `tddy-daemon-rpc/whole/wiring-tests` is over the limit for tests, and `whole/worktree-tests` would
   reach it with them.
 - **Nothing is left out.** No row is a cascade of its own.
+- **Self-review of the contract (2027-01-01):** commit 2 deletes three files. `guard_test` then names `tddy-daemon-rpc`, `tddy-session-agents`
+  and `tddy-session-lifecycle`, each to `tddy-coding-subagent`, and no other edge; the three other targets of `//tools/flat-dependencies`
+  pass. Each name the three crates take from the implementation has an end in steps 1 to 8. The signatures of the new ports were written
+  by reading the code and were not compiled: `/green` may adjust them, and records it here.
 
 ## TODO
 
