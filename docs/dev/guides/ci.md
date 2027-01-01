@@ -274,9 +274,8 @@ from it is going, and is the first to go above 8.5 GB.
 the repository. Their job is `Check generated code and test the CI scripts` (`ci.yml`), and `Generated code` is its
 result. The ruleset requires it since 2026-12-28, so a pull request with auto-merge waits for it.
 
-`Bazel cache` and its retention are switched off, and so are the `qemu` tests that need something of the host. They come
-back one PR at a time ([the plan](../todo/2026-12-27-ci-runs-only-the-changed-rust-code.md)). The rest of this page
-describes them as they are when switched on.
+Two things no job runs yet: the `qemu` tests that need something of the host, and the coverage capture. They come back one
+PR at a time ([the plan](../todo/2026-12-27-ci-runs-only-the-changed-rust-code.md)).
 
 `#forcebuild` on a draft starts what a ready pull request gets.
 
@@ -466,7 +465,7 @@ blocks a merge.
 | `Test changed Rust code with host tools`, and its check `Rust tests with host tools` | the selected tests that need the host; not required ([Tests with host tools](#tests-with-host-tools)) |
 | `Test changed Rust code with LiveKit`, and its check `Rust LiveKit e2e tests` | the selected tests that need a LiveKit server; not required ([Tests with LiveKit](#tests-with-livekit)) |
 | `Drop superseded results` | keeps the newest cache entries of those jobs ([superseded entries](#superseded-entries)) |
-| `Bazel cache`, `Bazel cache retention` | switched off. When on, on a `master` push only: fetches every download and saves the cache. Not part of any required check: a failure here turns the run red |
+| `Bazel cache`, `Bazel cache retention` | on a `master` push only: fetches every download, and saves the cache when a download changed. Not part of any required check: a failure here turns the run red |
 
 - **When**: every pull request (the same trigger list `ci.yml` has), every push to `master` and a
   manual dispatch. `#forcebuild` dispatches it too, on a draft's head.
@@ -1069,15 +1068,15 @@ GitHub gives the repo 10 GB of Actions cache, evicted LRU. **No job keeps a nix 
 shell (`snapshot.yml`) substitutes it from the binary caches.
 
 **The Bazel cache** (`bazel.yml`, Ubuntu 24.04 x86_64) has a retention of its own, because
-each entry is a multi-GB tarball. It caches downloads only, not
+each entry is about a gigabyte. It caches downloads only, not
 build outputs:
 
 | | |
 |---|---|
 | Key | `bazel-v1-<os>-<arch>-<ImageOS>-<hash of MODULE.bazel, .bazelversion, .bazelrc, Cargo.lock>-<run id>` (e.g. `bazel-v1-Linux-X64-ubuntu24-…`; the C/C++ toolchain is Bazel's, pinned by checksum in the hashed `MODULE.bazel`, #1369); restored by that prefix without the run id, then by `bazel-v1-<os>-<arch>-<ImageOS>-` |
 | Holds | Bazel's `--repository_cache` only (downloads: `--config=ci` turns the repo contents cache off). No `--disk_cache`: `--config=ci` turns it off, since a second copy of every output does not fit the runner, the 4 GB ceiling is below a full build's working set, and Bazel 9.3.3 writes a disk cache even under `--noremote_upload_local_results`, so a PR cannot read one without filling it |
-| Writer | the `Bazel cache` job on a push to `master` only (`actions/cache/save`); it builds nothing and fetches what every target needs (`bazel build --nobuild //...`), since a job that builds reads only what its own targets need. Every other job, on pull requests and dispatches too, restores (`actions/cache/restore`) and never saves, so no PR entry competes for the budget |
-| Trim | a marker is written before the fetch; afterwards `scripts/bazel-cache.ts prune` deletes every repository-cache file older than it — what the fetch neither read nor wrote. A repository-cache hit bumps the download it reads (measured, skill lesson 83), so nothing a later run needs is lost. A failed fetch saves nothing and the previous entry stays |
+| Writer | the `Bazel cache` job on a push to `master` only (`actions/cache/save`); it builds nothing and fetches what every target needs (`bazel build --nobuild //...`), since a job that builds reads only what its own targets need. It saves only when the trimmed cache differs from the one it restored: most pushes change no download. Every other job, on pull requests and dispatches too, restores (`actions/cache/restore`) and never saves, so no PR entry competes for the budget |
+| Trim | a marker that lists the restored files is written before the fetch; afterwards `scripts/bazel-cache.ts prune` deletes every download the fetch neither read nor wrote. A download is a directory: its content, `file`, and an empty `id-…` that names where it came from. A hit bumps only `file` (measured, skill lesson 83), and without the `id-…` Bazel downloads the content again, so a directory stays or goes whole. A failed fetch saves nothing and the previous entry stays |
 | Ceiling | `BAZEL_CACHE_MAX_GB` (4), counting the trimmed repository cache; above it the save is skipped with a warning naming the size |
 | Retention | after a save, the `Bazel cache retention` job runs `scripts/bazel-cache.ts retention`: of the `master` entries with this os/arch/image prefix it keeps the newest, and it deletes any `bazel-v1-` entry on another ref. Nothing outside `bazel-v1-` is touched |
 | GitHub's own rules | an entry unread for 7 days is removed (a quiet `master` cools the cache; the next push rebuilds it); past the repository limit GitHub evicts by last access |

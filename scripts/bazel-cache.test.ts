@@ -2,7 +2,7 @@ import { afterEach, describe, expect, test } from "bun:test";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { type CacheEntry, type CacheFile, cachesToDelete, entriesToPrune, overTheLimit, parseCliArgs, pruneCache, resultsToDelete, sizeVerdict } from "./bazel-cache";
+import { type CacheEntry, type CacheFile, cachesToDelete, entriesToPrune, overTheLimit, parseCliArgs, pruneCache, resultsToDelete, saveVerdict } from "./bazel-cache";
 
 /**
  * The Bazel CI cache (Bazel's repository cache: downloads) is written by `master` only, trimmed to the
@@ -349,15 +349,33 @@ describe("prune", () => {
       const stale = put("content_addressable/sha256/00/file", 100, "2026-12-24T00:00:00Z");
       const staleToo = put("content_addressable/sha256/aa/file", 300, "2026-12-25T11:00:00Z");
       const used = put("content_addressable/sha256/bb/file", 50, "2026-12-25T12:30:00Z");
+      put("content_addressable/sha256/cc/file", 7, "2026-12-25T12:40:00Z");
 
       // When
-      const result = pruneCache(dir, MARKER);
+      const result = pruneCache(dir, MARKER, [stale, staleToo, used]);
 
-      // Then
-      expect(result).toEqual({ removed: 2, removedBytes: 400, keptBytes: 50 });
+      // Then: of the two it keeps, one was not there before
+      expect(result).toEqual({ removed: 2, removedBytes: 400, keptBytes: 57, added: 1 });
       expect(existsSync(stale)).toBe(false);
       expect(existsSync(staleToo)).toBe(false);
       expect(existsSync(used)).toBe(true);
+    });
+
+    test("keeps the marker beside a download that was read, which Bazel does not touch but needs to use the download again", () => {
+      // Given: Bazel names where a download came from in an empty `id-…` file, and reads that name without touching it
+      dir = mkdtempSync(join(tmpdir(), "bazel-cache-prune-"));
+      put("content_addressable/sha256/bb/file", 50, "2026-12-25T12:30:00Z");
+      const origin = put("content_addressable/sha256/bb/id-0f8a", 0, "2026-12-24T00:00:00Z");
+      const staleOrigin = put("content_addressable/sha256/aa/id-4b85", 0, "2026-12-24T00:00:00Z");
+      put("content_addressable/sha256/aa/file", 300, "2026-12-24T00:00:00Z");
+
+      // When
+      const result = pruneCache(dir, MARKER, []);
+
+      // Then
+      expect(existsSync(origin)).toBe(true);
+      expect(existsSync(staleOrigin)).toBe(false);
+      expect(result).toEqual({ removed: 2, removedBytes: 300, keptBytes: 50, added: 2 });
     });
 
     test("a missing directory is an error naming it, never an empty success", () => {
@@ -365,7 +383,7 @@ describe("prune", () => {
       const missing = join(tmpdir(), "bazel-cache-prune-does-not-exist");
 
       // When
-      const run = () => pruneCache(missing, MARKER);
+      const run = () => pruneCache(missing, MARKER, []);
 
       // Then
       expect(run).toThrow(missing);
@@ -373,21 +391,29 @@ describe("prune", () => {
   });
 });
 
-describe("size ceiling", () => {
-  test("a cache under the ceiling is saved", () => {
+describe("whether to save", () => {
+  const pruned = (keptBytes: number, changes: { added?: number; removed?: number } = { added: 1 }) => ({ removed: 0, removedBytes: 0, added: 0, keptBytes, ...changes });
+
+  test("a cache under the ceiling is saved when a download is new, or an old one went", () => {
+    expect(saveVerdict(pruned(3.5 * GIB, { added: 1 }), 4)).toMatchObject({ save: true, warn: false });
+    expect(saveVerdict(pruned(3.5 * GIB, { removed: 1 }), 4)).toMatchObject({ save: true, warn: false });
+  });
+
+  test("a cache that holds what the last entry holds is not saved again, which is no warning", () => {
     // When
-    const verdict = sizeVerdict(3.5 * GIB, 4);
+    const verdict = saveVerdict(pruned(3.5 * GIB, {}), 4);
 
     // Then
-    expect(verdict.save).toBe(true);
+    expect(verdict).toMatchObject({ save: false, warn: false });
+    expect(verdict.message).toContain("nothing new");
   });
 
   test("a cache over the ceiling is refused, the message naming its size and the ceiling", () => {
     // When
-    const verdict = sizeVerdict(4.2 * GIB, 4);
+    const verdict = saveVerdict(pruned(4.2 * GIB), 4);
 
     // Then
-    expect(verdict.save).toBe(false);
+    expect(verdict).toMatchObject({ save: false, warn: true });
     expect(verdict.message).toContain("4.2 GiB");
     expect(verdict.message).toContain("4 GiB");
   });

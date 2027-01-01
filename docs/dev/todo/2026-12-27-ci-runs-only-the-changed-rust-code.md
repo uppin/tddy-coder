@@ -12,8 +12,7 @@ test on the host shows, reaches `master` unseen.
 | # | Check | Where | To switch it on |
 |---|---|---|---|
 | 1 | The `qemu` tests that need something of the host (tags `external` and `qemu`) | `NOT_OFFERED` in `scripts/bazel-affected.ts`, and the job `Test changed Rust code with host tools` in `bazel.yml` | run them in that job. They also need the setup [under the table](#what-the-qemu-tests-need) |
-| 2 | `Bazel cache` (the downloads every Bazel job restores) and its retention | `bazel.yml` | delete the prefix from `bazel-cache` |
-| 3 | The coverage capture: a real capture through Bazel (`scripts/bazel-coverage-check.ts`). Run it by hand until it is back | no job runs it | a step, with a time limit of its own, in a job that has already built `tddy-tools` |
+| 2 | The coverage capture: a real capture through Bazel (`scripts/bazel-coverage-check.ts`). Run it by hand until it is back | no job runs it | a step, with a time limit of its own, in a job that has already built `tddy-tools` |
 
 ### What the `qemu` tests need
 
@@ -23,9 +22,6 @@ Beyond what the job `Test changed Rust code with host tools` sets up:
   already. QEMU itself is `//bazel:qemu`, which Bazel builds (`scripts/bazel-qemu.sh` puts it first on the tests' `PATH`,
   as `scripts/bazel-acceptance.sh --capabilities qemu` does). `scripts/bazel-capabilities.sh` names what the capability
   needs.
-
-The prefix is `inputs.disabled_checks && ` in a job's `if`. Each PR also takes its jobs out of `SWITCHED_OFF` in
-`scripts/switched-off-checks.test.ts`, and the last one deletes that file, the input and this entry.
 
 **No job that is off may be named `Rust build`, `Rust tests` or `Rust lint`.** A skipped check satisfies the ruleset,
 so it would let a PR merge while the real check still runs.

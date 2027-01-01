@@ -140,7 +140,6 @@ jobs:
           ./scripts/bazel-vm-tests.test.ts
           ./scripts/bazel-livekit.test.ts
           ./scripts/bazel-policy-docs.test.ts
-          ./scripts/switched-off-checks.test.ts
           ./scripts/single-api-build.test.ts
           ./scripts/bazel-changed.test.ts
           ./scripts/bazel-results-cache.test.ts

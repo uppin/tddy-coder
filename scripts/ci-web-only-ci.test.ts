@@ -41,6 +41,16 @@ describe("web-only CI wiring", () => {
     expect(ci.jobs["generated-code"]?.if ?? "").not.toContain("outputs.mode");
   });
 
+  test("the tests of the CI scripts run whenever the gate builds, whatever changed: they read files all over the repository", () => {
+    // When
+    const { gate, "generated-code": scriptTests } = workflow("ci.yml").jobs;
+
+    // Then
+    expect(gate.if).toBeUndefined();
+    expect(scriptTests.needs).toBe("gate");
+    expect(scriptTests.if).toBe("needs.gate.outputs.build == 'true'");
+  });
+
   test("the snapshot staging includes examples/echo_server", () => {
     // Given
     const ci = text("release-e2e.yml");
