@@ -39,7 +39,11 @@ pub struct FeedWatch {
 impl FeedWatch {
     /// Take `observation` at `now_unix_ms`; answers a change only when the feed becomes stalled or
     /// recovers.
-    pub fn observe(&mut self, now_unix_ms: u64, observation: &FeedObservation) -> Option<FeedChange> {
+    pub fn observe(
+        &mut self,
+        now_unix_ms: u64,
+        observation: &FeedObservation,
+    ) -> Option<FeedChange> {
         // TODO(target-sync): implement
         let _ = (now_unix_ms, observation);
         None

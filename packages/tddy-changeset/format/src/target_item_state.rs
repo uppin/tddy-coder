@@ -52,5 +52,7 @@ impl std::fmt::Display for TargetStateError {
 pub fn parse_target_state(text: &str) -> Result<TargetStateFile, TargetStateError> {
     // TODO(target-sync): implement
     let _ = text;
-    Err(TargetStateError::Malformed("not implemented yet".to_string()))
+    Err(TargetStateError::Malformed(
+        "not implemented yet".to_string(),
+    ))
 }

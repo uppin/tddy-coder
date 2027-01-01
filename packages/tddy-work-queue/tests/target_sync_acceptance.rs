@@ -93,7 +93,9 @@ struct AWorld {
 fn a_target_session_with_an_item() -> AWorld {
     let fs = mem_fs();
     let queues = SessionWorkQueues::with_fs("/data/sessions", fs.clone());
-    queues.create_for_session(OWNER, "project-1", START).unwrap();
+    queues
+        .create_for_session(OWNER, "project-1", START)
+        .unwrap();
     queues
         .update(OWNER, |queue| {
             queue.nodes.push(WorkItem {
@@ -194,7 +196,9 @@ async fn a_coder_target_sessions_state_file_reaches_its_item() {
 
     // Then
     assert_eq!(
-        world.signal("report.status").map(|s| (s.text, s.tone, s.source)),
+        world
+            .signal("report.status")
+            .map(|s| (s.text, s.tone, s.source)),
         Some((
             "red phase done".to_string(),
             BadgeTone::Info,
@@ -234,7 +238,9 @@ async fn a_follower_behind_the_hook_log_for_a_minute_marks_the_item_events_stall
     world.the_daemon_reads_the_target().await;
 
     // Then — on the item, and told to the operator, once
-    let stalled = world.signal("session.events").expect("the stall shows on the item");
+    let stalled = world
+        .signal("session.events")
+        .expect("the stall shows on the item");
     assert!(
         stalled.text.starts_with("events stalled since"),
         "{}",
@@ -287,7 +293,9 @@ async fn reads_failing_past_two_minutes_are_announced() {
     world.the_daemon_reads_the_target().await;
 
     // Then
-    let stalled = world.signal("session.events").expect("the stall shows on the item");
+    let stalled = world
+        .signal("session.events")
+        .expect("the stall shows on the item");
     assert!(
         stalled.text.contains("coder ssh: connection timed out")
             || world.operator.all().iter().any(|a| matches!(
