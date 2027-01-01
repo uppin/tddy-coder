@@ -1,4 +1,4 @@
-use crate::error::WorkflowError;
+use tddy_session_store_api::api::error::WorkflowError;
 use std::path::{Path, PathBuf};
 
 /// Walk up from `dir` looking for a `.git` directory.

@@ -73,7 +73,6 @@ pub mod engines;
 pub mod goal_conditions;
 pub mod orchestration;
 mod session_continue;
-pub(crate) mod session_dir_relocation;
 
 pub use session_continue::start_goal_for_session_continue;
 
@@ -108,9 +107,5 @@ impl Default for GoalOptions {
         }
     }
 }
-
-// ── Session directory relocation helpers (R1, R2, R4) ───────────────────────
-
-pub use crate::workflow::session_dir_relocation::find_git_root;
 
 pub use crate::workflow::context_header::{build_context_header_on, prepend_context_header};
