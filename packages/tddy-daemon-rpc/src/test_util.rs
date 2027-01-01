@@ -162,40 +162,6 @@ pub fn test_service(
     daemon
 }
 
-/// [`test_service`] with `launcher` starting every coding-agent subagent — a test injects one that
-/// records each launch and points it at `tddy-acp-stub`.
-pub fn test_service_with_coding_agent_launcher(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    sessions_base: PathBuf,
-    launcher: Arc<dyn tddy_coding_subagent::CodingAgentLauncher>,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
-) -> TestDaemon {
-    let daemon = TestDaemon::from_host(
-        tddy_session_lifecycle::test_util::test_host(fs, sessions_base, sandbox_ports)
-            .with_coding_agent_launcher(launcher),
-    );
-    daemon.as_arc().install_sandbox_rpc_bridge();
-    daemon
-}
-
-/// [`test_service_with_coding_agent_launcher`] over a host that authenticates real session tokens
-/// ([`tddy_session_lifecycle::test_util::signing_test_host`]), with the credentials it accepts.
-pub fn signing_test_service_with_coding_agent_launcher(
-    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    sessions_base: PathBuf,
-    launcher: Arc<dyn tddy_coding_subagent::CodingAgentLauncher>,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
-) -> (
-    TestDaemon,
-    tddy_session_lifecycle::test_util::SignedTestCredentials,
-) {
-    let (host, credentials) =
-        tddy_session_lifecycle::test_util::signing_test_host(fs, sessions_base, sandbox_ports);
-    let daemon = TestDaemon::from_host(host.with_coding_agent_launcher(launcher));
-    daemon.as_arc().install_sandbox_rpc_bridge();
-    (daemon, credentials)
-}
-
 impl Deref for TestDaemon {
     type Target = tddy_session_lifecycle::test_util::TestDaemon;
 

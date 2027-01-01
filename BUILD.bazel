@@ -238,6 +238,7 @@ filegroup(
         "//packages/tddy-coding-agent-specs/files:tddy-coding-agent-specs-files-cargo-files",
         "//packages/tddy-daemon-rpc/whole/wiring-tests:tddy-daemon-rpc-whole-wiring-tests-cargo-files",
         "//packages/tddy-daemon-rpc/whole/worktree-tests:tddy-daemon-rpc-whole-worktree-tests-cargo-files",
+        "//packages/tddy-daemon-rpc/whole/coding-agent-tests:tddy-daemon-rpc-whole-coding-agent-tests-cargo-files",
         "//packages/tddy-discovery/roster-seed:tddy-discovery-roster-seed-cargo-files",
         "//packages/tddy-sandbox-darwin/whole/wiring-tests:tddy-sandbox-darwin-whole-wiring-tests-cargo-files",
         "//packages/tddy-session-files/whole/wiring-tests:tddy-session-files-whole-wiring-tests-cargo-files",
@@ -323,6 +324,7 @@ filegroup(
         "//packages/tddy-agent-backend/hooks:tddy-agent-backend-hooks-cargo-files",
         "//packages/tddy-coding-agent-specs/whole/wiring-tests:tddy-coding-agent-specs-whole-wiring-tests-cargo-files",
         "//packages/tddy-coding-subagent/whole/wiring-tests:tddy-coding-subagent-whole-wiring-tests-cargo-files",
+        "//packages/tddy-coding-subagent/headless-files:tddy-coding-subagent-headless-files-cargo-files",
         "//packages/tddy-session-agents/whole/wiring-tests:tddy-session-agents-whole-wiring-tests-cargo-files",
         "//packages/tddy-session-worktree/head:tddy-session-worktree-head-cargo-files",
         "//packages/tddy-session-catalog/whole/wiring-tests:tddy-session-catalog-whole-wiring-tests-cargo-files",
@@ -397,6 +399,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-daemon-rpc/api",
     "tddy-daemon-rpc/whole/wiring-tests",
     "tddy-daemon-rpc/whole/worktree-tests",
+    "tddy-daemon-rpc/whole/coding-agent-tests",
     "tddy-sandbox-darwin/whole/wiring-tests",
     "tddy-daemon-sandbox/api",
     "tddy-daemon-sandbox/whole",
@@ -517,6 +520,8 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-session-actions/whole/wiring-tests",
     "tddy-tools/whole",
     "tddy-vnc/whole",
+    "tddy-coding-subagent/api",
+    "tddy-coding-subagent/headless-files",
 ]
 
 # Every rule of those packages with its inputs, for //tools/flat-dependencies:guard_test (the edges between targets).

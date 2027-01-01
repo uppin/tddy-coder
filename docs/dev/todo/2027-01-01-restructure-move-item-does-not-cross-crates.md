@@ -29,3 +29,12 @@ fn default_staging_base_dir() -> PathBuf                            // -> tddy-s
 fn is_node_changeset(..)  fn attached_changeset_prompt_line(..)  fn prompt_with_attached_changeset(..)
                                                                     // -> tddy-session-split, attached_initial_prompt
 ```
+
+#1670 moved two test functions by hand for the same reason (the operation was not run for them: it stays inside one
+crate), out of `tddy-session-lifecycle/src/coding_agent_launcher/headless_tests.rs` into the suite
+`headless_subagents_from_spec_acceptance`:
+
+```rust
+async fn the_start_up_sweep_removes_what_this_daemon_planned_and_leaves_another_daemons_files() { .. }
+async fn a_headless_plan_tags_its_conversations_files_with_this_daemons_durable_id() { .. }
+```

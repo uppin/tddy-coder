@@ -7,7 +7,7 @@ The daemon runtime calls `sweep_headless_files_left_by_this_daemon(config, tddy_
 `build_session_host`, before the host serves, and logs a failure instead of refusing to start. The
 function it calls is covered
 (`headless_tests::the_start_up_sweep_removes_what_this_daemon_planned_and_leaves_another_daemons_files`,
-`tddy-coding-subagent/tests/sweep_headless_dirs.rs`), but nothing proves the runtime calls it, or
+`tddy-coding-subagent/headless-files/tests/sweep_headless_dirs.rs`), but nothing proves the runtime calls it, or
 calls it before the first conversation can open: deleting the call leaves every test green.
 
 Deferred because the runtime's `BuildContext` is not constructible in a unit test today, and building

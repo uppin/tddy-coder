@@ -100,9 +100,13 @@ fn rust_sources_in(dir: &Path) -> Vec<PathBuf> {
     files
 }
 
-/// `tddy-coding-subagent/src`.
+/// `tddy-coding-subagent/src` and its interface, `api/`.
 fn the_crate_sources() -> Vec<PathBuf> {
-    rust_sources_in(&Path::new(env!("CARGO_MANIFEST_DIR")).join("src"))
+    let package = Path::new(env!("CARGO_MANIFEST_DIR"));
+    [package.join("src"), package.join("api")]
+        .iter()
+        .flat_map(|dir| rust_sources_in(dir))
+        .collect()
 }
 
 #[test]
@@ -136,13 +140,13 @@ fn coding_subagent_names_no_agent() {
     // Given — the crate's production sources
     let sources = the_crate_sources();
     assert!(
-        sources.iter().any(|file| file.ends_with("src/launcher.rs"))
+        sources.iter().any(|file| file.ends_with("api/launcher.rs"))
             && sources
                 .iter()
-                .any(|file| file.ends_with("src/confinement.rs"))
+                .any(|file| file.ends_with("api/confinement.rs"))
             && sources
                 .iter()
-                .any(|file| file.ends_with("src/transports.rs")),
+                .any(|file| file.ends_with("api/transports.rs")),
         "the scan must read the crate's sources, but it read {sources:#?}"
     );
 

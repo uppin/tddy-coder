@@ -21,4 +21,4 @@ leaving `conversation_id` to mean "the clone worktree" only. Not decided by the 
 ## Where
 
 - `packages/tddy-session-agents/src/coding_agent.rs` — `acp_usage_tap`, `TODO(usage-binding)`
-- `packages/tddy-coding-subagent/src/launcher.rs` — `CodingAgentLaunch::conversation_id`
+- `packages/tddy-coding-subagent/api/launcher.rs` — `CodingAgentLaunch::conversation_id`

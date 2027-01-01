@@ -9,7 +9,7 @@ use tddy_coding_agent_specs::package_runner;
 use tddy_coding_agent_specs::slots::acp::{acp_mcp_servers, acp_withdrawal, AcpWithdrawal};
 use tddy_coding_agent_specs::slots::McpServerCommand;
 use tddy_coding_agent_specs::{acp_command, coding_agent_spec_of, CodingAgentSpec, RouteShape};
-use tddy_coding_subagent::{
+use tddy_coding_subagent_api::api::{
     confinable_acp_agents, no_launch_hooks, refuse_unless_spec_confinable, transport_of_spec,
     CodingAgentLaunch, Transport,
 };

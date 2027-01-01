@@ -23,7 +23,6 @@ tddy-changeset-fixtures = { path = "../../../tddy-changeset/fixtures" }
 tddy-changeset-format = { path = "../../../tddy-changeset/format" }
 tddy-code-restructuring = { path = "../../../tddy-code-restructuring" }
 tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }
-tddy-coding-subagent = { path = "../../../tddy-coding-subagent" }
 tddy-connectrpc = { path = "../../../tddy-connectrpc" }
 tddy-core = { path = "../../../tddy-core", features = ["testing"] }
 tddy-credentials = { path = "../../../tddy-credentials" }

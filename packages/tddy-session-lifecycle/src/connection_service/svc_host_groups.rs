@@ -146,13 +146,14 @@ pub(crate) struct HostInstalls {
     pub(super) session_tokens: Option<tddy_daemon_auth_session_tokens::SessionTokens>,
     /// What starts a coding-agent subagent for a conversation; `None` until
     /// [`DaemonSessionHost::with_coding_agent_launcher`].
-    pub(super) coding_agent_launcher: Option<Arc<dyn tddy_coding_subagent::CodingAgentLauncher>>,
+    pub(super) coding_agent_starter:
+        Option<tddy_session_agents::agent_host_callbacks::CodingAgentStarter>,
     /// What evaluates sessions' usage bindings; `None` until
     /// [`DaemonSessionHost::with_usage_accounting`], which refuses every read of usage.
     pub(super) usage: Option<Arc<dyn tddy_usage_api::api::UsageAccounting>>,
     /// The routes a headless coding agent's permission approvals are answered through; `None` until
     /// [`DaemonSessionHost::with_approval_routes`], which refuses every approval.
-    pub(super) approval_routes: Option<Arc<tddy_coding_subagent::ApprovalRoutes>>,
+    pub(super) approval_routes: Option<Arc<dyn tddy_coding_subagent_api::api::ApprovalRouting>>,
     /// This daemon's model registry, whose assistants are selectable agents alongside the
     /// `allowed_agents` config entries. `None` means no registry is wired (a test fixture), in
     /// which case `ListAgents` reports the config entries alone.

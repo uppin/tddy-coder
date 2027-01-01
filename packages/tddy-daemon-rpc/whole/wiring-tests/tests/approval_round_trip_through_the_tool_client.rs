@@ -14,6 +14,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde_json::json;
 use tddy_coding_subagent::{ApprovalRoutes, ParkedPermissions};
+use tddy_coding_subagent_api::api::ApprovalRouting;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_discovery::subagent::{PermissionAnswer, PermissionRequestView};
 use tddy_rpc::{
@@ -116,7 +117,7 @@ fn a_daemon_owning_the_conversation(
     let sessions = tempfile::tempdir().expect("a sessions directory");
     let routes = Arc::new(ApprovalRoutes::default().with_timeout(WAIT));
     routes.register_launch(CONVERSATION, SESSION, owner);
-    routes.register_permissions(CONVERSATION, Arc::clone(permissions));
+    routes.register_permissions(CONVERSATION, permissions.clone());
     let host = test_host(
         tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),

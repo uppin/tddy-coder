@@ -309,7 +309,7 @@ like any other entry:
 | `coding_agent_defs_for` | the daemon's `CodingAgentDef`s, read against the host's registry (`AgentRoster.coding_agents`): harness profiles under `<tddy_data_dir>/agents` on an agent it declares with a transport, then `allowed_agents` ids it declares ACP agents |
 | `coding_agent_record` | the `SessionAgentRecord` a coding-agent row attaches as (`kind: coding_agent`, its harness, no `replaces`) — `tddy-daemon-rpc`'s `ListSubagents` row is built from the same record |
 | `agent_kind_to_wire`, `agent_kind_from_wire` | `AgentKindRecord` ↔ `types.AgentKind`; an unknown wire value (a newer peer's row) is `INVALID_ARGUMENT`, never read as a model |
-| `refuse_unconfinable_harness` | attach admission: in a managed-codebase session, `tddy_coding_subagent::refuse_unless_registry_confinable` over the host's registry → `FAILED_PRECONDITION` naming the harness |
+| `refuse_unconfinable_harness` | attach admission: in a managed-codebase session, `tddy_coding_subagent_api::api::refuse_unless_registry_confinable` over the host's registry → `FAILED_PRECONDITION` naming the harness |
 | `AgentRoster::open_coding_agent_session` | `open_local_agent_session`'s branch for a `coding_agent` record |
 
 Opening a conversation refuses a system prompt (a coding agent has its own), resolves the session's
@@ -321,12 +321,13 @@ carries the launcher's `session_meta_for` as `OpenSession.meta`. The agent is st
 prepared (`codex-acp`'s login retry). Whether the conversation is headless or ACP is the host spec's
 (`transport_of_spec`). A daemon with no launcher installed refuses with `FAILED_PRECONDITION`.
 
-The roster holds the launcher and the drivers together, as `CodingAgentStarter`: the launcher says
-how the agent runs, and `tddy-agent-backend/api`'s `ConversationDrivers` port runs it (headless, over
-a command, over a stream). This crate names no driver; the session host pairs the installed launcher
-with `LocalConversationDrivers`. `AcpOpenError` says which half failed, and the refusals read "could
-not start the coding agent" (command), "could not reach the coding agent" (stream) and "could not
-open the coding agent" (session).
+The roster holds the launcher and the sessions together, as `CodingAgentStarter`: the launcher says
+how the agent runs, and `CodingAgentSessions` (`tddy-coding-subagent/api`) opens its conversation
+(headless over a command, or ACP over a command or a stream). This crate names neither the session nor
+a driver; the daemon installs `DrivenCodingAgentSessions` over `LocalConversationDrivers`.
+`AcpOpenError` says which half failed, and the refusals read "could not start the coding agent"
+(command), "could not reach the coding agent" (stream) and "could not open the coding agent"
+(session).
 
 ### Workspace rosters
 

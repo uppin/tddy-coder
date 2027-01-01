@@ -19,6 +19,11 @@ name = "tddy-daemon"
 path = "src/main.rs"
 
 [dependencies]
+tddy-agent-backend = { path = "../tddy-agent-backend" }
+# Coding agents: the interface, the sessions over the drivers and the headless files this process
+# installs.
+tddy-coding-subagent = { path = "../tddy-coding-subagent" }
+tddy-coding-subagent-headless-files = { path = "../tddy-coding-subagent/headless-files" }
 # The sandbox implementation the wiring injects over its ports.
 tddy-sandbox = { path = "../tddy-sandbox" }
 # The composition root hands these the framing they speak.

@@ -4,6 +4,7 @@ use std::collections::{HashMap, HashSet, VecDeque};
 use std::sync::{Mutex, MutexGuard};
 
 use tddy_agent_backend_api::api::acp::{PermissionDecision, PermissionHandler, PermissionRequest};
+use tddy_coding_subagent_api::api::approvals::{ParkedRequest, PermissionParking};
 use tddy_discovery_api::api::subagent::{
     AnsweredBy, PermissionAnswer, PermissionChoice, PermissionRequestView, PermissionToolCall,
 };
@@ -290,6 +291,24 @@ impl ParkedPermissions {
             }
             None => false,
         }
+    }
+}
+
+impl PermissionParking for ParkedPermissions {
+    fn park(&self, request: PermissionRequest) -> ParkedRequest {
+        let (request_id, decided) = ParkedPermissions::park(self, request);
+        ParkedRequest {
+            request_id,
+            decided,
+        }
+    }
+
+    fn cancel_request(&self, request_id: &str) -> bool {
+        ParkedPermissions::cancel_request(self, request_id)
+    }
+
+    fn cancel_pending(&self) {
+        ParkedPermissions::cancel_pending(self);
     }
 }
 

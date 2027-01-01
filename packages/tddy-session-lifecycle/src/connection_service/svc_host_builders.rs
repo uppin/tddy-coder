@@ -1,3 +1,4 @@
+use super::agent_host_callbacks::CodingAgentStarter;
 use super::svc_host_groups::{HostInstalls, HostPorts, HostRegistries};
 use super::DaemonSessionHost;
 
@@ -263,14 +264,21 @@ impl DaemonSessionHost {
         self
     }
 
-    /// Install what starts a coding-agent subagent for a conversation (builder). Without it a
-    /// coding-agent conversation is refused.
+    /// Install what starts a coding-agent subagent for a conversation, what opens its conversation
+    /// and what removes a headless one's files (builder). Without them a coding-agent conversation
+    /// is refused.
     #[must_use]
     pub fn with_coding_agent_launcher(
         mut self,
-        launcher: Arc<dyn tddy_coding_subagent::CodingAgentLauncher>,
+        launcher: Arc<dyn tddy_coding_subagent_api::api::CodingAgentLauncher>,
+        sessions: Arc<dyn tddy_coding_subagent_api::api::CodingAgentSessions>,
+        headless_files: Arc<dyn tddy_coding_subagent_api::api::HeadlessConversationFiles>,
     ) -> Self {
-        self.installs.coding_agent_launcher = Some(launcher);
+        self.installs.coding_agent_starter = Some(CodingAgentStarter {
+            launcher,
+            sessions,
+            headless_files,
+        });
         self
     }
 
@@ -280,7 +288,7 @@ impl DaemonSessionHost {
     #[must_use]
     pub fn with_approval_routes(
         mut self,
-        routes: Arc<tddy_coding_subagent::ApprovalRoutes>,
+        routes: Arc<dyn tddy_coding_subagent_api::api::ApprovalRouting>,
     ) -> Self {
         self.debug_assert_rpc_families_not_installed("with_approval_routes");
         self.installs.approval_routes = Some(routes);
@@ -289,7 +297,9 @@ impl DaemonSessionHost {
 
     /// The routes approvals are answered through, when this host has them.
     #[must_use]
-    pub fn approval_routes(&self) -> Option<Arc<tddy_coding_subagent::ApprovalRoutes>> {
+    pub fn approval_routes(
+        &self,
+    ) -> Option<Arc<dyn tddy_coding_subagent_api::api::ApprovalRouting>> {
         self.installs.approval_routes.clone()
     }
 

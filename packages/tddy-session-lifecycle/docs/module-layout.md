@@ -105,7 +105,7 @@ and those crates deliberately do not grow a transport.
 - **`svc_resolve_os_user.rs`**: routing delegations and `resolve_exec_tool_worktree`, which read host fields.
 - **`coding_agent_launcher.rs`, `coding_agent_as_user.rs`, `coding_agent_relay.rs`**: the daemon's
   `CodingAgentLauncher` — the port implementation that needs the daemon's config, vaults, tokens and
-  privilege, so it cannot live in `tddy-coding-subagent`. See [coding-agent-launcher.md](coding-agent-launcher.md).
+  privilege, so it cannot live in `tddy-coding-subagent`, whose interface declares the port. See [coding-agent-launcher.md](coding-agent-launcher.md).
 
 ## Per-topic state, and who defines it
 
