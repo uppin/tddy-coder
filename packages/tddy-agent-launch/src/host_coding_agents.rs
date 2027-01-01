@@ -4,7 +4,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use tddy_actions::tool::ProcessToolHost;
 use tddy_actions_contract::ToolHost;
 use tddy_coding_agent_specs::load_agent_registry;
 use tddy_daemon_kernel::config::is_wrapper_shim_dir;
@@ -18,15 +17,13 @@ const TDDY_TOOLS_BINARY_ENV: &str = "TDDY_TOOLS_BINARY";
 /// `<tddyhome>/tools` that does not load refuses the daemon's start, naming the file.
 pub fn host_coding_agents(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    tool_host: Arc<dyn ToolHost>,
     tddy_data_dir: &Path,
 ) -> anyhow::Result<Arc<HostCodingAgents>> {
     let registry = load_agent_registry(&**fs, &tddy_data_dir.join("tools"))
         .map_err(|e| anyhow::anyhow!("load the coding agent tools: {e}"))?;
-    let agents = HostCodingAgents::try_new(
-        registry,
-        daemon_tool_host(Arc::new(ProcessToolHost::new(fs.clone()))),
-    )
-    .map_err(|e| anyhow::anyhow!("load the coding agent tools: {e}"))?;
+    let agents = HostCodingAgents::try_new(registry, daemon_tool_host(tool_host))
+        .map_err(|e| anyhow::anyhow!("load the coding agent tools: {e}"))?;
     Ok(Arc::new(agents))
 }
 
@@ -36,14 +33,14 @@ pub fn host_coding_agents(
 /// It still holds the built-in tool files that declare a session type without being a coding
 /// agent ([`tddy_coding_agent_specs::builtin_session_tools`] — `tddy-coder.yaml`'s `tool`): those
 /// sessions never depended on an agent being installed.
-pub fn no_coding_agents(fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>) -> Arc<HostCodingAgents> {
+pub fn no_coding_agents(tool_host: Arc<dyn ToolHost>) -> Arc<HostCodingAgents> {
     let session_tools = tddy_actions_tools::ToolRegistry::from_embedded(
         &tddy_coding_agent_specs::builtin_session_tools(),
     )
     .expect("the built-in session tool files load");
     Arc::new(HostCodingAgents::new(
         session_tools,
-        daemon_tool_host(Arc::new(ProcessToolHost::new(fs.clone()))),
+        daemon_tool_host(tool_host),
     ))
 }
 

@@ -34,7 +34,7 @@ pub(super) fn default_session_agent_rosters(
     Arc::new(crate::session_agent_roster::SessionAgentRosterStore::new(
         Arc::clone(session_agent_clones),
         Arc::new(crate::session_agent_status::SessionAgentActivityStore::new()),
-        tddy_agent_launch::host_coding_agents::no_coding_agents(&fs).agents_shared(),
+        Arc::new(tddy_coding_agent_specs_api::api::NoCodingAgents),
         fs,
     ))
 }

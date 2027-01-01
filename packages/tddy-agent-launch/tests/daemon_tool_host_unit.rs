@@ -16,7 +16,7 @@ use tddy_actions_testing::a_tool_host;
 
 use pretty_assertions::assert_eq;
 use tddy_actions_tools::ToolError;
-use tddy_agent_launch::host_coding_agents::daemon_tool_host;
+use tddy_agent_launch::host_coding_agents::{daemon_tool_host, host_coding_agents};
 use tddy_agent_launch::spec_launch::{HostCodingAgents, SpecLaunchError};
 
 /// A machine laid out under one temporary root: a `$HOME`, a `tddy-tools`, and whatever `PATH`
@@ -142,4 +142,30 @@ fn a_claude_found_nowhere_is_refused_naming_its_binary_env_and_every_place_searc
             ),
         }))
     );
+}
+
+#[test]
+fn the_daemons_coding_agents_resolve_claude_on_the_host_they_are_given() {
+    // Given
+    let machine = a_machine().with_claude_in_local_bin();
+    let host = Arc::new(
+        a_tool_host(tddy_fs_testing::disk_fs())
+            .with_home(&machine.home)
+            .with_env("TDDY_TOOLS_BINARY", machine.tddy_tools.to_string_lossy())
+            .build(),
+    );
+
+    // When
+    let agents = host_coding_agents(
+        &tddy_fs_testing::disk_fs(),
+        host,
+        &machine.root.join("tddyhome"),
+    )
+    .expect("the built-in agents load");
+    let binary = agents
+        .resolve("claude", None)
+        .map(|agent| agent.tool.binary);
+
+    // Then
+    assert_eq!(binary, Ok(machine.home.join(".local/bin/claude")));
 }

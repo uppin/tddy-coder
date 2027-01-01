@@ -27,12 +27,14 @@ impl tddy_actions_contract::ToolHost for EveryBinaryAt {
     }
 
     fn is_executable_file(&self, path: &std::path::Path) -> bool {
-        tddy_actions::tool::ProcessToolHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs))
+        tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs())
+            .build()
             .is_executable_file(path)
     }
 
     fn canonicalize(&self, path: &std::path::Path) -> std::io::Result<PathBuf> {
-        tddy_actions::tool::ProcessToolHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs))
+        tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs())
+            .build()
             .canonicalize(path)
     }
 }
@@ -91,7 +93,9 @@ async fn resolve_for_user_finds_an_agent_binary_under_the_target_users_home_via_
     let bin_dir = tempfile::tempdir().expect("tempdir");
     let registry = load_agent_registry(&tddy_fs_testing::DiskFs, empty_tools_dir.path())
         .expect("load builtin agents");
-    let host = no_coding_agents(&tddy_fs_testing::disk_fs());
+    let host = no_coding_agents(std::sync::Arc::new(
+        tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),
+    ));
     let agents = HostCodingAgents::try_new(
         registry,
         stub_daemon_dep_host(write_executable_stub(bin_dir.path())),

@@ -167,9 +167,9 @@ fn a_launcher_with_coding_agents(data_dir: &Path, stub: &AStubClaude) -> DaemonC
                 ],
             ))
         }),
+        Arc::new(HostCodingAgents::new(registry, Arc::new(host))),
     )
     .with_headless_wiring(a_daemon_config(), data_dir.join("headless"))
-    .with_coding_agents(Arc::new(HostCodingAgents::new(registry, Arc::new(host))))
 }
 
 #[tokio::test]

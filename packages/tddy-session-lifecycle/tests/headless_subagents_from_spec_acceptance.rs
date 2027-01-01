@@ -218,9 +218,9 @@ fn a_launcher_with_coding_agents(
                 )],
             ))
         }),
+        Arc::new(HostCodingAgents::new(registry, Arc::new(host))),
     )
     .with_headless_wiring(a_daemon_config(), tddy_data_dir.join("headless"))
-    .with_coding_agents(Arc::new(HostCodingAgents::new(registry, Arc::new(host))))
 }
 
 /// One turn of conversation `conversation` of `harness`, planned by `launcher`.

@@ -125,8 +125,12 @@ fn session_spec(mut args: Args) -> anyhow::Result<(LaunchSpec, bool)> {
         Some(home) => home,
         None => PathBuf::from(std::env::var("HOME").context("HOME is not set")?).join(".tddy"),
     };
+    let agents_fs: Arc<dyn tddy_fs::Fs> = Arc::new(tddy_fs::DiskFs);
     let mut agent = host_coding_agents(
-        &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
+        &agents_fs,
+        Arc::new(tddy_actions::tool::ProcessToolHost::new(Arc::clone(
+            &agents_fs,
+        ))),
         &tddy_home,
     )?
     .resolve(&args.agent, None)

@@ -16,6 +16,7 @@ tddy_rust_crate(
         "@crates//:log",
         "@crates//:serial_test",
         "//packages/tddy-actions/contract:tddy-actions-contract",
+        "//packages/tddy-actions/testing:tddy-actions-testing",
         "//packages/tddy-agent-launch",
         "//packages/tddy-coding-agent-specs",
         "//packages/tddy-core",
