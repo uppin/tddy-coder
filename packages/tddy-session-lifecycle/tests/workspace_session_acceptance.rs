@@ -11,7 +11,7 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     ConnectSessionRequest, SessionService as SessionServiceTrait, StartSessionRequest,
 };
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;

@@ -9,7 +9,7 @@ use tddy_git_exec_contract::GitProgram;
 
 use tddy_host_service::multi_host::EligibleDaemonSource;
 use tddy_projects::project_storage;
-use tddy_service::proto::project::ProjectEntry as ProtoProjectEntry;
+use tddy_service_interface::proto::project::ProjectEntry as ProtoProjectEntry;
 
 /// Merge local `ListProjects` rows with [`EligibleDaemonSource::peer_project_entries`].
 pub(super) async fn merge_listed_projects_with_peers(
@@ -85,10 +85,12 @@ pub(super) fn project_entry_from(
         accounts: p
             .accounts
             .iter()
-            .map(|a| tddy_service::proto::project::AccountAssignment {
-                provider: a.provider.clone(),
-                account_id: a.account_id.clone(),
-            })
+            .map(
+                |a| tddy_service_interface::proto::project::AccountAssignment {
+                    provider: a.provider.clone(),
+                    account_id: a.account_id.clone(),
+                },
+            )
             .collect(),
         local_gh: p.local_gh,
         home_session_id: p.home_session_id.clone().unwrap_or_default(),
@@ -97,12 +99,14 @@ pub(super) fn project_entry_from(
                 || d.effort.is_some()
                 || d.provider_account_id.is_some()
                 || d.session_type.is_some())
-            .then(|| tddy_service::proto::project::OrchestratorDefaults {
-                model: d.model.clone().unwrap_or_default(),
-                effort: d.effort.clone().unwrap_or_default(),
-                provider_account_id: d.provider_account_id.clone().unwrap_or_default(),
-                session_type: d.session_type.clone().unwrap_or_default(),
-            })
+            .then(
+                || tddy_service_interface::proto::project::OrchestratorDefaults {
+                    model: d.model.clone().unwrap_or_default(),
+                    effort: d.effort.clone().unwrap_or_default(),
+                    provider_account_id: d.provider_account_id.clone().unwrap_or_default(),
+                    session_type: d.session_type.clone().unwrap_or_default(),
+                },
+            )
         }),
         deleted_at: p.lifecycle.deleted_at.clone().unwrap_or_default(),
         deleted_by: p.lifecycle.deleted_by.clone().unwrap_or_default(),

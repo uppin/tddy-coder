@@ -10,7 +10,7 @@ use super::queue_changes::QueueChanges;
 use super::WorkQueueRpcHandler;
 use tddy_core::work_queue_store::WorkQueueRecord;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::work_queue::{WatchWorkQueueRequest, WorkQueueSnapshot};
+use tddy_service_interface::proto::work_queue::{WatchWorkQueueRequest, WorkQueueSnapshot};
 use tddy_work_queue_api::api::rpc::WorkQueueWatchStream;
 
 impl WorkQueueRpcHandler {

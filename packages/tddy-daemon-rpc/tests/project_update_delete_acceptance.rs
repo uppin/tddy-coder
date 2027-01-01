@@ -22,12 +22,12 @@ use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource};
 use tddy_projects::project_storage::{self, ProjectData, ProjectLifecycle};
 use tddy_rpc::{Code, Request, RequestMetadata, RequestTransport, Status};
-use tddy_service::proto::project::{
+use tddy_service_interface::proto::project::{
     AddProjectToHostRequest, CreateProjectRequest, DeleteProjectRequest, DeleteProjectResponse,
     ListProjectsRequest, ProjectEntry, ProjectService as ProjectServiceTrait,
     RestoreProjectRequest, RestoreProjectResponse, UpdateProjectRequest, UpdateProjectResponse,
 };
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     EnsureProjectHomeSessionRequest, ResumeSessionRequest, SessionService as SessionServiceTrait,
     StartSessionRequest,
 };
@@ -459,7 +459,9 @@ fn sorted(mut hosts: Vec<String>) -> Vec<String> {
     hosts
 }
 
-fn unconfirmed_ids(hosts: &[tddy_service::proto::project::UnconfirmedHost]) -> Vec<String> {
+fn unconfirmed_ids(
+    hosts: &[tddy_service_interface::proto::project::UnconfirmedHost],
+) -> Vec<String> {
     sorted(hosts.iter().map(|h| h.daemon_instance_id.clone()).collect())
 }
 
@@ -1067,7 +1069,7 @@ async fn a_host_without_the_project_does_not_provision_a_deleted_one_from_its_pe
 
 #[tokio::test]
 async fn a_deleted_projects_main_reaches_no_project_home_tool() {
-    use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
+    use tddy_service_interface::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
 
     // Given the project's main, stopped, and the project deleted
     let world = two_hosts_owning_the_project();

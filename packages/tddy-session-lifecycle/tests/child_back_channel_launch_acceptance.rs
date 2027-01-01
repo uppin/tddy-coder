@@ -16,7 +16,7 @@ use ensure_project_home_world::{
 use project_home_support::{a_caller_token, PROJECT_ID, STUB_ECHOED_ALL};
 use tddy_agent_launch::back_channel::native_peer_name_of;
 use tddy_rpc::Request;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     ResumeSessionRequest, SessionService as SessionServiceTrait, StartSessionRequest,
 };
 use tddy_testing_commons::wait::{a_capture_showing, PTY_STUB_OUTPUT};

@@ -2,10 +2,10 @@
 
 use async_trait::async_trait;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     CloseSessionPreview, CloseSessionRequest, PreviewCloseSessionRequest,
 };
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     ConnectSessionRequest, ConnectSessionResponse, DeleteSessionRequest, DeleteSessionResponse,
     EnsureProjectHomeSessionRequest, EnsureProjectHomeSessionResponse, GetWorktreeSnapshotRequest,
     GetWorktreeSnapshotResponse, ListSessionsRequest, ListSessionsResponse, RenameSessionRequest,
@@ -21,8 +21,9 @@ use super::DaemonSessionHost;
 impl SessionHandler for DaemonSessionHost {
     async fn list_sessions(
         &self,
-        request: Request<tddy_service::proto::session::ListSessionsRequest>,
-    ) -> Result<Response<tddy_service::proto::session::ListSessionsResponse>, Status> {
+        request: Request<tddy_service_interface::proto::session::ListSessionsRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::session::ListSessionsResponse>, Status>
+    {
         self.launch_sessions()
             .list_sessions_at_session_coordinate(request)
             .await
@@ -30,8 +31,9 @@ impl SessionHandler for DaemonSessionHost {
 
     async fn start_session(
         &self,
-        request: Request<tddy_service::proto::session::StartSessionRequest>,
-    ) -> Result<Response<tddy_service::proto::session::StartSessionResponse>, Status> {
+        request: Request<tddy_service_interface::proto::session::StartSessionRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::session::StartSessionResponse>, Status>
+    {
         self.launch_sessions()
             .start_session_at_session_coordinate(request)
             .await
@@ -39,7 +41,7 @@ impl SessionHandler for DaemonSessionHost {
 
     async fn stream_start_session(
         &self,
-        request: Request<tddy_service::proto::session::StartSessionRequest>,
+        request: Request<tddy_service_interface::proto::session::StartSessionRequest>,
     ) -> Result<Response<crate::SessionStartEventStream>, Status> {
         use super::family_proto_bridge::wire_same;
 
@@ -63,8 +65,9 @@ impl SessionHandler for DaemonSessionHost {
 
     async fn connect_session(
         &self,
-        request: Request<tddy_service::proto::session::ConnectSessionRequest>,
-    ) -> Result<Response<tddy_service::proto::session::ConnectSessionResponse>, Status> {
+        request: Request<tddy_service_interface::proto::session::ConnectSessionRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::session::ConnectSessionResponse>, Status>
+    {
         self.launch_sessions()
             .connect_session_at_session_coordinate(request)
             .await
@@ -72,8 +75,9 @@ impl SessionHandler for DaemonSessionHost {
 
     async fn resume_session(
         &self,
-        request: Request<tddy_service::proto::session::ResumeSessionRequest>,
-    ) -> Result<Response<tddy_service::proto::session::ResumeSessionResponse>, Status> {
+        request: Request<tddy_service_interface::proto::session::ResumeSessionRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::session::ResumeSessionResponse>, Status>
+    {
         self.launch_sessions()
             .resume_session_at_session_coordinate(request)
             .await
@@ -90,9 +94,9 @@ impl SessionHandler for DaemonSessionHost {
 
     async fn stream_resume_session(
         &self,
-        request: Request<tddy_service::proto::session::StreamResumeSessionRequest>,
+        request: Request<tddy_service_interface::proto::session::StreamResumeSessionRequest>,
     ) -> Result<Response<crate::ResumeSessionEventStream>, Status> {
-        use tddy_service::proto::session::{ResumeMode, StartSessionEvent};
+        use tddy_service_interface::proto::session::{ResumeMode, StartSessionEvent};
         let req = request.into_inner();
         // An unknown mode is the caller's error, never a silently different resume.
         let mode = ResumeMode::try_from(req.mode)
@@ -136,7 +140,7 @@ impl SessionHandler for DaemonSessionHost {
         &self,
         request: Request<EnsureProjectHomeSessionRequest>,
     ) -> Result<Response<crate::EnsureProjectHomeSessionEventStream>, Status> {
-        use tddy_service::proto::session::StartSessionEvent;
+        use tddy_service_interface::proto::session::StartSessionEvent;
         let (progress_tx, progress_rx) =
             tokio::sync::mpsc::unbounded_channel::<Result<StartSessionEvent, Status>>();
         let task = self
@@ -169,8 +173,9 @@ impl SessionHandler for DaemonSessionHost {
 
     async fn signal_session(
         &self,
-        request: Request<tddy_service::proto::session::SignalSessionRequest>,
-    ) -> Result<Response<tddy_service::proto::session::SignalSessionResponse>, Status> {
+        request: Request<tddy_service_interface::proto::session::SignalSessionRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::session::SignalSessionResponse>, Status>
+    {
         self.launch_sessions()
             .signal_session_at_session_coordinate(request)
             .await
@@ -178,8 +183,9 @@ impl SessionHandler for DaemonSessionHost {
 
     async fn delete_session(
         &self,
-        request: Request<tddy_service::proto::session::DeleteSessionRequest>,
-    ) -> Result<Response<tddy_service::proto::session::DeleteSessionResponse>, Status> {
+        request: Request<tddy_service_interface::proto::session::DeleteSessionRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::session::DeleteSessionResponse>, Status>
+    {
         self.launch_sessions()
             .delete_session_at_session_coordinate(request)
             .await
@@ -196,8 +202,9 @@ impl SessionHandler for DaemonSessionHost {
 
     async fn dismiss_session_start(
         &self,
-        request: Request<tddy_service::proto::session::DismissSessionStartRequest>,
-    ) -> Result<Response<tddy_service::proto::session::DismissSessionStartResponse>, Status> {
+        request: Request<tddy_service_interface::proto::session::DismissSessionStartRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::session::DismissSessionStartResponse>, Status>
+    {
         self.launch_sessions()
             .dismiss_session_start_at_session_coordinate(request)
             .await
@@ -205,8 +212,9 @@ impl SessionHandler for DaemonSessionHost {
 
     async fn get_worktree_snapshot(
         &self,
-        request: Request<tddy_service::proto::session::GetWorktreeSnapshotRequest>,
-    ) -> Result<Response<tddy_service::proto::session::GetWorktreeSnapshotResponse>, Status> {
+        request: Request<tddy_service_interface::proto::session::GetWorktreeSnapshotRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::session::GetWorktreeSnapshotResponse>, Status>
+    {
         self.launch_sessions()
             .get_worktree_snapshot_at_session_coordinate(request)
             .await
@@ -228,7 +236,7 @@ impl SessionHandler for DaemonSessionHost {
 
     async fn watch_sessions(
         &self,
-        request: Request<tddy_service::proto::session::WatchSessionsRequest>,
+        request: Request<tddy_service_interface::proto::session::WatchSessionsRequest>,
     ) -> Result<Response<crate::SessionListEventStream>, Status> {
         let req = request.into_inner();
         let launch = self.launch_sessions();
@@ -319,7 +327,7 @@ impl SessionService for DaemonSessionHost {
 
     async fn stream_resume_session(
         &self,
-        request: Request<tddy_service::proto::session::StreamResumeSessionRequest>,
+        request: Request<tddy_service_interface::proto::session::StreamResumeSessionRequest>,
     ) -> Result<Response<Self::StreamResumeSessionStream>, Status> {
         SessionHandler::stream_resume_session(self, request).await
     }
@@ -375,15 +383,16 @@ impl SessionService for DaemonSessionHost {
 
     async fn watch_sessions(
         &self,
-        request: Request<tddy_service::proto::session::WatchSessionsRequest>,
+        request: Request<tddy_service_interface::proto::session::WatchSessionsRequest>,
     ) -> Result<Response<Self::WatchSessionsStream>, Status> {
         SessionHandler::watch_sessions(self, request).await
     }
 
     async fn dismiss_session_start(
         &self,
-        request: Request<tddy_service::proto::session::DismissSessionStartRequest>,
-    ) -> Result<Response<tddy_service::proto::session::DismissSessionStartResponse>, Status> {
+        request: Request<tddy_service_interface::proto::session::DismissSessionStartRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::session::DismissSessionStartResponse>, Status>
+    {
         SessionHandler::dismiss_session_start(self, request).await
     }
 }
@@ -406,9 +415,9 @@ impl DaemonSessionHost {
 /// keep-alives and remote calls the resume reports, in the stream's own event type. The kinds a
 /// resume never reports are logged and left out, rather than guessed at.
 fn resume_event_of_start_event(
-    event: tddy_service::proto::session::StartSessionEvent,
-) -> Option<tddy_service::proto::session::ResumeSessionEvent> {
-    use tddy_service::proto::session::resume_session_event::Event;
+    event: tddy_service_interface::proto::session::StartSessionEvent,
+) -> Option<tddy_service_interface::proto::session::ResumeSessionEvent> {
+    use tddy_service_interface::proto::session::resume_session_event::Event;
     event_of_start_event(
         event,
         Event::Phase,
@@ -417,15 +426,15 @@ fn resume_event_of_start_event(
         Event::RemoteCallActivity,
         "StreamResumeSession",
     )
-    .map(|event| tddy_service::proto::session::ResumeSessionEvent { event: Some(event) })
+    .map(|event| tddy_service_interface::proto::session::ResumeSessionEvent { event: Some(event) })
 }
 
 /// The ensure-shaped event a progress-sink event carries (`#live-truth` 2/5), as
 /// [`resume_event_of_start_event`] is for the resume.
 fn ensure_event_of_start_event(
-    event: tddy_service::proto::session::StartSessionEvent,
-) -> Option<tddy_service::proto::session::EnsureProjectHomeSessionEvent> {
-    use tddy_service::proto::session::ensure_project_home_session_event::Event;
+    event: tddy_service_interface::proto::session::StartSessionEvent,
+) -> Option<tddy_service_interface::proto::session::EnsureProjectHomeSessionEvent> {
+    use tddy_service_interface::proto::session::ensure_project_home_session_event::Event;
     event_of_start_event(
         event,
         Event::Phase,
@@ -434,23 +443,27 @@ fn ensure_event_of_start_event(
         Event::RemoteCallActivity,
         "StreamEnsureProjectHomeSession",
     )
-    .map(|event| tddy_service::proto::session::EnsureProjectHomeSessionEvent { event: Some(event) })
+    .map(
+        |event| tddy_service_interface::proto::session::EnsureProjectHomeSessionEvent {
+            event: Some(event),
+        },
+    )
 }
 
 /// The streamed event `event` carries, mapped onto `Event`'s kinds through the oneof's own
 /// variants. The four progress kinds are the ones a streamed resume or ensure reports; the rest
 /// are a start's, and a stream that receives one names it instead of relaying it.
 fn event_of_start_event<ProgressEvent>(
-    event: tddy_service::proto::session::StartSessionEvent,
-    as_phase: impl Fn(tddy_service::proto::session::StartPhase) -> ProgressEvent,
-    as_keep_alive: impl Fn(tddy_service::proto::session::StartKeepAlive) -> ProgressEvent,
-    as_remote_call: impl Fn(tddy_service::proto::session::StartRemoteCall) -> ProgressEvent,
+    event: tddy_service_interface::proto::session::StartSessionEvent,
+    as_phase: impl Fn(tddy_service_interface::proto::session::StartPhase) -> ProgressEvent,
+    as_keep_alive: impl Fn(tddy_service_interface::proto::session::StartKeepAlive) -> ProgressEvent,
+    as_remote_call: impl Fn(tddy_service_interface::proto::session::StartRemoteCall) -> ProgressEvent,
     as_remote_call_activity: impl Fn(
-        tddy_service::proto::session::StartRemoteCallActivity,
+        tddy_service_interface::proto::session::StartRemoteCallActivity,
     ) -> ProgressEvent,
     rpc: &str,
 ) -> Option<ProgressEvent> {
-    use tddy_service::proto::session::start_session_event::Event as StartEvent;
+    use tddy_service_interface::proto::session::start_session_event::Event as StartEvent;
     let kind = event.event?;
     Some(match kind {
         StartEvent::Phase(phase) => as_phase(phase),
@@ -472,13 +485,16 @@ fn event_of_start_event<ProgressEvent>(
 /// stream's terminal event, or the failure that ends the stream.
 fn streamed_resume_outcome(
     finished: Result<
-        Result<tddy_rpc::Response<tddy_service::proto::session::ResumeSessionResponse>, Status>,
+        Result<
+            tddy_rpc::Response<tddy_service_interface::proto::session::ResumeSessionResponse>,
+            Status,
+        >,
         tokio::task::JoinError,
     >,
-) -> Result<tddy_service::proto::session::ResumeSessionEvent, Status> {
-    use tddy_service::proto::session::resume_session_event::Event;
+) -> Result<tddy_service_interface::proto::session::ResumeSessionEvent, Status> {
+    use tddy_service_interface::proto::session::resume_session_event::Event;
     match finished {
-        Ok(Ok(resumed)) => Ok(tddy_service::proto::session::ResumeSessionEvent {
+        Ok(Ok(resumed)) => Ok(tddy_service_interface::proto::session::ResumeSessionEvent {
             event: Some(Event::Result(resumed.into_inner())),
         }),
         Ok(Err(status)) => Err(status),
@@ -493,16 +509,18 @@ fn streamed_resume_outcome(
 fn streamed_ensure_outcome(
     finished: Result<
         Result<
-            tddy_rpc::Response<tddy_service::proto::session::EnsureProjectHomeSessionResponse>,
+            tddy_rpc::Response<
+                tddy_service_interface::proto::session::EnsureProjectHomeSessionResponse,
+            >,
             Status,
         >,
         tokio::task::JoinError,
     >,
-) -> Result<tddy_service::proto::session::EnsureProjectHomeSessionEvent, Status> {
-    use tddy_service::proto::session::ensure_project_home_session_event::Event;
+) -> Result<tddy_service_interface::proto::session::EnsureProjectHomeSessionEvent, Status> {
+    use tddy_service_interface::proto::session::ensure_project_home_session_event::Event;
     match finished {
         Ok(Ok(ensured)) => Ok(
-            tddy_service::proto::session::EnsureProjectHomeSessionEvent {
+            tddy_service_interface::proto::session::EnsureProjectHomeSessionEvent {
                 event: Some(Event::Result(ensured.into_inner())),
             },
         ),

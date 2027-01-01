@@ -9,7 +9,9 @@ use super::queue_changes::QueueChanges;
 use super::WorkQueueRpcHandler;
 use tddy_github_inbox_api::api::EventKind;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::work_queue::{StreamWorkQueueStatusRequest, WorkQueueStatusView};
+use tddy_service_interface::proto::work_queue::{
+    StreamWorkQueueStatusRequest, WorkQueueStatusView,
+};
 use tddy_work_queue_api::api::engine::ChainHealthSite;
 use tddy_work_queue_api::api::rpc::WorkQueueStatusStream;
 

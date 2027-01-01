@@ -6,7 +6,7 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use tddy_rpc::{Code, RequestMetadata, RequestTransport, Status};
-use tddy_service::proto::session::{ListSessionsResponse, SessionEntry};
+use tddy_service_interface::proto::session::{ListSessionsResponse, SessionEntry};
 
 use super::{confirm_home_caller, confirmation_deadline, forwarding_daemon, SessionsAsker};
 

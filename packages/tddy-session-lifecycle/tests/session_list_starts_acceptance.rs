@@ -20,8 +20,8 @@ use futures_util::{Stream, StreamExt};
 use pretty_assertions::assert_eq;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::{Code, Request, Status};
-use tddy_service::proto::session::start_session_event::Event as StartEvent;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::start_session_event::Event as StartEvent;
+use tddy_service_interface::proto::session::{
     DismissSessionStartRequest, ListSessionsRequest, ListSessionsResponse,
     SessionService as SessionServiceTrait, SessionStartEntry, SessionStartState, StartSessionEvent,
     StartSessionRequest,

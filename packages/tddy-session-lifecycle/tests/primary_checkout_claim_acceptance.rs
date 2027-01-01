@@ -16,7 +16,9 @@ mod tmux_agent_support;
 
 use pretty_assertions::assert_eq;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
+use tddy_service_interface::proto::session::{
+    SessionService as SessionServiceTrait, StartSessionRequest,
+};
 
 use tmux_agent_support::{
     a_claude_cli_start_request, a_daemon_with_a_private_tmux, TmuxAgentDaemon,

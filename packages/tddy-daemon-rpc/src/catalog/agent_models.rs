@@ -5,7 +5,9 @@
 //! only caller.
 
 use tddy_rpc::Status;
-use tddy_service::proto::catalog::{ListAgentModelsResponse, ModelInfo as CatalogModelInfo};
+use tddy_service_interface::proto::catalog::{
+    ListAgentModelsResponse, ModelInfo as CatalogModelInfo,
+};
 
 /// TTL for the per-(agent, daemon) model-probe cache. A probe spawns a subprocess and may hit the
 /// network, so results are cached briefly to avoid re-probing on every agent toggle in the UI.

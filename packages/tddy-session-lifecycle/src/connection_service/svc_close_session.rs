@@ -11,7 +11,7 @@ use std::sync::Arc;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_core::SessionMetadata;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     CloseSessionEvent, CloseSessionPreview, CloseSessionRequest, PreviewCloseSessionRequest,
 };
 use tddy_task_api::api::{ChannelKind, TaskChannel, TaskSpec};

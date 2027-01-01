@@ -20,8 +20,8 @@ use tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_discovery::subagent::SpecializedModelLoops;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::catalog::{CatalogService, ListSubagentsRequest};
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::catalog::{CatalogService, ListSubagentsRequest};
+use tddy_service_interface::proto::session_agents_svc::{
     AgentConversationChunk, AttachSessionAgentRequest, CancelAgentConversationRequest,
     OpenAgentConversationRequest, PromptAgentConversationRequest, ResumeAgentConversationRequest,
     SessionAgentService as _,

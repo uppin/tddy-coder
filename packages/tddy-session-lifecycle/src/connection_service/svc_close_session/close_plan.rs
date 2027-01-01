@@ -12,7 +12,7 @@ use std::sync::Arc;
 use sha2::{Digest, Sha256};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     CloseSessionPreview, CloseSessionTab, CloseSessionWorktree, CloseSessionWorktreeOwner,
     PreviewCloseSessionRequest,
 };
@@ -536,7 +536,7 @@ pub(super) fn fingerprint_of<'a>(
 
 #[cfg(test)]
 mod tests {
-    use tddy_service::proto::session::CloseSessionDirtyFile;
+    use tddy_service_interface::proto::session::CloseSessionDirtyFile;
 
     use super::*;
 

@@ -11,7 +11,7 @@ use tddy_daemon_auth_session_tokens::{SessionTokens, StandaloneKeyDirectory};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_github_session_token::{Ed25519SigningKey, GitHubUser, SessionTokenSigner};
 use tddy_rpc::Request;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     EnsureProjectHomeSessionRequest, SessionService as SessionServiceTrait, StartSessionRequest,
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;

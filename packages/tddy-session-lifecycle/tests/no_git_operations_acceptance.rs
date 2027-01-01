@@ -5,7 +5,7 @@
 use std::path::Path;
 
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     ListSessionsRequest, SessionService as SessionServiceTrait, StartSessionRequest,
 };
 use tddy_session_lifecycle::test_util::{test_service, TestDaemon, TEST_TOKEN};

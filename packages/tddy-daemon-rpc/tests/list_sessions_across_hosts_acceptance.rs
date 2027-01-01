@@ -17,7 +17,7 @@ use support::{
     THIS_PROJECT,
 };
 use tddy_rpc::Request;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     ListSessionsRequest, ListSessionsResponse, SessionService as _,
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;

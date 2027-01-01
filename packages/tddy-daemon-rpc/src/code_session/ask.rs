@@ -3,8 +3,10 @@
 
 use tddy_index_daemon_interface::proto::code_index as index;
 use tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
-use tddy_service::proto::code_navigation::code_query_answer::Result as Answered;
-use tddy_service::proto::code_navigation::{CodeQuery, CodeQueryKind, Definability, ProbeAnswer};
+use tddy_service_interface::proto::code_navigation::code_query_answer::Result as Answered;
+use tddy_service_interface::proto::code_navigation::{
+    CodeQuery, CodeQueryKind, Definability, ProbeAnswer,
+};
 use tddy_worktree_service_rules::files::validate_rel_path_shape;
 use tonic::transport::Channel;
 

@@ -19,7 +19,7 @@ use std::sync::Arc;
 use tddy_cli_sessions::process_start::live_process_start;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     ResumeSessionRequest, SessionService as SessionServiceTrait, Signal, SignalSessionRequest,
     StartSessionRequest, StopOutcome,
 };

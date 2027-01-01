@@ -35,7 +35,7 @@ use tddy_daemon_kernel::daemon_identity::{
 use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_github_session_token::{GitHubUser, TokenPrincipal};
 use tddy_rpc::{Request, RequestTransport, Status};
-use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity_api::api::notification_relay::RelayPorts;
 use tddy_session_activity_api::api::project_notifications::{record_from_json, RelayedBatch};
 use tddy_session_activity_rules::notification_relay::{

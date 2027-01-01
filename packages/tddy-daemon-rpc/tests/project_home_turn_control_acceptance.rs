@@ -30,8 +30,8 @@ use support::{
 use tddy_core::pending_question::{write_pending_question_on, PendingQuestion};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Request;
-use tddy_service::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
-use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
+use tddy_service_interface::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
+use tddy_service_interface::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 use tddy_testing_commons::wait::{a_capture_showing, PTY_STUB_OUTPUT};
 

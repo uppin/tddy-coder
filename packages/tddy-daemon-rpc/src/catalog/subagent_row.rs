@@ -3,7 +3,7 @@
 //! Moved from `tddy-session-lifecycle`'s `agent_roster` with the catalogue handlers, its only
 //! caller. The id and tool spellings stay there, shared with the roster entry an attach produces.
 
-use tddy_service::proto::catalog::SubagentInfo;
+use tddy_service_interface::proto::catalog::SubagentInfo;
 use tddy_session_lifecycle::connection_service::{
     agent_kind_to_wire, coding_agent_record, def_tool_names, qualified_agent_id,
 };
@@ -25,7 +25,7 @@ pub(super) fn subagent_info(
         daemon_instance_id: daemon_instance_id.to_string(),
         replaces: tddy_discovery::subagent::normalize_replaced_tools(&def.replaces),
         tools: def_tool_names(def),
-        kind: tddy_service::proto::types::AgentKind::Model as i32,
+        kind: tddy_service_interface::proto::types::AgentKind::Model as i32,
         harness: String::new(),
         transport: String::new(),
         permission_policy: String::new(),

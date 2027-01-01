@@ -7,7 +7,7 @@
 
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::{Request, RequestTransport, Status};
-use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_tool_client_api::api::RENEW_AGENT_SESSION_TOKEN_TOOL;
 
 use super::ExecToolRpcHandler;

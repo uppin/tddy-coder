@@ -12,7 +12,7 @@ use std::collections::HashMap;
 use std::path::Path;
 
 use tddy_projects::project_storage::{self, ProjectLifecycle};
-use tddy_service::proto::project::ProjectEntry;
+use tddy_service_interface::proto::project::ProjectEntry;
 
 use super::project_sessions::stop_project_home_sessions;
 use super::ProjectRpcHandler;

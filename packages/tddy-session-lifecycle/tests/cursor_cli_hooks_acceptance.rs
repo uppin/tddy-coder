@@ -9,7 +9,7 @@ use tddy_core::SessionMetadata;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
+use tddy_service_interface::proto::activity::{ActivityService as _, ReportSessionStatusRequest};
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 

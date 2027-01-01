@@ -14,7 +14,9 @@ use tddy_core::tab_roster::{read_tab_roster_on, TabEntry, TabRoster};
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
-use tddy_service::proto::session::{ListSessionsRequest, SessionService as SessionServiceTrait};
+use tddy_service_interface::proto::session::{
+    ListSessionsRequest, SessionService as SessionServiceTrait,
+};
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_terminal_rpc::proto::terminal_session::{

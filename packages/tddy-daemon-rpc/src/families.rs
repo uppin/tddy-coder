@@ -11,7 +11,7 @@ use std::sync::{Arc, OnceLock};
 use async_trait::async_trait;
 use tddy_discovery::CatalogServiceImpl;
 use tddy_rpc::{ServiceEntry, Status};
-use tddy_service::proto::accounts::ProviderRouteOption;
+use tddy_service_interface::proto::accounts::ProviderRouteOption;
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::DaemonRpcFamilies;

@@ -33,7 +33,7 @@ use serde_json::Value;
 use tddy_core::work_queue_store::WorkQueueStore;
 use tddy_host_service::GithubCli;
 use tddy_rpc::Status;
-use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 use tddy_tool_engine::work_item_git_tools::{
     execute_stack_git_tool, WorkItemGitOp, WorkItemGitToolPort,

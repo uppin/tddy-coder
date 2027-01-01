@@ -15,7 +15,7 @@ use tddy_core::tab_roster::{
     CONVERSATION_ID_PROPERTY, SESSION_PROPERTY, TMUX_KIND,
 };
 use tddy_rpc::{Code, Request, Status};
-use tddy_service::proto::session::RestoredTabOutcome;
+use tddy_service_interface::proto::session::RestoredTabOutcome;
 use tddy_terminal_rpc::proto::terminal_session::{
     LaunchNode as WireLaunchNode, ListTmuxSessionsRequest, StartTerminalSessionRequest,
     StopTerminalSessionRequest, TerminalSessionService as TerminalSessionServiceTrait,

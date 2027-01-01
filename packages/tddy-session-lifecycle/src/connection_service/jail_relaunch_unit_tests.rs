@@ -37,7 +37,7 @@ use tddy_daemon_sandbox::api::{
     ToolDispatchOutcome, WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxSpec,
 };
 use tddy_sandbox_api::api::SandboxError;
-use tddy_service::proto::exec_tools::ExecuteToolResponse;
+use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 
 const PROJECT_ID: &str = "019d105b-ac0f-78d3-9a89-409731145a44";
 const AGENT_ID: &str = "explorer";

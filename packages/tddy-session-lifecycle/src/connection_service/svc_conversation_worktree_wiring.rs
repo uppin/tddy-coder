@@ -3,7 +3,9 @@ use crate::connection_service::daemon_rpc_handler::BoundJailSession;
 use crate::connection_service::DaemonSessionHost;
 use prost::Message as _;
 use tddy_rpc::Status;
-use tddy_service::proto::exec_tools::{ConversationWorktreeRequest, ConversationWorktreeResponse};
+use tddy_service_interface::proto::exec_tools::{
+    ConversationWorktreeRequest, ConversationWorktreeResponse,
+};
 
 impl DaemonSessionHost {
     /// Serve a `ConversationWorktree` request relayed out of the jail built for `bound`.

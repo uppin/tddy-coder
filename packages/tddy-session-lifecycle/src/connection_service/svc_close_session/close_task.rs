@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_rpc::Status;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     close_session_event, CloseSessionEvent, CloseSessionOutcome, CloseSessionPreview,
     CloseSessionStarted, CloseSessionStep, CloseSessionStepKind, CloseSessionStepState,
 };

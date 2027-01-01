@@ -13,7 +13,7 @@ use std::sync::Arc;
 
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::session_files::{
+use tddy_service_interface::proto::session_files::{
     SessionFilesService as SessionFilesServiceTrait, UploadSessionFileChunkRequest,
 };
 use tddy_session_files::session_file_upload::write_upload_chunk_on;

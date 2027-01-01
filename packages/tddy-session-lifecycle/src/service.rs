@@ -4,10 +4,10 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     CloseSessionPreview, CloseSessionRequest, PreviewCloseSessionRequest,
 };
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     ConnectSessionRequest, ConnectSessionResponse, DeleteSessionRequest, DeleteSessionResponse,
     EnsureProjectHomeSessionRequest, EnsureProjectHomeSessionResponse, GetWorktreeSnapshotRequest,
     GetWorktreeSnapshotResponse, ListSessionsRequest, ListSessionsResponse, RenameSessionRequest,
@@ -74,7 +74,7 @@ impl<H: SessionHandler + 'static> SessionService for SessionServiceImpl<H> {
 
     async fn stream_resume_session(
         &self,
-        request: Request<tddy_service::proto::session::StreamResumeSessionRequest>,
+        request: Request<tddy_service_interface::proto::session::StreamResumeSessionRequest>,
     ) -> Result<Response<Self::StreamResumeSessionStream>, Status> {
         self.host.stream_resume_session(request).await
     }
@@ -137,15 +137,16 @@ impl<H: SessionHandler + 'static> SessionService for SessionServiceImpl<H> {
 
     async fn watch_sessions(
         &self,
-        request: Request<tddy_service::proto::session::WatchSessionsRequest>,
+        request: Request<tddy_service_interface::proto::session::WatchSessionsRequest>,
     ) -> Result<Response<Self::WatchSessionsStream>, Status> {
         self.host.watch_sessions(request).await
     }
 
     async fn dismiss_session_start(
         &self,
-        request: Request<tddy_service::proto::session::DismissSessionStartRequest>,
-    ) -> Result<Response<tddy_service::proto::session::DismissSessionStartResponse>, Status> {
+        request: Request<tddy_service_interface::proto::session::DismissSessionStartRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::session::DismissSessionStartResponse>, Status>
+    {
         self.host.dismiss_session_start(request).await
     }
 }
@@ -156,7 +157,7 @@ pub fn build_session_entry<H>(service: SessionServiceImpl<H>) -> tddy_rpc::Servi
 where
     H: SessionHandler + 'static,
 {
-    use tddy_service::proto::session::SessionServiceServer;
+    use tddy_service_interface::proto::session::SessionServiceServer;
 
     tddy_rpc::ServiceEntry {
         name: "session.SessionService",

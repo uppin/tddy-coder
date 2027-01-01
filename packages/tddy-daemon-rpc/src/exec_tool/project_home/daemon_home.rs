@@ -10,7 +10,7 @@ use std::sync::Arc;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_host_service::HostServiceImpl;
-use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
 use tddy_session_activity_api::api::session_answers::SessionAnswers;
 use tddy_session_activity_api::api::session_records::SessionRecords;

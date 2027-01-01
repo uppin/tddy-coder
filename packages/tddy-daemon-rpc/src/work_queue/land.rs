@@ -7,7 +7,7 @@
 use tddy_changeset_format::changeset::{Schedule, ScheduleKind};
 use tddy_core::changeset::WorkQueue;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::work_queue::{
+use tddy_service_interface::proto::work_queue::{
     LandStepView, LandWorkQueueRequest, LandWorkQueueResponse, PropagateWorkItemRequest,
     PropagateWorkItemResponse,
 };
@@ -114,7 +114,7 @@ impl GitEnvSource {
         store: tddy_core::work_queue_store::WorkQueueStore,
         sessions_base: &std::path::Path,
         os_user: &str,
-        address: &tddy_service::proto::work_queue::WorkQueueAddress,
+        address: &tddy_service_interface::proto::work_queue::WorkQueueAddress,
         actor: Actor,
     ) -> Result<GitEnv, Status> {
         let queue = store
@@ -193,7 +193,7 @@ pub(crate) struct EngineAction {
     pub(crate) store: tddy_core::work_queue_store::WorkQueueStore,
     pub(crate) sessions_base: std::path::PathBuf,
     pub(crate) os_user: String,
-    pub(crate) address: tddy_service::proto::work_queue::WorkQueueAddress,
+    pub(crate) address: tddy_service_interface::proto::work_queue::WorkQueueAddress,
 }
 
 #[async_trait::async_trait]
@@ -229,7 +229,7 @@ impl FireAction for EngineAction {
 /// (`#workqueue` 14/14) and the action runs.
 pub(crate) struct DaemonFireSchedule {
     pub(crate) store: tddy_core::work_queue_store::WorkQueueStore,
-    pub(crate) address: tddy_service::proto::work_queue::WorkQueueAddress,
+    pub(crate) address: tddy_service_interface::proto::work_queue::WorkQueueAddress,
     pub(crate) os_user: String,
     pub(crate) notification_bus: Option<SessionPublisher>,
     pub(crate) action: std::sync::Arc<dyn FireAction>,
@@ -242,7 +242,7 @@ impl DaemonFireSchedule {
         store: tddy_core::work_queue_store::WorkQueueStore,
         sessions_base: std::path::PathBuf,
         os_user: String,
-        address: tddy_service::proto::work_queue::WorkQueueAddress,
+        address: tddy_service_interface::proto::work_queue::WorkQueueAddress,
     ) -> Self {
         Self {
             notification_bus: source.notification_bus.clone(),

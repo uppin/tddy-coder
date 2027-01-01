@@ -5,7 +5,7 @@ use async_trait::async_trait;
 use prost::Message as _;
 use tddy_daemon_kernel::peer_forwarding::PeerRoute;
 use tddy_rpc::Status;
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     IsSessionTerminalServedRequest, IsSessionTerminalServedResponse,
 };
 use tddy_session_activity::orchestrator_presence::OrchestratorPresence;

@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use tddy_service::DemoVmServiceServer;
+use tddy_service_interface::DemoVmServiceServer;
 
 use super::DaemonSessionHost;
 use crate::connection_service::demo_vm_service::DemoVmServiceImpl;

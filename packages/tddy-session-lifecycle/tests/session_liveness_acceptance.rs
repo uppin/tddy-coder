@@ -17,7 +17,7 @@ use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     DeleteSessionRequest, ListSessionsRequest, SessionService as SessionServiceTrait, Signal,
     SignalSessionRequest, StopOutcome,
 };

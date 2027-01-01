@@ -23,8 +23,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_rpc::{RequestMetadata, Status};
-use tddy_service::proto::session::ListSessionsResponse;
-use tddy_service::RESERVED_DAEMON_IDENTITY_PREFIX;
+use tddy_service_interface::proto::session::ListSessionsResponse;
+use tddy_service_interface::RESERVED_DAEMON_IDENTITY_PREFIX;
 use tokio::task::JoinSet;
 
 /// One daemon's `ListSessions` for the caller, asked through the common room.

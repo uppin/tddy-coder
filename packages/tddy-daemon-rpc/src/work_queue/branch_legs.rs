@@ -36,8 +36,8 @@ pub(crate) fn base_sync_through_cache(
 /// come from (D28).
 pub(crate) fn base_sync_view(
     sync: tddy_core::base_sync::BranchBaseSync,
-) -> tddy_service::proto::work_queue::BranchBaseSync {
-    tddy_service::proto::work_queue::BranchBaseSync {
+) -> tddy_service_interface::proto::work_queue::BranchBaseSync {
+    tddy_service_interface::proto::work_queue::BranchBaseSync {
         base_branch: sync.base_ref.clone(),
         behind_count: sync.behind_count,
         ahead_count: sync.ahead_count,
@@ -56,8 +56,8 @@ pub(crate) fn base_sync_view(
 pub(crate) fn base_sync_unavailable(
     base_branch: &str,
     reason: &str,
-) -> tddy_service::proto::work_queue::BranchBaseSync {
-    tddy_service::proto::work_queue::BranchBaseSync {
+) -> tddy_service_interface::proto::work_queue::BranchBaseSync {
+    tddy_service_interface::proto::work_queue::BranchBaseSync {
         base_branch: base_branch.to_string(),
         unavailable: true,
         unavailable_reason: reason.to_string(),
@@ -76,8 +76,8 @@ pub(crate) fn worktree_leg(
     plumbing: &dyn tddy_git_api::api::GitPlumbing,
     repo_root: Option<&std::path::Path>,
     branch: &str,
-) -> tddy_service::proto::work_queue::BranchWorktree {
-    use tddy_service::proto::work_queue::BranchWorktree;
+) -> tddy_service_interface::proto::work_queue::BranchWorktree {
+    use tddy_service_interface::proto::work_queue::BranchWorktree;
 
     let Ok(git) = git() else {
         return BranchWorktree::default();

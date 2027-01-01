@@ -14,7 +14,7 @@ use super::WorkQueueRpcHandler;
 use crate::exec_tool::work_queue_tools::AttachedEngine;
 use tddy_core::changeset::WorkQueue;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::work_queue::{
+use tddy_service_interface::proto::work_queue::{
     GetWorkItemCommitFlowRequest, GetWorkQueueGraphRequest, InboxCommitView, ItemCommitCountsView,
     OutboxCommitView, OutboxSuccessorView, WorkItemInboxResponse, WorkItemOutboxResponse,
     WorkQueueCommitCountsResponse,

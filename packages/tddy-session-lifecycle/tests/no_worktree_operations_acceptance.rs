@@ -4,7 +4,7 @@
 use std::path::{Path, PathBuf};
 
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     close_session_event::Event, CloseSessionOutcome, CloseSessionRequest, CloseSessionStepKind,
     CloseSessionStepState, DeleteSessionRequest, SessionService as SessionServiceTrait,
     StartSessionRequest,

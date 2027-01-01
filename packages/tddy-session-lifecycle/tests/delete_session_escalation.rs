@@ -8,7 +8,7 @@ use tddy_agent_launch::terminate_task::{termination_outcome, TerminationOutcome}
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_rpc::Request;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     DeleteSessionRequest, SessionService as SessionServiceTrait, Signal, SignalSessionRequest,
     StopOutcome,
 };

@@ -1,7 +1,7 @@
 use crate::connection_service::DaemonSessionHost;
 use async_trait::async_trait;
 use tddy_rpc::Request;
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     ActivityService, AwaitQuestionAnswerRequest, AwaitQuestionAnswerResponse,
     ReportAgentActivityRequest, ReportSessionStatusRequest, ReportSessionStatusResponse,
 };

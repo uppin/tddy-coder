@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use tddy_cli_sessions::tmux::agent_tab_tmux_session_name;
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     CloseSessionPreview, CloseSessionRequest, DeleteSessionRequest, ListSessionsRequest,
     PreviewCloseSessionRequest, ResumeSessionRequest, SessionEntry,
     SessionService as SessionServiceTrait,

@@ -18,7 +18,9 @@ use tddy_core::testing::a_session_metadata;
 use tddy_core::testing::write_session_yaml;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
-use tddy_service::proto::session::{ResumeSessionRequest, SessionService as SessionServiceTrait};
+use tddy_service_interface::proto::session::{
+    ResumeSessionRequest, SessionService as SessionServiceTrait,
+};
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 
 const VALID_TOKEN: &str = "valid-token";

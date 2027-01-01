@@ -7,7 +7,7 @@ use std::sync::Arc;
 use tddy_automations_api::api::host_automations::HostAutomations;
 use tddy_automations_api::api::model::{ProjectScope, RunOutcome, SkipReason};
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::project::{
+use tddy_service_interface::proto::project::{
     AutomationLastRun, AutomationPendingRun, ListProjectAutomationsRequest,
     ListProjectAutomationsResponse, ProjectAutomation,
 };

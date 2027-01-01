@@ -14,8 +14,8 @@ use pretty_assertions::assert_eq;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::Request;
-use tddy_service::proto::catalog::{AgentInfo, CatalogService, ListAgentsRequest};
-use tddy_service::proto::types::AgentKind;
+use tddy_service_interface::proto::catalog::{AgentInfo, CatalogService, ListAgentsRequest};
+use tddy_service_interface::proto::types::AgentKind;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 
 /// A daemon whose `allowed_agents` are `ids`, over a `<tddyhome>` with an empty `tools/`.

@@ -15,9 +15,9 @@ use super::WorkQueueRpcHandler;
 
 use tddy_core::changeset::WorkItemFile;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::session_files::ReadHostDocumentRequest;
-use tddy_service::proto::types::HostDocumentScope;
-use tddy_service::proto::work_queue::{
+use tddy_service_interface::proto::session_files::ReadHostDocumentRequest;
+use tddy_service_interface::proto::types::HostDocumentScope;
+use tddy_service_interface::proto::work_queue::{
     AttachWorkItemFileRequest, DetachWorkItemFileRequest, WorkItemLinksResponse,
     WorkQueueFileSource,
 };
@@ -181,7 +181,7 @@ impl WorkQueueRpcHandler {
         session_token: &str,
         source: &WorkQueueFileSource,
     ) -> Result<(Vec<u8>, u64), Status> {
-        use tddy_service::proto::work_queue::work_queue_file_source::Origin;
+        use tddy_service_interface::proto::work_queue::work_queue_file_source::Origin;
 
         match source.origin.as_ref() {
             Some(Origin::Staged(staged)) => {
@@ -371,8 +371,8 @@ struct ReadRef<'a> {
 
 fn staged_of(
     source: &WorkQueueFileSource,
-) -> Option<tddy_service::proto::session::StagedAttachmentRef> {
-    use tddy_service::proto::work_queue::work_queue_file_source::Origin;
+) -> Option<tddy_service_interface::proto::session::StagedAttachmentRef> {
+    use tddy_service_interface::proto::work_queue::work_queue_file_source::Origin;
     match source.origin.as_ref() {
         Some(Origin::Staged(staged)) => Some(staged.clone()),
         _ => None,

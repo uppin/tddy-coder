@@ -8,7 +8,7 @@ use std::sync::Arc;
 use tddy_core::session_metadata::{read_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::{Code, Request, Response, Status};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     ListSessionsRequest, SessionService as SessionServiceTrait, StartSessionRequest,
     StartSessionResponse,
 };

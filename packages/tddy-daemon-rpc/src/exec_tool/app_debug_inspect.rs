@@ -6,7 +6,7 @@
 //! answer carries. The gate, the pump and the auditing stay in `app_debug.rs`, shared with the
 //! log tools.
 
-use tddy_service::proto::app_debug::{
+use tddy_service_interface::proto::app_debug::{
     answer_request_request::Answer, window_request::Body, DomElement, QueryDom, ReadState,
 };
 use tddy_tool_engine::app_debug_tools::{APP_DEBUG_QUERY_DOM, APP_DEBUG_READ_STATE};

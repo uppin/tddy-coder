@@ -33,11 +33,11 @@ use tddy_core::pending_question::{
 };
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::{Code, Request, RequestMetadata, RequestTransport, Status};
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     ActivityService as _, AwaitQuestionAnswerRequest, AwaitQuestionAnswerResponse,
     AwaitQuestionOutcome, IsSessionTerminalServedRequest, QuestionAnswer,
 };
-use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
+use tddy_service_interface::proto::exec_tools::{ExecToolService, ExecuteToolRequest};
 use tddy_session_activity_rules::orchestrator_presence::PEER_PRESENCE_TIMEOUT;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 

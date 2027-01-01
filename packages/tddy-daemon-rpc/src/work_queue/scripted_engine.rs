@@ -13,7 +13,9 @@ use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
 use tddy_github_api::api::pr_api::{GithubPrApi, GithubPrInsightApi, PrSearchHit};
 use tddy_github_inbox_api::api::{GithubInboxReads, RepoSlug};
-use tddy_service::proto::work_queue::{PrStatusView, WorkItemStatus, WorkQueueStatusView};
+use tddy_service_interface::proto::work_queue::{
+    PrStatusView, WorkItemStatus, WorkQueueStatusView,
+};
 use tddy_work_queue_api::api::chain_health::ItemChainHealth;
 use tddy_work_queue_api::api::engine::{
     ChainHealthSite, CommitFlowReads, QueueBranches, QueueHome, QueueItems, QueueLanding,

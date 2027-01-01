@@ -13,7 +13,7 @@ use tddy_daemon_extensions::{
     SessionStarter,
 };
 use tddy_rpc::Status;
-use tddy_service::proto::session::{StartSessionRequest, StartSessionResponse};
+use tddy_service_interface::proto::session::{StartSessionRequest, StartSessionResponse};
 use tddy_session_files::api::attachment_progress::AttachmentProgressSink;
 
 use super::DaemonSessionHost;

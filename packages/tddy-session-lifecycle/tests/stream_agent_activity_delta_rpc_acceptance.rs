@@ -13,7 +13,7 @@
 use pretty_assertions::assert_eq;
 use tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_rpc::{Code, Request, Status};
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     ActivityService as _, AgentActivityDeltaChunk, AgentActivityDeltaRequest, DeltaScope,
 };
 use tddy_session_activity::service::activity_delta_frames;

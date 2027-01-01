@@ -13,7 +13,7 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::testing::a_session_metadata;
 use tddy_daemon_rpc::test_util::test_service;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::exec_tools::{
+use tddy_service_interface::proto::exec_tools::{
     ExecToolService, ExecuteToolRequest, ListSessionToolCallsRequest,
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;

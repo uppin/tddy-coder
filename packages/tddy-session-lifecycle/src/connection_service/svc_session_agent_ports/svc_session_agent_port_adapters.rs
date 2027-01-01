@@ -3,11 +3,11 @@ use prost::Message as _;
 
 use super::SESSION_AGENT_SERVICE;
 
-use tddy_service::proto::session_agents_svc::AgentConversationChunk;
+use tddy_service_interface::proto::session_agents_svc::AgentConversationChunk;
 
-use tddy_service::proto::session_agents_svc::PromptAgentConversationRequest;
+use tddy_service_interface::proto::session_agents_svc::PromptAgentConversationRequest;
 
-use tddy_service::proto::session_agents_svc::OpenAgentConversationRequest;
+use tddy_service_interface::proto::session_agents_svc::OpenAgentConversationRequest;
 
 use tddy_session_agents::ports::AgentConversationPeers;
 
@@ -143,7 +143,7 @@ impl RosterBroadcast for TheSessionsOwnRoom {
     async fn broadcast(
         &self,
         session_id: &str,
-        roster: &tddy_service::proto::session_agents_svc::SessionAgentRoster,
+        roster: &tddy_service_interface::proto::session_agents_svc::SessionAgentRoster,
     ) {
         self.roster.broadcast_roster(session_id, roster).await;
     }
@@ -276,7 +276,7 @@ impl AgentConversationPeers for ConversationsForwardedOverTheCommonRoom {
     ) -> Result<(), Status> {
         self.roster
             .forward_open_agent_conversation(
-                &tddy_service::proto::session_agents_svc::OpenAgentConversationRequest {
+                &tddy_service_interface::proto::session_agents_svc::OpenAgentConversationRequest {
                     session_token: request.session_token.clone(),
                     session_id: request.session_id.clone(),
                     daemon_instance_id: owner.to_string(),
@@ -306,10 +306,11 @@ impl AgentConversationPeers for ConversationsForwardedOverTheCommonRoom {
         // Re-addressed and otherwise forwarded whole: a field this daemon dropped on the way
         // through — the caller's turn budget, say — would have the owner run a turn nobody asked
         // for, with nothing on either side saying the request was reshaped.
-        let forwarded = tddy_service::proto::session_agents_svc::PromptAgentConversationRequest {
-            daemon_instance_id: owner.to_string(),
-            ..request.clone()
-        };
+        let forwarded =
+            tddy_service_interface::proto::session_agents_svc::PromptAgentConversationRequest {
+                daemon_instance_id: owner.to_string(),
+                ..request.clone()
+            };
         let peer = slot
             .forward_server_stream_to_peer(
                 owner,
@@ -317,7 +318,7 @@ impl AgentConversationPeers for ConversationsForwardedOverTheCommonRoom {
                 "PromptAgentConversation",
                 forwarded.encode_to_vec(),
                 |bytes| {
-                    tddy_service::proto::session_agents_svc::AgentConversationChunk::decode(
+                    tddy_service_interface::proto::session_agents_svc::AgentConversationChunk::decode(
                         bytes.as_slice(),
                     )
                     .map_err(|e| {
@@ -331,7 +332,7 @@ impl AgentConversationPeers for ConversationsForwardedOverTheCommonRoom {
 
     async fn resume(
         &self,
-        request: &tddy_service::proto::session_agents_svc::ResumeAgentConversationRequest,
+        request: &tddy_service_interface::proto::session_agents_svc::ResumeAgentConversationRequest,
         owner: &str,
     ) -> Result<tokio::sync::mpsc::UnboundedReceiver<Result<AgentConversationChunk, Status>>, Status>
     {
@@ -339,17 +340,18 @@ impl AgentConversationPeers for ConversationsForwardedOverTheCommonRoom {
             .roster
             .peer_routing
             .common_room_slot("ResumeAgentConversation")?;
-        let forwarded = tddy_service::proto::session_agents_svc::ResumeAgentConversationRequest {
-            daemon_instance_id: owner.to_string(),
-            ..request.clone()
-        };
+        let forwarded =
+            tddy_service_interface::proto::session_agents_svc::ResumeAgentConversationRequest {
+                daemon_instance_id: owner.to_string(),
+                ..request.clone()
+            };
         slot.forward_server_stream_to_peer(
             owner,
             SESSION_AGENT_SERVICE,
             "ResumeAgentConversation",
             forwarded.encode_to_vec(),
             |bytes| {
-                tddy_service::proto::session_agents_svc::AgentConversationChunk::decode(
+                tddy_service_interface::proto::session_agents_svc::AgentConversationChunk::decode(
                     bytes.as_slice(),
                 )
                 .map_err(|e| {
@@ -384,9 +386,11 @@ impl AgentConversationPeers for ConversationsForwardedOverTheCommonRoom {
         session_token: &str,
         session_id: &str,
         owner: &str,
-        request: &tddy_service::proto::session_agents_svc::AnswerAgentPermissionRequest,
-    ) -> Result<tddy_service::proto::session_agents_svc::AnswerAgentPermissionResponse, Status>
-    {
+        request: &tddy_service_interface::proto::session_agents_svc::AnswerAgentPermissionRequest,
+    ) -> Result<
+        tddy_service_interface::proto::session_agents_svc::AnswerAgentPermissionResponse,
+        Status,
+    > {
         self.roster
             .forward_answer_agent_permission(session_token, session_id, owner, request)
             .await

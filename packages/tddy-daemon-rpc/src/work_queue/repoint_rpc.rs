@@ -13,7 +13,7 @@ use std::sync::Arc;
 use tddy_daemon_kernel::user_paths::{projects_path_for_user, sessions_base_for_user};
 use tddy_projects::project_storage;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::work_queue::{RepointWorkItemRequest, RepointWorkItemResponse};
+use tddy_service_interface::proto::work_queue::{RepointWorkItemRequest, RepointWorkItemResponse};
 use tddy_session_lifecycle::connection_service::{local_gh_github_token, project_github_token};
 use tddy_session_lifecycle::session_list_enrichment;
 

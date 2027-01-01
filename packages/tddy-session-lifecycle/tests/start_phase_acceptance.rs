@@ -25,9 +25,9 @@ use std::time::Duration;
 use futures_util::{Stream, StreamExt};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::{Code, Request, Status};
-use tddy_service::proto::session::start_phase::{Boundary, Step};
-use tddy_service::proto::session::start_session_event::Event as StartEvent;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::start_phase::{Boundary, Step};
+use tddy_service_interface::proto::session::start_session_event::Event as StartEvent;
+use tddy_service_interface::proto::session::{
     SessionService as SessionServiceTrait, StartSessionEvent, StartSessionRequest,
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;

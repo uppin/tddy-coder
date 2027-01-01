@@ -8,7 +8,9 @@ use tddy_core::session_metadata::SessionMetadata;
 use tddy_core::testing::a_session_metadata;
 use tddy_daemon_rpc::test_util::test_service;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ListExecToolsRequest};
+use tddy_service_interface::proto::exec_tools::{
+    ExecToolService, ExecuteToolRequest, ListExecToolsRequest,
+};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
 /// Seed a session directory with a `.session.yaml` pointing at a given worktree path.

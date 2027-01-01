@@ -16,7 +16,7 @@ use std::time::{Duration, SystemTime};
 
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::session_files::{
+use tddy_service_interface::proto::session_files::{
     DeleteSessionUploadRequest, ListSessionUploadsRequest,
     SessionFilesService as SessionFilesServiceTrait,
 };

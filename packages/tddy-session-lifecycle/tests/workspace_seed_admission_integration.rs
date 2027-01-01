@@ -31,12 +31,14 @@ use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
 use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource};
 use tddy_rpc::{Code, Request, Status};
-use tddy_service::proto::catalog::{ListSubagentsResponse, SubagentInfo};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::catalog::{ListSubagentsResponse, SubagentInfo};
+use tddy_service_interface::proto::session::{
     SessionService as SessionServiceTrait, StartSessionRequest, StartSessionResponse,
 };
-use tddy_service::proto::session_agents_svc::{ListSessionAgentsRequest, SessionAgentService as _};
-use tddy_service::proto::types::AgentKind;
+use tddy_service_interface::proto::session_agents_svc::{
+    ListSessionAgentsRequest, SessionAgentService as _,
+};
+use tddy_service_interface::proto::types::AgentKind;
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::peer_routing::PeerRouting;

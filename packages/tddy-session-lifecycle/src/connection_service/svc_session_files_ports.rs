@@ -18,7 +18,7 @@
 use std::sync::Arc;
 
 use tddy_rpc::Status;
-use tddy_service::proto::exec_tools::ExecuteToolRequest;
+use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 use tddy_session_files::service::{SessionContextScope, SessionContextScopes};
 use tddy_session_files::{SessionFilesPorts, SessionFilesServiceImpl};
 
@@ -27,9 +27,9 @@ use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 
 /// The coordinate a forward is addressed at on the peer. A forwarded call has to land on the same
 /// method of the same service there, which is where the peer declares these eight — so the name is
-/// the one `tddy-service` publishes, the same value `tddy-session-files` serves under and
+/// the one `tddy-service-interface` publishes, the same value `tddy-session-files` serves under and
 /// `tddy-daemon-livekit`'s forwarders address.
-const SESSION_FILES_SERVICE: &str = tddy_service::SESSION_FILES_SERVICE;
+const SESSION_FILES_SERVICE: &str = tddy_service_interface::SESSION_FILES_SERVICE;
 
 /// The label the daemon's exec-tool authorization logs name a context read by.
 ///
@@ -54,7 +54,7 @@ impl DaemonSessionHost {
     pub fn session_files_entry(self: &Arc<Self>) -> tddy_rpc::ServiceEntry {
         tddy_rpc::ServiceEntry {
             name: SESSION_FILES_SERVICE,
-            service: Arc::new(tddy_service::SessionFilesServiceServer::new(
+            service: Arc::new(tddy_service_interface::SessionFilesServiceServer::new(
                 self.session_files_service(),
             )) as Arc<dyn tddy_rpc::RpcService>,
         }

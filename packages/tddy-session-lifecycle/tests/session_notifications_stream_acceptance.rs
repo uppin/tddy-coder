@@ -20,7 +20,7 @@ use futures_util::StreamExt;
 use tddy_core::session_metadata::{write_session_metadata_on, SessionMetadata};
 use tddy_daemon_kernel::config::{DaemonConfig, UserMapping};
 use tddy_rpc::Request;
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     ActivityService, ReportSessionStatusRequest, SessionNotificationEvent,
     SessionNotificationKind as ProtoSessionNotificationKind,
     SessionNotificationSource as ProtoSessionNotificationSource, StreamSessionNotificationsRequest,

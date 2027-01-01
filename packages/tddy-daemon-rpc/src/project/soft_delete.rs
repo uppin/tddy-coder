@@ -14,7 +14,7 @@ use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 use tddy_daemon_kernel::user_paths::{projects_path_for_user, sessions_base_for_user};
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_rpc::{Code, Request, Response, Status};
-use tddy_service::proto::project::{
+use tddy_service_interface::proto::project::{
     DeleteProjectRequest, DeleteProjectResponse, ProjectEntry, RestoreProjectRequest,
     RestoreProjectResponse,
 };

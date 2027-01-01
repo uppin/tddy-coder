@@ -14,7 +14,7 @@ use async_trait::async_trait;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::is_orchestrator_role;
 use tddy_rpc::Status;
-use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_tool_engine::lsp_root_tools::{
     execute_lsp_root_tool, is_orchestrator_lsp_tool, lsp_root_for_on, AddLspRootArgs, AddedRoot,
     LspRootPort, ADD_LSP_ROOT,

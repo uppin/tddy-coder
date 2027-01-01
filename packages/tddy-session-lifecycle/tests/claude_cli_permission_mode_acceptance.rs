@@ -9,7 +9,9 @@ use tddy_rpc::Request;
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 
-use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
+use tddy_service_interface::proto::session::{
+    SessionService as SessionServiceTrait, StartSessionRequest,
+};
 use tddy_testing_commons::wait::{a_capture_showing, PTY_STUB_OUTPUT};
 
 // ---------------------------------------------------------------------------

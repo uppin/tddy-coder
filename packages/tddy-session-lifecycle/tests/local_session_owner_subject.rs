@@ -11,7 +11,7 @@ use ensure_project_home_world::{a_claude_cli_spec, a_daemon_with_a_project};
 use pretty_assertions::assert_eq;
 use project_home_support::{a_caller_token, this_daemons_session_tokens, PROJECT_ID};
 use tddy_rpc::Request;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     ResumeSessionRequest, SessionService as SessionServiceTrait, StartSessionRequest,
 };
 

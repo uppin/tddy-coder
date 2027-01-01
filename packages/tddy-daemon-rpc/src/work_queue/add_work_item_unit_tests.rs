@@ -15,7 +15,7 @@ use tddy_core::changeset::Changeset;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
 use tddy_rpc::Request;
-use tddy_service::proto::work_queue::{AddWorkItemRequest, WorkQueueService};
+use tddy_service_interface::proto::work_queue::{AddWorkItemRequest, WorkQueueService};
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 

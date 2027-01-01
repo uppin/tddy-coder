@@ -14,7 +14,7 @@ use super::super::svc_terminal_ports::session_tabs::{local_tmux_survives, Sessio
 use super::super::DaemonSessionHost;
 use super::CloseContext;
 use tddy_core::SessionMetadata;
-use tddy_service::proto::session::CloseSessionTab;
+use tddy_service_interface::proto::session::CloseSessionTab;
 use tddy_session_agents::ClosedTurnLoop;
 
 /// How long the tabs a close ended are given to be gone before one still there fails its step.
@@ -48,7 +48,7 @@ impl DaemonSessionHost {
                 &ctx.os_user,
                 &ctx.session_dir,
                 &ctx.session_id,
-                tddy_service::proto::session::Signal::Sigterm as i32,
+                tddy_service_interface::proto::session::Signal::Sigterm as i32,
                 &ctx.session_token,
                 tddy_agent_launch::terminate_task::StopCause::Close,
             )

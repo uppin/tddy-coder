@@ -41,9 +41,11 @@ impl DaemonSessionHost {
     pub fn session_agents_entry(&self) -> tddy_rpc::ServiceEntry {
         tddy_rpc::ServiceEntry {
             name: SESSION_AGENT_SERVICE,
-            service: Arc::new(tddy_service::SessionAgentServiceServer::new(
-                self.session_agents_service(),
-            )) as Arc<dyn tddy_rpc::RpcService>,
+            service: Arc::new(
+                tddy_service_interface::proto::session_agents_svc::SessionAgentServiceServer::new(
+                    self.session_agents_service(),
+                ),
+            ) as Arc<dyn tddy_rpc::RpcService>,
         }
     }
 

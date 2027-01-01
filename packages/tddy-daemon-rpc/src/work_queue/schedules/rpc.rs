@@ -4,7 +4,7 @@ use super::*;
 
 use serde_json::{json, Value};
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::work_queue::{
+use tddy_service_interface::proto::work_queue::{
     ListWorkQueueSchedulesRequest, ListWorkQueueSchedulesResponse, ScheduleStatusView,
     ScheduleWorkItemRequest, ScheduleWorkItemResponse, ScheduleWorkQueueWaveRequest,
     UnscheduleWorkItemRequest,
@@ -54,7 +54,7 @@ impl WorkQueueRpcHandler {
     async fn with_schedules<T>(
         &self,
         session_token: &str,
-        queue: Option<&tddy_service::proto::work_queue::WorkQueueAddress>,
+        queue: Option<&tddy_service_interface::proto::work_queue::WorkQueueAddress>,
         act: impl for<'a> FnOnce(
             ScheduleCtx<'a>,
         ) -> std::pin::Pin<

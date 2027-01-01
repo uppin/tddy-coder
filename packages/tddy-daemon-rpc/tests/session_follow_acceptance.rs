@@ -16,11 +16,13 @@ use support::{
 use tddy_core::agent_activity::{append_agent_activity_on, AgentActivityRecord};
 use tddy_core::pending_question::{write_pending_question_on, PendingQuestion};
 use tddy_rpc::Request;
-use tddy_service::proto::activity::{
+use tddy_service_interface::proto::activity::{
     ActivityService as _, GetAcpReplayPageRequest, GetAcpToolCallDetailRequest,
     ReportSessionStatusRequest,
 };
-use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::exec_tools::{
+    ExecToolService, ExecuteToolRequest, ExecuteToolResponse,
+};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
 struct World {

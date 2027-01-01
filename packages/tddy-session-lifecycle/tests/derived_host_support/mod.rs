@@ -16,10 +16,12 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_host_service::host_private_key::HostUserFiles;
 use tddy_host_service::HostServiceImpl;
 use tddy_rpc::Request;
-use tddy_service::proto::host::{
+use tddy_service_interface::proto::host::{
     DerivedHost, HostService as HostServiceTrait, ListDerivedHostsRequest,
 };
-use tddy_service::proto::session::{SessionService as SessionServiceTrait, SignalSessionRequest};
+use tddy_service_interface::proto::session::{
+    SessionService as SessionServiceTrait, SignalSessionRequest,
+};
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_testing_commons::wait::{eventually, eventually_awaiting};
@@ -213,7 +215,7 @@ impl ADaemonReachingAnSshHost {
             .signal_session(Request::direct(SignalSessionRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: session_id.to_string(),
-                signal: tddy_service::proto::session::Signal::Sigterm as i32,
+                signal: tddy_service_interface::proto::session::Signal::Sigterm as i32,
                 control_token: String::new(),
             }))
             .await

@@ -13,18 +13,18 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tddy_host_service::HostServiceImpl;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::catalog::{
+use tddy_service_interface::proto::catalog::{
     CatalogService, ListAgentModelsRequest, ListAgentModelsResponse, ListAgentsRequest,
     ListAgentsResponse, ListSubagentsRequest, ListSubagentsResponse, ListToolsRequest,
     ListToolsResponse,
 };
-use tddy_service::proto::exec_tools::{
+use tddy_service_interface::proto::exec_tools::{
     ApprovalRequest, ApprovalResponse, ConversationWorktreeRequest, ConversationWorktreeResponse,
     ExecToolService, ExecuteToolChunk, ExecuteToolRequest, ExecuteToolResponse,
     ListExecToolsRequest, ListExecToolsResponse, ListSessionToolCallsRequest,
     ListSessionToolCallsResponse,
 };
-use tddy_service::proto::project::{
+use tddy_service_interface::proto::project::{
     AddProjectToHostRequest, AddProjectToHostResponse, CreateProjectRequest, CreateProjectResponse,
     ListProjectBranchesRequest, ListProjectBranchesResponse, ListProjectsRequest,
     ListProjectsResponse, ProjectService, SetProjectAccountsRequest, SetProjectAccountsResponse,
@@ -275,8 +275,9 @@ impl ProjectService for TestDaemon {
 
     async fn update_project(
         &self,
-        request: Request<tddy_service::proto::project::UpdateProjectRequest>,
-    ) -> Result<Response<tddy_service::proto::project::UpdateProjectResponse>, Status> {
+        request: Request<tddy_service_interface::proto::project::UpdateProjectRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::project::UpdateProjectResponse>, Status>
+    {
         self.handlers
             .project_service()
             .update_project(request)
@@ -285,8 +286,9 @@ impl ProjectService for TestDaemon {
 
     async fn delete_project(
         &self,
-        request: Request<tddy_service::proto::project::DeleteProjectRequest>,
-    ) -> Result<Response<tddy_service::proto::project::DeleteProjectResponse>, Status> {
+        request: Request<tddy_service_interface::proto::project::DeleteProjectRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::project::DeleteProjectResponse>, Status>
+    {
         self.handlers
             .project_service()
             .delete_project(request)
@@ -295,8 +297,9 @@ impl ProjectService for TestDaemon {
 
     async fn restore_project(
         &self,
-        request: Request<tddy_service::proto::project::RestoreProjectRequest>,
-    ) -> Result<Response<tddy_service::proto::project::RestoreProjectResponse>, Status> {
+        request: Request<tddy_service_interface::proto::project::RestoreProjectRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::project::RestoreProjectResponse>, Status>
+    {
         self.handlers
             .project_service()
             .restore_project(request)
@@ -305,8 +308,9 @@ impl ProjectService for TestDaemon {
 
     async fn list_pending_waits(
         &self,
-        request: Request<tddy_service::proto::project::ListPendingWaitsRequest>,
-    ) -> Result<Response<tddy_service::proto::project::ListPendingWaitsResponse>, Status> {
+        request: Request<tddy_service_interface::proto::project::ListPendingWaitsRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::project::ListPendingWaitsResponse>, Status>
+    {
         self.handlers
             .project_service()
             .list_pending_waits(request)
@@ -315,8 +319,9 @@ impl ProjectService for TestDaemon {
 
     async fn cancel_pending_wait(
         &self,
-        request: Request<tddy_service::proto::project::CancelPendingWaitRequest>,
-    ) -> Result<Response<tddy_service::proto::project::CancelPendingWaitResponse>, Status> {
+        request: Request<tddy_service_interface::proto::project::CancelPendingWaitRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::project::CancelPendingWaitResponse>, Status>
+    {
         self.handlers
             .project_service()
             .cancel_pending_wait(request)
@@ -325,9 +330,11 @@ impl ProjectService for TestDaemon {
 
     async fn list_project_automations(
         &self,
-        request: Request<tddy_service::proto::project::ListProjectAutomationsRequest>,
-    ) -> Result<Response<tddy_service::proto::project::ListProjectAutomationsResponse>, Status>
-    {
+        request: Request<tddy_service_interface::proto::project::ListProjectAutomationsRequest>,
+    ) -> Result<
+        Response<tddy_service_interface::proto::project::ListProjectAutomationsResponse>,
+        Status,
+    > {
         self.handlers
             .project_service()
             .list_project_automations(request)

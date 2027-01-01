@@ -2,8 +2,8 @@ use crate::connection_service::svc_close_session::close_task::CloseRun;
 
 use tddy_rpc::Request;
 use tddy_rpc::Status;
-use tddy_service::proto::session::CloseSessionEvent;
-use tddy_service::proto::session::{close_session_event, CloseSessionRequest};
+use tddy_service_interface::proto::session::CloseSessionEvent;
+use tddy_service_interface::proto::session::{close_session_event, CloseSessionRequest};
 use tddy_session_agents::peer_session_answer::peer_does_not_hold_the_session;
 use tokio::sync::mpsc::UnboundedReceiver;
 

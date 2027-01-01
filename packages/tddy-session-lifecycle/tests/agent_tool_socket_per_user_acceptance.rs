@@ -23,7 +23,7 @@ use agent_registry_support::{
     a_registry_daemon, builtin_yaml_as, current_os_user, ARegistryDaemon,
 };
 use pretty_assertions::assert_eq;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 const COPY_ID: &str = "acme";
 const COPY_SESSION_TYPE: &str = "acme-cli";

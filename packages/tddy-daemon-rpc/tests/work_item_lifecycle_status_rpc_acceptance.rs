@@ -10,7 +10,7 @@ use support::{a_host, Host, InProcessPeers, HOST_A, THIS_PROJECT};
 use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_core::session_work_queue::SessionWorkQueues;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::work_queue::{
+use tddy_service_interface::proto::work_queue::{
     SetWorkItemStatusRequest, WorkQueueAddress, WorkQueueService,
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;

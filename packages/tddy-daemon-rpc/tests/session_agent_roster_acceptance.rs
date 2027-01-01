@@ -22,8 +22,8 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::SessionMetadata;
 use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::catalog::{CatalogService, ListSubagentsRequest};
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::catalog::{CatalogService, ListSubagentsRequest};
+use tddy_service_interface::proto::session_agents_svc::{
     AttachSessionAgentRequest, DetachSessionAgentRequest, ListSessionAgentsRequest,
     ReportAgentCloneStateRequest, SessionAgentRoster, SessionAgentService as _,
     StreamSessionAgentsRequest,
@@ -622,7 +622,7 @@ fn tears_a_forwarded_stream_down_no_faster_than_a_pass_needs_to_last_to_count_as
 
     // When
     let a_pass_counts_as_service_after =
-        tddy_service::session_agents::PASS_LONG_ENOUGH_TO_BE_SERVICE;
+        tddy_service_interface::session_agents::PASS_LONG_ENOUGH_TO_BE_SERVICE;
 
     // Then
     assert!(

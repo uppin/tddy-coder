@@ -16,10 +16,12 @@ use tddy_core::testing::a_session_metadata;
 use tddy_daemon_kernel::config::AppDebugToolsConfig;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::{Code, Request, RequestMetadata, RequestTransport};
-use tddy_service::proto::app_debug::{
+use tddy_service_interface::proto::app_debug::{
     AppDebugService, AttachWindowRequest, ListSessionGrantsRequest, SetSessionGrantRequest,
 };
-use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ListExecToolsRequest};
+use tddy_service_interface::proto::exec_tools::{
+    ExecToolService, ExecuteToolRequest, ListExecToolsRequest,
+};
 use tddy_session_lifecycle::test_util::{signing_test_host, SignedTestCredentials};
 use tokio_stream::StreamExt;
 

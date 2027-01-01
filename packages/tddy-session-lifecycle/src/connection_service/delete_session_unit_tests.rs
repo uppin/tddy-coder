@@ -5,7 +5,7 @@
 
 use super::*;
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
-use tddy_service::proto::session::DeleteSessionRequest;
+use tddy_service_interface::proto::session::DeleteSessionRequest;
 
 fn make_unit_config() -> crate::config::DaemonConfig {
     let yaml = "";

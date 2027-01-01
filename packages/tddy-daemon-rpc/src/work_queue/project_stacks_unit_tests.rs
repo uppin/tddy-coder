@@ -7,7 +7,9 @@ use pretty_assertions::assert_eq;
 use tddy_core::changeset::{GithubPrStatus, WorkItem, WorkQueue};
 use tddy_core::work_queue_store::WorkQueueRecord;
 use tddy_rpc::Code;
-use tddy_service::proto::work_queue::{WorkItemCounts, WorkQueueAddress, WorkQueueSummary};
+use tddy_service_interface::proto::work_queue::{
+    WorkItemCounts, WorkQueueAddress, WorkQueueSummary,
+};
 
 use super::{node_counts_of, summary_of, work_queue_target, WorkQueueTarget};
 

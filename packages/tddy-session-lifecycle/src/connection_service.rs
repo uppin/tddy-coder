@@ -27,13 +27,13 @@ use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
 #[cfg(test)]
 use tddy_rpc::Request;
 #[cfg(test)]
-use tddy_service::proto::exec_tools::ExecuteToolRequest;
+use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 #[cfg(test)]
-use tddy_service::proto::session::SessionService as SessionServiceTrait;
+use tddy_service_interface::proto::session::SessionService as SessionServiceTrait;
 #[cfg(test)]
-use tddy_service::proto::session::{SessionAttachment, SplitAgentPlacement};
+use tddy_service_interface::proto::session::{SessionAttachment, SplitAgentPlacement};
 #[cfg(test)]
-use tddy_service::proto::session::{Signal, SignalSessionRequest, StartSessionRequest};
+use tddy_service_interface::proto::session::{Signal, SignalSessionRequest, StartSessionRequest};
 
 #[cfg(test)]
 pub(crate) use service_util::*;

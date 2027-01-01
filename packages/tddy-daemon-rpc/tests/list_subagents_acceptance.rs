@@ -10,7 +10,7 @@ use std::sync::Arc;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::Request;
-use tddy_service::proto::catalog::{CatalogService, ListSubagentsRequest};
+use tddy_service_interface::proto::catalog::{CatalogService, ListSubagentsRequest};
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;

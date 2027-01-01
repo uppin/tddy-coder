@@ -29,7 +29,7 @@ use pretty_assertions::assert_eq;
 use tddy_coding_agent_specs::{builtin_specs, Capability};
 use tddy_core::claude_hooks::CLAUDE_HOOK_TIMEOUT_MARGIN_SECS;
 use tddy_rpc::Code;
-use tddy_service::proto::session::StartSessionRequest;
+use tddy_service_interface::proto::session::StartSessionRequest;
 
 /// The built-in claude.yaml with `hooks` struck from its capabilities — an operator's override.
 fn claude_yaml_without_hooks() -> String {
@@ -566,7 +566,7 @@ async fn the_agent_process_of_a_dropped_in_agent_started_in_tmux_sees_no_tddy_va
         a_daemon_with_tools(&[("acme.yaml", &acme_yaml_with_hooks_and_managed_workflow())]);
 
     // When — a managed start in tmux
-    let start = tddy_service::proto::session::StartSessionRequest {
+    let start = tddy_service_interface::proto::session::StartSessionRequest {
         run_in_tmux: Some(true),
         ..daemon.a_managed_start("acme-cli", "tdd")
     };

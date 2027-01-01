@@ -8,7 +8,7 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_changeset_format::changeset::{Schedule, ScheduleKind};
 use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_github_api::api::pr_api::{CheckStatus, PrDetail, PrState};
-use tddy_service::proto::work_queue::{ScheduleConditionView, ScheduleStatusView};
+use tddy_service_interface::proto::work_queue::{ScheduleConditionView, ScheduleStatusView};
 use tddy_work_queue_api::api::commit_flow::{InboxEntry, Prediction};
 use tddy_work_queue_rules::schedule::{
     self, checks_verdict, ChecksVerdict, Condition, ConditionState, RunOutcome, ScheduleView,

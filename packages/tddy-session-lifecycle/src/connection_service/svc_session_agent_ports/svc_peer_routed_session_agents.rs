@@ -1,41 +1,41 @@
 use async_trait::async_trait;
 
-use tddy_service::proto::session_agents_svc::{
+use tddy_service_interface::proto::session_agents_svc::{
     ReportAgentConversationStateRequest, ReportAgentConversationStateResponse, SessionAgentRoster,
     StreamSessionAgentsRequest,
 };
 
-use tddy_service::proto::session_agents_svc::ReportAgentCloneStateResponse;
+use tddy_service_interface::proto::session_agents_svc::ReportAgentCloneStateResponse;
 
-use tddy_service::proto::session_agents_svc::ReportAgentCloneStateRequest;
+use tddy_service_interface::proto::session_agents_svc::ReportAgentCloneStateRequest;
 
-use tddy_service::proto::session_agents_svc::CancelAgentConversationResponse;
+use tddy_service_interface::proto::session_agents_svc::CancelAgentConversationResponse;
 
-use tddy_service::proto::session_agents_svc::CancelAgentConversationRequest;
+use tddy_service_interface::proto::session_agents_svc::CancelAgentConversationRequest;
 
-use tddy_service::proto::session_agents_svc::PromptAgentConversationRequest;
+use tddy_service_interface::proto::session_agents_svc::PromptAgentConversationRequest;
 
-use tddy_service::proto::session_agents_svc::ResumeAgentConversationRequest;
+use tddy_service_interface::proto::session_agents_svc::ResumeAgentConversationRequest;
 
-use tddy_service::proto::session_agents_svc::AgentConversationChunk;
+use tddy_service_interface::proto::session_agents_svc::AgentConversationChunk;
 
-use tddy_service::proto::session_agents_svc::OpenAgentConversationResponse;
+use tddy_service_interface::proto::session_agents_svc::OpenAgentConversationResponse;
 
-use tddy_service::proto::session_agents_svc::OpenAgentConversationRequest;
+use tddy_service_interface::proto::session_agents_svc::OpenAgentConversationRequest;
 
 use tddy_worktree_service_api::api::stream::MpscResultStream;
 
-use tddy_service::proto::session_agents_svc::ListSessionAgentsRequest;
+use tddy_service_interface::proto::session_agents_svc::ListSessionAgentsRequest;
 
-use tddy_service::proto::session_agents_svc::DetachSessionAgentRequest;
+use tddy_service_interface::proto::session_agents_svc::DetachSessionAgentRequest;
 
 use tddy_rpc::Response;
 
-use tddy_service::proto::session_agents_svc::AttachSessionAgentRequest;
+use tddy_service_interface::proto::session_agents_svc::AttachSessionAgentRequest;
 
 use tddy_rpc::Request;
 
-use tddy_service::proto::session_agents_svc::SessionAgentService;
+use tddy_service_interface::proto::session_agents_svc::SessionAgentService;
 
 use super::SESSION_AGENT_SERVICE;
 
@@ -81,7 +81,7 @@ impl PeerRoutedSessionAgents {
         Req: prost::Message,
     {
         self.connection
-            .rpc_served_by_peer::<Req, tddy_service::proto::session_agents_svc::SessionAgentRoster>(
+            .rpc_served_by_peer::<Req, tddy_service_interface::proto::session_agents_svc::SessionAgentRoster>(
                 SESSION_AGENT_SERVICE,
                 rpc_name,
                 daemon_instance_id,
@@ -155,7 +155,7 @@ impl SessionAgentService for PeerRoutedSessionAgents {
         let req = request.get_ref();
         if let Some(rx) = self
             .connection
-            .stream_served_by_peer::<_, tddy_service::proto::session_agents_svc::SessionAgentRoster>(
+            .stream_served_by_peer::<_, tddy_service_interface::proto::session_agents_svc::SessionAgentRoster>(
                 SESSION_AGENT_SERVICE,
                 "StreamSessionAgents",
                 &req.daemon_instance_id,
@@ -179,7 +179,7 @@ impl SessionAgentService for PeerRoutedSessionAgents {
         let req = request.get_ref();
         if let Some(opened) = self
             .connection
-            .rpc_served_by_peer::<_, tddy_service::proto::session_agents_svc::OpenAgentConversationResponse>(
+            .rpc_served_by_peer::<_, tddy_service_interface::proto::session_agents_svc::OpenAgentConversationResponse>(
                 SESSION_AGENT_SERVICE,
                 "OpenAgentConversation",
                 &req.daemon_instance_id,
@@ -207,7 +207,7 @@ impl SessionAgentService for PeerRoutedSessionAgents {
         let req = request.get_ref();
         if let Some(rx) = self
             .connection
-            .stream_served_by_peer::<_, tddy_service::proto::session_agents_svc::AgentConversationChunk>(
+            .stream_served_by_peer::<_, tddy_service_interface::proto::session_agents_svc::AgentConversationChunk>(
                 SESSION_AGENT_SERVICE,
                 "PromptAgentConversation",
                 &req.daemon_instance_id,
@@ -234,7 +234,7 @@ impl SessionAgentService for PeerRoutedSessionAgents {
         let req = request.get_ref();
         if let Some(rx) = self
             .connection
-            .stream_served_by_peer::<_, tddy_service::proto::session_agents_svc::AgentConversationChunk>(
+            .stream_served_by_peer::<_, tddy_service_interface::proto::session_agents_svc::AgentConversationChunk>(
                 SESSION_AGENT_SERVICE,
                 "ResumeAgentConversation",
                 &req.daemon_instance_id,
@@ -291,7 +291,7 @@ impl SessionAgentService for PeerRoutedSessionAgents {
         let req = request.get_ref();
         if self
             .connection
-            .rpc_served_by_peer::<_, tddy_service::proto::session_agents_svc::ReportAgentConversationStateResponse>(
+            .rpc_served_by_peer::<_, tddy_service_interface::proto::session_agents_svc::ReportAgentConversationStateResponse>(
                 SESSION_AGENT_SERVICE,
                 "ReportAgentConversationState",
                 &req.daemon_instance_id,
@@ -310,16 +310,18 @@ impl SessionAgentService for PeerRoutedSessionAgents {
     /// request that is pending.
     async fn answer_agent_permission(
         &self,
-        request: Request<tddy_service::proto::session_agents_svc::AnswerAgentPermissionRequest>,
+        request: Request<
+            tddy_service_interface::proto::session_agents_svc::AnswerAgentPermissionRequest,
+        >,
     ) -> Result<
-        Response<tddy_service::proto::session_agents_svc::AnswerAgentPermissionResponse>,
+        Response<tddy_service_interface::proto::session_agents_svc::AnswerAgentPermissionResponse>,
         Status,
     > {
         self.record_activity();
         let req = request.get_ref();
         if let Some(answered) = self
             .connection
-            .rpc_served_by_peer::<_, tddy_service::proto::session_agents_svc::AnswerAgentPermissionResponse>(
+            .rpc_served_by_peer::<_, tddy_service_interface::proto::session_agents_svc::AnswerAgentPermissionResponse>(
                 SESSION_AGENT_SERVICE,
                 "AnswerAgentPermission",
                 &req.daemon_instance_id,

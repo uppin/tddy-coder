@@ -3,7 +3,7 @@
 //! unary methods and the code session.
 
 use tddy_index_daemon_interface::proto::code_index as index;
-use tddy_service::proto::code_navigation::{
+use tddy_service_interface::proto::code_navigation::{
     CodeIndexPhase, CodeIndexProgress, CodeIndexState, CodeLocation, DefinitionResponse,
     HoverResponse, ReferencesResponse, SourcePosition, SourceRange,
 };

@@ -2,7 +2,7 @@ use std::path::Path;
 use tddy_agent_launch::conversation_spawn::session_tool_role;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_rpc::Status;
-use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
+use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_tool_engine::project_home_tools::{
     is_conversation_spawner_scoped_tool, is_conversation_spawner_tool, SessionToolRole,
 };

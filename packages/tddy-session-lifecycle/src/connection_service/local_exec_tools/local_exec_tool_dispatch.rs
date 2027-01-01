@@ -2,7 +2,7 @@ use super::super::DaemonSessionHost;
 
 use std::path::Path;
 
-use tddy_service::proto::exec_tools::ExecuteToolRequest;
+use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 
 impl DaemonSessionHost {

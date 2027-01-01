@@ -13,8 +13,8 @@ use tddy_daemon_kernel::user_paths::{projects_path_for_user, sessions_base_for_u
 use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_projects::project_storage;
 use tddy_rpc::{Code, Request, Response, Status};
-use tddy_service::proto::types::BranchSession;
-use tddy_service::proto::work_queue::{
+use tddy_service_interface::proto::types::BranchSession;
+use tddy_service_interface::proto::work_queue::{
     GetPrStatusRequest, GetPrStatusResponse, QueryBranchRequest, QueryBranchResponse,
     ResolveWorkItemBaseRequest, ResolveWorkItemBaseResponse,
 };
@@ -55,7 +55,7 @@ impl WorkQueueRpcHandler {
         &self,
         request: Request<QueryBranchRequest>,
     ) -> Result<Response<QueryBranchResponse>, Status> {
-        use tddy_service::proto::work_queue::BranchResolution;
+        use tddy_service_interface::proto::work_queue::BranchResolution;
 
         let req = request.into_inner();
         let os_user_owned = self.authenticated_os_user(&req.session_token)?;
@@ -173,7 +173,7 @@ impl WorkQueueRpcHandler {
         host_git: Arc<dyn tddy_git_api::api::HostGit>,
         repo_root: Option<PathBuf>,
         branch: &str,
-    ) -> Result<tddy_service::proto::work_queue::BranchWorktree, Status> {
+    ) -> Result<tddy_service_interface::proto::work_queue::BranchWorktree, Status> {
         let key = format!("{repo_root:?}|{branch}");
         let branch_for_worktree = branch.to_string();
         let git = std::sync::Arc::clone(&self.git);
@@ -209,8 +209,8 @@ impl WorkQueueRpcHandler {
         host_git: Arc<dyn tddy_git_api::api::HostGit>,
         repo_root: Option<PathBuf>,
         branch: &str,
-    ) -> Result<tddy_service::proto::work_queue::BranchRemote, Status> {
-        use tddy_service::proto::work_queue::BranchRemote;
+    ) -> Result<tddy_service_interface::proto::work_queue::BranchRemote, Status> {
+        use tddy_service_interface::proto::work_queue::BranchRemote;
         let key = format!("{repo_root:?}|{branch}");
         let remote_branch = branch.to_string();
         let git = std::sync::Arc::clone(&self.git);

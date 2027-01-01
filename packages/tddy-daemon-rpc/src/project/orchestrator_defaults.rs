@@ -13,7 +13,7 @@ use std::path::PathBuf;
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_projects::project_storage::{self, OrchestratorDefaults as StoredDefaults};
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::project::{
+use tddy_service_interface::proto::project::{
     OrchestratorDefaults, SetProjectOrchestratorDefaultsRequest,
     SetProjectOrchestratorDefaultsResponse,
 };

@@ -16,7 +16,7 @@ use std::sync::Arc;
 use tddy_cli_sessions::cli_session_manager::{ReattachFinished, ReattachOutcome, ReattachSkip};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     ListSessionsRequest, ResumeSessionRequest, SessionService as SessionServiceTrait,
     StartSessionRequest,
 };
@@ -915,13 +915,13 @@ async fn the_first_stream_does_not_reattach_a_session_whose_agent_is_recorded_en
 async fn the_streamed_resume_of(
     host: &DaemonSessionHost,
     session_id: &str,
-    mode: tddy_service::proto::session::ResumeMode,
-) -> Result<Vec<tddy_service::proto::session::ResumeSessionEvent>, tddy_rpc::Status> {
+    mode: tddy_service_interface::proto::session::ResumeMode,
+) -> Result<Vec<tddy_service_interface::proto::session::ResumeSessionEvent>, tddy_rpc::Status> {
     use futures_util::StreamExt;
-    use tddy_service::proto::session::SessionService as _;
+    use tddy_service_interface::proto::session::SessionService as _;
     let stream = host
         .stream_resume_session(Request::direct(
-            tddy_service::proto::session::StreamResumeSessionRequest {
+            tddy_service_interface::proto::session::StreamResumeSessionRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: session_id.to_string(),
                 mode: mode as i32,
@@ -940,12 +940,12 @@ async fn the_streamed_resume_of(
 
 /// The `(step, boundary)` of every phase event, in order.
 fn phases_in(
-    events: &[tddy_service::proto::session::ResumeSessionEvent],
+    events: &[tddy_service_interface::proto::session::ResumeSessionEvent],
 ) -> Vec<(
-    tddy_service::proto::session::start_phase::Step,
-    tddy_service::proto::session::start_phase::Boundary,
+    tddy_service_interface::proto::session::start_phase::Step,
+    tddy_service_interface::proto::session::start_phase::Boundary,
 )> {
-    use tddy_service::proto::session::resume_session_event::Event;
+    use tddy_service_interface::proto::session::resume_session_event::Event;
     events
         .iter()
         .filter_map(|event| match &event.event {
@@ -957,9 +957,9 @@ fn phases_in(
 
 /// The session id of the stream's last event, when it is the result.
 fn result_session_of(
-    events: &[tddy_service::proto::session::ResumeSessionEvent],
+    events: &[tddy_service_interface::proto::session::ResumeSessionEvent],
 ) -> Option<String> {
-    use tddy_service::proto::session::resume_session_event::Event;
+    use tddy_service_interface::proto::session::resume_session_event::Event;
     match events.last().and_then(|event| event.event.as_ref()) {
         Some(Event::Result(result)) => Some(result.session_id.clone()),
         _ => None,
@@ -969,7 +969,7 @@ fn result_session_of(
 #[tokio::test]
 #[serial_test::serial]
 async fn a_streamed_resume_of_a_live_tmux_session_reports_its_reattach_then_the_result() {
-    use tddy_service::proto::session::start_phase::{Boundary, Step};
+    use tddy_service_interface::proto::session::start_phase::{Boundary, Step};
     // Given a tmux-run session that outlived its daemon
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _) = daemon.is_running_in_tmux().await;
@@ -980,7 +980,7 @@ async fn a_streamed_resume_of_a_live_tmux_session_reports_its_reattach_then_the_
     let events = the_streamed_resume_of(
         &fresh,
         &session_id,
-        tddy_service::proto::session::ResumeMode::Resume,
+        tddy_service_interface::proto::session::ResumeMode::Resume,
     )
     .await
     .expect("StreamResumeSession succeeds");
@@ -1008,7 +1008,7 @@ async fn a_streamed_resume_of_a_live_tmux_session_reports_its_reattach_then_the_
 #[serial_test::serial]
 async fn a_streamed_resume_of_a_session_whose_tmux_is_gone_reports_its_files_and_agent_then_the_result(
 ) {
-    use tddy_service::proto::session::start_phase::{Boundary, Step};
+    use tddy_service_interface::proto::session::start_phase::{Boundary, Step};
     // Given a tmux-run session whose daemon and tmux session are both gone
     let daemon = a_daemon_with_a_private_tmux().await;
     let (session_id, _) = daemon.is_running_in_tmux().await;
@@ -1025,7 +1025,7 @@ async fn a_streamed_resume_of_a_session_whose_tmux_is_gone_reports_its_files_and
     let events = the_streamed_resume_of(
         &fresh,
         &session_id,
-        tddy_service::proto::session::ResumeMode::Resume,
+        tddy_service_interface::proto::session::ResumeMode::Resume,
     )
     .await
     .expect("StreamResumeSession succeeds");
@@ -1065,7 +1065,7 @@ async fn a_reattach_only_resume_of_a_session_whose_tmux_is_gone_fails_and_launch
     let resumed = the_streamed_resume_of(
         &fresh,
         &session_id,
-        tddy_service::proto::session::ResumeMode::ReattachOnly,
+        tddy_service_interface::proto::session::ResumeMode::ReattachOnly,
     )
     .await;
 

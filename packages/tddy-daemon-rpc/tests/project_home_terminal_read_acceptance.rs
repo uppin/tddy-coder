@@ -18,7 +18,7 @@ use support::{
     a_host, a_workspace_in, Host, InProcessPeers, HOST_A, HOST_B, OTHER_PROJECT, THIS_PROJECT,
 };
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::exec_tools::{
+use tddy_service_interface::proto::exec_tools::{
     ExecToolService, ExecuteToolRequest, ExecuteToolResponse, ListExecToolsRequest,
 };
 use tddy_session_lifecycle::claude_cli_session::PtyHandle;

@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use tddy_changeset_format::changeset::{Schedule, ScheduleKind};
 use tddy_core::changeset::WorkQueue;
 use tddy_github_inbox_api::api::InboxError;
-use tddy_service::proto::work_queue::ScheduleStatusView;
+use tddy_service_interface::proto::work_queue::ScheduleStatusView;
 use tddy_work_queue_api::api::commit_flow::InboxEntry;
 use tddy_work_queue_rules::lineage::{self, LineEndpoint};
 use tddy_work_queue_rules::schedule::{

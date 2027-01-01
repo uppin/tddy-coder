@@ -5,10 +5,10 @@ use std::pin::Pin;
 use async_trait::async_trait;
 use futures_util::stream::Stream;
 use tddy_rpc::{Request, Response, Status};
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     CloseSessionEvent, CloseSessionPreview, CloseSessionRequest, PreviewCloseSessionRequest,
 };
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::{
     ConnectSessionRequest, ConnectSessionResponse, DeleteSessionRequest, DeleteSessionResponse,
     EnsureProjectHomeSessionRequest, EnsureProjectHomeSessionResponse, GetWorktreeSnapshotRequest,
     GetWorktreeSnapshotResponse, ListSessionsRequest, ListSessionsResponse, RenameSessionRequest,
@@ -23,14 +23,21 @@ pub type SessionStartEventStream =
 
 /// Server-streaming output for [`SessionHandler::stream_resume_session`] (`#live-truth` 2/5).
 pub type ResumeSessionEventStream = Pin<
-    Box<dyn Stream<Item = Result<tddy_service::proto::session::ResumeSessionEvent, Status>> + Send>,
+    Box<
+        dyn Stream<
+                Item = Result<tddy_service_interface::proto::session::ResumeSessionEvent, Status>,
+            > + Send,
+    >,
 >;
 
 /// Server-streaming output for [`SessionHandler::stream_ensure_project_home_session`].
 pub type EnsureProjectHomeSessionEventStream = Pin<
     Box<
         dyn Stream<
-                Item = Result<tddy_service::proto::session::EnsureProjectHomeSessionEvent, Status>,
+                Item = Result<
+                    tddy_service_interface::proto::session::EnsureProjectHomeSessionEvent,
+                    Status,
+                >,
             > + Send,
     >,
 >;
@@ -74,7 +81,7 @@ pub trait SessionHandler: Send + Sync {
     /// [`Self::resume_session`], streaming its progress, then its result (`#live-truth` 2/5).
     async fn stream_resume_session(
         &self,
-        request: Request<tddy_service::proto::session::StreamResumeSessionRequest>,
+        request: Request<tddy_service_interface::proto::session::StreamResumeSessionRequest>,
     ) -> Result<Response<ResumeSessionEventStream>, Status>;
 
     /// [`Self::ensure_project_home_session`], streaming its progress, then its result.
@@ -138,8 +145,9 @@ pub trait SessionHandler: Send + Sync {
     /// Remove a start that ended without a session from the caller's list (`#start-tab` 3/8).
     async fn dismiss_session_start(
         &self,
-        request: Request<tddy_service::proto::session::DismissSessionStartRequest>,
-    ) -> Result<Response<tddy_service::proto::session::DismissSessionStartResponse>, Status> {
+        request: Request<tddy_service_interface::proto::session::DismissSessionStartRequest>,
+    ) -> Result<Response<tddy_service_interface::proto::session::DismissSessionStartResponse>, Status>
+    {
         // Default for hosts that list no starts: the daemon host overrides it.
         let _ = request;
         Err(Status::unimplemented(

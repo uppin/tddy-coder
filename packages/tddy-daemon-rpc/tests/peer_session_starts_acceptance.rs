@@ -24,8 +24,8 @@ use support::{
     THIS_PROJECT,
 };
 use tddy_rpc::{Request, Status};
-use tddy_service::proto::session::start_session_event::Event as StartEvent;
-use tddy_service::proto::session::{
+use tddy_service_interface::proto::session::start_session_event::Event as StartEvent;
+use tddy_service_interface::proto::session::{
     ListSessionsRequest, ListSessionsResponse, SessionService as _, SessionStartState,
     StartSessionEvent, StartSessionRequest,
 };

@@ -14,9 +14,9 @@ use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_core::session_work_queue::SessionWorkQueues;
 use tddy_core::testing::a_session_metadata;
 use tddy_rpc::{Code, Request};
-use tddy_service::proto::types::HostDocumentScope;
-use tddy_service::proto::work_queue::work_queue_file_source::Origin;
-use tddy_service::proto::work_queue::{
+use tddy_service_interface::proto::types::HostDocumentScope;
+use tddy_service_interface::proto::work_queue::work_queue_file_source::Origin;
+use tddy_service_interface::proto::work_queue::{
     AttachWorkItemFileRequest, WorkQueueAddress, WorkQueueFileSource, WorkQueueService,
     WorkQueueSessionFileRef,
 };

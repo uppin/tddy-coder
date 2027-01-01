@@ -23,7 +23,7 @@ use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_host_service::GithubCli;
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_rpc::{Code, Request, Status};
-use tddy_service::proto::work_queue::{RepointWorkItemRequest, WorkQueueService};
+use tddy_service_interface::proto::work_queue::{RepointWorkItemRequest, WorkQueueService};
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_testing_commons::gh_cli::a_gh_cli;
