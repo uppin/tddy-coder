@@ -9,13 +9,14 @@
 //! - **Loading and silent.** The server says it is loading and then says nothing new. Past
 //!   `LOADING_SILENCE_BOUND` the wait is refused as `ServerStalled`, naming the stage and the
 //!   server's last words — in the wait for type inference and in the crate-index warm-up alike. A
-//!   server that keeps narrating is never refused for how long it takes.
+//!   server that keeps narrating is never refused for how long it takes. A request in flight is such
+//!   a wait too: a server frozen in its load answers nothing, so the wait never gets to a poll.
 //!
 //! Driven over `fake_lsp` — `--cold-hovers N --loads-crate-graph` (ready, never types),
 //! `--goes-busy-after-hovers 1` (busy and silent after a ready warm-up), `--never-quiescent` (busy
 //! and silent from the start, so in the warm-up) and
 //! `--goes-busy-after-hovers 1 --narrates-while-loading` (busy after the warm-up, and talking every
-//! 250 ms) — with the bounds and the heartbeat injected, so
+//! 250 ms), and `--outline-never-answers` beside them (a request left in flight) — with the bounds and the heartbeat injected, so
 //! no test waits production's minutes and none branches on being a test.
 
 use std::path::Path;
@@ -432,6 +433,99 @@ async fn a_loading_server_that_keeps_narrating_is_never_refused_as_stalled() {
         "{refusal:?}\n{:#?}",
         heard.all()
     );
+}
+
+/// The stage a wait is in while the outline it asked for has not come back.
+const AN_OUTLINE_IN_FLIGHT: &str = "a textDocument/documentSymbol request in flight";
+
+/// How long a request is left unanswered where only its caller may end it: many short loading
+/// bounds, and less than the ten seconds the client gives one request.
+const MANY_SHORT_LOADING_BOUNDS: Duration = Duration::from_secs(4);
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_in_flight_to_a_server_frozen_in_its_load_is_refused_as_stalled() {
+    // Given a rename whose server says it is busy on a build script, and then neither says anything
+    // new nor answers the outline it is asked for, with a 500 ms loading bound
+    let workspace = a_workspace_holding_foo();
+    let (heard, cancel) = (HeardLines::default(), CancellationToken::new());
+    let backend = a_backend_over_a_fake_started_with(
+        workspace.path(),
+        &["--never-quiescent", "--outline-never-answers"],
+        bounds(NEVER_REACHED, A_SHORT_LOADING_BOUND),
+        &heard,
+        &cancel,
+    )
+    .await;
+
+    // When the rename is left to wait
+    let refusal = what_it_ended_with(
+        &cancel,
+        the_rename_of_foo(backend, workspace.path()),
+        LONG_ENOUGH_FOR_A_SHORT_BOUND,
+    )
+    .await;
+
+    // Then it was refused as stalled, naming the request and the server's last words
+    assert!(
+        matches!(&refusal, RestructureError::ServerStalled { stage, last, .. }
+            if stage == AN_OUTLINE_IN_FLIGHT && last.contains("build script num-bigint run")),
+        "{refusal:?}\n{:#?}",
+        heard.all()
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_in_flight_to_a_loading_server_that_keeps_narrating_is_not_refused() {
+    // Given a rename whose server reports a new build script every 250 ms and never answers the
+    // outline it is asked for, with a 3 s loading bound
+    let workspace = a_workspace_holding_foo();
+    let (heard, cancel) = (HeardLines::default(), CancellationToken::new());
+    let backend = a_backend_over_a_fake_started_with(
+        workspace.path(),
+        &["--narrates-while-loading", "--outline-never-answers"],
+        bounds(NEVER_REACHED, A_LOADING_BOUND_ABOVE_THE_POLL),
+        &heard,
+        &cancel,
+    )
+    .await;
+    let operation = the_rename_of_foo(backend, workspace.path());
+
+    // When it has waited for more than two loading bounds
+    let going = still_going_after(&operation, MORE_THAN_TWO_LOADING_BOUNDS).await;
+
+    // Then it is still waiting for that answer, and only its caller ends it
+    let refusal = what_it_ended_with(&cancel, operation, Duration::ZERO).await;
+    assert!(going, "{refusal:?}\n{:#?}", heard.all());
+    assert!(
+        matches!(&refusal, RestructureError::IndexingIncomplete { stage, .. }
+            if stage == AN_OUTLINE_IN_FLIGHT),
+        "{refusal:?}\n{:#?}",
+        heard.all()
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_request_in_flight_to_a_loaded_server_is_not_refused_as_stalled() {
+    // Given a rename whose server has loaded and never answers the outline it is asked for, with a
+    // 500 ms loading bound
+    let workspace = a_workspace_holding_foo();
+    let (heard, cancel) = (HeardLines::default(), CancellationToken::new());
+    let backend = a_backend_over_a_fake_started_with(
+        workspace.path(),
+        &["--loads-crate-graph", "--outline-never-answers"],
+        bounds(NEVER_REACHED, A_SHORT_LOADING_BOUND),
+        &heard,
+        &cancel,
+    )
+    .await;
+    let operation = the_rename_of_foo(backend, workspace.path());
+
+    // When it has waited for many loading bounds
+    let going = still_going_after(&operation, MANY_SHORT_LOADING_BOUNDS).await;
+
+    // Then it is still waiting: a loaded server may take as long as an answer needs
+    let refusal = what_it_ended_with(&cancel, operation, Duration::ZERO).await;
+    assert!(going, "{refusal:?}\n{:#?}", heard.all());
 }
 
 #[tokio::test(flavor = "multi_thread")]
