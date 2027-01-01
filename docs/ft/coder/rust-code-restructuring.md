@@ -842,6 +842,10 @@ and no cargo at all.
   build files change. No `Cargo.toml` is read or written there. Code that still names the crate it leaves
   is refused. With `"name": "tddy-x-api"` the move creates an `api/` that does not exist yet, and wires it
   into its crate.
+- **A module can leave an interface**, for a crate (an existing one or one the move creates) or for another
+  interface. What the code names is declared there as the crate around the `api/` declares it, and the
+  interface lists the destination when it goes on naming what moved. With a facade the interface offers the
+  same names as before.
 - **What is refused, before anything is written:** no Bazel to run; a touched package with no
   `BUILD.bazel` (or `BUILD`); a dependency a move adds that has no rule to be declared in.
 - **No cargo, rust-analyzer's included.** A Bazel root's server is started with `CARGO` and

@@ -62,6 +62,18 @@ only `HOME`, `USER`, `LOGNAME`, `TMPDIR`, `TERM` and that `PATH`, and takes `USE
   A module that names the crate it leaves is refused with the paths, whoever still calls it: an interface
   depends on no implementation. So is one whose tests alone name a workspace crate, which the rule has no
   attribute for. A test binary does not move into an interface, which has no `tests/`.
+- **An interface is an origin too.** `crate_holding` stops at a directory whose build file calls
+  `tddy_rust_api`, so a file in `api/` belongs to the interface and not to the crate around it.
+  `crate_move::interface_origin` stands in for the manifest it does not have (`manifest_of`):
+  - the version, the edition and the line of each registry crate its rule lists come from the
+    `Cargo.toml` of the crate around it. A registry crate the moved code names is refused when that
+    manifest has no line for it, naming both files;
+  - a workspace crate in `deps` becomes a path dependency, and another interface goes along by its label;
+  - a caller in an interface makes that interface list the destination in `deps`, and changes no
+    `Cargo.toml`. That is refused when only the interface's tests name what moved, because the rule has no
+    attribute for a workspace crate that only tests use.
+  A module inside an interface has a path that starts with `api` (`tddy_x_api::api::spawner`), and the
+  walk over re-exports starts at its `mod.rs`.
 - `crate_move::build_file` reads and edits a build file as far as that needs. It is not a Starlark parser:
   it tracks strings, comments and brackets.
 - A test-binary move refuses a test the origin's build file names, and notes the settings that file gives

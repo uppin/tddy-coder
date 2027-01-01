@@ -160,6 +160,10 @@ files that code left behind still reaches, and reports every widening as a `visi
 The module then sits beside its `mod.rs`, and must name nothing of the crate it leaves but `crate::api::…`.
 To create one that is not there, add `name`: the package of `packages/x` with `-api` after it.
 
+The anchor may name a module of an interface, `packages/x/api/spawner.rs`, and move it to a crate or to
+another interface. `packages/x/Cargo.toml` must have a line for each registry crate it names: an interface's
+build file has no versions to copy.
+
 `name` on `move_module_to_crate` and `move_cluster_to_crate` is the `[package] name` of a crate the move
 creates at `to`; a later operation of the plan moves into it without `name`. The skeleton is `[package]` with
 the name and the origin's `version` and `edition` lines verbatim, an empty `src/lib.rs`, a root `members`
