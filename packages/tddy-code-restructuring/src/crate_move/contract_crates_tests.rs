@@ -1,6 +1,8 @@
 //! A crate move carries the interfaces only a build file can declare: an `:api` has no manifest of its
 //! own, so the origin's `Cargo.toml` never names it, and its `BUILD.bazel` does.
 
+use tddy_fs_testing::{DiskFs, Fs};
+
 use super::{resolve, test_binary_resolution, ItemReferences, ModuleReferences};
 use crate::edit::WorkspaceEdit;
 use crate::overlay::Overlay;
@@ -82,8 +84,12 @@ fn a_workspace_with_interfaces() -> AWorkspace {
 impl AWorkspace {
     fn with(self, relative: &str, text: &str) -> Self {
         let absolute = self.directory.path().join(relative);
-        std::fs::create_dir_all(absolute.parent().expect("a parent")).expect("directories");
-        std::fs::write(absolute, text).expect("the file is written");
+        DiskFs
+            .create_dir_all(absolute.parent().expect("a parent"))
+            .expect("directories");
+        DiskFs
+            .write_atomic(&absolute, text.as_bytes(), None)
+            .expect("the file is written");
         self
     }
 
@@ -109,7 +115,7 @@ impl AWorkspace {
         Workspace {
             root: self.directory.path(),
             overlay: &self.overlay,
-            fs: &tddy_fs_testing::DiskFs,
+            fs: &DiskFs,
         }
     }
 
@@ -131,7 +137,7 @@ impl AWorkspace {
     fn reading_after(&self, line: &str, path: &str) -> String {
         let edit = self.resolving(line).expect("the move resolves");
         let mut overlay = self.overlay.clone();
-        let fs = &tddy_fs_testing::DiskFs;
+        let fs = &DiskFs;
         overlay
             .record(fs, self.directory.path(), &edit)
             .expect("the edit folds into the overlay");
