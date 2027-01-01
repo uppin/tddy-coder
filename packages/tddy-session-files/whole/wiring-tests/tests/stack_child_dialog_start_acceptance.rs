@@ -142,7 +142,7 @@ impl Orchestrator {
             format!(
                 "session_id: {ORCHESTRATOR_SESSION_ID}\nproject_id: {TEST_PROJECT_ID}\n\
                      created_at: 2026-08-29T10:00:00Z\nupdated_at: 2026-08-29T10:00:00Z\n\
-                     status: active\nsession_type: claude-cli\nrecipe: pr-stack\nmodel: {TEST_MODEL}\n"
+                     status: active\nsession_type: claude-cli\nrecipe: pr-stack\nmodel: {TEST_MODEL}\n",
             ),
         )
         .expect("write orchestrator metadata");
