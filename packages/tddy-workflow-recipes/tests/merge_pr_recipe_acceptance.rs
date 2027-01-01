@@ -10,9 +10,9 @@ use tddy_core::backend::StubBackend;
 use tddy_core::workflow::context::Context;
 use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::GoalId;
-use tddy_workflow_recipes::{
-    approval_policy, unknown_workflow_recipe_error, workflow_recipe_and_manifest_from_cli_name,
-};
+use tddy_workflow_recipes::approval_policy;
+use tddy_workflow_recipes::unknown_workflow_recipe_error;
+use tddy_workflow_recipes::workflow_recipe_and_manifest_from_cli_name;
 
 /// Graph / goal ids (PRD: analyze feasibility read-only, then sync with **`main`** in worktree, then finalize).
 pub const TASK_ANALYZE: &str = "analyze";
