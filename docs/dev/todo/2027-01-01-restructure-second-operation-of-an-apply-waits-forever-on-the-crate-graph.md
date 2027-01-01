@@ -20,3 +20,6 @@ shared client is still loading; its last words, unchanged for 11m30s: "Building 
 
 The tree after the kill holds the first move complete, and `.restructure/<run>/` holds its journal.
 A plan of one operation is the way around it.
+
+One operation per plan on a fresh daemon works but costs the whole build gate each time: about 24 minutes for the first
+suite of `tddy-daemon-rpc`, whose test targets the gate builds.
