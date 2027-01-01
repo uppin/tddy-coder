@@ -12,8 +12,10 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use tddy_agent_backend_api::api::acp_update::{AcpToolStatus, AcpUpdate};
-use tddy_discovery::openai::TokenUsage;
-use tddy_discovery::subagent::{PromptOutcome, SubagentError, SubagentSession, TurnRequest};
+use tddy_discovery_api::api::openai::TokenUsage;
+use tddy_discovery_api::api::subagent::{
+    PromptOutcome, SubagentError, SubagentSession, TurnRequest,
+};
 use tddy_service_acp::proto::{
     acp_agent_message, session_update, AcpAgentMessage, ToolCall, ToolCallStatus,
 };

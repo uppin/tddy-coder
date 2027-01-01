@@ -10,7 +10,7 @@
 //! The executor mode is selected from `InvokeRequest.remote`: Some → Remote, None → Local.
 
 use regex::Regex;
-use tddy_core::backend::{InvokeRequest, RemoteToolEnv};
+use tddy_agent_backend_api::api::backend::{InvokeRequest, RemoteToolEnv};
 
 /// Result of executing a single tool call.
 #[derive(Debug)]
@@ -271,7 +271,7 @@ mod tests {
 
     use std::io::Write;
 
-    use tddy_core::backend::RemoteToolEnv;
+    use tddy_agent_backend_api::api::backend::RemoteToolEnv;
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -549,7 +549,7 @@ mod tests {
     /// Verified by constructing the executor from an `InvokeRequest` and checking its variant.
     #[tokio::test]
     async fn executor_selects_remote_mode_when_remote_tool_env_present() {
-        use tddy_core::backend::InvokeRequest;
+        use tddy_agent_backend_api::api::backend::InvokeRequest;
 
         // Given
         let env = make_remote_tool_env("http://localhost:9999");
@@ -571,7 +571,7 @@ mod tests {
     /// When `InvokeRequest.remote` is `None`, the executor is `Local`.
     #[tokio::test]
     async fn executor_selects_local_mode_when_remote_tool_env_absent() {
-        use tddy_core::backend::InvokeRequest;
+        use tddy_agent_backend_api::api::backend::InvokeRequest;
 
         // Given
         let req = InvokeRequest {

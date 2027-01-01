@@ -6,7 +6,7 @@
 //! Usage: scripts/bazel-run.sh run //packages/tddy-discovery:example-discover --
 //!   <base_url> <model> <prompt>
 
-use tddy_core::backend::InvokeRequest;
+use tddy_agent_backend_api::api::backend::InvokeRequest;
 use tddy_discovery::discovery::extract_final_answer;
 use tddy_discovery::openai::{
     ChatCompletionRequest, ChatMessage, OpenAiClient, ToolDefinition, ToolFunctionDef,

@@ -204,8 +204,9 @@ async fn start_headless_session(
     starter: &CodingAgentStarter,
     launch: &CodingAgentLaunch,
 ) -> Result<CodingAgentSession, Status> {
-    let refused =
-        |e: tddy_discovery::subagent::SubagentError| Status::failed_precondition(e.to_string());
+    let refused = |e: tddy_discovery_api::api::subagent::SubagentError| {
+        Status::failed_precondition(e.to_string())
+    };
     let mut command = starter
         .launcher
         .headless_command_for(launch)
@@ -226,8 +227,9 @@ async fn start_acp_session(
     launch: &CodingAgentLaunch,
     coding_agents: &dyn CodingAgents,
 ) -> Result<CodingAgentSession, Status> {
-    let refused =
-        |e: tddy_discovery::subagent::SubagentError| Status::failed_precondition(e.to_string());
+    let refused = |e: tddy_discovery_api::api::subagent::SubagentError| {
+        Status::failed_precondition(e.to_string())
+    };
     let launcher = &starter.launcher;
     let mcp_servers = launcher.mcp_servers_for(launch).await.map_err(refused)?;
     // A managed session's agent loses its native tools: through `_meta` for the harness that
@@ -269,7 +271,9 @@ async fn start_acp_session(
             AcpOpenError::Agent(e) => format!("{unreached}: {e}"),
             AcpOpenError::Session(e) => format!("could not open the coding agent: {e}"),
         };
-        refused(tddy_discovery::subagent::SubagentError::from(reason))
+        refused(tddy_discovery_api::api::subagent::SubagentError::from(
+            reason,
+        ))
     })?;
     Ok(CodingAgentSession::with_conversation(
         conversation,
@@ -380,7 +384,7 @@ impl AgentRoster {
         record: &SessionAgentRecord,
         session_token: &str,
         system_prompt: Option<&str>,
-    ) -> Result<Box<dyn tddy_discovery::subagent::SubagentSession>, Status> {
+    ) -> Result<Box<dyn tddy_discovery_api::api::subagent::SubagentSession>, Status> {
         refuse_system_prompt(record, system_prompt)?;
         let starter = self.coding_agent_launcher.clone().ok_or_else(|| {
             Status::failed_precondition(format!(
@@ -442,7 +446,7 @@ impl AgentRoster {
                 routes.register_permissions(conversation_id, session.permissions());
             }
         }
-        let turns: Box<dyn tddy_discovery::subagent::SubagentSession> = match clone {
+        let turns: Box<dyn tddy_discovery_api::api::subagent::SubagentSession> = match clone {
             None => Box::new(session),
             Some(worktree) => Box::new(crate::clone_placement::CodingAgentConversationTurns::new(
                 Box::new(session),
@@ -463,6 +467,7 @@ pub fn coding_agent_defs_from(
     agents_dir: &Path,
     allowed_agent_ids: &[(String, Option<String>)],
 ) -> Vec<CodingAgentDef> {
-    let profiles = tddy_discovery::harness_profile::load_harness_profiles_on(fs, agents_dir);
+    let profiles = tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles
+        .profiles_in(fs, agents_dir);
     tddy_coding_subagent::coding_agent_defs_from(registry, &profiles, allowed_agent_ids)
 }

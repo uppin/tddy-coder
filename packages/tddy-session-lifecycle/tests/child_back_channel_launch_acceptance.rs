@@ -13,7 +13,7 @@ mod project_home_support;
 use ensure_project_home_world::{
     a_claude_cli_spec, a_daemon_with_a_project, a_daemon_with_a_project_and_coding_agents, World,
 };
-use project_home_support::{a_caller_token, PROJECT_ID};
+use project_home_support::{a_caller_token, PROJECT_ID, STUB_ECHOED_ALL};
 use tddy_agent_launch::back_channel::native_peer_name_of;
 use tddy_rpc::Request;
 use tddy_service::proto::session::{
@@ -71,12 +71,7 @@ impl World {
             .get(session_id)
             .await
             .expect("the agent is running");
-        let shown = a_capture_showing(
-            &handle.capture,
-            "ENVDUMP TDDY_REMOTE_DAEMON_SOCKET=[",
-            PTY_STUB_OUTPUT,
-        )
-        .await;
+        let shown = a_capture_showing(&handle.capture, STUB_ECHOED_ALL, PTY_STUB_OUTPUT).await;
         let start = shown.find("ARGV: ").expect("the stub echoed its argv") + "ARGV: ".len();
         let rest = &shown[start..];
         rest[..rest.find(['\r', '\n']).unwrap_or(rest.len())]

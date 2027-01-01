@@ -11,6 +11,7 @@ use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 use tddy_changeset_api::api::session_agent::{
     AgentId, AgentKindRecord, AgentPlacementRecord, SessionAgentRecord,
 };
+use tddy_discovery_api::api::subagent::{ModelLoop, WorktreeSyncPort};
 use tddy_rpc::Status;
 
 use crate::agent_host_callbacks::AgentRoster;
@@ -22,14 +23,14 @@ use crate::agent_host_callbacks::AgentRoster;
 /// weighing two sets of instructions — and the def is left untouched, so the next conversation
 /// opened from it gets its prompt back.
 ///
-/// A blank override is refused through [`tddy_discovery::subagent::refuse_blank_system_prompt`],
+/// A blank override is refused through [`tddy_discovery_api::api::subagent::refuse_blank_system_prompt`],
 /// the same rule the local registry and the in-jail client apply, so a caller meets one answer
 /// whichever host ends up running its agent.
 fn conversation_system_prompt(
     override_prompt: Option<&str>,
     def_prompt: &Option<String>,
 ) -> Result<Option<String>, Status> {
-    tddy_discovery::subagent::refuse_blank_system_prompt(override_prompt)
+    tddy_discovery_api::api::subagent::refuse_blank_system_prompt(override_prompt)
         .map_err(|e| Status::invalid_argument(e.to_string()))?;
     Ok(override_prompt
         .map(str::to_string)
@@ -163,7 +164,7 @@ impl AgentRoster {
         record: &SessionAgentRecord,
         session_token: &str,
         system_prompt: Option<&str>,
-    ) -> Result<Box<dyn tddy_discovery::subagent::SubagentSession>, Status> {
+    ) -> Result<Box<dyn tddy_discovery_api::api::subagent::SubagentSession>, Status> {
         if record.kind == AgentKindRecord::CodingAgent {
             return self
                 .open_coding_agent_session(
@@ -190,6 +191,8 @@ impl AgentRoster {
                 ))
             })?;
         let system_prompt = conversation_system_prompt(system_prompt, &def.system_prompt)?;
+        // Asked for before the worktree is cut, so a refused open leaves nothing behind.
+        let loops = self.model_loops()?;
         // A clone's conversation gets its worktree now, and its exec tools run there; a shared one
         // works on the session worktree directly, as it always has.
         let clone = match record.placement {
@@ -222,24 +225,23 @@ impl AgentRoster {
                 session_token,
             ),
         };
-        let session = tddy_discovery::subagent::SpecializedSubagentSession::new(
-            def.base_url.clone(),
-            def.model.clone(),
-            def.api_key.clone(),
-            def.max_turns,
-            codebase,
-            system_prompt,
-            def.tools.clone(),
-        );
         // The turn-start sync goes through the port the loop asks before every turn, so the caller's
         // files come in and the model is told what changed.
-        let turns: Box<dyn tddy_discovery::subagent::SubagentSession> = match clone {
-            None => Box::new(session),
-            Some(worktree) => Box::new(session.syncing_worktree_through(Arc::new(
-                crate::clone_placement::ConversationWorktreeSync::new(worktree),
-            ))),
-        };
-        Ok(turns)
+        let worktree_sync = clone.map(|worktree| {
+            Arc::new(crate::clone_placement::ConversationWorktreeSync::new(
+                worktree,
+            )) as Arc<dyn WorktreeSyncPort>
+        });
+        Ok(loops.open(ModelLoop {
+            base_url: def.base_url.clone(),
+            model: def.model.clone(),
+            api_key: def.api_key.clone(),
+            max_turns: def.max_turns,
+            access: codebase,
+            system_prompt,
+            tools: def.tools.clone(),
+            worktree_sync,
+        }))
     }
 
     /// A turn loop for an agent **this** daemon owns, reading the clone it holds for another
@@ -253,7 +255,7 @@ impl AgentRoster {
         agent_id: &str,
         clone: &Arc<crate::session_agent_clone::HostedClone>,
         system_prompt: Option<&str>,
-    ) -> Result<Box<dyn tddy_discovery::subagent::SubagentSession>, Status> {
+    ) -> Result<Box<dyn tddy_discovery_api::api::subagent::SubagentSession>, Status> {
         let id = AgentId::parse(agent_id).map_err(|e| Status::invalid_argument(e.to_string()))?;
         let local_instance_id = local_instance_id_for_config(&self.config);
         if id.daemon_instance_id != local_instance_id {
@@ -272,17 +274,16 @@ impl AgentRoster {
                     "agent '{agent_id}' resolves to no def on daemon '{local_instance_id}'"
                 ))
             })?;
-        Ok(Box::new(
-            tddy_discovery::subagent::SpecializedSubagentSession::new(
-                def.base_url.clone(),
-                def.model.clone(),
-                def.api_key.clone(),
-                def.max_turns,
-                self.owned_agent_codebase_access(clone),
-                conversation_system_prompt(system_prompt, &def.system_prompt)?,
-                def.tools.clone(),
-            ),
-        ))
+        Ok(self.model_loops()?.open(ModelLoop {
+            base_url: def.base_url.clone(),
+            model: def.model.clone(),
+            api_key: def.api_key.clone(),
+            max_turns: def.max_turns,
+            access: self.owned_agent_codebase_access(clone),
+            system_prompt: conversation_system_prompt(system_prompt, &def.system_prompt)?,
+            tools: def.tools.clone(),
+            worktree_sync: None,
+        }))
     }
 
     /// How an agent this daemon owns reaches files: reads from its clone, mutations proxied.
@@ -293,10 +294,10 @@ impl AgentRoster {
     pub(crate) fn owned_agent_codebase_access(
         &self,
         clone: &Arc<crate::session_agent_clone::HostedClone>,
-    ) -> tddy_discovery::subagent::CodebaseAccess {
+    ) -> tddy_discovery_api::api::subagent::CodebaseAccess {
         let service = self.clone();
         let clone = Arc::clone(clone);
-        tddy_discovery::subagent::CodebaseAccess::managed(move |tool_name, args| {
+        tddy_discovery_api::api::subagent::CodebaseAccess::managed(move |tool_name, args| {
             let service = service.clone();
             let clone = Arc::clone(&clone);
             Box::pin(async move {
@@ -323,7 +324,7 @@ impl AgentRoster {
         session_dir: &Path,
         agent_id: &str,
         session_token: &str,
-    ) -> tddy_discovery::subagent::CodebaseAccess {
+    ) -> tddy_discovery_api::api::subagent::CodebaseAccess {
         self.local_agent_codebase_access_in(session_id, session_dir, agent_id, session_token, "")
     }
 
@@ -337,14 +338,14 @@ impl AgentRoster {
         agent_id: &str,
         session_token: &str,
         conversation_id: &str,
-    ) -> tddy_discovery::subagent::CodebaseAccess {
+    ) -> tddy_discovery_api::api::subagent::CodebaseAccess {
         let service = self.clone();
         let session_token = session_token.to_string();
         let session_id = session_id.to_string();
         let session_dir = session_dir.to_path_buf();
         let agent_id = agent_id.to_string();
         let conversation_id = conversation_id.to_string();
-        tddy_discovery::subagent::CodebaseAccess::managed(move |tool_name, args| {
+        tddy_discovery_api::api::subagent::CodebaseAccess::managed(move |tool_name, args| {
             let service = service.clone();
             let session_token = session_token.clone();
             let session_id = session_id.clone();
@@ -439,3 +440,7 @@ use crate::departed_daemon;
 use crate::conversation_open_forward;
 
 use crate::clone_readiness;
+
+#[cfg(test)]
+#[path = "svc_start_hosted_agent_clone/model_loops_refusal_tests.rs"]
+mod model_loops_refusal_tests;

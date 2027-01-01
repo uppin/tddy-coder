@@ -371,6 +371,7 @@ impl BuildContext {
             tddy_discovery::harness_profile::DirectoryHarnessProfiles,
         ))
         .with_agent_warmup(Arc::new(tddy_discovery::warmup::WarmupProbes))
+        .with_model_loops(Arc::new(tddy_discovery::subagent::SpecializedModelLoops))
         .with_coding_agent_launcher(Arc::new(
             tddy_session_lifecycle::coding_agent_launcher::DaemonCodingAgentLauncher::for_daemon(
                 self.daemon_launcher_deps(user_resolver, session_tokens),

@@ -14,7 +14,7 @@
 //! **entries** — who is attached, and what each took over — which is exactly a
 //! `SessionAgentRoster` snapshot, applied the way a stream frame is.
 
-use tddy_core::spawn_env::env_non_empty;
+use tddy_agent_backend_spawn_env::env_non_empty;
 use tddy_service_interface::proto::session_agents_svc::SessionAgentRoster;
 
 pub use tddy_discovery_roster_seed::{roster_seed_env, roster_seed_from_value, ROSTER_SEED_ENV};
