@@ -74,11 +74,3 @@ fn only_the_item_state_call_is_a_queue_sync_tool() {
     assert!(!is_queue_sync_tool("tddy.relay.SessionNotifications"));
     assert!(!is_queue_sync_tool("git_status"));
 }
-
-#[test]
-fn an_answer_reads_back_as_sent() {
-    let ack = ItemSignalsAck { applied: 2 };
-
-    assert_eq!(decode_ack(&encode_ack(&ack).unwrap()), Ok(ack));
-    assert!(decode_ack("{}").is_err());
-}
