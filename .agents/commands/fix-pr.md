@@ -180,7 +180,7 @@ underlying `gh` calls, and the `bazel-report-*` artifacts of the Rust test shard
 | **Lint / format** (`Rust lint`) | Fix queue. A formatting finding is mechanical; a clippy lint is a real finding — fix the code, do not `#[allow]` it without saying why in the PR |
 | **Missing fixture binary** | A test that starts a workspace binary fails with "not built" when its `BUILD.bazel` does not name the binary in `test_bins` — add it there. A web check stages the binaries its package needs (`tddyCi.needs` in its `package.json`) |
 | **Stale lockfile** | A dependency change without its `Cargo.lock` change fails `Generated code` (`scripts/cargo-lock.test.ts`), which names each entry; the Bazel checks may pass, because Bazel resolves what is missing itself |
-| **Flaky / infra** | Reported as **flaky**, not silently passed. The known one is the LiveKit testkit's port TOCTOU (`packages/tddy-livekit-testkit/src/livekit_testkit.rs:26`). Flaky is red: fix the race in this PR. A genuine infra failure (runner lost, network, a cancelled run) gets **one** re-run of the failed jobs (`gh run rerun <run-id> --failed`), recorded with its evidence in the PR's `## Decisions`; never cancel or force a check, and never re-run in place of a fix |
+| **Flaky / infra** | Reported as **flaky**, not silently passed. Flaky is red: fix it at its cause in this PR, never re-run it to green. A genuine infra failure (runner lost, network, a cancelled run) gets **one** re-run of the failed jobs (`gh run rerun <run-id> --failed`), recorded with its evidence in the PR's `## Decisions`; never cancel or force a check, and never re-run in place of a fix |
 
 Reproduce a change-caused failure locally before fixing — fixing from log text alone is guessing:
 

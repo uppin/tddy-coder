@@ -20,6 +20,20 @@ container and the shared CI server run the same server.
 | `ensure_participant_absent(room, identity)` | removes a participant from a room, and accepts one that is already gone or leaving on its own |
 | `unique_room(prefix)` | a room name no other test uses |
 
+## Host ports
+
+LiveKit tells its clients the port numbers it listens on inside the container, so a container is published on the same numbers
+on the host, and `start()` has to know them before it creates the container. `HostPorts::reserve()` claims them:
+
+- **Where from.** Blocks of four ports in 10000–19999: one for the claim, then signalling, ICE over TCP and ICE over UDP. The blocks
+  end below the first port that the host hands out by itself, which is read from the host (`ip_local_port_range` on Linux,
+  `net.inet.ip.portrange` on macOS). No program that asks for any free port is given one of them.
+- **The claim.** The testkit listens on the first port of its block until Docker has removed the container. Another
+  testkit, in the same process or in another one, skips a block whose first port is held.
+- **Ports in use.** A block with a port that some other program uses is skipped.
+- **Errors.** No free block, a host range that cannot be read, or one that leaves no block is an error that says so. Ports are never
+  taken from the range the host hands out instead.
+
 ## Room names
 
 `unique_room(prefix)` returns `<prefix>-<hex nanos>-<pid>-<counter>`: the nanosecond clock separates

@@ -16,7 +16,8 @@ use std::ops::Range;
 use anyhow::{bail, Context, Result};
 
 /// The ports that testkits take their blocks from, as far as the host does not hand them out itself.
-/// The web component runs claim theirs from 20000 on (`bazel/web-component-port.mjs`).
+/// 20000-29999 is left to the web component runs, which claim theirs there in the same way
+/// (`bazel/web-component-port.mjs`).
 const TESTKIT_PORTS: Range<u16> = 10_000..20_000;
 /// One block: the claim, then the ports for signalling, ICE over TCP and ICE over UDP.
 const BLOCK_SIZE: u16 = 4;
