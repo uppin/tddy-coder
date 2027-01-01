@@ -1,4 +1,4 @@
-use crate::changeset::model::Changeset;
+use tddy_changeset_format::changeset::model::Changeset;
 use std::collections::BTreeMap;
 
 /// Resolve model for a goal: CLI override > changeset `models` > optional recipe defaults.

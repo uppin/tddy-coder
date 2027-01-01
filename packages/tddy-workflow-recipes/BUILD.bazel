@@ -20,6 +20,7 @@ tddy_rust_crate(
         "//packages/tddy-github/api:api",
         "//packages/tddy-rpc",
         "//packages/tddy-workflow",
+        "//packages/tddy-changeset/format:tddy-changeset-format",
     ],
     dev_deps = [
         "//packages/tddy-git/testing:tddy-git-testing",

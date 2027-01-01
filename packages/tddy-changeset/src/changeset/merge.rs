@@ -110,8 +110,6 @@ fn merge_post_workflow_into_context(
     Ok(())
 }
 
-pub use crate::changeset::goal_model::resolve_model;
-
 /// Backend `agent` from the latest session with `tag == preferred_tag`, else the last session entry.
 pub fn resolve_agent_from_changeset(changeset: &Changeset, preferred_tag: &str) -> Option<String> {
     changeset

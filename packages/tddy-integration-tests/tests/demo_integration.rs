@@ -241,7 +241,13 @@ fn default_models_includes_demo() {
     );
     assert!(
         // When
-        tddy_core::resolve_model(Some(&changeset), "demo", None, Some(&defaults)).is_some(),
+        tddy_workflow_recipes::goal_model::resolve_model(
+            Some(&changeset),
+            "demo",
+            None,
+            Some(&defaults)
+        )
+        .is_some(),
         "resolve_model should fall back to recipe defaults for demo"
     );
 }
@@ -484,7 +490,12 @@ fn changeset_default_models_has_demo_key() {
     let defaults = tdd_recipe_default_models_str();
 
     // When
-    let demo_model = tddy_core::resolve_model(Some(&cs), "demo", None, Some(&defaults));
+    let demo_model = tddy_workflow_recipes::goal_model::resolve_model(
+        Some(&cs),
+        "demo",
+        None,
+        Some(&defaults),
+    );
 
     // Then
     assert!(

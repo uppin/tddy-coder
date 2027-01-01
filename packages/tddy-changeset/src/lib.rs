@@ -38,7 +38,6 @@ pub use session_dir::{
     create_session_dir_in_on, create_session_dir_under_on, create_session_dir_with_id_on,
 };
 
-pub use crate::changeset::goal_model::resolve_model;
 pub use crate::changeset::session_entries::append_session_and_update_state;
 pub use agent_conversation::{
     record_agent_conversation, AgentConversation, AgentConversationReason,
