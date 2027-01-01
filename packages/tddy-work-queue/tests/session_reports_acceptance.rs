@@ -78,7 +78,9 @@ fn two_hosts() -> TwoHosts {
     let clock: Arc<dyn Fn() -> u64 + Send + Sync> = Arc::new(|| NOW);
     let disk_of_a = mem_fs();
     let queues_on_a = SessionWorkQueues::with_fs("/data-a/sessions", disk_of_a.clone());
-    queues_on_a.create_for_session(OWNER, "project-1", NOW).unwrap();
+    queues_on_a
+        .create_for_session(OWNER, "project-1", NOW)
+        .unwrap();
     queues_on_a
         .update(OWNER, |queue| {
             queue.nodes.push(WorkItem {
@@ -98,19 +100,17 @@ fn two_hosts() -> TwoHosts {
         service: RemoteSignalsService::new(door_on_a.clone()),
         answering: AtomicBool::new(true),
     });
-    let routed = |disk: Arc<dyn Fs>,
-                  root: &str,
-                  this_host: &str,
-                  local: Arc<dyn QueueStateSync>| {
-        Arc::new(RoutedStateSync::new(
-            local,
-            route.clone(),
-            SyncOutbox::open(disk, format!("{root}/queue-sync-outbox.json")).unwrap(),
-            Arc::new(Recorded::<RouteAnnouncement>::default()),
-            this_host,
-            clock.clone(),
-        ))
-    };
+    let routed =
+        |disk: Arc<dyn Fs>, root: &str, this_host: &str, local: Arc<dyn QueueStateSync>| {
+            Arc::new(RoutedStateSync::new(
+                local,
+                route.clone(),
+                SyncOutbox::open(disk, format!("{root}/queue-sync-outbox.json")).unwrap(),
+                Arc::new(Recorded::<RouteAnnouncement>::default()),
+                this_host,
+                clock.clone(),
+            ))
+        };
     let reports_on_a = SessionReports::new(routed(disk_of_a, "/data-a", HOST_A, door_on_a));
     let disk_of_b = mem_fs();
     let door_on_b = Arc::new(StoreStateSync::new(
@@ -182,7 +182,10 @@ async fn a_linked_session_reports_status_to_its_own_item() {
         hosts.signal_text("report.status").as_deref(),
         Some("red phase done: 6 failing tests")
     );
-    assert_eq!(hosts.signal_text("report.badge.phase").as_deref(), Some("red"));
+    assert_eq!(
+        hosts.signal_text("report.badge.phase").as_deref(),
+        Some("red")
+    );
     assert!(hosts
         .queue()
         .changes
