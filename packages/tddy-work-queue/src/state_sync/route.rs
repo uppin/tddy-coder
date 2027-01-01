@@ -7,11 +7,12 @@ use std::sync::{Arc, Mutex};
 use tddy_changeset_api::api::changeset::QueueChange;
 use tddy_work_queue_rules::item_signals::SignalWrite;
 use tddy_work_queue_rules::sync_retry::{HealthChange, RouteHealth};
+use tokio::sync::Notify;
 
 use super::outbox::SyncOutbox;
 use crate::api::state_sync::{
     QueueHostRoute, QueueStateSync, RemoteItemSignals, RouteAnnouncement, RouteAnnouncer,
-    RouteError, RoutedItemRef, StateSyncError,
+    RouteError, RoutedItemRef, SessionItemRef, StateSyncError,
 };
 
 /// A door that routes: local writes through `local`, remote ones through the outbox and `route`.
@@ -28,6 +29,10 @@ pub struct RoutedStateSync {
     sending: Mutex<()>,
     /// One delivery pass at a time: a slow older pass must not land a stale state after a newer one.
     delivering: tokio::sync::Mutex<()>,
+    /// Woken when a batch enters the outbox, so the daemon's delivery loop need not poll for one.
+    work: Arc<Notify>,
+    /// The items each failing route was announced with, for the announcement that it recovered.
+    told_failing: Mutex<BTreeMap<String, Vec<SessionItemRef>>>,
 }
 
 impl RoutedStateSync {
@@ -49,6 +54,8 @@ impl RoutedStateSync {
             health: Mutex::new(BTreeMap::new()),
             sending: Mutex::new(()),
             delivering: tokio::sync::Mutex::new(()),
+            work: Arc::new(Notify::new()),
+            told_failing: Mutex::new(BTreeMap::new()),
         }
     }
 
@@ -76,7 +83,28 @@ impl RoutedStateSync {
             sequence: self.outbox.next_sequence()?,
         };
         self.outbox.enqueue(queue_host, batch)?;
+        self.work.notify_one();
         Ok(Vec::new())
+    }
+
+    /// Woken whenever a batch enters the outbox; the daemon's delivery loop waits on it.
+    pub fn work_waiting(&self) -> Arc<Notify> {
+        Arc::clone(&self.work)
+    }
+
+    /// Whether any batch still waits for its queue's host.
+    pub fn has_pending(&self) -> Result<bool, StateSyncError> {
+        Ok(!self.outbox.pending()?.is_empty())
+    }
+
+    /// The items whose writes wait for `queue_daemon_instance_id`.
+    fn waiting_for(&self, queue_daemon_instance_id: &str) -> Vec<SessionItemRef> {
+        let waiting = self.outbox.pending().unwrap_or_default();
+        waiting
+            .into_iter()
+            .filter(|batch| batch.queue_daemon_instance_id == queue_daemon_instance_id)
+            .map(|batch| batch.batch.item)
+            .collect()
     }
 
     /// One delivery pass over the outbox: each waiting batch is sent, acknowledged when its host
@@ -136,7 +164,29 @@ impl RoutedStateSync {
             },
             _ => return,
         };
-        self.announcer.announce(announcement).await;
+        let waiting = match &announcement {
+            RouteAnnouncement::Failing {
+                queue_daemon_instance_id,
+                ..
+            } => {
+                let waiting = self.waiting_for(queue_daemon_instance_id);
+                self.told_failing
+                    .lock()
+                    .unwrap_or_else(|p| p.into_inner())
+                    .insert(queue_daemon_instance_id.clone(), waiting.clone());
+                waiting
+            }
+            // The items the failure named are told it is over, though nothing waits any more.
+            RouteAnnouncement::Recovered {
+                queue_daemon_instance_id,
+            } => self
+                .told_failing
+                .lock()
+                .unwrap_or_else(|p| p.into_inner())
+                .remove(queue_daemon_instance_id)
+                .unwrap_or_default(),
+        };
+        self.announcer.announce_waiting(announcement, waiting).await;
     }
 }
 

@@ -44,6 +44,7 @@ use tddy_session_activity_rules::notification_relay::{
 };
 use tddy_session_lifecycle::peer_routing::PeerRouting;
 use tddy_tool_engine::EXEC_TOOL_SERVICE;
+use tddy_work_queue_rules::sync_wire::is_queue_sync_tool;
 use tokio::task::JoinHandle;
 
 use super::watch_wake::WakeCue;
@@ -93,18 +94,31 @@ impl RelayCredentials {
     }
 
     /// `body` as an internal relay call to `host` for `github_user`: its answer, or why none.
-    async fn call(
+    pub(super) async fn call(
         &self,
         host: &str,
         tool_name: &str,
         github_user: &str,
         body: &impl serde::Serialize,
     ) -> Result<ExecuteToolResponse, String> {
+        let args_json = serde_json::to_string(body).map_err(|e| format!("serialize: {e}"))?;
+        self.call_with_body(host, tool_name, github_user, args_json)
+            .await
+    }
+
+    /// [`Self::call`] with the body already encoded as the call's `args_json`.
+    pub(super) async fn call_with_body(
+        &self,
+        host: &str,
+        tool_name: &str,
+        github_user: &str,
+        args_json: String,
+    ) -> Result<ExecuteToolResponse, String> {
         let request = ExecuteToolRequest {
             session_token: self.token_for(github_user)?,
             session_id: String::new(),
             tool_name: tool_name.to_string(),
-            args_json: serde_json::to_string(body).map_err(|e| format!("serialize: {e}"))?,
+            args_json,
             daemon_instance_id: host.to_string(),
             conversation_id: String::new(),
         };
@@ -251,7 +265,7 @@ impl ExecToolRpcHandler {
 
     /// Refuse a relay call whose token is not a relay token a fleet daemon minted for
     /// `github_user`.
-    fn refuse_a_call_without_a_relay_token(
+    pub(super) fn refuse_a_call_without_a_relay_token(
         &self,
         session_token: &str,
         github_user: &str,
@@ -297,6 +311,9 @@ impl ExecToolRpcHandler {
                 req.tool_name
             )));
         }
+        if is_queue_sync_tool(&req.tool_name) {
+            return self.serve_item_signals(req).await;
+        }
         let result_json = if req.tool_name == RELAY_SESSION_NOTIFICATIONS {
             let relay: RelayRequest = serde_json::from_str(&req.args_json)
                 .map_err(|e| Status::invalid_argument(format!("not a relay request: {e}")))?;
@@ -320,7 +337,7 @@ impl ExecToolRpcHandler {
     }
 
     /// The OS user `github_user` maps to here, and where its sessions live.
-    fn relayed_user(&self, github_user: &str) -> Result<(String, PathBuf), Status> {
+    pub(super) fn relayed_user(&self, github_user: &str) -> Result<(String, PathBuf), Status> {
         let os_user = self.config.os_user_for_github(github_user).ok_or_else(|| {
             Status::permission_denied(format!(
                 "GitHub user {github_user} is not mapped to an OS user on this host"
@@ -467,7 +484,9 @@ impl ExecToolRpcHandler {
 /// Refuse one of the relay's internal names on `StreamExecuteTool`: a relay call is unary, so a
 /// stream naming one is never a relay call.
 pub(super) fn refuse_a_relay_name_on_a_stream(tool_name: &str) -> Result<(), Status> {
-    if tddy_session_activity_rules::notification_relay::is_relay_tool(tool_name) {
+    if tddy_session_activity_rules::notification_relay::is_relay_tool(tool_name)
+        || is_queue_sync_tool(tool_name)
+    {
         return Err(Status::permission_denied(format!(
             "{tool_name} is not a tool: it is answered only to another daemon over the common room"
         )));

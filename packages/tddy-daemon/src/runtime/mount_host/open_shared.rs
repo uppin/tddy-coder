@@ -69,12 +69,14 @@ impl BuildContext {
         // makes are announced on the bus below, which is attached to them once it is built.
         let queue_activity_bus =
             Arc::new(tddy_session_lifecycle::queue_state_sync::SharedBus::default());
+        let queue_sync = crate::runtime::queue_sync::QueueSyncHost::new(
+            Arc::clone(sessions_base_resolver),
+            Arc::clone(&queue_activity_bus),
+            tddy_daemon_kernel::daemon_identity::local_base_instance_id_for_config(config),
+        );
         let queue_lifecycle = Arc::new(
             tddy_session_lifecycle::queue_state_sync::SessionLifecycleSubscriber::new(
-                queue_lifecycle_recorders(
-                    Arc::clone(sessions_base_resolver),
-                    Arc::clone(&queue_activity_bus),
-                ),
+                queue_sync.recorders(),
             ),
         );
         let session_notification_bus = {
@@ -160,6 +162,7 @@ impl BuildContext {
             wake_cues: std::sync::Mutex::new(Some(wake_cues)),
             automation_cues: std::sync::Mutex::new(Some(automation_cues)),
             host_prompts,
+            queue_sync,
         })
     }
 }
@@ -175,32 +178,4 @@ fn open_session_watches(
             tddy_data_dir,
         )?,
     ))
-}
-
-/// What records the lifecycles of an OS user's sessions on their work items: the queue's door over
-/// that user's sessions directory, announcing on `bus`, and the resolver that finds a session's item
-/// there. `None` for a user with no sessions base.
-fn queue_lifecycle_recorders(
-    sessions_base_resolver: tddy_daemon_kernel::SessionsBaseResolver,
-    bus: Arc<tddy_session_lifecycle::queue_state_sync::SharedBus>,
-) -> tddy_session_lifecycle::queue_state_sync::LifecycleRecorders {
-    use tddy_session_lifecycle::queue_state_sync::{ChangesetItemResolver, QueueActivityPublisher};
-    use tddy_work_queue::api::state_sync::SessionLifecycleRecorder;
-    use tddy_work_queue::state_sync::{QueueLifecycleSync, StoreStateSync};
-
-    Arc::new(move |os_user: &str| {
-        let sessions_base = sessions_base_resolver(os_user)?;
-        let fs: Arc<dyn tddy_fs_contract::Fs> = Arc::new(tddy_fs::DiskFs);
-        let door = StoreStateSync::new(
-            tddy_changeset_api::api::session_work_queue::SessionWorkQueues::with_fs(
-                sessions_base.join("sessions"),
-                Arc::clone(&fs),
-            ),
-            Arc::new(QueueActivityPublisher::new(Arc::clone(&bus), os_user)),
-            Arc::new(tddy_daemon_kernel::now_unix_ms),
-        );
-        let resolver = ChangesetItemResolver::new(fs, sessions_base);
-        let recorder = QueueLifecycleSync::new(Arc::new(door), Arc::new(resolver));
-        Some(Arc::new(recorder) as Arc<dyn SessionLifecycleRecorder>)
-    })
 }

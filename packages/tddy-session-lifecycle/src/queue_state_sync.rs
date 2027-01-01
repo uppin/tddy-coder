@@ -24,6 +24,6 @@ mod resolver;
 mod subscriber;
 
 pub use lifecycle_of::lifecycle_of;
-pub use publisher::{QueueActivityPublisher, SharedBus};
+pub use publisher::{QueueActivityPublisher, RouteNoticePublisher, SharedBus};
 pub use resolver::ChangesetItemResolver;
 pub use subscriber::{LifecycleRecorders, SessionLifecycleSubscriber};

@@ -12,10 +12,16 @@ mod lifecycle;
 mod outbox;
 mod outbox_format;
 mod route;
+mod routed_lifecycle;
 mod service;
+mod session_keyed;
 
 pub use door::StoreStateSync;
 pub use lifecycle::QueueLifecycleSync;
 pub use outbox::{PendingBatch, SyncOutbox};
 pub use route::RoutedStateSync;
+pub use routed_lifecycle::RoutedLifecycleSync;
 pub use service::RemoteSignalsService;
+pub use session_keyed::SessionKeyedDoor;
+/// The delay before the delivery loop's `attempt`th retry, for the daemon that drives the loop.
+pub use tddy_work_queue_rules::sync_retry::retry_delay;

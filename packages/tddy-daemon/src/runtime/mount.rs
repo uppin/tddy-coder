@@ -62,6 +62,10 @@ pub(super) struct Shared {
     pub(super) automation_cues:
         std::sync::Mutex<Option<tddy_daemon_rpc::exec_tool::automation_runner::AutomationCues>>,
     pub(super) host_prompts: Arc<dyn tddy_session_lifecycle::host_prompts::HostPromptRegistry>,
+    /// The queue's item state on this daemon: what records a session's lifecycle on its work item
+    /// wherever the queue is held, and what takes another daemon's item state (`#queue-truth`
+    /// 4/12). Its routes are attached once the RPC handlers exist.
+    pub(super) queue_sync: Arc<super::queue_sync::QueueSyncHost>,
 }
 
 /// The two services a host serves and the local socket re-serves.
@@ -274,6 +278,14 @@ impl BuildContext {
         self.build_app_debug(&mount, &hosted);
         start_watch_waker(&shared, &hosted);
         start_automation_runner(&shared, &hosted);
+        // Item state for a queue on another daemon is called to its host and taken from its peers
+        // through the handlers built above (`#queue-truth` 4/12).
+        shared
+            .queue_sync
+            .attach_routes(hosted.rpc_handlers.queue_host_routes());
+        hosted
+            .rpc_handlers
+            .attach_remote_signals(Arc::clone(&shared.queue_sync) as _);
         // The relay runs for the daemon's life, beside the log it reads (n5); its handle is not kept.
         drop(hosted.rpc_handlers.start_notification_relay(
             self.identity.keys.tddy_data_dir.clone(),

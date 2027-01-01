@@ -35,8 +35,14 @@ const OUTBOX: &str = "/data-b/queue-sync-outbox.json";
 
 // ── the two daemons ──────────────────────────────────────────────────────────────────────────
 
-#[derive(Default)]
 struct Recorded<T>(Mutex<Vec<T>>);
+
+// By hand: `#[derive(Default)]` would ask `T: Default`, which none of the recorded types is.
+impl<T> Default for Recorded<T> {
+    fn default() -> Self {
+        Self(Mutex::new(Vec::new()))
+    }
+}
 
 impl<T: Clone> Recorded<T> {
     fn all(&self) -> Vec<T> {

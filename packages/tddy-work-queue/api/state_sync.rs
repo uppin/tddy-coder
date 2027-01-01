@@ -9,6 +9,7 @@
 use async_trait::async_trait;
 use tddy_changeset_format::changeset::QueueChange;
 use tddy_work_queue_rules::item_signals::{SessionLifecycle, SignalWrite};
+use tddy_work_queue_rules::sync_wire::{ItemSignalsCall, SignalWriteCall};
 
 /// The work item a session works on: the queue (named by its owner session) and the item in it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -118,6 +119,35 @@ pub struct RemoteItemSignals {
     pub sequence: u64,
 }
 
+impl RemoteItemSignals {
+    /// The batch as the call that carries it to the queue's host, for `github_user`'s queue.
+    pub fn to_call(&self, github_user: &str) -> ItemSignalsCall {
+        ItemSignalsCall {
+            github_user: github_user.to_string(),
+            queue_owner_session_id: self.item.queue_owner_session_id.clone(),
+            item_id: self.item.item_id.clone(),
+            source: self.source.clone(),
+            origin_daemon_instance_id: self.origin_daemon_instance_id.clone(),
+            sequence: self.sequence,
+            writes: self.writes.iter().map(SignalWriteCall::from).collect(),
+        }
+    }
+
+    /// The batch a call carries.
+    pub fn from_call(call: ItemSignalsCall) -> Self {
+        Self {
+            item: SessionItemRef {
+                queue_owner_session_id: call.queue_owner_session_id,
+                item_id: call.item_id,
+            },
+            writes: call.writes.into_iter().map(SignalWrite::from).collect(),
+            source: call.source,
+            origin_daemon_instance_id: call.origin_daemon_instance_id,
+            sequence: call.sequence,
+        }
+    }
+}
+
 /// Why the queue's host did not take a batch; the batch stays in the outbox.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct RouteError(pub String);
@@ -152,4 +182,38 @@ pub enum RouteAnnouncement {
 #[async_trait]
 pub trait RouteAnnouncer: Send + Sync {
     async fn announce(&self, announcement: RouteAnnouncement);
+
+    /// [`Self::announce`], with the items whose writes are waiting for the route — what an operator
+    /// notification names. An announcer with nothing to do with them announces as before.
+    async fn announce_waiting(
+        &self,
+        announcement: RouteAnnouncement,
+        _waiting: Vec<SessionItemRef>,
+    ) {
+        self.announce(announcement).await;
+    }
+}
+
+/// Which work item a session works on, and which daemon holds its queue; `None` for a session of
+/// no item.
+pub trait RoutedItemResolver: Send + Sync {
+    fn routed_item_of(&self, session_id: &str) -> Option<RoutedItemRef>;
+}
+
+/// What a daemon does with a batch another daemon sent for a queue it holds: apply it as `os_user`'s
+/// queue, once, and answer the changes written. The daemon's RPC handler names this port; the
+/// implementation behind it is the queue's door.
+#[async_trait]
+pub trait RemoteSignalsApplier: Send + Sync {
+    async fn apply_remote(
+        &self,
+        os_user: &str,
+        batch: &RemoteItemSignals,
+    ) -> Result<Vec<QueueChange>, StateSyncError>;
+}
+
+/// The direct call to a queue's host, for one OS user's queues; `None` when this daemon cannot call
+/// a peer yet.
+pub trait QueueHostRoutes: Send + Sync {
+    fn route_for(&self, os_user: &str) -> Option<std::sync::Arc<dyn QueueHostRoute>>;
 }

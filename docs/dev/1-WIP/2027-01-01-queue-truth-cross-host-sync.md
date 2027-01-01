@@ -41,9 +41,9 @@ refreshes the UI.
 
 **State B:**
 
-- `SessionItemRef` carries `orchestrator_daemon_instance_id`; the door routes a write to the local store or to a `QueueHostRoute` port.
-- `WorkQueueSyncService.ApplyItemSignals { queue, item_id, writes, origin_daemon_instance_id, sequence }` (new `work_queue_sync.proto`) served on the queue's host by n1's door; duplicates (same origin + sequence) are applied once.
-- An outbox on the session's host (`<data>/queue-sync-outbox.json`, atomic rewrite) keeps the latest write per (queue, item, key) until acknowledged; retries back off 1 s → 60 s and restart on the peer's `connected`.
+- `RoutedItemRef` names an item and the daemon holding its queue; `RoutedStateSync` routes a write to the local store or to a `QueueHostRoute` port.
+- `tddy.queue.ApplyItemSignals { github_user, queue, item, writes, origin_daemon_instance_id, sequence }` — an internal `ExecuteTool` name served only to a peer over the common room — applied on the queue's host through n1's door; duplicates (same origin + sequence) are applied once.
+- An outbox on the session's host (`<sessions base>/queue-sync-outbox.json`, atomic rewrite) keeps the latest write per (queue, item, key) until acknowledged; retries back off 1 s → 60 s.
 - A route failing for longer than 2 minutes publishes one `AttentionRequired` operator notification naming the queue host and the reason, and again on recovery.
 
 ## Prerequisites
@@ -60,11 +60,11 @@ Different direction (owner acting on remote worktrees); not fixed here.
 
 ## Scope
 
-- [ ] **Contract**: `work_queue_sync.proto`; `QueueHostRoute` port; sequence and dedupe.
-- [ ] **Outbox**: durable, latest-state-wins, retry with backoff, resume on reconnect.
-- [ ] **Loud failure**: operator notification after the failure window, and on recovery.
-- [ ] **Serving**: the queue's host applies through n1's door; wiring in `tddy-daemon/src/runtime`.
-- [ ] **Lifecycle**: n1's subscriber now covers sessions on another host than their queue.
+- [x] **Contract**: the item-state call (`tddy.queue.ApplyItemSignals`, `sync_wire`); `QueueHostRoute` port; sequence and dedupe.
+- [x] **Outbox**: durable, latest-state-wins, retry with backoff, resume on reconnect.
+- [x] **Loud failure**: operator notification after the failure window, and on recovery.
+- [x] **Serving**: the queue's host applies through n1's door; wiring in `tddy-daemon/src/runtime`.
+- [x] **Lifecycle**: n1's subscriber now covers sessions on another host than their queue.
 
 ## File footprint
 
@@ -74,13 +74,14 @@ accurate; a file added later is added here.
 
 | Path | Change | Overlapping flat-deps rows |
 |---|---|---|
-| `packages/tddy-service-interface/proto/work_queue_sync.proto` | new — `WorkQueueSyncService` | none |
-| `packages/tddy-service-interface/BUILD.bazel (+ proto list / build script)` | edit — compile the proto | none |
-| `packages/tddy-work-queue/api/state_sync.rs` | edit — `QueueHostRoute` port, routing fields on `SessionItemRef` (n1's file; this node adds, n1 owns the existing items) | none |
-| `packages/tddy-work-queue/src/state_sync/{route.rs, outbox.rs, service.rs}` | new | none |
-| `packages/tddy-work-queue/rules/src/sync_retry.rs` | new — backoff and failure-window rule | none |
-| `packages/tddy-work-queue/tests/cross_host_sync_acceptance.rs` | new | none |
-| `packages/tddy-daemon/src/runtime/queue_state_sync.rs` | edit — peer route adapter, service registration (n1's file) | none (verify peer transport location in pass 2) |
+| `packages/tddy-work-queue/api/state_sync.rs` | edit — `QueueHostRoute`, `QueueHostRoutes`, `RemoteSignalsApplier`, `RoutedItemResolver`, `RouteAnnouncer::announce_waiting` (n1's file; this node adds, n1 owns the existing items) | none |
+| `packages/tddy-work-queue/src/state_sync/{route.rs, outbox.rs, outbox_format.rs, service.rs, session_keyed.rs, routed_lifecycle.rs}` | new | none |
+| `packages/tddy-work-queue/rules/src/{sync_retry.rs, sync_wire.rs}` | new — backoff and failure-window rule; the call's wire form | none |
+| `packages/tddy-changeset/format/src/queue_sync_outbox.rs` (+ `api/mod.rs` re-export) | new — the outbox file's JSON record | none |
+| `packages/tddy-session-lifecycle/src/queue_state_sync/{resolver.rs, publisher.rs}` | edit — `RoutedItemResolver` for `ChangesetItemResolver`; `RouteNoticePublisher` | none |
+| `packages/tddy-daemon-rpc/src/exec_tool/{queue_sync.rs, notification_relay.rs, ports.rs}` (+ `exec_tool.rs`, `families.rs`) | new / edit — the peer route, the serving arm of the internal name | none |
+| `packages/tddy-daemon/src/runtime/{queue_sync.rs, mount.rs, mount_host/open_shared.rs}` | new / edit — per-OS-user door, outbox and delivery loop; attaching the routes and the applier | none |
+| `packages/tddy-work-queue/tests/{cross_host_sync_acceptance.rs, session_keyed_sync_acceptance.rs}`, `rules/tests/{sync_retry_unit.rs, sync_wire_unit.rs}`, `packages/tddy-changeset/format/tests/queue_sync_outbox.rs` | new | none |
 
 ## Responsibility
 
@@ -162,6 +163,12 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 8. Update this changeset's `## File footprint` with any file the implementation added, then commit and push the milestone (`/green` pushes at every milestone).
 
 ## Decisions & Trade-offs
+
+- **2027-01-02, transport kept in this PR; no new proto service.** The orchestrator ruled that a library with no transport is the layer split the PR boundary contract forbids, so the call, its serving arm and the daemon wiring land here. The call rides `ExecuteTool` under a second internal name (`tddy.queue.ApplyItemSignals`), served like the relay's two — only to a peer over the common room, addressed at the host, naming no session, carrying a relay token minted for the user the body names — instead of the planned `WorkQueueSyncService` proto. It is still a direct, acknowledged call to the queue's host, never the notification relay's log and cursors. Alternative: the proto service — it needs generated TS in two packages, Rust service registration across several crates and a daemon service entry, for the same peer forward and the same token check; none of that is verifiable on a host that cannot build. Cost: the wire form is JSON in `args_json` (`sync_wire`), not protobuf.
+- **2027-01-02, an item on another host is named by its session.** A session started from another host's orchestrator records that orchestrator and its host, not the node it works (the node is linked to the session in the queue's own record). The sender names the item `session:<session id>` and the queue's host resolves it (`SessionKeyedDoor`). Alternative: record the node id on the child at spawn — a change to the spawn path and the changeset, in another node's code.
+- **2027-01-02, the outbox record lives in `tddy-changeset-format` as JSON.** `tddy-work-queue` has no serde, and a new dependency edge needs a `Cargo.lock` repin that cannot run where this was built. The format crate already owns the changeset and work-queue file codecs and has `serde_json`, and `tddy-work-queue` reaches it through `tddy_changeset_api`. A hand-written line format was written first and dropped. Accepted by the orchestrator.
+- **2027-01-02, applied sequences are a set, not a high-water mark.** Batches of different items may arrive out of order, and a later one must not make an earlier one look applied. The set keeps the last 4096 per origin; an older one arriving again is applied again, which changes nothing (the door answers no change for a signal that already stands).
+- **2027-01-02, the delivery loop retries on a timer, not on a peer's `connected`.** Retries back off 1 s to 60 s (`retry_delay`); a peer reconnecting is delivered to within a minute. Reacting to the roster's `connected` needs a subscription this node does not own.
 
 - **The contract is the Rust port, not the proto.** `QueueHostRoute` carries the batch, and the tests join two daemons through it in memory, so behaviour is pinned without a transport. `work_queue_sync.proto`, its daemon service and the peer-route adapter are the transport, written in green. Alternative: compile the proto now — that means generated code, the Generated-code check and a daemon edit, with no local build to verify them.
 - **`RoutedItemRef` wraps `SessionItemRef`** instead of adding a host field to it, so `state-sync`'s types and tests are untouched.
