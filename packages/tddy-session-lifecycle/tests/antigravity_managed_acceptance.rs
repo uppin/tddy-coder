@@ -2,8 +2,13 @@
 //! `.agents/mcp_config.json`, `AGENTS.md`, and deduplicated `--add-dir` without leaking `TDDY_*`
 //! secrets into `agy`'s own process environment.
 
+#[path = "support/one_goal_recipe.rs"]
+mod one_goal_recipe;
+
 use std::path::PathBuf;
 use std::sync::Arc;
+
+use one_goal_recipe::OneGoalRecipes;
 
 use tddy_core::session_metadata::read_session_metadata_on;
 use tddy_daemon_kernel::config::DaemonConfig;
@@ -89,6 +94,7 @@ fn minimal_service_with_manager(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
     .with_host_git(tddy_git_testing::repo_git())
+    .with_workflow_recipes(Arc::new(OneGoalRecipes))
 }
 
 fn create_test_repo_with_origin(dir: &std::path::Path) {

@@ -75,7 +75,6 @@ tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 tddy-tool-engine = { path = "../../../tddy-tool-engine" }
 tddy-work-queue = { path = "../../../tddy-work-queue" }
 tddy-work-queue-rules = { path = "../../../tddy-work-queue/rules" }
-tddy-workflow-recipes = { path = "../../../tddy-workflow-recipes" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
 tddy-worktree-service = { path = "../../../tddy-worktree-service" }
 tddy-worktree-service-rules = { path = "../../../tddy-worktree-service/rules" }

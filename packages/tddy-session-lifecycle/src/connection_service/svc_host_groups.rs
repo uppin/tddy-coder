@@ -80,6 +80,11 @@ pub(crate) struct HostPorts {
     pub(super) artifact_manifests: Option<
         Arc<dyn tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifests>,
     >,
+    /// What finds the workflow recipe a managed session is driven by. `None`, which refuses such a
+    /// start or resume, until the composition root installs one with
+    /// [`DaemonSessionHost::with_workflow_recipes`].
+    pub(super) workflow_recipes:
+        Option<Arc<dyn tddy_workflow_recipes_api::api::recipe_resolver::WorkflowRecipes>>,
     /// What reads the launch scripts cached in the tddy home, for a start or resume on a target.
     /// `None`, which refuses such a launch, until the composition root installs one with
     /// [`DaemonSessionHost::with_launch_scripts`].
@@ -113,6 +118,7 @@ impl HostPorts {
             demo_vm: None,
             demo_plans: None,
             artifact_manifests: None,
+            workflow_recipes: None,
             launch_scripts: None,
             agent_capturer: Arc::new(super::svc_agent_capture_wiring::NoAgentCapturer),
             semantic_indexer: Arc::new(super::svc_semantic_index_wiring::NoSemanticIndexer),

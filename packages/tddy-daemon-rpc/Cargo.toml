@@ -134,7 +134,7 @@ tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # `start_session_tool_acceptance` reads the recipe names the start-options catalogue offers.
-tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
+tddy-agent-skills-start-slash = { path = "../tddy-agent-skills/start-slash" }
 # `work_queue_fixtures`: the sessions layout a PR stack lives in.
 tddy-changeset-fixtures = { path = "../tddy-changeset/fixtures" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "test-util"] }

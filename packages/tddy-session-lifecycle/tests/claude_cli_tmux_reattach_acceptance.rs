@@ -6,6 +6,8 @@
 //! *restart*: a second daemon over the same sessions directory and the same private tmux server.
 //! Serial — the tmux socket directory is process-wide environment.
 
+#[path = "support/one_goal_recipe.rs"]
+mod one_goal_recipe;
 mod support;
 
 use std::path::{Path, PathBuf};
@@ -28,6 +30,7 @@ use tddy_terminal_rpc::proto::terminal_session::{
 use tddy_testing_commons::stub_scripts::{a_stub_agent_script, read_last_appended_argv};
 use tddy_testing_commons::wait::{eventually, eventually_awaiting};
 
+use one_goal_recipe::OneGoalRecipes;
 use support::{this_os_user, until_attached, PrivateTmux, OBSERVE, VALID_TOKEN};
 use tddy_terminal_rpc::api::TerminalSessionStore;
 
@@ -184,6 +187,7 @@ fn a_session_host(
         .with_artifact_manifests(std::sync::Arc::new(
             tddy_session_lifecycle::test_util::NoKnownRecipes,
         ))
+        .with_workflow_recipes(Arc::new(OneGoalRecipes))
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         ))

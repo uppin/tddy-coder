@@ -9,6 +9,7 @@ use tddy_core::WorkflowRecipe;
 use tddy_git_exec_contract::GitProgram;
 
 use crate::api::artifact_manifest::SessionArtifactManifests;
+use crate::api::recipe_resolver::WorkflowRecipes;
 use crate::{
     approval_policy, BugfixRecipe, FreePromptingRecipe, GrillMeRecipe, MergePrRecipe, ReviewRecipe,
     SessionArtifactManifest, TddRecipe, TddSmallRecipe,
@@ -122,8 +123,20 @@ pub fn workflow_recipe_and_manifest_from_cli_name(
     }
 }
 
-/// The [`SessionArtifactManifests`] port over the recipes of this crate.
+/// The [`SessionArtifactManifests`] and [`WorkflowRecipes`] ports over the recipes of this crate.
 pub struct RecipeManifests;
+
+impl WorkflowRecipes for RecipeManifests {
+    fn recipe_of(
+        &self,
+        git: &GitProgram,
+        plumbing: Arc<dyn tddy_git_api::api::GitPlumbing>,
+        recipe_name: &str,
+        fs: Arc<dyn tddy_fs_contract::Fs>,
+    ) -> Result<Arc<dyn WorkflowRecipe>, String> {
+        resolve_workflow_recipe_from_cli_name(git, plumbing, recipe_name, fs)
+    }
+}
 
 impl SessionArtifactManifests for RecipeManifests {
     fn manifest_of(
@@ -224,7 +237,7 @@ mod tests {
 
     #[test]
     fn every_supported_recipe_name_resolves_to_a_manifest() {
-        for name in crate::api::recipe_names::SUPPORTED_RECIPE_NAMES {
+        for name in tddy_agent_skills_start_slash::SHIPPED_WORKFLOW_RECIPE_CLI_NAMES {
             // When
             let manifest = RecipeManifests.manifest_of(
                 &tddy_workspace_bins::git_stub::git_program(),
@@ -235,6 +248,46 @@ mod tests {
 
             // Then
             assert!(manifest.is_ok(), "{name} must resolve");
+        }
+    }
+
+    #[test]
+    fn every_supported_recipe_name_resolves_through_the_port_to_a_recipe_of_that_name() {
+        for name in tddy_agent_skills_start_slash::SHIPPED_WORKFLOW_RECIPE_CLI_NAMES {
+            // When
+            let recipe = RecipeManifests
+                .recipe_of(
+                    &tddy_workspace_bins::git_stub::git_program(),
+                    tddy_git_testing::no_git_plumbing(),
+                    name,
+                    tddy_fs_testing::disk_fs(),
+                )
+                .unwrap_or_else(|refusal| panic!("{name} must resolve: {refusal}"));
+
+            // Then
+            assert_eq!(recipe.name(), *name);
+        }
+    }
+
+    #[test]
+    fn the_removed_stack_recipe_and_its_aliases_are_refused_naming_it() {
+        for name in ["pr-stack", "plan-pr-stack", "orchestrate-pr-stack"] {
+            // When
+            let refusal = RecipeManifests
+                .recipe_of(
+                    &tddy_workspace_bins::git_stub::git_program(),
+                    tddy_git_testing::no_git_plumbing(),
+                    name,
+                    tddy_fs_testing::disk_fs(),
+                )
+                .map(|_| ())
+                .expect_err("a removed recipe does not resolve");
+
+            // Then
+            assert!(
+                refusal.contains(name),
+                "the refusal names {name:?}: {refusal}"
+            );
         }
     }
 

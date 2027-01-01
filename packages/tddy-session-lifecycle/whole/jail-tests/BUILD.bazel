@@ -50,6 +50,7 @@ tddy_rust_crate(
         "//packages/tddy-terminal-rpc",
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
+        "//packages/tddy-workflow-recipes",
     ],
     # Each starts a real jail, which Bazel's sandbox cannot host: on Linux it needs user namespaces and a delegated
     # cgroup v2 subtree (`--config=cgroups`); macOS refuses a Seatbelt profile inside Bazel's own (`--config=seatbelt`,

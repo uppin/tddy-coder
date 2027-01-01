@@ -34,6 +34,7 @@ use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_subagent_worktree_api::api::conversation_call::ConversationCalls;
 use tddy_subagent_worktree_api::api::conversation_worktrees::ConversationWorktreeSource;
 use tddy_task_api::api::Tasks;
+use tddy_workflow_recipes_api::api::recipe_resolver::WorkflowRecipes;
 use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
 use tddy_worktree_service_rules::removal::no_worktree_operations;
 
@@ -237,6 +238,9 @@ pub struct LaunchSessions {
     /// The git sessions' worktrees are cut, read and pushed with, installed by the composition
     /// root. `None` refuses the work that needs it.
     pub host_git: Option<Arc<dyn HostGit>>,
+    /// The workflow recipes a managed session is driven by, installed by the composition root.
+    /// `None` refuses, by name, a start or resume that names a recipe.
+    pub workflow_recipes: Option<Arc<dyn WorkflowRecipes>>,
     /// The clock session-start deadlines and cancel grace are measured on; `RuntimeStartClock` in
     /// production.
     pub start_clock: Arc<dyn crate::start_deadline::StartClock>,
@@ -326,6 +330,13 @@ impl LaunchSessions {
         self.host_git
             .clone()
             .ok_or_else(tddy_session_split::service_util::no_git_operations)
+    }
+
+    /// The workflow recipes this host was given, or the refusal that it was given none.
+    pub(crate) fn workflow_recipes(&self) -> Result<Arc<dyn WorkflowRecipes>, Status> {
+        self.workflow_recipes.clone().ok_or_else(|| {
+            Status::failed_precondition("this session host was given no workflow recipes")
+        })
     }
 
     /// The git this host runs, or why it cannot be resolved.

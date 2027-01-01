@@ -14,6 +14,7 @@ use tddy_core::{write_session_metadata_on, SessionAgentRecord, SessionMetadata};
 use tddy_rpc::{Response, Status};
 use tddy_service_interface::proto::session::{ResumeSessionRequest, ResumeSessionResponse};
 use tddy_session_agents::agent_roster;
+use tddy_workflow_recipes_api::api::recipe_resolver::WorkflowRecipes;
 
 use crate::cli_agent_steps::conversation::ConversationStart;
 use crate::cli_agent_steps::conversation::{resumed_or_adopted_conversation, session_user_shell};
@@ -61,6 +62,7 @@ fn recorded_managed_recipe(
     git: &GitProgram,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     host_git: Arc<dyn tddy_git_api::api::HostGit>,
+    recipes: impl FnOnce() -> Result<Arc<dyn WorkflowRecipes>, Status>,
     metadata: &SessionMetadata,
 ) -> Result<Option<Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe>>, Status> {
     let Some(name) = metadata
@@ -70,7 +72,8 @@ fn recorded_managed_recipe(
     else {
         return Ok(None);
     };
-    tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(git, host_git, name, fs.clone())
+    recipes()?
+        .recipe_of(git, host_git, name, fs.clone())
         .map(Some)
         .map_err(Status::invalid_argument)
 }
@@ -132,8 +135,13 @@ impl LaunchSessions {
             &req.session_token,
         );
         // A recipe in the record marks a managed session; its workflow is re-wired on resume.
-        let managed_recipe =
-            recorded_managed_recipe(&self.git_program()?, &self.fs, self.host_git()?, &metadata)?;
+        let managed_recipe = recorded_managed_recipe(
+            &self.git_program()?,
+            &self.fs,
+            self.host_git()?,
+            || self.workflow_recipes(),
+            &metadata,
+        )?;
 
         let (pid, adopted_chat) = self
             .relaunch_sandboxed_cli_harness(CliHarnessRelaunch {
@@ -339,7 +347,24 @@ mod legacy_stack_recipe_tests {
     //! longer resumes; the refusal names the recipe so the operator knows why.
 
     use super::recorded_managed_recipe;
+    use std::sync::Arc;
     use tddy_core::SessionMetadata;
+    use tddy_workflow_recipes_api::api::recipe_resolver::WorkflowRecipes;
+
+    /// Recipes that know no name, and say which one they were asked for.
+    struct NoRecipes;
+
+    impl WorkflowRecipes for NoRecipes {
+        fn recipe_of(
+            &self,
+            _git: &tddy_git_exec_contract::GitProgram,
+            _plumbing: Arc<dyn tddy_git_api::api::GitPlumbing>,
+            recipe_name: &str,
+            _fs: Arc<dyn tddy_fs_contract::Fs>,
+        ) -> Result<Arc<dyn tddy_core::workflow::recipe::WorkflowRecipe>, String> {
+            Err(format!("unknown workflow recipe {recipe_name:?}"))
+        }
+    }
 
     fn a_session_recorded_with_recipe(recipe: &str) -> SessionMetadata {
         SessionMetadata {
@@ -363,6 +388,7 @@ mod legacy_stack_recipe_tests {
                 &tddy_workspace_bins::git_stub::git_program(),
                 &tddy_fs_testing::disk_fs(),
                 tddy_git_testing::no_host_git(),
+                || Ok(Arc::new(NoRecipes)),
                 &metadata,
             )
             .map(|_| ());

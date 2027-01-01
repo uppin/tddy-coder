@@ -96,13 +96,15 @@ impl LaunchSessions {
             )
             .await?
             {
-                let recipe = tddy_workflow_recipes::resolve_workflow_recipe_from_cli_name(
-                    &self.git_program()?,
-                    self.host_git()?,
-                    recipe_name,
-                    self.fs.clone(),
-                )
-                .map_err(Status::invalid_argument)?;
+                let recipe = self
+                    .workflow_recipes()?
+                    .recipe_of(
+                        &self.git_program()?,
+                        self.host_git()?,
+                        recipe_name,
+                        self.fs.clone(),
+                    )
+                    .map_err(Status::invalid_argument)?;
                 let resume_goal =
                     LaunchSessions::managed_resume_goal(&*self.fs, session_dir, &recipe);
                 let launch = self.prepare_managed_workflow(

@@ -81,3 +81,6 @@ tddy-remote-shell-testing = { path = "../../../tddy-remote-shell/testing" }
 tddy-workflow = { path = "../../../tddy-workflow" }
 tddy-worktree-service-rules = { path = "../../../tddy-worktree-service/rules" }
 anyhow = "1"
+tddy-workflow-recipes = { path = "../../../tddy-workflow-recipes" }
+tddy-fs-contract = { path = "../../../tddy-fs/contract" }
+tddy-git-exec-contract = { path = "../../../tddy-git-exec/contract" }
