@@ -20,7 +20,7 @@ use std::time::Duration;
 use conversation_host::test_service_with_coding_agent_launcher;
 use futures_util::StreamExt;
 use serial_test::serial;
-use tddy_coding_subagent::{CodingAgentLaunch, CodingAgentLauncher};
+use tddy_coding_subagent_api::api::{CodingAgentLaunch, CodingAgentLauncher};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::{AcpAgentCommand, SessionMetadata};
 use tddy_daemon_rpc::test_util::TestDaemon;
@@ -64,7 +64,7 @@ struct WritingLauncher {
 impl CodingAgentLauncher for WritingLauncher {
     async fn session_meta_for(
         &self,
-        _launch: &tddy_coding_subagent::CodingAgentLaunch,
+        _launch: &CodingAgentLaunch,
     ) -> Result<
         Option<serde_json::Map<String, serde_json::Value>>,
         tddy_discovery::subagent::SubagentError,

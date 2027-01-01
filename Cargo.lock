@@ -12916,12 +12916,24 @@ dependencies = [
  "tddy-coding-agent-specs",
  "tddy-coding-agent-specs-files",
  "tddy-discovery",
- "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-session-store",
  "tddy-usage",
  "tddy-workspace-bins",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "tddy-coding-subagent-headless-files"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "pretty_assertions",
+ "tddy-coding-subagent",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
+ "tempfile",
 ]
 
 [[package]]
@@ -13084,6 +13096,7 @@ dependencies = [
  "tddy-accounts-records",
  "tddy-actions",
  "tddy-actions-testing",
+ "tddy-agent-backend",
  "tddy-agent-launch",
  "tddy-app-debug",
  "tddy-automations",
@@ -13093,6 +13106,8 @@ dependencies = [
  "tddy-code-restructuring",
  "tddy-coder",
  "tddy-coding-agent-specs",
+ "tddy-coding-subagent",
+ "tddy-coding-subagent-headless-files",
  "tddy-connectrpc",
  "tddy-core",
  "tddy-credential-sync",
@@ -13469,6 +13484,45 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-daemon-rpc-whole-coding-agent-tests"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "pretty_assertions",
+ "serde_json",
+ "serial_test",
+ "tddy-actions-testing",
+ "tddy-agent-backend",
+ "tddy-agent-launch",
+ "tddy-coding-agent-specs",
+ "tddy-coding-subagent",
+ "tddy-coding-subagent-headless-files",
+ "tddy-core",
+ "tddy-daemon-kernel",
+ "tddy-daemon-rpc",
+ "tddy-discovery",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
+ "tddy-github-session-token",
+ "tddy-rpc",
+ "tddy-sandbox-contract",
+ "tddy-sandbox-testing",
+ "tddy-service",
+ "tddy-service-acp",
+ "tddy-service-interface",
+ "tddy-service-replay",
+ "tddy-session-lifecycle",
+ "tddy-spawn",
+ "tddy-testing-commons",
+ "tddy-tool-engine",
+ "tddy-workspace-bins",
+ "tddy-worktree-service",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "tddy-daemon-rpc-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
@@ -13485,10 +13539,12 @@ dependencies = [
  "tddy-accounts-records",
  "tddy-actions",
  "tddy-actions-testing",
+ "tddy-agent-backend",
  "tddy-agent-launch",
  "tddy-automations",
  "tddy-changeset-fixtures",
  "tddy-coding-subagent",
+ "tddy-coding-subagent-headless-files",
  "tddy-connectrpc",
  "tddy-core",
  "tddy-credentials",
@@ -13569,7 +13625,6 @@ dependencies = [
  "tddy-changeset-format",
  "tddy-code-restructuring",
  "tddy-coding-agent-specs",
- "tddy-coding-subagent",
  "tddy-connectrpc",
  "tddy-core",
  "tddy-credentials",
@@ -15726,6 +15781,7 @@ dependencies = [
  "tddy-changeset",
  "tddy-coding-agent-specs",
  "tddy-coding-subagent",
+ "tddy-coding-subagent-headless-files",
  "tddy-daemon-kernel",
  "tddy-discovery",
  "tddy-fs-testing",
@@ -16134,6 +16190,8 @@ dependencies = [
  "tddy-actions-tools",
  "tddy-agent-launch",
  "tddy-coding-agent-specs",
+ "tddy-coding-subagent",
+ "tddy-coding-subagent-headless-files",
  "tddy-core",
  "tddy-credentials",
  "tddy-credentials-testing",

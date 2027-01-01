@@ -298,9 +298,18 @@ impl BuildContext {
         sweep_what_the_last_run_left(config, tddy_data_dir);
         // One registry for the whole host: the launcher binds each headless conversation's approvals
         // into it, and the host answers those approvals through it.
-        let approval_routes = Arc::default();
+        let approval_routes: Arc<dyn tddy_coding_subagent_api::api::ApprovalRouting> =
+            Arc::new(tddy_coding_subagent::ApprovalRoutes::default());
         // The registry `runtime::build` loaded once, shared with Telegram and the reserved-ids step.
         let coding_agents = Arc::clone(&self.coding_agents);
+        // Where headless conversations keep their files: the launcher claims them and the host's
+        // close removes them.
+        let headless_files: Arc<dyn tddy_coding_subagent_api::api::HeadlessConversationFiles> =
+            Arc::new(
+                tddy_coding_subagent_headless_files::FsHeadlessConversationFiles::new(Arc::new(
+                    tddy_fs::DiskFs,
+                )),
+            );
         // The per-user daemon sockets the supervisor handed over (`user.<os user>`), read before
         // the local socket server is spawned: adopting its own listener clears the `LISTEN_*`
         // variables they are announced in.
@@ -375,12 +384,24 @@ impl BuildContext {
         ))
         .with_agent_warmup(Arc::new(tddy_discovery::warmup::WarmupProbes))
         .with_model_loops(Arc::new(tddy_discovery::subagent::SpecializedModelLoops))
-        .with_coding_agent_launcher(Arc::new(
-            tddy_session_lifecycle::coding_agent_launcher::DaemonCodingAgentLauncher::for_daemon(
-                self.daemon_launcher_deps(user_resolver, session_tokens),
-            )
-            .with_approval_routes(Arc::clone(&approval_routes)),
-        ))
+        .with_coding_agent_launcher(
+            Arc::new(
+                tddy_session_lifecycle::coding_agent_launcher::DaemonCodingAgentLauncher::for_daemon(
+                    self.daemon_launcher_deps(
+                        user_resolver,
+                        session_tokens,
+                        Arc::clone(&headless_files),
+                    ),
+                )
+                .with_approval_routes(approval_routes.clone()),
+            ),
+            Arc::new(tddy_coding_subagent::DrivenCodingAgentSessions::new(Arc::new(
+                tddy_agent_backend::backend::conversation_drivers::LocalConversationDrivers::new(
+                    Arc::new(tddy_fs::DiskFs),
+                ),
+            ))),
+            headless_files,
+        )
         // Sessions' usage is evaluated over the files their agents write, on this host's disk.
         .with_usage_accounting(Arc::new(tddy_usage::FileUsage::new(Arc::new(
             tddy_fs::DiskFs,
@@ -419,6 +440,7 @@ impl BuildContext {
         &self,
         user_resolver: tddy_daemon_kernel::SessionUserResolver,
         session_tokens: &tddy_daemon_auth_session_tokens::SessionTokens,
+        headless_files: Arc<dyn tddy_coding_subagent_api::api::HeadlessConversationFiles>,
     ) -> tddy_session_lifecycle::coding_agent_launcher::DaemonLauncherDeps {
         tddy_session_lifecycle::coding_agent_launcher::DaemonLauncherDeps {
             config: self.config.clone(),
@@ -433,6 +455,7 @@ impl BuildContext {
             tokens: Some(session_tokens.clone()),
             agent_tool_sockets: Arc::clone(&self.agent_tool_sockets),
             fs: Arc::new(tddy_fs::DiskFs),
+            headless_files,
             coding_agents: Arc::clone(&self.coding_agents),
         }
     }

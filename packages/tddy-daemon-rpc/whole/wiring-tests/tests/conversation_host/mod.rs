@@ -6,7 +6,9 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_coding_subagent::CodingAgentLauncher;
+use tddy_agent_backend::backend::conversation_drivers::LocalConversationDrivers;
+use tddy_coding_subagent::DrivenCodingAgentSessions;
+use tddy_coding_subagent_api::api::CodingAgentLauncher;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::test_util::test_host;
@@ -28,7 +30,21 @@ pub fn test_service_with_coding_agent_launcher(
     launcher: Arc<dyn CodingAgentLauncher>,
     sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
 ) -> TestDaemon {
-    a_daemon_over(test_host(fs, sessions_base, sandbox_ports).with_coding_agent_launcher(launcher))
+    let sessions = Arc::new(DrivenCodingAgentSessions::new(Arc::new(
+        LocalConversationDrivers::new(tddy_fs_testing::disk_fs()),
+    )));
+    let headless_files = Arc::new(
+        tddy_coding_subagent_headless_files::FsHeadlessConversationFiles::new(
+            tddy_fs_testing::disk_fs(),
+        ),
+    );
+    a_daemon_over(
+        test_host(fs, sessions_base, sandbox_ports).with_coding_agent_launcher(
+            launcher,
+            sessions,
+            headless_files,
+        ),
+    )
 }
 
 fn a_daemon_over(host: DaemonSessionHost) -> TestDaemon {

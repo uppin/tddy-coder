@@ -12,8 +12,6 @@ path = "src/lib.rs"
 # `tddy-agent-backend` for the ACP driver. New subagent code does not go into `tddy-discovery`
 # (docs/dev/todo/2026-10-08-drain-tddy-discovery-into-purpose-named-crates-and-remove-it.md).
 [dependencies]
-# `#fs-port`: production disk I/O goes through the port.
-tddy-fs-contract = { path = "../tddy-fs/contract" }
 async-trait = "0.1"
 log = "0.4"
 serde_json = "1"
@@ -43,5 +41,8 @@ tddy-coding-agent-specs-files = { path = "../tddy-coding-agent-specs/files" }
 # The `RunSection` its confinement test names.
 tddy-actions-tools = { path = "../tddy-actions/tools" }
 serial_test = "3"
+# The error a double of the drivers port answers with (`//packages/tddy-session-store/api` in
+# BUILD.bazel); this stands in for cargo, where the `:api` has no package of its own.
+tddy-session-store = { path = "../tddy-session-store" }
 tempfile = "3"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"] }

@@ -1,7 +1,7 @@
 # Coding-agent launcher
 
 `DaemonCodingAgentLauncher` (`src/coding_agent_launcher.rs`) is the daemon's implementation of
-`tddy_coding_subagent::CodingAgentLauncher`: it turns a `CodingAgentLaunch` into a running ACP agent
+`tddy_coding_subagent_api::api::CodingAgentLauncher`: it turns a `CodingAgentLaunch` into a running ACP agent
 for one coding-agent conversation. Product behaviour:
 [Session agent roster § Coding agents](../../../docs/ft/daemon/session-agent-roster.md#coding-agents).
 The runtime installs it with `DaemonCodingAgentLauncher::for_daemon(DaemonLauncherDeps { config,
@@ -10,7 +10,7 @@ coding_agents })` — `coding_agents` is the registry the daemon loaded at start
 none of its own), `spawn_backend` is the
 `SpawnBackendChoice` the daemon read from its environment at startup, and a `Supervisor` choice is
 what gives the launcher its relay — and hands it to the host with
-`DaemonSessionHost::with_coding_agent_launcher`; `tddy-session-agents` reaches it through
+`DaemonSessionHost::with_coding_agent_launcher(launcher, sessions)` (`sessions` is the `CodingAgentSessions` that opens its conversations); `tddy-session-agents` reaches it through
 `AgentRoster.coding_agent_launcher`.
 
 The launcher's plans live beside it: `coding_agent_launcher/headless.rs` (the headless plan from the
@@ -126,7 +126,7 @@ rather than starting anything weaker:
   first turn (see [Session agent roster § Coding agents](../../../docs/ft/daemon/session-agent-roster.md#coding-agents)):
   - an agent whose spec sets `headless.approval_tool` (`claude`) gets the prompt tool
     `mcp__tddy-tools__approval_prompt`, and `bind_approvals` registers (conversation, session, the
-    spec's `TDDY_REMOTE_SESSION_TOKEN`) in `ApprovalRoutes` (`with_approval_routes`) — **last**, once
+    spec's `TDDY_REMOTE_SESSION_TOKEN`) through the `ApprovalRouting` port (`with_approval_routes`) — **last**, once
     the plan is complete, so a plan that fails part-way leaves no route; a spec with no token is
     refused;
   - an agent whose MCP slot is `inline` (`codex`) registers the server on its argv, where no
@@ -140,7 +140,7 @@ rather than starting anything weaker:
     ([tddy-tools session resolution](../../tddy-tools/docs/session-resolution.md)). A pointer that
     cannot be written refuses the launch, naming its path;
   - a slot that writes into the worktree (`cursor`'s `.cursor/mcp.json`) is recorded first
-    (`record_written_files`): an existing file there is refused by name, the path is added to the
+    (`tddy-coding-subagent/headless-files`, `record_written_files_on`): an existing file there is refused by name, the path is added to the
     repository's `info/exclude` (`tddy_agent_backend::turn_files::exclude_from_git_on`) before anything
     is written, and a worktree that is not a git checkout is refused;
 - the conversation directory is the command's `scratch_dir`, where the turns write their

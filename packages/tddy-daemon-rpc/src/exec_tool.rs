@@ -44,7 +44,7 @@ pub use result_frames::EXEC_TOOL_FRAME_BYTES;
 use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
-use tddy_coding_subagent::ApprovalRoutes;
+use tddy_coding_subagent_api::api::ApprovalRouting;
 use tddy_credentials_api::api::CredentialVaults;
 use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_daemon_kernel_api::api::UserDirs;
@@ -101,7 +101,7 @@ pub struct ExecToolRpcHandler {
     session_vault_settle: Option<tddy_agent_launch::session_vault_settle::SessionVaultSettle>,
     /// The routes a headless conversation's permission approval is answered through. `None` on a
     /// host with none wired, which refuses every approval.
-    approval_routes: Option<Arc<ApprovalRoutes>>,
+    approval_routes: Option<Arc<dyn ApprovalRouting>>,
     /// What the project-home tools read from the host beyond the session store.
     project_home_host: ProjectHomeHost,
     /// This host's automations engine over its store, with this daemon's delivery ports
@@ -332,7 +332,7 @@ impl ExecToolRpcHandler {
 
     /// Answer approvals through `routes` (builder). Without it every approval is refused.
     #[must_use]
-    pub fn with_approval_routes(mut self, routes: Arc<ApprovalRoutes>) -> Self {
+    pub fn with_approval_routes(mut self, routes: Arc<dyn ApprovalRouting>) -> Self {
         self.approval_routes = Some(routes);
         self
     }

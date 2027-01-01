@@ -7,7 +7,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use tddy_coding_agent_specs_api::api::CodingAgents;
-use tddy_coding_subagent::CodingAgentLaunch;
+use tddy_coding_subagent_api::api::{CodingAgentLaunch, UsageReading};
 use tddy_rpc::Status;
 use tddy_usage_api::api::{UsageAccounting, UsageContext, UsageSection};
 use tddy_usage_records::{read_usage_context_on, register_conversation_on, RegisteredConversation};
@@ -73,7 +73,7 @@ pub(crate) fn register_usage_conversation(
     agent_home: Option<std::path::PathBuf>,
     agent_name: &str,
     conversation_id: &str,
-) -> Option<tddy_coding_subagent::UsageReading> {
+) -> Option<UsageReading> {
     let registered = RegisteredConversation {
         spec_id: binding.spec_id,
         conversation_id: conversation_id.to_string(),
@@ -86,7 +86,7 @@ pub(crate) fn register_usage_conversation(
         log::warn!("usage: could not register conversation {conversation_id}: {e}");
         return None;
     }
-    Some(tddy_coding_subagent::UsageReading {
+    Some(UsageReading {
         usage: binding.usage,
         section: binding.section,
         ctx: UsageContext {
@@ -104,7 +104,7 @@ pub(crate) fn register_usage_conversation(
 mod tests {
     use super::*;
     use tddy_coding_agent_specs_api::api::CodingAgentSpec;
-    use tddy_coding_subagent::CodingAgentDef;
+    use tddy_coding_subagent_api::api::CodingAgentDef;
     use tddy_rpc::Code;
     use tddy_usage_api::api::ConversationRecord;
     use tddy_usage_records::{

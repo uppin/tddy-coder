@@ -20,8 +20,9 @@ use tddy_agent_backend::adapters::{
 
 use tddy_agent_backend::backend::conversation_drivers::LocalConversationDrivers;
 use tddy_agent_backend::{AcpAgentCommand, HeadlessCommand, McpServerSpec};
-use tddy_coding_subagent::{CodingAgentDef, CodingAgentLaunch, CodingAgentLauncher};
-use tddy_discovery::subagent::{PromptOutcome, SubagentError, SubagentSession};
+use tddy_coding_subagent::DrivenCodingAgentSessions;
+use tddy_coding_subagent_api::api::{CodingAgentDef, CodingAgentLaunch, CodingAgentLauncher};
+use tddy_discovery::subagent::{PromptOutcome, SubagentError};
 use tddy_session_agents::agent_host_callbacks::CodingAgentStarter;
 use tddy_session_agents::coding_agent::start_coding_agent_session;
 
@@ -37,7 +38,7 @@ struct AHeadlessCliLauncher {
 impl CodingAgentLauncher for AHeadlessCliLauncher {
     async fn session_meta_for(
         &self,
-        _launch: &tddy_coding_subagent::CodingAgentLaunch,
+        _launch: &CodingAgentLaunch,
     ) -> Result<
         Option<serde_json::Map<String, serde_json::Value>>,
         tddy_discovery::subagent::SubagentError,
@@ -75,7 +76,14 @@ impl CodingAgentLauncher for AHeadlessCliLauncher {
 fn a_starter(launcher: AHeadlessCliLauncher) -> CodingAgentStarter {
     CodingAgentStarter {
         launcher: Arc::new(launcher),
-        drivers: Arc::new(LocalConversationDrivers::new(tddy_fs_testing::disk_fs())),
+        sessions: Arc::new(DrivenCodingAgentSessions::new(Arc::new(
+            LocalConversationDrivers::new(tddy_fs_testing::disk_fs()),
+        ))),
+        headless_files: Arc::new(
+            tddy_coding_subagent_headless_files::FsHeadlessConversationFiles::new(
+                tddy_fs_testing::disk_fs(),
+            ),
+        ),
     }
 }
 

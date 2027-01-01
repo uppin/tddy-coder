@@ -13,6 +13,8 @@ tddy_rust_crate(
         "real-git",
     ],
     dev_deps = [
+        "//packages/tddy-coding-subagent/api:api",
+        "//packages/tddy-coding-subagent/headless-files:tddy-coding-subagent-headless-files",
         "//packages/tddy-accounts",
         "//packages/tddy-accounts/records:tddy-accounts-records",
         "//packages/tddy-actions/testing:tddy-actions-testing",
@@ -74,6 +76,7 @@ tddy_rust_crate(
         "//packages/tddy-workflow-recipes/api:api",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-coding-subagent",
     ],
     # Two kinds of test Bazel's sandbox cannot host, one capability per file.
     #

@@ -11,6 +11,8 @@ tddy_rust_crate(
         "//packages/tddy-session-agents",
     ],
     dev_deps = [
+        "//packages/tddy-coding-subagent/api:api",
+        "//packages/tddy-coding-subagent/headless-files:tddy-coding-subagent-headless-files",
         "//packages/tddy-agent-backend",
         "//packages/tddy-changeset/api:api",
         "//packages/tddy-coding-agent-specs",

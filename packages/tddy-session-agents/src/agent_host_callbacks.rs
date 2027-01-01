@@ -15,7 +15,10 @@
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
-use tddy_agent_backend_api::api::conversation_drivers::ConversationDrivers;
+use tddy_coding_subagent_api::api::approvals::ApprovalRouting;
+use tddy_coding_subagent_api::api::headless::HeadlessConversationFiles;
+use tddy_coding_subagent_api::api::launcher::CodingAgentLauncher;
+use tddy_coding_subagent_api::api::sessions::CodingAgentSessions;
 use tddy_discovery_api::api::subagent::ModelLoops;
 use tddy_git_exec_contract::GitResolver;
 
@@ -73,7 +76,7 @@ pub trait AgentHostCallbacks: Send + Sync {
 
     /// The routes a headless conversation's permission approvals are answered through, when this
     /// host has them. `None` refuses every approval, so a host that wires none is never granting one.
-    fn approval_routes(&self) -> Option<Arc<tddy_coding_subagent::ApprovalRoutes>> {
+    fn approval_routes(&self) -> Option<Arc<dyn ApprovalRouting>> {
         None
     }
 
@@ -97,11 +100,13 @@ pub trait AgentHostCallbacks: Send + Sync {
 }
 
 /// What starts a coding agent and opens its conversation: the daemon's launcher, which names how
-/// the agent runs, and the drivers that run it. One cannot be wired without the other.
+/// the agent runs, the sessions opened over it, and the files a headless one leaves, which its close
+/// removes. None can be wired without the others.
 #[derive(Clone)]
 pub struct CodingAgentStarter {
-    pub launcher: Arc<dyn tddy_coding_subagent::CodingAgentLauncher>,
-    pub drivers: Arc<dyn ConversationDrivers>,
+    pub launcher: Arc<dyn CodingAgentLauncher>,
+    pub sessions: Arc<dyn CodingAgentSessions>,
+    pub headless_files: Arc<dyn HeadlessConversationFiles>,
 }
 
 /// The session host's roster fields, owned, plus its callbacks.

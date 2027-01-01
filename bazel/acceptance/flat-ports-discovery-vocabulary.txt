@@ -168,7 +168,7 @@ test //packages/tddy-session-lifecycle:nonhermetic-test-tmux_wrapped_tab_accepta
 test //packages/tddy-session-lifecycle:nonhermetic-test-yaml_only_agent_acceptance
 test //packages/tddy-session-lifecycle:tddy-session-lifecycle-unit
 test //packages/tddy-session-lifecycle:test-acceptance_daemon
-test //packages/tddy-session-lifecycle:test-acp_agents_from_spec_acceptance
+test //packages/tddy-session-lifecycle/whole/wiring-tests:test-acp_agents_from_spec_acceptance
 test //packages/tddy-session-lifecycle:test-agent_activity_stamping_acceptance
 test //packages/tddy-session-lifecycle/whole/wiring-tests:test-agent_capture_notification
 test //packages/tddy-session-lifecycle:test-agent_run_record_acceptance

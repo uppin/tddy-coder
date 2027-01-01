@@ -58,7 +58,7 @@ impl AgentHostCallbacks for DaemonSessionHost {
         self.local_exec_tools().hosted_clone_for(session_id)
     }
 
-    fn approval_routes(&self) -> Option<Arc<tddy_coding_subagent::ApprovalRoutes>> {
+    fn approval_routes(&self) -> Option<Arc<dyn tddy_coding_subagent_api::api::ApprovalRouting>> {
         self.installs.approval_routes.clone()
     }
 

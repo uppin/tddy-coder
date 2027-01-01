@@ -21,7 +21,7 @@ use tddy_session_files_api::api::launch_session_files::LaunchSessionFiles;
 use tddy_session_files_api::api::session_files::SessionFileStores;
 use tddy_spawn::spawn_worker::SpawnClient;
 
-use super::agent_host_callbacks::{AgentRoster, CodingAgentStarter};
+use super::agent_host_callbacks::AgentRoster;
 use super::launch_ports::LaunchSessions;
 use super::split_ports::SplitSessions;
 use super::{DaemonSessionHost, LocalExecTools};
@@ -294,16 +294,7 @@ impl DaemonSessionHost {
             roster_keepalive_interval: self.roster_keepalive_interval,
             session_admissions: Arc::clone(&self.ports.session_admissions),
             model_registry: self.installs.model_registry.clone(),
-            coding_agent_launcher: self.installs.coding_agent_launcher.clone().map(|launcher| {
-                CodingAgentStarter {
-                    launcher,
-                    drivers: Arc::new(
-                        tddy_core::backend::conversation_drivers::LocalConversationDrivers::new(
-                            std::sync::Arc::clone(&self.fs),
-                        ),
-                    ),
-                }
-            }),
+            coding_agent_launcher: self.installs.coding_agent_starter.clone(),
             usage: self.installs.usage.clone(),
             coding_agents: self.launch_coding_agents().agents_shared(),
             host: Arc::new(self.clone()),

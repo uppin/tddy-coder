@@ -77,7 +77,7 @@ pub struct RenderedSlots {
     /// Every file the MCP slot writes for this launch, in [`Self::files`]' order
     /// (`#agent-tools 9/12`): the registrations that belong to the launch's conversation and must
     /// go with it. A launcher records them in `headless/<conversation>/written-files`
-    /// (`tddy_coding_subagent::launcher::record_written_files`) at plan time, so the close and the
+    /// (`tddy_coding_subagent_headless_files::record_written_files_on`) at plan time, so the close and the
     /// start-up sweep remove what is recorded — a worktree's `.cursor/mcp.json` included. Edits to
     /// existing files (an instruction file's preamble) are not listed: they are not the
     /// conversation's to remove.

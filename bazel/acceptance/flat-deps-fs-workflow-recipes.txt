@@ -14,8 +14,8 @@ test //packages/tddy-coding-subagent:test-conversation_updates_acceptance
 test //packages/tddy-coding-subagent:test-fs_port
 test //packages/tddy-coding-subagent:test-headless_session_permission_yield
 test //packages/tddy-coding-subagent:test-headless_session_turns
-test //packages/tddy-coding-subagent:test-headless_sweep_isolation
-test //packages/tddy-coding-subagent:test-headless_written_files
+test //packages/tddy-coding-subagent/headless-files:test-headless_sweep_isolation
+test //packages/tddy-coding-subagent/headless-files:test-headless_written_files
 test //packages/tddy-coding-subagent:test-main_agent_answer_acceptance
 test //packages/tddy-coding-subagent:test-no_agent_names
 test //packages/tddy-coding-subagent:test-parked_request_reports_its_tool_kind
@@ -26,7 +26,7 @@ test //packages/tddy-coding-subagent:test-permission_yield_acceptance
 test //packages/tddy-coding-subagent/whole/wiring-tests:test-registry_driven_agents
 test //packages/tddy-coding-subagent:test-session_hooks_lifetime
 test //packages/tddy-coding-subagent:test-spec_confinement_unit
-test //packages/tddy-coding-subagent:test-sweep_headless_dirs
+test //packages/tddy-coding-subagent/headless-files:test-sweep_headless_dirs
 test //packages/tddy-coding-subagent/whole/wiring-tests:test-transports_acceptance
 test //packages/tddy-discovery:tddy-discovery-unit
 test //packages/tddy-discovery:test-agent_def_red

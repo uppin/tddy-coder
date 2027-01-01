@@ -12,9 +12,10 @@ default = ["real-worktrees", "session-stores"]
 real-worktrees = []
 session-stores = []
 
-[dependencies]
 
 [dev-dependencies]
+tddy-agent-backend = { path = "../../../tddy-agent-backend" }
+tddy-coding-subagent-headless-files = { path = "../../../tddy-coding-subagent/headless-files" }
 tddy-sandbox-rules = { path = "../../../tddy-sandbox/rules" }
 tddy-daemon-sandbox = { path = "../../../tddy-daemon-sandbox" }
 tddy-daemon-sandbox-whole = { path = "../../../tddy-daemon-sandbox/whole" }
