@@ -30,7 +30,6 @@ crossterm = "0.29"
 tddy-core = { path = "../tddy-core" }
 tddy-agent-skills-start-slash = { path = "../tddy-agent-skills/start-slash" }
 tddy-session-catalog = { path = "../tddy-session-catalog" }
-tddy-acp = { path = "../tddy-acp" }
 bytes = "1"
 tddy-tui = { path = "../tddy-tui" }
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }

@@ -75,7 +75,6 @@ filegroup(
 # Crates with a BUILD.bazel: each declares `//packages/<name>:<name>-cargo-files` itself.
 _ON_BAZEL = [
     "tddy-accounts",
-    "tddy-acp",
     "tddy-acp-stub",
     "tddy-actions",
     "tddy-agent-backend",

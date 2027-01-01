@@ -1,7 +1,5 @@
 # build(bazel): build daemon-kernel, terminal-rpc, tool-engine and the other daemon crates with Bazel (#bazel-rust-2 9/19)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/daemon-kernel.txt
-build //packages/tddy-acp:tddy-acp
-test  //packages/tddy-acp:tddy-acp-unit
 test  //packages/tddy-model-registry:test-provider_agent_acceptance
 build //packages/tddy-coding-subagent:tddy-coding-subagent
 test  //packages/tddy-coding-subagent:tddy-coding-subagent-unit
