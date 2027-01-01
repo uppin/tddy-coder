@@ -1,11 +1,15 @@
 //! A user-mode `sshd` on an ephemeral loopback port, serving one bare repository to one key.
 
-use std::net::TcpListener;
+use std::fs::File;
+use std::net::{TcpListener, TcpStream};
+use std::os::fd::OwnedFd;
 use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
-use std::time::Duration;
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::thread::JoinHandle;
 
-use tddy_testing_commons::wait::eventually_blocking;
+const LOG_FILE: &str = "sshd.log";
 
 /// What the client believes about the server's host key.
 #[derive(Clone, Copy)]
@@ -59,8 +63,7 @@ impl SshdBuilder {
 
 pub struct SshdFixture {
     dir: tempfile::TempDir,
-    port: u16,
-    child: Child,
+    connections: SshdPerConnection,
     key: PathBuf,
     trust: HostTrust,
     repo: PathBuf,
@@ -105,41 +108,23 @@ impl SshdFixture {
 
         let repo = seed_a_bare_repository(root);
 
-        let port = a_free_loopback_port();
+        let config = root.join("sshd_config");
         std::fs::write(
-            root.join("sshd_config"),
+            &config,
             format!(
-                "Port {port}\nListenAddress 127.0.0.1\nHostKey {host}\nAuthorizedKeysFile {authorized}\n\
-                 PidFile {pid}\nUsePAM no\nStrictModes no\nPasswordAuthentication no\n\
-                 KbdInteractiveAuthentication no\nLogLevel ERROR\n",
+                "HostKey {host}\nAuthorizedKeysFile {authorized}\nUsePAM no\nStrictModes no\n\
+                 PasswordAuthentication no\nKbdInteractiveAuthentication no\nLogLevel VERBOSE\n",
                 host = root.join("hostkey").display(),
                 authorized = authorized.display(),
-                pid = root.join("sshd.pid").display(),
             ),
         )
         .expect("sshd_config");
-
-        let child = Command::new(sshd_binary())
-            .args(["-D", "-e", "-f"])
-            .arg(root.join("sshd_config"))
-            .stdout(Stdio::null())
-            .stderr(Stdio::null())
-            .spawn()
-            .expect("sshd starts");
-        eventually_blocking(
-            "the fixture sshd to accept connections",
-            Duration::from_secs(10),
-            || {
-                std::net::TcpStream::connect(("127.0.0.1", port))
-                    .map(|_| ())
-                    .map_err(|e| e.to_string())
-            },
-        );
+        let log = File::create(root.join(LOG_FILE)).expect("a log for the sshd fixture");
+        let connections = SshdPerConnection::listening(config, log);
 
         Self {
             dir,
-            port,
-            child,
+            connections,
             key,
             trust: builder.trust,
             repo,
@@ -150,7 +135,7 @@ impl SshdFixture {
         format!(
             "ssh://{}@127.0.0.1:{}{}",
             super::current_os_user(),
-            self.port,
+            self.connections.port,
             self.repo.display()
         )
     }
@@ -209,17 +194,78 @@ impl SshdFixture {
             .expect("a UTF-8 key file name")
     }
 
+    /// What the server logged so far: why it refused or dropped a client, which the client is not told.
+    pub fn log(&self) -> String {
+        std::fs::read_to_string(self.dir.path().join(LOG_FILE)).expect("the sshd fixture's log")
+    }
+
     /// The commit the served repository is at.
     pub fn repo_head(&self) -> String {
         git_head(&self.repo)
     }
 }
 
-impl Drop for SshdFixture {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
+/// A loopback listener that gives each connection to an `sshd -i` of its own.
+///
+/// `sshd` cannot be told to take a free port, and a port found for it can go to another program before
+/// it binds. This listener is bound once and kept, so the port is the fixture's from the start and a
+/// client never has to wait for the server to come up.
+struct SshdPerConnection {
+    port: u16,
+    stopping: Arc<AtomicBool>,
+    accepting: Option<JoinHandle<Vec<Child>>>,
+}
+
+impl SshdPerConnection {
+    fn listening(config: PathBuf, log: File) -> Self {
+        let listener = TcpListener::bind("127.0.0.1:0").expect("an ephemeral port");
+        let port = listener.local_addr().expect("its address").port();
+        let stopping = Arc::new(AtomicBool::new(false));
+        let accepting = std::thread::spawn({
+            let stopping = Arc::clone(&stopping);
+            move || {
+                let mut servers = Vec::new();
+                for connection in listener.incoming() {
+                    let connection = connection.expect("a client of the sshd fixture");
+                    if stopping.load(Ordering::SeqCst) {
+                        break;
+                    }
+                    servers.push(serve(connection, &config, &log));
+                }
+                servers
+            }
+        });
+        Self {
+            port,
+            stopping,
+            accepting: Some(accepting),
+        }
     }
+}
+
+impl Drop for SshdPerConnection {
+    fn drop(&mut self) {
+        self.stopping.store(true, Ordering::SeqCst);
+        // Wakes the accept this stops.
+        let _ = TcpStream::connect(("127.0.0.1", self.port));
+        let servers = self.accepting.take().and_then(|thread| thread.join().ok());
+        for mut server in servers.into_iter().flatten() {
+            let _ = server.kill();
+            let _ = server.wait();
+        }
+    }
+}
+
+fn serve(connection: TcpStream, config: &Path, log: &File) -> Child {
+    let input = OwnedFd::from(connection.try_clone().expect("the connection, for reading"));
+    Command::new(sshd_binary())
+        .args(["-i", "-e", "-f"])
+        .arg(config)
+        .stdin(input)
+        .stdout(OwnedFd::from(connection))
+        .stderr(log.try_clone().expect("the log, for one more server"))
+        .spawn()
+        .expect("sshd starts")
 }
 
 /// The commit a checkout is at.
@@ -272,14 +318,6 @@ fn seed_a_bare_repository(root: &Path) -> PathBuf {
         .arg(&bare)
         .args(["symbolic-ref", "HEAD", "refs/heads/main"]));
     bare
-}
-
-fn a_free_loopback_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .expect("an ephemeral port")
-        .local_addr()
-        .expect("its address")
-        .port()
 }
 
 /// `sshd` is not on a user's `PATH` on most systems; its usual homes are searched in order.

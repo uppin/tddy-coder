@@ -51,11 +51,7 @@ async fn an_agents_git_over_ssh_with_a_locked_key_waits_for_the_owner_then_compl
     let run = rig.clone_as_the_agent_through(&socket, "agent").await;
 
     // Then the owner was asked once, the key is in the user's agent, and git completed
-    assert!(
-        run.is_checked_out_at(&rig.sshd.repo_head()),
-        "the agent's git did not complete: {:?}",
-        run.outcome
-    );
+    run.assert_checked_out_at(&rig.sshd.repo_head());
     assert_eq!(rig.operator.prompts_raised().len(), 1);
     assert_eq!(rig.agent.fingerprints(), vec![rig.sshd.key_fingerprint()]);
 }
@@ -86,5 +82,5 @@ async fn a_protected_key_missing_from_the_agent_is_asked_for_once_loaded_and_clo
     );
     assert_eq!(rig.operator.prompts_raised().len(), 1);
     assert_eq!(rig.agent.fingerprints(), vec![rig.sshd.key_fingerprint()]);
-    assert!(start.is_checked_out_at(&rig.sshd.repo_head()));
+    start.assert_checked_out_at(&rig.sshd.repo_head());
 }
