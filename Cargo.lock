@@ -16187,6 +16187,7 @@ dependencies = [
  "tddy-actions-tools",
  "tddy-agent-launch",
  "tddy-coding-agent-specs",
+ "tddy-coding-subagent",
  "tddy-core",
  "tddy-credentials",
  "tddy-credentials-testing",

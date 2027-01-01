@@ -84,3 +84,4 @@ anyhow = "1"
 tddy-workflow-recipes = { path = "../../../tddy-workflow-recipes" }
 tddy-fs-contract = { path = "../../../tddy-fs/contract" }
 tddy-git-exec-contract = { path = "../../../tddy-git-exec/contract" }
+tddy-coding-subagent = { path = "../../../tddy-coding-subagent" }
