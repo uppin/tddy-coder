@@ -39,10 +39,23 @@ pub struct HostFacts {
 /// Why an item is held.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Hold {
-    CiSlots { used: u32, cap: u32 },
-    LaneCap { used: u32, cap: u32 },
-    DiskFloor { host: String, free_bytes: u64, floor_bytes: u64 },
-    HostShuttingDown { host: String, at_unix_ms: u64 },
+    CiSlots {
+        used: u32,
+        cap: u32,
+    },
+    LaneCap {
+        used: u32,
+        cap: u32,
+    },
+    DiskFloor {
+        host: String,
+        free_bytes: u64,
+        floor_bytes: u64,
+    },
+    HostShuttingDown {
+        host: String,
+        at_unix_ms: u64,
+    },
 }
 
 /// An item's readiness: its unmet needs come first, then its holds.

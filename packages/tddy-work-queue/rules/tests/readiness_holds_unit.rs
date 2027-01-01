@@ -49,7 +49,10 @@ fn holds_never_replace_unmet_needs() {
     );
     assert_eq!(
         readiness.get("n1"),
-        Some(&ItemReadiness::Held(vec![Hold::CiSlots { used: 0, cap: 0 }]))
+        Some(&ItemReadiness::Held(vec![Hold::CiSlots {
+            used: 0,
+            cap: 0
+        }]))
     );
 }
 

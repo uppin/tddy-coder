@@ -57,7 +57,9 @@ struct AQueue {
 fn a_queue_of(limits: QueueLimits, items: &[&str]) -> AQueue {
     let fs = mem_fs();
     let queues = SessionWorkQueues::with_fs("/data/sessions", fs.clone());
-    queues.create_for_session(OWNER, "project-1", START).unwrap();
+    queues
+        .create_for_session(OWNER, "project-1", START)
+        .unwrap();
     queues
         .update(OWNER, |queue| {
             queue.limits = Some(limits);
@@ -102,7 +104,9 @@ impl AQueue {
     fn items_start_on(&self, host: &str, facts: HostFacts, items: &[&str]) {
         let mut outside = self.outside.0.lock().unwrap();
         for item in items {
-            outside.host_of_item.insert(item.to_string(), host.to_string());
+            outside
+                .host_of_item
+                .insert(item.to_string(), host.to_string());
         }
         outside.hosts.insert(host.to_string(), facts);
     }
@@ -242,7 +246,10 @@ async fn a_host_shutting_down_holds_new_starts_on_it() {
     // Then
     let held = queue.held("n1");
     assert_eq!(held.len(), 1);
-    assert!(held[0].starts_with("held: udoo shutting down at "), "{held:?}");
+    assert!(
+        held[0].starts_with("held: udoo shutting down at "),
+        "{held:?}"
+    );
 }
 
 #[tokio::test]
