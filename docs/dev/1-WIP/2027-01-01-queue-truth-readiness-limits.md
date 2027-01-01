@@ -73,7 +73,7 @@ accurate; a file added later is added here.
 | `packages/tddy-tool-engine/src/work_queue_limits_tools.rs` | new — `work_queue_set_limits` | none |
 | `packages/tddy-daemon-rpc/src/exec_tool/work_queue_tools/limits_ops.rs` | new — handler | none (new file) |
 | `packages/tddy-daemon-rpc/src/exec_tool/{work_queue_tools.rs, project_home.rs}, exec_tool/work_queue_tools/shape.rs` | edit — routing, readiness in the answer | P126/P128 (row 5), P151 (row 6) |
-| `packages/tddy-tools/src/exec_tool_admission.rs` | edit — admit the tool | P383 (row 1), P373/P380 (row 2) |
+| `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs` | edit — the new tool name (after P383 #1711, tool definitions stay in `tddy-tool-engine/src/` and no `tddy-tools/src` edit is needed) | P383 #1711 (needs) |
 | `packages/tddy-service-interface/proto/work_queue.proto` | edit — `SetWorkQueueLimits`, holds on status/waves | none |
 | `packages/tddy-daemon/src/runtime/queue_state_sync.rs` | edit — roster source port | none |
 | `packages/tddy-workqueue-web/src/{WaveLanes.tsx, startBlockers.ts, WorkQueueStatusBar.tsx}` | edit — held reason, Start warning, limits popover | none |
@@ -110,7 +110,7 @@ create**; implementing one here collides with the PR that owns it.
 The **first push** of this PR (pass 2, commit 2) — never its deliverable. `/green` implements the same
 surface in this PR.
 
-- `QueueLimits`, `readiness_holds::{evaluate_holds, Hold}`, `work_queue_set_limits` definition, proto fields; failing tests.
+- `tddy_changeset_format::changeset::QueueLimits` and `WorkQueue.limits`; `tddy_work_queue_rules::readiness_holds::{evaluate_readiness, hold_signals, Hold, HoldFacts, HostFacts, ItemReadiness, SHUTDOWN_WINDOW, *_KEY}`; the `HoldFactsSource` port; `ReadinessHoldsSync` — bodies `TODO(readiness-limits)`; the failing Rust tests. The `work_queue_set_limits` tool, its handler, the proto fields and the web spec are green's.
 
 ## Green wave
 
@@ -138,6 +138,12 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
   Lane cap 2 with two running lifecycles holds the third.
 - **`holds_never_replace_unmet_needs`** — `packages/tddy-work-queue/rules/tests/readiness_holds_unit.rs`
   An item with an unmet need reports the need, not the hold.
+- **`a_queue_without_limits_holds_nothing`** — `packages/tddy-work-queue/rules/tests/readiness_holds_unit.rs`
+  No limits → every item ready.
+- **`a_host_below_its_floor_holds_only_the_items_that_start_there`** — `packages/tddy-work-queue/rules/tests/readiness_holds_unit.rs`
+  Per-host, not queue-wide.
+- **`hold_signals_set_each_held_kind_and_clear_the_others`** — `packages/tddy-work-queue/rules/tests/readiness_holds_unit.rs`
+  A released hold's signal is cleared.
 - **`a held item's Start warns with the hold`** — `packages/tddy-workqueue-web/cypress/component/WorkQueueReadinessHoldsAcceptance.cy.tsx`
   Readiness text and Start warning name the hold.
 
@@ -154,6 +160,9 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Decisions & Trade-offs
 
+- **The contract pins the Rust rule and the refresher; the tool, its daemon-rpc handler, the proto and the web spec are green's.** The handler's routing files sit under flat-deps rows P126/P128 and P151, and the tool's admission test waits on #1711. Writing them now would put row-gated edits in a commit CI can't yet check. The behaviour is pinned by the Rust tests. Alternative: a tool definition stub now — rejected, because it would be offered to no one until the handler exists.
+- **An item in flight is never held.** An item whose session runs or whose checks run counts against the limits and reads ready itself. Holds are readiness for starting, never a stop.
+- **No `tddy-tools/src/exec_tool_admission.rs` edit (flat-deps, 2027-01-01).** After P383 (#1711), `work_*` tool definitions stay in `tddy-tool-engine/src/`, and a new queue tool needs no edit in `tddy-tools/src`; only its name goes in `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs`. This node needs #1711 (queue item n185).
 - Holds are readiness, not enforcement — the orchestrator decides; an enforcing refusal is a future enhancement.
 - Limits live on the queue (one orchestrator's policy), host facts come from the roster.
 - Risk: rows 1, 2, 5, 6.

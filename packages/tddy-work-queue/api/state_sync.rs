@@ -260,3 +260,15 @@ pub trait FeedAnnouncer: Send + Sync {
 pub trait TargetReconcile: Send + Sync {
     async fn reconcile(&self) -> Result<(), StateSyncError>;
 }
+
+// ── `#queue-truth` 6/12: what holds a ready item back ───────────────────────────────────────────
+
+/// The facts outside the queue that holds are evaluated against — running checks from the GitHub
+/// inbox, hosts from the host roster. The daemon fills it.
+#[async_trait]
+pub trait HoldFactsSource: Send + Sync {
+    async fn facts(
+        &self,
+        queue_owner_session_id: &str,
+    ) -> Result<tddy_work_queue_rules::readiness_holds::HoldFacts, String>;
+}

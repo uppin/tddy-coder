@@ -9,6 +9,7 @@
 
 mod door;
 mod lifecycle;
+mod limits;
 mod outbox;
 mod outbox_format;
 mod route;
@@ -20,6 +21,7 @@ mod target;
 
 pub use door::StoreStateSync;
 pub use lifecycle::QueueLifecycleSync;
+pub use limits::{ReadinessHoldsSync, READINESS_HOLDS_SOURCE};
 pub use outbox::{PendingBatch, SyncOutbox};
 pub use route::RoutedStateSync;
 pub use routed_item_door::RoutedItemDoor;
