@@ -162,8 +162,9 @@ To create one that is not there, add `name`: the package of `packages/x` with `-
 
 `name` on `move_module_to_crate` and `move_cluster_to_crate` is the `[package] name` of a crate the move
 creates at `to`; a later operation of the plan moves into it without `name`. The skeleton is `[package]` with
-the name and the origin's `version` and `edition` lines verbatim, an empty `src/lib.rs`, and a root `members`
-entry. Refused, naming the path and writing nothing: `name` on `move_test_binary_to_crate`; a name that is not
+the name and the origin's `version` and `edition` lines verbatim, an empty `src/lib.rs`, a root `members`
+entry, and the crate in the lists the root `BUILD.bazel` keeps. Its row in
+`tools/flat-dependencies/crates.json` is yours to write: the class is a decision. Refused, naming the path and writing nothing: `name` on `move_test_binary_to_crate`; a name that is not
 a Cargo package name (letters, digits, `-`, `_`; no leading digit or `-`; not `test`); two operations
 creating the same `to`; `to` already a crate, or a directory that is not empty; an extern name the origin or
 a listed `members` entry already has; a root `Cargo.toml` with no `members` array. A move without `name`
