@@ -362,6 +362,9 @@ pub use crate::screen_sharing::{
     resolve_x11vnc_binary_path, ScreenSharingConfig,
 };
 
+mod remote_git_repo;
+pub use remote_git_repo::resolve_remote_git_repo_path;
+
 pub mod access;
 pub mod agent_cli;
 pub mod daemon_hook_urls;

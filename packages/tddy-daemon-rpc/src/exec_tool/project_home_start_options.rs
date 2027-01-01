@@ -9,7 +9,7 @@
 
 use tddy_discovery::catalog_service::CatalogHandler;
 use tddy_host_service::HostServiceImpl;
-use tddy_projects::ProjectHandler;
+use tddy_projects_api::api::ProjectHandler;
 use tddy_rpc::Request;
 use tddy_service::proto::accounts::ProviderRouteOption;
 use tddy_service::proto::catalog::{

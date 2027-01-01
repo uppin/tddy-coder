@@ -2,14 +2,8 @@ load("//bazel:rust.bzl", "tddy_rust_api")
 
 tddy_rust_api(
     crate_name = "tddy_projects",
-    crates = [
-        "anyhow",
-        "chrono",
-        "serde",
-    ],
     deps = [
-        "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
-        "//packages/tddy-git/api:api",
+        "//packages/tddy-projects/contract:tddy-projects-contract",
         "//packages/tddy-rpc",
         "//packages/tddy-service-interface",
     ],

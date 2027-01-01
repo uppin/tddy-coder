@@ -26,7 +26,7 @@ pub mod work_queue;
 pub use catalog::CatalogRpcHandler;
 pub use exec_tool::ExecToolRpcHandler;
 pub use families::RpcHandlers;
-pub use project::ProjectRpcHandler;
+pub use project::{build_project_entry, ProjectRpcHandler, ProjectServiceImpl};
 pub use work_queue::{WorkQueueRpcHandler, WorkQueueServiceImpl};
 
 /// The git `git` answers, or why it cannot be resolved, as the RPC families report it.

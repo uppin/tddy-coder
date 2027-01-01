@@ -2,7 +2,7 @@
 name = "tddy-projects"
 version = "0.1.0"
 edition = "2021"
-description = "The repositories a daemon knows, their hosts and their branches — project.ProjectService. Extracted from tddy-daemon"
+description = "The repositories a daemon knows, their hosts and their branches: the project registry, a library. Extracted from tddy-daemon"
 
 [lib]
 name = "tddy_projects"
@@ -10,10 +10,9 @@ path = "src/lib.rs"
 
 [dependencies]
 tddy-fs-contract = { path = "../tddy-fs/contract" }
-tddy-core = { path = "../tddy-core" }
+tddy-git-contract = { path = "../tddy-git/contract" }
+tddy-projects-contract = { path = "contract" }
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-service-interface = { path = "../tddy-service-interface" }
-async-trait = "0.1"
 anyhow = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 log = "0.4"

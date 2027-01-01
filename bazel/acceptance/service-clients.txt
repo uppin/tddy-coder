@@ -54,7 +54,7 @@ test  //packages/tddy-projects:test-project_orchestrator_defaults_storage
 test  //packages/tddy-projects:test-project_provision_from_facilitator
 test  //packages/tddy-projects:test-project_soft_delete_storage
 test  //packages/tddy-projects:test-project_storage_add_or_get
-test  //packages/tddy-projects:test-remote_git_repo_resolution
+test  //packages/tddy-daemon-kernel/config:test-remote_git_repo_resolution
 build //packages/tddy-remote-git-repo:tddy-remote-git-repo
 test  //packages/tddy-remote-git-repo:tddy-remote-git-repo-unit
 test  //packages/tddy-remote-git-repo:test-credentials_acceptance

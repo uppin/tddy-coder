@@ -8,7 +8,7 @@
 use std::path::PathBuf;
 use std::sync::{Mutex, MutexGuard};
 
-use tddy_projects::project_provision::resolve_remote_git_repo_path;
+use tddy_daemon_kernel_config::resolve_remote_git_repo_path;
 
 const OVERRIDE_VAR: &str = "CARGO_BIN_EXE_tddy-remote-git-repo";
 const BINARY: &str = "tddy-remote-git-repo";

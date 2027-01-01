@@ -37,7 +37,7 @@ pub trait ProjectStore: Send + Sync {
     fn effective_remote_name_for_project(
         &self,
         git: &GitProgram,
-        plumbing: &dyn tddy_git_api::api::GitPlumbing,
+        plumbing: &dyn tddy_git_contract::GitPlumbing,
         projects_dir: &Path,
         project_id: &str,
         repo_root: &Path,

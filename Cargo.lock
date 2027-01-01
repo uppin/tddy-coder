@@ -14801,23 +14801,34 @@ name = "tddy-projects"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "async-trait",
  "chrono",
  "log",
  "pretty_assertions",
  "rstest 0.24.0",
  "serde",
  "serde_yaml",
- "tddy-core",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-git-contract",
  "tddy-git-exec-contract",
+ "tddy-projects-contract",
  "tddy-rpc",
- "tddy-service-interface",
  "tddy-workspace-bins",
  "tempfile",
  "thiserror 2.0.18",
  "uuid",
+]
+
+[[package]]
+name = "tddy-projects-contract"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "serde",
+ "tddy-git-contract",
+ "tddy-git-exec-contract",
+ "tddy-rpc",
 ]
 
 [[package]]

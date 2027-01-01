@@ -14,8 +14,11 @@ mod pending_waits;
 mod ports;
 mod project_sessions;
 mod recreate;
+mod service;
 mod soft_delete;
 mod update;
+
+pub use service::{build_project_entry, ProjectServiceImpl};
 
 use std::path::PathBuf;
 use std::sync::Arc;

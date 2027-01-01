@@ -162,6 +162,7 @@ members = [
     "packages/tddy-session-catalog/whole/wiring-tests",
     "packages/tddy-subagent-worktree/whole/wiring-tests",
     "packages/tddy-projects",
+    "packages/tddy-projects/contract",
     "packages/tddy-workflow-recipes",
     "packages/tddy-work-queue",
     "packages/tddy-work-queue/rules",

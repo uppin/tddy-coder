@@ -4,7 +4,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use tddy_git_exec_contract::GitProgram;
-use tddy_projects_api::api::{ProjectData, ProjectStore};
+use tddy_projects_contract::{ProjectData, ProjectStore};
 
 /// The registry in `<projects dir>/projects.yaml`, read and written through `fs`.
 pub struct FileProjectStore {
@@ -51,7 +51,7 @@ impl ProjectStore for FileProjectStore {
     fn effective_remote_name_for_project(
         &self,
         git: &GitProgram,
-        plumbing: &dyn tddy_git_api::api::GitPlumbing,
+        plumbing: &dyn tddy_git_contract::GitPlumbing,
         projects_dir: &Path,
         project_id: &str,
         repo_root: &Path,

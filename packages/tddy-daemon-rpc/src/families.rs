@@ -10,7 +10,6 @@ use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use tddy_discovery::CatalogServiceImpl;
-use tddy_projects::ProjectServiceImpl;
 use tddy_rpc::{ServiceEntry, Status};
 use tddy_service::proto::accounts::ProviderRouteOption;
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
@@ -19,6 +18,7 @@ use tddy_session_lifecycle::DaemonRpcFamilies;
 use tddy_tool_engine::ExecToolServiceImpl;
 use tddy_work_queue_api::api::rpc::WorkQueueHandler;
 
+use crate::project::{build_project_entry, ProjectServiceImpl};
 use crate::work_queue::{build_pr_stack_entry, WorkQueueServiceImpl};
 use crate::{CatalogRpcHandler, ExecToolRpcHandler, ProjectRpcHandler, WorkQueueRpcHandler};
 
@@ -273,7 +273,7 @@ impl RpcHandlers {
         vec![
             tddy_discovery::build_catalog_entry(self.catalog_service()),
             tddy_tool_engine::build_exec_tool_entry(self.exec_tool_service()),
-            tddy_projects::build_project_entry(self.project_service()),
+            build_project_entry(self.project_service()),
             build_pr_stack_entry(self.work_queue_service()),
         ]
     }
