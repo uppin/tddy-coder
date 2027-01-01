@@ -70,6 +70,7 @@ tddy_rust_crate(
         "//packages/tddy-worktree-service/api:api",
         "//packages/tddy-worktree-service/rules:tddy-worktree-service-rules",
         "//packages/tddy-coding-subagent/headless-files:tddy-coding-subagent-headless-files",
+        "//packages/tddy-coding-subagent/api:api",
     ],
     dev_deps = [
         "//packages/tddy-projects/api:api",

@@ -7,7 +7,7 @@ use tddy_agent_backend_api::api::acp::{AcpAgentCommand, HeadlessCommand, McpServ
 use tddy_agent_backend_api::api::adapters::PreparedAcpHooks;
 use tddy_discovery_api::api::subagent::SubagentError;
 
-use tddy_coding_subagent_api::api::catalog::CodingAgentDef;
+use crate::api::catalog::CodingAgentDef;
 
 /// The `name` the `tddy-tools` MCP server is registered under in a managed coding agent's session,
 /// and the binary it runs.
