@@ -34,7 +34,10 @@ impl std::fmt::Display for StateSyncError {
         match self {
             Self::NoQueue {
                 queue_owner_session_id,
-            } => write!(f, "session {queue_owner_session_id} owns no work queue on this host"),
+            } => write!(
+                f,
+                "session {queue_owner_session_id} owns no work queue on this host"
+            ),
             Self::Refused(reason) => write!(f, "refused: {reason}"),
             Self::Store(reason) => write!(f, "work queue store: {reason}"),
         }

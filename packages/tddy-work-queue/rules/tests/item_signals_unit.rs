@@ -110,10 +110,17 @@ fn signals_and_badges_are_separate_sets() {
     apply_signal_writes(&mut queue, "n1", &[clear("pr.checks")], "github", NOW + 1).unwrap();
 
     // Then
-    assert_eq!(queue.nodes[0].badges, vec![badge], "badges are never touched");
+    assert_eq!(
+        queue.nodes[0].badges,
+        vec![badge],
+        "badges are never touched"
+    );
     assert!(queue.nodes[0].signals.is_empty());
     assert_eq!(
-        queue.changes.last().map(|c| (c.before.clone(), c.after.clone())),
+        queue
+            .changes
+            .last()
+            .map(|c| (c.before.clone(), c.after.clone())),
         Some((Some("checks passing".to_string()), None)),
         "a clear is a change to nothing"
     );
@@ -155,7 +162,11 @@ fn the_change_log_keeps_only_the_most_recent_changes() {
 
     // Then
     assert_eq!(queue.changes.len(), MAX_RECENT_QUEUE_CHANGES);
-    assert_eq!(queue.changes[0].after.as_deref(), Some("5 MiB"), "the oldest went first");
+    assert_eq!(
+        queue.changes[0].after.as_deref(),
+        Some("5 MiB"),
+        "the oldest went first"
+    );
     assert_eq!(
         queue.changes.last().unwrap().after.as_deref(),
         Some(format!("{} MiB", MAX_RECENT_QUEUE_CHANGES + 4).as_str())
@@ -253,12 +264,18 @@ fn a_sessions_lifecycle_reads_as_a_lifecycle_signal() {
             }),
         ],
         vec![
-            Some(("waiting on a permission prompt".to_string(), BadgeTone::Warning)),
+            Some((
+                "waiting on a permission prompt".to_string(),
+                BadgeTone::Warning
+            )),
             Some(("waiting on a question".to_string(), BadgeTone::Warning)),
             Some(("idle after its turn".to_string(), BadgeTone::Info)),
             Some(("running".to_string(), BadgeTone::Info)),
             Some(("ended (completed)".to_string(), BadgeTone::Info)),
-            Some(("ended (exited with status 1)".to_string(), BadgeTone::Danger)),
+            Some((
+                "ended (exited with status 1)".to_string(),
+                BadgeTone::Danger
+            )),
         ]
     );
 }

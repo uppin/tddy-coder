@@ -187,15 +187,23 @@ async fn a_session_waiting_on_a_permission_prompt_marks_its_item_and_tells_the_q
 async fn the_same_state_reported_again_writes_nothing_and_announces_nothing() {
     // Given
     let world = a_queue_with_a_worker();
-    world.the_worker_is(SessionLifecycle::WaitingOnQuestion).await;
+    world
+        .the_worker_is(SessionLifecycle::WaitingOnQuestion)
+        .await;
     let queue_before = world.queue();
 
     // When
-    world.the_worker_is(SessionLifecycle::WaitingOnQuestion).await;
+    world
+        .the_worker_is(SessionLifecycle::WaitingOnQuestion)
+        .await;
 
     // Then
     assert_eq!(world.queue(), queue_before);
-    assert_eq!(world.announced().len(), 1, "only the first report was announced");
+    assert_eq!(
+        world.announced().len(),
+        1,
+        "only the first report was announced"
+    );
 }
 
 #[tokio::test]
@@ -231,7 +239,10 @@ async fn a_session_that_ends_replaces_its_waiting_signal() {
             Some("ended (exited with status 1)")
         )
     );
-    assert!(world.announced()[1].wakes_the_owner, "a failed end wakes the owner");
+    assert!(
+        world.announced()[1].wakes_the_owner,
+        "a failed end wakes the owner"
+    );
 }
 
 #[tokio::test]
