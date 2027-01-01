@@ -75,7 +75,8 @@ pub(super) fn baseline_packages(
 }
 
 /// The package the interface `to` belongs to: an interface has a build file and no manifest, and its
-/// package's build covers it. None for a crate the move creates, which has neither yet.
+/// package's build covers it, before the move creates it as after. None for a crate the move creates,
+/// which has neither yet.
 fn package_of_an_interface(
     fs: &dyn tddy_fs_contract::Fs,
     root: &Path,
@@ -84,6 +85,10 @@ fn package_of_an_interface(
     let build_files = crate::rust_build::BUILD_FILES
         .iter()
         .map(|name| format!("{}/{name}", to.trim_end_matches('/')))
+        .chain(
+            to.strip_suffix("/api")
+                .map(|above| format!("{above}/Cargo.toml")),
+        )
         .filter(|file| fs.metadata_follow(&root.join(file)).is_ok());
     owning_packages(fs, root, build_files)
 }

@@ -413,6 +413,8 @@ mod contract_crates;
 mod contract_crates_tests;
 #[cfg(test)]
 mod interface_destination_tests;
+#[cfg(test)]
+mod new_interface_tests;
 
 mod interface_destination;
 
@@ -437,6 +439,7 @@ mod cluster;
 pub use cluster::*;
 
 mod new_crate;
+mod new_interface;
 pub use new_crate::NewCrate;
 #[cfg(test)]
 mod manifest_pass_tests;

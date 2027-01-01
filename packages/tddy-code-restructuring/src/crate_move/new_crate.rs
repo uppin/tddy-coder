@@ -8,6 +8,7 @@
 //!
 //! The skeleton is resolved into first, so every edit the move makes to the new manifest and root
 //! reads them as text that exists, and is then folded into one creation and one change per file.
+//! An interface a move creates is made the same way; what it starts as is [`new_interface`]'s.
 
 use crate::crate_move::destination::{declared_package_name, Destination, DestinationKind};
 use crate::crate_move::manifest_edits;
@@ -17,7 +18,7 @@ use crate::plan::RefactorOp;
 use crate::registry::Workspace;
 use crate::RestructureError;
 
-use super::Result;
+use super::{new_interface, Result};
 
 /// The crate a move creates: where, and under which `[package] name`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -40,14 +41,19 @@ impl NewCrate {
         })
     }
 
-    /// The destination this crate will be, without reading a manifest that does not exist yet.
-    pub(crate) fn destination(&self) -> Destination {
-        Destination {
+    /// The destination this will be, without reading a manifest or a build file that does not exist
+    /// yet.
+    pub(crate) fn destination(&self, workspace: &Workspace<'_>) -> Result<Destination> {
+        let kind = match new_interface::is_created_by(workspace, self)? {
+            true => DestinationKind::Interface,
+            false => DestinationKind::Crate,
+        };
+        Ok(Destination {
             dir: self.dir.clone(),
             package: self.package.clone(),
             extern_name: self.package.replace('-', "_"),
-            kind: DestinationKind::Crate,
-        }
+            kind,
+        })
     }
 
     /// Why this crate cannot be created in `workspace`, moving code out of `origin`, if it cannot:
@@ -59,16 +65,22 @@ impl NewCrate {
         origin: &Destination,
     ) -> Result<Option<String>> {
         let dir = &self.dir;
+        if new_interface::is_created_by(workspace, self)? {
+            if let Some(refusal) = new_interface::refusal(workspace, self)? {
+                return Ok(Some(refusal));
+            }
+            return Ok((!is_empty_or_missing(workspace, dir)?).then(|| not_empty(dir)));
+        }
         if holds(workspace, &format!("{dir}/Cargo.toml"))? {
             return Ok(Some(format!(
                 "`{dir}` is already a crate — drop `name` to move into it"
             )));
         }
         if !is_empty_or_missing(workspace, dir)? {
-            return Ok(Some(format!("`{dir}` is not empty")));
+            return Ok(Some(not_empty(dir)));
         }
 
-        let extern_name = self.destination().extern_name;
+        let extern_name = self.destination(workspace)?.extern_name;
         if extern_name == origin.extern_name {
             return Ok(Some(already_the_extern_name_of(&extern_name, &origin.dir)));
         }
@@ -101,6 +113,9 @@ impl NewCrate {
         workspace: &Workspace<'_>,
         origin: &Destination,
     ) -> Result<Skeleton> {
+        if new_interface::is_created_by(workspace, self)? {
+            return new_interface::skeleton(workspace, self);
+        }
         let origin_manifest = workspace.read(&format!("{}/Cargo.toml", origin.dir))?;
         let mut manifest = format!("[package]\nname = \"{}\"\n", self.package);
         for key in ["version", "edition"] {
@@ -110,11 +125,9 @@ impl NewCrate {
             }
         }
         Ok(Skeleton {
-            manifest,
-            root: String::new(),
-            created: [
-                format!("{}/Cargo.toml", self.dir),
-                format!("{}/src/lib.rs", self.dir),
+            files: vec![
+                Seeded::created(format!("{}/Cargo.toml", self.dir), manifest),
+                Seeded::created(format!("{}/src/lib.rs", self.dir), String::new()),
             ],
         })
     }
@@ -132,9 +145,13 @@ pub(crate) fn destination_of(
     to: &str,
 ) -> Result<Destination> {
     match NewCrate::named_by(op) {
-        Some(creation) => Ok(creation.destination()),
+        Some(creation) => creation.destination(workspace),
         None => Destination::read_in(workspace, to),
     }
+}
+
+fn not_empty(dir: &str) -> String {
+    format!("`{dir}` is not empty")
 }
 
 fn already_the_extern_name_of(extern_name: &str, dir: &str) -> String {
@@ -161,57 +178,104 @@ fn is_empty_or_missing(workspace: &Workspace<'_>, dir: &str) -> Result<bool> {
     }
 }
 
-/// The two files a new crate starts as, before the move fills them.
+/// A file of a skeleton: one the creation makes, or one it changes.
+pub(crate) struct Seeded {
+    path: String,
+    /// What the file reads as with the destination created, before the move writes into it.
+    text: String,
+    /// What it read as before, for a file that exists.
+    before: Option<String>,
+}
+
+impl Seeded {
+    pub(crate) fn created(path: String, text: String) -> Seeded {
+        Seeded {
+            path,
+            text,
+            before: None,
+        }
+    }
+
+    pub(crate) fn changed(path: String, text: String, before: String) -> Seeded {
+        Seeded {
+            path,
+            text,
+            before: Some(before),
+        }
+    }
+
+    /// The change that leaves this file reading `text`. None when it reads so already.
+    fn reading(&self, text: &str) -> Option<FileEdit> {
+        let before = self.before.as_deref().unwrap_or_default();
+        (before != text).then(|| FileEdit::Change {
+            path: self.path.clone(),
+            edits: vec![the_difference(before, text)],
+        })
+    }
+}
+
+/// The one edit that turns `before` into `after`, over the whole lines that differ.
+fn the_difference(before: &str, after: &str) -> TextEdit {
+    let head: usize = before
+        .split_inclusive('\n')
+        .zip(after.split_inclusive('\n'))
+        .take_while(|(left, right)| left == right)
+        .map(|(line, _)| line.len())
+        .sum();
+    let tail: usize = before[head..]
+        .split_inclusive('\n')
+        .rev()
+        .zip(after[head..].split_inclusive('\n').rev())
+        .take_while(|(left, right)| left == right)
+        .map(|(line, _)| line.len())
+        .sum();
+    manifest_edits::replacement(
+        before,
+        head..before.len() - tail,
+        &after[head..after.len() - tail],
+    )
+}
+
+/// What a destination starts as, before the move fills it: the files that make it, and those of the
+/// workspace that say it is there.
 pub(crate) struct Skeleton {
-    /// `<dir>/Cargo.toml` as created.
-    pub(crate) manifest: String,
-    /// `<dir>/src/lib.rs` as created.
-    pub(crate) root: String,
-    /// The two created paths, manifest first.
-    pub(crate) created: [String; 2],
+    pub(crate) files: Vec<Seeded>,
 }
 
 impl Skeleton {
-    /// Both files as the one edit that creates them: a creation and a change inserting their text.
+    /// Every file as the one edit that creates the destination.
     pub(crate) fn creation(&self) -> WorkspaceEdit {
-        let texts = [&self.manifest, &self.root];
-        let mut changes: Vec<FileEdit> = self
-            .created
-            .iter()
-            .map(|path| FileEdit::Create { path: path.clone() })
-            .collect();
-        for (path, text) in self.created.iter().zip(texts) {
-            if !text.is_empty() {
-                changes.push(inserted(path, text));
-            }
-        }
+        let mut changes = self.creations();
+        changes.extend(
+            self.files
+                .iter()
+                .filter_map(|file| file.reading(&file.text)),
+        );
         WorkspaceEdit { changes }
     }
-}
 
-/// The change that writes all of `text` into the empty file at `path`.
-fn inserted(path: &str, text: &str) -> FileEdit {
-    FileEdit::Change {
-        path: path.to_string(),
-        edits: vec![manifest_edits::replacement("", 0..0, text)],
+    fn creations(&self) -> Vec<FileEdit> {
+        self.files
+            .iter()
+            .filter(|file| file.before.is_none())
+            .map(|file| FileEdit::Create {
+                path: file.path.clone(),
+            })
+            .collect()
     }
 }
 
-/// The move's `changes` with every edit to a created file folded into its skeleton text: one
-/// `FileEdit::Create` and one `FileEdit::Change` per created file, so no path gets two changes.
+/// The move's `changes` with every edit to a file of the skeleton folded into its text, so no path
+/// gets two changes.
 pub(crate) fn folded(skeleton: &Skeleton, changes: Vec<FileEdit>) -> Result<Vec<FileEdit>> {
-    let mut folded: Vec<FileEdit> = skeleton
-        .created
-        .iter()
-        .map(|path| FileEdit::Create { path: path.clone() })
-        .collect();
-    let mut into_created: [Vec<TextEdit>; 2] = Default::default();
+    let mut folded = skeleton.creations();
+    let mut into_seeded: Vec<Vec<TextEdit>> = skeleton.files.iter().map(|_| Vec::new()).collect();
 
     for change in changes {
         match change {
             FileEdit::Change { path, edits } => {
-                match skeleton.created.iter().position(|created| *created == path) {
-                    Some(created) => into_created[created].extend(edits),
+                match skeleton.files.iter().position(|file| file.path == path) {
+                    Some(seeded) => into_seeded[seeded].extend(edits),
                     None => folded.push(FileEdit::Change { path, edits }),
                 }
             }
@@ -219,12 +283,8 @@ pub(crate) fn folded(skeleton: &Skeleton, changes: Vec<FileEdit>) -> Result<Vec<
         }
     }
 
-    let texts = [&skeleton.manifest, &skeleton.root];
-    for ((path, text), edits) in skeleton.created.iter().zip(texts).zip(&into_created) {
-        let text = crate::apply::edited(text.clone(), edits)?;
-        if !text.is_empty() {
-            folded.push(inserted(path, &text));
-        }
+    for (file, edits) in skeleton.files.iter().zip(&into_seeded) {
+        folded.extend(file.reading(&crate::apply::edited(file.text.clone(), edits)?));
     }
     Ok(folded)
 }

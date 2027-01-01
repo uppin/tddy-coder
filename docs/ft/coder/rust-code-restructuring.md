@@ -832,7 +832,8 @@ and no cargo at all.
 - **An interface is a destination.** `"to": "packages/x/api"` moves a module or a cluster into the
   interface of `tddy-x`: the files land beside its `mod.rs`, callers name `tddy_x_api::api::…`, and only
   build files change. No `Cargo.toml` is read or written there. Code that still names the crate it leaves
-  is refused.
+  is refused. With `"name": "tddy-x-api"` the move creates an `api/` that does not exist yet, and wires it
+  into its crate.
 - **What is refused, before anything is written:** no Bazel to run; a touched package with no
   `BUILD.bazel` (or `BUILD`); a dependency a move adds that has no rule to be declared in.
 - **No cargo, rust-analyzer's included.** A Bazel root's server is started with `CARGO` and
