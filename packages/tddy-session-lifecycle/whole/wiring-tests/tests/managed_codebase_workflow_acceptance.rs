@@ -106,6 +106,9 @@ fn minimal_service_with_manager(
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
+    .with_workflow_recipes(std::sync::Arc::new(
+        tddy_workflow_recipes::recipe_resolve::RecipeManifests,
+    ))
 }
 
 /// Create a git repo with an origin remote pointing at itself so worktree setup succeeds.

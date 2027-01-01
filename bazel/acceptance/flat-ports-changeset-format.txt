@@ -375,7 +375,7 @@ test //packages/tddy-session-lifecycle:test-launcher_names_no_agent
 test //packages/tddy-session-lifecycle:test-list_sessions_enriched
 test //packages/tddy-session-lifecycle:test-list_sessions_managed_codebase_acceptance
 test //packages/tddy-session-lifecycle:test-local_session_owner_subject
-test //packages/tddy-session-lifecycle:test-managed_codebase_workflow_acceptance
+test //packages/tddy-session-lifecycle/whole/wiring-tests:test-managed_codebase_workflow_acceptance
 test //packages/tddy-session-lifecycle:test-managed_workflow_github_token
 test //packages/tddy-session-lifecycle:test-managed_workflow_transition
 test //packages/tddy-session-lifecycle:test-no_agent_name_gates

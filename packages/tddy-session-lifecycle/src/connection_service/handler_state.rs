@@ -421,6 +421,7 @@ impl DaemonSessionHost {
             session_git_op_runner: self.installs.session_git_op_runner.clone(),
             worktrees: self.installs.host_worktrees.clone(),
             host_git: self.installs.host_git.clone(),
+            workflow_recipes: self.ports.workflow_recipes.clone(),
             start_clock: self
                 .installs
                 .start_clock

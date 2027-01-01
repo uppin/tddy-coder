@@ -74,3 +74,7 @@ tddy-stdio = { path = "../../../tddy-stdio" }
 tddy-tool-engine = { path = "../../../tddy-tool-engine" }
 tddy-usage = { path = "../../../tddy-usage" }
 tddy-credentials-testing = { path = "../../../tddy-credentials/testing" }
+tddy-workflow-recipes = { path = "../../../tddy-workflow-recipes" }
+tddy-fs-contract = { path = "../../../tddy-fs/contract" }
+tddy-git-exec-contract = { path = "../../../tddy-git-exec/contract" }
+tddy-workflow = { path = "../../../tddy-workflow" }

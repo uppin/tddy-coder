@@ -335,6 +335,10 @@ impl BuildContext {
         .with_artifact_manifests(Arc::new(
             tddy_workflow_recipes::recipe_resolve::RecipeManifests,
         ))
+        // The recipes a managed session's start or resume is driven by.
+        .with_workflow_recipes(Arc::new(
+            tddy_workflow_recipes::recipe_resolve::RecipeManifests,
+        ))
         // The launch scripts a start or resume on a target reads from the tddy home.
         .with_launch_scripts(Arc::new(tddy_host_roster::LaunchScriptStore::new(
             Arc::new(tddy_fs::DiskFs),

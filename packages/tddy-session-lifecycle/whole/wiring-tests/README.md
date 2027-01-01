@@ -8,6 +8,8 @@ wire it to another deep module's implementation, which `tddy-session-lifecycle` 
   `supervisor_spawn_delegation.rs` install the LiveKit plugin of `tddy-daemon-livekit`.
 - `host_launch_one_call_start_acceptance.rs` installs a launch script through the roster of
   `tddy-host-roster`.
+- `managed_codebase_workflow_acceptance.rs` installs the workflow recipes of `tddy-workflow-recipes`:
+  it asserts the start goal of the real `tdd` recipe and the refusal of an unknown recipe name.
 - `token_renewal_constants_agree.rs` compares the constants of `tddy-session-tool-client` with those of
   `tddy-agent-launch`.
 - `freeze_watchdog.rs` (the watchdog captures a session gone quiet mid-turn) and

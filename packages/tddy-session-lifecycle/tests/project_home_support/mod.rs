@@ -402,6 +402,9 @@ fn minimal_service_with_manager(
     .with_artifact_manifests(std::sync::Arc::new(
         tddy_session_lifecycle::test_util::NoKnownRecipes,
     ))
+    .with_workflow_recipes(std::sync::Arc::new(
+        tddy_session_lifecycle::test_util::NoKnownRecipes,
+    ))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))

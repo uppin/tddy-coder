@@ -24,7 +24,6 @@ use crate::svc_start_session_core::CliStart;
 
 use crate::harness_from_spec::{resolve_session_agent_for_user, CliSessionAgent, CliSessionType};
 use crate::launch_ports::LaunchSessions;
-use crate::placement::managed_recipe_for;
 use crate::session_provider_route::{session_route_sources_with_default, start_route, RouteAgent};
 use crate::start_request_checks::{
     refuse_a_cli_start_without_a_model, refuse_a_target_combination,
@@ -47,7 +46,7 @@ impl LaunchSessions {
         refuse_a_cli_start_without_a_model(req, Some(&*self.coding_agents))?;
         refuse_an_effort_the_agent_cannot_take(req, Some(&*self.coding_agents))?;
         resolve_caller_chosen_session_id(&req.requested_session_id, req.session_type.trim())?;
-        managed_recipe_for(&self.git_program()?, &self.fs, self.host_git()?, req)?;
+        self.managed_recipe_for(req)?;
         // The agent the session type names — `claude` for `claude-cli`, a dropped-in copy for its own.
         let session_type = req.session_type.trim();
         let agent_id = self
@@ -293,8 +292,7 @@ impl LaunchSessions {
         // A managed codebase driven by a recipe: admitted only for a spec declaring
         // `managed_workflow` (`refuse_an_unsupported_cli_session_start`). An unknown recipe is a
         // request error, never silently ignored.
-        let managed_recipe =
-            managed_recipe_for(&self.git_program()?, &self.fs, self.host_git()?, req)?;
+        let managed_recipe = self.managed_recipe_for(req)?;
         let conversation_spawn_handler = self.managed_spawn_handler(
             &managed_recipe,
             os_user,
