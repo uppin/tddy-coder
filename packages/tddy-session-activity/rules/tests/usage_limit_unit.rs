@@ -55,9 +55,7 @@ fn another_api_error_is_not_a_usage_limit() {
 #[test]
 fn an_ordinary_stop_is_not_a_failure() {
     assert_eq!(
-        classify_stop(&an_event(
-            r#"{"hook_event_name":"Stop","session_id":"s1"}"#
-        )),
+        classify_stop(&an_event(r#"{"hook_event_name":"Stop","session_id":"s1"}"#)),
         None
     );
 }
