@@ -231,7 +231,11 @@ fn an_armed_merge_keeps_its_method_until_it_fires() {
     // Then
     let stored = &queue.schedules[0];
     assert_eq!(
-        (stored.kind.clone(), stored.merge_method, merge_method_of(stored)),
+        (
+            stored.kind.clone(),
+            stored.merge_method,
+            merge_method_of(stored)
+        ),
         (
             ScheduleKind::Merge { skip_review: false },
             Some(MergeMethod::Rebase),
@@ -257,4 +261,3 @@ fn a_merge_armed_before_methods_were_recorded_squashes() {
         (None, MergeMethod::Squash)
     );
 }
-

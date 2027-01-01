@@ -103,8 +103,8 @@ impl WorkQueueRpcHandler {
             return Ok(Response::new(answered));
         }
         let (item_id, kind, skip_review) = (req.item_id.clone(), req.kind.clone(), req.skip_review);
-        let method = MergeMethod::named(Some(&req.merge_method))
-            .map_err(Status::invalid_argument)?;
+        let method =
+            MergeMethod::named(Some(&req.merge_method)).map_err(Status::invalid_argument)?;
         let schedule = self
             .with_schedules(&req.session_token, req.queue.as_ref(), move |ctx| {
                 Box::pin(async move { ctx.arm_item(&item_id, &kind, skip_review, method).await })
@@ -133,8 +133,8 @@ impl WorkQueueRpcHandler {
             return Ok(Response::new(answered));
         }
         let (wave, skip_review) = (req.wave, req.skip_review);
-        let method = MergeMethod::named(Some(&req.merge_method))
-            .map_err(Status::invalid_argument)?;
+        let method =
+            MergeMethod::named(Some(&req.merge_method)).map_err(Status::invalid_argument)?;
         let answered = self
             .with_schedules(&req.session_token, req.queue.as_ref(), move |ctx| {
                 Box::pin(async move { ctx.arm_wave(wave, skip_review, method).await })

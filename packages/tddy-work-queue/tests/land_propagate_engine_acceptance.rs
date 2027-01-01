@@ -369,4 +369,3 @@ async fn a_landing_uses_the_method_it_was_given() {
         );
     }
 }
-
