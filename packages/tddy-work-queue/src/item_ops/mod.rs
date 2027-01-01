@@ -13,6 +13,7 @@ use crate::api::items::{SessionWorkQueue, StoredWorkQueue};
 
 mod adopt;
 mod nodes;
+pub mod open_pr;
 mod order;
 mod pull_base;
 mod repoint;

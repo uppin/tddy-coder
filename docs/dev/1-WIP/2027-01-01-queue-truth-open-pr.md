@@ -99,7 +99,7 @@ None in the streak: this PR consumes no other node's surface or behaviour.
 The **first push** of this PR (pass 2, commit 2) — never its deliverable. `/green` implements the same
 surface in this PR.
 
-- `tddy_work_queue::item_ops::open_pr::{open_item_pr, OpenPrInput}` returning `TODO(open-pr)` refusals; the tool definition and handler skeleton; the failing tests.
+- `tddy_work_queue::item_ops::open_pr::{open_item_pr, OpenPrInput}` (body refuses, `TODO(open-pr)`); `GithubPrApi::create_draft_pr` (default body refuses); `tddy_tool_engine::work_item_open_pr_tools::{WORK_ITEM_OPEN_PR, work_item_open_pr_tool_def}` (defined, not yet offered); the failing tests. The daemon handler, routing and admission are green's, after flat-deps rows 1/2/5/6 land.
 
 ## Green wave
 
@@ -116,15 +116,17 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 ## Acceptance tests (planned)
 
 - **`opening_an_items_pr_assigns_it_to_the_item`** — `packages/tddy-work-queue/tests/open_pr_acceptance.rs`
-  The fake GitHub receives head = item branch, base = line parent's branch; `WorkItem.pr` records number, URL and head.
+  A draft opened from the item's branch onto its line parent's branch with the item's title and description; `WorkItem.pr` records number, URL and head.
 - **`a_root_items_pr_is_based_on_the_trunk`** — `packages/tddy-work-queue/tests/open_pr_acceptance.rs`
-  No parent → base = project trunk.
+  No parent → base = the trunk.
+- **`the_caller_may_name_the_base_title_body_and_a_ready_pr`** — `packages/tddy-work-queue/tests/open_pr_acceptance.rs`
+  Given base/title/body and `draft: false` reach GitHub as given.
 - **`an_item_that_already_has_a_pr_is_refused_before_github_is_called`** — `packages/tddy-work-queue/tests/open_pr_acceptance.rs`
   Refusal names the assigned PR; the fake records no call.
 - **`an_item_without_a_pushed_branch_is_refused_naming_the_push`** — `packages/tddy-work-queue/tests/open_pr_acceptance.rs`
-  No branch → refused, nothing written.
-- **`work_item_open_pr_is_offered_to_the_queue_owner_only`** — `packages/tddy-tool-engine/tests/work_queue_access_unit.rs (existing suite)`
-  Owner has it; addressed session does not.
+  No branch → refused naming the push; nothing written.
+- **`work_item_open_pr_is_offered_to_the_queue_owner_only`** — `packages/tddy-tool-engine/tests/work_queue_access.rs`
+  Owner is offered it; an addressed session is not.
 
 ## Green steps
 
@@ -138,6 +140,9 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Decisions & Trade-offs
 
+- **Drafts by default, through a new `GithubPrApi::create_draft_pr`** with a refusing default body. The streak workflow opens drafts, and the twelve existing fakes stay untouched. Alternative: a `draft` flag on `create_pr`, which changes every implementor.
+- **The tool is defined but not offered in the contract.** Offering it without its daemon handler would advertise a tool that fails, and the handler, routing and admission files sit in flat-deps rows 1/2/5/6. Green offers it with its handler once those rows land.
+- **"Pushed" is read as "the item records a branch"** — GitHub refuses a PR whose head is not pushed, and the queue learns a branch at spawn or on assignment. Alternative: a remote ref check through git, which adds a git port to a queue operation.
 - **Queue checks before the GitHub write**, so a refused call leaves no orphan PR.
 - **Standalone**: no node needs it; it needs no node.
 - Risk: rows 1, 2, 5, 6 touch the admission list and routing files.

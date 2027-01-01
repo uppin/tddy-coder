@@ -118,6 +118,20 @@ pub trait GithubPrApi: Send + Sync {
         body: &str,
     ) -> Result<u64, WorkflowError>;
 
+    /// Open a **draft** PR from `head` onto `base`; returns its number (`#queue-truth` 3/12). An
+    /// implementation that cannot open a draft refuses rather than opening a ready one.
+    fn create_draft_pr(
+        &self,
+        head: &str,
+        base: &str,
+        title: &str,
+        _body: &str,
+    ) -> Result<u64, WorkflowError> {
+        Err(WorkflowError::WriteFailed(format!(
+            "create_draft_pr: this GitHub cannot open a draft PR of {head} onto {base} ({title})"
+        )))
+    }
+
     /// Disable auto-merge on a PR (e.g. after repoint to avoid premature merge).
     fn disable_auto_merge(&self, number: u64) -> Result<(), WorkflowError>;
 
