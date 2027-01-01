@@ -14,6 +14,7 @@ pub mod lineage;
 pub mod node_views;
 pub mod numbering;
 pub mod op_journal;
+pub mod pr_changes;
 pub mod pull_numbers;
 pub mod readiness_holds;
 pub mod schedule;

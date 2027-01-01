@@ -282,3 +282,17 @@ pub use tddy_work_queue_rules::readiness_holds::{HoldFacts, HostFacts};
 pub trait HoldsRefresh: Send + Sync {
     async fn refresh_holds(&self, os_user: &str, queue_owner_session_id: &str);
 }
+
+// ── `#queue-truth` 7/12: an item's pull request ──────────────────────────────────────────────────
+
+/// A pull request's state, read from the daemon's GitHub inbox (cached, ETag-revalidated). The
+/// daemon fills it; the queue keeps its own subscription per repository and calls
+/// `QueuePrSync::on_pr_changed` on each event.
+#[async_trait]
+pub trait PrSnapshots: Send + Sync {
+    async fn snapshot(
+        &self,
+        repo: &str,
+        number: u64,
+    ) -> Result<tddy_work_queue_rules::pr_changes::PrSnapshot, String>;
+}

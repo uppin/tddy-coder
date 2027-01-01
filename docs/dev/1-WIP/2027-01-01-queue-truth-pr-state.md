@@ -108,7 +108,7 @@ create**; implementing one here collides with the PR that owns it.
 The **first push** of this PR (pass 2, commit 2) — never its deliverable. `/green` implements the same
 surface in this PR.
 
-- `pr_changes::{diff_pr, PrSnapshot}`, `PrSource` constructor; failing tests.
+- `tddy_work_queue_rules::pr_changes::{PrSnapshot, PrState, PrChecks, pr_signals, cleared_pr_signals, PR_*_KEY}`; the `PrSnapshots` port; `QueuePrSync` (`assigned`, `unassigned`, `on_pr_changed`, `repositories`) — bodies `TODO(pr-state)`; the failing Rust tests. The daemon-rpc assignment hooks, the `PrWatcher` removal and their RPC test are green's.
 
 ## Green wave
 
@@ -128,8 +128,8 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
   Scripted inbox reports checks failed: lint, test → `pr.checks` danger, one `work_queue` activity naming them.
 - **`a_merged_pr_marks_its_item_merged`** — `packages/tddy-work-queue/tests/pr_state_acceptance.rs`
   `pr_status` merged; readiness of dependents met.
-- **`the_first_read_of_an_assigned_pr_sets_state_without_announcing_it`** — `packages/tddy-work-queue/tests/pr_state_acceptance.rs`
-  Baseline writes signals, publishes nothing (matches PrWatcher's baseline rule).
+- **`a_pr_read_again_unchanged_writes_nothing`** — `packages/tddy-work-queue/tests/pr_state_acceptance.rs`
+  A repeated inbox event for an unchanged PR leaves the revision and the activities as they were.
 - **`unassigning_a_pr_stops_its_sync_and_clears_its_signals`** — `packages/tddy-work-queue/tests/pr_state_acceptance.rs`
   After unassign, inbox events change nothing.
 - **`a_queue_owner_no_longer_receives_github_pr_records_for_its_items`** — `packages/tddy-daemon-rpc/tests/work_item_links_rpc_acceptance.rs`
@@ -147,9 +147,11 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Decisions & Trade-offs
 
+- **The first read of an assigned PR is announced like any other change.** This replaces the planned quiet baseline. The `state-sync` door announces every change, and a PR newly on an item *is* a change to it; a quiet path would need a second door. The duplicate `PrWatcher`'s baseline rule guarded against is prevented instead by removing that watcher for queue owners. Alternative: a quiet-write flag on the door — rejected as a predecessor surface change.
+- **The inbox is reached through a `PrSnapshots` port** the daemon fills from `GithubInboxReads`. The diff is a pure rule over `PrSnapshot`, so tests script snapshots without the inbox's cached-row types.
+- **The assignment hooks and the `PrWatcher` removal are green's.** They live in `tddy-daemon-rpc/src/work_queue/links.rs` and `exec_tool/work_queue_tools/`, under flat-deps rows P126/P128, P138/P295, P146 and P151. The contract pins the behaviour in `tddy-work-queue`.
 - Reuse the inbox (no polling).
 - Keep `PrWatcher` code until P303 lands; only stop subscribing queue owners.
-- Baseline announces nothing (same rule as today).
 
 ## TODO
 
