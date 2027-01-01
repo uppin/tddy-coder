@@ -73,7 +73,6 @@ async fn a_model_agent_is_refused_by_name_before_any_worktree_is_asked_for() {
     assert_eq!(refusal.code(), Code::FailedPrecondition);
     assert_eq!(
         refusal.message(),
-        "this host has no model loops installed, so a conversation with a model agent cannot be \
-         opened"
+        "this host has no model loops installed, so a conversation with a model agent cannot be opened"
     );
 }

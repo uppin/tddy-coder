@@ -207,8 +207,7 @@ impl SubagentError {
 pub fn refuse_blank_system_prompt(prompt: Option<&str>) -> Result<(), SubagentError> {
     match prompt.is_some_and(|prompt| prompt.trim().is_empty()) {
         true => Err(SubagentError(
-            "the system prompt override is blank: a conversation is opened with the agent's own \
-             system prompt when none is given, so send the prompt you meant or omit it"
+            "the system prompt override is blank: a conversation is opened with the agent's own system prompt when none is given, so send the prompt you meant or omit it"
                 .to_string(),
         )),
         false => Ok(()),
