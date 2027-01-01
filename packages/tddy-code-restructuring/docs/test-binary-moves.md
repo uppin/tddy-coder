@@ -57,8 +57,11 @@ there is nothing to resolve.
 
 ### What `defining_crate` has to see to answer this
 
-Two shapes in this workspace defeat a naive reading of a crate root, and both are resolved:
+Three shapes in this workspace defeat a naive reading of a crate root, and all are resolved:
 
+- **A re-export may start from a module of the crate itself.** In `pub use rpc_families::DaemonRpcFamilies;`
+  the first segment is a module of the root, declared there or brought in by another `use`, as Rust 2018
+  reads it. The item is then the crate's own, and the path stays as it is.
 - **A re-export is a declaration, not a line.** Every facade here is a braced group spread over
   several lines, and the line naming the crate — `pub use tddy_session_lifecycle::{` — names no
   member at all. Matched a line at a time, a group of forty re-exports looks like a re-export of
