@@ -18,7 +18,7 @@ pub struct PendingBatch {
 }
 
 /// The outbox file (`<data>/queue-sync-outbox`), rewritten whole and atomically through the
-/// filesystem port on every change. Its text form is [`super::outbox_format`]'s.
+/// filesystem port on every change. Its JSON record is `tddy-changeset-format`'s (`queue_sync_outbox`).
 pub struct SyncOutbox {
     fs: Arc<dyn Fs>,
     path: PathBuf,
@@ -112,8 +112,9 @@ impl SyncOutbox {
         if let Some(dir) = self.path.parent() {
             self.fs.create_dir_all(dir).map_err(|e| io_error(dir, e))?;
         }
+        let text = render(state)?;
         self.fs
-            .write_atomic(&self.path, render(state).as_bytes(), None)
+            .write_atomic(&self.path, text.as_bytes(), None)
             .map_err(|e| io_error(&self.path, e))
     }
 }

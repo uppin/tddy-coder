@@ -13,8 +13,9 @@
 
 pub use tddy_changeset_format::{
     activity_notice, agent_activity, agent_conversation, branch_worktree_intent, changeset,
-    orchestration_mark, pending_question, session_agent, session_label, session_lifecycle,
-    session_participant_metadata, session_target, session_work_queue, tab_roster, work_queue_store,
+    orchestration_mark, pending_question, queue_sync_outbox, session_agent, session_label,
+    session_lifecycle, session_participant_metadata, session_target, session_work_queue,
+    tab_roster, work_queue_store,
 };
 
 pub mod session_metadata;
