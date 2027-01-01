@@ -155,7 +155,7 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 - **Ask and answer live beside the door (`src/state_sync/decisions.rs`), not in `item_ops/`.** They write the `operator.waiting` signal and announce through the async `QueueStateSync` door, and `item_ops` is the synchronous plan-operation layer.
 - **The PR body is reached through a `PrBodies` port** the daemon fills from `GithubPrInsightApi` (`get_pr`, `patch_pr_title_body`), so the tests script a body that can fail.
 - **Tools, handlers, proto and web are green's.** The routing edits sit under flat-deps rows P126/P128, P151 and P146, and the admission test waits on #1711. The contract pins the behaviour in `tddy-work-queue`.
-- **No `tddy-tools/src/exec_tool_admission.rs` edit (flat-deps, 2027-01-01).** After P383 (#1711), `work_*` tool definitions stay in `tddy-tool-engine/src/`, and a new queue tool needs no edit in `tddy-tools/src`; only its name goes in `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs`. This node needs #1711 (queue item n185).
+- **No `tddy-tools/src/exec_tool_admission.rs` edit (flat-deps, 2027-01-01).** After P383 (#1711), `work_*` tool definitions stay in `tddy-tool-engine/src/`, and a new queue tool needs no edit in `tddy-tools/src`; only its name goes in `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs`. This node needs #1711.
 - Answer mirrored to the PR body (project account), not as a comment — the repo's decisions live in `## Decisions`.
 - Owner asks; workers route through the orchestrator.
 - Risk: rows 1, 2, 5, 6, P146.
