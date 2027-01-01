@@ -315,3 +315,39 @@ pub trait QueuePrAssignments: Send + Sync {
 pub trait QueuePrSyncs: Send + Sync {
     fn for_user(&self, os_user: &str) -> Option<std::sync::Arc<dyn QueuePrAssignments>>;
 }
+
+// ── `#queue-truth` 9/12: questions to the operator ───────────────────────────────────────────────
+
+/// An item's PR body, read and rewritten — the daemon fills it from `GithubPrInsightApi`
+/// (`get_pr`, `patch_pr_title_body`) for the item's repository.
+#[async_trait]
+pub trait PrBodies: Send + Sync {
+    async fn body(&self, number: u64) -> Result<String, String>;
+    async fn set_body(&self, number: u64, body: &str) -> Result<(), String>;
+}
+
+/// What the owner asks.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AskOperator {
+    pub question: String,
+    pub options: Vec<tddy_changeset_format::changeset::QuestionOption>,
+    pub recommendation: Option<String>,
+    pub rationale: String,
+    pub asked_by: String,
+}
+
+/// What an answer did: the decision recorded, and whether it reached the PR body.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AnswerOutcome {
+    pub decision: tddy_changeset_format::changeset::ItemDecision,
+    /// `Err` names why the PR body was not updated; the decision is kept for retry.
+    pub mirrored: Result<(), String>,
+}
+
+/// Why asking or answering failed.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum DecisionError {
+    UnknownItem,
+    Refused(String),
+    Store(String),
+}

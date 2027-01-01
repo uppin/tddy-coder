@@ -67,12 +67,12 @@ accurate; a file added later is added here.
 |---|---|---|
 | `packages/tddy-changeset/format/src/changeset/work_queue.rs` | edit — `OperatorQuestion`, `ItemDecision` | none |
 | `packages/tddy-work-queue/rules/src/operator_decisions.rs` | new | none |
-| `packages/tddy-work-queue/src/item_ops/operator_decisions.rs` | new — ask/answer/mirror | none |
+| `packages/tddy-work-queue/src/state_sync/decisions.rs` | new — ask/answer/mirror | none |
 | `packages/tddy-work-queue/tests/operator_decisions_acceptance.rs` | new | none |
 | `packages/tddy-tool-engine/src/work_item_decision_tools.rs` | new | none |
 | `packages/tddy-daemon-rpc/src/exec_tool/work_queue_tools/decision_ops.rs, src/work_queue/decisions.rs` | new — handlers | none (new files) |
 | `packages/tddy-daemon-rpc/src/exec_tool/{work_queue_tools.rs, project_home.rs}, src/work_queue/ports.rs` | edit — routing, RPC method | P126/P128 (row 5), P151 (row 6), P146 (late) |
-| `packages/tddy-tools/src/exec_tool_admission.rs` | edit | P383 (row 1), P373/P380 (row 2) |
+| `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs` | edit — the new tool name (after P383 #1711, tool definitions stay in `tddy-tool-engine/src/` and no `tddy-tools/src` edit is needed) | P383 #1711 (needs) |
 | `packages/tddy-service-interface/proto/work_queue.proto` | edit — `AnswerWorkItemQuestion` | none |
 | `packages/tddy-work-queue/api/rpc.rs` | edit — handler method with default | none |
 | `packages/tddy-workqueue-web/src/{WorkItemOperatorQuestion.tsx (new), WorkItemRowCta.tsx, WorkItemStatusIcon.tsx, workQueue.ts}` | new/edit | none |
@@ -110,7 +110,7 @@ create**; implementing one here collides with the PR that owns it.
 The **first push** of this PR (pass 2, commit 2) — never its deliverable. `/green` implements the same
 surface in this PR.
 
-- Model types, `ask_operator`/`answer_question` ops (TODO bodies), tool defs, proto RPC, web component shell; failing tests.
+- `OperatorQuestion`, `QuestionOption`, `ItemDecision` and `WorkItem.{operator_question, decisions}` (format); `tddy_work_queue_rules::operator_decisions::{chosen_option, with_decision, AnswerRefusal, OPERATOR_WAITING_KEY, DECISIONS_HEADING}`; the `PrBodies` port and `AskOperator`, `AnswerOutcome`, `DecisionError`; `OperatorDecisions` (`ask`, `withdraw`, `answer`) — bodies `TODO(operator-decisions)`; the failing Rust tests. The tools, the daemon-rpc handlers, the `AnswerWorkItemQuestion` proto RPC and the web component with its spec are green's.
 
 ## Green wave
 
@@ -152,6 +152,10 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Decisions & Trade-offs
 
+- **Ask and answer live beside the door (`src/state_sync/decisions.rs`), not in `item_ops/`.** They write the `operator.waiting` signal and announce through the async `QueueStateSync` door, and `item_ops` is the synchronous plan-operation layer.
+- **The PR body is reached through a `PrBodies` port** the daemon fills from `GithubPrInsightApi` (`get_pr`, `patch_pr_title_body`), so the tests script a body that can fail.
+- **Tools, handlers, proto and web are green's.** The routing edits sit under flat-deps rows P126/P128, P151 and P146, and the admission test waits on #1711. The contract pins the behaviour in `tddy-work-queue`.
+- **No `tddy-tools/src/exec_tool_admission.rs` edit (flat-deps, 2027-01-01).** After P383 (#1711), `work_*` tool definitions stay in `tddy-tool-engine/src/`, and a new queue tool needs no edit in `tddy-tools/src`; only its name goes in `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs`. This node needs #1711 (queue item n185).
 - Answer mirrored to the PR body (project account), not as a comment — the repo's decisions live in `## Decisions`.
 - Owner asks; workers route through the orchestrator.
 - Risk: rows 1, 2, 5, 6, P146.

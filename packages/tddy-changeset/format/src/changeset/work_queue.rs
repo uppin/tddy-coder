@@ -234,6 +234,54 @@ pub struct WorkItem {
     /// daemon's sources through the queue's state door, never by an agent's badge tools.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub signals: Vec<ItemSignal>,
+    /// The question the queue's owner put to the operator about this item (`#queue-truth` 9/12),
+    /// while unanswered.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub operator_question: Option<OperatorQuestion>,
+    /// The operator's answers about this item, oldest first (`#queue-truth` 9/12).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub decisions: Vec<ItemDecision>,
+}
+
+/// A question the queue's owner asks the operator about an item (`#queue-truth` 9/12).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct OperatorQuestion {
+    pub question: String,
+    pub options: Vec<QuestionOption>,
+    /// The id of the option the owner recommends.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recommendation: Option<String>,
+    #[serde(default)]
+    pub rationale: String,
+    pub asked_at_unix_ms: u64,
+    pub asked_by: String,
+}
+
+/// One answer the operator may choose.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct QuestionOption {
+    pub id: String,
+    pub label: String,
+    #[serde(default)]
+    pub detail: String,
+}
+
+/// The operator's answer to an [`OperatorQuestion`], kept on the item and mirrored into its PR's
+/// `## Decisions`.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ItemDecision {
+    pub question: String,
+    pub chosen: QuestionOption,
+    /// The option the owner recommended, when there was one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub recommended: Option<String>,
+    pub decided_by: String,
+    pub decided_at_unix_ms: u64,
+    /// Whether the decision is in the PR body yet; a failed mirror is retried on the next write.
+    #[serde(default)]
+    pub mirrored: bool,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub mirror_error: Option<String>,
 }
 
 /// A group's members: its stacks, in order, then its free (unstacked) members.
