@@ -1,0 +1,8 @@
+[package]
+name = "tddy-coding-subagent-headless-files"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+log = "0.4"
+tddy-fs-contract = { path = "../../tddy-fs/contract" }

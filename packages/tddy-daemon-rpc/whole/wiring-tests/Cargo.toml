@@ -13,6 +13,7 @@ real-worktrees = []
 session-stores = []
 
 [dependencies]
+tddy-coding-subagent-headless-files = { path = "../../../tddy-coding-subagent/headless-files" }
 
 [dev-dependencies]
 tddy-sandbox-rules = { path = "../../../tddy-sandbox/rules" }

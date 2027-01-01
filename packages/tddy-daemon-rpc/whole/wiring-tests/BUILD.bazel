@@ -118,4 +118,7 @@ tddy_rust_crate(
         "tests/sandboxed_codebase_seatbelt_acceptance.rs": "seatbelt",
         "tests/workspace_tool_sandbox_seatbelt_acceptance.rs": "seatbelt",
     },
+    deps = [
+        "//packages/tddy-coding-subagent/headless-files:tddy-coding-subagent-headless-files",
+    ],
 )

@@ -41,11 +41,11 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tddy_agent_launch::spec_launch::HostCodingAgents;
-use tddy_coding_subagent::headless_files::HEADLESS_DIR;
 use tddy_coding_subagent::{
     AgentTransport, ApprovalRoutes, CodingAgentLaunch, CodingAgentLauncher, LaunchedAgent,
     CONVERSATION_ID_ENV, TDDY_TOOLS_MCP_ARG, TDDY_TOOLS_SERVER,
 };
+use tddy_coding_subagent_headless_files::headless_files::HEADLESS_DIR;
 use tddy_core::provider_route::{HarnessRoute, RouteChoice, RouteSources};
 use tddy_core::{AcpAgentCommand, HeadlessCommand, McpServerSpec};
 use tddy_daemon_kernel::config::DaemonConfig;

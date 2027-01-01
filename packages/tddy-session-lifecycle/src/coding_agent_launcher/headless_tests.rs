@@ -19,8 +19,8 @@ use tddy_actions_testing::a_tool_host;
 use super::*;
 use crate::coding_agent_launcher::headless::sweep_headless_files_left_by_this_daemon;
 use tddy_coding_agent_specs::load_agent_registry;
-use tddy_coding_subagent::headless_files::HEADLESS_DIR;
 use tddy_coding_subagent::CodingAgentDef;
+use tddy_coding_subagent_headless_files::headless_files::HEADLESS_DIR;
 use tddy_core::provider_route::{RouteFile, RouteSecret};
 
 /// The model every headless launch in these tests runs.
@@ -588,7 +588,7 @@ async fn the_start_up_sweep_removes_what_this_daemon_planned_and_leaves_another_
         .headless_command_for(&a_headless_launch("claude", worktree.path()))
         .await
         .expect("the claude CLI is settled");
-    tddy_coding_subagent::headless_files::claim_headless_conversation_dir_on(
+    tddy_coding_subagent_headless_files::headless_files::claim_headless_conversation_dir_on(
         &tddy_fs_testing::DiskFs,
         &headless.join("conv-of-another-daemon"),
         "another-daemon",
@@ -650,7 +650,7 @@ async fn a_headless_plan_tags_its_conversations_files_with_this_daemons_durable_
         headless
             .path()
             .join(CONVERSATION)
-            .join(tddy_coding_subagent::headless_files::HEADLESS_OWNER_FILE),
+            .join(tddy_coding_subagent_headless_files::headless_files::HEADLESS_OWNER_FILE),
     )
     .expect("the conversation's files are tagged");
     assert_eq!(owner, "dev");

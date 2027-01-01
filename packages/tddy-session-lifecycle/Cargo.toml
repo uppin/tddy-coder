@@ -153,6 +153,7 @@ tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 # the `claude_cli_from_spec_acceptance.rs` suite resolves against one too.
 tddy-actions-contract = { path = "../tddy-actions/contract" }
 tddy-git-exec = { path = "../tddy-git-exec" }
+tddy-coding-subagent-headless-files = { path = "../tddy-coding-subagent/headless-files" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

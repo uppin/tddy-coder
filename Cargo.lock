@@ -12915,6 +12915,7 @@ dependencies = [
  "tddy-agent-backend",
  "tddy-coding-agent-specs",
  "tddy-coding-agent-specs-files",
+ "tddy-coding-subagent-headless-files",
  "tddy-discovery",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -12922,6 +12923,14 @@ dependencies = [
  "tddy-workspace-bins",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "tddy-coding-subagent-headless-files"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "tddy-fs-contract",
 ]
 
 [[package]]
@@ -13489,6 +13498,7 @@ dependencies = [
  "tddy-automations",
  "tddy-changeset-fixtures",
  "tddy-coding-subagent",
+ "tddy-coding-subagent-headless-files",
  "tddy-connectrpc",
  "tddy-core",
  "tddy-credentials",
@@ -15687,6 +15697,7 @@ dependencies = [
  "tddy-coding-agent-specs",
  "tddy-coding-agent-specs-files",
  "tddy-coding-subagent",
+ "tddy-coding-subagent-headless-files",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
  "tddy-daemon-kernel-config",
@@ -15916,6 +15927,7 @@ dependencies = [
  "tddy-cli-sessions",
  "tddy-coding-agent-specs",
  "tddy-coding-subagent",
+ "tddy-coding-subagent-headless-files",
  "tddy-connectrpc",
  "tddy-core",
  "tddy-credentials",

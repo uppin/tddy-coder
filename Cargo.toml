@@ -243,6 +243,7 @@ members = [
     "packages/tddy-desktop/src-tauri",
     "packages/tddy-sandbox-testkit",
     "packages/tddy-sandbox-fixtures",
+    "packages/tddy-coding-subagent/headless-files",
 ]
 exclude = [
     # Real cargo workspace used as a tddy-build example fixture; built by the

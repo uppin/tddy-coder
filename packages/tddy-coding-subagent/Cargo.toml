@@ -30,6 +30,7 @@ tddy-discovery = { path = "../tddy-discovery" }
 # The usage binding model and port (`//packages/tddy-usage/api` in BUILD.bazel); this stands in for
 # cargo, where the `:api` has no package of its own.
 tddy-usage = { path = "../tddy-usage" }
+tddy-coding-subagent-headless-files = { path = "headless-files" }
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

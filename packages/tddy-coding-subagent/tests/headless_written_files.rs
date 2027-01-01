@@ -8,13 +8,13 @@
 use std::path::PathBuf;
 
 use pretty_assertions::assert_eq;
-use tddy_coding_subagent::headless_files::claim_headless_conversation_dir_on;
-use tddy_coding_subagent::headless_files::close_headless_conversation_on;
-use tddy_coding_subagent::headless_files::headless_conversation_dir;
-use tddy_coding_subagent::headless_files::record_written_files_on;
-use tddy_coding_subagent::headless_files::remove_recorded_files_on;
-use tddy_coding_subagent::headless_files::sweep_headless_dirs_on;
-use tddy_coding_subagent::headless_files::HEADLESS_WRITTEN_FILES;
+use tddy_coding_subagent_headless_files::headless_files::claim_headless_conversation_dir_on;
+use tddy_coding_subagent_headless_files::headless_files::close_headless_conversation_on;
+use tddy_coding_subagent_headless_files::headless_files::headless_conversation_dir;
+use tddy_coding_subagent_headless_files::headless_files::record_written_files_on;
+use tddy_coding_subagent_headless_files::headless_files::remove_recorded_files_on;
+use tddy_coding_subagent_headless_files::headless_files::sweep_headless_dirs_on;
+use tddy_coding_subagent_headless_files::headless_files::HEADLESS_WRITTEN_FILES;
 
 const THIS_DAEMON: &str = "mac-desktop";
 const CONVERSATION: &str = "conv-1";

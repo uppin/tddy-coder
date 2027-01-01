@@ -14,8 +14,8 @@ use std::sync::Arc;
 
 use serial_test::serial;
 
-use tddy_coding_subagent::headless_files::headless_conversation_dir;
 use tddy_coding_subagent::{ApprovalRoutes, CodingAgentLaunch, CodingAgentLauncher};
+use tddy_coding_subagent_headless_files::headless_files::headless_conversation_dir;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::{AcpAgentCommand, HeadlessCommand, McpServerSpec, SessionMetadata};
 use tddy_daemon_rpc::test_util::TestDaemon;

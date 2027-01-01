@@ -294,11 +294,13 @@ impl AgentRoster {
         if ConversationId::parse(conversation_id).is_err() {
             return;
         }
-        if let Err(e) = tddy_coding_subagent::headless_files::close_headless_conversation_on(
-            &*self.fs,
-            &self.tddy_data_dir,
-            conversation_id,
-        ) {
+        if let Err(e) =
+            tddy_coding_subagent_headless_files::headless_files::close_headless_conversation_on(
+                &*self.fs,
+                &self.tddy_data_dir,
+                conversation_id,
+            )
+        {
             log::warn!(
                 "could not remove the headless files of conversation {conversation_id}: {e}"
             );
