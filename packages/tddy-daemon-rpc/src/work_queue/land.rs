@@ -485,7 +485,7 @@ impl WorkQueueRpcHandler {
         let env = self.git_env_of(&call, &req.session_token).await?;
         let (from, to) = (req.from_wave, req.to_wave);
         let merge_method = MergeMethod::named(Some(&req.merge_method))
-            .map_err(|why| Status::invalid_argument(why))?;
+            .map_err(Status::invalid_argument)?;
         let report = tokio::task::spawn_blocking(move || {
             land_ops::land_range(&env.fs, &env, from, to, &held_up, merge_method)
         })
