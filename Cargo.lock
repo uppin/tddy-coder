@@ -12933,6 +12933,7 @@ dependencies = [
  "pretty_assertions",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tempfile",
 ]
 
 [[package]]
