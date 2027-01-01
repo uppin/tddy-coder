@@ -1,4 +1,4 @@
-# `tddy-coder` still names seven implementations it may not
+# `tddy-coder` still names six implementations it may not
 
 **Status:** Open
 **Recorded:** 2026-12-31, PR #1627 (`#flat-t4` 54, first slice)
@@ -13,8 +13,6 @@ Each item is one PR; those that edit `run.rs` land one at a time. All extend `Ru
 - **coder-agent-specs** (`P76`): the values are in the api since PR #1618; the registry load and the
   renderers need a port. Suites move.
 - **coder-recipes** (`P85`): a recipe resolver port, the same one the recipes work needs elsewhere.
-- **coder-acp-mapping** (`P68`, and `P4` `tddy-acp` -> `tddy-core`), needs PR #1625: `mapping.rs` moves
-  into `tddy-coder` and `tddy-acp` is deleted.
 - **coder-off-core** (`P77`), last: every `tddy_core::` path names its owner.
 - **`T37`** (`tddy-spawn` -> `tddy-coder`): waits for the spawning change. One test parses the spawned
   child's configuration as `tddy_coder::config::Config`.
