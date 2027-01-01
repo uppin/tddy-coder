@@ -440,8 +440,9 @@ mod token_service_acceptance {
     use prost::Message;
 
     use crate::proto::token::{GenerateTokenRequest, GenerateTokenResponse, TokenServiceServer};
-    use crate::token_service::{TokenProvider, TokenServiceImpl};
+    use crate::token_service::TokenServiceImpl;
     use tddy_rpc::{RequestMetadata, RpcMessage};
+    use tddy_service_interface::token_minting::TokenProvider;
 
     struct MockTokenProvider;
 

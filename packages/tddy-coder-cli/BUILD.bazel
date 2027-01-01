@@ -26,6 +26,7 @@ tddy_rust_crate(
         "//packages/tddy-tool-engine",
         "//packages/tddy-task",
         "//packages/tddy-task/contract:tddy-task-contract",
+        "//packages/tddy-service-interface",
     ],
     dev_deps = [
         "//packages/tddy-fs-testing",

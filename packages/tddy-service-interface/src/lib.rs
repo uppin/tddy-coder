@@ -31,6 +31,7 @@ pub mod participant_identity;
 pub mod service_coordinates;
 pub mod session_activity;
 pub mod session_agents;
+pub mod token_minting;
 pub mod tonic_status;
 pub mod worktree_activity;
 

@@ -42,6 +42,11 @@ live in the LiveKit plugin — [oauth-loopback-tunnel.md](../../tddy-daemon-live
 | `token.TokenService` | 2 | session tokens |
 | `loopback_tunnel.LoopbackTunnelService` | 1 | `StreamBytes`, the session-host end of the OAuth tunnel |
 
+This crate links no `TokenService` implementation. `build_token_service_entry` builds the login gate and
+hands it to the function its caller passes, which returns the mint behind it; the daemon passes
+`tddy_service::TokenServiceImpl::authenticated`. That function owes the gate and the refusal of `daemon-*`
+identities. The protocol comes from `tddy-service-interface`.
+
 **No wire coordinate changed when this crate was cut out of `tddy-daemon`.** All four were already
 their own protos, so no client migrated — which is why the identity boundary could be drawn early
 without a breaking change riding along.

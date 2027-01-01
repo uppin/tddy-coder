@@ -32,11 +32,13 @@ without linking any implementation.
   `AcpServiceServer` are generated here over them. The ACP frame builders are in
   `tddy-service-replay`.
 - **`json_to_proto_value`** (in `tonic_status.rs` / `agent_activity.rs`).
+- **`token_minting`** — what a room-token mint is built from: the `TokenProvider` port and the
+  `SessionTokenAuthenticator` type of its gate. Neither holds logic.
 
 ## What does not live here
 
 The service implementations (`EchoServiceImpl`, the terminal / observer / presenter-intent
-services, `TokenServiceImpl` with its `TokenProvider` and `SessionTokenAuthenticator`), the transcript file I/O, and every conversion that reaches
+services, `TokenServiceImpl`), the transcript file I/O, and every conversion that reaches
 `tddy-core` (`PresenterEvent`, `ClarificationQuestion`, `UserIntent`) stayed in `tddy-service`.
 
 ## Dependency shape

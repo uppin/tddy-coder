@@ -12,7 +12,8 @@ use tddy_rpc::RpcBridge;
 use tddy_service::create_echo_bridge;
 use tddy_service::proto::test::{EchoRequest, EchoResponse};
 use tddy_service::proto::token::{GenerateTokenRequest, GenerateTokenResponse};
-use tddy_service::{TokenProvider, TokenServiceImpl, TokenServiceServer};
+use tddy_service::{TokenServiceImpl, TokenServiceServer};
+use tddy_service_interface::token_minting::TokenProvider;
 use tower::ServiceExt;
 
 /// Test TokenProvider that returns a deterministic token for acceptance tests.

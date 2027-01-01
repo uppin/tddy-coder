@@ -113,6 +113,7 @@ impl Identity {
             config,
             Some(&session.user_resolver),
             room_tokens,
+            tddy_service::TokenServiceImpl::authenticated,
         ) {
             rpc_entries.push(entry);
         }

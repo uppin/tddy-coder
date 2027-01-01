@@ -17,7 +17,8 @@ mod livekit_tests {
     use tddy_livekit_testkit::LiveKitTestkit;
     use tddy_rpc::{MultiRpcService, ServiceEntry};
     use tddy_service::proto::token::{GenerateTokenRequest, GenerateTokenResponse};
-    use tddy_service::{TokenProvider, TokenServiceImpl, TokenServiceServer};
+    use tddy_service::{TokenServiceImpl, TokenServiceServer};
+    use tddy_service_interface::token_minting::TokenProvider;
 
     const SERVER_IDENTITY: &str = "token-server";
     const CLIENT_IDENTITY: &str = "token-client";

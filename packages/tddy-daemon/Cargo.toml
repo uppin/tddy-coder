@@ -186,6 +186,7 @@ tddy-agent-launch = { path = "../tddy-agent-launch" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 tddy-sandbox-runner = { path = "../tddy-sandbox-runner" }
 tddy-projects = { path = "../tddy-projects" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

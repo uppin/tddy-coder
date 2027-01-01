@@ -15,7 +15,8 @@ use tddy_telegram_control::telegram_session_subscriber::TelegramDaemonHooks;
 /// The handles the whole daemon shares: one of each, however many services hold it.
 pub(super) struct Registries {
     pub(super) common_room: Arc<SupervisedCommonRoom>,
-    pub(super) config_service_authenticator: tddy_service::SessionTokenAuthenticator,
+    pub(super) config_service_authenticator:
+        tddy_service_interface::token_minting::SessionTokenAuthenticator,
     pub(super) shared_cli_manager: Arc<CliSessionManager>,
     /// The daemon's one shared task registry — the same one the session manager holds.
     pub(super) task_registry: tddy_task::TaskRegistry,

@@ -49,6 +49,7 @@ tddy-tui = { path = "../tddy-tui" }
 tonic = "0.12"
 # What the terminal UI port (`TerminalLocalTui`) answers with.
 anyhow = "1"
+tddy-service-interface = { path = "../tddy-service-interface" }
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
