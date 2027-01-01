@@ -9,9 +9,9 @@ mod common;
 use std::sync::Arc;
 
 use tddy_core::output::create_session_dir_in_on;
-use tddy_core::workflow::build_context_header_on;
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::{GoalId, MockBackend, SharedBackend, WorkflowEngine};
+use tddy_workflow_recipes::context_header::build_context_header_on;
 use tddy_workflow_recipes::SessionArtifactManifest;
 use tddy_workflow_recipes::TddRecipe;
 

@@ -6,6 +6,7 @@ pub use tddy_workflow_recipes_api::api;
 
 pub mod approval_policy;
 pub mod bugfix;
+pub mod context_header;
 pub mod feature_start_slash;
 pub mod free_prompting;
 pub mod github_pr_tools;

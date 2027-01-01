@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 use tddy_git_exec_contract::GitProgram;
 
+use crate::context_header::prepend_context_header;
 use crate::goal_model::resolve_model;
 use crate::session_dir_relocation::find_git_root;
 use tddy_core::changeset::{
@@ -16,7 +17,6 @@ use tddy_core::presenter::WorkflowEvent;
 use tddy_core::setup_worktree_for_session_with_optional_chain_base;
 use tddy_core::workflow::context::Context;
 use tddy_core::workflow::ids::WorkflowState;
-use tddy_core::workflow::prepend_context_header;
 use tddy_core::workflow::recipe::WorkflowRecipe;
 
 use crate::tdd::green;

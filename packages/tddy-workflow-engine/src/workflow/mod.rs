@@ -66,7 +66,6 @@ pub mod task {
 }
 pub mod backend_invoke_task;
 
-mod context_header;
 pub mod controller;
 pub mod engine;
 pub mod engines;
@@ -107,5 +106,3 @@ impl Default for GoalOptions {
         }
     }
 }
-
-pub use crate::workflow::context_header::{build_context_header_on, prepend_context_header};
