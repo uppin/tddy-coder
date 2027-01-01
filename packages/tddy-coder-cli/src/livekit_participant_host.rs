@@ -24,7 +24,7 @@ pub struct LiveKitParticipantHost;
 /// Mints room tokens for other participants from the coder's API credentials.
 struct GeneratorTokenProvider(TokenGenerator);
 
-impl tddy_service::TokenProvider for GeneratorTokenProvider {
+impl tddy_service_interface::token_minting::TokenProvider for GeneratorTokenProvider {
     fn generate_token(&self, room: &str, identity: &str) -> Result<String, String> {
         self.0
             .generate_for(room, identity)

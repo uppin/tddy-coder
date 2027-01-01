@@ -8,7 +8,7 @@ use pretty_assertions::assert_eq;
 use tddy_daemon_auth::token_provider::MinterTokenProvider;
 use tddy_daemon_extensions::RoomTokenMinter;
 use tddy_rpc::Status;
-use tddy_service::TokenProvider;
+use tddy_service_interface::token_minting::TokenProvider;
 
 /// Answers every mint with a fixed token and records what it was asked for.
 #[derive(Default)]

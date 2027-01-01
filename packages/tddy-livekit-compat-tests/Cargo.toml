@@ -11,6 +11,7 @@ path = "src/lib.rs"
 [dependencies]
 
 [dev-dependencies]
+tddy-service-interface = { path = "../tddy-service-interface" }
 tddy-service-acp = { path = "../tddy-service/acp" }
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

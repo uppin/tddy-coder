@@ -35,7 +35,7 @@ tddy-fs-contract = { path = "../tddy-fs/contract" }
 # `RoomTokenMinter`: the minter the token service answers through.
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-service = { path = "../tddy-service" }
+tddy-service-interface = { path = "../tddy-service-interface" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "signal", "process", "io-util"] }
 url = { version = "2", features = ["serde"] }
 uuid = { version = "1", features = ["v4", "v7"] }

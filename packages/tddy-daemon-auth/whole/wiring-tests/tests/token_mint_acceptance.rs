@@ -329,6 +329,7 @@ fn a_registered_mint(config: &DaemonConfig) -> ServiceEntry {
         config,
         user_resolver.as_ref(),
         tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
+        tddy_service::TokenServiceImpl::authenticated,
     )
     .expect("a daemon with livekit credentials should register the mint")
 }
@@ -464,6 +465,7 @@ async fn refuses_every_caller_of_the_mint_when_the_daemon_can_verify_no_session_
         &config,
         None,
         tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
+        tddy_service::TokenServiceImpl::authenticated,
     )
     .expect("livekit credentials alone should still register the mint");
 
@@ -491,6 +493,7 @@ fn registers_no_mint_when_the_daemon_holds_no_livekit_api_credentials() {
         &config,
         None,
         tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
+        tddy_service::TokenServiceImpl::authenticated,
     );
 
     // Then there is nothing to mint with, so nothing is served

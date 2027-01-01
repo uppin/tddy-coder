@@ -160,6 +160,7 @@ fn the_web_mint(config: &DaemonConfig) -> ServiceEntry {
         config,
         Some(&the_identity_function(config)),
         tddy_daemon_livekit::room_tokens::room_token_minter(config.livekit.as_ref()),
+        tddy_service::TokenServiceImpl::authenticated,
     )
     .expect("a daemon holding livekit credentials registers the mint")
 }

@@ -10,14 +10,15 @@ use tddy_credentials_api::api::CredentialVaultPorts;
 use tddy_daemon_extensions::RoomTokenMinter;
 use tddy_github_api::api::{GitHubAuthPort, LoginAdmission};
 use tddy_rpc::{Request, Response, ServiceEntry, Status};
-use tddy_service::proto::auth::{
+use tddy_service_interface::proto::auth::{
     LiveKitTokenService as LiveKitTokenServiceTrait, MintLiveKitTokenRequest,
     MintLiveKitTokenResponse,
 };
-use tddy_service::proto::token::{
+use tddy_service_interface::proto::token::{
     GenerateTokenRequest, GenerateTokenResponse, RefreshTokenRequest, RefreshTokenResponse,
-    TokenService as TokenServiceTrait,
+    TokenService as TokenServiceTrait, TokenServiceServer,
 };
+use tddy_service_interface::token_minting::SessionTokenAuthenticator;
 
 use tddy_daemon_auth_session_tokens::{SessionTokens, StandaloneKeyDirectory, AUTH_LOG_TARGET};
 use tddy_daemon_kernel_api::api::SessionUserResolver;
@@ -26,6 +27,7 @@ use tddy_daemon_kernel_config::{DaemonConfig, GitHubConfig, LiveKitConfig};
 use crate::auth::entry_parts::provider_auth_entry;
 use crate::mapped_login::mapped_login_gate;
 use crate::signing_key::load_signing_key;
+use crate::token_provider::MinterTokenProvider;
 
 /// Result of building auth: RPC entries, a resolver for session token -> GitHub login, and the
 /// credential vaults logins open (where `ConnectionService` reads each operator's GitHub token).
@@ -231,7 +233,7 @@ pub fn build_auth_entries_admitting(
 pub fn session_token_authenticator(
     user_resolver: Option<&SessionUserResolver>,
     service_name: &str,
-) -> tddy_service::SessionTokenAuthenticator {
+) -> SessionTokenAuthenticator {
     match user_resolver {
         Some(resolver) => {
             let resolver = resolver.clone();
@@ -263,10 +265,16 @@ pub fn session_token_authenticator(
 /// *nothing* on this daemon can authenticate a caller. The mint is still registered — so a client
 /// gets a refusal it can read rather than an unimplemented method — but it admits nobody, and says
 /// so at startup. Serving it open in that case would be the exact hole this closes.
-pub fn build_token_service_entry(
+///
+/// `gated_mint` builds the mint behind the gate this function hands it, so no caller can leave the
+/// gate out. What it builds owes that gate — it refuses a caller the authenticator does not admit —
+/// and owes the refusal of daemon identities (`daemon-*`). The daemon passes
+/// `TokenServiceImpl::authenticated`.
+pub fn build_token_service_entry<M: TokenServiceTrait>(
     config: &DaemonConfig,
     user_resolver: Option<&SessionUserResolver>,
     minter: Arc<dyn RoomTokenMinter>,
+    gated_mint: impl FnOnce(MinterTokenProvider, SessionTokenAuthenticator) -> M,
 ) -> Option<ServiceEntry> {
     let livekit = config.livekit.as_ref()?;
     livekit.api_key.as_ref()?;
@@ -274,11 +282,8 @@ pub fn build_token_service_entry(
 
     let authenticate = mapped_login_gate(config, user_resolver, "token.TokenService");
 
-    let service = tddy_service::TokenServiceImpl::authenticated(
-        crate::token_provider::MinterTokenProvider::new(
-            minter,
-            crate::token_provider::ROOM_TOKEN_TTL,
-        ),
+    let service = gated_mint(
+        MinterTokenProvider::new(minter, crate::token_provider::ROOM_TOKEN_TTL),
         authenticate,
     );
     let service = CommonRoomSwitch {
@@ -290,8 +295,7 @@ pub fn build_token_service_entry(
     };
     Some(ServiceEntry {
         name: "token.TokenService",
-        service: Arc::new(tddy_service::TokenServiceServer::new(service))
-            as Arc<dyn tddy_rpc::RpcService>,
+        service: Arc::new(TokenServiceServer::new(service)) as Arc<dyn tddy_rpc::RpcService>,
     })
 }
 
@@ -326,7 +330,7 @@ fn switched_off_common_room(livekit: &LiveKitConfig) -> Option<String> {
 /// still runs its own gate — this one is in front of it, never instead of it.
 struct CommonRoomSwitch<M: TokenServiceTrait> {
     mint: M,
-    authenticate: tddy_service::SessionTokenAuthenticator,
+    authenticate: SessionTokenAuthenticator,
     switched_off_common_room: Option<String>,
 }
 
@@ -351,7 +355,7 @@ impl<M: TokenServiceTrait> CommonRoomSwitch<M> {
 }
 
 #[async_trait]
-impl<M: TokenServiceTrait> tddy_service::proto::token::TokenService for CommonRoomSwitch<M> {
+impl<M: TokenServiceTrait> TokenServiceTrait for CommonRoomSwitch<M> {
     async fn generate_token(
         &self,
         request: Request<GenerateTokenRequest>,
@@ -384,9 +388,9 @@ pub const MINTED_ROOM_TOKEN_TTL: Duration = Duration::from_secs(3600);
 /// common room *as* a daemon and be sent other participants' calls. Nor a bare id: peer discovery
 /// reads a signing key from a bare id's advertisement, and this JWT may update its own metadata.
 /// Defined beside the rule that makes discovery skip it
-/// ([`tddy_service::may_be_daemon_discovery_identity`]).
+/// ([`tddy_service_interface::participant_identity::may_be_daemon_discovery_identity`]).
 pub const MINTED_IDENTITY_PREFIX: &str =
-    tddy_service::participant_identity::REMOTE_GIT_IDENTITY_PREFIX;
+    tddy_service_interface::participant_identity::REMOTE_GIT_IDENTITY_PREFIX;
 
 /// `auth.LiveKitTokenService`: mints a LiveKit room JWT for a caller that already holds a valid
 /// daemon access token.

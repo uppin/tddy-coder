@@ -9,7 +9,7 @@ use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_daemon_kernel_config::{DaemonConfig, GitHubConfig};
 use tddy_github_api::api::{GitHubAuthPort, GitHubProviderChoice, LoginAdmission};
 use tddy_rpc::ServiceEntry;
-use tddy_service::LiveKitTokenServiceServer;
+use tddy_service_interface::proto::auth::LiveKitTokenServiceServer;
 
 pub(super) fn provider_auth_entry(
     github: &GitHubConfig,

@@ -142,8 +142,9 @@ minter from the `livekit:` block: a real one when `url`, `api_key` and `api_secr
 otherwise one whose every mint fails naming the missing fields (`NoRoomTokens` when there is no block).
 The runtime builds it once and hands it to `tddy-daemon-auth` (`build_auth_entries*`,
 `build_token_service_entry`, `LiveKitTokenServiceImpl`) and to `tddy-screen-sharing`
-(`with_room_tokens`). `MinterTokenProvider` adapts it onto `tddy_service::TokenProvider`, the token
-service's own port, which keeps its fixed TTL and string errors.
+(`with_room_tokens`). `MinterTokenProvider` adapts it onto
+`tddy_service_interface::token_minting::TokenProvider`, the token service's own port, which keeps its
+fixed TTL and string errors.
 
 ## The agent-roster room ports (`room_broadcast`, `room_admission`, `room_directory`)
 

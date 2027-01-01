@@ -23,7 +23,7 @@ pub fn mapped_login_authenticator(
     user_resolver: &SessionUserResolver,
     users: LiveUsers,
     service_name: &str,
-) -> tddy_service::SessionTokenAuthenticator {
+) -> tddy_service_interface::token_minting::SessionTokenAuthenticator {
     if users.is_empty() {
         log::warn!(
             target: tddy_daemon_auth_session_tokens::AUTH_LOG_TARGET,
@@ -44,7 +44,7 @@ pub fn mapped_login_gate(
     config: &DaemonConfig,
     user_resolver: Option<&SessionUserResolver>,
     service_name: &str,
-) -> tddy_service::SessionTokenAuthenticator {
+) -> tddy_service_interface::token_minting::SessionTokenAuthenticator {
     match user_resolver {
         Some(resolver) => mapped_login_authenticator(resolver, config.users.clone(), service_name),
         // A daemon that can verify nothing admits nobody; `session_token_authenticator` says so

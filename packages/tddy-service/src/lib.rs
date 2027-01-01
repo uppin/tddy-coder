@@ -94,7 +94,7 @@ pub use service_acp::TddyAcpService;
 pub use service_coordinates::SESSION_FILES_SERVICE;
 pub use tddy_rpc::Status;
 pub use terminal_service::TerminalServiceVirtualTui;
-pub use token_service::{SessionTokenAuthenticator, TokenProvider, TokenServiceImpl};
+pub use token_service::TokenServiceImpl;
 pub use tonic_status::{to_rpc_status, to_tonic_status};
 
 #[cfg(test)]

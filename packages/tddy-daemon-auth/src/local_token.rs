@@ -5,10 +5,10 @@ use std::sync::{Arc, OnceLock};
 use async_trait::async_trait;
 use tddy_github_api::api::{GitHubUser, SessionTokenSigner};
 use tddy_rpc::{Request, Response, ServiceEntry, Status};
-use tddy_service::proto::local_token::{
-    LocalTokenService as LocalTokenServiceTrait, MintLocalTokenRequest, MintLocalTokenResponse,
+use tddy_service_interface::proto::local_token::{
+    LocalTokenService as LocalTokenServiceTrait, LocalTokenServiceServer, MintLocalTokenRequest,
+    MintLocalTokenResponse,
 };
-use tddy_service::LocalTokenServiceServer;
 
 static SIGNER: OnceLock<Arc<SessionTokenSigner>> = OnceLock::new();
 

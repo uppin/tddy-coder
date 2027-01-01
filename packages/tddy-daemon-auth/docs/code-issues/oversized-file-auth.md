@@ -29,6 +29,7 @@
 | 2026-12-26 | 579 | **worse** by 3 (576 → 579): `#flat-deps` 12/15 (#1382), signature growth: the `Fs` port is passed on to the crates that now take it. Split deferred: under the 5-line bound this streak restores |
 | 2026-12-28 | 579 → 579 | #1472 (`#flat-ports` 2/16): touched and **unchanged** by it — the `use` paths switch to the kernel's `:api` and the config library, and one test names the identity prefix directly instead of `daemon_rpc_identity`. Still over; the next seam is still the `mint_live_kit_token` / `build_token_service_entry` group |
 | 2026-12-31 | 579 → 579 | `#flat-t4` 33: touched and **unchanged** by it — `use` paths name the session-tokens library and two calls became `SessionTokens` methods. Still over; the next seam is still the `mint_live_kit_token` / `build_token_service_entry` group |
+| 2027-01-01 | 524 → 528 (+4) | `#flat-t4` 33b, both counted the same way (lines before the first `#[cfg(test)]`): `build_token_service_entry` takes the function that builds the gated mint, and its doc says what that function owes. Still over; the split is not part of that change, and the next seam is still the `mint_live_kit_token` / `build_token_service_entry` group |
 
 ## Why it grew, and why it is not split in #510
 
