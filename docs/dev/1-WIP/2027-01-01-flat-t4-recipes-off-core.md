@@ -18,11 +18,11 @@
 |---|---|---|
 | P400 | `tddy-workflow-recipes` | `tddy-core` |
 
-## What the map said, and what is true on `f13361df3`
+## What the map said, and what is true on `2624322c1`
 
 The map: "39 files; `BackendInvokeTask` and the sinks need n56". n36 (#1597), n37 (#1605), n56 (#1609) and n59 (#1602) have all landed.
 
-- `tddy_core` is named in 39 files of `src/`, in 18 files of `tests/`, and in 3 of `whole/wiring-tests`. `api/` does not name it.
+- `tddy_core` is named in 40 files of `src/`, in 18 files of `tests/`, and in 3 of `whole/wiring-tests`. `api/` does not name it.
 - **Nothing blocks the node, but the predecessors delivered less than the map hoped.** n56 gave the *presenter* ports
   (`WorkflowEngines`, `WorkflowRuns`). `BackendInvokeTask`, the output sinks and the worktree setup still exist only as implementations, so
   this node defines those three ports itself.
@@ -55,7 +55,7 @@ These have none, and are the work of this node:
 
 | Edit | Places |
 |---|---|
-| `use` lines and paths in the recipes crate | 39 files of `src/`, 10 of the 18 test files (the other 8 move and keep their paths) |
+| `use` lines and paths in the recipes crate | 40 files of `src/`, 10 of the 18 test files (the other 8 move and keep their paths) |
 | Calls and definitions of `build_graph`, and of the three public graph functions | 12 implementations, 2 production callers outside the crate (`engine.rs`, `session_toolcall.rs`), 15 test calls, 9 calls in `tddy-integration-tests` |
 | Constructors of `TddRecipe`, `BugfixRecipe`, `TddSmallRecipe`, `MergePrRecipe`, their hooks, the two resolver functions and `RecipeManifests` | about 60 outside the package in 27 files (31 in 10 files of `tddy-integration-tests`, 13 in 4 files of `tddy-coder`), about 90 inside it |
 | Sink types | 8 files of `tddy-agent-backend`, 4 of the engine, 1 each of `tddy-discovery` and `tddy-integration-tests` |
@@ -91,13 +91,13 @@ None on an API. Shared files with the PRs in flight:
 | #1670 (n67, being built) | `packages/tddy-daemon/src/runtime/mount_host.rs` (it edits `.with_coding_agent_launcher(…)`; this edits the two `RecipeManifests`, other lines) and `Cargo.lock`. Nothing in `tddy-coding-subagent`, `tddy-session-agents`, the source of `tddy-session-lifecycle`, or the test parts of `tddy-daemon-rpc` |
 | #1686 (n39b) | `mount_host.rs`, and in `tddy-session-lifecycle/whole/` the files that build `RecipeManifests`: `jail-tests/tests/claude_jail_support/mod.rs`, `tools-cli-tests/tests/cli_spec_features_acceptance.rs`, `wiring-tests/tests/managed_codebase_workflow_acceptance.rs` |
 | #1687 (n46b) | `mount_host.rs`, `packages/tddy-cli-sessions/` (manifest; not `session_toolcall.rs`) |
-| #1692 (engine) | none; once it lands, `repoint_facade_imports` can do most of § 6 |
 
 ## Draft PR contract
 
 - [x] Commit 1: this changeset.
 - [x] Commit 2: `tools/flat-dependencies/allowlist/P400.json` is deleted.
-- [ ] `//tools/flat-dependencies:all` on commit 2: `guard_test` fails on exactly this edge.
+- [x] `//tools/flat-dependencies:all` on commit 2: `guard_test` fails on exactly this edge, `tddy-workflow-recipes` → `tddy-core`, in the crate and its
+  test targets. `api_diamond_wiring_test`, `api_unit_tests_test` and `lines_test` pass.
 - No stubs are pushed.
 
 ## Green wave
@@ -237,24 +237,47 @@ they already have.
 
 ### 4. Code that moves
 
-Plans, in this order: `/home/coder/flat-t4-notes/n68/plan-1-tests.jsonl`, `plan-2-gather.jsonl`, `plan-3-crates.jsonl`. Before plan 1, the
-grouped `use tddy_workflow_recipes::{a, b}` of the eight suites are written one per line, where the engine refuses a group.
+Plans, in this order: `/home/coder/flat-t4-notes/n68/plan-1-tests.jsonl`, `plan-2-gather.jsonl`, `plan-3-crates.jsonl`. They were rehearsed
+on the code of this base and the rehearsal was discarded:
+
+| Plan | Result |
+|---|---|
+| 1 | `check --deep`: no findings, once the grouped `use` of four suites is split (step 1). Not applied |
+| 2 | applied, 4 of 4; the tree built afterwards and no caller outside the two crates was edited |
+| 3 | on the tree of plan 2, `check --deep`: no findings. Not applied: its compile gate will fail, see step 4 |
+
+Steps. Run each plan from a clean tree, with `snapshot`, `check --deep`, `apply`, and commit after each:
+
+1. By hand, write `use tddy_workflow_recipes::{a, b}` one per line in `backend_invoke_no_tddy_tools_submit.rs`, `merge_pr_recipe_acceptance.rs`,
+   `plan_task_submit_retry.rs` and `tdd_small_acceptance.rs`. The engine refuses a group: "reaches several modules … write one `use` per path".
+2. Plan 1. If it hangs at the second move (`docs/dev/todo/2027-01-01-restructure-test-binary-apply-hangs-in-rust-analyzer.md`), run it one line at a time.
+3. Plan 2. It uses `reexport: outside`: with `none` the engine writes `use tddy_changeset::…` into packages that do not declare that crate,
+   and the build fails. Then by hand, the inline modules `relocation_tests` and `context_header_tests` go to the end of the two new files: `move_item`
+   refuses a module and `reparent_module` refuses an inline one.
+4. Plan 3. The facades in the crates left behind get re-pointed at the recipes crate, which depends on them, so the compile gate reports a cycle.
+   By hand, delete these `pub use` lines and the edges to `tddy-workflow-recipes` that the engine wrote into the manifests and `BUILD.bazel` of
+   `tddy-changeset` and `tddy-workflow-engine`:
+   - `tddy-changeset/src/lib.rs`: `resolve_model`, `append_session_and_update_state`, `classify_rust_source_path`, `RustSourcePathKind`
+   - `tddy-changeset/src/changeset/merge.rs`: `resolve_model`, `append_session_and_update_state`
+   - `tddy-workflow-engine/src/lib.rs`: `find_git_root`
+   - `tddy-workflow-engine/src/workflow/mod.rs`: `find_git_root`, `build_context_header_on`, `prepend_context_header`
+
+   Callers then name the new owner: `crate::…` in the recipes.
 
 | What | From | To | How |
 |---|---|---|---|
 | 8 test binaries (§ 5) | recipes `tests/` | recipes `whole/wiring-tests/tests/` | plan 1, `move_test_binary_to_crate` |
-| `find_git_root`, `copy_dir_recursive`, `relocate_session_dir`, `mod relocation_tests` | engine `workflow/mod.rs` | recipes `src/session_dir_relocation.rs` | plan 2 `move_item` into a module, plan 3 `move_module_to_crate` |
-| `build_context_header_on`, `prepend_context_header`, `mod context_header_tests` | engine `workflow/mod.rs` | recipes `src/context_header.rs` | plans 2 and 3 |
+| `find_git_root`, `copy_dir_recursive`, `relocate_session_dir`, `mod relocation_tests` | engine `workflow/mod.rs` | recipes `src/session_dir_relocation.rs` | plan 2 `move_item` into a module, the test module by hand, plan 3 `move_module_to_crate` |
+| `build_context_header_on`, `prepend_context_header`, `mod context_header_tests` | engine `workflow/mod.rs` | recipes `src/context_header.rs` | the same |
 | `resolve_model` | `tddy-changeset` `changeset/merge.rs` | recipes `src/goal_model.rs` | plans 2 and 3 |
 | `append_session_and_update_state` | `tddy-changeset` `changeset/merge.rs` | `tddy-changeset/format` `src/session_entries.rs` | plans 2 and 3 |
 | module `source_path`, with its tests | `tddy-changeset` | recipes `src/source_path.rs` | plan 3 |
 | `AgentOutputSink`, `ProgressSink` with their impls | `tddy-agent-backend/api/backend.rs` | `tddy-workflow/src/sinks.rs` | by hand, if the engine refuses: a move of items out of an `api/` is a known gap of it |
 | the test `orchestration_system_prompt_describes_transition_and_subagent_protocol` | recipes `src/tdd/mod.rs` | `whole/wiring-tests/tests/orchestration_prompt.rs` | by hand: a test out of a unit test module into a test binary has no operation |
 
-Plans 2 and 3 are separate runs, because plan 3 anchors files that plan 2 creates. Run each from a clean tree, with `snapshot`,
-`check --deep`, `apply`. Each hand move records the engine's refusal here and gets a `docs/dev/todo/` entry.
+Plan 3 anchors files that plan 2 creates, so they are separate runs. Each hand move records the engine's refusal here; one that no
+`docs/dev/todo/` entry covers gets its own.
 
-After the moves, by hand: the engine's root `pub use` of `find_git_root` goes, as do those of the three moved functions in `tddy-changeset`'s root;
 `workflow_reexport_shim.rs` names `find_git_root` in a comment. Callers of the moved functions in tests name the new owner:
 `worktree_acceptance.rs`, `workflow_artifacts_acceptance.rs`, `red_markers_production_only.rs`, `demo_integration.rs` (all in
 `tddy-integration-tests`), and one unit test in `tddy-coder/src/run.rs`.
@@ -286,8 +309,9 @@ default returns none. That they are installed and cleared is the runner's promis
 
 ### 6. Names
 
-The `use` lines and paths of the table above, in `src/` and the ten test files. No body changes place. With #1692 on `master`:
-`repoint_facade_imports`, one line per file. Without it: by hand.
+The `use` lines and paths of the table above, in `src/` and the ten test files. No body changes place. By `repoint_facade_imports`, one
+line per file: since #1692 it follows `tddy_core`'s facades and takes test files. Add the new crates to the manifests and `BUILD.bazel` first, since it leaves
+a path to an undeclared crate as written, with a note. It does not read an `api/`, so what those paths miss is by hand. Not rehearsed.
 
 `writer.rs` re-exports `default_tddy_data_dir`, `SESSIONS_SUBDIR` and the session-directory creators today; the lines stay and name the owner.
 
@@ -339,6 +363,8 @@ entries at the wrap.
   `append_session_and_update_state` records a session as `update_state` records a state, so it goes beside that.
 - **`relocate_session_dir` moves though nothing calls it.** It is marked for `PlanTask`, which lives in the recipes, and it is the other user of
   `find_git_root`. Deleting it with its tests would be a decision about a feature, not about this edge.
+- **`reexport: outside` in plan 2, not `none`.** Tried both; only `outside` leaves a tree that builds. Its facades live for two commits of this PR.
+- **The contract needed no acceptance tests of its own.** The behaviour stays; the guard is the failing test, and § 7 lists what is added with the code.
 - **The wiring tests keep `tddy_core` paths.** The part is wiring and has no row; n87 clears those.
 
 ## TODO

@@ -55,3 +55,17 @@ were removed, and the two callers were re-qualified as
   it in `check --deep` (which today reports `no findings`), not only at the compile gate.
 - Count callers in **other** workspace crates that reach the item through the origin's re-export, and
   re-point them — here they are in the destination crate itself, so the right path is `crate::…`.
+
+## 2027-01-01 update: a named facade too (`#flat-t4` 68)
+
+Planning the move of `source_path` from `tddy-changeset` to `tddy-workflow-recipes`, which depends on `tddy-changeset`. With `reexport: none`,
+`check --deep` reports `no findings`, and its survey says it would re-point the origin's own root facade:
+
+```
+packages/tddy-changeset/src/lib.rs: source_path::classify_rust_source_path -> tddy_workflow_recipes::source_path::classify_rust_source_path
+```
+
+```rust
+// packages/tddy-changeset/src/lib.rs, before
+pub use source_path::{classify_rust_source_path, RustSourcePathKind};
+```
