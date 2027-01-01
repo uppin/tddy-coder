@@ -7,16 +7,18 @@
 //! crate is named by its label; a registry crate by the label the crate the code left lists for it,
 //! and by nothing when it lists none, because the build derives it from the manifest
 //! (`all_crate_deps`). A crate the move creates gets a `BUILD.bazel` calling the rule the origin's
-//! calls.
+//! calls. An interface is in no manifest: a move hands those it carries beside the edit
+//! (`contract_crates`).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
 use super::build_file::{self, Call};
+use super::contract_crates::CarriedInterfaces;
 use super::destination::declared_package_name;
 use super::manifest_edits::{self, declared_path, normalized};
 use super::{malformed, Result};
-use crate::edit::{FileEdit, TextEdit, WorkspaceEdit};
+use crate::edit::{FileEdit, WorkspaceEdit};
 use crate::registry::Workspace;
 use crate::rust_build::{BUILD_FILES, MODULE_FILE};
 use crate::RestructureError;
@@ -37,35 +39,42 @@ struct Added {
     line: String,
 }
 
-/// `edit`, with every dependency it adds to a manifest declared in that package's build file. A
-/// workspace that does not build with Bazel is left as it is.
+/// `edit`, with every dependency it adds to a manifest, and the interfaces `carried`, declared in that
+/// package's build file. A workspace that does not build with Bazel is left as it is.
 ///
 /// # Errors
 ///
 /// Refuses, before anything is written, a package or a dependency Bazel would not build: one with no
 /// `BUILD.bazel`, or a build file with no rule to declare the dependency in.
-pub(crate) fn declared(workspace: &Workspace<'_>, edit: WorkspaceEdit) -> Result<WorkspaceEdit> {
+pub(crate) fn declared(
+    workspace: &Workspace<'_>,
+    edit: WorkspaceEdit,
+    carried: &CarriedInterfaces,
+) -> Result<WorkspaceEdit> {
     if read(workspace, MODULE_FILE)?.is_none() {
         return Ok(edit);
     }
-    let manifests = Manifests::of(workspace, &edit)?;
+    let manifests = Manifests::of(workspace, &edit, &carried.directory)?;
     let mut build_files = BTreeMap::new();
     for (directory, manifest) in &manifests.after {
         let before = manifests.before.get(directory).map(String::as_str);
-        let added = added_to(before.unwrap_or_default(), manifest);
-        let created = before.is_none();
-        if added.is_empty() && !created {
+        let mut declarations = carried.into_package(directory);
+        for dependency in added_to(before.unwrap_or_default(), manifest) {
+            let declared = declaration_of(workspace, &manifests, directory, &dependency)?;
+            declarations.extend(declared);
+        }
+        if declarations.is_empty() && before.is_some() {
             continue;
         }
-        let file = BuildFile::of(workspace, &manifests, directory, manifest, created)?;
-        let text = file.declaring(workspace, &manifests, directory, &added)?;
+        let file = BuildFile::of(workspace, &manifests, directory, manifest, before.is_none())?;
+        let text = file.declaring(&declarations)?;
         build_files.insert(file.path, (file.before, text));
     }
     Ok(with_build_files(edit, build_files))
 }
 
 /// The contents of `path`, `None` when there is no such file.
-fn read(workspace: &Workspace<'_>, path: &str) -> Result<Option<String>> {
+pub(super) fn read(workspace: &Workspace<'_>, path: &str) -> Result<Option<String>> {
     match workspace.read(path) {
         Ok(text) => Ok(Some(text)),
         Err(RestructureError::Io(error)) if error.kind() == std::io::ErrorKind::NotFound => {
@@ -83,7 +92,7 @@ fn joined(directory: &str, file: &str) -> String {
     }
 }
 
-/// The package manifests `edit` touches, by directory, as they are and as it leaves them.
+/// The manifests of the destination and of what `edit` changes, by directory, before and after it.
 struct Manifests {
     before: BTreeMap<String, String>,
     after: BTreeMap<String, String>,
@@ -92,7 +101,7 @@ struct Manifests {
 }
 
 impl Manifests {
-    fn of(workspace: &Workspace<'_>, edit: &WorkspaceEdit) -> Result<Self> {
+    fn of(workspace: &Workspace<'_>, edit: &WorkspaceEdit, destination: &str) -> Result<Self> {
         let created: BTreeSet<&str> = edit
             .changes
             .iter()
@@ -127,6 +136,14 @@ impl Manifests {
                     manifests.origins.extend(crate_of(workspace, from)?);
                 }
                 FileEdit::Create { .. } => {}
+            }
+        }
+        if !manifests.after.contains_key(destination) {
+            if let Some(text) = read(workspace, &joined(destination, "Cargo.toml"))? {
+                manifests
+                    .before
+                    .insert(destination.to_string(), text.clone());
+                manifests.after.insert(destination.to_string(), text);
             }
         }
         // A workspace root that is no package declares no dependency of its own.
@@ -227,7 +244,7 @@ impl BuildFile {
         if !created {
             return Err(malformed(format!(
                 "this workspace builds with Bazel and `{directory}` has no BUILD.bazel, so the \
-                 dependencies the move adds to its manifest cannot be declared"
+                 dependencies the move adds to it cannot be declared"
             )));
         }
         let package = declared_package_name(manifest).unwrap_or_default();
@@ -238,32 +255,21 @@ impl BuildFile {
         })
     }
 
-    /// This file's text with `added` declared in it.
-    fn declaring(
-        &self,
-        workspace: &Workspace<'_>,
-        manifests: &Manifests,
-        directory: &str,
-        added: &[Added],
-    ) -> Result<String> {
+    /// This file's text with each label of `declarations` in the attribute beside it.
+    fn declaring(&self, declarations: &[(&'static str, String)]) -> Result<String> {
         let mut text = self.text.clone();
-        for dependency in added {
-            let Some((attribute, label)) =
-                declaration_of(workspace, manifests, directory, dependency)?
-            else {
-                continue;
-            };
+        for (attribute, label) in declarations {
             let targets = declaring_calls(&text, attribute);
             if targets.is_empty() {
                 return Err(malformed(format!(
-                    "{} has no rule to declare `{}` in: add `{label}` to its Bazel targets by hand \
-                     after moving, or give the package a crate rule",
-                    self.path, dependency.name
+                    "{} has no rule to declare `{label}` in: add it to the package's Bazel targets \
+                     by hand after moving, or give the package a crate rule",
+                    self.path
                 )));
             }
             for (index, attribute) in targets {
                 text =
-                    build_file::with_labels(&text, index, attribute, std::slice::from_ref(&label));
+                    build_file::with_labels(&text, index, attribute, std::slice::from_ref(label));
             }
         }
         Ok(text)
@@ -271,7 +277,10 @@ impl BuildFile {
 }
 
 /// The build file of the package at `directory`, with its path.
-fn build_file_at(workspace: &Workspace<'_>, directory: &str) -> Result<Option<(String, String)>> {
+pub(super) fn build_file_at(
+    workspace: &Workspace<'_>,
+    directory: &str,
+) -> Result<Option<(String, String)>> {
     for name in BUILD_FILES {
         let path = joined(directory, name);
         if let Some(text) = read(workspace, &path)? {
@@ -293,7 +302,7 @@ fn declares_a_crate(call: &Call) -> bool {
 /// The calls of `text` that take a label of `attribute`, with the attribute each takes it in. A crate
 /// macro takes its test and build dependencies itself; the plain rules take them in `rust_test`'s and
 /// `cargo_build_script`'s `deps`.
-fn declaring_calls(text: &str, attribute: &'static str) -> Vec<(usize, &'static str)> {
+pub(super) fn declaring_calls(text: &str, attribute: &'static str) -> Vec<(usize, &'static str)> {
     let calls = build_file::calls(text);
     let Some(index) = calls.iter().position(declares_a_crate) else {
         return Vec::new();
@@ -478,22 +487,20 @@ fn with_build_files(
                 .insert(0, FileEdit::Create { path: path.clone() });
         }
         let before = before.unwrap_or_default();
-        edit.changes.push(FileEdit::Change {
-            path,
-            edits: vec![replacing_all(&before, &after)],
-        });
+        let edits = vec![manifest_edits::replacement(
+            &before,
+            0..before.len(),
+            &after,
+        )];
+        edit.changes.push(FileEdit::Change { path, edits });
     }
     edit
-}
-
-/// The one edit that turns `before` into `after`.
-fn replacing_all(before: &str, after: &str) -> TextEdit {
-    manifest_edits::replacement(before, 0..before.len(), after)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::edit::TextEdit;
     use crate::overlay::Overlay;
 
     const ROOT: &str = "/work";
@@ -580,7 +587,12 @@ tddy_rust_crate(
             overlay: &overlay,
             fs,
         };
-        let edit = declared(&workspace, WorkspaceEdit { changes }).expect("the edit is mirrored");
+        let edit = declared(
+            &workspace,
+            WorkspaceEdit { changes },
+            &CarriedInterfaces::default(),
+        )
+        .expect("the edit is mirrored");
         let path = format!("{directory}/BUILD.bazel");
         let before = read(&workspace, &path).expect("read").unwrap_or_default();
         let edits: Vec<TextEdit> = edit
@@ -699,7 +711,8 @@ tddy_rust_crate(
         };
 
         // When the edit is mirrored
-        let mirrored = declared(&workspace, edit.clone()).expect("nothing to do");
+        let mirrored = declared(&workspace, edit.clone(), &CarriedInterfaces::default())
+            .expect("nothing to do");
 
         // Then it is unchanged
         assert_eq!(mirrored, edit);

@@ -404,6 +404,10 @@ pub(crate) mod module_files;
 
 mod bazel_deps;
 
+mod contract_crates;
+#[cfg(test)]
+mod contract_crates_tests;
+
 mod build_file;
 
 mod carried;

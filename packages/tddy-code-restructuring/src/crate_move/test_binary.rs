@@ -3,8 +3,9 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::Path;
 
+use crate::crate_move::contract_crates::{undeclared, Crossing};
 use crate::crate_move::destination::Destination;
-use crate::crate_move::{header, manifest_edits, module_home};
+use crate::crate_move::{bazel_deps, header, manifest_edits, module_home};
 use crate::edit::{FileEdit, TextEdit, WorkspaceEdit};
 use crate::plan::RefactorOp;
 use crate::registry::Workspace;
@@ -104,8 +105,8 @@ fn test_binary_in_a_crate(source: &str) -> Result<(String, String)> {
 /// Resolve the move of a test binary to the crate whose code it exercises.
 ///
 /// Three edits, and no more: the rename, the moved file's own text, and the destination's
-/// `[dev-dependencies]`. There is no origin edit at all — cargo auto-discovers `tests/*.rs`, so the
-/// crate the test left never named it and has nothing to stop naming.
+/// `[dev-dependencies]`, which a Bazel workspace's build file repeats. There is no origin edit at all —
+/// `tests/*.rs` are discovered, so the crate the test left never named it.
 ///
 /// The re-pointing pass is where this differs from a module move in substance rather than shape. A
 /// test reaches its subject through whatever path compiled at the time it was written, which in
@@ -127,9 +128,13 @@ pub fn resolve_test_binary_move(
     // of the names it writes are crates at all, and it is the only place a dependency line the
     // walk cannot author may be copied from.
     let origin_manifest = workspace.read(&format!("{}/Cargo.toml", moving.origin.dir))?;
-    let repointed = repointed_references(workspace, &text, &moving.origin, &origin_manifest)?;
+    let mut crossing = Crossing::between(workspace, &moving.origin, &moving.destination)?;
+    let mut repointed = repointed_references(workspace, &text, &moving.origin, &crossing)?;
+    repointed
+        .named
+        .retain(|name, home| home.is_some() || !crossing.carries(name, true));
 
-    Ok(WorkspaceEdit {
+    let edit = WorkspaceEdit {
         changes: vec![
             FileEdit::Rename {
                 from: moving.source.clone(),
@@ -144,7 +149,8 @@ pub fn resolve_test_binary_move(
             },
             destination_dev_dependencies(workspace, moving, &repointed.named, &origin_manifest)?,
         ],
-    })
+    };
+    bazel_deps::declared(workspace, edit, &crossing.carried())
 }
 
 /// What the moved test says about the crates it will name in its new home.
@@ -187,7 +193,7 @@ fn repointed_references(
     workspace: &Workspace<'_>,
     text: &str,
     origin: &Destination,
-    origin_manifest: &str,
+    crossing: &Crossing,
 ) -> Result<References> {
     let mut references = References {
         edits: Vec::new(),
@@ -195,7 +201,7 @@ fn repointed_references(
     };
 
     record_crates_declared_in_the_header(text, origin, &mut references.named);
-    record_crates_the_code_names(text, origin, origin_manifest, &mut references.named);
+    record_crates_the_code_names(text, origin, crossing, &mut references.named);
 
     for occurrence in origin_named_paths(text, &origin.extern_name) {
         let (qualifier, rest) = match occurrence.path.split_once("::") {
@@ -283,15 +289,15 @@ fn record_crates_declared_in_the_header(
 ///   `use` declarations brings into scope, aliases included.
 /// - It is not `crate`, `self`, `super`, `std`, `core` or `alloc`, and not the origin — whose
 ///   every path the re-pointing pass resolves to the crate that really defines it.
-/// - **The origin's manifest declares it.** A test compiles in the crate it sits in today, so every
-///   crate it names is declared there; a head that is declared nowhere is therefore not a crate at
+/// - **The origin declares it**, in its manifest or, for an interface, its build file. A test
+///   compiles in the crate it sits in today, so every crate it names is declared there; a head that is declared nowhere is therefore not a crate at
 ///   all, whatever it looks like. That is also what keeps the refusal in
 ///   [`destination_dev_dependencies`] out of reach of a guess: a name corroborated here always has
 ///   a line to carry across.
 fn record_crates_the_code_names(
     text: &str,
     origin: &Destination,
-    origin_manifest: &str,
+    crossing: &Crossing,
     named: &mut BTreeMap<String, Option<Destination>>,
 ) {
     let bound = names_bound_in(text);
@@ -300,7 +306,7 @@ fn record_crates_the_code_names(
         if is_a_built_in_root(head) || head == origin.extern_name || bound.contains(head) {
             continue;
         }
-        if !manifest_edits::declares_dependency_in_either_table(origin_manifest, head) {
+        if !crossing.origin_declares(head) {
             continue;
         }
         record(named, head.to_string(), None);
@@ -895,8 +901,8 @@ fn destination_dev_dependencies(
 
     let mut lines = Vec::new();
     for (extern_name, home) in named {
-        let line =
-            dev_dependency_line_for(moving, &text, origin_manifest, extern_name, home.as_ref())?;
+        let (from, home) = (origin_manifest, home.as_ref());
+        let line = dev_dependency_line_for(workspace, moving, &text, from, extern_name, home)?;
         lines.extend(line);
     }
 
@@ -930,6 +936,7 @@ fn destination_dev_dependencies(
 /// one pass that may name a crate without it — so there being nothing to copy means the manifest
 /// the plan read is not the one the test compiles against.
 fn dev_dependency_line_for(
+    workspace: &Workspace<'_>,
     moving: &TestBinaryMove,
     destination_manifest: &str,
     origin_manifest: &str,
@@ -951,13 +958,7 @@ fn dev_dependency_line_for(
     }
 
     let declared = manifest_edits::dependency_line_from_either_table(origin_manifest, extern_name)
-        .ok_or_else(|| {
-            malformed(format!(
-                "the moved test names `{extern_name}`, which {}/Cargo.toml declares in neither \
-             `[dependencies]` nor `[dev-dependencies]` — there is nothing to carry across",
-                moving.origin.dir
-            ))
-        })?;
+        .ok_or_else(|| undeclared(workspace, "test", extern_name, &moving.origin))?;
 
     Ok(Some(manifest_edits::re_anchored(
         &declared,
