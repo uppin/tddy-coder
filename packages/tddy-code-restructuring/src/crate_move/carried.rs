@@ -390,5 +390,5 @@ pub(super) struct SetTotals {
     pub(super) callers: Vec<PlannedRewrite>,
     pub(super) crates_named: BTreeSet<String>,
     pub(super) dev_crates_named: BTreeSet<String>,
-    pub(super) keeps_naming_it: BTreeSet<String>,
+    pub(super) keeps_naming_it: super::dependents::Dependents,
 }

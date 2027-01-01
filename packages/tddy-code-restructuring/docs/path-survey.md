@@ -156,7 +156,12 @@ A destination that depended on the origin is a caller too. `Destination::path_wr
 calling file writes: `crate::` in the destination's own library, the extern name everywhere else, which
 includes the destination's `tests/`, `examples/`, `benches/`, `src/main.rs` and `src/bin/`, each a crate of
 its own. Default target paths are assumed, so a module that only a binary declares is taken for the
-library's. The destination is never given a dependency on itself (`crates_still_naming_the_module`).
+library's. The destination is never given a dependency on itself (`Dependents::of`).
+
+`Dependents` (`dependents.rs`) is every crate that names the destination after the move, with whether its code
+or only its tests do. The first gains a line in `[dependencies]` (`deps`), the second in `[dev-dependencies]`
+(`dev_deps`), and nothing when either already has it. Tests are the files under `tests/`, `benches/` and
+`examples/`, a `#[cfg(test)]` item, a file with `#![cfg(test)]`, and a file below a `#[cfg(test)] mod …;`.
 
 Edges are collected outside `#[cfg(test)]` only. The manifest pass puts a crate in `[dev-dependencies]`
 when only `#[cfg(test)]` code names it (and drops it when the rest of the file names it too).

@@ -18,6 +18,7 @@ use super::module_home;
 use super::new_crate::{self, NewCrate};
 
 use super::contract_crates::{CarriedInterfaces, Crossing};
+use super::dependents::Dependents;
 use super::interface_destination::{self, Naming};
 use super::malformed;
 use crate::crate_move::{carried, moving, test_modules};
@@ -305,7 +306,7 @@ fn absorb_across_the_set(
     merged: &mut MergedChanges,
     crates_named: BTreeSet<String>,
     mut dev_crates_named: BTreeSet<String>,
-    keeps_naming_it: BTreeSet<String>,
+    keeps_naming_it: Dependents,
 ) -> Result<CarriedInterfaces> {
     let across_the_set = &members[0];
     dev_crates_named.retain(|named| !crates_named.contains(named));

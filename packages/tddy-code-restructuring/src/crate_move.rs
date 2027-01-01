@@ -417,12 +417,16 @@ pub(crate) mod module_files;
 
 mod bazel_deps;
 
+pub(crate) mod dependents;
+
 pub(crate) mod contract_crates;
 
 #[cfg(test)]
 mod contract_crates_tests;
 #[cfg(test)]
 mod dependent_destination_tests;
+#[cfg(test)]
+mod dependents_tests;
 #[cfg(test)]
 mod glob_callers_tests;
 #[cfg(test)]

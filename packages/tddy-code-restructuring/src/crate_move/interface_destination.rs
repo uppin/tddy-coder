@@ -10,6 +10,7 @@ use super::bazel_deps::{
 };
 use super::build_file;
 use super::contract_crates::{undeclared, ContractCrates, Crossing, INTERFACE_RULE};
+use super::dependents::{Dependents, NamedIn};
 use super::manifest_edits::members_list;
 use super::{malformed, moving, Result};
 use crate::edit::{FileEdit, WorkspaceEdit};
@@ -24,7 +25,7 @@ pub(super) struct Naming {
     pub(super) crates: BTreeSet<String>,
     /// Those only its test code names.
     pub(super) dev_crates: BTreeSet<String>,
-    pub(super) dependents: BTreeSet<String>,
+    pub(super) dependents: Dependents,
 }
 
 /// The build file edits of `moving`, whose destination is an interface.
@@ -51,12 +52,17 @@ pub(super) fn declared(
     )?;
     build_files.insert(path, (Some(before), after));
 
-    for dependent in naming.dependents {
-        if ContractCrates::of(workspace, &dependent)?.declares_for_code(&interface.extern_name) {
+    for (dependent, named_in) in naming.dependents.each() {
+        let listed = ContractCrates::of(workspace, dependent)?;
+        let (attribute, declared) = match named_in {
+            NamedIn::Code => ("deps", listed.declares_for_code(&interface.extern_name)),
+            NamedIn::TestsOnly => ("dev_deps", listed.declares(&interface.extern_name)),
+        };
+        if declared {
             continue;
         }
-        let file = BuildFile::of(workspace, &Manifests::default(), &dependent, "", false)?;
-        let text = file.declaring(&[("deps", format!("//{}:api", interface.dir))])?;
+        let file = BuildFile::of(workspace, &Manifests::default(), dependent, "", false)?;
+        let text = file.declaring(&[(attribute, format!("//{}:api", interface.dir))])?;
         build_files.insert(file.path, (file.before, text));
     }
     Ok(with_build_files(WorkspaceEdit::default(), build_files).changes)
