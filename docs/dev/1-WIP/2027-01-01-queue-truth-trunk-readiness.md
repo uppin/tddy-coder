@@ -102,7 +102,7 @@ create**; implementing one here collides with the PR that owns it.
 The **first push** of this PR (pass 2, commit 2) — never its deliverable. `/green` implements the same
 surface in this PR.
 
-- `TrunkState`, trunk source constructor, `trunk` condition name; failing tests.
+- `TrunkState`, `TrunkChecks` and `WorkQueue.trunk` (format); `Hold::TrunkRed` and `TRUNK_RED_KEY` (readiness-limits' rule); `schedule::{evaluate_with_trunk, TrunkVerdict, TRUNK_CONDITION}`; the `TrunkReadings` port and `TrunkReading`; `QueueTrunkSync::refresh` — bodies `TODO(trunk-readiness)`; the failing Rust tests. The daemon-rpc schedule fact, the daemon inbox adapter and the web status are green's.
 
 ## Green wave
 
@@ -124,6 +124,8 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
   Checks pass → released.
 - **`a_trunk_commit_marks_items_behind_it`** — `packages/tddy-work-queue/tests/trunk_readiness_acceptance.rs`
   New tip → `trunk.behind` N on stack roots.
+- **`an_unchanged_trunk_writes_nothing`** — `packages/tddy-work-queue/tests/trunk_readiness_acceptance.rs`
+  A repeated reading leaves the queue and the activities as they were.
 - **`an_armed_merge_waits_while_the_trunk_is_red`** — `packages/tddy-work-queue/rules/tests/schedule_unit.rs`
   `trunk` condition blocked with detail.
 
@@ -140,6 +142,9 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Decisions & Trade-offs
 
+- **The trunk condition is an additive `evaluate_with_trunk`, not a new `ScheduleSnapshot` field.** `ScheduleSnapshot` is built in `tddy-daemon-rpc/src/work_queue/schedules/evaluate.rs`, under flat-deps rows P126/P128, so a new field would break a row-gated file in the contract. Green switches that caller to the new function.
+- **`trunk.red` is written by the trunk source itself, on every item with an open PR.** A red trunk holds merges, not starts: an item without a PR isn't held. It reuses readiness-limits' `Hold` surface through `Hold::TrunkRed`, so waves and the status read one list of holds.
+- **An unknown trunk (never read) meets the condition.** The queue holds nothing on a fact it doesn't have yet; the first reading decides.
 - Trunk red holds items with open PRs only (planning continues).
 - Freshness is information, not a hold.
 - Risk: rows 5, 8.

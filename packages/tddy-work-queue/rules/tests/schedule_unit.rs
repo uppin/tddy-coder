@@ -261,3 +261,28 @@ fn a_merge_armed_before_methods_were_recorded_squashes() {
         (None, MergeMethod::Squash)
     );
 }
+
+#[test]
+fn an_armed_merge_waits_while_the_trunk_is_red() {
+    // `#queue-truth` 12/12: everything else met, master red.
+    use tddy_work_queue_rules::schedule::{evaluate_with_trunk, TrunkVerdict, TRUNK_CONDITION};
+
+    let red = TrunkVerdict::Red {
+        since_unix_ms: 1_798_800_000_000,
+        failing: vec!["Rust tests".to_string()],
+    };
+    let view = evaluate_with_trunk(&a_merge(false), &all_met(), &red);
+
+    assert_eq!(view.status, ConditionState::Blocked);
+    assert_eq!(view.held_up_on, Some(TRUNK_CONDITION));
+    let trunk = view
+        .conditions
+        .iter()
+        .find(|c| c.name == TRUNK_CONDITION)
+        .expect("a trunk condition");
+    assert!(trunk.detail.contains("Rust tests"), "{}", trunk.detail);
+    assert_eq!(
+        evaluate_with_trunk(&a_merge(false), &all_met(), &TrunkVerdict::Green).status,
+        ConditionState::Met
+    );
+}

@@ -219,6 +219,31 @@ pub fn evaluate(schedule: &Schedule, snapshot: &ScheduleSnapshot) -> ScheduleVie
     }
 }
 
+/// `#queue-truth` 12/12: the trunk a merge lands on, as the queue keeps it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TrunkVerdict {
+    Green,
+    Running,
+    Red { since_unix_ms: u64, failing: Vec<String> },
+    /// The queue has not read its trunk yet.
+    Unknown,
+}
+
+/// The name of the merge condition on the trunk's health.
+pub const TRUNK_CONDITION: &str = "trunk";
+
+/// [`evaluate`], with a merge also held on `trunk`: blocked while it is red, naming its failing
+/// checks; waiting while they run; met when green or not yet known. Propagates are not held on it.
+pub fn evaluate_with_trunk(
+    schedule: &Schedule,
+    snapshot: &ScheduleSnapshot,
+    trunk: &TrunkVerdict,
+) -> ScheduleView {
+    // TODO(trunk-readiness): implement
+    let _ = trunk;
+    evaluate(schedule, snapshot)
+}
+
 /// Merges for every item of a wave that has an open PR, bottom-up (`items` in line order with whether
 /// each has an open, unmerged PR). `armed_at` is left empty for the caller to stamp.
 pub fn schedule_wave(items: &[(String, bool)], skip_review: bool, armed_by: &str) -> Vec<Schedule> {

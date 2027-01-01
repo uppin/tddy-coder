@@ -20,6 +20,7 @@ pub const CI_SLOTS_KEY: &str = "limits.ci_slots";
 pub const LANE_CAP_KEY: &str = "limits.lane_cap";
 pub const DISK_FLOOR_KEY: &str = "limits.disk_floor";
 pub const HOST_SHUTDOWN_KEY: &str = "limits.host_shutdown";
+pub const TRUNK_RED_KEY: &str = "trunk.red";
 
 /// What the daemon knows outside the queue when holds are evaluated.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -59,6 +60,8 @@ pub enum Hold {
         host: String,
         at_unix_ms: u64,
     },
+    /// `#queue-truth` 12/12: the trunk is red — holds every item with an open PR.
+    TrunkRed { since_unix_ms: u64 },
 }
 
 /// An item's readiness: its unmet needs come first, then its holds.

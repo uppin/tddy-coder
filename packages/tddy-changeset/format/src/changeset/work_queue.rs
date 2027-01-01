@@ -32,6 +32,30 @@ pub struct WorkQueue {
     /// What the queue's owner set to hold items back (`#queue-truth` 6/12); none when unset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub limits: Option<QueueLimits>,
+    /// The queue's trunk as last read from GitHub (`#queue-truth` 12/12).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trunk: Option<TrunkState>,
+}
+
+/// A queue's trunk (`#queue-truth` 12/12): its tip and the checks at it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct TrunkState {
+    pub branch: String,
+    pub tip_sha: String,
+    pub checks: TrunkChecks,
+    /// When the trunk last turned red; `None` while it is not red.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub red_since_unix_ms: Option<u64>,
+    pub observed_at_unix_ms: u64,
+}
+
+/// The checks at the trunk's tip.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum TrunkChecks {
+    Green,
+    Running,
+    Red { failing: Vec<String> },
 }
 
 /// Limits a queue's owner sets (`#queue-truth` 6/12), each optional: an item whose needs are met is

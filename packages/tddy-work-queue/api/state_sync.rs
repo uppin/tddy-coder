@@ -449,3 +449,21 @@ pub trait QueueSessionReports: Send + Sync {
         report: &tddy_work_queue_rules::item_reports::ItemReport,
     ) -> Result<Vec<QueueChange>, StateSyncError>;
 }
+
+// ── `#queue-truth` 12/12: the queue's trunk ──────────────────────────────────────────────────────
+
+/// What the daemon's GitHub inbox knows of a queue's trunk; the daemon fills it from
+/// `branch_commits` and `checks_at(tip)`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct TrunkReading {
+    pub branch: String,
+    pub tip_sha: String,
+    pub checks: tddy_changeset_format::changeset::TrunkChecks,
+    /// How many trunk commits each item's branch lacks, by item id (open-PR items only).
+    pub behind_by: std::collections::BTreeMap<String, u32>,
+}
+
+#[async_trait]
+pub trait TrunkReadings: Send + Sync {
+    async fn read_trunk(&self, queue_owner_session_id: &str) -> Result<TrunkReading, String>;
+}
