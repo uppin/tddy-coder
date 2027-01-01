@@ -150,7 +150,7 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 - **A report answers at once when the queue's host can't take it. It doesn't wait out the 2-minute window.** A tool call blocked for two minutes stalls the agent. The error names the host and the route's reason, and the batch stays in the outbox for the next delivery pass, so nothing is lost.
 - **`apply_confirmed` is added to cross-host-sync's `RoutedStateSync`.** The method is additive, and a report needs delivery confirmed before the call answers. `apply` stays fire-and-keep.
 - **A note is the `report.note` signal.** Each note's write is a change-log entry through the door, which is how the log keeps notes, and the latest shows on the item.
-- **No `tddy-tools/src/exec_tool_admission.rs` edit (flat-deps, 2027-01-01).** After P383 (#1711), `work_*` tool definitions stay in `tddy-tool-engine/src/`, and a new queue tool needs no edit in `tddy-tools/src`; only its name goes in `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs`. This node needs #1711 (queue item n185).
+- **No `tddy-tools/src/exec_tool_admission.rs` edit (flat-deps, 2027-01-01).** After P383 (#1711), `work_*` tool definitions stay in `tddy-tool-engine/src/`, and a new queue tool needs no edit in `tddy-tools/src`; only its name goes in `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs`. This node needs #1711.
 - Narrow write for addressed sessions (own item, report keys only) rather than owner-equivalent access.
 - The call waits for the ack (loud) — a report that returns success is on the queue's host.
 - Risk: rows 1, 2, 3, 5, 6.
