@@ -1,0 +1,186 @@
+# Changeset: Readiness holds — CI slot caps, lane caps, disk floors and host shutdown hold items, shown as the reason they are not ready
+
+**Date**: 2027-01-01
+**Status**: 🚧 In Progress
+**Type**: Feature
+**Complexity**: 4 — several packages, new readiness holds with sources (host roster, inbox checks, lifecycle signals), a store-format addition
+**Snapshot mode:** full
+**Streak:** `#queue-truth` n6/12 — branch `feature/queue-truth/readiness-limits`
+**Implementer sizing:** [G] Sonnet · high · [W] Opus · low
+
+## Affected Packages
+
+- `tddy-changeset-format`
+- `tddy-work-queue`
+- `tddy-tool-engine`
+- `tddy-daemon-rpc`
+- `tddy-tools`
+- `tddy-service-interface`
+- `tddy-daemon`
+- `tddy-workqueue-web`
+
+## Related Feature Documentation
+
+- PRD: [`PRD-2027-01-01-queue-truth-readiness-limits.md`](../../ft/coder/1-WIP/PRD-2027-01-01-queue-truth-readiness-limits.md)
+- [`docs/ft/coder/pr-stacking.md`](../../ft/coder/pr-stacking.md) — the work queue product reference
+- [`packages/tddy-session-activity/docs/session-notifications.md`](../../../packages/tddy-session-activity/docs/session-notifications.md) § Work-queue changes, § The pull-request watch
+- Initial discovery: [`2027-01-01-queue-truth-readiness-limits-initial-discovery.md`](2027-01-01-queue-truth-readiness-limits-initial-discovery.md)
+
+## Summary
+
+Readiness today is only unmet `needs`. This node adds **holds**: queue-level limits (`WorkQueue.limits { ci_slots, lane_cap, disk_floor_bytes }`, set by the owner with `work_queue_set_limits`) and host facts (free disk, scheduled shutdown from the host roster) evaluated into `limits.*` signals through n1's door, and read by waves/readiness: an item whose needs are met but which a hold keeps back reads *held: <reason>*, the Start control warns with it, and each hold's arrival and release is a `work_queue` activity.
+
+## Background
+
+**Operator intent (2027-01-01):** the work queue becomes the single source of truth and the common
+ground between the orchestrator agent and the operator. The orchestrator acts only through the queue
+and learns of changes only from its activity events; the operator sees the live state in the queue
+view; outside events sync into the daemon-side state, and each change fires an activity event and
+refreshes the UI.
+
+**State A for this node:**
+
+- Readiness = binding needs only (`rules/src/waves.rs:194`).
+- Disk floor 25 GiB enforced only for group member worktrees (`tddy-worktree-service/api/filesystem_space.rs:16`).
+- No CI slot or lane caps; host shutdown is a `Host` notification to the roster owner only.
+
+**State B:**
+
+- `WorkQueue.limits` (all optional) and a pure `holds` evaluator in `rules/src/readiness_holds.rs`: CI slots = items whose PR head has queued/running checks (inbox rows); lane = items whose `session.lifecycle` is running (n1's signal); disk = the item session's host free bytes vs floor; host = scheduled shutdown within the window.
+- `limits.*` signals written through the door by `src/state_sync/limits.rs` on each relevant event (inbox check event, lifecycle change, roster poll).
+- `queue_waves` readiness carries holds; `work_queue_waves`, `work_queue_status` and the row's readiness text show them.
+
+## Scope
+
+- [ ] Model + `work_queue_set_limits` tool/RPC.
+- [ ] Holds evaluator + sources.
+- [ ] Readiness output + view text + Start warning.
+- [ ] Docs § Readiness holds.
+
+## File footprint
+
+Every file this node is expected to create or edit, with the flat-deps allowlist rows whose cut
+touches the same file (orchestrator's overlap list of 2027-01-01). Pass 2 and `/green` keep it
+accurate; a file added later is added here.
+
+| Path | Change | Overlapping flat-deps rows |
+|---|---|---|
+| `packages/tddy-changeset/format/src/changeset/work_queue.rs` | edit — `QueueLimits` | none |
+| `packages/tddy-work-queue/rules/src/{readiness_holds.rs (new), waves.rs}` | new/edit | none |
+| `packages/tddy-work-queue/src/state_sync/limits.rs` | new — sources → signals | none |
+| `packages/tddy-work-queue/src/inbox_reads.rs` | edit — holds in the status view | none |
+| `packages/tddy-work-queue/tests/readiness_limits_acceptance.rs` | new | none |
+| `packages/tddy-tool-engine/src/work_queue_limits_tools.rs` | new — `work_queue_set_limits` | none |
+| `packages/tddy-daemon-rpc/src/exec_tool/work_queue_tools/limits_ops.rs` | new — handler | none (new file) |
+| `packages/tddy-daemon-rpc/src/exec_tool/{work_queue_tools.rs, project_home.rs}, exec_tool/work_queue_tools/shape.rs` | edit — routing, readiness in the answer | P126/P128 (row 5), P151 (row 6) |
+| `packages/tddy-tools/src/exec_tool_admission.rs` | edit — admit the tool | P383 (row 1), P373/P380 (row 2) |
+| `packages/tddy-service-interface/proto/work_queue.proto` | edit — `SetWorkQueueLimits`, holds on status/waves | none |
+| `packages/tddy-daemon/src/runtime/queue_state_sync.rs` | edit — roster source port | none |
+| `packages/tddy-workqueue-web/src/{WaveLanes.tsx, startBlockers.ts, WorkQueueStatusBar.tsx}` | edit — held reason, Start warning, limits popover | none |
+
+## Responsibility
+
+- Owns `QueueLimits`, the holds evaluator, `limits.*` keys, `work_queue_set_limits`, holds in readiness outputs and the view.
+
+## Boundaries
+
+- Does not hold on trunk health or base freshness (n12 adds those holds on this surface).
+- Does not stop or refuse a running session; holds are readiness, not enforcement.
+- Does not change schedule conditions.
+
+## Placement
+
+**Streak:** `#queue-truth` — n6 of 12
+**Unit:** stack `state-sync` — position 4 of 10 (n1 · n4 · n5 · **n6** · n7 · n8 · n9 · n10 · n11 · n12)
+**Base:** `feature/queue-truth/target-sync` (n5)
+**Snapshot mode:** full — the worktree builds Rust normally
+**Why stacked:** stacked above n1: holds are written through n1's door and the lane count reads n1's `session.lifecycle` signal.
+
+## Dependencies
+
+What each node this PR depends on delivers that this PR consumes. These surfaces are **theirs to
+create**; implementing one here collides with the PR that owns it.
+
+| Node | What it delivers | How this PR consumes it | This PR does NOT |
+|---|---|---|---|
+| n1 `state-sync` | door, `ItemSignal`, `session.lifecycle` | writes `limits.*`; counts running lanes from `session.lifecycle` | add lifecycle mapping or change the door |
+
+## Draft PR contract
+
+The **first push** of this PR (pass 2, commit 2) — never its deliverable. `/green` implements the same
+surface in this PR.
+
+- `QueueLimits`, `readiness_holds::{evaluate_holds, Hold}`, `work_queue_set_limits` definition, proto fields; failing tests.
+
+## Green wave
+
+**Wave:** 2 of 3
+**Greenable independently:** after n1 is green — the lane-cap test drives lifecycle through n1's subscriber
+**Concurrent with:** n4, n5, n7, n8, n9, n10 (wave 2)
+**Blocks:** n12 `trunk-readiness` (adds trunk holds on this surface)
+**Flat-deps gate:** rows 1, 2 (admission), 5, 6 (daemon-rpc routing/shape). Contracts proceed now.
+
+The streak's real dependency edges (behaviour needs marked `⇒`):
+
+    n1 ⇒ n4, n5, n6, n7, n8, n9, n10   n4, n5 ⇒ n11   n6 ⇒ n12   (n2, n3: standalone)
+
+## Acceptance tests (planned)
+
+- **`an_item_past_the_ci_slot_cap_is_held_with_the_reason`** — `packages/tddy-work-queue/tests/readiness_limits_acceptance.rs`
+  Cap 2, two items with running checks: a third ready item reads held: CI slots 2/2.
+- **`a_released_hold_makes_the_item_ready_and_is_announced`** — `packages/tddy-work-queue/tests/readiness_limits_acceptance.rs`
+  Checks finish → hold released → one change + activity.
+- **`a_host_below_the_disk_floor_holds_items_whose_session_runs_there`** — `packages/tddy-work-queue/tests/readiness_limits_acceptance.rs`
+  Roster fake reports 10 GiB free, floor 15 GiB.
+- **`a_host_shutting_down_holds_new_starts_on_it`** — `packages/tddy-work-queue/tests/readiness_limits_acceptance.rs`
+  Scheduled shutdown within the window → held: host shutting down at …
+- **`the_lane_cap_counts_running_sessions`** — `packages/tddy-work-queue/tests/readiness_limits_acceptance.rs`
+  Lane cap 2 with two running lifecycles holds the third.
+- **`holds_never_replace_unmet_needs`** — `packages/tddy-work-queue/rules/tests/readiness_holds_unit.rs`
+  An item with an unmet need reports the need, not the hold.
+- **`a held item's Start warns with the hold`** — `packages/tddy-workqueue-web/cypress/component/WorkQueueReadinessHoldsAcceptance.cy.tsx`
+  Readiness text and Start warning name the hold.
+
+## Green steps
+
+1. `/pr-stack-rebase` onto n4's tip (its predecessor); confirm n1's tests pass (behaviour need).
+2. Model + pure evaluator with unit tests.
+3. Sources in `state_sync/limits.rs` (inbox check rows, lifecycle signals, roster port).
+4. Readiness outputs (`inbox_reads.rs`, waves), proto fields.
+5. Tool + handler + admission (after rows 1, 2, 5, 6 land).
+6. View: held reason, Start warning, limits popover.
+7. Run the scoped gates for every package in the footprint (`./test -p <pkg>`, `scripts/bazel-lint.sh //packages/<pkg>:all`; for web, the one `:component-<n>` group holding this node's spec) and say which packages were verified.
+8. Update this changeset's `## File footprint` with any file the implementation added, then commit and push the milestone (`/green` pushes at every milestone).
+
+## Decisions & Trade-offs
+
+- Holds are readiness, not enforcement — the orchestrator decides; an enforcing refusal is a future enhancement.
+- Limits live on the queue (one orchestrator's policy), host facts come from the roster.
+- Risk: rows 1, 2, 5, 6.
+
+## TODO
+
+- [x] Record initial discovery (`2027-01-01-queue-truth-readiness-limits-initial-discovery.md`)
+- [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
+- [x] Create/update PRD documentation
+- [x] Create changeset (this document)
+- [ ] Create failing acceptance tests
+- [ ] Run acceptance tests (verify they fail)
+- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
+- [ ] TDD Red — write failing unit/integration tests
+- [ ] TDD Green — implement with quality code
+- [ ] Update documentation with progress
+- [ ] Repeat Red→Green→Update cycle until feature complete
+- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [ ] Validate changes (/validate-changes)
+- [ ] Refactor issues from change validation
+- [ ] Decision recorded — development complete
+- [ ] Validate tests (/validate-tests)
+- [ ] Refactor test issues
+- [ ] Validate production readiness (/validate-prod-ready)
+- [ ] Refactor production readiness issues
+- [ ] Analyze code quality (/analyze-clean-code)
+- [ ] Refactor code quality issues
+- [ ] Final validation (/validate-changes)
+- [ ] Linting and formatting (`scripts/bazel-lint.sh //packages/{package}:all`, `scripts/bazel-lint.sh --fix-format`)
+- [ ] Decision recorded — scope developed, every gap decided: ready to wrap
