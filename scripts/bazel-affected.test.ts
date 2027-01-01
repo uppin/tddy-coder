@@ -93,6 +93,7 @@ describe("the changed Rust code", () => {
     tests: inCore("core-unit", "test-shape"),
     link: [],
     "host-tests": inCore("nonhermetic-test-size"),
+    "livekit-tests": [],
   };
   /** What a change to the production code of `core` selects: the package, and what uses it. */
   const CORE_AND_DEPENDENTS = {
@@ -103,6 +104,7 @@ describe("the changed Rust code", () => {
     tests: ["//packages/app:test-installer", ...ALL_OF_CORE.tests],
     link: [],
     "host-tests": ALL_OF_CORE["host-tests"],
+    "livekit-tests": [],
   };
 
   test.each([
@@ -359,6 +361,71 @@ describe("the tests that need host tools", () => {
   });
 });
 
+describe("the tests that need a LiveKit server", () => {
+  const nonhermetic = (pkg: string, name: string, ...tags: string[]): Rule => ({
+    ...rule(`//packages/${pkg}:nonhermetic-test-${name}`, "rust_test", [`//packages/${pkg}:tests/${name}.rs`, "//packages/core:core"], [...NONHERMETIC, ...tags]),
+    sources: [`//packages/${pkg}:tests/${name}.rs`],
+  });
+  const ROOM = nonhermetic("core", "room", "livekit");
+  const USES_CORE = nonhermetic("app", "call", "livekit");
+  /** Each needs something besides the server, or runs in another check. */
+  const NOT_THERE = [
+    nonhermetic("core", "rig", "livekit", "e2e"),
+    nonhermetic("core", "page", "livekit", "web"),
+    nonhermetic("core", "program", "livekit", "web-rust"),
+    nonhermetic("core", "guest", "livekit", "qemu"),
+    nonhermetic("core", "tmux-room", "livekit", "host-tools"),
+    nonhermetic("core", "root-room", "livekit", "host-root"),
+    nonhermetic("core", "jail-room", "livekit", "cgroups"),
+    nonhermetic("core", "tmux", "host-tools"),
+    { ...nonhermetic("core", "hermetic"), tags: ["livekit"] },
+  ];
+  const WITH_ROOMS: Graph = {
+    packages: ["", "packages/core", "packages/app"],
+    rules: [
+      { ...rule("//packages/core:core", "rust_library", ["//packages/core:src/lib.rs"]), sources: ["//packages/core:src/lib.rs"] },
+      ROOM,
+      ...NOT_THERE,
+      USES_CORE,
+    ],
+  };
+  const selectionOf = (...changes: Change[]) => changedScope(changes, WITH_ROOMS);
+
+  test("of a changed package and of what depends on it are listed to run against a server", () => {
+    // When
+    const selected = selectionOf(modified("packages/core/src/lib.rs"));
+
+    // Then
+    expect(selected["livekit-tests"]).toEqual([USES_CORE.label, ROOM.label]);
+  });
+
+  test("are still linked by the required checks, and are in none of their runs", () => {
+    // When
+    const { tests, link } = selectionOf(modified("packages/core/src/lib.rs"));
+
+    // Then
+    expect(link).toContain(USES_CORE.label);
+    expect(tests).not.toContain(ROOM.label);
+  });
+
+  test("a changed one is selected alone", () => {
+    expect(selectionOf(modified("packages/core/tests/room.rs"))["livekit-tests"]).toEqual([ROOM.label]);
+  });
+
+  test("a changed one that needs more than the server, or is an e2e rig, is not listed", () => {
+    const changes = ["rig", "page", "program", "guest", "tmux-room", "root-room", "jail-room", "tmux", "hermetic"];
+
+    expect(selectionOf(...changes.map((name) => modified(`packages/core/tests/${name}.rs`)))["livekit-tests"]).toEqual([]);
+  });
+
+  test("none of them is offered the host's tools as well", () => {
+    const { "host-tests": onHost, "livekit-tests": withServer } = changedScope([], WITH_ROOMS, { all: true });
+
+    expect(withServer).toEqual([USES_CORE.label, ROOM.label]);
+    expect(onHost).toEqual(["//packages/core:nonhermetic-test-tmux"]);
+  });
+});
+
 describe("the web rules", () => {
   const ROOT = join(import.meta.dir, "..");
   /** The Bazel files a package or another rule file could load the web rules from. */
@@ -450,6 +517,7 @@ describe("a Rust target that reaches the web bundle", () => {
       tests: [],
       link: [],
       "host-tests": [],
+      "livekit-tests": [],
     });
   });
 });

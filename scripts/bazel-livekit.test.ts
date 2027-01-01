@@ -167,19 +167,19 @@ describe("the LiveKit suites", () => {
   });
 });
 
-describe("the Rust LiveKit e2e tests check", () => {
-  test("runs scripts/bazel-livekit.sh and no cargo", () => {
+describe("the job behind the Rust LiveKit e2e tests check", () => {
+  test("runs the changed tests through bazel-changed.ts, which hands them to bazel-livekit.sh, and no cargo", () => {
     // Given
-    const { jobs } = Bun.YAML.parse(readFileSync(join(ROOT, ".github/workflows/ci.yml"), "utf8")) as {
+    const { jobs } = Bun.YAML.parse(readFileSync(join(ROOT, ".github/workflows/bazel.yml"), "utf8")) as {
       jobs: Record<string, { name?: string; steps?: { run?: string }[] }>;
     };
 
     // When
-    const check = Object.values(jobs).find((job) => job.name === "Rust LiveKit e2e tests");
-    const commands = (check?.steps ?? []).map((step) => step.run ?? "").join("\n");
+    const tests = Object.values(jobs).find((job) => job.name === "Test changed Rust code with LiveKit");
+    const commands = (tests?.steps ?? []).map((step) => step.run ?? "").join("\n");
 
     // Then
-    expect(commands).toContain("scripts/bazel-livekit.sh");
+    expect(commands).toContain("scripts/bazel-changed.ts test --livekit");
     expect(commands).not.toContain("cargo");
   });
 });

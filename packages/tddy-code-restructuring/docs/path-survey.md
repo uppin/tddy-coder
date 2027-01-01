@@ -13,7 +13,7 @@ what the file names:
 |---|---|---|
 | `header::repointed_header_at` | every surveyed path | the edits that re-point each path, headers and bodies; the crates the file names; the edges back to the origin |
 | `refusals::refuse_a_dependency_cycle` | the edges | the cycle refusal, listing every path that forced it |
-| `moving::Move::destination_manifest` | the crates named, split by `#[cfg(test)]` | `[dependencies]`, `[dev-dependencies]` and target-table lines, copied from the origin's manifest |
+| `moving::Move::destination_manifest` | the crates named, split by `#[cfg(test)]` | `[dependencies]`, `[dev-dependencies]` and target-table lines, copied from the origin's manifest; an interface's label goes to `bazel_deps` instead |
 | `item_move::canonical_paths` (through `crate_move::survey`, now `pub(crate)`) | each `crate::`-headed path whose `defined_at` differs from what is written | the rewritten moved text, and a note naming every path rewritten or left |
 | `repoint_facade::rewrite` (through `crate_move::survey`, `pub(crate)`) | each path whose `defined_at` differs from `resolved` **and** whose defining crate is not the file's own | the rewritten paths of one file (or of every file of one module), and a note naming every path rewritten |
 
@@ -90,8 +90,9 @@ other consumers.
 A path is surveyed when its first segment is `crate`, `self` or `super`, or names a crate. In a `use`
 item the first segment is a crate unless the file binds the name itself — a module it declares, a name
 its `use` items bring in, an item it defines (`names_bound_by`) — and unless it is a built-in root
-(`std`, `core`, `alloc`). In code the first segment must also be declared by the origin's manifest, in
-any dependency table — plain, dev or target-specific (`declares_dependency_in_any_table`):
+(`std`, `core`, `alloc`). In code the first segment must also be declared by the origin: by its manifest,
+in any dependency table — plain, dev or target-specific (`declares_dependency_in_any_table`) — or, for an
+interface, by its build file (`contract_crates`, [bazel-workspaces.md](bazel-workspaces.md#moves)):
 `PermissionMode::Plan` and `mpsc::channel` are paths too, and a dependency line for either would be an
 edit nobody asked for. A `use` group with nothing before it names no path.
 
@@ -99,8 +100,8 @@ A crate imported under its own name is surveyed as that crate. `use async_trait:
 `use anyhow::{anyhow, Result};` bind a name that is also the head of their own path, which would read as
 the file binding the head itself (`bound_only_by_their_own_crate`). A name is dropped from the bound set
 only when every `use` binding it is a leaf of at least two segments, with no alias, whose first segment is
-that name, nothing else binds it (no `mod x`, no item `x`, no `use other::x`), and the origin's manifest
-declares it in some table. A module, an item or another import of the same name still shadows the crate.
+that name, nothing else binds it (no `mod x`, no item `x`, no `use other::x`), and the origin declares it,
+in some table of its manifest or as an interface in its build file. A module, an item or another import of the same name still shadows the crate.
 
 ## Resolution
 

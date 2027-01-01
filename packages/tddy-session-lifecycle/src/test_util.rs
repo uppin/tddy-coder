@@ -99,6 +99,33 @@ fn new_connection_service(
     service
 }
 
+/// The host [`builtin_coding_agents`] resolves on: no environment variable and an empty `PATH`, its
+/// two file questions answered from the given filesystem port.
+struct FsOnlyToolHost {
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+}
+
+impl tddy_actions_contract::ToolHost for FsOnlyToolHost {
+    fn env_var(&self, _name: &str) -> Option<String> {
+        None
+    }
+
+    fn path_dirs(&self) -> Vec<PathBuf> {
+        Vec::new()
+    }
+
+    fn is_executable_file(&self, path: &std::path::Path) -> bool {
+        self.fs.metadata_follow(path).is_ok_and(|meta| {
+            meta.kind == tddy_fs_contract::FsKind::File
+                && meta.mode.is_none_or(|mode| mode & 0o111 != 0)
+        })
+    }
+
+    fn canonicalize(&self, path: &std::path::Path) -> std::io::Result<PathBuf> {
+        self.fs.canonicalize(path)
+    }
+}
+
 /// The coding agents of a fixture host: every built-in spec, with no `<tddyhome>/tools` overrides,
 /// resolved the way the daemon resolves them ([`tddy_agent_launch::host_coding_agents`]) — so
 /// `tddy-tools` is the build's own (`CARGO_BIN_EXE_tddy-tools`, or the sibling of the test binary in
@@ -113,6 +140,7 @@ pub fn builtin_coding_agents(
 ) -> Arc<tddy_agent_launch::spec_launch::HostCodingAgents> {
     tddy_agent_launch::host_coding_agents::host_coding_agents(
         fs,
+        Arc::new(FsOnlyToolHost { fs: Arc::clone(fs) }),
         std::path::Path::new("/nonexistent-tddy-home"),
     )
     .expect("the built-in coding agents load")

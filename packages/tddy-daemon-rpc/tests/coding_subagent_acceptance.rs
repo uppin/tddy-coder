@@ -82,10 +82,8 @@ impl RecordingLauncher {
                     )],
                 ))
             }),
-        )
-        .with_coding_agents(tddy_session_lifecycle::test_util::builtin_coding_agents(
-            &tddy_fs_testing::disk_fs(),
-        ));
+            tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
+        );
         Arc::new(Self {
             dir: dir.to_path_buf(),
             launches: Mutex::new(Vec::new()),
@@ -543,7 +541,9 @@ async fn an_acp_allowed_agent_is_listed_as_a_coding_agent_with_its_default_model
                     tddy_fs_testing::disk_fs(),
                 ),
             ),
-            tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
+            tddy_agent_launch::host_coding_agents::no_coding_agents(std::sync::Arc::new(
+                tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),
+            )),
             tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_harness_profiles(std::sync::Arc::new(

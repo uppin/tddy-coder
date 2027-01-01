@@ -17,6 +17,7 @@
 use std::collections::BTreeSet;
 
 use super::destination::Destination;
+use super::header::written_prefix;
 use super::source_scan::{items_of_module, ChildModule, ModuleItems};
 use super::survey::resolved_against;
 use super::{malformed, Result};
@@ -51,6 +52,27 @@ pub(crate) fn followed(
     Ok(walk
         .follow_absolute(origin, &segments)?
         .unwrap_or_else(|| path.to_string()))
+}
+
+/// What `path`, which `origin` passes on from the crate `defining`, is called there, with how many bytes
+/// of `path` that replaces. A walk that ends in another crate says nothing of the modules on the way, and
+/// the origin's name alone is replaced.
+///
+/// # Errors
+///
+/// Refuses for every reason [`followed`] does.
+pub(crate) fn passed_on(
+    workspace: &Workspace<'_>,
+    origin: &Destination,
+    path: &str,
+    defining: &str,
+) -> Result<(usize, String)> {
+    let written = written_prefix(path);
+    let reached = followed(workspace, origin, written)?;
+    Ok(match reached.split("::").next() == Some(defining) {
+        true => (written.len(), reached),
+        false => (origin.extern_name.len(), defining.to_string()),
+    })
 }
 
 /// A module's text, and where the files of its own child modules live.
