@@ -7,7 +7,6 @@
 use super::branch_legs::{base_sync_unavailable, base_sync_view, worktree_leg};
 use super::project_stacks::{require_a_stack, work_queue_target};
 use super::{wire_same_anyhow, WorkQueueRpcHandler};
-use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::types::BranchSession;
 use tddy_service_interface::proto::work_queue::{
@@ -47,7 +46,9 @@ impl WorkQueueRpcHandler {
         if req.base_branch.trim().is_empty() {
             return Err(Status::invalid_argument("base_branch is required"));
         }
-        let sessions_base = sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let session_dir = self.session_dir_for_target(&sessions_base, &target)?;
         require_a_stack(&self.fs, &session_dir)?;

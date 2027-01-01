@@ -38,11 +38,9 @@ use std::sync::Arc;
 
 use tddy_agent_launch::conversation_spawn::session_tool_role;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
-use tddy_daemon_kernel::daemon_identity::{
+use tddy_daemon_kernel_api::api::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
-use tddy_daemon_kernel::user_paths::projects_path_for_user;
-use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
@@ -84,7 +82,9 @@ impl ExecToolRpcHandler {
         project_id: &str,
     ) -> Result<(), Status> {
         let os_user = self.os_user_of(session_token)?;
-        let projects_dir = projects_path_for_user(&os_user, Some(&self.tddy_data_dir))
+        let projects_dir = self
+            .user_dirs
+            .projects_path_for_user(&os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
         tddy_projects::project_storage::refuse_if_project_deleted(
             self.fs.as_ref(),
@@ -216,6 +216,7 @@ impl ExecToolRpcHandler {
             os_user,
             sessions_base: sessions_base.to_path_buf(),
             tddy_data_dir: self.tddy_data_dir.clone(),
+            user_dirs: Arc::clone(&self.user_dirs),
             identity: SessionAccountAccess::new(
                 &self.fs,
                 self.project_home_host.credential_vaults.clone(),
@@ -300,7 +301,9 @@ impl ExecToolRpcHandler {
     ) -> Result<Vec<ToolDef>, Status> {
         validate_session_id_segment(session_id)
             .map_err(|e| Status::invalid_argument(e.message()))?;
-        let sessions_base = sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let session_dir = unified_session_dir_path(&sessions_base, session_id);
         let metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir).map_err(|e| {

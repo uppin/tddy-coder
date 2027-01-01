@@ -14,7 +14,6 @@ use std::path::{Path, PathBuf};
 use tddy_core::changeset::WorkQueue;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_core::work_queue_store::{WorkQueueRecord, WorkQueueStore, WorkQueueStoreError};
-use tddy_daemon_kernel::user_paths::{projects_path_for_user, sessions_base_for_user};
 use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_projects::project_storage;
 use tddy_rpc::Status;
@@ -179,7 +178,7 @@ pub(super) fn next_free_node_id(stack: &WorkQueue) -> String {
 
 impl WorkQueueRpcHandler {
     pub(crate) fn local_instance_id(&self) -> String {
-        tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(&self.config)
+        tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config(&self.config)
     }
 
     pub(crate) fn authenticated_os_user(&self, session_token: &str) -> Result<String, Status> {
@@ -200,7 +199,8 @@ impl WorkQueueRpcHandler {
     }
 
     pub(crate) fn sessions_base(&self, os_user: &str) -> Result<PathBuf, Status> {
-        sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
+        self.user_dirs
+            .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))
     }
 
@@ -263,7 +263,9 @@ impl WorkQueueRpcHandler {
     ) -> Result<Option<PathBuf>, Status> {
         match target {
             WorkQueueTarget::Address(address) => {
-                let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
+                let projects_dir = self
+                    .user_dirs
+                    .projects_path_for_user(os_user, Some(&self.tddy_data_dir))
                     .ok_or_else(|| Status::internal("could not resolve projects path"))?;
                 Ok(project_storage::find_project_on(
                     self.fs.as_ref(),

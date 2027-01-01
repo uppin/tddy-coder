@@ -7,7 +7,6 @@
 use super::project_stacks::{require_a_stack, work_queue_target, WorkQueueTarget};
 use super::WorkQueueRpcHandler;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
-use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::work_queue::{
@@ -40,7 +39,9 @@ impl WorkQueueRpcHandler {
             return Err(Status::invalid_argument("title is required"));
         }
         let os_user = &os_user_owned;
-        let sessions_base = sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         if let WorkQueueTarget::Address(address) = &target {
             let added = self.add_work_item_to_store(&sessions_base, address, &req)?;
@@ -151,7 +152,9 @@ impl WorkQueueRpcHandler {
         }
 
         let os_user = resolve_os_user(&self.config, &self.user_resolver, &req.session_token)?;
-        let sessions_base = sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         validate_session_id_segment(&req.orchestrator_session_id)
             .map_err(|e| Status::invalid_argument(e.message()))?;

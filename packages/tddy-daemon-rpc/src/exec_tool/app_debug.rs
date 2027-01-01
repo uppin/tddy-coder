@@ -16,7 +16,7 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_app_debug::{Admitted, AppDebug, AuditOutcome, Outgoing, WindowInfo};
-use tddy_daemon_kernel::daemon_identity::{
+use tddy_daemon_kernel_api::api::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
 use tddy_rpc::Status;

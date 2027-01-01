@@ -45,9 +45,9 @@ use crate::RpcHandlers;
 /// (`rpc_handlers_shape` AC4/AC5).
 fn a_bare_host_service(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    config: &tddy_daemon_kernel::config::DaemonConfig,
+    config: &tddy_daemon_kernel_config::DaemonConfig,
     tddy_data_dir: &std::path::Path,
-    user_resolver: tddy_daemon_kernel::SessionUserResolver,
+    user_resolver: tddy_daemon_kernel_api::api::SessionUserResolver,
 ) -> Arc<HostServiceImpl> {
     Arc::new(HostServiceImpl::new(
         config.clone(),

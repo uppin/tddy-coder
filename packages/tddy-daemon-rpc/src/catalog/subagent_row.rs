@@ -67,7 +67,7 @@ pub(super) fn coding_agent_info(
 pub(super) fn coding_agent_rows(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: &std::path::Path,
-    config: &tddy_daemon_kernel::config::DaemonConfig,
+    config: &tddy_daemon_kernel_config::DaemonConfig,
     daemon_instance_id: &str,
     model_rows: &[SubagentInfo],
     coding_agents: &tddy_coding_agent_specs::CodingAgentRegistry,

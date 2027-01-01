@@ -46,8 +46,9 @@ use std::sync::{Arc, OnceLock};
 
 use tddy_coding_subagent::ApprovalRoutes;
 use tddy_credentials_api::api::CredentialVaults;
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
+use tddy_daemon_kernel_api::api::UserDirs;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_host_service::{GithubCli, HostServiceImpl};
 use tddy_rpc::Status;
 use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
@@ -71,6 +72,8 @@ pub struct ExecToolRpcHandler {
     config: DaemonConfig,
     user_resolver: SessionUserResolver,
     tddy_data_dir: PathBuf,
+    /// Where a user's sessions, projects and repositories live, as the host resolves it.
+    user_dirs: Arc<dyn UserDirs>,
     /// The filesystem port every session-directory, changeset and project-registry read of the
     /// exec tools runs through, shared with the host.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
@@ -246,6 +249,7 @@ impl ExecToolRpcHandler {
             config: host.config().clone(),
             user_resolver: host.user_resolver(),
             tddy_data_dir: host.tddy_data_dir().to_path_buf(),
+            user_dirs: host.user_dirs(),
             fs: host.fs(),
             git: host.git(),
             host_git: host.host_git(),

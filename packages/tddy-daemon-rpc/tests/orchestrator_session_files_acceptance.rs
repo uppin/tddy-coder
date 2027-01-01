@@ -10,7 +10,7 @@ use std::path::{Path, PathBuf};
 mod host_git;
 
 use host_git::test_service;
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::Request;
 use tddy_service_interface::proto::exec_tools::{

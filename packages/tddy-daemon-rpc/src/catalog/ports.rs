@@ -15,7 +15,7 @@ use super::agent_models::{
 use super::agent_rows::listed_agents;
 use super::subagent_row::{coding_agent_rows, subagent_info};
 use super::CatalogRpcHandler;
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 use tddy_session_lifecycle::connection_service::{
     resolvable_agent_defs, resolve_tddy_tools_path, wire_same,
 };
@@ -36,7 +36,7 @@ impl tddy_discovery::catalog_service::CatalogHandler for CatalogRpcHandler {
                 let label = t
                     .label
                     .as_deref()
-                    .and_then(tddy_daemon_kernel::trim_to_option)
+                    .and_then(tddy_daemon_kernel_api::api::trim_to_option)
                     .unwrap_or_else(|| t.path.clone());
                 CatalogToolInfo {
                     path: t.path.clone(),

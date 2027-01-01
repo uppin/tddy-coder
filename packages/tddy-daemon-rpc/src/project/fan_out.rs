@@ -7,8 +7,8 @@
 
 use std::future::Future;
 
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
-use tddy_daemon_kernel::peer_forwarding::CommonRoom;
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
 use tddy_rpc::{Code, Status};
 use tddy_service_interface::proto::project::UnconfirmedHost;
 

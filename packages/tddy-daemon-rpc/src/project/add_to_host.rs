@@ -3,7 +3,6 @@ use crate::project::coordinate_route::CoordinateRoute;
 use crate::project::entries::{self};
 use crate::project::ProjectRpcHandler;
 use std::path::PathBuf;
-use tddy_daemon_kernel::user_paths::{projects_path_for_user, repos_base_for_user};
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::project::{AddProjectToHostRequest, AddProjectToHostResponse};
@@ -45,7 +44,7 @@ impl ProjectRpcHandler {
                 room,
                 peer_instance_id,
             } => {
-                let inner = tddy_daemon_kernel::peer_calls::forward_add_project_to_host(
+                let inner = tddy_daemon_kernel_api::api::peer_calls::forward_add_project_to_host(
                     room,
                     &peer_instance_id,
                     &wire_same(&req)?,
@@ -55,7 +54,9 @@ impl ProjectRpcHandler {
             }
         };
 
-        let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
+        let projects_dir = self
+            .user_dirs
+            .projects_path_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
 
         // Asked before anything is cloned or registered.
@@ -100,7 +101,9 @@ impl ProjectRpcHandler {
             project_path_under_home_from_user_relative(os_user, user_rel)
                 .map_err(Status::invalid_argument)?
         } else {
-            let base = repos_base_for_user(os_user, self.config.repos_base_path_or_default())
+            let base = self
+                .user_dirs
+                .repos_base_for_user(os_user, self.config.repos_base_path_or_default())
                 .ok_or_else(|| Status::internal("could not resolve repos base path"))?;
             base.join(name)
         };

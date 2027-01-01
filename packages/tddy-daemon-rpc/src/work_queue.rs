@@ -37,8 +37,9 @@ use std::sync::{Arc, OnceLock};
 
 use prost::Message;
 use tddy_credentials_api::api::CredentialVaults;
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
+use tddy_daemon_kernel_api::api::UserDirs;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_session_files_api::api::host_documents::HostDocuments;
 use tddy_session_lifecycle::connection_service::{wire_same, DaemonSessionHost};
 use tddy_session_lifecycle::peer_routing::PeerRouting;
@@ -51,6 +52,8 @@ pub struct WorkQueueRpcHandler {
     config: DaemonConfig,
     user_resolver: SessionUserResolver,
     tddy_data_dir: PathBuf,
+    /// Where a user's sessions, projects and repositories live, as the host resolves it.
+    user_dirs: Arc<dyn UserDirs>,
     /// The filesystem port every session-directory, worktree and project-registry read of the
     /// PR-stack RPCs runs through, shared with the host.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
@@ -118,6 +121,7 @@ impl WorkQueueRpcHandler {
             config: host.config().clone(),
             user_resolver: host.user_resolver(),
             tddy_data_dir: host.tddy_data_dir().to_path_buf(),
+            user_dirs: host.user_dirs(),
             fs: host.fs(),
             git: host.git(),
             host_git: host.host_git(),

@@ -308,7 +308,7 @@ fn activity_json(activity: &tddy_session_activity_rules::activity_filter::Activi
 
 /// This moment, as the store's injected clock takes it.
 fn now_unix_ms() -> u64 {
-    tddy_daemon_kernel::now_unix_ms()
+    tddy_daemon_kernel_api::api::now_unix_ms()
 }
 
 #[async_trait]

@@ -10,6 +10,7 @@
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use tddy_core::changeset::WorkItemFile;
+use tddy_daemon_kernel_api::api::UserDirs;
 use tddy_git_exec_contract::GitProgram;
 use tddy_service_interface::proto::types::HostDocumentScope;
 use tddy_session_files_api::api::host_documents::{
@@ -23,6 +24,8 @@ use super::OpEnv;
 /// What the file ops need beyond the queue itself: the gates and caps of the host that holds it.
 pub(super) struct FileEnv {
     pub(super) os_user: String,
+    /// Where the user's sessions live, as the host resolves it.
+    pub(super) user_dirs: std::sync::Arc<dyn UserDirs>,
     pub(super) tddy_data_dir: PathBuf,
     pub(super) staging_base_dir: PathBuf,
     pub(super) max_attachment_bytes: u64,
@@ -164,8 +167,10 @@ fn read_source(
             // of the queue's project on this host lends a file, and only uploads and artifacts.
             let (scope, session_id) = crate::work_queue::session_file_source::session_file_read_of(
                 fs,
-                &files.os_user,
-                &files.tddy_data_dir,
+                files
+                    .user_dirs
+                    .sessions_base_for_user(&files.os_user, Some(&files.tddy_data_dir))
+                    .as_deref(),
                 &env.project_id,
                 queue_id,
                 session_id.as_deref(),

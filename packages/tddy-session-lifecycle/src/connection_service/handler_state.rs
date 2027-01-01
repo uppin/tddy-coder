@@ -75,6 +75,13 @@ impl DaemonSessionHost {
         &self.tddy_data_dir
     }
 
+    /// Where a user's sessions, projects and repositories live, for a handler sharing this host's
+    /// state.
+    #[must_use]
+    pub fn user_dirs(&self) -> Arc<dyn tddy_daemon_kernel_api::api::UserDirs> {
+        Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs)
+    }
+
     /// Where this host stages pre-session uploads — the root `UploadStagedAttachmentChunk`
     /// writes into, and a work item's attach fetches a staged file from.
     #[must_use]
@@ -207,7 +214,7 @@ impl DaemonSessionHost {
         PresenterObserverDeps {
             fs: std::sync::Arc::clone(&self.fs),
             tddy_data_dir: self.tddy_data_dir.clone(),
-            user_dirs: std::sync::Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
+            user_dirs: self.user_dirs(),
             operator_channel: self.operator_channel.clone(),
             session_notification_bus: self.installs.session_notification_bus.clone(),
         }
@@ -276,7 +283,7 @@ impl DaemonSessionHost {
             remote_git_repo_path: tddy_daemon_kernel_config::resolve_remote_git_repo_path(),
             config: self.config.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),
-            user_dirs: Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
+            user_dirs: self.user_dirs(),
             user_resolver: self.user_resolver.clone(),
             peer_routing: self.peer_routing.clone(),
             room_directory: Arc::clone(&self.ports.room_directory),
@@ -323,7 +330,7 @@ impl DaemonSessionHost {
             config: self.config.clone(),
             toolchain: tddy_spawn::toolchain::toolchain(&self.config),
             tddy_data_dir: self.tddy_data_dir.clone(),
-            user_dirs: Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
+            user_dirs: self.user_dirs(),
             session_files: self.host_session_files(),
             peer_routing: self.peer_routing.clone(),
             split_rooms: Arc::clone(&self.ports.split_rooms),

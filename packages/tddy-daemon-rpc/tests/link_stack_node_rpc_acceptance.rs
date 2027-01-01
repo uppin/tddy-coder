@@ -27,7 +27,7 @@ use std::sync::Arc;
 
 use tddy_core::changeset::{Changeset, WorkItem, WorkQueue};
 use tddy_core::output::SESSIONS_SUBDIR;
-use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
+use tddy_daemon_kernel_api::api::{SessionUserResolver, SessionsBaseResolver};
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::work_queue::{LinkWorkItemRequest, WorkQueueService};
@@ -52,7 +52,7 @@ fn a_service(sessions_base: PathBuf) -> TestDaemon {
     )
     .unwrap();
     let config =
-        tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap();
+        tddy_daemon_kernel_config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap();
     let base = sessions_base.clone();
     let sessions_base_resolver: SessionsBaseResolver = Arc::new(move |_| Some(base.clone()));
     let user_resolver: SessionUserResolver =
@@ -67,7 +67,7 @@ fn a_service(sessions_base: PathBuf) -> TestDaemon {
             None,
             tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
             tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
-            Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+            Arc::new(tddy_daemon_kernel_api::api::operator_channel::NoOperatorChannel),
             Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
             tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
             tddy_sandbox_testing::a_sandbox_ports(),

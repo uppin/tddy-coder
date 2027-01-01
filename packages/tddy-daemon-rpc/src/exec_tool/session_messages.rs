@@ -23,10 +23,10 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use serde_json::{json, Value};
 use tddy_agent_launch::conversation_spawn::session_tool_role;
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_daemon_kernel::user_paths::projects_path_for_user;
+use tddy_daemon_kernel_api::api::UserDirs;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
@@ -87,6 +87,8 @@ pub(super) struct DaemonSessionMessages {
     sessions_base: PathBuf,
     /// Where the projects' registry is read, for the project's main session.
     tddy_data_dir: PathBuf,
+    /// Where the user's projects live, as the host resolves it.
+    user_dirs: Arc<dyn UserDirs>,
     /// The bus a posted message is published on; `None` on a host with none.
     bus: Option<SessionPublisher>,
     /// Names the sender the way every other surface does.
@@ -195,7 +197,7 @@ impl SessionMessagePort for DaemonSessionMessages {
         // The message is published on the bus: the log records it, the waker and the long polls
         // wake on it, and the surfaces that skip the source never show it.
         let message_id = format!("m-{}", uuid::Uuid::new_v4());
-        let sent_at_unix_ms = tddy_daemon_kernel::now_unix_ms();
+        let sent_at_unix_ms = tddy_daemon_kernel_api::api::now_unix_ms();
         bus.publish(SessionNotification {
             session_id: caller.session_id.clone(),
             os_user: self.os_user.clone(),
@@ -209,15 +211,17 @@ impl SessionMessagePort for DaemonSessionMessages {
             question: None,
             ended: None,
             activity_status: None,
-            message: Some(tddy_daemon_kernel::session_notification::SessionMessage {
-                to_session_id: request.to_session_id.clone(),
-                message_id: message_id.clone(),
-                reply_to: request.reply_to.clone(),
-                text: request.text,
-                // A recipient on another host is relayed its message from this host's log, which
-                // keeps it until that host has taken it (n5).
-                to_daemon_instance_id: recipient_host,
-            }),
+            message: Some(
+                tddy_daemon_kernel_api::api::session_notification::SessionMessage {
+                    to_session_id: request.to_session_id.clone(),
+                    message_id: message_id.clone(),
+                    reply_to: request.reply_to.clone(),
+                    text: request.text,
+                    // A recipient on another host is relayed its message from this host's log, which
+                    // keeps it until that host has taken it (n5).
+                    to_daemon_instance_id: recipient_host,
+                },
+            ),
             activity: None,
             at_unix_ms: sent_at_unix_ms,
             captured: None,
@@ -242,7 +246,7 @@ impl SessionMessagePort for DaemonSessionMessages {
                 &owner_of(caller, &self.os_user),
                 request.after_message_id.as_deref(),
                 request.limit,
-                tddy_daemon_kernel::now_unix_ms(),
+                tddy_daemon_kernel_api::api::now_unix_ms(),
             )
             .await?;
         Ok(json!({
@@ -299,7 +303,9 @@ impl DaemonSessionMessages {
                     && *host != self.peers.local_id
                     && *host != self.peers.local_base_id
             });
-        let main_session = projects_path_for_user(&self.os_user, Some(&self.tddy_data_dir))
+        let main_session = self
+            .user_dirs
+            .projects_path_for_user(&self.os_user, Some(&self.tddy_data_dir))
             .and_then(|projects_dir| {
                 tddy_projects::project_storage::find_project_on(
                     self.fs.as_ref(),
@@ -347,17 +353,19 @@ impl ExecToolRpcHandler {
             os_user: self.os_user_of(&req.session_token)?,
             sessions_base: sessions_base.to_path_buf(),
             tddy_data_dir: self.tddy_data_dir.clone(),
+            user_dirs: Arc::clone(&self.user_dirs),
             bus: self.project_home_host.notification_bus.clone(),
             labels: Arc::clone(&self.project_home_host.labels),
             notification_log: self.project_home_host.notification_log.clone(),
             session_watches: self.project_home_host.session_watches.clone(),
             peers: remote_recipient::RecipientHosts {
                 routing: self.peer_routing.clone(),
-                local_id: tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(
-                    &self.config,
-                ),
+                local_id:
+                    tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config(
+                        &self.config,
+                    ),
                 local_base_id:
-                    tddy_daemon_kernel::daemon_identity::local_base_instance_id_for_config(
+                    tddy_daemon_kernel_api::api::daemon_identity::local_base_instance_id_for_config(
                         &self.config,
                     ),
                 session_token: req.session_token.clone(),

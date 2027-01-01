@@ -168,7 +168,7 @@ async fn two_runners_seeing_the_same_arming_met_run_the_engine_once() {
 async fn a_firing_tells_the_queues_owner_once_naming_who_armed_it() {
     use crate::work_queue::activity::test_publisher::RecordingPublisher;
     use crate::work_queue::activity::SessionPublisher;
-    use tddy_daemon_kernel::session_notification::SessionNotificationKind;
+    use tddy_daemon_kernel_api::api::session_notification::SessionNotificationKind;
     // Given n1 armed to merge by octocat, and a bus the owner's activities are recorded on
     let host = a_stack_host(std::sync::Arc::new(tddy_fs_testing::DiskFs));
     let merge = an_armed("n1", ScheduleKind::Merge { skip_review: false });

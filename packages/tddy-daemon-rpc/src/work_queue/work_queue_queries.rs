@@ -9,7 +9,6 @@ use crate::work_queue::WorkQueueRpcHandler;
 use std::path::Path;
 use tddy_core::changeset::WorkItem;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
-use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::work_queue::{
@@ -285,7 +284,9 @@ impl WorkQueueRpcHandler {
         if req.item_id.trim().is_empty() {
             return Err(Status::invalid_argument("node_id is required"));
         }
-        let sessions_base = sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         if let WorkQueueTarget::Address(address) = &target {
             let work_queue_json = self

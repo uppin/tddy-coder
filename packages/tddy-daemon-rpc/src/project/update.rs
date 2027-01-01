@@ -67,7 +67,10 @@ impl ProjectRpcHandler {
                 "UpdateProject",
                 forwarded.clone(),
                 |room, peer, r| async move {
-                    tddy_daemon_kernel::peer_calls::forward_update_project(&room, &peer, &r).await
+                    tddy_daemon_kernel_api::api::peer_calls::forward_update_project(
+                        &room, &peer, &r,
+                    )
+                    .await
                 },
             )
             .await;

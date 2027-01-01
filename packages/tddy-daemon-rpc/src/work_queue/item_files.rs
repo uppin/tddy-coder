@@ -245,8 +245,9 @@ impl WorkQueueRpcHandler {
                 // the queue's to read.
                 let (scope, session_id) = super::session_file_source::session_file_read_of(
                     &self.fs,
-                    &call.os_user,
-                    &self.tddy_data_dir,
+                    self.user_dirs
+                        .sessions_base_for_user(&call.os_user, Some(&self.tddy_data_dir))
+                        .as_deref(),
                     &call.address.project_id,
                     &call.address.queue_id,
                     Some(&session_file.session_id),
@@ -334,10 +335,11 @@ impl WorkQueueRpcHandler {
             project_id: project_id.to_string(),
             relative_path: relative_path.to_string(),
         };
-        let mut frames = tddy_daemon_kernel::peer_calls::forward_stream_read_host_document(
-            slot, ref_daemon, &read_req,
-        )
-        .await?;
+        let mut frames =
+            tddy_daemon_kernel_api::api::peer_calls::forward_stream_read_host_document(
+                slot, ref_daemon, &read_req,
+            )
+            .await?;
         let cap = self.config.max_attachment_bytes;
         let mut data: Vec<u8> = Vec::new();
         let mut total: Option<u64> = None;

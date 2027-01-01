@@ -20,8 +20,8 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_actions_tools::HomeSection;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::is_orchestrator_role;
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
-use tddy_daemon_kernel::user_paths::{home_dir_for_user, projects_path_for_user};
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_privilege::home_dir_for_user;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity_api::api::path_access::PathAccess;
@@ -180,7 +180,9 @@ impl ExecToolRpcHandler {
         let inputs = ReachInputs {
             home_worktree: worktree_root.to_path_buf(),
             session_dir,
-            projects_dir: projects_path_for_user(&os_user, Some(&self.tddy_data_dir)),
+            projects_dir: self
+                .user_dirs
+                .projects_path_for_user(&os_user, Some(&self.tddy_data_dir)),
             local_instance_id: local_instance_id_for_config(&self.config),
             os_user_home: home_dir_for_user(&os_user),
             agents: self.agent_homes(),

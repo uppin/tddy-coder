@@ -15,7 +15,7 @@ use tddy_app_debug::{
     SessionsDirSource, TokenCallerResolver,
 };
 use tddy_core::testing::a_session_metadata;
-use tddy_daemon_kernel::config::AppDebugToolsConfig;
+use tddy_daemon_kernel_config::AppDebugToolsConfig;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::{Request, RequestMetadata, RequestTransport};
 use tddy_service_interface::proto::app_debug::{
@@ -78,12 +78,12 @@ async fn a_daemon_with_an_attached_page(operator: TheOperator, runtime: ThePageR
             )),
             Some(data_dir.clone()),
             users.clone(),
-            Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
+            host.user_dirs(),
         )),
         sessions: Arc::new(SessionsDirSource::new(
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
             Some(data_dir.clone()),
-            Arc::new(tddy_daemon_kernel::user_paths::OsUserDirs),
+            host.user_dirs(),
         )),
         callers: Arc::new(TokenCallerResolver::new(
             host.session_tokens()

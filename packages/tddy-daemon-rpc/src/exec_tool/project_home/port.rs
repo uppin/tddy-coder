@@ -181,12 +181,14 @@ impl ProjectHomePort for DaemonProjectHome {
         let github_cli = self.github_cli.clone();
         let os_user = self.os_user.clone();
         let sessions_base = self.sessions_base.clone();
-        let tddy_data_dir = self.tddy_data_dir.clone();
+        let projects_dir = self
+            .user_dirs
+            .projects_path_for_user(&self.os_user, Some(&self.tddy_data_dir));
         let session_id = target.session_id.clone();
         let project_id = target.project_id.clone();
         let fs = std::sync::Arc::clone(&self.fs);
         let (env, remote_name, account_token) = tokio::task::spawn_blocking(move || {
-            let project = match registered_project(&fs, &tddy_data_dir, &os_user, &project_id) {
+            let project = match registered_project(&fs, projects_dir.as_deref(), &project_id) {
                 Ok(project) => Some(project),
                 Err(reason) => {
                     log::warn!(
@@ -291,7 +293,7 @@ impl ProjectHomePort for DaemonProjectHome {
         let main_repo = worktrees
             .project_main_repo_on_host(
                 &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
-                &tddy_daemon_kernel::user_paths::OsUserDirs,
+                self.user_dirs.as_ref(),
                 &self.tddy_data_dir,
                 &self.os_user,
                 &self.daemon_instance_id,
@@ -380,7 +382,7 @@ impl ProjectHomePort for DaemonProjectHome {
         let main_repo = worktrees
             .project_main_repo_on_host(
                 &tddy_projects::project_storage::FileProjectStore::new(self.fs.clone()),
-                &tddy_daemon_kernel::user_paths::OsUserDirs,
+                self.user_dirs.as_ref(),
                 &self.tddy_data_dir,
                 &self.os_user,
                 &self.daemon_instance_id,

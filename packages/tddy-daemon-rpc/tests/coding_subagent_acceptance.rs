@@ -18,7 +18,7 @@ use tddy_coding_subagent::{CodingAgentLaunch, CodingAgentLauncher};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::SessionMetadata;
 use tddy_core::{AcpAgentCommand, McpServerSpec};
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_discovery::subagent::{SpecializedModelLoops, SubagentError};
 use tddy_rpc::Request;
@@ -538,7 +538,7 @@ async fn an_acp_allowed_agent_is_listed_as_a_coding_agent_with_its_default_model
             None,
             tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
             tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
-            Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+            Arc::new(tddy_daemon_kernel_api::api::operator_channel::NoOperatorChannel),
             Arc::new(
                 tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
                     tddy_fs_testing::disk_fs(),

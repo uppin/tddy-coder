@@ -16,7 +16,7 @@ use futures_util::StreamExt;
 use pretty_assertions::assert_eq;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::SessionMetadata;
-use tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES;
+use tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_discovery::subagent::SpecializedModelLoops;
 use tddy_rpc::{Code, Request};

@@ -11,10 +11,7 @@ use super::entries::{self, merge_listed_projects_with_peers};
 use super::lifecycle_listing;
 use super::recreate::{checkout_of, deleted_project_at};
 use super::ProjectRpcHandler;
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
-use tddy_daemon_kernel::user_paths::{
-    projects_path_for_user, repos_base_for_user, sessions_base_for_user,
-};
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::project::ProjectEntry as ConnProjectEntry;
@@ -105,7 +102,9 @@ impl ProjectRpcHandler {
             .config
             .os_user_for_github(&github_user)
             .ok_or_else(|| Status::permission_denied("user not mapped to OS user"))?;
-        let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
+        let projects_dir = self
+            .user_dirs
+            .projects_path_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
         let projects = project_storage::read_projects_on(self.fs.as_ref(), &projects_dir)
             .map_err(|e| Status::internal(e.to_string()))?;
@@ -146,7 +145,9 @@ impl ProjectRpcHandler {
                 entries,
             )
             .await;
-            let sessions_base = sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
+            let sessions_base = self
+                .user_dirs
+                .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
                 .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
             lifecycle_listing::reconciled_listing(
                 self,
@@ -190,7 +191,9 @@ impl ProjectRpcHandler {
             return Err(Status::invalid_argument("git_url is required"));
         }
 
-        let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
+        let projects_dir = self
+            .user_dirs
+            .projects_path_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
 
         // Asked before anything is cloned or registered.
@@ -208,7 +211,9 @@ impl ProjectRpcHandler {
             project_path_under_home_from_user_relative(os_user, user_rel)
                 .map_err(Status::invalid_argument)?
         } else {
-            let base = repos_base_for_user(os_user, self.config.repos_base_path_or_default())
+            let base = self
+                .user_dirs
+                .repos_base_for_user(os_user, self.config.repos_base_path_or_default())
                 .ok_or_else(|| Status::internal("could not resolve repos base path"))?;
             base.join(name)
         };
@@ -294,7 +299,8 @@ impl ProjectRpcHandler {
                     room,
                     peer_instance_id,
                 } => {
-                    let inner = tddy_daemon_kernel::peer_calls::forward_set_project_default_branch(
+                    let inner =
+                    tddy_daemon_kernel_api::api::peer_calls::forward_set_project_default_branch(
                         room,
                         &peer_instance_id,
                         &wire_same(&req)?,
@@ -304,7 +310,9 @@ impl ProjectRpcHandler {
                 }
             };
 
-        let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
+        let projects_dir = self
+            .user_dirs
+            .projects_path_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
 
         // Validate ref shape and project first: invalid_argument / not_found before any mutation.
@@ -383,7 +391,7 @@ impl ProjectRpcHandler {
                 room,
                 peer_instance_id,
             } => {
-                let inner = tddy_daemon_kernel::peer_calls::forward_set_project_accounts(
+                let inner = tddy_daemon_kernel_api::api::peer_calls::forward_set_project_accounts(
                     room,
                     &peer_instance_id,
                     &wire_same(&req)?,
@@ -393,7 +401,9 @@ impl ProjectRpcHandler {
             }
         };
 
-        let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
+        let projects_dir = self
+            .user_dirs
+            .projects_path_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
 
         // Refuse a repeated provider before touching the registry, naming the provider.
@@ -488,7 +498,9 @@ impl ProjectRpcHandler {
             return Err(Status::invalid_argument("project_id is required"));
         }
 
-        let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
+        let projects_dir = self
+            .user_dirs
+            .projects_path_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
         let project = project_storage::find_project_on(self.fs.as_ref(), &projects_dir, project_id)
             .map_err(|e| Status::internal(e.to_string()))?

@@ -12,7 +12,6 @@
 
 use serde_json::{json, Map, Value};
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity_api::api::project_notifications::record_json_on;
 use tddy_session_activity_api::api::session_watches::WatchOwner;
@@ -49,13 +48,18 @@ impl ExecToolRpcHandler {
             return response;
         };
         let delivery = watches
-            .take_delivery_leaving(&owner, tddy_daemon_kernel::now_unix_ms(), &waited_on)
+            .take_delivery_leaving(
+                &owner,
+                tddy_daemon_kernel_api::api::now_unix_ms(),
+                &waited_on,
+            )
             .await;
         if delivery.is_empty() {
             return response;
         }
-        let this_host =
-            tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(&self.config);
+        let this_host = tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config(
+            &self.config,
+        );
         let Some(events) = delivery_events_json(&delivery, &this_host) else {
             return response;
         };
@@ -69,7 +73,9 @@ impl ExecToolRpcHandler {
     /// session for — a peer's caller, whose own host attaches its events.
     fn watch_owner_of(&self, req: &ExecuteToolRequest) -> Option<WatchOwner> {
         let os_user = self.os_user_of(&req.session_token).ok()?;
-        let sessions_base = sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))?;
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))?;
         let session_dir = unified_session_dir_path(&sessions_base, &req.session_id);
         let metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir).ok()?;
         if metadata.project_id.is_empty() {

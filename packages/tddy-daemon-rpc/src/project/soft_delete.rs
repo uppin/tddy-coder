@@ -10,8 +10,7 @@
 
 use std::path::PathBuf;
 
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
-use tddy_daemon_kernel::user_paths::{projects_path_for_user, sessions_base_for_user};
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_rpc::{Code, Request, Response, Status};
 use tddy_service_interface::proto::project::{
@@ -41,9 +40,13 @@ impl ProjectRpcHandler {
             .config
             .os_user_for_github(&github_user)
             .ok_or_else(|| Status::permission_denied("user not mapped to OS user"))?;
-        let projects_dir = projects_path_for_user(&os_user, Some(&self.tddy_data_dir))
+        let projects_dir = self
+            .user_dirs
+            .projects_path_for_user(&os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
-        let sessions_base = sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         Ok(ProjectCaller {
             github_user,
@@ -132,7 +135,10 @@ impl ProjectRpcHandler {
                 "DeleteProject",
                 preflight.clone(),
                 |room, peer, r| async move {
-                    tddy_daemon_kernel::peer_calls::forward_delete_project(&room, &peer, &r).await
+                    tddy_daemon_kernel_api::api::peer_calls::forward_delete_project(
+                        &room, &peer, &r,
+                    )
+                    .await
                 },
             )
             .await;
@@ -168,7 +174,10 @@ impl ProjectRpcHandler {
                 "DeleteProject",
                 stamped.clone(),
                 |room, peer, r| async move {
-                    tddy_daemon_kernel::peer_calls::forward_delete_project(&room, &peer, &r).await
+                    tddy_daemon_kernel_api::api::peer_calls::forward_delete_project(
+                        &room, &peer, &r,
+                    )
+                    .await
                 },
             )
             .await;
@@ -296,7 +305,10 @@ impl ProjectRpcHandler {
                 "RestoreProject",
                 stamped.clone(),
                 |room, peer, r| async move {
-                    tddy_daemon_kernel::peer_calls::forward_restore_project(&room, &peer, &r).await
+                    tddy_daemon_kernel_api::api::peer_calls::forward_restore_project(
+                        &room, &peer, &r,
+                    )
+                    .await
                 },
             )
             .await;

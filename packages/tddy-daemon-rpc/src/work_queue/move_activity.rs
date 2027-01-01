@@ -146,7 +146,7 @@ mod tests {
     use super::*;
     use crate::work_queue::activity::test_publisher::RecordingPublisher;
     use tddy_core::changeset::WorkItem;
-    use tddy_daemon_kernel::session_notification::SessionNotificationKind;
+    use tddy_daemon_kernel_api::api::session_notification::SessionNotificationKind;
 
     const OWNER: &str = "sess-owner";
 

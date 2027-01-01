@@ -23,9 +23,10 @@ pub use service::{build_project_entry, ProjectServiceImpl};
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::peer_forwarding::CommonRoom;
-use tddy_daemon_kernel::SessionUserResolver;
+use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
+use tddy_daemon_kernel_api::api::SessionUserResolver;
+use tddy_daemon_kernel_api::api::UserDirs;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_host_service::multi_host::EligibleDaemonSource;
 use tddy_session_activity_api::api::session_inbox::SessionFollowing;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
@@ -38,6 +39,8 @@ pub struct ProjectRpcHandler {
     config: DaemonConfig,
     user_resolver: SessionUserResolver,
     tddy_data_dir: PathBuf,
+    /// Where a user's sessions, projects and repositories live, as the host resolves it.
+    user_dirs: Arc<dyn UserDirs>,
     /// The filesystem port every project-registry and session-directory read of the project RPCs
     /// runs through, shared with the host.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
@@ -81,6 +84,7 @@ impl ProjectRpcHandler {
             config: host.config().clone(),
             user_resolver: host.user_resolver(),
             tddy_data_dir: host.tddy_data_dir().to_path_buf(),
+            user_dirs: host.user_dirs(),
             fs: host.fs(),
             git: host.git(),
             host_git: host.host_git(),

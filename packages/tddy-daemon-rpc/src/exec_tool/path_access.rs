@@ -12,8 +12,8 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_daemon_kernel::session_notification::QuestionNotice;
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::session_notification::QuestionNotice;
+use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
 use tddy_rpc::Status;

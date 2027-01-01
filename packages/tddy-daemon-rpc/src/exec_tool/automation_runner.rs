@@ -16,9 +16,11 @@ use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 use async_trait::async_trait;
-use tddy_daemon_kernel::session_notification::SessionNotification;
-use tddy_daemon_kernel::session_notification::{SessionMessage, SessionNotificationSource};
-use tddy_daemon_kernel::user_paths::sessions_base_for_user;
+use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
+use tddy_daemon_kernel_api::api::session_notification::{
+    SessionMessage, SessionNotificationSource,
+};
+use tddy_daemon_kernel_api::api::UserDirs;
 use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
 use tddy_session_activity_api::api::project_notifications::{
     ProjectNotificationRecord, SessionsBaseFor,
@@ -150,6 +152,8 @@ pub(super) struct AutomationDelivery {
     /// The filesystem port a target session's record is read through, shared with the daemon.
     fs: Arc<dyn tddy_fs_contract::Fs>,
     tddy_data_dir: PathBuf,
+    /// Where a user's sessions live, as the host resolves it.
+    user_dirs: Arc<dyn UserDirs>,
     terminals: DaemonTerminalSessionStore,
     /// The bus a `post_message` is published on; `None` on a host with none.
     bus: Option<SessionPublisher>,
@@ -158,7 +162,7 @@ pub(super) struct AutomationDelivery {
     /// The host's session start paths, late-bound; a delivery before they are attached is refused.
     session_launch: Arc<OnceLock<LaunchSessions>>,
     /// Who an OS user is on GitHub, for the token a stop or resume acts under.
-    config: tddy_daemon_kernel::config::DaemonConfig,
+    config: tddy_daemon_kernel_config::DaemonConfig,
     /// Signs the token a stop or resume acts under, as the work-queue schedules do after a restart;
     /// `None` on a daemon that signs none, which refuses both.
     session_token_signer: Option<tddy_github_session_token::SessionTokenSigner>,
@@ -174,6 +178,7 @@ impl AutomationDelivery {
         Self {
             fs: host.fs(),
             tddy_data_dir: host.tddy_data_dir().to_path_buf(),
+            user_dirs: host.user_dirs(),
             terminals: host.terminal_sessions(),
             bus: host.notification_publisher(),
             labels: host.labels_without_agents(),
@@ -250,12 +255,14 @@ impl AutomationDelivery {
 
     /// The sessions directory `scope`'s records live in.
     fn sessions_base_of(&self, scope: &ProjectScope) -> Result<PathBuf, String> {
-        sessions_base_for_user(&scope.os_user, Some(&self.tddy_data_dir)).ok_or_else(|| {
-            format!(
-                "os user {} does not resolve to a sessions directory",
-                scope.os_user
-            )
-        })
+        self.user_dirs
+            .sessions_base_for_user(&scope.os_user, Some(&self.tddy_data_dir))
+            .ok_or_else(|| {
+                format!(
+                    "os user {} does not resolve to a sessions directory",
+                    scope.os_user
+                )
+            })
     }
 }
 
@@ -334,7 +341,7 @@ impl AutomationPorts for AutomationDelivery {
             label: self
                 .labels
                 .label_for(&sessions_base, &automation.created_by_session_id),
-            kind: tddy_daemon_kernel::session_notification::SessionNotificationKind::AttentionRequired,
+            kind: tddy_daemon_kernel_api::api::session_notification::SessionNotificationKind::AttentionRequired,
             source: SessionNotificationSource::Message,
             text: text.to_string(),
             agent: None,
@@ -350,7 +357,7 @@ impl AutomationPorts for AutomationDelivery {
                 to_daemon_instance_id: None,
             }),
             activity: None,
-            at_unix_ms: tddy_daemon_kernel::now_unix_ms(),
+            at_unix_ms: tddy_daemon_kernel_api::api::now_unix_ms(),
             captured: None,
             passphrase: None,
         })
@@ -433,11 +440,11 @@ async fn run(engine: Arc<dyn AutomationRuns>, mut cues: tokio::sync::mpsc::Recei
     tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
     loop {
         tokio::select! {
-            _ = tick.tick() => engine.tick(tddy_daemon_kernel::now_unix_ms()).await,
+            _ = tick.tick() => engine.tick(tddy_daemon_kernel_api::api::now_unix_ms()).await,
             event = cues.recv() => match event {
                 Some(event) => {
                     engine
-                        .on_session_event(&event, tddy_daemon_kernel::now_unix_ms())
+                        .on_session_event(&event, tddy_daemon_kernel_api::api::now_unix_ms())
                         .await
                 }
                 // The trigger is gone: the bus that held it is gone with the daemon.

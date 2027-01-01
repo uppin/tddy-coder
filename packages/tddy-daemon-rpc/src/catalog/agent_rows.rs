@@ -4,8 +4,8 @@
 use std::path::Path;
 
 use tddy_coding_agent_specs::CodingAgentRegistry;
-use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel_api::api::agent_list_mapping::agent_allowlist_rows;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_discovery::harness_profile::{harness_profile_rows, load_harness_profiles_on};
 use tddy_model_registry_api::api::assistants::RegistryAssistants;
 use tddy_rpc::Status;

@@ -6,7 +6,7 @@ use std::path::Path;
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::PROJECT_HOME_ROLE;
-use tddy_daemon_kernel::live_sessions::LiveSessions;
+use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
 use tddy_rpc::Status;
 use tddy_session_activity_api::api::session_records::{SessionEntry, SessionRecords};
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;

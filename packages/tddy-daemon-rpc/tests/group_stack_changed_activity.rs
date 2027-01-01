@@ -5,7 +5,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_daemon_kernel::session_notification::SessionNotification;
+use tddy_daemon_kernel_api::api::session_notification::SessionNotification;
 use tddy_daemon_rpc::work_queue::activity::{
     wakes_owner, Actor, WorkQueueActivities, WorkQueueChange, WorkQueueEvent,
 };
