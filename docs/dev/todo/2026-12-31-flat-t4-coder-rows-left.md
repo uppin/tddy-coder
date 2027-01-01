@@ -6,8 +6,6 @@
 Each item is one PR; those that edit `run.rs` land one at a time. All extend `RunEngines` and
 `packages/tddy-coder-cli/src/engines.rs`.
 
-- **coder-tui** (`P84`): ports for the event loop and `disable_raw_mode`. No `VirtualTuis` factory is
-  needed: all three uses left for the wiring with the RPC surfaces (#1631).
 - **coder-terminal-rpc** (`P82`), needs PR #1622: build the terminal session entry in the wiring and
   inject it.
 - **coder-agent-specs** (`P76`): the values are in the api since PR #1618; the registry load and the
