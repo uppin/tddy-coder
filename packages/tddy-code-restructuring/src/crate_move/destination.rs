@@ -1,3 +1,5 @@
+use crate::crate_move::bazel_deps::read;
+use crate::crate_move::contract_crates::interface_at;
 use crate::crate_move::manifest_edits;
 use crate::RestructureError;
 
@@ -6,6 +8,16 @@ use super::Result;
 use std::path::Path;
 
 use crate::registry::Workspace;
+
+/// What a destination is, which decides where its modules sit and what declares its dependencies.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum DestinationKind {
+    /// A crate with a manifest, its modules under `src/`.
+    Crate,
+    /// The interface of a crate: an `api/` only a build file describes, its modules beside its
+    /// `mod.rs` and reached through `api`.
+    Interface,
+}
 
 /// Where a module is going, resolved from the plan's `to` and the destination's own manifest.
 ///
@@ -20,6 +32,7 @@ pub struct Destination {
     pub package: String,
     /// The identifier a `use` path needs — `package` with `-` replaced by `_`.
     pub extern_name: String,
+    pub kind: DestinationKind,
 }
 
 impl Destination {
@@ -35,7 +48,8 @@ impl Destination {
     }
 
     /// [`Destination::read_on`] through `workspace`'s overlay rather than from disk, so an operation
-    /// reads the crate an earlier operation of the same plan created the way `apply` reads it.
+    /// reads the crate an earlier operation of the same plan created the way `apply` reads it. A
+    /// directory with no manifest whose build file declares an interface is that interface.
     ///
     /// # Errors
     ///
@@ -43,6 +57,17 @@ impl Destination {
     /// the crate.
     pub fn read_in(workspace: &Workspace<'_>, dir: &str) -> Result<Destination> {
         let manifest = format!("{dir}/Cargo.toml");
+        if read(workspace, &manifest)?.is_none() {
+            let dir = dir.trim_end_matches('/');
+            if let Some(name) = interface_at(workspace, &format!("//{dir}:api"))? {
+                return Ok(Destination {
+                    dir: dir.to_string(),
+                    package: name.clone(),
+                    extern_name: name,
+                    kind: DestinationKind::Interface,
+                });
+            }
+        }
         let text = workspace.read(&manifest);
         Destination::from_manifest(dir, &manifest, text)
     }
@@ -67,7 +92,44 @@ impl Destination {
             dir: dir.to_string(),
             package: package.to_string(),
             extern_name: package.replace('-', "_"),
+            kind: DestinationKind::Crate,
         })
+    }
+
+    pub(crate) fn is_an_interface(&self) -> bool {
+        self.kind == DestinationKind::Interface
+    }
+
+    /// The directory its modules sit in.
+    pub(crate) fn modules_dir(&self) -> String {
+        match self.kind {
+            DestinationKind::Crate => format!("{}/src", self.dir),
+            DestinationKind::Interface => self.dir.clone(),
+        }
+    }
+
+    /// The file that declares its modules.
+    pub(crate) fn declares_modules_in(&self) -> String {
+        match self.kind {
+            DestinationKind::Crate => format!("{}/src/lib.rs", self.dir),
+            DestinationKind::Interface => format!("{}/mod.rs", self.dir),
+        }
+    }
+
+    /// The path another crate writes before one of its modules.
+    pub(crate) fn from_outside(&self) -> String {
+        match self.kind {
+            DestinationKind::Crate => self.extern_name.clone(),
+            DestinationKind::Interface => format!("{}::api", self.extern_name),
+        }
+    }
+
+    /// The path its own code writes before one of its modules.
+    pub(crate) fn from_inside(&self) -> &'static str {
+        match self.kind {
+            DestinationKind::Crate => "crate",
+            DestinationKind::Interface => "crate::api",
+        }
     }
 
     /// The crate this one reaches under `extern_name` by a **path** dependency, if it declares one.

@@ -18,6 +18,7 @@ use super::module_home;
 use super::new_crate::{self, NewCrate};
 
 use super::contract_crates::{CarriedInterfaces, Crossing};
+use super::interface_destination::{self, Naming};
 use super::malformed;
 use crate::crate_move::{carried, moving, test_modules};
 use crate::edit::{FileEdit, TextEdit, VisibilityChange};
@@ -308,6 +309,19 @@ fn absorb_across_the_set(
 ) -> Result<CarriedInterfaces> {
     let across_the_set = &members[0];
     dev_crates_named.retain(|named| !crates_named.contains(named));
+    if across_the_set.destination.is_an_interface() {
+        let naming = Naming {
+            crates: crates_named,
+            dev_crates: dev_crates_named,
+            dependents: keeps_naming_it,
+        };
+        merged.absorb_all(interface_destination::declared(
+            workspace,
+            across_the_set,
+            naming,
+        )?);
+        return Ok(CarriedInterfaces::default());
+    }
     let mut crossing = Crossing::between(
         workspace,
         &across_the_set.origin,
@@ -578,6 +592,7 @@ mod tests {
                 dir: DESTINATION.to_string(),
                 package: "destination".to_string(),
                 extern_name: "destination".to_string(),
+                kind: destination::DestinationKind::Crate,
             },
             reexport,
             creates: None,

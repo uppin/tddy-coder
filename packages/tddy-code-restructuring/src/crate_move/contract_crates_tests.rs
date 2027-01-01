@@ -3,7 +3,10 @@
 
 use tddy_fs_testing::{DiskFs, Fs};
 
-use super::{resolve, test_binary_resolution, ItemReferences, ModuleReferences};
+use super::manifest_edits::position_of;
+use super::{
+    resolve, test_binary_resolution, DeclarationKind, ItemReferences, ModuleReferences, Reference,
+};
 use crate::edit::WorkspaceEdit;
 use crate::overlay::Overlay;
 use crate::plan::Plan;
@@ -33,31 +36,33 @@ tddy_rust_crate(
 "#;
 const DESTINATION_MANIFEST: &str = "[package]\nname = \"destination\"\n\n[dependencies]\n";
 
-/// A reference set in which nothing outside the moving file reaches it.
-struct NoOutsideReferences;
+/// What a language server would answer: the references to the moving file's items a test states.
+struct StatedReferences(Vec<ItemReferences>);
 
-impl ModuleReferences for NoOutsideReferences {
+impl ModuleReferences for StatedReferences {
     fn outside_references(
         &mut self,
         _workspace: &Workspace<'_>,
         _file: &str,
     ) -> Result<Vec<ItemReferences>> {
-        Ok(Vec::new())
+        Ok(self.0.clone())
     }
 }
 
-struct AWorkspace {
+pub(super) struct AWorkspace {
     directory: tempfile::TempDir,
     overlay: Overlay,
+    references: Vec<ItemReferences>,
 }
 
 /// A Bazel workspace of `origin`, which has an interface of its own and depends on those of `shared`
 /// and, for its tests, `clock`; and of `destination`, which depends on nothing. No manifest names an
 /// interface.
-fn a_workspace_with_interfaces() -> AWorkspace {
+pub(super) fn a_workspace_with_interfaces() -> AWorkspace {
     AWorkspace {
         directory: tempfile::tempdir().expect("a temporary directory"),
         overlay: Overlay::new(),
+        references: Vec::new(),
     }
     .with("MODULE.bazel", "")
     .with(
@@ -82,7 +87,7 @@ fn a_workspace_with_interfaces() -> AWorkspace {
 }
 
 impl AWorkspace {
-    fn with(self, relative: &str, text: &str) -> Self {
+    pub(super) fn with(self, relative: &str, text: &str) -> Self {
         let absolute = self.directory.path().join(relative);
         DiskFs
             .create_dir_all(absolute.parent().expect("a parent"))
@@ -103,7 +108,7 @@ impl AWorkspace {
         )
     }
 
-    fn whose_moving_module_reads(self, text: &str) -> Self {
+    pub(super) fn whose_moving_module_reads(self, text: &str) -> Self {
         self.with("crates/origin/src/prompt.rs", text)
     }
 
@@ -111,7 +116,28 @@ impl AWorkspace {
         self.with("crates/origin/tests/golden.rs", text)
     }
 
-    fn workspace(&self) -> Workspace<'_> {
+    /// The crate file `caller`, reading `text`, which names `item` of the moving module.
+    pub(super) fn whose_item_is_named_in(mut self, item: &str, caller: &str, text: &str) -> Self {
+        let module = self.workspace().read("crates/origin/src/prompt.rs");
+        let module = module.expect("the moving module is written first");
+        let declared = module.find(item).expect("the module declares the item");
+        self.references.push(ItemReferences {
+            item: item.to_string(),
+            referenced_at: text
+                .match_indices(item)
+                .map(|(at, _)| Reference {
+                    path: caller.to_string(),
+                    at: position_of(text, at),
+                })
+                .collect(),
+            declared_at: position_of(&module, declared),
+            within: Vec::new(),
+            kind: DeclarationKind::Item,
+        });
+        self.with(caller, text)
+    }
+
+    pub(super) fn workspace(&self) -> Workspace<'_> {
         Workspace {
             root: self.directory.path(),
             overlay: &self.overlay,
@@ -120,7 +146,7 @@ impl AWorkspace {
     }
 
     /// The edit the plan line `line` resolves to here, or its refusal.
-    fn resolving(&self, line: &str) -> std::result::Result<WorkspaceEdit, String> {
+    pub(super) fn resolving(&self, line: &str) -> std::result::Result<WorkspaceEdit, String> {
         let plan = Plan::parse(&format!("{HEADER}\n{line}\n")).expect("the plan parses");
         let (workspace, op) = (self.workspace(), &plan.ops[0]);
         let edit = if line == MOVING_THE_TEST {
@@ -128,13 +154,25 @@ impl AWorkspace {
                 .and_then(|moving| test_binary_resolution(&workspace, &moving))
                 .map(|resolution| resolution.edit)
         } else {
-            resolve(&mut NoOutsideReferences, &workspace, op)
+            resolve(
+                &mut StatedReferences(self.references.clone()),
+                &workspace,
+                op,
+            )
         };
         edit.map_err(|refusal| refusal.to_string())
     }
 
+    /// What `check` says against the plan line `line` from the files alone.
+    pub(super) fn unrunnable(&self, line: &str) -> String {
+        let plan = Plan::parse(&format!("{HEADER}\n{line}\n")).expect("the plan parses");
+        super::unrunnable_moves(&self.workspace(), &plan.ops)
+            .expect("the files are readable")
+            .join("\n")
+    }
+
     /// What `path` reads as once the move `line` describes is made.
-    fn reading_after(&self, line: &str, path: &str) -> String {
+    pub(super) fn reading_after(&self, line: &str, path: &str) -> String {
         let edit = self.resolving(line).expect("the move resolves");
         let mut overlay = self.overlay.clone();
         let fs = &DiskFs;

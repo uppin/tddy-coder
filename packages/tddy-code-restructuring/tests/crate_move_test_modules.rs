@@ -12,8 +12,8 @@ use harness::known_references::{nothing_reaches_anything, AKnownReferenceSet};
 use tddy_code_restructuring::crate_move;
 use tddy_code_restructuring::registry::Workspace;
 use tddy_code_restructuring::{
-    unrunnable_moves, Anchor, Destination, FileEdit, ModuleHome, MovingCluster, Overlay, Reexport,
-    RefactorKind, RefactorOp, WorkspaceEdit,
+    unrunnable_moves, Anchor, Destination, DestinationKind, FileEdit, ModuleHome, MovingCluster,
+    Overlay, Reexport, RefactorKind, RefactorOp, WorkspaceEdit,
 };
 
 const ORIGIN: &str = "crates/origin";
@@ -136,6 +136,7 @@ fn the_destination() -> Destination {
         dir: "crates/destination".to_string(),
         package: "destination".to_string(),
         extern_name: "destination".to_string(),
+        kind: DestinationKind::Crate,
     }
 }
 

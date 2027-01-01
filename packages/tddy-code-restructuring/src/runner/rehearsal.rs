@@ -263,7 +263,7 @@ pub(super) fn rehearsed_lines(index: usize, rehearsed: &Rehearsed) -> Vec<String
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::crate_move::{CallerRewrite, Destination};
+    use crate::crate_move::{CallerRewrite, Destination, DestinationKind};
 
     fn a_survey_of_the_host_registry(
         reached_from_outside: &[&str],
@@ -275,6 +275,7 @@ mod tests {
                 dir: "packages/tddy-daemon-kernel".to_string(),
                 package: "tddy-daemon-kernel".to_string(),
                 extern_name: "tddy_daemon_kernel".to_string(),
+                kind: DestinationKind::Crate,
             },
             reached_from_outside: reached_from_outside.iter().map(|s| s.to_string()).collect(),
             callers,

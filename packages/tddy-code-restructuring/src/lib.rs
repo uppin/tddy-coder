@@ -33,8 +33,8 @@ pub use tddy_code_restructuring_api::api;
 pub use backends::rust::{client_capabilities, server_settings};
 pub use crate_move::{
     defining_crate, module_home, read_test_binary_move, resolve_cluster, resolve_test_binary_move,
-    siblings_left_behind, unrunnable_moves, CallerRewrite, Destination, ModuleHome, MovingCluster,
-    NewCrate, Survey, TestBinaryMove,
+    siblings_left_behind, unrunnable_moves, CallerRewrite, Destination, DestinationKind,
+    ModuleHome, MovingCluster, NewCrate, Survey, TestBinaryMove,
 };
 pub use edit::{FileEdit, Position, Range, Resolution, TextEdit, VisibilityChange, WorkspaceEdit};
 pub use journal::{Journal, JournalRecord, OpStatus, OpenGroup, PreImage};

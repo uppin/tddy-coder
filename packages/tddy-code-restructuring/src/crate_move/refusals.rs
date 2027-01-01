@@ -2,7 +2,7 @@ use std::path::Path;
 
 use crate::{crate_move::moving, plan::Reexport};
 
-use super::PlannedRewrite;
+use super::{interface_destination, PlannedRewrite};
 
 use super::malformed;
 
@@ -24,6 +24,7 @@ pub(crate) fn refuse_a_dependency_cycle(
     origin_paths: &[String],
     keeps_naming_it: &BTreeSet<String>,
 ) -> Result<()> {
+    interface_destination::refuse_an_edge_to_the_implementation(moving, origin_paths)?;
     if !keeps_naming_it.contains(&moving.origin.dir) || origin_paths.is_empty() {
         return Ok(());
     }

@@ -9,7 +9,7 @@
 //! The skeleton is resolved into first, so every edit the move makes to the new manifest and root
 //! reads them as text that exists, and is then folded into one creation and one change per file.
 
-use crate::crate_move::destination::{declared_package_name, Destination};
+use crate::crate_move::destination::{declared_package_name, Destination, DestinationKind};
 use crate::crate_move::manifest_edits;
 use crate::edit::{FileEdit, TextEdit, WorkspaceEdit};
 use crate::overlay::Overlay;
@@ -46,6 +46,7 @@ impl NewCrate {
             dir: self.dir.clone(),
             package: self.package.clone(),
             extern_name: self.package.replace('-', "_"),
+            kind: DestinationKind::Crate,
         }
     }
 

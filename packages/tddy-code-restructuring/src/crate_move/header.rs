@@ -221,7 +221,7 @@ fn reach(
     let inside_the_origin = path.resolved.strip_prefix(&format!("{origin}::"));
     if let Some(reached) = inside_the_origin
         .and_then(|rest| travels_with(rest, co_moving).map(|member| (rest, member)))
-        .map(|(rest, member)| travelling_reach(rest, member))
+        .map(|(rest, member)| travelling_reach(rest, member, moving.destination.from_inside()))
     {
         return reached;
     }
@@ -233,7 +233,7 @@ fn reach(
             narrowed: true,
         };
     }
-    if let Some(reached) = reach_through_a_facade(path, origin, co_moving) {
+    if let Some(reached) = reach_through_a_facade(path, moving, co_moving) {
         return reached;
     }
 
@@ -265,9 +265,9 @@ fn stays_inside_its_tree(path: &SurveyedPath, origin: &str, tree_root: &[String]
 
 /// A path whose own spelling reaches `member`, one of the modules moving together: `rest` is what
 /// follows the origin's name in it.
-fn travelling_reach(rest: &str, member: &str) -> Reach {
+fn travelling_reach(rest: &str, member: &str, inside: &str) -> Reach {
     Reach {
-        rewritten: Some(landing_in_the_destination(rest, member)),
+        rewritten: Some(landing_in_the_destination(rest, member, inside)),
         names: None,
         edge_back: false,
         narrowed: false,
@@ -278,13 +278,18 @@ fn travelling_reach(rest: &str, member: &str) -> Reach {
 /// it lands at that module.
 fn reach_through_a_facade(
     path: &SurveyedPath,
-    origin: &str,
+    moving: &Move,
     co_moving: &BTreeSet<String>,
 ) -> Option<Reach> {
+    let origin = &moving.origin.extern_name;
     let rest = path.defined_at.strip_prefix(&format!("{origin}::"))?;
     let member = travels_with(rest, co_moving)?;
     Some(Reach {
-        rewritten: Some(landing_in_the_destination(rest, member)),
+        rewritten: Some(landing_in_the_destination(
+            rest,
+            member,
+            moving.destination.from_inside(),
+        )),
         names: None,
         edge_back: false,
         narrowed: false,
@@ -292,11 +297,11 @@ fn reach_through_a_facade(
 }
 
 /// `rest` — a path inside the origin that reaches `member` — as the destination spells it: a nested
-/// member is declared at the destination's root under its own last segment, so
-/// `model_registry::store` arrives as `crate::store`.
-fn landing_in_the_destination(rest: &str, member: &str) -> String {
+/// member is declared among the destination's modules under its own last segment, so
+/// `model_registry::store` arrives as `crate::store`. `inside` is what its own code writes before one.
+fn landing_in_the_destination(rest: &str, member: &str, inside: &str) -> String {
     let landing = member.rsplit("::").next().unwrap_or(member);
-    format!("crate::{landing}{}", &rest[member.len()..])
+    format!("{inside}::{landing}{}", &rest[member.len()..])
 }
 
 /// The path written from the start of `from_head`, up to where a group, a glob, an alias or the end
@@ -438,7 +443,7 @@ pub(crate) fn repointed(written: &str, moving: &Move) -> Option<String> {
         .position(|segment| *segment == moving.module)?;
     Some(format!(
         "{}::{}",
-        moving.destination.extern_name,
+        moving.destination.from_outside(),
         segments[at..].join("::")
     ))
 }

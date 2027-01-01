@@ -103,11 +103,11 @@ impl Move {
         } else {
             format!("{}.rs", self.module)
         };
-        format!("{}/src/{layout}", self.destination.dir)
+        format!("{}/{layout}", self.destination.modules_dir())
     }
 
     /// Every file the module spans — its own first, then each file its `mod` declarations lead to
-    /// — with where each lands under the destination's `src/`, keeping its place relative to the
+    /// — with where each lands among the destination's modules, keeping its place relative to the
     /// module.
     ///
     /// # Errors
@@ -127,7 +127,7 @@ impl Move {
         };
         Ok(module_files::relocated(
             parent_directory,
-            &Path::new(&self.destination.dir).join("src"),
+            Path::new(&self.destination.modules_dir()),
             &self.module,
             &files,
         ))
@@ -170,9 +170,9 @@ impl Move {
         ))
     }
 
-    /// The crate root that has to declare it afterwards.
+    /// The file of the destination that has to declare it afterwards.
     pub(crate) fn destination_root(&self) -> String {
-        format!("{}/src/lib.rs", self.destination.dir)
+        self.destination.declares_modules_in()
     }
 
     /// Whether the file declaring the module re-exports it by glob or group, which a move with no

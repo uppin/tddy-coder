@@ -46,6 +46,22 @@ only `HOME`, `USER`, `LOGNAME`, `TMPDIR`, `TERM` and that `PATH`, and takes `USE
   re-export of `tddy_host_service_api::api::peer_routing`), the label comes from that crate's build file:
   the path dependencies are searched, near ones first. A glob re-export of an interface is not followed,
   because the walk does not read an interface's sources; the path stays at the crate with the glob.
+- **An interface is a destination of its own kind** (`DestinationKind::Interface`). `Destination::read_in`
+  reads a directory with a `Cargo.toml` as a crate, and one without whose `BUILD.bazel` calls
+  `tddy_rust_api` as an interface; anything else is refused. The kind says where modules sit (beside
+  `mod.rs`, not under `src/`), which file declares them (`mod.rs`), and the path before one
+  (`crate::api::` inside, `tddy_x_api::api::` outside). `crate_move::interface_destination` writes what the
+  move declares, in build files only:
+  - what the moved code names goes into the interface's rule: a workspace crate or another interface in
+    `deps`, a registry crate in `crates` or `proc_macro_crates`, one only tests name in `dev_crates`;
+  - a registry crate is listed as the interfaces beside the workspace's members list it, because no
+    manifest says whether it is a macro crate. Where they list two versions, the origin's requirement
+    picks one. A crate no interface lists is refused;
+  - a crate that names the moved module gets the interface's label in `deps`, unless it lists it or the
+    interface is its own.
+  A module that names the crate it leaves is refused with the paths, whoever still calls it: an interface
+  depends on no implementation. So is one whose tests alone name a workspace crate, which the rule has no
+  attribute for. A test binary does not move into an interface, which has no `tests/`.
 - `crate_move::build_file` reads and edits a build file as far as that needs. It is not a Starlark parser:
   it tracks strings, comments and brackets.
 - A test-binary move refuses a test the origin's build file names, and notes the settings that file gives

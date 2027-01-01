@@ -9,8 +9,8 @@
 use tddy_code_restructuring::crate_move::{self, ItemReferences, ModuleReferences};
 use tddy_code_restructuring::registry::Workspace;
 use tddy_code_restructuring::{
-    Destination, FileEdit, ModuleHome, MovingCluster, Overlay, Reexport, RestructureError,
-    WorkspaceEdit,
+    Destination, DestinationKind, FileEdit, ModuleHome, MovingCluster, Overlay, Reexport,
+    RestructureError, WorkspaceEdit,
 };
 
 const ORIGIN_LIB: &str = "crates/origin/src/lib.rs";
@@ -69,6 +69,7 @@ fn a_glob_move_of(paths: &[&[&str]], declared_in: &str) -> MovingCluster {
             dir: "crates/destination".to_string(),
             package: "destination".to_string(),
             extern_name: "destination".to_string(),
+            kind: DestinationKind::Crate,
         },
         reexport: Reexport::Glob,
         creates: None,

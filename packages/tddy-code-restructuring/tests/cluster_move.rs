@@ -17,8 +17,8 @@ use std::path::{Path, PathBuf};
 
 use tddy_code_restructuring::registry::Workspace;
 use tddy_code_restructuring::{
-    siblings_left_behind, state_directory_for_plan, Anchor, Destination, ModuleHome, MovingCluster,
-    Overlay, Reexport, RefactorKind, RefactorOp,
+    siblings_left_behind, state_directory_for_plan, Anchor, Destination, DestinationKind,
+    ModuleHome, MovingCluster, Overlay, Reexport, RefactorKind, RefactorOp,
 };
 
 /// A crate whose four modules reference each other, plus a destination to move them to.
@@ -138,6 +138,7 @@ fn names_the_modules_travelling_together() {
             dir: "crates/destination".to_string(),
             package: "destination".to_string(),
             extern_name: "destination".to_string(),
+            kind: DestinationKind::Crate,
         },
         reexport: Reexport::Glob,
         creates: None,
