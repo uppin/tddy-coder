@@ -21,6 +21,7 @@
 
 | 2026-10-03 | 967 | 966 to 967, touched by #539 (`#live-plan` 7/15): a two-line non-ASCII fix in `readable_spans` (a whole character, not a byte, per step). Unchanged in kind; the decomposition below still stands |
 | 2026-10-22 | 967 | unchanged by #612 (`#reshape` 17/24), which did not touch the file; measured by `tddy-tools restructure lines` (the items count #612 introduced). #612's Plan A split was deferred by the developer on 2026-10-21 to the `#reshape` sweep node; seams in `docs/dev/todo/2026-10-21-reshape-oversized-files-splits-deferred.md` |
+| 2027-01-01 | 967 | unchanged by the PR that carries interface crates, which touched the file: an interface's paths are rewritten by `reexports::passed_on` and its label is found in `contract_crates.rs`, both outside this file |
 
 ## What the gate found
 

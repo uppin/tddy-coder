@@ -35,6 +35,17 @@ only `HOME`, `USER`, `LOGNAME`, `TMPDIR`, `TERM` and that `PATH`, and takes `USE
   `cargo_build_script` for the plain rules). A workspace crate is named by its label; a registry crate by
   the label the crate the code left lists for it, and by nothing where the build derives it from the
   manifest. A created crate gets a `BUILD.bazel` calling the origin's rule.
+- **An interface is declared by a build file alone.** `//packages/x/api` has no `Cargo.toml` and no
+  manifest names it, so `crate_move::contract_crates` reads the `tddy_rust_api` labels of the origin's
+  crate rule (`deps`, `dev_deps`, and its own `api` where the rule says `has_api = True`) and takes each
+  crate's name from the `crate_name` of the call at the label. What the moved code names is added to the
+  destination's `BUILD.bazel` under the same label — `deps`, or `dev_deps` when only tests name it —
+  unless that file lists it already or it is the destination's own. No `Cargo.toml` is changed for one.
+  A name the origin's manifest declares is read from the manifest and nowhere else. Where the origin has
+  the interface through a crate that passes it on (`pub use tddy_host_service::peer_routing`, itself a
+  re-export of `tddy_host_service_api::api::peer_routing`), the label comes from that crate's build file:
+  the path dependencies are searched, near ones first. A glob re-export of an interface is not followed,
+  because the walk does not read an interface's sources; the path stays at the crate with the glob.
 - `crate_move::build_file` reads and edits a build file as far as that needs. It is not a Starlark parser:
   it tracks strings, comments and brackets.
 - A test-binary move refuses a test the origin's build file names, and notes the settings that file gives
