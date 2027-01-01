@@ -356,6 +356,16 @@ Propagated { onto }, Refused { action, reason }, ScheduleFired { action }}` and
   `ActivitySink` its `GitEnv` carries (the tools, the `PropagateWorkItem` / `LandWorkQueue` RPCs and a
   firing schedule each build one with their actor); a firing by `work_queue::land::DaemonFireSchedule`.
 
+- **A change to an item's signals** (`#queue-truth` 1/12) is a record of the same source, raised by the
+  queue's state door (`tddy-work-queue`'s `StoreStateSync`) through `tddy-session-lifecycle`'s
+  `QueueActivityPublisher`, not by `tddy-daemon-rpc`. One record per changed signal, after the write that
+  made it: `session_id` is the queue's owner, the text names the item, the signal's new text (or
+  `cleared <key>`) and the queue revision, and the kind is `ATTENTION_REQUIRED` when the signal now has a
+  `warning` or `danger` tone, `ACTIVITY` otherwise. A subscriber (`SessionLifecycleSubscriber`) feeds the
+  first signal, `session.lifecycle`, from the session's own `PendingQuestion`, `BecameIdle`,
+  `BecameActive` and `SessionEnded` records; it never wants a `WorkQueue` record, so the queue's own
+  announcements cannot feed back.
+
 ## Messages between sessions (`session_messages`)
 
 A `PostSessionMessage` record is activity like any other (`#activity-wake` 5/5): source `Message`

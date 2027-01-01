@@ -211,6 +211,19 @@ The daemon's implementation is `tddy_daemon_rpc::WorkQueueRpcHandler`, and the a
 ([tddy-daemon-rpc](../../tddy-daemon-rpc/docs/architecture.md)). `tddy-session-lifecycle` names the
 trait for session start's stack-base and stack-link paths.
 
+### `state_sync/`, `rules/item_signals.rs` — the queue's own state *(added 2027-01-01, `#queue-truth` 1/12)*
+
+`tddy-work-queue-rules::item_signals` decides, without a store, how a batch of `SignalWrite`s changes an
+item (`apply_signal_writes`: validate the whole batch, diff per key, append one `QueueChange` per change
+at `revision + 1`, keep the newest `MAX_RECENT_QUEUE_CHANGES`), which tones wake the owner
+(`wakes_the_owner`) and how a `SessionLifecycle` reads as the `session.lifecycle` signal
+(`lifecycle_signal`). `state_sync::StoreStateSync` runs it inside `SessionWorkQueues::update` and announces
+each change through a `QueueActivitySink` after the write; `QueueLifecycleSync` resolves a session's item
+through a `SessionItemResolver` and writes its lifecycle through the door as `session-lifecycle`. The
+ports (`QueueStateSync`, `QueueActivitySink`, `SessionItemResolver`, `SessionLifecycleRecorder`) are in
+`api/state_sync.rs`; the bus adapter that fills them is `tddy-session-lifecycle`'s `queue_state_sync`,
+composed per OS user by `tddy-daemon`. The crate takes no dependency on the notification bus.
+
 ### `internal_status.rs`, `op_journal.rs`
 
 `internal_status`: `derive_internal_status` / `reconcile_internal_status` — a node's action-needed
