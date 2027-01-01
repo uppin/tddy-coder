@@ -1,0 +1,179 @@
+# Changeset: Pull-request changes become item changes — state, checks, review and mergeability synced onto the item
+
+**Date**: 2027-01-01
+**Status**: 🚧 In Progress
+**Type**: Feature
+**Complexity**: 4 — several packages, an inbox subscription lifecycle following assignment, retiring a published event kind for queue PRs
+**Snapshot mode:** full
+**Streak:** `#queue-truth` n7/12 — branch `feature/queue-truth/pr-state`
+**Implementer sizing:** [G] Sonnet · high · [W] Opus · low
+
+## Affected Packages
+
+- `tddy-work-queue` (+ `rules`)
+- `tddy-daemon-rpc`
+- `tddy-daemon`
+
+## Related Feature Documentation
+
+- PRD: [`PRD-2027-01-01-queue-truth-pr-state.md`](../../ft/coder/1-WIP/PRD-2027-01-01-queue-truth-pr-state.md)
+- [`docs/ft/coder/pr-stacking.md`](../../ft/coder/pr-stacking.md) — the work queue product reference
+- [`packages/tddy-session-activity/docs/session-notifications.md`](../../../packages/tddy-session-activity/docs/session-notifications.md) § Work-queue changes, § The pull-request watch
+- Initial discovery: [`2027-01-01-queue-truth-pr-state-initial-discovery.md`](2027-01-01-queue-truth-pr-state-initial-discovery.md)
+
+## Summary
+
+The queue subscribes to the GitHub inbox for the PRs its items carry (subscription follows assignment) and syncs each PR's state — open/draft/merged/closed, checks (running/failed/passed with failing names), review decision, mergeability, head SHA — into `pr.*` signals and `WorkItem.pr_status` through n1's door. The orchestrator hears a `work_queue` activity per change instead of a separate `github_pr` record; the daemon stops subscribing queue owners to the `PrWatcher`.
+
+## Background
+
+**Operator intent (2027-01-01):** the work queue becomes the single source of truth and the common
+ground between the orchestrator agent and the operator. The orchestrator acts only through the queue
+and learns of changes only from its activity events; the operator sees the live state in the queue
+view; outside events sync into the daemon-side state, and each change fires an activity event and
+refreshes the UI.
+
+**State A for this node:**
+
+- `PrWatcher` (`tddy-session-activity/src/pr_activity.rs`) publishes `GithubPr` activity per change to the queue owner's session; subscription synced from assignment twice (`daemon-rpc/src/work_queue/links.rs:174-220`, `exec_tool/work_queue_tools/pr_watch_sync.rs`).
+- `StreamWorkQueueStatus` reads PR/checks live for the view but stores nothing.
+
+**State B:**
+
+- `src/state_sync/pr_source.rs` keeps one inbox subscription per queue repository and diffs each assigned PR's snapshot (reusing `pr_activity/changes.rs`'s rules moved into `tddy-work-queue/rules` or re-expressed there) into `pr.state`, `pr.checks`, `pr.review`, `pr.mergeable` signals.
+- Assignment hooks start and stop the queue's own subscription; the `PrWatcher` sync calls are removed from the two assignment paths.
+- A merged PR sets `pr_status` merged (readiness already treats it as met).
+
+## Prerequisites
+
+Open items in [`docs/dev/todo/`](../todo/) and code issues this change runs into.
+
+### ⚠ DURING — GitHub inbox reads a repository with one project's credential — [`2026-11-22-github-inbox-reads-a-repository-with-one-projects-credential.md`](../todo/2026-11-22-github-inbox-reads-a-repository-with-one-projects-credential.md)
+
+The queue's subscription reads through the same per-repository reader; not made worse (same reads the status stream does). Recorded, not fixed.
+
+## Scope
+
+- [ ] PR source + diff rules.
+- [ ] Subscription follows assignment.
+- [ ] Remove owner `PrWatcher` subscriptions.
+- [ ] Docs: `session-notifications.md` § The pull-request watch narrowed; `pr-stacking.md` § PR state on the item.
+
+## File footprint
+
+Every file this node is expected to create or edit, with the flat-deps allowlist rows whose cut
+touches the same file (orchestrator's overlap list of 2027-01-01). Pass 2 and `/green` keep it
+accurate; a file added later is added here.
+
+| Path | Change | Overlapping flat-deps rows |
+|---|---|---|
+| `packages/tddy-work-queue/rules/src/pr_changes.rs` | new — snapshot diff → signal writes | none |
+| `packages/tddy-work-queue/src/state_sync/pr_source.rs` | new | none |
+| `packages/tddy-work-queue/tests/pr_state_acceptance.rs` | new | none |
+| `packages/tddy-daemon-rpc/src/work_queue/links.rs` | edit — assignment starts/stops the queue subscription; drop `sync_queue_pr_watches` | P126/P128 (row 5), P138/P295 (row 8), P146 (late) |
+| `packages/tddy-daemon-rpc/src/exec_tool/work_queue_tools/{pr_watch_sync.rs, stack_tools.rs}` | edit/remove | P126/P128, P151 (row 6) |
+| `packages/tddy-daemon/src/runtime/queue_state_sync.rs` | edit — hand the inbox to the source | none |
+| `packages/tddy-session-activity/docs/session-notifications.md` | doc delta via changeset | n/a |
+
+## Responsibility
+
+- Owns `pr.*` signal keys, the queue's PR source and its subscription lifecycle.
+- Owns retiring owner `PrWatcher` subscriptions for queue-assigned PRs.
+
+## Boundaries
+
+- Does not delete `PrWatcher`, the `github_pr` watch kind or `svc_pr_watch_wiring.rs` (late row P303 touches the wiring) — TODO recorded.
+- Does not open PRs (n3) or merge (n2).
+- Does not change `StreamWorkQueueStatus`.
+
+## Placement
+
+**Streak:** `#queue-truth` — n7 of 12
+**Unit:** stack `state-sync` — position 5 of 10 (n1 · n4 · n5 · n6 · **n7** · n8 · n9 · n10 · n11 · n12)
+**Base:** `feature/queue-truth/readiness-limits` (n6)
+**Snapshot mode:** full — the worktree builds Rust normally
+**Why stacked:** stacked above n1: every change is written through n1's door.
+
+## Dependencies
+
+What each node this PR depends on delivers that this PR consumes. These surfaces are **theirs to
+create**; implementing one here collides with the PR that owns it.
+
+| Node | What it delivers | How this PR consumes it | This PR does NOT |
+|---|---|---|---|
+| n1 `state-sync` | door, `ItemSignal` | writes `pr.*` | change the door |
+
+## Draft PR contract
+
+The **first push** of this PR (pass 2, commit 2) — never its deliverable. `/green` implements the same
+surface in this PR.
+
+- `pr_changes::{diff_pr, PrSnapshot}`, `PrSource` constructor; failing tests.
+
+## Green wave
+
+**Wave:** 2 of 3
+**Greenable independently:** after n1 is green (door behaviour); the inbox is the scripted inbox double
+**Concurrent with:** n4, n5, n6, n8, n9, n10 (wave 2)
+**Blocks:** none
+**Flat-deps gate:** rows 5, 6, 8 (and late P146) for the two assignment paths. Contracts proceed now.
+
+The streak's real dependency edges (behaviour needs marked `⇒`):
+
+    n1 ⇒ n4, n5, n6, n7, n8, n9, n10   n4, n5 ⇒ n11   n6 ⇒ n12   (n2, n3: standalone)
+
+## Acceptance tests (planned)
+
+- **`failing_checks_on_an_items_pr_are_an_item_change`** — `packages/tddy-work-queue/tests/pr_state_acceptance.rs`
+  Scripted inbox reports checks failed: lint, test → `pr.checks` danger, one `work_queue` activity naming them.
+- **`a_merged_pr_marks_its_item_merged`** — `packages/tddy-work-queue/tests/pr_state_acceptance.rs`
+  `pr_status` merged; readiness of dependents met.
+- **`the_first_read_of_an_assigned_pr_sets_state_without_announcing_it`** — `packages/tddy-work-queue/tests/pr_state_acceptance.rs`
+  Baseline writes signals, publishes nothing (matches PrWatcher's baseline rule).
+- **`unassigning_a_pr_stops_its_sync_and_clears_its_signals`** — `packages/tddy-work-queue/tests/pr_state_acceptance.rs`
+  After unassign, inbox events change nothing.
+- **`a_queue_owner_no_longer_receives_github_pr_records_for_its_items`** — `packages/tddy-daemon-rpc/tests/work_item_links_rpc_acceptance.rs`
+  Assign through the RPC: no `PrWatcher` subscription for the owner.
+
+## Green steps
+
+1. Rebase onto n6's tip; n1's tests pass.
+2. Diff rules (pure, unit).
+3. PR source over the inbox port; acceptance.
+4. Assignment paths: start/stop queue subscription, remove owner PrWatcher sync (after rows land).
+5. Docs deltas.
+6. Run the scoped gates for every package in the footprint (`./test -p <pkg>`, `scripts/bazel-lint.sh //packages/<pkg>:all`; for web, the one `:component-<n>` group holding this node's spec) and say which packages were verified.
+7. Update this changeset's `## File footprint` with any file the implementation added, then commit and push the milestone (`/green` pushes at every milestone).
+
+## Decisions & Trade-offs
+
+- Reuse the inbox (no polling).
+- Keep `PrWatcher` code until P303 lands; only stop subscribing queue owners.
+- Baseline announces nothing (same rule as today).
+
+## TODO
+
+- [x] Record initial discovery (`2027-01-01-queue-truth-pr-state-initial-discovery.md`)
+- [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
+- [x] Create/update PRD documentation
+- [x] Create changeset (this document)
+- [ ] Create failing acceptance tests
+- [ ] Run acceptance tests (verify they fail)
+- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
+- [ ] TDD Red — write failing unit/integration tests
+- [ ] TDD Green — implement with quality code
+- [ ] Update documentation with progress
+- [ ] Repeat Red→Green→Update cycle until feature complete
+- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [ ] Validate changes (/validate-changes)
+- [ ] Refactor issues from change validation
+- [ ] Decision recorded — development complete
+- [ ] Validate tests (/validate-tests)
+- [ ] Refactor test issues
+- [ ] Validate production readiness (/validate-prod-ready)
+- [ ] Refactor production readiness issues
+- [ ] Analyze code quality (/analyze-clean-code)
+- [ ] Refactor code quality issues
+- [ ] Final validation (/validate-changes)
+- [ ] Linting and formatting (`scripts/bazel-lint.sh //packages/{package}:all`, `scripts/bazel-lint.sh --fix-format`)
+- [ ] Decision recorded — scope developed, every gap decided: ready to wrap
