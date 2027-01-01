@@ -325,6 +325,15 @@ pub(crate) fn surveyed_in(
         )?;
     }
 
+    if moving.reexport == Reexport::None {
+        for (caller, rewrite) in
+            glob_callers::repointed(workspace, moving, file, &declarations, travelling)?
+        {
+            callers.push(caller);
+            rewrites.push(rewrite);
+        }
+    }
+
     reached.sort();
     reached.dedup();
 
@@ -414,11 +423,15 @@ mod contract_crates_tests;
 #[cfg(test)]
 mod dependent_destination_tests;
 #[cfg(test)]
+mod glob_callers_tests;
+#[cfg(test)]
 mod interface_destination_tests;
 #[cfg(test)]
 mod new_interface_tests;
 
 mod interface_destination;
+
+mod glob_callers;
 
 mod build_file;
 
