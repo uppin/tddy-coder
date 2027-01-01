@@ -18,7 +18,9 @@ use ensure_project_home_world::{
     a_claude_cli_spec, a_daemon_with_a_project, a_daemon_with_a_project_recording,
     a_daemon_with_a_project_without_a_stored_main_branch, World,
 };
-use project_home_support::{a_caller_token, git, this_daemons_session_tokens, PROJECT_ID};
+use project_home_support::{
+    a_caller_token, git, this_daemons_session_tokens, PROJECT_ID, STUB_ECHOED_ALL,
+};
 use tddy_projects::project_storage;
 use tddy_rpc::{Code, Request};
 use tddy_service::proto::session::{
@@ -85,9 +87,7 @@ impl World {
             .get(session_id)
             .await
             .expect("the agent is running");
-        // The line the stub echoes after its argv, so the whole `ARGV:` line is in the capture:
-        // waiting for `ARGV` alone can read the line while the stub is still printing it.
-        a_capture_showing(&handle.capture, "ENVDUMP TDDY_SOCKET=[", PTY_STUB_OUTPUT).await
+        a_capture_showing(&handle.capture, STUB_ECHOED_ALL, PTY_STUB_OUTPUT).await
     }
 
     /// What `session_id`'s agent was launched with, once the stub has echoed all of it.
@@ -98,13 +98,7 @@ impl World {
             .get(session_id)
             .await
             .expect("the agent is running");
-        // The stub's last line, so everything before it is in the capture too.
-        let shown = a_capture_showing(
-            &handle.capture,
-            "ENVDUMP TDDY_REMOTE_DAEMON_SOCKET=[",
-            PTY_STUB_OUTPUT,
-        )
-        .await;
+        let shown = a_capture_showing(&handle.capture, STUB_ECHOED_ALL, PTY_STUB_OUTPUT).await;
         ALaunch { shown }
     }
 
