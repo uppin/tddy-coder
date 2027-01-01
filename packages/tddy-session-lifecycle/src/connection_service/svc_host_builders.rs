@@ -29,6 +29,18 @@ use crate::connection_service::svc_host_builders::stores::default_session_agent_
 use crate::connection_service::svc_host_builders::stores::HostStores;
 use crate::connection_service::svc_host_builders::stores::NoWorkspaceSandboxProvisioner;
 
+/// Directory name the staging base takes under the process temp dir.
+const STAGING_BASE_DIR_NAME: &str = "tddy-staging";
+
+/// The staging base a daemon uses unless one is injected: `{temp_dir}/tddy-staging/`. A staged
+/// batch is only useful between its upload and the `StartSession` that consumes it, and nothing
+/// deletes a consumed or abandoned batch — so the root lives where the host clears it on restart,
+/// which bounds abandonment without a TTL, a GC job or any new failure mode.
+#[must_use]
+fn default_staging_base_dir() -> PathBuf {
+    std::env::temp_dir().join(STAGING_BASE_DIR_NAME)
+}
+
 impl DaemonSessionHost {
     /// A session host over `coding_agents`: the daemon's one coding-agent registry, loaded once at
     /// start and shared with every other consumer (Telegram, the reserved-ids step, the model
@@ -96,7 +108,7 @@ impl DaemonSessionHost {
                 std::sync::Arc::clone(&fs),
                 user_runner,
             ),
-            staging_base_dir: crate::session_attachment_staging::default_staging_base_dir(),
+            staging_base_dir: default_staging_base_dir(),
             session_agent_rosters: default_session_agent_rosters(
                 &session_agent_clones,
                 &coding_agents,
@@ -578,3 +590,36 @@ mod svc_credential_builders;
 mod svc_git_port_builders;
 mod svc_room_builders;
 mod svc_usage_builders;
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// The default staging base is a fixed, greppable root under the directory the host clears, so
+    /// an operator who configures nothing still gets a root that a restart empties.
+    ///
+    /// The complementary property — that staged bytes never land under `{tddy_data_dir}/staging/`,
+    /// where they used to survive every restart — is asserted against a real configured data dir
+    /// by `staged_files_land_under_the_temp_staging_root_and_never_under_the_data_dir`
+    /// (`tddy-session-files`' wiring tests); there is no data dir to compare against here, because
+    /// this default is derived without one.
+    #[test]
+    fn the_default_staging_base_is_a_named_root_under_the_directory_the_host_clears() {
+        // Given / When
+        let base = default_staging_base_dir();
+
+        // Then — a fixed segment, which the docs, the fixtures and the operator all name it by
+        assert_eq!(
+            base.file_name().and_then(|s| s.to_str()),
+            Some("tddy-staging"),
+            "the staging root must be named, not an anonymous temp directory: {base:?}"
+        );
+
+        // And — inside the directory the OS designates as temporary, which is what clears it
+        let temp_dir = std::env::temp_dir();
+        assert!(
+            base.starts_with(&temp_dir),
+            "the staging root must sit under {temp_dir:?}, was {base:?}"
+        );
+    }
+}

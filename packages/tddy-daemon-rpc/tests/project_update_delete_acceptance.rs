@@ -218,7 +218,9 @@ fn a_daemon_named(
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
-    .with_artifact_manifests(Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes))
+    .with_session_files(Arc::new(
+        tddy_session_lifecycle::test_util::NoContextDocuments,
+    ))
     .with_host_git(tddy_git_testing::repo_git())
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,

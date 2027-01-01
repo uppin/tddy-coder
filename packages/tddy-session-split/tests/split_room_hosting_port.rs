@@ -53,13 +53,11 @@ use tddy_session_agents::session_agent_status::SessionAgentActivityStore;
 use tddy_session_files_api::api::attachment_progress::{
     AttachmentMaterialization, AttachmentProgressSink,
 };
-use tddy_session_files_api::api::attachment_prompt::AttachmentHome;
 use tddy_session_files_api::api::context_docs::SessionContextDocs;
 use tddy_session_files_api::api::context_sync::{ContextDirs, ContextSource};
 use tddy_session_files_api::api::launch_session_files::LaunchSessionFiles;
-use tddy_session_split::split_ports::{
-    SplitHost, SplitSessionAgents, SplitSessionFiles, SplitSessions,
-};
+use tddy_session_files_api::api::service::LocalSessionFiles;
+use tddy_session_split::split_ports::{SplitHost, SplitSessionAgents, SplitSessions};
 use tddy_session_split::split_session::{split_remote_tool_env_from_join, SplitSpawnTarget};
 use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
 use tddy_worktree_service_rules::branch_owner::SessionListing;
@@ -532,26 +530,6 @@ impl LaunchSessionFiles for NoAttachments {
         _fs: Arc<dyn tddy_fs_contract::Fs>,
     ) -> Result<Arc<dyn SessionContextDocs>, Status> {
         panic!("no context docs listing is wired")
-    }
-
-    fn context_globs(&self, _spec_globs: Option<&[String]>) -> Vec<String> {
-        panic!("no context allow-list is wired")
-    }
-
-    fn prompt_with_attached_changeset(
-        &self,
-        initial_prompt: &str,
-        _materialized: &[SessionAttachment],
-    ) -> String {
-        initial_prompt.to_string()
-    }
-
-    fn attachments_prompt_line(
-        &self,
-        _materialized: &[SessionAttachment],
-        _home: AttachmentHome<'_>,
-    ) -> Option<String> {
-        None
     }
 }
 
@@ -1095,7 +1073,7 @@ impl SplitHost for TheRestOfTheHost {
         not_reached_before_the_room("delete_session")
     }
 
-    fn session_files(&self) -> Arc<SplitSessionFiles> {
+    fn session_files(&self) -> Arc<LocalSessionFiles> {
         not_reached_before_the_room("session_files")
     }
 

@@ -331,9 +331,12 @@ impl BuildContext {
                 },
             ),
         )
-        // The recipe manifests a session listing reads each session's context documents from.
-        .with_artifact_manifests(Arc::new(
-            tddy_workflow_recipes::recipe_resolve::RecipeManifests,
+        // This host's session files, with the recipe manifests a session listing reads each
+        // session's context documents from.
+        .with_session_files(Arc::new(
+            tddy_session_files::host_session_files::SessionFilesOnHost {
+                manifests: Arc::new(tddy_workflow_recipes::recipe_resolve::RecipeManifests),
+            },
         ))
         // The recipes a managed session's start or resume is driven by.
         .with_workflow_recipes(Arc::new(

@@ -56,7 +56,7 @@ use tddy_rpc::Status;
 
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 
-use tddy_session_files::SessionFilesServiceImpl;
+use tddy_session_files_api::api::service::LocalSessionFiles;
 
 use super::super::DaemonSessionHost;
 
@@ -78,11 +78,21 @@ use std::sync::Arc;
 /// routed request a second time to find the id it routes on.
 pub struct PeerRoutedSessionFiles {
     pub(crate) connection: Arc<DaemonSessionHost>,
-    /// The `tddy-session-files` implementation, which serves every request this daemon keeps.
-    pub(crate) local: SessionFilesServiceImpl,
+    /// The installed session files' service, which serves every request this daemon keeps; the
+    /// refusal instead on a host with no session files.
+    pub(crate) local: Result<Arc<LocalSessionFiles>, Status>,
 }
 
 impl PeerRoutedSessionFiles {
+    /// The service that serves this daemon's own requests. Each handler asks for it after its
+    /// routing decision, so a request for another host is forwarded whether or not there is one.
+    fn local(&self) -> Result<&LocalSessionFiles, Status> {
+        match &self.local {
+            Ok(local) => Ok(local.as_ref()),
+            Err(refusal) => Err(refusal.clone()),
+        }
+    }
+
     /// The peer one of the five staging and host-document calls is addressed at, with the room to
     /// forward it over — or `None` when the call is this daemon's own to serve.
     ///
@@ -152,7 +162,7 @@ impl SessionFilesService for PeerRoutedSessionFiles {
         request: Request<ListSessionWorkflowFilesRequest>,
     ) -> Result<Response<ListSessionWorkflowFilesResponse>, Status> {
         self.record_activity();
-        self.local.list_session_workflow_files(request).await
+        self.local()?.list_session_workflow_files(request).await
     }
 
     async fn read_session_workflow_file(
@@ -160,7 +170,7 @@ impl SessionFilesService for PeerRoutedSessionFiles {
         request: Request<ReadSessionWorkflowFileRequest>,
     ) -> Result<Response<ReadSessionWorkflowFileResponse>, Status> {
         self.record_activity();
-        self.local.read_session_workflow_file(request).await
+        self.local()?.read_session_workflow_file(request).await
     }
 
     type StreamContextManifestStream = MpscResultStream<ContextManifestEntry>;
@@ -180,7 +190,7 @@ impl SessionFilesService for PeerRoutedSessionFiles {
         {
             return Ok(Response::new(frames));
         }
-        self.local.stream_context_manifest(request).await
+        self.local()?.stream_context_manifest(request).await
     }
 
     type StreamReadContextFileStream = MpscResultStream<ContextFileChunk>;
@@ -200,7 +210,7 @@ impl SessionFilesService for PeerRoutedSessionFiles {
         {
             return Ok(Response::new(frames));
         }
-        self.local.stream_read_context_file(request).await
+        self.local()?.stream_read_context_file(request).await
     }
 
     type StreamReadContextFileBatchStream = MpscResultStream<ContextFileBatchChunk>;
@@ -220,7 +230,7 @@ impl SessionFilesService for PeerRoutedSessionFiles {
         {
             return Ok(Response::new(frames));
         }
-        self.local.stream_read_context_file_batch(request).await
+        self.local()?.stream_read_context_file_batch(request).await
     }
 
     async fn upload_session_file_chunk(
@@ -228,7 +238,7 @@ impl SessionFilesService for PeerRoutedSessionFiles {
         request: Request<UploadSessionFileChunkRequest>,
     ) -> Result<Response<UploadSessionFileChunkResponse>, Status> {
         self.record_activity();
-        self.local.upload_session_file_chunk(request).await
+        self.local()?.upload_session_file_chunk(request).await
     }
 
     async fn list_session_uploads(
@@ -236,7 +246,7 @@ impl SessionFilesService for PeerRoutedSessionFiles {
         request: Request<ListSessionUploadsRequest>,
     ) -> Result<Response<ListSessionUploadsResponse>, Status> {
         self.record_activity();
-        self.local.list_session_uploads(request).await
+        self.local()?.list_session_uploads(request).await
     }
 
     async fn delete_session_upload(
@@ -244,7 +254,7 @@ impl SessionFilesService for PeerRoutedSessionFiles {
         request: Request<DeleteSessionUploadRequest>,
     ) -> Result<Response<DeleteSessionUploadResponse>, Status> {
         self.record_activity();
-        self.local.delete_session_upload(request).await
+        self.local()?.delete_session_upload(request).await
     }
 
     async fn upload_staged_attachment_chunk(
@@ -264,7 +274,7 @@ impl SessionFilesService for PeerRoutedSessionFiles {
             .await?;
             return Ok(Response::new(answer));
         }
-        self.local.upload_staged_attachment_chunk(request).await
+        self.local()?.upload_staged_attachment_chunk(request).await
     }
 
     async fn list_staged_attachments(
@@ -283,7 +293,7 @@ impl SessionFilesService for PeerRoutedSessionFiles {
                     .await?;
             return Ok(Response::new(answer));
         }
-        self.local.list_staged_attachments(request).await
+        self.local()?.list_staged_attachments(request).await
     }
 
     async fn delete_staged_attachment(
@@ -302,7 +312,7 @@ impl SessionFilesService for PeerRoutedSessionFiles {
                     .await?;
             return Ok(Response::new(answer));
         }
-        self.local.delete_staged_attachment(request).await
+        self.local()?.delete_staged_attachment(request).await
     }
 
     async fn read_host_document(
@@ -321,7 +331,7 @@ impl SessionFilesService for PeerRoutedSessionFiles {
                     .await?;
             return Ok(Response::new(answer));
         }
-        self.local.read_host_document(request).await
+        self.local()?.read_host_document(request).await
     }
 
     type StreamReadHostDocumentStream = MpscResultStream<HostDocumentChunk>;
@@ -345,6 +355,6 @@ impl SessionFilesService for PeerRoutedSessionFiles {
                     .await?;
             return Ok(Response::new(MpscResultStream::from(frames)));
         }
-        self.local.stream_read_host_document(request).await
+        self.local()?.stream_read_host_document(request).await
     }
 }

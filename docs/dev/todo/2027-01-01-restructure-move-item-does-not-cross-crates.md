@@ -1,0 +1,31 @@
+# `move_item` cannot move items into a module of another crate
+
+**Status:** Open
+**Recorded:** 2027-01-01, PR #1664 (`#flat-t4` 64b)
+
+Cutting `tddy-session-lifecycle` from `tddy-session-files` moves a few rules, not whole modules, into the crates that
+call them. No operation does that: `move_module_to_crate` takes a module, and `move_item` stays inside one crate.
+`check --deep` refuses:
+
+```json
+{"op":"move_item","anchor":{"kind":"items","file":"packages/tddy-session-files/src/context_files.rs",
+  "items":["tddy_session_files::context_files::SHARED_CONTEXT_GLOBS","tddy_session_files::context_files::context_globs"]},
+ "to":"tddy_workflow::session_type","reexport":"none"}
+```
+
+```
+tddy-tools: the index daemon refused this run (InvalidArgument): plan is malformed: `tddy_workflow::session_type`
+is in `tddy_workflow`, and the anchor is in `tddy_session_files`: `move_item` stays inside one crate
+```
+
+The same words refused the three other moves, all moved by hand:
+
+```rust
+// tddy-session-files/src/context_files.rs
+enum SessionContextAgent { .. }  fn context_agent_for_session(..)   // -> tddy-session-lifecycle, svc_resolve_os_user
+// tddy-session-files/src/session_attachment_staging.rs
+fn default_staging_base_dir() -> PathBuf                            // -> tddy-session-lifecycle, svc_host_builders
+// tddy-session-files/src/stack_doc_attachments.rs
+fn is_node_changeset(..)  fn attached_changeset_prompt_line(..)  fn prompt_with_attached_changeset(..)
+                                                                    // -> tddy-session-split, attached_initial_prompt
+```

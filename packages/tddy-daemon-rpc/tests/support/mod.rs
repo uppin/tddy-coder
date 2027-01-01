@@ -505,14 +505,13 @@ fn daemon_over_with_host_service(
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
-    .with_artifact_manifests(Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes))
     .with_launch_scripts(Arc::new(
         tddy_session_lifecycle::test_util::NoCachedLaunchScripts,
     ))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ));
-    let host = with_worktree_operations(host, sessions_base);
+    let host = with_worktree_operations(with_session_files(host), sessions_base);
     let daemon = match host_service {
         Some(host_service) => {
             let (host, handlers) = RpcHandlers::install(customise(host));
@@ -526,6 +525,26 @@ fn daemon_over_with_host_service(
     };
     daemon.as_arc().install_sandbox_rpc_bridge();
     daemon
+}
+
+/// The real session files, for the wiring part whose suites read and write them; it knows no
+/// recipe, so a session listing carries attachments alone.
+#[cfg(feature = "real-worktrees")]
+fn with_session_files(host: DaemonSessionHost) -> DaemonSessionHost {
+    host.with_session_files(Arc::new(
+        tddy_session_files::host_session_files::SessionFilesOnHost {
+            manifests: Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes),
+        },
+    ))
+}
+
+/// Session files that list no context document: the real ones are an implementation this crate's
+/// own suites may not name.
+#[cfg(not(feature = "real-worktrees"))]
+fn with_session_files(host: DaemonSessionHost) -> DaemonSessionHost {
+    host.with_session_files(Arc::new(
+        tddy_session_lifecycle::test_util::NoContextDocuments,
+    ))
 }
 
 /// The worktree operations, git, git-operation runner and size calculator the daemon's runtime

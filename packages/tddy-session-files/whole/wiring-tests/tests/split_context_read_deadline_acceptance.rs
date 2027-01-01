@@ -1,7 +1,13 @@
-// Test-only: included via `mod` under `#[cfg(test)]`, so the filesystem-port guard reads
-// the whole file as test code and the real-disk fixtures below are the tests' fixtures, not
-// production I/O.
-#![cfg(test)]
+//! Acceptance: a split start refuses when the read of the guidance beside its codebase does not
+//! return inside the host's budget.
+//!
+//! The codebase is on this host, so the read is this daemon's own filesystem work rather than a
+//! peer forward, and the deadline has to bound it all the same: a checkout on a stalled mount
+//! would otherwise hang the start with nothing to say. The read is made to stall by giving the
+//! runtime exactly one blocking thread and holding it. The read is the real session files', which
+//! is why this suite lives here.
+//!
+//! PRD: docs/ft/daemon/agent-context-sync.md.
 
 use std::future::Future;
 use std::path::Path;
@@ -9,10 +15,9 @@ use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
 use tddy_rpc::{Code, Status};
-
-use super::*;
-use crate::cli_session_manager::CliSessionManager;
-use crate::test_util::{test_config, TEST_TOKEN, TEST_USER};
+use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
+use tddy_session_lifecycle::connection_service::DaemonSessionHost;
+use tddy_session_lifecycle::test_util::{test_config, TEST_TOKEN, TEST_USER};
 
 /// The instance id this daemon answers to — and the one the split session records as holding
 /// its codebase, which is what makes the read below local rather than a peer forward.
@@ -67,14 +72,19 @@ fn a_split_session_whose_codebase_read_may_take(budget_secs: u64) -> ASplitSessi
         users,
         None,
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-        crate::peer_routing::PeerRouting::local_only(&config),
+        tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
-        crate::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ))
+    .with_session_files(Arc::new(
+        tddy_session_files::host_session_files::SessionFilesOnHost {
+            manifests: Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes),
+        },
     ));
     ASplitSession {
         _data_dir: data_dir,
@@ -146,8 +156,9 @@ fn refuses_a_split_start_whose_codebase_read_does_not_return_inside_the_hosts_bu
     let split = a_split_session_whose_codebase_read_may_take(A_ONE_SECOND_READ_BUDGET_SECS);
 
     // When the start fetches the project's guidance while that read cannot start
+    let split_sessions = split.service.split_sessions();
     let refusal = the_refusal_when_the_read_cannot_start(|| {
-        split.service.split_context_from_codebase_host(
+        split_sessions.split_context_from_codebase_host(
             TEST_TOKEN,
             CODEBASE_SESSION,
             THIS_HOST,

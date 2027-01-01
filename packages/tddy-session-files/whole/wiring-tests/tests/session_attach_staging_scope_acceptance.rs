@@ -148,7 +148,7 @@ fn a_workspace_service_with_cap(max_attachment_bytes: u64) -> Fixture {
         user_resolver,
         None,
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-        tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
+        tddy_host_service_api::api::peer_routing::PeerRouting::local_only(&config),
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(
             tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
@@ -162,7 +162,12 @@ fn a_workspace_service_with_cap(max_attachment_bytes: u64) -> Fixture {
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
-    .with_staging_base_dir(staging_tmp.path().to_path_buf());
+    .with_staging_base_dir(staging_tmp.path().to_path_buf())
+    .with_session_files(Arc::new(
+        tddy_session_files::host_session_files::SessionFilesOnHost {
+            manifests: Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes),
+        },
+    ));
 
     Fixture {
         service: Arc::new(service),
@@ -330,33 +335,6 @@ async fn staged_files_land_under_the_temp_staging_root_and_never_under_the_data_
     assert!(
         !legacy_root.exists(),
         "no staged bytes may be written under {legacy_root:?}"
-    );
-}
-
-/// The default staging base is a fixed, greppable root under the directory the host clears, so an
-/// operator who configures nothing still gets a root that a restart empties.
-///
-/// The complementary property — that staged bytes never land under `{tddy_data_dir}/staging/`, where
-/// they used to survive every restart — is asserted against a real configured data dir by
-/// `staged_files_land_under_the_temp_staging_root_and_never_under_the_data_dir` above; there is no
-/// data dir to compare against here, because this default is derived without one.
-#[test]
-fn the_default_staging_base_is_a_named_root_under_the_directory_the_host_clears() {
-    // Given / When
-    let base = tddy_session_files::session_attachment_staging::default_staging_base_dir();
-
-    // Then — a fixed segment, which the docs, the fixtures and the operator all name it by
-    assert_eq!(
-        base.file_name().and_then(|s| s.to_str()),
-        Some("tddy-staging"),
-        "the staging root must be named, not an anonymous temp directory: {base:?}"
-    );
-
-    // And — inside the directory the OS designates as temporary, which is what clears it
-    let temp_dir = std::env::temp_dir();
-    assert!(
-        base.starts_with(&temp_dir),
-        "the staging root must sit under {temp_dir:?}, was {base:?}"
     );
 }
 

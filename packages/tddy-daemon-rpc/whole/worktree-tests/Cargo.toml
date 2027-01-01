@@ -38,6 +38,7 @@ tddy-fs-contract = { path = "../../../tddy-fs/contract" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-git = { path = "../../../tddy-git" }
 tddy-git-contract = { path = "../../../tddy-git/contract" }
+tddy-git-testing = { path = "../../../tddy-git/testing" }
 tddy-git-exec-contract = { path = "../../../tddy-git-exec/contract" }
 tddy-github = { path = "../../../tddy-github" }
 tddy-github-inbox = { path = "../../../tddy-github-inbox" }

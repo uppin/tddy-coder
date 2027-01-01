@@ -322,6 +322,11 @@ fn test_service(
         )
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        ))
+        .with_session_files(Arc::new(
+            tddy_session_files::host_session_files::SessionFilesOnHost {
+                manifests: Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes),
+            },
         )),
     )
     .session_files_service()

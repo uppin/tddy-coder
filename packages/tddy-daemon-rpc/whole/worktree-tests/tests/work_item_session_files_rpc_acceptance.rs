@@ -6,6 +6,7 @@
 //! Today an upload is unreachable: the artifact arm is rooted at `artifacts/`, so
 //! `../uploads/<id>/<file>` is refused as a traversal, and no arm names another session.
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use pretty_assertions::assert_eq;

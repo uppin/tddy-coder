@@ -15,12 +15,10 @@ use tddy_session_activity::session_records::HostSessionRecords;
 use tddy_session_activity_api::api::codebase_host_reports::CodebaseHostWatch;
 use tddy_session_activity_api::api::notification_publisher::NotificationPublisher;
 use tddy_session_activity_api::api::session_records::SessionRecords;
-use tddy_session_files::api::host_documents::HostDocuments;
-use tddy_session_files::api::launch_session_files::LaunchSessionFiles;
-use tddy_session_files::api::session_files::SessionFileStores;
-use tddy_session_files::context_sync::HostContextDirs;
-use tddy_session_files::host_files::HostFiles;
-use tddy_session_files::launch_session_files::HostSessionFiles;
+use tddy_session_files_api::api::host_documents::HostDocuments;
+use tddy_session_files_api::api::host_session_files::LaunchFilesHost;
+use tddy_session_files_api::api::launch_session_files::LaunchSessionFiles;
+use tddy_session_files_api::api::session_files::SessionFileStores;
 use tddy_spawn::spawn_worker::SpawnClient;
 
 use super::agent_host_callbacks::{AgentRoster, CodingAgentStarter};
@@ -233,22 +231,22 @@ impl DaemonSessionHost {
     /// This host's documents, resolved and deleted over its filesystem.
     #[must_use]
     pub fn host_documents(&self) -> Arc<dyn HostDocuments> {
-        Arc::new(HostFiles {
-            fs: Arc::clone(&self.fs),
-        })
+        self.ports
+            .session_files
+            .host_documents(Arc::clone(&self.fs))
     }
 
     /// The session files of this host's sessions, over its filesystem.
     #[must_use]
     pub fn session_file_stores(&self) -> Arc<dyn SessionFileStores> {
-        Arc::new(HostFiles {
-            fs: Arc::clone(&self.fs),
-        })
+        self.ports
+            .session_files
+            .session_file_stores(Arc::clone(&self.fs))
     }
 
     /// What the launch and split topics materialize attachments through, over this host's fields.
     fn host_session_files(&self) -> Arc<dyn LaunchSessionFiles> {
-        Arc::new(HostSessionFiles {
+        self.ports.session_files.launch_files(LaunchFilesHost {
             config: self.config.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),
             staging_base_dir: self.staging_base_dir.clone(),
@@ -256,7 +254,6 @@ impl DaemonSessionHost {
             fs: Arc::clone(&self.fs),
             git: git_resolver(),
             projects: self.project_store(),
-            manifests: self.ports.artifact_manifests.clone(),
             worktree_files: self.worktree_files(),
         })
     }
@@ -321,7 +318,7 @@ impl DaemonSessionHost {
     ///
     /// Built per call, like [`Self::agent_roster`]. The callbacks are a clone of this host, whose
     /// every mutable field is behind an `Arc`.
-    pub(crate) fn split_sessions(&self) -> SplitSessions {
+    pub fn split_sessions(&self) -> SplitSessions {
         SplitSessions {
             git: git_resolver(),
             worktrees: self.installs.host_worktrees.clone(),
@@ -341,10 +338,10 @@ impl DaemonSessionHost {
                     Arc::clone(&self.workspace_sandbox_provisioner),
                 ),
             ),
-            context_dirs: Arc::new(HostContextDirs {
-                fs: Arc::clone(&self.fs),
-                tree: Arc::clone(&self.sandbox_ports.context_tree),
-            }),
+            context_dirs: self.ports.session_files.context_dirs(
+                Arc::clone(&self.fs),
+                Arc::clone(&self.sandbox_ports.context_tree),
+            ),
             cli_manager: Arc::clone(&self.cli_manager),
             agent_binary: {
                 let agents = self.launch_coding_agents();

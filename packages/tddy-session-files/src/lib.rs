@@ -31,11 +31,11 @@
 pub use tddy_session_files_api::api;
 
 pub mod attachment_progress;
-pub mod attachment_prompt;
 pub mod context_files;
 pub mod context_sync;
 pub mod host_documents;
 pub mod host_files;
+pub mod host_session_files;
 pub mod launch_session_files;
 pub mod service;
 pub mod session_attachment_materialization;
@@ -67,7 +67,7 @@ pub use context_sync::{ContextSource, ContextSyncer, LocalWorktreeSource};
 /// hand-written mirror silently drops — stays representable and therefore refusable.
 pub use tddy_service_interface::proto::types::HostDocumentScope;
 
-pub use service::{SessionFilesPorts, SessionFilesServiceImpl};
+pub use service::SessionFilesServiceImpl;
 
 /// The two halves of the path gate every host-document read passes through.
 ///

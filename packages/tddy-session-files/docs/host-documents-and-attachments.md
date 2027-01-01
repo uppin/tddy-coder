@@ -66,7 +66,7 @@ caller's staging root. An unsafe segment is `INVALID_ARGUMENT`, and nothing is w
 than a write.
 
 **The staging root is restart-cleared, not durable.** It sits under the process temp dir
-(`default_staging_base_dir`) rather than under the data directory, and that is deliberate: staged
+(the host's `default_staging_base_dir`) rather than under the data directory, and that is deliberate: staged
 batches have no TTL and no garbage collection, so a Start-Session form that is filled in and abandoned
 would leak its uploads forever. A root the host clears on restart bounds abandonment without a
 background job. It does **not** bound a batch a `StartSession` actually consumed — that cleanup is
@@ -147,9 +147,8 @@ how far behind its upstream (`StartWorktreeReady`). The sink is `Clone`: the blo
 | `AttachmentMaterialization` | one request's context: token, OS user, sessions base, session id, the attachments and the sink, with `session_dir()` |
 | `cleanup_materialized_attachments`, `attachment_size_bytes` | removing a failed request's partial writes; the size of a stored attachment |
 
-The materialisation itself reads the host's config, data directory and routing, so it stays in
-`tddy-session-lifecycle`, which brings these types into scope with
-`pub(crate) use tddy_session_files::attachment_progress::*;`.
+`tddy-session-lifecycle` names these through `tddy-session-files/api` and is handed the
+implementation by the program that builds it.
 
 ## Context documents and PR-stack children
 
@@ -161,7 +160,8 @@ Attachments are recipe-independent, so a session with a blank or unknown recipe 
 
 The recipe's manifest comes through the `SessionArtifactManifests` port of
 `tddy-workflow-recipes/api`; the crate names no recipe. The daemon installs `RecipeManifests` with
-`DaemonSessionHost::with_artifact_manifests`. On a host without one, listing sessions fails with
+`SessionFilesOnHost { manifests }`, given to `DaemonSessionHost::with_session_files`. On a host without
+session files, listing sessions fails with
 `FAILED_PRECONDITION` rather than listing sessions without their documents.
 
 Manifest rows come from two sources, because a manifest's `known_artifacts` returns `&'static`

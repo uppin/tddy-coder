@@ -116,8 +116,10 @@ fn a_daemon_out_of_its_common_room() -> ADaemon {
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
-    .with_artifact_manifests(std::sync::Arc::new(
-        tddy_session_lifecycle::test_util::NoKnownRecipes,
+    .with_session_files(std::sync::Arc::new(
+        tddy_session_files::host_session_files::SessionFilesOnHost {
+            manifests: std::sync::Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes),
+        },
     ))
     .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
     .with_harness_profiles(std::sync::Arc::new(

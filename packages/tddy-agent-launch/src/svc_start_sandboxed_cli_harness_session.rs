@@ -251,7 +251,7 @@ impl LaunchSessions {
             &*self.fs,
             &*self.sandbox_ports.context_dirs,
             crate::jail_session_files::ServedContext {
-                globs: &self.session_files.context_globs(
+                globs: &tddy_workflow::context_globs(
                     self.coding_agents
                         .agents()
                         .get(kind.spec_id)

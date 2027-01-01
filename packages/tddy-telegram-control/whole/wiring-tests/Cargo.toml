@@ -39,6 +39,7 @@ tddy-rpc = { path = "../../../tddy-rpc" }
 tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
 tddy-service-interface = { path = "../../../tddy-service-interface" }
 tddy-session-activity = { path = "../../../tddy-session-activity" }
+tddy-session-files = { path = "../../../tddy-session-files" }
 tddy-session-lifecycle = { path = "../../../tddy-session-lifecycle" }
 tddy-spawn = { path = "../../../tddy-spawn" }
 tddy-telegram-control = { path = "../.." }

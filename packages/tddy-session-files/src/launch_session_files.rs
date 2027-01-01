@@ -1,5 +1,5 @@
-//! The host's [`LaunchSessionFiles`]: attachment materialization, the context-doc listing and the
-//! context allow-list, over state the host lends it.
+//! The host's [`LaunchSessionFiles`]: attachment materialization and the context-doc listing, over
+//! state the host lends it.
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -11,7 +11,6 @@ use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifests;
 use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 
 use crate::api::attachment_progress::AttachmentMaterialization;
-use crate::api::attachment_prompt::AttachmentHome;
 use crate::api::context_docs::SessionContextDocs;
 use crate::api::launch_session_files::LaunchSessionFiles;
 use crate::session_context_docs::SessionContextDocsOn;
@@ -26,9 +25,8 @@ pub struct HostSessionFiles {
     pub fs: Arc<dyn tddy_fs_contract::Fs>,
     pub git: GitResolver,
     pub projects: Arc<dyn tddy_projects_api::api::ProjectStore>,
-    /// Finds each session's recipe manifest, as the program's wiring installed it. `None` refuses
-    /// the context-doc listing.
-    pub manifests: Option<Arc<dyn SessionArtifactManifests>>,
+    /// Finds each session's recipe manifest, as the program's wiring installed it.
+    pub manifests: Arc<dyn SessionArtifactManifests>,
     /// The git-gated reads of a session's worktree, injected by the wiring. `None` refuses, by
     /// name, an attachment read out of one.
     pub worktree_files: Option<Arc<dyn WorktreeFiles>>,
@@ -60,31 +58,11 @@ impl LaunchSessionFiles for HostSessionFiles {
         plumbing: Arc<dyn tddy_git_api::api::GitPlumbing>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
     ) -> Result<Arc<dyn SessionContextDocs>, Status> {
-        let manifests = self.manifests.clone().ok_or_else(|| {
-            Status::failed_precondition("no session artifact manifests are installed on this host")
-        })?;
         Ok(Arc::new(SessionContextDocsOn::new(
-            manifests, git, plumbing, fs,
+            Arc::clone(&self.manifests),
+            git,
+            plumbing,
+            fs,
         )))
-    }
-
-    fn context_globs(&self, spec_globs: Option<&[String]>) -> Vec<String> {
-        crate::context_files::context_globs(spec_globs)
-    }
-
-    fn prompt_with_attached_changeset(
-        &self,
-        initial_prompt: &str,
-        materialized: &[SessionAttachment],
-    ) -> String {
-        crate::stack_doc_attachments::prompt_with_attached_changeset(initial_prompt, materialized)
-    }
-
-    fn attachments_prompt_line(
-        &self,
-        materialized: &[SessionAttachment],
-        home: AttachmentHome<'_>,
-    ) -> Option<String> {
-        crate::attachment_prompt::attachments_prompt_line(materialized, home)
     }
 }

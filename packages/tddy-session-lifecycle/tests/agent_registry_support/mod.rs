@@ -1108,8 +1108,8 @@ fn a_session_host(
         )),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
-    .with_artifact_manifests(std::sync::Arc::new(
-        tddy_session_lifecycle::test_util::NoKnownRecipes,
+    .with_session_files(std::sync::Arc::new(
+        tddy_session_lifecycle::test_util::NoContextDocuments,
     ))
     .with_launch_scripts(std::sync::Arc::new(
         tddy_session_lifecycle::test_util::NoCachedLaunchScripts,

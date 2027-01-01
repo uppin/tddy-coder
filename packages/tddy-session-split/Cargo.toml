@@ -56,6 +56,8 @@ tddy-spawn = { path = "../tddy-spawn" }
 # `TddyToolchain`: the toolchain value a split session is handed.
 tddy-daemon-kernel-config = { path = "../tddy-daemon-kernel/config" }
 tddy-task = { path = "../tddy-task" }
+# The planned-PR document names a child's first prompt points at.
+tddy-workflow = { path = "../tddy-workflow" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "signal", "process", "io-util"] }
 uuid = { version = "1", features = ["v4", "v7"] }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }

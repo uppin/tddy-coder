@@ -44,20 +44,6 @@ pub mod connection_service;
 pub mod passphrase_notices;
 pub use tddy_agent_launch::cursor_cli_spawn;
 pub use tddy_daemon_kernel::*;
-/// The ten session-file-I/O modules, which now live in `tddy-session-files`.
-///
-/// Named one by one rather than globbed, so that two crates' modules of one name never collide:
-/// every module keeps its own name in the crate it moved to, so `crate::context_files::X`
-/// goes on resolving here and no caller in this crate changed.
-///
-/// The edge runs `tddy-daemon` → `tddy-session-files`, which is the direction the extraction needed:
-/// none of the ten names `connection_service`, while `connection_service` and eight of its
-/// submodules call *into* nine of them.
-pub use tddy_session_files::{
-    context_files, context_sync, host_documents, session_attachment_staging, session_attachments,
-    session_context_docs, session_file_upload, session_uploads, session_workflow_files,
-    stack_doc_attachments,
-};
 pub mod worktree_tonic_adapter {
     pub use tddy_service_interface::proto::worktree::WorktreeServiceTonicAdapter;
 }

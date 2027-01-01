@@ -91,8 +91,8 @@ fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSession
         ),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
-    .with_artifact_manifests(std::sync::Arc::new(
-        tddy_session_lifecycle::test_util::NoKnownRecipes,
+    .with_session_files(std::sync::Arc::new(
+        tddy_session_lifecycle::test_util::NoContextDocuments,
     ))
     .with_host_git(tddy_git_testing::repo_git())
     .with_harness_profiles(std::sync::Arc::new(

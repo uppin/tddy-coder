@@ -59,7 +59,7 @@ test  //packages/tddy-daemon-rpc:test-orchestrator_lsp_acceptance
 test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-orchestrator_reach_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-orchestrator_repo_root_resolution_acceptance
 test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-orchestrator_role_exec_tools_acceptance
-test  //packages/tddy-daemon-rpc:test-orchestrator_session_files_acceptance
+test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-orchestrator_session_files_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-path_access_elicitation_acceptance
 test  //packages/tddy-daemon-rpc:test-peer_session_starts_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-planned_pr_mutation_rpc_acceptance
@@ -106,7 +106,7 @@ test  //packages/tddy-daemon-rpc:test-session_agent_conversation_acceptance
 test  //packages/tddy-daemon-rpc:test-session_agent_replacement_acceptance
 test  //packages/tddy-daemon-rpc:test-session_agent_roster_acceptance
 test  //packages/tddy-daemon-rpc:test-session_display_name_acceptance
-test  //packages/tddy-daemon-rpc:test-session_files_cross_host_acceptance
+test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-session_files_cross_host_acceptance
 test  //packages/tddy-daemon-rpc:test-session_follow_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-session_messages_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-set_project_accounts_acceptance
@@ -128,11 +128,11 @@ test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-watch_follow_unreachabl
 test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-work_group_session_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-work_group_tools_acceptance
 test  //packages/tddy-daemon-rpc:test-work_item_annotations_rpc_acceptance
-test  //packages/tddy-daemon-rpc:test-work_item_files_rpc_acceptance
+test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-work_item_files_rpc_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-work_item_git_tools_acceptance
 test  //packages/tddy-daemon-rpc:test-work_item_lifecycle_status_rpc_acceptance
 test  //packages/tddy-daemon-rpc:test-work_item_links_rpc_acceptance
-test  //packages/tddy-daemon-rpc:test-work_item_session_files_rpc_acceptance
+test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-work_item_session_files_rpc_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-work_queue_commit_flow_rpc_acceptance
 test  //packages/tddy-daemon-rpc:test-work_queue_land_rpc_acceptance
 test  //packages/tddy-daemon-rpc:test-work_queue_lineage_rpc_acceptance
