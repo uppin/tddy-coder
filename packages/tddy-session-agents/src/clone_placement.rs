@@ -10,8 +10,8 @@ use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 
 use async_trait::async_trait;
-use tddy_discovery::openai::TokenUsage;
-use tddy_discovery::subagent::{
+use tddy_discovery_api::api::openai::TokenUsage;
+use tddy_discovery_api::api::subagent::{
     sync_notice, sync_refusal, PromptOutcome, SubagentError, SubagentSession, SyncAnswer,
     TurnRequest, WorktreeSync, WorktreeSyncPort, SYNC_NOTICE_PATHS,
 };
@@ -242,13 +242,13 @@ impl SubagentSession for CodingAgentConversationTurns {
 
     fn permission_answerer(
         &self,
-    ) -> Option<std::sync::Arc<dyn tddy_discovery::subagent::PermissionAnswering>> {
+    ) -> Option<std::sync::Arc<dyn tddy_discovery_api::api::subagent::PermissionAnswering>> {
         self.session.permission_answerer()
     }
 
     fn turn_canceller(
         &self,
-    ) -> Option<std::sync::Arc<dyn tddy_discovery::subagent::TurnCancelling>> {
+    ) -> Option<std::sync::Arc<dyn tddy_discovery_api::api::subagent::TurnCancelling>> {
         self.session.turn_canceller()
     }
 }

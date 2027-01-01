@@ -89,7 +89,7 @@ pub fn agent_tool_reads_the_clone(tool_name: &str) -> bool {
 /// One exec-tool result as an agent's managed-dispatch layer reads it.
 ///
 /// A failure is rendered as the `{is_error, error}` envelope
-/// [`tddy_discovery::subagent::CodebaseAccess`] surfaces as `Err`, rather than as a result string —
+/// [`tddy_discovery_api::api::subagent::CodebaseAccess`] surfaces as `Err`, rather than as a result string —
 /// returning the error envelope as if it were a successful result is how a model is told a file
 /// contains the words "file not found".
 pub(crate) fn dispatch_envelope(response: ExecuteToolResponse) -> String {

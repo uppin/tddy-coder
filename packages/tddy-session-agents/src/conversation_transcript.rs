@@ -5,7 +5,7 @@
 use std::io;
 use std::path::Path;
 
-use tddy_discovery::subagent::{
+use tddy_discovery_api::api::subagent::{
     answered_output, permission_title, permission_tool_call_id, request_input_json,
     MessageDescriptor, MessageRole, PermissionAnswer, PermissionRequestView, PromptOutcome,
     StopReason,

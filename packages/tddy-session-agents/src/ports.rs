@@ -16,7 +16,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use tddy_changeset_api::api::session_agent::SessionAgentRecord;
-use tddy_discovery::subagent::{AnsweredBy, SubagentSession};
+use tddy_discovery_api::api::subagent::{AnsweredBy, SubagentSession};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session_agents_svc::{
     AgentConversationChunk, AnswerAgentPermissionRequest, AnswerAgentPermissionResponse,

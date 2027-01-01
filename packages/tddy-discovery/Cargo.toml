@@ -23,7 +23,12 @@ serde_yaml = "0.9"
 # `sync` for the roster's watch channel and the conversation table's mutex, `time` for the
 # deadlines a deferred turn and a roster reconnect are bounded by.
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"] }
-tddy-core = { path = "../tddy-core" }
+# The owners of what the loops take from outside: the changeset values, the env reading, the error
+# and the progress events (`//packages/tddy-session-store/api` in BUILD.bazel).
+tddy-changeset-format = { path = "../tddy-changeset/format" }
+tddy-agent-backend-spawn-env = { path = "../tddy-agent-backend/spawn-env" }
+tddy-session-store = { path = "../tddy-session-store" }
+tddy-workflow = { path = "../tddy-workflow" }
 # The usage binding model and port (`//packages/tddy-usage/api` in BUILD.bazel); this stands in for
 # cargo, where the `:api` has no package of its own.
 tddy-usage = { path = "../tddy-usage" }

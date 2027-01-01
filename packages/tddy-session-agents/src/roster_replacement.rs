@@ -17,7 +17,7 @@ pub fn roster_replacement_pairs(
         .map(|agent| {
             (
                 agent.name.clone(),
-                tddy_discovery::subagent::normalize_replaced_tools(&agent.replaces),
+                tddy_discovery_api::api::subagent::normalize_replaced_tools(&agent.replaces),
             )
         })
         .collect()

@@ -12,6 +12,7 @@
 //! implementation's, re-exported at the old paths.
 
 pub mod grep_context;
+pub mod model_loop;
 pub mod permission;
 pub mod replacement;
 pub mod result_summary;
@@ -23,6 +24,7 @@ pub mod worktree_sync;
 pub mod yield_condition;
 
 pub use grep_context::{ContextLine, GrepContext, GREP_CONTEXT_LINE_CEILING};
+pub use model_loop::{ModelLoop, ModelLoops};
 pub use permission::{
     answer_delivered_while_held, answered_output, permission_title, permission_tool_call_id,
     request_input_json, AnsweredBy, PermissionAnswer, PermissionAnswering, PermissionChoice,
@@ -188,6 +190,27 @@ impl SubagentError {
             "`{option}` is not supported by a coding agent: it acts on a model-loop transcript, and a \
              coding agent keeps its own"
         ))
+    }
+}
+
+/// Refuse a system-prompt override that is present but says nothing.
+///
+/// The caller meant to send something, and an empty prefix reads in the transcript as a deliberate
+/// silence. It matters beyond that on the wire: `OpenAgentConversationRequest.system_prompt` is a
+/// proto3 string, where "absent" and "empty" are the same bytes — so a blank override handed to a
+/// remotely-run agent would arrive as *no* override and the conversation would quietly run under
+/// the def's prompt instead.
+///
+/// One function rather than a check at each site, because there are three: the registry that
+/// builds a local turn loop, the client that sends an open to the facilitating daemon, and the
+/// daemon that serves it. Three spellings of this rule would be three answers to the same call.
+pub fn refuse_blank_system_prompt(prompt: Option<&str>) -> Result<(), SubagentError> {
+    match prompt.is_some_and(|prompt| prompt.trim().is_empty()) {
+        true => Err(SubagentError(
+            "the system prompt override is blank: a conversation is opened with the agent's own system prompt when none is given, so send the prompt you meant or omit it"
+                .to_string(),
+        )),
+        false => Ok(()),
     }
 }
 

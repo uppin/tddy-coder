@@ -10,7 +10,7 @@ use std::sync::Mutex;
 
 use tokio::sync::watch;
 
-use tddy_core::session_agent::AgentId;
+use tddy_changeset_format::session_agent::AgentId;
 use tddy_service_interface::proto::session_agents_svc::{
     AgentCloneState, SessionAgentEntry, SessionAgentRoster,
 };

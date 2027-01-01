@@ -9,7 +9,7 @@ use std::collections::HashMap;
 use std::sync::Arc;
 
 use crate::conversation_recorder::ConversationRecorder;
-use tddy_discovery::subagent::{PermissionAnswering, SubagentSession, TurnCancelling};
+use tddy_discovery_api::api::subagent::{PermissionAnswering, SubagentSession, TurnCancelling};
 use tokio::sync::{Mutex, Notify};
 
 /// One open conversation with a roster agent.

@@ -55,6 +55,14 @@ carries why the daemon supplies it.
 Two maps would be the failure this shape exists to prevent: a prompt answering `NOT_FOUND` for a
 conversation an open had just created.
 
+## A model agent's turn loop is a port of the roster
+
+This crate names `tddy-discovery`'s interface only. A conversation with a model agent is opened
+through `ModelLoops` (`AgentRoster::model_loops`, one `ModelLoop` value per conversation), which the
+program installs on its host with `DaemonSessionHost::with_model_loops`; the daemon installs
+`SpecializedModelLoops`. A host with none refuses the open with `FAILED_PRECONDITION`, before the
+conversation's worktree is cut. A coding agent's conversation asks for none.
+
 ## The routing split: two forwards, one of them not here
 
 Nine of the eleven route on the `daemon_instance_id` the **request** names — a roster lives on the

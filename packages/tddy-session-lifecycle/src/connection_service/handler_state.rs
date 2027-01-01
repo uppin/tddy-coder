@@ -305,6 +305,7 @@ impl DaemonSessionHost {
             host: Arc::new(self.clone()),
             conversation_worktrees: self.installs.conversation_worktrees.clone(),
             session_mirrors: self.installs.session_mirrors.clone(),
+            model_loops: self.installs.model_loops.clone(),
         }
     }
 

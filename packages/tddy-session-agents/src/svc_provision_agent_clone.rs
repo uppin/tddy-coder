@@ -501,7 +501,7 @@ use tddy_daemon_kernel_config::daemon_hook_urls;
 
 #[cfg(test)]
 #[path = "svc_provision_agent_clone/clone_host_precheck_tests.rs"]
-mod clone_host_precheck_tests;
+pub(crate) mod clone_host_precheck_tests;
 
 /// Whether `session_dir` holds a session's record (`.session.yaml`). Only "no such file" is none: a
 /// record that cannot be looked at is the error.

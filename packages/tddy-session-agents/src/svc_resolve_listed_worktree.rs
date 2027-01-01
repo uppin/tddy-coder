@@ -2,6 +2,7 @@ use crate::agent_roster;
 
 use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 
+use tddy_discovery_api::api::agent_def::AgentDefSource;
 use tddy_rpc::Status;
 
 use std::path::PathBuf;
@@ -50,7 +51,7 @@ impl AgentRoster {
     /// YAML def beat a builtin.
     pub async fn resolvable_agent_defs(
         &self,
-    ) -> Result<Vec<tddy_discovery::agent_def::SpecializedAgentDef>, Status> {
+    ) -> Result<Vec<tddy_discovery_api::api::agent_def::SpecializedAgentDef>, Status> {
         resolvable_agent_defs(
             &*self.fs,
             &self.tddy_data_dir,
@@ -69,7 +70,7 @@ impl AgentRoster {
         &self,
         agent: &str,
         caller: &str,
-    ) -> Result<Option<tddy_discovery::agent_def::SpecializedAgentDef>, Status> {
+    ) -> Result<Option<tddy_discovery_api::api::agent_def::SpecializedAgentDef>, Status> {
         let model_registry = &self.model_registry;
         let state = self.state();
         spawn_agent_def::agent_def_for_spawn(agent, caller, model_registry, state).await
@@ -93,7 +94,7 @@ impl AgentRoster {
     pub async fn resolve_specialized_agent_defs(
         &self,
         specialized_agents: &[String],
-    ) -> Result<Vec<tddy_discovery::agent_def::SpecializedAgentDef>, Status> {
+    ) -> Result<Vec<tddy_discovery_api::api::agent_def::SpecializedAgentDef>, Status> {
         if specialized_agents.is_empty() {
             return Ok(Vec::new());
         }
@@ -187,9 +188,10 @@ pub async fn resolvable_agent_defs(
     fs: &dyn tddy_fs_contract::Fs,
     tddy_data_dir: &std::path::Path,
     model_registry: Option<&dyn RegistryAssistants>,
-) -> Result<Vec<tddy_discovery::agent_def::SpecializedAgentDef>, Status> {
+) -> Result<Vec<tddy_discovery_api::api::agent_def::SpecializedAgentDef>, Status> {
     let agents_dir = tddy_data_dir.join("agents");
-    let mut defs = tddy_discovery::agent_def::resolve_agent_defs(fs, &agents_dir);
+    let mut defs =
+        tddy_discovery_api::api::agent_def::DirectoryAgentDefs.resolve_defs_on(fs, &agents_dir);
     for def in registry_agent_defs(model_registry).await? {
         match defs.iter_mut().find(|d| d.name == def.name) {
             Some(existing) => {
@@ -207,7 +209,7 @@ pub async fn resolvable_agent_defs(
 /// session started against a name that silently stopped resolving runs as something else.
 async fn registry_agent_defs(
     model_registry: Option<&dyn RegistryAssistants>,
-) -> Result<Vec<tddy_discovery::agent_def::SpecializedAgentDef>, Status> {
+) -> Result<Vec<tddy_discovery_api::api::agent_def::SpecializedAgentDef>, Status> {
     match model_registry {
         Some(registry) => registry.agent_defs().await,
         None => Ok(Vec::new()),
