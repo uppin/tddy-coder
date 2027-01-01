@@ -96,3 +96,60 @@ pub trait SessionLifecycleRecorder: Send + Sync {
         lifecycle: &SessionLifecycle,
     ) -> Result<(), StateSyncError>;
 }
+
+// ── `#queue-truth` 4/12: item state for a queue on another daemon ─────────────────────────────
+
+/// A work item whose queue may be held by another daemon: the item, and the daemon holding its
+/// queue — empty for this daemon.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoutedItemRef {
+    pub item: SessionItemRef,
+    pub queue_daemon_instance_id: String,
+}
+
+/// One batch of signal writes sent to the daemon that holds the queue. `sequence` rises by one per
+/// batch an origin sends; the queue's host applies each (origin, sequence) once.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RemoteItemSignals {
+    pub item: SessionItemRef,
+    pub writes: Vec<SignalWrite>,
+    pub source: String,
+    pub origin_daemon_instance_id: String,
+    pub sequence: u64,
+}
+
+/// Why the queue's host did not take a batch; the batch stays in the outbox.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RouteError(pub String);
+
+/// The direct call to the daemon holding a queue (`WorkQueueSyncService.ApplyItemSignals` in the
+/// daemon) — never the notification relay, never a hook-log follower.
+#[async_trait]
+pub trait QueueHostRoute: Send + Sync {
+    /// Deliver `batch` to `queue_daemon_instance_id`; `Ok` once that host applied it.
+    async fn deliver(
+        &self,
+        queue_daemon_instance_id: &str,
+        batch: &RemoteItemSignals,
+    ) -> Result<(), RouteError>;
+}
+
+/// What the operator is told about a route to a queue's host.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RouteAnnouncement {
+    /// Deliveries to `queue_daemon_instance_id` have failed since `since_unix_ms`.
+    Failing {
+        queue_daemon_instance_id: String,
+        since_unix_ms: u64,
+        reason: String,
+    },
+    /// Deliveries to `queue_daemon_instance_id` go through again.
+    Recovered { queue_daemon_instance_id: String },
+}
+
+/// Where a route's failure and recovery are announced; the daemon raises them as operator
+/// notifications.
+#[async_trait]
+pub trait RouteAnnouncer: Send + Sync {
+    async fn announce(&self, announcement: RouteAnnouncement);
+}

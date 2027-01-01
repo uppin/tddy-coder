@@ -9,6 +9,12 @@
 
 mod door;
 mod lifecycle;
+mod outbox;
+mod route;
+mod service;
 
 pub use door::StoreStateSync;
 pub use lifecycle::QueueLifecycleSync;
+pub use outbox::{PendingBatch, SyncOutbox};
+pub use route::RoutedStateSync;
+pub use service::RemoteSignalsService;

@@ -115,7 +115,7 @@ create**; implementing one here collides with the PR that owns it.
 The **first push** of this PR (pass 2, commit 2) — never its deliverable. `/green` implements the same
 surface in this PR.
 
-- `work_queue_sync.proto` (compiled), `QueueHostRoute` trait, `SyncOutbox` constructor, service handler skeleton (`TODO(cross-host-sync)`), failing tests.
+- `tddy_work_queue::api::state_sync::{RoutedItemRef, RemoteItemSignals, QueueHostRoute, RouteError, RouteAnnouncement, RouteAnnouncer}`; `tddy_work_queue::state_sync::{SyncOutbox, PendingBatch, RoutedStateSync, RemoteSignalsService}`; `tddy_work_queue_rules::sync_retry::{retry_delay, RouteHealth, HealthChange, FIRST_RETRY, MAX_RETRY, FAILURE_WINDOW}` — bodies `TODO(cross-host-sync)`; the failing tests. The proto (`work_queue_sync.proto`), its daemon service and the peer-route adapter are green's: they are the transport behind `QueueHostRoute`.
 
 ## Green wave
 
@@ -132,17 +132,23 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 ## Acceptance tests (planned)
 
 - **`a_session_on_another_host_marks_its_item_on_the_queues_host`** — `packages/tddy-work-queue/tests/cross_host_sync_acceptance.rs`
-  Two in-memory hosts: a lifecycle write on host B lands on host A's record and host A publishes the activity.
+  Two in-memory daemons: a lifecycle write on B reaches A's record, and A tells the queue's owner.
 - **`a_write_the_queue_host_cannot_take_waits_and_is_delivered_when_it_answers`** — `packages/tddy-work-queue/tests/cross_host_sync_acceptance.rs`
-  Route fails twice then answers: the outbox keeps the write, delivers it once, acks.
+  A refuses twice, then answers: delivered once, acknowledged, never sent again.
 - **`only_the_latest_state_per_item_and_key_is_delivered_after_an_outage`** — `packages/tddy-work-queue/tests/cross_host_sync_acceptance.rs`
-  waiting → idle → ended queued during an outage arrives as `ended` only, one change on host A.
+  waiting → idle → ended during an outage reaches A as one change, `ended`.
 - **`the_outbox_survives_a_restart`** — `packages/tddy-work-queue/tests/cross_host_sync_acceptance.rs`
-  Reopened over the same data dir, pending writes are retried.
+  B reopened over the same disk delivers what waited.
 - **`a_route_failing_past_the_window_is_announced_to_the_operator_and_again_on_recovery`** — `packages/tddy-work-queue/tests/cross_host_sync_acceptance.rs`
-  Injected clock: one attention notification after 2 min of failure, one on recovery, none in between.
+  Moved clock: nothing inside 2 min, one `Failing` past it, one `Recovered`.
 - **`a_repeated_delivery_is_applied_once`** — `packages/tddy-work-queue/tests/cross_host_sync_acceptance.rs`
   Same origin + sequence twice → one change.
+- **`retries_back_off_from_one_second_to_a_minute`** — `packages/tddy-work-queue/rules/tests/sync_retry_unit.rs`
+  1, 2, 4 … 60, 60 s.
+- **`a_failing_route_is_announced_once_past_the_window_and_once_on_recovery`** — `packages/tddy-work-queue/rules/tests/sync_retry_unit.rs`
+  `RouteHealth` answers each change once.
+- **`a_route_that_recovers_inside_the_window_announces_nothing`** — `packages/tddy-work-queue/rules/tests/sync_retry_unit.rs`
+  Failure forgotten on delivery.
 
 ## Green steps
 
@@ -157,6 +163,9 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Decisions & Trade-offs
 
+- **The contract is the Rust port, not the proto.** `QueueHostRoute` carries the batch, and the tests join two daemons through it in memory, so behaviour is pinned without a transport. `work_queue_sync.proto`, its daemon service and the peer-route adapter are the transport, written in green. Alternative: compile the proto now — that means generated code, the Generated-code check and a daemon edit, with no local build to verify them.
+- **`RoutedItemRef` wraps `SessionItemRef`** instead of adding a host field to it, so `state-sync`'s types and tests are untouched.
+- **Delivery is a pass the daemon drives** (`deliver_pending` on its retry timer and on a peer's `connected`). The library keeps no timers, so tests move a clock instead of sleeping.
 - **A direct call, neither the relay nor a follower** — the operator's requirement: the 2027-01-01 loss was a stalled hook-log follower, and the relay has silent paths of its own (ack-on-skip). Alternatives: repair the follower (separate fix PR, `fix/remote-session-events-relay`) or the relay — both stay, but queue state no longer depends on either.
 - **Split from `target-sync`**: daemon-to-daemon delivery and Coder-target delivery are different capabilities with different transports (RPC between daemons vs. reads over the target's remote shell); one node for both would be two complexity-5 changes in one PR.
 - **Latest state wins per (item, key)** — signals are state, not history; history is the change log on the queue's host.

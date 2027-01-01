@@ -16,4 +16,5 @@ pub mod numbering;
 pub mod op_journal;
 pub mod pull_numbers;
 pub mod schedule;
+pub mod sync_retry;
 pub mod waves;
