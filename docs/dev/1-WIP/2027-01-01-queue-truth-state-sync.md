@@ -1,0 +1,210 @@
+# Changeset: The queue's own state — daemon-set item signals, a change log and one activity per change (first source: session lifecycle)
+
+**Date**: 2027-01-01
+**Status**: 🚧 In Progress
+**Type**: Feature
+**Complexity**: 4 — four packages (changeset-format, work-queue, daemon wiring, workqueue-web), a bus subscriber with ordering (latest state wins per item and key), a store-format addition
+**Snapshot mode:** full
+**Streak:** `#queue-truth` n1/11 — branch `feature/queue-truth/state-sync`
+**Implementer sizing:** [G] Sonnet · high · [W] Opus · low
+
+## Affected Packages
+
+- `tddy-changeset-format` (`packages/tddy-changeset/format`)
+- `tddy-work-queue` (+ `rules`, `api`)
+- `tddy-daemon` (runtime wiring)
+- `tddy-workqueue-web`, `tddy-storybook`
+
+## Related Feature Documentation
+
+- PRD: [`PRD-2027-01-01-queue-truth-state-sync.md`](../../ft/coder/1-WIP/PRD-2027-01-01-queue-truth-state-sync.md)
+- [`docs/ft/coder/pr-stacking.md`](../../ft/coder/pr-stacking.md) — the work queue product reference
+- [`packages/tddy-session-activity/docs/session-notifications.md`](../../../packages/tddy-session-activity/docs/session-notifications.md) § Work-queue changes, § The pull-request watch
+- Initial discovery: [`2027-01-01-queue-truth-state-sync-initial-discovery.md`](2027-01-01-queue-truth-state-sync-initial-discovery.md)
+
+## Summary
+
+The work queue gains state the daemon owns and keeps current: **signals** on each item (keyed, toned, attributed to the source that set them, never writable by an agent's badge tools) and a **change log** on the queue. Every write goes through one door in `tddy-work-queue` that diffs the item, writes only when something changed (so the revision — and with it `WatchWorkQueue` and the queue view — moves only on a real change), and publishes one `work_queue` activity per change to the queue's owner. The first source is the session lifecycle of the item's own session: waiting on a question or a permission prompt, idle after its turn, running again, ended — taken from the notification bus the daemon already publishes, for sessions on the queue's own host.
+
+## Background
+
+**Operator intent (2027-01-01):** the work queue becomes the single source of truth and the common
+ground between the orchestrator agent and the operator. The orchestrator acts only through the queue
+and learns of changes only from its activity events; the operator sees the live state in the queue
+view; outside events sync into the daemon-side state, and each change fires an activity event and
+refreshes the UI.
+
+**State A for this node:**
+
+- The queue record (`<data>/sessions/<owner>/work-queue.yaml`, `tddy-changeset/format/src/session_work_queue.rs`) holds the plan only: items, parents, needs, agent badges/labels, explicit status, schedules, `revision`.
+- Outside events never change it: session lifecycle (`PendingQuestion`, `ActivityStatus`, `BecameIdle`/`BecameActive`, `SessionEnded` on the bus, `tddy-daemon-kernel/api/session_notification.rs:26-92`) reaches the orchestrator only as separate watch kinds, and nothing maps them onto the linked item.
+- `work_queue` activities (`tddy-daemon-rpc/src/work_queue/activity.rs`) exist only for reorder, parents, land, propagate, refusal, firing and group-stack changes; add/update/status/badges/links/needs publish nothing.
+- The view refreshes through a file watch on the record (`queue_changes.rs`, `queue_watch.rs`) — any write that bumps the revision reaches it.
+
+**State B:**
+
+- `WorkItem.signals: Vec<ItemSignal { key, text, tone, source, since_unix_ms }>` — daemon-owned, keyed by source namespace (`session.lifecycle` here; later nodes add `pr.*`, `limits.*`, `worktree.*`, `trunk.*`, `report.*`).
+- `WorkQueue.changes`: the last 200 `QueueChange { revision, at_unix_ms, item_id, key, before, after, source }`, appended in the same write as the signal.
+- `QueueStateSync` (port in `tddy-work-queue/api/state_sync.rs`, door in `src/state_sync/door.rs`): `apply(queue, item_id, writes) -> Vec<QueueChange>`; a write that changes nothing writes nothing and publishes nothing.
+- Each change publishes one `work_queue` activity on the owner's session (`ATTENTION_REQUIRED` for a `warning`/`danger` signal, `ACTIVITY` otherwise) through the `NotificationPublisher` port.
+- `QueueLifecycleSubscriber` (bus subscriber, `src/state_sync/lifecycle.rs`) maps the item's own session's lifecycle onto `session.lifecycle`; the session finds its item from its participant metadata (`work_item_id`, `orchestrator_session_id`).
+- The queue view shows signals on the row beside the agent's badges, marked as set by tddy (`WorkItemRowBadges.tsx`).
+
+## Prerequisites
+
+Open items in [`docs/dev/todo/`](../todo/) and code issues this change runs into.
+
+### ⚠ DURING — Session notifications — three follow-ups left open — [`2026-08-29-session-notifications-three-follow-ups-left-open.md`](../todo/2026-08-29-session-notifications-three-follow-ups-left-open.md)
+
+The subscriber added here is a plain bus subscriber; it does not touch the presenter elicitation path or the Telegram labels the entry is about. Recorded, not fixed here.
+
+### ℹ ANSWERED — The work-queue graph is not live — [`2026-11-23-work-queue-graph-is-not-live.md`](../todo/2026-11-23-work-queue-graph-is-not-live.md)
+
+Not fixed here (line edges are not state this node stores). The door is the place a later node can write line-edge changes so the graph refreshes through `WatchWorkQueue`; the entry stays open.
+
+## Scope
+
+- [ ] **Model**: `ItemSignal`, `QueueChange` and their limits in `tddy-changeset-format`; serde-additive (old records read with none).
+- [ ] **Door**: `QueueStateSync` port + store-backed door with diff, revision, change log and activity.
+- [ ] **Lifecycle source**: bus subscriber mapping the item session's lifecycle to `session.lifecycle`, same host.
+- [ ] **Wiring**: the daemon registers the subscriber on its bus and hands the door the host's publisher (`tddy-daemon/src/runtime`).
+- [ ] **View**: signals on the queue row, marked as tddy's.
+- [ ] **Docs**: `pr-stacking.md` § Item signals and the change log; `session-notifications.md` § Work-queue changes gains the signal change.
+
+## File footprint
+
+Every file this node is expected to create or edit, with the flat-deps allowlist rows whose cut
+touches the same file (orchestrator's overlap list of 2027-01-01). Pass 2 and `/green` keep it
+accurate; a file added later is added here.
+
+| Path | Change | Overlapping flat-deps rows |
+|---|---|---|
+| `packages/tddy-changeset/format/src/changeset/work_queue.rs` | edit — `ItemSignal`, `QueueChange`, fields on `WorkItem`/`WorkQueue` | none |
+| `packages/tddy-work-queue/rules/src/item_signals.rs` | new — pure apply/diff, limits, tone→kind rule | none |
+| `packages/tddy-work-queue/rules/src/lib.rs` | edit — `mod` line | none |
+| `packages/tddy-work-queue/api/state_sync.rs` | new — `QueueStateSync` port, `SignalWrite`, `SessionItemRef` | none |
+| `packages/tddy-work-queue/api/lib.rs (or the api root module)` | edit — `mod` line | none |
+| `packages/tddy-work-queue/src/state_sync/{mod,door,lifecycle}.rs` | new — door over `WorkQueueStore`, lifecycle subscriber | none |
+| `packages/tddy-work-queue/src/lib.rs` | edit — `mod` line | none |
+| `packages/tddy-work-queue/BUILD.bazel, Cargo.toml (+ Cargo.lock via `//:crates_repin` only if a dependency is new)` | edit — deps on `tddy-daemon-kernel:api`, `tddy-session-activity:api` | none |
+| `packages/tddy-work-queue/tests/state_sync_acceptance.rs` | new — acceptance | none |
+| `packages/tddy-daemon/src/runtime/queue_state_sync.rs` | new — builds the door + subscriber | none (verify in pass 2) |
+| `packages/tddy-daemon/src/runtime/mount_host.rs` | edit — registers the subscriber on the bus | none (verify in pass 2) |
+| `packages/tddy-workqueue-web/src/workQueue.ts, WorkItemRowBadges.tsx` | edit — parse and show signals | none |
+| `packages/tddy-workqueue-web/cypress/component/WorkItemSignalsAcceptance.cy.tsx` | new — component acceptance | none |
+| `packages/tddy-storybook/src/tddy-workqueue-web/WorkItemList.stories.tsx` | edit — a row with signals | none |
+
+## Responsibility
+
+- Owns `ItemSignal`, `SignalTone`, `SignalSource`, `QueueChange` (format) and `WorkItem.signals` / `WorkQueue.changes`.
+- Owns the `QueueStateSync` port and its store-backed door — **the one write path every later source uses**.
+- Owns the `work_queue` activity for a signal change (text, kind rule) and its publish from the door.
+- Owns `QueueLifecycleSubscriber` and the `session.lifecycle` key: waiting on permission / question, idle after its turn, running, ended.
+- Owns the row rendering of signals in the queue view.
+
+## Boundaries
+
+- Does not route writes to another host — a session on another host than its queue is left for n4 `cross-host-sync` (same-host only here; the subscriber refuses nothing, it simply has no route and says so in its log).
+- Does not detect a usage-limit stop (n7), take session reports (n10), PR state (n6), readiness limits (n5), worktree state (n9) or trunk state (n11).
+- Does not edit `tddy-daemon-rpc` (`activity.rs`'s `WorkQueueChange` and its publish sites stay as they are) nor any file a flat-deps row touches.
+- Does not add an agent tool; agents read signals through the queue record (`GetWorkQueue`/`WatchWorkQueue` json) and hear changes through `work_queue` activities.
+- Does not give an agent a way to set or clear a signal: the badge tools act on `badges` only.
+
+## Placement
+
+**Streak:** `#queue-truth` — n1 of 11
+**Unit:** stack `state-sync` — position 1 of 9 (**n1** · n4 · n5 · n6 · n7 · n8 · n9 · n10 · n11)
+**Base:** `master`
+**Snapshot mode:** full — the worktree builds Rust normally
+**Why stacked:** stack root — eight nodes build on its door and its signal model (n4–n11 directly or through n4/n5).
+
+## Dependencies
+
+None in the streak: this PR consumes no other node's surface or behaviour.
+
+## Draft PR contract
+
+The **first push** of this PR (pass 2, commit 2) — never its deliverable. `/green` implements the same
+surface in this PR.
+
+- `tddy_changeset_format::changeset::{ItemSignal, SignalTone, SignalSource, QueueChange}` and the two new fields, serde-additive.
+- `tddy_work_queue_rules::item_signals::{apply_signal_writes, SignalWrite, SignalChange}` with bodies `todo!()`-free but returning no change (`// TODO(state-sync): implement`).
+- `tddy_work_queue::api::state_sync::{QueueStateSync, SessionItemRef}` trait and `tddy_work_queue::state_sync::{StoreStateSync, QueueLifecycleSubscriber}` constructors.
+- The failing acceptance tests below (Rust + one Cypress component spec).
+
+## Green wave
+
+**Wave:** 1 of 3
+**Greenable independently:** yes — every test drives the door over an in-memory `Fs` store and a recording publisher; no other node is involved
+**Concurrent with:** n2 `merge-method`, n3 `open-pr` (PR numbers replace these in pass 2)
+**Blocks:** n4–n9 directly (they write through this door), n10 and n11 through n4 and n5
+**Flat-deps gate:** none — no open allowlist row edits a file in this footprint; greenable as soon as pass 2 is done
+
+The streak's real dependency edges (behaviour needs marked `⇒`):
+
+    n1 ⇒ n4, n5, n6, n7, n8, n9   n4 ⇒ n10   n5 ⇒ n11   (n2, n3: standalone)
+
+## Acceptance tests (planned)
+
+- **`a_session_waiting_on_a_permission_prompt_marks_its_item_and_tells_the_queue_owner`** — `packages/tddy-work-queue/tests/state_sync_acceptance.rs`
+  A `PendingQuestion` (permission) for the item's session sets `session.lifecycle` = waiting on a permission prompt (warning), bumps the revision once, appends one change and publishes one `ATTENTION_REQUIRED` `work_queue` activity on the owner's session naming the item.
+- **`the_same_state_reported_again_writes_nothing_and_announces_nothing`** — `packages/tddy-work-queue/tests/state_sync_acceptance.rs`
+  A repeated identical lifecycle leaves revision, change log and publisher untouched.
+- **`a_session_that_ends_replaces_its_waiting_signal`** — `packages/tddy-work-queue/tests/state_sync_acceptance.rs`
+  `SessionEnded` after a wait gives one change `waiting → ended (<outcome>)`, tone by outcome.
+- **`a_session_idle_after_its_turn_is_shown_idle_and_does_not_wake_the_owner`** — `packages/tddy-work-queue/tests/state_sync_acceptance.rs`
+  `BecameIdle` after `Done` sets `idle after its turn` (info) and publishes an `ACTIVITY`-kind record.
+- **`a_session_of_no_work_item_changes_no_queue`** — `packages/tddy-work-queue/tests/state_sync_acceptance.rs`
+  A session whose metadata names no item writes nothing anywhere.
+- **`signals_and_badges_are_separate_sets`** — `packages/tddy-work-queue/rules/tests/item_signals_unit.rs`
+  Applying writes never touches `badges`; the change log keeps the last 200; an over-long text is refused, never truncated.
+- **`a queue row shows the signals tddy set, apart from the agent's badges`** — `packages/tddy-workqueue-web/cypress/component/WorkItemSignalsAcceptance.cy.tsx`
+  `mountWithRpc` + `anInMemoryRpcBackend`: a watched snapshot carrying a signal renders it with its tone and a tddy marker; a newer revision clearing it removes it.
+
+## Green steps
+
+1. `/pr-stack-rebase` (stack root: onto `origin/master`), then confirm the baseline builds: `scripts/bazel-run.sh build //packages/tddy-work-queue:all //packages/tddy-changeset/format:all`.
+2. Implement `item_signals` in `rules` (apply, diff, limits, change-log ring) until `item_signals_unit` passes.
+3. Implement `StoreStateSync` over `WorkQueueStore::update`: diff inside the record lock, write only on change, publish after the write returns (never inside the lock).
+4. Implement `QueueLifecycleSubscriber` (`wants` only lifecycle sources; resolve the item from participant metadata through a port the daemon fills) until `state_sync_acceptance` passes.
+5. Wire it in `tddy-daemon/src/runtime/queue_state_sync.rs` and register it in `mount_host.rs`; build `//packages/tddy-daemon:all`.
+6. Web: parse `signals` in `workQueue.ts`, render in `WorkItemRowBadges.tsx`, story; run the component group holding `WorkItemSignalsAcceptance`.
+7. Update `pr-stacking.md` and `session-notifications.md` through this changeset's doc deltas (wrap moves them).
+8. Run the scoped gates for every package in the footprint (`./test -p <pkg>`, `scripts/bazel-lint.sh //packages/<pkg>:all`; for web, the one `:component-<n>` group holding this node's spec) and say which packages were verified.
+9. Update this changeset's `## File footprint` with any file the implementation added, then commit and push the milestone (`/green` pushes at every milestone).
+
+## Decisions & Trade-offs
+
+- **Signals are a new field, not reserved badge keys.** Alternatives: reuse `badges` with a `tddy:` key prefix (zero web change, but the agent's 8-badge limit and `work_item_clear_badge` would then govern daemon state), or per-channel typed fields only (every later node edits the row). A separate keyed list keeps agent and daemon state apart and lets every later node add a key without a web change.
+- **The change log lives in the record**, so the one atomic write carries both the state and its history and the file watch already refreshes the view. Alternative: a side `.jsonl` (unbounded, second write, can diverge).
+- **Activities are published by the door, not by a file-diff observer.** A diff observer would catch every writer but lose the actor and source; the door knows both. Existing publish sites in `tddy-daemon-rpc` are left alone (flat-deps rows P126/P128/P151/P146 touch them) — TODO at wrap: fold `activity.rs` onto the door once those rows land.
+- **No structured payload on `SessionNotification`** (129 struct literals across crates would change); the activity carries text naming queue, item and revision, and the structured change is read from `WorkQueue.changes`.
+- **Same host only here**; the cross-host route is n4, so the foundation stays reviewable.
+- Risk (late flat-deps rows): P303 (session-lifecycle → session-activity, the watch and notification wiring files) and P282/P284/P289 (`session_notifications.rs`) may move the bus registration this node adds to; the registration is in `tddy-daemon/src/runtime`, not in those files, so the overlap is a rebase, not a wait.
+
+## TODO
+
+- [x] Record initial discovery (`2027-01-01-queue-truth-state-sync-initial-discovery.md`)
+- [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
+- [x] Create/update PRD documentation
+- [x] Create changeset (this document)
+- [ ] Create failing acceptance tests
+- [ ] Run acceptance tests (verify they fail)
+- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
+- [ ] TDD Red — write failing unit/integration tests
+- [ ] TDD Green — implement with quality code
+- [ ] Update documentation with progress
+- [ ] Repeat Red→Green→Update cycle until feature complete
+- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [ ] Validate changes (/validate-changes)
+- [ ] Refactor issues from change validation
+- [ ] Decision recorded — development complete
+- [ ] Validate tests (/validate-tests)
+- [ ] Refactor test issues
+- [ ] Validate production readiness (/validate-prod-ready)
+- [ ] Refactor production readiness issues
+- [ ] Analyze code quality (/analyze-clean-code)
+- [ ] Refactor code quality issues
+- [ ] Final validation (/validate-changes)
+- [ ] Linting and formatting (`scripts/bazel-lint.sh //packages/{package}:all`, `scripts/bazel-lint.sh --fix-format`)
+- [ ] Decision recorded — scope developed, every gap decided: ready to wrap
