@@ -11,4 +11,6 @@
   that file when it uses the download, and downloads again when it is missing. The trim deleted those files, so every
   entry it saved was one whose downloads Bazel repeated.
 - **x86_64 only.** The arm64 downloads are 2.7 GB compressed, most of it LLVM's own archive, of the repository's 10 GB.
-- `bazel.yml` has no job left that is switched off, so its input `disabled_checks` is gone.
+- **No job is switched off any more.** The input `disabled_checks` is gone from `bazel.yml`, and with it
+  `scripts/switched-off-checks.test.ts`. Its one test that still says something, that the CI script tests run for every
+  change, is in `scripts/ci-web-only-ci.test.ts`.

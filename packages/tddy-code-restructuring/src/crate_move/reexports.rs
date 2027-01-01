@@ -145,13 +145,13 @@ impl Walk<'_, '_> {
             if leaf.bound_name() != Some(name.as_str()) {
                 continue;
             }
-            let mut target = self.absolute(krate, module, &items.children, &leaf.segments)?;
+            let mut target = self.absolute(krate, module, &items, &leaf.segments)?;
             target.extend(tail.iter().cloned());
             return Ok(Some(self.followed_or_as_written(krate, target)?));
         }
 
         for leaf in items.uses.iter().filter(|leaf| leaf.glob) {
-            let mut candidate = self.absolute(krate, module, &items.children, &leaf.segments)?;
+            let mut candidate = self.absolute(krate, module, &items, &leaf.segments)?;
             candidate.extend(rest.iter().cloned());
             if let Some(found) = self.follow_absolute(krate, &candidate)? {
                 return Ok(Some(found));
@@ -174,7 +174,7 @@ impl Walk<'_, '_> {
         let nothing_else = items.children.is_empty() && items.defined.is_empty();
         if let ([only], true) = (items.uses.as_slice(), nothing_else) {
             if only.glob {
-                let target = self.absolute(krate, module, &[], &only.segments)?;
+                let target = self.absolute(krate, module, items, &only.segments)?;
                 return Ok(Some(self.followed_or_as_written(krate, target)?));
             }
         }
@@ -194,13 +194,13 @@ impl Walk<'_, '_> {
     /// A `use` path from inside `module`, written from the crate root by extern name.
     ///
     /// `crate`, `self` and `super` are resolved against the module's own path; a first segment that
-    /// names a child module is that module, which is what Rust 2018 reads it as; anything else
-    /// already names a crate.
+    /// names a module in scope, a child or one another `use` brings in, is that module, which is what
+    /// Rust 2018 reads it as; anything else already names a crate.
     fn absolute(
         &self,
         krate: &Destination,
         module: &ModuleSource,
-        children: &[ChildModule],
+        items: &ModuleItems,
         segments: &[String],
     ) -> Result<Vec<String>> {
         let Some(head) = segments.first() else {
@@ -209,7 +209,7 @@ impl Walk<'_, '_> {
         let written = segments.join("::");
         let resolved = if matches!(head.as_str(), "crate" | "self" | "super") {
             resolved_against(&written, &krate.extern_name, &module.path)?
-        } else if children.iter().any(|child| child.name == *head) {
+        } else if names_a_module_in_scope(items, head) {
             resolved_against(
                 &format!("self::{written}"),
                 &krate.extern_name,
@@ -268,6 +268,17 @@ impl Walk<'_, '_> {
             Err(other) => Err(other),
         }
     }
+}
+
+/// Whether `head`, the first segment of a `use` path beside `items`, is a name of that module rather than
+/// a crate. A `use` of the crate `head` itself (`use async_trait::async_trait;`) does not make it one.
+fn names_a_module_in_scope(items: &ModuleItems, head: &str) -> bool {
+    items.children.iter().any(|child| child.name == head)
+        || items.uses.iter().any(|leaf| {
+            !leaf.glob
+                && leaf.bound_name() == Some(head)
+                && leaf.segments.first().is_some_and(|first| first != head)
+        })
 }
 
 /// `krate::module::rest`, by the crate's extern name.
@@ -340,6 +351,21 @@ mod tests {
 
             followed(&workspace, &origin, path)
         }
+    }
+
+    #[test]
+    fn an_item_passed_on_from_a_re_exported_module_is_followed_through_that_module() {
+        // Given an origin passing on an item of a module it re-exports from the destination
+        let workspace = a_workspace_of_origin_over_destination(
+            "pub use destination::{config, other};\npub use config::Settings;\n",
+            "pub mod config {\n    pub struct Settings;\n}\npub mod other {}\n",
+        );
+
+        // Then the item is found in the destination's module
+        assert_eq!(
+            workspace.defining("origin::Settings"),
+            "destination::config::Settings"
+        );
     }
 
     #[test]

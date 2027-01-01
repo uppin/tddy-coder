@@ -53,8 +53,8 @@ function settingFor(setting: unknown, { event, run, branch, shard }: Run) {
 const groupOf = (of: { concurrency?: { group: string } }, run: Run) => settingFor(of.concurrency?.group ?? `none of run ${run.run}`, run);
 const cancels = (of: { concurrency?: { "cancel-in-progress": unknown } }, run: Run) => settingFor(of.concurrency?.["cancel-in-progress"] ?? false, run);
 
-/** Every workflow that tests a push to master; vm-tests.yml is switched off. */
-const TESTS_MASTER = readdirSync(WORKFLOWS).filter((file) => file !== "vm-tests.yml" && "push" in (workflowIn(file).on ?? {}));
+/** Every workflow that tests a push to master. */
+const TESTS_MASTER = readdirSync(WORKFLOWS).filter((file) => "push" in (workflowIn(file).on ?? {}));
 
 describe("a run on master that has started finishes", () => {
   test("the workflows that test master are the four this file knows", () => {

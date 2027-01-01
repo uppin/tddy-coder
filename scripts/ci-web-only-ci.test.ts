@@ -4,7 +4,7 @@ import { join } from "node:path";
 
 /**
  * The workflow shape of the web-only fast paths (#ci-web-only 1/1): the build gate exposes the
- * classifier's mode, every Rust job in ci.yml is guarded by it, Generated code is not, the web
+ * classifier's mode, Generated code is not guarded by it, the web
  * shards stage snapshot binaries instead of compiling Rust on a web-only run, and the snapshot
  * staging carries the echo_server example the LiveKit web specs exec.
  *
@@ -23,11 +23,6 @@ const workflow = (file: string) =>
   };
 const text = (file: string) => readFileSync(join(WORKFLOWS, file), "utf8");
 
-/** ci.yml jobs that compile or test Rust. */
-const RUST_JOBS = [
-  "rust-build",
-];
-
 describe("web-only CI wiring", () => {
   test("the build gate exposes the classifier mode beside build and profile", () => {
     // Given
@@ -38,15 +33,22 @@ describe("web-only CI wiring", () => {
     expect(text("build-gate.yml")).toContain("scripts/ci-web-only.ts");
   });
 
-  test("every Rust job in ci.yml is guarded by the mode and Generated code is not", () => {
+  test("Generated code is not guarded by the mode", () => {
     // Given
     const ci = workflow("ci.yml");
 
     // Then
-    for (const id of RUST_JOBS) {
-      expect(ci.jobs[id]?.if ?? "").toContain("outputs.mode");
-    }
     expect(ci.jobs["generated-code"]?.if ?? "").not.toContain("outputs.mode");
+  });
+
+  test("the tests of the CI scripts run whenever the gate builds, whatever changed: they read files all over the repository", () => {
+    // When
+    const { gate, "generated-code": scriptTests } = workflow("ci.yml").jobs;
+
+    // Then
+    expect(gate.if).toBeUndefined();
+    expect(scriptTests.needs).toBe("gate");
+    expect(scriptTests.if).toBe("needs.gate.outputs.build == 'true'");
   });
 
   test("the snapshot staging includes examples/echo_server", () => {

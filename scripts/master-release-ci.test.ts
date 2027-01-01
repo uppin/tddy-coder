@@ -30,9 +30,11 @@ const rustCacheSteps = (job: Job) => (job.steps ?? []).filter((step) => (step.us
 const stepNamed = (job: Job, name: string) => (job.steps ?? []).find((step) => step.name === name);
 
 function rustJobs(): Array<[string, Job]> {
-  return Object.entries(workflow("ci.yml").jobs)
-    .filter(([, job]) => compilesRust(job))
-    .map(([id, job]): [string, Job] => [`ci.yml:${id}`, job]);
+  return ["ci.yml", "release-e2e.yml"].flatMap((file) =>
+    Object.entries(workflow(file).jobs)
+      .filter(([, job]) => compilesRust(job))
+      .map(([id, job]): [string, Job] => [`${file}:${id}`, job]),
+  );
 }
 
 describe("master CI builds and tests release", () => {
@@ -71,7 +73,7 @@ describe("master CI builds and tests release", () => {
     // Given — a `needs.gate` reference in a job that does not declare gate in needs evaluates to
     // the EMPTY string, not an error: the staged binaries land in `target/` and every job that
     // downloads one fails. (First seen live: a job whose needs listed only the build jobs.)
-    const files = ["build-gate.yml", "ci.yml"];
+    const files = ["build-gate.yml", "ci.yml", "release-e2e.yml"];
 
     // When
     const blind = files.flatMap((file) =>

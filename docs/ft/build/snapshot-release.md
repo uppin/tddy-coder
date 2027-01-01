@@ -51,8 +51,6 @@ of them ran on stock Ubuntu 22.04 and 24.04 — and that the desktop bundles nee
   the system loader, so none of them needs a nix store path. On a release run
   — every push to `master` — the same command builds the desktop app beside
   them, sharing their compiled crates and their cache.
-- `Rust build (shipped)` (ci.yml) builds the deployment set (`dist`) the VM
-  tests install, in the gate's profile.
 - `Snapshot package (<triple>)` checks that the binaries are portable
   (`scripts/check-portable-binary.sh`, no rewriting, no nix), packs them and
   smoke-runs what the tarball holds; `Snapshot desktop (<triple>)` downloads the
