@@ -10,6 +10,7 @@
 mod door;
 mod lifecycle;
 mod outbox;
+mod outbox_format;
 mod route;
 mod service;
 
