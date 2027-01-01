@@ -11,7 +11,6 @@ serde_json = "1"
 # `#fs-port`: the filesystem port every disk read and write goes through.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 tddy-rpc = { path = "../tddy-rpc" }
-tddy-core = { path = "../tddy-core" }
 tddy-agent-skills-start-slash = { path = "../tddy-agent-skills/start-slash" }
 # The GitHub REST constants this crate builds its merge-pr curl calls from are `tddy-github`'s
 # re-exporting it from their historical paths.

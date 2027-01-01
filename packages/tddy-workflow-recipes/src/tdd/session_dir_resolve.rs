@@ -2,7 +2,7 @@
 
 use std::path::PathBuf;
 
-use tddy_core::output::SESSIONS_SUBDIR;
+use tddy_session_store_api::api::output::SESSIONS_SUBDIR;
 use tddy_graph::context::Context;
 
 /// Returns the session directory for plan from context. The directory must already exist.

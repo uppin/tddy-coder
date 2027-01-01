@@ -1,6 +1,6 @@
 //! System prompts for the **grill-me** workflow: **Grill** (questions) then **Create plan** (brief).
 
-use tddy_core::backend::{ClarificationQuestion, QuestionOption};
+use tddy_workflow::{ClarificationQuestion, QuestionOption};
 
 /// Basename of the markdown brief under the session artifacts directory (see [`super::GrillMeRecipe`] manifest).
 pub const GRILL_ME_BRIEF_BASENAME: &str = "grill-me-brief.md";

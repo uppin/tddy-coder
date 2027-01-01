@@ -1,7 +1,7 @@
 //! The `evaluate-changes` phase's parser: the `Evaluate*` report types and
 //! `parse_evaluate_response`.
 
-use tddy_core::ParseError;
+use tddy_session_store_api::api::error::ParseError;
 
 /// Build result entry from evaluate-changes output.
 #[derive(Debug, Clone)]

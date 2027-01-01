@@ -15,7 +15,6 @@ tddy_rust_crate(
         "//packages/tddy-agent-skills/start-slash:tddy-agent-skills-start-slash",
         "//packages/tddy-agent-backend/api:api",
         "//packages/tddy-changeset/api:api",
-        "//packages/tddy-core",
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-graph",
         "//packages/tddy-session-worktree/api:api",

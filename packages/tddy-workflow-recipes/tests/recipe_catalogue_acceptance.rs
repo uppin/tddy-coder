@@ -4,6 +4,8 @@
 //!
 //! Feature doc: docs/ft/coder/workflow-recipes.md.
 
+mod support;
+
 use std::path::Path;
 
 use tddy_workflow_recipes::approval_policy::supported_workflow_recipe_cli_names;
@@ -17,7 +19,7 @@ fn no_recipe_name_resolves_to_a_stack_recipe() {
         // When
         let resolved = resolve_workflow_recipe_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            support::unused_worktree_setup(),
             name,
             tddy_fs_testing::disk_fs(),
         );

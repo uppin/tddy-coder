@@ -8,9 +8,9 @@ use super::{
     AcpStopReason, AcpToolStatus, AcpUpdate, McpServerSpec, PermissionDecision,
     PermissionOptionView, PermissionRequest,
 };
-use crate::backend::ProgressSink;
 use crate::error::BackendError;
 use crate::stream::ProgressEvent;
+use tddy_workflow::sinks::ProgressSink;
 
 /// What one session update says, when the driver reports it. Updates the driver does not report —
 /// available commands, mode, configuration and usage changes — map to `None`.

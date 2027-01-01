@@ -50,7 +50,11 @@ impl WorkflowEngine {
         fs: Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         let backend_arc = backend.as_arc();
-        let graph = Arc::new(recipe.build_graph(backend_arc, fs.clone()));
+        let graph = Arc::new(recipe.build_graph(
+            backend_arc,
+            fs.clone(),
+            Arc::new(crate::workflow::goal_tasks::EngineGoalTasks),
+        ));
         let storage = Arc::new(crate::workflow::session::FileSessionStorage::with_fs(
             storage_dir,
             fs,

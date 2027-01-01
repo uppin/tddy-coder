@@ -4,12 +4,11 @@ use std::error::Error;
 use std::sync::mpsc;
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_core::backend::AgentOutputSink;
-use tddy_core::workflow::{clear_sinks, set_sinks};
 use tddy_graph::context::Context;
 use tddy_graph::hooks::RunnerHooks;
 use tddy_graph::task::TaskResult;
 use tddy_workflow::events::WorkflowEvent;
+use tddy_workflow::sinks::{AgentOutputSink, TaskSinks};
 
 use super::git_context::{
     format_diff_context_for_prompt, merge_base_commit_for_review, resolve_git_repo_root,
@@ -41,12 +40,11 @@ impl ReviewWorkflowHooks {
 }
 
 impl RunnerHooks for ReviewWorkflowHooks {
-    fn on_enter_task(&self, _task_id: &str, _context: &Context) {
-        set_sinks(self.agent_output_sink_impl(), None);
-    }
-
-    fn on_exit_task(&self, _task_id: &str, _context: &Context) {
-        clear_sinks();
+    fn on_enter_task(&self, _task_id: &str, _context: &Context) -> Option<TaskSinks> {
+        Some(TaskSinks {
+            agent_output: self.agent_output_sink_impl(),
+            progress: None,
+        })
     }
 
     fn before_task(

@@ -1,7 +1,7 @@
 //! The `plan` phase's parser: `PlanningOutput` with its demo-plan types (`DemoPlan`, `DemoStep`,
 //! `PortMap`, `DemoMode`) and `parse_planning_response[_with_base]`.
 
-use tddy_core::ParseError;
+use tddy_session_store_api::api::error::ParseError;
 
 /// Parsed planning output. PRD must include a `## TODO` section (implementation milestones).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]

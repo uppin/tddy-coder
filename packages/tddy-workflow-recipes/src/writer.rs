@@ -4,7 +4,7 @@ use crate::parser::{
     AcceptanceTestsOutput, EvaluateOutput, GreenOutput, PlanningOutput, RedOutput,
 };
 use std::path::{Path, PathBuf};
-use tddy_core::error::WorkflowError;
+use tddy_session_store_api::api::error::WorkflowError;
 use tddy_workflow::session_artifacts_root;
 use tddy_workflow_recipes_api::api::demo_plan::DemoPlan;
 
@@ -376,7 +376,7 @@ pub fn write_evaluation_report_on(
     write_atomic_string(fs, &session_dir.join("evaluation-report.md"), &md)
 }
 
-pub use tddy_core::output::{default_tddy_data_dir, SESSIONS_SUBDIR};
+pub use tddy_session_store_api::api::output::{default_tddy_data_dir, SESSIONS_SUBDIR};
 
 /// Create a session directory at `{base}/sessions/{uuid}/` and return its path.
 pub fn create_session_dir_in_on(

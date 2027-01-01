@@ -12,10 +12,10 @@ pub use hooks::GrillMeWorkflowHooks;
 pub use prompt::{create_plan_system_prompt, grill_system_prompt, GRILL_ME_BRIEF_BASENAME};
 pub use repo_plan::{persisted_grill_me_brief_path, GrillMePersistedBriefPathError};
 
-use tddy_core::backend::{ClarificationQuestion, CodingBackend};
-use tddy_core::workflow::recipe::{WorkflowEventSender, WorkflowRecipe};
-use tddy_core::workflow::task::BackendInvokeTask;
+use tddy_agent_backend_api::api::backend::CodingBackend;
 use tddy_graph::context::Context;
+use tddy_workflow::ClarificationQuestion;
+use tddy_workflow_engine_api::api::{GoalTasks, WorkflowEventSender, WorkflowRecipe};
 use tddy_graph::graph::{Graph, GraphBuilder};
 use tddy_graph::hooks::RunnerHooks;
 use tddy_graph::task::EndTask;
@@ -50,23 +50,24 @@ impl WorkflowRecipe for GrillMeRecipe {
         &self,
         backend: Arc<dyn CodingBackend>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
+        tasks: Arc<dyn GoalTasks>,
     ) -> Graph {
         log::info!("GrillMeRecipe::build_graph: grill -> create-plan -> end");
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
-        let grill = Arc::new(BackendInvokeTask::from_recipe(
+        let grill = tasks.backend_invoke(
             "grill",
             GoalId::new("grill"),
             recipe.clone(),
             backend.clone(),
             fs.clone(),
-        ));
-        let create_plan = Arc::new(BackendInvokeTask::from_recipe(
+        );
+        let create_plan = tasks.backend_invoke(
             "create-plan",
             GoalId::new("create-plan"),
             recipe,
             backend,
             fs.clone(),
-        ));
+        );
         let end = Arc::new(EndTask::new("end"));
 
         GraphBuilder::new("grill_me")

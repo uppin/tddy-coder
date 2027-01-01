@@ -9,7 +9,7 @@ use crate::context_header::prepend_context_header;
 use crate::goal_model::resolve_model;
 use tddy_changeset_api::api::store::read_changeset_on;
 use tddy_changeset_format::changeset::model::update_state;
-use tddy_core::workflow::recipe::WorkflowRecipe;
+use tddy_workflow_engine_api::api::WorkflowRecipe;
 use tddy_graph::context::Context;
 use tddy_workflow::ids::WorkflowState;
 
@@ -228,13 +228,11 @@ mod tests {
             session_dir,
             context,
             &TddSmallRecipe::new(
-                tddy_workspace_bins::git_stub::git_program(),
-                tddy_git_testing::no_git_plumbing(),
+                crate::test_support::unused_worktree_setup(),
                 tddy_fs_testing::disk_fs(),
             ),
             &TddSmallRecipe::new(
-                tddy_workspace_bins::git_stub::git_program(),
-                tddy_git_testing::no_git_plumbing(),
+                crate::test_support::unused_worktree_setup(),
                 tddy_fs_testing::disk_fs(),
             ),
         )

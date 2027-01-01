@@ -1,7 +1,7 @@
 //! The `green` phase's parser: `GreenOutput` with its `GreenTestResult` and `ImplementationInfo`
 //! records, the `DemoOutput`/`DemoResults` demo types, and `parse_green_response`.
 
-use tddy_core::ParseError;
+use tddy_session_store_api::api::error::ParseError;
 
 /// Parsed green goal output.
 #[derive(Debug, Clone)]

@@ -5,7 +5,6 @@ use std::collections::BTreeMap;
 use std::error::Error;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
-use tddy_git_exec_contract::GitProgram;
 
 use crate::context_header::prepend_context_header;
 use crate::goal_model::resolve_model;
@@ -15,11 +14,11 @@ use tddy_changeset_api::api::store::write_changeset_on;
 use tddy_changeset_format::changeset::model::get_session_for_tag;
 use tddy_changeset_format::changeset::model::update_state;
 use tddy_changeset_format::changeset::model::Changeset;
-use tddy_core::setup_worktree_for_session_with_optional_chain_base;
-use tddy_core::workflow::recipe::WorkflowRecipe;
 use tddy_graph::context::Context;
+use tddy_session_worktree_api::api::session_worktrees::SessionWorktreeSetup;
 use tddy_workflow::events::WorkflowEvent;
 use tddy_workflow::ids::WorkflowState;
+use tddy_workflow_engine_api::api::WorkflowRecipe;
 
 use crate::tdd::green;
 use crate::tdd::session_dir_resolve::resolve_existing_session_dir_for_plan;
@@ -139,8 +138,7 @@ pub(crate) fn before_plan(
 /// Ensure worktree exists (shared by classic `acceptance-tests` and `tdd-small` merged `red`).
 /// `log_label` prefixes stub-backend and error logs for traceability.
 pub(crate) fn ensure_worktree_for_session(
-    git: &GitProgram,
-    plumbing: &dyn tddy_git_api::api::GitPlumbing,
+    worktrees: &dyn SessionWorktreeSetup,
     fs: &dyn tddy_fs_contract::Fs,
     session_dir: &Path,
     context: &Context,
@@ -180,14 +178,7 @@ pub(crate) fn ensure_worktree_for_session(
     // resolve_chain_base_for_session_spawn would require a real sessions_base (two levels above
     // session_dir); the direct read is correct and avoids a misleading unused argument.
     let chain_base = cs.worktree_integration_base_ref.as_deref();
-    match setup_worktree_for_session_with_optional_chain_base(
-        git,
-        plumbing,
-        fs,
-        &repo_root,
-        session_dir,
-        chain_base,
-    ) {
+    match worktrees.set_up_with_optional_chain_base(&repo_root, session_dir, chain_base) {
         Ok(worktree_path) => {
             context.set_sync("worktree_dir", worktree_path.clone());
             if let Some(tx) = event_tx {

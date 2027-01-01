@@ -3,6 +3,8 @@
 //! These tests are expected to fail until `free-prompting` is registered and `unknown_workflow_recipe_error`
 //! lists every supported CLI recipe name.
 
+mod support;
+
 use tddy_workflow::ids::GoalId;
 use tddy_workflow_recipes::{
     unknown_workflow_recipe_error, workflow_recipe_and_manifest_from_cli_name,
@@ -39,7 +41,7 @@ fn recipe_resolve_accepts_free_prompting_and_rejects_unknown() {
     assert!(
         workflow_recipe_and_manifest_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            support::unused_worktree_setup(),
             unknown,
             tddy_fs_testing::disk_fs()
         )
@@ -48,7 +50,7 @@ fn recipe_resolve_accepts_free_prompting_and_rejects_unknown() {
     );
     let resolved = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        support::unused_worktree_setup(),
         "free-prompting",
         tddy_fs_testing::disk_fs(),
     );
@@ -64,7 +66,7 @@ fn free_prompting_recipe_resolves_and_reports_prompting_state() {
     // When
     let (recipe, _manifest) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        support::unused_worktree_setup(),
         "free-prompting",
         tddy_fs_testing::disk_fs(),
     )
@@ -89,7 +91,7 @@ fn grill_me_recipe_resolves_and_reports_grill_me_state() {
     // When
     let (recipe, manifest) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        support::unused_worktree_setup(),
         "grill-me",
         tddy_fs_testing::disk_fs(),
     )
@@ -119,7 +121,7 @@ fn resolve_tdd_small_recipe() {
     // When
     let (recipe, _manifest) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        support::unused_worktree_setup(),
         "tdd-small",
         tddy_fs_testing::disk_fs(),
     )
@@ -135,7 +137,7 @@ fn workflow_recipe_resolves_review() {
     // When
     let (recipe, manifest) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        support::unused_worktree_setup(),
         "review",
         tddy_fs_testing::disk_fs(),
     )
@@ -163,7 +165,7 @@ fn review_recipe_elicitation_parity_with_grill_me() {
     // Given
     let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        support::unused_worktree_setup(),
         "review",
         tddy_fs_testing::disk_fs(),
     )

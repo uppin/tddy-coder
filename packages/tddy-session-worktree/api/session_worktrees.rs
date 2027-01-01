@@ -45,3 +45,15 @@ pub trait SessionWorktrees: Send + Sync {
         resolved_origin_ref: &str,
     ) -> Result<(), WorkflowError>;
 }
+
+/// Sets up the worktree of one session, for a caller that needs no more of its worktrees.
+pub trait SessionWorktreeSetup: std::fmt::Debug + Send + Sync {
+    /// Create the session's worktree, or reuse the one it has, from `optional_chain_base_ref`, or
+    /// from the repository's default integration base when there is none.
+    fn set_up_with_optional_chain_base(
+        &self,
+        repo_root: &Path,
+        session_dir: &Path,
+        optional_chain_base_ref: Option<&str>,
+    ) -> Result<PathBuf, String>;
+}

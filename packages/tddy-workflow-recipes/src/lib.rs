@@ -26,6 +26,8 @@ pub mod session_dir_relocation;
 pub mod source_path;
 pub mod tdd;
 pub mod tdd_small;
+#[cfg(test)]
+mod test_support;
 pub mod writer;
 
 pub use bugfix::BugfixRecipe;

@@ -6,15 +6,16 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use serde_json::Value;
-use tddy_agent_backend_api::api::backend::{AgentOutputSink, ProgressSink, SharedBackend};
+use tddy_agent_backend_api::api::backend::{CodingBackend, SharedBackend};
 use tddy_changeset_api::api::changeset::Changeset;
 use tddy_fs_contract::Fs;
-use tddy_graph::graph::{ExecutionResult, Graph};
+use tddy_graph::graph::ExecutionResult;
 use tddy_graph::hooks::RunnerHooks;
 use tddy_graph::session::Session;
 use tddy_toolcall_api::api::TransitionHandler;
 use tddy_workflow::hints::GoalHints;
 use tddy_workflow::ids::GoalId;
+use tddy_workflow::sinks::{AgentOutputSink, ProgressSink};
 
 use super::recipe::{WorkflowEventSender, WorkflowRecipe};
 
@@ -49,7 +50,8 @@ pub trait WorkflowEngines: Send + Sync {
 pub struct AgentOrchestrationStart {
     pub fs: Arc<dyn Fs>,
     pub recipe: Arc<dyn WorkflowRecipe>,
-    pub graph: Arc<Graph>,
+    /// The backend the engine builds the controlled graph against.
+    pub backend: Arc<dyn CodingBackend>,
     pub session_dir: Option<PathBuf>,
     pub event_tx: Option<WorkflowEventSender>,
     pub start: GoalId,

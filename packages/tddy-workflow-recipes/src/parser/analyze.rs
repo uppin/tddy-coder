@@ -1,6 +1,6 @@
 //! The bugfix pipeline's `analyze` phase parser: `AnalyzeOutput` and `parse_analyze_response`.
 
-use tddy_core::ParseError;
+use tddy_session_store_api::api::error::ParseError;
 
 /// Parsed output from the bugfix `analyze` goal (`tddy-tools submit --goal analyze`).
 #[derive(Debug, Clone)]

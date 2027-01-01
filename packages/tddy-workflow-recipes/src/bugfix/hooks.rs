@@ -3,7 +3,6 @@
 use std::error::Error;
 use std::path::PathBuf;
 use std::sync::mpsc;
-use tddy_git_exec_contract::GitProgram;
 
 use super::analyze::{
     apply_analyze_submit_to_changeset, reproduce_system_prompt, seed_bugfix_changeset_if_missing,
@@ -14,32 +13,29 @@ use crate::tdd::hooks_common;
 use tddy_changeset_api::api::store::read_changeset_on;
 use tddy_changeset_api::api::store::write_changeset_on;
 use tddy_changeset_format::changeset::model::update_state;
-use tddy_core::backend::AgentOutputSink;
-use tddy_core::workflow::{clear_sinks, set_sinks};
 use tddy_graph::context::Context;
 use tddy_graph::hooks::RunnerHooks;
 use tddy_graph::task::TaskResult;
+use tddy_session_worktree_api::api::session_worktrees::SessionWorktreeSetup;
 use tddy_workflow::events::WorkflowEvent;
 use tddy_workflow::ids::WorkflowState;
+use tddy_workflow::sinks::{AgentOutputSink, TaskSinks};
 
 /// Hooks for [`super::BugfixRecipe`]. Emits goal/state events and provides an agent output sink.
 pub struct BugfixWorkflowHooks {
-    git: GitProgram,
-    plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+    worktrees: std::sync::Arc<dyn SessionWorktreeSetup>,
     event_tx: Option<mpsc::Sender<WorkflowEvent>>,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl BugfixWorkflowHooks {
     pub fn new(
-        git: GitProgram,
-        plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+        worktrees: std::sync::Arc<dyn SessionWorktreeSetup>,
         event_tx: Option<mpsc::Sender<WorkflowEvent>>,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
         Self {
-            git,
-            plumbing,
+            worktrees,
             event_tx,
             fs,
         }
@@ -179,12 +175,11 @@ fn before_bugfix_analyze(
 }
 
 impl RunnerHooks for BugfixWorkflowHooks {
-    fn on_enter_task(&self, _task_id: &str, _context: &Context) {
-        set_sinks(self.agent_output_sink_impl(), None);
-    }
-
-    fn on_exit_task(&self, _task_id: &str, _context: &Context) {
-        clear_sinks();
+    fn on_enter_task(&self, _task_id: &str, _context: &Context) -> Option<TaskSinks> {
+        Some(TaskSinks {
+            agent_output: self.agent_output_sink_impl(),
+            progress: None,
+        })
     }
 
     fn before_task(
@@ -204,8 +199,7 @@ impl RunnerHooks for BugfixWorkflowHooks {
                     // Align with TDD `acceptance-tests`: create session worktree after triage names exist
                     // in `changeset.yaml` (from `analyze` submit), so reproduce runs against isolated tree.
                     hooks_common::ensure_worktree_for_session(
-                        &self.git,
-                        self.plumbing.as_ref(),
+                        self.worktrees.as_ref(),
                         &*self.fs,
                         session_dir.as_path(),
                         context,

@@ -8,9 +8,8 @@ use std::sync::Arc;
 
 pub use hooks::FreePromptingWorkflowHooks;
 
-use tddy_core::backend::CodingBackend;
-use tddy_core::workflow::recipe::{WorkflowEventSender, WorkflowRecipe};
-use tddy_core::workflow::task::BackendInvokeTask;
+use tddy_agent_backend_api::api::backend::CodingBackend;
+use tddy_workflow_engine_api::api::{GoalTasks, WorkflowEventSender, WorkflowRecipe};
 use tddy_graph::graph::{Graph, GraphBuilder};
 use tddy_graph::hooks::RunnerHooks;
 use tddy_workflow::ids::GoalId;
@@ -35,18 +34,19 @@ impl WorkflowRecipe for FreePromptingRecipe {
         &self,
         backend: Arc<dyn CodingBackend>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
+        tasks: Arc<dyn GoalTasks>,
     ) -> Graph {
         log::info!(
             "FreePromptingRecipe::build_graph: single prompting (backend invoke, no end edge)"
         );
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(*self);
-        let prompting = Arc::new(BackendInvokeTask::from_recipe(
+        let prompting = tasks.backend_invoke(
             "prompting",
             GoalId::new("prompting"),
             recipe,
             backend,
             fs.clone(),
-        ));
+        );
 
         GraphBuilder::new("free_prompting")
             .add_task(prompting)

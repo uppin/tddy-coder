@@ -5,7 +5,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_core::backend::{ClarificationQuestion, QuestionOption};
+use tddy_workflow::{ClarificationQuestion, QuestionOption};
 use tddy_graph::context::Context;
 use tddy_workflow::ids::GoalId;
 
@@ -183,7 +183,7 @@ fn prose_numbered_clarification_probe(text: &str) -> bool {
 /// Full **TDD**-style merge of recovery answers into **`changeset.yaml`** **`workflow`** (beyond this gate) is not implemented here; agents still use **`tddy-tools persist-changeset-workflow`** per interview prompts.
 ///
 /// Aligns with **`BackendInvokeTask`** staging **`output`** on **`Context`** before
-/// [`tddy_core::workflow::recipe::WorkflowRecipe::host_clarification_gate_after_no_submit_turn`].
+/// [`tddy_workflow_engine_api::api::WorkflowRecipe::host_clarification_gate_after_no_submit_turn`].
 #[must_use]
 pub fn host_gate_bugfix_interview_recovery_after_no_submit(
     goal_id: &GoalId,

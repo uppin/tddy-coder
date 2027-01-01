@@ -5,13 +5,12 @@
 
 use std::sync::Arc;
 
-use tddy_core::backend::CodingBackend;
-use tddy_core::workflow::recipe::WorkflowRecipe;
-use tddy_core::workflow::task::BackendInvokeTask;
+use tddy_agent_backend_api::api::backend::CodingBackend;
 use tddy_graph::graph::Graph;
 use tddy_graph::graph::GraphBuilder;
 use tddy_graph::task::EndTask;
 use tddy_workflow::ids::GoalId;
+use tddy_workflow_engine_api::api::{GoalTasks, WorkflowRecipe};
 
 use crate::tdd::plan_task::PlanTask;
 
@@ -20,46 +19,31 @@ pub fn build_tdd_small_workflow_graph(
     backend: Arc<dyn CodingBackend>,
     recipe: Arc<dyn WorkflowRecipe>,
     fs: Arc<dyn tddy_fs_contract::Fs>,
+    tasks: Arc<dyn GoalTasks>,
 ) -> Graph {
     log::info!(
         "build_tdd_small_workflow_graph: wiring plan→red→green→post-green-review→refactor→update-docs→end"
     );
-    let plan = Arc::new(PlanTask::new(backend.clone(), recipe.clone(), fs.clone()));
-    let red = Arc::new(BackendInvokeTask::from_recipe(
-        "red",
-        GoalId::new("red"),
-        recipe.clone(),
+    let invoke = |goal: &str| {
+        tasks.backend_invoke(
+            goal,
+            GoalId::new(goal),
+            recipe.clone(),
+            backend.clone(),
+            fs.clone(),
+        )
+    };
+    let plan = Arc::new(PlanTask::new(
         backend.clone(),
-        fs.clone(),
-    ));
-    let green = Arc::new(BackendInvokeTask::from_recipe(
-        "green",
-        GoalId::new("green"),
         recipe.clone(),
-        backend.clone(),
         fs.clone(),
+        tasks.clone(),
     ));
-    let post_green = Arc::new(BackendInvokeTask::from_recipe(
-        "post-green-review",
-        GoalId::new("post-green-review"),
-        recipe.clone(),
-        backend.clone(),
-        fs.clone(),
-    ));
-    let refactor = Arc::new(BackendInvokeTask::from_recipe(
-        "refactor",
-        GoalId::new("refactor"),
-        recipe.clone(),
-        backend.clone(),
-        fs.clone(),
-    ));
-    let update_docs = Arc::new(BackendInvokeTask::from_recipe(
-        "update-docs",
-        GoalId::new("update-docs"),
-        recipe.clone(),
-        backend.clone(),
-        fs.clone(),
-    ));
+    let red = invoke("red");
+    let green = invoke("green");
+    let post_green = invoke("post-green-review");
+    let refactor = invoke("refactor");
+    let update_docs = invoke("update-docs");
     let end = Arc::new(EndTask::new("end"));
 
     GraphBuilder::new("tdd_small_workflow")
@@ -84,23 +68,24 @@ mod tests {
     use super::*;
     use std::sync::Arc;
 
-    use tddy_core::backend::StubBackend;
-    use tddy_core::workflow::recipe::WorkflowRecipe;
-
     use crate::tdd_small::TddSmallRecipe;
+    use crate::test_support::{ending_goal_tasks, uninvoked_backend, unused_worktree_setup};
 
     #[test]
     fn tdd_small_graph_task_count_matches_full_topology() {
         // Given
-        let backend = Arc::new(StubBackend::new());
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddSmallRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            unused_worktree_setup(),
             tddy_fs_testing::disk_fs(),
         ));
 
         // When
-        let g = build_tdd_small_workflow_graph(backend, recipe, tddy_fs_testing::disk_fs());
+        let g = build_tdd_small_workflow_graph(
+            uninvoked_backend(),
+            recipe,
+            tddy_fs_testing::disk_fs(),
+            ending_goal_tasks(),
+        );
 
         // Then
         assert_eq!(

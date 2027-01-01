@@ -70,6 +70,7 @@ pub mod controller;
 pub mod engine;
 pub mod engines;
 pub mod goal_conditions;
+pub mod goal_tasks;
 pub mod orchestration;
 mod session_continue;
 
@@ -86,7 +87,7 @@ use std::path::PathBuf;
 pub struct GoalOptions {
     pub model: Option<String>,
     pub agent_output: bool,
-    pub agent_output_sink: Option<crate::backend::AgentOutputSink>,
+    pub agent_output_sink: Option<tddy_workflow::sinks::AgentOutputSink>,
     pub conversation_output_path: Option<PathBuf>,
     pub inherit_stdin: bool,
     pub allowed_tools_extras: Option<Vec<String>>,

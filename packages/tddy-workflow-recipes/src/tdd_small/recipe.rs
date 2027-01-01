@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
-use tddy_git_exec_contract::GitProgram;
 
-use tddy_core::backend::CodingBackend;
-use tddy_core::workflow::recipe::{WorkflowEventSender, WorkflowRecipe};
+use tddy_agent_backend_api::api::backend::CodingBackend;
+use tddy_session_worktree_api::api::session_worktrees::SessionWorktreeSetup;
+use tddy_workflow_engine_api::api::{GoalTasks, WorkflowEventSender, WorkflowRecipe};
 use tddy_graph::graph::Graph;
 use tddy_graph::hooks::RunnerHooks;
 use tddy_workflow::ids::GoalId;
@@ -21,23 +21,20 @@ use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 /// Shipped **tdd-small** workflow (shortened TDD graph).
 #[derive(Clone, Debug)]
 pub struct TddSmallRecipe {
-    /// The git the worktree and diff hooks of this recipe run.
-    git: GitProgram,
-    /// The git plumbing the worktree hooks run through, injected by the wiring.
-    plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+    /// How its hooks set up the session's worktree, injected by the wiring.
+    worktrees: std::sync::Arc<dyn SessionWorktreeSetup>,
     /// The filesystem port its document reads and hooks go through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl TddSmallRecipe {
-    /// The recipe running `git` over `fs`, which its hooks and document reads use.
+    /// The recipe over `fs`, which its hooks and document reads use.
     #[must_use]
     pub fn new(
-        git: GitProgram,
-        plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+        worktrees: std::sync::Arc<dyn SessionWorktreeSetup>,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
-        Self { git, plumbing, fs }
+        Self { worktrees, fs }
     }
 }
 
@@ -64,18 +61,18 @@ impl WorkflowRecipe for TddSmallRecipe {
         &self,
         backend: Arc<dyn CodingBackend>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
+        tasks: Arc<dyn GoalTasks>,
     ) -> Graph {
         log::info!("TddSmallRecipe::build_graph: constructing tdd-small workflow graph");
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
-        build_tdd_small_workflow_graph(backend, recipe, fs)
+        build_tdd_small_workflow_graph(backend, recipe, fs, tasks)
     }
 
     fn create_hooks(&self, event_tx: Option<WorkflowEventSender>) -> Arc<dyn RunnerHooks> {
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
         let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(self.clone());
         Arc::new(TddSmallWorkflowHooks::with_event_tx_optional(
-            self.git.clone(),
-            std::sync::Arc::clone(&self.plumbing),
+            std::sync::Arc::clone(&self.worktrees),
             recipe,
             manifest,
             event_tx,
@@ -278,8 +275,7 @@ mod tests {
     fn tdd_small_goal_ids_includes_post_green_review() {
         // Given
         let r = TddSmallRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            crate::test_support::unused_worktree_setup(),
             tddy_fs_testing::disk_fs(),
         );
 
@@ -308,8 +304,7 @@ mod exploration_artifact_tests {
     fn tdd_small_manifest_registers_the_exploration_artifact() {
         // Given
         let recipe = TddSmallRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            crate::test_support::unused_worktree_setup(),
             tddy_fs_testing::disk_fs(),
         );
 

@@ -28,7 +28,8 @@ use crate::error::BackendError;
 use crate::provider_route::HarnessRoute;
 
 use super::routed::route_child_env;
-use super::{BackendModels, InvokeRequest, InvokeResponse, ProgressSink, SessionMode};
+use super::{BackendModels, InvokeRequest, InvokeResponse, SessionMode};
+use tddy_workflow::sinks::ProgressSink;
 
 // The update values live in the crate's interface (`tddy_agent_backend_api`), which this
 // implementation re-exports; the driver here builds and consumes them.

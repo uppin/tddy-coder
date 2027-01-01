@@ -7,10 +7,38 @@ use std::sync::Arc;
 use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
 
-use crate::api::session_worktrees::{ChainParent, SessionWorktrees};
+use crate::api::session_worktrees::{ChainParent, SessionWorktreeSetup, SessionWorktrees};
 use crate::WorkflowError;
 
+/// A [`SessionWorktreeSetup`] that runs `git` through `plumbing` over `fs`.
+pub fn git_session_worktree_setup(
+    git: GitProgram,
+    plumbing: Arc<dyn GitPlumbing>,
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+) -> Arc<dyn SessionWorktreeSetup> {
+    Arc::new(GitSessionWorktrees { git, plumbing, fs })
+}
+
+impl SessionWorktreeSetup for GitSessionWorktrees {
+    fn set_up_with_optional_chain_base(
+        &self,
+        repo_root: &Path,
+        session_dir: &Path,
+        optional_chain_base_ref: Option<&str>,
+    ) -> Result<PathBuf, String> {
+        crate::setup_worktree_for_session_with_optional_chain_base(
+            &self.git,
+            self.plumbing.as_ref(),
+            self.fs.as_ref(),
+            repo_root,
+            session_dir,
+            optional_chain_base_ref,
+        )
+    }
+}
+
 /// The session worktrees of the repositories on this host, worked through `git`.
+#[derive(Debug)]
 pub struct GitSessionWorktrees {
     pub git: GitProgram,
     pub plumbing: Arc<dyn GitPlumbing>,

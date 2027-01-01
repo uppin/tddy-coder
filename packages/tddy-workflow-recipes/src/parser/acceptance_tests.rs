@@ -1,7 +1,7 @@
 //! The `acceptance-tests` phase's parser: `AcceptanceTestsOutput`, `AcceptanceTestInfo` and
 //! `parse_acceptance_tests_response`.
 
-use tddy_core::ParseError;
+use tddy_session_store_api::api::error::ParseError;
 
 /// Parsed acceptance tests output.
 #[derive(Debug, Clone)]

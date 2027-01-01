@@ -10,9 +10,9 @@ use agent_client_protocol as acp;
 
 use super::mapping;
 use super::{AcpUpdate, AcpUpdateSink, PermissionHandler};
-use crate::backend::ProgressSink;
 use crate::error::BackendError;
 use crate::usage_tap::{UsageTap, UsageTapSpec};
+use tddy_workflow::sinks::ProgressSink;
 
 /// The turns running on one connection, keyed by session. A turn is recorded from the moment its
 /// prompt is sent until the agent answers it.

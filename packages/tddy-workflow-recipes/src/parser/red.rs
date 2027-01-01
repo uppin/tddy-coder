@@ -2,7 +2,7 @@
 //! `MarkerResult` records, `parse_red_response` and `validate_red_marker_source_paths`.
 
 use crate::source_path::{classify_rust_source_path, RustSourcePathKind};
-use tddy_core::ParseError;
+use tddy_session_store_api::api::error::ParseError;
 
 /// Parsed red goal output.
 #[derive(Debug, Clone)]

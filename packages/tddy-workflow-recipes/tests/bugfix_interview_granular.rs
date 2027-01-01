@@ -1,8 +1,10 @@
 //! Granular regression tests for bugfix **interview** (prompts, relay merge, host recovery gate).
 
+mod support;
+
 use std::fs;
 
-use tddy_core::workflow::context::Context;
+use tddy_graph::context::Context;
 use tddy_workflow_recipes::bugfix::interview::{
     apply_bugfix_interview_handoff_to_analyze_context_on, system_prompt,
     BUGFIX_INTERVIEW_HANDOFF_RELATIVE,
@@ -58,15 +60,14 @@ fn bugfix_apply_handoff_merges_relay_into_prompt() {
 fn bugfix_host_clarification_gate_surfaces_recovery_for_interview_goal() {
     use std::sync::Arc;
 
-    use tddy_core::workflow::context::Context;
-    use tddy_core::workflow::recipe::WorkflowRecipe;
-    use tddy_core::GoalId;
+    use tddy_graph::context::Context;
+    use tddy_workflow::ids::GoalId;
+    use tddy_workflow_engine_api::api::WorkflowRecipe;
     use tddy_workflow_recipes::bugfix::BugfixRecipe;
 
     // Given
     let r: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        support::unused_worktree_setup(),
         tddy_fs_testing::disk_fs(),
     ));
     let ctx = Context::new();
@@ -89,14 +90,13 @@ fn bugfix_host_clarification_gate_surfaces_recovery_for_interview_goal() {
 fn bugfix_host_clarification_gate_skips_numbered_steps_without_questions() {
     use std::sync::Arc;
 
-    use tddy_core::workflow::recipe::WorkflowRecipe;
-    use tddy_core::GoalId;
+    use tddy_workflow::ids::GoalId;
+    use tddy_workflow_engine_api::api::WorkflowRecipe;
     use tddy_workflow_recipes::bugfix::BugfixRecipe;
 
     // Given
     let r: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        support::unused_worktree_setup(),
         tddy_fs_testing::disk_fs(),
     ));
     let ctx = Context::new();

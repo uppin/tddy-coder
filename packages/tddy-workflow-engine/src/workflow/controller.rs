@@ -213,7 +213,9 @@ impl crate::toolcall::TransitionHandler for WorkflowController {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::api::GoalTasks;
     use crate::backend::{CodingBackend, InvokeRequest, InvokeResponse};
+    use crate::workflow::goal_tasks::EngineGoalTasks;
     use crate::error::BackendError;
     use crate::workflow::graph::GraphBuilder;
     use crate::workflow::hooks::RunnerHooks;
@@ -250,6 +252,7 @@ mod tests {
             &self,
             _backend: Arc<dyn CodingBackend>,
             _fs: Arc<dyn tddy_fs_contract::Fs>,
+            _tasks: Arc<dyn GoalTasks>,
         ) -> Graph {
             GraphBuilder::new("controller_test")
                 .add_task(Arc::new(EndTask::new("a")))
@@ -307,7 +310,11 @@ mod tests {
     fn controller(event_tx: Option<Sender<WorkflowEvent>>) -> WorkflowController {
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TestRecipe);
         let backend: Arc<dyn CodingBackend> = Arc::new(UnusedBackend);
-        let graph = Arc::new(recipe.build_graph(backend, tddy_fs_testing::disk_fs()));
+        let graph = Arc::new(recipe.build_graph(
+            backend,
+            tddy_fs_testing::disk_fs(),
+            Arc::new(EngineGoalTasks),
+        ));
         WorkflowController::new(tddy_fs_testing::disk_fs(), recipe, graph, None, event_tx)
     }
 
@@ -322,7 +329,11 @@ mod tests {
         // Given a graph where `b` has a conditional edge (c|d) plus a static edge to c
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TestRecipe);
         let backend: Arc<dyn CodingBackend> = Arc::new(UnusedBackend);
-        let graph = recipe.build_graph(backend, tddy_fs_testing::disk_fs());
+        let graph = recipe.build_graph(
+            backend,
+            tddy_fs_testing::disk_fs(),
+            Arc::new(EngineGoalTasks),
+        );
 
         // When listing successors of `b`
         let mut s = graph.successors("b");

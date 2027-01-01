@@ -3,7 +3,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use tddy_core::error::WorkflowError;
+use tddy_session_store_api::api::error::WorkflowError;
 
 use crate::writer::read_demo_plan_file_on;
 use tddy_workflow_recipes_api::api::demo_plan::{DemoPlan, DemoPlans};

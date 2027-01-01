@@ -14,6 +14,7 @@ pub mod pr_docs;
 pub mod progress;
 pub mod questions;
 pub mod session_type;
+pub mod sinks;
 
 pub use artifact_paths::{
     canonical_artifact_write_path, canonical_attachment_write_path, session_artifact_candidates,

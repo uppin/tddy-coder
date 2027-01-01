@@ -7,21 +7,21 @@ pub mod interview;
 use std::collections::BTreeMap;
 use std::path::Path;
 use std::sync::Arc;
-use tddy_git_exec_contract::GitProgram;
 
 pub use hooks::BugfixWorkflowHooks;
 
-use tddy_core::backend::{ClarificationQuestion, CodingBackend};
-use tddy_core::workflow::recipe::{WorkflowEventSender, WorkflowRecipe};
-use tddy_core::workflow::task::BackendInvokeTask;
+use tddy_agent_backend_api::api::backend::CodingBackend;
 use tddy_graph::context::Context;
 use tddy_graph::graph::{Graph, GraphBuilder};
 use tddy_graph::hooks::RunnerHooks;
 use tddy_graph::task::EndTask;
 use tddy_workflow::ids::GoalId;
+use tddy_session_worktree_api::api::session_worktrees::SessionWorktreeSetup;
 use tddy_workflow::ids::WorkflowState;
+use tddy_workflow::ClarificationQuestion;
 use tddy_workflow::GoalHints;
 use tddy_workflow::PermissionHint;
+use tddy_workflow_engine_api::api::{GoalTasks, WorkflowEventSender, WorkflowRecipe};
 
 use crate::permissions;
 use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
@@ -29,23 +29,20 @@ use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 /// Bug-fix recipe: **`interview`** then **`analyze`** then **`reproduce`** with agent output and clarification.
 #[derive(Clone, Debug)]
 pub struct BugfixRecipe {
-    /// The git the worktree and diff hooks of this recipe run.
-    git: GitProgram,
-    /// The git plumbing the worktree hooks run through, injected by the wiring.
-    plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+    /// How its hooks set up the session's worktree, injected by the wiring.
+    worktrees: std::sync::Arc<dyn SessionWorktreeSetup>,
     /// The filesystem port its document reads and hooks go through.
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
 
 impl BugfixRecipe {
-    /// The recipe running `git` over `fs`, which its hooks and document reads use.
+    /// The recipe over `fs`, which its hooks and document reads use.
     #[must_use]
     pub fn new(
-        git: GitProgram,
-        plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+        worktrees: std::sync::Arc<dyn SessionWorktreeSetup>,
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     ) -> Self {
-        Self { git, plumbing, fs }
+        Self { worktrees, fs }
     }
 }
 
@@ -58,30 +55,22 @@ impl WorkflowRecipe for BugfixRecipe {
         &self,
         backend: Arc<dyn CodingBackend>,
         fs: Arc<dyn tddy_fs_contract::Fs>,
+        tasks: Arc<dyn GoalTasks>,
     ) -> Graph {
         log::debug!("[bugfix recipe] build_graph: interview → analyze → reproduce → end");
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(self.clone());
-        let interview = Arc::new(BackendInvokeTask::from_recipe(
-            "interview",
-            GoalId::new("interview"),
-            recipe.clone(),
-            backend.clone(),
-            fs.clone(),
-        ));
-        let analyze = Arc::new(BackendInvokeTask::from_recipe(
-            "analyze",
-            GoalId::new("analyze"),
-            recipe.clone(),
-            backend.clone(),
-            fs.clone(),
-        ));
-        let reproduce = Arc::new(BackendInvokeTask::from_recipe(
-            "reproduce",
-            GoalId::new("reproduce"),
-            recipe,
-            backend,
-            fs.clone(),
-        ));
+        let invoke = |goal: &str| {
+            tasks.backend_invoke(
+                goal,
+                GoalId::new(goal),
+                recipe.clone(),
+                backend.clone(),
+                fs.clone(),
+            )
+        };
+        let interview = invoke("interview");
+        let analyze = invoke("analyze");
+        let reproduce = invoke("reproduce");
         let end = Arc::new(EndTask::new("end"));
 
         GraphBuilder::new("bugfix")
@@ -97,8 +86,7 @@ impl WorkflowRecipe for BugfixRecipe {
 
     fn create_hooks(&self, event_tx: Option<WorkflowEventSender>) -> Arc<dyn RunnerHooks> {
         Arc::new(BugfixWorkflowHooks::new(
-            self.git.clone(),
-            std::sync::Arc::clone(&self.plumbing),
+            std::sync::Arc::clone(&self.worktrees),
             event_tx,
             self.fs.clone(),
         ))
@@ -263,8 +251,7 @@ impl SessionArtifactManifest for BugfixRecipe {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::sync::Arc;
-    use tddy_core::backend::StubBackend;
+    use crate::test_support::{ending_goal_tasks, uninvoked_backend, unused_worktree_setup};
     use tddy_graph::context::Context;
     use tddy_workflow::ids::WorkflowState;
     use tddy_workflow_engine_api::api::WorkflowRecipe;
@@ -273,13 +260,12 @@ mod tests {
     #[test]
     fn bugfix_graph_orders_analyze_before_reproduce() {
         // Given
-        let backend = Arc::new(StubBackend::new());
-        let recipe = BugfixRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+        let recipe = BugfixRecipe::new(unused_worktree_setup(), tddy_fs_testing::disk_fs());
+        let graph = recipe.build_graph(
+            uninvoked_backend(),
             tddy_fs_testing::disk_fs(),
+            ending_goal_tasks(),
         );
-        let graph = recipe.build_graph(backend, tddy_fs_testing::disk_fs());
         let ctx = Context::new();
 
         // When / Then
@@ -309,8 +295,7 @@ mod tests {
     fn bugfix_recipe_is_valid_plugin() {
         // Given
         let r: std::sync::Arc<dyn WorkflowRecipe> = std::sync::Arc::new(BugfixRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            unused_worktree_setup(),
             tddy_fs_testing::disk_fs(),
         ));
 
@@ -335,11 +320,7 @@ mod tests {
     #[test]
     fn bugfix_reproduce_does_not_require_tddy_tools_submit() {
         // Given
-        let r = BugfixRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
-            tddy_fs_testing::disk_fs(),
-        );
+        let r = BugfixRecipe::new(unused_worktree_setup(), tddy_fs_testing::disk_fs());
 
         // When / Then
         assert!(
@@ -358,8 +339,7 @@ mod exploration_artifact_tests {
     fn bugfix_manifest_registers_the_exploration_artifact() {
         // Given
         let recipe = BugfixRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            crate::test_support::unused_worktree_setup(),
             tddy_fs_testing::disk_fs(),
         );
 

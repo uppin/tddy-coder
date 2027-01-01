@@ -6,6 +6,7 @@
 use std::sync::Arc;
 
 use tddy_git_exec_contract::GitProgram;
+use tddy_session_worktree_api::api::session_worktrees::SessionWorktreeSetup;
 use tddy_workflow_engine_api::api::WorkflowRecipe;
 
 use crate::{
@@ -40,18 +41,18 @@ pub fn unknown_workflow_recipe_error(name: &str) -> String {
 /// Same as [`workflow_recipe_and_manifest_from_cli_name`] but only the workflow trait object.
 pub fn resolve_workflow_recipe_from_cli_name(
     git: &GitProgram,
-    plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+    worktrees: Arc<dyn SessionWorktreeSetup>,
     name: &str,
     fs: Arc<dyn tddy_fs_contract::Fs>,
 ) -> Result<Arc<dyn WorkflowRecipe>, String> {
-    workflow_recipe_and_manifest_from_cli_name(git, plumbing, name, fs).map(|(r, _)| r)
+    workflow_recipe_and_manifest_from_cli_name(git, worktrees, name, fs).map(|(r, _)| r)
 }
 
 /// Map a recipe name from `--recipe`, YAML, or `StartSession.recipe` to the active recipe **and**
 /// its [`SessionArtifactManifest`] (same concrete type implements both traits).
 pub fn workflow_recipe_and_manifest_from_cli_name(
     git: &GitProgram,
-    plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing>,
+    worktrees: Arc<dyn SessionWorktreeSetup>,
     name: &str,
     fs: Arc<dyn tddy_fs_contract::Fs>,
 ) -> Result<WorkflowRecipeAndManifest, String> {
@@ -63,7 +64,7 @@ pub fn workflow_recipe_and_manifest_from_cli_name(
     match n {
         "" | "tdd" => {
             log::info!("workflow recipe resolved: tdd (TddRecipe)");
-            let r: Arc<TddRecipe> = Arc::new(TddRecipe::new(git.clone(), plumbing.clone(), fs));
+            let r: Arc<TddRecipe> = Arc::new(TddRecipe::new(worktrees, fs));
             Ok((
                 r.clone() as Arc<dyn WorkflowRecipe>,
                 r as Arc<dyn SessionArtifactManifest>,
@@ -71,8 +72,7 @@ pub fn workflow_recipe_and_manifest_from_cli_name(
         }
         "bugfix" => {
             log::info!("workflow recipe resolved: bugfix (BugfixRecipe)");
-            let r: Arc<BugfixRecipe> =
-                Arc::new(BugfixRecipe::new(git.clone(), plumbing.clone(), fs));
+            let r: Arc<BugfixRecipe> = Arc::new(BugfixRecipe::new(worktrees, fs));
             Ok((
                 r.clone() as Arc<dyn WorkflowRecipe>,
                 r as Arc<dyn SessionArtifactManifest>,
@@ -96,8 +96,7 @@ pub fn workflow_recipe_and_manifest_from_cli_name(
         }
         "tdd-small" => {
             log::info!("workflow recipe resolved: tdd-small (TddSmallRecipe)");
-            let r: Arc<TddSmallRecipe> =
-                Arc::new(TddSmallRecipe::new(git.clone(), plumbing.clone(), fs));
+            let r: Arc<TddSmallRecipe> = Arc::new(TddSmallRecipe::new(worktrees, fs));
             Ok((
                 r.clone() as Arc<dyn WorkflowRecipe>,
                 r as Arc<dyn SessionArtifactManifest>,
@@ -114,7 +113,7 @@ pub fn workflow_recipe_and_manifest_from_cli_name(
         "merge-pr" => {
             log::info!("workflow recipe resolved: merge-pr (MergePrRecipe)");
             let r: Arc<MergePrRecipe> =
-                Arc::new(MergePrRecipe::new(git.clone(), plumbing.clone(), fs));
+                Arc::new(MergePrRecipe::new(git.clone(), worktrees, fs));
             Ok((
                 r.clone() as Arc<dyn WorkflowRecipe>,
                 r as Arc<dyn SessionArtifactManifest>,
@@ -124,8 +123,19 @@ pub fn workflow_recipe_and_manifest_from_cli_name(
     }
 }
 
+/// Builds the worktree setup a recipe's hooks run, from the git, plumbing and filesystem a caller
+/// of the ports brings.
+pub type WorktreeSetupFactory = fn(
+    GitProgram,
+    Arc<dyn tddy_git_api::api::GitPlumbing>,
+    Arc<dyn tddy_fs_contract::Fs>,
+) -> Arc<dyn SessionWorktreeSetup>;
+
 /// The [`SessionArtifactManifests`] and [`WorkflowRecipes`] ports over the recipes of this crate.
-pub struct RecipeManifests;
+pub struct RecipeManifests {
+    /// How the recipes set up a session's worktree, chosen by the wiring.
+    pub worktrees: WorktreeSetupFactory,
+}
 
 impl WorkflowRecipes for RecipeManifests {
     fn recipe_of(
@@ -135,7 +145,8 @@ impl WorkflowRecipes for RecipeManifests {
         recipe_name: &str,
         fs: Arc<dyn tddy_fs_contract::Fs>,
     ) -> Result<Arc<dyn WorkflowRecipe>, String> {
-        resolve_workflow_recipe_from_cli_name(git, plumbing, recipe_name, fs)
+        let worktrees = (self.worktrees)(git.clone(), plumbing, Arc::clone(&fs));
+        resolve_workflow_recipe_from_cli_name(git, worktrees, recipe_name, fs)
     }
 }
 
@@ -147,7 +158,8 @@ impl SessionArtifactManifests for RecipeManifests {
         recipe_name: &str,
         fs: Arc<dyn tddy_fs_contract::Fs>,
     ) -> Result<Arc<dyn SessionArtifactManifest>, String> {
-        workflow_recipe_and_manifest_from_cli_name(git, plumbing, recipe_name, fs)
+        let worktrees = (self.worktrees)(git.clone(), plumbing, Arc::clone(&fs));
+        workflow_recipe_and_manifest_from_cli_name(git, worktrees, recipe_name, fs)
             .map(|(_, manifest)| manifest)
     }
 }
@@ -155,20 +167,25 @@ impl SessionArtifactManifests for RecipeManifests {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::test_support::unused_worktree_setup;
+
+    const THE_PORTS: RecipeManifests = RecipeManifests {
+        worktrees: |_, _, _| unused_worktree_setup(),
+    };
 
     #[test]
     fn resolved_recipes_are_distinct_by_name() {
         // When
         let (bugfix, _) = workflow_recipe_and_manifest_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            unused_worktree_setup(),
             "bugfix",
             tddy_fs_testing::disk_fs(),
         )
         .expect("resolve bugfix");
         let (tdd, _) = workflow_recipe_and_manifest_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            unused_worktree_setup(),
             "tdd",
             tddy_fs_testing::disk_fs(),
         )
@@ -183,14 +200,14 @@ mod tests {
         // When
         let a = resolve_workflow_recipe_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            unused_worktree_setup(),
             "tdd",
             tddy_fs_testing::disk_fs(),
         )
         .expect("tdd");
         let b = workflow_recipe_and_manifest_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            unused_worktree_setup(),
             "tdd",
             tddy_fs_testing::disk_fs(),
         )
@@ -209,7 +226,7 @@ mod tests {
         // When
         let (recipe, manifest) = workflow_recipe_and_manifest_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            unused_worktree_setup(),
             "tdd",
             tddy_fs_testing::disk_fs(),
         )
@@ -225,7 +242,7 @@ mod tests {
         // When
         let (r, _) = workflow_recipe_and_manifest_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            unused_worktree_setup(),
             "free-prompting",
             tddy_fs_testing::disk_fs(),
         )
@@ -240,7 +257,7 @@ mod tests {
     fn every_supported_recipe_name_resolves_to_a_manifest() {
         for name in tddy_agent_skills_start_slash::SHIPPED_WORKFLOW_RECIPE_CLI_NAMES {
             // When
-            let manifest = RecipeManifests.manifest_of(
+            let manifest = THE_PORTS.manifest_of(
                 &tddy_workspace_bins::git_stub::git_program(),
                 tddy_git_testing::no_git_plumbing(),
                 name,
@@ -256,7 +273,7 @@ mod tests {
     fn every_supported_recipe_name_resolves_through_the_port_to_a_recipe_of_that_name() {
         for name in tddy_agent_skills_start_slash::SHIPPED_WORKFLOW_RECIPE_CLI_NAMES {
             // When
-            let recipe = RecipeManifests
+            let recipe = THE_PORTS
                 .recipe_of(
                     &tddy_workspace_bins::git_stub::git_program(),
                     tddy_git_testing::no_git_plumbing(),
@@ -274,7 +291,7 @@ mod tests {
     fn the_removed_stack_recipe_and_its_aliases_are_refused_naming_it() {
         for name in ["pr-stack", "plan-pr-stack", "orchestrate-pr-stack"] {
             // When
-            let refusal = RecipeManifests
+            let refusal = THE_PORTS
                 .recipe_of(
                     &tddy_workspace_bins::git_stub::git_program(),
                     tddy_git_testing::no_git_plumbing(),
@@ -297,7 +314,7 @@ mod tests {
         // When
         let (r, _) = workflow_recipe_and_manifest_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            unused_worktree_setup(),
             "grill-me",
             tddy_fs_testing::disk_fs(),
         )
