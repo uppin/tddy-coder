@@ -519,6 +519,7 @@ FLAT_DEPENDENCY_PACKAGES = _ON_BAZEL + [
     "tddy-session-actions/whole/wiring-tests",
     "tddy-tools/whole",
     "tddy-vnc/whole",
+    "tddy-coding-subagent/api",
 ]
 
 # Every rule of those packages with its inputs, for //tools/flat-dependencies:guard_test (the edges between targets).

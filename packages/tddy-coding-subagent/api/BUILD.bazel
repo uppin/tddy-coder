@@ -1,0 +1,8 @@
+load("//bazel:rust.bzl", "tddy_rust_api")
+
+tddy_rust_api(
+    crate_name = "tddy_coding_subagent",
+    deps = [
+        "//packages/tddy-coding-agent-specs/api:api",
+    ],
+)

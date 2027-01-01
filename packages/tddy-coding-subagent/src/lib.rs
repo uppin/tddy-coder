@@ -2,6 +2,8 @@
 //!
 //! Feature: docs/ft/daemon/session-agent-roster.md § Coding agents
 
+pub use tddy_coding_subagent_api::api;
+
 pub mod approval_routes;
 pub mod catalog;
 pub mod confinement;
@@ -10,7 +12,6 @@ pub mod parked_permissions;
 mod permission_records;
 pub mod permissions;
 pub mod session;
-pub mod transports;
 pub mod user_permission_answers;
 
 pub use crate::session::cancel::CancelHandle;
@@ -27,7 +28,7 @@ pub use launcher::{
 pub use parked_permissions::ParkedPermissions;
 pub use permissions::DenyAndRecord;
 pub use session::{CodingAgentSession, UsageReading};
-pub use transports::{
+pub use tddy_coding_subagent_api::api::transports::{
     permission_policy_of_spec, transport_and_policy_wire_of_spec, transport_of_spec,
     PermissionPolicy, Transport,
 };

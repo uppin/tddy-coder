@@ -18,4 +18,5 @@ tddy_rust_crate(
     ],
     # the tests start the stub ACP agent
     test_bins = {"tddy-acp-stub": "//packages/tddy-acp-stub"},
+    has_api = True,
 )
