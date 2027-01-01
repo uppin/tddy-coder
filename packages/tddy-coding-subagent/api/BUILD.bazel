@@ -6,6 +6,7 @@ tddy_rust_api(
         "//packages/tddy-coding-agent-specs/api:api",
         "//packages/tddy-discovery/api:api",
         "//packages/tddy-agent-backend/api:api",
+        "//packages/tddy-usage/api",
     ],
     proc_macro_crates = [
         "async-trait",

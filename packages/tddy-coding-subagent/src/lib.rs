@@ -9,11 +9,9 @@ pub mod parked_permissions;
 mod permission_records;
 pub mod permissions;
 pub mod session;
-pub mod sessions;
 pub mod user_permission_answers;
 
 pub use crate::session::cancel::CancelHandle;
-pub use crate::sessions::UsageReading;
 pub use approval_routes::ApprovalRoutes;
 pub use parked_permissions::ParkedPermissions;
 pub use permissions::DenyAndRecord;
@@ -27,6 +25,7 @@ pub use tddy_coding_subagent_api::api::launcher::{
     no_launch_hooks, AgentTransport, CodingAgentLaunch, CodingAgentLauncher, LaunchedAgent,
     CONVERSATION_ID_ENV, TDDY_TOOLS_MCP_ARG, TDDY_TOOLS_SERVER,
 };
+pub use tddy_coding_subagent_api::api::sessions::UsageReading;
 pub use tddy_coding_subagent_api::api::transports::{
     permission_policy_of_spec, transport_and_policy_wire_of_spec, transport_of_spec,
     PermissionPolicy, Transport,

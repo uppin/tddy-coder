@@ -26,7 +26,7 @@ use crate::session::message_shape::collect_tool_calls;
 use crate::session::message_shape::MessageShape;
 use crate::session::turn_rules::refused_while_pending;
 use crate::session::turn_rules::stop_reason_of;
-use crate::sessions::UsageReading;
+use tddy_coding_subagent_api::api::sessions::UsageReading;
 
 /// The prompt a conversation is answering, shared with its cancel handles. A turn holds the slot
 /// for as long as it runs, so a cancel waits for the turn to end before it returns.
