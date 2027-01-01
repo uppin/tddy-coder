@@ -224,7 +224,10 @@ pub fn evaluate(schedule: &Schedule, snapshot: &ScheduleSnapshot) -> ScheduleVie
 pub enum TrunkVerdict {
     Green,
     Running,
-    Red { since_unix_ms: u64, failing: Vec<String> },
+    Red {
+        since_unix_ms: u64,
+        failing: Vec<String>,
+    },
     /// The queue has not read its trunk yet.
     Unknown,
 }

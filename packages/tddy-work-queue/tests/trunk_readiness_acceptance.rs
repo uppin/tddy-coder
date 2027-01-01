@@ -10,9 +10,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
-use tddy_changeset_api::api::changeset::{
-    AssignedPr, BadgeTone, TrunkChecks, WorkItem, WorkQueue,
-};
+use tddy_changeset_api::api::changeset::{AssignedPr, BadgeTone, TrunkChecks, WorkItem, WorkQueue};
 use tddy_changeset_api::api::session_work_queue::SessionWorkQueues;
 use tddy_fs_testing::mem_fs;
 use tddy_work_queue::api::state_sync::{
@@ -82,7 +80,10 @@ fn a_queue_with_one_open_pr() -> AWorld {
         .unwrap();
     let clock: Arc<dyn Fn() -> u64 + Send + Sync> = Arc::new(|| NOW);
     let activities = Arc::new(Activities::default());
-    let inbox = Arc::new(TheInbox(Mutex::new(a_reading("aaa111", TrunkChecks::Green))));
+    let inbox = Arc::new(TheInbox(Mutex::new(a_reading(
+        "aaa111",
+        TrunkChecks::Green,
+    ))));
     let sync = QueueTrunkSync::new(
         SessionWorkQueues::with_fs("/data/sessions", fs.clone()),
         Arc::new(StoreStateSync::new(
@@ -186,7 +187,10 @@ async fn a_trunk_commit_marks_items_behind_it() {
 
     // Then
     assert_eq!(
-        world.signal("n1", "trunk.behind").map(|(text, _)| text).as_deref(),
+        world
+            .signal("n1", "trunk.behind")
+            .map(|(text, _)| text)
+            .as_deref(),
         Some("2 commits behind master")
     );
     assert_eq!(

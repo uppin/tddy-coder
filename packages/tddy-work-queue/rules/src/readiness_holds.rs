@@ -61,7 +61,9 @@ pub enum Hold {
         at_unix_ms: u64,
     },
     /// `#queue-truth` 12/12: the trunk is red — holds every item with an open PR.
-    TrunkRed { since_unix_ms: u64 },
+    TrunkRed {
+        since_unix_ms: u64,
+    },
 }
 
 /// An item's readiness: its unmet needs come first, then its holds.
