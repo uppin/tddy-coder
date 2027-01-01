@@ -237,7 +237,7 @@ others keep the fixture.
 - **The port moves to a contract.** A library for tests may depend on libraries and contracts only, and so may `tddy-session-lifecycle/contract`.
   `tddy-task` has the same three parts.
 - **Not reclassifying `tddy-pty` as a library.** It opens terminals and runs threads; the guide records that correction.
-- **The spawner is installed by the host, not passed to `new`.** `new` has about 170 callers, most of which never spawn. `HostAssembly` is a struct the compiler
+- **The spawner is installed by the host, not passed to `new`.** The manager is built at 306 places in 193 files, and many never spawn. `HostAssembly` is a struct the compiler
   checks, so the daemon cannot omit it.
 - **Contract self-review:** one row, one edge; each of the three implementation names has an end in steps 1 and 3. The signatures were not compiled and
   the engine was not run.
