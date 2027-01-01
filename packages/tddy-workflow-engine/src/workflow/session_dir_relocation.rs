@@ -146,3 +146,204 @@ pub(super) fn relocate_session_dir(
     );
     Ok(target)
 }
+
+#[cfg(test)]
+mod relocation_tests {
+
+    use super::find_git_root;
+    use super::relocate_session_dir;
+    use std::fs;
+    use tddy_testing_commons::temp_session_dir;
+
+    // ── R4: valid suggestion moves directory ─────────────────────────────────
+
+    #[test]
+    fn relocate_moves_session_dir_to_the_suggested_path() {
+        // Given
+        let root = temp_session_dir("relocate-valid");
+        fs::create_dir_all(root.join(".git")).unwrap();
+        let output_dir = root.join("output");
+        fs::create_dir_all(&output_dir).unwrap();
+        let dir_name = "2026-03-08-my-feature";
+        let staging = output_dir.join(dir_name);
+        fs::create_dir_all(&staging).unwrap();
+        fs::write(staging.join("SessionDoc.md"), "# Doc").unwrap();
+
+        // When
+        let result = relocate_session_dir(
+            &tddy_fs_testing::DiskFs,
+            &staging,
+            "docs/plans/",
+            dir_name,
+            &output_dir,
+        )
+        .expect("valid suggestion should succeed");
+
+        // Then
+        let expected = root.join("docs/plans").join(dir_name);
+        assert_eq!(
+            result, expected,
+            "final path should be at suggested location"
+        );
+        assert!(expected.exists(), "target directory should exist");
+        assert!(
+            expected.join("SessionDoc.md").exists(),
+            "SessionDoc.md should be present at target"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    // ── R3: absolute-path suggestion falls back silently ──────────────────────
+
+    #[test]
+    fn relocate_falls_back_to_staging_when_suggestion_is_an_absolute_path() {
+        // Given
+        let root = temp_session_dir("relocate-absolute");
+        let output_dir = root.join("output");
+        fs::create_dir_all(&output_dir).unwrap();
+        let dir_name = "2026-03-08-my-feature";
+        let staging = output_dir.join(dir_name);
+        fs::create_dir_all(&staging).unwrap();
+
+        // When
+        let result = relocate_session_dir(
+            &tddy_fs_testing::DiskFs,
+            &staging,
+            "/tmp/evil",
+            dir_name,
+            &output_dir,
+        )
+        .expect("absolute path should fall back, not error");
+
+        // Then
+        assert_eq!(result, staging, "should fall back to staging path");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    // ── R3: path traversal (dotdot) rejected ─────────────────────────────────
+
+    #[test]
+    fn relocate_falls_back_to_staging_when_suggestion_contains_dotdot() {
+        // Given
+        let root = temp_session_dir("relocate-dotdot");
+        let output_dir = root.join("output");
+        fs::create_dir_all(&output_dir).unwrap();
+        let dir_name = "2026-03-08-my-feature";
+        let staging = output_dir.join(dir_name);
+        fs::create_dir_all(&staging).unwrap();
+
+        // When
+        let result = relocate_session_dir(
+            &tddy_fs_testing::DiskFs,
+            &staging,
+            "../../outside",
+            dir_name,
+            &output_dir,
+        )
+        .expect("dotdot path should fall back, not error");
+
+        // Then
+        assert_eq!(result, staging, "dotdot path should fall back to staging");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    // ── R3: empty / whitespace suggestion falls back ──────────────────────────
+
+    #[test]
+    fn relocate_falls_back_to_staging_when_suggestion_is_whitespace() {
+        // Given
+        let root = temp_session_dir("relocate-empty");
+        let output_dir = root.join("output");
+        fs::create_dir_all(&output_dir).unwrap();
+        let dir_name = "2026-03-08-my-feature";
+        let staging = output_dir.join(dir_name);
+        fs::create_dir_all(&staging).unwrap();
+
+        // When
+        let result = relocate_session_dir(
+            &tddy_fs_testing::DiskFs,
+            &staging,
+            "   ",
+            dir_name,
+            &output_dir,
+        )
+        .expect("whitespace suggestion should fall back, not error");
+
+        // Then
+        assert_eq!(
+            result, staging,
+            "whitespace-only suggestion should fall back"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    // ── R3: suggestion resolves to same path → no-op ──────────────────────────
+
+    #[test]
+    fn relocate_returns_staging_unchanged_when_suggestion_resolves_to_same_path() {
+        // Given — no .git here → find_git_root falls back to output_dir.parent() == root.
+        // Suggestion "output/" → root / "output" / dir_name == staging → noop.
+        let root = temp_session_dir("relocate-same");
+        let output_dir = root.join("output");
+        fs::create_dir_all(&output_dir).unwrap();
+        let dir_name = "2026-03-08-my-feature";
+        let staging = output_dir.join(dir_name);
+        fs::create_dir_all(&staging).unwrap();
+
+        // When
+        let result = relocate_session_dir(
+            &tddy_fs_testing::DiskFs,
+            &staging,
+            "output/",
+            dir_name,
+            &output_dir,
+        )
+        .expect("same-path suggestion should be a noop, not error");
+
+        // Then
+        assert_eq!(result, staging, "same-path should return staging unchanged");
+        assert!(
+            staging.is_dir(),
+            "staging directory should still exist as a real dir"
+        );
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    // ── R2: find_git_root locates .git ancestor ───────────────────────────────
+
+    #[test]
+    fn find_git_root_returns_the_ancestor_containing_dot_git() {
+        // Given
+        let root = temp_session_dir("git-root-find");
+        fs::create_dir_all(root.join(".git")).unwrap();
+        let nested = root.join("a/b/c");
+        fs::create_dir_all(&nested).unwrap();
+
+        // When
+        let found = find_git_root(&nested);
+
+        // Then
+        assert_eq!(found, root, "should return the ancestor that contains .git");
+        let _ = fs::remove_dir_all(&root);
+    }
+
+    // ── R2: find_git_root falls back to parent when no .git found ─────────────
+
+    #[test]
+    fn find_git_root_falls_back_to_a_parent_directory_when_no_dot_git_exists() {
+        // Given — `root` has no .git; temp dirs on supported platforms are outside any
+        // git repo, so walking up from `nested` will not find one.
+        let root = temp_session_dir("git-root-fallback");
+        let nested = root.join("a");
+        fs::create_dir_all(&nested).unwrap();
+
+        // When
+        let found = find_git_root(&nested);
+
+        // Then — must not return `nested` itself; always walks at least one level up.
+        assert_ne!(found, nested, "must not return the input directory itself");
+        assert!(found.is_absolute(), "result must be an absolute path");
+        assert!(found.is_dir(), "result must be an existing directory");
+        let _ = fs::remove_dir_all(&root);
+    }
+}
