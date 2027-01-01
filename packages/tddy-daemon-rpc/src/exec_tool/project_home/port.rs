@@ -18,7 +18,7 @@ use tddy_tool_engine::project_home_worktree_tools::WorktreeEntry;
 use tddy_tool_engine::session_follow::{SessionActivity, ToolCallBodies, TranscriptItem};
 use tddy_tool_engine::start_ledger::{StartHandle, StartLedgerRecord};
 use tddy_tool_engine::start_options::{StartOptions, StartOptionsQuery};
-use tddy_tool_engine::start_session_args::{StartContext, StartSessionArgs};
+use tddy_tool_engine_api::api::start_session_args::{StartContext, StartSessionArgs};
 use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 use tddy_worktree_service_rules::removal::no_worktree_operations;
 use tddy_worktree_service_rules::session_git_ops::PushIdentity;

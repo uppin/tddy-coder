@@ -254,7 +254,7 @@ pub struct StartContext {
     pub orchestrator_daemon_instance_id: String,
 }
 
-pub use crate::start_session_args::schema::{
+pub use crate::api::start_session_args::schema::{
     offered_start_fields, start_session_schema, start_session_schema_without_choices,
 };
 

@@ -102,7 +102,9 @@ pub struct GithubUpdatePullRequestToolInput {
 /// New-session form has (`#start-parity` 9/9).
 #[derive(Debug, Deserialize)]
 #[serde(transparent)]
-pub struct SpawnConversationInput(pub tddy_tool_engine::start_session_args::StartSessionArgs);
+pub struct SpawnConversationInput(
+    pub tddy_tool_engine_api::api::start_session_args::StartSessionArgs,
+);
 
 impl schemars::JsonSchema for SpawnConversationInput {
     fn schema_name() -> std::borrow::Cow<'static, str> {
@@ -111,7 +113,7 @@ impl schemars::JsonSchema for SpawnConversationInput {
 
     fn json_schema(_generator: &mut schemars::SchemaGenerator) -> schemars::Schema {
         schemars::Schema::try_from(
-            tddy_tool_engine::start_session_args::start_session_schema_without_choices(),
+            tddy_tool_engine_api::api::start_session_args::start_session_schema_without_choices(),
         )
         .expect("StartSession's schema is a JSON object")
     }
@@ -128,7 +130,7 @@ pub struct SpawnConversationStartInput {
 /// Build the `start-conversation` relay request: `StartSession`'s arguments, as given. Pure so it
 /// can be unit-tested without a socket.
 fn start_conversation_request_json(
-    args: &tddy_tool_engine::start_session_args::StartSessionArgs,
+    args: &tddy_tool_engine_api::api::start_session_args::StartSessionArgs,
 ) -> serde_json::Value {
     serde_json::json!({ "type": "start-conversation", "args": args })
 }
@@ -2395,7 +2397,7 @@ mod tests {
         // When the agent calls spawn_conversation
         let result = server
             .spawn_conversation(Parameters(SpawnConversationInput(
-                tddy_tool_engine::start_session_args::StartSessionArgs {
+                tddy_tool_engine_api::api::start_session_args::StartSessionArgs {
                     session_type: "workspace".to_string(),
                     ..Default::default()
                 },
@@ -2519,7 +2521,7 @@ mod tests {
     #[test]
     fn start_conversation_request_relays_the_start_session_arguments() {
         // Given a workspace on a named branch
-        let args = tddy_tool_engine::start_session_args::StartSessionArgs {
+        let args = tddy_tool_engine_api::api::start_session_args::StartSessionArgs {
             session_type: "workspace".to_string(),
             new_branch_name: "implement-foo".to_string(),
             ..Default::default()

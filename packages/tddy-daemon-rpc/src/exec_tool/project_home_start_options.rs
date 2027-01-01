@@ -61,12 +61,12 @@ pub(super) async fn describe_start_options(
     // The coding agents' session types, from this host's declarations — not from the catalogue's
     // rows, which list only the agents daemon.yaml or a profile names.
     let registry = sources.launch.coding_agents.agents();
-    let harness_choices: Vec<tddy_tool_engine::start_session_args::AgentChoice> = registry
+    let harness_choices: Vec<tddy_tool_engine_api::api::start_session_args::AgentChoice> = registry
         .session_types()
         .into_iter()
         .filter_map(|declared| {
             let spec = registry.for_session_type(&declared.session_type)?;
-            Some(tddy_tool_engine::start_session_args::AgentChoice {
+            Some(tddy_tool_engine_api::api::start_session_args::AgentChoice {
                 session_type: declared.session_type.clone(),
                 label: declared.label.clone(),
                 requires_model: spec.has(tddy_coding_agent_specs::Capability::RequiresModel),
@@ -155,7 +155,7 @@ async fn subagent_names(catalog: &CatalogRpcHandler) -> anyhow::Result<Vec<Strin
 async fn model_choices(
     sources: &StartOptionsSources<'_>,
     query: &StartOptionsQuery,
-    agents: &[tddy_tool_engine::start_session_args::AgentChoice],
+    agents: &[tddy_tool_engine_api::api::start_session_args::AgentChoice],
 ) -> anyhow::Result<(ModelChoices, String)> {
     let account_id = query.provider_account_id.trim();
     if !account_id.is_empty() {
@@ -220,7 +220,7 @@ async fn account_models(
 async fn provider_route_choices(
     sources: &StartOptionsSources<'_>,
     query: &StartOptionsQuery,
-    agents: &[tddy_tool_engine::start_session_args::AgentChoice],
+    agents: &[tddy_tool_engine_api::api::start_session_args::AgentChoice],
 ) -> (Vec<ProviderRouteChoice>, String) {
     let harness = match provider_harness(query, agents) {
         Ok(harness) => harness,

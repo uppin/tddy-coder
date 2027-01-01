@@ -10,5 +10,8 @@ tddy_rust_api(
     deps = [
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-task/api",
+        "//packages/tddy-changeset/format:tddy-changeset-format",
+        "//packages/tddy-service-interface",
+        "//packages/tddy-workflow",
     ],
 )

@@ -41,7 +41,7 @@ pub async fn run_spawn_conversation(
     args: SpawnConversationArgs,
 ) -> Result<()> {
     let json_str = read_input(&args.data, false)?;
-    let start: tddy_tool_engine::start_session_args::StartSessionArgs =
+    let start: tddy_tool_engine_api::api::start_session_args::StartSessionArgs =
         serde_json::from_str(&json_str).map_err(|e| {
             output_error(&format!("invalid spawn_conversation arguments: {e}"), 1);
             anyhow::anyhow!("invalid spawn_conversation arguments")

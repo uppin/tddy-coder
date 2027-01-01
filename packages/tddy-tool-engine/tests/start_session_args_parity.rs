@@ -12,7 +12,7 @@ use std::path::PathBuf;
 
 use prost::Message;
 use prost_types::FileDescriptorSet;
-use tddy_tool_engine::start_session_args::{
+use tddy_tool_engine_api::api::start_session_args::{
     offered_start_fields, HostChoice, StartChoices, CONTEXT_FILLED_FIELDS, INTERNAL_START_FIELDS,
 };
 

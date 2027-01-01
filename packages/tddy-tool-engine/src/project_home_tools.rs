@@ -65,8 +65,8 @@ use crate::start_ledger::{
     StartHandle, StartLedgerRecord, CANCEL_SESSION_START, GET_SESSION_START,
 };
 use crate::start_options::{StartOptions, StartOptionsQuery, DESCRIBE_SESSION_START_OPTIONS};
-use crate::start_session_args::{StartSessionArgs, START_SESSION};
 use crate::ToolOutcome;
+use tddy_tool_engine_api::api::start_session_args::{StartSessionArgs, START_SESSION};
 
 pub const LIST_PROJECT_SESSIONS: &str = "ListProjectSessions";
 pub const READ_SESSION_WORKTREE: &str = "ReadSessionWorktree";
