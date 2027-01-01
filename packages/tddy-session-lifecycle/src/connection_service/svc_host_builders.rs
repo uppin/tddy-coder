@@ -99,6 +99,7 @@ impl DaemonSessionHost {
             staging_base_dir: crate::session_attachment_staging::default_staging_base_dir(),
             session_agent_rosters: default_session_agent_rosters(
                 &session_agent_clones,
+                &coding_agents,
                 std::sync::Arc::clone(&fs),
             ),
             session_agent_clones,
