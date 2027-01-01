@@ -160,7 +160,6 @@ http = "1"
 tokio-stream = "0.1"
 
 [dev-dependencies]
-tddy-coding-subagent-headless-files = { path = "../tddy-coding-subagent/headless-files" }
 # `MemTasks`, the in-memory fake of the `Tasks` port.
 tddy-task-contract = { path = "../tddy-task/contract" }
 # `CancellationToken`, which the suites' project cloners take.

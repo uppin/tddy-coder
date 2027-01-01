@@ -71,7 +71,6 @@ tddy_rust_crate(
         "//packages/tddy-coding-subagent/api:api",
     ],
     dev_deps = [
-        "//packages/tddy-coding-subagent/headless-files:tddy-coding-subagent-headless-files",
         "//packages/tddy-projects/api:api",
         "//packages/tddy-git/testing:tddy-git-testing",
         "//packages/tddy-sandbox/testing:tddy-sandbox-testing",

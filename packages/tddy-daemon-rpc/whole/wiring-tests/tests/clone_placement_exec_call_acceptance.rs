@@ -16,9 +16,7 @@ use std::sync::{Arc, Mutex};
 
 use conversation_host::test_service_with_coding_agent_launcher;
 use serial_test::serial;
-use tddy_coding_subagent_api::api::{
-    CodingAgentLaunch, CodingAgentLauncher, CONVERSATION_ID_ENV,
-};
+use tddy_coding_subagent_api::api::{CodingAgentLaunch, CodingAgentLauncher, CONVERSATION_ID_ENV};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::{AcpAgentCommand, McpServerSpec, SessionMetadata};
 use tddy_daemon_rpc::test_util::TestDaemon;

@@ -297,12 +297,15 @@ impl DaemonCodingAgentLauncher {
             )
             .map_err(|reason| Self::refuse(launch, &reason.to_string()))?;
         }
-        wiring.files.record_written(scratch_dir, &written).map_err(|e| {
-            Self::refuse(
-                launch,
-                &format!("the files its turns will write could not be recorded: {e}"),
-            )
-        })
+        wiring
+            .files
+            .record_written(scratch_dir, &written)
+            .map_err(|e| {
+                Self::refuse(
+                    launch,
+                    &format!("the files its turns will write could not be recorded: {e}"),
+                )
+            })
     }
 
     /// Create the directory conversation `conversation`'s files are kept in, tagged with this daemon,
