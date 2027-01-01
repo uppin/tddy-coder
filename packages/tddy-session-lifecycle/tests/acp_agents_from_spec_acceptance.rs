@@ -217,8 +217,8 @@ fn a_launcher_resolving_routes_by(
                 )],
             ))
         }),
-    )
-    .with_coding_agents(Arc::clone(&agents));
+        Arc::clone(&agents),
+    );
     (launcher, agents)
 }
 

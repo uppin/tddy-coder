@@ -113,6 +113,7 @@ fn the_routed(id: &str) -> RoutedAgent {
 pub(crate) fn the_host_agents() -> Arc<crate::spec_launch::HostCodingAgents> {
     crate::host_coding_agents::host_coding_agents(
         &tddy_fs_testing::disk_fs(),
+        Arc::new(tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build()),
         std::path::Path::new("/nonexistent-tddy-home"),
     )
     .expect("the built-in coding agents load")

@@ -135,9 +135,9 @@ fn a_headless_launcher(data_dir: &Path, route: Option<HarnessRoute>) -> DaemonCo
                 ],
             ))
         }),
+        the_coding_agents(),
     )
     .with_headless_wiring(a_daemon_config(), data_dir.to_path_buf())
-    .with_coding_agents(the_coding_agents())
 }
 
 /// The names in `dir`, empty when nothing was written there.
@@ -357,6 +357,9 @@ async fn a_launcher_not_wired_for_headless_conversations_refuses_one() {
         the_daemons_own_identity(),
         Arc::new(|_| Ok(None)),
         Arc::new(|_| Err(SubagentError::from("the tool server is not reached"))),
+        tddy_agent_launch::host_coding_agents::no_coding_agents(Arc::new(
+            a_tool_host(tddy_fs_testing::disk_fs()).build(),
+        )),
     );
 
     // When
@@ -631,9 +634,9 @@ async fn a_headless_plan_tags_its_conversations_files_with_this_daemons_durable_
                 ],
             ))
         }),
+        the_coding_agents(),
     )
-    .with_headless_wiring(config, headless.path().to_path_buf())
-    .with_coding_agents(the_coding_agents());
+    .with_headless_wiring(config, headless.path().to_path_buf());
 
     // When
     launcher

@@ -246,9 +246,9 @@ impl AMainLaunch {
                 tools_dir.path(),
             )
             .expect("the built-in coding agents load"),
-            std::sync::Arc::new(tddy_actions::tool::ProcessToolHost::new(
-                std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            )),
+            std::sync::Arc::new(
+                tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),
+            ),
         );
         let spec = agents
             .agents()

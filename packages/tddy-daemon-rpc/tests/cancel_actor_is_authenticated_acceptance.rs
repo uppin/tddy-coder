@@ -63,10 +63,8 @@ impl ScenarioLauncher {
                     )],
                 ))
             }),
-        )
-        .with_coding_agents(tddy_session_lifecycle::test_util::builtin_coding_agents(
-            &tddy_fs_testing::disk_fs(),
-        ));
+            tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
+        );
         Arc::new(Self {
             dir: dir.to_path_buf(),
             daemons_own,

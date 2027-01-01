@@ -205,16 +205,12 @@ impl DaemonCodingAgentLauncher {
     }
 
     /// The agents a launch of `launch`'s harness over ACP is planned from: this daemon's coding
-    /// agents. Refused when they did not load — a tool file that does not load must not start the
-    /// agent some other way — and for a harness that is not an ACP one, which nothing here plans by
-    /// hand (`#agent-tools 19/19`).
+    /// agents. Refused for a harness that is not an ACP one, which nothing here plans by hand
+    /// (`#agent-tools 19/19`).
     pub(crate) fn acp_agents_for(
         &self,
         launch: &CodingAgentLaunch,
     ) -> Result<&HostCodingAgents, SubagentError> {
-        if let Some(reason) = &self.coding_agents_error {
-            return Err(Self::refuse(launch, reason));
-        }
         let transport = self
             .coding_agents
             .agents()

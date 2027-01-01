@@ -836,7 +836,6 @@ mod tests {
         // Given the built-in agents and one stub binary every `*_BINARY` env names (the host
         // running this test installs no `claude`), and no supervised backend installed
         use std::os::unix::fs::PermissionsExt as _;
-        use tddy_actions::tool::ProcessToolHost;
         use tddy_actions_contract::ToolHost;
         struct EveryBinaryAt(PathBuf);
         impl ToolHost for EveryBinaryAt {
@@ -848,11 +847,13 @@ mod tests {
                 Vec::new()
             }
             fn is_executable_file(&self, path: &std::path::Path) -> bool {
-                ProcessToolHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs))
+                tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs())
+                    .build()
                     .is_executable_file(path)
             }
             fn canonicalize(&self, path: &std::path::Path) -> std::io::Result<PathBuf> {
-                ProcessToolHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs))
+                tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs())
+                    .build()
                     .canonicalize(path)
             }
         }
