@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 use tddy_daemon_extensions::split_rooms::WorktreeSnapshot;
 use tddy_git_exec_contract::GitProgram;
+use tddy_session_worktree_head::read_head_commit_on;
 use tddy_worktree_service_api::api::host_worktrees::RoomGit;
 
 /// One measurement of the hosted checkout, and what the session shares alongside it.
@@ -22,6 +23,14 @@ pub enum Measurement {
     /// own problem (a repository that did not answer, a host that could not be reached), not the
     /// checkout's.
     Unavailable,
+    /// Git did not read a HEAD that the checkout does have. Read as a measurement this would say "no
+    /// commit": the room would announce a commit to the empty sha and publish the session's work
+    /// without a parent, which stops every mirror of it. So a tick does nothing and the next one
+    /// tries again, while a room that is being opened opens with its summary marked unavailable: a
+    /// slow disk must not keep a session from starting.
+    HeadUnread {
+        attachments: Vec<String>,
+    },
     /// The checkout is gone. Distinct from `Unavailable` because there is nothing to come back to:
     /// a missing checkout answers every git question with silence, which read as a measurement
     /// would look like "HEAD moved to the empty sha" and announce a commit that never happened.
@@ -121,13 +130,22 @@ impl WorktreeSource for LocalCheckout {
         let git = self.git.clone();
         let fs = self.fs.clone();
         let room_git = self.room_git.clone();
-        match tokio::task::spawn_blocking(move || MeasuredWorktree {
-            snapshot: room_git.snapshot_worktree_within(&git, &worktree_root, git_timeout),
-            attachments: attachment_basenames(&*fs, &session_dir),
+        match tokio::task::spawn_blocking(move || {
+            let snapshot = room_git.snapshot_worktree_within(&git, &worktree_root, git_timeout);
+            let attachments = attachment_basenames(&*fs, &session_dir);
+            if snapshot.head_commit.is_empty()
+                && !read_head_commit_on(&*fs, &worktree_root).is_empty()
+            {
+                return Measurement::HeadUnread { attachments };
+            }
+            Measurement::Taken(MeasuredWorktree {
+                snapshot,
+                attachments,
+            })
         })
         .await
         {
-            Ok(measured) => Measurement::Taken(measured),
+            Ok(measurement) => measurement,
             Err(join_error) => {
                 // A panic in the measuring task is a bug, not a slow repository.
                 warn!("session_room: measuring the checkout panicked: {join_error}");
