@@ -9,3 +9,4 @@ pub mod items;
 pub mod landing;
 pub mod pull_requests;
 pub mod rpc;
+pub mod state_sync;

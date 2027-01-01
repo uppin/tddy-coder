@@ -35,6 +35,8 @@ export interface WorkItemFixture {
   memberOf?: string | null;
   /** An assigned PR (`#workqueue` 6/14). */
   pr?: { number: number; url: string; headBranch: string } | null;
+  /** `#queue-truth` 1/12: state tddy set on the item, as the wire carries it. */
+  signals?: { key: string; text: string; tone: string; source: string; since_unix_ms: number }[];
 }
 
 /** A planned PR node with sensible defaults — override only what a scenario cares about. */
@@ -187,6 +189,7 @@ export function aWorkQueueJson(version: number, nodes: WorkItemFixture[], revisi
       display_order: n.displayOrder ?? null,
       labels: n.labels ?? [],
       badges: n.badges ?? [],
+      ...(n.signals === undefined ? {} : { signals: n.signals }),
       ...(n.files === undefined
         ? {}
         : { files: n.files.map((file) => ({ basename: file.basename, size_bytes: file.sizeBytes })) }),

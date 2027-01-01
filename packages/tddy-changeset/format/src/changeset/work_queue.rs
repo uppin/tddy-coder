@@ -24,6 +24,47 @@ pub struct WorkQueue {
     /// two copies keeps the higher. `0` is a queue that was never stored.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub revision: u64,
+    /// The queue's most recent changes to daemon-set item state (`#queue-truth` 1/12), oldest first,
+    /// at most [`MAX_RECENT_QUEUE_CHANGES`]. Written in the same write as the state they describe.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub changes: Vec<QueueChange>,
+}
+
+/// How many [`QueueChange`]s a queue keeps (`#queue-truth` 1/12).
+pub const MAX_RECENT_QUEUE_CHANGES: usize = 200;
+
+/// One change to an item's daemon-set state (`#queue-truth` 1/12): which signal of which item moved
+/// from what to what, in which revision of the queue, and which source wrote it.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct QueueChange {
+    /// The queue revision the change was written in.
+    pub revision: u64,
+    pub at_unix_ms: u64,
+    pub item_id: String,
+    /// The signal's key (`session.lifecycle`, …).
+    pub key: String,
+    /// The signal's text before the change; `None` when it was not set.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub before: Option<String>,
+    /// The signal's text after the change; `None` when it was cleared.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub after: Option<String>,
+    /// The source that wrote it (`session-lifecycle`, …).
+    pub source: String,
+}
+
+/// State tddy keeps on an item for itself (`#queue-truth` 1/12) — apart from the agent's and the
+/// user's [`WorkItemBadge`]s, which no source of tddy writes and which no agent tool can reach here.
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ItemSignal {
+    /// Unique on the item; namespaced by what it describes (`session.lifecycle`, `pr.checks`, …).
+    pub key: String,
+    pub text: String,
+    pub tone: BadgeTone,
+    /// The source that set it (`session-lifecycle`, …).
+    pub source: String,
+    /// When the signal took its current text.
+    pub since_unix_ms: u64,
 }
 
 fn is_zero(revision: &u64) -> bool {
@@ -124,6 +165,10 @@ pub struct WorkItem {
     /// one group, and a group is never a member.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub member_of: Option<String>,
+    /// What tddy itself knows about the item (`#queue-truth` 1/12), one per key — set by the
+    /// daemon's sources through the queue's state door, never by an agent's badge tools.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub signals: Vec<ItemSignal>,
 }
 
 /// A group's members: its stacks, in order, then its free (unstacked) members.
