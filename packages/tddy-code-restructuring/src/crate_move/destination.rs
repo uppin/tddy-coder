@@ -132,6 +132,26 @@ impl Destination {
         }
     }
 
+    /// The path `file` writes before one of its modules: the inside one in its own library, the
+    /// outside one everywhere else.
+    ///
+    /// An integration test, example or bench is a crate of its own, and so is the `src/main.rs` or
+    /// `src/bin/` beside a library. Default target paths are assumed, and a module under `src/` is
+    /// taken to be the library's: no `[lib] path`, `[[bin]] path` or binary's `mod` line is read.
+    pub(crate) fn path_written_in(&self, file: &str) -> String {
+        let in_a_library = Path::new(file)
+            .strip_prefix(self.modules_dir())
+            .is_ok_and(|below| {
+                self.is_an_interface()
+                    || !(below == Path::new("main.rs") || below.starts_with("bin"))
+            });
+        if in_a_library {
+            self.inside_path().to_string()
+        } else {
+            self.outside_path()
+        }
+    }
+
     /// The crate this one reaches under `extern_name` by a **path** dependency, if it declares one.
     ///
     /// This is what lets a chain of re-exports be followed: resolving one hop yields a crate name,

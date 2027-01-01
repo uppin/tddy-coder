@@ -44,6 +44,9 @@ pub(crate) fn refuse_a_dependency_cycle(
 /// A facade keeps the crate the module left naming it. A re-pointed caller does the same from
 /// whichever crate it sits in, which need not be that one — a workspace-wide move re-points callers
 /// in crates the plan never mentioned, and each of them needs the dependency or stops compiling.
+///
+/// The destination itself is not one: its library has the module, and its tests and binaries are
+/// given that library undeclared.
 pub(crate) fn crates_still_naming_the_module(
     workspace: &Workspace<'_>,
     moving: &moving::Move,
@@ -58,6 +61,7 @@ pub(crate) fn crates_still_naming_the_module(
     for rewrite in rewrites {
         crates.insert(crate_holding(workspace, &rewrite.path)?);
     }
+    crates.remove(&moving.destination.dir);
     // The parent's own `use <module>::*;`, rewritten to name the destination, is a caller too.
     if moving.has_parent_reexport(workspace)? {
         crates.insert(moving.origin.dir.clone());

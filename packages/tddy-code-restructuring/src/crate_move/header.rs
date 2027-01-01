@@ -432,18 +432,19 @@ pub(crate) fn is_path_character(character: char) -> bool {
     character.is_alphanumeric() || character == '_'
 }
 
-/// The same path, written from outside the crate the module is leaving.
+/// The same path as `file` writes it once the module has moved: from inside the destination's own
+/// library, or from outside it.
 ///
 /// `None` when the path never names the module: the caller reaches the item through a name bound
 /// somewhere else in its own file, and that binding is a reference of its own.
-pub(crate) fn repointed(written: &str, moving: &Move) -> Option<String> {
+pub(crate) fn repointed(written: &str, file: &str, moving: &Move) -> Option<String> {
     let segments: Vec<&str> = written.split("::").collect();
     let at = segments
         .iter()
         .position(|segment| *segment == moving.module)?;
     Some(format!(
         "{}::{}",
-        moving.destination.outside_path(),
+        moving.destination.path_written_in(file),
         segments[at..].join("::")
     ))
 }
