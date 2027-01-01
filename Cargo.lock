@@ -12808,7 +12808,6 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-tool-engine",
  "tddy-toolcall",
- "tddy-tui",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
  "tempfile",
