@@ -414,6 +414,10 @@ fn minimal_service_with_manager(
 
 include!("../host_git/fixture.rs");
 
+/// The stub `claude`'s last line. A test that reads what the stub echoed waits for this one: a
+/// capture that shows any earlier line may still lack the lines after it.
+pub const STUB_ECHOED_ALL: &str = "STUB ECHOED ALL";
+
 /// Executable stub that dumps its argv, `TDDY_SOCKET` and the `TDDY_REMOTE_*` transport, then stays alive like an agent
 /// waiting for input — so a started main is still running when it is ensured again, and the idle
 /// reaper (which only considers live processes) is not racing a process exit. `cat` ends when the
@@ -448,6 +452,7 @@ fn write_argv_and_env_script(dir: &Path) -> PathBuf {
             dump_env("TDDY_REMOTE_SESSION_TOKEN_FILE"),
             dump_env("TDDY_REMOTE_DAEMON_URL"),
             dump_env("TDDY_REMOTE_DAEMON_SOCKET"),
+            format!("echo \"{STUB_ECHOED_ALL}\"\n"),
             "exec cat >/dev/null\n".to_string(),
         ]
         .concat(),
