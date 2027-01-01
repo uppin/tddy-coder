@@ -221,7 +221,7 @@ fn reach(
     let inside_the_origin = path.resolved.strip_prefix(&format!("{origin}::"));
     if let Some(reached) = inside_the_origin
         .and_then(|rest| travels_with(rest, co_moving).map(|member| (rest, member)))
-        .map(|(rest, member)| travelling_reach(rest, member, moving.destination.from_inside()))
+        .map(|(rest, member)| travelling_reach(rest, member, moving.destination.inside_path()))
     {
         return reached;
     }
@@ -288,7 +288,7 @@ fn reach_through_a_facade(
         rewritten: Some(landing_in_the_destination(
             rest,
             member,
-            moving.destination.from_inside(),
+            moving.destination.inside_path(),
         )),
         names: None,
         edge_back: false,
@@ -443,7 +443,7 @@ pub(crate) fn repointed(written: &str, moving: &Move) -> Option<String> {
         .position(|segment| *segment == moving.module)?;
     Some(format!(
         "{}::{}",
-        moving.destination.from_outside(),
+        moving.destination.outside_path(),
         segments[at..].join("::")
     ))
 }

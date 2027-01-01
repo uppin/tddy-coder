@@ -210,7 +210,7 @@ fn earlier_facade(
     visibility: &str,
 ) -> Option<WrittenFacade> {
     let root = workspace.read(&first.destination_root()).ok()?;
-    written_facade(text, &first.destination.from_outside(), visibility, &root)
+    written_facade(text, &first.destination.outside_path(), visibility, &root)
 }
 
 /// The edit that rewrites an earlier facade line to also name the modules of `visibility` moving
@@ -262,7 +262,7 @@ fn parent_reexport_edits(text: &str, member: &Move) -> Vec<TextEdit> {
             manifest_edits::replacement(
                 text,
                 at..at + member.module.len(),
-                &format!("{}::{}", member.destination.from_outside(), member.module),
+                &format!("{}::{}", member.destination.outside_path(), member.module),
             )
         })
         .collect()

@@ -117,7 +117,7 @@ impl Destination {
     }
 
     /// The path another crate writes before one of its modules.
-    pub(crate) fn from_outside(&self) -> String {
+    pub(crate) fn outside_path(&self) -> String {
         match self.kind {
             DestinationKind::Crate => self.extern_name.clone(),
             DestinationKind::Interface => format!("{}::api", self.extern_name),
@@ -125,7 +125,7 @@ impl Destination {
     }
 
     /// The path its own code writes before one of its modules.
-    pub(crate) fn from_inside(&self) -> &'static str {
+    pub(crate) fn inside_path(&self) -> &'static str {
         match self.kind {
             DestinationKind::Crate => "crate",
             DestinationKind::Interface => "crate::api",
