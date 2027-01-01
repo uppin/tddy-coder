@@ -6,7 +6,8 @@ use crate::session_room::checkout_measurement::{Measurement, WorktreeSource};
 use crate::session_room::delta_store::{
     SessionDeltaStore, SESSION_DELTA_RING_BYTES, SESSION_DELTA_RING_TICKS,
 };
-use crate::session_room::poll::SessionRoomPoll;
+use crate::session_room::git_diff::{room_metadata_json, unavailable_room_metadata_json};
+use crate::session_room::poll::{unix_ms, SessionRoomPoll};
 use crate::session_room::registry::create_room;
 use crate::session_room::registry::join_room;
 use crate::session_room::registry::RoomOpenFailure;
@@ -126,8 +127,20 @@ impl SessionRoomRegistry {
 
         // Measured before the room exists so its opening metadata already describes the checkout: a
         // participant that joins in the same instant the daemon does still reads a real summary.
+        let mut summary_unavailable = false;
         let measured = match source.measure().await {
             Measurement::Taken(measured) => measured,
+            Measurement::HeadUnread { attachments } => {
+                log::warn!(
+                    "session_room: opening {room_name} for worktree {:?} without a summary: git did not read its HEAD; the next tick tries again",
+                    hosting.worktree_root,
+                );
+                summary_unavailable = true;
+                MeasuredWorktree {
+                    snapshot: WorktreeSnapshot::default(),
+                    attachments,
+                }
+            }
             Measurement::Unavailable => {
                 return Err(Elsewhere(Status::internal(format!(
                     "worktree {:?} could not be measured; its room cannot be opened with a summary of it",
@@ -152,7 +165,12 @@ impl SessionRoomRegistry {
             }
         };
 
-        let metadata = create_room(&credentials, &room_name, &measured)
+        let opening_metadata = if summary_unavailable {
+            unavailable_room_metadata_json(&measured.attachments, unix_ms())
+        } else {
+            room_metadata_json(&measured.snapshot, &measured.attachments, unix_ms())
+        };
+        let metadata = create_room(&credentials, &room_name, &opening_metadata)
             .await
             .map_err(Server)?;
         let joined = join_room(&credentials, &room_name, &identity, service)

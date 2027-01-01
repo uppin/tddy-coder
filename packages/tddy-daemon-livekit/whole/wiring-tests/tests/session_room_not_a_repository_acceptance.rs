@@ -58,13 +58,26 @@ fn a_home_worktree_whose_gitdir_was_pruned(root: &Path, repo: &Path) -> (PathBuf
 }
 
 fn a_local_checkout_of(dir: &Path, session_dir: &Path) -> LocalCheckout {
+    a_local_checkout_measured_within(GIT_TIMEOUT, dir, session_dir)
+}
+
+/// A checkout whose git answers nothing: every command is out of time before it starts.
+fn a_local_checkout_whose_git_does_not_answer(dir: &Path, session_dir: &Path) -> LocalCheckout {
+    a_local_checkout_measured_within(Duration::ZERO, dir, session_dir)
+}
+
+fn a_local_checkout_measured_within(
+    git_timeout: Duration,
+    dir: &Path,
+    session_dir: &Path,
+) -> LocalCheckout {
     LocalCheckout::new(
         tddy_workspace_bins::git_stub::git_program(),
         tddy_fs_testing::disk_fs(),
         std::sync::Arc::new(tddy_worktree_service::host_worktrees::GitHostWorktrees),
         dir.to_path_buf(),
         session_dir.to_path_buf(),
-        GIT_TIMEOUT,
+        git_timeout,
     )
 }
 
@@ -124,6 +137,43 @@ async fn a_real_repository_is_still_measured() {
         panic!("a repository is measured");
     };
     assert_eq!(measured.snapshot.branch, "main");
+}
+
+#[tokio::test]
+async fn a_head_that_git_did_not_read_is_not_measured_as_a_checkout_without_a_commit() {
+    // Given a checkout that has a commit, and a git that does not answer
+    let root = tempfile::tempdir().expect("tempdir");
+    let repo = a_repository(root.path());
+
+    // When
+    let measured = a_local_checkout_whose_git_does_not_answer(&repo, root.path())
+        .measure()
+        .await;
+
+    // Then the room can tell. Taken as it stands, the measurement says "no commit", and the room
+    // would publish the session's work as a commit without a parent, which stops every mirror.
+    assert!(
+        matches!(measured, Measurement::HeadUnread { .. }),
+        "a HEAD that could not be read is not a checkout without a commit"
+    );
+}
+
+#[tokio::test]
+async fn a_repository_without_a_commit_yet_is_measured_as_having_none() {
+    // Given a repository between `git init` and its first commit
+    let root = tempfile::tempdir().expect("tempdir");
+    let repo = root.path().join("unborn");
+    std::fs::create_dir_all(&repo).expect("the repo dir");
+    git(&repo, &["init", "-b", "main"]);
+
+    // When
+    let measured = a_local_checkout_of(&repo, root.path()).measure().await;
+
+    // Then
+    let Measurement::Taken(measured) = measured else {
+        panic!("a repository without a commit is measured");
+    };
+    assert_eq!(measured.snapshot.head_commit, "");
 }
 
 #[test]

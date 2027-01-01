@@ -161,7 +161,7 @@ impl SessionRoomPoll {
                 // that was never measured would name a delta that does not exist, and the tail
                 // picks the rows up on the next tick anyway — nothing is lost by waiting for one
                 // that knows what the checkout looks like.
-                Measurement::Unavailable => continue,
+                Measurement::Unavailable | Measurement::HeadUnread { .. } => continue,
                 Measurement::NotARepository { reason } => {
                     log::info!(
                         "session_room: {} stopped measuring its checkout: {reason}",
