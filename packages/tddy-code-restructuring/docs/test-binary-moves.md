@@ -19,6 +19,9 @@ So the move is three edits and no more: the `git mv`, the moved file's own text,
 destination's `[dev-dependencies]`. **There is no origin edit at all** — the crate the test left
 never named it and has nothing to stop naming.
 
+The move is resolved from the tree alone. The language server is asked nothing and is not waited for, so
+several test binary moves in one plan cost no reload between them.
+
 Only `<crate>/tests/<name>.rs` is a test binary. `tests/common/mod.rs` is a module of whichever
 binaries declare it, so moving one on its own would take a module out of every binary that names
 it; the anchor shape is read from the string before any manifest is opened, so the refusal can name

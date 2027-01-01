@@ -469,6 +469,124 @@ async fn gives_the_server_the_dependency_an_earlier_operation_declared_before_th
     );
 }
 
+/// A second test binary of the origin crate, which needs nothing but itself.
+const ANOTHER_TEST_BINARY: &str = "crates/origin/tests/silver.rs";
+
+/// What a run says when it gives the server the workspace's new description.
+const DESCRIBED_AGAIN: &str = "rust-analyzer is given the workspace's new description";
+
+/// The move of [`ANOTHER_TEST_BINARY`] to the destination crate.
+fn moving_the_other_test() -> RefactorOp {
+    RefactorOp {
+        anchor: Anchor::Symbol {
+            file: ANOTHER_TEST_BINARY.to_string(),
+            path: "silver".to_string(),
+        },
+        ..moving_the_test()
+    }
+}
+
+/// A Bazel workspace with two test binaries to move, the first reading the crate it is leaving.
+fn a_bazel_workspace_with_two_tests_to_move() -> AFixtureWorkspace {
+    let workspace = a_bazel_workspace(a_workspace_whose_test_binary_stands_alone());
+    workspace.rewriting(
+        THE_TEST_BINARY,
+        "use origin::level;\n\n#[test]\nfn reads() {\n    assert_eq!(level(), 2);\n}\n",
+    );
+    workspace.rewriting(
+        ANOTHER_TEST_BINARY,
+        "#[test]\nfn doubles() {\n    assert_eq!(1 + 1, 2);\n}\n",
+    );
+    workspace.tracked_by_git()
+}
+
+/// How many times the run gave the server the workspace's new description.
+fn descriptions_given(said: &[String]) -> usize {
+    said.iter()
+        .filter(|line| line.contains(DESCRIBED_AGAIN))
+        .count()
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn moves_a_second_test_binary_without_having_the_server_load_the_workspace_again() {
+    // Given two test binaries to move, the first move changing what is built
+    let workspace = a_bazel_workspace_with_two_tests_to_move();
+    let stand_in = tempfile::tempdir().expect("a directory for the stand-in");
+    let bazel = a_stand_in_bazel(stand_in.path(), &[]);
+    let client =
+        a_server_told_what_bazel_builds(&workspace, bazel.clone(), "//crates/origin").await;
+    let plan = workspace.a_plan_of(&[moving_the_test(), moving_the_other_test()]);
+
+    // When
+    let (summary, said) = applying_checked_by(
+        &workspace,
+        plan,
+        client,
+        bazel,
+        CollectedSpawns::default().recorder(),
+    )
+    .await;
+
+    // Then both moved, and the server, which neither move asks anything, was left alone
+    assert_eq!(
+        summary,
+        Ok(RunSummary {
+            applied: 2,
+            total: 2,
+            stopped_early: false,
+        }),
+        "{said:?}"
+    );
+    assert!(workspace.holds("crates/destination/tests/silver.rs"));
+    assert_eq!(descriptions_given(&said), 0, "{said:#?}");
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn gives_the_server_what_several_test_moves_changed_once_before_the_operation_that_asks_it() {
+    // Given two test moves and then a rename, which the server answers only once its description
+    // says the destination depends on the origin
+    let workspace = a_bazel_workspace_with_two_tests_to_move();
+    let stand_in = tempfile::tempdir().expect("a directory for the stand-in");
+    let bazel = a_stand_in_bazel(stand_in.path(), &[]);
+    let client =
+        a_server_told_what_bazel_builds(&workspace, bazel.clone(), "//crates/origin").await;
+    // The moves' own anchors are the only files the plan's snapshot can hash before it runs.
+    let plan = workspace.a_plan_of(&[moving_the_test(), moving_the_other_test()]);
+    let mut lines = std::fs::read_to_string(&plan).expect("the plan");
+    lines.push_str(&serde_json::to_string(&renaming_the_moved_test()).expect("serialises"));
+    lines.push('\n');
+    std::fs::write(&plan, lines).expect("the plan is written");
+
+    // When
+    let (summary, said) = applying_checked_by(
+        &workspace,
+        plan,
+        client,
+        bazel,
+        CollectedSpawns::default().recorder(),
+    )
+    .await;
+
+    // Then
+    assert_eq!(
+        summary,
+        Ok(RunSummary {
+            applied: 3,
+            total: 3,
+            stopped_early: false,
+        }),
+        "{said:?}"
+    );
+    assert_eq!(descriptions_given(&said), 1, "{said:#?}");
+    assert!(
+        workspace
+            .read(THE_MOVED_TEST_BINARY)
+            .contains("fn reads_the_level()"),
+        "{}",
+        workspace.read(THE_MOVED_TEST_BINARY)
+    );
+}
+
 #[tokio::test(flavor = "multi_thread")]
 async fn refuses_to_move_a_test_the_origin_s_build_file_names() {
     // Given a test binary its build file leaves out of the Bazel build

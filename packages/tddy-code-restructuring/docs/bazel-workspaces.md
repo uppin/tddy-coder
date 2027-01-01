@@ -79,3 +79,5 @@ The server holds that description until it is given another. After an operation 
 (a manifest, a build file, a new crate root), the next operation's resolution first has the settings made
 again and the server told (`LspClient::describe_root_again`), and waits for it to load them
 (`backends/rust/projection/redescription.rs`). A rehearsal writes nothing, so it tells nothing.
+A test binary move asks the server nothing (`RefactorKind::asks_the_server`), so it does not wait either: what
+the operations before it changed is described once, before the next operation that does ask.

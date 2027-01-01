@@ -23,7 +23,8 @@ The first hang read `"Loading proc-macros: .../libdarling_macro-2379647443.so"`,
 second, `rust-analyzer` had used 36 seconds of CPU in 38 minutes with every thread waiting on a futex, and the run
 did not refuse it as `ServerStalled`. Killing its proc-macro server did not free it.
 
-Two things to fix: the stall is not refused, and a test binary move waits for a full reload although nothing can
-reference a test binary.
+Test binary moves no longer wait for a reload. What remains is the stall: another operation that follows a build
+change still waits for one, and a request in flight to a frozen server is not refused. Why rust-analyzer freezes
+is not known.
 
 The remaining eight suites were moved by hand (`git mv`).
