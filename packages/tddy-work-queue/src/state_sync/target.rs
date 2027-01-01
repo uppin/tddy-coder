@@ -69,10 +69,10 @@ impl TargetStateReconciler {
         }
     }
 
-    /// One pass: read the state file and write what changed; measure the feed and show or clear a
-    /// stall. A state file this daemon cannot read is an error, and none of it is applied; the
-    /// feed's own signal is still written. A stall or its end is announced once, before the write,
-    /// so a failing door never keeps the operator from hearing it.
+    /// One pass: measure the feed and show or clear a stall; read the state file and write what
+    /// changed. A state file this daemon cannot read is an error, and none of it is applied; the
+    /// feed's own signal is written first and still. A stall or its end is announced once, before
+    /// the write, so a failing door never keeps it from being heard.
     pub async fn reconcile(&self) -> Result<(), StateSyncError> {
         let now = (self.clock)();
         let state = self.files.read_state_file().await;
@@ -95,18 +95,24 @@ impl TargetStateReconciler {
             self.announcer.announce(self.announcement(change)).await;
         }
 
-        let mut writes = vec![feed_signal(stalled_since)];
-        let mut unreadable = None;
-        if let Ok(text) = &state {
-            match self.state_file_writes(text.as_deref()) {
-                Ok(file_writes) => writes.extend(file_writes),
-                Err(refusal) => unreadable = Some(refusal),
-            }
-        }
+        // The feed's signal goes in a batch of its own: a state file the door refuses must not
+        // hide a stall.
+        self.door
+            .apply(
+                &self.item,
+                &[feed_signal(stalled_since)],
+                TARGET_STATE_SOURCE,
+            )
+            .await?;
+        let Ok(text) = &state else {
+            return Ok(());
+        };
+        let (writes, keys) = self.state_file_writes(text.as_deref())?;
         self.door
             .apply(&self.item, &writes, TARGET_STATE_SOURCE)
             .await?;
-        unreadable.map_or(Ok(()), Err)
+        *self.reported.lock().unwrap() = keys;
+        Ok(())
     }
 
     fn announcement(&self, change: &FeedChange) -> FeedAnnouncement {
@@ -127,7 +133,11 @@ impl TargetStateReconciler {
 
     /// The writes the state file's text makes: each signal it holds set, each key it held on the
     /// last pass and no longer does cleared. An absent file holds no signal.
-    fn state_file_writes(&self, text: Option<&str>) -> Result<Vec<SignalWrite>, StateSyncError> {
+    /// Also answers the keys the file holds, to remember once the door has applied the writes.
+    fn state_file_writes(
+        &self,
+        text: Option<&str>,
+    ) -> Result<(Vec<SignalWrite>, BTreeSet<String>), StateSyncError> {
         let signals = match text {
             None => Vec::new(),
             Some(text) => {
@@ -146,14 +156,19 @@ impl TargetStateReconciler {
             )));
         }
         let keys: BTreeSet<String> = signals.iter().map(|s| s.key.clone()).collect();
-        let mut reported = self.reported.lock().unwrap();
-        let dropped = reported.difference(&keys).cloned().collect::<Vec<_>>();
-        *reported = keys;
-        Ok(signals
+        let dropped = self
+            .reported
+            .lock()
+            .unwrap()
+            .difference(&keys)
+            .cloned()
+            .collect::<Vec<_>>();
+        let writes = signals
             .into_iter()
             .map(set_signal)
             .chain(dropped.into_iter().map(clear_signal))
-            .collect())
+            .collect();
+        Ok((writes, keys))
     }
 }
 
