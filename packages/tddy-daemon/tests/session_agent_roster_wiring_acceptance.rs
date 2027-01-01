@@ -153,17 +153,30 @@ fn record_a_session_with_coding_agents(data_dir: &Path, harnesses: &[&str]) {
         .iter()
         .map(|harness| {
             format!(
-                "  - agent_id: {harness}@this-host\n    name: {harness}\n    \
-                 daemon_instance_id: this-host\n    kind: coding_agent\n    harness: {harness}\n"
+                r#"
+  - agent_id: {harness}@this-host
+    name: {harness}
+    daemon_instance_id: this-host
+    kind: coding_agent
+    harness: {harness}
+"#
             )
         })
         .collect();
     std::fs::write(
         session_dir.join(".session.yaml"),
         format!(
-            "session_id: {SESSION}\nproject_id: a-project\n\
-             created_at: 2027-01-01T00:00:00Z\nupdated_at: 2027-01-01T00:00:00Z\n\
-             status: active\nsession_type: claude-cli\nagents_rev: 1\nagents:\n{agents}"
+            r#"
+session_id: {SESSION}
+project_id: a-project
+created_at: 2027-01-01T00:00:00Z
+updated_at: 2027-01-01T00:00:00Z
+status: active
+session_type: claude-cli
+agents_rev: 1
+agents:
+{agents}
+"#
         ),
     )
     .expect("the session metadata is written");
@@ -173,10 +186,18 @@ fn record_a_session_with_coding_agents(data_dir: &Path, harnesses: &[&str]) {
 /// `data_dir` as the daemon's own.
 async fn a_stub_config_in(data_dir: &Path) -> DaemonConfig {
     let yaml = format!(
-        "listen:\n  web_port: {port}\n  web_host: 127.0.0.1\n\
-         tddy_data_dir: \"{data_dir}\"\n\
-         github:\n  stub: true\n  stub_codes: \"{THE_STUB_USERS_CODE}:{THE_STUB_USER}\"\n\
-         users:\n  - github_user: {THE_STUB_USER}\n    os_user: {THE_STUB_USER}\n",
+        r#"
+listen:
+  web_port: {port}
+  web_host: 127.0.0.1
+tddy_data_dir: "{data_dir}"
+github:
+  stub: true
+  stub_codes: "{THE_STUB_USERS_CODE}:{THE_STUB_USER}"
+users:
+  - github_user: {THE_STUB_USER}
+    os_user: {THE_STUB_USER}
+"#,
         port = a_free_tcp_port().await,
         data_dir = data_dir.display(),
     );
