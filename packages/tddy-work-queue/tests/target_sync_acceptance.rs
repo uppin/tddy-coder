@@ -58,8 +58,13 @@ impl FollowerProgress for ATarget {
     }
 }
 
-#[derive(Default)]
 struct Recorded<T>(Mutex<Vec<T>>);
+
+impl<T> Default for Recorded<T> {
+    fn default() -> Self {
+        Self(Mutex::new(Vec::new()))
+    }
+}
 
 impl<T: Clone> Recorded<T> {
     fn all(&self) -> Vec<T> {
