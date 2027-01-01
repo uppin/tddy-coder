@@ -39,16 +39,18 @@ pub use session_dir::{
     create_session_dir_in_on, create_session_dir_under_on, create_session_dir_with_id_on,
 };
 
+pub use crate::changeset::goal_model::resolve_model;
+pub use crate::changeset::session_entries::append_session_and_update_state;
 pub use agent_conversation::{
     record_agent_conversation, AgentConversation, AgentConversationReason,
 };
 pub use changeset::WorkQueueGraph;
 pub use changeset::{
-    append_session_and_update_state, get_session_for_tag, merge_persisted_workflow_into_context,
-    read_changeset_on, resolve_agent_from_changeset, resolve_model, update_state,
-    write_changeset_atomic_on, write_changeset_on, BranchWorktreeIntent, Changeset, ChangesetState,
-    ChangesetWorkflow, ClarificationQa, ClarificationQuestionForQa, DiscoveryData, GithubPrStatus,
-    QuestionOptionForQa, SessionEntry, StateTransition,
+    get_session_for_tag, merge_persisted_workflow_into_context, read_changeset_on,
+    resolve_agent_from_changeset, update_state, write_changeset_atomic_on, write_changeset_on,
+    BranchWorktreeIntent, Changeset, ChangesetState, ChangesetWorkflow, ClarificationQa,
+    ClarificationQuestionForQa, DiscoveryData, GithubPrStatus, QuestionOptionForQa, SessionEntry,
+    StateTransition,
 };
 pub use changeset::{
     link_work_item_to_session, read_session_stack, sync_stack_node_from_child, update_stack_atomic,

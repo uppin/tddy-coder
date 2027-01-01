@@ -17,10 +17,10 @@ use tddy_session_store_api::api::error;
 use tddy_session_store_api::api::error::{ParseError, WorkflowError};
 use tddy_toolcall_api::api as toolcall;
 
+pub use crate::workflow::session_dir_relocation::find_git_root;
 pub use workflow::{
     engine::WorkflowEngine,
     engines::RecipeEngines,
-    find_git_root,
     graph::{ElicitationEvent, ExecutionResult, ExecutionStatus},
     ids::{GoalId, WorkflowState},
     recipe::{GoalHints, PermissionHint, WorkflowRecipe},
