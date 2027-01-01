@@ -15,8 +15,10 @@ dependency on `tddy-sandbox-runner`, an edge the developer had not approved (D7-
 ## Why the engine does it
 
 `crate_move/reexports.rs` `followed` deliberately follows only paths rooted in the **origin** crate; a path written with another
-crate's name is "left alone: its meaning does not change when a file leaves the origin". `repoint_facade_imports` documents the
-same limit ("a path through another crate's re-export is not followed").
+crate's name is "left alone: its meaning does not change when a file leaves the origin".
+
+`repoint_facade_imports` follows such a path since 2027-01-01 (`reexports::as_its_crate_offers_it`), so running it on the module
+before the move avoids the edge. The moves themselves still do not.
 
 ## Why deferred
 
@@ -27,5 +29,5 @@ named crate (it already walks path dependencies).
 
 ## What would close it
 
-A decided rule, implemented for the moves' manifest pass (and, if chosen, for `repoint_facade_imports`), with `check --deep` naming
+A decided rule, implemented for the moves' manifest pass, with `check --deep` naming
 every path it re-points or every edge it adds through a re-exporting crate.

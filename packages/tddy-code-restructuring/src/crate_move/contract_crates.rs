@@ -62,7 +62,7 @@ impl ContractCrates {
     }
 
     /// Whether the package's code, and not only its tests, may name `name`.
-    pub(super) fn declares_for_code(&self, name: &str) -> bool {
+    pub(crate) fn declares_for_code(&self, name: &str) -> bool {
         self.for_code.contains_key(name)
     }
 

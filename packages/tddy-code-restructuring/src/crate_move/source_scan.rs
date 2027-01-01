@@ -341,7 +341,7 @@ fn tokens_of(masked: &[u8]) -> Vec<Token> {
 }
 
 mod sighting_walk;
-pub(crate) use sighting_walk::sightings;
+pub(crate) use sighting_walk::{sightings, Sighting};
 
 mod module_items;
 pub(crate) use module_items::{items_of_module, ChildModule, ModuleItems};

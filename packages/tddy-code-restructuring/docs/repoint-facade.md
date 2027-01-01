@@ -34,30 +34,42 @@ Because resolution is textual, a library-level test drives `RustBackend::resolve
 ## Which paths are rewritten
 
 For each file, with `origin = Destination::read(root, <owning package dir>)` and the file's module path
-from `module_path_of`, the file's text is surveyed once. A `SurveyedPath` is rewritten iff
+from `module_path_of`, the file's text is surveyed once, and `reexports::as_its_crate_offers_it` gives each
+path its `defined_at`. A `SurveyedPath` is rewritten iff
 
 - `defined_at != resolved` — the path the walk reached is not the path as resolved against the file's
   own crate, **and**
-- `defining_crate != origin.extern_name` — the crate that defines the item is not the file's own.
+- `defining_crate` is not the crate `resolved` begins with.
 
 So a path through a facade that forwards to a foreign crate is rewritten (`crate::config::X`, a
-`self::`/`super::` path, a chain of facades, a facade through a path dependency, an explicit `use` of a
-registry crate). A path to an item the crate defines itself, an **in-crate** facade
-(`pub use inner::Thing`) and a path already written with a dependency's name are untouched.
+`self::`/`super::` path, a chain of facades, an explicit `use` of a registry crate), and so is one that
+begins with a dependency's name and goes through a `pub use` there (`mid::config::X` where `mid` holds
+`pub use kernel::config;`). A path to an item the crate defines itself, an **in-crate** facade
+(`pub use inner::Thing`) and a path to what a dependency itself defines are untouched.
+
+A file outside the library (`Destination::library_holds` says no: `tests/`, `examples/`, `benches/`,
+`src/main.rs`, `src/bin/`) is surveyed by `survey::survey_file_beside_the_library`. It is a crate of its
+own, or part of one, so its `crate::`, `self::` and `super::` paths are skipped and the library is a crate
+it names. In the first three every path counts as a test's, so a dev-dependency may be named.
 
 The defining path is `defined_at`, the walk's textual answer — child module, defined item, explicit
-`use`, then globs that confirm the name, cycle-safe, across path dependencies. A path the walk cannot
+`use`, then globs that confirm the name, cycle-safe, across path dependencies. Where the item's crate
+passes it on from a module of its own, the path is the one the last crate-to-crate `pub use` names
+(`kernel::Key` for `mod hidden; pub use hidden::Key;`), because the module may be private. A path the walk cannot
 see further into comes back as written, so it is not rewritten. This is deliberately not
 rust-analyzer's `goto_definition`: a macro-generated or registry-internal re-export is not seen and
 stays as written, which is the survey's stated limit.
 
 ## The four preconditions
 
-A path that passes the condition above is held to four preconditions, each refused — naming the path,
-the file and the line, with nothing written — when it fails:
+A path that passes the condition above is held to four preconditions. When one fails, a path through the
+file's own crate is refused — naming the path, the file and the line, with nothing written — because a
+move would find it an edge back. A path through another crate's facade still resolves where it is, so it is
+left as written and the same sentence is a note (`rewrite::Decided::left`):
 
-1. **The defining crate is declared by the package's manifest.** `[dependencies]`, or either table when
-   the path sits under `#[cfg(test)]` (`declares_dependency_in_either_table`). A crate the walk
+1. **The defining crate is declared by the package.** `[dependencies]`, or either table when the path sits
+   under `#[cfg(test)]` (`declares_dependency_in_either_table`), or the package's `BUILD.bazel` for an
+   interface, which no manifest names (`contract_crates::ContractCrates`). A crate the walk
    reached across a path dependency but the package does not name directly is a refusal, not a new
    manifest line — that is the cross-crate moves' manifest pass.
 2. **The path is spelled on one line without a comment inside it.** A byte replacement cannot address
@@ -145,7 +157,8 @@ The rewritten path begins with a foreign crate name, so the walk returns it as w
   dependency line.
 - **No rename of anything.** A facade that renames is kept `as <old>` in a plain `use` and refused in a
   body.
-- **Only the file's own crate's facades.** A path through *another* crate's `pub use`
-  (`dep::facade::X`) is not followed — `followed` leaves a non-origin path alone.
+- **A test crate's own facades.** In a file outside the library a `crate::` path is skipped, so a
+  `pub use` the test or binary writes for itself is not followed.
+- **An interface's sources are not read.** A `pub use` inside a `//packages/x/api` is not followed.
 - **Macro-generated items and paths inside a macro's arguments are not seen**, `#[path = "…"]` modules
   are not followed, and `pub(in …)` is not interpreted — all the survey's limits.

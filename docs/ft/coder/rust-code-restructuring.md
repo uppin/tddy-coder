@@ -705,18 +705,24 @@ facade is written, removed or edited, no manifest is changed, and no server is a
   `move_module_to_crate`); an `items`/`item` anchor on a module's `mod` declaration names **the
   module's files**. The line carries no other field — every one is refused as one the operation cannot
   honour.
-- **What is re-pointed.** Every path whose first hop is a `pub use` of another crate inside the file's
-  own crate, in `use` items at any depth (groups included) and in bodies: `crate::config::DaemonConfig`
-  where `lib.rs` holds `pub use tddy_daemon_kernel::config;` becomes
-  `tddy_daemon_kernel::config::DaemonConfig`. Comments, strings and the crate's own paths are
-  untouched.
+- **What is re-pointed.** Every path that a `pub use` leads from one crate into another, in `use` items
+  at any depth (groups included) and in bodies. The `pub use` may be in the file's own crate —
+  `crate::config::DaemonConfig` where `lib.rs` holds `pub use tddy_daemon_kernel::config;` becomes
+  `tddy_daemon_kernel::config::DaemonConfig` — or in a crate it depends on. The new path is the one the
+  defining crate offers, never one into its private modules. Comments, strings and the crate's own paths
+  are untouched.
+- **Files outside the library.** A file under `tests/`, `examples/` or `benches/` may be anchored too. It
+  is a crate of its own: its `crate::`, `self::` and `super::` paths stay, and it may name a
+  dev-dependency.
 - **A grouped `use`.** A group whose members agree on the new prefix has its prefix replaced in place;
   a group whose members need different qualifiers is split — the members that stay keep the group,
   each re-pointed member becomes its own `use`.
-- **Refused, naming the path, the file and the line, with nothing written:** a defining crate the
-  package does not depend on; a facade that renames an item used in a body; a path spelled across
+- **Refused, naming the path, the file and the line, with nothing written:** a defining crate neither
+  the package's `Cargo.toml` nor, for an interface, its `BUILD.bazel` declares; a facade that renames an item used in a body; a path spelled across
   whitespace or a comment; a rewrite that would bind a name the scope already binds (`E0252`); and a
-  group that must be split but carries an attribute or doc comment above it.
+  group that must be split but carries an attribute or doc comment above it. For the first four, a path
+  through **another** crate's `pub use` is not refused: it still resolves, so it is left as written and a
+  note says why.
 - **`check --deep` lists the paths it would rewrite**, one `file:line: written -> defined` line per
   path; the list is a note, not a finding. The operation is **idempotent**: a second run rewrites
   nothing and says so.

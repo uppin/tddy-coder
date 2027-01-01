@@ -417,7 +417,7 @@ pub(crate) mod module_files;
 
 mod bazel_deps;
 
-mod contract_crates;
+pub(crate) mod contract_crates;
 #[cfg(test)]
 mod contract_crates_tests;
 #[cfg(test)]

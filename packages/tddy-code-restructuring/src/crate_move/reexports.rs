@@ -48,6 +48,33 @@ pub(crate) fn followed(
     let mut walk = Walk {
         workspace,
         visited: BTreeSet::new(),
+        as_other_crates_write_it: false,
+    };
+    Ok(walk
+        .follow_absolute(origin, &segments)?
+        .unwrap_or_else(|| path.to_string()))
+}
+
+/// What a file of `origin` writes for `path` to name the crate that defines the item: every re-export
+/// that leads from one crate to another is followed, those of the crates `origin` depends on included.
+///
+/// A re-export inside the defining crate is not followed: `kernel::Settings` stays that where `kernel`
+/// holds `mod hidden; pub use hidden::Settings;`, because no other crate can write the longer path. A path
+/// this walk cannot see further into comes back as written.
+///
+/// # Errors
+///
+/// Refuses for every reason [`followed`] does.
+pub(crate) fn as_its_crate_offers_it(
+    workspace: &Workspace<'_>,
+    origin: &Destination,
+    path: &str,
+) -> Result<String> {
+    let segments: Vec<String> = path.split("::").map(str::to_string).collect();
+    let mut walk = Walk {
+        workspace,
+        visited: BTreeSet::new(),
+        as_other_crates_write_it: true,
     };
     Ok(walk
         .follow_absolute(origin, &segments)?
@@ -88,6 +115,9 @@ struct Walk<'a, 'w> {
     workspace: &'a Workspace<'w>,
     /// Every absolute path already followed, so a pair of modules re-exporting each other ends.
     visited: BTreeSet<String>,
+    /// Whether an item found in a crate the walk entered is given by the path it was entered with, rather
+    /// than by the module that defines it, which may be private there.
+    as_other_crates_write_it: bool,
 }
 
 impl Walk<'_, '_> {
@@ -117,7 +147,14 @@ impl Walk<'_, '_> {
             dir: format!("{}/src", target.dir),
             path: Vec::new(),
         };
-        self.walk(&target, &root, rest)
+        let found = self.walk(&target, &root, rest)?;
+        let entered = self.as_other_crates_write_it && *head != krate.extern_name;
+        Ok(found.map(
+            |path| match path.split("::").next() == Some(head.as_str()) {
+                true if entered => full.join("::"),
+                _ => path,
+            },
+        ))
     }
 
     fn walk(
