@@ -30,6 +30,15 @@ tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "p
 uuid = { version = "1", features = ["v7"] }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 tddy-changeset-format = { path = "../tddy-changeset/format" }
+tddy-graph = { path = "../tddy-graph" }
+# The recipes name these modules' interfaces (`api:api` in BUILD.bazel), which are no Cargo packages
+# of their own, so the implementation's package stands in for each here.
+tddy-agent-backend = { path = "../tddy-agent-backend" }
+tddy-changeset = { path = "../tddy-changeset" }
+tddy-session-store = { path = "../tddy-session-store" }
+tddy-session-worktree = { path = "../tddy-session-worktree" }
+tddy-toolcall = { path = "../tddy-toolcall" }
+tddy-workflow-engine = { path = "../tddy-workflow-engine" }
 
 [dev-dependencies]
 tddy-git-testing = { path = "../tddy-git/testing" }
