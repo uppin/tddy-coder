@@ -241,6 +241,9 @@ pub struct WorkItem {
     /// The operator's answers about this item, oldest first (`#queue-truth` 9/12).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub decisions: Vec<ItemDecision>,
+    /// The worktree the item's session works in, as last measured (`#queue-truth` 10/12).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub worktree: Option<ItemWorktree>,
 }
 
 /// A question the queue's owner asks the operator about an item (`#queue-truth` 9/12).
@@ -282,6 +285,35 @@ pub struct ItemDecision {
     pub mirrored: bool,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub mirror_error: Option<String>,
+}
+
+/// Where an item's session works, and whether that worktree may be cleaned (`#queue-truth` 10/12).
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+pub struct ItemWorktree {
+    /// The daemon instance holding the worktree; empty for the queue's own host.
+    #[serde(default)]
+    pub host: String,
+    pub path: String,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size_bytes: Option<u64>,
+    pub measured_at_unix_ms: u64,
+    pub cleanup: WorktreeCleanup,
+}
+
+/// Whether a worktree may be cleaned.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "kebab-case")]
+pub enum WorktreeCleanup {
+    /// Its session still runs.
+    InUse,
+    /// Uncommitted changes.
+    Dirty,
+    /// Commits its branch's remote does not have.
+    Unpushed,
+    /// Nothing would be lost by removing it.
+    CleanAndPushed,
+    /// It is gone.
+    Removed,
 }
 
 /// A group's members: its stacks, in order, then its free (unstacked) members.

@@ -405,3 +405,21 @@ pub trait QueueDoors: Send + Sync {
         std::sync::Arc<dyn QueueStateSync>,
     )>;
 }
+
+// ── `#queue-truth` 10/12: an item's worktree ─────────────────────────────────────────────────────
+
+/// A session's worktree as the worktree service sees it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct WorktreeFacts {
+    pub host: String,
+    pub path: String,
+    pub size_bytes: Option<u64>,
+    pub seen: tddy_work_queue_rules::worktree_state::WorktreeObservation,
+}
+
+/// The worktree service, read for one session; the daemon fills it. `None`: the session has no
+/// worktree on record.
+#[async_trait]
+pub trait WorktreeFactsSource: Send + Sync {
+    async fn worktree_of(&self, session_id: &str) -> Result<Option<WorktreeFacts>, String>;
+}

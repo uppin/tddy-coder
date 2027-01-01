@@ -97,7 +97,7 @@ create**; implementing one here collides with the PR that owns it.
 The **first push** of this PR (pass 2, commit 2) — never its deliverable. `/green` implements the same
 surface in this PR.
 
-- `ItemWorktree`, `worktree_state::cleanup_state`, `WorktreeFacts` port; failing tests.
+- `ItemWorktree`, `WorktreeCleanup` and `WorkItem.worktree` (format); `tddy_work_queue_rules::worktree_state::{cleanup_state, cleanable, WorktreeObservation, WORKTREE_STATE_KEY}`; the `WorktreeFactsSource` port and `WorktreeFacts`; `QueueWorktreeSync::refresh` — bodies `TODO(worktree-link)`; the failing Rust tests. The daemon adapter over the worktree service and the web row are green's.
 
 ## Green wave
 
@@ -134,6 +134,8 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Decisions & Trade-offs
 
+- **An unchanged re-read writes nothing, not even a new `measured_at_unix_ms`.** The slow timer would otherwise make every queue change on every tick. The measurement time moves only with the facts.
+- **The cleanup state is a precedence rule: removed > in use > dirty > unpushed > clean-and-pushed.** Only clean-and-pushed is cleanable. One state per worktree keeps the orchestrator's cleanup read a single field.
 - State only, no cleanup action (operator asked for size and cleanup state).
 - Sizes re-measured on events + slow timer (size is expensive).
 
