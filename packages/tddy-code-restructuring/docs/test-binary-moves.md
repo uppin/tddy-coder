@@ -57,8 +57,11 @@ there is nothing to resolve.
 
 ### What `defining_crate` has to see to answer this
 
-Two shapes in this workspace defeat a naive reading of a crate root, and both are resolved:
+Three shapes in this workspace defeat a naive reading of a crate root, and all are resolved:
 
+- **A re-export may start from a module of the crate itself.** In `pub use rpc_families::DaemonRpcFamilies;`
+  the first segment is a module of the root, declared there or brought in by another `use`, as Rust 2018
+  reads it. The item is then the crate's own, and the path stays as it is.
 - **A re-export is a declaration, not a line.** Every facade here is a braced group spread over
   several lines, and the line naming the crate — `pub use tddy_session_lifecycle::{` — names no
   member at all. Matched a line at a time, a group of forty re-exports looks like a re-export of
@@ -90,9 +93,13 @@ of these hold:
   declaration brings into scope, aliases included (`use tokio::sync::mpsc;` makes every later
   `mpsc::…` an imported module);
 - it is not `crate`, `self`, `super`, `std`, `core`, `alloc`, or the origin;
-- **the origin's manifest declares it.** A test compiles in the crate it sits in today, so every
+- **the origin declares it**, in its manifest or, for an interface, in its build file
+  ([bazel-workspaces.md](bazel-workspaces.md#moves)). A test compiles in the crate it sits in today, so every
   crate it names is declared there; a head declared nowhere is not a crate at all, whatever it looks
   like.
+
+An interface is named by the path of the item inside it (`reexports::passed_on`): its modules sit under
+`api::`, so the crate name alone would not reach them.
 
 A crate the destination already declares in either table is left alone, and so is the destination
 itself. A crate the facade walk placed in this workspace has its `path` line **authored**, from the
@@ -126,7 +133,7 @@ closing quote follows one character or one escape.
 | `plan is malformed: …needs \`to\`…` | no destination crate directory |
 | the anchor is not `<crate>/tests/<name>.rs` | a module path, or `tests/common/mod.rs` |
 | a path opening with the origin and continuing into a group or a glob | ambiguous defining crate; split the declaration |
-| a named crate the origin's manifest declares in neither table | the plan read a manifest the test does not compile against |
+| a named crate neither the origin's manifest nor its build file declares | the plan read a manifest the test does not compile against |
 | `operation N moves <crate>/tests/<name>.rs, which git does not track …` (`UntrackedMoveSource`) | the test binary is not in git's index; `git add` it and apply the same plan again. Refused before anything is written, by `apply`, `apply --dry-run`, `check --deep` and static `check` alike (see [readiness-and-gates.md](readiness-and-gates.md#the-untracked-move-preflight)) |
 | `the tree does not compile before the plan runs: \`cargo check --all-targets -p <destination> -p <origin>\` fails` | the destination (or the origin) did not compile before the plan; nothing is written. The baseline covers the destination's package because the moved binary becomes one of its targets (see [readiness-and-gates.md](readiness-and-gates.md#the-compile-gate)) |
 

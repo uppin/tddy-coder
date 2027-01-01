@@ -133,10 +133,22 @@ fn attributes(text: &str, call: &Call) -> Vec<Attribute> {
 
 /// The string `name = "..."` gives `call`.
 pub(crate) fn name_of(text: &str, call: &Call) -> Option<String> {
-    let name = attributes(text, call)
+    string_of(text, call, "name")
+}
+
+/// The string `attribute = "..."` gives `call`.
+pub(crate) fn string_of(text: &str, call: &Call, attribute: &str) -> Option<String> {
+    let found = attributes(text, call)
         .into_iter()
-        .find(|attribute| attribute.name == "name")?;
-    strings_in(&text[name.value]).into_iter().next()
+        .find(|found| found.name == attribute)?;
+    strings_in(&text[found.value]).into_iter().next()
+}
+
+/// Whether `call` is given `attribute = True`.
+pub(crate) fn is_true(text: &str, call: &Call, attribute: &str) -> bool {
+    attributes(text, call)
+        .iter()
+        .any(|found| found.name == attribute && text[found.value.clone()].trim() == "True")
 }
 
 /// Whether `call` is given `name = ...`.

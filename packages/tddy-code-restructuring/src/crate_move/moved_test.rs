@@ -6,7 +6,7 @@
 //! of it, so what names the moved test refuses the move, and what holds for all of them is noted.
 
 use super::build_file;
-use super::{bazel_deps, malformed, resolve_test_binary_move, Result, TestBinaryMove};
+use super::{malformed, resolve_test_binary_move, Result, TestBinaryMove};
 use crate::edit::Resolution;
 use crate::registry::Workspace;
 use crate::rust_build::{build_file_in, is_file, MODULE_FILE};
@@ -36,7 +36,7 @@ pub(crate) fn test_binary_resolution(
     let edit = resolve_test_binary_move(workspace, moving)?;
     Ok(Resolution {
         notes,
-        ..Resolution::of(bazel_deps::declared(workspace, edit)?)
+        ..Resolution::of(edit)
     })
 }
 

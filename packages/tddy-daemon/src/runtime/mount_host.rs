@@ -430,6 +430,7 @@ impl BuildContext {
             tokens: Some(session_tokens.clone()),
             agent_tool_sockets: Arc::clone(&self.agent_tool_sockets),
             fs: Arc::new(tddy_fs::DiskFs),
+            coding_agents: Arc::clone(&self.coding_agents),
         }
     }
 
