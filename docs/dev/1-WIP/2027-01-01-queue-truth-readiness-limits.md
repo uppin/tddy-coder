@@ -162,7 +162,7 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 - **The contract pins the Rust rule and the refresher; the tool, its daemon-rpc handler, the proto and the web spec are green's.** The handler's routing files sit under flat-deps rows P126/P128 and P151, and the tool's admission test waits on #1711. Writing them now would put row-gated edits in a commit CI can't yet check. The behaviour is pinned by the Rust tests. Alternative: a tool definition stub now — rejected, because it would be offered to no one until the handler exists.
 - **An item in flight is never held.** An item whose session runs or whose checks run counts against the limits and reads ready itself. Holds are readiness for starting, never a stop.
-- **No `tddy-tools/src/exec_tool_admission.rs` edit (flat-deps, 2027-01-01).** After P383 (#1711), `work_*` tool definitions stay in `tddy-tool-engine/src/`, and a new queue tool needs no edit in `tddy-tools/src`; only its name goes in `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs`. This node needs #1711 (queue item n185).
+- **No `tddy-tools/src/exec_tool_admission.rs` edit (flat-deps, 2027-01-01).** After P383 (#1711), `work_*` tool definitions stay in `tddy-tool-engine/src/`, and a new queue tool needs no edit in `tddy-tools/src`; only its name goes in `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs`. This node needs #1711.
 - Holds are readiness, not enforcement — the orchestrator decides; an enforcing refusal is a future enhancement.
 - Limits live on the queue (one orchestrator's policy), host facts come from the roster.
 - Risk: rows 1, 2, 5, 6.
