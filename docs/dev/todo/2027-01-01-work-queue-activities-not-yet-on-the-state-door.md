@@ -13,6 +13,10 @@ notification twice.
 P128, P151 and P146 are still cutting; editing them here would make those rows' PRs conflict. The door
 announces only what it writes, so leaving the old sites alone is safe.
 
+**Who takes it:** `pr-state` #1703 (`#queue-truth` 7, in gh stack #1712) moves the pull-request-related
+announcements onto the door, since it writes the `pr.*` signals through it. The rest — reorder, parents,
+land, propagate, refusal, schedule firing and group-stack changes — is for the stack's sweep node.
+
 **What would close it:** once those rows have landed, route the existing publish sites through one
 activity builder shared with the door (the notification's fields and the wake rule), and delete the
 duplicate.
