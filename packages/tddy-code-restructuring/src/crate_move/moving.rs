@@ -5,6 +5,7 @@ use crate::{
     edit::FileEdit,
 };
 
+use super::dependents::{Dependents, NamedIn};
 use super::malformed;
 use super::new_crate::{self, NewCrate};
 
@@ -360,21 +361,30 @@ impl Move {
     ///
     /// Without this a move produces a tree that reads correctly and does not build: the facade, or
     /// the caller this operation re-pointed, names a crate the manifest never heard of. It is the
-    /// one edit no unit test caught and the first `cargo check` did.
+    /// one edit no unit test caught and the first `cargo check` did. A package that names it only in
+    /// its tests gains a dev-dependency.
     pub(crate) fn dependents_on_the_destination(
         &self,
         workspace: &Workspace<'_>,
-        crates: &BTreeSet<String>,
+        dependents: &Dependents,
     ) -> Result<Vec<FileEdit>> {
         let mut changes = Vec::new();
-        for directory in crates {
+        for (directory, named_in) in dependents.each() {
             let path = format!("{directory}/Cargo.toml");
             let text = workspace.read(&path)?;
-            if manifest_edits::declares_dependency(
-                &text,
-                manifest_edits::Table::Dependencies,
-                &self.destination.extern_name,
-            ) {
+            let named = &self.destination.extern_name;
+            // A package's tests reach what either table declares.
+            let (table, declared) = match named_in {
+                NamedIn::Code => (
+                    Table::Dependencies,
+                    manifest_edits::declares_dependency(&text, Table::Dependencies, named),
+                ),
+                NamedIn::TestsOnly => (
+                    Table::DevDependencies,
+                    manifest_edits::declares_dependency_in_either_table(&text, named),
+                ),
+            };
+            if declared {
                 continue;
             }
 
@@ -385,11 +395,7 @@ impl Move {
             );
             changes.push(FileEdit::Change {
                 path,
-                edits: manifest_edits::with_dependencies(
-                    &text,
-                    manifest_edits::Table::Dependencies,
-                    &[line],
-                ),
+                edits: manifest_edits::with_dependencies(&text, table, &[line]),
             });
         }
         Ok(changes)

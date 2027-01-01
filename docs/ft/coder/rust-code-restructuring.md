@@ -1441,7 +1441,8 @@ left, and the destination's manifest. The three cannot disagree about what the f
   goes to the plain table. A destination that already declares the crate gains nothing. The
   destination is never in its own manifest; the move asserts it, and a survey that reports one is
   refused as inconsistent rather than filtered. A crate declared nowhere it could be copied from refuses
-  the move.
+  the move. A crate whose callers are re-pointed gains the destination in `[dependencies]`, or in
+  `[dev-dependencies]` when only its tests name it.
 - **Real read errors refuse.** A module file the walk through the re-exports must read and cannot is an
   error naming it; only "no such file" means a name is not there.
 

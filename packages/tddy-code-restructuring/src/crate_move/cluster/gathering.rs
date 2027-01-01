@@ -3,6 +3,7 @@ use std::collections::BTreeSet;
 use super::super::Result;
 use super::MergedChanges;
 use super::ModuleReferences;
+use crate::crate_move::dependents::Dependents;
 use crate::crate_move::{carried, header, module_files, moving, refusals, Survey};
 use crate::edit::FileEdit;
 use crate::registry::Workspace;
@@ -81,11 +82,11 @@ impl Gathering<'_> {
             rewrites.extend(file_rewrites);
         }
 
-        let naming_it = refusals::crates_still_naming_the_module(workspace, member, &rewrites)?;
+        let naming_it = Dependents::of(workspace, member, &rewrites)?;
         refusals::refuse_a_dependency_cycle(member, &origin_paths, &naming_it)?;
         carried::restricted_children_reached(workspace, member, &rewrites)?;
         totals.callers.extend(rewrites);
-        totals.keeps_naming_it.extend(naming_it);
+        totals.keeps_naming_it.absorb(naming_it);
         Ok(())
     }
 }

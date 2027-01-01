@@ -1,16 +1,14 @@
 use std::path::Path;
 
-use crate::{crate_move::moving, plan::Reexport};
+use crate::crate_move::moving;
+use crate::registry::Workspace;
 
-use super::{interface_destination, PlannedRewrite};
+use super::dependents::Dependents;
+use super::interface_destination;
 
 use super::malformed;
 
 use super::Result;
-
-use std::collections::BTreeSet;
-
-use crate::registry::Workspace;
 
 /// A move that would make the two crates depend on each other is refused rather than written.
 ///
@@ -22,7 +20,7 @@ use crate::registry::Workspace;
 pub(crate) fn refuse_a_dependency_cycle(
     moving: &moving::Move,
     origin_paths: &[String],
-    keeps_naming_it: &BTreeSet<String>,
+    keeps_naming_it: &Dependents,
 ) -> Result<()> {
     interface_destination::refuse_an_edge_to_the_implementation(moving, origin_paths)?;
     if !keeps_naming_it.contains(&moving.origin.dir) || origin_paths.is_empty() {
@@ -37,36 +35,6 @@ pub(crate) fn refuse_a_dependency_cycle(
         moving.origin.package,
         origin_paths.join(", ")
     )))
-}
-
-/// Every crate directory that will name the destination once the move has been applied.
-///
-/// A facade keeps the crate the module left naming it. A re-pointed caller does the same from
-/// whichever crate it sits in, which need not be that one — a workspace-wide move re-points callers
-/// in crates the plan never mentioned, and each of them needs the dependency or stops compiling.
-///
-/// The destination itself is not one: its library has the module, and its tests and binaries are
-/// given that library undeclared.
-pub(crate) fn crates_still_naming_the_module(
-    workspace: &Workspace<'_>,
-    moving: &moving::Move,
-    rewrites: &[PlannedRewrite],
-) -> Result<BTreeSet<String>> {
-    let mut crates = BTreeSet::new();
-    if moving.reexport != Reexport::None {
-        crates.insert(moving.origin.dir.clone());
-        return Ok(crates);
-    }
-
-    for rewrite in rewrites {
-        crates.insert(crate_holding(workspace, &rewrite.path)?);
-    }
-    crates.remove(&moving.destination.dir);
-    // The parent's own `use <module>::*;`, rewritten to name the destination, is a caller too.
-    if moving.has_parent_reexport(workspace)? {
-        crates.insert(moving.origin.dir.clone());
-    }
-    Ok(crates)
 }
 
 /// The crate directory a file belongs to — the nearest ancestor with a `Cargo.toml`.
