@@ -72,7 +72,10 @@ impl QueueHostRoute for ARouteToHostA {
         queue_daemon_instance_id: &str,
         batch: &RemoteItemSignals,
     ) -> Result<(), RouteError> {
-        assert_eq!(queue_daemon_instance_id, HOST_A, "only host A holds a queue here");
+        assert_eq!(
+            queue_daemon_instance_id, HOST_A,
+            "only host A holds a queue here"
+        );
         if !self.answering.load(Ordering::SeqCst) {
             return Err(RouteError("host-a: connection refused".to_string()));
         }
@@ -99,7 +102,9 @@ fn two_hosts() -> TwoHosts {
     // Host A holds the queue, with the item whose session runs on B.
     let disk_of_a = mem_fs();
     let queues_on_a = SessionWorkQueues::with_fs("/data-a/sessions", disk_of_a.clone());
-    queues_on_a.create_for_session(OWNER, "project-1", START).unwrap();
+    queues_on_a
+        .create_for_session(OWNER, "project-1", START)
+        .unwrap();
     queues_on_a
         .update(OWNER, |queue| {
             queue.nodes.push(WorkItem {
@@ -164,7 +169,11 @@ fn host_b(
 impl TwoHosts {
     async fn the_session_on_b_is(&self, lifecycle: SessionLifecycle) {
         self.b
-            .apply(&the_item_on_a(), &[lifecycle_signal(&lifecycle)], "session-lifecycle")
+            .apply(
+                &the_item_on_a(),
+                &[lifecycle_signal(&lifecycle)],
+                "session-lifecycle",
+            )
             .await
             .unwrap();
     }
@@ -198,7 +207,11 @@ impl TwoHosts {
             .nodes
             .into_iter()
             .find(|item| item.node_id == ITEM)
-            .and_then(|item| item.signals.into_iter().find(|s| s.key == "session.lifecycle"))
+            .and_then(|item| {
+                item.signals
+                    .into_iter()
+                    .find(|s| s.key == "session.lifecycle")
+            })
             .map(|signal| signal.text)
     }
 }
@@ -242,7 +255,9 @@ async fn a_write_the_queue_host_cannot_take_waits_and_is_delivered_when_it_answe
     // Given — A does not answer
     let hosts = two_hosts();
     hosts.host_a_stops_answering();
-    hosts.the_session_on_b_is(SessionLifecycle::WaitingOnQuestion).await;
+    hosts
+        .the_session_on_b_is(SessionLifecycle::WaitingOnQuestion)
+        .await;
     hosts.b_delivers().await;
     hosts.b_delivers().await;
     assert_eq!(hosts.lifecycle_on_a(), None, "nothing reached A yet");
@@ -266,8 +281,12 @@ async fn only_the_latest_state_per_item_and_key_is_delivered_after_an_outage() {
     // Given — three states during an outage
     let hosts = two_hosts();
     hosts.host_a_stops_answering();
-    hosts.the_session_on_b_is(SessionLifecycle::WaitingOnQuestion).await;
-    hosts.the_session_on_b_is(SessionLifecycle::IdleAfterTurn).await;
+    hosts
+        .the_session_on_b_is(SessionLifecycle::WaitingOnQuestion)
+        .await;
+    hosts
+        .the_session_on_b_is(SessionLifecycle::IdleAfterTurn)
+        .await;
     hosts
         .the_session_on_b_is(SessionLifecycle::Ended {
             outcome: "completed".to_string(),

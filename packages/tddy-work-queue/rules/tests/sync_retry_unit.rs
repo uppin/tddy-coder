@@ -51,9 +51,6 @@ fn a_failing_route_is_announced_once_past_the_window_and_once_on_recovery() {
 fn a_route_that_recovers_inside_the_window_announces_nothing() {
     let mut health = RouteHealth::default();
 
-    assert_eq!(
-        (health.failed(START), health.delivered()),
-        (None, None)
-    );
+    assert_eq!((health.failed(START), health.delivered()), (None, None));
     assert_eq!(health, RouteHealth::default(), "the failure is forgotten");
 }
