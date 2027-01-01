@@ -7,7 +7,7 @@
 //! existing `TddyRemoteService` already serves to the web, so the browser's `TddyRemote` stream is
 //! unchanged whether the session runs the in-process `WorkflowEngine` or a bridged ACP agent.
 //!
-//! The pure ACP → presenter mapping lives in [`crate::acp_mapping::session_update_to_presenter_event`];
+//! The pure ACP → presenter mapping lives in [`tddy_acp::mapping::session_update_to_presenter_event`];
 //! this module owns only the transport: spawning the subprocess, speaking JSON-RPC over stdio via
 //! [`acp::ClientSideConnection`], and forwarding mapped events to a caller-supplied sink.
 //!
@@ -82,7 +82,7 @@ struct AcpHostClient {
 #[async_trait::async_trait(?Send)]
 impl Client for AcpHostClient {
     async fn session_notification(&self, args: acp::SessionNotification) -> acp::Result<()> {
-        if let Some(event) = crate::acp_mapping::session_update_to_presenter_event(&args.update) {
+        if let Some(event) = tddy_acp::mapping::session_update_to_presenter_event(&args.update) {
             (self.sink)(event);
         }
         Ok(())

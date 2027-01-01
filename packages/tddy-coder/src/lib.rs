@@ -3,7 +3,6 @@
 pub mod acp_agent;
 pub mod acp_from_spec;
 pub mod acp_host;
-pub mod acp_mapping;
 pub mod agent_registry_cli;
 mod codex_binaries;
 pub mod config;

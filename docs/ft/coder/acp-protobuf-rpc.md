@@ -77,7 +77,7 @@ ends are ours; external ACP clients still get a sensible, if flatter, view):
 `tddy-coder --acp` (JSON-RPC over stdio, for external hosts like Zed) is retained and unchanged. It
 is a different execution context (external host drives a fresh `WorkflowEngine` per prompt, no
 Presenter), so it does not share `TddyAcpService`'s core — only the internal↔ACP *mapping* concern is
-shared, kept in lockstep across `tddy_coder::acp_mapping` (acp:: types) and `tddy-service-replay::convert_acp`
+shared, kept in lockstep across `tddy_acp::mapping` (acp:: types) and `tddy-service-replay::convert_acp`
 (prost).
 
 ## Intentionally not mapped

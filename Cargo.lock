@@ -12160,6 +12160,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-acp"
+version = "0.1.0"
+dependencies = [
+ "agent-client-protocol",
+ "tddy-core",
+]
+
+[[package]]
 name = "tddy-acp-stub"
 version = "0.1.0"
 dependencies = [
@@ -12771,6 +12779,7 @@ dependencies = [
  "serde_yaml",
  "serial_test",
  "socket2 0.6.4",
+ "tddy-acp",
  "tddy-actions",
  "tddy-actions-contract",
  "tddy-actions-testing",

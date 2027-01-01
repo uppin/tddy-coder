@@ -19,7 +19,7 @@ use agent_client_protocol::{self as acp, Client as _};
 use tokio::sync::{mpsc, oneshot};
 use tokio_util::compat::{TokioAsyncReadCompatExt as _, TokioAsyncWriteCompatExt as _};
 
-use crate::acp_mapping::{
+use tddy_acp::mapping::{
     execution_status_to_stop_reason, presenter_event_to_session_update,
     progress_event_to_session_update,
 };
@@ -183,7 +183,7 @@ fn spawn_turn(
                 // invoke, awaiting the next user prompt; from ACP's perspective that is a completed
                 // turn, so fall back to EndTurn for the non-error, non-Completed states.
                 // TODO(acp): elicit a blocked `ClarificationQuestion` / elicitation event via
-                // `request_permission` (using `crate::acp_mapping::clarification_permission_options`)
+                // `request_permission` (using `tddy_acp::mapping::clarification_permission_options`)
                 // and feed the chosen option back into the workflow to continue the turn, rather
                 // than ending it here.
                 other => {
