@@ -552,7 +552,7 @@ mod tests {
         use tddy_agent_backend_api::api::backend::InvokeRequest;
 
         // Given
-        let env =make_remote_tool_env("http://localhost:9999");
+        let env = make_remote_tool_env("http://localhost:9999");
         let req = InvokeRequest {
             prompt: "find auth".to_string(),
             remote: Some(env),
@@ -574,7 +574,7 @@ mod tests {
         use tddy_agent_backend_api::api::backend::InvokeRequest;
 
         // Given
-        let req =InvokeRequest {
+        let req = InvokeRequest {
             prompt: "find auth".to_string(),
             remote: None,
             ..InvokeRequest::default()
