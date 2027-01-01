@@ -60,7 +60,7 @@ It needs no open PR. Overlap with open PRs of the streak, from their branches on
 ## Draft PR contract
 
 - [x] Commit 1: this changeset.
-- [ ] Commit 2: `P4.json` and `P68.json` are deleted; `guard_test` fails on exactly those edges.
+- [x] Commit 2: `P4.json` and `P68.json` are deleted. `guard_test` was run and fails on exactly those edges.
 - No stubs are pushed.
 
 ## Green wave
@@ -151,6 +151,9 @@ the code from outside: `//packages/tddy-integration-tests:test-acp_host_bridge_a
 - **It keeps `tddy_core::` in its imports.** `ClarificationQuestion` and `ProgressEvent` are in `tddy-workflow` and `ExecutionStatus` is
   in `tddy-graph`, both contracts, but `PresenterEvent` and `ActivityEntry` are in `tddy-presenter`, a deep module with no `:api`. The
   file cannot leave `tddy-core` now; n54h repoints it with the rest of the crate.
+- **Self-review of the contract (2027-01-01):** commit 2 deletes two files. `guard_test` then names two edges and no other: `tddy-acp` to
+  `tddy-core`, and `tddy-coder` to `tddy-acp`; the three other targets of `//tools/flat-dependencies` pass. Steps 1 and 2 end both.
+  Neither row is its own cascade, so none is left out. Not proven until `/green`: what the engine does with this move, and the repin.
 
 ## TODO
 
