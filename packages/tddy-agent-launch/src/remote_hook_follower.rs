@@ -28,6 +28,7 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tddy_remote_shell::{ExecRequest, FileMode, RemoteShell, RemoteShellError};
 
+pub use crate::hook_feed::HookFeed;
 pub use crate::log_follower::offset::FollowOffset;
 pub(crate) use crate::log_follower::shell_quote;
 use crate::log_follower::{FileFollower, FollowedFile, LineSink};
@@ -316,42 +317,6 @@ impl RemoteHookFollowers {
                 }
             }
         }
-    }
-}
-
-/// A registered hook follower's feed: where its log lives and how far it has been read.
-#[derive(Clone)]
-pub struct HookFeed {
-    /// The shell the log is followed through.
-    pub shell: Arc<dyn RemoteShell>,
-    /// The session's worktree on the target.
-    pub worktree: std::path::PathBuf,
-    /// The hook log's path on the target.
-    pub log_path: String,
-    offset: FollowOffset,
-}
-
-impl HookFeed {
-    /// The feed of the hook log in `worktree` on `shell`'s target, read by a follower that keeps
-    /// `offset`.
-    #[must_use]
-    pub fn new(
-        shell: Arc<dyn RemoteShell>,
-        worktree: std::path::PathBuf,
-        offset: FollowOffset,
-    ) -> Self {
-        Self {
-            shell,
-            log_path: tddy_core::remote_hook_log_in(&worktree),
-            worktree,
-            offset,
-        }
-    }
-
-    /// How many bytes of the log the follower has delivered.
-    #[must_use]
-    pub fn delivered(&self) -> u64 {
-        self.offset.load(&self.log_path)
     }
 }
 
