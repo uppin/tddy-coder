@@ -6,7 +6,8 @@ use std::sync::Arc;
 
 use pretty_assertions::assert_eq;
 use tddy_agent_backend::adapters::AdapterError;
-use tddy_coding_subagent::{CodingAgentSession, UsageReading};
+use tddy_coding_subagent::sessions::UsageReading;
+use tddy_coding_subagent::CodingAgentSession;
 use tddy_discovery::openai::TokenUsage;
 use tddy_discovery::subagent::SubagentSession as _;
 use tddy_usage::{FileUsage, UsageContext, UsageSection};

@@ -109,7 +109,7 @@ impl SubagentSession for CodingAgentSession {
     fn cumulative_usage(&self) -> TokenUsage {
         self.usage_reading
             .as_ref()
-            .map(crate::session::UsageReading::totals)
+            .map(crate::session::totals_of)
             .unwrap_or_default()
     }
 
@@ -141,7 +141,7 @@ impl SubagentSession for CodingAgentSession {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::session::UsageReading;
+    use crate::sessions::UsageReading;
     use tddy_usage_api::api::{ConversationRecord, UsageAccounting, UsageContext, UsageSection};
 
     /// Accounting that finds the given rows whatever the binding says.

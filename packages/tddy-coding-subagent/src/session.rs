@@ -26,6 +26,7 @@ use crate::session::message_shape::collect_tool_calls;
 use crate::session::message_shape::MessageShape;
 use crate::session::turn_rules::refused_while_pending;
 use crate::session::turn_rules::stop_reason_of;
+use crate::sessions::UsageReading;
 
 /// The prompt a conversation is answering, shared with its cancel handles. A turn holds the slot
 /// for as long as it runs, so a cancel waits for the turn to end before it returns.
@@ -72,33 +73,19 @@ pub struct CodingAgentSession {
     usage_reading: Option<UsageReading>,
 }
 
-/// A conversation's usage binding and the context it resolves against — the same evaluation the
-/// session's usage stream runs for the conversation, so the totals agree with its row.
-#[derive(Debug, Clone)]
-pub struct UsageReading {
-    /// The agent's `usage:` binding.
-    pub section: tddy_usage_api::api::UsageSection,
-    /// The paths the binding's templates resolve against; `conversation_id` names this
-    /// conversation.
-    pub ctx: tddy_usage_api::api::UsageContext,
-    /// What evaluates the binding over the agent's files.
-    pub usage: Arc<dyn tddy_usage_api::api::UsageAccounting>,
-}
-
-impl UsageReading {
-    /// This conversation's own row, summed over every source of the binding. Zero while no usage has
-    /// been written.
-    pub(crate) fn totals(&self) -> tddy_discovery_api::api::openai::TokenUsage {
-        self.usage
-            .account(&self.section, &self.ctx)
-            .into_iter()
-            .find(|row| Some(&row.id) == self.ctx.conversation_id.as_ref())
-            .map(|row| tddy_discovery_api::api::openai::TokenUsage {
-                input_tokens: row.input_tokens,
-                output_tokens: row.output_tokens,
-            })
-            .unwrap_or_default()
-    }
+/// This conversation's own row of `reading`, summed over every source of the binding. Zero while no
+/// usage has been written.
+pub(crate) fn totals_of(reading: &UsageReading) -> TokenUsage {
+    reading
+        .usage
+        .account(&reading.section, &reading.ctx)
+        .into_iter()
+        .find(|row| Some(&row.id) == reading.ctx.conversation_id.as_ref())
+        .map(|row| TokenUsage {
+            input_tokens: row.input_tokens,
+            output_tokens: row.output_tokens,
+        })
+        .unwrap_or_default()
 }
 
 /// One `session/prompt` the session has sent and has not yet seen end.

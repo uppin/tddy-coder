@@ -73,7 +73,7 @@ pub(crate) fn register_usage_conversation(
     agent_home: Option<std::path::PathBuf>,
     agent_name: &str,
     conversation_id: &str,
-) -> Option<tddy_coding_subagent::UsageReading> {
+) -> Option<tddy_coding_subagent::sessions::UsageReading> {
     let registered = RegisteredConversation {
         spec_id: binding.spec_id,
         conversation_id: conversation_id.to_string(),
@@ -86,7 +86,7 @@ pub(crate) fn register_usage_conversation(
         log::warn!("usage: could not register conversation {conversation_id}: {e}");
         return None;
     }
-    Some(tddy_coding_subagent::UsageReading {
+    Some(tddy_coding_subagent::sessions::UsageReading {
         usage: binding.usage,
         section: binding.section,
         ctx: UsageContext {

@@ -9,13 +9,15 @@ pub mod parked_permissions;
 mod permission_records;
 pub mod permissions;
 pub mod session;
+pub mod sessions;
 pub mod user_permission_answers;
 
 pub use crate::session::cancel::CancelHandle;
+pub use crate::sessions::UsageReading;
 pub use approval_routes::ApprovalRoutes;
 pub use parked_permissions::ParkedPermissions;
 pub use permissions::DenyAndRecord;
-pub use session::{CodingAgentSession, UsageReading};
+pub use session::CodingAgentSession;
 pub use tddy_coding_subagent_api::api::catalog::{coding_agent_defs_from, CodingAgentDef};
 pub use tddy_coding_subagent_api::api::confinement::{
     confinable_acp_agents, confinement_of_spec, refuse_unless_registry_confinable,
