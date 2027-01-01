@@ -82,7 +82,8 @@ whatever is on `master`; the moves of the other two cannot. If this lands first,
 
 - [x] Commit 1: this changeset.
 - [x] Commit 2: `P528.json`, `P531.json` and `P299.json` are deleted.
-- [ ] `//tools/flat-dependencies:all` on commit 2: `guard_test` fails on exactly the three edges.
+- [x] `//tools/flat-dependencies:all` on commit 2: `guard_test` fails on exactly the three edges (1 of its 65 tests); the other three
+      targets pass.
 - No stubs are pushed.
 
 ## Green wave
