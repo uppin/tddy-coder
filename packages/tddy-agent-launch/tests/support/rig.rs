@@ -63,7 +63,10 @@ pub async fn a_clone_rig(sshd: SshdFixture, answer: &'static str) -> CloneRig {
 /// What a clone did.
 pub struct CloneRun {
     pub destination: PathBuf,
+    /// Git's exit status and its last lines on stderr, when it failed.
     pub outcome: Result<(), String>,
+    /// What the server logged by the time the clone ended.
+    server_log: String,
 }
 
 impl CloneRig {
@@ -137,9 +140,16 @@ impl SshConnection {
 }
 
 impl CloneRun {
-    /// The clone's checkout is at `commit`.
-    pub fn is_checked_out_at(&self, commit: &str) -> bool {
-        self.outcome.is_ok() && git_head(&self.destination) == commit
+    /// Panics unless the clone's checkout is at `commit`, naming what git and the server said.
+    #[track_caller]
+    pub fn assert_checked_out_at(&self, commit: &str) {
+        if let Err(error) = &self.outcome {
+            panic!(
+                "the clone failed: {error}\n-- the server's log --\n{}",
+                self.server_log
+            );
+        }
+        assert_eq!(git_head(&self.destination), commit);
     }
 
     /// The error the clone ended with. Panics when it succeeded, naming what it did instead.
@@ -183,11 +193,13 @@ impl SettledConnection {
 }
 
 impl SettledClone {
-    /// The clone's checkout is at `commit`.
-    pub fn is_checked_out_at(&self, commit: &str) -> bool {
-        self.run
-            .as_ref()
-            .is_some_and(|run| run.is_checked_out_at(commit))
+    /// Panics unless the clone's checkout is at `commit`, naming what git and the server said.
+    #[track_caller]
+    pub fn assert_checked_out_at(&self, commit: &str) {
+        match &self.run {
+            Some(run) => run.assert_checked_out_at(commit),
+            None => panic!("nothing was cloned: the key settled as {:?}", self.settled),
+        }
     }
 
     /// Why the key was refused. Panics when it settled, naming what it settled as.
@@ -309,6 +321,7 @@ impl CloneRig {
         CloneRun {
             destination,
             outcome,
+            server_log: self.sshd.log(),
         }
     }
 }
