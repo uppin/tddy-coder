@@ -57,7 +57,9 @@ struct AWorld {
 fn an_item_whose_session_has_a_worktree() -> AWorld {
     let fs = mem_fs();
     let queues = SessionWorkQueues::with_fs("/data/sessions", fs.clone());
-    queues.create_for_session(OWNER, "project-1", START).unwrap();
+    queues
+        .create_for_session(OWNER, "project-1", START)
+        .unwrap();
     queues
         .update(OWNER, |queue| {
             queue.nodes.push(WorkItem {

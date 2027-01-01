@@ -24,8 +24,16 @@ fn a_worktree_with_unpushed_commits_is_not_cleanable() {
         (seen(false, true, true, 3), WorktreeCleanup::Removed, false),
         (seen(true, true, false, 0), WorktreeCleanup::InUse, false),
         (seen(true, false, true, 3), WorktreeCleanup::Dirty, false),
-        (seen(true, false, false, 3), WorktreeCleanup::Unpushed, false),
-        (seen(true, false, false, 0), WorktreeCleanup::CleanAndPushed, true),
+        (
+            seen(true, false, false, 3),
+            WorktreeCleanup::Unpushed,
+            false,
+        ),
+        (
+            seen(true, false, false, 0),
+            WorktreeCleanup::CleanAndPushed,
+            true,
+        ),
     ];
 
     assert_eq!(
