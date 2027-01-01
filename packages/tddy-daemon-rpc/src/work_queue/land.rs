@@ -30,7 +30,7 @@ fn records_of(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &std::path::Path,
     queue: &WorkQueue,
-    live: &tddy_daemon_kernel::live_sessions::LiveSessions,
+    live: &tddy_daemon_kernel_api::api::live_sessions::LiveSessions,
 ) -> Vec<TargetRecord> {
     queue
         .nodes

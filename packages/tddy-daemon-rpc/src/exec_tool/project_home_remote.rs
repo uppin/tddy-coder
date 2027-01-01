@@ -24,8 +24,7 @@ use std::sync::Arc;
 
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_core::session_metadata::is_orchestrator_role;
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
-use tddy_daemon_kernel::user_paths::sessions_base_for_user;
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
@@ -96,7 +95,9 @@ impl ExecToolRpcHandler {
         validate_session_id_segment(&req.session_id)
             .map_err(|e| Status::invalid_argument(e.message()))?;
         let os_user = self.os_user_of(&req.session_token)?;
-        let sessions_base = sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         if unified_session_dir_path(&sessions_base, &req.session_id).is_dir() {
             return Ok(None);
@@ -235,7 +236,7 @@ impl ExecToolRpcHandler {
         host: &str,
     ) -> Result<Option<ExecuteToolResponse>, Status> {
         use prost::Message as _;
-        use tddy_daemon_kernel::peer_forwarding::PeerRoute;
+        use tddy_daemon_kernel_api::api::peer_forwarding::PeerRoute;
         let route = self
             .peer_routing
             .classify_addressed_daemon_route("ExecuteTool", host)?;
@@ -323,7 +324,9 @@ impl ExecToolRpcHandler {
             return None;
         }
         let os_user = self.os_user_of(&req.session_token).ok()?;
-        let sessions_base = sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))?;
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))?;
         let session_dir = unified_session_dir_path(&sessions_base, target_session_id);
         let metadata = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir).ok()?;
         let daemon = metadata.codebase_daemon_instance_id?.trim().to_string();

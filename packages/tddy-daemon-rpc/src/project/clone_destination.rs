@@ -6,7 +6,7 @@
 use std::path::PathBuf;
 
 #[cfg(unix)]
-use tddy_daemon_kernel::user_paths::home_dir_for_user;
+use tddy_daemon_kernel_privilege::home_dir_for_user;
 
 /// Resolve a path under the user's home from a user-relative string (for project clone destination).
 ///

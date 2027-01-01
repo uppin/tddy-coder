@@ -100,9 +100,10 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     /// background reads never settle: they stay refused while the vault is locked.
     pub(super) settle: Option<tddy_agent_launch::session_vault_settle::SessionVaultSettle>,
     pub(super) vaults: Option<Arc<dyn tddy_credentials_api::api::CredentialVaults>>,
-    pub(super) user_resolver: tddy_daemon_kernel::SessionUserResolver,
+    pub(super) user_resolver: tddy_daemon_kernel_api::api::SessionUserResolver,
     /// The daemon's data root and staging base — where a work item file's sources are resolved.
     pub(super) tddy_data_dir: PathBuf,
+    pub(super) user_dirs: Arc<dyn tddy_daemon_kernel_api::api::UserDirs>,
     pub(super) staging_base_dir: PathBuf,
     /// This host's documents, a work item file's sources among them.
     pub(super) host_documents: Arc<dyn HostDocuments>,
@@ -177,6 +178,7 @@ impl WorkQueueToolPort for DaemonStackTools {
         {
             let files = item_file_ops::FileEnv {
                 os_user: self.os_user.clone(),
+                user_dirs: Arc::clone(&self.user_dirs),
                 tddy_data_dir: self.tddy_data_dir.clone(),
                 staging_base_dir: self.staging_base_dir.clone(),
                 max_attachment_bytes: self.max_attachment_bytes,
@@ -246,9 +248,10 @@ impl ExecToolRpcHandler {
             store: WorkQueueStore::with_fs(sessions_base, std::sync::Arc::clone(&self.fs)),
             sessions_base: sessions_base.to_path_buf(),
             os_user,
-            daemon_instance_id: tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(
-                &self.config,
-            ),
+            daemon_instance_id:
+                tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config(
+                    &self.config,
+                ),
             identity: SessionAccountAccess::new(
                 &self.fs,
                 self.project_home_host.credential_vaults.clone(),
@@ -280,6 +283,7 @@ impl ExecToolRpcHandler {
                 _ => crate::work_queue::schedule_watch::Armer::Caller(req.session_token.clone()),
             },
             tddy_data_dir: self.tddy_data_dir.clone(),
+            user_dirs: Arc::clone(&self.user_dirs),
             staging_base_dir: self.staging_base_dir.clone(),
             host_documents: Arc::clone(&self.host_documents),
             max_attachment_bytes: self.config.max_attachment_bytes,

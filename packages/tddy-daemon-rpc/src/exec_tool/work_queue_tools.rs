@@ -367,7 +367,9 @@ impl ExecToolRpcHandler {
         req: &ExecuteToolRequest,
         sessions_base: &Path,
     ) -> Result<Option<ExecuteToolResponse>, Status> {
-        let here = tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(&self.config);
+        let here = tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config(
+            &self.config,
+        );
         if !tddy_tool_engine::work_queue_access::names_a_queue_on_another_host(
             &req.args_json,
             &here,

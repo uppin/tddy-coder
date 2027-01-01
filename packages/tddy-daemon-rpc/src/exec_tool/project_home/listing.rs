@@ -1,8 +1,7 @@
 use std::collections::HashMap;
 use std::path::Path;
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_daemon_kernel::live_sessions::LiveSessions;
-use tddy_daemon_kernel::user_paths::projects_path_for_user;
+use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
 use tddy_session_activity_api::api::session_records::{SessionEntry, SessionRecords};
 
 /// One session as the target resolver reads it: its `.session.yaml`, its changeset's branch, and the
@@ -16,11 +15,9 @@ pub(super) fn session_rows(
     records: &dyn SessionRecords,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &Path,
-    tddy_data_dir: &Path,
-    os_user: &str,
+    projects_dir: Option<&Path>,
     live: &LiveSessions,
 ) -> anyhow::Result<Vec<SessionRow>> {
-    let projects_dir = projects_path_for_user(os_user, Some(tddy_data_dir));
     // A project's main branch is the diff base of every session in it, so each is read once.
     let mut main_branch_refs: HashMap<String, Option<String>> = HashMap::new();
     let mut rows = Vec::new();
@@ -39,7 +36,7 @@ pub(super) fn session_rows(
             None => main_branch_refs
                 .entry(entry.project_id.clone())
                 .or_insert_with(|| {
-                    let dir = projects_dir.as_ref()?;
+                    let dir = projects_dir?;
                     tddy_projects::project_storage::find_project_on(
                         fs.as_ref(),
                         dir,

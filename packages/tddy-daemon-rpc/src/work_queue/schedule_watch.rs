@@ -63,7 +63,7 @@ impl Armer {
         &self,
         fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
         vaults: Option<Arc<dyn tddy_credentials_api::api::CredentialVaults>>,
-        resolver: tddy_daemon_kernel::SessionUserResolver,
+        resolver: tddy_daemon_kernel_api::api::SessionUserResolver,
         probe: Option<
             tddy_session_lifecycle::connection_service::session_acting_identity::AccountIdentityProbe,
         >,
@@ -322,8 +322,8 @@ impl super::WorkQueueRpcHandler {
     /// Each mapped OS user once (its first `users[]` row), with the sessions base its queues are under.
     pub(crate) fn sessions_bases_of(
         &self,
-        users: &[tddy_daemon_kernel::config::UserMapping],
-    ) -> Vec<(tddy_daemon_kernel::config::UserMapping, PathBuf)> {
+        users: &[tddy_daemon_kernel_config::UserMapping],
+    ) -> Vec<(tddy_daemon_kernel_config::UserMapping, PathBuf)> {
         let mut seen = HashSet::new();
         users
             .iter()

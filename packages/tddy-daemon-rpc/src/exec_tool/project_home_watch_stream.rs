@@ -57,7 +57,8 @@ pub(super) async fn hold_and_take(
     request: WatchStreamRequest,
     this_host: String,
 ) -> Result<Value, String> {
-    let deadline_unix_ms = tddy_daemon_kernel::now_unix_ms().saturating_add(request.timeout_ms);
+    let deadline_unix_ms =
+        tddy_daemon_kernel_api::api::now_unix_ms().saturating_add(request.timeout_ms);
     let deadline = Instant::now() + Duration::from_millis(request.timeout_ms);
     let settle = Duration::from_millis(request.settle_ms);
     // The wait's activity filter, validated here rather than stored: it narrows this call only.
@@ -95,7 +96,7 @@ pub(super) async fn hold_and_take(
                 &request.watch_ids,
                 ack_seq.take(),
                 &pick,
-                tddy_daemon_kernel::now_unix_ms(),
+                tddy_daemon_kernel_api::api::now_unix_ms(),
             )
             .await
         {
@@ -123,7 +124,7 @@ pub(super) async fn hold_and_take(
                 &batch.stream_id,
                 scope.clone(),
                 deadline_unix_ms,
-                tddy_daemon_kernel::now_unix_ms(),
+                tddy_daemon_kernel_api::api::now_unix_ms(),
             ));
         }
         let mut stop = watches.watch_wait_stop(&batch.stream_id);
@@ -221,7 +222,7 @@ fn stopped_answer(
     next_ack_seq: Option<u64>,
 ) -> Value {
     let other_wait_ids: Vec<String> = watches
-        .pending_waits_of(owner, tddy_daemon_kernel::now_unix_ms())
+        .pending_waits_of(owner, tddy_daemon_kernel_api::api::now_unix_ms())
         .into_iter()
         .map(|wait| wait.wait_id)
         .filter(|id| id != wait_id)
@@ -288,7 +289,7 @@ impl ProjectHomeWatchStreamPort for DaemonProjectHome {
             os_user: self.os_user.clone(),
         };
         let waits = watches
-            .pending_waits_of(&owner, tddy_daemon_kernel::now_unix_ms())
+            .pending_waits_of(&owner, tddy_daemon_kernel_api::api::now_unix_ms())
             .into_iter()
             .map(|wait| {
                 json!({
@@ -315,7 +316,7 @@ impl ProjectHomeWatchStreamPort for DaemonProjectHome {
             os_user: self.os_user.clone(),
         };
         let stopped = watches
-            .stop_own_wait(&owner, wait_id, tddy_daemon_kernel::now_unix_ms())
+            .stop_own_wait(&owner, wait_id, tddy_daemon_kernel_api::api::now_unix_ms())
             .map_err(|refusal| refusal.to_string())?;
         let mut answer = Map::new();
         answer.insert("wait_id".to_string(), json!(stopped.wait_id));

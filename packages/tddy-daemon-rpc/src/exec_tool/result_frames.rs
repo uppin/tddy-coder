@@ -3,7 +3,7 @@
 //! Moved from `tddy-session-lifecycle`'s `connection_service.rs` with the exec-tool handlers, its
 //! only caller.
 
-use tddy_daemon_kernel::HOST_DOCUMENT_FRAME_BYTES;
+use tddy_daemon_kernel_api::api::HOST_DOCUMENT_FRAME_BYTES;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolChunk, ExecuteToolResponse};
 
 /// Bytes of tool result carried per `StreamExecuteTool` frame.

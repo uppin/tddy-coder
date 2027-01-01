@@ -377,7 +377,9 @@ impl super::ExecToolRpcHandler {
         req: &ExecuteToolRequest,
         sessions_base: &std::path::Path,
     ) -> Result<ExecuteToolResponse, Status> {
-        let local = tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(&self.config);
+        let local = tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config(
+            &self.config,
+        );
         if let Some(host) = target_daemon_instance_id(&req.args_json).filter(|host| *host != local)
         {
             let addressed = ExecuteToolRequest {

@@ -19,7 +19,7 @@ use prost::Message;
 #[cfg(feature = "session-stores")]
 use tddy_automations_api::api::host_automations::HostAutomations;
 use tddy_daemon_extensions::PeerForwarder;
-use tddy_daemon_kernel::peer_forwarding::CommonRoom;
+use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_daemon_rpc::RpcHandlers;
 use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource};
@@ -374,12 +374,12 @@ pub fn a_host_serving_another_user(instance_id: &str, peers: &Arc<InProcessPeers
         ),
     )
     .unwrap();
-    let config = tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path)
+    let config = tddy_daemon_kernel_config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path)
         .expect("config must parse");
     host_built_by(instance_id, peers, config)
 }
 
-fn config_mapping_test_user_to(os_user: &str) -> tddy_daemon_kernel::config::DaemonConfig {
+fn config_mapping_test_user_to(os_user: &str) -> tddy_daemon_kernel_config::DaemonConfig {
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("daemon.yaml");
     std::fs::write(&path, "").unwrap();
@@ -388,12 +388,12 @@ fn config_mapping_test_user_to(os_user: &str) -> tddy_daemon_kernel::config::Dae
         format!("- github_user: \"{TEST_USER}\"\n  os_user: \"{os_user}\"\n"),
     )
     .unwrap();
-    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path)
+    tddy_daemon_kernel_config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path)
         .expect("config must parse")
 }
 
 fn daemon_over(
-    config: tddy_daemon_kernel::config::DaemonConfig,
+    config: tddy_daemon_kernel_config::DaemonConfig,
     instance_id: &str,
     sessions_base: &Path,
     peers: Arc<InProcessPeers>,
@@ -413,7 +413,7 @@ fn daemon_over(
 /// [`daemon_over`], with `customise` given the host before its handlers are installed on it: the
 /// `with_*` a suite wants on it, which cannot be added afterwards.
 fn daemon_over_customised(
-    config: tddy_daemon_kernel::config::DaemonConfig,
+    config: tddy_daemon_kernel_config::DaemonConfig,
     instance_id: &str,
     sessions_base: &Path,
     peers: Arc<InProcessPeers>,
@@ -440,7 +440,7 @@ fn daemon_over_customised(
 /// filed under, the id it answers the common room under (`registered_as`, which differs from
 /// `instance_id` on a daemon that mints its routing id per run), and the roster it routes against.
 pub struct DaemonShape {
-    pub config: tddy_daemon_kernel::config::DaemonConfig,
+    pub config: tddy_daemon_kernel_config::DaemonConfig,
     pub instance_id: String,
     pub registered_as: String,
     pub roster: Arc<dyn EligibleDaemonSource>,
@@ -448,7 +448,7 @@ pub struct DaemonShape {
 
 impl DaemonShape {
     /// The config with the daemon's own id pinned into it, as every builder does before it builds.
-    fn configured(&self) -> tddy_daemon_kernel::config::DaemonConfig {
+    fn configured(&self) -> tddy_daemon_kernel_config::DaemonConfig {
         let mut config = self.config.clone();
         config.daemon_instance_id = Some(self.instance_id.clone());
         config
@@ -457,7 +457,7 @@ impl DaemonShape {
 
 /// [`DaemonShape`] from its parts, the way most builders name them.
 fn a_daemon_shape(
-    config: tddy_daemon_kernel::config::DaemonConfig,
+    config: tddy_daemon_kernel_config::DaemonConfig,
     instance_id: &str,
     registered_as: &str,
     roster: Arc<dyn EligibleDaemonSource>,
@@ -500,7 +500,7 @@ fn daemon_over_with_host_service(
         None,
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         routing,
-        Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+        Arc::new(tddy_daemon_kernel_api::api::operator_channel::NoOperatorChannel),
         terminals,
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
@@ -558,7 +558,7 @@ fn with_worktree_operations(host: DaemonSessionHost, _sessions_base: &Path) -> D
 /// The host service over `operator_home` a daemon built by [`daemon_over_customised`]
 /// answers host questions from: the daemon's own config and resolver, the fixture's files.
 fn a_host_service_over(
-    config: &tddy_daemon_kernel::config::DaemonConfig,
+    config: &tddy_daemon_kernel_config::DaemonConfig,
     sessions_base: &Path,
     operator_home: PathBuf,
 ) -> Arc<tddy_host_service::HostServiceImpl> {
@@ -739,7 +739,7 @@ pub fn a_host(instance_id: &str, peers: &Arc<InProcessPeers>) -> Host {
 pub fn a_host_configured(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
-    config: tddy_daemon_kernel::config::DaemonConfig,
+    config: tddy_daemon_kernel_config::DaemonConfig,
 ) -> Host {
     host_built_by(instance_id, peers, config)
 }
@@ -769,7 +769,7 @@ pub fn a_host_minting_a_routing_id_per_run(
 /// startup timestamp appended to the routing id.
 pub fn a_config_minting_a_routing_id_per_run(
     instance_id: &str,
-) -> tddy_daemon_kernel::config::DaemonConfig {
+) -> tddy_daemon_kernel_config::DaemonConfig {
     let mut config = test_config(tddy_fs_testing::disk_fs());
     config.daemon_instance_id = Some(instance_id.to_string());
     config.daemon_instance_id_append_startup_timestamp = true;
@@ -852,7 +852,7 @@ pub fn a_host_as_current_user_with_operator_home_running_claude_as(
 fn host_built_by(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
-    config: tddy_daemon_kernel::config::DaemonConfig,
+    config: tddy_daemon_kernel_config::DaemonConfig,
 ) -> Host {
     host_built_with(instance_id, peers, config, |host, _sessions| host)
 }
@@ -1165,7 +1165,7 @@ pub fn a_host_relaying_shaped(
     instance_id: &str,
     registered_as: &str,
     peers: &Arc<InProcessPeers>,
-    config: tddy_daemon_kernel::config::DaemonConfig,
+    config: tddy_daemon_kernel_config::DaemonConfig,
     roster: Arc<dyn EligibleDaemonSource>,
     timings: tddy_daemon_rpc::exec_tool::watch_wake::WakeTimings,
     retry: std::time::Duration,
@@ -1354,7 +1354,7 @@ pub fn a_host_recording_notifications(
 fn host_built_with(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
-    config: tddy_daemon_kernel::config::DaemonConfig,
+    config: tddy_daemon_kernel_config::DaemonConfig,
     customise: impl FnOnce(DaemonSessionHost, &Path) -> DaemonSessionHost,
 ) -> Host {
     host_built_on_roster(
@@ -1372,7 +1372,7 @@ fn host_built_with(
 fn host_built_on_roster(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
-    config: tddy_daemon_kernel::config::DaemonConfig,
+    config: tddy_daemon_kernel_config::DaemonConfig,
     roster: Arc<dyn EligibleDaemonSource>,
     customise: impl FnOnce(DaemonSessionHost, &Path) -> DaemonSessionHost,
 ) -> Host {
@@ -1435,7 +1435,7 @@ fn host_built_on_roster_named(
 fn host_built_with_host_service(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
-    config: tddy_daemon_kernel::config::DaemonConfig,
+    config: tddy_daemon_kernel_config::DaemonConfig,
     operator_home: PathBuf,
     customise: impl FnOnce(DaemonSessionHost, &Path) -> DaemonSessionHost,
 ) -> Host {
@@ -1536,7 +1536,7 @@ pub fn a_host_recording_metrics(
 pub fn a_host_capturing_with(
     instance_id: &str,
     peers: &Arc<InProcessPeers>,
-    config: tddy_daemon_kernel::config::DaemonConfig,
+    config: tddy_daemon_kernel_config::DaemonConfig,
     capturer: Arc<dyn tddy_process_capture_api::api::AgentCapturer>,
 ) -> Host {
     host_built_with(instance_id, peers, config, move |host, _sessions| {

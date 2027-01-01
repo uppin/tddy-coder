@@ -19,13 +19,12 @@ use tddy_tool_engine::work_queue_tools::SessionFileScope;
 ///
 /// `named_session_id` empty or absent is the queue owner's own session — the same reading the
 /// proto arm and the agent tool give an empty `session_id`. The gate reads the session's
-/// `.session.yaml` under the sessions base the host-document resolver itself derives
+/// `.session.yaml` under `sessions_base`, the one the host-document resolver itself derives
 /// (`sessions_base_for_user`), so the gate and the read can never disagree about which directory
-/// tree the session lives in.
+/// tree the session lives in. `None` is a user with no sessions directory, which is refused.
 pub(crate) fn session_file_read_of(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    os_user: &str,
-    tddy_data_dir: &Path,
+    sessions_base: Option<&Path>,
     queue_project_id: &str,
     queue_owner_session_id: &str,
     named_session_id: Option<&str>,
@@ -36,10 +35,9 @@ pub(crate) fn session_file_read_of(
         .filter(|id| !id.is_empty())
         .unwrap_or(queue_owner_session_id);
     let sessions_base =
-        tddy_daemon_kernel::user_paths::sessions_base_for_user(os_user, Some(tddy_data_dir))
-            .ok_or_else(|| "could not resolve the sessions path".to_string())?;
+        sessions_base.ok_or_else(|| "could not resolve the sessions path".to_string())?;
     let session_dir: PathBuf =
-        tddy_core::session_lifecycle::unified_session_dir_path(&sessions_base, session_id);
+        tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, session_id);
     let metadata =
         tddy_core::read_session_metadata_on(fs.as_ref(), &session_dir).map_err(|error| {
             format!(

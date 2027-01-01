@@ -11,9 +11,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::user_paths::projects_path_for_user;
-use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
+use tddy_daemon_kernel_api::api::{SessionUserResolver, SessionsBaseResolver};
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_daemon_rpc::WorkQueueServiceImpl;
 use tddy_daemon_rpc::{build_project_entry, ProjectServiceImpl};
 use tddy_daemon_rpc::{
@@ -84,7 +83,7 @@ impl ADaemon {
             None,
             tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
             tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
-            Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+            Arc::new(tddy_daemon_kernel_api::api::operator_channel::NoOperatorChannel),
             Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
             tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
             tddy_sandbox_testing::a_sandbox_ports(),
@@ -135,7 +134,10 @@ struct ARunningDaemon {
 impl ARunningDaemon {
     /// Registers a project for the one caller, the way `CreateProject` would have.
     fn with_a_registered_project(self, name: &str) -> Self {
-        let projects_dir = projects_path_for_user(OS_USER, Some(&self.tddy_data_dir))
+        let projects_dir = self
+            .host
+            .user_dirs()
+            .projects_path_for_user(OS_USER, Some(&self.tddy_data_dir))
             .expect("the caller's projects directory");
         project_storage::add_project_on(
             &tddy_fs_testing::DiskFs,

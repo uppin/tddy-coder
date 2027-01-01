@@ -9,7 +9,6 @@ use super::project_stacks::work_queue_target;
 use super::{wire_same_anyhow, WorkQueueRpcHandler};
 use std::path::PathBuf;
 use std::sync::Arc;
-use tddy_daemon_kernel::user_paths::{projects_path_for_user, sessions_base_for_user};
 use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_projects::project_storage;
 use tddy_rpc::{Code, Request, Response, Status};
@@ -70,7 +69,9 @@ impl WorkQueueRpcHandler {
         if req.branch.trim().is_empty() {
             return Err(Status::invalid_argument("branch is required"));
         }
-        let sessions_base = sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         // `None` when nothing in the session directory names a checkout: every repo-derived leg below
         // then reads as absent or unavailable, never as a confident answer about a repo we don't know.
@@ -256,7 +257,9 @@ impl WorkQueueRpcHandler {
         if req.branch.trim().is_empty() {
             return Err(Status::invalid_argument("branch is required"));
         }
-        let sessions_base = sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         // An orchestrator never gets a worktree, so its `changeset.yaml` records no checkout and only
         // `.session.yaml` names the one it plans over. `pr_status_for_caller` resolves the GitHub
@@ -300,9 +303,13 @@ impl WorkQueueRpcHandler {
             ));
         }
         let os_user = resolve_os_user(&self.config, &self.user_resolver, &req.session_token)?;
-        let sessions_base = sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
-        let projects_dir = projects_path_for_user(&os_user, Some(&self.tddy_data_dir))
+        let projects_dir = self
+            .user_dirs
+            .projects_path_for_user(&os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve projects path"))?;
         // This daemon's own checkout of the same logical project. The answer is a remote-tracking
         // ref, so the asking daemon's checkout and this one need only share an origin — never a path.

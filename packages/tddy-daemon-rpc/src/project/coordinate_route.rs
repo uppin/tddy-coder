@@ -1,8 +1,8 @@
 //! Where a project-coordinate RPC runs: on this daemon, or forwarded to the peer its
 //! `daemon_instance_id` names. One routing rule for every per-host project setter.
 
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
-use tddy_daemon_kernel::peer_forwarding::{classify_peer_route, CommonRoom, PeerRoute};
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_api::api::peer_forwarding::{classify_peer_route, CommonRoom, PeerRoute};
 use tddy_rpc::Status;
 
 use super::ProjectRpcHandler;

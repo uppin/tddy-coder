@@ -12,7 +12,6 @@ use std::path::Path;
 use serde_json::{json, Value};
 use tddy_agent_launch::conversation_spawn::session_tool_role;
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
@@ -172,7 +171,7 @@ impl ExecToolRpcHandler {
                 WatchFilter::inbox_of(&owner.session_id),
                 WatchOptions { wake_when_idle },
                 std::time::Duration::from_secs(ttl_seconds),
-                tddy_daemon_kernel::now_unix_ms(),
+                tddy_daemon_kernel_api::api::now_unix_ms(),
             )
             .await
         {
@@ -187,7 +186,9 @@ impl ExecToolRpcHandler {
             Ok(parts) => parts,
             Err(refusal) => return Ok(outcome_err(refusal)),
         };
-        let listed = watches.list(owner, tddy_daemon_kernel::now_unix_ms()).await;
+        let listed = watches
+            .list(owner, tddy_daemon_kernel_api::api::now_unix_ms())
+            .await;
         Ok(outcome_ok(
             json!({
                 "watches": listed
@@ -259,7 +260,7 @@ impl ExecToolRpcHandler {
                     &watch_id,
                     std::time::Duration::from_secs(ttl_seconds),
                     wake_when_idle,
-                    tddy_daemon_kernel::now_unix_ms(),
+                    tddy_daemon_kernel_api::api::now_unix_ms(),
                 )
                 .await
                 .map(|watch| watch_json(&watch, None).to_string())
@@ -287,7 +288,9 @@ impl ExecToolRpcHandler {
             }
         };
         if wake {
-            let takes_a_turn = sessions_base_for_user(&owner.os_user, Some(&self.tddy_data_dir))
+            let takes_a_turn = self
+                .user_dirs
+                .sessions_base_for_user(&owner.os_user, Some(&self.tddy_data_dir))
                 .map(|base| unified_session_dir_path(&base, &owner.session_id))
                 .and_then(|dir| tddy_core::read_session_metadata_on(self.fs.as_ref(), &dir).ok())
                 .and_then(|metadata| self.wake_submit_key(&metadata, &owner.session_id))
@@ -338,7 +341,9 @@ impl ExecToolRpcHandler {
             owner.clone(),
             owner.session_id.clone(),
             request,
-            tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(&self.config),
+            tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config(
+                &self.config,
+            ),
         )
         .await
         {
@@ -358,7 +363,7 @@ impl ExecToolRpcHandler {
         watch_id: &str,
     ) -> Result<(), String> {
         let live = watches
-            .list(owner, tddy_daemon_kernel::now_unix_ms())
+            .list(owner, tddy_daemon_kernel_api::api::now_unix_ms())
             .await
             .iter()
             .any(|listed| listed.watch.watch_id == watch_id);

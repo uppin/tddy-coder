@@ -8,8 +8,8 @@ use super::{home_caller_confirmation::forwarding_daemon, ExecToolRpcHandler};
 use async_trait::async_trait;
 use prost::Message as _;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
-use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
-use tddy_daemon_kernel::peer_forwarding::PeerRoute;
+use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
+use tddy_daemon_kernel_api::api::peer_forwarding::PeerRoute;
 use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::exec_tools::{
@@ -83,7 +83,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
             let slot = self.peer_routing.common_room_slot("StreamExecuteTool")?;
             // A forwarded stream that stalls terminates as an *error*, so a truncated tool result
             // can never reach the caller looking complete.
-            let mut conn_rx = tddy_daemon_kernel::peer_calls::forward_stream_execute_tool(
+            let mut conn_rx = tddy_daemon_kernel_api::api::peer_calls::forward_stream_execute_tool(
                 slot,
                 &peer_instance_id,
                 &req_conn,
@@ -127,7 +127,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
                         self.fs.as_ref(),
                         &self.config,
                         &self.user_resolver,
-                        &tddy_daemon_kernel::user_paths::OsUserDirs,
+                        self.user_dirs.as_ref(),
                         &self.tddy_data_dir,
                         &req_conn,
                     )?;
@@ -173,7 +173,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
                 .iter()
                 .map(|e| e.instance_id.0.clone())
                 .collect();
-            match tddy_daemon_kernel::peer_forwarding::classify_peer_route(
+            match tddy_daemon_kernel_api::api::peer_forwarding::classify_peer_route(
                 &local_id,
                 requested_daemon,
                 &eligible_ids,
@@ -182,7 +182,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
                     log::info!("ListExecTools: rejected daemon routing: {}", msg);
                     return Err(Status::invalid_argument(msg));
                 }
-                Ok(tddy_daemon_kernel::peer_forwarding::PeerRoute::Forward {
+                Ok(tddy_daemon_kernel_api::api::peer_forwarding::PeerRoute::Forward {
                     peer_instance_id,
                 }) => {
                     log::info!(
@@ -208,7 +208,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
                     })?;
                     return Ok(Response::new(wire_same(&inner)?));
                 }
-                Ok(tddy_daemon_kernel::peer_forwarding::PeerRoute::Local) => {
+                Ok(tddy_daemon_kernel_api::api::peer_forwarding::PeerRoute::Local) => {
                     // Fall through to local execution below.
                 }
             }
@@ -249,7 +249,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
                 .iter()
                 .map(|e| e.instance_id.0.clone())
                 .collect();
-            match tddy_daemon_kernel::peer_forwarding::classify_peer_route(
+            match tddy_daemon_kernel_api::api::peer_forwarding::classify_peer_route(
                 &local_id,
                 requested_daemon,
                 &eligible_ids,
@@ -258,7 +258,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
                     log::info!("ListSessionToolCalls: rejected daemon routing: {}", msg);
                     return Err(Status::invalid_argument(msg));
                 }
-                Ok(tddy_daemon_kernel::peer_forwarding::PeerRoute::Forward {
+                Ok(tddy_daemon_kernel_api::api::peer_forwarding::PeerRoute::Forward {
                     peer_instance_id,
                 }) => {
                     log::info!(
@@ -285,7 +285,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
                         })?;
                     return Ok(Response::new(wire_same(&inner)?));
                 }
-                Ok(tddy_daemon_kernel::peer_forwarding::PeerRoute::Local) => {
+                Ok(tddy_daemon_kernel_api::api::peer_forwarding::PeerRoute::Local) => {
                     // Fall through to local execution below.
                 }
             }
@@ -304,11 +304,10 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
             .map_err(|e| Status::invalid_argument(e.message()))?;
 
         // Resolve the sessions base path.
-        let sessions_base = tddy_daemon_kernel::user_paths::sessions_base_for_user(
-            os_user,
-            Some(&self.tddy_data_dir),
-        )
-        .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
+            .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
 
         let session_dir = unified_session_dir_path(&sessions_base, &req.session_id);
 
@@ -374,7 +373,7 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
             self.fs.as_ref(),
             &self.config,
             &self.user_resolver,
-            &tddy_daemon_kernel::user_paths::OsUserDirs,
+            self.user_dirs.as_ref(),
             &self.tddy_data_dir,
             &as_exec_tool,
         )?;
@@ -521,7 +520,7 @@ impl ExecToolRpcHandler {
             self.fs.as_ref(),
             &self.config,
             &self.user_resolver,
-            &tddy_daemon_kernel::user_paths::OsUserDirs,
+            self.user_dirs.as_ref(),
             &self.tddy_data_dir,
             &req_conn,
         )?;

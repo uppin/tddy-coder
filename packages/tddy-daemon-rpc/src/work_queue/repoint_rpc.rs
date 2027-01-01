@@ -10,7 +10,6 @@ use super::project_stacks::{require_a_stack, work_queue_target};
 use super::WorkQueueRpcHandler;
 use crate::exec_tool::work_queue_tools::attached_github;
 use std::sync::Arc;
-use tddy_daemon_kernel::user_paths::{projects_path_for_user, sessions_base_for_user};
 use tddy_projects::project_storage;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::work_queue::{RepointWorkItemRequest, RepointWorkItemResponse};
@@ -36,7 +35,9 @@ impl WorkQueueRpcHandler {
         if req.item_id.trim().is_empty() {
             return Err(Status::invalid_argument("node_id is required"));
         }
-        let sessions_base = sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         let session_dir = self.session_dir_for_target(&sessions_base, &target)?;
         require_a_stack(&self.fs, &session_dir)?;
@@ -113,7 +114,9 @@ impl WorkQueueRpcHandler {
             let project_id = tddy_core::read_session_metadata_on(self.fs.as_ref(), &session_dir)
                 .map_err(|e| format!("the orchestrator's session metadata could not be read: {e}"))?
                 .project_id;
-            let projects_dir = projects_path_for_user(os_user, Some(&self.tddy_data_dir))
+            let projects_dir = self
+                .user_dirs
+                .projects_path_for_user(os_user, Some(&self.tddy_data_dir))
                 .ok_or_else(|| "could not resolve the projects path".to_string())?;
             let project = project_storage::find_project_on(
                 self.fs.as_ref(),

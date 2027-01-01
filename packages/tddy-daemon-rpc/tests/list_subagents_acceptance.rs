@@ -7,7 +7,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::Request;
 use tddy_service_interface::proto::catalog::{CatalogService, ListSubagentsRequest};
@@ -46,7 +46,7 @@ fn service_with_config(config: DaemonConfig, tddy_data_dir: PathBuf) -> TestDaem
             None,
             tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
             tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
-            Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+            Arc::new(tddy_daemon_kernel_api::api::operator_channel::NoOperatorChannel),
             Arc::new(
                 tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
                     tddy_fs_testing::disk_fs(),

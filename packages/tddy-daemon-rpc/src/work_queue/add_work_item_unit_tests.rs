@@ -13,7 +13,7 @@ use std::sync::Arc;
 use super::WorkQueueRpcHandler;
 use tddy_core::changeset::Changeset;
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
+use tddy_daemon_kernel_api::api::{SessionUserResolver, SessionsBaseResolver};
 use tddy_rpc::Request;
 use tddy_service_interface::proto::work_queue::{AddWorkItemRequest, WorkQueueService};
 use tddy_session_lifecycle::cli_session_manager::CliSessionManager;
@@ -21,7 +21,7 @@ use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 
 use super::WorkQueueServiceImpl;
 
-fn make_unit_config() -> tddy_daemon_kernel::config::DaemonConfig {
+fn make_unit_config() -> tddy_daemon_kernel_config::DaemonConfig {
     let yaml = "";
     let dir = tempfile::tempdir().unwrap();
     let path = dir.path().join("config.yaml");
@@ -34,7 +34,7 @@ fn make_unit_config() -> tddy_daemon_kernel::config::DaemonConfig {
         "- github_user: \"u\"\n  os_user: \"u\"\n",
     )
     .unwrap();
-    tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
+    tddy_daemon_kernel_config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &path).unwrap()
 }
 
 fn make_unit_stack_service(
@@ -65,7 +65,7 @@ pub(super) fn make_unit_connection(sessions_base: std::path::PathBuf) -> DaemonS
         None,
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
-        Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+        Arc::new(tddy_daemon_kernel_api::api::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
         tddy_agent_launch::host_coding_agents::no_coding_agents(std::sync::Arc::new(
             tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),

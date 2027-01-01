@@ -8,7 +8,7 @@ use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
-use tddy_daemon_kernel::user_paths::projects_path_for_user;
+use tddy_daemon_kernel_api::api::UserDirs;
 use tddy_host_service::HostServiceImpl;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
@@ -69,6 +69,8 @@ pub(in crate::exec_tool) struct DaemonProjectHome {
     pub(in crate::exec_tool) os_user: String,
     pub(in crate::exec_tool) sessions_base: PathBuf,
     pub(super) tddy_data_dir: PathBuf,
+    /// Where a user's sessions and projects live, as the host resolves it.
+    pub(super) user_dirs: Arc<dyn UserDirs>,
     /// Reads the signed-in person's vault for a target's GitHub identity, as a session start does.
     pub(super) identity: SessionAccountAccess,
     /// This host, as the eligible-daemon roster names it; every session it lists carries it.
@@ -241,8 +243,9 @@ impl DaemonProjectHome {
 
     pub(super) async fn rows(&self) -> anyhow::Result<Vec<SessionRow>> {
         let sessions_base = self.sessions_base.clone();
-        let tddy_data_dir = self.tddy_data_dir.clone();
-        let os_user = self.os_user.clone();
+        let projects_dir = self
+            .user_dirs
+            .projects_path_for_user(&self.os_user, Some(&self.tddy_data_dir));
         let live = self.terminals.live_sessions().await;
         let fs = std::sync::Arc::clone(&self.fs);
         let records = Arc::clone(&self.records);
@@ -251,8 +254,7 @@ impl DaemonProjectHome {
                 records.as_ref(),
                 &fs,
                 &sessions_base,
-                &tddy_data_dir,
-                &os_user,
+                projects_dir.as_deref(),
                 &live,
             )
         })
@@ -261,16 +263,15 @@ impl DaemonProjectHome {
     }
 }
 
-/// The project `project_id` registered for `os_user`, or why it could not be read.
+/// The project `project_id` registered in `projects_dir`, or why it could not be read. `None` is a
+/// user with no projects directory, which is refused.
 pub(super) fn registered_project(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    tddy_data_dir: &Path,
-    os_user: &str,
+    projects_dir: Option<&Path>,
     project_id: &str,
 ) -> Result<tddy_projects::project_storage::ProjectData, String> {
-    let projects_dir = projects_path_for_user(os_user, Some(tddy_data_dir))
-        .ok_or_else(|| "could not resolve projects path".to_string())?;
-    tddy_projects::project_storage::find_project_on(fs.as_ref(), &projects_dir, project_id)
+    let projects_dir = projects_dir.ok_or_else(|| "could not resolve projects path".to_string())?;
+    tddy_projects::project_storage::find_project_on(fs.as_ref(), projects_dir, project_id)
         .map_err(|e| e.to_string())?
         .ok_or_else(|| "project not found".to_string())
 }

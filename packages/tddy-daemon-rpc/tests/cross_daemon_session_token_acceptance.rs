@@ -7,7 +7,7 @@ use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
 use tddy_daemon_auth_session_tokens::{KeyDirectory, SessionTokens};
-use tddy_daemon_kernel::SessionsBaseResolver;
+use tddy_daemon_kernel_api::api::SessionsBaseResolver;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_github_session_token::{
     Ed25519SigningKey, Ed25519VerifyingKey, KeyId, SessionTokenSigner,
@@ -98,7 +98,7 @@ fn a_peer_daemon(
             None,
             tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
             tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
-            Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+            Arc::new(tddy_daemon_kernel_api::api::operator_channel::NoOperatorChannel),
             Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
             tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
             tddy_sandbox_testing::a_sandbox_ports(),

@@ -28,11 +28,11 @@ use tddy_host_service::peer_forwarding::PeerForwarding;
 use async_trait::async_trait;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_daemon_auth_session_tokens::SessionTokens;
-use tddy_daemon_kernel::config::DaemonConfig;
-use tddy_daemon_kernel::daemon_identity::{
+use tddy_daemon_kernel_api::api::daemon_identity::{
     local_base_instance_id_for_config, local_instance_id_for_config,
 };
-use tddy_daemon_kernel::user_paths::sessions_base_for_user;
+use tddy_daemon_kernel_api::api::UserDirs;
+use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_github_session_token::{GitHubUser, TokenPrincipal};
 use tddy_rpc::{Request, RequestTransport, Status};
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
@@ -141,6 +141,7 @@ impl RelayCredentials {
 struct DaemonRelayPorts {
     config: DaemonConfig,
     tddy_data_dir: PathBuf,
+    user_dirs: Arc<dyn UserDirs>,
     credentials: RelayCredentials,
 }
 
@@ -162,7 +163,8 @@ impl RelayPorts for DaemonRelayPorts {
     }
 
     fn sessions_base_for(&self, os_user: &str) -> Option<PathBuf> {
-        sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
+        self.user_dirs
+            .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
     }
 
     async fn relay(&self, host: &str, request: &RelayRequest) -> Result<RelayAck, String> {
@@ -217,6 +219,7 @@ impl ExecToolRpcHandler {
         let ports = Arc::new(DaemonRelayPorts {
             config: self.config.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),
+            user_dirs: Arc::clone(&self.user_dirs),
             credentials: self.relay_credentials(),
         });
         let relay = match log.open_relay(ports, &state_dir) {
@@ -323,7 +326,9 @@ impl ExecToolRpcHandler {
                 "GitHub user {github_user} is not mapped to an OS user on this host"
             ))
         })?;
-        let sessions_base = sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))
+        let sessions_base = self
+            .user_dirs
+            .sessions_base_for_user(&os_user, Some(&self.tddy_data_dir))
             .ok_or_else(|| Status::internal("could not resolve sessions path"))?;
         Ok((os_user, sessions_base))
     }
@@ -431,7 +436,7 @@ impl ExecToolRpcHandler {
             os_user: os_user.to_string(),
         };
         watches
-            .list(&owner, tddy_daemon_kernel::now_unix_ms())
+            .list(&owner, tddy_daemon_kernel_api::api::now_unix_ms())
             .await
             .iter()
             .any(|listed| listed.watch.filter.session_ids.contains(&record.session_id))

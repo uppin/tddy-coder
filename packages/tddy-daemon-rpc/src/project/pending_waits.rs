@@ -39,7 +39,7 @@ impl ProjectRpcHandler {
         let os_user = self.os_user_of(&req.session_token)?;
         let watches = self.watches()?;
         let waits = watches
-            .pending_waits_in_project(&req.project_id, tddy_daemon_kernel::now_unix_ms())
+            .pending_waits_in_project(&req.project_id, tddy_daemon_kernel_api::api::now_unix_ms())
             .into_iter()
             .filter(|wait| wait.owner.os_user == os_user)
             .map(|wait| PendingWait {
@@ -73,7 +73,7 @@ impl ProjectRpcHandler {
                 &req.project_id,
                 &req.wait_id,
                 &os_user,
-                tddy_daemon_kernel::now_unix_ms(),
+                tddy_daemon_kernel_api::api::now_unix_ms(),
             )
             .map_err(|refusal| Status::failed_precondition(refusal.to_string()))?;
         Ok(Response::new(CancelPendingWaitResponse { cancelled: true }))

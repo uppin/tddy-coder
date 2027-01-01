@@ -203,8 +203,9 @@ impl ExecToolRpcHandler {
         sessions_base: &Path,
     ) -> Result<DaemonStackGitTools, Status> {
         let stacks = self.work_queue_tool_port(req, os_user.clone(), sessions_base);
-        let local_id =
-            tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(&self.config);
+        let local_id = tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config(
+            &self.config,
+        );
         let home = self.project_home_port(req, os_user.clone(), sessions_base, None, local_id)?;
         let store = WorkQueueStore::with_fs(sessions_base, std::sync::Arc::clone(&self.fs));
         Ok(DaemonStackGitTools {

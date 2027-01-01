@@ -21,10 +21,9 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_daemon_kernel::session_notification::{
+use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
 use tddy_session_activity_api::api::project_notifications::ProjectNotificationRecord;
 use tddy_session_activity_api::api::session_watches::{
@@ -273,7 +272,9 @@ impl ExecToolRpcHandler {
         let Some(watches) = self.project_home_host.session_watches.as_deref() else {
             return Vec::new();
         };
-        let Some(sessions_base) = sessions_base_for_user(&cue.os_user, Some(&self.tddy_data_dir))
+        let Some(sessions_base) = self
+            .user_dirs
+            .sessions_base_for_user(&cue.os_user, Some(&self.tddy_data_dir))
         else {
             return Vec::new();
         };
@@ -300,7 +301,7 @@ impl ExecToolRpcHandler {
         else {
             return Vec::new();
         };
-        let now = tddy_daemon_kernel::now_unix_ms();
+        let now = tddy_daemon_kernel_api::api::now_unix_ms();
         let mut concerned = Vec::new();
         for session in sessions {
             if session.project_id != project_id {
@@ -365,7 +366,9 @@ impl ExecToolRpcHandler {
         let Some(watches) = self.project_home_host.session_watches.as_deref() else {
             return false;
         };
-        let Some(sessions_base) = sessions_base_for_user(&owner.os_user, Some(&self.tddy_data_dir))
+        let Some(sessions_base) = self
+            .user_dirs
+            .sessions_base_for_user(&owner.os_user, Some(&self.tddy_data_dir))
         else {
             return false;
         };
@@ -396,7 +399,7 @@ impl ExecToolRpcHandler {
             })
         });
         let outcome = watches
-            .deliver_wake(owner, tddy_daemon_kernel::now_unix_ms(), deliver)
+            .deliver_wake(owner, tddy_daemon_kernel_api::api::now_unix_ms(), deliver)
             .await;
         match outcome {
             Ok(_) => pasted.load(Ordering::SeqCst),
@@ -416,7 +419,7 @@ impl ExecToolRpcHandler {
 mod tests {
     use std::time::Duration;
 
-    use tddy_daemon_kernel::session_notification::{
+    use tddy_daemon_kernel_api::api::session_notification::{
         SessionNotificationKind, SessionNotificationSource,
     };
     use tddy_session_activity_api::api::project_notifications::ProjectNotificationRecord;
@@ -433,13 +436,15 @@ mod tests {
             source: SessionNotificationSource::PendingQuestion,
             text: "🔔 Session fix-login wants to run Bash: cargo test".to_string(),
             agent: None,
-            question: Some(tddy_daemon_kernel::session_notification::QuestionNotice {
-                request_id: request_id.to_string(),
-                kind: "permission".to_string(),
-                tool_name: "Bash".to_string(),
-                summary: "cargo test".to_string(),
-                questions: Vec::new(),
-            }),
+            question: Some(
+                tddy_daemon_kernel_api::api::session_notification::QuestionNotice {
+                    request_id: request_id.to_string(),
+                    kind: "permission".to_string(),
+                    tool_name: "Bash".to_string(),
+                    summary: "cargo test".to_string(),
+                    questions: Vec::new(),
+                },
+            ),
             ended: None,
             activity_status: None,
             at_unix_ms: 1_790_000_000_000,

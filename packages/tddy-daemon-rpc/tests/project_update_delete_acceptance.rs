@@ -17,7 +17,7 @@ use std::time::Duration;
 
 use prost::Message;
 use tddy_daemon_extensions::PeerForwarder;
-use tddy_daemon_kernel::peer_forwarding::CommonRoom;
+use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource};
 use tddy_projects::project_storage::{self, ProjectData, ProjectLifecycle};
@@ -213,7 +213,7 @@ fn a_daemon_named(
         None,
         tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
         routing,
-        Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+        Arc::new(tddy_daemon_kernel_api::api::operator_channel::NoOperatorChannel),
         manager,
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),

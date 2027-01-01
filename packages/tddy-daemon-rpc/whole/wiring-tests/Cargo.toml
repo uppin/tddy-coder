@@ -60,6 +60,7 @@ tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 tddy-core = { path = "../../../tddy-core" }
 tddy-daemon-extensions = { path = "../../../tddy-daemon-extensions" }
 tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
+tddy-daemon-kernel-config = { path = "../../../tddy-daemon-kernel/config" }
 tddy-daemon-rpc = { path = "../.." }
 tddy-discovery = { path = "../../../tddy-discovery" }
 tddy-fs = { path = "../../../tddy-fs" }
