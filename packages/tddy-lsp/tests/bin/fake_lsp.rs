@@ -47,6 +47,9 @@
 //!   prove that a wait bounded on silence never ends a server that is still talking.
 //! - `--hover-never-answers` — receive `textDocument/hover` and send no response, as
 //!   `tddy/neverAnswers` does for its method. Every other request is answered.
+//! - `--outline-never-answers` — receive `textDocument/documentSymbol` and send no response, as
+//!   `--hover-never-answers` does for a hover. With `--never-quiescent` it is a server frozen in its
+//!   load: it has said it is loading, and answers nothing and says nothing more.
 //! - `--loads-crate-graph-on-signal <path>` — on `initialized`, report `experimental/serverStatus`
 //!   with `quiescent: false` and begin two overlapping `$/progress` phases — `Fetching` at
 //!   `metadata` 40% and `Indexing` at `120/310 (subject)` 38% — and then hold the load until a file
@@ -234,6 +237,10 @@ fn main() {
         .map(|flag| args[flag + 1].clone());
     HOVER_NEVER_ANSWERS.store(
         args.iter().any(|a| a == "--hover-never-answers"),
+        std::sync::atomic::Ordering::SeqCst,
+    );
+    OUTLINE_NEVER_ANSWERS.store(
+        args.iter().any(|a| a == "--outline-never-answers"),
         std::sync::atomic::Ordering::SeqCst,
     );
     if let Some(after) = args
@@ -445,6 +452,10 @@ static NEVER_QUIESCENT: std::sync::atomic::AtomicBool = std::sync::atomic::Atomi
 
 /// Set by `--hover-never-answers`: `textDocument/hover` receives no response.
 static HOVER_NEVER_ANSWERS: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+/// Set by `--outline-never-answers`: `textDocument/documentSymbol` receives no response.
+static OUTLINE_NEVER_ANSWERS: std::sync::atomic::AtomicBool =
     std::sync::atomic::AtomicBool::new(false);
 
 /// Set by `--goes-busy-after-hovers N`: the hover after which the server goes busy again. Zero
@@ -1283,6 +1294,11 @@ fn handle_message(message: &Value, hang: bool, cold_hovers: u32, loads_crate_gra
             } else {
                 reply(id, hover_result())
             }
+        }
+        "textDocument/documentSymbol"
+            if OUTLINE_NEVER_ANSWERS.load(std::sync::atomic::Ordering::SeqCst) =>
+        {
+            // Sends nothing back, as for the hover above.
         }
         "textDocument/documentSymbol" if has_not_loaded_the_file_yet() => reply(id, Value::Null),
         "textDocument/documentSymbol"

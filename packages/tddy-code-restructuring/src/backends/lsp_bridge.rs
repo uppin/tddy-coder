@@ -24,6 +24,7 @@ use tokio_util::sync::CancellationToken;
 use super::rust::WAIT_HEARTBEAT;
 
 /// Wraps a shared [`LspClient`] with blocking `request` / `notify` entry points.
+#[derive(Clone)]
 pub struct LspClientBridge {
     client: Arc<LspClient>,
     /// How a request in flight learns that its caller has stopped waiting.
@@ -60,11 +61,12 @@ impl LspClientBridge {
 
     /// Send a request and return its `result` field, giving up as soon as the run is cancelled.
     pub fn request(&self, method: &str, params: Value) -> Result<Value> {
-        self.request_narrated(method, params, || {})
+        self.request_narrated(method, params, || Ok(()))
     }
 
     /// [`Self::request`], telling `on_heartbeat` each time the request has been in flight for
-    /// another [`Self::wait_heartbeat`].
+    /// another [`Self::wait_heartbeat`]. Where it refuses, the request is abandoned, the server told
+    /// so, and the refusal returned.
     ///
     /// The request future is pinned and polled in slices of the heartbeat rather than awaited
     /// whole, because the ticker has to run *outside* the runtime context: a front end whose sink
@@ -74,12 +76,14 @@ impl LspClientBridge {
         &self,
         method: &str,
         params: Value,
-        mut on_heartbeat: impl FnMut(),
+        mut on_heartbeat: impl FnMut() -> Result<()>,
     ) -> Result<Value> {
         let handle = tokio::runtime::Handle::current();
+        // Ends with the run's token, and by itself when this one request is given up.
+        let given_up = self.cancel.child_token();
         let request = self
             .client
-            .request_abandonable(method, params, self.cancel.cancelled());
+            .request_abandonable(method, params, given_up.cancelled());
         tokio::pin!(request);
         loop {
             let slice = handle
@@ -87,7 +91,14 @@ impl LspClientBridge {
             match slice {
                 Ok(outcome) => return outcome.map_err(map_lsp_error),
                 // The request is still in flight; the slice is what a beat is measured against.
-                Err(_still_waiting) => on_heartbeat(),
+                Err(_still_waiting) => {
+                    if let Err(refusal) = on_heartbeat() {
+                        given_up.cancel();
+                        // Abandoned at once, so this only sends the server its cancellation.
+                        let _abandoned = handle.block_on(&mut request);
+                        return Err(refusal);
+                    }
+                }
             }
         }
     }

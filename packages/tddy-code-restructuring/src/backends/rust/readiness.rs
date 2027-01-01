@@ -291,6 +291,21 @@ impl RustBackend {
         }
     }
 
+    /// Refuse a wait in `stage` on a loading server that has said nothing new for
+    /// [`SilenceBounds::loading`]. A server that is not loading is never refused here.
+    pub(super) fn refuse_a_stalled_load(&self, stage: &WaitStage) -> Result<()> {
+        let unchanged = self.chatter.quiet_for(Instant::now());
+        match silence_verdict(
+            self.chatter.loading(),
+            None,
+            unchanged,
+            &self.silence_bounds,
+        ) {
+            Silence::Stalled => Err(self.stalled(stage, unchanged)),
+            Silence::Waiting | Silence::ReadyUntypable(_) => Ok(()),
+        }
+    }
+
     /// Wait out one poll of a wait on the server, as [`Self::keep_waiting`] does — `false` once the
     /// caller has stopped waiting — refusing a loading server gone silent ([`Self::refuse_silence`]).
     ///

@@ -826,23 +826,23 @@ impl RustBackend {
     }
 
     fn request(&mut self, id: u64, method: &str, params: Value) -> Result<Value> {
-        if let Some(bridge) = &self.bridge {
+        if let Some(bridge) = self.bridge.clone() {
             let started = Instant::now();
             // A request in flight is a wait like any other, and the one the poll loops cannot
             // reach: the thread is inside the transport, not beside a sleep. The bridge waits in
             // heartbeat-sized slices and calls this ticker between them, so the run still says what
-            // it is waiting for while the server computes an answer.
+            // it is waiting for while the server computes an answer, and a server that froze in its
+            // load is refused here as it is between polls.
             let mut waiting = Waiting::begin(
                 WaitStage::a_request_in_flight(method),
                 self.wait_heartbeat,
                 started,
             );
-            let outcome = {
-                let backend: &RustBackend = self;
-                bridge.request_narrated(method, params, || {
-                    backend.beat(&mut waiting, Instant::now());
-                })
-            };
+            let outcome = bridge.request_narrated(method, params, || {
+                self.fold_what_the_server_sent();
+                self.beat(&mut waiting, Instant::now());
+                self.refuse_a_stalled_load(waiting.stage())
+            });
             // The self-spawned transport folds progress in as it reads the stream; a bridged one
             // never sees the stream, so it collects what arrived and folds it in here. Without
             // this the whole load is silent and a timeout cannot say where the server got to.

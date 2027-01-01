@@ -155,7 +155,10 @@ rewrites and the extraction probes. The crate-index warm-up is `ensure_indexed`.
   `NOTHING_REPORTED` constant the heartbeat shares). Any new word restarts the clock, so a load that
   keeps narrating is never refused here. It is judged in every 100 ms slice a poll sleeps in, not
   once per poll: a busy report can be folded away by the next poll's request before a once-per-poll
-  look sees it.
+  look sees it. A request **in flight** is judged too (`refuse_a_stalled_load`), once per heartbeat
+  and after taking in what the server has sent meanwhile: a server frozen in its load answers no
+  request, so the wait would never get to a poll. The request is abandoned and the server told so;
+  `stage` is then `a <method> request in flight`.
 
 Neither bound limits total time; cancellation is still the only bound on how long a wait lasts, and
 `wait_heartbeat_acceptance::a_wait_has_no_deadline_however_many_beats_pass` pins that. The waits
