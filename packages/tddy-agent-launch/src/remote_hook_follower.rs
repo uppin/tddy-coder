@@ -335,7 +335,11 @@ impl HookFeed {
     /// The feed of the hook log in `worktree` on `shell`'s target, read by a follower that keeps
     /// `offset`.
     #[must_use]
-    pub fn new(shell: Arc<dyn RemoteShell>, worktree: std::path::PathBuf, offset: FollowOffset) -> Self {
+    pub fn new(
+        shell: Arc<dyn RemoteShell>,
+        worktree: std::path::PathBuf,
+        offset: FollowOffset,
+    ) -> Self {
         Self {
             shell,
             log_path: tddy_core::remote_hook_log_in(&worktree),

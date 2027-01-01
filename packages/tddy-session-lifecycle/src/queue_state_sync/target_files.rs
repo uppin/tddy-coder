@@ -100,3 +100,118 @@ impl FollowerProgress for HookFeedProgress {
         self.0.delivered()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use pretty_assertions::assert_eq;
+    use tddy_agent_launch::remote_hook_follower::FollowOffset;
+    use tddy_remote_shell::{FileMode, LocalShell};
+
+    use super::*;
+
+    /// A target that is this machine: a worktree in a temporary directory, read through `sh`.
+    struct ALocalTarget {
+        worktree: tempfile::TempDir,
+        shell: Arc<LocalShell>,
+        offset: FollowOffset,
+    }
+
+    fn a_local_target() -> ALocalTarget {
+        ALocalTarget {
+            worktree: tempfile::tempdir().unwrap(),
+            shell: Arc::new(LocalShell::new()),
+            offset: FollowOffset::in_memory(),
+        }
+    }
+
+    impl ALocalTarget {
+        fn feed(&self) -> HookFeed {
+            HookFeed::new(
+                self.shell.clone(),
+                self.worktree.path().to_path_buf(),
+                self.offset.clone(),
+            )
+        }
+
+        fn files(&self) -> RemoteShellTargetFiles {
+            RemoteShellTargetFiles::new(&self.feed())
+        }
+
+        async fn holds(&self, relative: &str, text: &str) {
+            let path = self.worktree.path().join(relative);
+            self.shell
+                .write_file(
+                    &path.to_string_lossy(),
+                    text.as_bytes(),
+                    FileMode::OwnerOnly,
+                )
+                .await
+                .unwrap();
+        }
+    }
+
+    #[tokio::test]
+    async fn a_target_that_wrote_no_state_file_has_none() {
+        let target = a_local_target();
+
+        assert_eq!(target.files().read_state_file().await, Ok(None));
+    }
+
+    #[tokio::test]
+    async fn the_state_file_is_read_as_the_target_wrote_it() {
+        let target = a_local_target();
+        target.holds(TARGET_STATE_FILE, "{\"version\":1}\n").await;
+
+        assert_eq!(
+            target.files().read_state_file().await,
+            Ok(Some("{\"version\":1}\n".to_string()))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_state_file_path_with_a_quote_is_read_not_run() {
+        let target = a_local_target();
+        let shell = target.shell.clone();
+        let odd = target.worktree.path().join("it's here");
+        shell
+            .write_file(
+                &odd.join(TARGET_STATE_FILE).to_string_lossy(),
+                b"{}",
+                FileMode::OwnerOnly,
+            )
+            .await
+            .unwrap();
+        let feed = HookFeed::new(shell, odd, FollowOffset::in_memory());
+
+        assert_eq!(
+            RemoteShellTargetFiles::new(&feed).read_state_file().await,
+            Ok(Some("{}".to_string()))
+        );
+    }
+
+    #[tokio::test]
+    async fn the_hook_logs_size_is_its_bytes() {
+        let target = a_local_target();
+        target.holds(".tddy/hooks.log", "stop\ttoken\t{}\n").await;
+
+        assert_eq!(target.files().hook_log_size().await, Ok(14));
+    }
+
+    #[tokio::test]
+    async fn a_missing_hook_log_is_a_failed_read_naming_the_exit_status() {
+        let target = a_local_target();
+
+        let failed = target.files().hook_log_size().await.unwrap_err();
+
+        assert!(failed.starts_with("exit status"), "{failed}");
+    }
+
+    #[test]
+    fn the_follower_progress_is_the_offset_the_follower_delivered() {
+        let target = a_local_target();
+        let feed = target.feed();
+        target.offset.save(4096, &feed.log_path);
+
+        assert_eq!(HookFeedProgress(feed).offset(), 4096);
+    }
+}

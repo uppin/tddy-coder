@@ -130,9 +130,11 @@ impl TargetStateReconciler {
     fn state_file_writes(&self, text: Option<&str>) -> Result<Vec<SignalWrite>, StateSyncError> {
         let signals = match text {
             None => Vec::new(),
-            Some(text) => parse_target_state(text)
-                .map_err(|e| StateSyncError::Refused(e.to_string()))?
-                .signals,
+            Some(text) => {
+                parse_target_state(text)
+                    .map_err(|e| StateSyncError::Refused(e.to_string()))?
+                    .signals
+            }
         };
         if let Some(own) = signals
             .iter()

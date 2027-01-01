@@ -101,7 +101,9 @@ impl FeedWatch {
         exceeds(now_unix_ms, since, FOLLOWER_LAG_LIMIT).then(|| {
             (
                 since,
-                format!("the follower has read {follower_offset} of the hook log's {log_size} bytes"),
+                format!(
+                    "the follower has read {follower_offset} of the hook log's {log_size} bytes"
+                ),
             )
         })
     }

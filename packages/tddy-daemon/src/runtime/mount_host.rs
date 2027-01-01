@@ -4,6 +4,7 @@
 mod git_key_gate;
 mod host_readers;
 mod open_shared;
+mod queue_target_state;
 mod settling_git_key_gate;
 
 pub use settling_git_key_gate::{AgentSocketFor, SettlingGitKeyGate};
