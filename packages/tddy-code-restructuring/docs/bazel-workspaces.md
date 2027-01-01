@@ -41,7 +41,11 @@ only `HOME`, `USER`, `LOGNAME`, `TMPDIR`, `TERM` and that `PATH`, and takes `USE
   crate's name from the `crate_name` of the call at the label. What the moved code names is added to the
   destination's `BUILD.bazel` under the same label — `deps`, or `dev_deps` when only tests name it —
   unless that file lists it already or it is the destination's own. No `Cargo.toml` is changed for one.
-  A name the origin's manifest declares is read from the manifest and nowhere else.
+  A name the origin's manifest declares is read from the manifest and nowhere else. Where the origin has
+  the interface through a crate that passes it on (`pub use tddy_host_service::peer_routing`, itself a
+  re-export of `tddy_host_service_api::api::peer_routing`), the label comes from that crate's build file:
+  the path dependencies are searched, near ones first. A glob re-export of an interface is not followed,
+  because the walk does not read an interface's sources; the path stays at the crate with the glob.
 - `crate_move::build_file` reads and edits a build file as far as that needs. It is not a Starlark parser:
   it tracks strings, comments and brackets.
 - A test-binary move refuses a test the origin's build file names, and notes the settings that file gives

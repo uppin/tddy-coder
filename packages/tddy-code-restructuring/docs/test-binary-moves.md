@@ -95,6 +95,9 @@ of these hold:
   crate it names is declared there; a head declared nowhere is not a crate at all, whatever it looks
   like.
 
+An interface is named by the path of the item inside it (`reexports::passed_on`): its modules sit under
+`api::`, so the crate name alone would not reach them.
+
 A crate the destination already declares in either table is left alone, and so is the destination
 itself. A crate the facade walk placed in this workspace has its `path` line **authored**, from the
 destination back to it — a fact about this repository's own layout. A crate the walk could not place
