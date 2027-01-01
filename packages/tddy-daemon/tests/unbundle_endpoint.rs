@@ -227,6 +227,11 @@ fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
         // `runtime::mount_host`.
         "runtime/mount_host/host_readers.rs",
         "runtime/mount_socket.rs",
+        // `#queue-truth` 4/12's composition of the queue's item state: the per-OS-user routing door,
+        // its outbox and delivery loop, and the applier of what a peer sends. Wiring by the same
+        // criterion as the `mount*` files — no RPC method of its own, built once by
+        // `runtime::mount_host` and attached by `runtime::mount`.
+        "runtime/queue_sync.rs",
         "runtime/last_run_sweep.rs",
         "runtime/tasks.rs",
         // `#flat-t4` 15's daemon adapters for `tddy-telegram-control`'s session ports

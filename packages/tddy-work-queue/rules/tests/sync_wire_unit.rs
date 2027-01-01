@@ -44,15 +44,21 @@ fn a_call_reads_back_as_sent_and_refuses_a_field_it_does_not_know() {
             &SessionLifecycle::Running,
         ))],
     };
-    let text = serde_json::to_string(&call).unwrap();
+    let text = encode_call(&call).unwrap();
 
     // Then
-    assert_eq!(
-        serde_json::from_str::<ItemSignalsCall>(&text).unwrap(),
-        call
-    );
+    assert_eq!(decode_call(&text), Ok(call));
     let surprise = text.replacen('{', r#"{"surprise":1,"#, 1);
-    assert!(serde_json::from_str::<ItemSignalsCall>(&surprise).is_err());
+    assert!(decode_call(&surprise).is_err());
+    assert!(decode_call("").is_err());
+}
+
+#[test]
+fn an_answer_reads_back_as_sent() {
+    let ack = ItemSignalsAck { applied: 2 };
+
+    assert_eq!(decode_ack(&encode_ack(&ack).unwrap()), Ok(ack));
+    assert!(decode_ack("{}").is_err());
 }
 
 #[test]

@@ -240,7 +240,8 @@ pub(crate) struct ProjectHomeHost {
     pub(crate) relayed_cues: OnceLock<tokio::sync::mpsc::Sender<watch_wake::WakeCue>>,
     /// What applies the item state a peer sends for this host's queues (`#queue-truth` 4/12), set
     /// by [`ExecToolRpcHandler::attach_remote_signals`]; a call is refused until it is.
-    pub(crate) queue_sync: OnceLock<Arc<dyn tddy_work_queue_api::api::state_sync::RemoteSignalsApplier>>,
+    pub(crate) queue_sync:
+        OnceLock<Arc<dyn tddy_work_queue_api::api::state_sync::RemoteSignalsApplier>>,
 }
 
 impl ExecToolRpcHandler {

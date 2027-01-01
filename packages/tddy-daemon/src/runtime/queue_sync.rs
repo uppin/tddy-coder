@@ -45,6 +45,9 @@ pub(super) struct QueueSyncHost {
     origin_instance_id: String,
     /// The calls to the daemons that hold queues; set once the RPC handlers exist.
     routes: OnceLock<Arc<dyn QueueHostRoutes>>,
+    /// The routing door of each OS user's queues, built the first time one is asked for and kept:
+    /// one outbox and one delivery loop per user, however many sources write through it.
+    routed: Mutex<HashMap<String, Arc<RoutedStateSync>>>,
     /// The services applying what other daemons send, per OS user, each keeping what it applied.
     remote: Mutex<HashMap<String, Arc<RemoteSignalsService>>>,
 }
@@ -60,6 +63,7 @@ impl QueueSyncHost {
             bus,
             origin_instance_id,
             routes: OnceLock::new(),
+            routed: Mutex::new(HashMap::new()),
             remote: Mutex::new(HashMap::new()),
         })
     }
@@ -79,6 +83,21 @@ impl QueueSyncHost {
     }
 
     fn recorder_for(&self, os_user: &str) -> Option<Arc<dyn SessionLifecycleRecorder>> {
+        let routed = self.routed_for(os_user)?;
+        let sessions_base = (self.sessions_base_resolver)(os_user)?;
+        let fs: Arc<dyn Fs> = Arc::new(tddy_fs::DiskFs);
+        let items = ChangesetItemResolver::new(fs, sessions_base);
+        Some(Arc::new(RoutedLifecycleSync::new(routed, Arc::new(items))))
+    }
+
+    /// `os_user`'s routing door: the local door for a queue held here, the outbox and the direct
+    /// call for one held by another daemon. `None` until the routes are attached, or for a user
+    /// with no sessions base or no openable outbox.
+    fn routed_for(&self, os_user: &str) -> Option<Arc<RoutedStateSync>> {
+        let mut doors = self.routed.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(routed) = doors.get(os_user) {
+            return Some(Arc::clone(routed));
+        }
         let sessions_base = (self.sessions_base_resolver)(os_user)?;
         let route = self.routes.get()?.route_for(os_user)?;
         let fs: Arc<dyn Fs> = Arc::new(tddy_fs::DiskFs);
@@ -94,8 +113,8 @@ impl QueueSyncHost {
             Arc::new(tddy_daemon_kernel::now_unix_ms),
         ));
         spawn_delivery(Arc::clone(&routed), os_user.to_string());
-        let items = ChangesetItemResolver::new(fs, sessions_base);
-        Some(Arc::new(RoutedLifecycleSync::new(routed, Arc::new(items))))
+        doors.insert(os_user.to_string(), Arc::clone(&routed));
+        Some(routed)
     }
 
     /// The door over `os_user`'s queues, announcing each change on the bus.
