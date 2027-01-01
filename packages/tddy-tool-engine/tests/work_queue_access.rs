@@ -126,3 +126,18 @@ fn work_item_open_pr_is_offered_to_the_queue_owner_only() {
         (true, false)
     );
 }
+
+#[test]
+fn a_session_cannot_report_to_an_item_that_does_not_address_it() {
+    // `#queue-truth` 11/12: a worker reports to its own item, and to no other.
+    let queue = a_queue_linking(&["worker-1", "worker-2"]);
+
+    assert_eq!(
+        (
+            tddy_tool_engine::work_queue_access::may_report_to("worker-1", &queue, "n1"),
+            tddy_tool_engine::work_queue_access::may_report_to("worker-1", &queue, "n2"),
+            tddy_tool_engine::work_queue_access::may_report_to("stranger", &queue, "n1"),
+        ),
+        (true, false, false)
+    );
+}

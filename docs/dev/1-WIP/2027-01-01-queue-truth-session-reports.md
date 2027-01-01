@@ -62,13 +62,15 @@ accurate; a file added later is added here.
 
 | Path | Change | Overlapping flat-deps rows |
 |---|---|---|
-| `packages/tddy-tool-engine/src/work_queue_access.rs` | edit — `OwnItem` access | none |
+| `packages/tddy-tool-engine/src/work_queue_access.rs` | edit — `may_report_to` | none |
+| `packages/tddy-work-queue/src/state_sync/route.rs` | edit — `apply_confirmed` (cross-host-sync's file) | none |
 | `packages/tddy-tool-engine/src/work_item_report_tools.rs` | new | none |
 | `packages/tddy-work-queue/src/state_sync/report.rs` | new — report → signal writes | none |
 | `packages/tddy-work-queue/tests/session_reports_acceptance.rs` | new | none |
 | `packages/tddy-daemon-rpc/src/exec_tool/work_queue_tools/report_ops.rs` | new | none (new file) |
 | `packages/tddy-daemon-rpc/src/exec_tool/{work_queue_tools.rs, project_home.rs}, work_queue_tools/caller_records.rs (tool-engine)` | edit — routing, offered set | P126/P128 (row 5), P151 (row 6) |
-| `packages/tddy-tools/src/{report_cli.rs (new), cli dispatch, exec_tool_admission.rs}` | new/edit | P383 (row 1), P373/P380 (row 2), P374 (row 3) if `server.rs` |
+| `packages/tddy-tools/src/{report_cli.rs (new), cli dispatch}` | new/edit — the `tddy-tools report` command | P373/P380 (row 2), P374 (row 3) if `server.rs` |
+| `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs` | edit — the new tool name (after P383 #1711, tool definitions stay in `tddy-tool-engine/src/` and no `tddy-tools/src` edit is needed) | P383 #1711 (needs) |
 | `.agents/skills/orchestrate-work/SKILL.md, .agents/commands/{yolo-streak,green-yolo}.md` | edit — report to the item | none |
 
 ## Responsibility
@@ -105,7 +107,7 @@ create**; implementing one here collides with the PR that owns it.
 The **first push** of this PR (pass 2, commit 2) — never its deliverable. `/green` implements the same
 surface in this PR.
 
-- `OwnItem` variant, tool def, `report::report_writes`, CLI skeleton; failing tests.
+- `tddy_work_queue_rules::item_reports::{ItemReport, ReportBadge, ReportRefusal, report_writes, REPORT_*}`; `SessionReports::report` and `RoutedStateSync::apply_confirmed`; `tddy_tool_engine::work_item_report_tools::{WORK_ITEM_REPORT, work_item_report_tool_def}` (not yet offered) and `work_queue_access::may_report_to` — bodies `TODO(session-reports)`; the failing Rust tests. The `tddy-tools report` command with its acceptance test, the daemon-rpc handler and the skill edits are green's.
 
 ## Green wave
 
@@ -144,6 +146,11 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Decisions & Trade-offs
 
+- **No new `WorkQueueAccess` variant. An addressed session is offered `work_item_report`, and `may_report_to` limits it to its own item.** A variant would widen the exhaustive match in `work_queue_tools.rs` and change what every addressed session is offered. The check stays one pure function, made where the queue is held.
+- **A report answers at once when the queue's host can't take it. It doesn't wait out the 2-minute window.** A tool call blocked for two minutes stalls the agent. The error names the host and the route's reason, and the batch stays in the outbox for the next delivery pass, so nothing is lost.
+- **`apply_confirmed` is added to cross-host-sync's `RoutedStateSync`.** The method is additive, and a report needs delivery confirmed before the call answers. `apply` stays fire-and-keep.
+- **A note is the `report.note` signal.** Each note's write is a change-log entry through the door, which is how the log keeps notes, and the latest shows on the item.
+- **No `tddy-tools/src/exec_tool_admission.rs` edit (flat-deps, 2027-01-01).** After P383 (#1711), `work_*` tool definitions stay in `tddy-tool-engine/src/`, and a new queue tool needs no edit in `tddy-tools/src`; only its name goes in `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs`. This node needs #1711 (queue item n185).
 - Narrow write for addressed sessions (own item, report keys only) rather than owner-equivalent access.
 - The call waits for the ack (loud) — a report that returns success is on the queue's host.
 - Risk: rows 1, 2, 3, 5, 6.

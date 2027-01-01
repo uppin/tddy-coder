@@ -66,4 +66,4 @@ Atomic write via `Fs::write_atomic` (`:280-294`); lock = in-process static pathâ
 
 ## Exploration 4 â€” node-specific follow-up for `session-reports`
 
-- Admission list `tddy-tools/src/exec_tool_admission.rs:~255`.
+- Admission list `tddy-tools/src/exec_tool_admission.rs:~255` today; after P383 #1711 a new queue tool needs no edit there, only its name in `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs`.

@@ -107,6 +107,20 @@ impl RoutedStateSync {
             .collect()
     }
 
+    /// `#queue-truth` 11/12: apply `writes` and, for a queue on another daemon, send them now and
+    /// answer only once that daemon has them. Not delivered → `Err` naming the daemon and the
+    /// route's reason, the batch still in the outbox for the next pass.
+    pub async fn apply_confirmed(
+        &self,
+        item: &RoutedItemRef,
+        writes: &[SignalWrite],
+        source: &str,
+    ) -> Result<Vec<QueueChange>, StateSyncError> {
+        // TODO(session-reports): implement
+        let _ = (item, writes, source);
+        Err(StateSyncError::Refused("not implemented yet".to_string()))
+    }
+
     /// One delivery pass over the outbox: each waiting batch is sent, acknowledged when its host
     /// applied it, kept otherwise; a route failing past the window is announced once, and again
     /// when it recovers. The daemon runs a pass on its retry timer and when a peer reconnects.

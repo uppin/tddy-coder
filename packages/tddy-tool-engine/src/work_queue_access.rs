@@ -42,6 +42,14 @@ pub fn work_queue_access_of(
         .then_some(WorkQueueAccess::Addressed)
 }
 
+/// `#queue-truth` 11/12: whether `caller` may report to `item_id` of `queue` — only the item whose
+/// session it is, or which links it.
+pub fn may_report_to(caller: &str, queue: &WorkQueue, item_id: &str) -> bool {
+    // TODO(session-reports): implement
+    let _ = (caller, queue, item_id);
+    false
+}
+
 /// The work tools a session with `access` is offered (none for `None`): the plan and read tools,
 /// then the git tools, each in advertised order.
 pub fn work_queue_tools_offered_to(access: Option<WorkQueueAccess>) -> Vec<ToolDef> {
