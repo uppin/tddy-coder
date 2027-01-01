@@ -4,16 +4,20 @@
 //! defines it is not the file's own. A path that passes that test is then held to four
 //! preconditions — the defining crate is declared, the path is spelled on one line without a
 //! comment inside it, a body path keeps its last segment, and the rewrite does not bind a name the
-//! scope already binds — and refused, naming the path, the file and the line, when one fails.
+//! scope already binds. When one fails, a path through the file's own crate is refused, naming the path,
+//! the file and the line; a path through another crate's facade stays as written, with the same sentence
+//! as a note.
+
+use std::ops::Range;
 
 use crate::apply::byte_offset;
 use crate::backends::rust::item_move::text::enclosing_modules;
 use crate::crate_move::header::written_prefix;
-use crate::crate_move::manifest_edits::{self, Table};
 use crate::crate_move::source_scan::sightings;
 use crate::crate_move::survey::{PathSurvey, SurveyedPath};
 use crate::Result;
 
+use super::declared::Compiling;
 use super::refusals;
 use crate::crate_move::use_group::last_segment;
 
@@ -24,71 +28,105 @@ pub(super) struct Rewrite {
     pub(super) written: String,
     /// The path where the item is defined, `kernel::config::Settings`.
     pub(super) defined_at: String,
+    /// The byte it starts at; for a member of a grouped `use`, where the whole tree starts.
+    pub(super) at: usize,
     /// The one-based line it is written on.
     pub(super) line: u32,
     /// Whether it was a member of a grouped `use` that left the group (Rule S).
     pub(super) split_from_group: bool,
 }
 
-/// The rewrites `survey` of `text` calls for, or the refusal naming the path that cannot be
-/// rewritten. `manifest` is the owning package's `Cargo.toml`, which must declare each defining
-/// crate; `file` names the file in every refusal, so a reader can find the line.
+impl Rewrite {
+    /// The bytes of the path. Only for one written whole: a plain import, or a path in a body.
+    pub(super) fn span(&self) -> Range<usize> {
+        self.at..self.at + self.written.len()
+    }
+}
+
+/// What a file's paths come to: those to rewrite, and why each other path through a facade stays.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub(super) struct Decided {
+    pub(super) rewrites: Vec<Rewrite>,
+    /// A sentence per path that goes through a facade of a crate the package depends on and cannot be
+    /// rewritten. It still resolves, so it is left as written.
+    pub(super) left: Vec<String>,
+}
+
+/// What `survey` of `text` calls for. `library` is the extern name of the file's package when the file is
+/// part of its library; the packages `compiling` the file say which crates a rewritten path may name;
+/// `file` names the file in every sentence, so a reader can find the line.
+///
+/// # Errors
+///
+/// Refuses a path of the library through its own facade that cannot be rewritten: it would be an edge back
+/// to the crate a module leaves. A test stays where it is, and its path still resolves.
 pub(super) fn path_edits(
     text: &str,
     survey: &PathSurvey,
-    manifest: &str,
+    compiling: &Compiling,
+    library: Option<&str>,
     file: &str,
-) -> Result<Vec<Rewrite>> {
+) -> Result<Decided> {
     let uses = use_bindings(text);
-    let mut rewrites = Vec::new();
+    let mut decided = Decided::default();
 
-    for path in &survey.paths {
-        if !goes_through_a_facade(path) {
+    for path in survey
+        .paths
+        .iter()
+        .filter(|path| goes_through_a_facade(path))
+    {
+        let at = byte_offset(text, path.site.line, path.site.col)?;
+        if let Some(reason) = obstacle(text, at, path, &uses, compiling, file) {
+            if library.is_some() && path.resolved.split("::").next() == library {
+                return Err(refusals::refused(reason));
+            }
+            decided.left.push(reason);
             continue;
         }
-        if !is_declared(manifest, &path.defining_crate, path.in_test) {
-            return Err(refusals::undeclared_crate(
-                file,
-                path.site.line,
-                &path.written,
-                &path.defining_crate,
-            ));
-        }
-        let at = byte_offset(text, path.site.line, path.site.col)?;
-        if !spelled_on_one_line(text, at, &path.written) {
-            return Err(refusals::spelled_across(
-                file,
-                path.site.line,
-                &path.written,
-            ));
-        }
-        if path.in_body && last_segment(&path.written) != last_segment(&path.defined_at) {
-            return Err(refusals::renamed_in_a_body(file, &path.written));
-        }
-        if !path.in_body {
-            let scope = enclosing_modules(text, at);
-            let name = last_segment(&path.written);
-            if let Some(other) = uses
-                .iter()
-                .find(|binding| binding.at != at && binding.scope == scope && binding.name == name)
-            {
-                return Err(refusals::binds_a_name_twice(
-                    file,
-                    path.site.line,
-                    &path.written,
-                    &other.written,
-                ));
-            }
-        }
-        rewrites.push(Rewrite {
+        decided.rewrites.push(Rewrite {
             written: path.written.clone(),
             defined_at: path.defined_at.clone(),
+            at,
             line: path.site.line,
             split_from_group: false,
         });
     }
 
-    Ok(rewrites)
+    Ok(decided)
+}
+
+/// The precondition `path`, written at byte `at`, does not meet, as a sentence naming it.
+fn obstacle(
+    text: &str,
+    at: usize,
+    path: &SurveyedPath,
+    uses: &[UseBinding],
+    compiling: &Compiling,
+    file: &str,
+) -> Option<String> {
+    let line = path.site.line;
+    let undeclared = compiling.obstacle(
+        file,
+        line,
+        &path.written,
+        &path.defining_crate,
+        path.in_test,
+    );
+    if undeclared.is_some() {
+        return undeclared;
+    }
+    if !spelled_on_one_line(text, at, &path.written) {
+        return Some(refusals::spelled_across(file, line, &path.written));
+    }
+    let name = last_segment(&path.written);
+    if path.in_body {
+        return (name != last_segment(&path.defined_at))
+            .then(|| refusals::renamed_in_a_body(file, line, &path.written));
+    }
+    let scope = enclosing_modules(text, at);
+    uses.iter()
+        .find(|binding| binding.at != at && binding.scope == scope && binding.name == name)
+        .map(|other| refusals::binds_a_name_twice(file, line, &path.written, &other.written))
 }
 
 /// The condition of the operation: the defining path differs from the resolved one, and the crate
@@ -100,18 +138,6 @@ pub(super) fn path_edits(
 fn goes_through_a_facade(path: &SurveyedPath) -> bool {
     let origin = path.resolved.split("::").next().unwrap_or_default();
     path.defined_at != path.resolved && path.defining_crate != origin
-}
-
-/// Whether the package's manifest declares the crate an item is defined in.
-///
-/// A path under `#[cfg(test)]` may be served by either table, since cargo compiles a test against
-/// `[dependencies]` and `[dev-dependencies]` alike; a path anywhere else needs the ordinary table.
-fn is_declared(manifest: &str, krate: &str, in_test: bool) -> bool {
-    if in_test {
-        manifest_edits::declares_dependency_in_either_table(manifest, krate)
-    } else {
-        manifest_edits::declares_dependency(manifest, Table::Dependencies, krate)
-    }
 }
 
 /// Whether the path at `at` is written contiguously, with no whitespace or comment between its
@@ -162,11 +188,25 @@ fn use_bindings(text: &str) -> Vec<UseBinding> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::declared::Declared;
     use super::*;
     use crate::edit::Position;
 
     const A_MANIFEST_OF_APP: &str =
         "[package]\nname = \"app\"\n\n[dependencies]\nkernel = { path = \"../kernel\" }\n";
+
+    /// What `survey` of the one-line file `text` of `app` comes to.
+    fn decided_for(text: &str, survey: &PathSurvey) -> Result<Vec<Rewrite>> {
+        let compiling = Compiling {
+            own: Declared {
+                manifest: A_MANIFEST_OF_APP.to_string(),
+                ..Declared::default()
+            },
+            sharers: Vec::new(),
+        };
+        path_edits(text, survey, &compiling, Some("app"), "app/src/a.rs")
+            .map(|decided| decided.rewrites)
+    }
 
     fn a_path(written: &str, resolved: &str, defined_at: &str) -> SurveyedPath {
         SurveyedPath {
@@ -199,12 +239,7 @@ mod tests {
         };
 
         // When the rewrites are decided
-        let rewrites = path_edits(
-            "use crate::config::A;\n",
-            &survey,
-            A_MANIFEST_OF_APP,
-            "app/src/a.rs",
-        );
+        let rewrites = decided_for("use crate::config::A;\n", &survey);
 
         // Then only the first is rewritten, with the line it is written on
         assert_eq!(
@@ -212,6 +247,7 @@ mod tests {
             [Rewrite {
                 written: "crate::config::A".to_string(),
                 defined_at: "kernel::config::A".to_string(),
+                at: 4,
                 line: 1,
                 split_from_group: false,
             }]
@@ -231,12 +267,7 @@ mod tests {
         };
 
         // When the rewrites are decided
-        let refusal = path_edits(
-            "use crate::roster::R;\n",
-            &survey,
-            A_MANIFEST_OF_APP,
-            "app/src/a.rs",
-        );
+        let refusal = decided_for("use crate::roster::R;\n", &survey);
 
         // Then the refusal names the path and the crate
         let message = refusal
@@ -257,12 +288,7 @@ mod tests {
         };
 
         // When the rewrites are decided
-        let rewrites = path_edits(
-            "use crate::b::Thing;\n",
-            &survey,
-            A_MANIFEST_OF_APP,
-            "app/src/a.rs",
-        );
+        let rewrites = decided_for("use crate::b::Thing;\n", &survey);
 
         // Then there are none
         assert_eq!(rewrites.expect("the paths are decided"), []);

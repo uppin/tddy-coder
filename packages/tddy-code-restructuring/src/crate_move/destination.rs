@@ -139,17 +139,22 @@ impl Destination {
     /// `src/bin/` beside a library. Default target paths are assumed, and a module under `src/` is
     /// taken to be the library's: no `[lib] path`, `[[bin]] path` or binary's `mod` line is read.
     pub(crate) fn path_written_in(&self, file: &str) -> String {
-        let in_a_library = Path::new(file)
-            .strip_prefix(self.modules_dir())
-            .is_ok_and(|below| {
-                self.is_an_interface()
-                    || !(below == Path::new("main.rs") || below.starts_with("bin"))
-            });
-        if in_a_library {
+        if self.library_holds(file) {
             self.inside_path().to_string()
         } else {
             self.outside_path()
         }
+    }
+
+    /// Whether `file` is part of this crate's own library, by the default target paths
+    /// [`Self::path_written_in`] names.
+    pub(crate) fn library_holds(&self, file: &str) -> bool {
+        Path::new(file)
+            .strip_prefix(self.modules_dir())
+            .is_ok_and(|below| {
+                self.is_an_interface()
+                    || !(below == Path::new("main.rs") || below.starts_with("bin"))
+            })
     }
 
     /// The crate this one reaches under `extern_name` by a **path** dependency, if it declares one.

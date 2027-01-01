@@ -48,6 +48,35 @@ pub(crate) fn followed(
     let mut walk = Walk {
         workspace,
         visited: BTreeSet::new(),
+        as_other_crates_write_it: false,
+        searching_globs: false,
+    };
+    Ok(walk
+        .follow_absolute(origin, &segments)?
+        .unwrap_or_else(|| path.to_string()))
+}
+
+/// What a file of `origin` writes for `path` to name the crate that defines the item: every re-export
+/// that leads from one crate to another is followed, those of the crates `origin` depends on included.
+///
+/// A re-export inside the defining crate is not followed: `kernel::Settings` stays that where `kernel`
+/// holds `mod hidden; pub use hidden::Settings;`, because no other crate can write the longer path. A path
+/// this walk cannot see further into comes back as written.
+///
+/// # Errors
+///
+/// Refuses for every reason [`followed`] does.
+pub(crate) fn as_its_crate_offers_it(
+    workspace: &Workspace<'_>,
+    origin: &Destination,
+    path: &str,
+) -> Result<String> {
+    let segments: Vec<String> = path.split("::").map(str::to_string).collect();
+    let mut walk = Walk {
+        workspace,
+        visited: BTreeSet::new(),
+        as_other_crates_write_it: true,
+        searching_globs: false,
     };
     Ok(walk
         .follow_absolute(origin, &segments)?
@@ -88,6 +117,11 @@ struct Walk<'a, 'w> {
     workspace: &'a Workspace<'w>,
     /// Every absolute path already followed, so a pair of modules re-exporting each other ends.
     visited: BTreeSet<String>,
+    /// Whether an item found in a crate the walk entered is given by the path it was entered with, rather
+    /// than by the module that defines it, which may be private there.
+    as_other_crates_write_it: bool,
+    /// Whether the walk is asking which of a module's globs brings a name in.
+    searching_globs: bool,
 }
 
 impl Walk<'_, '_> {
@@ -117,7 +151,14 @@ impl Walk<'_, '_> {
             dir: format!("{}/src", target.dir),
             path: Vec::new(),
         };
-        self.walk(&target, &root, rest)
+        let found = self.walk(&target, &root, rest)?;
+        let entered = self.as_other_crates_write_it && *head != krate.extern_name;
+        Ok(found.map(
+            |path| match path.split("::").next() == Some(head.as_str()) {
+                true if entered => full.join("::"),
+                _ => path,
+            },
+        ))
     }
 
     fn walk(
@@ -147,13 +188,21 @@ impl Walk<'_, '_> {
             }
             let mut target = self.absolute(krate, module, &items, &leaf.segments)?;
             target.extend(tail.iter().cloned());
+            // The leaf brings in a module. Whether the rest is in there decides which glob a name came
+            // through, so a search through globs is not told of a path nobody has seen.
+            if self.searching_globs && !tail.is_empty() {
+                return self.follow_absolute(krate, &target);
+            }
             return Ok(Some(self.followed_or_as_written(krate, target)?));
         }
 
         for leaf in items.uses.iter().filter(|leaf| leaf.glob) {
             let mut candidate = self.absolute(krate, module, &items, &leaf.segments)?;
             candidate.extend(rest.iter().cloned());
-            if let Some(found) = self.follow_absolute(krate, &candidate)? {
+            let outer = std::mem::replace(&mut self.searching_globs, true);
+            let found = self.follow_absolute(krate, &candidate);
+            self.searching_globs = outer;
+            if let Some(found) = found? {
                 return Ok(Some(found));
             }
         }

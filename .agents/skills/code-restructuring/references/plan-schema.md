@@ -455,26 +455,27 @@ is a **field** read and stays the separate open capability. See
 
 | Field | Meaning |
 |---|---|
-| `anchor` | A `symbol` anchor names **one file** (`path` is informational, as for `move_module_to_crate`). An `items`/`item` anchor on a module's **`mod` declaration** names **the module's files** (inline modules followed) |
+| `anchor` | A `symbol` anchor names **one file** (`path` is informational, as for `move_module_to_crate`), one under `tests/`, `examples/` or `benches/` included. An `items`/`item` anchor on a module's **`mod` declaration** names **the module's files** (inline modules followed) |
 
 The line carries **only its anchor**: every other field (`to`, `name`, `reexport`, `variant`, `type`,
 `expr`, `order`, `also`, `to_file`, `with_private_deps`, `callee`, `canonical_paths`) is refused as one
 the operation cannot honour, before the line is deserialized.
 
-Every path of the anchor's file(s) whose first hop is a `pub use` of **another crate** inside the
-file's own crate is re-pointed to the path where the item is **defined** — `crate::config::Settings`
-where `lib.rs` holds `pub use kernel::config;` reads `kernel::config::Settings` — in `use` items at any
-depth (groups included) and in bodies. Comments, strings and the file's own paths are left alone. A
+Every path of the anchor's file(s) that a `pub use` leads from one crate into another is re-pointed to
+the crate where the item is **defined** — `crate::config::Settings` where `lib.rs` holds
+`pub use kernel::config;`, and `mid::config::Settings` where the dependency `mid` holds it, both read
+`kernel::config::Settings` — in `use` items at any depth (groups included) and in bodies. Comments, strings and the file's own paths are left alone. A
 group whose members agree on the new prefix has its prefix replaced in place; a group whose members
 need different qualifiers is split (the members that stay keep the group, then one `use` per lifted
 member). `check --deep` lists every path it would rewrite as `file:line: written -> defined`; a second
 run rewrites nothing and says so. Text-only: no server is asked anything.
 
 **Refused, naming the path, the file and the line, with nothing written** (`plan is malformed:`): a
-defining crate the package's manifest does not declare; a path spelled across whitespace or a comment;
+defining crate neither the package's manifest nor its `BUILD.bazel` declares; a path spelled across whitespace or a comment;
 a facade that renames an item used in a body; a rewrite that would bind a name the scope already binds;
 a group that must split but carries an attribute or doc comment above it; a nested group member whose
-leaves reach two crates; a range anchor that covers no `mod` declaration. See
+leaves reach two crates; a range anchor that covers no `mod` declaration. For the first four, a path
+through another crate's `pub use` is left as written with a note, because it still resolves. See
 [`docs/repoint-facade.md`](../../../../packages/tddy-code-restructuring/docs/repoint-facade.md).
 
 ### Notes that matter when planning

@@ -17,7 +17,7 @@ use std::collections::BTreeSet;
 use super::contract_crates::ContractCrates;
 use super::destination::Destination;
 use super::manifest_edits;
-use super::source_scan::{items_of_module, sightings};
+use super::source_scan::{items_of_module, sightings, Sighting};
 use super::test_binary::{is_a_built_in_root, names_bound_in};
 use super::{malformed, reexports, Result};
 use crate::crate_move::manifest_edits::target_tables;
@@ -75,32 +75,51 @@ pub(crate) fn survey_moved_file(
     origin: &Destination,
     module_path: &[String],
 ) -> Result<PathSurvey> {
+    surveyed(workspace, text, origin, Some(module_path))
+}
+
+/// Survey `text`, a file of `origin`'s package that is outside its library: an integration test, an
+/// example, a bench or a binary.
+///
+/// Such a file is a crate of its own, or part of one. Its `crate::`, `self::` and `super::` paths are that
+/// crate's and are not surveyed, and it names the library by `origin`'s extern name.
+///
+/// # Errors
+///
+/// Refuses for every reason [`survey_moved_file`] does.
+pub(crate) fn survey_file_beside_the_library(
+    workspace: &Workspace<'_>,
+    text: &str,
+    origin: &Destination,
+) -> Result<PathSurvey> {
+    surveyed(workspace, text, origin, None)
+}
+
+/// The survey of a file at `module_path` of `origin`'s library, or outside it when there is none.
+fn surveyed(
+    workspace: &Workspace<'_>,
+    text: &str,
+    origin: &Destination,
+    module_path: Option<&[String]>,
+) -> Result<PathSurvey> {
     let manifest = workspace.read(&format!("{}/Cargo.toml", origin.dir))?;
     let interfaces = ContractCrates::of(workspace, &origin.dir)?;
     let is_declared = |name: &str| {
         target_tables::declares_dependency_in_any_table(&manifest, name)
             || interfaces.declares(name)
+            || (module_path.is_none() && name == origin.extern_name)
     };
     let bound = names_bound_by(text, &is_declared);
     let mut paths = Vec::new();
 
     for sighting in sightings(text) {
-        // A glob or group with nothing before it (`use *;`) names no path to resolve.
-        let Some(head) = sighting.segments.first().map(String::as_str) else {
+        if !is_read(&sighting, module_path.is_some(), &bound, &is_declared) {
             continue;
-        };
-        let relative = matches!(head, "crate" | "self" | "super");
-        if !relative {
-            if is_a_built_in_root(head) || bound.contains(head) {
-                continue;
-            }
-            if !sighting.in_use && !is_declared(head) {
-                continue;
-            }
         }
 
         let written = sighting.segments.join("::");
         let within: Vec<String> = module_path
+            .unwrap_or_default()
             .iter()
             .chain(&sighting.modules)
             .cloned()
@@ -126,6 +145,24 @@ pub(crate) fn survey_moved_file(
     }
 
     Ok(PathSurvey { paths })
+}
+
+/// Whether `sighting` is a path the survey reads: one relative to the file's own crate, where that is the
+/// library, or one that begins with a crate's name.
+fn is_read(
+    sighting: &Sighting,
+    in_the_library: bool,
+    bound: &BTreeSet<String>,
+    is_declared: &dyn Fn(&str) -> bool,
+) -> bool {
+    // A glob or group with nothing before it (`use *;`) names no path to resolve.
+    let Some(head) = sighting.segments.first().map(String::as_str) else {
+        return false;
+    };
+    if matches!(head, "crate" | "self" | "super") {
+        return in_the_library;
+    }
+    !is_a_built_in_root(head) && !bound.contains(head) && (sighting.in_use || is_declared(head))
 }
 
 /// What the file itself binds: the modules it declares, what its `use` items bring into scope, and

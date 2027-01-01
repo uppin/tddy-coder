@@ -417,7 +417,8 @@ pub(crate) mod module_files;
 
 mod bazel_deps;
 
-mod contract_crates;
+pub(crate) mod contract_crates;
+
 #[cfg(test)]
 mod contract_crates_tests;
 #[cfg(test)]
@@ -428,6 +429,9 @@ mod glob_callers_tests;
 mod interface_destination_tests;
 #[cfg(test)]
 mod new_interface_tests;
+pub(crate) mod sharers;
+
+pub(crate) mod unlisted;
 
 mod interface_destination;
 
