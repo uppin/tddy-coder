@@ -20,6 +20,7 @@ pub mod schema_manifest;
 pub mod schema_pipeline;
 pub mod session_artifact_manifest;
 pub mod session_demo_plans;
+pub mod source_path;
 pub mod tdd;
 pub mod tdd_small;
 pub mod writer;

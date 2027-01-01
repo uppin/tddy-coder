@@ -1,6 +1,6 @@
 //! Acceptance tests for production-only red logging markers (PRD Testing Plan).
 
-use tddy_core::{classify_rust_source_path, RustSourcePathKind};
+use tddy_workflow_recipes::source_path::{classify_rust_source_path, RustSourcePathKind};
 use tddy_workflow_recipes::{parse_red_response, validate_red_marker_source_paths};
 
 /// Assert Rust path heuristics classify common integration-test and crate layouts.

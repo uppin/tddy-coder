@@ -26,7 +26,6 @@ pub mod session_lifecycle;
 pub mod session_metadata;
 pub mod session_provider_account;
 pub mod session_work_queue_files;
-pub mod source_path;
 #[cfg(feature = "testing")]
 pub mod testing;
 
@@ -85,4 +84,3 @@ pub use session_provider_account::{
     SESSION_PROVIDER_ACCOUNT_FILENAME,
 };
 pub use session_target::SessionTarget;
-pub use source_path::{classify_rust_source_path, RustSourcePathKind};

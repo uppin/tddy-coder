@@ -1,7 +1,8 @@
 //! The `red` phase's parser: `RedOutput` with its `RedTestInfo`, `SkeletonInfo`, `MarkerInfo` and
 //! `MarkerResult` records, `parse_red_response` and `validate_red_marker_source_paths`.
 
-use tddy_core::{classify_rust_source_path, ParseError, RustSourcePathKind};
+use crate::source_path::{classify_rust_source_path, RustSourcePathKind};
+use tddy_core::ParseError;
 
 /// Parsed red goal output.
 #[derive(Debug, Clone)]
