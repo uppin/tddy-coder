@@ -4,11 +4,13 @@
 
 use std::path::Path;
 
-use tddy_core::changeset::{
-    read_changeset_on, update_state, write_changeset_on, BranchWorktreeIntent, Changeset,
-};
-use tddy_core::workflow::ids::WorkflowState;
-use tddy_core::workflow::task::TaskResult;
+use tddy_changeset_api::api::store::read_changeset_on;
+use tddy_changeset_api::api::store::write_changeset_on;
+use tddy_changeset_format::changeset::model::update_state;
+use tddy_changeset_format::changeset::model::BranchWorktreeIntent;
+use tddy_changeset_format::changeset::model::Changeset;
+use tddy_graph::task::TaskResult;
+use tddy_workflow::ids::WorkflowState;
 
 use crate::parser::{parse_analyze_response, AnalyzeOutput};
 
@@ -146,7 +148,7 @@ pub(crate) fn seed_bugfix_changeset_if_missing(
 mod tests {
     use super::*;
     use std::fs;
-    use tddy_core::workflow::task::{NextAction, TaskResult};
+    use tddy_graph::task::{NextAction, TaskResult};
     use uuid::Uuid;
 
     fn temp_session_dir(name: &str) -> std::path::PathBuf {
@@ -158,7 +160,7 @@ mod tests {
         ));
         let _ = fs::remove_dir_all(&dir);
         fs::create_dir_all(&dir).expect("mkdir");
-        tddy_core::changeset::write_changeset_on(
+        tddy_changeset_api::api::store::write_changeset_on(
             &tddy_fs_testing::DiskFs,
             &dir,
             &Changeset::default(),
@@ -219,8 +221,8 @@ mod tests {
 
         // When
         apply_analyze_submit_to_changeset(&tddy_fs_testing::DiskFs, &dir, &tr).expect("apply");
-        let cs =
-            tddy_core::changeset::read_changeset_on(&tddy_fs_testing::DiskFs, &dir).expect("read");
+        let cs = tddy_changeset_api::api::store::read_changeset_on(&tddy_fs_testing::DiskFs, &dir)
+            .expect("read");
 
         // Then
         assert_eq!(

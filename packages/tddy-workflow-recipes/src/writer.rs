@@ -1,13 +1,14 @@
 //! Write planning artifacts to the filesystem.
 
 use crate::parser::{
-    AcceptanceTestsOutput, DemoPlan, EvaluateOutput, GreenOutput, PlanningOutput, RedOutput,
+    AcceptanceTestsOutput, EvaluateOutput, GreenOutput, PlanningOutput, RedOutput,
 };
 use std::path::{Path, PathBuf};
 use tddy_core::error::WorkflowError;
 use tddy_workflow::session_artifacts_root;
+use tddy_workflow_recipes_api::api::demo_plan::DemoPlan;
 
-pub use crate::api::artifact_manifest::EXPLORATION_BASENAME;
+pub use tddy_workflow_recipes_api::api::artifact_manifest::EXPLORATION_BASENAME;
 
 /// Inject a "Related Documents" section with relative links to peer .md files in `peer_scan_root`.
 pub fn inject_cross_references_on(

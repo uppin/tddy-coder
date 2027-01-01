@@ -5,8 +5,8 @@ use std::sync::Arc;
 
 use tddy_core::error::WorkflowError;
 
-use crate::api::demo_plan::{DemoPlan, DemoPlans};
 use crate::writer::read_demo_plan_file_on;
+use tddy_workflow_recipes_api::api::demo_plan::{DemoPlan, DemoPlans};
 
 /// Reads `demo-plan.md` from the session directory on `fs`.
 pub struct SessionDemoPlans {

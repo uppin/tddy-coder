@@ -5,12 +5,15 @@
 use std::error::Error;
 use std::path::Path;
 
+use tddy_changeset_api::api::store::read_changeset_on;
+use tddy_changeset_format::changeset::model::update_state;
+use tddy_changeset_format::changeset::model::BranchWorktreeIntent;
+use tddy_changeset_format::changeset::model::Changeset;
 use tddy_changeset_format::session_entries::append_session_and_update_state;
-use tddy_core::changeset::{read_changeset_on, update_state, BranchWorktreeIntent, Changeset};
 use tddy_core::error::WorkflowError;
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::workflow::recipe::WorkflowRecipe;
+use tddy_graph::context::Context;
+use tddy_workflow::ids::WorkflowState;
 
 use crate::parser::{
     parse_green_response, parse_planning_response_with_base_on, parse_red_response,
@@ -22,7 +25,8 @@ use crate::writer::{
     update_acceptance_tests_file_on, update_progress_file_on, write_artifacts_on,
     write_evaluation_report_on, write_progress_file_on, write_red_output_file_on,
 };
-use crate::{EvaluateOutput, SessionArtifactManifest};
+use crate::EvaluateOutput;
+use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
 pub(crate) fn after_plan(
     fs: &dyn tddy_fs_contract::Fs,

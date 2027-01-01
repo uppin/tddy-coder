@@ -10,7 +10,7 @@ pub struct PlanningOutput {
     /// PRD/feature name from plan agent (e.g. "Auth Feature").
     pub name: Option<String>,
     /// Discovery data (toolchain, scripts, doc locations) from plan goal.
-    pub discovery: Option<tddy_core::changeset::DiscoveryData>,
+    pub discovery: Option<tddy_changeset_format::changeset::model::DiscoveryData>,
     /// Demo plan for user verification.
     pub demo_plan: Option<DemoPlan>,
     /// Daemon mode: suggested git branch name for the feature.
@@ -23,14 +23,14 @@ pub struct PlanningOutput {
 
 // The demo-plan types are the crate's interface (`api::demo_plan`): a caller reads a plan without
 // the recipes.
-pub use crate::api::demo_plan::{DemoMode, DemoPlan, DemoStep, PortMap};
+pub use tddy_workflow_recipes_api::api::demo_plan::{DemoMode, DemoPlan, DemoStep, PortMap};
 
 #[derive(serde::Deserialize)]
 struct StructuredPlan {
     pub(crate) goal: Option<String>,
     pub(crate) name: Option<String>,
     pub(crate) prd: Option<String>,
-    pub(crate) discovery: Option<tddy_core::changeset::DiscoveryData>,
+    pub(crate) discovery: Option<tddy_changeset_format::changeset::model::DiscoveryData>,
     pub(crate) demo_plan: Option<DemoPlan>,
     pub(crate) branch_suggestion: Option<String>,
     pub(crate) worktree_suggestion: Option<String>,

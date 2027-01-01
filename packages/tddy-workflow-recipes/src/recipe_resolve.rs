@@ -5,15 +5,16 @@
 
 use std::sync::Arc;
 
-use tddy_core::WorkflowRecipe;
 use tddy_git_exec_contract::GitProgram;
+use tddy_workflow_engine_api::api::WorkflowRecipe;
 
-use crate::api::artifact_manifest::SessionArtifactManifests;
-use crate::api::recipe_resolver::WorkflowRecipes;
 use crate::{
     approval_policy, BugfixRecipe, FreePromptingRecipe, GrillMeRecipe, MergePrRecipe, ReviewRecipe,
-    SessionArtifactManifest, TddRecipe, TddSmallRecipe,
+    TddRecipe, TddSmallRecipe,
 };
+use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
+use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifests;
+use tddy_workflow_recipes_api::api::recipe_resolver::WorkflowRecipes;
 
 /// Resolved workflow recipe plus its session-artifact manifest (same concrete type implements both).
 pub type WorkflowRecipeAndManifest = (Arc<dyn WorkflowRecipe>, Arc<dyn SessionArtifactManifest>);

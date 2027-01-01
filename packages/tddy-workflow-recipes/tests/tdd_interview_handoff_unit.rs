@@ -2,7 +2,7 @@
 
 use std::fs;
 
-use tddy_core::workflow::context::Context;
+use tddy_graph::context::Context;
 use tddy_workflow_recipes::tdd::interview::{
     apply_staged_interview_handoff_to_plan_context_on, interview_handoff_path,
     persist_interview_handoff_for_plan_on,

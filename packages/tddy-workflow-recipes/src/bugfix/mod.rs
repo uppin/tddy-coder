@@ -12,16 +12,19 @@ use tddy_git_exec_contract::GitProgram;
 pub use hooks::BugfixWorkflowHooks;
 
 use tddy_core::backend::{ClarificationQuestion, CodingBackend};
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::graph::{Graph, GraphBuilder};
-use tddy_core::workflow::hooks::RunnerHooks;
-use tddy_core::workflow::ids::GoalId;
-use tddy_core::workflow::ids::WorkflowState;
-use tddy_core::workflow::recipe::{GoalHints, PermissionHint, WorkflowEventSender, WorkflowRecipe};
-use tddy_core::workflow::task::{BackendInvokeTask, EndTask};
+use tddy_core::workflow::recipe::{WorkflowEventSender, WorkflowRecipe};
+use tddy_core::workflow::task::BackendInvokeTask;
+use tddy_graph::context::Context;
+use tddy_graph::graph::{Graph, GraphBuilder};
+use tddy_graph::hooks::RunnerHooks;
+use tddy_graph::task::EndTask;
+use tddy_workflow::ids::GoalId;
+use tddy_workflow::ids::WorkflowState;
+use tddy_workflow::GoalHints;
+use tddy_workflow::PermissionHint;
 
 use crate::permissions;
-use crate::SessionArtifactManifest;
+use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
 /// Bug-fix recipe: **`interview`** then **`analyze`** then **`reproduce`** with agent output and clarification.
 #[derive(Clone, Debug)]
@@ -262,9 +265,9 @@ mod tests {
     use super::*;
     use std::sync::Arc;
     use tddy_core::backend::StubBackend;
-    use tddy_core::workflow::context::Context;
-    use tddy_core::workflow::ids::WorkflowState;
-    use tddy_core::WorkflowRecipe;
+    use tddy_graph::context::Context;
+    use tddy_workflow::ids::WorkflowState;
+    use tddy_workflow_engine_api::api::WorkflowRecipe;
 
     /// Graph: `interview` → `analyze` → `reproduce` → `end`.
     #[test]
@@ -349,7 +352,7 @@ mod tests {
 #[cfg(test)]
 mod exploration_artifact_tests {
     use super::BugfixRecipe;
-    use crate::SessionArtifactManifest;
+    use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
     #[test]
     fn bugfix_manifest_registers_the_exploration_artifact() {

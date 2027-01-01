@@ -14,12 +14,12 @@
 use std::sync::mpsc;
 use std::time::Duration;
 
-use tddy_core::presenter::WorkflowEvent;
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::hooks::RunnerHooks;
+use tddy_graph::context::Context;
+use tddy_graph::hooks::RunnerHooks;
+use tddy_workflow::events::WorkflowEvent;
 // get_agent_sink / get_progress_sink are re-exported from tddy_core::workflow
 use tddy_core::workflow::{get_agent_sink, get_progress_sink};
-use tddy_core::ProgressEvent;
+use tddy_workflow::progress::ProgressEvent;
 use tddy_workflow_recipes::free_prompting::FreePromptingWorkflowHooks;
 
 /// `FreePromptingWorkflowHooks::on_enter_task` must call `set_sinks(...)`, making the
@@ -130,7 +130,7 @@ fn free_prompting_hooks_on_enter_sets_progress_sink_and_on_exit_clears_it() {
 #[test]
 fn hooks_impl_without_sink_does_not_panic_on_enter_or_exit() {
     use std::error::Error;
-    use tddy_core::workflow::task::TaskResult;
+    use tddy_graph::task::TaskResult;
 
     struct MinimalHooks;
     impl RunnerHooks for MinimalHooks {

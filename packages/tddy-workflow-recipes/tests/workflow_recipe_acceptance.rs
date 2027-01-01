@@ -3,7 +3,7 @@
 //! These tests are expected to fail until `free-prompting` is registered and `unknown_workflow_recipe_error`
 //! lists every supported CLI recipe name.
 
-use tddy_core::GoalId;
+use tddy_workflow::ids::GoalId;
 use tddy_workflow_recipes::{
     unknown_workflow_recipe_error, workflow_recipe_and_manifest_from_cli_name,
 };

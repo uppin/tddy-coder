@@ -7,15 +7,15 @@ use async_trait::async_trait;
 use tddy_core::backend::{CodingBackend, InvokeRequest};
 use tddy_core::error::{BackendError, ParseError, WorkflowError};
 use tddy_core::toolcall::take_submit_result_for_goal;
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::ids::GoalId;
 use tddy_core::workflow::recipe::WorkflowRecipe;
-use tddy_core::workflow::task::{NextAction, Task, TaskResult};
+use tddy_graph::context::Context;
+use tddy_graph::task::{NextAction, Task, TaskResult};
+use tddy_workflow::ids::GoalId;
 
 use super::session_dir_resolve::resolve_existing_session_dir_for_plan;
 use crate::parser::parse_planning_response_with_base_on;
 use crate::tdd::planning;
-use tddy_core::session_lifecycle::resolve_effective_session_id;
+use tddy_changeset_format::session_lifecycle::resolve_effective_session_id;
 
 const MAX_PLAN_SUBMIT_ATTEMPTS: u32 = 8;
 

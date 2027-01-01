@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use tddy_core::GoalId;
+use tddy_workflow::ids::GoalId;
 
 use crate::parser::{
     parse_acceptance_tests_response, parse_demo_response, parse_evaluate_response,

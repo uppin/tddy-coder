@@ -6,8 +6,8 @@
 use std::path::{Path, PathBuf};
 
 use tddy_core::backend::{ClarificationQuestion, QuestionOption};
-use tddy_core::workflow::context::Context;
-use tddy_core::GoalId;
+use tddy_graph::context::Context;
+use tddy_workflow::ids::GoalId;
 
 /// Relay path under the session dir (PRD / acceptance: `.workflow/bugfix_interview_handoff.txt`).
 pub const BUGFIX_INTERVIEW_HANDOFF_RELATIVE: &str = ".workflow/bugfix_interview_handoff.txt";

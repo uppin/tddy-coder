@@ -14,15 +14,18 @@ use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::backend::CodingBackend;
-use tddy_core::workflow::graph::{Graph, GraphBuilder};
-use tddy_core::workflow::hooks::RunnerHooks;
-use tddy_core::workflow::ids::GoalId;
-use tddy_core::workflow::ids::WorkflowState;
-use tddy_core::workflow::recipe::{GoalHints, PermissionHint, WorkflowEventSender, WorkflowRecipe};
-use tddy_core::workflow::task::{BackendInvokeTask, EndTask};
+use tddy_core::workflow::recipe::{WorkflowEventSender, WorkflowRecipe};
+use tddy_core::workflow::task::BackendInvokeTask;
+use tddy_graph::graph::{Graph, GraphBuilder};
+use tddy_graph::hooks::RunnerHooks;
+use tddy_graph::task::EndTask;
+use tddy_workflow::ids::GoalId;
+use tddy_workflow::ids::WorkflowState;
+use tddy_workflow::GoalHints;
+use tddy_workflow::PermissionHint;
 
 use crate::permissions;
-use crate::SessionArtifactManifest;
+use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
 /// Graph task: read-only analysis — fetch origin, diff against main, report conflict status.
 pub const TASK_ANALYZE: &str = "analyze";

@@ -8,7 +8,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_core::workflow::context::Context;
+use tddy_graph::context::Context;
 
 /// Relay path under the session dir (same pattern as `.workflow/grill_ask_answers.txt`).
 pub const INTERVIEW_HANDOFF_RELATIVE: &str = ".workflow/tdd_interview_handoff.txt";

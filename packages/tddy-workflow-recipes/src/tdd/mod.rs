@@ -26,13 +26,15 @@ use std::path::Path;
 use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 
-use crate::SessionArtifactManifest;
 use tddy_core::backend::CodingBackend;
-use tddy_core::workflow::graph::Graph;
-use tddy_core::workflow::hooks::RunnerHooks;
-use tddy_core::workflow::ids::GoalId;
-use tddy_core::workflow::ids::WorkflowState;
-use tddy_core::workflow::recipe::{GoalHints, PermissionHint, WorkflowEventSender, WorkflowRecipe};
+use tddy_core::workflow::recipe::{WorkflowEventSender, WorkflowRecipe};
+use tddy_graph::graph::Graph;
+use tddy_graph::hooks::RunnerHooks;
+use tddy_workflow::ids::GoalId;
+use tddy_workflow::ids::WorkflowState;
+use tddy_workflow::GoalHints;
+use tddy_workflow::PermissionHint;
+use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
 /// Default TDD workflow (feature development with plan → acceptance tests → red/green → …).
 #[derive(Clone, Debug)]
@@ -365,8 +367,8 @@ impl SessionArtifactManifest for TddRecipe {
 #[cfg(test)]
 mod planning_intent_tests {
     use super::TddRecipe;
-    use tddy_core::GoalId;
-    use tddy_core::WorkflowRecipe;
+    use tddy_workflow::ids::GoalId;
+    use tddy_workflow_engine_api::api::WorkflowRecipe;
 
     /// Backends must use [`tddy_core::workflow::recipe::GoalHints::agent_cli_plan_mode`] (not goal id) for vendor plan-mode CLI flags.
     #[test]
@@ -471,7 +473,7 @@ mod planning_intent_tests {
 #[cfg(test)]
 mod exploration_artifact_tests {
     use super::TddRecipe;
-    use crate::SessionArtifactManifest;
+    use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
     #[test]
     fn tdd_manifest_registers_the_exploration_artifact() {

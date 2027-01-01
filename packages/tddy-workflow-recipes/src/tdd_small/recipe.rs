@@ -6,15 +6,17 @@ use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::backend::CodingBackend;
-use tddy_core::workflow::graph::Graph;
-use tddy_core::workflow::hooks::RunnerHooks;
-use tddy_core::workflow::ids::GoalId;
-use tddy_core::workflow::ids::WorkflowState;
-use tddy_core::workflow::recipe::{GoalHints, PermissionHint, WorkflowEventSender, WorkflowRecipe};
+use tddy_core::workflow::recipe::{WorkflowEventSender, WorkflowRecipe};
+use tddy_graph::graph::Graph;
+use tddy_graph::hooks::RunnerHooks;
+use tddy_workflow::ids::GoalId;
+use tddy_workflow::ids::WorkflowState;
+use tddy_workflow::GoalHints;
+use tddy_workflow::PermissionHint;
 
 use crate::tdd_small::graph::build_tdd_small_workflow_graph;
 use crate::tdd_small::hooks::TddSmallWorkflowHooks;
-use crate::SessionArtifactManifest;
+use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
 /// Shipped **tdd-small** workflow (shortened TDD graph).
 #[derive(Clone, Debug)]
@@ -270,7 +272,7 @@ impl SessionArtifactManifest for TddSmallRecipe {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_core::WorkflowRecipe;
+    use tddy_workflow_engine_api::api::WorkflowRecipe;
 
     #[test]
     fn tdd_small_goal_ids_includes_post_green_review() {
@@ -300,7 +302,7 @@ mod tests {
 #[cfg(test)]
 mod exploration_artifact_tests {
     use super::TddSmallRecipe;
-    use crate::SessionArtifactManifest;
+    use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
     #[test]
     fn tdd_small_manifest_registers_the_exploration_artifact() {

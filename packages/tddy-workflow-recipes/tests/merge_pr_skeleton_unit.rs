@@ -1,10 +1,11 @@
 //! Unit tests for merge-pr git helpers, GitHub merge entry point, and hooks.
 
-use tddy_core::changeset::{
-    write_changeset_on, BranchWorktreeIntent, Changeset, ChangesetWorkflow,
-};
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::hooks::RunnerHooks;
+use tddy_changeset_api::api::store::write_changeset_on;
+use tddy_changeset_format::changeset::model::BranchWorktreeIntent;
+use tddy_changeset_format::changeset::model::Changeset;
+use tddy_changeset_format::changeset::model::ChangesetWorkflow;
+use tddy_graph::context::Context;
+use tddy_graph::hooks::RunnerHooks;
 use tddy_workflow_recipes::merge_pr::git_ops::{self, MergePrGitConfig};
 use tddy_workflow_recipes::merge_pr::github::{self, MergePrGithubParams};
 use tddy_workflow_recipes::merge_pr::MergePrWorkflowHooks;
@@ -225,7 +226,7 @@ fn merge_pr_prompt_advertises_the_github_pr_tools_when_the_session_can_authentic
     );
     let ctx = Context::new();
     ctx.set_sync(
-        tddy_workflow_recipes::github_pr_tools::GITHUB_PR_TOOLS_AVAILABLE_KEY,
+        tddy_workflow::context_keys::GITHUB_PR_TOOLS_AVAILABLE_KEY,
         true,
     );
 

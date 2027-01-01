@@ -9,19 +9,22 @@ use std::sync::mpsc;
 use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 
+use tddy_changeset_api::api::store::read_changeset_on;
+use tddy_changeset_api::api::store::write_changeset_on;
+use tddy_changeset_format::changeset::model::update_state;
+use tddy_changeset_format::changeset::model::SessionEntry;
 use tddy_core::backend::{AgentOutputSink, ProgressSink};
-use tddy_core::changeset::{read_changeset_on, update_state, write_changeset_on, SessionEntry};
-use tddy_core::presenter::WorkflowEvent;
-use tddy_core::stream::ProgressEvent as StreamProgressEvent;
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::graph::ElicitationEvent;
-use tddy_core::workflow::hooks::RunnerHooks;
-use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::workflow::recipe::WorkflowRecipe;
 use tddy_core::workflow::{clear_sinks, set_sinks};
+use tddy_graph::context::Context;
+use tddy_graph::graph::ElicitationEvent;
+use tddy_graph::hooks::RunnerHooks;
+use tddy_workflow::events::WorkflowEvent;
+use tddy_workflow::ids::WorkflowState;
+use tddy_workflow::progress::ProgressEvent as StreamProgressEvent;
 
-use crate::SessionArtifactManifest;
-use tddy_core::workflow::task::TaskResult;
+use tddy_graph::task::TaskResult;
+use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
 use super::hooks_common;
 

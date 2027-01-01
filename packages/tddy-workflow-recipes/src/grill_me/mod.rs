@@ -13,15 +13,18 @@ pub use prompt::{create_plan_system_prompt, grill_system_prompt, GRILL_ME_BRIEF_
 pub use repo_plan::{persisted_grill_me_brief_path, GrillMePersistedBriefPathError};
 
 use tddy_core::backend::{ClarificationQuestion, CodingBackend};
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::graph::{Graph, GraphBuilder};
-use tddy_core::workflow::hooks::RunnerHooks;
-use tddy_core::workflow::ids::GoalId;
-use tddy_core::workflow::ids::WorkflowState;
-use tddy_core::workflow::recipe::{GoalHints, PermissionHint, WorkflowEventSender, WorkflowRecipe};
-use tddy_core::workflow::task::{BackendInvokeTask, EndTask};
+use tddy_core::workflow::recipe::{WorkflowEventSender, WorkflowRecipe};
+use tddy_core::workflow::task::BackendInvokeTask;
+use tddy_graph::context::Context;
+use tddy_graph::graph::{Graph, GraphBuilder};
+use tddy_graph::hooks::RunnerHooks;
+use tddy_graph::task::EndTask;
+use tddy_workflow::ids::GoalId;
+use tddy_workflow::ids::WorkflowState;
+use tddy_workflow::GoalHints;
+use tddy_workflow::PermissionHint;
 
-use crate::SessionArtifactManifest;
+use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
 /// **Grill-me** recipe: **`grill`** → **`create-plan`** → **`end`**.
 #[derive(Clone, Debug)]
@@ -228,8 +231,8 @@ impl SessionArtifactManifest for GrillMeRecipe {
 #[cfg(test)]
 mod plan_refinement_tests {
     use super::GrillMeRecipe;
-    use tddy_core::GoalId;
-    use tddy_core::WorkflowRecipe;
+    use tddy_workflow::ids::GoalId;
+    use tddy_workflow_engine_api::api::WorkflowRecipe;
 
     #[test]
     fn plan_refinement_goal_is_create_plan_not_grill() {
@@ -245,7 +248,7 @@ mod plan_refinement_tests {
 #[cfg(test)]
 mod exploration_artifact_tests {
     use super::GrillMeRecipe;
-    use crate::SessionArtifactManifest;
+    use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
     #[test]
     fn grill_me_manifest_registers_the_exploration_artifact() {

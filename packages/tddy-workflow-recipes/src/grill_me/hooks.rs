@@ -4,11 +4,11 @@ use std::error::Error;
 use std::sync::mpsc;
 
 use tddy_core::backend::AgentOutputSink;
-use tddy_core::presenter::WorkflowEvent;
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::hooks::RunnerHooks;
-use tddy_core::workflow::task::TaskResult;
 use tddy_core::workflow::{clear_sinks, set_sinks};
+use tddy_graph::context::Context;
+use tddy_graph::hooks::RunnerHooks;
+use tddy_graph::task::TaskResult;
+use tddy_workflow::events::WorkflowEvent;
 
 use super::prompt;
 
@@ -169,8 +169,8 @@ impl RunnerHooks for GrillMeWorkflowHooks {
 mod tests {
     use super::*;
     use std::fs;
-    use tddy_core::workflow::context::Context;
-    use tddy_core::workflow::task::NextAction;
+    use tddy_graph::context::Context;
+    use tddy_graph::task::NextAction;
 
     #[test]
     fn grill_after_task_loads_grill_ask_answers_into_context() {

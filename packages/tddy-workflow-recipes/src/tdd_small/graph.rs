@@ -6,11 +6,12 @@
 use std::sync::Arc;
 
 use tddy_core::backend::CodingBackend;
-use tddy_core::workflow::graph::Graph;
-use tddy_core::workflow::graph::GraphBuilder;
-use tddy_core::workflow::ids::GoalId;
 use tddy_core::workflow::recipe::WorkflowRecipe;
-use tddy_core::workflow::task::{BackendInvokeTask, EndTask};
+use tddy_core::workflow::task::BackendInvokeTask;
+use tddy_graph::graph::Graph;
+use tddy_graph::graph::GraphBuilder;
+use tddy_graph::task::EndTask;
+use tddy_workflow::ids::GoalId;
 
 use crate::tdd::plan_task::PlanTask;
 

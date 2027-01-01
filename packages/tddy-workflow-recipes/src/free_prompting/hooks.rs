@@ -4,12 +4,12 @@ use std::error::Error;
 use std::sync::mpsc;
 
 use tddy_core::backend::{AgentOutputSink, ProgressSink};
-use tddy_core::presenter::WorkflowEvent;
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::hooks::RunnerHooks;
-use tddy_core::workflow::task::TaskResult;
 use tddy_core::workflow::{clear_sinks, set_sinks};
-use tddy_core::ProgressEvent;
+use tddy_graph::context::Context;
+use tddy_graph::hooks::RunnerHooks;
+use tddy_graph::task::TaskResult;
+use tddy_workflow::events::WorkflowEvent;
+use tddy_workflow::progress::ProgressEvent;
 
 /// Hooks for the free-prompting loop.
 #[derive(Debug)]

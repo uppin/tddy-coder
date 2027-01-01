@@ -5,7 +5,7 @@
 use std::fs;
 use std::path::Path;
 
-use tddy_core::GoalId;
+use tddy_workflow::ids::GoalId;
 use tddy_workflow_recipes::workflow_recipe_and_manifest_from_cli_name;
 
 const TASK_ANALYZE: &str = "analyze";

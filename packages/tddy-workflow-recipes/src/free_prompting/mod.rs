@@ -9,14 +9,16 @@ use std::sync::Arc;
 pub use hooks::FreePromptingWorkflowHooks;
 
 use tddy_core::backend::CodingBackend;
-use tddy_core::workflow::graph::{Graph, GraphBuilder};
-use tddy_core::workflow::hooks::RunnerHooks;
-use tddy_core::workflow::ids::GoalId;
-use tddy_core::workflow::ids::WorkflowState;
-use tddy_core::workflow::recipe::{GoalHints, PermissionHint, WorkflowEventSender, WorkflowRecipe};
+use tddy_core::workflow::recipe::{WorkflowEventSender, WorkflowRecipe};
 use tddy_core::workflow::task::BackendInvokeTask;
+use tddy_graph::graph::{Graph, GraphBuilder};
+use tddy_graph::hooks::RunnerHooks;
+use tddy_workflow::ids::GoalId;
+use tddy_workflow::ids::WorkflowState;
+use tddy_workflow::GoalHints;
+use tddy_workflow::PermissionHint;
 
-use crate::SessionArtifactManifest;
+use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
 /// Single **Prompting** task: invokes the coding backend for `prompting`, then pauses (no `end` edge)
 /// so multi-turn chat stays in [`AppMode::Running`] until the user ends the session.

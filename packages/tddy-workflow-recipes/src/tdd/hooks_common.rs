@@ -10,18 +10,20 @@ use tddy_git_exec_contract::GitProgram;
 use crate::context_header::prepend_context_header;
 use crate::goal_model::resolve_model;
 use crate::session_dir_relocation::find_git_root;
-use tddy_core::changeset::{
-    get_session_for_tag, read_changeset_on, update_state, write_changeset_on, Changeset,
-};
-use tddy_core::presenter::WorkflowEvent;
+use tddy_changeset_api::api::store::read_changeset_on;
+use tddy_changeset_api::api::store::write_changeset_on;
+use tddy_changeset_format::changeset::model::get_session_for_tag;
+use tddy_changeset_format::changeset::model::update_state;
+use tddy_changeset_format::changeset::model::Changeset;
 use tddy_core::setup_worktree_for_session_with_optional_chain_base;
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::ids::WorkflowState;
 use tddy_core::workflow::recipe::WorkflowRecipe;
+use tddy_graph::context::Context;
+use tddy_workflow::events::WorkflowEvent;
+use tddy_workflow::ids::WorkflowState;
 
 use crate::tdd::green;
 use crate::tdd::session_dir_resolve::resolve_existing_session_dir_for_plan;
-use crate::SessionArtifactManifest;
+use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
 /// Read primary planning document using recipe basename and migration-aware resolution.
 pub(crate) fn read_primary_session_document(

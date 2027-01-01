@@ -7,16 +7,17 @@ use std::path::{Path, PathBuf};
 
 use crate::context_header::prepend_context_header;
 use crate::goal_model::resolve_model;
-use tddy_core::changeset::{read_changeset_on, update_state};
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::ids::WorkflowState;
+use tddy_changeset_api::api::store::read_changeset_on;
+use tddy_changeset_format::changeset::model::update_state;
 use tddy_core::workflow::recipe::WorkflowRecipe;
+use tddy_graph::context::Context;
+use tddy_workflow::ids::WorkflowState;
 
 use crate::tdd::{
     acceptance_tests, demo, evaluate, hooks_common, interview, red, refactor, update_docs,
     validate_subagents,
 };
-use crate::SessionArtifactManifest;
+use tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifest;
 
 pub(crate) fn before_interview(
     fs: &dyn tddy_fs_contract::Fs,

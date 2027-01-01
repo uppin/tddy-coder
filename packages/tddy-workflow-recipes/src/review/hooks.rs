@@ -5,11 +5,11 @@ use std::sync::mpsc;
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::backend::AgentOutputSink;
-use tddy_core::presenter::WorkflowEvent;
-use tddy_core::workflow::context::Context;
-use tddy_core::workflow::hooks::RunnerHooks;
-use tddy_core::workflow::task::TaskResult;
 use tddy_core::workflow::{clear_sinks, set_sinks};
+use tddy_graph::context::Context;
+use tddy_graph::hooks::RunnerHooks;
+use tddy_graph::task::TaskResult;
+use tddy_workflow::events::WorkflowEvent;
 
 use super::git_context::{
     format_diff_context_for_prompt, merge_base_commit_for_review, resolve_git_repo_root,
