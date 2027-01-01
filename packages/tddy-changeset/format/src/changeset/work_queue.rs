@@ -51,6 +51,32 @@ pub struct Schedule {
     pub armed_at: String,
     #[serde(default)]
     pub armed_by: String,
+    /// How an armed merge merges (`#queue-truth` 2/12); `None` — a schedule armed before the method
+    /// was recorded — merges as [`MergeMethod::Squash`]. Unused by a propagation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub merge_method: Option<MergeMethod>,
+}
+
+/// How a pull request is merged (`#queue-truth` 2/12): GitHub's `merge_method`. Squash unless the
+/// merge names another.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum MergeMethod {
+    #[default]
+    Squash,
+    Merge,
+    Rebase,
+}
+
+impl MergeMethod {
+    /// GitHub's name for it: `squash`, `merge` or `rebase`.
+    pub fn as_github(self) -> &'static str {
+        match self {
+            Self::Squash => "squash",
+            Self::Merge => "merge",
+            Self::Rebase => "rebase",
+        }
+    }
 }
 
 /// A single node in the PR-stack DAG.

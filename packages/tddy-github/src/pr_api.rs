@@ -125,6 +125,14 @@ impl RealGithubPrApi {
     }
 }
 
+/// The body of GitHub's `PUT pulls/{n}/merge` for `merge_method` (`#queue-truth` 2/12): one of
+/// `squash`, `merge` or `rebase`; any other name is refused before anything is sent.
+pub fn merge_request_body(merge_method: &str) -> Result<String, WorkflowError> {
+    // TODO(merge-method): implement
+    let _ = merge_method;
+    Ok(r#"{"merge_method":"merge"}"#.to_string())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -652,6 +660,12 @@ impl GithubPrApi for RealGithubPrApi {
             .to_string())
     }
 
+    fn merge_pr_with(&self, number: u64, merge_method: &str) -> Result<String, WorkflowError> {
+        // TODO(merge-method): implement — PUT `merge_request_body(merge_method)`.
+        let _ = merge_request_body(merge_method)?;
+        self.merge_pr(number)
+    }
+
     fn patch_pr_base(&self, number: u64, new_base: &str) -> Result<(), WorkflowError> {
         let token = self.require_token("RealGithubPrApi::patch_pr_base")?;
         let body = serde_json::json!({ "base": new_base }).to_string();
@@ -1029,3 +1043,4 @@ fn search_qualifiers(op: &str, query: &PrSearchQuery) -> Result<String, Workflow
     }
     Ok(qualifiers.join(" "))
 }
+

@@ -13,7 +13,7 @@
 //! else the first waiting one. No `threads` condition: resolved review-thread state is GraphQL-only
 //! (operator, 2026-11-22: a recorded TODO).
 
-use tddy_changeset_format::changeset::{Schedule, ScheduleKind, WorkQueue};
+use tddy_changeset_format::changeset::{MergeMethod, Schedule, ScheduleKind, WorkQueue};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ConditionState {
@@ -230,6 +230,7 @@ pub fn schedule_wave(items: &[(String, bool)], skip_review: bool, armed_by: &str
             kind: ScheduleKind::Merge { skip_review },
             armed_at: String::new(),
             armed_by: armed_by.to_string(),
+            merge_method: None,
         })
         .collect()
 }
@@ -288,10 +289,39 @@ pub fn arm(
         kind,
         armed_at: armed_at.to_string(),
         armed_by: armed_by.to_string(),
+        merge_method: None,
     };
     queue.schedules.retain(|s| s.item_id != item_id);
     queue.schedules.push(schedule.clone());
     Ok(schedule)
+}
+
+/// Arm a merge on `item_id` that merges by `method` (`#queue-truth` 2/12), replacing what was armed
+/// there; the method is kept on the schedule until it fires.
+pub fn arm_merge(
+    queue: &mut WorkQueue,
+    item_id: &str,
+    skip_review: bool,
+    method: MergeMethod,
+    armed_at: &str,
+    armed_by: &str,
+) -> Result<Schedule, ScheduleError> {
+    // TODO(merge-method): implement
+    let _ = method;
+    arm(
+        queue,
+        item_id,
+        ScheduleKind::Merge { skip_review },
+        armed_at,
+        armed_by,
+    )
+}
+
+/// How `schedule` merges when it fires: its recorded method, else squash (`#queue-truth` 2/12).
+pub fn merge_method_of(schedule: &Schedule) -> MergeMethod {
+    // TODO(merge-method): implement
+    let _ = schedule;
+    MergeMethod::Merge
 }
 
 /// Disarm `item_id`.

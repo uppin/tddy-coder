@@ -259,6 +259,7 @@ impl ScheduleCtx<'_> {
                 kind: ScheduleKind::Merge { skip_review: false },
                 armed_at: String::new(),
                 armed_by: self.armed_by.to_string(),
+                merge_method: None,
             })
             .collect();
         let (views, _) = self.evaluate(&judged).await;

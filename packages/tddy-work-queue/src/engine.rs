@@ -73,7 +73,19 @@ pub async fn propagate(
     })
 }
 
-/// Land `line` (derived-line order, the requested waves only).
+/// Land `line` by `method` (`#queue-truth` 2/12): as [`land`], every item merged by `method`.
+pub async fn land_with(
+    git: &dyn QueueGit,
+    gh: &dyn QueueGithub,
+    line: &[LandItem],
+    method: tddy_changeset_api::api::changeset::MergeMethod,
+) -> LandReport {
+    // TODO(merge-method): implement
+    let _ = method;
+    land(git, gh, line).await
+}
+
+/// Land `line` (derived-line order, the requested waves only), squashing each merge.
 ///
 /// Each item is merged, then each successor is propagated onto the new base before the next item is
 /// taken; the first item that cannot land (or whose successor cannot be propagated) ends the run.

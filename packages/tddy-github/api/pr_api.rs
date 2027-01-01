@@ -94,8 +94,17 @@ pub trait GithubPrApi: Send + Sync {
     /// so a display-path caller can degrade the PR field without failing its own call.
     fn get_pr_by_head(&self, head_branch: &str) -> PrLookupOutcome;
 
-    /// Merge PR by number; returns the merge commit SHA.
+    /// Merge PR by number with a merge commit; returns the merge commit SHA.
     fn merge_pr(&self, number: u64) -> Result<String, WorkflowError>;
+
+    /// Merge PR by number the way `merge_method` names — GitHub's `squash`, `merge` or `rebase`
+    /// (`#queue-truth` 2/12); returns the resulting commit's SHA. An implementation that cannot
+    /// choose the method refuses rather than merging another way.
+    fn merge_pr_with(&self, number: u64, merge_method: &str) -> Result<String, WorkflowError> {
+        Err(WorkflowError::WriteFailed(format!(
+            "merge_pr_with: this GitHub cannot merge #{number} by {merge_method}"
+        )))
+    }
 
     /// PATCH the base branch of an open PR.
     fn patch_pr_base(&self, number: u64, new_base: &str) -> Result<(), WorkflowError>;

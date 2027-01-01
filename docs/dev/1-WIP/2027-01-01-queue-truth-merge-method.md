@@ -115,8 +115,8 @@ None in the streak: this PR consumes no other node's surface or behaviour.
 The **first push** of this PR (pass 2, commit 2) — never its deliverable. `/green` implements the same
 surface in this PR.
 
-- `tddy_github::api::pr_api::{MergeMethod, GithubPrApi::merge_pr_with}` (default body refuses), `QueueGithub::merge(number, method)` with every implementor updated to pass the method through (`// TODO(merge-method): implement` in the REST body).
-- `merge_method` in the tool schemas and proto fields.
+- `tddy_changeset_format::changeset::{MergeMethod, Schedule.merge_method}` (serde-additive; `None` squashes); `tddy_work_queue_rules::schedule::{arm_merge, merge_method_of}`; `GithubPrApi::merge_pr_with(number, &str)` (default body refuses) and `tddy_github::pr_api::merge_request_body`; `QueueGithub::merge_with(number, MergeMethod)` (default body refuses) and `tddy_work_queue::engine::land_with` — every body `// TODO(merge-method): implement`.
+- The wire surface — `merge_method` in the tool schemas, the proto fields, the daemon tools' parsing and the `QueueGithub` implementor in `queue_ports.rs` — is green's, after flat-deps rows 5/6/8 land (see Decisions).
 - The failing tests below.
 
 ## Green wave
@@ -134,16 +134,20 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 ## Acceptance tests (planned)
 
 - **`a_merged_item_is_squashed_when_no_method_is_named`** — `packages/tddy-work-queue/tests/land_propagate_engine_acceptance.rs`
-  `land` on one item calls `QueueGithub::merge(n, Squash)`.
+  `land` merges through `QueueGithub::merge_with(n, Squash)`.
 - **`a_landing_uses_the_method_it_was_given`** — `packages/tddy-work-queue/tests/land_propagate_engine_acceptance.rs`
-  `Merge` and `Rebase` reach the port unchanged, per item.
-- **`an_armed_merge_keeps_its_method_until_it_fires`** — `packages/tddy-work-queue/rules/tests/schedule_unit.rs (or the existing schedule unit suite)`
-  `arm` stores the method; a schedule written without one reads back as squash.
+  `land_with` passes `Merge`, `Rebase` and `Squash` to the port unchanged, per item.
+- **`an_armed_merge_keeps_its_method_until_it_fires`** — `packages/tddy-work-queue/rules/tests/schedule_unit.rs`
+  `arm_merge` stores the method; `merge_method_of` answers it.
+- **`a_merge_armed_before_methods_were_recorded_squashes`** — `packages/tddy-work-queue/rules/tests/schedule_unit.rs`
+  A schedule JSON without `merge_method` reads back `None` and merges by squash.
 - **`merge_pr_with_sends_the_chosen_method`** — `packages/tddy-github/tests/pr_api_merge_method_unit.rs`
   The REST body names `squash` / `merge` / `rebase`.
-- **`work_item_merge_squashes_by_default_and_reports_the_method`** — `packages/tddy-daemon-rpc/whole/wiring-tests/tests/work_item_git_tools_acceptance.rs`
-  Through the exec-tool harness the fake GitHub sees `squash`; the answer names it.
-- **`a_registered_stack_member_is_refused_with_the_reason`** — `packages/tddy-daemon-rpc/whole/wiring-tests/tests/work_item_git_tools_acceptance.rs`
+- **`a_method_github_does_not_know_is_refused_before_anything_is_sent`** — `packages/tddy-github/tests/pr_api_merge_method_unit.rs`
+  `fast-forward` is refused, naming it.
+- **`work_item_merge_squashes_by_default_and_reports_the_method (green, after rows 5/6/8)`** — `packages/tddy-daemon-rpc/whole/wiring-tests/tests/work_item_git_tools_acceptance.rs`
+  Through the exec-tool harness the fake GitHub sees `squash`; the answer names it. Written in green: the file sits in a flat-deps row.
+- **`a_registered_stack_member_is_refused_with_the_reason (green, after rows 5/6/8)`** — `packages/tddy-daemon-rpc/whole/wiring-tests/tests/work_item_git_tools_acceptance.rs`
   A PR the inbox reports in a stack is refused before any merge call, naming `gh stack merge`.
 
 ## Green steps
@@ -159,6 +163,9 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Decisions & Trade-offs
 
+- **The contract stays out of the flat-deps-gated files.** `QueueGithub` gains `merge_with` with a refusing default body, and `land` gains a `land_with` sibling, rather than changing the signatures of `merge` and `land` — their callers and the one `QueueGithub` implementor live in `tddy-daemon-rpc` files that rows 5/6/8 move. Green switches those callers once the rows land. Alternative: change the signatures now, which would edit gated files and collide with each row's cut.
+- **One exception: four one-line `merge_method: None` additions** to `Schedule` literals in `tddy-daemon-rpc` (`schedule_watch.rs`, `land/tests.rs`, `schedule_runner.rs`, `schedules/evaluate.rs`). The method belongs on the schedule, and a side map would outlive disarms. At worst a trivial rebase against rows 5/6.
+- **`merge_pr_with` takes GitHub's name (`&str`), not `MergeMethod`** — `tddy-github` does not depend on the queue's format crate, and adding that edge for one enum would invert the layering. `merge_request_body` refuses an unknown name before anything is sent.
 - **`merge_pr_with` beside `merge_pr`, with a refusing default body**, instead of changing `merge_pr`'s signature (36 implementations in 18 files across five crates, several in files flat-deps rows touch). Alternative: change the signature (wide churn) or default to `merge` in the default body (a silent fallback — forbidden).
 - **Default `squash`**: this repository squashes every PR (`COMMIT_OR_PR_TITLE`) and the operator asked for squash; `merge` and `rebase` stay explicit.
 - **Standalone**: the incident fix must not wait for the foundation stack.
