@@ -67,7 +67,7 @@ accurate; a file added later is added here.
 | `packages/tddy-tool-engine/src/{lib.rs, work_queue_access.rs}` | edit — register, owner only | none |
 | `packages/tddy-daemon-rpc/src/exec_tool/work_queue_tools/open_pr_ops.rs` | new — handler | none (new file) |
 | `packages/tddy-daemon-rpc/src/exec_tool/{work_queue_tools.rs, project_home.rs}` | edit — `mod` + routing | P126/P128 (row 5), P151 (row 6) |
-| `packages/tddy-tools/src/exec_tool_admission.rs` | edit — admit the tool | P383 (row 1), P373/P380 (row 2) |
+| `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs` | edit — the new tool name (after P383 #1711, tool definitions stay in `tddy-tool-engine/src/` and no `tddy-tools/src` edit is needed) | P383 #1711 (needs) |
 | `packages/tddy-daemon-rpc/whole/wiring-tests/tests/stack_plan_tools_acceptance.rs` | edit — tool cases | verify |
 | `.agents/commands/{green-yolo,plan-streak,yolo-streak}.md` | edit — open PRs through the queue | none |
 
@@ -107,7 +107,7 @@ surface in this PR.
 **Greenable independently:** yes — the queue op is tested with a fake `GithubPrApi`; the tool through the existing harness
 **Concurrent with:** n1 `state-sync`, n2 `merge-method`
 **Blocks:** none
-**Flat-deps gate:** P383 (row 1) and P373/P380 (row 2) for `exec_tool_admission.rs`; P126/P128 and P151 for the daemon-rpc routing. Contracts proceed now.
+**Flat-deps gate:** P383 #1711 for the admission acceptance test; P126/P128 and P151 for the daemon-rpc routing. Contracts proceed now.
 
 The streak's real dependency edges (behaviour needs marked `⇒`):
 
@@ -140,6 +140,7 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Decisions & Trade-offs
 
+- **No `tddy-tools/src/exec_tool_admission.rs` edit (flat-deps, 2027-01-01).** After P383 (#1711), `work_*` tool definitions stay in `tddy-tool-engine/src/`, and a new queue tool needs no edit in `tddy-tools/src`; only its name goes in `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs`. This node needs #1711.
 - **Drafts by default, through a new `GithubPrApi::create_draft_pr`** with a refusing default body. The streak workflow opens drafts, and the twelve existing fakes stay untouched. Alternative: a `draft` flag on `create_pr`, which changes every implementor.
 - **The tool is defined but not offered in the contract.** Offering it without its daemon handler would advertise a tool that fails, and the handler, routing and admission files sit in flat-deps rows 1/2/5/6. Green offers it with its handler once those rows land.
 - **"Pushed" is read as "the item records a branch"** — GitHub refuses a PR whose head is not pushed, and the queue learns a branch at spawn or on assignment. Alternative: a remote ref check through git, which adds a git port to a queue operation.

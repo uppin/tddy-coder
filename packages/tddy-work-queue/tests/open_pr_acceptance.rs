@@ -47,12 +47,15 @@ impl AQueue {
     }
 }
 
-/// `(draft, head, base, title, body)` of every PR opened.
+/// `(draft, head, base, title, body)` of one PR opened.
+type OpenedPr = (bool, String, String, String, String);
+
+/// Every PR opened.
 #[derive(Default)]
-struct ARecordingGithub(Mutex<Vec<(bool, String, String, String, String)>>);
+struct ARecordingGithub(Mutex<Vec<OpenedPr>>);
 
 impl ARecordingGithub {
-    fn opened(&self) -> Vec<(bool, String, String, String, String)> {
+    fn opened(&self) -> Vec<OpenedPr> {
         self.0.lock().unwrap().clone()
     }
 

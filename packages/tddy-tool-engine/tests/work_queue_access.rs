@@ -123,4 +123,3 @@ fn work_item_open_pr_is_offered_to_the_queue_owner_only() {
         (true, false)
     );
 }
-
