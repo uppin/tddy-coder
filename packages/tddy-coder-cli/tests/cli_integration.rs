@@ -682,18 +682,27 @@ async fn full_workflow_plain_calls_validate_and_refactor_after_evaluate() {
         std::env::temp_dir().join(format!("tddy-cli-full-wf-engine-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&storage_dir);
     let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        std::sync::Arc::new(tddy_git::GitCli),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        ),
         std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let manifest: Arc<dyn SessionArtifactManifest> = Arc::new(TddRecipe::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        std::sync::Arc::new(tddy_git::GitCli),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        ),
         std::sync::Arc::new(tddy_fs::DiskFs),
     ));
     let hooks = Arc::new(TddWorkflowHooks::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        std::sync::Arc::new(tddy_git::GitCli),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        ),
         recipe.clone(),
         manifest,
         std::sync::Arc::new(tddy_fs::DiskFs),

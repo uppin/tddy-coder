@@ -41,7 +41,11 @@ async fn free_prompting_prompting_task_invokes_coding_backend() {
         inner: inner.clone(),
         invoke_count: invoke_count.clone(),
     });
-    let graph = recipe.build_graph(backend, tddy_fs_testing::disk_fs());
+    let graph = recipe.build_graph(
+        backend,
+        tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_core::workflow::goal_tasks::EngineGoalTasks),
+    );
     let task = graph
         .get_task("prompting")
         .expect("free-prompting graph must expose a prompting task");

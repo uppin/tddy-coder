@@ -101,8 +101,8 @@ from the right files without requiring a manual search.
 5. `FlowRunner::run` calls `on_enter_task` before each task and `on_exit_task` on **every** exit
    after the task runs — including the error arm, the `WaitForInput` and `End` early returns, and the
    no-successor pause path. No exit path is skipped.
-6. The concrete `RunnerHooks` impls in `tddy-workflow-recipes` correctly wire sinks via `on_enter_task`
-   and `on_exit_task` (replacing the removed `agent_output_sink`/`progress_sink` trait methods).
+6. The concrete `RunnerHooks` impls in `tddy-workflow-recipes` return their sinks from `on_enter_task`;
+   the runner installs them for the run of the task and clears them after it.
 
 ### Phase B/C — FastContext backend + Discovery agent
 

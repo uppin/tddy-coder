@@ -70,8 +70,11 @@ async fn submit_feature_input_triggers_goal_started_and_mode_changed() {
         "stub",
         "opus",
         Arc::new(TddRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            tddy_session_worktree::git_session_worktree_setup(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
+                tddy_fs_testing::disk_fs(),
+            ),
             tddy_fs_testing::disk_fs(),
         )),
         tddy_data_dir,

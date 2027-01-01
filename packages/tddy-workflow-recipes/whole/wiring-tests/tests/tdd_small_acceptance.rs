@@ -44,11 +44,18 @@ fn tdd_small_graph_excludes_demo_and_acceptance_tests_nodes() {
 
     // When
     let graph = TddSmallRecipe::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
+            tddy_fs_testing::disk_fs(),
+        ),
         tddy_fs_testing::disk_fs(),
     )
-    .build_graph(backend, tddy_fs_testing::disk_fs());
+    .build_graph(
+        backend,
+        tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_core::workflow::goal_tasks::EngineGoalTasks),
+    );
     let ids: BTreeSet<String> = graph.task_ids().cloned().collect();
     let ctx = Context::new();
 

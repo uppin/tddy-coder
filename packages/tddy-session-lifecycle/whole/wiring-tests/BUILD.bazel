@@ -69,6 +69,7 @@ tddy_rust_crate(
         "//packages/tddy-git/api:api",
         "//packages/tddy-remote-shell/testing:tddy-remote-shell-testing",
         "//packages/tddy-workflow",
+        "//packages/tddy-workflow-engine/api:api",
         "//packages/tddy-worktree-service/rules:tddy-worktree-service-rules",
         "//packages/tddy-workflow-recipes",
         "//packages/tddy-workflow-recipes/api:api",

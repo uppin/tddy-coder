@@ -6,9 +6,8 @@ mod common;
 
 use std::fs;
 use std::sync::{Arc, Mutex};
-use tddy_core::{
-    AgentOutputSink, CodingBackend, MockBackend, SessionMode, SharedBackend, WorkflowEngine,
-};
+use tddy_core::{CodingBackend, MockBackend, SessionMode, SharedBackend, WorkflowEngine};
+use tddy_workflow::sinks::AgentOutputSink;
 
 use common::{
     a_spec_backend, in_spec_workspace, run_plan_with_conversation_output, spec_workspace_root,

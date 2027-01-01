@@ -260,9 +260,8 @@ mod tests {
 
     use std::sync::{Arc, Mutex};
 
-    use tddy_agent_backend_api::api::backend::{
-        AgentOutputSink, CodingBackend, InvokeRequest, ProgressSink,
-    };
+    use tddy_agent_backend_api::api::backend::{CodingBackend, InvokeRequest};
+    use tddy_workflow::sinks::{AgentOutputSink, ProgressSink};
     use tddy_workflow::ProgressEvent;
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};

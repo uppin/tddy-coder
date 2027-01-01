@@ -160,6 +160,8 @@ http = "1"
 tokio-stream = "0.1"
 
 [dev-dependencies]
+# Stands in for cargo for its `:api`: the suites' one-goal recipe takes the `GoalTasks` port.
+tddy-workflow-engine = { path = "../tddy-workflow-engine" }
 # `MemTasks`, the in-memory fake of the `Tasks` port.
 tddy-task-contract = { path = "../tddy-task/contract" }
 # `CancellationToken`, which the suites' project cloners take.

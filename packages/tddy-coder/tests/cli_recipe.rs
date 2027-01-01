@@ -8,6 +8,7 @@ fn run_git() -> RunGit {
     RunGit {
         program: tddy_workspace_bins::git_stub::git_program(),
         plumbing: tddy_git_testing::no_git_plumbing(),
+        worktrees: tddy_core::git_session_worktree_setup,
     }
 }
 

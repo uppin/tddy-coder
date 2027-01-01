@@ -41,6 +41,7 @@ async fn tdd_graph_interview_precedes_plan() {
         backend,
         common::tdd_recipe(),
         std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_core::workflow::goal_tasks::EngineGoalTasks),
     );
 
     assert!(
@@ -71,6 +72,7 @@ async fn tdd_full_graph_interview_precedes_plan() {
         backend,
         common::tdd_recipe(),
         std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_core::workflow::goal_tasks::EngineGoalTasks),
     );
 
     assert!(
@@ -105,6 +107,7 @@ async fn graph_topology_plan_to_refactor_edges() {
         backend,
         common::tdd_recipe(),
         std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_core::workflow::goal_tasks::EngineGoalTasks),
     );
 
     assert_eq!(graph.id, "tdd_workflow");
@@ -129,6 +132,7 @@ async fn full_graph_topology_includes_all_goals() {
         backend,
         common::tdd_recipe(),
         std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_core::workflow::goal_tasks::EngineGoalTasks),
     );
 
     assert_eq!(graph.id, "tdd_full_workflow");
@@ -172,6 +176,7 @@ async fn full_graph_conditional_demo_edge() {
         backend,
         common::tdd_recipe(),
         std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_core::workflow::goal_tasks::EngineGoalTasks),
     );
 
     let ctx_skip = Context::new();
@@ -228,6 +233,7 @@ async fn full_graph_green_routes_per_changeset_demo_intent() {
         backend,
         common::tdd_recipe(),
         std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_core::workflow::goal_tasks::EngineGoalTasks),
     );
 
     let dir = std::env::temp_dir().join(format!(
@@ -556,6 +562,7 @@ async fn plan_task_run_writes_parsed_planning_to_context() {
         backend,
         common::tdd_recipe(),
         std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_core::workflow::goal_tasks::EngineGoalTasks),
     );
 
     let ctx = Context::new();
@@ -595,6 +602,7 @@ async fn flow_runner_tdd_full_sequence_completes() {
         backend,
         common::tdd_recipe(),
         std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_core::workflow::goal_tasks::EngineGoalTasks),
     ));
 
     let repo = dir.join("repo");

@@ -4406,6 +4406,7 @@ mod changeset_agent_resume_tests {
             &crate::recipe::RunGit {
                 program: tddy_workspace_bins::git_stub::git_program(),
                 plumbing: tddy_git_testing::no_git_plumbing(),
+                worktrees: tddy_core::git_session_worktree_setup,
             },
             &tddy_fs_testing::disk_fs(),
             &mut args,
@@ -4599,8 +4600,11 @@ mod start_goal_for_session_continue_contract_tests {
     #[test]
     fn tdd_failed_after_green_implementing_resumes_green() {
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            tddy_core::git_session_worktree_setup(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
+                tddy_fs_testing::disk_fs(),
+            ),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ));
         let g = start_goal_for_session_continue(
@@ -4616,8 +4620,11 @@ mod start_goal_for_session_continue_contract_tests {
         cs.state.current = WorkflowState::new("Failed");
         cs.state.history.clear();
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            tddy_core::git_session_worktree_setup(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
+                tddy_fs_testing::disk_fs(),
+            ),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
@@ -4649,8 +4656,11 @@ mod start_goal_for_session_continue_contract_tests {
             },
         ];
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            tddy_core::git_session_worktree_setup(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
+                tddy_fs_testing::disk_fs(),
+            ),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
@@ -4676,8 +4686,11 @@ mod start_goal_for_session_continue_contract_tests {
             },
         ];
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            tddy_core::git_session_worktree_setup(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
+                tddy_fs_testing::disk_fs(),
+            ),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
@@ -4705,8 +4718,11 @@ mod start_goal_for_session_continue_contract_tests {
             },
         ];
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            tddy_core::git_session_worktree_setup(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
+                tddy_fs_testing::disk_fs(),
+            ),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
@@ -4722,8 +4738,11 @@ mod start_goal_for_session_continue_contract_tests {
             at: "t".into(),
         });
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            tddy_core::git_session_worktree_setup(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
+                tddy_fs_testing::disk_fs(),
+            ),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);
@@ -4745,8 +4764,11 @@ mod start_goal_for_session_continue_contract_tests {
             },
         ];
         let recipe: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            tddy_core::git_session_worktree_setup(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
+                tddy_fs_testing::disk_fs(),
+            ),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ));
         let g = start_goal_for_session_continue(recipe.as_ref(), &cs);

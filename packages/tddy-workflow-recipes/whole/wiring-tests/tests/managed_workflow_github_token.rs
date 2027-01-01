@@ -45,7 +45,11 @@ fn a_managed_session_whose_credential_is(credential: Option<Result<String, Strin
         "github-token-session",
         resolve_workflow_recipe_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            tddy_core::git_session_worktree_setup(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
+                tddy_fs_testing::disk_fs(),
+            ),
             "tdd",
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         )

@@ -96,8 +96,11 @@ fn a_running_presenter() -> (
         "stub",
         "opus",
         Arc::new(TddRecipe::new(
-            tddy_workspace_bins::git_stub::git_program(),
-            std::sync::Arc::new(tddy_git::GitCli),
+            tddy_core::git_session_worktree_setup(
+                tddy_workspace_bins::git_stub::git_program(),
+                std::sync::Arc::new(tddy_git::GitCli),
+                tddy_fs_testing::disk_fs(),
+            ),
             tddy_fs_testing::disk_fs(),
         )),
         tddy_data_dir,

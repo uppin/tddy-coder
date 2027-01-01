@@ -1,8 +1,8 @@
 //! The single-session orchestration prompt the engine writes for a real recipe.
 
+use tddy_core::workflow::ids::GoalId;
 use tddy_core::workflow::orchestration::orchestration_system_prompt;
-use tddy_workflow::ids::GoalId;
-use tddy_workflow_engine_api::api::WorkflowRecipe;
+use tddy_core::workflow::recipe::WorkflowRecipe;
 use tddy_workflow_recipes::TddRecipe;
 
 /// The agent-driven orchestration prompt must describe the transition tool, the subagent

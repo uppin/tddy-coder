@@ -22,11 +22,18 @@ fn bugfix_graph_orders_interview_before_analyze() {
     // Given
     let backend = Arc::new(StubBackend::new());
     let recipe = BugfixRecipe::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
+            tddy_fs_testing::disk_fs(),
+        ),
         tddy_fs_testing::disk_fs(),
     );
-    let graph = recipe.build_graph(backend, tddy_fs_testing::disk_fs());
+    let graph = recipe.build_graph(
+        backend,
+        tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_core::workflow::goal_tasks::EngineGoalTasks),
+    );
     let ctx = Context::new();
 
     // Then
@@ -88,8 +95,11 @@ fn bugfix_graph_orders_interview_before_analyze() {
 fn bugfix_interview_goal_opted_out_of_structured_submit() {
     // Given
     let r: Arc<dyn WorkflowRecipe> = Arc::new(BugfixRecipe::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
+            tddy_fs_testing::disk_fs(),
+        ),
         tddy_fs_testing::disk_fs(),
     ));
     let gid = GoalId::new("interview");
@@ -138,8 +148,11 @@ fn bugfix_interview_goal_opted_out_of_structured_submit() {
 fn bugfix_interview_prompt_requires_demo_and_persistence_contract() {
     // Given
     let hooks = BugfixWorkflowHooks::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
+            tddy_fs_testing::disk_fs(),
+        ),
         None,
         tddy_fs_testing::disk_fs(),
     );
@@ -184,8 +197,11 @@ fn bugfix_interview_handoff_visible_to_analyze_context() {
     const MARKER: &str = "BUGFIX_INTERVIEW_HANDOFF_ACCEPTANCE_XYZZY";
     fs::write(tmp.join(BUGFIX_INTERVIEW_HANDOFF_RELATIVE), MARKER).unwrap();
     let hooks = BugfixWorkflowHooks::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
+            tddy_fs_testing::disk_fs(),
+        ),
         None,
         tddy_fs_testing::disk_fs(),
     );

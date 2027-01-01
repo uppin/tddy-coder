@@ -105,8 +105,11 @@ async fn grill_me_backend_invoke_continues_when_grill_ask_answers_file_present()
 async fn tdd_interview_backend_invoke_completes_without_tddy_tools_submit() {
     // Given
     let recipe: Arc<dyn WorkflowRecipe> = Arc::new(TddRecipe::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
+            tddy_fs_testing::disk_fs(),
+        ),
         tddy_fs_testing::disk_fs(),
     ));
     let backend: Arc<dyn CodingBackend> = Arc::new(OutputOnlyBackend);
@@ -222,8 +225,11 @@ fn grill_me_goal_opted_out_of_tddy_tools_submit() {
 fn tdd_plan_goal_still_requires_tddy_tools_submit() {
     // Given
     let recipe = tddy_workflow_recipes::TddRecipe::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
+            tddy_fs_testing::disk_fs(),
+        ),
         tddy_fs_testing::disk_fs(),
     );
 
@@ -238,8 +244,11 @@ fn tdd_plan_goal_still_requires_tddy_tools_submit() {
 fn tdd_interview_goal_opted_out_of_tddy_tools_submit() {
     // Given
     let recipe = TddRecipe::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
+            tddy_fs_testing::disk_fs(),
+        ),
         tddy_fs_testing::disk_fs(),
     );
 

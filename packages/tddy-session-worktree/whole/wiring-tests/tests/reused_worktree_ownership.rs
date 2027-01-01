@@ -11,10 +11,8 @@ use tddy_workspace_bins::git_stub::git_program;
 
 use tddy_changeset_api::api::changeset::Changeset;
 use tddy_changeset_api::api::store::{read_changeset_on, write_changeset_on};
-use tddy_session_worktree::worktree::{
-    setup_worktree_for_session_with_integration_base,
-    setup_worktree_for_session_with_optional_chain_base,
-};
+use tddy_session_worktree::git_session_worktree_setup;
+use tddy_session_worktree::worktree::setup_worktree_for_session_with_integration_base;
 
 fn scratch(label: &str) -> PathBuf {
     let base = std::env::temp_dir().join(format!("tddy-wt-reuse-{}-{}", label, std::process::id()));
@@ -186,14 +184,12 @@ fn a_start_on_the_chain_base_path_reusing_an_existing_worktree_records_no_worktr
     a_start_on_the_selected_branch(&session_dir);
 
     // When the start's worktree is set up with no chain base named
-    let placed = setup_worktree_for_session_with_optional_chain_base(
-        &git_program(),
-        &tddy_git::GitCli,
-        &tddy_fs_testing::DiskFs,
-        &repo,
-        &session_dir,
-        None,
+    let placed = git_session_worktree_setup(
+        git_program(),
+        std::sync::Arc::new(tddy_git::GitCli),
+        tddy_fs_testing::disk_fs(),
     )
+    .set_up_with_optional_chain_base(&repo, &session_dir, None)
     .expect("the start reuses the worktree the branch is checked out in");
 
     // Then the session runs in the reused worktree, and claims none of it

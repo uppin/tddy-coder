@@ -73,6 +73,7 @@ fn main() {
         RunGit {
             program: git,
             plumbing: Arc::new(tddy_git::GitCli),
+            worktrees: tddy_core::git_session_worktree_setup,
         },
         &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         args,

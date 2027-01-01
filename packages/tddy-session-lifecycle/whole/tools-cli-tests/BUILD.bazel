@@ -65,6 +65,7 @@ tddy_rust_crate(
         "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
         "//packages/tddy-workflow",
+        "//packages/tddy-workflow-engine/api:api",
     ],
     # Joins a LiveKit server (`LIVEKIT_TESTKIT_WS_URL`): a `livekit` target, run with `--config=livekit`
     # through `scripts/bazel-livekit.sh`.

@@ -348,8 +348,11 @@ async fn before_demo_hook_sets_system_prompt_with_submit_contract() {
         .expect("write changeset for resolve_agent_session_id");
 
     let hooks = TddWorkflowHooks::new(
-        tddy_workspace_bins::git_stub::git_program(),
-        std::sync::Arc::new(tddy_git::GitCli),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            std::sync::Arc::new(tddy_git::GitCli),
+            std::sync::Arc::new(tddy_fs::DiskFs),
+        ),
         common::tdd_recipe(),
         common::tdd_manifest(),
         std::sync::Arc::new(tddy_fs::DiskFs),
@@ -490,12 +493,8 @@ fn changeset_default_models_has_demo_key() {
     let defaults = tdd_recipe_default_models_str();
 
     // When
-    let demo_model = tddy_workflow_recipes::goal_model::resolve_model(
-        Some(&cs),
-        "demo",
-        None,
-        Some(&defaults),
-    );
+    let demo_model =
+        tddy_workflow_recipes::goal_model::resolve_model(Some(&cs), "demo", None, Some(&defaults));
 
     // Then
     assert!(

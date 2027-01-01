@@ -76,7 +76,6 @@ pub async fn run_agent_session(config: AgentSessionConfig) {
         start_goal,
     } = config;
 
-    let graph = Arc::new(recipe.build_graph(backend.as_arc(), Arc::clone(&host.fs)));
     let start = start_goal.unwrap_or_else(|| recipe.start_goal());
 
     let AgentOrchestration {
@@ -88,7 +87,7 @@ pub async fn run_agent_session(config: AgentSessionConfig) {
     } = host.engines.agent_orchestration(AgentOrchestrationStart {
         fs: host.fs,
         recipe: recipe.clone(),
-        graph,
+        backend: backend.as_arc(),
         session_dir: session_dir.clone(),
         event_tx: Some(event_tx.clone()),
         start: start.clone(),

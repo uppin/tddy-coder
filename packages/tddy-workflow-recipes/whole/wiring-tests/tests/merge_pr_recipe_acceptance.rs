@@ -26,14 +26,22 @@ fn merge_pr_recipe_registers_with_resolver() {
     let err = unknown_workflow_recipe_error("totally-unknown-merge-pr");
     let (merge_pr, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
+            tddy_fs_testing::disk_fs(),
+        ),
         "merge-pr",
         tddy_fs_testing::disk_fs(),
     )
     .expect("merge-pr must resolve");
     let (tdd, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
+            tddy_fs_testing::disk_fs(),
+        ),
         "tdd",
         tddy_fs_testing::disk_fs(),
     )
@@ -60,7 +68,11 @@ fn merge_pr_recipe_registers_with_resolver() {
     assert!(
         workflow_recipe_and_manifest_from_cli_name(
             &tddy_workspace_bins::git_stub::git_program(),
-            tddy_git_testing::no_git_plumbing(),
+            tddy_core::git_session_worktree_setup(
+                tddy_workspace_bins::git_stub::git_program(),
+                tddy_git_testing::no_git_plumbing(),
+                tddy_fs_testing::disk_fs()
+            ),
             "garbage-merge-pr-name",
             tddy_fs_testing::disk_fs()
         )
@@ -74,13 +86,21 @@ fn merge_pr_graph_has_ordered_goals() {
     // Given
     let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
+            tddy_fs_testing::disk_fs(),
+        ),
         "merge-pr",
         tddy_fs_testing::disk_fs(),
     )
     .expect("merge-pr must resolve");
     let backend = Arc::new(StubBackend::new());
-    let graph = recipe.build_graph(backend, tddy_fs_testing::disk_fs());
+    let graph = recipe.build_graph(
+        backend,
+        tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_core::workflow::goal_tasks::EngineGoalTasks),
+    );
     let ctx = Context::new();
 
     // Then
@@ -150,7 +170,11 @@ fn merge_pr_skips_github_when_no_token() {
     // Given
     let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
+            tddy_fs_testing::disk_fs(),
+        ),
         "merge-pr",
         tddy_fs_testing::disk_fs(),
     )
@@ -184,13 +208,21 @@ fn merge_pr_merges_pr_when_token_present() {
     // Given
     let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
+            tddy_fs_testing::disk_fs(),
+        ),
         "merge-pr",
         tddy_fs_testing::disk_fs(),
     )
     .expect("merge-pr must resolve");
     let backend = Arc::new(StubBackend::new());
-    let graph = recipe.build_graph(backend, tddy_fs_testing::disk_fs());
+    let graph = recipe.build_graph(
+        backend,
+        tddy_fs_testing::disk_fs(),
+        std::sync::Arc::new(tddy_core::workflow::goal_tasks::EngineGoalTasks),
+    );
     let ctx = Context::new();
 
     // Then
@@ -228,7 +260,11 @@ fn merge_pr_sync_requires_session_worktree_for_conflict_hooks() {
     // Given
     let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
+            tddy_fs_testing::disk_fs(),
+        ),
         "merge-pr",
         tddy_fs_testing::disk_fs(),
     )
@@ -268,7 +304,11 @@ fn merge_pr_analyze_submit_key_targets_dedicated_goal_for_worktree_suggestion() 
     // Given
     let (recipe, _) = workflow_recipe_and_manifest_from_cli_name(
         &tddy_workspace_bins::git_stub::git_program(),
-        tddy_git_testing::no_git_plumbing(),
+        tddy_core::git_session_worktree_setup(
+            tddy_workspace_bins::git_stub::git_program(),
+            tddy_git_testing::no_git_plumbing(),
+            tddy_fs_testing::disk_fs(),
+        ),
         "merge-pr",
         tddy_fs_testing::disk_fs(),
     )

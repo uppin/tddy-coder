@@ -14139,6 +14139,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tddy-fs-testing",
+ "tddy-workflow",
 ]
 
 [[package]]
@@ -15976,6 +15977,7 @@ dependencies = [
  "tddy-vm",
  "tddy-work-queue",
  "tddy-workflow",
+ "tddy-workflow-engine",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
  "tddy-worktree-service-rules",
@@ -17366,7 +17368,6 @@ dependencies = [
  "tddy-agent-skills-start-slash",
  "tddy-changeset",
  "tddy-changeset-format",
- "tddy-core",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",

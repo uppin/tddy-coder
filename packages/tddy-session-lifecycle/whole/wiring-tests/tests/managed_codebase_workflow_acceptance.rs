@@ -107,7 +107,9 @@ fn minimal_service_with_manager(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
     .with_workflow_recipes(std::sync::Arc::new(
-        tddy_workflow_recipes::recipe_resolve::RecipeManifests,
+        tddy_workflow_recipes::recipe_resolve::RecipeManifests {
+            worktrees: tddy_core::git_session_worktree_setup,
+        },
     ))
 }
 

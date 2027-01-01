@@ -231,6 +231,7 @@ async fn build_tdd_workflow_graph_creates_graph() {
         backend.clone(),
         common::tdd_recipe(),
         std::sync::Arc::new(tddy_fs::DiskFs),
+        std::sync::Arc::new(tddy_core::workflow::goal_tasks::EngineGoalTasks),
     );
 
     // Then
