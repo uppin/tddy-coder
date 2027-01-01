@@ -202,8 +202,9 @@ Each gets `.with_pty_spawner(tddy_pty_testing::a_pty_spawner())` if it spawns. U
 | `tddy-session-lifecycle` | 23, about 67 sites | those with more managers than hosts |
 | `tddy-session-split` | 2 | both |
 
-`tddy-daemon-rpc`, `tddy-daemon`, `tddy-room-testkit`, `tddy-session-files` and `tddy-telegram-control` build a host in every such file, so they need
-no edit.
+`tddy-daemon-rpc`, `tddy-daemon`, `tddy-room-testkit`, `tddy-session-files` and `tddy-telegram-control` hand their managers to a host, so they should need
+no edit. Seven files of `tddy-session-lifecycle/whole/` build more managers than hosts (`host_launch_one_call_start`, `managed_codebase_workflow`, and five
+of `worktree-tests`): read whether a helper builds the host; one that does not gets `NativePtySpawner`.
 
 ### 6. Suites that keep the real pump
 
