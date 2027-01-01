@@ -92,8 +92,7 @@ impl ApprovalRoutes {
             || !same_credential(&launch.session_token, session_token)
         {
             return Err(format!(
-                "conversation '{conversation_id}' does not belong to the session presenting this \
-                 credential"
+                "conversation '{conversation_id}' does not belong to the session presenting this credential"
             ));
         }
         Ok(Arc::clone(permissions))
