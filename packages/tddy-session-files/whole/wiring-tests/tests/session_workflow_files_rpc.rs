@@ -12,7 +12,24 @@ use tddy_service_interface::proto::session_files::{
     ListSessionWorkflowFilesRequest, ReadSessionWorkflowFileRequest,
     SessionFilesService as SessionFilesServiceTrait,
 };
-use tddy_session_lifecycle::test_util::{test_service, TEST_TOKEN};
+use tddy_session_lifecycle::test_util::{test_host, TestDaemon, TEST_TOKEN};
+
+/// [`tddy_session_lifecycle::test_util::test_service`] over the real session files.
+fn test_service(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    sessions_base: std::path::PathBuf,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+) -> TestDaemon {
+    let host = std::sync::Arc::new(
+        test_host(fs, sessions_base, sandbox_ports).with_session_files(std::sync::Arc::new(
+            tddy_session_files::host_session_files::SessionFilesOnHost {
+                manifests: std::sync::Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes),
+            },
+        )),
+    );
+    host.install_sandbox_rpc_bridge();
+    TestDaemon::from_arc(host)
+}
 
 /// Acceptance: list returns exactly the allowlisted workflow basenames for a fixture session dir.
 #[tokio::test]

@@ -127,7 +127,7 @@ pub struct DaemonSessionHost {
     /// Base of the pre-session attachment staging area; each caller's root is
     /// `{staging_base_dir}/{os_user}/`. Separate from `tddy_data_dir` so an abandoned batch is
     /// cleared by the host restart rather than living in the data dir forever. Defaults to
-    /// [`crate::session_attachment_staging::default_staging_base_dir`].
+    /// `default_staging_base_dir` (`svc_host_builders`).
     staging_base_dir: PathBuf,
     /// The agent roster of every session this daemon facilitates
     /// (`docs/ft/daemon/session-agent-roster.md`). Shared across clones so an attach made on one
@@ -207,8 +207,6 @@ mod svc_agent_host_ports;
 
 mod svc_agent_roster_delegators;
 
-mod svc_split_delegators;
-
 #[cfg(test)]
 pub(crate) use agent_roster::*;
 /// Shared with `tddy-daemon-rpc`'s `ListSubagents`, whose rows name agents the way the roster does.
@@ -221,29 +219,6 @@ pub use tddy_session_agents::coding_agent::{
 pub use svc_resolve_listed_worktree::resolvable_agent_defs;
 
 mod terminal_bridge_impl;
-
-/// The deadline a split session's own context read is bounded by.
-///
-/// In-crate rather than under `tests/` because [`DaemonSessionHost::split_context_from_codebase_host`]
-/// is `pub(crate)`: the behaviour worth pinning is what *this* path does with a checkout that
-/// stalls, and an integration test could only reach it by starting a whole split session against a
-/// peer.
-///
-/// Co-located deliberately: when the codebase is on this host, the read is this daemon's own
-/// filesystem work, and a filesystem can genuinely stall (a network mount, a device that stopped
-/// answering). Unbounded, the split start waits for exactly as long as the stall lasts, with
-/// nothing for the caller to retry and nothing for an operator to raise.
-///
-/// **How a read is made to stall here.** The read runs on the runtime's blocking pool, so this
-/// gives the runtime exactly one blocking thread and hands it a read that does not return until the
-/// assertion has been made — the same technique as
-/// `tddy-session-files/tests/context_read_deadline_acceptance.rs`, and for the same reason: a slow
-/// filesystem or a `sleep` would be a wall-clock race that passes or fails with the load on the
-/// machine.
-///
-/// PRD: docs/ft/daemon/agent-context-sync.md.
-#[cfg(test)]
-mod split_context_from_codebase_host_tests;
 
 #[cfg(test)]
 pub(crate) use conversation_spawn::*;
@@ -265,8 +240,6 @@ pub use conversation_worktree_op::run_conversation_worktree_op;
 
 mod local_exec_tools;
 pub use local_exec_tools::LocalExecTools;
-
-pub use tddy_session_files::svc_materialize_staged_attachment;
 
 mod svc_shut_down_children;
 
@@ -405,14 +378,13 @@ mod stack_child_spawn_agent_tests;
 /// and knowing to read its boundaries when the operator starts it from the Start-session dialog,
 /// and a conversation the agent spawns must commit as the account its orchestrator's owner holds.
 ///
-/// These drive real spawns. A git worktree is cut, the daemon's own attachment materializer runs,
-/// and a stub standing in for `claude` records the command line it was handed — so deleting the
-/// call to [`crate::stack_doc_attachments`] fails here, which no test of that pure helper does.
+/// These drive real spawns: a git worktree is cut and a stub standing in for `claude` records the
+/// command line it was handed. The dialog-start half, which needs the real session files, is
+/// `stack_child_dialog_start_acceptance` in `tddy-session-files/whole/wiring-tests`.
 #[cfg(test)]
 mod stack_child_spawn_tests;
 mod svc_agent_capture_wiring;
 mod svc_agent_roster_wiring;
-mod svc_artifact_manifest_wiring;
 mod svc_askpass_wiring;
 mod svc_conversation_worktree_wiring;
 mod svc_host_builders;
@@ -432,10 +404,12 @@ mod svc_pr_watch_wiring;
 mod svc_project_notification_log_wiring;
 mod svc_reachable_sessions;
 mod svc_semantic_index_wiring;
+pub(crate) mod svc_session_files_wiring;
 mod svc_session_identity_wiring;
 mod svc_session_vault_settle_wiring;
 mod svc_session_watches_wiring;
 mod svc_trunk_watch_wiring;
+mod svc_workflow_recipe_wiring;
 
 pub use svc_codebase_watch_wiring::a_codebase_connection_watcher;
 pub use svc_trunk_watch_wiring::{HostLiveness, TrunkGithub};

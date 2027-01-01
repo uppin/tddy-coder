@@ -6,10 +6,8 @@
 //! Feature doc: docs/ft/coder/session-attachments.md.
 
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
-mod host_git;
-
-use host_git::test_service;
 use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::Request;
@@ -22,6 +20,27 @@ use tddy_service_interface::proto::session::{
 use tddy_session_lifecycle::test_util::{test_config, TEST_TOKEN};
 
 const PROJECT_ID: &str = "019d105b-ac0f-78d3-9a89-409731145a3a";
+
+/// [`tddy_daemon_rpc::test_util::test_service`] over a host given git and the real session files.
+/// The handlers take both from the host when they are installed, so they are given before
+/// `TestDaemon::from_host`.
+fn test_service(
+    fs: Arc<dyn tddy_fs_contract::Fs>,
+    sessions_base: PathBuf,
+    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+) -> TestDaemon {
+    let daemon = TestDaemon::from_host(
+        tddy_session_lifecycle::test_util::test_host(fs, sessions_base, sandbox_ports)
+            .with_host_git(tddy_git_testing::repo_git())
+            .with_session_files(Arc::new(
+                tddy_session_files::host_session_files::SessionFilesOnHost {
+                    manifests: Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes),
+                },
+            )),
+    );
+    daemon.as_arc().install_sandbox_rpc_bridge();
+    daemon
+}
 
 fn run_git(cwd: &Path, args: &[&str]) {
     let status = tddy_workspace_bins::git_stub::command()

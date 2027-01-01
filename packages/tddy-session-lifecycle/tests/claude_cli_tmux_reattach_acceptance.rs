@@ -184,8 +184,8 @@ fn a_session_host(
             agents,
             tddy_sandbox_testing::a_sandbox_ports(),
         )
-        .with_artifact_manifests(std::sync::Arc::new(
-            tddy_session_lifecycle::test_util::NoKnownRecipes,
+        .with_session_files(std::sync::Arc::new(
+            tddy_session_lifecycle::test_util::NoContextDocuments,
         ))
         .with_workflow_recipes(Arc::new(OneGoalRecipes))
         .with_harness_profiles(std::sync::Arc::new(

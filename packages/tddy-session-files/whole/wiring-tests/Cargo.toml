@@ -8,6 +8,24 @@ description = "Wiring tests of tddy-session-files that exercise the real context
 [dependencies]
 
 [dev-dependencies]
+# The suites that drive the session files through a real daemon host.
+tddy-actions-testing = { path = "../../../tddy-actions/testing" }
+tddy-changeset-fixtures = { path = "../../../tddy-changeset/fixtures" }
+tddy-core = { path = "../../../tddy-core", features = ["testing"] }
+tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
+tddy-discovery = { path = "../../../tddy-discovery" }
+tddy-fs-contract = { path = "../../../tddy-fs/contract" }
+tddy-git-testing = { path = "../../../tddy-git/testing" }
+tddy-host-service = { path = "../../../tddy-host-service" }
+tddy-projects = { path = "../../../tddy-projects" }
+tddy-sandbox-contract = { path = "../../../tddy-sandbox/contract" }
+tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
+tddy-session-lifecycle = { path = "../../../tddy-session-lifecycle" }
+tddy-spawn = { path = "../../../tddy-spawn" }
+tddy-testing-commons = { path = "../../../tddy-testing-commons" }
+futures-util = "0.3"
+libc = "0.2"
+prost = "0.13"
 anyhow = "1"
 tddy-changeset-format = { path = "../../../tddy-changeset/format" }
 tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }

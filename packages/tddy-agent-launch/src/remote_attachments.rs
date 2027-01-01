@@ -1,6 +1,6 @@
 //! A target session's attachments, copied where its agent can read them: its worktree on the
 //! target, under [`TARGET_ATTACHMENTS_DIR`] — the path its first prompt names them by
-//! (`tddy_session_files::attachment_prompt`). The daemon materializes them into the session
+//! (`tddy_session_split::attachment_prompt`). The daemon materializes them into the session
 //! directory on its own host, which an agent on a target cannot reach.
 //!
 //! The attachments are what [`session_attachment_files`] finds there.

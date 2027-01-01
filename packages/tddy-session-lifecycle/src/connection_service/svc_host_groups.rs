@@ -74,17 +74,16 @@ pub(crate) struct HostPorts {
     /// What reads a session's demo plan. `None`, which refuses a demo VM start, until
     /// [`DaemonSessionHost::with_demo_vm`].
     pub(super) demo_plans: Option<Arc<dyn tddy_workflow_recipes_api::api::demo_plan::DemoPlans>>,
-    /// What finds a session's recipe manifest for its context documents. `None`, which fails
-    /// listing sessions, until the composition root installs one with
-    /// [`DaemonSessionHost::with_artifact_manifests`].
-    pub(super) artifact_manifests: Option<
-        Arc<dyn tddy_workflow_recipes_api::api::artifact_manifest::SessionArtifactManifests>,
-    >,
     /// What finds the workflow recipe a managed session is driven by. `None`, which refuses such a
     /// start or resume, until the composition root installs one with
     /// [`DaemonSessionHost::with_workflow_recipes`].
     pub(super) workflow_recipes:
         Option<Arc<dyn tddy_workflow_recipes_api::api::recipe_resolver::WorkflowRecipes>>,
+    /// What makes this host's session files. One that refuses everything but a start with no
+    /// attachment until the composition root installs one with
+    /// [`DaemonSessionHost::with_session_files`].
+    pub(super) session_files:
+        Arc<dyn tddy_session_files_api::api::host_session_files::HostSessionFilesSource>,
     /// What reads the launch scripts cached in the tddy home, for a start or resume on a target.
     /// `None`, which refuses such a launch, until the composition root installs one with
     /// [`DaemonSessionHost::with_launch_scripts`].
@@ -117,8 +116,8 @@ impl HostPorts {
             agent_warmup: Arc::new(tddy_discovery_api::api::warmup::NoAgentWarmup),
             demo_vm: None,
             demo_plans: None,
-            artifact_manifests: None,
             workflow_recipes: None,
+            session_files: Arc::new(super::svc_session_files_wiring::NoSessionFiles),
             launch_scripts: None,
             agent_capturer: Arc::new(super::svc_agent_capture_wiring::NoAgentCapturer),
             semantic_indexer: Arc::new(super::svc_semantic_index_wiring::NoSemanticIndexer),

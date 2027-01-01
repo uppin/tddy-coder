@@ -15,7 +15,6 @@ use tddy_credentials_testing::InMemoryVaults;
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
 use tddy_testing_commons::remote_target::write_executable;
 use tddy_testing_commons::wait::eventually;
-use tddy_workflow::SESSION_ATTACHMENTS_SUBDIR;
 
 const VALID_TOKEN: &str = "stack-child-token";
 const TEST_PROJECT_ID: &str = "stack-child-project";
@@ -40,7 +39,6 @@ struct Orchestrator {
     config: DaemonConfig,
     os_user: String,
     sessions: tempfile::TempDir,
-    agent_command_line_path: PathBuf,
     agent_environment_path: PathBuf,
     /// What the orchestrator's owner's session reads a vault with; none until the test gives the
     /// owner one.
@@ -116,7 +114,6 @@ fn a_pr_stack_orchestrator() -> Orchestrator {
         config,
         os_user,
         sessions,
-        agent_command_line_path,
         agent_environment_path,
         // The orchestrator's own session token: a start it asks for authenticates as it.
         account_access: SessionAccountAccess::new(
@@ -140,10 +137,6 @@ impl Orchestrator {
 
     fn session_dir(&self, session_id: &str) -> PathBuf {
         unified_session_dir_path(self.sessions_base(), session_id)
-    }
-
-    fn artifacts(&self) -> PathBuf {
-        self.session_dir(ORCHESTRATOR_SESSION_ID).join("artifacts")
     }
 
     /// The planned stack and the session metadata a spawn reads: one undeveloped node, and the
@@ -178,32 +171,6 @@ impl Orchestrator {
                 ..Default::default()
             }),
         );
-    }
-
-    /// The stack-level documents every child is offered.
-    fn with_shared_documents(self) -> Self {
-        std::fs::write(self.artifacts().join("pr-stack-plan.md"), "# The stack\n")
-            .expect("write plan");
-        std::fs::write(self.artifacts().join("exploration.md"), "# The map\n")
-            .expect("write exploration map");
-        self
-    }
-
-    /// The pair the `write-stack-docs` pass authors for one node.
-    fn with_documents_for(self, node_id: &str) -> Self {
-        let node_dir = self.artifacts().join("prs").join(node_id);
-        std::fs::create_dir_all(&node_dir).expect("node docs dir");
-        std::fs::write(
-            node_dir.join("PRD.md"),
-            format!("# {node_id} — what it delivers\n"),
-        )
-        .expect("write prd");
-        std::fs::write(
-            node_dir.join("changeset.md"),
-            format!("# {node_id} — where the edges are\n"),
-        )
-        .expect("write changeset");
-        self
     }
 
     /// The handler the `spawn_conversation` tool reaches, wired as
@@ -262,53 +229,6 @@ impl Orchestrator {
         self
     }
 
-    /// What the operator's Start-session dialog sends for this node: the same documents, as
-    /// pre-populated attachment rows, plus the node's own brief as the initial prompt.
-    fn dialog_start_request(&self) -> StartSessionRequest {
-        StartSessionRequest {
-            session_token: VALID_TOKEN.to_string(),
-            project_id: TEST_PROJECT_ID.to_string(),
-            session_type: "claude-cli".to_string(),
-            model: TEST_MODEL.to_string(),
-            branch_worktree_intent: "new_branch_from_base".to_string(),
-            new_branch_name: "feature/token-store".to_string(),
-            initial_prompt: format!("{NODE_TITLE}\n\n{NODE_DESCRIPTION}"),
-            work_queue_parent: ORCHESTRATOR_SESSION_ID.to_string(),
-            attachments: crate::stack_doc_attachments::stack_doc_attachments(
-                &self.session_dir(ORCHESTRATOR_SESSION_ID),
-                ORCHESTRATOR_SESSION_ID,
-                &local_instance_id_for_config(&self.config),
-                NODE_ID,
-            ),
-            ..Default::default()
-        }
-    }
-
-    async fn start_from_the_dialog(&self) -> String {
-        self.service
-            .start_session(Request::direct(self.dialog_start_request()))
-            .await
-            .expect("the dialog's StartSession must succeed")
-            .into_inner()
-            .session_id
-    }
-
-    /// The command line the child's agent was actually spawned with, once the stub has recorded
-    /// it. Read off disk rather than off the PTY: a terminal capture wraps at the window width,
-    /// which would split the very sentence under test.
-    async fn the_agent_was_spawned_with(&self) -> String {
-        let path = self.agent_command_line_path.clone();
-        eventually(
-            "the child's agent to record its command line",
-            AGENT_SPAWN,
-            || {
-                std::fs::read_to_string(&path)
-                    .map_err(|e| format!("the stub has recorded nothing yet: {e}"))
-            },
-        )
-        .await
-    }
-
     /// The environment the child's agent was actually spawned with, once the stub has recorded it.
     async fn the_agent_was_spawned_in(&self) -> String {
         let path = self.agent_environment_path.clone();
@@ -321,23 +241,6 @@ impl Orchestrator {
             },
         )
         .await
-    }
-
-    /// What landed in the child's attachment store, by basename.
-    fn documents_held_by(&self, session_id: &str) -> Vec<String> {
-        let dir = self
-            .session_dir(session_id)
-            .join("artifacts")
-            .join(SESSION_ATTACHMENTS_SUBDIR);
-        let Ok(entries) = std::fs::read_dir(&dir) else {
-            return Vec::new();
-        };
-        let mut names: Vec<String> = entries
-            .filter_map(|e| e.ok())
-            .map(|e| e.file_name().to_string_lossy().into_owned())
-            .collect();
-        names.sort();
-        names
     }
 }
 
@@ -396,12 +299,6 @@ fn write_argv_recording_stub(dir: &Path, record_to: &Path, environment_to: &Path
     script
 }
 
-fn a_changeset_reading_instruction(command_line: &str) -> Option<&str> {
-    command_line
-        .lines()
-        .find(|line| line.contains("Read your changeset at"))
-}
-
 // ── The agent's path: `spawn_conversation` ───────────────────────────────────────────────
 
 #[tokio::test]
@@ -425,61 +322,6 @@ async fn a_conversation_the_agent_spawned_commits_as_the_account_its_orchestrato
         "the conversation must commit as the owner's account; got: {environment:?}"
     );
     assert!(!environment.contains("ghp_ada_token"));
-}
-
-// ── The operator's path: the Start-session dialog ────────────────────────────────────────
-
-#[tokio::test]
-async fn a_child_started_from_the_dialog_is_told_to_read_its_changeset() {
-    // Given
-    let orchestrator = a_pr_stack_orchestrator()
-        .with_shared_documents()
-        .with_documents_for(NODE_ID);
-
-    // When
-    let child = orchestrator.start_from_the_dialog().await;
-
-    // Then — a child must not differ by how it was started
-    assert_eq!(
-        orchestrator.documents_held_by(&child),
-        vec![
-            "PRD.md".to_string(),
-            "changeset.md".to_string(),
-            "exploration.md".to_string(),
-            "pr-stack-plan.md".to_string(),
-        ]
-    );
-    let command_line = orchestrator.the_agent_was_spawned_with().await;
-    assert_eq!(
-        a_changeset_reading_instruction(&command_line),
-        Some("Read your changeset at artifacts/attachments/changeset.md before writing code — it states this PR's responsibility, its boundaries, and what each dependency delivers."),
-        "the dialog's child must be pointed at its changeset too"
-    );
-}
-
-#[tokio::test]
-async fn a_child_started_before_its_documents_were_written_is_told_nothing() {
-    // Given — the docs pass has not reached this node; only the stack-level pair exists
-    let orchestrator = a_pr_stack_orchestrator().with_shared_documents();
-
-    // When
-    let child = orchestrator.start_from_the_dialog().await;
-
-    // Then — the shared documents still arrive, and nothing points at a file that is not there
-    assert_eq!(
-        orchestrator.documents_held_by(&child),
-        vec!["exploration.md".to_string(), "pr-stack-plan.md".to_string()]
-    );
-    let command_line = orchestrator.the_agent_was_spawned_with().await;
-    assert!(
-        command_line.contains(NODE_TITLE),
-        "the child must still be given its node's brief; got: {command_line:?}"
-    );
-    assert_eq!(
-        a_changeset_reading_instruction(&command_line),
-        None,
-        "pointing at a changeset nobody wrote would send the agent hunting"
-    );
 }
 
 // ── The universal start: a conversation of any type, through the start path (`#start-parity` 9/9) ──

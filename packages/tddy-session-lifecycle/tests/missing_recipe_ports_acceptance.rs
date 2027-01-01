@@ -1,7 +1,8 @@
-//! Acceptance: a session host that was given no workflow-recipe ports refuses what needs them.
-//! Listing sessions, through `ListSessions` and through the `WatchSessions` feed, fails without a
-//! manifest source rather than dropping the context documents; a demo VM start fails without a
-//! demo-plan reader; a managed start or resume fails without the workflow recipes.
+//! Acceptance: a session host that was given no session files and no workflow-recipe ports refuses
+//! what needs them. Listing sessions, through `ListSessions` and through the `WatchSessions` feed,
+//! fails without session files (which hold the recipe manifests) rather than dropping the context
+//! documents; a demo VM start fails without a demo-plan reader; a managed start or resume fails
+//! without the workflow recipes.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -66,11 +67,11 @@ fn keep_changing(sessions_base: &Path) -> tokio::task::JoinHandle<()> {
 }
 
 #[track_caller]
-fn assert_names_the_missing_manifests(status: &Status) {
+fn assert_names_the_missing_session_files(status: &Status) {
     assert!(
         status
             .message
-            .contains("no session artifact manifests are installed on this host"),
+            .contains("no session files are installed on this host"),
         "unexpected refusal: {}",
         status.message
     );
@@ -252,7 +253,7 @@ async fn resuming_a_managed_session_on_a_host_with_no_recipes_is_refused_and_sta
 }
 
 #[tokio::test]
-async fn listing_sessions_without_a_manifest_source_is_a_failed_precondition() {
+async fn listing_sessions_without_session_files_is_a_failed_precondition() {
     // Given
     let base = a_sessions_base();
     let host = a_host_without_recipe_ports(base.path().to_path_buf());
@@ -268,11 +269,11 @@ async fn listing_sessions_without_a_manifest_source_is_a_failed_precondition() {
     // Then
     let status = listed.expect_err("the listing must be refused");
     assert_eq!(status.code, Code::FailedPrecondition);
-    assert_names_the_missing_manifests(&status);
+    assert_names_the_missing_session_files(&status);
 }
 
 #[tokio::test]
-async fn a_session_watch_without_a_manifest_source_ends_with_the_refusal() {
+async fn a_session_watch_without_session_files_ends_with_the_refusal() {
     // Given
     let base = a_sessions_base();
     let host = a_host_without_recipe_ports(base.path().to_path_buf());
@@ -295,7 +296,7 @@ async fn a_session_watch_without_a_manifest_source_ends_with_the_refusal() {
 
     // Then
     let status = first.expect_err("no list may be pushed");
-    assert_names_the_missing_manifests(&status);
+    assert_names_the_missing_session_files(&status);
 }
 
 #[tokio::test]

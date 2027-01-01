@@ -8,6 +8,7 @@
 //! leaves it — final chunk, `.staged-complete` marker beside it — because promoting a *completed*
 //! upload is the only thing an attach may consume.
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use pretty_assertions::assert_eq;

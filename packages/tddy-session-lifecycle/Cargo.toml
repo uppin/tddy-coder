@@ -14,6 +14,8 @@ path = "src/lib.rs"
 real-git = []
 
 [dependencies]
+# `SessionMetadata` and the split pairing, read through `//packages/tddy-changeset/api` in BUILD.bazel.
+tddy-changeset = { path = "../tddy-changeset" }
 # The usage binding model and port (`//packages/tddy-usage/api` in BUILD.bazel); this stands in for
 # cargo, where the `:api` has no package of its own.
 tddy-usage = { path = "../tddy-usage" }
@@ -116,9 +118,9 @@ tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tddy-accounts = { path = "../tddy-accounts" }
 tddy-accounts-records = { path = "../tddy-accounts/records" }
 tddy-credentials = { path = "../tddy-credentials" }
-# The moved session-file-I/O subsystem: the ten modules `connection_service` and eight of its
-# submodules read and write session files through. The edge runs this way round because none of the
-# ten names `connection_service` — the coupling was always daemon → session files.
+# The session files' interface (`tddy_session_files_api`, `//packages/tddy-session-files/api` in
+# BUILD.bazel): the values and ports the host is given its session files through. The interface has
+# no Cargo package, so this manifest keeps the implementation crate.
 tddy-session-files = { path = "../tddy-session-files" }
 # The session-notification bus, its subscriber trait and the stream subscriber `tddy-web` reads —
 # `#unbundle` node 7. The daemon keeps the label resolution built on `session_list_enrichment`,
@@ -175,6 +177,8 @@ tddy-actions-tools = { path = "../tddy-actions/tools" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `work_queue_fixtures`: the sessions layout a PR stack lives in.
 tddy-changeset-fixtures = { path = "../tddy-changeset/fixtures" }
+# Named by this package's BUILD.bazel; the restructure engine reads the two as one list.
+tddy-changeset-format = { path = "../tddy-changeset/format" }
 # `usage_context_acceptance` reads back the context a launch records (`#usage-binding 2/5`).
 tddy-usage-records = { path = "../tddy-usage/records" }
 # `test-util`: a paused clock drives the split-start keep-alive test past the old 300 s budget.

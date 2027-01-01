@@ -30,30 +30,18 @@ use tddy_service_interface::proto::session_agents_svc::SessionAgentService;
 use tddy_service_interface::proto::session_agents_svc::{
     AgentConversationChunk, SessionAgentRoster,
 };
-use tddy_service_interface::proto::session_files::{
-    ContextFileBatchChunk, ContextFileChunk, ContextManifestEntry, HostDocumentChunk,
-    SessionFilesService,
-};
 use tddy_session_activity_api::api::codebase_host_reports::CodebaseHostWatch;
 use tddy_session_activity_api::api::session_records::SessionRecords;
 use tddy_session_activity_rules::codebase_connection::CodebaseHostSubscription;
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_session_files_api::api::context_sync::ContextDirs;
 use tddy_session_files_api::api::launch_session_files::LaunchSessionFiles;
+use tddy_session_files_api::api::service::LocalSessionFiles;
 use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
 use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_session_agents::agent_host_callbacks::{AgentHostCallbacks, AgentRoster};
-
-/// This daemon's `session_files.SessionFilesService` surface, as the split topic reads context
-/// through it: routed, so a read naming another daemon is served by that daemon.
-pub type SplitSessionFiles = dyn SessionFilesService<
-    StreamContextManifestStream = MpscResultStream<ContextManifestEntry>,
-    StreamReadContextFileStream = MpscResultStream<ContextFileChunk>,
-    StreamReadContextFileBatchStream = MpscResultStream<ContextFileBatchChunk>,
-    StreamReadHostDocumentStream = MpscResultStream<HostDocumentChunk>,
->;
 
 /// This daemon's `session_agents.SessionAgentService` surface, as the split topic reads a roster
 /// through it.
@@ -85,7 +73,7 @@ pub trait SplitHost: AgentHostCallbacks {
 
     /// This daemon's session-file surface, which a context read is served at whichever host holds
     /// the codebase.
-    fn session_files(&self) -> Arc<SplitSessionFiles>;
+    fn session_files(&self) -> Arc<LocalSessionFiles>;
 
     /// This daemon's roster surface, which a split agent's withdrawals are read back through.
     fn session_agents(&self) -> Arc<SplitSessionAgents>;

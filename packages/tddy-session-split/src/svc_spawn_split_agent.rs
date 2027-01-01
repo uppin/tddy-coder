@@ -153,13 +153,7 @@ impl SplitSessions {
                 progress,
             })
             .await?;
-        let initial_prompt = attached_initial_prompt(
-            self.session_files.as_ref(),
-            req,
-            &materialized,
-            sessions_base,
-            session_id,
-        );
+        let initial_prompt = attached_initial_prompt(req, &materialized, sessions_base, session_id);
         let (tddy_tools_path, remote) = self
             .split_agent_tool_wiring(
                 os_user,

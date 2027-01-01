@@ -55,6 +55,7 @@ tddy-rpc = { path = "../../../tddy-rpc" }
 tddy-service = { path = "../../../tddy-service" }
 tddy-service-interface = { path = "../../../tddy-service-interface" }
 tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
+tddy-session-files = { path = "../../../tddy-session-files" }
 tddy-session-lifecycle = { path = "../.." }
 tddy-session-sync = { path = "../../../tddy-session-sync" }
 tddy-cli-sessions = { path = "../../../tddy-cli-sessions" }

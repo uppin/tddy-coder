@@ -3,27 +3,48 @@
 //! proto `SessionEntry.context_docs` list the web Docs tab and child "Start session"
 //! prompts read.
 //!
-//! These suites drive the real listing (`SessionContextDocsOn` over the git stub and the
-//! disk filesystem) through `tddy-session-activity`'s enrichment, so they live with the
-//! wiring that joins the two: the enrichment takes the `SessionContextDocs` port, and this
-//! package hands it the implementation.
+//! These suites drive the real listing, made as a session host makes it (through
+//! `SessionFilesOnHost`, over the git stub and the disk filesystem), through
+//! `tddy-session-activity`'s enrichment, so they live with the wiring that joins the two: the
+//! enrichment takes the `SessionContextDocs` port, and this package hands it the implementation.
 
 use std::fs;
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use tddy_service::proto::session::SessionEntry as ProtoSessionEntry;
 use tddy_session_activity::session_list_enrichment::apply_session_list_status_to_proto;
-use tddy_session_files::session_context_docs::SessionContextDocsOn;
+use tddy_session_files::host_session_files::SessionFilesOnHost;
+use tddy_session_files_api::api::context_docs::SessionContextDocs;
+use tddy_session_files_api::api::host_session_files::{HostSessionFilesSource, LaunchFilesHost};
 use tempfile::tempdir;
 
-/// The real context-doc listing, over the git stub and the disk filesystem.
-fn session_context_docs() -> SessionContextDocsOn {
-    SessionContextDocsOn::new(
-        std::sync::Arc::new(tddy_workflow_recipes::recipe_resolve::RecipeManifests),
-        tddy_workspace_bins::git_stub::git_program(),
-        std::sync::Arc::new(tddy_git::GitCli),
-        tddy_fs_testing::disk_fs(),
-    )
+/// The real context-doc listing of a host, over the git stub and the disk filesystem.
+fn session_context_docs() -> Arc<dyn SessionContextDocs> {
+    let fs = tddy_fs_testing::disk_fs();
+    let config = tddy_session_lifecycle::test_util::test_config(Arc::clone(&fs));
+    let host_files = SessionFilesOnHost {
+        manifests: Arc::new(tddy_workflow_recipes::recipe_resolve::RecipeManifests),
+    };
+    host_files
+        .launch_files(LaunchFilesHost {
+            peer_routing: tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
+            config,
+            tddy_data_dir: PathBuf::new(),
+            staging_base_dir: PathBuf::new(),
+            fs: Arc::clone(&fs),
+            git: Arc::new(|| Ok(tddy_workspace_bins::git_stub::git_program())),
+            projects: Arc::new(tddy_projects::project_storage::FileProjectStore::new(
+                Arc::clone(&fs),
+            )),
+            worktree_files: None,
+        })
+        .context_docs(
+            tddy_workspace_bins::git_stub::git_program(),
+            Arc::new(tddy_git::GitCli),
+            fs,
+        )
+        .expect("a host with session files lists context documents")
 }
 
 // ---------------------------------------------------------------------------
@@ -82,7 +103,7 @@ recipe: bugfix
         ..Default::default()
     };
     apply_session_list_status_to_proto(
-        &session_context_docs(),
+        session_context_docs().as_ref(),
         &tddy_fs_testing::disk_fs(),
         Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
         session_dir,
@@ -204,7 +225,7 @@ impl SessionUnderTest {
             ..Default::default()
         };
         apply_session_list_status_to_proto(
-            &session_context_docs(),
+            session_context_docs().as_ref(),
             &tddy_fs_testing::disk_fs(),
             Some(tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached()),
             self.path(),

@@ -17,12 +17,13 @@ use tddy_service_interface::proto::session::{
     DeleteSessionRequest, DeleteSessionResponse, StartSessionRequest, StartSessionResponse,
 };
 use tddy_session_agents::session_agent_clone::HostedClone;
-use tddy_session_files::api::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
+use tddy_session_files_api::api::service::LocalSessionFiles;
 
 use super::agent_host_callbacks::AgentHostCallbacks;
 use super::launch_ports::LaunchHost;
 use super::session_acting_identity::{SessionAccountAccess, SessionIdentity};
-use super::split_ports::{SplitHost, SplitSessionAgents, SplitSessionFiles};
+use super::split_ports::{SplitHost, SplitSessionAgents};
 use super::DaemonSessionHost;
 
 #[async_trait::async_trait]
@@ -102,7 +103,7 @@ impl SplitHost for DaemonSessionHost {
             .await
     }
 
-    fn session_files(&self) -> Arc<SplitSessionFiles> {
+    fn session_files(&self) -> Arc<LocalSessionFiles> {
         Arc::new(Arc::new(self.clone()).session_files_service())
     }
 

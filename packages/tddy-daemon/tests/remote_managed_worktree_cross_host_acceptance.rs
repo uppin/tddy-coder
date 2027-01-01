@@ -320,7 +320,11 @@ async fn a_daemon(
         // agent's context dir, which the fixture ports do not answer.
         std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
     )
-    .with_artifact_manifests(Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes))
+    .with_session_files(Arc::new(
+        tddy_session_files::host_session_files::SessionFilesOnHost {
+            manifests: Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes),
+        },
+    ))
     .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,

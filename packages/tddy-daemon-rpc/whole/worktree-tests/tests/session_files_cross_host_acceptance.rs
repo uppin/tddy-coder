@@ -11,6 +11,7 @@
 //! Feature doc: docs/ft/coder/session-attachments.md § Session files an orchestrator writes.
 //! Changeset: docs/dev/1-WIP/2026-11-22-session-files-cross-host.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::PathBuf;

@@ -10,9 +10,7 @@
 use tddy_service_interface::proto::session::SessionAttachment;
 use tddy_workflow::session_attachments_root;
 
-use crate::api::attachment_prompt::TARGET_ATTACHMENTS_DIR;
-
-pub use crate::api::attachment_prompt::AttachmentHome;
+use tddy_session_files_api::api::attachment_prompt::{AttachmentHome, TARGET_ATTACHMENTS_DIR};
 
 /// The path the agent reads the attachment `basename` at.
 fn path_of(home: AttachmentHome<'_>, basename: &str) -> String {

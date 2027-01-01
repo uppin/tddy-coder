@@ -16,7 +16,9 @@ to. About 5.1k production lines in the crate.
 `AttachmentState<'a>` is borrowed for one call and carries `config`, `tddy_data_dir`, `staging_base_dir`
 and `peer_routing`. The launch topic (`tddy-agent-launch`), the split topic (`tddy-session-split`),
 the agent topic (`tddy-session-agents`) and `tddy-daemon-rpc` name only `api/`:
-`tddy-session-lifecycle` builds the implementations and hands them over, `HostSessionFiles` to
+`tddy-session-lifecycle` does not name this crate: the program that builds a host installs
+`host_session_files::SessionFilesOnHost` (`DaemonSessionHost::with_session_files`), the
+`HostSessionFilesSource` the host asks for each of them, and the host hands them on, `HostSessionFiles` to
 `LaunchSessions` and `SplitSessions`, `HostContextDirs` to `SplitSessions`, and `HostFiles` to the
 RPC handlers. The module names the peer routing
 and local-instance helpers of `tddy-daemon-livekit` (`PeerRoute`, `local_instance_id_for_config`), so this
@@ -27,7 +29,7 @@ once (`HostDocumentScope`), which `connection.proto` and `session_files.proto` b
 
 ## Naming the attachments in the first prompt
 
-`attachment_prompt::attachments_prompt_line(materialized, home)` names every attachment that
+`attachments_prompt_line(materialized, home)`, in `tddy-session-split`'s `attached_initial_prompt`, names every attachment that
 **materialized** by the path its agent reads it at: `AttachmentHome::SessionDir` — the absolute path
 under `<session dir>/artifacts/attachments/` — for an agent on this host, and
 `AttachmentHome::TargetWorktree` — `.tddy/attachments/<basename>` (`TARGET_ATTACHMENTS_DIR`),

@@ -15,7 +15,7 @@ use tddy_service_interface::proto::session_files::{
 };
 use tddy_service_interface::SessionFilesServiceServer;
 
-use crate::service::{SessionContextScope, SessionContextScopes, SessionFilesPorts};
+use crate::api::service::{SessionContextScope, SessionContextScopes, SessionFilesPorts};
 
 const OS_USER: &str = "tddy-test-user";
 const SESSION_ID: &str = "aaaaaaaa-aaaa-7aaa-8aaa-aaaaaaaaaaaa";

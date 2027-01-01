@@ -132,5 +132,6 @@ the gate and the path are one.
 | `context_files_acceptance.rs` | this crate | the gate, the caps, byte-exactness, the batch |
 | `context_file_frames_unit.rs` | this crate | the framing against the chunk budget |
 | `context_read_deadline_acceptance.rs` | this crate | the deadline, with a deterministic stall |
-| `context_rpc_session_scope_acceptance.rs` | `tddy-daemon` | row derivation over the real handlers |
+| `context_rpc_session_scope_acceptance.rs` | `whole/wiring-tests` | row derivation over the real handlers |
+| `split_context_read_deadline_acceptance.rs` | `whole/wiring-tests` | a split start is refused when its context read stalls past the host's budget |
 | `context_sync_acceptance.rs` | `tddy-daemon` | setup and diff, against the split-context directory builder |

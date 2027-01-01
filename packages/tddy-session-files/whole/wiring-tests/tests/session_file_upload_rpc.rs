@@ -286,7 +286,7 @@ fn test_service(
             user_resolver,
             None,
             tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-            tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
+            tddy_host_service_api::api::peer_routing::PeerRouting::local_only(&config),
             Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
             Arc::new(
                 tddy_session_lifecycle::claude_cli_session::CliSessionManager::new(
@@ -298,6 +298,11 @@ fn test_service(
         )
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+        ))
+        .with_session_files(Arc::new(
+            tddy_session_files::host_session_files::SessionFilesOnHost {
+                manifests: Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes),
+            },
         )),
     )
     .session_files_service()

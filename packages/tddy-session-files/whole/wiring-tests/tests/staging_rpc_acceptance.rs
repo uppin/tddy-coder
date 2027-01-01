@@ -102,6 +102,11 @@ fn minimal_service(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
     .with_staging_base_dir(staging_base)
+    .with_session_files(Arc::new(
+        tddy_session_files::host_session_files::SessionFilesOnHost {
+            manifests: Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes),
+        },
+    ))
 }
 
 fn create_test_repo_with_origin(dir: &std::path::Path) {

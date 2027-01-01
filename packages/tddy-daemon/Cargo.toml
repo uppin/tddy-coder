@@ -143,6 +143,8 @@ tddy-worktree-service = { path = "../tddy-worktree-service" }
 tddy-worktree-service-rules = { path = "../tddy-worktree-service/rules" }
 # The recipes behind the session host's manifest and demo-plan ports.
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
+# `runtime/mount_host.rs` gives the session host its session files.
+tddy-session-files = { path = "../tddy-session-files" }
 # The moved screen-sharing subsystem: `runtime.rs` builds its service and registers the entry it
 # returns. `argon2`, `chacha20poly1305` and `rand` are the vault's, and left with it.
 tddy-screen-sharing = { path = "../tddy-screen-sharing" }
@@ -215,8 +217,6 @@ serial_test = "3"
 rstest = { workspace = true }
 pretty_assertions = { workspace = true }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json"] }
-# Named directly by the suites that stay here, now that the 82-module facade is gone.
-tddy-session-files = { path = "../tddy-session-files" }
 # Dev-only since the suites that named them moved to the crates they exercise: both are reached by
 # tddy-daemon's own remaining tests and by no file in `src/`.
 tddy-livekit = { path = "../tddy-livekit" }

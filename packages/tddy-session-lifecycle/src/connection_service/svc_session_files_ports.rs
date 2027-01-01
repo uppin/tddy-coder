@@ -19,8 +19,9 @@ use std::sync::Arc;
 
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
-use tddy_session_files::service::{SessionContextScope, SessionContextScopes};
-use tddy_session_files::{SessionFilesPorts, SessionFilesServiceImpl};
+use tddy_session_files_api::api::service::{
+    SessionContextScope, SessionContextScopes, SessionFilesPorts,
+};
 
 use super::DaemonSessionHost;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
@@ -104,7 +105,7 @@ impl DaemonSessionHost {
     ) -> svc_peer_routed_session_files::PeerRoutedSessionFiles {
         svc_peer_routed_session_files::PeerRoutedSessionFiles {
             connection: Arc::clone(self),
-            local: SessionFilesServiceImpl::new(self.session_files_ports()),
+            local: self.ports.session_files.service(self.session_files_ports()),
         }
     }
 

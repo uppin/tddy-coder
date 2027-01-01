@@ -30,4 +30,6 @@ pub use hints::{GoalHints, PermissionHint};
 pub use ids::{GoalId, WorkflowState};
 pub use progress::ProgressEvent;
 pub use questions::{ClarificationQuestion, QuestionOption};
-pub use session_type::{is_no_agent_session_type, NO_AGENT_SESSION_TYPE};
+pub use session_type::{
+    context_globs, is_no_agent_session_type, NO_AGENT_SESSION_TYPE, SHARED_CONTEXT_GLOBS,
+};

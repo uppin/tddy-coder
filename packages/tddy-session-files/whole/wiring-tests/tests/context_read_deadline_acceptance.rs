@@ -31,8 +31,10 @@ use tddy_service_interface::proto::session_files::{
     ContextManifestRequest, ReadContextFileBatchRequest, ReadContextFileRequest,
     SessionFilesService,
 };
-use tddy_session_files::service::{SessionContextScope, SessionContextScopes};
-use tddy_session_files::{SessionFilesPorts, SessionFilesServiceImpl};
+use tddy_session_files::SessionFilesServiceImpl;
+use tddy_session_files_api::api::service::{
+    SessionContextScope, SessionContextScopes, SessionFilesPorts,
+};
 
 // ---------------------------------------------------------------------------
 // Fixtures

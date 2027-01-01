@@ -14,8 +14,8 @@ use tddy_rpc::Status;
 use tddy_sandbox_api::api::{ContextEntry, ContextManifest};
 use tddy_session_files_api::api::context_sync::ContextSource;
 
-use crate::split_ports::SplitSessionFiles;
 use crate::split_ports::SplitSessions;
+use tddy_session_files_api::api::service::LocalSessionFiles;
 
 /// A [`ContextSource`] whose bytes are already in hand.
 ///
@@ -238,7 +238,7 @@ impl SplitSessions {
     /// config, roster and room slot. Deliberately not
     /// [`Self::self_arc`], which panics unless `runtime.rs` recorded the self handle — a split
     /// session's context read must not depend on wiring only the daemon binary performs.
-    fn session_files_of_this_daemon(&self) -> std::sync::Arc<SplitSessionFiles> {
+    fn session_files_of_this_daemon(&self) -> std::sync::Arc<LocalSessionFiles> {
         self.host.session_files()
     }
 
