@@ -14,8 +14,11 @@ mod pending_waits;
 mod ports;
 mod project_sessions;
 mod recreate;
+mod service;
 mod soft_delete;
 mod update;
+
+pub use service::{build_project_entry, ProjectServiceImpl};
 
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -24,7 +27,7 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_host_service::multi_host::EligibleDaemonSource;
-use tddy_session_activity::session_watches::SessionWatchStore;
+use tddy_session_activity_api::api::session_inbox::SessionFollowing;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_spawn::spawn_worker::SpawnClient;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
@@ -40,15 +43,19 @@ pub struct ProjectRpcHandler {
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The git the project RPCs run, resolved at each use, shared with the host.
     git: tddy_git_exec_contract::GitResolver,
+    /// The host's git operations; `None` refuses, by name, the work that needs them.
+    host_git: crate::HostGitSlot,
     eligible_daemon_source: Arc<dyn EligibleDaemonSource>,
     clone_backend: CloneBackend,
     common_room_livekit_room: Option<CommonRoom>,
     /// The terminals and jails this daemon holds: which sessions are live, and whose agent a
     /// project delete stops.
     terminals: tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore,
+    /// This host's session records, which list the sessions a project delete looks for.
+    records: Arc<dyn tddy_session_activity_api::api::session_records::SessionRecords>,
     /// This host's session watches, whose pending waits the operator lists and cancels;
     /// `None` on a host with none installed.
-    pub(super) session_watches: Option<Arc<SessionWatchStore>>,
+    pub(super) session_watches: Option<Arc<dyn SessionFollowing>>,
     /// This host's automations, which the operator lists (`#automations` 4/4); `None` on a host
     /// with none installed.
     pub(super) automations:
@@ -76,6 +83,7 @@ impl ProjectRpcHandler {
             tddy_data_dir: host.tddy_data_dir().to_path_buf(),
             fs: host.fs(),
             git: host.git(),
+            host_git: host.host_git(),
             eligible_daemon_source: host.eligible_daemon_source(),
             clone_backend: CloneBackend {
                 choice: host.spawn_backend(),
@@ -83,6 +91,7 @@ impl ProjectRpcHandler {
             },
             common_room_livekit_room: host.common_room_livekit_room(),
             terminals: host.terminal_sessions(),
+            records: host.session_records(),
             session_watches: host.session_watches(),
             automations: host.automations(),
             git_key_gate: host.git_key_gate(),

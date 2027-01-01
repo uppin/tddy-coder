@@ -10,8 +10,10 @@ use std::time::Duration;
 
 use pretty_assertions::assert_eq;
 use tddy_core::session_metadata::read_session_metadata_on;
-use tddy_rpc::Request;
-use tddy_service::proto::session::{ListSessionsRequest, SessionService as SessionServiceTrait};
+use tddy_rpc::{Code, Request};
+use tddy_service::proto::session::{
+    ListSessionsRequest, ResumeSessionRequest, SessionService as SessionServiceTrait,
+};
 use tddy_terminal_rpc::proto::terminal_session::StreamReplayMode;
 use tddy_terminal_rpc::proto::terminal_session::{
     StreamTerminalOutputRequest, TerminalSessionService as TerminalSessionServiceTrait,
@@ -20,8 +22,8 @@ use tddy_testing_commons::wait::{eventually, eventually_awaiting};
 
 use super::cli_harness_support::{current_os_user, VALID_TOKEN};
 use super::{
-    a_daemon_with_a_reachable_target, a_tmux_start_on_the_target, tmux_session_of,
-    ADaemonWithATarget, OBSERVE,
+    a_daemon_with_a_reachable_target, a_start_on_the_target, a_tmux_start_on_the_target,
+    tmux_session_of, ADaemonWithATarget, OBSERVE,
 };
 
 const MAIN: &str = "main";
@@ -329,13 +331,17 @@ use std::sync::Arc;
 use tddy_agent_launch::tab_target_shell::{TabTarget, TabTargetShell};
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_core::tab_roster::{LaunchNode, TabEntry, TabRoster};
+use tddy_host_roster_api::api::launch_scripts::CachedLaunchScripts;
 use tddy_rpc::Status;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
+use tddy_session_lifecycle::test_util::NoCachedLaunchScripts;
 
 use super::cli_harness_support::{a_daemon_config, coding_agents_over};
 
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
+
+include!("../host_git/fixture.rs");
 
 /// Shells that refuse every target with `reason` (a locked vault, an unreachable target).
 struct RefusingShells {
@@ -363,6 +369,21 @@ impl ADaemonWithATarget {
     fn a_fresh_daemon_with(
         &self,
         shells: Option<Arc<dyn TabTargetShell>>,
+    ) -> (Arc<DaemonSessionHost>, Arc<CliSessionManager>) {
+        self.a_fresh_daemon_built(shells, Some(Arc::new(NoCachedLaunchScripts)))
+    }
+
+    /// [`Self::a_fresh_daemon`], on a host that was given no launch scripts.
+    fn a_fresh_daemon_with_no_launch_scripts(
+        &self,
+    ) -> (Arc<DaemonSessionHost>, Arc<CliSessionManager>) {
+        self.a_fresh_daemon_built(None, None)
+    }
+
+    fn a_fresh_daemon_built(
+        &self,
+        shells: Option<Arc<dyn TabTargetShell>>,
+        launch_scripts: Option<Arc<dyn CachedLaunchScripts>>,
     ) -> (Arc<DaemonSessionHost>, Arc<CliSessionManager>) {
         // The daemon that restarts is gone: nothing of it still listens on its agent-tool sockets,
         // as a restart leaves none (the tmux fixture's `restarted` does the same).
@@ -396,7 +417,11 @@ impl ADaemonWithATarget {
         ))
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
-        ));
+        ))
+        .with_host_git(suite_host_git());
+        if let Some(launch_scripts) = launch_scripts {
+            host = host.with_launch_scripts(launch_scripts);
+        }
         if let Some(shells) = shells {
             host = host.with_tab_target_shell(shells);
         }
@@ -1006,5 +1031,62 @@ async fn a_restarted_daemon_lists_a_session_recorded_running_that_nothing_holds_
             false,
             tddy_service::proto::session::SessionLiveness::WasLive
         )
+    );
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn a_start_on_a_target_is_refused_by_a_host_that_was_given_no_launch_scripts() {
+    // Given a host that was given no launch scripts
+    let daemon = a_daemon_with_a_reachable_target();
+    let (host, _manager) = daemon.a_fresh_daemon_with_no_launch_scripts();
+
+    // When a session is started on the target there
+    let refused = host
+        .start_session(Request::direct(a_start_on_the_target()))
+        .await
+        .map(|_| ())
+        .expect_err("the start is refused");
+
+    // Then the refusal names what the host was not given, and no agent ran
+    assert_eq!(refused.code, Code::FailedPrecondition);
+    assert!(
+        refused
+            .message
+            .ends_with("this session host was given no launch scripts"),
+        "{}",
+        refused.message
+    );
+    assert_eq!(daemon.agent_runs().len(), 0);
+}
+
+#[tokio::test]
+#[serial_test::serial]
+async fn a_resume_on_a_target_is_refused_by_a_host_that_was_given_no_launch_scripts() {
+    // Given a stopped target session, and a host that was given no launch scripts
+    let daemon = a_daemon_with_a_reachable_target();
+    let session_id = daemon.a_session_on_the_target().await;
+    daemon.stop(&session_id).await;
+    let (host, _manager) = daemon.a_fresh_daemon_with_no_launch_scripts();
+
+    // When the session is resumed there
+    let refused = host
+        .resume_session(Request::direct(ResumeSessionRequest {
+            session_token: VALID_TOKEN.to_string(),
+            session_id: session_id.clone(),
+            legacy_connect: false,
+        }))
+        .await
+        .map(|_| ())
+        .expect_err("the resume is refused");
+
+    // Then the refusal names what the host was not given
+    assert_eq!(refused.code, Code::FailedPrecondition);
+    assert!(
+        refused
+            .message
+            .ends_with("this session host was given no launch scripts"),
+        "{}",
+        refused.message
     );
 }

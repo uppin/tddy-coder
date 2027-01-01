@@ -11,10 +11,12 @@ use pretty_assertions::assert_eq;
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
+use tddy_session_activity::api::project_notifications::ProjectNotifications;
 use tddy_session_activity::codebase_connection::{
     follow_recovery_needed, follow_refusal_needs_recording, unreachable_host_activity,
 };
 use tddy_session_activity::project_notification_log::ProjectNotificationLog;
+use tddy_session_activity_rules::codebase_connection::CodebaseHostSubscription;
 
 const PROJECT: &str = "019d105b-ac0f-78d3-9a89-409731145a3a";
 const SESSION: &str = "01a1fdd8-0000-7000-8000-0000000000c1";
@@ -150,4 +152,58 @@ fn a_refusal_and_its_recovery_are_served_in_the_order_they_were_recorded() {
     assert!(follow_refusal_needs_recording(
         the_newest_text(&log).as_deref()
     ));
+}
+
+fn the_follow() -> CodebaseHostSubscription {
+    CodebaseHostSubscription {
+        session_id: SESSION.to_string(),
+        os_user: OS_USER.to_string(),
+        project_id: PROJECT.to_string(),
+        label: "tddy-coder".to_string(),
+        codebase_host: HOST.to_string(),
+    }
+}
+
+#[test]
+fn a_renews_repeated_refusal_is_recorded_once_through_the_port() {
+    // Given
+    let ALog { log, _data_dir } = an_open_log();
+    let port: &dyn ProjectNotifications = &log;
+
+    // When the follow is refused twice
+    for at in [7, 8] {
+        port.record_unreachable_follow(PROJECT, &the_follow(), "the relay refused the follow", at)
+            .expect("the record is written");
+    }
+
+    // Then the newest record is still the first refusal
+    let newest = log.newest_codebase_connection_record_for(PROJECT, OS_USER, SESSION, HOST);
+    assert_eq!(newest.map(|(_, at)| at), Some(7));
+}
+
+#[test]
+fn a_recovery_is_recorded_through_the_port_only_after_a_refusal() {
+    // Given a follow nothing was ever refused for
+    let ALog { log, _data_dir } = an_open_log();
+    let port: &dyn ProjectNotifications = &log;
+    port.record_follow_recovery(PROJECT, &the_follow(), 7)
+        .expect("nothing to write");
+    assert_eq!(the_newest_text(&log), None);
+
+    // When it is refused and then succeeds a minute later
+    port.record_unreachable_follow(
+        PROJECT,
+        &the_follow(),
+        "the relay refused the follow",
+        2_000,
+    )
+    .expect("the refusal is written");
+    port.record_follow_recovery(PROJECT, &the_follow(), 62_000)
+        .expect("the recovery is written");
+
+    // Then
+    assert_eq!(
+        the_newest_text(&log).as_deref(),
+        Some("codebase host host-b connected again after 1m 00s")
+    );
 }

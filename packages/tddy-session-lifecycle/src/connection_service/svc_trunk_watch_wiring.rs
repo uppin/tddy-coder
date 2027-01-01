@@ -14,7 +14,7 @@ use std::sync::{Arc, Mutex, RwLock};
 use std::time::{Duration, Instant};
 
 use async_trait::async_trait;
-use tddy_credentials::SessionVaults;
+use tddy_credentials_api::api::CredentialVaults;
 use tddy_daemon_kernel::live_sessions::LiveSessions;
 use tddy_github_api::api::conditional::{ConditionalRead, ConditionalTransports};
 use tddy_github_api::api::pr_api::owner_repo_from_remote_url;
@@ -196,14 +196,14 @@ impl GhApi for HostGh {
 /// token resolution reads it — so a vault attached after [`DaemonSessionHost::with_trunk_watch`]
 /// is seen from the first read.
 #[derive(Default)]
-pub(crate) struct HostVaults(RwLock<Option<Arc<SessionVaults>>>);
+pub(crate) struct HostVaults(RwLock<Option<Arc<dyn CredentialVaults>>>);
 
 impl HostVaults {
-    pub(crate) fn put(&self, vaults: Arc<SessionVaults>) {
+    pub(crate) fn put(&self, vaults: Arc<dyn CredentialVaults>) {
         *self.0.write().unwrap_or_else(|e| e.into_inner()) = Some(vaults);
     }
 
-    fn get(&self) -> Option<Arc<SessionVaults>> {
+    fn get(&self) -> Option<Arc<dyn CredentialVaults>> {
         self.0.read().unwrap_or_else(|e| e.into_inner()).clone()
     }
 }
@@ -261,7 +261,7 @@ impl HostTrunkSource {
         repo: &RepoSlug,
     ) -> Result<Arc<dyn TrunkFeed>, String> {
         let reader: Arc<dyn ConditionalRead> = if row.local_gh {
-            let hostname = tddy_accounts::local_gh::github_hostname_of(&row.git_url)
+            let hostname = tddy_accounts_records::local_gh::github_hostname_of(&row.git_url)
                 .map_err(|e| e.to_string())?;
             self.transports.over_gh(Arc::new(HostGh {
                 cli: self.host.github_cli.clone(),

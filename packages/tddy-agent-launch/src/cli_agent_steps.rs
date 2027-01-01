@@ -38,6 +38,7 @@ use crate::launch_ports::LaunchSessions;
 use crate::managed_launch;
 use crate::project_home_launch::{spec_role_launch_for, RoleWiring, StartRole};
 use crate::spec_launch::{AgentToolset, McpRegistration};
+use tddy_session_activity_api::api::session_records::AnswerWaitRecord;
 
 /// What a generic launch's session wiring is built from.
 pub(crate) struct SessionWiringInputs<'a> {
@@ -49,6 +50,8 @@ pub(crate) struct SessionWiringInputs<'a> {
     pub tddy_data_dir: &'a Path,
     /// The filesystem the wiring reads and writes through.
     pub fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// Where the answer wait the hooks are written with is recorded.
+    pub answer_waits: &'a dyn AnswerWaitRecord,
     /// The session's OS user's agent-tool socket, served by this daemon: its hooks report and its
     /// notifications go over it.
     pub agent_tool_socket: &'a Path,
@@ -130,6 +133,7 @@ pub(crate) fn wire_session_agent(inputs: SessionWiringInputs<'_>) -> Result<Sess
         config,
         tddy_data_dir,
         fs,
+        answer_waits,
         agent_tool_socket,
         os_user,
         session_id,
@@ -147,7 +151,7 @@ pub(crate) fn wire_session_agent(inputs: SessionWiringInputs<'_>) -> Result<Sess
     // (`tddy-tools git-ssh`) authenticate with. Hook rendering stays with `Capability::Hooks`.
     let hooks = claude_cli_hooks(config, agent_tool_socket, spec, tddy_tools_path);
     if has_hooks(spec, on_target && reports_to.is_some()) {
-        record_hook_answer_wait(&**fs, session_dir, &hooks)?;
+        record_hook_answer_wait(answer_waits, session_dir, &hooks)?;
     }
     let hooks = Some(hooks);
     let hook_token = hooks.as_ref().map(|hooks| hooks.hook_token.as_str());

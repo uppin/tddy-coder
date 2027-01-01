@@ -5,9 +5,15 @@ edition = "2021"
 publish = false
 description = "Tests of tddy-session-lifecycle that start a jailed session on the platform sandbox backend: no product code"
 
+[features]
+# The suites' hosts run `tddy-git`, as the daemon does (`tests/host_git/fixture.rs`).
+default = ["real-git"]
+real-git = []
+
 [dependencies]
 
 [dev-dependencies]
+tddy-git = { path = "../../../tddy-git" }
 async-trait = "0.1"
 bytes = "1"
 futures-util = "0.3"
@@ -18,7 +24,7 @@ serde_yaml = "0.9"
 serial_test = "3"
 tempfile = "3"
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "signal", "process", "io-util", "test-util"] }
-tddy-accounts = { path = "../../../tddy-accounts" }
+tddy-accounts-records = { path = "../../../tddy-accounts/records" }
 tddy-actions = { path = "../../../tddy-actions" }
 tddy-actions-contract = { path = "../../../tddy-actions/contract" }
 tddy-actions-testing = { path = "../../../tddy-actions/testing" }
@@ -53,3 +59,4 @@ tddy-stdio = { path = "../../../tddy-stdio" }
 tddy-terminal-rpc = { path = "../../../tddy-terminal-rpc" }
 tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
+tddy-workflow-recipes = { path = "../../../tddy-workflow-recipes" }

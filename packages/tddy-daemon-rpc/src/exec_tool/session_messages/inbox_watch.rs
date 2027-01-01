@@ -15,9 +15,10 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_daemon_kernel::user_paths::sessions_base_for_user;
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_session_activity::project_notification_log::ProjectNotificationLog;
-use tddy_session_activity::session_watches::{
-    SessionWatchStore, WatchFilter, WatchOptions, WatchOwner, MAX_WATCH_TTL_SECS,
+use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
+use tddy_session_activity_api::api::session_inbox::SessionFollowing;
+use tddy_session_activity_api::api::session_watches::{
+    WatchFilter, WatchOptions, WatchOwner, MAX_WATCH_TTL_SECS,
 };
 use tddy_tool_engine::project_home_tools::SessionToolRole;
 use tddy_tool_engine::project_home_watch_stream_tools::{
@@ -107,7 +108,7 @@ impl ExecToolRpcHandler {
     }
 
     /// The host's watches and log, or the refusal a tool without them is answered.
-    fn inbox_parts(&self) -> Result<(&SessionWatchStore, &ProjectNotificationLog), String> {
+    fn inbox_parts(&self) -> Result<(&dyn SessionFollowing, &dyn ProjectNotifications), String> {
         inbox_parts(
             &self.project_home_host.session_watches,
             &self.project_home_host.notification_log,
@@ -161,7 +162,7 @@ impl ExecToolRpcHandler {
             Ok(wake) => wake.unwrap_or(false),
             Err(refusal) => return Ok(outcome_err(format!("{CREATE_SESSION_WATCH}: {refusal}"))),
         };
-        let (watches, log) = match self.inbox_parts() {
+        let (watches, _) = match self.inbox_parts() {
             Ok(parts) => parts,
             Err(refusal) => return Ok(outcome_err(refusal)),
         };
@@ -171,7 +172,6 @@ impl ExecToolRpcHandler {
                 WatchFilter::inbox_of(&owner.session_id),
                 WatchOptions { wake_when_idle },
                 std::time::Duration::from_secs(ttl_seconds),
-                log,
                 tddy_daemon_kernel::now_unix_ms(),
             )
             .await
@@ -183,13 +183,11 @@ impl ExecToolRpcHandler {
 
     /// The caller's own watches, listed.
     async fn list_the_inbox_watches(&self, owner: &WatchOwner) -> Result<ToolOutcome, String> {
-        let (watches, log) = match self.inbox_parts() {
+        let (watches, _) = match self.inbox_parts() {
             Ok(parts) => parts,
             Err(refusal) => return Ok(outcome_err(refusal)),
         };
-        let listed = watches
-            .list(owner, log, tddy_daemon_kernel::now_unix_ms())
-            .await;
+        let listed = watches.list(owner, tddy_daemon_kernel::now_unix_ms()).await;
         Ok(outcome_ok(
             json!({
                 "watches": listed
@@ -248,11 +246,11 @@ impl ExecToolRpcHandler {
             Ok(wake) => wake,
             Err(refusal) => return Ok(outcome_err(format!("{}: {refusal}", req.tool_name))),
         };
-        let (watches, _log) = match self.inbox_parts() {
+        let (watches, _) = match self.inbox_parts() {
             Ok(parts) => parts,
             Err(refusal) => return Ok(outcome_err(refusal)),
         };
-        self.refuse_a_watch_that_is_not_the_callers(watches, _log, owner, &watch_id)
+        self.refuse_a_watch_that_is_not_the_callers(watches, owner, &watch_id)
             .await?;
         let renewed = if let Some(ttl_seconds) = ttl_seconds {
             watches
@@ -331,7 +329,7 @@ impl ExecToolRpcHandler {
             Err(refusal) => return Ok(outcome_err(refusal)),
         };
         for watch_id in &request.watch_ids {
-            self.refuse_a_watch_that_is_not_the_callers(watches, log, owner, watch_id)
+            self.refuse_a_watch_that_is_not_the_callers(watches, owner, watch_id)
                 .await?;
         }
         match hold_and_take(
@@ -355,13 +353,12 @@ impl ExecToolRpcHandler {
     /// streamed by its holder alone.
     async fn refuse_a_watch_that_is_not_the_callers(
         &self,
-        watches: &SessionWatchStore,
-        log: &ProjectNotificationLog,
+        watches: &dyn SessionFollowing,
         owner: &WatchOwner,
         watch_id: &str,
     ) -> Result<(), String> {
         let live = watches
-            .list(owner, log, tddy_daemon_kernel::now_unix_ms())
+            .list(owner, tddy_daemon_kernel::now_unix_ms())
             .await
             .iter()
             .any(|listed| listed.watch.watch_id == watch_id);

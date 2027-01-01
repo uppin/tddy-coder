@@ -19,6 +19,7 @@ manifest fill sites) beside the one-call manifest assembly is the obvious seam
 | 2026-12-18 | 583 → 613 | #1246 (`#session-isolation` 4/5): the manifest honors `executable` file entries and absolute target paths for the session pointer and wrapper (`manifest_file_of_session_pointer`). Not split: the dependent #1247 touches this file, so the split waits for the post-stack follow-up |
 | 2026-12-20 | 635 → 677 | #1270 (host-level launch script store, operator decision B): the gate reads the host-level launch script store and returns a `Result` (a store that cannot be read fails the start), logs its decision at INFO, and `tddy_home_of_session_dir` derives a resume's tddy home. The record's last row (613) predates growth by other PRs; 635 is `origin/master` `c99b4d94`. Not split: the operator deferred all six on 2026-12-20 — [2026-12-20-oversized-files-grown-by-host-launch-store.md](../../../../docs/dev/todo/2026-12-20-oversized-files-grown-by-host-launch-store.md) |
 | 2026-12-26 | 677 | unchanged (677 → 677): `#flat-deps` 15/15 (#1385) passes the `Fs` port through calls here and did not grow the file |
+| 2026-12-31 | 677 → 683 | **worse** by 6 in #1656 (`#flat-t4` 53): the launch scripts are read through a port, and a launch given none is refused by name. Split not done: the node adds only injection |
 
 ## What would close it
 

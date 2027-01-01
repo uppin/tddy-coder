@@ -4,6 +4,7 @@
 use std::path::Path;
 use std::process::{Command, Stdio};
 use std::sync::OnceLock;
+use tddy_git_api::api::batch_mode_ssh_command;
 use tddy_git_exec_contract::GitProgram;
 
 use crate::refs::{validate_chain_pr_integration_base_ref, validate_integration_base_ref};
@@ -21,20 +22,6 @@ static GIT_SSH_COMMAND: OnceLock<Option<String>> = OnceLock::new();
 /// that leaves the ambient environment in effect.
 pub fn set_git_ssh_command(cmd: Option<String>) {
     let _ = GIT_SSH_COMMAND.set(cmd);
-}
-
-/// The `GIT_SSH_COMMAND` a daemon-run git operation runs with once its key is settled
-/// (`#key-unlock` 5/7): `configured` — `daemon.yaml`'s `git.ssh_command` — or `ssh`, with
-/// `-o BatchMode=yes`, so a key that is still not usable fails at once instead of prompting.
-#[must_use]
-pub fn batch_mode_ssh_command(configured: Option<&str>) -> String {
-    match configured {
-        Some(command) => {
-            let command = command.trim();
-            format!("{command} -o BatchMode=yes")
-        }
-        None => "ssh -o BatchMode=yes".to_string(),
-    }
 }
 
 pub use tddy_git_api::api::GitRemoteSshEnv;

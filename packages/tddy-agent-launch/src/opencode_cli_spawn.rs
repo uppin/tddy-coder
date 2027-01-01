@@ -112,6 +112,9 @@ pub(crate) async fn start_cli_harness_session(
         renewal_site,
         legacy_connect,
         worktree_cut,
+        answer_waits,
+        launch_scripts,
+        host_git,
     } = start;
     let fs = &fs;
     let project_id = project_id.trim();
@@ -173,6 +176,7 @@ pub(crate) async fn start_cli_harness_session(
     } = provision_cli_worktree(
         git,
         fs,
+        &host_git,
         &CliWorktreeStart {
             session_type: kind.name,
             session_role: role.name,
@@ -260,6 +264,7 @@ pub(crate) async fn start_cli_harness_session(
         begin_session_token_renewal(&renewal_site, session_id, &agent_home, tool_token).await?;
     let mut wiring = wire_session_agent(SessionWiringInputs {
         fs,
+        answer_waits,
         spec,
         tddy_tools_path: &crate::cli_harness_jail::agent_tddy_tools(agent)?,
         config,
@@ -347,9 +352,8 @@ pub(crate) async fn start_cli_harness_session(
     // script places them all from the manifest. Anything else takes the many-call path,
     // exactly as today. The script is the host's, cached in this tddy home whichever session
     // put it; a launch scripts file that cannot be read fails the start.
-    let launch_scripts = tddy_host_roster::LaunchScriptStore::new(std::sync::Arc::clone(fs));
     let launch_gate = crate::launch_manifest::gate_for_launch(
-        &launch_scripts,
+        launch_scripts.as_deref(),
         &sessions_base,
         session_id,
         target.as_ref(),
@@ -428,7 +432,7 @@ pub(crate) async fn start_cli_harness_session(
     // to node 3's. The repository is what this session's worktree was cut from; a
     // client-supplied checkout belongs to no project, so it carries none.
     let worktree_scripts = crate::launch_manifest::worktree_scripts_for_launch(
-        &launch_scripts,
+        launch_scripts.as_deref(),
         &sessions_base,
         target.as_ref(),
         project

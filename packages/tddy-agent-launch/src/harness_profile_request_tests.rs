@@ -5,8 +5,9 @@
 
 use std::sync::Arc;
 
-use tddy_accounts::{endpoints_for, preset, ProviderAccount};
-use tddy_credentials::{AccountId, CredentialStore, SecretString, SessionVaults};
+use tddy_accounts_records::{endpoints_for, preset, ProviderAccount};
+use tddy_credentials_api::api::{AccountId, SecretString};
+use tddy_credentials_testing::InMemoryVaults;
 use tddy_discovery_api::api::harness_profile::HarnessProfile;
 use tddy_rpc::Code;
 use tddy_service_interface::proto::session::StartSessionRequest;
@@ -16,7 +17,6 @@ use crate::session_acting_identity::SessionAccountAccess;
 
 const ADA: &str = "ada";
 const ADAS_SESSION: &str = "session-token-for-ada";
-const ADAS_PASSPHRASE: &str = "correct horse battery staple";
 
 fn a_meta_account(id: &str, label: &str) -> ProviderAccount {
     let meta = preset("meta").expect("the meta preset");
@@ -30,33 +30,17 @@ fn a_meta_account(id: &str, label: &str) -> ProviderAccount {
 }
 
 /// A daemon on which Ada's unlocked vault holds `accounts`.
-fn ada_holds(accounts: &[ProviderAccount]) -> (tempfile::TempDir, SessionAccountAccess) {
-    let dir = tempfile::tempdir().expect("a temporary directory");
-    let passphrase = SecretString::new(ADAS_PASSPHRASE);
-    let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        &CredentialStore::path_in(dir.path(), ADA),
-        &passphrase,
-        ADA,
-    )
-    .expect("Ada's vault is created");
-    for account in accounts {
-        store
-            .put(account.to_record(1_760_000_000))
-            .expect("the record is retained");
-    }
-    let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        dir.path(),
-    ));
-    vaults.unlock(ADA, &passphrase).expect("Ada's vault opens");
-    let access = SessionAccountAccess::new(
+fn ada_holds(accounts: &[ProviderAccount]) -> SessionAccountAccess {
+    let records = accounts
+        .iter()
+        .map(|account| account.to_record(1_760_000_000))
+        .collect();
+    SessionAccountAccess::new(
         &tddy_fs_testing::disk_fs(),
-        Some(vaults),
+        Some(InMemoryVaults::open_for(ADA, records)),
         Arc::new(|t: &str| (t == ADAS_SESSION).then(|| ADA.to_string())),
         ADAS_SESSION,
-    );
-    (dir, access)
+    )
 }
 
 fn a_profile(harness: &str, provider_account: &str) -> HarnessProfile {
@@ -85,7 +69,7 @@ fn a_start_as_the_profile() -> StartSessionRequest {
 #[test]
 fn a_cli_profile_starts_its_session_type_on_its_account_and_model() {
     // Given
-    let (_dir, access) = ada_holds(&[a_meta_account("meta-hackathon", "Meta hackathon")]);
+    let access = ada_holds(&[a_meta_account("meta-hackathon", "Meta hackathon")]);
 
     // When
     let req = request_on_profile(
@@ -106,7 +90,7 @@ fn a_cli_profile_starts_its_session_type_on_its_account_and_model() {
 #[test]
 fn a_tool_session_profile_starts_its_agent() {
     // Given
-    let (_dir, access) = ada_holds(&[a_meta_account("meta-hackathon", "Meta hackathon")]);
+    let access = ada_holds(&[a_meta_account("meta-hackathon", "Meta hackathon")]);
 
     // When
     let req = request_on_profile(
@@ -125,7 +109,7 @@ fn a_tool_session_profile_starts_its_agent() {
 #[test]
 fn the_requests_own_model_is_kept() {
     // Given
-    let (_dir, access) = ada_holds(&[a_meta_account("meta-hackathon", "Meta hackathon")]);
+    let access = ada_holds(&[a_meta_account("meta-hackathon", "Meta hackathon")]);
     let start = StartSessionRequest {
         model: "muse-spark".to_string(),
         ..a_start_as_the_profile()
@@ -147,7 +131,7 @@ fn the_requests_own_model_is_kept() {
 #[test]
 fn a_session_level_account_wins_over_the_profiles() {
     // Given
-    let (_dir, access) = ada_holds(&[
+    let access = ada_holds(&[
         a_meta_account("meta-hackathon", "Meta hackathon"),
         a_meta_account("meta-work", "Meta work"),
     ]);
@@ -172,7 +156,7 @@ fn a_session_level_account_wins_over_the_profiles() {
 #[test]
 fn a_session_that_chose_built_in_runs_the_profiles_harness_on_its_vendor() {
     // Given Ada holds nothing the profile names: it is never looked up
-    let (_dir, access) = ada_holds(&[]);
+    let access = ada_holds(&[]);
     let start = StartSessionRequest {
         provider_built_in: true,
         ..a_start_as_the_profile()
@@ -196,7 +180,7 @@ fn a_session_that_chose_built_in_runs_the_profiles_harness_on_its_vendor() {
 #[test]
 fn a_profile_naming_an_account_the_person_does_not_hold_is_refused_with_the_reason() {
     // Given
-    let (_dir, access) = ada_holds(&[a_meta_account("meta-hackathon", "Meta hackathon")]);
+    let access = ada_holds(&[a_meta_account("meta-hackathon", "Meta hackathon")]);
 
     // When
     let refusal = request_on_profile(
@@ -219,7 +203,7 @@ fn a_profile_naming_an_account_the_person_does_not_hold_is_refused_with_the_reas
 #[test]
 fn a_profile_naming_no_harness_is_refused() {
     // Given
-    let (_dir, access) = ada_holds(&[]);
+    let access = ada_holds(&[]);
 
     // When
     let refusal = request_on_profile(

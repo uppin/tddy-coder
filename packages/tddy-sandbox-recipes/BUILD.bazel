@@ -5,9 +5,9 @@ tddy_rust_crate(
     deps = [
         "//packages/tddy-actions/contract:tddy-actions-contract",
         "//packages/tddy-actions/tools:tddy-actions-tools",
-        "//packages/tddy-agent-backend/api",
         "//packages/tddy-fs/contract:tddy-fs-contract",
-        "//packages/tddy-sandbox/api",
+        "//packages/tddy-sandbox/contract:tddy-sandbox-contract",
+        "//packages/tddy-sandbox/rules:tddy-sandbox-rules",
     ],
     dev_deps = ["//packages/tddy-fs-testing"],
 )

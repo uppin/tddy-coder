@@ -11,7 +11,6 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use pretty_assertions::{assert_eq, assert_ne};
-use tddy_actions::tool::ProcessToolHost;
 use tddy_actions_contract::ToolHost;
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_agent_launch::tab_jail_agent::TabJailAgentPlanner;
@@ -36,11 +35,15 @@ impl ToolHost for EveryBinaryAt {
     }
 
     fn is_executable_file(&self, path: &Path) -> bool {
-        ProcessToolHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)).is_executable_file(path)
+        tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs())
+            .build()
+            .is_executable_file(path)
     }
 
     fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf> {
-        ProcessToolHost::new(std::sync::Arc::new(tddy_fs_testing::DiskFs)).canonicalize(path)
+        tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs())
+            .build()
+            .canonicalize(path)
     }
 }
 

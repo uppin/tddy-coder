@@ -61,12 +61,8 @@ fn the_shipped_example_runs(build: impl FnOnce(&std::path::Path) -> LaunchManife
     std::fs::set_permissions(&tmux, std::fs::Permissions::from_mode(0o755))
         .expect("it is executable");
     let script = root.join("tddy-start-session");
-    std::fs::write(
-        &script,
-        tddy_host_roster::example_launch_script(tddy_host_roster::RosterHostKind::Coder)
-            .expect("a Coder example"),
-    )
-    .expect("the example is installed");
+    std::fs::write(&script, tddy_host_roster_scripts::CODER_EXAMPLE)
+        .expect("the example is installed");
     let login_path = format!("{}:/usr/bin:/bin", bin.display());
 
     let mut child = std::process::Command::new("/bin/bash")

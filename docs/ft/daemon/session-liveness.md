@@ -183,8 +183,9 @@ entry. The web offers it as **Add agent ▸ in tmux**, and marks the tab.
 `SIGHUP` and does not read its terminal survives it. Deleting a tmux-run session therefore ends the agent
 itself, as the session's OS user, through a `terminate_session` task with the pane as its target:
 
-1. The pane's pid and the time that process **started** are read (the start through `sysinfo`, so the same on
-   macOS and Linux; whole seconds).
+1. The agent's pid and the time that process **started** are read (the start through `sysinfo`, so the same on
+   macOS and Linux; whole seconds). The agent is the pane's own process, or, in a pane kept after its agent
+   exits ([Warp](warp-cli-session.md#tmux-mode)), the process whose pid the pane recorded.
 2. The tmux session is killed. One already gone is not an error and leaves nothing to signal.
 3. The pid gets `SIGTERM`, then `SIGKILL` once the configured grace (`session_stop.grace_secs`, default 30)
    has passed if it is still there — **each only while the pid still names a process that started when the

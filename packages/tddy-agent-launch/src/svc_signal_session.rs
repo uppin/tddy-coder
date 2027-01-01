@@ -106,7 +106,7 @@ pub(crate) fn deliver_signal(pid: u32, session_id: &str, signal: i32) -> Result<
 
     #[cfg(unix)]
     {
-        let alive = tddy_session_activity::session_reader::is_pid_alive(pid);
+        let alive = tddy_session_activity_api::api::process_probe::is_pid_alive(pid);
         if !alive {
             log::debug!("SignalSession: pid={} is not alive", pid);
             return Err(Status::failed_precondition("process is not alive"));

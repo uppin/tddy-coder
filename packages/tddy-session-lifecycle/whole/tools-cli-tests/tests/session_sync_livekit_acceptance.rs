@@ -281,6 +281,7 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
             ),
             tddy_sandbox_testing::a_sandbox_ports(),
         )
+        .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         ))

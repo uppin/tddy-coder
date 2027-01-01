@@ -58,6 +58,7 @@ pub(crate) async fn resolve(
     progress: &AttachmentProgressSink,
     worktree_budget: Duration,
     worktree_cut: Option<Arc<dyn tddy_session_split::worktree_cut::WorktreeCut>>,
+    checkouts: Arc<dyn tddy_git_api::api::HostGit>,
 ) -> Result<WorkspacePlacement, Status> {
     if req.home_directory {
         if !req.repo_path.trim().is_empty() {
@@ -178,6 +179,7 @@ pub(crate) async fn resolve(
                 req,
                 progress,
                 worktree_budget,
+                checkouts,
             )),
         }),
         None => match worktree_cut {
@@ -262,6 +264,7 @@ struct TheTargetCut {
     intent: tddy_core::BranchWorktreeIntent,
     timeout: Duration,
     progress: AttachmentProgressSink,
+    checkouts: Arc<dyn tddy_git_api::api::HostGit>,
 }
 
 impl TheTargetCut {
@@ -276,6 +279,7 @@ impl TheTargetCut {
         req: &StartSessionRequest,
         progress: &AttachmentProgressSink,
         timeout: Duration,
+        checkouts: Arc<dyn tddy_git_api::api::HostGit>,
     ) -> Self {
         Self {
             fs,
@@ -299,6 +303,7 @@ impl TheTargetCut {
             },
             timeout,
             progress: progress.clone(),
+            checkouts,
         }
     }
 }
@@ -328,6 +333,7 @@ impl RemoteWorkspaceCut for TheTargetCut {
             shell: Some(Arc::clone(&self.shell)),
         };
         remote_worktree_through(
+            &*self.checkouts,
             &*self.fs,
             &start,
             git_url,

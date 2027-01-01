@@ -20,9 +20,12 @@ use std::sync::{Arc, Mutex};
 use pretty_assertions::assert_eq;
 use prost::Message;
 use tddy_accounts::{
-    resolve_account, AccountLinker, AccountResolution, AccountStore, AccountsError,
-    AccountsServiceImpl, LinkChallenge, LinkError, LinkProgress, LinkedAccountStore,
-    LinkedIdentity, META_SUBJECT, META_SUBJECT_ID,
+    AccountLinker, AccountStore, AccountsServiceImpl, LinkChallenge, LinkError, LinkProgress,
+    LinkedAccountStore,
+};
+use tddy_accounts_records::{
+    resolve_account, AccountResolution, AccountsError, LinkedIdentity, META_SUBJECT,
+    META_SUBJECT_ID,
 };
 use tddy_credentials_api::api::{
     AccountId, CredentialRecord, ProviderId, SecretString, FIRST_VERSION,

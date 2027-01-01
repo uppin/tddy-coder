@@ -36,7 +36,7 @@ use tddy_host_service::peer_forwarding::PeerForwarding;
 use tddy_core::read_session_metadata_on;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::session_metadata::PROJECT_HOME_ROLE;
-use tddy_git::fast_forward_home_worktree;
+use tddy_git_api::api::GitPlumbing;
 use tddy_projects::project_storage::{self, ProjectData};
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::session::start_phase::Step as StartStep;
@@ -45,7 +45,7 @@ use tddy_service_interface::proto::session::{
     EnsureProjectHomeSessionRequest, EnsureProjectHomeSessionResponse, ListSessionsRequest,
     ResumeSessionRequest, SessionEntry, StartSessionRequest,
 };
-use tddy_session_activity::session_reader;
+use tddy_session_activity_api::api::session_records::SessionEntry as RecordedSession;
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 
 use crate::launch_ports::LaunchSessions;
@@ -259,7 +259,7 @@ impl LaunchSessions {
     async fn stop_previous_main(
         &self,
         project: &ProjectData,
-        previous: &session_reader::SessionEntry,
+        previous: &RecordedSession,
     ) -> Result<(), Status> {
         // TODO: a previous main that outlived a daemon restart is held by nothing, so nothing here
         // can stop it until it is re-attached (docs/dev/todo/2026-10-23-project-home-running-heuristic.md).
@@ -306,10 +306,7 @@ impl LaunchSessions {
 
     /// The session the project records as its main, if it still exists. A recorded session whose
     /// directory is gone (deleted) is cleared from the project, so the next ensure asks for setup.
-    async fn recorded_main(
-        &self,
-        scope: &HomeScope,
-    ) -> Result<Option<session_reader::SessionEntry>, Status> {
+    async fn recorded_main(&self, scope: &HomeScope) -> Result<Option<RecordedSession>, Status> {
         let project = &scope.project;
         let Some(session_id) = project
             .home_session_id
@@ -328,9 +325,10 @@ impl LaunchSessions {
             return Ok(None);
         }
         let live = self.live_sessions().await;
-        let sessions =
-            session_reader::list_sessions_in_dir_on(&*self.fs, &scope.sessions_base, &live)
-                .map_err(|e| Status::internal(format!("listing sessions: {e}")))?;
+        let sessions = self
+            .session_records
+            .sessions_in(&scope.sessions_base, &live)
+            .map_err(|e| Status::internal(format!("listing sessions: {e}")))?;
         sessions
             .into_iter()
             .find(|s| s.session_id == session_id)
@@ -345,7 +343,7 @@ impl LaunchSessions {
 
     /// Running: this daemon holds a live agent for it (the listing's `is_active`, read off the
     /// live set). A recorded pid is never consulted.
-    fn is_running(&self, main: &session_reader::SessionEntry) -> bool {
+    fn is_running(&self, main: &RecordedSession) -> bool {
         main.is_active
     }
 
@@ -356,7 +354,7 @@ impl LaunchSessions {
         &self,
         session_token: &str,
         scope: &HomeScope,
-        stopped: &session_reader::SessionEntry,
+        stopped: &RecordedSession,
         progress: &AttachmentProgressSink,
     ) -> Result<(), Status> {
         let session_dir = unified_session_dir_path(&scope.sessions_base, &stopped.session_id);
@@ -368,6 +366,7 @@ impl LaunchSessions {
         progress.begin_phase(StartStep::Worktree);
         fast_forward_home(
             &self.git_program()?,
+            &*self.host_git()?,
             &*self.fs,
             &scope.projects_dir,
             &home,
@@ -415,13 +414,14 @@ impl LaunchSessions {
 /// is never written back: the default branch stays a runtime-resolvable property.
 pub(crate) fn main_branch_ref_of(
     git: &GitProgram,
+    host_git: &dyn GitPlumbing,
     fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     project: &ProjectData,
 ) -> Result<String, Status> {
     tddy_projects::project_storage::effective_integration_base_ref_for_project(
         git,
-        &tddy_git::GitCli,
+        host_git,
         fs,
         projects_dir,
         &project.project_id,
@@ -437,17 +437,19 @@ pub(crate) fn main_branch_ref_of(
 /// Fast-forward `home` to `project`'s main branch ref.
 pub(crate) fn fast_forward_home(
     git: &GitProgram,
+    host_git: &dyn GitPlumbing,
     fs: &dyn tddy_fs_contract::Fs,
     projects_dir: &Path,
     home: &Path,
     project: &ProjectData,
 ) -> Result<(), Status> {
-    fast_forward_home_worktree(
-        git,
-        home,
-        &main_branch_ref_of(git, fs, projects_dir, project)?,
-    )
-    .map_err(home_worktree_failure)
+    host_git
+        .fast_forward_home_worktree(
+            git,
+            home,
+            &main_branch_ref_of(git, host_git, fs, projects_dir, project)?,
+        )
+        .map_err(home_worktree_failure)
 }
 
 /// A home worktree that could not be made or moved: the project is not in a state main can run in.

@@ -94,7 +94,17 @@ impl DaemonStackTools {
         let Ok(git) = crate::resolved_git(&self.git) else {
             return;
         };
-        let plumbing = crate::git_plumbing();
+        let plumbing: std::sync::Arc<dyn tddy_git_api::api::GitPlumbing> =
+            match crate::installed_host_git(&self.host_git) {
+                Ok(host_git) => host_git,
+                Err(refusal) => {
+                    log::error!(
+                        "the queue's chain health is not read: {}",
+                        refusal.message()
+                    );
+                    return;
+                }
+            };
         let health_site = ChainHealthSite {
             git: &git,
             plumbing: &plumbing,
@@ -184,6 +194,7 @@ impl DaemonStackTools {
                 queue: &queue,
                 trunk,
                 engine: &self.engine,
+                host_git: &self.host_git,
             },
         )
         .await?;
@@ -224,6 +235,7 @@ impl DaemonStackTools {
         let github = GithubSource {
             fs: std::sync::Arc::clone(&self.fs),
             git: std::sync::Arc::clone(&self.git),
+            host_git: self.host_git.clone(),
             projects_dir: self.store.projects_dir().to_path_buf(),
             project_id: project_id.to_string(),
             os_user: self.os_user.clone(),
@@ -243,6 +255,7 @@ impl DaemonStackTools {
         let ctx = ScheduleCtx {
             fs: &self.fs,
             git: &self.git,
+            host_git: &self.host_git,
             worktrees: self.worktrees.as_deref(),
             store: &self.store,
             pull_requests: self.pull_requests.as_ref(),
@@ -276,6 +289,7 @@ impl DaemonStackTools {
         let ctx = ScheduleCtx {
             fs: &self.fs,
             git: &self.git,
+            host_git: &self.host_git,
             worktrees: self.worktrees.as_deref(),
             store: &env.store,
             pull_requests: self.pull_requests.as_ref(),
@@ -327,6 +341,7 @@ impl DaemonStackTools {
                     source: crate::work_queue::land::GitEnvSource {
                         fs: std::sync::Arc::clone(&self.fs),
                         git: std::sync::Arc::clone(&self.git),
+                        host_git: self.host_git.clone(),
                         identity: self.armer.identity(
                             &self.fs,
                             self.vaults.clone(),

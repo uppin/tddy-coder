@@ -6,7 +6,7 @@ use tddy_service_interface::proto::session_agents_svc::ListSessionAgentsRequest;
 use std::path::Path;
 
 use crate::split_ports::SplitSessions;
-use tddy_session_activity::codebase_connection::CodebaseHostSubscription;
+use tddy_session_activity_rules::codebase_connection::CodebaseHostSubscription;
 
 impl SplitSessions {
     /// Rebuild the remote-tool wiring for a split session being resumed, or `None` for a co-located

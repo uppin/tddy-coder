@@ -12,7 +12,7 @@
 
 use std::sync::OnceLock;
 
-use tddy_core::spawn_env::env_non_empty;
+use tddy_agent_backend_spawn_env::env_non_empty;
 use tddy_session_tool_client_api::api::SessionToolTransport;
 
 use crate::agent_def::SpecializedAgentDef;

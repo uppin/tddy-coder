@@ -12,6 +12,7 @@
   `scripts/wait-for-rust-build.sh` waited for. That job was switched off first, so the last run on `master` waited an
   hour and failed. The job, the script and its tests are gone: nothing else used them.
   `ci.yml` also loses its input `profile`, which only that job read.
+  It was the last job of `ci.yml` that was switched off, so the input `disabled_checks` goes from that workflow too.
 - **No nix.** `xorriso` and ssh come from Ubuntu. The removed job was also the only writer of the nix cache, which no
   longer exists; `snapshot.yml` no longer asks for it.
 - Closes the backlog entry `2026-12-27-the-vm-checks-are-switched-off`.

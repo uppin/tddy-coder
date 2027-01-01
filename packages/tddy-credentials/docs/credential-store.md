@@ -255,6 +255,19 @@ synthetic and is never retained, so the vault holds no `github` record. Choosing
 gated by a stub sign-in, which proves nothing about account control — accepted, because stub mode
 is local-only.
 
+## The ports, and the vault for tests
+
+Callers hold the registry as `CredentialVaults`, a user's open vault as `CredentialVault`, and the
+throttle as `UnlockGate`. The traits and their values are the contract `tddy-credentials/contract`,
+which the interface `tddy-credentials/api` re-exports as `tddy_credentials_api::api`. This crate
+implements them; a daemon is given the implementations by its wiring.
+
+`tddy-credentials/testing` has `InMemoryVaults` (`empty`, `open_for`, `locked_for`): no file, no key
+derivation. It answers what reading an account takes, and the registry methods it does not answer
+panic with their name. `contract_suite` is what both implementers share, run on `SessionVaults` by
+`tests/vaults_contract.rs` and on the double by its own unit tests. A test about unlocking keeps the
+real vault.
+
 ## What the unlock key and the passphrase buy, and what they do not
 
 This is the trade-off, stated plainly.

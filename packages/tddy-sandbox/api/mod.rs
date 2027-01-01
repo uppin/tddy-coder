@@ -3,18 +3,16 @@
 //! report. Holds values and pure rules only — no I/O,
 //! no spawn, no deep-module edge.
 //!
-//! The host-effect ports and the copy, symlink and secret values they are asked about are the
-//! contract crate `tddy-sandbox-contract`, re-exported here so a caller that may not depend on the
-//! implementation reaches everything from one crate.
+//! The plan values, the host-effect ports and the copy, symlink and secret values they are asked
+//! about are the contract crate `tddy-sandbox-contract`, re-exported here so a caller that may not
+//! depend on the implementation reaches everything from one crate.
 //!
 //! The pure rules below these values (context matching, manifests, links, the preamble, the read
 //! baseline, the egress-log path, the session id, and the child-process handle) are the library
 //! `tddy-sandbox-rules`, re-exported here so a caller that may not depend on the implementation
 //! reaches everything from one crate.
 
-pub mod builder;
-pub mod error;
-pub mod network;
+pub use tddy_sandbox_contract::{builder, error, network};
 
 pub use crate::api::builder::{
     CgroupConfig, EnvSpec, MachPolicy, MountSpec, NetworkSpec, PolicySpec, ResourceLimits,

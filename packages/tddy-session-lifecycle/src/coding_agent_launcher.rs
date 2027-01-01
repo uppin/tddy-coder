@@ -40,7 +40,6 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
-use tddy_agent_launch::host_coding_agents::host_coding_agents;
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_subagent::launcher::HEADLESS_DIR;
 use tddy_coding_subagent::{
@@ -81,7 +80,7 @@ pub struct DaemonLauncherDeps {
     /// relays a coding agent that must run as another user through that supervisor.
     pub spawn_backend: tddy_spawn::supervisor_client::SpawnBackendChoice,
     /// The session owners' vaults a provider account's route is read from.
-    pub vaults: Option<Arc<tddy_credentials::SessionVaults>>,
+    pub vaults: Option<Arc<dyn tddy_credentials_api::api::CredentialVaults>>,
     pub user_resolver: tddy_daemon_kernel::SessionUserResolver,
     /// What the agent's own tool credential is minted with; `None` for a daemon that signs none.
     pub tokens: Option<tddy_daemon_auth_session_tokens::SessionTokens>,
@@ -90,6 +89,8 @@ pub struct DaemonLauncherDeps {
     pub agent_tool_sockets: Arc<tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets>,
     /// The filesystem port every program lookup and headless-file write of a launch runs through.
     pub fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    /// The daemon's one coding-agent registry, which every launch is planned from.
+    pub coding_agents: Arc<HostCodingAgents>,
 }
 
 /// What a headless conversation is launched with: the directory a conversation keeps the MCP config
@@ -121,12 +122,9 @@ pub struct DaemonCodingAgentLauncher {
     /// without them refuses a headless launch — nothing is planned by hand), and, since
     /// `#agent-tools 11/12`, the ACP harnesses are planned from their specs too (`acp_plan_from_spec`).
     ///
-    /// Always present (`#agent-tools 19/19`): a launcher built without any holds an empty registry,
-    /// which refuses every agent launch for naming no spec — nothing is planned by hand.
+    /// Always given (`#agent-tools 19/19`): a launcher handed an empty registry refuses every agent
+    /// launch for naming no spec — nothing is planned by hand.
     coding_agents: Arc<HostCodingAgents>,
-    /// Why `for_daemon`'s coding agents did not load. A headless `claude` conversation is refused with
-    /// it, never planned by hand: a tool file that does not load must not start the agent some other way.
-    coding_agents_error: Option<String>,
     /// The filesystem port every program lookup and headless-file write of a launch runs through.
     pub(crate) fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
 }
@@ -138,12 +136,14 @@ impl DaemonCodingAgentLauncher {
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
         route: RouteResolver,
         tool_server: ToolServerResolver,
+        coding_agents: Arc<HostCodingAgents>,
     ) -> Self {
         Self::with_identity(
             std::sync::Arc::clone(&fs),
             DropContext::current(std::sync::Arc::clone(&fs)),
             route,
             tool_server,
+            coding_agents,
         )
     }
 
@@ -186,11 +186,11 @@ impl DaemonCodingAgentLauncher {
             tokens,
             agent_tool_sockets,
             fs,
+            coding_agents,
         } = deps;
         let relay_dir = tddy_data_dir.join(RELAY_SOCKET_DIR);
         let headless_dir = tddy_data_dir.join(HEADLESS_DIR);
         let headless_config = config.clone();
-        let coding_agents = host_coding_agents(&fs, &tddy_data_dir);
         let supervisor_socket = match spawn_backend {
             tddy_spawn::supervisor_client::SpawnBackendChoice::Supervisor { socket_path } => {
                 Some(socket_path)
@@ -207,7 +207,7 @@ impl DaemonCodingAgentLauncher {
                     token,
                 )
             },
-            coding_agents.as_ref().ok().cloned(),
+            Some(Arc::clone(&coding_agents)),
         );
         let tool_host = tddy_session_split::coding_agent_wiring::CodingAgentToolHost {
             toolchain: tddy_spawn::toolchain::toolchain(&config),
@@ -226,12 +226,13 @@ impl DaemonCodingAgentLauncher {
                 )
                 .map_err(|status| SubagentError::from(status.message().to_string()))
         });
-        let mut launcher = Self::new(std::sync::Arc::clone(&fs), route, tool_server)
-            .with_headless_wiring(headless_config, headless_dir);
-        match coding_agents {
-            Ok(agents) => launcher = launcher.with_coding_agents(agents),
-            Err(error) => launcher.coding_agents_error = Some(format!("{error:#}")),
-        }
+        let launcher = Self::new(
+            std::sync::Arc::clone(&fs),
+            route,
+            tool_server,
+            coding_agents,
+        )
+        .with_headless_wiring(headless_config, headless_dir);
         match supervisor_socket {
             Some(socket_path) => launcher.with_supervisor_relay(RelayEndpoint {
                 spawner: Arc::new(crate::coding_agent_relay::SupervisorRelay { socket_path }),
@@ -248,8 +249,8 @@ impl DaemonCodingAgentLauncher {
         drop: DropContext,
         route: RouteResolver,
         tool_server: ToolServerResolver,
+        coding_agents: Arc<HostCodingAgents>,
     ) -> Self {
-        let coding_agents = tddy_agent_launch::host_coding_agents::no_coding_agents(&fs);
         Self {
             fs,
             drop,
@@ -259,17 +260,7 @@ impl DaemonCodingAgentLauncher {
             headless: None,
             approval_routes: None,
             coding_agents,
-            coding_agents_error: None,
         }
-    }
-
-    /// Plan headless `claude` conversations from `agents`' declaration of it (builder): its binary
-    /// resolved by the agent registry's host, each turn's argv rendered from
-    /// `coding_agent.headless`, and its MCP registration and approval tool from its slots.
-    #[must_use]
-    pub fn with_coding_agents(mut self, agents: Arc<HostCodingAgents>) -> Self {
-        self.coding_agents = agents;
-        self
     }
 
     fn refuse(launch: &CodingAgentLaunch, reason: &str) -> SubagentError {
@@ -607,8 +598,8 @@ mod tests {
                     )],
                 ))
             }),
+            the_acp_agents(),
         )
-        .with_coding_agents(the_acp_agents())
     }
 
     /// The directory holding the stub binaries [`the_acp_agents`] resolves to, made once and
@@ -733,8 +724,8 @@ mod tests {
             an_unprivileged_identity(),
             Arc::new(|_| Ok(None)),
             Arc::new(|_| Err(SubagentError::from("unused"))),
-        )
-        .with_coding_agents(the_acp_agents());
+            the_acp_agents(),
+        );
 
         // When
         let refusal = command(&launcher, &launch).await.expect_err("refused");
@@ -979,8 +970,8 @@ mod tests {
             an_unprivileged_identity(),
             Arc::new(|_| Ok(None)),
             Arc::new(|_| Err(SubagentError::from("unused"))),
+            the_acp_agents(),
         )
-        .with_coding_agents(the_acp_agents())
         .with_supervisor_relay(RelayEndpoint {
             spawner: supervisor.clone(),
             socket_dir: dir.path().join("r"),

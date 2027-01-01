@@ -37,15 +37,19 @@ pub fn snapshot_worktree(git: &GitProgram, worktree_root: &Path) -> WorktreeSnap
 /// The budget is a deadline over the sequence, not a per-command allowance, so a repository that
 /// answers three commands slowly cannot spend three budgets: what the poll loop waits for is what
 /// the operator configured (`session_room.git_timeout_ms`), once.
+///
+/// HEAD is asked for first. Git answers it in milliseconds, while the diff of a large checkout can
+/// use up the whole budget, and a snapshot without its HEAD is of no use to the room that polls it.
 pub fn snapshot_worktree_within(
     git: &GitProgram,
     worktree_root: &Path,
     budget: Duration,
 ) -> WorktreeSnapshot {
     let deadline = Instant::now() + budget;
+    let head_commit = git_stdout(git, worktree_root, &["rev-parse", "HEAD"], deadline);
     let numstat = numstat_within(git, worktree_root, deadline);
     WorktreeSnapshot {
-        head_commit: git_stdout(git, worktree_root, &["rev-parse", "HEAD"], deadline),
+        head_commit,
         branch: git_stdout(
             git,
             worktree_root,
@@ -258,6 +262,39 @@ mod tests {
     /// Take the index lock the way a developer's own `git add` does for the moment it runs.
     fn while_another_git_holds_the_index_lock(repo: &Path) {
         std::fs::write(repo.join(".git").join("index.lock"), b"").unwrap();
+    }
+
+    /// The tests' git, which also writes each command it is given to `asked`, one per line.
+    fn a_git_that_notes_what_it_is_asked(dir: &Path, asked: &Path) -> GitProgram {
+        let script = dir.join("git");
+        tddy_testing_commons::stub_scripts::write_executable_script(
+            &script,
+            &format!(
+                "#!/bin/sh\necho \"$*\" >> '{}'\nexec '{}' \"$@\"\n",
+                asked.display(),
+                tddy_workspace_bins::git_stub::git_program()
+                    .path()
+                    .display()
+            ),
+        );
+        GitProgram::new(script)
+    }
+
+    #[test]
+    fn head_is_asked_for_before_anything_that_could_use_up_the_budget() {
+        // Given a checkout, and a git whose commands are noted
+        let repo = a_checkout_with_an_untracked_file();
+        let aside = tempfile::tempdir().unwrap();
+        let asked = aside.path().join("asked");
+        let git = a_git_that_notes_what_it_is_asked(aside.path(), &asked);
+
+        // When the checkout is measured
+        snapshot_worktree(&git, repo.path());
+
+        // Then HEAD came first. All the commands share one budget, and a diff of a large checkout
+        // can use it up: asked last, HEAD is then lost, although git answers it in milliseconds.
+        let asked = std::fs::read_to_string(&asked).unwrap();
+        assert_eq!(asked.lines().next(), Some("rev-parse HEAD"));
     }
 
     #[test]

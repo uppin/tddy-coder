@@ -12124,6 +12124,7 @@ dependencies = [
  "log",
  "pretty_assertions",
  "prost 0.13.5",
+ "tddy-accounts-records",
  "tddy-credential-sync",
  "tddy-fs-testing",
  "tddy-rpc",
@@ -12133,26 +12134,29 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-accounts-records"
+version = "0.1.0"
+dependencies = [
+ "log",
+ "pretty_assertions",
+ "tddy-credentials-contract",
+ "tddy-credentials-testing",
+]
+
+[[package]]
 name = "tddy-accounts-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
  "async-trait",
  "pretty_assertions",
  "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-credentials",
  "tddy-fs-testing",
  "tddy-rpc",
  "tddy-service-interface",
  "tempfile",
  "tokio",
-]
-
-[[package]]
-name = "tddy-acp"
-version = "0.1.0"
-dependencies = [
- "agent-client-protocol",
- "tddy-core",
 ]
 
 [[package]]
@@ -12289,7 +12293,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "tddy-accounts",
- "tddy-actions",
+ "tddy-accounts-records",
  "tddy-actions-contract",
  "tddy-actions-testing",
  "tddy-actions-tools",
@@ -12299,6 +12303,7 @@ dependencies = [
  "tddy-coding-agent-specs",
  "tddy-core",
  "tddy-credentials",
+ "tddy-credentials-testing",
  "tddy-daemon-auth-session-tokens",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
@@ -12309,8 +12314,10 @@ dependencies = [
  "tddy-fs-testing",
  "tddy-git",
  "tddy-git-exec-contract",
+ "tddy-git-testing",
  "tddy-github-session-token",
  "tddy-host-roster",
+ "tddy-host-roster-scripts",
  "tddy-host-service",
  "tddy-limits",
  "tddy-metrics",
@@ -12322,13 +12329,13 @@ dependencies = [
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-sandbox-fixtures",
- "tddy-sandbox-recipes",
  "tddy-sandbox-rules",
  "tddy-sandbox-runner",
  "tddy-sandbox-testing",
  "tddy-semantic-index",
  "tddy-service-interface",
  "tddy-session-activity",
+ "tddy-session-activity-rules",
  "tddy-session-agents",
  "tddy-session-files",
  "tddy-session-split",
@@ -12763,7 +12770,6 @@ dependencies = [
  "serde_yaml",
  "serial_test",
  "socket2 0.6.4",
- "tddy-acp",
  "tddy-actions",
  "tddy-actions-contract",
  "tddy-actions-testing",
@@ -12792,7 +12798,6 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-tool-engine",
  "tddy-toolcall",
- "tddy-tui",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
  "tempfile",
@@ -13016,12 +13021,30 @@ dependencies = [
  "serde_json",
  "sha2 0.11.0",
  "subtle",
+ "tddy-credentials-testing",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tempfile",
  "thiserror 2.0.18",
  "tokio",
  "zeroize",
+]
+
+[[package]]
+name = "tddy-credentials-contract"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "subtle",
+ "thiserror 2.0.18",
+ "zeroize",
+]
+
+[[package]]
+name = "tddy-credentials-testing"
+version = "0.1.0"
+dependencies = [
+ "tddy-credentials-contract",
 ]
 
 [[package]]
@@ -13057,6 +13080,7 @@ dependencies = [
  "serde_yaml",
  "serial_test",
  "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-actions",
  "tddy-actions-testing",
  "tddy-agent-launch",
@@ -13370,9 +13394,11 @@ dependencies = [
  "serde_json",
  "serial_test",
  "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-actions-testing",
  "tddy-actions-tools",
  "tddy-agent-launch",
+ "tddy-agent-skills-start-slash",
  "tddy-app-debug",
  "tddy-automations",
  "tddy-changeset-fixtures",
@@ -13383,6 +13409,7 @@ dependencies = [
  "tddy-connectrpc",
  "tddy-core",
  "tddy-credentials",
+ "tddy-credentials-testing",
  "tddy-daemon-auth-session-tokens",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
@@ -13393,6 +13420,7 @@ dependencies = [
  "tddy-git",
  "tddy-git-contract",
  "tddy-git-exec-contract",
+ "tddy-git-testing",
  "tddy-github",
  "tddy-github-inbox",
  "tddy-github-session-token",
@@ -13414,6 +13442,7 @@ dependencies = [
  "tddy-service-interface",
  "tddy-service-replay",
  "tddy-session-activity",
+ "tddy-session-activity-rules",
  "tddy-session-files",
  "tddy-session-lifecycle",
  "tddy-session-tool-client",
@@ -13428,7 +13457,6 @@ dependencies = [
  "tddy-tool-engine",
  "tddy-work-queue",
  "tddy-work-queue-rules",
- "tddy-workflow-recipes",
  "tddy-workspace-bins",
  "tddy-worktree-service-rules",
  "tempfile",
@@ -13452,7 +13480,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "serial_test",
- "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-actions",
  "tddy-actions-testing",
  "tddy-agent-launch",
@@ -13492,6 +13520,7 @@ dependencies = [
  "tddy-service",
  "tddy-service-replay",
  "tddy-session-activity",
+ "tddy-session-activity-rules",
  "tddy-session-agents",
  "tddy-session-lifecycle",
  "tddy-session-tool-client",
@@ -13572,6 +13601,7 @@ dependencies = [
  "tddy-service-interface",
  "tddy-service-replay",
  "tddy-session-activity",
+ "tddy-session-activity-rules",
  "tddy-session-files",
  "tddy-session-lifecycle",
  "tddy-session-tool-client",
@@ -13586,7 +13616,6 @@ dependencies = [
  "tddy-tool-engine",
  "tddy-work-queue",
  "tddy-work-queue-rules",
- "tddy-workflow-recipes",
  "tddy-workspace-bins",
  "tddy-worktree-service",
  "tddy-worktree-service-rules",
@@ -13805,17 +13834,20 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "tddy-agent-backend",
- "tddy-core",
+ "tddy-agent-backend-spawn-env",
+ "tddy-changeset-format",
  "tddy-discovery-roster-seed",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-service-interface",
+ "tddy-session-store",
  "tddy-session-tool-client",
  "tddy-subagent-worktree",
  "tddy-testing-commons",
  "tddy-usage",
+ "tddy-workflow",
  "tempfile",
  "tokio",
  "uuid",
@@ -13974,9 +14006,11 @@ dependencies = [
 name = "tddy-git-contract"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "serde",
  "tddy-fs-contract",
  "tddy-git-exec-contract",
+ "tddy-remote-shell-contract",
 ]
 
 [[package]]
@@ -14009,9 +14043,11 @@ dependencies = [
 name = "tddy-git-testing"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "tddy-fs-contract",
  "tddy-git-contract",
  "tddy-git-exec-contract",
+ "tddy-remote-shell-contract",
 ]
 
 [[package]]
@@ -14107,20 +14143,27 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
- "sha2 0.10.9",
  "tddy-daemon-kernel",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-host-roster-scripts",
  "tddy-remote-shell-testing",
  "tddy-rpc",
  "tddy-sandbox-fixtures",
  "tddy-service-interface",
  "tddy-session-activity",
- "tddy-ssh-key-login-run",
  "tddy-task",
  "tddy-task-contract",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "tddy-host-roster-scripts"
+version = "0.1.0"
+dependencies = [
+ "sha2 0.10.9",
+ "tddy-ssh-key-login-run",
 ]
 
 [[package]]
@@ -14747,23 +14790,34 @@ name = "tddy-projects"
 version = "0.1.0"
 dependencies = [
  "anyhow",
- "async-trait",
  "chrono",
  "log",
  "pretty_assertions",
  "rstest 0.24.0",
  "serde",
  "serde_yaml",
- "tddy-core",
  "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-git-contract",
  "tddy-git-exec-contract",
+ "tddy-projects-contract",
  "tddy-rpc",
- "tddy-service-interface",
  "tddy-workspace-bins",
  "tempfile",
  "thiserror 2.0.18",
  "uuid",
+]
+
+[[package]]
+name = "tddy-projects-contract"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "chrono",
+ "serde",
+ "tddy-git-contract",
+ "tddy-git-exec-contract",
+ "tddy-rpc",
 ]
 
 [[package]]
@@ -14940,6 +14994,7 @@ dependencies = [
  "tddy-daemon-rpc",
  "tddy-discovery",
  "tddy-fs-testing",
+ "tddy-git-testing",
  "tddy-host-service",
  "tddy-rpc",
  "tddy-sandbox-testing",
@@ -15170,9 +15225,9 @@ dependencies = [
  "tddy-actions-tools",
  "tddy-fs-contract",
  "tddy-fs-testing",
- "tddy-sandbox",
+ "tddy-sandbox-contract",
+ "tddy-sandbox-rules",
  "tempfile",
- "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -15568,9 +15623,11 @@ dependencies = [
 name = "tddy-session-activity-rules"
 version = "0.1.0"
 dependencies = [
+ "regex",
  "rstest 0.24.0",
  "serde",
  "serde_json",
+ "tddy-changeset-format",
 ]
 
 [[package]]
@@ -15722,6 +15779,7 @@ dependencies = [
  "schemars 1.2.1",
  "serde",
  "serde_json",
+ "tddy-actions",
  "tddy-actions-tools",
  "tddy-agent-launch",
  "tddy-cli-sessions",
@@ -15820,10 +15878,12 @@ dependencies = [
  "serial_test",
  "sha2 0.10.9",
  "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-actions-contract",
  "tddy-actions-testing",
  "tddy-actions-tools",
  "tddy-agent-launch",
+ "tddy-agent-skills-start-slash",
  "tddy-automations",
  "tddy-changeset-fixtures",
  "tddy-cli-sessions",
@@ -15832,6 +15892,7 @@ dependencies = [
  "tddy-connectrpc",
  "tddy-core",
  "tddy-credentials",
+ "tddy-credentials-testing",
  "tddy-daemon-auth-session-tokens",
  "tddy-daemon-extensions",
  "tddy-daemon-kernel",
@@ -15847,6 +15908,7 @@ dependencies = [
  "tddy-github",
  "tddy-github-inbox",
  "tddy-github-session-token",
+ "tddy-host-roster",
  "tddy-host-service",
  "tddy-metrics",
  "tddy-metrics-store",
@@ -15866,6 +15928,7 @@ dependencies = [
  "tddy-service-interface",
  "tddy-service-replay",
  "tddy-session-activity",
+ "tddy-session-activity-rules",
  "tddy-session-agents",
  "tddy-session-files",
  "tddy-session-split",
@@ -15911,7 +15974,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "serial_test",
- "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-actions",
  "tddy-actions-contract",
  "tddy-actions-testing",
@@ -15927,6 +15990,7 @@ dependencies = [
  "tddy-daemon-sandbox-whole",
  "tddy-discovery",
  "tddy-fs-testing",
+ "tddy-git",
  "tddy-github",
  "tddy-github-session-token",
  "tddy-host-service",
@@ -15945,6 +16009,7 @@ dependencies = [
  "tddy-subagent-worktree",
  "tddy-terminal-rpc",
  "tddy-testing-commons",
+ "tddy-workflow-recipes",
  "tddy-workspace-bins",
  "tempfile",
  "tokio",
@@ -15968,7 +16033,7 @@ dependencies = [
  "serde_json",
  "serde_yaml",
  "serial_test",
- "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-actions-testing",
  "tddy-actions-tools",
  "tddy-agent-launch",
@@ -15978,6 +16043,7 @@ dependencies = [
  "tddy-connectrpc",
  "tddy-core",
  "tddy-credentials",
+ "tddy-credentials-testing",
  "tddy-daemon-auth",
  "tddy-daemon-auth-session-tokens",
  "tddy-daemon-extensions",
@@ -15986,7 +16052,10 @@ dependencies = [
  "tddy-daemon-sandbox",
  "tddy-discovery",
  "tddy-fs",
+ "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-git",
+ "tddy-git-exec-contract",
  "tddy-github",
  "tddy-github-session-token",
  "tddy-host-service",
@@ -16006,6 +16075,8 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-tool-engine",
  "tddy-usage",
+ "tddy-workflow",
+ "tddy-workflow-recipes",
  "tddy-workspace-bins",
  "tddy-worktree-service",
  "tempfile",
@@ -16016,23 +16087,27 @@ dependencies = [
 name = "tddy-session-lifecycle-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
+ "anyhow",
  "async-trait",
  "bytes",
  "futures-util",
  "libc",
  "livekit",
+ "log",
  "pretty_assertions",
  "prost 0.13.5",
  "serde_json",
  "serde_yaml",
  "serial_test",
  "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-actions-testing",
  "tddy-actions-tools",
  "tddy-agent-launch",
  "tddy-coding-agent-specs",
  "tddy-core",
  "tddy-credentials",
+ "tddy-credentials-testing",
  "tddy-daemon-auth",
  "tddy-daemon-auth-session-tokens",
  "tddy-daemon-extensions",
@@ -16041,34 +16116,47 @@ dependencies = [
  "tddy-daemon-livekit",
  "tddy-daemon-sandbox",
  "tddy-discovery",
+ "tddy-fs-contract",
  "tddy-fs-testing",
+ "tddy-git",
+ "tddy-git-exec-contract",
+ "tddy-git-testing",
  "tddy-github",
  "tddy-github-session-token",
  "tddy-host-roster",
+ "tddy-host-roster-scripts",
  "tddy-host-service",
  "tddy-livekit",
  "tddy-livekit-testkit",
  "tddy-metrics",
  "tddy-process-capture",
+ "tddy-projects",
  "tddy-remote-shell",
+ "tddy-remote-shell-testing",
  "tddy-rpc",
  "tddy-sandbox-fixtures",
  "tddy-sandbox-testing",
  "tddy-service",
+ "tddy-service-interface",
  "tddy-session-activity",
  "tddy-session-files",
  "tddy-session-lifecycle",
  "tddy-session-tool-client",
  "tddy-spawn",
+ "tddy-ssh-key",
  "tddy-supervisor",
  "tddy-task",
  "tddy-task-contract",
  "tddy-terminal-rpc",
  "tddy-testing-commons",
+ "tddy-workflow",
+ "tddy-workflow-recipes",
  "tddy-workspace-bins",
  "tddy-worktree-service",
+ "tddy-worktree-service-rules",
  "tempfile",
  "tokio",
+ "tokio-util",
 ]
 
 [[package]]
@@ -16085,6 +16173,7 @@ dependencies = [
  "serde_yaml",
  "serial_test",
  "tddy-accounts",
+ "tddy-accounts-records",
  "tddy-actions-contract",
  "tddy-actions-testing",
  "tddy-actions-tools",
@@ -16093,6 +16182,7 @@ dependencies = [
  "tddy-coding-agent-specs",
  "tddy-core",
  "tddy-credentials",
+ "tddy-credentials-testing",
  "tddy-daemon-auth",
  "tddy-daemon-auth-session-tokens",
  "tddy-daemon-extensions",
@@ -16103,8 +16193,10 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git",
+ "tddy-git-exec-contract",
  "tddy-git-testing",
  "tddy-github-session-token",
+ "tddy-host-roster",
  "tddy-host-service",
  "tddy-projects",
  "tddy-rpc",
@@ -16120,6 +16212,8 @@ dependencies = [
  "tddy-task",
  "tddy-terminal-rpc",
  "tddy-testing-commons",
+ "tddy-workflow",
+ "tddy-workflow-recipes",
  "tddy-workspace-bins",
  "tddy-worktree-service",
  "tddy-worktree-service-rules",
@@ -16162,6 +16256,7 @@ dependencies = [
  "tddy-semantic-index",
  "tddy-service-interface",
  "tddy-session-activity",
+ "tddy-session-activity-rules",
  "tddy-session-agents",
  "tddy-session-files",
  "tddy-spawn",
@@ -16190,7 +16285,11 @@ dependencies = [
  "tddy-daemon-kernel",
  "tddy-fs",
  "tddy-fs-testing",
+ "tddy-git",
  "tddy-github-session-token",
+ "tddy-projects",
+ "tddy-remote-shell",
+ "tddy-remote-shell-testing",
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-sandbox-contract",
@@ -16200,6 +16299,7 @@ dependencies = [
  "tddy-session-split",
  "tddy-workspace-bins",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -16639,6 +16739,7 @@ dependencies = [
  "serde_yaml",
  "serial_test",
  "tddy-actions-contract",
+ "tddy-actions-testing",
  "tddy-agent-launch",
  "tddy-coding-agent-specs",
  "tddy-core",
@@ -17355,6 +17456,7 @@ dependencies = [
  "tddy-remote-shell-testing",
  "tddy-rpc",
  "tddy-service-interface",
+ "tddy-session-activity",
  "tddy-session-lifecycle",
  "tddy-session-split",
  "tddy-session-worktree",

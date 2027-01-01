@@ -3,7 +3,7 @@
 //! - Cross-user tmux pane processes (owned by `os_user`'s tmux server, not the supervisor's session
 //!   table) route through `OsUserShell` (`kill -s <SIG> <pid>`).
 //! - Same-user and unsupervised processes continue using in-process `libc::kill`, with `EPERM` from
-//!   `kill(pid, 0)` treated as alive (`tddy_session_activity::session_reader::is_pid_alive`).
+//!   `kill(pid, 0)` treated as alive (`tddy_session_activity_api::api::process_probe::is_pid_alive`).
 
 use std::path::{Path, PathBuf};
 
@@ -11,6 +11,7 @@ use async_trait::async_trait;
 use tddy_cli_sessions::process_start::{process_start, ProcessStart};
 use tddy_remote_shell::{ExecRequest, RemoteShell};
 use tddy_rpc::Status;
+use tddy_session_activity_api::api::process_probe::is_pid_alive;
 use tddy_session_split::service_util::supervised_shell_for_user;
 use tddy_spawn::supervisor_client::{
     signal_supervised_session, stop_supervised_session, SupervisedSignalOutcome,
@@ -174,7 +175,7 @@ pub async fn signal_user_process(
     }
     #[cfg(unix)]
     {
-        if !tddy_session_activity::session_reader::is_pid_alive(pid) {
+        if !is_pid_alive(pid) {
             return false;
         }
         if unsafe { libc::kill(pid as libc::pid_t, signal) } != 0 {
@@ -255,7 +256,7 @@ pub(crate) async fn kill_process_target(
             let group = (agent_pgid > 0)
                 .then(|| group_to_kill(pid, agent_pgid, daemon_pgid))
                 .flatten();
-            if tddy_session_activity::session_reader::is_pid_alive(pid) {
+            if is_pid_alive(pid) {
                 unsafe {
                     libc::kill(pid as libc::pid_t, libc::SIGKILL);
                 }

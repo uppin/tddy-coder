@@ -29,10 +29,10 @@ use tddy_daemon_kernel::session_notification::{
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_rpc::Status;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_session_activity::project_notification_log::ProjectNotificationLog;
-use tddy_session_activity::session_notification_publishing::resolve_session_label;
-use tddy_session_activity::session_notifications::SessionNotificationBus;
-use tddy_session_activity::session_watches::{SessionWatchStore, WatchOwner};
+use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
+use tddy_session_activity_api::api::session_inbox::SessionFollowing;
+use tddy_session_activity_api::api::session_labels::SessionLabels;
+use tddy_session_activity_api::api::session_watches::WatchOwner;
 use tddy_tool_engine::project_home_inbox_tools::NO_NOTIFICATION_LOG;
 use tddy_tool_engine::project_home_tools::SessionToolRole;
 use tddy_tool_engine::project_home_watch_tools::NO_SESSION_WATCHES;
@@ -44,6 +44,7 @@ use tddy_tool_engine::ToolOutcome;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use super::ExecToolRpcHandler;
+use crate::work_queue::activity::SessionPublisher;
 
 mod inbox_watch;
 mod remote_recipient;
@@ -87,20 +88,22 @@ pub(super) struct DaemonSessionMessages {
     /// Where the projects' registry is read, for the project's main session.
     tddy_data_dir: PathBuf,
     /// The bus a posted message is published on; `None` on a host with none.
-    bus: Option<Arc<SessionNotificationBus>>,
+    bus: Option<SessionPublisher>,
+    /// Names the sender the way every other surface does.
+    labels: Arc<dyn SessionLabels>,
     /// The log the inboxes read; `None` on a host with none.
-    notification_log: Option<Arc<ProjectNotificationLog>>,
+    notification_log: Option<Arc<dyn ProjectNotifications>>,
     /// The store the inboxes live in, beside the watches; `None` on a host with none.
-    session_watches: Option<Arc<SessionWatchStore>>,
+    session_watches: Option<Arc<dyn SessionFollowing>>,
     /// The other connected hosts, where a recipient this host does not hold is looked for (n5).
     peers: remote_recipient::RecipientHosts,
 }
 
 /// The watches and log this host keeps, or the refusal a tool without them is answered.
 fn inbox_parts<'a>(
-    store: &'a Option<Arc<SessionWatchStore>>,
-    log: &'a Option<Arc<ProjectNotificationLog>>,
-) -> Result<(&'a SessionWatchStore, &'a ProjectNotificationLog), String> {
+    store: &'a Option<Arc<dyn SessionFollowing>>,
+    log: &'a Option<Arc<dyn ProjectNotifications>>,
+) -> Result<(&'a dyn SessionFollowing, &'a dyn ProjectNotifications), String> {
     let store = store
         .as_deref()
         .ok_or_else(|| NO_SESSION_WATCHES.to_string())?;
@@ -117,12 +120,12 @@ impl SessionMessagePort for DaemonSessionMessages {
         caller: &HomeCaller,
         request: PostMessageRequest,
     ) -> Result<Value, String> {
-        tddy_session_activity::session_messages::refuse_a_bad_message_text(&request.text)?;
+        tddy_session_activity_rules::session_messages::refuse_a_bad_message_text(&request.text)?;
         let bus = self
             .bus
             .as_ref()
             .ok_or_else(|| NO_SESSION_MESSAGES.to_string())?;
-        let (watches, log) = inbox_parts(&self.session_watches, &self.notification_log)?;
+        let (watches, _) = inbox_parts(&self.session_watches, &self.notification_log)?;
 
         let CallerReach {
             addressable,
@@ -146,7 +149,7 @@ impl SessionMessagePort for DaemonSessionMessages {
         let received = match &request.reply_to {
             Some(reply_to) => Some(
                 watches
-                    .received_message(&owner_of(caller, &self.os_user), reply_to, log)
+                    .received_message(&owner_of(caller, &self.os_user), reply_to)
                     .ok_or_else(|| {
                         MessageRefusal::NotReceived {
                             message_id: reply_to.clone(),
@@ -196,7 +199,9 @@ impl SessionMessagePort for DaemonSessionMessages {
         bus.publish(SessionNotification {
             session_id: caller.session_id.clone(),
             os_user: self.os_user.clone(),
-            label: resolve_session_label(&self.fs, None, &self.sessions_base, &caller.session_id),
+            label: self
+                .labels
+                .label_for(&self.sessions_base, &caller.session_id),
             kind: SessionNotificationKind::AttentionRequired,
             source: SessionNotificationSource::Message,
             text: request.text.clone(),
@@ -231,13 +236,12 @@ impl SessionMessagePort for DaemonSessionMessages {
         caller: &HomeCaller,
         request: ReadMessagesRequest,
     ) -> Result<Value, String> {
-        let (watches, log) = inbox_parts(&self.session_watches, &self.notification_log)?;
+        let (watches, _) = inbox_parts(&self.session_watches, &self.notification_log)?;
         let read = watches
             .read_messages(
                 &owner_of(caller, &self.os_user),
                 request.after_message_id.as_deref(),
                 request.limit,
-                log,
                 tddy_daemon_kernel::now_unix_ms(),
             )
             .await?;
@@ -344,6 +348,7 @@ impl ExecToolRpcHandler {
             sessions_base: sessions_base.to_path_buf(),
             tddy_data_dir: self.tddy_data_dir.clone(),
             bus: self.project_home_host.notification_bus.clone(),
+            labels: Arc::clone(&self.project_home_host.labels),
             notification_log: self.project_home_host.notification_log.clone(),
             session_watches: self.project_home_host.session_watches.clone(),
             peers: remote_recipient::RecipientHosts {

@@ -8,6 +8,8 @@ tddy_rust_crate(
     lib = False,
     dev_deps = [
         "//packages/tddy-accounts",
+        "//packages/tddy-accounts/api:api",
+        "//packages/tddy-accounts/records:tddy-accounts-records",
         "//packages/tddy-credentials",
         "//packages/tddy-fs-testing",
         "//packages/tddy-rpc",

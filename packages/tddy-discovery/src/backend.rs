@@ -16,8 +16,9 @@
 //! - Returns `InvokeResponse { output: <citations text> }`.
 
 use async_trait::async_trait;
-use tddy_core::backend::{CodingBackend, InvokeRequest, InvokeResponse};
-use tddy_core::{BackendError, ProgressEvent};
+use tddy_agent_backend_api::api::backend::{CodingBackend, InvokeRequest, InvokeResponse};
+use tddy_session_store_api::api::error::BackendError;
+use tddy_workflow::ProgressEvent;
 
 use crate::agent_def::SpecializedAgentDef;
 use crate::discovery::extract_final_answer;
@@ -259,7 +260,10 @@ mod tests {
 
     use std::sync::{Arc, Mutex};
 
-    use tddy_core::backend::{CodingBackend, InvokeRequest};
+    use tddy_agent_backend_api::api::backend::{
+        AgentOutputSink, CodingBackend, InvokeRequest, ProgressSink,
+    };
+    use tddy_workflow::ProgressEvent;
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -456,9 +460,9 @@ mod tests {
             &a_def(server.uri(), "qwen2.5-coder:7b", 6),
             tddy_fs_testing::disk_fs(),
         );
-        let recorded: Arc<Mutex<Vec<tddy_core::ProgressEvent>>> = Arc::new(Mutex::new(Vec::new()));
+        let recorded: Arc<Mutex<Vec<ProgressEvent>>> = Arc::new(Mutex::new(Vec::new()));
         let recorded_for_sink = recorded.clone();
-        let progress_sink = tddy_core::backend::ProgressSink::new(move |ev| {
+        let progress_sink = ProgressSink::new(move |ev| {
             recorded_for_sink.lock().unwrap().push(ev.clone());
         });
         let request = InvokeRequest {
@@ -478,7 +482,7 @@ mod tests {
         let events = recorded.lock().unwrap();
         let tool_use_events: Vec<_> = events
             .iter()
-            .filter(|ev| matches!(ev, tddy_core::ProgressEvent::ToolUse { .. }))
+            .filter(|ev| matches!(ev, ProgressEvent::ToolUse { .. }))
             .collect();
         assert_eq!(
             tool_use_events.len(),
@@ -486,7 +490,7 @@ mod tests {
             "exactly one ToolUse progress event must be emitted; got {events:?}"
         );
         match tool_use_events[0] {
-            tddy_core::ProgressEvent::ToolUse { name, detail, .. } => {
+            ProgressEvent::ToolUse { name, detail, .. } => {
                 assert_eq!(name, "GLOB", "ToolUse event must name the dispatched tool");
                 assert_eq!(
                     detail.as_deref(),
@@ -522,9 +526,9 @@ mod tests {
             tddy_fs_testing::disk_fs(),
         );
         backend.clock = Arc::new(move || *now.lock().unwrap());
-        let recorded: Arc<Mutex<Vec<tddy_core::ProgressEvent>>> = Arc::new(Mutex::new(Vec::new()));
+        let recorded: Arc<Mutex<Vec<ProgressEvent>>> = Arc::new(Mutex::new(Vec::new()));
         let recorded_for_sink = recorded.clone();
-        let progress_sink = tddy_core::backend::ProgressSink::new(move |ev| {
+        let progress_sink = ProgressSink::new(move |ev| {
             recorded_for_sink.lock().unwrap().push(ev.clone());
         });
         let request = InvokeRequest {
@@ -547,7 +551,7 @@ mod tests {
             "exactly one TaskProgress progress event must be emitted; got {events:?}"
         );
         match &events[0] {
-            tddy_core::ProgressEvent::TaskProgress { description, .. } => {
+            ProgressEvent::TaskProgress { description, .. } => {
                 assert_eq!(description, "turn 1/6: model request complete (2.5s)");
             }
             other => panic!("expected ProgressEvent::TaskProgress, got {other:?}"),
@@ -586,7 +590,7 @@ mod tests {
         );
         let recorded: Arc<Mutex<Vec<String>>> = Arc::new(Mutex::new(Vec::new()));
         let recorded_for_sink = recorded.clone();
-        let agent_output_sink = tddy_core::backend::AgentOutputSink::new(move |s: &str| {
+        let agent_output_sink = AgentOutputSink::new(move |s: &str| {
             recorded_for_sink.lock().unwrap().push(s.to_string());
         });
         let request = InvokeRequest {

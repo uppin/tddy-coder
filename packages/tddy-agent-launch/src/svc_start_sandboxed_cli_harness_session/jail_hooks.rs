@@ -1,6 +1,16 @@
 //! The hooks of a jailed harness, written into its worktree to report over the tool-IPC socket.
 
 use super::*;
+use tddy_session_activity_api::api::session_records::AnswerWaitRecord;
+
+/// The session a jail's hooks are written for.
+pub(super) struct JailHookSession<'a> {
+    pub session_dir: &'a Path,
+    pub session_id: &'a str,
+    pub os_user: &'a str,
+    /// Where the answer wait the hooks are written with is recorded.
+    pub answer_waits: &'a dyn AnswerWaitRecord,
+}
 
 /// The agent's hooks written into `worktree`, each event reporting over the session's tool-IPC
 /// socket, when its spec declares `hooks` and its adapter reports over a socket — a jail has no other
@@ -10,10 +20,14 @@ pub(super) fn write_jail_hooks(
     agent: &HostAgent,
     config: &DaemonConfig,
     worktree: &Path,
-    session_dir: &Path,
-    session_id: &str,
-    os_user: &str,
+    session: &JailHookSession<'_>,
 ) -> Result<Option<String>, Status> {
+    let &JailHookSession {
+        session_dir,
+        session_id,
+        os_user,
+        answer_waits,
+    } = session;
     let spec = &agent.spec;
     let tddy_tools = agent.dep(TDDY_TOOLS_ID).ok_or_else(|| {
         Status::failed_precondition(format!(
@@ -53,7 +67,7 @@ pub(super) fn write_jail_hooks(
         orchestrator_guard: false,
     };
     crate::claude_cli_spawn_steps::record_answer_wait_secs(
-        fs,
+        answer_waits,
         session_dir,
         spec.answer_wait_secs(),
     )?;

@@ -8,7 +8,9 @@ use tddy_rpc::Status;
 ///
 /// `pub` because the `ListSubagents` row (`tddy-daemon-rpc`) and the roster entry must spell a
 /// def's tools the same way.
-pub fn def_tool_names(def: &tddy_discovery::agent_def::SpecializedAgentDef) -> Vec<String> {
+pub fn def_tool_names(
+    def: &tddy_discovery_api::api::agent_def::SpecializedAgentDef,
+) -> Vec<String> {
     def.tools
         .iter()
         .map(|t| t.catalog_name().to_string())
@@ -22,7 +24,7 @@ pub fn def_tool_names(def: &tddy_discovery::agent_def::SpecializedAgentDef) -> V
 /// agent is allowed to call (PRD § An entry). Detaching and re-attaching is the explicit way to
 /// pick an edit up.
 pub fn roster_record(
-    def: &tddy_discovery::agent_def::SpecializedAgentDef,
+    def: &tddy_discovery_api::api::agent_def::SpecializedAgentDef,
     daemon_instance_id: &str,
 ) -> Result<SessionAgentRecord, AgentIdError> {
     Ok(SessionAgentRecord {
@@ -31,7 +33,7 @@ pub fn roster_record(
         daemon_instance_id: daemon_instance_id.to_string(),
         label: def.label.clone().filter(|s| !s.trim().is_empty()),
         model: def.model.clone(),
-        replaces: tddy_discovery::subagent::normalize_replaced_tools(&def.replaces),
+        replaces: tddy_discovery_api::api::subagent::normalize_replaced_tools(&def.replaces),
         tools: def_tool_names(def),
         // A local agent works the facilitating daemon's real worktree, so there is no clone to name.
         codebase_session_id: None,

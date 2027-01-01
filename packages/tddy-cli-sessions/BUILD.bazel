@@ -32,6 +32,7 @@ tddy_rust_crate(
     nonhermetic_tests = [
         "tests/tmux_agent_end.rs",
         "tests/tmux_clipboard.rs",
+        "tests/tmux_kept_pane.rs",
         "tests/tmux_mouse.rs",
         "tests/tmux_pane_start_and_kill.rs",
         "tests/tmux_reattach.rs",

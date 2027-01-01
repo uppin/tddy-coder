@@ -18,8 +18,8 @@ use tddy_service_interface::gen::server_message::Event;
 use tddy_service_interface::gen::{AppModeProto, AppModeSelect, ModeChanged, ServerMessage};
 use tddy_session_activity::session_notifications::{
     notification_for_presenter_event, OperatorChannelSubscriber, SessionNotificationBus,
-    SessionNotificationSubscriber,
 };
+use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
 
 const SESSION_ID: &str = "01900000-0000-7000-8000-EEFF00000001";
 const OS_USER: &str = "testuser";

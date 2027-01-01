@@ -9,11 +9,11 @@ async-trait = "0.1"
 log = "0.4"
 serde = { version = "1", features = ["derive"] }
 serde_yaml = "0.9"
-sha2 = "0.10"
 tokio = { version = "1", features = ["rt", "sync", "time", "macros"] }
-# `shell_single_quote`. The session metadata, changeset and work-queue readers come from
-# `tddy_changeset::api`, a Bazel-only target with no manifest entry.
-tddy-ssh-key-login-run = { path = "../tddy-ssh-key/login-run" }
+# The keys and hashes of launch scripts, the shim and the examples. The session metadata,
+# changeset and work-queue readers come from `tddy_changeset::api`, a Bazel-only target with no
+# manifest entry, as the crate's own interface (`api/`) is.
+tddy-host-roster-scripts = { path = "scripts" }
 # `host` activities (#host-roster 8/10): the notification type and the ports they are raised
 # through — the interface's, which Bazel wires (`api:api`), no Cargo package of its own.
 tddy-daemon-kernel = { path = "../tddy-daemon-kernel" }

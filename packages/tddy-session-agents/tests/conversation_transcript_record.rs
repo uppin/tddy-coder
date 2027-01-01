@@ -11,8 +11,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use tddy_agent_backend_api::api::acp_update::AcpUpdate;
 use tddy_changeset_api::api::session_agent::SessionAgentRecord;
-use tddy_discovery::openai::TokenUsage;
-use tddy_discovery::subagent::{
+use tddy_discovery_api::api::openai::TokenUsage;
+use tddy_discovery_api::api::subagent::{
     ContentBlock, PermissionChoice, PermissionRequestView, PermissionToolCall, PromptOutcome,
     StopReason, SubagentError, SubagentSession, TurnRequest,
 };
@@ -250,7 +250,7 @@ impl AgentSessions for OwnedLoopAnswering {
     fn answerer(
         &self,
         _session_token: &str,
-    ) -> Result<tddy_discovery::subagent::AnsweredBy, Status> {
+    ) -> Result<tddy_discovery_api::api::subagent::AnsweredBy, Status> {
         Err(Status::internal(
             "this test cancels no pending request, so it names no answerer",
         ))
@@ -600,7 +600,7 @@ impl AgentSessions for OwnedLoopOnce {
     fn answerer(
         &self,
         _session_token: &str,
-    ) -> Result<tddy_discovery::subagent::AnsweredBy, Status> {
+    ) -> Result<tddy_discovery_api::api::subagent::AnsweredBy, Status> {
         Err(Status::internal(
             "this test cancels no pending request, so it names no answerer",
         ))

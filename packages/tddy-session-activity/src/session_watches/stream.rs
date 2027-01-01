@@ -31,46 +31,19 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::time::Duration;
 
 use super::{SessionWatchStore, WatchOwner, MAX_EVENTS_PER_ANSWER};
-use crate::project_notification_log::{ProjectNotificationLog, ProjectNotificationRecord};
+use crate::api::project_notifications::ProjectNotificationRecord;
+use crate::api::session_watches::{
+    SessionWatch, StreamBatch, StreamPick, StreamRefusal, StreamedEvent, WatchEnd, WatchKind,
+};
+use crate::project_notification_log::ProjectNotificationLog;
 use crate::session_watches::delivery::end_finished;
 use crate::session_watches::delivery::end_reason;
-use crate::session_watches::delivery::WatchEnd;
 use crate::session_watches::matcher::watch_owes;
-use crate::session_watches::stream_call::StreamPick;
-use crate::session_watches::stream_call::StreamRefusal;
-use crate::session_watches::{SessionWatch, WatchKind};
 
 /// How long a watch stays streamed after a stream's last call returned: the monitor's turnaround
 /// between two calls, with margin. A stream that stops calling hands its watches back to tool
 /// answers and the wake once it passes.
 pub const STREAM_LEASE_GRACE: Duration = Duration::from_secs(15);
-
-/// One record a stream is handed, with the streamed watches that matched it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StreamedEvent {
-    pub record: ProjectNotificationRecord,
-    /// The ids of the streamed watches that matched the record, in the order the call named them.
-    pub watch_ids: Vec<String>,
-}
-
-/// What one stream call hands its stream.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct StreamBatch {
-    /// The stream now holding the lease on the named watches: the id the stream's first call was
-    /// given, which each later call presents.
-    pub stream_id: String,
-    /// The records the named watches matched after the acknowledged position, oldest first, each
-    /// once; at most [`super::MAX_EVENTS_PER_ANSWER`]. Not yet acknowledged: the next call that does
-    /// not acknowledge them is handed them again.
-    pub events: Vec<StreamedEvent>,
-    /// Matched records the log evicted before they could be handed.
-    pub lost: u64,
-    /// The named watches that ended, reported once.
-    pub ended: Vec<WatchEnd>,
-    /// The `ack_seq` the next call presents once these events are printed: the newest handed
-    /// `seq`, or the acknowledged position when nothing was handed.
-    pub next_ack_seq: u64,
-}
 
 impl SessionWatchStore {
     /// This store, its stream leases lapsing `grace` after a stream's last call rather than
@@ -334,7 +307,7 @@ impl SessionWatchStore {
             let inbox = super::inbox_position_of(&state, owner);
             for record in records
                 .iter()
-                .filter(|record| watch_owes(watch, record, inbox) && pick.picks(record))
+                .filter(|record| watch_owes(watch, record, inbox) && picks(pick, record))
             {
                 let event = matched.entry(record.seq).or_insert_with(|| StreamedEvent {
                     record: record.clone(),
@@ -449,20 +422,18 @@ impl SessionWatchStore {
     }
 }
 
-impl StreamPick {
-    /// Whether this pick takes `record`: of a picked kind, from a picked session, and — an
-    /// activity event — past this call's activity filter.
-    fn picks(&self, record: &ProjectNotificationRecord) -> bool {
-        let kind_picked = self.kinds.is_empty()
-            || WatchKind::of(record).is_some_and(|kind| self.kinds.contains(&kind));
-        let session_picked =
-            self.session_ids.is_empty() || self.session_ids.contains(&record.session_id);
-        let activity_picked = match (&self.activity, &record.activity) {
-            (Some(filter), Some(notice)) => filter.matches(notice),
-            _ => true,
-        };
-        kind_picked && session_picked && activity_picked
-    }
+/// Whether `pick` takes `record`: of a picked kind, from a picked session, and — an activity
+/// event — past this call's activity filter.
+fn picks(pick: &StreamPick, record: &ProjectNotificationRecord) -> bool {
+    let kind_picked = pick.kinds.is_empty()
+        || WatchKind::of(record).is_some_and(|kind| pick.kinds.contains(&kind));
+    let session_picked =
+        pick.session_ids.is_empty() || pick.session_ids.contains(&record.session_id);
+    let activity_picked = match (&pick.activity, &record.activity) {
+        (Some(filter), Some(notice)) => filter.matches(notice),
+        _ => true,
+    };
+    kind_picked && session_picked && activity_picked
 }
 
 /// Acknowledge `acknowledged` — records of `watch` a stream was handed, up to `ack_seq` — and

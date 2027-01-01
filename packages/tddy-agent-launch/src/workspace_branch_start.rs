@@ -81,11 +81,15 @@ impl LaunchSessions {
             progress,
             self.config.spawn_worker_request_timeout(),
             self.worktree_cut.clone(),
+            self.host_git()?,
         )
         .await?;
         let started = workspace_session::start_workspace_session_on(
-            &self.git_program()?,
-            &self.fs,
+            tddy_session_split::service_util::WorktreePorts {
+                git: &self.git_program()?,
+                fs: &self.fs,
+                host_git: &self.host_git()?,
+            },
             os_user,
             session_id,
             sessions_base.to_path_buf(),
@@ -143,6 +147,7 @@ impl LaunchSessions {
                         git: &git,
                         fs: &self.fs,
                         worktrees: self.worktrees.as_deref(),
+                        records: &*self.session_records,
                     },
                     os_user,
                     sessions_base,
@@ -153,8 +158,6 @@ impl LaunchSessions {
                             dir,
                         )
                     }),
-                    // A `workspace` session owns its worktree whatever agents the host has.
-                    None,
                 )
                 .await
             }
@@ -178,8 +181,11 @@ impl LaunchSessions {
         placement: tddy_service_interface::proto::session::AgentClonePlacement,
     ) -> Result<Response<StartSessionResponse>, Status> {
         let started = workspace_session::start_agent_clone_session_on(
-            &self.git_program()?,
-            &self.fs,
+            tddy_session_split::service_util::WorktreePorts {
+                git: &self.git_program()?,
+                fs: &self.fs,
+                host_git: &self.host_git()?,
+            },
             os_user,
             &session_id,
             sessions_base.clone(),

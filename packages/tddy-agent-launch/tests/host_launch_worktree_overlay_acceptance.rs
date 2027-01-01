@@ -75,12 +75,8 @@ fn the_shipped_example_installs_the_worktree_set_before_it_starts_the_agent() {
     std::fs::set_permissions(&fake_tmux, std::fs::Permissions::from_mode(0o755))
         .expect("the fake tmux is executable");
     let script = dir.path().join("tddy-start-session");
-    std::fs::write(
-        &script,
-        tddy_host_roster::example_launch_script(tddy_host_roster::RosterHostKind::Coder)
-            .expect("a Coder example"),
-    )
-    .expect("the example is installed");
+    std::fs::write(&script, tddy_host_roster_scripts::CODER_EXAMPLE)
+        .expect("the example is installed");
     let mut manifest = a_manifest_with_a_worktree_script();
     manifest.worktree_path = worktree.to_string_lossy().into_owned();
     manifest.files = vec![ManifestFile {

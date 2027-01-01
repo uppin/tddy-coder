@@ -24,7 +24,9 @@ use tddy_service_interface::proto::session::{
     GetWorktreeSnapshotResponse, ListSessionsRequest, ListSessionsResponse, ResumeSessionResponse,
     SessionEntry, StartSessionEvent, StartSessionRequest, StartSessionResponse,
 };
-use tddy_session_activity::{session_list_enrichment, session_reader};
+use tddy_session_activity_api::api::session_records::{
+    SessionEntry as RecordedSession, SessionRecords,
+};
 use tddy_session_agents::peer_session_answer::resolve_exec_tool_worktree;
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_session_split::service_util;
@@ -373,7 +375,6 @@ impl LaunchSessions {
 #[allow(clippy::too_many_arguments)]
 pub(crate) async fn read_and_enrich_own_sessions(
     context_docs: Arc<dyn tddy_session_files_api::api::context_docs::SessionContextDocs>,
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     local_daemon_id: String,
     session_agent_inference: Arc<
@@ -381,26 +382,26 @@ pub(crate) async fn read_and_enrich_own_sessions(
     >,
     agent_activity_hub: Arc<tddy_daemon_kernel::AgentActivityHub>,
     coding_agents: Arc<crate::spec_launch::HostCodingAgents>,
+    records: Arc<dyn SessionRecords>,
     pull_requests: Arc<dyn SessionPullRequests>,
     os_user: String,
     live: tddy_daemon_kernel::live_sessions::LiveSessions,
     timeout: std::time::Duration,
 ) -> Result<Vec<SessionEntry>, Status> {
     let sessions_base_blocking = sessions_base;
-    let fs = fs.clone();
     service_util::spawn_blocking_with_timeout(timeout, "ListSessions: read and enrich", move || {
-        let sessions =
-            session_reader::list_sessions_in_dir_on(&*fs, &sessions_base_blocking, &live)
-                .map_err(|e| anyhow::anyhow!(e))?;
+        let sessions = records
+            .sessions_in(&sessions_base_blocking, &live)
+            .map_err(|e| anyhow::anyhow!(e))?;
         let mut out = Vec::with_capacity(sessions.len());
         let host = ListingHost {
             context_docs: &*context_docs,
-            fs: &fs,
             sessions_base: &sessions_base_blocking,
             local_daemon_id: &local_daemon_id,
             session_agent_inference: &session_agent_inference,
             agent_activity_hub: &agent_activity_hub,
             coding_agents: Some(&*coding_agents),
+            records: &*records,
             pull_requests: &*pull_requests,
             os_user: &os_user,
         };
@@ -424,10 +425,7 @@ pub(crate) async fn read_and_enrich_own_sessions(
 /// FIXME(2026-07-12-fast-session-change): `bytes_in`, `bytes_out` and `last_data_received_at` stay
 /// zero until a per-session traffic meter is wired for GrpcSessionTerminal sessions the daemon owns;
 /// tddy-coder sessions report live counters via the participant runtime instead.
-fn session_entry_of_listing(
-    local_daemon_id: &str,
-    s: session_reader::SessionEntry,
-) -> SessionEntry {
+fn session_entry_of_listing(local_daemon_id: &str, s: RecordedSession) -> SessionEntry {
     SessionEntry {
         // The name the session was given; empty when it has none.
         display_name: s.display_name,
@@ -466,29 +464,29 @@ fn session_entry_of_listing(
 /// What each listed session is enriched against: this daemon, and the user whose sessions they are.
 struct ListingHost<'a> {
     context_docs: &'a dyn tddy_session_files_api::api::context_docs::SessionContextDocs,
-    fs: &'a Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: &'a Path,
     local_daemon_id: &'a str,
     session_agent_inference:
         &'a Arc<tddy_session_agents::session_agent_inference::SessionAgentInferenceStore>,
     agent_activity_hub: &'a Arc<tddy_daemon_kernel::AgentActivityHub>,
     coding_agents: Option<&'a crate::spec_launch::HostCodingAgents>,
+    records: &'a dyn SessionRecords,
     pull_requests: &'a dyn SessionPullRequests,
     os_user: &'a str,
 }
 
 fn session_entry_from_listing(
     host: &ListingHost<'_>,
-    s: session_reader::SessionEntry,
+    s: RecordedSession,
 ) -> Result<ConnSessionEntry, anyhow::Error> {
     let &ListingHost {
         context_docs,
-        fs,
         sessions_base: sessions_base_blocking,
         local_daemon_id,
         session_agent_inference,
         agent_activity_hub,
         coding_agents,
+        records,
         pull_requests,
         os_user,
     } = host;
@@ -498,13 +496,7 @@ fn session_entry_from_listing(
     let mut entry = session_entry_of_listing(local_daemon_id, s);
     let mut conn_entry: ConnSessionEntry = crate::family_proto_bridge::wire_same(&entry)
         .map_err(|s| anyhow::anyhow!(s.to_string()))?;
-    if let Err(e) = session_list_enrichment::apply_session_list_status_to_proto(
-        context_docs,
-        fs,
-        coding_agents.map(|agents| agents.agents() as &dyn tddy_coding_agent_specs::CodingAgents),
-        &session_dir,
-        &mut conn_entry,
-    ) {
+    if let Err(e) = records.enrich_row(context_docs, &session_dir, &mut conn_entry) {
         log::warn!(
             target: "tddy_daemon::connection_service",
             "ListSessions: enrichment failed for {}: {}",

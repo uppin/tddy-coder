@@ -7,7 +7,6 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
-use tddy_git_exec_contract::GitProgram;
 
 use tddy_rpc::Status;
 
@@ -37,8 +36,7 @@ pub struct WorktreeCutRequest<'a> {
 /// Cut a local worktree through `port` when installed, or through
 /// [`crate::service_util::create_session_worktree`] otherwise.
 pub async fn run_worktree_cut(
-    git: &GitProgram,
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ports: crate::service_util::WorktreePorts<'_>,
     port: Option<&Arc<dyn WorktreeCut>>,
     timeout: Duration,
     op_label: &'static str,
@@ -58,7 +56,7 @@ pub async fn run_worktree_cut(
         }
         None => {
             crate::service_util::create_session_worktree(
-                crate::service_util::WorktreePorts { git, fs },
+                ports,
                 timeout,
                 op_label,
                 repo_root,

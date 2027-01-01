@@ -26,6 +26,7 @@ per-cause dispatch, a `/code-restructuring` job of its own
 | 2026-12-30 | 733 → 736 | **worse** by 3 in #1588: the deletion call passes `AsUserDeletion` with the worktree removal. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-30-worktree-removal-injection-grew-oversized-files.md) |
 | 2026-12-30 | 736 → 734 | **better** by 2 in #1615 (`#flat-t4` 40): the stop clones the capturer the launch ports hold instead of building one. Still over budget |
 | 2026-12-31 | 734 → 760 | **worse** by 26 in #1635 (`#flat-t4` 23b): the delete asks for the worktree operations before it ends a process or calls a peer. Split not done: the node adds only injection |
+| 2026-12-31 | 760 → 761 | **worse** by 1 in #1641 (`#flat-t4` 70): the delete passes the session records. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-31-flat-t4-n70-oversized-files.md) |
 
 ## What the tool found
 

@@ -66,10 +66,7 @@ describe("the release build", () => {
     // Then
     expect(restored).toBeDefined();
     expect(restoreOf(action.runs.steps)).toEqual(restored);
-    for (const job of [
-      ...rustBuilds(),
-      ...jobsOf("ci.yml").filter((job) => job.name === "Rust LiveKit e2e tests"),
-    ]) {
+    for (const job of rustBuilds()) {
       expect(job.steps?.map((step) => step.uses)).toContain("./.github/actions/bazel-setup");
     }
   });

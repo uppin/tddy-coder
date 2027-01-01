@@ -42,6 +42,7 @@ pub mod build_action_sandbox;
 mod conversation_tool;
 mod exec_tools_slot;
 pub use exec_tools_slot::{exec_tools, install_exec_tools, ExecToolsAlreadyInstalled, NoExecTools};
+mod host_binary_libraries;
 mod host_relay_slot;
 pub use host_relay_slot::{host_relay, install_host_relay, HostRelayAlreadyInstalled, NoHostRelay};
 pub mod jail_exit_watch;

@@ -5,7 +5,8 @@ branches on the project's main checkout, set the default integration base ref, t
 project uses and its orchestrator defaults, and rename, soft-delete and restore it. The proto is
 `packages/tddy-service/proto/project.proto`; implementation modules are `project_storage.rs`
 (with `project_storage/git_refs.rs` and `project_storage/lifecycle.rs`) and
-`project_provision.rs` (extracted from `tddy-daemon` in `#unbundle` node 9).
+`project_provision.rs` (extracted from `tddy-daemon` in `#unbundle` node 9). The crate is a library: it keeps nothing
+between calls and reaches the disk through the filesystem port it is handed.
 
 ## The surface
 
@@ -22,17 +23,19 @@ project uses and its orchestrator defaults, and rename, soft-delete and restore 
 | `DeleteProject` | Soft-delete the project on every host owning it |
 | `RestoreProject` | Clear the project's tombstone on every host owning it |
 
-The handlers that serve these RPCs live in
-[`tddy-daemon-rpc`](../../tddy-daemon-rpc/docs/architecture.md) (`src/project/`); this crate owns the
-trait they implement, the storage and the provisioning.
+The handlers that serve these RPCs, and the `ProjectService` adapter over them (`build_project_entry`,
+`ProjectServiceImpl`), live in [`tddy-daemon-rpc`](../../tddy-daemon-rpc/docs/architecture.md) (`src/project/`); this
+crate owns the storage and the provisioning. The lookup of `tddy-remote-git-repo`
+(`resolve_remote_git_repo_path`) is in `tddy-daemon-kernel/config`.
 
-## The interface: `api/`
+## The contract and the interface
 
-`packages/tddy-projects/api` (crate `tddy_projects_api`, re-exported as `tddy_projects::api`) is what a
-caller of the registry names, so that it does not depend on the storage behind it. It holds the value
-types (`ProjectData`, `ProjectLifecycle`, `OrchestratorDefaults`, `AccountAssignment`), the pure check
-`refuse_if_deleted`, the `ProjectHandler` trait and the `ProjectStore` port. The old paths under
-`project_storage` and the crate root re-export them.
+`packages/tddy-projects/contract` (crate `tddy_projects_contract`) holds the value types (`ProjectData`,
+`ProjectLifecycle`, `OrchestratorDefaults`, `AccountAssignment`), the pure check `refuse_if_deleted` and the
+`ProjectStore` port. This crate names them from there, and `project_storage` offers them beside its functions.
+
+`packages/tddy-projects/api` (crate `tddy_projects_api`) is what a deep module names, so that it does not depend on the
+storage: the contract's names and the `ProjectHandler` trait.
 
 `ProjectStore` carries what production callers outside this crate read: `find_project`,
 `find_project_by_ref`, `read_projects`, `main_repo_path_for_host` and

@@ -1,8 +1,8 @@
 //! What `git` inside a session commits as — and what it deliberately still does not.
 
-use tddy_accounts::{ActingIdentity, GitIdentity};
+use tddy_accounts_records::{ActingIdentity, GitIdentity};
 use tddy_agent_launch::session_git::session_git_environment;
-use tddy_credentials::AccountId;
+use tddy_credentials_api::api::AccountId;
 
 fn grace_acting() -> ActingIdentity {
     ActingIdentity {

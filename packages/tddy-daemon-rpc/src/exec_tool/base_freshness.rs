@@ -24,6 +24,7 @@ use super::ExecToolRpcHandler;
 struct DaemonBaseFreshness {
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     git: tddy_git_exec_contract::GitResolver,
+    host_git: std::sync::Arc<dyn tddy_git_api::api::HostGit>,
     sessions_base: PathBuf,
     projects_dir: PathBuf,
 }
@@ -38,7 +39,7 @@ impl DaemonBaseFreshness {
             .ok_or_else(|| format!("session {} has no home worktree", caller.session_id))?;
         let trunk = tddy_projects::project_storage::effective_integration_base_ref_for_project(
             &(self.git)().map_err(|e| e.to_string())?,
-            &*crate::git_plumbing(),
+            &*self.host_git,
             self.fs.as_ref(),
             &self.projects_dir,
             &caller.project_id,
@@ -53,7 +54,7 @@ impl BaseFreshnessPort for DaemonBaseFreshness {
     async fn check_base_freshness(&self, caller: &HomeCaller) -> Result<BaseFreshness, String> {
         let (home, trunk) = self.home_and_trunk(caller)?;
         let git = std::sync::Arc::clone(&self.git);
-        let plumbing = crate::git_plumbing();
+        let plumbing = std::sync::Arc::clone(&self.host_git);
         tokio::task::spawn_blocking(move || {
             plumbing.base_freshness(&git().map_err(|e| e.to_string())?, &home, &trunk)
         })
@@ -64,7 +65,7 @@ impl BaseFreshnessPort for DaemonBaseFreshness {
     async fn refresh_home(&self, caller: &HomeCaller) -> Result<BaseFreshness, String> {
         let (home, trunk) = self.home_and_trunk(caller)?;
         let git = (self.git)().map_err(|e| e.to_string())?;
-        let plumbing = crate::git_plumbing();
+        let plumbing = std::sync::Arc::clone(&self.host_git);
         tokio::task::spawn_blocking(move || plumbing.refresh_home(&git, &home, &trunk))
             .await
             .map_err(|e| e.to_string())?
@@ -86,6 +87,7 @@ impl ExecToolRpcHandler {
         let port = DaemonBaseFreshness {
             fs: std::sync::Arc::clone(&self.fs),
             git: std::sync::Arc::clone(&self.git),
+            host_git: crate::installed_host_git(&self.host_git)?,
             sessions_base: sessions_base.to_path_buf(),
             projects_dir,
         };

@@ -106,7 +106,7 @@ pub use tddy_session_agents::{
     session_agent_inference, session_agent_roster, session_agent_status,
 };
 /// A session's display label and the publish context built on it, plus a re-export of the
-/// notification bus, its event and its subscriber trait, which moved to `tddy-session-activity`
+/// notification bus and its event, which moved to `tddy-session-activity`
 /// with `#unbundle` node 7. All are reached as `crate::session_notifications::X`, as before.
 pub mod session_notifications;
 pub use tddy_session_split::{split_session, workspace_session};

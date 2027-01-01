@@ -1,5 +1,8 @@
 //! The port over the `git` plumbing that spawns `git`: every method replaces a free function of
 //! `tddy-git`, which implements the port with its unit struct `GitCli`.
+//!
+//! The pure ref-name rules of a git caller (local-name derivation, ref validation and slugs) live
+//! here too, so that a library may name them.
 
 use std::fmt::Debug;
 use std::path::{Path, PathBuf};
@@ -7,8 +10,18 @@ use std::process::Output;
 
 use tddy_git_exec_contract::GitProgram;
 
+mod checkout;
+pub use checkout::*;
 mod home;
 pub use home::*;
+mod host;
+pub use host::*;
+mod refs;
+pub use refs::{
+    local_branch_name, local_branch_name_for_remote, slugify_for_branch,
+    validate_chain_pr_integration_base_ref, validate_integration_base_ref,
+    FALLBACK_DEFAULT_INTEGRATION_BASE_REF,
+};
 
 /// The ssh environment a daemon-run git operation contacts its remote with, once the key it
 /// needs has been settled into an agent (`#key-unlock`): the agent's socket, reached in batch

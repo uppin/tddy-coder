@@ -40,6 +40,7 @@ prost = "0.13"
 serde_json = "1"
 serial_test = "3"
 tddy-actions-testing = { path = "../tddy-actions/testing" }
+tddy-git-testing = { path = "../tddy-git/testing" }
 tddy-core = { path = "../tddy-core" }
 tddy-daemon-rpc = { path = "../tddy-daemon-rpc" }
 tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }

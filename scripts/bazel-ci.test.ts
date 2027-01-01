@@ -52,11 +52,12 @@ const job = (key: string): Job => {
   return found;
 };
 /** The jobs that run Bazel on the tree, by key. */
-const BAZEL_JOBS = ["bazel-changed", "bazel-changed-tests", "bazel-changed-host-tests", "bazel-changed-lint", "bazel-cache"];
+const BAZEL_JOBS = ["bazel-changed", "bazel-changed-tests", "bazel-changed-host-tests", "bazel-changed-livekit-tests", "bazel-changed-lint", "bazel-cache"];
 /** Of those, the ones that build, with the step that does. */
 const BUILDS: [string, RegExp][] = [
   ["bazel-changed-tests", /scripts\/bazel-changed\.ts test/],
   ["bazel-changed-host-tests", /bazel-changed\.ts test --host-tools/],
+  ["bazel-changed-livekit-tests", /bazel-changed\.ts test --livekit/],
 ];
 /** Where the compile job leaves what it compiled for the lint and the tests of its own run. */
 const CACHE = "~/.cache/bazel-changed";
@@ -181,7 +182,7 @@ describe("the Bazel workflow", () => {
   });
 
   // A shard of the changed tests links about 12 GB of programs and deletes each after its test, so it has the room.
-  test.each(BUILDS.filter(([key]) => !["bazel-changed-tests", "bazel-changed-host-tests"].includes(key)))("%s reclaims runner disk before the build", (key, build) => {
+  test.each(BUILDS.filter(([key]) => !["bazel-changed-tests", "bazel-changed-host-tests", "bazel-changed-livekit-tests"].includes(key)))("%s reclaims runner disk before the build", (key, build) => {
     // Given
     const of = job(key);
 
@@ -311,7 +312,7 @@ describe("the Bazel workflow", () => {
     const retention = job("bazel-changed-retention");
 
     // Then
-    expect(retention.needs).toEqual(["bazel-changed", "bazel-changed-tests", "bazel-changed-host-tests", "bazel-changed-lint"]);
+    expect(retention.needs).toEqual(["bazel-changed", "bazel-changed-tests", "bazel-changed-host-tests", "bazel-changed-livekit-tests", "bazel-changed-lint"]);
     expect(retention.if).toContain("!cancelled()");
     expect(retention.if).toContain("github.event.pull_request.head.repo.full_name == github.repository");
     expect(indexRunning(retention, /^bun scripts\/bazel-cache\.ts results-retention$/)).toBeGreaterThan(-1);
@@ -559,7 +560,7 @@ describe("the Bazel workflow", () => {
     const saves = allSteps().filter((step) => (step.uses ?? "").startsWith("actions/cache/save"));
 
     // Then
-    expect(saves.map((step) => step.with?.path).sort()).toEqual([CACHE, "~/.cache/bazel-repository-cache", "~/.cache/bazel-results", "~/.cache/bazel-results", "~/.cache/bazel-results"]);
+    expect(saves.map((step) => step.with?.path).sort()).toEqual([CACHE, "~/.cache/bazel-repository-cache", "~/.cache/bazel-results", "~/.cache/bazel-results", "~/.cache/bazel-results", "~/.cache/bazel-results"]);
   });
 
   test("a dispatch only restores the downloads; nothing but a master push saves them", () => {
@@ -701,6 +702,92 @@ describe("the job for the tests that need host tools", () => {
     ["the compile job failed", "failure", "true", "skipped", 1],
   ])("the check, when %s", (_, compile, selected, tests, status) => {
     expect(checkWhen(compile, selected, tests)).toBe(status);
+  });
+});
+
+describe("the job for the tests that need LiveKit", () => {
+  const KEY = "bazel-changed-livekit-tests";
+  type WithServer = Job & { name?: string; env?: Record<string, string>; strategy?: unknown; outputs?: Record<string, string> };
+  const withServer = () => job(KEY) as WithServer;
+  const runs = () => steps(withServer()).map((step) => step.run ?? "");
+
+  test("is one job of its own, after the compile job, and runs only when there is such a test", () => {
+    // Then
+    expect(withServer().name).toBe("Test changed Rust code with LiveKit");
+    expect(withServer().needs).toBe("bazel-changed");
+    expect(withServer().if).toBe("needs.bazel-changed.outputs.livekit-tests == 'true'");
+    expect(withServer().strategy).toBeUndefined();
+    expect(withServer()["timeout-minutes"]).toBe(60);
+    expect(withServer().env).toEqual({ KIND: "tests-livekit" });
+  });
+
+  test.each([
+    ["a list with a test", "//p:a\n", "true"],
+    ["an empty list", "", "false"],
+  ])("the compile job says whether to start it, and keeps the list: %s", (_, list, expected) => {
+    // Given
+    const compiles = job("bazel-changed") as WithServer;
+    const temp = mkdtempSync(join(tmpdir(), "livekit-"));
+    mkdirSync(join(temp, "changed"));
+    mkdirSync(join(temp, "changed-targets"));
+    writeFileSync(join(temp, "changed", "livekit-tests.txt"), list);
+    const say = steps(compiles).find((step) => step.id === "livekit");
+
+    // When
+    const { status } = spawnSync("bash", ["-e", "-c", say?.run ?? "exit 3"], {
+      env: { PATH: process.env.PATH, RUNNER_TEMP: temp, GITHUB_OUTPUT: join(temp, "output") },
+    });
+
+    // Then
+    expect(status).toBe(0);
+    expect(say?.if).toBe("steps.scope.outputs.scope != 'none'");
+    expect(readFileSync(join(temp, "output"), "utf8")).toBe(`livekit-tests=${expected}\n`);
+    expect(readFileSync(join(temp, "changed-targets", "livekit-tests.txt"), "utf8")).toBe(list);
+    expect(compiles.outputs?.["livekit-tests"]).toBe("${{ steps.livekit.outputs.livekit-tests }}");
+    expect(steps(compiles).indexOf(say as Step)).toBeLessThan(steps(compiles).findIndex((step) => step.with?.name === "changed-targets"));
+  });
+
+  test("runs them through bazel-changed.ts, and takes nothing of the host that they do not need", () => {
+    // Then
+    expect(steps(withServer()).find((step) => step.id === "work")?.run).toBe(
+      'bun scripts/bazel-changed.ts test --livekit --selection ~/.cache/bazel-changed/selection --discard-tested --failed-tests "$RUNNER_TEMP/failed-tests.txt"',
+    );
+    expect(runs().join("\n")).not.toMatch(/tmux|openssh|systemd-run|docker/);
+  });
+
+  test("starts from what was compiled, and keeps results as the test shards do", () => {
+    // Given
+    const shared = steps(job("bazel-changed-tests")).filter((step) => ["Take what was compiled", "Serve all of it to Bazel, and collect the new results", "Fail on a flaky test, and drop the oldest results above 2 GB", "Keep the results for later runs"].includes(step.name ?? ""));
+
+    // Then
+    expect(shared).toHaveLength(4);
+    for (const step of shared) expect(steps(withServer())).toContainEqual(step);
+  });
+
+  test("leaves its report where scripts/ci-status.sh reads it", () => {
+    // Given
+    const report = steps(withServer()).find((step) => step.uses?.startsWith("actions/upload-artifact@"));
+
+    // Then
+    expect(report?.with?.name).toBe("bazel-report-livekit");
+    expect(report?.with?.path).toEndWith("/livekit.txt");
+    expect(stepRunning(withServer(), /bazel-junit\.ts/)?.run).toContain('--summary "$RUNNER_TEMP/bazel-report/livekit.txt"');
+  });
+
+  test("has a check of its own, which no required check needs or is named like", () => {
+    // Given
+    const summary = bazel().jobs["rust-livekit-tests"] as WithServer;
+    const required = ["rust-build", "rust-tests", "rust-lint"].map((key) => job(key));
+
+    // Then
+    expect(summary.needs).toEqual(["gate", "bazel-changed", KEY]);
+    expect(summary.if).toBe("${{ always() && needs.gate.outputs.build != 'false' }}");
+    expect(summary.name).toBe("${{ contains(needs.*.result, 'cancelled') && 'Rust LiveKit e2e tests (cancelled run)' || 'Rust LiveKit e2e tests' }}");
+    expect(steps(summary)).toEqual(steps(job("rust-tests")));
+    expect(summary.env).toEqual({
+      OUTCOME: "${{ needs.bazel-changed.outputs.livekit-tests == 'true' && needs.bazel-changed-livekit-tests.result || needs.bazel-changed.result }}",
+    });
+    for (const check of required) expect([check.needs].flat().filter((need) => /livekit/.test(String(need)))).toEqual([]);
   });
 });
 

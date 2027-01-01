@@ -16,6 +16,12 @@ use tddy_session_activity_rules::hook_status::{
     parse_hook_event, SessionActivityStatus, ASK_USER_QUESTION_TOOL, REQUEST_USER_INPUT_TOOL,
 };
 
+/// The `NOT_FOUND` message a hook report carries when its session's `.session.yaml` is not on
+/// disk yet: the start writes it after the launch, and the session's followers start inside the
+/// launch (n1). A follower holding a refused line retries on exactly this, so a refused line is
+/// never treated as consumed.
+pub const SESSION_NOT_REGISTERED_YET: &str = "session not found";
+
 /// The `ReportSessionStatus` request the hook event in `stdin_json` becomes, or `None` for an
 /// event that maps to no status. `event` is the hook command's own event name, used when the
 /// payload names none (Claude Code hooks bake it in; Cursor's rely on the payload alone). A

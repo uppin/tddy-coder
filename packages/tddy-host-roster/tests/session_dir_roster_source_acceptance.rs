@@ -15,7 +15,8 @@ use tddy_changeset_api::api::session_target::SessionTarget;
 use tddy_changeset_api::api::session_work_queue::SessionWorkQueues;
 use tddy_changeset_api::api::store::write_changeset_on;
 use tddy_fs_testing::Fs;
-use tddy_host_roster::{AutoHost, RosterHostKind, RosterSessionSource, SessionDirRosterSource};
+use tddy_host_roster::{AutoHost, RosterSessionSource, SessionDirRosterSource};
+use tddy_host_roster_api::api::roster_values::RosterHostKind;
 
 const LAPTOP: &str = "laptop";
 const ORCHESTRATOR: &str = "orchestrator-1";

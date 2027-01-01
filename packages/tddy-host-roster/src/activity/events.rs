@@ -1,8 +1,8 @@
-use crate::model::{Reachability, RosterHostKind, RosterHostView};
 use std::collections::{BTreeMap, HashSet};
 use tddy_daemon_kernel_api::api::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
+use tddy_host_roster_api::api::roster_values::{Reachability, RosterHostKind, RosterHostView};
 use tddy_host_service_api::api::host_lifecycle::HostPower;
 
 /// How long a host must stay unreachable before `unreachable` is told (as `codebase_connection`).

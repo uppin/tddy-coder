@@ -1,16 +1,17 @@
-//! Unit tests: a tool session's route file, resolved from the owner's real vault for its agent.
+//! Unit tests: a tool session's route file, resolved from the owner's vault for its agent.
 //!
 //! Changeset: docs/dev/1-WIP/2026-10-18-provider-route-tool-route.md
 
 use std::sync::Arc;
 
-use tddy_accounts::{endpoints_for, preset, presets, PresetEndpoint, ProviderAccount};
+use tddy_accounts_records::{endpoints_for, preset, presets, PresetEndpoint, ProviderAccount};
 use tddy_coding_agent_specs::routed_agent;
 use tddy_core::provider_route::{
     resolve_route, RouteChoice, RouteEndpoints, RouteSecret, RouteSources, RouteTarget,
 };
 use tddy_core::provider_route_file::route_from_json;
-use tddy_credentials::{AccountId, CredentialStore, SecretString, SessionVaults};
+use tddy_credentials_api::api::{AccountId, SecretString};
+use tddy_credentials_testing::InMemoryVaults;
 use tddy_rpc::Code;
 
 use crate::session_acting_identity::SessionAccountAccess;
@@ -18,49 +19,30 @@ use crate::tool_session_route::tool_session_route_json;
 
 const ADA: &str = "ada";
 const ADAS_SESSION: &str = "session-token-for-ada";
-const ADAS_PASSPHRASE: &str = "correct horse battery staple";
 
-fn ada_holding_a_meta_account() -> (tempfile::TempDir, SessionAccountAccess) {
-    let dir = tempfile::tempdir().expect("dir");
-    let passphrase = SecretString::new(ADAS_PASSPHRASE);
-    let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        &CredentialStore::path_in(dir.path(), ADA),
-        &passphrase,
-        ADA,
-    )
-    .expect("vault");
+fn ada_holding_a_meta_account() -> SessionAccountAccess {
     let meta = preset("meta").expect("meta");
-    store
-        .put(
-            ProviderAccount {
-                account: AccountId::new("meta-hackathon"),
-                preset: meta,
-                label: "Meta".to_string(),
-                endpoints: endpoints_for(meta, None, None).expect("endpoints"),
-                api_key: SecretString::new("a-meta-key"),
-            }
-            .to_record(1_760_000_000),
-        )
-        .expect("stored");
-    let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        dir.path(),
-    ));
-    vaults.unlock(ADA, &passphrase).expect("unlocked");
-    let access = SessionAccountAccess::new(
+    let record = ProviderAccount {
+        account: AccountId::new("meta-hackathon"),
+        preset: meta,
+        label: "Meta".to_string(),
+        endpoints: endpoints_for(meta, None, None).expect("endpoints"),
+        api_key: SecretString::new("a-meta-key"),
+    }
+    .to_record(1_760_000_000);
+    SessionAccountAccess::new(
         &tddy_fs_testing::disk_fs(),
-        Some(vaults),
+        Some(InMemoryVaults::open_for(ADA, vec![record])),
         Arc::new(|t: &str| (t == ADAS_SESSION).then(|| ADA.to_string())),
         ADAS_SESSION,
-    );
-    (dir, access)
+    )
 }
 
 /// The coding agents of a fixture host: every built-in spec, resolved as the daemon resolves them.
 fn the_host_agents() -> Arc<crate::spec_launch::HostCodingAgents> {
     crate::host_coding_agents::host_coding_agents(
         &tddy_fs_testing::disk_fs(),
+        Arc::new(tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build()),
         std::path::Path::new("/nonexistent-tddy-home"),
     )
     .expect("the built-in coding agents load")
@@ -76,7 +58,7 @@ fn on_meta() -> RouteSources {
 #[test]
 fn a_codex_tool_session_on_meta_is_handed_a_route_file_with_its_provider() {
     // Given
-    let (_dir, access) = ada_holding_a_meta_account();
+    let access = ada_holding_a_meta_account();
 
     // When
     let json = tool_session_route_json(
@@ -110,7 +92,7 @@ fn a_codex_tool_session_on_meta_is_handed_a_route_file_with_its_provider() {
 #[test]
 fn a_cursor_tool_session_with_an_account_is_refused() {
     // Given
-    let (_dir, access) = ada_holding_a_meta_account();
+    let access = ada_holding_a_meta_account();
 
     // When
     let refusal = tool_session_route_json(
@@ -130,7 +112,7 @@ fn a_cursor_tool_session_with_an_account_is_refused() {
 #[test]
 fn a_specialized_agent_definition_with_an_account_is_refused() {
     // Given
-    let (_dir, access) = ada_holding_a_meta_account();
+    let access = ada_holding_a_meta_account();
 
     // When
     let refusal = tool_session_route_json(
@@ -149,7 +131,7 @@ fn a_specialized_agent_definition_with_an_account_is_refused() {
 #[test]
 fn a_tool_session_that_chooses_nothing_gets_no_route_file() {
     // Given
-    let (_dir, access) = ada_holding_a_meta_account();
+    let access = ada_holding_a_meta_account();
 
     // Then
     assert_eq!(
@@ -168,7 +150,7 @@ fn a_tool_session_that_chooses_nothing_gets_no_route_file() {
 #[test]
 fn a_tool_session_on_an_account_that_names_no_agent_is_refused() {
     // Given
-    let (_dir, access) = ada_holding_a_meta_account();
+    let access = ada_holding_a_meta_account();
 
     // When
     let refusal = tool_session_route_json(

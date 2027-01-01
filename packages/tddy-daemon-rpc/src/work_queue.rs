@@ -1,5 +1,6 @@
 //! Family P — `work_queue.WorkQueueService`.
 
+pub mod activity;
 mod base_sync_cache;
 #[cfg(test)]
 mod base_sync_cache_unit_tests;
@@ -35,10 +36,9 @@ use std::path::PathBuf;
 use std::sync::{Arc, OnceLock};
 
 use prost::Message;
-use tddy_credentials::SessionVaults;
+use tddy_credentials_api::api::CredentialVaults;
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::SessionUserResolver;
-use tddy_session_activity::session_notifications::SessionNotificationBus;
 use tddy_session_files_api::api::host_documents::HostDocuments;
 use tddy_session_lifecycle::connection_service::{wire_same, DaemonSessionHost};
 use tddy_session_lifecycle::peer_routing::PeerRouting;
@@ -56,7 +56,9 @@ pub struct WorkQueueRpcHandler {
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     /// The git the PR-stack RPCs run, resolved at each use, shared with the host.
     git: tddy_git_exec_contract::GitResolver,
-    credential_vaults: Option<Arc<SessionVaults>>,
+    /// The host's git operations; `None` refuses, by name, the work that needs them.
+    host_git: crate::HostGitSlot,
+    credential_vaults: Option<Arc<dyn CredentialVaults>>,
     /// The `gh` a Local gh orchestrator's repoint reads its token from.
     github_cli: tddy_host_service::GithubCli,
     rpc_activity: RpcActivity,
@@ -69,7 +71,8 @@ pub struct WorkQueueRpcHandler {
         Arc<dyn tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests>,
     /// The PR watcher — a PR assigned to a work item is watched for the queue's owner;
     /// `None` on a host with no GitHub inbox.
-    pr_watcher: Option<Arc<tddy_session_activity::pr_activity::PrWatcher>>,
+    pr_watcher:
+        Option<Arc<dyn tddy_session_activity_api::api::pull_request_watch::PullRequestWatch>>,
     /// What an armed schedule's watcher signs its own short-lived tokens with (`#workqueue` 14/14);
     /// `None` on a daemon that signs nothing.
     session_token_signer: Option<tddy_github_session_token::SessionTokenSigner>,
@@ -88,7 +91,7 @@ pub struct WorkQueueRpcHandler {
     >,
     /// Where a move of a work item is published for its queue's owner (`#workqueue` 8/14); `None`
     /// on a host with no bus.
-    notification_bus: Option<Arc<SessionNotificationBus>>,
+    notification_bus: Option<activity::SessionPublisher>,
     /// The bounded, coalescing lanes `QueryBranch`'s blocking legs run in, so its polling cannot
     /// fill the blocking pool the rest of the daemon needs.
     query_branch_lanes: blocking_lane::QueryBranchLanes,
@@ -117,6 +120,7 @@ impl WorkQueueRpcHandler {
             tddy_data_dir: host.tddy_data_dir().to_path_buf(),
             fs: host.fs(),
             git: host.git(),
+            host_git: host.host_git(),
             credential_vaults: host.credential_vaults(),
             github_cli: host.github_cli(),
             rpc_activity: host.rpc_activity(),
@@ -128,7 +132,7 @@ impl WorkQueueRpcHandler {
             work_queue_github: Arc::new(OnceLock::new()),
             work_queue_engine: Default::default(),
             account_identity_probe: host.account_identity_probe(),
-            notification_bus: host.session_notification_bus(),
+            notification_bus: host.notification_publisher(),
             query_branch_lanes: blocking_lane::QueryBranchLanes::new(),
             staging_base_dir: host.staging_base_dir(),
             host_documents: host.host_documents(),

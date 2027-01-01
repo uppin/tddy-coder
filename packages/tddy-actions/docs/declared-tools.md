@@ -16,6 +16,7 @@ port, stays in `tddy-actions` (`tddy_actions::tool`). Paths below are relative t
 | `src/registry.rs` | `ToolRegistry` — `builtin()` (embedded `BUILTIN_TOOLS`), `from_embedded(sources)`, `load(builtin, overrides_dir)`, `load_with_owners(builtin, overrides_dir, owners)`, `get`, `origin`, `ids`, `resolve_closure(ids, host)`; `BUILTIN_SUPPORT_TOOLS` (`tddy-tools.yaml`) |
 | `src/resolve.rs` + `src/resolved.rs` + `../contract/src/lib.rs` | `ToolHost` (env, `PATH` dirs, executable check, canonicalize, `target_output(&TargetBinary) -> Option<PathBuf>` — a default answering `None`) in the contract part; `ResolvedTool { id, command, binary, reads, network }` in the library; `ProcessToolHost::new(fs)` in `tddy-actions` |
 | `src/home.rs` | `HomeSection::{Persistent { key }, Path { path }, Session}` (tag `kind`, lowercase; default `Session`). `Path` (`#agent-tools 19/19`) is an operator's own absolute directory, mounted read-write; `ToolDef::parse` refuses a relative one, naming the file and the path |
+| `src/homes.rs` | where the directory of a persistent home lives: `persistent_home_on(fs, tddy_home, key)` answers `<tddyhome>/homes/<key>` (`HOMES_DIR`), created when absent and canonical; a `legacy_home` (`<tddyhome>/sandbox-<key>-home`) is renamed into place once, and both existing is `HomeError::BothExist`. Disk is reached through the `tddy_fs_contract::Fs` port it is handed |
 | `src/files.rs` | `FileItem::{SeedOnce { from_host, to }, Mirror { from_host, to }, Overlay { env, value }}` (tag `kind`, kebab-case). `from_host` is relative to the host user's home, `to` to the tool's; an overlay `value` may name `{home}` and `{tmp}` |
 | `src/secrets.rs` | `SecretItem { env, source: SecretItemSource, when: Option<RouteGuard> }`, `SecretItemSource::{HostEnv { var }, HostFile { path }}` (tag `kind`, kebab-case), `RouteGuard::{Unrouted, Routed}` |
 | `src/policy.rs` | `PolicySection { jit, fork, exec_paths, sysctl_read }`, every field defaulting to no allow |
@@ -58,4 +59,4 @@ port, stays in `tddy-actions` (`tddy_actions::tool`). Paths below are relative t
   `tddy-sandbox-recipes::tool_grants`.
 
 Tests: `tests/tool_registry_acceptance.rs`, `tests/tool_resolve_unit.rs` (fixture `ToolHost` in
-`tests/support/`), `template::tests` (the template grammar).
+`tests/support/`), `tests/persistent_home_unit.rs`, `template::tests` (the template grammar).

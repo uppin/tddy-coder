@@ -177,7 +177,7 @@ fn the_owners_open_vault() -> tddy_host_service::test_util::ACoderVault {
         CoderAccountRef::new(ADAS_ACCOUNT.to_string(), "work".to_string()),
         CoderCredentials::new(
             ADAS_DEPLOYMENT,
-            tddy_credentials::SecretString::new(ADAS_TOKEN),
+            tddy_credentials_api::api::SecretString::new(ADAS_TOKEN),
         ),
     )
 }

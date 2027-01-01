@@ -11,6 +11,9 @@ path = "src/lib.rs"
 [dependencies]
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
+# `activity_filter`: the `text` of a watch's `activity` filter, over the notice the format library holds.
+regex = "1"
+tddy-changeset-format = { path = "../../tddy-changeset/format" }
 
 [dev-dependencies]
 # The mapping table's row tests (`one status per hook event`).

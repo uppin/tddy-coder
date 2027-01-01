@@ -1,7 +1,7 @@
-//! Family D — [`tddy_projects::ProjectHandler`], answered by [`ProjectRpcHandler`].
+//! Family D — [`tddy_projects_api::api::ProjectHandler`], answered by [`ProjectRpcHandler`].
 
 use async_trait::async_trait;
-use tddy_projects::ProjectHandler;
+use tddy_projects_api::api::ProjectHandler;
 use tddy_rpc::{Request, Response, Status};
 
 use super::ProjectRpcHandler;

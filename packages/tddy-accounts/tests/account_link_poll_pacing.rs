@@ -11,9 +11,10 @@ use std::time::{Duration, Instant};
 
 use pretty_assertions::assert_eq;
 use tddy_accounts::{
-    AccountLinker, AccountStore, AccountsError, AccountsServiceImpl, Clock, LinkChallenge,
-    LinkError, LinkProgress, LinkedAccountStore,
+    AccountLinker, AccountStore, AccountsServiceImpl, Clock, LinkChallenge, LinkError,
+    LinkProgress, LinkedAccountStore,
 };
+use tddy_accounts_records::AccountsError;
 use tddy_credentials_api::api::{AccountId, CredentialRecord, ProviderId};
 use tddy_rpc::Request;
 use tddy_service_interface::proto::accounts::{

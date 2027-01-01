@@ -19,7 +19,7 @@ use std::time::Duration;
 use tddy_daemon_kernel::session_notification::{
     CaptureNotice, SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
-use tddy_session_activity::session_notifications::SessionNotificationBus;
+use tddy_session_activity_api::api::notification_publisher::NotificationPublisher;
 
 use crate::process_capture_api::AgentCapturer;
 
@@ -47,7 +47,7 @@ pub struct CaptureStep {
 
 /// Publishes a capture as an AttentionRequired notification of the session it belongs to.
 pub struct CaptureAnnouncer {
-    pub bus: Arc<SessionNotificationBus>,
+    pub bus: Arc<dyn NotificationPublisher<SessionNotification>>,
     pub session_id: String,
     /// The session's owner: the OS user whose sessions directory holds it.
     pub os_user: String,

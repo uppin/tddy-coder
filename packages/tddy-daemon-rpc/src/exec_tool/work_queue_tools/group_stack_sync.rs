@@ -2,12 +2,12 @@ use crate::exec_tool::work_queue_tools::group_ops::through_tool_github;
 use crate::exec_tool::work_queue_tools::stack_tools::DaemonStackTools;
 use crate::exec_tool::work_queue_tools::GithubSource;
 use crate::exec_tool::work_queue_tools::OpEnv;
+use crate::work_queue::activity::Actor;
 use crate::work_queue::stack_follow::sync_group;
 use crate::work_queue::stack_follow::{
     ensure_follower, real_now_ms, FollowedQueue, StackFollowInputs,
 };
 use serde_json::{json, Value};
-use tddy_session_activity::work_queue_activity::Actor;
 
 impl DaemonStackTools {
     /// `#pr-groups` 4/5: keep a follower on the queue `env` names — a group op may have registered

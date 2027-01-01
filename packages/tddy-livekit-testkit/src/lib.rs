@@ -2,6 +2,8 @@
 //!
 //! Provides a Docker-based LiveKit server for use in tests.
 
+mod host_ports;
 mod livekit_testkit;
 
-pub use livekit_testkit::{HostPorts, LiveKitTestkit};
+pub use host_ports::HostPorts;
+pub use livekit_testkit::LiveKitTestkit;

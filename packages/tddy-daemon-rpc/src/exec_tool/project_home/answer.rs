@@ -3,9 +3,7 @@ use async_trait::async_trait;
 use tddy_coding_agent_specs::Capability;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_discovery::subagent::PermissionAnswer;
-use tddy_session_activity::answers::{
-    answer_permission, answer_question, AnswerContext, AnsweringCaller, QuestionAnswer,
-};
+use tddy_session_activity_api::api::session_answers::{AnsweringCaller, QuestionAnswer};
 use tddy_tool_engine::project_home_answer_tools::ProjectHomeAnswerPort;
 use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget};
 
@@ -21,22 +19,20 @@ impl ProjectHomeAnswerPort for DaemonProjectHome {
         answer: PermissionAnswer,
         message: Option<String>,
     ) -> Result<serde_json::Value, String> {
-        let answered = answer_permission(
-            &AnswerContext {
-                fs: self.fs.as_ref(),
-                sessions_base: &self.sessions_base,
-                this_daemon_instance_id: &self.daemon_instance_id,
-                pending: &self.pending_answers,
-            },
-            &AnsweringCaller {
-                session_id: home.session_id.clone(),
-                daemon_instance_id: self.caller_daemon_instance_id.clone(),
-            },
-            &target.session_id,
-            answer,
-            message,
-        )
-        .map_err(|refusal| refusal.to_string())?;
+        let answered = self
+            .answers
+            .answer_permission(
+                &self.sessions_base,
+                &self.daemon_instance_id,
+                &AnsweringCaller {
+                    session_id: home.session_id.clone(),
+                    daemon_instance_id: self.caller_daemon_instance_id.clone(),
+                },
+                &target.session_id,
+                answer,
+                message,
+            )
+            .map_err(|refusal| refusal.to_string())?;
         Ok(serde_json::json!({
             "session_id": answered.session_id,
             "request_id": answered.request_id,
@@ -60,22 +56,20 @@ impl ProjectHomeAnswerPort for DaemonProjectHome {
         answers: Vec<QuestionAnswer>,
     ) -> Result<serde_json::Value, String> {
         self.refuse_a_target_whose_agent_takes_no_structured_answer(target)?;
-        let answered = answer_question(
-            &AnswerContext {
-                fs: self.fs.as_ref(),
-                sessions_base: &self.sessions_base,
-                this_daemon_instance_id: &self.daemon_instance_id,
-                pending: &self.pending_answers,
-            },
-            &AnsweringCaller {
-                session_id: home.session_id.clone(),
-                daemon_instance_id: self.caller_daemon_instance_id.clone(),
-            },
-            &target.session_id,
-            request_id,
-            answers,
-        )
-        .map_err(|refusal| refusal.to_string())?;
+        let answered = self
+            .answers
+            .answer_question(
+                &self.sessions_base,
+                &self.daemon_instance_id,
+                &AnsweringCaller {
+                    session_id: home.session_id.clone(),
+                    daemon_instance_id: self.caller_daemon_instance_id.clone(),
+                },
+                &target.session_id,
+                request_id,
+                answers,
+            )
+            .map_err(|refusal| refusal.to_string())?;
         let answers: Vec<serde_json::Value> = answered
             .answers
             .iter()

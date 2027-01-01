@@ -111,7 +111,7 @@ needs" set lives in one reviewable recipe; and a non-leaking secret channel deli
 
 | Test | File | Asserts |
 |------|------|---------|
-| `builds_a_plan_with_only_the_reads_the_caller_declared` | `packages/tddy-sandbox/api/builder.rs` | No implicit reads/copies added by `build()`. |
+| `builds_a_plan_with_only_the_reads_the_caller_declared` | `packages/tddy-sandbox/contract/src/builder.rs` | No implicit reads/copies added by `build()`. |
 | `deduplicates_reads_with_the_same_host_and_kind` | same | Dedup by `(host, kind)`. |
 | `drops_a_read_shadowed_by_an_enclosing_subpath` | same | Shadowed subpath removed. |
 | `rejects_a_copy_whose_destination_is_outside_the_writable_jail_tree` | same | Validation error. |
@@ -275,7 +275,7 @@ an absolute path on either side. Every section is optional; an unknown field is 
 
 | Section | Lowered by | Into the jail |
 |---|---|---|
-| `home` | `lower_home` | `persistent` → `HOME=<tddyhome>/homes/<key>` (`homes::persistent_home_on`), mounted read-write and shared by every session naming the key; `session` → a fresh home in the jail's scratch |
+| `home` | `lower_home` | `persistent` → `HOME=<tddyhome>/homes/<key>` (`tddy_actions_tools::homes::persistent_home_on`), mounted read-write and shared by every session naming the key; `session` → a fresh home in the jail's scratch |
 | `files` | `lower_files_on` | `seed-once` copies the host file into the home (mode `0600`) **only when the home lacks it**, before the jail exists — a home that refreshed its own token keeps it; `mirror` is a symlink at `to` to the canonical host path, plus the read (executable for a file) that makes it followable; `overlay` sets an env var, with `{home}` and `{tmp}` replaced. A host path that does not exist seeds or mirrors nothing. A directory at a mirror's `to` that holds only links (an older mirror) is replaced; any other directory is the tool's own and is left alone |
 | `secrets` | `lower_secrets` | a `SecretSpec` per item the route guard admits — `when: unrouted` is dropped on a provider-routed launch, `when: routed` on an unrouted one. A `host-env` source unset or blank delivers nothing. Each is delivered as a `TDDY_SECRET_<NAME>` file the runner resolves on the child alone |
 | `policy` | `lower_policy` | one `PolicySpec` for the set: an allow is granted when any tool asks for it, `exec_paths` concatenate without repeats. Mach lookup and the pseudo-terminal are the launcher's |

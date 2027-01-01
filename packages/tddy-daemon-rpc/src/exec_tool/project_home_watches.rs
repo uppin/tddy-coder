@@ -14,10 +14,12 @@ use std::time::Duration;
 use async_trait::async_trait;
 use serde_json::{json, Map, Value};
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_session_activity::project_notification_log::ProjectNotificationLog;
-use tddy_session_activity::session_watches::{
-    SessionWatch, SessionWatchStore, WatchFilter, WatchKind, WatchOptions, WatchOwner,
+use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
+use tddy_session_activity_api::api::session_inbox::SessionFollowing;
+use tddy_session_activity_api::api::session_watches::{
+    SessionWatch, WatchFilter, WatchKind, WatchOptions, WatchOwner,
 };
+use tddy_session_activity_rules::codebase_connection::CodebaseHostSubscription;
 use tddy_tool_engine::project_home_inbox_tools::NO_NOTIFICATION_LOG;
 use tddy_tool_engine::project_home_watch_tools::{
     ProjectHomeWatchPort, WatchRequest, NO_SESSION_WATCHES,
@@ -33,14 +35,14 @@ const LOG_WATCH_VISIBILITY: &str = "tddy_daemon::project_home_watches";
 
 impl DaemonProjectHome {
     /// The watches this host keeps, or a refusal when none is installed.
-    fn watches(&self) -> Result<&SessionWatchStore, String> {
+    fn watches(&self) -> Result<&dyn SessionFollowing, String> {
         self.session_watches
             .as_deref()
             .ok_or_else(|| NO_SESSION_WATCHES.to_string())
     }
 
     /// The log the watches read, or a refusal when none is installed.
-    fn watch_log(&self) -> Result<&ProjectNotificationLog, String> {
+    fn watch_log(&self) -> Result<&dyn ProjectNotifications, String> {
         self.notification_log
             .as_deref()
             .ok_or_else(|| NO_NOTIFICATION_LOG.to_string())
@@ -169,7 +171,7 @@ impl DaemonProjectHome {
             .clone()
             .ok_or("the caller's OS user maps to no GitHub login on this host")?;
         for (session_id, host, label) in elsewhere {
-            let follow = tddy_session_activity::notification_relay::FollowRequest {
+            let follow = tddy_session_activity_rules::notification_relay::FollowRequest {
                 follower_daemon_instance_id: peers.local_id.clone(),
                 project_id: home.project_id.clone(),
                 session_id: session_id.clone(),
@@ -201,40 +203,35 @@ impl DaemonProjectHome {
         reason: &str,
     ) {
         let Ok(log) = self.watch_log() else {
+            log::warn!(
+                "this host keeps no notification log: the unreachable codebase host {host} of session {session_id} is not recorded"
+            );
             return;
         };
-        // A refusal already recorded is not recorded again: every renew retries the follow, and
-        // the log says the host is unreachable once — until a follow succeeds and says otherwise.
-        let newest = log
-            .newest_codebase_connection_record_for(
-                &home.project_id,
-                &self.os_user,
-                session_id,
-                host,
-            )
-            .map(|(text, _)| text);
-        if !tddy_session_activity::codebase_connection::follow_refusal_needs_recording(
-            newest.as_deref(),
-        ) {
-            return;
-        }
-        let notification = tddy_session_activity::codebase_connection::unreachable_host_activity(
-            session_id,
-            &self.os_user,
-            label,
-            host,
-            reason,
-            now_unix_ms(),
-        );
-        if let Err(e) = log.record_about_a_session_elsewhere(
-            &home.project_id,
-            &self.os_user,
-            &notification,
-            host,
-        ) {
+        let follow = self.follow_of(home, session_id, host, label);
+        if let Err(e) =
+            log.record_unreachable_follow(&home.project_id, &follow, reason, now_unix_ms())
+        {
             log::warn!(
                 "the unreachable codebase host {host} of session {session_id} was not recorded: {e}"
             );
+        }
+    }
+
+    /// The follow of `session_id` on `host`, as the log records what became of it.
+    fn follow_of(
+        &self,
+        home: &HomeCaller,
+        session_id: &str,
+        host: &str,
+        label: &str,
+    ) -> CodebaseHostSubscription {
+        CodebaseHostSubscription {
+            session_id: session_id.to_string(),
+            os_user: self.os_user.clone(),
+            project_id: home.project_id.clone(),
+            label: label.to_string(),
+            codebase_host: host.to_string(),
         }
     }
 
@@ -245,39 +242,8 @@ impl DaemonProjectHome {
         let Ok(log) = self.watch_log() else {
             return;
         };
-        let Some((refusal_text, refused_at)) = log.newest_codebase_connection_record_for(
-            &home.project_id,
-            &self.os_user,
-            session_id,
-            host,
-        ) else {
-            return;
-        };
-        if !tddy_session_activity::codebase_connection::follow_recovery_needed(Some(
-            refusal_text.as_str(),
-        )) {
-            return;
-        }
-        let notification = tddy_session_activity::codebase_connection::codebase_connection_activity(
-            &tddy_session_activity::codebase_connection::CodebaseHostSubscription {
-                session_id: session_id.to_string(),
-                os_user: self.os_user.clone(),
-                project_id: home.project_id.clone(),
-                label: String::new(),
-                codebase_host: host.to_string(),
-            },
-            &tddy_session_activity::codebase_connection::CodebaseHostTransition::Connected {
-                codebase_host: host.to_string(),
-                away_ms: Some(now_unix_ms().saturating_sub(refused_at)),
-            },
-            now_unix_ms(),
-        );
-        if let Err(e) = log.record_about_a_session_elsewhere(
-            &home.project_id,
-            &self.os_user,
-            &notification,
-            host,
-        ) {
+        let follow = self.follow_of(home, session_id, host, "");
+        if let Err(e) = log.record_follow_recovery(&home.project_id, &follow, now_unix_ms()) {
             log::warn!(
                 "the codebase host {host} of session {session_id} answering again was not recorded: {e}"
             );
@@ -313,9 +279,7 @@ pub(super) fn watch_json(watch: &SessionWatch, waiting: Option<usize>) -> Value 
 
 /// An activity filter as the tools' JSON takes it — the filter it was read from, statuses named as
 /// the tools take them.
-fn activity_json(
-    activity: &tddy_session_activity::session_watches::activity::ActivityFilter,
-) -> Value {
+fn activity_json(activity: &tddy_session_activity_rules::activity_filter::ActivityFilter) -> Value {
     let mut filter = Map::new();
     if !activity.tool_names.is_empty() {
         filter.insert("tool_names".to_string(), json!(activity.tool_names));
@@ -327,10 +291,8 @@ fn activity_json(
                 .statuses
                 .iter()
                 .map(|status| match status {
-                    tddy_session_activity::session_watches::activity::ActivityStatus::Completed =>
-                        "completed",
-                    tddy_session_activity::session_watches::activity::ActivityStatus::Error =>
-                        "error",
+                    tddy_changeset_format::agent_activity::ActivityStatus::Completed => "completed",
+                    tddy_changeset_format::agent_activity::ActivityStatus::Error => "error",
                 })
                 .collect::<Vec<_>>()),
         );
@@ -403,7 +365,7 @@ impl ProjectHomeWatchPort for DaemonProjectHome {
         // nothing, and a wait that narrowed by it would wait forever.
         let activity = match &request.activity {
             Some(value) => Some(
-                tddy_session_activity::session_watches::activity::ActivityFilter::from_json(value)
+                tddy_session_activity_rules::activity_filter::ActivityFilter::from_json(value)
                     .map_err(|refusal| format!("activity filter refused: {refusal}"))?,
             ),
             None => None,
@@ -422,7 +384,6 @@ impl ProjectHomeWatchPort for DaemonProjectHome {
                     wake_when_idle: request.wake_when_idle,
                 },
                 Duration::from_secs(request.ttl_seconds),
-                self.watch_log()?,
                 now_unix_ms(),
             )
             .await?;
@@ -451,7 +412,7 @@ impl ProjectHomeWatchPort for DaemonProjectHome {
     async fn list_watches(&self, home: &HomeCaller) -> Result<Value, String> {
         let listed = self
             .watches()?
-            .list(&self.owner_of(home), self.watch_log()?, now_unix_ms())
+            .list(&self.owner_of(home), now_unix_ms())
             .await;
         Ok(json!({
             "watches": listed

@@ -13,10 +13,11 @@ use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use crate::model::{
-    launch_script_sha256, HostLaunchScript, HostLaunchScriptSet, RosterError,
-    WorktreeLaunchScriptSet,
+use tddy_host_roster_api::api::launch_scripts::{
+    CachedLaunchScripts, HostLaunchScript, HostLaunchScriptSet, WorktreeLaunchScriptSet,
 };
+use tddy_host_roster_api::api::roster_values::RosterError;
+use tddy_host_roster_scripts::launch_script_sha256;
 
 /// The launch scripts file, relative to a tddy home (the directory holding `sessions/`).
 pub const LAUNCH_SCRIPTS_FILE: &str = "hosts/launch-scripts.yaml";
@@ -256,6 +257,19 @@ impl LaunchScriptStore {
             .write_atomic(&path, text.as_bytes(), None)
             .map_err(|err| RosterError::Store(format!("write {}: {err}", path.display())))?;
         Ok(record)
+    }
+}
+
+impl CachedLaunchScripts for LaunchScriptStore {
+    fn host_scripts(&self, tddy_home: &Path) -> Result<Vec<HostLaunchScriptSet>, RosterError> {
+        Ok(self.load(tddy_home)?.launch_scripts)
+    }
+
+    fn worktree_scripts(
+        &self,
+        tddy_home: &Path,
+    ) -> Result<Vec<WorktreeLaunchScriptSet>, RosterError> {
+        Ok(self.load(tddy_home)?.worktree_scripts)
     }
 }
 

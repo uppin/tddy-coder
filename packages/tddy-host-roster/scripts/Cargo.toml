@@ -1,0 +1,13 @@
+[package]
+name = "tddy-host-roster-scripts"
+version = "0.1.0"
+edition = "2021"
+description = "The text a launch script's writer and reader both compute: its place on a target, its keys and hashes, the tddy-tools shim and the examples (part of tddy-host-roster)"
+
+[lib]
+name = "tddy_host_roster_scripts"
+path = "src/lib.rs"
+
+[dependencies]
+sha2 = "0.10"
+tddy-ssh-key-login-run = { path = "../../tddy-ssh-key/login-run" }

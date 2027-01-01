@@ -41,7 +41,7 @@ pub struct RealGithubPrApi {
 
 impl RealGithubPrApi {
     /// Authenticate with an explicitly supplied token — the one resolved for the account the
-    /// project is assigned (`tddy_accounts::acting_identity`).
+    /// project is assigned (`tddy_accounts_records::acting_identity`).
     pub fn with_token(
         fs: std::sync::Arc<dyn Fs>,
         repo: impl Into<String>,

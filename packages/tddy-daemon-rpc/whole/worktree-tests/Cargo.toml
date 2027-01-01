@@ -60,6 +60,7 @@ tddy-service-acp = { path = "../../../tddy-service/acp" }
 tddy-service-interface = { path = "../../../tddy-service-interface" }
 tddy-service-replay = { path = "../../../tddy-service/replay" }
 tddy-session-activity = { path = "../../../tddy-session-activity" }
+tddy-session-activity-rules = { path = "../../../tddy-session-activity/rules" }
 tddy-session-files = { path = "../../../tddy-session-files" }
 tddy-session-lifecycle = { path = "../../../tddy-session-lifecycle" }
 tddy-session-tool-client = { path = "../../../tddy-session-tool-client" }
@@ -74,7 +75,6 @@ tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 tddy-tool-engine = { path = "../../../tddy-tool-engine" }
 tddy-work-queue = { path = "../../../tddy-work-queue" }
 tddy-work-queue-rules = { path = "../../../tddy-work-queue/rules" }
-tddy-workflow-recipes = { path = "../../../tddy-workflow-recipes" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
 tddy-worktree-service = { path = "../../../tddy-worktree-service" }
 tddy-worktree-service-rules = { path = "../../../tddy-worktree-service/rules" }

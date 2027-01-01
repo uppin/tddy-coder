@@ -21,6 +21,7 @@ use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use tddy_accounts_api::api::VaultOperation;
 use tddy_daemon_kernel::session_notification::{
     PassphraseKind, PassphraseNotice, SessionNotification, SessionNotificationKind,
     SessionNotificationSource,
@@ -74,11 +75,11 @@ fn operation_word(operation: PromptOperation) -> &'static str {
         PromptOperation::Key(KeyOperation::AddProject) => "add project",
         PromptOperation::Key(KeyOperation::AgentGit) => "agent git",
         PromptOperation::Key(KeyOperation::TargetConnection) => "target connection",
-        PromptOperation::Vault(tddy_accounts::VaultOperation::SessionStart) => "session start",
-        PromptOperation::Vault(tddy_accounts::VaultOperation::AgentGithub) => "agent github",
-        PromptOperation::Vault(tddy_accounts::VaultOperation::WorkItemGit) => "work item git",
-        PromptOperation::Vault(tddy_accounts::VaultOperation::WorkQueue) => "work queue",
-        PromptOperation::Vault(tddy_accounts::VaultOperation::Resume) => "resume",
+        PromptOperation::Vault(VaultOperation::SessionStart) => "session start",
+        PromptOperation::Vault(VaultOperation::AgentGithub) => "agent github",
+        PromptOperation::Vault(VaultOperation::WorkItemGit) => "work item git",
+        PromptOperation::Vault(VaultOperation::WorkQueue) => "work queue",
+        PromptOperation::Vault(VaultOperation::Resume) => "resume",
     }
 }
 

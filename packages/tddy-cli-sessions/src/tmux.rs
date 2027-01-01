@@ -412,9 +412,13 @@ fn exit_status_from_code(code: i32) -> std::process::ExitStatus {
 /// Run tmux as `os_user` with `args`, and hand back its output. A run that cannot happen — as that
 /// user, or at all — is a [`TmuxError`] naming why; nothing runs as this daemon's own user instead.
 fn run_tmux_as_user(os_user: &str, args: &[String]) -> Result<std::process::Output, TmuxError> {
-    let binary =
-        absolute_tmux(&tmux_binary()).map_err(|refusal| TmuxError::new(refusal.message()))?;
+    let binary = installed_tmux()?;
     run_tmux_through(USER_RUNNER.get().map(AsRef::as_ref), &binary, os_user, args)
+}
+
+/// The absolute path of the tmux this daemon runs.
+fn installed_tmux() -> Result<PathBuf, TmuxError> {
+    absolute_tmux(&tmux_binary()).map_err(|refusal| TmuxError::new(refusal.message()))
 }
 
 /// Why `runner` did not start tmux as `os_user`, as the caller reads it.

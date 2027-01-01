@@ -4,6 +4,7 @@
  *   bun scripts/bazel-changed.ts build --selection <dir>
  *   bun scripts/bazel-changed.ts test --selection <dir> [--shard 3of6] [--discard-tested] [--failed-tests <file>]
  *   bun scripts/bazel-changed.ts test --host-tools --selection <dir> [--discard-tested] [--failed-tests <file>]
+ *   bun scripts/bazel-changed.ts test --livekit --selection <dir> [--discard-tested] [--failed-tests <file>]
  *   bun scripts/bazel-changed.ts lint --selection <dir>
  *
  * `<dir>` is what `scripts/bazel-affected.ts --changed-out <dir>` wrote. In CI each command is a job, and all but the
@@ -16,6 +17,9 @@
  * (`--config=host-tools`, `host-root`, `cgroups`). It first asks `scripts/bazel-capabilities.sh` for what they need,
  * and a test that skips itself fails it (`scripts/bazel-skips.sh`). The cgroup tests need the Bazel server it starts
  * to be in a delegated cgroup: stop a running one, and run this inside such a unit.
+ *
+ * `test --livekit` runs those that `<dir>/livekit-tests.txt` lists, through `scripts/bazel-livekit.sh`, which starts one
+ * LiveKit server for them and stops it.
  *
  * `--shard 3of6` tests or lints what `scripts/bazel-changed-shards.ts` gives to the third of six shards, and no other.
  *
@@ -187,22 +191,30 @@ function patternFile(dir: string, targets: string[]): string {
   return file;
 }
 
+/** The script that starts Bazel for a test run, with its arguments for these options and targets. */
+type Launch = (options: string[], targets: string[], dir: string) => { script: string; args: string[] };
+
+const bazelTest: Launch = (options, targets, dir) => ({
+  script: "bazel-run.sh",
+  args: ["test", ...options, `--target_pattern_file=${patternFile(dir, targets)}`],
+});
+
+/** Against one LiveKit server, which the script starts and stops. It takes the targets as arguments. */
+const bazelTestWithLiveKit: Launch = (options, targets) => ({ script: "bazel-livekit.sh", args: [...options, ...targets] });
+
 /**
  * Runs `bazel test` with `flags` on `targets`, deleting the programs of `discarded` as their tests are done, and gives
  * back its events and its exit status.
  */
-async function runTests(flags: string[], targets: string[], discarded: string[]): Promise<{ events: BuildEvent[]; status: number }> {
+async function runTests(flags: string[], targets: string[], discarded: string[], launch: Launch = bazelTest): Promise<{ events: BuildEvent[]; status: number }> {
   const dir = mkdtempSync(join(tmpdir(), "bazel-changed-"));
   const events = join(dir, "events.json");
   const bin = discarded.length > 0 ? spawnSync(join(root, "scripts/bazel-run.sh"), ["info", "bazel-bin"], { cwd: root, encoding: "utf8" }).stdout.trim() : "";
   if (discarded.length > 0 && !bin) throw new Error("bazel-changed: Bazel does not say where the test programs are");
   const discard = discardTested(events, bin, discarded);
   const timer = setInterval(discard.poll, 500);
-  const bazel = spawn(
-    join(root, "scripts/bazel-run.sh"),
-    ["test", ...COMMON, ...flags, `--build_event_json_file=${events}`, `--target_pattern_file=${patternFile(dir, targets)}`],
-    { cwd: root, stdio: ["ignore", 2, 2] },
-  );
+  const { script, args } = launch([...COMMON, ...flags, `--build_event_json_file=${events}`], targets, dir);
+  const bazel = spawn(join(root, "scripts", script), args, { cwd: root, stdio: ["ignore", 2, 2] });
   const status = await new Promise<number>((done) => bazel.on("close", (code) => done(code ?? 1)).on("error", () => done(1)));
   clearInterval(timer);
   discard.poll();
@@ -268,6 +280,14 @@ async function testWithHostTools(selection: string, { discards, failedTests }: T
   return passed && skippedNothing;
 }
 
+async function testWithLiveKit(selection: string, { discards, failedTests }: TestOptions): Promise<boolean> {
+  const { targets: tests, count } = targetsIn(join(selection, "livekit-tests.txt"));
+  console.error(`bazel-changed: running against a LiveKit server the tests of ${count}`);
+  if (tests.length === 0) return true; // without a label scripts/bazel-livekit.sh would run every LiveKit test
+  const { events } = await runTests([], tests, discards ? tests : [], bazelTestWithLiveKit);
+  return reportTests(verdictOf(events, tests), failedTests);
+}
+
 function lint(selection: string, shard?: string): boolean {
   const { targets, count } = targetsIn(join(selection, "check.txt"), shard);
   console.error(`bazel-changed: linting ${count}`);
@@ -281,7 +301,7 @@ function lint(selection: string, shard?: string): boolean {
   return canaries && clean;
 }
 
-const USAGE = "usage: bun scripts/bazel-changed.ts build|test|lint --selection <dir>, for test and lint [--shard 3of6], and for test [--discard-tested] [--failed-tests <file>] [--host-tools, without --shard]";
+const USAGE = "usage: bun scripts/bazel-changed.ts build|test|lint --selection <dir>, for test and lint [--shard 3of6], and for test [--discard-tested] [--failed-tests <file>] [--host-tools | --livekit, without --shard]";
 
 function argumentsOf(args: string[]) {
   try {
@@ -294,13 +314,14 @@ function argumentsOf(args: string[]) {
         "discard-tested": { type: "boolean" },
         "failed-tests": { type: "string" },
         "host-tools": { type: "boolean" },
+        livekit: { type: "boolean" },
       },
     });
     const [command, ...rest] = positionals;
-    const { selection, shard, "discard-tested": discards = false, "failed-tests": failedTests, "host-tools": hostTools = false } = values;
-    const ofTests = discards || failedTests !== undefined || hostTools;
-    const known = (command === "test" && !(hostTools && shard)) || (command === "lint" && !ofTests) || (command === "build" && !ofTests && !shard);
-    if (known && selection && rest.length === 0) return { command, selection: resolve(selection), shard, discards, failedTests, hostTools };
+    const { selection, shard, "discard-tested": discards = false, "failed-tests": failedTests, "host-tools": hostTools = false, livekit = false } = values;
+    const ofTests = discards || failedTests !== undefined || hostTools || livekit;
+    const known = (command === "test" && !((hostTools || livekit) && shard) && !(hostTools && livekit)) || (command === "lint" && !ofTests) || (command === "build" && !ofTests && !shard);
+    if (known && selection && rest.length === 0) return { command, selection: resolve(selection), shard, discards, failedTests, hostTools, livekit };
   } catch {
     // an option there is none of
   }
@@ -309,8 +330,8 @@ function argumentsOf(args: string[]) {
 }
 
 if (import.meta.main) {
-  const { command, selection, hostTools, ...options } = argumentsOf(process.argv.slice(2));
-  const testing = hostTools ? testWithHostTools : test;
+  const { command, selection, hostTools, livekit, ...options } = argumentsOf(process.argv.slice(2));
+  const testing = hostTools ? testWithHostTools : livekit ? testWithLiveKit : test;
   const passed = command === "build" ? build(selection) : command === "lint" ? lint(selection, options.shard) : await testing(selection, options);
   process.exit(passed ? 0 : 1);
 }

@@ -1,5 +1,7 @@
 use std::sync::Arc;
 
+use tddy_session_activity_api::api::presenter_observers::PresenterObservers;
+
 /// What the presenter observer reads of the host that starts it: the data root a session's
 /// sessions base is resolved from, the daemon's operator channel and the notification bus.
 #[derive(Clone)]
@@ -10,6 +12,12 @@ pub struct PresenterObserverDeps {
     pub session_notification_bus: Option<Arc<crate::session_notifications::SessionNotificationBus>>,
     /// Where a published notification reads the session's label from.
     pub fs: Arc<dyn tddy_fs_contract::Fs>,
+}
+
+impl PresenterObservers for PresenterObserverDeps {
+    fn maybe_spawn_presenter_observer(&self, os_user: &str, session_id: &str, grpc_port: u16) {
+        PresenterObserverDeps::maybe_spawn_presenter_observer(self, os_user, session_id, grpc_port);
+    }
 }
 
 impl PresenterObserverDeps {

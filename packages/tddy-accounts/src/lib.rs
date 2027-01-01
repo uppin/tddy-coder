@@ -18,11 +18,8 @@
 mod attempts;
 mod coder_account;
 mod deadline;
-mod identity;
 mod linking;
-pub mod local_gh;
 mod provider_account;
-mod resolver;
 mod service;
 mod store;
 mod sync_status;
@@ -34,28 +31,20 @@ pub use coder_account::{
     CoderDeploymentUrl, CoderProbeError, CoderUser, CODER_PROVIDER,
 };
 pub use deadline::{deadline_after, forget_expired, is_past};
-pub use identity::{
-    acting_identity, acting_token, git_identity_of, ActingIdentity, ActingToken, GitIdentity,
-    IdentityError, PROVIDER_GITHUB,
-};
 pub use linking::{
-    record_for_link, removal_allowed, stamped_record, AccountLinker, LinkChallenge, LinkError,
-    LinkProgress, LinkedAccountStore, LinkedIdentity, RemovalRefusal, META_SUBJECT,
-    META_SUBJECT_ID,
+    record_for_link, removal_allowed, AccountLinker, LinkChallenge, LinkError, LinkProgress,
+    LinkedAccountStore, RemovalRefusal,
 };
 pub use provider_account::{
-    account_id_for, default_account_for, defaults_of, endpoints_for, preset, presets,
-    unclaimed_account_id, PresetEndpoint, ProviderAccount, ProviderAccountDefaults,
-    ProviderAccountError, ProviderAccountStore, ProviderEndpoints, ProviderModelProbe,
-    ProviderPreset, RouteSupport, WireProtocol, META_DEFAULT_FOR,
+    ProviderAccountDefaults, ProviderAccountStore, ProviderModelProbe, RouteSupport,
 };
-pub use resolver::{resolve_account, AccountResolution};
 pub use service::{build_accounts_entry, AccountsServiceImpl, Clock};
-pub use store::{AccountStore, AccountsError};
+pub use store::AccountStore;
 pub use sync_status::SyncStatusSource;
 pub use tddy_accounts_api::api;
+pub use vault_gate::DaemonVaultGate;
 pub use vault_gate::{
     settle_vault, VaultOperation, VaultPassphraseAsker, VaultPassphraseRequest, VaultPromptAbout,
     VaultPrompting, VaultRefusal, VaultRefusalReason, MAX_VAULT_PASSPHRASE_TRIES,
 };
-pub use vault_store::{refusal_of, SessionSubjectResolver, SessionVaultAccountStore};
+pub use vault_store::SessionVaultAccountStore;

@@ -6,7 +6,6 @@
 
 use std::path::{Path, PathBuf};
 use tddy_daemon_kernel_api::api::UserDirs;
-use tddy_git_exec_contract::GitProgram;
 
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_rpc::{Response, Status};
@@ -102,8 +101,7 @@ pub enum WorkspacePlacement {
 /// is built.
 #[allow(clippy::too_many_arguments)]
 pub async fn start_workspace_session_on(
-    git: &GitProgram,
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ports: crate::service_util::WorktreePorts<'_>,
     os_user: &str,
     session_id: &str,
     sessions_base: PathBuf,
@@ -115,6 +113,7 @@ pub async fn start_workspace_session_on(
     registry: RegisteredProjects<'_>,
     orchestrator: Option<&crate::service_util::OrchestratorLink>,
 ) -> Result<Response<StartSessionResponse>, Status> {
+    let crate::service_util::WorktreePorts { git, fs, host_git } = ports;
     let project_id = project_id.trim();
     let session_dir = sessions_base.join(SESSIONS_SUBDIR).join(session_id);
 
@@ -141,7 +140,8 @@ pub async fn start_workspace_session_on(
                 project_id,
             )?;
             let repo_root =
-                crate::service_util::project_repo_root_for_user(fs, &project, os_user).await?;
+                crate::service_util::project_repo_root_for_user(fs, &**host_git, &project, os_user)
+                    .await?;
             let workflow = tddy_worktree_service_api::api::branch_intent::resolve_branch_workflow(
                 session_id,
                 &tddy_worktree_service_api::api::branch_intent::BranchIntentRequest {
@@ -201,6 +201,7 @@ pub async fn start_workspace_session_on(
             if let Some(shell) = crate::service_util::supervised_shell_for_user(fs, os_user) {
                 crate::service_util::create_session_worktree_via_shell(
                     &**fs,
+                    &**host_git,
                     shell.as_ref(),
                     &repo_root,
                     &session_dir,
@@ -211,11 +212,12 @@ pub async fn start_workspace_session_on(
                 let os_user = os_user.to_string();
                 let git = git.clone();
                 let fs = fs.clone();
+                let host_git = host_git.clone();
                 tokio::task::spawn_blocking(move || {
                     let ssh_env = crate::service_util::git_remote_ssh_env_for(&fs, &os_user);
                     tddy_core::setup_worktree_for_session_with_optional_chain_base_and_ssh_env(
                         &git,
-                        &tddy_git::GitCli,
+                        &*host_git,
                         &*fs,
                         &repo_root,
                         &session_dir_clone,
@@ -341,8 +343,7 @@ pub struct RegisteredProjects<'a> {
 ///   session directory so it is removed with the session, and so an operator looking at their
 ///   project does not find another agent's checkout beside their own.
 pub async fn start_agent_clone_session_on(
-    git: &GitProgram,
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ports: crate::service_util::WorktreePorts<'_>,
     os_user: &str,
     session_id: &str,
     sessions_base: PathBuf,
@@ -354,6 +355,7 @@ pub async fn start_agent_clone_session_on(
         projects,
         user_dirs,
     } = registry;
+    let crate::service_util::WorktreePorts { git, fs, host_git } = ports;
     let project_id = project_id.trim();
     if project_id.is_empty() {
         return Err(Status::invalid_argument(
@@ -367,7 +369,8 @@ pub async fn start_agent_clone_session_on(
         os_user,
         project_id,
     )?;
-    let repo_root = crate::service_util::project_repo_root_for_user(fs, &project, os_user).await?;
+    let repo_root =
+        crate::service_util::project_repo_root_for_user(fs, &**host_git, &project, os_user).await?;
 
     let session_dir = sessions_base.join(SESSIONS_SUBDIR).join(session_id);
     fs.create_dir_all(&session_dir)

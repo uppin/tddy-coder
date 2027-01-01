@@ -1,15 +1,15 @@
 //! Recipe-driven session-document approval policy (F2/F3).
 
-use crate::api::recipe_names::SUPPORTED_RECIPE_NAMES;
+use tddy_agent_skills_start_slash::SHIPPED_WORKFLOW_RECIPE_CLI_NAMES;
 
 /// Returns the CLI names that must appear in [`crate::unknown_workflow_recipe_error`] and
 /// recipe registries (F5).
 pub fn supported_workflow_recipe_cli_names() -> &'static [&'static str] {
     log::debug!(
         "approval_policy::supported_workflow_recipe_cli_names: {:?}",
-        SUPPORTED_RECIPE_NAMES
+        SHIPPED_WORKFLOW_RECIPE_CLI_NAMES
     );
-    SUPPORTED_RECIPE_NAMES
+    SHIPPED_WORKFLOW_RECIPE_CLI_NAMES
 }
 
 /// Whether the recipe skips primary session document approval entirely (e.g. free-prompting).

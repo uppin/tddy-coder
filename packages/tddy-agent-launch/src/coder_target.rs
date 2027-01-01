@@ -143,7 +143,7 @@ mod tests {
 
     use super::*;
     use pretty_assertions::assert_eq;
-    use tddy_credentials::SecretString;
+    use tddy_credentials_api::api::SecretString;
     use tddy_remote_shell::ShellAddress;
 
     const ADA: &str = "ada";

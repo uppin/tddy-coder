@@ -1,7 +1,7 @@
 use std::{collections::BTreeSet, ffi::OsStr, path::Path};
 
 use crate::{
-    crate_move::{destination, manifest_edits, module_files, module_home},
+    crate_move::{contract_crates, destination, manifest_edits, module_files, module_home},
     edit::FileEdit,
 };
 
@@ -216,9 +216,11 @@ impl Move {
         let text = workspace.read(&path)?;
         let origin = workspace.read(&format!("{}/Cargo.toml", self.origin.dir))?;
 
-        let dependencies = self.dependency_lines(&text, &origin, Table::Dependencies, named)?;
-        let dev_dependencies =
-            self.dependency_lines(&text, &origin, Table::DevDependencies, dev_named)?;
+        let lines_for = |table, named: &BTreeSet<String>| {
+            self.dependency_lines(workspace, &text, &origin, table, named)
+        };
+        let dependencies = lines_for(Table::Dependencies, named)?;
+        let dev_dependencies = lines_for(Table::DevDependencies, dev_named)?;
 
         let mut edits =
             manifest_edits::with_dependencies(&text, Table::Dependencies, &dependencies.plain);
@@ -250,6 +252,7 @@ impl Move {
     /// `dev-dependencies` one, for code only tests name.
     fn dependency_lines(
         &self,
+        workspace: &Workspace<'_>,
         destination: &str,
         origin: &str,
         table: Table,
@@ -293,11 +296,12 @@ impl Move {
 
             let declared_for_targets = self.target_lines(destination, origin, table, extern_name);
             if declared_for_targets.is_empty() {
-                return Err(malformed(format!(
-                    "the moved module names `{extern_name}`, which {}/Cargo.toml does not declare \
-                     — there is nothing to carry across",
-                    self.origin.dir
-                )));
+                return Err(contract_crates::undeclared(
+                    workspace,
+                    "module",
+                    extern_name,
+                    &self.origin,
+                ));
             }
             for (header, line) in declared_for_targets {
                 carried.by_target.entry(header).or_default().push(line);

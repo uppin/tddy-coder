@@ -35,7 +35,7 @@ use tddy_service_interface::proto::session_agents_svc::{
 };
 use tddy_worktree_service_api::api::stream::MpscResultStream;
 
-use tddy_discovery::subagent::{
+use tddy_discovery_api::api::subagent::{
     AnsweredBy, MessageDescriptor, MessageId, MessageRole, PermissionAnswer, PermissionAnswering,
     PromptOutcome, SubagentSession, TurnCancelling, TurnRequest,
 };
@@ -458,14 +458,15 @@ fn with_replacement(requested: TurnRequest, replacement_json: &str) -> Result<Tu
     if replacement_json.is_empty() {
         return Ok(requested);
     }
-    let replacement = serde_json::from_str::<tddy_discovery::subagent::Replacement>(
-        replacement_json,
-    )
-    .map_err(|e| format!("ResumeAgentConversation replacement_json is not a replacement: {e}"))?;
+    let replacement =
+        serde_json::from_str::<tddy_discovery_api::api::subagent::Replacement>(replacement_json)
+            .map_err(|e| {
+                format!("ResumeAgentConversation replacement_json is not a replacement: {e}")
+            })?;
     if replacement.tool.is_empty() {
         return Ok(requested);
     }
-    tddy_discovery::subagent::validate_replacement(&replacement)?;
+    tddy_discovery_api::api::subagent::validate_replacement(&replacement)?;
     Ok(requested.with_replacement(replacement))
 }
 
@@ -480,10 +481,11 @@ fn with_yield_conditions(
     if yield_conditions_json.is_empty() {
         return Ok(requested);
     }
-    let conditions = serde_json::from_str::<Vec<tddy_discovery::subagent::YieldCondition>>(
-        yield_conditions_json,
-    )
-    .map_err(|e| format!("yieldConditions is not a list of conditions: {e}"))?;
+    let conditions =
+        serde_json::from_str::<Vec<tddy_discovery_api::api::subagent::YieldCondition>>(
+            yield_conditions_json,
+        )
+        .map_err(|e| format!("yieldConditions is not a list of conditions: {e}"))?;
     Ok(requested.with_yield_conditions(conditions))
 }
 
@@ -498,15 +500,15 @@ fn within(requested: TurnRequest, max_turns: Option<u32>) -> TurnRequest {
 
 /// The stop reason a turn ended with, as the wire names it.
 #[must_use]
-pub fn agent_stop_reason(reason: tddy_discovery::subagent::StopReason) -> &'static str {
+pub fn agent_stop_reason(reason: tddy_discovery_api::api::subagent::StopReason) -> &'static str {
     match reason {
-        tddy_discovery::subagent::StopReason::EndTurn => "EndTurn",
-        tddy_discovery::subagent::StopReason::MaxTurnRequests => "MaxTurnRequests",
-        tddy_discovery::subagent::StopReason::Cancelled => "Cancelled",
-        tddy_discovery::subagent::StopReason::ContextExhausted => "ContextExhausted",
-        tddy_discovery::subagent::StopReason::MaxTokens => "MaxTokens",
-        tddy_discovery::subagent::StopReason::YieldedToCaller => "YieldedToCaller",
-        tddy_discovery::subagent::StopReason::PermissionRequested => "PermissionRequested",
+        tddy_discovery_api::api::subagent::StopReason::EndTurn => "EndTurn",
+        tddy_discovery_api::api::subagent::StopReason::MaxTurnRequests => "MaxTurnRequests",
+        tddy_discovery_api::api::subagent::StopReason::Cancelled => "Cancelled",
+        tddy_discovery_api::api::subagent::StopReason::ContextExhausted => "ContextExhausted",
+        tddy_discovery_api::api::subagent::StopReason::MaxTokens => "MaxTokens",
+        tddy_discovery_api::api::subagent::StopReason::YieldedToCaller => "YieldedToCaller",
+        tddy_discovery_api::api::subagent::StopReason::PermissionRequested => "PermissionRequested",
     }
 }
 
@@ -893,7 +895,7 @@ impl tddy_service_interface::proto::session_agents_svc::SessionAgentService
         // string from an empty one — so it maps to the def's own prompt. Anything else is the
         // caller's, verbatim, and a blank-but-not-empty one is refused rather than read as absent.
         let system_prompt = Some(req.system_prompt.as_str()).filter(|prompt| !prompt.is_empty());
-        tddy_discovery::subagent::refuse_blank_system_prompt(system_prompt)
+        tddy_discovery_api::api::subagent::refuse_blank_system_prompt(system_prompt)
             .map_err(|e| Status::invalid_argument(e.to_string()))?;
 
         // What an open that fails leaves behind — a headless launch's approval route and files — is

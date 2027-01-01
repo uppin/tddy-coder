@@ -20,6 +20,7 @@ use crate::openai::{ChatCompletionRequest, ChatMessage, OpenAiClient, TokenUsage
 
 mod grep_context;
 mod local_scan;
+mod model_loops;
 mod repeated_calls;
 mod transcript;
 mod turn_budget;
@@ -51,12 +52,14 @@ pub use crate::api::subagent::yield_condition::{
     YieldCondition, YIELD_CONDITION_LIMIT, YIELD_CONTAINS_LIMIT,
 };
 pub use crate::api::subagent::{
-    normalize_replaced_tools, resolve_replaced_tools_for_defs, validate_replacement,
-    validate_tool_arguments, ArgumentProblem, ArgumentViolation, CodebaseAccess, ContentBlock,
-    ContextLine, GrepContext, ManagedDispatchFn, MessageId, PromptOutcome, StopReason,
-    SubagentError, SubagentSession, TurnCancelling, TurnRequest, WorktreeResetPort,
-    WorktreeSyncPort, DEFAULT_GLOB_PATH_CAP, DEFAULT_GREP_MATCH_CAP, GREP_CONTEXT_LINE_CEILING,
+    normalize_replaced_tools, refuse_blank_system_prompt, resolve_replaced_tools_for_defs,
+    validate_replacement, validate_tool_arguments, ArgumentProblem, ArgumentViolation,
+    CodebaseAccess, ContentBlock, ContextLine, GrepContext, ManagedDispatchFn, MessageId,
+    PromptOutcome, StopReason, SubagentError, SubagentSession, TurnCancelling, TurnRequest,
+    WorktreeResetPort, WorktreeSyncPort, DEFAULT_GLOB_PATH_CAP, DEFAULT_GREP_MATCH_CAP,
+    GREP_CONTEXT_LINE_CEILING,
 };
+pub use model_loops::SpecializedModelLoops;
 pub use repeated_calls::{RepeatedCall, RepeatedCalls, IDENTICAL_CALL_LIMIT};
 pub use tddy_subagent_worktree_api::api::change_facts::{FileCounts, LineCounts, WorktreeChange};
 
@@ -635,28 +638,6 @@ impl SubagentConfig {
     pub fn with_system_prompt(mut self, prompt: impl Into<String>) -> Self {
         self.system_prompt = Some(prompt.into());
         self
-    }
-}
-
-/// Refuse a system-prompt override that is present but says nothing.
-///
-/// The caller meant to send something, and an empty prefix reads in the transcript as a deliberate
-/// silence. It matters beyond that on the wire: `OpenAgentConversationRequest.system_prompt` is a
-/// proto3 string, where "absent" and "empty" are the same bytes — so a blank override handed to a
-/// remotely-run agent would arrive as *no* override and the conversation would quietly run under
-/// the def's prompt instead.
-///
-/// One function rather than a check at each site, because there are three: the registry that
-/// builds a local turn loop, the client that sends an open to the facilitating daemon, and the
-/// daemon that serves it. Three spellings of this rule would be three answers to the same call.
-pub fn refuse_blank_system_prompt(prompt: Option<&str>) -> Result<(), SubagentError> {
-    match prompt.is_some_and(|prompt| prompt.trim().is_empty()) {
-        true => Err(SubagentError(
-            "the system prompt override is blank: a conversation is opened with the agent's own \
-             system prompt when none is given, so send the prompt you meant or omit it"
-                .to_string(),
-        )),
-        false => Ok(()),
     }
 }
 

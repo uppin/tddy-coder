@@ -54,7 +54,14 @@ that overruns it. The function behind the port is `tddy_worktree_service::worktr
 Worktrees screen reads — so a room and that screen can never quote different totals for one checkout.
 
 A checkout git cannot read snapshots as empty rather than failing: this feeds a periodic poll whose
-only recourse is the next tick.
+only recourse is the next tick. `HEAD` is the exception, and it is asked for first, so that a slow diff
+cannot use up its time. When git gives no `HEAD` but the checkout's own files name one
+(`read_head_commit_on`), `LocalCheckout` measures `Measurement::HeadUnread`: nothing is announced or
+published, and the next tick tries again. A room that is being opened opens all the same, so that a slow
+disk does not keep a session from starting. Its metadata is an empty summary with
+`summary_unavailable: true` (`unavailable_room_metadata_json`), and the first tick that reads `HEAD`
+replaces it with the real one. A branch with no commit yet is measured as usual, with an empty
+`head_commit`.
 
 A local checkout is probed before any git runs (`probe_checkout`): with no `.git`, or a `.git`
 file naming a gitdir that does not exist, `LocalCheckout` measures `Measurement::NotARepository`
@@ -163,8 +170,9 @@ commit is authored by a fixed `tddy-daemon@tddy.invalid` identity — the object
 snapshot, not signed work, and `commit-tree` refuses outright in a repository with no configured
 identity. This is what makes reconciliation an ordinary `git fetch`: the mirror is a clone of the
 same repository, so git moves only the objects it lacks, where a cumulative patch would resend the
-whole dirty tree each time a client fell a tick behind. An unborn or unreadable `HEAD` yields a
-parentless commit rather than no ref at all.
+whole dirty tree each time a client fell a tick behind. An unborn `HEAD` yields a parentless
+commit rather than no ref at all. A `HEAD` that git did not read yields neither: that tick measures
+`HeadUnread`, and the ref stays where it was.
 
 **A bounded ring of patches.** `tick_delta` diffs consecutive WIP trees; `SessionDeltaStore` retains
 them, bounded on **both** axes — `SESSION_DELTA_RING_TICKS` (64, about two minutes at the shipped

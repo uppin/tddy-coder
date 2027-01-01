@@ -23,19 +23,7 @@ use tddy_service_replay::acp_replay::{append_acp_frame_on, session_update_frame}
 use tddy_service_replay::convert_acp::{agent_message_chunk, user_message_chunk};
 
 use crate::service::ActivityServiceImpl;
-
-/// One line of a session's agent transcript, as its follower delivers it.
-#[derive(Debug, Clone, PartialEq)]
-pub struct TranscriptLine {
-    pub session_id: String,
-    /// The OS user the session belongs to: whose sessions directory holds it.
-    pub os_user: String,
-    /// What the line says, mapped by the session's spec, in the line's order.
-    pub entries: Vec<TranscriptEntry>,
-    /// The byte just past the line in the transcript file: names a tool call the transcript alone
-    /// reports, so a re-read line names it the same.
-    pub end_offset: u64,
-}
+use tddy_session_activity_api::api::transcript_line::TranscriptLine;
 
 /// Whose call the transcript recorded, and where: what recording it — and its activity
 /// publication — needs beyond the call itself.

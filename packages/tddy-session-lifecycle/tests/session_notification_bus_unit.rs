@@ -14,9 +14,10 @@ use async_trait::async_trait;
 use tddy_daemon_kernel::session_notification::{
     SessionNotification, SessionNotificationKind, SessionNotificationSource,
 };
+use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
 use tddy_session_lifecycle::session_notifications::{
     notification_for_activity_status, notification_for_agent_tool_call,
-    RecordingSessionNotificationSubscriber, SessionNotificationBus, SessionNotificationSubscriber,
+    RecordingSessionNotificationSubscriber, SessionNotificationBus,
 };
 
 const SESSION_ID: &str = "01900000-0000-7000-8000-AABB00000001";

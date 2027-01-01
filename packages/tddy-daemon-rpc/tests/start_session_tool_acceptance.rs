@@ -126,7 +126,7 @@ async fn start_session_is_offered_with_every_eligible_host_and_the_daemons_recip
     );
     let mut recipes = vec![String::new()];
     recipes.extend(
-        tddy_workflow_recipes_api::api::recipe_names::SUPPORTED_RECIPE_NAMES
+        tddy_agent_skills_start_slash::SHIPPED_WORKFLOW_RECIPE_CLI_NAMES
             .iter()
             .map(|r| r.to_string()),
     );

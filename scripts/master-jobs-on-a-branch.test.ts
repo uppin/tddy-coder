@@ -20,8 +20,9 @@ function profileOf(run: { event: string; asked?: string }) {
   return { status: decided.status, stdout: decided.stdout.trim(), stderr: decided.stderr };
 }
 
+/** The inputs a manual run of the workflow takes; `workflow_dispatch:` with nothing under it takes none. */
 const inputsOf = (file: string) =>
-  Object.keys((Bun.YAML.parse(workflow(file)) as { on: { workflow_dispatch: { inputs: Record<string, unknown> } } }).on.workflow_dispatch.inputs);
+  Object.keys((Bun.YAML.parse(workflow(file)) as { on: { workflow_dispatch: { inputs?: Record<string, unknown> } | null } }).on.workflow_dispatch?.inputs ?? {});
 
 describe("a manual CI run on a branch", () => {
   test("builds release when it asks for it", () => {

@@ -707,7 +707,7 @@ fn a_live_coder_workspace() -> (Arc<dyn RemoteShell>, PathBuf) {
     let shell = tddy_remote_shell::CoderShell::new(
         tddy_remote_shell::CoderCredentials::new(
             var("CODER_URL"),
-            tddy_credentials::SecretString::new(var("CODER_SESSION_TOKEN")),
+            tddy_credentials_api::api::SecretString::new(var("CODER_SESSION_TOKEN")),
         ),
         tddy_remote_shell::CoderWorkspaceRef::new(owner, name),
     );

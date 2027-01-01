@@ -128,9 +128,12 @@ fn a_session_host(
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         ))
-        .with_tab_target_shell(target_shells),
+        .with_tab_target_shell(target_shells)
+        .with_host_git(suite_host_git()),
     )
 }
+
+include!("../host_git/fixture.rs");
 
 /// A wrapper node as `StartTerminalSessionRequest.wrappers` carries it.
 pub fn a_wrapper(kind: &str) -> WireLaunchNode {

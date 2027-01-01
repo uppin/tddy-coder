@@ -11,7 +11,8 @@ use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
 use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
-use tddy_session_activity::path_grants::{PathGrant, PathGrantMode, PathGrantStore};
+use tddy_session_activity::path_grants::PathGrantStore;
+use tddy_session_activity_rules::path_grants::{PathGrant, PathGrantMode};
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
 const HOME_PROJECT: &str = "019d105b-ac0f-78d3-9a89-409731145a3a";
@@ -71,6 +72,7 @@ fn test_service(
 ) -> TestDaemon {
     let daemon = TestDaemon::from_host(
         tddy_session_lifecycle::test_util::test_host(fs, sessions_base, sandbox_ports)
+            .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
             .with_host_worktrees(std::sync::Arc::new(
                 tddy_worktree_service::host_worktrees::GitHostWorktrees,
             )),

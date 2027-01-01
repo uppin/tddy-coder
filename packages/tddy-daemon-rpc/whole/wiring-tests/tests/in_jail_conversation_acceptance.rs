@@ -35,7 +35,7 @@ use tddy_sandbox_fixtures::write_exec_plan;
 use prost::Message as _;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::SessionMetadata;
-use tddy_daemon_rpc::test_util::test_service;
+use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_daemon_sandbox::sandbox_session::{
     build_sandbox_runner_env, dial_and_bridge, pick_free_loopback_port, spawn_sandbox_runner,
     SandboxRunnerSpawn,
@@ -49,7 +49,7 @@ use tddy_service::proto::session_agents_svc::{
     StreamSessionAgentsRequest,
 };
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_session_lifecycle::test_util::TEST_TOKEN;
+use tddy_session_lifecycle::test_util::{test_host, TEST_TOKEN};
 use tokio::sync::{broadcast, mpsc};
 
 /// The coordinate an in-jail agent addresses family B at. Spelled out, not imported — see the
@@ -542,10 +542,13 @@ async fn a_daemon_with_one_agent_attached(model_base_url: &str) -> DaemonServing
     )
     .expect("write session metadata");
 
-    let daemon = test_service(
-        tddy_fs_testing::disk_fs(),
-        data_dir.path().to_path_buf(),
-        std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
+    let daemon = TestDaemon::from_host(
+        test_host(
+            tddy_fs_testing::disk_fs(),
+            data_dir.path().to_path_buf(),
+            std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
+        )
+        .with_model_loops(Arc::new(tddy_discovery::subagent::SpecializedModelLoops)),
     );
     let service = daemon.as_arc();
     service.install_sandbox_rpc_bridge();

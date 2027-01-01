@@ -6,13 +6,13 @@
 use super::session_acting_identity::*;
 use std::collections::BTreeMap;
 use std::sync::Arc;
-use tddy_accounts::{
+use tddy_accounts_records::{
     AccountsError, IdentityError, LinkedIdentity, META_SUBJECT, META_SUBJECT_ID, PROVIDER_GITHUB,
 };
-use tddy_credentials::{
-    AccountId, CredentialRecord, CredentialStore, ProviderId, SecretString, SessionVaults,
-    FIRST_VERSION,
+use tddy_credentials_api::api::{
+    AccountId, CredentialRecord, CredentialVaults, ProviderId, SecretString, FIRST_VERSION,
 };
+use tddy_credentials_testing::InMemoryVaults;
 use tddy_projects::project_storage::AccountAssignment;
 use tddy_testing_commons::process_env::ProcessEnv;
 
@@ -69,40 +69,16 @@ fn a_daemon_exporting_github_tokens() -> ProcessEnv {
         .setting("GH_TOKEN", "ghp_from_the_environment")
 }
 
-fn a_daemon_where_ada_unlocked(
-    records: Vec<CredentialRecord>,
-) -> (tempfile::TempDir, SessionAccountAccess) {
-    let (dir, vaults) = vaults_where_ada_unlocked(records);
-    (dir, access_with(Some(vaults), ADAS_SESSION))
+fn a_daemon_where_ada_unlocked(records: Vec<CredentialRecord>) -> SessionAccountAccess {
+    access_with(Some(vaults_where_ada_unlocked(records)), ADAS_SESSION)
 }
 
 /// The vaults of a daemon on which Ada has unlocked hers, holding `records`.
-fn vaults_where_ada_unlocked(
-    records: Vec<CredentialRecord>,
-) -> (tempfile::TempDir, Arc<SessionVaults>) {
-    let dir = tempfile::tempdir().expect("a temporary directory");
-    let passphrase = SecretString::new(ADAS_PASSPHRASE);
-    let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        &CredentialStore::path_in(dir.path(), ADA),
-        &passphrase,
-        ADA,
-    )
-    .expect("Ada's vault is created");
-    for record in records {
-        store.put(record).expect("the record is retained");
-    }
-    let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        dir.path(),
-    ));
-    vaults
-        .unlock(ADA, &passphrase)
-        .expect("Ada's passphrase opens her vault");
-    (dir, vaults)
+fn vaults_where_ada_unlocked(records: Vec<CredentialRecord>) -> Arc<InMemoryVaults> {
+    InMemoryVaults::open_for(ADA, records)
 }
 
-fn access_with(vaults: Option<Arc<SessionVaults>>, token: &str) -> SessionAccountAccess {
+fn access_with(vaults: Option<Arc<dyn CredentialVaults>>, token: &str) -> SessionAccountAccess {
     SessionAccountAccess::new(
         &tddy_fs_testing::disk_fs(),
         vaults,
@@ -205,7 +181,7 @@ fn a_github_token_in_the_process_environment_does_not_change_the_result() {
 #[test]
 fn the_vault_backed_resolution_yields_the_assigned_accounts_pairs() {
     // Given Ada's unlocked vault holding her account
-    let (_dir, access) = a_daemon_where_ada_unlocked(ada_and_grace_held());
+    let access = a_daemon_where_ada_unlocked(ada_and_grace_held());
 
     // When her session's start resolves a project assigned to Grace's account
     let pairs = access
@@ -235,14 +211,7 @@ fn without_vaults_the_refusal_says_so_and_the_session_gets_no_pairs() {
 #[test]
 fn a_token_no_session_owns_is_refused_as_such_and_the_session_gets_no_pairs() {
     // Given a start carrying a token no session owns
-    let dir = tempfile::tempdir().expect("a temporary directory");
-    let access = access_with(
-        Some(Arc::new(SessionVaults::new(
-            std::sync::Arc::new(tddy_fs_testing::DiskFs),
-            dir.path(),
-        ))),
-        "stale-token",
-    );
+    let access = access_with(Some(InMemoryVaults::empty()), "stale-token");
 
     // When it resolves an assigned project
     let refusal = access.acting_identity(&assigned("acct-ada")).err();
@@ -261,7 +230,7 @@ fn a_token_no_session_owns_is_refused_as_such_and_the_session_gets_no_pairs() {
 #[test]
 fn an_unassigned_project_in_an_open_vault_starts_without_pairs() {
     // Given Ada's unlocked vault and a project assigning no account
-    let (_dir, access) = a_daemon_where_ada_unlocked(ada_and_grace_held());
+    let access = a_daemon_where_ada_unlocked(ada_and_grace_held());
 
     // When the start asks for the environment
     let refusal = access.acting_identity(&[]).err();
@@ -302,7 +271,7 @@ fn credential_handler_over(
 #[tokio::test]
 async fn the_credential_handler_returns_the_token_of_the_account_the_project_assigns() {
     // Given Ada's unlocked vault holding two accounts, and a project assigned to Grace's
-    let (_dir, access) = a_daemon_where_ada_unlocked(ada_and_grace_held());
+    let access = a_daemon_where_ada_unlocked(ada_and_grace_held());
     let handler = credential_handler_over(access, &assigned("acct-grace"));
 
     // When the agent asks for its GitHub token
@@ -315,7 +284,7 @@ async fn the_credential_handler_returns_the_token_of_the_account_the_project_ass
 #[tokio::test]
 async fn the_credential_handler_refuses_an_unassigned_project_with_the_resolvers_message() {
     // Given a project that assigns no account
-    let (_dir, access) = a_daemon_where_ada_unlocked(ada_and_grace_held());
+    let access = a_daemon_where_ada_unlocked(ada_and_grace_held());
     let handler = credential_handler_over(access, &[]);
 
     // When the agent asks for its GitHub token
@@ -331,7 +300,7 @@ async fn the_credential_handler_refuses_an_unassigned_project_with_the_resolvers
 #[tokio::test]
 async fn the_credential_handler_tells_an_unheld_assignment_apart_from_no_assignment() {
     // Given a project assigned to an account this host does not hold
-    let (_dir, access) = a_daemon_where_ada_unlocked(ada_and_grace_held());
+    let access = a_daemon_where_ada_unlocked(ada_and_grace_held());
     let handler = credential_handler_over(access, &assigned("acct-nobody"));
 
     // When the agent asks for its GitHub token
@@ -354,7 +323,7 @@ async fn the_credential_handler_tells_an_unheld_assignment_apart_from_no_assignm
 async fn a_github_token_in_the_daemons_environment_rescues_nothing_and_replaces_nothing() {
     // Given GITHUB_TOKEN exported in the daemon's environment
     let _env = a_daemon_exporting_github_tokens();
-    let (_dir, access) = a_daemon_where_ada_unlocked(ada_and_grace_held());
+    let access = a_daemon_where_ada_unlocked(ada_and_grace_held());
 
     // When an unassigned and an assigned project each ask for a token
     let unassigned = credential_handler_over(access.clone(), &[])
@@ -387,7 +356,7 @@ async fn the_credential_handler_names_a_vault_it_cannot_read() {
 #[tokio::test]
 async fn each_call_reads_the_vault_as_it_stands() {
     // Given a session started while Ada's session token was live, and a token owner that can expire
-    let (_dir, vaults) = vaults_where_ada_unlocked(ada_and_grace_held());
+    let vaults = vaults_where_ada_unlocked(ada_and_grace_held());
     let owner_signed_in = Arc::new(std::sync::atomic::AtomicBool::new(true));
     let signed_in = Arc::clone(&owner_signed_in);
     let access = SessionAccountAccess::new(
@@ -419,7 +388,7 @@ async fn each_call_reads_the_vault_as_it_stands() {
 #[tokio::test]
 async fn a_project_that_could_not_be_read_gives_the_session_neither_pairs_nor_a_handler() {
     // Given Ada's unlocked vault and a project row that could not be read
-    let (_dir, access) = a_daemon_where_ada_unlocked(ada_and_grace_held());
+    let access = a_daemon_where_ada_unlocked(ada_and_grace_held());
 
     // When the session's identity is resolved with no assignments to resolve
     let identity = access.session_identity("s1", None);
@@ -432,7 +401,7 @@ async fn a_project_that_could_not_be_read_gives_the_session_neither_pairs_nor_a_
 #[tokio::test]
 async fn an_assigned_project_gives_the_session_its_pairs_and_a_handler_for_the_same_account() {
     // Given Ada's unlocked vault holding two accounts, and a project assigned to Grace's
-    let (_dir, access) = a_daemon_where_ada_unlocked(ada_and_grace_held());
+    let access = a_daemon_where_ada_unlocked(ada_and_grace_held());
 
     // When the session's identity is resolved
     let identity = access.session_identity("s1", Some(&assigned("acct-grace")));
@@ -452,7 +421,7 @@ async fn an_assigned_project_gives_the_session_its_pairs_and_a_handler_for_the_s
 #[tokio::test]
 async fn a_refused_assignment_still_binds_a_handler_that_refuses_with_the_reason() {
     // Given a project assigning nothing, in Ada's open vault
-    let (_dir, access) = a_daemon_where_ada_unlocked(ada_and_grace_held());
+    let access = a_daemon_where_ada_unlocked(ada_and_grace_held());
 
     // When the session's identity is resolved
     let identity = access.session_identity("s1", Some(&[]));
@@ -475,7 +444,7 @@ fn ada_is_ada(token: &str) -> Option<String> {
 #[test]
 fn a_daemon_side_operation_gets_the_token_of_the_account_the_project_assigns() {
     // Given Ada's unlocked vault holding two accounts, and a project assigned to Grace's
-    let (_dir, vaults) = vaults_where_ada_unlocked(ada_and_grace_held());
+    let vaults = vaults_where_ada_unlocked(ada_and_grace_held());
 
     // When an operation Ada's session asks for resolves the project's token
     let token = project_github_token(
@@ -494,7 +463,7 @@ fn a_daemon_side_operation_gets_the_token_of_the_account_the_project_assigns() {
 fn a_daemon_side_operation_on_an_unassigned_project_is_refused_with_the_resolvers_message() {
     // Given Ada's unlocked vault and a project assigning no account, with GITHUB_TOKEN exported
     let _env = a_daemon_exporting_github_tokens();
-    let (_dir, vaults) = vaults_where_ada_unlocked(ada_and_grace_held());
+    let vaults = vaults_where_ada_unlocked(ada_and_grace_held());
 
     // When an operation Ada's session asks for resolves the project's token
     let token = project_github_token(
@@ -533,33 +502,16 @@ fn a_daemon_side_operation_with_no_vaults_names_that() {
 
 // ── One resolution: the account is chosen at the session's start and pinned ───────────────
 
-fn vault_of(vaults: &Arc<SessionVaults>) -> tddy_accounts::SessionVaultAccountStore {
-    tddy_accounts::SessionVaultAccountStore::new(
-        Arc::clone(vaults) as Arc<dyn tddy_credentials::CredentialVaults>,
-        Arc::new(|t: &str| (t == ADAS_SESSION).then(|| ADA.to_string())),
-    )
-}
-
 #[tokio::test]
 async fn a_start_refused_because_the_vault_was_locked_keeps_refusing_after_it_is_unlocked() {
     // Given a session started while Ada's vault was locked: no pairs, the vault's refusal
-    let dir = tempfile::tempdir().expect("a temporary directory");
     let passphrase = SecretString::new(ADAS_PASSPHRASE);
-    let store = CredentialStore::create_on(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        &CredentialStore::path_in(dir.path(), ADA),
-        &passphrase,
+    let vaults = InMemoryVaults::locked_for(
         ADA,
-    )
-    .expect("Ada's vault is created");
-    store
-        .put(a_github_account("acct-ada", "ada", "101"))
-        .expect("the record is retained");
-    let vaults = Arc::new(SessionVaults::new(
-        std::sync::Arc::new(tddy_fs_testing::DiskFs),
-        dir.path(),
-    ));
-    let identity = access_with(Some(Arc::clone(&vaults)), ADAS_SESSION)
+        ADAS_PASSPHRASE,
+        vec![a_github_account("acct-ada", "ada", "101")],
+    );
+    let identity = access_with(Some(vaults.clone()), ADAS_SESSION)
         .session_identity("s1", Some(&assigned("acct-ada")));
     let handler = identity.github_credential.expect("a handler is bound");
     let refusal = SessionIdentityRefusal::Vault(AccountsError::Locked).to_string();
@@ -578,9 +530,8 @@ async fn a_start_refused_because_the_vault_was_locked_keeps_refusing_after_it_is
 #[tokio::test]
 async fn a_start_refused_for_an_unheld_account_keeps_refusing_once_the_account_arrives() {
     // Given a session started for a project assigned to an account the vault does not hold yet
-    let (_dir, vaults) =
-        vaults_where_ada_unlocked(vec![a_github_account("acct-ada", "ada", "101")]);
-    let identity = access_with(Some(Arc::clone(&vaults)), ADAS_SESSION)
+    let vaults = vaults_where_ada_unlocked(vec![a_github_account("acct-ada", "ada", "101")]);
+    let identity = access_with(Some(vaults.clone()), ADAS_SESSION)
         .session_identity("s1", Some(&assigned("acct-grace")));
     let handler = identity.github_credential.expect("a handler is bound");
     let unknown = IdentityError::UnknownOnThisHost {
@@ -605,7 +556,7 @@ async fn a_start_refused_for_no_assignment_is_not_rescued_by_the_environment_or_
 {
     // Given GITHUB_TOKEN exported, and a session started for a project assigning nothing
     let _env = a_daemon_exporting_github_tokens();
-    let (_dir, access) = a_daemon_where_ada_unlocked(ada_and_grace_held());
+    let access = a_daemon_where_ada_unlocked(ada_and_grace_held());
     let handler = credential_handler_over(access, &[]);
 
     // When the agent asks, twice
@@ -621,9 +572,8 @@ async fn a_start_refused_for_no_assignment_is_not_rescued_by_the_environment_or_
 #[tokio::test]
 async fn the_token_stays_the_started_accounts_when_a_second_account_appears() {
     // Given a session started for Ada's account
-    let (_dir, vaults) =
-        vaults_where_ada_unlocked(vec![a_github_account("acct-ada", "ada", "101")]);
-    let access = access_with(Some(Arc::clone(&vaults)), ADAS_SESSION);
+    let vaults = vaults_where_ada_unlocked(vec![a_github_account("acct-ada", "ada", "101")]);
+    let access = access_with(Some(vaults.clone()), ADAS_SESSION);
     let handler = credential_handler_over(access, &assigned("acct-ada"));
 
     // When a second GitHub account appears in the vault
@@ -641,14 +591,15 @@ async fn the_token_stays_the_started_accounts_when_a_second_account_appears() {
 #[tokio::test]
 async fn the_started_accounts_token_is_never_replaced_by_another_accounts_when_it_is_removed() {
     // Given a session started for Ada's account, with Grace's also held
-    let (_dir, vaults) = vaults_where_ada_unlocked(ada_and_grace_held());
-    let access = access_with(Some(Arc::clone(&vaults)), ADAS_SESSION);
+    let vaults = vaults_where_ada_unlocked(ada_and_grace_held());
+    let access = access_with(Some(vaults.clone()), ADAS_SESSION);
     let handler = credential_handler_over(access, &assigned("acct-ada"));
 
     // When Ada's record is removed from the vault
-    use tddy_accounts::AccountStore;
-    vault_of(&vaults)
-        .remove(ADAS_SESSION, &github(), &AccountId::new("acct-ada"))
+    vaults
+        .use_open(ADA)
+        .expect("Ada's vault is open")
+        .remove(&github(), &AccountId::new("acct-ada"))
         .expect("the record is removed");
     let token = handler.github_token().await;
 
@@ -666,7 +617,7 @@ async fn the_started_accounts_token_is_never_replaced_by_another_accounts_when_i
 #[tokio::test]
 async fn the_commit_pairs_and_the_token_derive_from_one_record() {
     // Given a project assigned to Grace's account, in a vault holding Ada's and Grace's
-    let (_dir, access) = a_daemon_where_ada_unlocked(ada_and_grace_held());
+    let access = a_daemon_where_ada_unlocked(ada_and_grace_held());
 
     // When the session's identity is resolved
     let identity = access.session_identity("s1", Some(&assigned("acct-grace")));
@@ -879,7 +830,7 @@ fn a_local_gh_identity_relayed_by_the_session_user_keeps_its_identity() {
 #[test]
 fn a_vault_identity_relayed_by_another_os_user_is_unchanged() {
     // Given a session whose project is assigned ada's vault account
-    let (_dir, access) = a_daemon_where_ada_unlocked(ada_and_grace_held());
+    let access = a_daemon_where_ada_unlocked(ada_and_grace_held());
     let accounts = assigned("acct-ada");
     let identity = access.session_identity("s1", Some(&accounts));
     let expected = lines_of(&identity.git_environment);
@@ -949,10 +900,9 @@ fn a_github_answering_nothing() -> AccountIdentityProbe {
 #[test]
 fn a_commit_through_an_account_without_identifiers_derives_and_persists_them() {
     // Given Ada's unlocked vault holding her account with no provider identifiers
-    let (_dir, vaults) =
-        vaults_where_ada_unlocked(vec![a_github_account_without_identifiers("acct-ada")]);
-    let access = access_with(Some(Arc::clone(&vaults)), ADAS_SESSION)
-        .with_user_probe(a_github_answering_ada());
+    let vaults = vaults_where_ada_unlocked(vec![a_github_account_without_identifiers("acct-ada")]);
+    let access =
+        access_with(Some(vaults.clone()), ADAS_SESSION).with_user_probe(a_github_answering_ada());
 
     // When her session's start resolves a project assigned to it
     let identity = access.session_identity("s1", Some(&assigned("acct-ada")));
@@ -968,7 +918,7 @@ fn a_commit_through_an_account_without_identifiers_derives_and_persists_them() {
     );
     // And the vault's record now carries the identifiers, so the next start resolves directly
     let restamped = vaults
-        .get(ADA)
+        .use_open(ADA)
         .expect("Ada's vault is open")
         .get(&github(), &AccountId::new("acct-ada"))
         .expect("the vault reads")
@@ -986,8 +936,7 @@ fn a_commit_through_an_account_without_identifiers_derives_and_persists_them() {
 #[tokio::test]
 async fn a_derived_start_binds_a_handler_for_the_derived_account() {
     // Given Ada's unlocked vault holding her account with no provider identifiers
-    let (_dir, vaults) =
-        vaults_where_ada_unlocked(vec![a_github_account_without_identifiers("acct-ada")]);
+    let vaults = vaults_where_ada_unlocked(vec![a_github_account_without_identifiers("acct-ada")]);
     let access = access_with(Some(vaults), ADAS_SESSION).with_user_probe(a_github_answering_ada());
 
     // When her session's start resolves a project assigned to it
@@ -1006,7 +955,7 @@ async fn a_derived_start_binds_a_handler_for_the_derived_account() {
 fn a_commit_when_derivation_fails_is_refused_with_the_reason() {
     // Given Ada's unlocked vault holding her account with no provider identifiers, and a GitHub
     // that will not say who its token belongs to
-    let (_dir, access) =
+    let access =
         a_daemon_where_ada_unlocked(vec![a_github_account_without_identifiers("acct-ada")]);
     let access = access.with_user_probe(a_github_answering_nothing());
 
@@ -1039,7 +988,7 @@ fn a_commit_when_derivation_fails_is_refused_with_the_reason() {
 async fn a_derivation_failure_binds_a_handler_that_refuses_with_the_reason() {
     // Given Ada's unlocked vault holding her account with no provider identifiers, and a GitHub
     // that will not say who its token belongs to
-    let (_dir, access) =
+    let access =
         a_daemon_where_ada_unlocked(vec![a_github_account_without_identifiers("acct-ada")]);
     let access = access.with_user_probe(a_github_answering_nothing());
 
@@ -1062,8 +1011,7 @@ async fn a_derivation_failure_binds_a_handler_that_refuses_with_the_reason() {
 #[test]
 fn a_daemon_side_operation_reads_the_token_of_an_account_without_identifiers() {
     // Given Ada's unlocked vault holding her account with no provider identifiers
-    let (_dir, vaults) =
-        vaults_where_ada_unlocked(vec![a_github_account_without_identifiers("acct-ada")]);
+    let vaults = vaults_where_ada_unlocked(vec![a_github_account_without_identifiers("acct-ada")]);
 
     // When a daemon-side operation resolves the project's token (over the production probe,
     // which this path must never call — there is no network in this test)
@@ -1083,7 +1031,7 @@ fn a_daemon_side_operation_reads_the_token_of_an_account_without_identifiers() {
 fn a_token_only_resolution_never_asks_who_the_token_belongs_to() {
     // Given Ada's unlocked vault holding her account with no provider identifiers, and a probe
     // that fails the test if it is ever asked
-    let (_dir, access) =
+    let access =
         a_daemon_where_ada_unlocked(vec![a_github_account_without_identifiers("acct-ada")]);
     let access = access.with_user_probe(Arc::new(|_: &str| -> Result<LinkedIdentity, String> {
         panic!("a read must never derive an identity")
@@ -1123,8 +1071,7 @@ const BAD_CREDENTIALS: &str =
 #[test]
 fn a_session_with_vaults_but_no_sign_in_is_told_to_sign_in_again() {
     // Given vaults are wired, but the session holds no sign-in (resumed after a daemon restart)
-    let (_dir, vaults) =
-        vaults_where_ada_unlocked(vec![a_github_account("acct-ada", "ada", "101")]);
+    let vaults = vaults_where_ada_unlocked(vec![a_github_account("acct-ada", "ada", "101")]);
     let access = access_with(Some(vaults), "");
 
     // When a PR read resolves the project's token
@@ -1140,9 +1087,8 @@ fn a_session_with_vaults_but_no_sign_in_is_told_to_sign_in_again() {
 #[test]
 fn a_reported_github_rejection_is_recorded_against_the_vault_owner() {
     // Given Ada's session resolved her token
-    let (_dir, vaults) =
-        vaults_where_ada_unlocked(vec![a_github_account("acct-ada", "ada", "101")]);
-    let access = access_with(Some(Arc::clone(&vaults)), ADAS_SESSION);
+    let vaults = vaults_where_ada_unlocked(vec![a_github_account("acct-ada", "ada", "101")]);
+    let access = access_with(Some(vaults.clone()), ADAS_SESSION);
 
     // When GitHub answers 401 to a call made with it
     access.report_github_rejection(BAD_CREDENTIALS);
@@ -1157,8 +1103,7 @@ fn a_reported_github_rejection_is_recorded_against_the_vault_owner() {
 #[test]
 fn a_token_github_rejected_is_refused_naming_the_401_and_sign_in_again() {
     // Given GitHub has rejected Ada's token since she last signed in
-    let (_dir, vaults) =
-        vaults_where_ada_unlocked(vec![a_github_account("acct-ada", "ada", "101")]);
+    let vaults = vaults_where_ada_unlocked(vec![a_github_account("acct-ada", "ada", "101")]);
     vaults.record_github_rejection(ADA, BAD_CREDENTIALS);
     let access = access_with(Some(vaults), ADAS_SESSION);
 

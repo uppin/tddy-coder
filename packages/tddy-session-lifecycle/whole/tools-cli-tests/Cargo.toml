@@ -5,9 +5,15 @@ edition = "2021"
 publish = false
 description = "Wiring tests of tddy-session-lifecycle that need the tddy-tools binary, tddy-coder or tddy-session-sync: no product code"
 
+[features]
+# The suites' hosts run `tddy-git`, as the daemon does (`tests/host_git/fixture.rs`).
+default = ["real-git"]
+real-git = []
+
 [dependencies]
 
 [dev-dependencies]
+tddy-git = { path = "../../../tddy-git" }
 # the discovery ports' api, which this crate's test hosts wire
 tddy-discovery = { path = "../../../tddy-discovery" }
 tddy-fs-testing = { path = "../../../tddy-fs-testing" }
@@ -30,7 +36,7 @@ libc = "0.2"
 livekit = "0.12"
 serial_test = "3"
 pretty_assertions = { workspace = true }
-tddy-accounts = { path = "../../../tddy-accounts" }
+tddy-accounts-records = { path = "../../../tddy-accounts/records" }
 tddy-agent-launch = { path = "../../../tddy-agent-launch" }
 tddy-coder = { path = "../../../tddy-coder" }
 tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }
@@ -67,3 +73,8 @@ tddy-spawn = { path = "../../../tddy-spawn" }
 tddy-stdio = { path = "../../../tddy-stdio" }
 tddy-tool-engine = { path = "../../../tddy-tool-engine" }
 tddy-usage = { path = "../../../tddy-usage" }
+tddy-credentials-testing = { path = "../../../tddy-credentials/testing" }
+tddy-workflow-recipes = { path = "../../../tddy-workflow-recipes" }
+tddy-fs-contract = { path = "../../../tddy-fs/contract" }
+tddy-git-exec-contract = { path = "../../../tddy-git-exec/contract" }
+tddy-workflow = { path = "../../../tddy-workflow" }

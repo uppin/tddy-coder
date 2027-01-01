@@ -79,6 +79,7 @@ impl ProjectRpcHandler {
             return Err(Status::not_found("project not found"));
         }
         let stored = req.defaults.as_ref().map(stored_from);
+        let host_git = crate::installed_host_git(&self.host_git)?;
         project_storage::set_project_orchestrator_defaults(
             self.fs.as_ref(),
             &projects_dir,
@@ -93,6 +94,7 @@ impl ProjectRpcHandler {
         let default_remote = entries::resolve_default_remote_or_empty(
             &crate::resolved_git(&self.git)?,
             &self.fs,
+            &host_git,
             &projects_dir,
             &row.project_id,
             &repo_root,

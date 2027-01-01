@@ -28,7 +28,7 @@ use tddy_agent_launch::slot_files_over_shell::write_slot_files_through;
 use tddy_agent_launch::spec_launch::HostPtySession;
 use tddy_coding_agent_specs::slots::{self, RenderedSlots, SlotInputs};
 use tddy_core::{HookCommandParams, SessionActivityStatus, SessionTarget};
-use tddy_credentials::SecretString;
+use tddy_credentials_api::api::SecretString;
 use tddy_host_service::coder_workspaces::{
     CoderCredentialError, CoderCredentialSource, CoderCredentials,
 };

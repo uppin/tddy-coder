@@ -6,7 +6,10 @@ impl DaemonSessionHost {
     /// the ones the auth service opens at login and reopens at refresh; without them, PR status
     /// reports itself unavailable. The trunk watch's project source reads them from its shared
     /// late-bound cell, so a watch installed before this is filled too.
-    pub fn with_credential_vaults(mut self, vaults: Arc<tddy_credentials::SessionVaults>) -> Self {
+    pub fn with_credential_vaults(
+        mut self,
+        vaults: Arc<dyn tddy_credentials_api::api::CredentialVaults>,
+    ) -> Self {
         self.debug_assert_rpc_families_not_installed("with_credential_vaults");
         self.installs.credential_vaults = Some(Arc::clone(&vaults));
         if let Some(watching) = &self.installs.trunk_watching {
@@ -15,13 +18,12 @@ impl DaemonSessionHost {
         self
     }
 
-    /// Throttle the launch gate's vault prompt through `throttle` (builder): the daemon's one
-    /// [`tddy_credentials::UnlockThrottle`], shared with `UnlockVault`, so a wrong passphrase
-    /// typed into either counts against the same backoff (`#vault-prompt` 3/5). Without it a
-    /// start settles nothing and reads fail per-read, as before.
-    pub fn with_unlock_throttle(mut self, throttle: Arc<tddy_credentials::UnlockThrottle>) -> Self {
-        self.debug_assert_rpc_families_not_installed("with_unlock_throttle");
-        self.installs.unlock_throttle = Some(throttle);
+    /// Ask for a locked vault's passphrase through `gate` (builder), before a start or a running
+    /// session reads it (`#vault-prompt` 3/5). Without it a start settles nothing and reads fail
+    /// per-read, as before.
+    pub fn with_vault_gate(mut self, gate: Arc<dyn tddy_accounts_api::api::VaultGate>) -> Self {
+        self.debug_assert_rpc_families_not_installed("with_vault_gate");
+        self.installs.vault_gate = Some(gate);
         self
     }
 

@@ -1,7 +1,7 @@
 //! Acceptance: a session host that was given no workflow-recipe ports refuses what needs them.
 //! Listing sessions, through `ListSessions` and through the `WatchSessions` feed, fails without a
 //! manifest source rather than dropping the context documents; a demo VM start fails without a
-//! demo-plan reader.
+//! demo-plan reader; a managed start or resume fails without the workflow recipes.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -9,9 +9,13 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use pretty_assertions::assert_eq;
+use tddy_core::testing::{a_session_metadata, write_session_yaml};
 use tddy_rpc::{Code, Request, Status};
 use tddy_service::proto::demo_vm::StartDemoVmRequest;
-use tddy_service::proto::session::{ListSessionsRequest, SessionService, WatchSessionsRequest};
+use tddy_service::proto::session::{
+    ListSessionsRequest, ResumeSessionRequest, SessionService, StartSessionRequest,
+    WatchSessionsRequest,
+};
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::test_util::{
@@ -38,6 +42,7 @@ fn a_host_without_recipe_ports(sessions_base: PathBuf) -> DaemonSessionHost {
         builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_sandbox_testing::a_sandbox_ports(),
     )
+    .with_host_git(tddy_git_testing::repo_git())
 }
 
 fn a_sessions_base() -> tempfile::TempDir {
@@ -69,6 +74,181 @@ fn assert_names_the_missing_manifests(status: &Status) {
         "unexpected refusal: {}",
         status.message
     );
+}
+
+const PROJECT_ID: &str = "a-managed-project";
+
+/// A host with no recipe port whose `claude` is a script that touches `started` when it runs, over
+/// a registered project with an `origin`.
+struct AManagedHostWithoutRecipes {
+    host: DaemonSessionHost,
+    manager: Arc<CliSessionManager>,
+    sessions_base: tempfile::TempDir,
+    started: PathBuf,
+    repo: tempfile::TempDir,
+    _stub: tempfile::TempDir,
+}
+
+fn a_managed_host_without_recipes() -> AManagedHostWithoutRecipes {
+    let repo = tempfile::tempdir().expect("a repository");
+    let git = |args: &[&str]| {
+        let status = tddy_workspace_bins::git_stub::command()
+            .args(args)
+            .current_dir(repo.path())
+            .env("GIT_AUTHOR_NAME", "Test")
+            .env("GIT_AUTHOR_EMAIL", "t@t.com")
+            .env("GIT_COMMITTER_NAME", "Test")
+            .env("GIT_COMMITTER_EMAIL", "t@t.com")
+            .output()
+            .expect("git runs")
+            .status;
+        assert!(status.success(), "git {args:?} failed");
+    };
+    git(&["init", "-b", "main"]);
+    git(&["commit", "--allow-empty", "-m", "init"]);
+    git(&["remote", "add", "origin", repo.path().to_str().unwrap()]);
+    git(&["push", "-u", "origin", "main"]);
+
+    let sessions_base = a_sessions_base();
+    let projects = sessions_base.path().join("projects");
+    std::fs::create_dir_all(&projects).expect("the projects directory");
+    std::fs::write(
+        projects.join("projects.yaml"),
+        format!(
+            "projects:\n  - project_id: {PROJECT_ID}\n    name: managed\n    git_url: \"\"\n    main_repo_path: {}\n",
+            repo.path().display()
+        ),
+    )
+    .expect("the project is registered");
+
+    let stub = tempfile::tempdir().expect("a stub directory");
+    let started = stub.path().join("started");
+    let claude = stub.path().join("claude");
+    tddy_testing_commons::remote_target::write_executable(
+        &claude,
+        &format!(
+            "#!/bin/sh\ntouch '{}'\nexec cat >/dev/null\n",
+            started.display()
+        ),
+    );
+
+    // A real OS user: an agent launch resolves it before it reaches the recipe.
+    let user = tddy_testing_commons::os_user::this_os_user().name;
+    let config_path = stub.path().join("daemon.yaml");
+    std::fs::write(&config_path, "\n").expect("the daemon config");
+    std::fs::write(
+        stub.path().join("users.yaml"),
+        format!("- github_user: \"{user}\"\n  os_user: \"{user}\"\n"),
+    )
+    .expect("the user mapping");
+    let config =
+        tddy_daemon_kernel::config::DaemonConfig::load_on(&tddy_fs_testing::DiskFs, &config_path)
+            .expect("the config parses");
+    let base = sessions_base.path().to_path_buf();
+    let resolved_base = base.clone();
+    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
+    let host = DaemonSessionHost::new(
+        tddy_fs_testing::disk_fs(),
+        config.clone(),
+        Arc::new(move |_| Some(resolved_base.clone())),
+        base,
+        Arc::new(move |token| (token == TEST_TOKEN).then(|| user.clone())),
+        None,
+        tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+        tddy_session_lifecycle::peer_routing::PeerRouting::local_only(&config),
+        Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
+        Arc::clone(&manager),
+        tddy_session_lifecycle::test_util::coding_agents_with_binaries(
+            &tddy_fs_testing::disk_fs(),
+            tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
+            &[("claude", claude.as_path())],
+        ),
+        tddy_sandbox_testing::a_sandbox_ports(),
+    )
+    .with_host_git(tddy_git_testing::repo_git())
+    .with_harness_profiles(Arc::new(
+        tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
+    ));
+    AManagedHostWithoutRecipes {
+        host,
+        manager,
+        sessions_base,
+        started,
+        repo,
+        _stub: stub,
+    }
+}
+
+#[track_caller]
+fn assert_refused_for_want_of_recipes(status: &Status) {
+    assert_eq!(
+        (status.code, status.message.as_str()),
+        (
+            Code::FailedPrecondition,
+            "this session host was given no workflow recipes"
+        )
+    );
+}
+
+#[tokio::test]
+async fn a_managed_start_on_a_host_with_no_recipes_is_refused_and_starts_no_agent() {
+    // Given
+    let daemon = a_managed_host_without_recipes();
+
+    // When
+    let started = daemon
+        .host
+        .start_session(Request::direct(StartSessionRequest {
+            session_token: TEST_TOKEN.to_string(),
+            project_id: PROJECT_ID.to_string(),
+            session_type: "claude-cli".to_string(),
+            model: "claude-opus-4-8".to_string(),
+            recipe: "tdd".to_string(),
+            managed_codebase: true,
+            ..Default::default()
+        }))
+        .await;
+
+    // Then
+    assert_refused_for_want_of_recipes(&started.expect_err("the start must be refused"));
+    assert!(!daemon.started.exists(), "no agent is started");
+}
+
+#[tokio::test]
+async fn resuming_a_managed_session_on_a_host_with_no_recipes_is_refused_and_starts_no_agent() {
+    // Given — an inactive claude-cli session whose record names a recipe
+    let daemon = a_managed_host_without_recipes();
+    let session_id = "01900000-0000-7000-8000-0000000000ab";
+    let session_dir = daemon
+        .sessions_base
+        .path()
+        .join(tddy_core::output::SESSIONS_SUBDIR)
+        .join(session_id);
+    std::fs::create_dir_all(&session_dir).expect("the session directory");
+    let mut record = a_session_metadata()
+        .with_session_id(session_id)
+        .with_project_id(PROJECT_ID)
+        .with_repo_path(daemon.repo.path().display().to_string())
+        .build();
+    record.session_type = Some("claude-cli".to_string());
+    record.recipe = Some("tdd".to_string());
+    record.model = Some("claude-opus-4-8".to_string());
+    write_session_yaml(&tddy_fs_testing::DiskFs, &session_dir, &record);
+
+    // When
+    let resumed = daemon
+        .host
+        .resume_session(Request::direct(ResumeSessionRequest {
+            session_token: TEST_TOKEN.to_string(),
+            session_id: session_id.to_string(),
+            legacy_connect: false,
+        }))
+        .await;
+
+    // Then
+    assert_refused_for_want_of_recipes(&resumed.expect_err("the resume must be refused"));
+    assert!(daemon.manager.get(session_id).await.is_none());
+    assert!(!daemon.started.exists(), "no agent is started");
 }
 
 #[tokio::test]

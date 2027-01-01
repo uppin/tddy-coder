@@ -6,7 +6,6 @@ use tddy_rpc::{Response, Status};
 use tddy_service_interface::proto::session::{
     DeleteSessionRequest, DeleteSessionResponse, SignalSessionRequest, SignalSessionResponse,
 };
-use tddy_session_activity::session_deletion;
 use tddy_worktree_service_rules::removal::no_worktree_operations;
 use tddy_worktree_service_rules::removed_marker::worktree_removal_recorded_on;
 
@@ -116,14 +115,7 @@ impl LaunchSessions {
             );
             let label = sessions_base
                 .as_ref()
-                .map(|base| {
-                    tddy_session_activity::session_notification_publishing::resolve_session_label(
-                        &self.fs,
-                        Some(self.coding_agents.agents()),
-                        base,
-                        session_id,
-                    )
-                })
+                .map(|base| self.session_records.label_for(base, session_id))
                 .unwrap_or_else(|| session_id.to_string());
             CaptureAnnouncer {
                 bus: Arc::clone(bus),
@@ -382,7 +374,7 @@ impl LaunchSessions {
         // that does it. (Per-daemon revocation on the last detach is in `tear_down_agent_clone`;
         // this is the session-wide sweep that catches admissions whose clones were already gone.)
         self.forget_session_state(session_id).await;
-        session_deletion::close_session_room(&*self.session_rooms, session_id);
+        self.session_rooms.close(session_id.trim());
         // A target session's hook log is followed from here: stop its follower and remove the
         // log on its target before its record and worktree go.
         self.remote_hook_followers
@@ -401,6 +393,7 @@ impl LaunchSessions {
                 git: &self.git_program()?,
                 fs: &self.fs,
                 worktrees: self.worktrees.as_deref(),
+                records: &*self.session_records,
             },
             os_user,
             &sessions_base,
@@ -411,7 +404,6 @@ impl LaunchSessions {
                     dir,
                 )
             }),
-            Some(self.coding_agents.agents()),
         )
         .await?;
         log::info!("DeleteSession: successfully removed session {}", session_id);
@@ -477,11 +469,20 @@ impl LaunchSessions {
             return Ok(());
         }
         let session_dir = unified_session_dir_path(sessions_base, session_id);
-        let worktree = session_deletion::own_worktree_of(
-            &*self.fs,
-            &session_dir,
-            Some(self.coding_agents.agents()),
-        );
+        // The worktree a delete would remove: the recorded `repo_path`, when the session's kind owns
+        // one and its changeset records it as the worktree cut for it.
+        let worktree = read_session_metadata_on(&*self.fs, &session_dir)
+            .ok()
+            .filter(|metadata| {
+                self.session_records.worktree_removal_applies_to(
+                    metadata.session_type.as_deref().unwrap_or_default(),
+                )
+            })
+            .and_then(|metadata| metadata.repo_path)
+            .filter(|worktree| {
+                self.session_records
+                    .records_its_own_worktree(&session_dir, Path::new(worktree))
+            });
         match worktree {
             Some(worktree) => Err(no_worktree_operations(&format!(
                 "the delete of session {session_id}, whose worktree {worktree} would be left behind,"

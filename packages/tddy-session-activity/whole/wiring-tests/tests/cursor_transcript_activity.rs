@@ -28,8 +28,9 @@ use tddy_service_acp::proto::{acp_agent_message, content_block, session_update, 
 use tddy_service_interface::proto::activity::ActivityService;
 use tddy_session_activity::hook_request::{agent_activity_request, session_status_request};
 use tddy_session_activity::{
-    ActivityPorts, ActivityServiceImpl, NoSessionDeltaStores, SessionLabels, TranscriptLine,
+    ActivityPorts, ActivityServiceImpl, NoSessionDeltaStores, SessionLabels,
 };
+use tddy_session_activity_api::api::transcript_line::TranscriptLine;
 
 const OS_USER: &str = "ada";
 const SESSION_ID: &str = "01a20f1b-2e10-7c50-b055-b905d7b5debe";

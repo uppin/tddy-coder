@@ -18,11 +18,13 @@ use tddy_daemon_extensions::{
     PeerForwarder, ReachableSessions, ReachedSession, RemoteSnapshotSource, SessionTokenMinter,
     SplitAgentJoin, SplitRoomHosting, WorktreeSnapshot,
 };
+use tddy_daemon_kernel_api::api::live_sessions::LiveSessions;
 use tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom;
 use tddy_daemon_kernel_api::api::{AgentToolSocketBinder, UserDirs};
 use tddy_daemon_kernel_config::toolchain::TddyToolchain;
 use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_daemon_sandbox_api::api::{WorkspaceJails, WorkspaceSandbox, WorkspaceSandboxSpec};
+use tddy_git_exec_contract::GitProgram;
 use tddy_github_session_token::{
     Ed25519SigningKey, GitHubUser, SessionTokenSigner, SessionTokenVerifier, SESSION_TOKEN_TTL,
 };
@@ -32,11 +34,16 @@ use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_service_interface::proto::session::start_phase::{Boundary, Step};
 use tddy_service_interface::proto::session::start_session_event::Event;
+use tddy_service_interface::proto::session::SessionEntry as ProtoSessionEntry;
 use tddy_service_interface::proto::session::{
     DeleteSessionRequest, DeleteSessionResponse, SessionAttachment, StartKeepAlive, StartPhase,
     StartSessionEvent, StartSessionRequest, StartSessionResponse, StartTaskStarted,
 };
 use tddy_service_interface::proto::tasks::{CancelTaskRequest, CancelTaskResponse};
+use tddy_session_activity_api::api::session_labels::SessionLabels;
+use tddy_session_activity_api::api::session_records::{
+    AnswerWaitRecord, SessionCatalog, SessionDeletion, SessionEntry, SessionRecords,
+};
 use tddy_session_agents::agent_host_callbacks::{AgentHostCallbacks, AgentRoster};
 use tddy_session_agents::session_agent_clone::{
     HostedAgentClones, HostedClone, SessionAgentCloneStore,
@@ -54,6 +61,8 @@ use tddy_session_split::split_ports::{
     SplitHost, SplitSessionAgents, SplitSessionFiles, SplitSessions,
 };
 use tddy_session_split::split_session::{split_remote_tool_env_from_join, SplitSpawnTarget};
+use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
+use tddy_worktree_service_rules::branch_owner::SessionListing;
 use tokio::sync::mpsc;
 use tokio_util::sync::CancellationToken;
 
@@ -357,6 +366,7 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
         agent_tool_sockets: Arc::new(NoAgentToolSockets),
         host: rest_of_the_host,
         codebase_connections: None,
+        session_records: Arc::new(LabelsOnlyRecords),
     };
 
     AFacilitatingDaemon {
@@ -645,6 +655,7 @@ fn an_agent_roster_with_nothing_attached(
         model_registry: None,
         conversation_worktrees: None,
         session_mirrors: None,
+        model_loops: None,
         coding_agent_launcher: None,
         usage: None,
         coding_agents: Arc::new(tddy_coding_agent_specs::CodingAgentRegistry::empty()),
@@ -918,6 +929,82 @@ impl PeerForwarder for ACodebaseHost {
         Ok(frames)
     }
 }
+
+// ─── the session records ────────────────────────────────────────────────────────
+
+/// Session records a split start reads a label from and nothing else: every other question fails the
+/// test naming it.
+struct LabelsOnlyRecords;
+
+impl SessionLabels for LabelsOnlyRecords {
+    fn label_for(&self, _sessions_base: &Path, session_id: &str) -> String {
+        session_id.to_string()
+    }
+}
+
+impl SessionCatalog for LabelsOnlyRecords {
+    fn sessions_in(
+        &self,
+        _sessions_base: &Path,
+        _live: &LiveSessions,
+    ) -> anyhow::Result<Vec<SessionEntry>> {
+        not_reached_before_the_room("list the sessions")
+    }
+
+    fn branch_claims(&self, _live: LiveSessions) -> Box<dyn SessionListing> {
+        not_reached_before_the_room("read the branch claims")
+    }
+
+    fn enrich_row(
+        &self,
+        _context_docs: &dyn SessionContextDocs,
+        _session_dir: &Path,
+        _entry: &mut ProtoSessionEntry,
+    ) -> anyhow::Result<()> {
+        not_reached_before_the_room("enrich a listed row")
+    }
+
+    fn work_queue_json(&self, _session_dir: &Path) -> String {
+        not_reached_before_the_room("read a work queue")
+    }
+}
+
+impl SessionDeletion for LabelsOnlyRecords {
+    fn worktree_removal_applies_to(&self, _session_type: &str) -> bool {
+        not_reached_before_the_room("judge a worktree removal")
+    }
+
+    fn records_its_own_worktree(&self, _session_dir: &Path, _worktree: &Path) -> bool {
+        not_reached_before_the_room("read a recorded worktree")
+    }
+
+    fn delete_session_directory(
+        &self,
+        _git: &GitProgram,
+        _sessions_base: &Path,
+        _session_id: &str,
+        _projects: Option<(&dyn tddy_projects_api::api::ProjectStore, &Path)>,
+        _worktrees: Option<&dyn HostWorktrees>,
+    ) -> Result<(), Status> {
+        not_reached_before_the_room("delete a session directory")
+    }
+
+    fn delete_session_directory_keeping_worktree(
+        &self,
+        _sessions_base: &Path,
+        _session_id: &str,
+    ) -> Result<(), Status> {
+        not_reached_before_the_room("delete a session directory")
+    }
+}
+
+impl AnswerWaitRecord for LabelsOnlyRecords {
+    fn record_answer_wait(&self, _session_dir: &Path, _wait: Duration) -> std::io::Result<()> {
+        not_reached_before_the_room("record an answer wait")
+    }
+}
+
+impl SessionRecords for LabelsOnlyRecords {}
 
 // ─── the rest of the session host ───────────────────────────────────────────────
 

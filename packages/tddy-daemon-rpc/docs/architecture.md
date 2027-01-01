@@ -293,7 +293,7 @@ the orchestrator's echo — up to 5 s for one that never echoes — and running 
 delay every other orchestrator's wake and every cue by that much. An owner coming due while its wake
 is in flight is marked `due_after_flight` and re-armed for the moment that wake ends; the gap check
 then still applies, measured from `last_wake`, which only a wake that pasted sets. `try_wake` hands
-the paste to `SessionWatchStore::deliver_wake_with`, which holds no project lock across it
+the paste to `SessionWatches::deliver_wake`, which holds no project lock across it
 ([session-notifications.md § Session watches](../../tddy-session-activity/docs/session-notifications.md#session-watches-session_watches)).
 
 Pinned by `tests/project_home_watch_wake_acceptance.rs`, including

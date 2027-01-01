@@ -362,14 +362,18 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
                     tddy_fs_testing::disk_fs(),
                 ),
             ),
-            tddy_agent_launch::host_coding_agents::no_coding_agents(&tddy_fs_testing::disk_fs()),
+            tddy_agent_launch::host_coding_agents::no_coding_agents(std::sync::Arc::new(
+                tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),
+            )),
             tddy_sandbox_testing::a_sandbox_ports(),
         )
         .with_artifact_manifests(Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes))
+        .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         ))
         .with_agent_warmup(std::sync::Arc::new(AnAnsweringWarmup))
+        .with_model_loops(Arc::new(tddy_discovery::subagent::SpecializedModelLoops))
         .with_conversation_worktrees(Arc::new(tddy_subagent_worktree::GitConversationWorktrees))
         .with_session_mirrors(Arc::new(tddy_session_sync::GitSessionMirrors))
         .with_project_cloner(Arc::new(FacilitatorLocalCloner {
@@ -525,10 +529,12 @@ async fn a_fleet_with_peers(peers: &[(&str, &[&str])], model_base_url: &str) -> 
         tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_artifact_manifests(Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes))
+    .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
     .with_agent_warmup(std::sync::Arc::new(AnAnsweringWarmup))
+    .with_model_loops(Arc::new(tddy_discovery::subagent::SpecializedModelLoops))
     .with_conversation_worktrees(Arc::new(tddy_subagent_worktree::GitConversationWorktrees))
     .with_session_mirrors(Arc::new(tddy_session_sync::GitSessionMirrors));
     let session_admissions =

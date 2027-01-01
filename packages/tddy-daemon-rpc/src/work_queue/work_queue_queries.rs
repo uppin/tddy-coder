@@ -135,7 +135,7 @@ impl WorkQueueRpcHandler {
                 node_id,
                 &before.stack,
                 &updated.stack,
-                tddy_session_activity::work_queue_activity::Actor::User {
+                super::activity::Actor::User {
                     login: actor_login.to_string(),
                 },
             )
@@ -339,7 +339,7 @@ impl WorkQueueRpcHandler {
                 req.item_id.trim(),
                 &before,
                 &moved,
-                tddy_session_activity::work_queue_activity::Actor::User { login: github_user },
+                super::activity::Actor::User { login: github_user },
             )
             .await;
         }

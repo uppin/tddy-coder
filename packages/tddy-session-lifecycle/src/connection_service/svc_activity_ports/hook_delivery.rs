@@ -61,7 +61,7 @@ impl tddy_agent_launch::remote_hook_follower::HookReportDelivery for ActivityHoo
 
     async fn record_transcript_line(
         &self,
-        line: tddy_session_activity::TranscriptLine,
+        line: tddy_session_activity_api::api::transcript_line::TranscriptLine,
     ) -> Result<(), tddy_agent_launch::remote_hook_follower::HookDeliveryError> {
         use tddy_agent_launch::remote_hook_follower::HookDeliveryError;
         self.host

@@ -123,6 +123,13 @@ What differs is where the resume token is read from:
   remain-on-exit on`), so when `warp` exits its pane stays, dead, with its final screen. The option is
   set in the same tmux invocation that makes the agent's window (`new-window … ; set-option …`), so a
   `warp` that exits within milliseconds of its start still leaves its pane.
+- **The final screen is complete.** tmux closes a pane as soon as its process exits and drops what it
+  has not read from the terminal yet, which can be the token `warp` prints right before it exits. The
+  pane's process is therefore a shell that runs `warp` and, once `warp` has exited, asks the terminal
+  for its cursor position and ends on the answer: tmux answers in order, so by then it has read
+  everything `warp` printed. The session's `pid` is `warp`'s own, recorded on the pane as the tmux
+  option `@tddy_agent_pid`, so stop, delete and liveness act on `warp` and not on the shell. A pane
+  that ends without having run `warp` fails the start.
 - **The agent's exit runs the reader, a client's never does.** A watcher polls the pane
   (`display-message -p '#{pane_dead}'`, once a second). Once the agent has exited, the reader runs on
   the pane's whole scrollback (`capture-pane -p -S -`) exactly as on a PTY run's output — the last

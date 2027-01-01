@@ -14,27 +14,14 @@
 //!
 //! PRD: docs/ft/daemon/1-WIP/PRD-2026-11-16-remote-shell-remote-checkout-root.md
 
-use std::fmt;
-use std::time::Duration;
-
-use tddy_remote_shell_api::api::{RemoteShell, RemoteShellError};
+use tddy_git_api::api::{
+    RemoteBranch, RemoteCheckout, RemoteCheckoutError, RemoteWorktreeRequest, DEFAULT_BASE_REFS,
+    REMOTE_GIT_TRANSFER_DEADLINE,
+};
+use tddy_remote_shell_api::api::RemoteShell;
 
 /// The directory under the target user's home that holds tddy's clones: `~/.tddy/repos`.
 pub const REMOTE_REPOS_DIR: &str = ".tddy/repos";
-
-/// The wall-clock bound on a clone or a fetch on the target. How long one takes depends on the
-/// repository's size and the target's network, so it is the operator's call rather than the
-/// shell's one-minute default: a few hours lets a big repository arrive over a slow link, and still
-/// ends a transfer that has stalled for good.
-pub const REMOTE_GIT_TRANSFER_DEADLINE: Duration = Duration::from_secs(4 * 60 * 60);
-
-/// How long [`setup_remote_worktree`] may be given as a whole: `start_budget`, the caller's own
-/// bound, but never less than [`REMOTE_GIT_TRANSFER_DEADLINE`], which its clone and its fetch each
-/// run under — a shorter wrap would cut the transfer short.
-#[must_use]
-pub fn remote_worktree_setup_budget(start_budget: Duration) -> Duration {
-    start_budget.max(REMOTE_GIT_TRANSFER_DEADLINE)
-}
 
 /// What a clone or a fetch on the target runs under so it never waits for an answer nobody gives:
 /// `coder ssh` always allocates a pty, so git's own prompt (and the Git Credential Manager's) would
@@ -47,92 +34,6 @@ const NON_INTERACTIVE_GIT: &str = "GIT_TERMINAL_PROMPT=0 GCM_INTERACTIVE=never";
 fn transfer(args: String) -> tddy_remote_shell_api::api::ExecRequest {
     tddy_remote_shell_api::api::ExecRequest::new(format!("{NON_INTERACTIVE_GIT} git {args}"))
         .within(REMOTE_GIT_TRANSFER_DEADLINE)
-}
-
-/// The branch a remote worktree is cut on, as the start asked for it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RemoteBranch {
-    /// Create `name` from `base_ref` (a remote-tracking ref such as `origin/main`) and check it out.
-    /// `None` branches from the clone's own default integration base, resolved on the target
-    /// after its fetch ([`DEFAULT_BASE_REFS`]).
-    NewFrom {
-        name: String,
-        base_ref: Option<String>,
-    },
-    /// Check out the branch `name` the clone already has, fetching it first.
-    Existing { name: String },
-}
-
-/// What a remote cut needs to know.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RemoteWorktreeRequest {
-    /// The project's git URL: what is cloned when the target has no clone yet, and what names the
-    /// clone's directory (`qape-hq` for `git@github.com:wix-private/qape-hq.git`).
-    pub git_url: String,
-    /// The session whose worktree is cut; names the worktree directory.
-    pub session_id: String,
-    pub branch: RemoteBranch,
-}
-
-/// A checkout on the target, as the cut left it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct RemoteCheckout {
-    /// The project's clone on the target: `<home>/.tddy/repos/<repository>`.
-    pub root: String,
-    /// The session's worktree: `<root>/.worktrees/<session id>`.
-    pub worktree: String,
-    /// The branch checked out there.
-    pub branch: String,
-}
-
-/// Why a checkout could not be made on the target. Every variant that comes from a command the
-/// target ran carries what the target printed.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum RemoteCheckoutError {
-    /// The target user's home could not be read. Carries the target's words.
-    HomeUnresolved(String),
-    /// `git clone <url>` failed on the target. Carries the URL and the target's stderr.
-    Clone { url: String, stderr: String },
-    /// `git fetch` failed on the target. Carries the stderr.
-    Fetch(String),
-    /// `git worktree add` failed on the target. Carries the stderr.
-    Worktree(String),
-    /// A new branch named no base, and the clone has none of [`DEFAULT_BASE_REFS`] to branch
-    /// from. Carries the clone's root.
-    NoDefaultBase { root: String },
-    /// The shell itself failed: unreachable, timed out.
-    Shell(RemoteShellError),
-}
-
-impl fmt::Display for RemoteCheckoutError {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        match self {
-            Self::HomeUnresolved(words) => {
-                write!(f, "the target did not say where its home is: {words}")
-            }
-            Self::Clone { url, stderr } => {
-                write!(f, "cloning {url} on the target failed: {stderr}")
-            }
-            Self::Fetch(stderr) => write!(f, "fetching on the target failed: {stderr}"),
-            Self::Worktree(stderr) => {
-                write!(f, "adding the worktree on the target failed: {stderr}")
-            }
-            Self::NoDefaultBase { root } => write!(
-                f,
-                "the clone at {root} on the target has none of {} to branch a new branch from",
-                DEFAULT_BASE_REFS.join(", ")
-            ),
-            Self::Shell(error) => write!(f, "{error}"),
-        }
-    }
-}
-
-impl std::error::Error for RemoteCheckoutError {}
-
-impl From<RemoteShellError> for RemoteCheckoutError {
-    fn from(error: RemoteShellError) -> Self {
-        Self::Shell(error)
-    }
 }
 
 /// The repository name a git URL names: the last path segment without `.git`
@@ -164,11 +65,6 @@ fn target_words(output: &tddy_remote_shell_api::api::ExecOutput) -> String {
     };
     words.trim().to_string()
 }
-
-/// The remote-tracking refs a new branch that names no base is cut from, in order: what a cut on
-/// the daemon's host resolves (`remote::resolve_default_integration_base_ref`), read from the
-/// target's clone. Its remote is `origin`, because this module clones it.
-pub const DEFAULT_BASE_REFS: [&str; 3] = ["origin/master", "origin/main", "origin/HEAD"];
 
 /// The sentinels the base probe prints around the ref it found.
 const BASE_BEGIN: &str = "TDDY_REMOTE_BASE_BEGIN:";

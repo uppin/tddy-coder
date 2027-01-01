@@ -18,13 +18,14 @@ use tddy_daemon_kernel_api::api::session_notification::SessionNotificationSource
 use tddy_github_api::api::trunk_feed::{
     Conditional, RepoSlug, TrunkCommit, TrunkFeed, TrunkReadError, DEFAULT_POLL_INTERVAL_MS,
 };
-use tddy_session_activity::project_notification_log::ProjectNotificationScope;
+use tddy_session_activity::api::project_notifications::ProjectNotificationScope;
+use tddy_session_activity::api::session_watches::{
+    WatchFilter, WatchKind, WatchOptions, WatchOwner,
+};
 use tddy_session_activity::session_notifications::{
     RecordingSessionNotificationSubscriber, SessionNotificationBus,
 };
-use tddy_session_activity::session_watches::{
-    SessionWatchStore, WatchFilter, WatchKind, WatchOptions, WatchOwner,
-};
+use tddy_session_activity::session_watches::SessionWatchStore;
 use tddy_session_activity::trunk_watch::{
     SubscriberLiveness, TrunkPoller, TrunkSource, TrunkSubscription, TrunkWatcher,
 };

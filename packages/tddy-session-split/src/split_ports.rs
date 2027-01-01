@@ -34,7 +34,9 @@ use tddy_service_interface::proto::session_files::{
     ContextFileBatchChunk, ContextFileChunk, ContextManifestEntry, HostDocumentChunk,
     SessionFilesService,
 };
-use tddy_session_activity::codebase_connection::CodebaseHostSubscription;
+use tddy_session_activity_api::api::codebase_host_reports::CodebaseHostWatch;
+use tddy_session_activity_api::api::session_records::SessionRecords;
+use tddy_session_activity_rules::codebase_connection::CodebaseHostSubscription;
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
 use tddy_session_files_api::api::context_sync::ContextDirs;
 use tddy_session_files_api::api::launch_session_files::LaunchSessionFiles;
@@ -165,8 +167,10 @@ pub struct SplitSessions {
     /// The watcher of every split session's codebase host, which this start/resume subscribes the
     /// session to and its teardown unsubscribes; `None` on a host with none, which announces
     /// nothing about codebase connections.
-    pub codebase_connections:
-        Option<Arc<tddy_session_activity::codebase_connection::CodebaseConnectionWatcher>>,
+    pub codebase_connections: Option<Arc<dyn CodebaseHostWatch>>,
+    /// The host's session records: the label a session is shown as, and the answer wait a split
+    /// start records.
+    pub session_records: Arc<dyn SessionRecords>,
     /// The host's capabilities that are not fields.
     pub host: Arc<dyn SplitHost>,
 }
@@ -177,9 +181,7 @@ impl SplitSessions {
     /// by the liveness the watcher prunes with — the host's own "which sessions are live" — so a
     /// stop needs no call here.
     pub(crate) fn watch_codebase_host(&self, subscription: CodebaseHostSubscription) {
-        if let Some(watcher) = &self.codebase_connections {
-            watcher.subscribe(subscription);
-        }
+        hand_to_watch(self.codebase_connections.as_deref(), subscription);
     }
 
     /// The display label the drawer shows `session_id` as, read the same way.
@@ -188,12 +190,7 @@ impl SplitSessions {
             .user_dirs
             .sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
             .unwrap_or_else(|| self.tddy_data_dir.clone());
-        tddy_session_activity::session_notification_publishing::resolve_session_label(
-            &self.fs,
-            Some(&*self.coding_agents),
-            &sessions_base,
-            session_id,
-        )
+        self.session_records.label_for(&sessions_base, session_id)
     }
 }
 
@@ -246,6 +243,19 @@ impl RemoteSnapshotSource for HostWorktreeSnapshots {
     }
 }
 
+/// Give `subscription` to the host's codebase watch. A host with none says which session and
+/// which codebase host will go unannounced.
+fn hand_to_watch(watch: Option<&dyn CodebaseHostWatch>, subscription: CodebaseHostSubscription) {
+    match watch {
+        Some(watch) => watch.subscribe(subscription),
+        None => log::warn!(
+            "this host has no codebase-connection watcher: session {} will not be told when codebase host {} connects or disconnects",
+            subscription.session_id,
+            subscription.codebase_host
+        ),
+    }
+}
+
 /// Who bears a session token, as this daemon's keys prove it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TokenBearer {
@@ -254,4 +264,47 @@ pub enum TokenBearer {
     /// A token minted for a session's agent, naming the session it was minted for — `None` for an
     /// agent token minted before tokens named their session, which proves no session.
     Agent { session_id: Option<String> },
+}
+
+#[cfg(test)]
+mod codebase_watch_tests {
+    use super::hand_to_watch;
+    use std::sync::Mutex;
+    use tddy_session_activity_api::api::codebase_host_reports::CodebaseHostWatch;
+    use tddy_session_activity_rules::codebase_connection::CodebaseHostSubscription;
+
+    /// The subscriptions a watch was given, kept in memory.
+    #[derive(Default)]
+    struct KeptSubscriptions(Mutex<Vec<CodebaseHostSubscription>>);
+
+    impl CodebaseHostWatch for KeptSubscriptions {
+        fn subscribe(&self, subscription: CodebaseHostSubscription) {
+            self.0
+                .lock()
+                .expect("the kept subscriptions are not poisoned")
+                .push(subscription);
+        }
+    }
+
+    #[test]
+    fn a_split_sessions_codebase_subscription_is_handed_to_the_hosts_watch() {
+        // Given a host with a codebase watch
+        let watch = KeptSubscriptions::default();
+        let subscription = CodebaseHostSubscription {
+            session_id: "s1".to_string(),
+            os_user: "ada".to_string(),
+            project_id: "p1".to_string(),
+            label: "fix-login".to_string(),
+            codebase_host: "workstation-b".to_string(),
+        };
+
+        // When a split session is subscribed to its codebase host
+        hand_to_watch(Some(&watch), subscription.clone());
+
+        // Then the watch holds exactly that subscription
+        assert_eq!(
+            watch.0.into_inner().expect("not poisoned"),
+            vec![subscription]
+        );
+    }
 }

@@ -1,180 +1,8 @@
-use crate::project_notification_log::ProjectNotificationRecord;
-use crate::session_watches::SessionWatch;
-use serde::{Deserialize, Serialize};
+use crate::api::project_notifications::ProjectNotificationRecord;
+use crate::api::session_watches::{SessionWatch, WatchKind};
 use tddy_daemon_kernel_api::api::session_notification::{
-    QuestionNotice, SessionNotification, SessionNotificationKind, SessionNotificationSource,
+    SessionNotificationKind, SessionNotificationSource,
 };
-
-/// One kind of event a watch can ask for, over the log's records.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, Serialize, Deserialize)]
-#[serde(rename_all = "snake_case")]
-pub enum WatchKind {
-    /// A session asks a question: a pending `AskUserQuestion`, or a presenter's elicitation.
-    Question,
-    /// A session asks permission to run a tool.
-    Permission,
-    /// A session finished its turn (`Done`).
-    TurnFinished,
-    /// A session waits for its next prompt (`WaitingForInput` with no question).
-    WaitingForInput,
-    /// A session's agent wrote its operator (`tddy-tools notify`).
-    AgentNotification,
-    /// A session's agent ended (`#activity-wake` 1/3).
-    Ended,
-    /// A session sent a message — to the orchestrator itself or to another session
-    /// (`#activity-wake` 5/5). Selected by sender.
-    Message,
-    /// A commit landed on the project's remote trunk, or a force-push rewrote it (`#orchestra`
-    /// 5/9). The orchestrator's own activity: the one kind a watch may ask for on its owner's own
-    /// session.
-    TrunkCommit,
-    /// A work item of the owner's own queue was moved (`#workqueue` 8/14). The owner's own
-    /// activity, so a watch may ask for it on its owner's own session — but never for a move the
-    /// owner's own agent made.
-    WorkQueue,
-    /// A pull request the owner subscribes to changed on GitHub. The owner's own
-    /// activity: the daemon subscribes a work queue's owner to every PR assigned to one of its
-    /// items, and a change — merged, closed, checks settled, reviewed — is announced to that
-    /// subscriber alone.
-    GithubPr,
-    /// One of a session's activity items — a tool call as it starts and as it completes, with its
-    /// status, tool name, input and (truncated) result. High-volume: narrowed by an
-    /// [`crate::session_watches::activity::ActivityFilter`].
-    Activity,
-    /// A split-repo session's codebase host disconnected or connected again. The watched
-    /// session's activity, selected like any other kind — and the one a session's own agent is
-    /// told through its own self-watch, so it pauses and resumes repository work.
-    CodebaseConnection,
-    /// A host on the watched session's hosts roster changed (`#host-roster` 8/10) — that session's
-    /// own activity.
-    Host,
-    /// A session's agent left a turn, or came up idle (`#automations` 1/4).
-    BecameIdle,
-    /// A session's agent started a turn (`#automations` 1/4).
-    BecameActive,
-}
-
-impl WatchKind {
-    /// Every kind, in the order the tools list them.
-    pub const ALL: [WatchKind; 15] = [
-        WatchKind::Question,
-        WatchKind::Permission,
-        WatchKind::TurnFinished,
-        WatchKind::WaitingForInput,
-        WatchKind::AgentNotification,
-        WatchKind::Ended,
-        WatchKind::Message,
-        WatchKind::TrunkCommit,
-        WatchKind::WorkQueue,
-        WatchKind::GithubPr,
-        WatchKind::Activity,
-        WatchKind::CodebaseConnection,
-        WatchKind::Host,
-        WatchKind::BecameIdle,
-        WatchKind::BecameActive,
-    ];
-
-    /// The kind's name, as the tools take it.
-    pub fn as_str(self) -> &'static str {
-        match self {
-            WatchKind::Question => "question",
-            WatchKind::Permission => "permission",
-            WatchKind::TurnFinished => "turn_finished",
-            WatchKind::WaitingForInput => "waiting_for_input",
-            WatchKind::AgentNotification => "agent_notification",
-            WatchKind::Ended => "ended",
-            WatchKind::Message => "message",
-            WatchKind::TrunkCommit => "trunk_commit",
-            WatchKind::WorkQueue => "work_queue",
-            WatchKind::GithubPr => "github_pr",
-            WatchKind::Activity => "activity",
-            WatchKind::CodebaseConnection => "codebase_connection",
-            WatchKind::Host => "host",
-            WatchKind::BecameIdle => "became_idle",
-            WatchKind::BecameActive => "became_active",
-        }
-    }
-
-    /// The kind named `name`, or `None` for a name no kind has.
-    pub fn parse(name: &str) -> Option<Self> {
-        Self::ALL.into_iter().find(|kind| kind.as_str() == name)
-    }
-
-    /// The kind `record` is, or `None` for a record no watch can ask for — among them an
-    /// activity-status record carrying a question, which is the same prompt its
-    /// `pending_question` record already announced.
-    pub fn of(record: &ProjectNotificationRecord) -> Option<Self> {
-        Self::of_parts(
-            record.source,
-            record.question.as_ref(),
-            record.activity_status.as_deref(),
-        )
-    }
-
-    /// The kind the record `notification` becomes on the project log is, as [`Self::of`] answers
-    /// for that record.
-    pub fn of_notification(notification: &SessionNotification) -> Option<Self> {
-        Self::of_parts(
-            notification.source,
-            notification.question.as_ref(),
-            notification.activity_status.as_deref(),
-        )
-    }
-
-    fn of_parts(
-        source: SessionNotificationSource,
-        question: Option<&QuestionNotice>,
-        activity_status: Option<&str>,
-    ) -> Option<Self> {
-        match source {
-            SessionNotificationSource::SessionEnded => Some(Self::Ended),
-            // Which watch a session waiting on its owner's key passphrase wakes is decided where an
-            // orchestrator first has to see it (`#key-unlock` 7/7); until then no watch matches it.
-            SessionNotificationSource::PendingPassphrase => None,
-            SessionNotificationSource::Agent => Some(Self::AgentNotification),
-            SessionNotificationSource::Presenter => Some(Self::Question),
-            SessionNotificationSource::PendingQuestion => match question.map(|q| q.kind.as_str()) {
-                Some("permission") => Some(Self::Permission),
-                _ => Some(Self::Question),
-            },
-            SessionNotificationSource::ActivityStatus => {
-                if question.is_some() {
-                    return None;
-                }
-                match activity_status {
-                    Some("Done") => Some(Self::TurnFinished),
-                    Some("WaitingForInput") => Some(Self::WaitingForInput),
-                    _ => None,
-                }
-            }
-            SessionNotificationSource::AgentToolCall => Some(Self::Activity),
-            SessionNotificationSource::Message => Some(Self::Message),
-            SessionNotificationSource::TrunkCommit => Some(Self::TrunkCommit),
-            SessionNotificationSource::WorkQueue => Some(Self::WorkQueue),
-            SessionNotificationSource::GithubPr => Some(Self::GithubPr),
-            SessionNotificationSource::CodebaseConnection => Some(Self::CodebaseConnection),
-            SessionNotificationSource::Host => Some(Self::Host),
-            SessionNotificationSource::BecameIdle => Some(Self::BecameIdle),
-            SessionNotificationSource::BecameActive => Some(Self::BecameActive),
-            // No watch kind asks for a capture: it is for the operator (`#hard-stop` 2/5).
-            SessionNotificationSource::AgentCaptured => None,
-        }
-    }
-}
-
-/// Which records a watch matches: those of `session_ids`, or — with `started_by_me` — of the
-/// sessions its owner started; and of `kinds` only.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-pub struct WatchFilter {
-    pub session_ids: Vec<String>,
-    pub started_by_me: bool,
-    pub kinds: Vec<WatchKind>,
-    /// The `activity` filter, narrowing the watch's activity events to the calls it names;
-    /// `None` for a watch that narrows by nothing. Absent from a file written before watches
-    /// carried one.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub activity: Option<super::activity::ActivityFilter>,
-}
 
 /// Whether `watch` still owes `record`: the record is past the watch's position, was not already
 /// handed and acknowledged above it ([`SessionWatch::acked_above`]), and the watch matches it.
@@ -270,7 +98,7 @@ pub(super) fn watch_matches(
 #[cfg(test)]
 mod trunk_commit_tests {
     use super::*;
-    use crate::session_watches::WatchOwner;
+    use crate::api::session_watches::{WatchFilter, WatchOwner};
     use tddy_daemon_kernel_api::api::session_notification::SessionNotificationKind;
 
     const ORCHESTRATOR: &str = "01a1fdd8-0000-7000-8000-00000000000a";
@@ -390,7 +218,7 @@ mod trunk_commit_tests {
 mod github_pr_tests {
     //! A PR change is its subscriber's own activity, watched as `github_pr`.
     use super::*;
-    use crate::session_watches::WatchOwner;
+    use crate::api::session_watches::{WatchFilter, WatchOwner};
     use tddy_daemon_kernel_api::api::session_notification::SessionNotificationKind;
 
     const ORCHESTRATOR: &str = "01a1fdd8-0000-7000-8000-00000000000a";
@@ -475,7 +303,7 @@ mod codebase_connection_tests {
     //! A codebase-host transition is the split session's own activity, watched as
     //! `codebase_connection` by whoever watches that session.
     use super::*;
-    use crate::session_watches::WatchOwner;
+    use crate::api::session_watches::{WatchFilter, WatchOwner};
     use tddy_daemon_kernel_api::api::session_notification::SessionNotificationKind;
 
     const ORCHESTRATOR: &str = "01a1fdd8-0000-7000-8000-00000000000a";

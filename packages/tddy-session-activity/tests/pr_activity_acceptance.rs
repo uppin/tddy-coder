@@ -13,12 +13,13 @@ use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use tddy_daemon_kernel_api::api::session_notification::SessionNotificationSource;
 use tddy_session_activity::pr_activity::{
-    pr_activity_text, pr_changes, ChecksState, PrChange, PrRepo, PrSnapshot, PrSnapshotSource,
-    PrState, PrSubscription, PrWatcher, SubscriberLiveness,
+    pr_activity_text, pr_changes, ChecksState, PrChange, PrSnapshot, PrSnapshotSource, PrState,
+    PrSubscription, PrWatcher, SubscriberLiveness,
 };
 use tddy_session_activity::session_notifications::{
     RecordingSessionNotificationSubscriber, SessionNotificationBus,
 };
+use tddy_session_activity_rules::pull_requests::PrRepo;
 
 const PROJECT: &str = "019d105b-ac0f-78d3-9a89-409731145a3a";
 const ORCHESTRATOR_A: &str = "01a1fdd8-0000-7000-8000-00000000000a";

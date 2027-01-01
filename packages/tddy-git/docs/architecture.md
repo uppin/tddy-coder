@@ -17,13 +17,19 @@ regardless of which module holds it.
 
 The `GitPlumbing` trait and the two values it names (`GitRemoteSshEnv`, `WorktreeInfo`) live in the
 contract `tddy-git/contract`; the crate's interface (`tddy-git/api`) offers them to callers, who
-take `dyn GitPlumbing` and have the wiring fill it. The interface also holds the pure rules that
-spawn no `git`: ref-name derivation and validation, slugs, and the `.worktrees/` path rules.
+take `dyn GitPlumbing` and have the wiring fill it. The contract holds the pure rules that
+spawn no `git` (ref-name derivation and validation, slugs), which the interface re-exports beside
+its own `.worktrees/` path rules.
 `GitCli`, a unit struct in `plumbing.rs`, implements the port over the free functions below; no
 state moves. `tddy-git/testing` holds `NoGitPlumbing`, a double that panics on every call, for
 suites whose workflows never reach git; it names the contract only, as a library for tests must.
 
-### Refs (`refs.rs`) — branch and ref names
+Two ports stand beside `GitPlumbing`: `UserShellGit` (git and path probes run through the shell of
+another OS user) and `TargetCheckouts` (a session's checkout on a target). `HostGit` is the three as
+one object, which the daemon installs on its session host; `GitCli` implements it. `RepoGit`, also
+in `testing/`, runs `git` against a suite's own repository and panics on what it does not cover.
+
+### Refs (`contract/src/refs.rs`) — branch and ref names
 
 Pure string rules; no `git` probe unless stated.
 

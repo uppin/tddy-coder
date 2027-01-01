@@ -13,6 +13,7 @@ use tddy_worktree_service::host_worktrees::GitHostWorktrees;
 /// `host`, removing, reading and snapshotting worktrees with git, as a running daemon does.
 pub fn with_real_worktrees(host: DaemonSessionHost) -> DaemonSessionHost {
     host.with_host_worktrees(Arc::new(GitHostWorktrees))
+        .with_host_git(Arc::new(tddy_git::GitCli))
 }
 
 /// The test daemon over `sessions_base`, working worktrees with git.
@@ -23,4 +24,5 @@ pub fn test_service(
 ) -> TestDaemon {
     tddy_session_lifecycle::test_util::test_service(fs, sessions_base, sandbox_ports)
         .with_host_worktrees(Arc::new(GitHostWorktrees))
+        .with_host_git(Arc::new(tddy_git::GitCli))
 }

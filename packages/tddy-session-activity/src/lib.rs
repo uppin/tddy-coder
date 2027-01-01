@@ -30,7 +30,6 @@ pub mod freeze_watchdog;
 pub mod hook_decision;
 pub mod hook_request;
 pub mod idle_transitions;
-pub mod lsp_roots;
 pub mod notification_relay;
 pub mod orchestrator_presence;
 pub mod path_access;
@@ -53,20 +52,18 @@ pub mod session_notification_publishing;
 pub mod session_notification_subscribers;
 pub mod session_notifications;
 pub mod session_reader;
+pub mod session_records;
 pub mod session_watches;
 pub mod streams;
 pub mod trunk_watch;
 pub mod user_sessions_path;
-pub mod work_queue_activity;
 
 pub use crate::api::session_deltas::{DeltaLookup, DeltaScope, MeasuredDelta, SessionDeltaStores};
 pub use crate::api::session_labels::SessionLabels;
 pub use crate::service::ports::ActivityPorts;
 pub use crate::service::ports::NoSessionDeltaStores;
 pub use crate::service::ports::OsUserResolver;
-pub use service::{
-    ActivityServiceImpl, AnswerWaitPorts, TranscriptLine, SESSION_NOT_REGISTERED_YET,
-};
+pub use service::{ActivityServiceImpl, AnswerWaitPorts};
 
 /// How a session's activity deltas are numbered: the wire's absent value, the first real tick, and
 /// the rule that produces the next one.

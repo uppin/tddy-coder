@@ -119,6 +119,8 @@ What is in it is the same for both:
 - A crate `tddy-<module>-interface` has a row in `crates.json` with the class `interface`. The guard takes no other name
   for one, and no such crate for a library, a contract or a wiring node. An `:api` needs no row, and a wiring node may
   have one: the parts of a crate that is split use the API of the crate, and never the crate.
+- The unit tests of an `:api` (its `api-unit` target) are the interface's: the guard judges what they depend on by the
+  rules of an interface, and they are no dependency of the crate on its own API.
 - An `alias` is no API: the guard follows it to what it stands for.
 - Keep `api/` free of direct disk I/O too: `tddy_fs_testing::production_code_in` scans `api/` beside `src/`.
 
@@ -382,6 +384,12 @@ only.
   - `tddy-usage`: reads agent usage files on disk through `DiskFs` and opens bundled SQLite databases.
   - `tddy-process-capture`: spawns external diagnostic commands, walks `ProcessTree` via `tddy-metrics`, and writes
     `summary.json` to disk.
+- **`tddy-projects`: deep module → library** (`#flat-t4` 44, rows `P20`, `P142`, `P298` and `P220`). What was not the
+  registry left the crate first: the `project.ProjectService` adapter went to `tddy-daemon-rpc`, the lookup of
+  `tddy-remote-git-repo` (environment and `current_exe()`) to `tddy-daemon-kernel/config`, the values and the
+  `ProjectStore` port to the contract `tddy-projects/contract`, and the ref rules to `tddy-git/contract`. What is left
+  keeps nothing between calls, reaches the disk only through the `Fs` it is handed, and decides only the rules of its
+  own row. `P220` (to `tddy-core`) is cut: a library may not have it.
 - **`tddy-tui-testkit`: library for tests → wiring node (tests only)** (operator decision, 2026-12-25). It wraps a real
   `tddy_service::VirtualTuiSession`, and its only users were `tddy-e2e` and `tddy-livekit-compat-tests`, both tests-only
   wiring nodes (`tddy-e2e` is gone since `#e2e-rigs`: its suites are e2e rigs) — the class's own definition ("the
@@ -396,6 +404,11 @@ only.
   test-only ones.
 - **`tddy-daemon-extensions`, `tddy-room-client`, `tddy-workflow`: library → contract.** Their rows said "pure contract".
   The rule treats both classes alike; no row changes.
+- **`tddy-sandbox-recipes`: deep module → library** (`#flat-t4`, 2026-12-31; row `P160` leaves). The code changed first: the
+  plan values moved from `tddy-sandbox/api` to `tddy-sandbox/contract`, the recipes take a route as their own `JailRoute`, and
+  the `otool -L` lookup moved to `tddy-daemon-sandbox`. What is left turns declared tools and a named shape into a jail plan,
+  reaches the filesystem and the host's environment only through the ports it is handed, keeps nothing between calls and
+  depends on libraries and contracts.
 - **The ten per-target overrides are gone.** The class comes from the package and from the name `api`. The seven
   `bin-*` programs of deep modules are judged as their package; a program that joins implementations moves to a wiring
   package. The three fixture binaries get `testonly = True`, which makes their edges test-only.

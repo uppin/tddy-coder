@@ -123,7 +123,7 @@ pub fn build_workspace_tool_plan(
     let grants = tddy_sandbox_recipes::lower_tools(
         &tools,
         &layout.scratch_dir.join("bin"),
-        &tddy_sandbox_recipes::HostBinaryLibraries(fs.clone()),
+        &crate::host_binary_libraries::HostBinaryLibraries(fs.clone()),
     );
     // The declared tools' network (`#agent-tools 3/12`): one policy for the whole jail, the union of
     // their `network:` sections. A `none` jail starts no shim, so it picks no port for one.

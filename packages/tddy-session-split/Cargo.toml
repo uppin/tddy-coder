@@ -30,6 +30,8 @@ tddy-daemon-kernel-privilege = { path = "../tddy-daemon-kernel/privilege" }
 tddy-daemon-sandbox = { path = "../tddy-daemon-sandbox" }
 # `#fs-port`: registrations, context dirs and session dirs go through the port.
 tddy-fs-contract = { path = "../tddy-fs/contract" }
+# The git ports, named through `tddy-git`'s interface alone (`//packages/tddy-git/api` in
+# BUILD.bazel). The interface has no Cargo package, so this manifest keeps the implementation crate.
 tddy-git = { path = "../tddy-git" }
 tddy-github-session-token = { path = "../tddy-github/session-token" }
 # `PeerRouting` — which daemon serves an addressed request, and the common room a forward travels.
@@ -42,7 +44,9 @@ tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 tddy-semantic-index = { path = "../tddy-semantic-index" }
 tddy-service-interface = { path = "../tddy-service-interface" }
+# Bazel builds this crate against the :api (`tddy_session_activity_api`) and the rules alone.
 tddy-session-activity = { path = "../tddy-session-activity" }
+tddy-session-activity-rules = { path = "../tddy-session-activity/rules" }
 tddy-session-agents = { path = "../tddy-session-agents" }
 tddy-session-files = { path = "../tddy-session-files" }
 # `UserShells`: a split session reaches its user's shell through `tddy-spawn`'s interface

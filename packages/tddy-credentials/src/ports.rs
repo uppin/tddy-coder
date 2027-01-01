@@ -55,6 +55,10 @@ impl CredentialVaults for SessionVaults {
         SessionVaults::github_rejection(self, subject)
     }
 
+    fn record_github_rejection(&self, subject: &str, problem: &str) {
+        SessionVaults::record_github_rejection(self, subject, problem);
+    }
+
     fn retain(&self, subject: &str, record: CredentialRecord) -> Result<Retained, VaultError> {
         SessionVaults::retain(self, subject, record)
     }

@@ -23,34 +23,15 @@
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-11-17-session-messages.md
 
-use crate::project_notification_log::{ProjectNotificationLog, ProjectNotificationRecord};
-use crate::session_watches::matcher::WatchFilter;
-use crate::session_watches::matcher::WatchKind;
-use crate::session_watches::{SessionWatchStore, WatchOwner};
+use crate::api::project_notifications::ProjectNotificationRecord;
+use crate::api::session_inbox::{InboxMessage, InboxRead};
+use crate::api::session_watches::WatchOwner;
+use crate::project_notification_log::ProjectNotificationLog;
+use crate::session_watches::SessionWatchStore;
 use tddy_daemon_kernel_api::api::session_notification::SessionMessage;
-
-/// The longest a message's text may be, in bytes: 8 KiB.
-pub const MAX_MESSAGE_BYTES: usize = 8 * 1024;
 
 /// How many messages one read hands over; the rest wait for the next.
 pub const MAX_MESSAGES_PER_READ: usize = 50;
-
-/// Refuse a message `text` that is empty or longer than [`MAX_MESSAGE_BYTES`], saying what to send
-/// instead.
-pub fn refuse_a_bad_message_text(text: &str) -> Result<(), String> {
-    if text.is_empty() {
-        return Err(
-            "a message needs a text: give PostSessionMessage the message to send".to_string(),
-        );
-    }
-    if text.len() > MAX_MESSAGE_BYTES {
-        return Err(format!(
-            "a message is at most 8 KiB ({MAX_MESSAGE_BYTES} bytes), not {} — send less, or split it",
-            text.len()
-        ));
-    }
-    Ok(())
-}
 
 /// The `message` part of `record`, when it is one addressed to `session_id`.
 pub(crate) fn a_message_to<'a>(
@@ -66,72 +47,6 @@ pub(crate) fn a_message_to<'a>(
         .message
         .as_ref()
         .filter(|message| message.to_session_id == session_id)
-}
-
-impl WatchFilter {
-    /// The inbox watch of `session_id`: the messages addressed to it. The one watch a session that
-    /// is not an orchestrator may hold.
-    pub fn inbox_of(session_id: &str) -> Self {
-        Self {
-            session_ids: vec![session_id.to_string()],
-            started_by_me: false,
-            kinds: vec![WatchKind::Message],
-            activity: None,
-        }
-    }
-
-    /// Whether this filter is [`Self::inbox_of`] `session_id`.
-    pub fn is_inbox_of(&self, session_id: &str) -> bool {
-        *self == Self::inbox_of(session_id)
-    }
-}
-
-/// One message, as a read hands it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct InboxMessage {
-    /// The message's record in the project log.
-    pub seq: u64,
-    pub message_id: String,
-    /// The sender.
-    pub from_session_id: String,
-    /// The host the sender runs on, for a message another host relayed here (n5); `None` for a
-    /// sender on this host.
-    pub from_daemon_instance_id: Option<String>,
-    /// The sender's display label.
-    pub from: String,
-    /// The message this one replies to.
-    pub reply_to: Option<String>,
-    pub text: String,
-    pub sent_at_unix_ms: u64,
-}
-
-impl InboxMessage {
-    /// The message `record` carries, or `None` for a record that is not a message.
-    pub fn of(record: &ProjectNotificationRecord) -> Option<Self> {
-        let message = record.message.as_ref()?;
-        Some(Self {
-            seq: record.seq,
-            message_id: message.message_id.clone(),
-            from_session_id: record.session_id.clone(),
-            from_daemon_instance_id: record.daemon_instance_id.clone(),
-            from: record.label.clone(),
-            reply_to: message.reply_to.clone(),
-            text: message.text.clone(),
-            sent_at_unix_ms: record.at_unix_ms,
-        })
-    }
-}
-
-/// What one `ReadSessionMessages` hands its reader, read as it is answered.
-#[derive(Debug, Clone, PartialEq, Eq, Default)]
-pub struct InboxRead {
-    /// The unread messages addressed to the reader, oldest first, each once; at most
-    /// [`MAX_MESSAGES_PER_READ`].
-    pub messages: Vec<InboxMessage>,
-    /// Messages addressed to the reader that the log evicted before they could be read.
-    pub lost: u64,
-    /// Whether more unread messages wait after these.
-    pub has_more: bool,
 }
 
 impl SessionWatchStore {

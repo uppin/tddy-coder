@@ -22,7 +22,7 @@ impl DaemonSessionHost {
         &self,
         message: RemoteMessage,
     ) -> Result<(), String> {
-        tddy_session_activity::session_messages::refuse_a_bad_message_text(&message.text)?;
+        tddy_session_activity_rules::session_messages::refuse_a_bad_message_text(&message.text)?;
         let bus = self
             .session_notification_bus()
             .ok_or("this host has no session notification bus")?;

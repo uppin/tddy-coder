@@ -13,9 +13,9 @@ use std::path::Path;
 
 use tddy_projects::project_storage::{self, ProjectLifecycle};
 use tddy_service::proto::project::ProjectEntry;
-use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
 
 use super::project_sessions::stop_project_home_sessions;
+use super::ProjectRpcHandler;
 
 fn lifecycle_of(entry: &ProjectEntry) -> ProjectLifecycle {
     ProjectLifecycle::from_wire(&entry.deleted_at, &entry.deleted_by, &entry.restored_at)
@@ -40,10 +40,8 @@ pub(super) fn local_listing(rows: Vec<ProjectEntry>, include_deleted: bool) -> V
 /// The listing one host contributes to a fan-out, reconciled with its peers' rows: a delete or a
 /// restore this host recorded is adopted by the row's every other host, and this host's own row
 /// carries the winner's lifecycle.
-#[allow(clippy::too_many_arguments)]
 pub(super) async fn reconciled_listing(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    terminals: &DaemonTerminalSessionStore,
+    handler: &ProjectRpcHandler,
     rows: Vec<ProjectEntry>,
     include_deleted: bool,
     local_id: &str,
@@ -68,8 +66,7 @@ pub(super) async fn reconciled_listing(
         let winner = &winners[&row.project_id];
         if row.daemon_instance_id == local_id && lifecycle_of(&row) != *winner {
             heal_local_row(
-                fs,
-                terminals,
+                handler,
                 &row.project_id,
                 winner,
                 projects_dir,
@@ -87,19 +84,30 @@ pub(super) async fn reconciled_listing(
 }
 
 async fn heal_local_row(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    terminals: &DaemonTerminalSessionStore,
+    handler: &ProjectRpcHandler,
     project_id: &str,
     winner: &ProjectLifecycle,
     projects_dir: &Path,
     sessions_base: &Path,
     os_user: &str,
 ) {
-    match project_storage::adopt_project_lifecycle(fs.as_ref(), projects_dir, project_id, winner) {
+    let adopted = project_storage::adopt_project_lifecycle(
+        handler.fs.as_ref(),
+        projects_dir,
+        project_id,
+        winner,
+    );
+    match adopted {
         Ok(true) if winner.is_deleted() => {
-            if let Err(status) =
-                stop_project_home_sessions(fs, terminals, sessions_base, project_id, os_user).await
-            {
+            let stopped = stop_project_home_sessions(
+                handler.records.as_ref(),
+                &handler.terminals,
+                sessions_base,
+                project_id,
+                os_user,
+            )
+            .await;
+            if let Err(status) = stopped {
                 log::warn!(
                     "ListProjects: adopted a delete of {project_id} but could not stop its main: {}",
                     status.message

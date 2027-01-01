@@ -151,6 +151,7 @@ fn test_service(
 ) -> TestDaemon {
     let daemon = TestDaemon::from_host(
         tddy_session_lifecycle::test_util::test_host(fs, sessions_base, sandbox_ports)
+            .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
             .with_host_worktrees(std::sync::Arc::new(
                 tddy_worktree_service::host_worktrees::GitHostWorktrees,
             )),
@@ -208,6 +209,7 @@ async fn a_claude_capable_project_home_world() -> World {
         tddy_sandbox_testing::a_sandbox_ports(),
     )
     .with_artifact_manifests(Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes))
+    .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ));

@@ -13,10 +13,10 @@ pub(crate) fn orchestration_mark_proto(
 
 /// `liveness` as `SessionEntry` carries it (`#live-truth` 3/5).
 pub(crate) fn liveness_on_the_wire(
-    liveness: tddy_session_activity::session_reader::SessionLiveness,
+    liveness: tddy_session_activity_api::api::session_records::SessionLiveness,
 ) -> tddy_service_interface::proto::session::SessionLiveness {
     use tddy_service_interface::proto::session::SessionLiveness as Wire;
-    use tddy_session_activity::session_reader::SessionLiveness;
+    use tddy_session_activity_api::api::session_records::SessionLiveness;
     match liveness {
         SessionLiveness::Live => Wire::Live,
         SessionLiveness::Unreachable => Wire::Unreachable,
