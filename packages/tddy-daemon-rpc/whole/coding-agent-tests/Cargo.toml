@@ -1,0 +1,40 @@
+[package]
+name = "tddy-daemon-rpc-whole-coding-agent-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-daemon-rpc over real coding-agent conversations and approval routes: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+async-trait = "0.1"
+futures-util = "0.3"
+pretty_assertions = { workspace = true }
+serde_json = "1"
+serial_test = "3"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "sync", "test-util", "time"] }
+tddy-agent-backend = { path = "../../../tddy-agent-backend" }
+tddy-agent-launch = { path = "../../../tddy-agent-launch" }
+tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }
+tddy-coding-subagent = { path = "../../../tddy-coding-subagent" }
+tddy-core = { path = "../../../tddy-core", features = ["testing"] }
+tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
+tddy-daemon-rpc = { path = "../.." }
+tddy-discovery = { path = "../../../tddy-discovery" }
+tddy-fs-contract = { path = "../../../tddy-fs/contract" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-sandbox-contract = { path = "../../../tddy-sandbox/contract" }
+tddy-github-session-token = { path = "../../../tddy-github/session-token" }
+tddy-rpc = { path = "../../../tddy-rpc" }
+tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
+tddy-service = { path = "../../../tddy-service" }
+tddy-service-acp = { path = "../../../tddy-service/acp" }
+tddy-service-replay = { path = "../../../tddy-service/replay" }
+tddy-session-lifecycle = { path = "../../../tddy-session-lifecycle" }
+tddy-spawn = { path = "../../../tddy-spawn" }
+tddy-testing-commons = { path = "../../../tddy-testing-commons" }
+tddy-tool-engine = { path = "../../../tddy-tool-engine" }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
+tddy-worktree-service = { path = "../../../tddy-worktree-service" }

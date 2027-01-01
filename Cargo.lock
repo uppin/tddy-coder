@@ -13481,6 +13481,42 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-daemon-rpc-whole-coding-agent-tests"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "futures-util",
+ "pretty_assertions",
+ "serde_json",
+ "serial_test",
+ "tddy-agent-backend",
+ "tddy-agent-launch",
+ "tddy-coding-agent-specs",
+ "tddy-coding-subagent",
+ "tddy-core",
+ "tddy-daemon-kernel",
+ "tddy-daemon-rpc",
+ "tddy-discovery",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
+ "tddy-github-session-token",
+ "tddy-rpc",
+ "tddy-sandbox-contract",
+ "tddy-sandbox-testing",
+ "tddy-service",
+ "tddy-service-acp",
+ "tddy-service-replay",
+ "tddy-session-lifecycle",
+ "tddy-spawn",
+ "tddy-testing-commons",
+ "tddy-tool-engine",
+ "tddy-workspace-bins",
+ "tddy-worktree-service",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "tddy-daemon-rpc-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
