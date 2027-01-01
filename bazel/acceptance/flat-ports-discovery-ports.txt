@@ -3,7 +3,6 @@
 # build <label> must build; test <label> must build and pass; excluded <file> <todo> is left out of Bazel.
 test //tools/flat-dependencies:guard_test
 test //tools/flat-dependencies:lines_test
-test //packages/tddy-acp:tddy-acp-unit
 test //packages/tddy-model-registry:test-provider_agent_acceptance
 test //packages/tddy-agent-launch:nonhermetic-test-agent_git_ssh_acceptance
 test //packages/tddy-agent-launch:nonhermetic-test-clone_askpass_acceptance

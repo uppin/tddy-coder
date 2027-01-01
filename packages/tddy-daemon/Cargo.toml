@@ -63,7 +63,7 @@ tddy-fs = { path = "../tddy-fs" }
 tddy-fs-contract = { path = "../tddy-fs/contract" }
 # The moved model registry: `runtime.rs` opens the store and registers both of its services, and
 # `connection_service` resolves registry assistants as `--agent` targets. `sqlx`,
-# `agent-client-protocol` and `tddy-acp` left with it.
+# `agent-client-protocol` left with it.
 tddy-model-registry = { path = "../tddy-model-registry" }
 tddy-bsp = { path = "../tddy-bsp" }
 tddy-session-catalog = { path = "../tddy-session-catalog" }

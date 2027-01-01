@@ -18,11 +18,6 @@
       "class": "deep_module",
       "note": "accounts.AccountsService \u2014 what a person can see and curate in a daemon's credential store"
     },
-    "tddy-acp": {
-      "path": "packages/tddy-acp",
-      "class": "deep_module",
-      "note": "Shared ACP glue for tddy: unified client, the workflow ACP agent, and event/intent mapping"
-    },
     "tddy-acp-stub": {
       "path": "packages/tddy-acp-stub",
       "class": "library_for_tests",

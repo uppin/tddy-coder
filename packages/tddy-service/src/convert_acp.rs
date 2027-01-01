@@ -1,6 +1,6 @@
 //! Conversion between tddy-core types and the `AcpService` protobuf mirror of ACP.
 //!
-//! This is the prost-typed counterpart of `tddy_acp::mapping` (which maps the same internal types
+//! This is the prost-typed counterpart of `tddy_coder::mapping` (which maps the same internal types
 //! to the JSON-RPC `agent_client_protocol` structs). Keeping the two in lockstep is what makes the
 //! JSON-RPC edge a mechanical translation.
 //!
@@ -34,7 +34,7 @@ use tddy_service_replay::convert_acp::{
 
 /// Stateless outbound: a Presenter event → the single `SessionUpdate` that represents it, or `None`
 /// for events with no 1:1 ACP surface **or** those that need stateful handling (tool-call lifecycle /
-/// Plan synthesis — see `OutboundState`). Mirrors the informational side of `tddy_acp::mapping`.
+/// Plan synthesis — see `OutboundState`). Mirrors the informational side of `tddy_coder::mapping`.
 pub fn presenter_event_to_session_update(event: &PresenterEvent) -> Option<SessionUpdate> {
     match event {
         PresenterEvent::AgentOutput(text) => Some(agent_message_chunk(text.clone())),
@@ -60,7 +60,7 @@ pub fn presenter_event_to_session_update(event: &PresenterEvent) -> Option<Sessi
 
 /// Outbound: the options a blocked clarification offers, as ACP permission options — one per choice
 /// plus an "Other" affordance when a custom answer is allowed. Prost mirror of
-/// `tddy_acp::mapping::clarification_permission_options`; option ids (`option-{i}`, `other`) match so
+/// `tddy_coder::mapping::clarification_permission_options`; option ids (`option-{i}`, `other`) match so
 /// the inbound decode below and the JSON-RPC edge agree.
 pub fn clarification_permission_options(question: &ClarificationQuestion) -> Vec<PermissionOption> {
     let mut options: Vec<PermissionOption> = question

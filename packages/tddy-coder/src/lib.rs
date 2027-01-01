@@ -10,6 +10,7 @@ pub mod conversation_spawn_relay;
 pub mod headless_from_spec;
 mod livekit_terminal;
 pub mod local_tui;
+pub mod mapping;
 pub mod participant_host;
 pub mod plain;
 mod provider_route_arg;
