@@ -6,6 +6,7 @@ use crate::{
 };
 
 use super::dependents::{Dependents, NamedIn};
+use super::interface_origin;
 use super::malformed;
 use super::new_crate::{self, NewCrate};
 
@@ -51,11 +52,7 @@ impl Move {
         })?;
 
         Ok(Move {
-            origin: destination::Destination::read_on(
-                workspace.fs,
-                workspace.root,
-                &home.crate_dir,
-            )?,
+            origin: destination::Destination::read_in(workspace, &home.crate_dir)?,
             destination: new_crate::destination_of(workspace, op, destination)?,
             reexport: op.reexport.unwrap_or(Reexport::None),
             creates: NewCrate::named_by(op),
@@ -79,18 +76,15 @@ impl Move {
         let module = home.path.last().cloned().ok_or_else(|| {
             malformed("a cluster member names no module — a module path is at least one identifier")
         })?;
+        let origin = destination::Destination::read_in(workspace, &home.crate_dir)?;
 
         Ok(Move {
-            origin: destination::Destination::read_on(
-                workspace.fs,
-                workspace.root,
-                &home.crate_dir,
-            )?,
+            source: origin.module_file(&home.path),
+            origin,
             destination: destination.clone(),
             reexport,
             // A member is one module of a set; what the set creates is the cluster's to carry.
             creates: None,
-            source: format!("{}/src/{}.rs", home.crate_dir, home.path.join("/")),
             module,
             home: home.clone(),
         })
@@ -215,7 +209,7 @@ impl Move {
 
         let path = format!("{}/Cargo.toml", self.destination.dir);
         let text = workspace.read(&path)?;
-        let origin = workspace.read(&format!("{}/Cargo.toml", self.origin.dir))?;
+        let origin = interface_origin::manifest_of(workspace, &self.origin)?;
 
         let lines_for = |table, named: &BTreeSet<String>| {
             self.dependency_lines(workspace, &text, &origin, table, named)
@@ -369,7 +363,7 @@ impl Move {
         dependents: &Dependents,
     ) -> Result<Vec<FileEdit>> {
         let mut changes = Vec::new();
-        for (directory, named_in) in dependents.each() {
+        for (directory, named_in) in dependents.with_a_manifest() {
             let path = format!("{directory}/Cargo.toml");
             let text = workspace.read(&path)?;
             let named = &self.destination.extern_name;

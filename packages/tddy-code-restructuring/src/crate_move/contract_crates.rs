@@ -9,10 +9,11 @@ use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use super::bazel_deps::{build_file_at, declaring_calls, dependencies_of, joined, read, Table};
 use super::build_file;
+use super::dependents::NamedIn;
 use super::destination::Destination;
 use super::manifest_edits::target_tables::declares_dependency_in_any_table;
 use super::manifest_edits::{declared_path, declares_dependency_in_either_table, normalized};
-use super::{malformed, Result};
+use super::{interface_origin, malformed, Result};
 use crate::registry::Workspace;
 use crate::rust_build::MODULE_FILE;
 use crate::RestructureError;
@@ -80,8 +81,14 @@ fn listed(
     attribute: &'static str,
 ) -> Result<BTreeMap<String, String>> {
     let calls = build_file::calls(text);
+    // `declaring_calls` passes an interface's rule by, which is the one its own build file has.
+    let of_an_interface = calls.iter().position(|call| call.rule == INTERFACE_RULE);
+    let listing = match of_an_interface {
+        Some(index) => vec![(index, attribute)],
+        None => declaring_calls(text, attribute),
+    };
     let mut found = BTreeMap::new();
-    for (index, attribute) in declaring_calls(text, attribute) {
+    for (index, attribute) in listing {
         for label in build_file::labels_of(text, &calls[index], attribute) {
             if let Some(name) = interface_at(workspace, &label)? {
                 found.insert(name, label);
@@ -167,6 +174,8 @@ pub(crate) struct CarriedInterfaces {
     pub(crate) directory: String,
     pub(crate) deps: BTreeSet<String>,
     pub(crate) dev_deps: BTreeSet<String>,
+    /// The directories of the interfaces that go on naming what moved, which list the destination.
+    pub(crate) named_by_interfaces: BTreeMap<String, NamedIn>,
 }
 
 impl CarriedInterfaces {
@@ -203,10 +212,16 @@ impl Crossing {
         origin: &Destination,
         destination: &Destination,
     ) -> Result<Self> {
+        let mut named_at_the_origin = ContractCrates::of(workspace, &origin.dir)?;
+        if origin.is_an_interface() {
+            // What leaves an interface may go on naming it.
+            let (name, label) = (origin.extern_name.clone(), format!("//{}:api", origin.dir));
+            named_at_the_origin.for_code.insert(name, label);
+        }
         Ok(Crossing {
             origin_directory: origin.dir.clone(),
-            origin_manifest: workspace.read(&format!("{}/Cargo.toml", origin.dir))?,
-            origin: ContractCrates::of(workspace, &origin.dir)?,
+            origin_manifest: interface_origin::manifest_of(workspace, origin)?,
+            origin: named_at_the_origin,
             destination: ContractCrates::of(workspace, &destination.dir)?,
             carried: CarriedInterfaces {
                 directory: destination.dir.clone(),
@@ -320,8 +335,11 @@ pub(crate) fn undeclared(
         Some(_) => build_file_at(workspace, &origin.dir),
         None => Ok(None),
     });
-    let manifest = format!("{}/Cargo.toml", origin.dir);
+    let manifest = interface_origin::declaring_manifest(origin);
     let declared_by_none = match build_file {
+        Ok(Some((path, _))) if origin.is_an_interface() => {
+            format!("{manifest} gives no line for, whether or not {path} lists it")
+        }
         Ok(Some((path, text))) => match label_listed_for(&text, name) {
             Some(label) => format!("{path} lists as `{label}` but {manifest} does not declare"),
             None => format!("neither {manifest} nor {path} declares"),

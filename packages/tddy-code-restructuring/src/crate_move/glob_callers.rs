@@ -8,13 +8,13 @@
 use std::collections::BTreeSet;
 use std::ops::Range;
 
+use super::module_home::module_path_in;
 use super::source_scan::{masked_code, sightings};
 use super::survey::resolved_against;
 use super::{
     header, malformed, manifest_edits, reexports, use_group, CallerRewrite, ItemReferences, Move,
     PlannedRewrite, Result,
 };
-use crate::item_anchor::module_path_of_on;
 use crate::registry::Workspace;
 
 /// The re-pointing of every glob of the module in `file`, in each file outside `travelling` that
@@ -31,7 +31,7 @@ pub(super) fn repointed(
     declarations: &[ItemReferences],
     travelling: &BTreeSet<String>,
 ) -> Result<Vec<(CallerRewrite, PlannedRewrite)>> {
-    let module = module_path_of_on(workspace.fs, workspace.root, file)?.join("::");
+    let module = module_path_in(workspace, file)?.join("::");
     let callers: BTreeSet<&String> = declarations
         .iter()
         .flat_map(|item| &item.referenced_at)
@@ -141,7 +141,7 @@ fn names(
     );
     let resolved = if relative {
         // A test, example or bench is a crate of its own: its `crate::` is never the origin's.
-        let Ok(path) = module_path_of_on(workspace.fs, workspace.root, caller) else {
+        let Ok(path) = module_path_in(workspace, caller) else {
             return Ok(false);
         };
         let Some((crate_name, above)) = path.split_first() else {

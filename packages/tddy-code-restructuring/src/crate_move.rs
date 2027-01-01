@@ -432,6 +432,8 @@ mod glob_callers_tests;
 #[cfg(test)]
 mod interface_destination_tests;
 #[cfg(test)]
+mod interface_origin_tests;
+#[cfg(test)]
 mod new_interface_tests;
 #[cfg(test)]
 mod package_lists_tests;
@@ -440,6 +442,8 @@ pub(crate) mod sharers;
 pub(crate) mod unlisted;
 
 mod interface_destination;
+
+mod interface_origin;
 
 mod glob_callers;
 

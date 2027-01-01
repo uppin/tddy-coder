@@ -9,7 +9,7 @@ use super::{
 };
 use crate::edit::WorkspaceEdit;
 use crate::overlay::Overlay;
-use crate::plan::Plan;
+use crate::plan::{Plan, RefactorKind};
 use crate::registry::Workspace;
 use crate::Result;
 
@@ -160,16 +160,17 @@ impl AWorkspace {
     pub(super) fn resolving(&self, line: &str) -> std::result::Result<WorkspaceEdit, String> {
         let plan = Plan::parse(&format!("{HEADER}\n{line}\n")).expect("the plan parses");
         let (workspace, op) = (self.workspace(), &plan.ops[0]);
+        let references = &mut StatedReferences(self.references.clone());
         let edit = if line == MOVING_THE_TEST {
             super::read_test_binary_move(&workspace, op)
                 .and_then(|moving| test_binary_resolution(&workspace, &moving))
                 .map(|resolution| resolution.edit)
+        } else if op.op == RefactorKind::MoveClusterToCrate {
+            super::cluster::named_by(&workspace, op)
+                .and_then(|cluster| super::cluster_resolution(references, &workspace, &cluster))
+                .map(|resolution| resolution.edit)
         } else {
-            resolve(
-                &mut StatedReferences(self.references.clone()),
-                &workspace,
-                op,
-            )
+            resolve(references, &workspace, op)
         };
         edit.map_err(|refusal| refusal.to_string())
     }

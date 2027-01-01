@@ -17,7 +17,7 @@ use super::build_file::{self, Call};
 use super::contract_crates::CarriedInterfaces;
 use super::destination::declared_package_name;
 use super::manifest_edits::{self, declared_path, normalized};
-use super::{malformed, Result};
+use super::{interface_origin, malformed, Result};
 use crate::edit::{FileEdit, WorkspaceEdit};
 use crate::registry::Workspace;
 use crate::rust_build::{BUILD_FILES, MODULE_FILE};
@@ -70,6 +70,10 @@ pub(crate) fn declared(
         let text = file.declaring(&declarations)?;
         build_files.insert(file.path, (file.before, text));
     }
+    let label = || label_of(workspace, &manifests, &carried.directory);
+    build_files.extend(interface_origin::naming_the_destination(
+        workspace, carried, label,
+    )?);
     Ok(with_build_files(edit, build_files))
 }
 

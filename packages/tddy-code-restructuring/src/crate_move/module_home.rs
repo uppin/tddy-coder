@@ -57,6 +57,37 @@ impl ModuleHome {
     }
 }
 
+/// The module path of the library file `file`, from the extern name of its crate: `["x", "a", "b"]`, or
+/// `["x_api", "api", "a"]` in an interface.
+///
+/// # Errors
+///
+/// Refuses a file outside its crate's library, and one in no crate.
+pub(crate) fn module_path_in(workspace: &Workspace<'_>, file: &str) -> Result<Vec<String>> {
+    let krate = crate_holding(workspace, file).and_then(|dir| {
+        let kind = destination::DestinationKind::at(workspace, &dir)?;
+        Ok((kind == destination::DestinationKind::Interface).then_some(dir))
+    });
+    let Some(dir) = krate? else {
+        return crate::item_anchor::module_path_of_on(workspace.fs, workspace.root, file);
+    };
+    let interface = destination::Destination::read_in(workspace, &dir)?;
+    let below = file
+        .strip_prefix(&format!("{dir}/"))
+        .and_then(|below| below.strip_suffix(".rs"))
+        .unwrap_or_default();
+    let mut path = vec![interface.extern_name];
+    if below == "lib" {
+        return Ok(path);
+    }
+    path.extend(interface.kind.modules_path());
+    path.extend(below.split('/').map(str::to_string));
+    if path.last().is_some_and(|last| last == "mod") {
+        path.pop();
+    }
+    Ok(path)
+}
+
 /// Resolve a module file to the crate that owns it and the file that declares it.
 ///
 /// This is what lets a **directory-shaped** subsystem move. `source_crate_of` requires
@@ -73,7 +104,9 @@ impl ModuleHome {
 /// looked for.
 pub fn module_home(workspace: &Workspace<'_>, source: &str, module: &str) -> Result<ModuleHome> {
     let crate_dir = crate_holding(workspace, source)?;
-    let src_prefix = format!("{crate_dir}/src/");
+    let kind = destination::DestinationKind::at(workspace, &crate_dir)?;
+    let modules_dir = kind.modules_dir(&crate_dir);
+    let src_prefix = format!("{modules_dir}/");
     let within_src = source.strip_prefix(&src_prefix).ok_or_else(|| {
         malformed(format!(
             "`{source}` is not under `{src_prefix}` — `move_module_to_crate` moves a module \
@@ -81,12 +114,14 @@ pub fn module_home(workspace: &Workspace<'_>, source: &str, module: &str) -> Res
         ))
     })?;
 
-    let path = module_path_within_src(within_src, module)?;
-    let declared_in = if path.len() == 1 {
-        format!("{crate_dir}/src/lib.rs")
-    } else {
-        parent_declaring_file(workspace, &crate_dir, &path[..path.len() - 1])?
+    let below = module_path_within_src(within_src, module)?;
+    let declared_in = match below.split_last() {
+        Some((_, parent)) if !parent.is_empty() => {
+            parent_declaring_file(workspace, &modules_dir, parent)?
+        }
+        _ => kind.declares_modules_in(&crate_dir),
     };
+    let path = [kind.modules_path(), below].concat();
 
     Ok(ModuleHome {
         crate_dir,
@@ -126,12 +161,12 @@ fn module_path_within_src(within_src: &str, module: &str) -> Result<Vec<String>>
 /// The parent's own module file — `<parent>.rs` or `<parent>/mod.rs`.
 fn parent_declaring_file(
     workspace: &Workspace<'_>,
-    crate_dir: &str,
+    modules_dir: &str,
     parent: &[String],
 ) -> Result<String> {
     let parent_base = parent.join("/");
-    let as_rs = format!("{crate_dir}/src/{parent_base}.rs");
-    let as_mod = format!("{crate_dir}/src/{parent_base}/mod.rs");
+    let as_rs = format!("{modules_dir}/{parent_base}.rs");
+    let as_mod = format!("{modules_dir}/{parent_base}/mod.rs");
 
     if workspace.root.join(&as_rs).exists() {
         return Ok(as_rs);

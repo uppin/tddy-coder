@@ -18,7 +18,7 @@ use crate::plan::RefactorOp;
 use crate::registry::Workspace;
 use crate::RestructureError;
 
-use super::{new_interface, package_lists, Result};
+use super::{interface_origin, new_interface, package_lists, Result};
 
 /// The crate a move creates: where, and under which `[package] name`.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -117,7 +117,7 @@ impl NewCrate {
         if new_interface::is_created_by(workspace, self)? {
             return new_interface::skeleton(workspace, self);
         }
-        let origin_manifest = workspace.read(&format!("{}/Cargo.toml", origin.dir))?;
+        let origin_manifest = interface_origin::manifest_of(workspace, origin)?;
         let mut manifest = format!("[package]\nname = \"{}\"\n", self.package);
         for key in ["version", "edition"] {
             if let Some(line) = manifest_edits::package_line(&origin_manifest, key) {

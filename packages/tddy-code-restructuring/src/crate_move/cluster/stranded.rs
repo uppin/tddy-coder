@@ -1,3 +1,4 @@
+use crate::crate_move::destination::Destination;
 use crate::crate_move::new_crate;
 use crate::crate_move::source_scan::items_of_module;
 use std::path::Path;
@@ -72,7 +73,10 @@ pub(crate) fn stranded_siblings(
         let origin_names_it_back = if module.moving.reexport == Reexport::None {
             let crate_dir = module.crate_dir();
             if !sources.contains_key(crate_dir) {
-                sources.insert(crate_dir.to_string(), sources_of(workspace, crate_dir)?);
+                sources.insert(
+                    crate_dir.to_string(),
+                    sources_of(workspace, &module.moving.origin)?,
+                );
             }
             let callers = siblings_naming(&sources[crate_dir], module, &moving);
             if callers.is_empty() {
@@ -192,24 +196,30 @@ fn items_of_the_crate_root(
     module: &MovingModule,
     paths: &[String],
 ) -> Result<Vec<String>> {
-    let root = workspace.read(&format!("{}/src/lib.rs", module.crate_dir()))?;
+    let origin = &module.moving.origin;
+    let root = workspace.read(&origin.declares_modules_in())?;
     let declared: BTreeSet<String> = items_of_module(&root)
         .children
         .into_iter()
         .map(|child| child.name)
         .collect();
-    let origin = &module.moving.origin.extern_name;
+    let in_the_root =
+        format!("{}::", origin.extern_name) + &in_modules(&origin.kind.modules_path());
 
     Ok(paths
         .iter()
         .filter(|path| {
-            path.strip_prefix(origin.as_str())
-                .and_then(|inside| inside.strip_prefix("::"))
+            path.strip_prefix(in_the_root.as_str())
                 .and_then(|inside| inside.split("::").next())
                 .is_some_and(|first| !declared.contains(first))
         })
         .cloned()
         .collect())
+}
+
+/// `modules` as the start of a path: `api::`, and nothing for none.
+fn in_modules(modules: &[String]) -> String {
+    modules.iter().map(|module| format!("{module}::")).collect()
 }
 
 /// One module a plan moves out of the crate that holds it.
@@ -293,15 +303,16 @@ struct CrateSource {
 /// # Errors
 ///
 /// Refuses when a file under the crate's `src/` cannot be read.
-fn sources_of(workspace: &Workspace<'_>, crate_dir: &str) -> Result<Vec<CrateSource>> {
-    let src = format!("{crate_dir}/src");
+fn sources_of(workspace: &Workspace<'_>, krate: &Destination) -> Result<Vec<CrateSource>> {
+    let src = krate.modules_dir();
     let mut sources = Vec::new();
 
     for path in rust_files_under(workspace.fs, workspace.root, &src) {
-        let home = module_path_of(
+        let below = module_path_of(
             path.strip_prefix(&format!("{src}/"))
                 .unwrap_or(path.as_str()),
         );
+        let home = [krate.kind.modules_path(), below].concat();
         sources.push(CrateSource {
             text: workspace.read(&path)?,
             path,
