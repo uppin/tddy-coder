@@ -90,6 +90,14 @@ pub enum SessionNotificationSource {
     /// agent (`#hard-stop` 2/5). Carries a [`CaptureNotice`]: where the capture is and why it was
     /// taken. AttentionRequired: the operator should know a capture exists.
     AgentCaptured,
+    /// The hook-log follower of a session whose agent runs on a target — the only way that
+    /// session's hooks and `tddy-tools send` messages reach this daemon — is not receiving them:
+    /// it stalled (the log grows but nothing is delivered), the target cannot be reached, or no
+    /// follower runs for the session at all; or it caught up again, with the summary of the
+    /// backlog it delivered. The notification's `session_id` is **the target session itself**, so
+    /// every watch of that session sees it, whatever kinds the watch asks for: it says the events
+    /// that watch waits for cannot arrive. `text` is one line naming the log, the byte and why.
+    HookRelay,
 }
 
 impl SessionNotificationSource {

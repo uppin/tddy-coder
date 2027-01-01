@@ -248,6 +248,7 @@ pub mod svc_shutdown_terminations;
 pub mod svc_freeze_watchdog;
 
 mod svc_reattach_live_tmux_tabs;
+mod svc_target_hook_follower;
 pub use svc_reattach_live_tmux_tabs::{LeftTab, ReattachReport, ReattachedTab};
 
 mod svc_terminal_ports;

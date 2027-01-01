@@ -149,11 +149,15 @@ pub enum WatchKind {
     BecameIdle,
     /// A session's agent started a turn (`#automations` 1/4).
     BecameActive,
+    /// The hook-log follower of a target session is not receiving its events, or caught up
+    /// again. Matched by **every** watch of that session, whatever kinds it asks for: it says the
+    /// events the watch waits for cannot arrive (or arrived late).
+    HookRelay,
 }
 
 impl WatchKind {
     /// Every kind, in the order the tools list them.
-    pub const ALL: [WatchKind; 15] = [
+    pub const ALL: [WatchKind; 16] = [
         WatchKind::Question,
         WatchKind::Permission,
         WatchKind::TurnFinished,
@@ -169,6 +173,7 @@ impl WatchKind {
         WatchKind::Host,
         WatchKind::BecameIdle,
         WatchKind::BecameActive,
+        WatchKind::HookRelay,
     ];
 
     /// The kind's name, as the tools take it.
@@ -189,6 +194,7 @@ impl WatchKind {
             WatchKind::Host => "host",
             WatchKind::BecameIdle => "became_idle",
             WatchKind::BecameActive => "became_active",
+            WatchKind::HookRelay => "hook_relay",
         }
     }
 
@@ -253,6 +259,7 @@ impl WatchKind {
             SessionNotificationSource::Host => Some(Self::Host),
             SessionNotificationSource::BecameIdle => Some(Self::BecameIdle),
             SessionNotificationSource::BecameActive => Some(Self::BecameActive),
+            SessionNotificationSource::HookRelay => Some(Self::HookRelay),
             // No watch kind asks for a capture: it is for the operator (`#hard-stop` 2/5).
             SessionNotificationSource::AgentCaptured => None,
         }

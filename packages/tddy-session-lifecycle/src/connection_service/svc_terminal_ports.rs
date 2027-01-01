@@ -166,11 +166,8 @@ impl DaemonSessionHost {
                 ),
             ),
             main_reattach: Arc::new(TmuxMainReattach::new(
-                std::sync::Arc::clone(&self.fs),
-                Arc::clone(&self.cli_manager),
+                self.clone(),
                 self.coding_agents.clone(),
-                self.tddy_data_dir.clone(),
-                Arc::clone(&self.agent_tool_sockets),
                 self.launch_sessions().tab_target_shell(),
             )),
             tmux,
@@ -217,6 +214,8 @@ impl DaemonSessionHost {
 /// Single-flight per session: concurrent first accesses wait on one lock, and the second finds the
 /// main the first attached.
 pub(super) struct TmuxMainReattach {
+    /// The host whose target sessions' hook-log followers a re-attach starts.
+    host: super::DaemonSessionHost,
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     manager: Arc<CliSessionManager>,
     /// The coding agents this daemon installed: what a record is re-attached as.
@@ -233,19 +232,17 @@ pub(super) struct TmuxMainReattach {
 
 impl TmuxMainReattach {
     pub(super) fn new(
-        fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
-        manager: Arc<CliSessionManager>,
+        host: super::DaemonSessionHost,
         coding_agents: Arc<tddy_agent_launch::spec_launch::HostCodingAgents>,
-        tddy_data_dir: PathBuf,
-        agent_tool_sockets: Arc<tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets>,
         target_shells: Arc<dyn tddy_agent_launch::tab_target_shell::TabTargetShell>,
     ) -> Self {
         TmuxMainReattach {
-            fs,
-            manager,
+            fs: std::sync::Arc::clone(&host.fs),
+            manager: Arc::clone(&host.cli_manager),
+            tddy_data_dir: host.tddy_data_dir.clone(),
+            agent_tool_sockets: Arc::clone(&host.agent_tool_sockets),
+            host,
             coding_agents,
-            tddy_data_dir,
-            agent_tool_sockets,
             target_shells,
             in_flight: tokio::sync::Mutex::default(),
         }
@@ -271,7 +268,9 @@ impl TmuxMainReattach {
 
 impl TmuxMainReattach {
     /// Re-attach `session_id`'s main on behalf of `os_user`, and say how that ended. The outcome is
-    /// announced on the manager, as every re-attach attempt is.
+    /// announced on the manager, as every re-attach attempt is. A target session's main that is
+    /// re-attached has its hook-log follower started too, whichever path asked — the startup
+    /// pass, a client's first stream, a vault opened after startup — unless one already reads.
     pub(super) async fn attach(&self, os_user: &str, session_id: &str) -> ReattachOutcome {
         let gate = Arc::clone(
             self.in_flight
@@ -298,6 +297,15 @@ impl TmuxMainReattach {
                 .await
             }
         };
+        if attached == ReattachOutcome::Reattached {
+            let session_dir = tddy_core::session_lifecycle::unified_session_dir_path(
+                &self.tddy_data_dir,
+                session_id,
+            );
+            self.host
+                .follow_target_hook_log(session_id, &session_dir, &self.target_shells)
+                .await;
+        }
         self.manager.announce_reattach(session_id, attached.clone());
         // The last access out forgets the session's gate (every clone is taken under this lock, so
         // a count of two — the map's and this one — means nobody else holds or waits on it).

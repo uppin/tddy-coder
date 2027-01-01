@@ -170,8 +170,9 @@ struct RecordedMain<'a> {
 
 /// Re-attach the main of a target session: resolve its location from its record, probe the
 /// tmux session **there**, and attach a new transport client to it — attach only, so nothing
-/// is relaunched (`#target-reconnect` 2/3, D2). The hook-log follower needs no restart: it is
-/// its own streamed exec on the target and outlives the client with the tmux session.
+/// is relaunched (`#target-reconnect` 2/3, D2). The hook-log follower is not started here: the
+/// daemon's main re-attach starts it after every successful re-attach of a target main, since a
+/// restarted daemon has none and a client exit whose target could not be asked stops it.
 async fn reattach_target_main(
     fs: &dyn tddy_fs_contract::Fs,
     manager: &CliSessionManager,

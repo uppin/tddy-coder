@@ -63,14 +63,7 @@ impl DaemonSessionHost {
             host: self,
             fs: std::sync::Arc::clone(&self.fs),
             shells: Arc::clone(&shells),
-            main: TmuxMainReattach::new(
-                std::sync::Arc::clone(&self.fs),
-                Arc::clone(&self.cli_manager),
-                self.launch_coding_agents(),
-                self.tddy_data_dir.clone(),
-                Arc::clone(&self.agent_tool_sockets),
-                shells,
-            ),
+            main: TmuxMainReattach::new(self.clone(), self.launch_coding_agents(), shells),
         };
         let mut report = ReattachReport::default();
         for session_id in session_ids_under(&self.fs, &self.tddy_data_dir) {

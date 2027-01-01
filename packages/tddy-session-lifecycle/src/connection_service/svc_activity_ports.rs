@@ -15,6 +15,7 @@
 //! stays here too: it is a statement about this transport's idle deadline, not about activity.
 
 pub(super) mod hook_delivery;
+mod hook_relay;
 mod orchestrator_message;
 mod orchestrator_presence;
 
