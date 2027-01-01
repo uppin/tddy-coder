@@ -72,7 +72,9 @@ fn an_open_pr_with(checks: PrChecks) -> PrSnapshot {
 fn a_queue_with_an_item() -> AQueue {
     let fs = mem_fs();
     let queues = SessionWorkQueues::with_fs("/data/sessions", fs.clone());
-    queues.create_for_session(OWNER, "project-1", START).unwrap();
+    queues
+        .create_for_session(OWNER, "project-1", START)
+        .unwrap();
     queues
         .update(OWNER, |queue| {
             queue.nodes.push(WorkItem {
@@ -111,7 +113,11 @@ fn the_item() -> SessionItemRef {
 
 impl AQueue {
     fn github_reports(&self, snapshot: PrSnapshot) {
-        self.inbox.0.lock().unwrap().insert(snapshot.number, snapshot);
+        self.inbox
+            .0
+            .lock()
+            .unwrap()
+            .insert(snapshot.number, snapshot);
     }
 
     async fn the_pr_is_assigned(&self) {
@@ -158,9 +164,15 @@ async fn failing_checks_on_an_items_pr_are_an_item_change() {
     queue.the_inbox_says_the_pr_changed().await;
 
     // Then — the item shows it, and the owner is told once, naming the checks
-    let checks = queue.signal("pr.checks").expect("the checks show on the item");
+    let checks = queue
+        .signal("pr.checks")
+        .expect("the checks show on the item");
     assert_eq!(checks.tone, BadgeTone::Danger);
-    assert!(checks.text.contains("lint") && checks.text.contains("test"), "{}", checks.text);
+    assert!(
+        checks.text.contains("lint") && checks.text.contains("test"),
+        "{}",
+        checks.text
+    );
     let new = &queue.activities()[before..];
     assert_eq!(new.len(), 1);
     assert!(new[0].wakes_the_owner);
