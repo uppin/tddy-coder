@@ -67,7 +67,7 @@ accurate; a file added later is added here.
 | Path | Change | Overlapping flat-deps rows |
 |---|---|---|
 | `packages/tddy-session-activity/rules/src/usage_limit.rs` | new — classify a stop as usage-limited | none (rules crate) |
-| `packages/tddy-agent-backend/hooks/src/claude_hooks.rs` | edit — install `StopFailure` | none known (verify with flat-deps) |
+| `packages/tddy-agent-backend/hooks/src/claude_hooks.rs` | edit — install `StopFailure` | none (flat-deps confirmed 2027-01-01; P90 nearby, low rebase risk) |
 | `packages/tddy-session-activity/rules/src/{lib.rs, hook status vocabulary}` | edit | none |
 | `packages/tddy-tools/src/session_hook/{transport.rs, mod}` | edit — carry the stop reason | P373/P380 (row 2) |
 | `packages/tddy-work-queue/src/state_sync/lifecycle.rs` | edit — map `UsageLimited` (n1's file) | none |
@@ -106,7 +106,7 @@ create**; implementing one here collides with the PR that owns it.
 The **first push** of this PR (pass 2, commit 2) — never its deliverable. `/green` implements the same
 surface in this PR.
 
-- `usage_limit::classify_stop`, the status variant, failing tests.
+- `tddy_session_activity_rules::usage_limit::{classify_stop, StopFailureKind, STOP_FAILURE_EVENT}` and `SessionLifecycle::UsageLimited { resets_at }` in `tddy_work_queue_rules::item_signals` — bodies `TODO(usage-limit)`; the failing Rust tests. The `SessionActivityStatus::UsageLimited` bus status, the `StopFailure` install, the `session-hook` transport and its acceptance test are green's.
 
 ## Green wave
 
@@ -124,6 +124,12 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 - **`a_claude_stop_for_a_usage_limit_is_classified_with_its_reset_time`** — `packages/tddy-session-activity/rules/tests/usage_limit_unit.rs`
   Recorded stop payload/message fixtures → `UsageLimited { resets_at }`; an ordinary stop is not.
+- **`a_usage_limit_without_a_reset_time_is_still_a_usage_limit`** — `packages/tddy-session-activity/rules/tests/usage_limit_unit.rs`
+  `resets_at: None`.
+- **`another_api_error_is_not_a_usage_limit`** — `packages/tddy-session-activity/rules/tests/usage_limit_unit.rs`
+  `Other { reason }`.
+- **`an_ordinary_stop_is_not_a_failure`** — `packages/tddy-session-activity/rules/tests/usage_limit_unit.rs`
+  `Stop` → `None`.
 - **`a_usage_limited_session_marks_its_item_and_wakes_the_owner`** — `packages/tddy-work-queue/tests/state_sync_acceptance.rs`
   Lifecycle → danger signal with reset time, attention activity.
 - **`the_session_hook_reports_usage_limited`** — `packages/tddy-tools/tests/session_hook_usage_limit_acceptance.rs`
@@ -141,9 +147,14 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Decisions & Trade-offs
 
+- **The new bus status (`SessionActivityStatus::UsageLimited`) is green's, not the contract's.** Exhaustive matches over that enum sit in five other crates. A contract variant would have to edit all five, with no local compile to check them. The contract pins the classifier and the queue-side `SessionLifecycle::UsageLimited`, which is what the queue reads.
+- **The `StopFailure` fixtures are marked FIXME.** They follow the documented fields (`error`, `error_message`). Green's first step records a real payload from the installed CLI (2.1.352) and replaces them before implementing the rule. No fallback: an unrecognised `StopFailure` is `Other`, never a guessed usage limit.
+- **`state_sync_acceptance.rs` (state-sync's file) gains one case** rather than a new suite, because the case is the lifecycle mapping that file pins.
 - **Detection source: the `StopFailure` hook** (operator asked to decide in pass 2, 2027-01-01). Evidence: the identifier is in the installed Claude Code 2.1.352 binary; tddy installs 9 Claude hook events today (`CLAUDE_HOOK_EVENTS`) and not this one. Alternatives: scan the transcript tail for the limit message (text-matching a UI string; breaks on rewording), scan the agent's final message at `Stop` (same), or poll an account usage endpoint (needs credentials tddy does not hold). No fallback between sources (AGENTS.md: no fallbacks without consent): a session whose agent has no `StopFailure` (Cursor, Codex, Muse) gets no usage-limit signal — TODO per agent. Green captures the payload's exact shape from the CLI's hook schema into the fixture before writing the classifier.
 - Claude Code first; other agents TODO.
-- Risk: row 2.
+- Risk: row 2 (P373/P380, `tddy-tools/src/session_hook`) — a `needs` gate.
+- Risk (low): flat-deps P90 (`tddy-core` → `tddy-agent-backend`) lies outside the current cut order and edits `tddy-core`'s imports of the backend, not `hooks/src/claude_hooks.rs`; at most a rebase. Flat-deps confirmed (2027-01-01) that no row names the hooks crate or the session-activity rules crate as its source, so no new gate.
+- Risk (low, late): flat-deps P303 moves the freeze-watchdog types into `tddy-session-activity/rules`. This node adds other files there (`usage_limit.rs`, the `hook_status.rs` vocabulary), but both edit the rules crate's `lib.rs` and possibly its `BUILD.bazel` — a rebase conflict at most, no gate (flat-deps, 2027-01-01).
 
 ## TODO
 

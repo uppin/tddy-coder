@@ -180,11 +180,14 @@ pub enum SessionLifecycle {
     Running,
     /// The agent ended, with its outcome and whether that outcome is a failure.
     Ended { outcome: String, failed: bool },
+    /// `#queue-truth` 8/12: the agent's turn stopped on a usage limit; `resets_at` is the reset time
+    /// as the agent gave it (e.g. `15:00`), when it gave one.
+    UsageLimited { resets_at: Option<String> },
 }
 
 /// The signal write a session lifecycle makes on its item, under [`SESSION_LIFECYCLE_KEY`]:
 /// permission / question → `warning`, idle → `info`, running → `info`, ended → `danger` when it
-/// failed, else `info`.
+/// failed, else `info`; usage-limited → `danger`, *stopped by a usage limit — resets HH:MM*.
 pub fn lifecycle_signal(lifecycle: &SessionLifecycle) -> SignalWrite {
     let (text, tone) = match lifecycle {
         SessionLifecycle::WaitingOnPermission => (

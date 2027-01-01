@@ -268,6 +268,33 @@ async fn a_session_idle_after_its_turn_is_shown_idle_and_does_not_wake_the_owner
 }
 
 #[tokio::test]
+async fn a_usage_limited_session_marks_its_item_and_wakes_the_owner() {
+    // `#queue-truth` 8/12: a worker stopped by a usage limit sat three hours with nothing saying so.
+    // Given
+    let world = a_queue_with_a_worker();
+    world.the_worker_is(SessionLifecycle::Running).await;
+
+    // When
+    world
+        .the_worker_is(SessionLifecycle::UsageLimited {
+            resets_at: Some("15:00".to_string()),
+        })
+        .await;
+
+    // Then
+    assert_eq!(
+        world.the_items_signals(),
+        vec![lifecycle_signal(
+            "stopped by a usage limit — resets 15:00",
+            BadgeTone::Danger
+        )]
+    );
+    let announced = world.announced();
+    assert_eq!(announced.len(), 2);
+    assert!(announced[1].wakes_the_owner);
+}
+
+#[tokio::test]
 async fn a_session_of_no_work_item_changes_no_queue() {
     // Given
     let world = a_queue_with_a_worker();

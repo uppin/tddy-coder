@@ -13,6 +13,7 @@
 //! - [`activity_filter`], [`path_grants`], [`path_access`], [`notification_relay`],
 //!   [`pull_requests`], [`session_messages`], [`orchestrator_presence`] — the values and checks a
 //!   watch, an access request, the relay, a message and a presence question are made of.
+//! - [`usage_limit`] — whether an agent's failed turn stopped on a usage limit, and when it resets.
 
 pub mod activity_filter;
 pub mod antigravity_guard;
@@ -26,3 +27,4 @@ pub mod path_access;
 pub mod path_grants;
 pub mod pull_requests;
 pub mod session_messages;
+pub mod usage_limit;
