@@ -9,6 +9,7 @@ pub mod config;
 pub mod conversation_spawn_relay;
 pub mod headless_from_spec;
 mod livekit_terminal;
+pub mod local_tui;
 pub mod participant_host;
 pub mod plain;
 mod provider_route_arg;
@@ -25,6 +26,7 @@ pub mod web_server;
 mod workflow_host;
 
 pub use config::{load_config, merge_config_into_args};
+pub use local_tui::{LocalTui, LocalTuiSession};
 pub use recipe::{
     default_unspecified_workflow_recipe_cli_name, resolve_workflow_recipe_from_cli_name, RunGit,
     WorkflowRecipeResolver,
@@ -39,4 +41,3 @@ pub use tddy_core::{
     ActivityEntry, ActivityKind, AppMode, Presenter, PresenterState, PresenterView, SharedBackend,
     UserIntent,
 };
-pub use tddy_tui::disable_raw_mode;

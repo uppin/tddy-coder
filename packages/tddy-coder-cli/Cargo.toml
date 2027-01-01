@@ -47,12 +47,13 @@ tddy-service = { path = "../tddy-service" }
 tddy-github = { path = "../tddy-github" }
 tddy-tui = { path = "../tddy-tui" }
 tonic = "0.12"
+# What the terminal UI port (`TerminalLocalTui`) answers with.
+anyhow = "1"
 
 [dev-dependencies]
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
-anyhow = "1"
 assert_cmd = "2"
 env_logger = "0.11"
 libc = "0.2"
