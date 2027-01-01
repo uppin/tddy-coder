@@ -1,0 +1,190 @@
+# Changeset: Item state written across hosts without the notification relay — a direct call to the queue's host, retried, never dropped
+
+**Date**: 2027-01-01
+**Status**: 🚧 In Progress
+**Type**: Feature
+**Complexity**: 5 — proto/contract change, cross-host transport with retry and ordering (latest state wins per item and key), a durable outbox, several crates
+**Snapshot mode:** full
+**Streak:** `#queue-truth` n4/12 — branch `feature/queue-truth/cross-host-sync`
+**Implementer sizing:** [G] Sonnet · xhigh · [W] Opus · medium
+
+## Affected Packages
+
+- `tddy-service-interface`
+- `tddy-work-queue` (+ `rules`, `api`)
+- `tddy-daemon`
+
+## Related Feature Documentation
+
+- PRD: [`PRD-2027-01-01-queue-truth-cross-host-sync.md`](../../ft/coder/1-WIP/PRD-2027-01-01-queue-truth-cross-host-sync.md)
+- [`docs/ft/coder/pr-stacking.md`](../../ft/coder/pr-stacking.md) — the work queue product reference
+- [`packages/tddy-session-activity/docs/session-notifications.md`](../../../packages/tddy-session-activity/docs/session-notifications.md) § Work-queue changes, § The pull-request watch
+- Initial discovery: [`2027-01-01-queue-truth-cross-host-sync-initial-discovery.md`](2027-01-01-queue-truth-cross-host-sync-initial-discovery.md)
+
+## Summary
+
+n1's door writes only on the queue's own host. Here item state held by one daemon and owned by a queue on **another daemon** travels by a **direct call** to the queue's host (`WorkQueueSyncService.ApplyItemSignals`, a new proto service) — never through the notification relay or a hook-log follower. Writes wait in a durable outbox on the sending daemon, latest state per (item, key), and are retried with backoff until the queue's host acknowledges them; a route that keeps failing is announced to the operator, never dropped. (A Coder target, where no daemon runs, is n5 `target-sync`: it reaches the daemon holding the session first, and from there this route.)
+
+## Background
+
+**Operator intent (2027-01-01):** the work queue becomes the single source of truth and the common
+ground between the orchestrator agent and the operator. The orchestrator acts only through the queue
+and learns of changes only from its activity events; the operator sees the live state in the queue
+view; outside events sync into the daemon-side state, and each change fires an activity event and
+refreshes the UI.
+
+**State A for this node:**
+
+- **2027-01-01 incident (cause found by the orchestrator's investigation):** a child on a Coder target reported with `tddy-tools send`, which on a target appends to `.tddy/hooks.log`; the home daemon's hook-log follower (`tddy-agent-launch/src/remote_hook_follower.rs`) reads that log over `coder ssh`. The follower was not restarted on a lazy re-attach and one stalled silently, so every remote→home event was lost for nine hours. A fix PR is separate (branch `fix/remote-session-events-relay`). The Coder-target half of the requirement is n5 `target-sync`.
+- Between daemons, remote→home events go only through `notification_relay` (`tddy-session-activity/src/notification_relay.rs`, transport `daemon-rpc/src/exec_tool/notification_relay.rs`), which has its own silent paths: the receiver skips unheld/unconcerned records with a `warn!` yet acks the batch (`notification_relay.rs:338-410`); no GitHub login advances the cursor (`passes.rs:276-287`); send failures log at info (`passes.rs:104-110`).
+- Queue mutations by address are forwarded to the holding host (`forward_if_addressed`), but nothing sends daemon-originated item state.
+
+**State B:**
+
+- `SessionItemRef` carries `orchestrator_daemon_instance_id`; the door routes a write to the local store or to a `QueueHostRoute` port.
+- `WorkQueueSyncService.ApplyItemSignals { queue, item_id, writes, origin_daemon_instance_id, sequence }` (new `work_queue_sync.proto`) served on the queue's host by n1's door; duplicates (same origin + sequence) are applied once.
+- An outbox on the session's host (`<data>/queue-sync-outbox.json`, atomic rewrite) keeps the latest write per (queue, item, key) until acknowledged; retries back off 1 s → 60 s and restart on the peer's `connected`.
+- A route failing for longer than 2 minutes publishes one `AttentionRequired` operator notification naming the queue host and the reason, and again on recovery.
+
+## Prerequisites
+
+Open items in [`docs/dev/todo/`](../todo/) and code issues this change runs into.
+
+### ⚠ DURING — A relay that goes idle mid-stream is not reported — [`2026-12-19-deaf-peer-relay-idle-unreported.md`](../todo/2026-12-19-deaf-peer-relay-idle-unreported.md)
+
+This node bypasses the relay for queue state; the entry stays open for the relay itself.
+
+### ⚠ DURING — Work item git tools reach only the queue owner's host — [`2026-11-22-work-item-git-tools-reach-only-the-queue-owners-host.md`](../todo/2026-11-22-work-item-git-tools-reach-only-the-queue-owners-host.md)
+
+Different direction (owner acting on remote worktrees); not fixed here.
+
+## Scope
+
+- [ ] **Contract**: `work_queue_sync.proto`; `QueueHostRoute` port; sequence and dedupe.
+- [ ] **Outbox**: durable, latest-state-wins, retry with backoff, resume on reconnect.
+- [ ] **Loud failure**: operator notification after the failure window, and on recovery.
+- [ ] **Serving**: the queue's host applies through n1's door; wiring in `tddy-daemon/src/runtime`.
+- [ ] **Lifecycle**: n1's subscriber now covers sessions on another host than their queue.
+
+## File footprint
+
+Every file this node is expected to create or edit, with the flat-deps allowlist rows whose cut
+touches the same file (orchestrator's overlap list of 2027-01-01). Pass 2 and `/green` keep it
+accurate; a file added later is added here.
+
+| Path | Change | Overlapping flat-deps rows |
+|---|---|---|
+| `packages/tddy-service-interface/proto/work_queue_sync.proto` | new — `WorkQueueSyncService` | none |
+| `packages/tddy-service-interface/BUILD.bazel (+ proto list / build script)` | edit — compile the proto | none |
+| `packages/tddy-work-queue/api/state_sync.rs` | edit — `QueueHostRoute` port, routing fields on `SessionItemRef` (n1's file; this node adds, n1 owns the existing items) | none |
+| `packages/tddy-work-queue/src/state_sync/{route.rs, outbox.rs, service.rs}` | new | none |
+| `packages/tddy-work-queue/rules/src/sync_retry.rs` | new — backoff and failure-window rule | none |
+| `packages/tddy-work-queue/tests/cross_host_sync_acceptance.rs` | new | none |
+| `packages/tddy-daemon/src/runtime/queue_state_sync.rs` | edit — peer route adapter, service registration (n1's file) | none (verify peer transport location in pass 2) |
+
+## Responsibility
+
+- Owns `WorkQueueSyncService`, `QueueHostRoute`, the outbox, the retry rule and the loud-failure notification.
+- Owns cross-host delivery for every signal source (lifecycle now; reports, usage limit later ride on it).
+
+## Boundaries
+
+- Does not change or repair the notification relay (its silent-drop paths are recorded as a TODO with the evidence).
+- Does not add a signal key or source.
+- Does not forward the agent's queue tools (existing `forward_if_addressed`).
+
+## Placement
+
+**Streak:** `#queue-truth` — n4 of 12
+**Unit:** stack `state-sync` — position 2 of 10 (n1 · **n4** · n5 · n6 · n7 · n8 · n9 · n10 · n11 · n12)
+**Base:** `feature/queue-truth/state-sync` (n1)
+**Snapshot mode:** full — the worktree builds Rust normally
+**Why stacked:** stacked on n1: it routes n1's door and its tests exercise n1's door on the queue's host.
+
+## Dependencies
+
+What each node this PR depends on delivers that this PR consumes. These surfaces are **theirs to
+create**; implementing one here collides with the PR that owns it.
+
+| Node | What it delivers | How this PR consumes it | This PR does NOT |
+|---|---|---|---|
+| n1 `state-sync` | `QueueStateSync` door, `SessionItemRef`, `ItemSignal`, the lifecycle subscriber | routes the subscriber's writes; serves remote writes through the door | change the door's diff, the signal model or the activity text |
+
+## Draft PR contract
+
+The **first push** of this PR (pass 2, commit 2) — never its deliverable. `/green` implements the same
+surface in this PR.
+
+- `work_queue_sync.proto` (compiled), `QueueHostRoute` trait, `SyncOutbox` constructor, service handler skeleton (`TODO(cross-host-sync)`), failing tests.
+
+## Green wave
+
+**Wave:** 2 of 3
+**Greenable independently:** after n1 is green — the tests apply remote writes through n1's door (behaviour need); the transport is a two-host in-memory route, no LiveKit
+**Concurrent with:** n5, n6, n7, n8, n9, n10 (wave 2)
+**Blocks:** n11 `session-reports` (a report from a session held by another daemon travels this route); n5 `target-sync` uses it when the holding daemon is not the queue's host, but its tests inject the route, so no behaviour need
+**Flat-deps gate:** none expected — footprint is tddy-work-queue, service-interface and tddy-daemon runtime. If pass 2 finds the peer client lives in `tddy-daemon-rpc` (`peer_routing`), rows P126/P128/P151 apply and are added here.
+
+The streak's real dependency edges (behaviour needs marked `⇒`):
+
+    n1 ⇒ n4, n5, n6, n7, n8, n9, n10   n4, n5 ⇒ n11   n6 ⇒ n12   (n2, n3: standalone)
+
+## Acceptance tests (planned)
+
+- **`a_session_on_another_host_marks_its_item_on_the_queues_host`** — `packages/tddy-work-queue/tests/cross_host_sync_acceptance.rs`
+  Two in-memory hosts: a lifecycle write on host B lands on host A's record and host A publishes the activity.
+- **`a_write_the_queue_host_cannot_take_waits_and_is_delivered_when_it_answers`** — `packages/tddy-work-queue/tests/cross_host_sync_acceptance.rs`
+  Route fails twice then answers: the outbox keeps the write, delivers it once, acks.
+- **`only_the_latest_state_per_item_and_key_is_delivered_after_an_outage`** — `packages/tddy-work-queue/tests/cross_host_sync_acceptance.rs`
+  waiting → idle → ended queued during an outage arrives as `ended` only, one change on host A.
+- **`the_outbox_survives_a_restart`** — `packages/tddy-work-queue/tests/cross_host_sync_acceptance.rs`
+  Reopened over the same data dir, pending writes are retried.
+- **`a_route_failing_past_the_window_is_announced_to_the_operator_and_again_on_recovery`** — `packages/tddy-work-queue/tests/cross_host_sync_acceptance.rs`
+  Injected clock: one attention notification after 2 min of failure, one on recovery, none in between.
+- **`a_repeated_delivery_is_applied_once`** — `packages/tddy-work-queue/tests/cross_host_sync_acceptance.rs`
+  Same origin + sequence twice → one change.
+
+## Green steps
+
+1. `/pr-stack-rebase` onto n1's tip; confirm n1's tests pass on it (behaviour need).
+2. Proto + generated client/server; build `//packages/tddy-service-interface:all`.
+3. `sync_retry` rule (pure) with unit tests.
+4. Outbox (atomic rewrite through the `Fs` port, latest-state-wins), then the route and the serving handler over n1's door.
+5. Loud-failure notification through the publisher port.
+6. Daemon wiring: peer route adapter and service registration.
+7. Run the scoped gates for every package in the footprint (`./test -p <pkg>`, `scripts/bazel-lint.sh //packages/<pkg>:all`; for web, the one `:component-<n>` group holding this node's spec) and say which packages were verified.
+8. Update this changeset's `## File footprint` with any file the implementation added, then commit and push the milestone (`/green` pushes at every milestone).
+
+## Decisions & Trade-offs
+
+- **A direct call, neither the relay nor a follower** — the operator's requirement: the 2027-01-01 loss was a stalled hook-log follower, and the relay has silent paths of its own (ack-on-skip). Alternatives: repair the follower (separate fix PR, `fix/remote-session-events-relay`) or the relay — both stay, but queue state no longer depends on either.
+- **Split from `target-sync`**: daemon-to-daemon delivery and Coder-target delivery are different capabilities with different transports (RPC between daemons vs. reads over the target's remote shell); one node for both would be two complexity-5 changes in one PR.
+- **Latest state wins per (item, key)** — signals are state, not history; history is the change log on the queue's host.
+- Complexity 5: contract + transport + ordering. Boundary kept narrow (no new signal) to stay reviewable.
+
+## TODO
+
+- [x] Record initial discovery (`2027-01-01-queue-truth-cross-host-sync-initial-discovery.md`)
+- [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
+- [x] Create/update PRD documentation
+- [x] Create changeset (this document)
+- [ ] Create failing acceptance tests
+- [ ] Run acceptance tests (verify they fail)
+- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
+- [ ] TDD Red — write failing unit/integration tests
+- [ ] TDD Green — implement with quality code
+- [ ] Update documentation with progress
+- [ ] Repeat Red→Green→Update cycle until feature complete
+- [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
+- [ ] Validate changes (/validate-changes)
+- [ ] Refactor issues from change validation
+- [ ] Decision recorded — development complete
+- [ ] Validate tests (/validate-tests)
+- [ ] Refactor test issues
+- [ ] Validate production readiness (/validate-prod-ready)
+- [ ] Refactor production readiness issues
+- [ ] Analyze code quality (/analyze-clean-code)
+- [ ] Refactor code quality issues
+- [ ] Final validation (/validate-changes)
+- [ ] Linting and formatting (`scripts/bazel-lint.sh //packages/{package}:all`, `scripts/bazel-lint.sh --fix-format`)
+- [ ] Decision recorded — scope developed, every gap decided: ready to wrap
