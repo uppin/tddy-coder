@@ -72,8 +72,8 @@ After this: n39b (P528) changes `DaemonSessionHost::new`, and P289 later takes `
 
 - [x] Commit 1: this changeset.
 - [x] Commit 2: `P131.json` is deleted.
-- [ ] `//tools/flat-dependencies:all` fails on exactly `tddy-daemon-rpc -> tddy-daemon-kernel`. **Not run yet**: the host was under its
-      disk limit for Bazel.
+- [x] `//tools/flat-dependencies:all` on commit 2: `guard_test` fails on exactly `tddy-daemon-rpc -> tddy-daemon-kernel` (1 of its 65
+      tests); the other three targets pass.
 - No stubs are pushed.
 
 ## Green wave
@@ -218,7 +218,6 @@ the suites of the three families cover the calls.
 
 ## TODO
 
-- [ ] Run the guard on the contract commit.
 - [ ] Steps 1 to 3.
 - [ ] Steps 4 to 6.
 - [ ] Guard green with the row gone; changelog entries.
