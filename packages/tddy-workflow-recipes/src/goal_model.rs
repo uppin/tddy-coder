@@ -1,5 +1,5 @@
-use tddy_changeset_format::changeset::model::Changeset;
 use std::collections::BTreeMap;
+use tddy_changeset_format::changeset::model::Changeset;
 
 /// Resolve model for a goal: CLI override > changeset `models` > optional recipe defaults.
 pub fn resolve_model(

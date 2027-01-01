@@ -112,8 +112,7 @@ pub fn workflow_recipe_and_manifest_from_cli_name(
         }
         "merge-pr" => {
             log::info!("workflow recipe resolved: merge-pr (MergePrRecipe)");
-            let r: Arc<MergePrRecipe> =
-                Arc::new(MergePrRecipe::new(git.clone(), worktrees, fs));
+            let r: Arc<MergePrRecipe> = Arc::new(MergePrRecipe::new(git.clone(), worktrees, fs));
             Ok((
                 r.clone() as Arc<dyn WorkflowRecipe>,
                 r as Arc<dyn SessionArtifactManifest>,

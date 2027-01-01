@@ -215,8 +215,8 @@ mod tests {
     use super::*;
     use crate::api::GoalTasks;
     use crate::backend::{CodingBackend, InvokeRequest, InvokeResponse};
-    use crate::workflow::goal_tasks::EngineGoalTasks;
     use crate::error::BackendError;
+    use crate::workflow::goal_tasks::EngineGoalTasks;
     use crate::workflow::graph::GraphBuilder;
     use crate::workflow::hooks::RunnerHooks;
     use crate::workflow::recipe::WorkflowEventSender;

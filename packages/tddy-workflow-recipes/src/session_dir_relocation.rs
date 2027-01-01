@@ -1,5 +1,5 @@
-use tddy_session_store_api::api::error::WorkflowError;
 use std::path::{Path, PathBuf};
+use tddy_session_store_api::api::error::WorkflowError;
 
 /// Walk up from `dir` looking for a `.git` directory.
 /// Falls back to `dir`'s parent if none found (or to `dir` itself if it has no parent).
