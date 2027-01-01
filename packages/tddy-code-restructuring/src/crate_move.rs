@@ -352,16 +352,20 @@ fn survey_reference(
         let text = workspace.read(&reference.path)?;
         let written = header::written_path_at(&text, reference.at)?;
 
+        // A name in a group is written without what the group writes before its brace: the module
+        // in `use origin::module::{Item};` is read from the statement.
+        let from = use_group::path_in_its_group(&text, &written.span).unwrap_or(written.text);
+
         // A reference reached through a name the file bound earlier writes no path to rewrite:
         // its own `use` declaration is a reference too, and re-pointing that one is what moves
         // the binding. Rewriting the bare name here would rewrite an identifier, not a path.
-        let Some(to) = header::repointed(&written.text, moving) else {
+        let Some(to) = header::repointed(&from, moving) else {
             continue;
         };
 
         callers.push(CallerRewrite {
             path: reference.path.clone(),
-            from: written.text.clone(),
+            from,
             to: to.clone(),
         });
         rewrites.push(PlannedRewrite {

@@ -410,6 +410,19 @@ pub(crate) fn leaf_path(statement: &str, at: usize, written: &str) -> String {
         .join("::")
 }
 
+/// The whole path of the leaf at `written` of `text`, when it stands in a grouped `use`.
+pub(crate) fn path_in_its_group(text: &str, written: &Range<usize>) -> Option<String> {
+    let span = statement_containing(text, written.start)?;
+    let statement = &text[span.clone()];
+    is_a_group(statement).then(|| {
+        leaf_path(
+            statement,
+            written.start - span.start,
+            &text[written.clone()],
+        )
+    })
+}
+
 /// The path written at the end of `text`, without a trailing `::`: `crate::a` in `use crate::a::`.
 fn path_before(text: &str) -> &str {
     let text = text.trim_end();
