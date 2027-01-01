@@ -294,3 +294,73 @@ async fn a_crate_the_build_file_does_not_list_is_not_named() {
         "{notes}"
     );
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_file_another_package_compiles_names_only_crates_both_have() {
+    // Given a support file of `app`'s tests that the tests-only package `app/whole` compiles too, which
+    // has `kernel` or not
+    let support = "app/tests/support/mod.rs";
+    let before = "use mid::config::Settings;\n";
+    let over = |dependencies: &str| {
+        let manifest = format!(
+            "[package]\nname = \"app-whole\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n[dev-dependencies]\n{dependencies}"
+        );
+        an_app_declaring(
+            ALL_DEPENDENCIES,
+            "",
+            "",
+            &[
+                (
+                    "../Cargo.toml",
+                    "[workspace]\nresolver = \"2\"\nmembers = [\"app\", \"app/whole\", \"kernel\", \"agents\", \"mid\"]\n",
+                ),
+                ("tests/support/mod.rs", before),
+                ("whole/Cargo.toml", &manifest),
+                (
+                    "whole/tests/all.rs",
+                    "#[path = \"../../tests/support/mod.rs\"]\nmod support;\n",
+                ),
+            ],
+        )
+    };
+    let without = over("mid = { path = \"../../mid\" }\n");
+    let plan = without.a_plan_of(&[a_repoint_of_the_file(support)]);
+
+    // When each is re-pointed
+    let (_, account) = deep_checking(&without, plan).await;
+    let stays = the_file_after(&without, a_repoint_of_the_file(support), support).await;
+    let with = over("mid = { path = \"../../mid\" }\nkernel = { path = \"../../kernel\" }\n");
+    let moves = the_file_after(&with, a_repoint_of_the_file(support), support).await;
+
+    // Then the path follows only where both packages compile, and the note names the one that would not
+    assert_eq!(stays, before);
+    assert_eq!(moves, "use kernel::config::Settings;\n");
+    let notes = the_notes_of(&account).join("\n");
+    assert!(
+        notes.contains("`kernel`") && notes.contains("`app/whole`"),
+        "{notes}"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_path_of_a_test_that_cannot_be_re_pointed_stays_even_through_its_own_package() {
+    // Given a package without `kernel`, whose library passes on an item its test names beside another
+    let workspace = an_app_declaring(
+        "agents = { path = \"../agents\" }\nmid = { path = \"../mid\" }\nregcrate = \"1\"\n",
+        "",
+        "",
+        &[(
+            "tests/settings.rs",
+            "use app::config::Settings;\nuse app::Roster;\n",
+        )],
+    );
+
+    // When the test is re-pointed
+    let after = the_file_after(&workspace, a_repoint_of_the_file(THE_TEST), THE_TEST).await;
+
+    // Then only the path it can follow is
+    assert_eq!(
+        after,
+        "use app::config::Settings;\nuse agents::roster::Roster;\n"
+    );
+}

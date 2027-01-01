@@ -428,7 +428,7 @@ mod gathering;
 mod stranded;
 use crate::crate_move::moving::callers;
 pub use stranded::siblings_left_behind;
-pub(crate) use stranded::stranded_siblings;
+pub(crate) use stranded::{rust_files_under, stranded_siblings};
 
 #[cfg(test)]
 mod tests {

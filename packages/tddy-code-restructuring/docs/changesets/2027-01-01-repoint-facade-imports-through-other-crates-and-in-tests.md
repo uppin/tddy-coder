@@ -5,7 +5,10 @@
 - A path that goes through a `pub use` of a crate the package depends on (`mid::config::Settings`, where
   `mid` holds `pub use kernel::config;`) is re-pointed to the defining crate. One that cannot be, because
   the package does not declare that crate for example, is left as written and a note says why.
-- A file under `tests/`, `examples/` or `benches/` may be anchored. Its own `crate::` paths stay.
+- A file under `tests/`, `examples/` or `benches/` may be anchored. Its own `crate::` paths stay, and a path of it
+  that cannot be re-pointed is left with a note, also one through its own package's facade.
+- A test-support file that a package below (`<crate>/whole/<part>`) compiles too, by `#[path]`, names only
+  crates both packages have.
 - An interface that only a `BUILD.bazel` declares may be named.
 
 Faults fixed with it:

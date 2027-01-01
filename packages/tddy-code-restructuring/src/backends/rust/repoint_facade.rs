@@ -13,6 +13,7 @@
 //! What is here is the walk over the files, the text edits built from those answers, and the
 //! account `check --deep` and `apply` print.
 
+mod declared;
 mod refusals;
 mod rewrite;
 mod scope;
@@ -21,8 +22,6 @@ use std::path::Path;
 
 use super::early_return::masked_to_code;
 use super::RustBackend;
-use crate::crate_move::contract_crates::ContractCrates;
-use crate::crate_move::unlisted::Unlisted;
 use crate::crate_move::use_group::use_statements;
 use crate::crate_move::{manifest_edits, reexports, survey, Destination};
 use crate::edit::{FileEdit, Resolution, TextEdit, WorkspaceEdit};
@@ -32,6 +31,7 @@ use crate::registry::Workspace;
 use crate::Result;
 
 use crate::crate_move::use_group::{group_rewrite, is_a_group, last_segment, Leaf};
+use declared::Compiling;
 use rewrite::Rewrite;
 
 /// What a static check finds wrong with a `repoint_facade_imports`, from the plan and the text of
@@ -69,14 +69,12 @@ fn resolve_files(op: &RefactorOp, workspace: &Workspace<'_>) -> Result<Resolutio
     for file in &files {
         let text = workspace.read(file)?;
         let (origin, survey) = surveyed(workspace, file, &text)?;
-        let manifest = workspace.read(&format!("{}/Cargo.toml", origin.dir))?;
-        let declared = rewrite::Declared {
-            manifest: &manifest,
-            interfaces: &ContractCrates::of(workspace, &origin.dir)?,
-            unlisted: &Unlisted::of(workspace, &origin.dir, &manifest)?,
-        };
+        let compiling = Compiling::of(workspace, &origin.dir, file)?;
+        let library = origin
+            .library_holds(file)
+            .then_some(origin.extern_name.as_str());
 
-        let decided = rewrite::path_edits(&text, &survey, &declared, &origin.extern_name, file)?;
+        let decided = rewrite::path_edits(&text, &survey, &compiling, library, file)?;
         left.extend(decided.left);
         let mut rewrites = decided.rewrites;
         if rewrites.is_empty() {

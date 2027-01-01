@@ -5,7 +5,7 @@
 //! Every one names what made it refuse — the path, the file and the line where it is written — so a
 //! reader can find the line rather than only learn that the operation declined.
 //!
-//! The first five are sentences rather than errors: a path through this crate's own facade is refused
+//! The first six are sentences rather than errors: a path through this crate's own facade is refused
 //! with one ([`refused`]), and a path through another crate's is left as written and noted with it.
 
 use crate::RestructureError;
@@ -42,6 +42,20 @@ pub(super) fn unlisted_crate(file: &str, line: u32, path: &str, krate: &str) -> 
     format!(
         "{file}:{line}: `{path}` is defined in `{krate}`, which this package's `Cargo.toml` declares \
          and its `BUILD.bazel` does not list — add its label there, or leave the path as it is"
+    )
+}
+
+/// The defining crate is one another package that compiles the file, by `#[path]`, does not have.
+pub(super) fn missing_in_a_sharer(
+    file: &str,
+    line: u32,
+    path: &str,
+    krate: &str,
+    package: &str,
+) -> String {
+    format!(
+        "{file}:{line}: `{path}` is defined in `{krate}`, which the package `{package}` does not \
+         declare, and it compiles this file too — add the dependency there, or leave the path as it is"
     )
 }
 

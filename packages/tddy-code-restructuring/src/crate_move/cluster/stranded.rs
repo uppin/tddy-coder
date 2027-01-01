@@ -444,7 +444,11 @@ fn segments_at(text: &str) -> Vec<String> {
 /// A directory that cannot be read contributes nothing: the scan is over a crate's own `src/`, and
 /// a crate whose sources are unreadable is refused by the move itself with the file it could not
 /// read named, which is a better report than this one could give.
-fn rust_files_under(fs: &dyn tddy_fs_contract::Fs, root: &Path, relative: &str) -> Vec<String> {
+pub(crate) fn rust_files_under(
+    fs: &dyn tddy_fs_contract::Fs,
+    root: &Path,
+    relative: &str,
+) -> Vec<String> {
     let Ok(entries) = fs.read_dir(&root.join(relative)) else {
         return Vec::new();
     };

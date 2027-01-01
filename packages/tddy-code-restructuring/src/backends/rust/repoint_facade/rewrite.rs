@@ -12,14 +12,12 @@ use std::ops::Range;
 
 use crate::apply::byte_offset;
 use crate::backends::rust::item_move::text::enclosing_modules;
-use crate::crate_move::contract_crates::ContractCrates;
 use crate::crate_move::header::written_prefix;
-use crate::crate_move::manifest_edits::{self, Table};
 use crate::crate_move::source_scan::sightings;
 use crate::crate_move::survey::{PathSurvey, SurveyedPath};
-use crate::crate_move::unlisted::Unlisted;
 use crate::Result;
 
+use super::declared::Compiling;
 use super::refusals;
 use crate::crate_move::use_group::last_segment;
 
@@ -54,29 +52,19 @@ pub(super) struct Decided {
     pub(super) left: Vec<String>,
 }
 
-/// What the package of the file may name.
-pub(super) struct Declared<'a> {
-    /// Its `Cargo.toml`.
-    pub(super) manifest: &'a str,
-    /// The interfaces its build file lists, which no manifest names.
-    pub(super) interfaces: &'a ContractCrates,
-    /// The crates its manifest declares and its build file leaves out.
-    pub(super) unlisted: &'a Unlisted,
-}
-
-/// What `survey` of `text` calls for. `origin` is the extern name of the file's package, whose
-/// `declared` crates a rewritten path may name; `file` names the file in every sentence, so a reader
-/// can find the line.
+/// What `survey` of `text` calls for. `library` is the extern name of the file's package when the file is
+/// part of its library; the packages `compiling` the file say which crates a rewritten path may name;
+/// `file` names the file in every sentence, so a reader can find the line.
 ///
 /// # Errors
 ///
-/// Refuses a path through a facade of `origin` itself that cannot be rewritten: it would be an edge back
-/// to the crate a module leaves.
+/// Refuses a path of the library through its own facade that cannot be rewritten: it would be an edge back
+/// to the crate a module leaves. A test stays where it is, and its path still resolves.
 pub(super) fn path_edits(
     text: &str,
     survey: &PathSurvey,
-    declared: &Declared<'_>,
-    origin: &str,
+    compiling: &Compiling,
+    library: Option<&str>,
     file: &str,
 ) -> Result<Decided> {
     let uses = use_bindings(text);
@@ -88,8 +76,8 @@ pub(super) fn path_edits(
         .filter(|path| goes_through_a_facade(path))
     {
         let at = byte_offset(text, path.site.line, path.site.col)?;
-        if let Some(reason) = obstacle(text, at, path, &uses, declared, file) {
-            if path.resolved.split("::").next() == Some(origin) {
+        if let Some(reason) = obstacle(text, at, path, &uses, compiling, file) {
+            if library.is_some() && path.resolved.split("::").next() == library {
                 return Err(refusals::refused(reason));
             }
             decided.left.push(reason);
@@ -113,27 +101,19 @@ fn obstacle(
     at: usize,
     path: &SurveyedPath,
     uses: &[UseBinding],
-    declared: &Declared<'_>,
+    compiling: &Compiling,
     file: &str,
 ) -> Option<String> {
     let line = path.site.line;
-    if !is_declared(declared, &path.defining_crate, path.in_test) {
-        return Some(refusals::undeclared_crate(
-            file,
-            line,
-            &path.written,
-            &path.defining_crate,
-        ));
-    }
-    if declared.unlisted.has(&path.defining_crate, path.in_test)
-        && !declared.interfaces.declares(&path.defining_crate)
-    {
-        return Some(refusals::unlisted_crate(
-            file,
-            line,
-            &path.written,
-            &path.defining_crate,
-        ));
+    let undeclared = compiling.obstacle(
+        file,
+        line,
+        &path.written,
+        &path.defining_crate,
+        path.in_test,
+    );
+    if undeclared.is_some() {
+        return undeclared;
     }
     if !spelled_on_one_line(text, at, &path.written) {
         return Some(refusals::spelled_across(file, line, &path.written));
@@ -158,25 +138,6 @@ fn obstacle(
 fn goes_through_a_facade(path: &SurveyedPath) -> bool {
     let origin = path.resolved.split("::").next().unwrap_or_default();
     path.defined_at != path.resolved && path.defining_crate != origin
-}
-
-/// Whether the package declares the crate an item is defined in.
-///
-/// A path under `#[cfg(test)]` may be served by either table, since cargo compiles a test against
-/// `[dependencies]` and `[dev-dependencies]` alike; a path anywhere else needs the ordinary table.
-fn is_declared(declared: &Declared<'_>, krate: &str, in_test: bool) -> bool {
-    let Declared {
-        manifest,
-        interfaces,
-        ..
-    } = declared;
-    if in_test {
-        manifest_edits::declares_dependency_in_either_table(manifest, krate)
-            || interfaces.declares(krate)
-    } else {
-        manifest_edits::declares_dependency(manifest, Table::Dependencies, krate)
-            || interfaces.declares_for_code(krate)
-    }
 }
 
 /// Whether the path at `at` is written contiguously, with no whitespace or comment between its
@@ -227,6 +188,7 @@ fn use_bindings(text: &str) -> Vec<UseBinding> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::declared::Declared;
     use super::*;
     use crate::edit::Position;
 
@@ -235,12 +197,15 @@ mod tests {
 
     /// What `survey` of the one-line file `text` of `app` comes to.
     fn decided_for(text: &str, survey: &PathSurvey) -> Result<Vec<Rewrite>> {
-        let declared = Declared {
-            manifest: A_MANIFEST_OF_APP,
-            interfaces: &ContractCrates::default(),
-            unlisted: &Unlisted::default(),
+        let compiling = Compiling {
+            own: Declared {
+                manifest: A_MANIFEST_OF_APP.to_string(),
+                ..Declared::default()
+            },
+            sharers: Vec::new(),
         };
-        path_edits(text, survey, &declared, "app", "app/src/a.rs").map(|decided| decided.rewrites)
+        path_edits(text, survey, &compiling, Some("app"), "app/src/a.rs")
+            .map(|decided| decided.rewrites)
     }
 
     fn a_path(written: &str, resolved: &str, defined_at: &str) -> SurveyedPath {

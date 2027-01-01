@@ -713,7 +713,8 @@ facade is written, removed or edited, no manifest is changed, and no server is a
   are untouched.
 - **Files outside the library.** A file under `tests/`, `examples/` or `benches/` may be anchored too. It
   is a crate of its own: its `crate::`, `self::` and `super::` paths stay, and it may name a
-  dev-dependency.
+  dev-dependency. Where a package below the file's own compiles the file too, by `#[path]`
+  (`<crate>/whole/<part>`), a path is re-pointed only to a crate both packages have.
 - **A grouped `use`.** A group whose members agree on the new prefix has its prefix replaced in place;
   a group whose members need different qualifiers is split — the members that stay keep the group,
   each re-pointed member becomes its own `use`.
@@ -722,8 +723,8 @@ facade is written, removed or edited, no manifest is changed, and no server is a
   workspace's `BUILD.bazel` does not list; a facade that renames an item used in a body; a path spelled across
   whitespace or a comment; a rewrite that would bind a name the scope already binds (`E0252`); and a
   group that must be split but carries an attribute or doc comment above it. For the first four, a path
-  through **another** crate's `pub use` is not refused: it still resolves, so it is left as written and a
-  note says why.
+  through **another** crate's `pub use`, and any path of a file outside the library, is not refused: it
+  still resolves, so it is left as written and a note says why.
 - **`check --deep` lists the paths it would rewrite**, one `file:line: written -> defined` line per
   path; the list is a note, not a finding. The operation is **idempotent**: a second run rewrites
   nothing and says so.

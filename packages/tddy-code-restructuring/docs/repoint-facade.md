@@ -29,6 +29,7 @@ Because resolution is textual, a library-level test drives `RustBackend::resolve
 | `repoint_facade.rs` | the run: `findings` (the static refusals, from the plan and the text of a `symbol` anchor's file), `resolve_files` (the walk over the files), the `use`-statement and body-path edits, and `notes_of` (the account `check --deep` and `apply` print) |
 | `scope.rs` | which files an anchor names — one file for a `symbol` anchor, every file of the module for an `items`/`item` anchor lowered to the `mod` declaration's range (`module_files::files_of`) |
 | `rewrite.rs` | `path_edits`: which surveyed paths go through a facade of another crate (`goes_through_a_facade`), and the four preconditions a rewrite is held to; `Rewrite { written, defined_at, line, split_from_group }` |
+| `declared.rs` | `Compiling`: what the file's package, and each other package that compiles the file, may name |
 | `refusals.rs` | the refusals that need the code, each naming the path, the file and the line |
 
 ## Which paths are rewritten
@@ -62,16 +63,18 @@ stays as written, which is the survey's stated limit.
 
 ## The four preconditions
 
-A path that passes the condition above is held to four preconditions. When one fails, a path through the
-file's own crate is refused — naming the path, the file and the line, with nothing written — because a
-move would find it an edge back. A path through another crate's facade still resolves where it is, so it is
-left as written and the same sentence is a note (`rewrite::Decided::left`):
+A path that passes the condition above is held to four preconditions. When one fails, a path of the
+library through its own facade is refused — naming the path, the file and the line, with nothing written —
+because a move would find it an edge back. A path through another crate's facade, and any path of a file
+outside the library, still resolves where it is, so it is left as written and the same sentence is a note
+(`rewrite::Decided::left`):
 
 1. **The defining crate is declared by the package.** `[dependencies]`, or either table when the path sits
    under `#[cfg(test)]` (`declares_dependency_in_either_table`), or the package's `BUILD.bazel` for an
    interface, which no manifest names (`contract_crates::ContractCrates`). Where the workspace builds with
    Bazel, a workspace crate must be listed in `BUILD.bazel` too (`crate_move::unlisted::Unlisted`): a
-   manifest may declare an implementation that stands in for its interface. A crate the walk
+   manifest may declare an implementation that stands in for its interface. A package below the file's own
+   that compiles the file too, by `#[path]` (`<crate>/whole/<part>`), must have the crate as well. A crate the walk
    reached across a path dependency but the package does not name directly is a refusal, not a new
    manifest line — that is the cross-crate moves' manifest pass.
 2. **The path is spelled on one line without a comment inside it.** A byte replacement cannot address
@@ -161,9 +164,8 @@ The rewritten path begins with a foreign crate name, so the walk returns it as w
   body.
 - **A test crate's own facades.** In a file outside the library a `crate::` path is skipped, so a
   `pub use` the test or binary writes for itself is not followed.
-- **A file two packages compile is read as the first one's.** A test-support file that another package
-  includes by `#[path]` is held to the package it sits in; the compile gate reports a crate the other
-  package does not have.
+- **A file a package elsewhere includes is not seen.** Only the packages below the file's own are asked
+  whether they compile it (`crate_move::sharers`); the compile gate reports a crate another one lacks.
 - **An interface's sources are not read.** A `pub use` inside a `//packages/x/api` is not followed.
 - **Macro-generated items and paths inside a macro's arguments are not seen**, `#[path = "…"]` modules
   are not followed, and `pub(in …)` is not interpreted — all the survey's limits.
