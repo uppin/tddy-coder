@@ -29,3 +29,6 @@ tddy-actions = { path = "../../tddy-actions" }
 tddy-core = { path = "../../tddy-core" }
 tddy-fs-testing = { path = "../../tddy-fs-testing" }
 tddy-task-contract = { path = "../../tddy-task/contract" }
+rmcp = { version = "1", features = ["server", "transport-io", "schemars", "macros"] }
+serial_test = "3"
+tddy-tool-engine = { path = "../../tddy-tool-engine" }

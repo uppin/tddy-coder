@@ -17116,7 +17116,9 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "prost 0.13.5",
+ "rmcp",
  "serde_json",
+ "serial_test",
  "tddy-actions",
  "tddy-core",
  "tddy-fs-testing",
@@ -17124,6 +17126,7 @@ dependencies = [
  "tddy-service",
  "tddy-stdio",
  "tddy-task-contract",
+ "tddy-tool-engine",
  "tddy-tools",
  "tokio",
 ]
