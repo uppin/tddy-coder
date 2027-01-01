@@ -80,12 +80,9 @@ impl BuildContext {
             ),
         );
         // Reads the item state of the Coder-target sessions whose hook logs this daemon follows
-        // (`#queue-truth` 5/12); it writes through the same door and announces on the same bus.
-        let target_monitors = Arc::new(super::queue_target_state::target_monitors(
-            Arc::clone(sessions_base_resolver),
-            Arc::clone(&queue_activity_bus),
-            target_hook_followers.clone(),
-        ));
+        // (`#queue-truth` 5/12); it writes through the same routing door as the lifecycle, so a queue on another daemon is
+        // reached the same way.
+        let target_monitors = Arc::new(queue_sync.target_monitors(target_hook_followers.clone()));
         let session_notification_bus = {
             let bus = tddy_session_lifecycle::session_notifications::SessionNotificationBus::new()
                 .with_subscriber(Arc::new(

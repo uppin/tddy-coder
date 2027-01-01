@@ -4,7 +4,6 @@
 //! port when the queue is elsewhere. The same read measures the hook log against the follower, so a
 //! stalled follower shows on the item and is told to the operator.
 
-use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
 
 use async_trait::async_trait;
@@ -39,8 +38,18 @@ pub struct TargetStateReconciler {
     announcer: Arc<dyn FeedAnnouncer>,
     clock: Arc<dyn Fn() -> u64 + Send + Sync>,
     feed: Mutex<FeedWatch>,
-    /// The keys the state file set on the last pass that read it, so a key it drops is cleared.
-    reported: Mutex<BTreeSet<String>>,
+    /// What the door was last given, so a pass that finds the same writes nothing — for a queue on
+    /// another daemon, every write is a batch in the outbox.
+    applied: Mutex<Applied>,
+}
+
+/// What a reconciler has written to the door and had applied.
+#[derive(Default)]
+struct Applied {
+    /// When the feed's stall began, or `None` when it was told to be flowing.
+    feed: Option<Option<u64>>,
+    /// The signals the state file held.
+    signals: Option<Vec<SignalWrite>>,
 }
 
 /// What a reconciler is built from.
@@ -65,7 +74,7 @@ impl TargetStateReconciler {
             announcer: parts.announcer,
             clock: parts.clock,
             feed: Mutex::new(FeedWatch::default()),
-            reported: Mutex::default(),
+            applied: Mutex::default(),
         }
     }
 
@@ -97,22 +106,46 @@ impl TargetStateReconciler {
 
         // The feed's signal goes in a batch of its own: a state file the door refuses must not
         // hide a stall.
-        self.door
-            .apply(
-                &self.item,
-                &[feed_signal(stalled_since)],
-                TARGET_STATE_SOURCE,
-            )
-            .await?;
+        if self.applied.lock().unwrap().feed != Some(stalled_since) {
+            self.door
+                .apply(
+                    &self.item,
+                    &[feed_signal(stalled_since)],
+                    TARGET_STATE_SOURCE,
+                )
+                .await?;
+            self.applied.lock().unwrap().feed = Some(stalled_since);
+        }
         let Ok(text) = &state else {
             return Ok(());
         };
-        let (writes, keys) = self.state_file_writes(text.as_deref())?;
-        self.door
-            .apply(&self.item, &writes, TARGET_STATE_SOURCE)
-            .await?;
-        *self.reported.lock().unwrap() = keys;
+        let current = state_file_signals(text.as_deref())?;
+        let Some(writes) = self.writes_changing_to(&current) else {
+            return Ok(());
+        };
+        if !writes.is_empty() {
+            self.door
+                .apply(&self.item, &writes, TARGET_STATE_SOURCE)
+                .await?;
+        }
+        self.applied.lock().unwrap().signals = Some(current);
         Ok(())
+    }
+
+    /// The writes that take the item from the signals last applied to `current` — each signal set,
+    /// each key the file no longer holds cleared — or `None` when `current` is what was applied.
+    fn writes_changing_to(&self, current: &[SignalWrite]) -> Option<Vec<SignalWrite>> {
+        let applied = self.applied.lock().unwrap();
+        if applied.signals.as_deref() == Some(current) {
+            return None;
+        }
+        let dropped = applied
+            .signals
+            .iter()
+            .flatten()
+            .filter(|before| current.iter().all(|now| now.key != before.key))
+            .map(|before| clear_signal(before.key.clone()));
+        Some(current.iter().cloned().chain(dropped).collect())
     }
 
     fn announcement(&self, change: &FeedChange) -> FeedAnnouncement {
@@ -130,46 +163,27 @@ impl TargetStateReconciler {
             },
         }
     }
+}
 
-    /// The writes the state file's text makes: each signal it holds set, each key it held on the
-    /// last pass and no longer does cleared. An absent file holds no signal.
-    /// Also answers the keys the file holds, to remember once the door has applied the writes.
-    fn state_file_writes(
-        &self,
-        text: Option<&str>,
-    ) -> Result<(Vec<SignalWrite>, BTreeSet<String>), StateSyncError> {
-        let signals = match text {
-            None => Vec::new(),
-            Some(text) => {
-                parse_target_state(text)
-                    .map_err(|e| StateSyncError::Refused(e.to_string()))?
-                    .signals
-            }
-        };
-        if let Some(own) = signals
-            .iter()
-            .find(|signal| signal.key.starts_with(DAEMON_KEY_PREFIX))
-        {
-            return Err(StateSyncError::Refused(format!(
-                "the state file names {}, a key of the daemon's own",
-                own.key
-            )));
-        }
-        let keys: BTreeSet<String> = signals.iter().map(|s| s.key.clone()).collect();
-        let dropped = self
-            .reported
-            .lock()
-            .unwrap()
-            .difference(&keys)
-            .cloned()
-            .collect::<Vec<_>>();
-        let writes = signals
-            .into_iter()
-            .map(set_signal)
-            .chain(dropped.into_iter().map(clear_signal))
-            .collect();
-        Ok((writes, keys))
+/// The signals a state file's text holds, each as a write that sets it; none for an absent file.
+/// Refused, naming why, when the text is not the format or names a key of the daemon's own.
+fn state_file_signals(text: Option<&str>) -> Result<Vec<SignalWrite>, StateSyncError> {
+    let Some(text) = text else {
+        return Ok(Vec::new());
+    };
+    let signals = parse_target_state(text)
+        .map_err(|e| StateSyncError::Refused(e.to_string()))?
+        .signals;
+    if let Some(own) = signals
+        .iter()
+        .find(|signal| signal.key.starts_with(DAEMON_KEY_PREFIX))
+    {
+        return Err(StateSyncError::Refused(format!(
+            "the state file names {}, a key of the daemon's own",
+            own.key
+        )));
     }
+    Ok(signals.into_iter().map(set_signal).collect())
 }
 
 /// The feed's signal: `events stalled since …` in danger while stalled, cleared otherwise.

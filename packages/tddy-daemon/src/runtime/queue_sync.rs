@@ -13,6 +13,8 @@
 //! - A batch another daemon sends here is applied through [`RemoteSignalsApplier`], once per
 //!   (origin, sequence).
 
+mod target_state;
+
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, OnceLock};
 
