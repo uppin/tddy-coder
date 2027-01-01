@@ -194,7 +194,7 @@ fn defining_module_in_crate(
     let text = workspace.read(&lib)?;
 
     if let Some(re_export) = re_export_target(&text, module) {
-        return Ok(Some(re_export));
+        return Ok(Some(re_export).filter(|named| !is_a_module_of_the_root(&text, named)));
     }
 
     if manifest_edits::module_declaration(&text, module).is_some() {
@@ -322,6 +322,15 @@ fn re_export_target(text: &str, module: &str) -> Option<String> {
         .into_iter()
         .find(|path| re_exports(path, module))
         .and_then(|path| extern_crate_of_use_path(&path))
+}
+
+/// Whether `head`, the first segment of a `use` in the crate root `text`, is a module there: one the root
+/// declares, or one another `use` brings in. Rust 2018 reads it as that module, not as a crate. What is
+/// passed on from it is reached at this crate's root: where the module comes from another crate, that
+/// crate need not have the item at its own root.
+fn is_a_module_of_the_root(text: &str, head: &str) -> bool {
+    manifest_edits::module_declaration(text, head).is_some()
+        || re_export_target(text, head).is_some_and(|from| from != head)
 }
 
 /// The path of every `use` and `pub use` in a file, each read whole.
@@ -500,6 +509,57 @@ mod tests {
 
         // Then it is the crate on the other side of the group
         assert_eq!(defining, Some("session_lifecycle".to_string()));
+    }
+
+    /// In `pub use rpc_families::DaemonRpcFamilies;` the first segment is a module of the crate writing
+    /// it, which Rust 2018 looks for before it looks for a crate.
+    #[test]
+    fn an_item_passed_on_from_a_module_of_the_crate_itself_names_no_other_crate() {
+        // Given a crate root passing on an item of a module it declares
+        let daemon = a_crate_whose_root_declares(
+            "pub mod rpc_families;\npub use rpc_families::DaemonRpcFamilies;\n",
+        )
+        .holding("rpc_families", "pub struct DaemonRpcFamilies;\n");
+
+        // Then the item is the crate's own
+        assert_eq!(daemon.crate_defining("DaemonRpcFamilies"), None);
+    }
+
+    /// The module may itself be a re-export: `cli_sessions` has the item inside a module, not at its
+    /// root, so the crate's own root is where the item's short path leads.
+    #[test]
+    fn an_item_passed_on_from_a_re_exported_module_stays_at_the_crate_s_root() {
+        // Given a crate root passing on an item of a module it re-exports
+        let daemon = a_crate_whose_root_declares(
+            "pub use cli_sessions::{session_manager, toolcall};\n\
+             pub use session_manager::SessionManager;\n",
+        );
+
+        // Then the item is reached through the crate, and the module through the one defining it
+        assert_eq!(daemon.crate_defining("SessionManager"), None);
+        assert_eq!(
+            daemon.crate_defining("session_manager"),
+            Some("cli_sessions".to_string())
+        );
+    }
+
+    /// `pub use async_trait::async_trait;` binds a name equal to its own crate's.
+    #[test]
+    fn an_item_named_like_its_crate_is_still_that_crate_s() {
+        // Given a crate root passing on an item its crate is named after
+        let daemon = a_crate_whose_root_declares(
+            "pub use async_trait::async_trait;\npub use async_trait::Other;\n",
+        );
+
+        // Then both are the crate's
+        assert_eq!(
+            daemon.crate_defining("async_trait"),
+            Some("async_trait".to_string())
+        );
+        assert_eq!(
+            daemon.crate_defining("Other"),
+            Some("async_trait".to_string())
+        );
     }
 
     /// A `mod` line in the crate root is not proof that the crate defines anything.
