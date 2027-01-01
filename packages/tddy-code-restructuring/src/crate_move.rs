@@ -359,7 +359,7 @@ fn survey_reference(
         // A reference reached through a name the file bound earlier writes no path to rewrite:
         // its own `use` declaration is a reference too, and re-pointing that one is what moves
         // the binding. Rewriting the bare name here would rewrite an identifier, not a path.
-        let Some(to) = header::repointed(&from, moving) else {
+        let Some(to) = header::repointed(&from, &reference.path, moving) else {
             continue;
         };
 
@@ -411,6 +411,8 @@ mod bazel_deps;
 mod contract_crates;
 #[cfg(test)]
 mod contract_crates_tests;
+#[cfg(test)]
+mod dependent_destination_tests;
 #[cfg(test)]
 mod interface_destination_tests;
 #[cfg(test)]

@@ -145,6 +145,12 @@ A cluster's callers are collected across its members (`SetTotals.callers`) and w
 whole path (`use_group::path_in_its_group`), so `use origin::module::{A, B};` is a caller although no name
 in it has the module in front.
 
+A destination that depended on the origin is a caller too. `Destination::path_written_in` decides what the
+calling file writes: `crate::` in the destination's own library, the extern name everywhere else, which
+includes the destination's `tests/`, `examples/`, `benches/`, `src/main.rs` and `src/bin/`, each a crate of
+its own. Default target paths are assumed, so a module that only a binary declares is taken for the
+library's. The destination is never given a dependency on itself (`crates_still_naming_the_module`).
+
 Edges are collected outside `#[cfg(test)]` only. The manifest pass puts a crate in `[dev-dependencies]`
 when only `#[cfg(test)]` code names it (and drops it when the rest of the file names it too).
 

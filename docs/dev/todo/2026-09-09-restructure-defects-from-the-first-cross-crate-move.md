@@ -196,7 +196,9 @@ layered by hand.
   The operation already reports visibility widenings for `extract_module` — a cross-crate move is
   where the question actually bites.
 
-- **The self-dependency defect is still live**, and fired again on layer 2:
+- **The self-dependency defect is still live** (fixed 2027-01-01: the destination is no longer counted
+  among the crates its own callers give a dependency; kept as the original report), and fired again on
+  layer 2:
   `tddy-daemon-livekit = { path = "" }` in its own manifest, `cargo` refusing the whole workspace
   with *"cyclic package dependency"*. Node 1 recorded it; recorded again because it was hit by the
   next node to use the operation, which is the evidence that it is worth fixing rather than
