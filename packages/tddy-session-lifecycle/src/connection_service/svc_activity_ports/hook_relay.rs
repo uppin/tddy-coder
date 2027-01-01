@@ -25,9 +25,11 @@ impl DaemonSessionHost {
         let bus = self
             .session_notification_bus()
             .ok_or("this host has no session notification bus")?;
-        let sessions_base =
-            tddy_daemon_kernel::user_paths::sessions_base_for_user(os_user, Some(&self.tddy_data_dir))
-                .ok_or_else(|| format!("no sessions path for {os_user}"))?;
+        let sessions_base = tddy_daemon_kernel::user_paths::sessions_base_for_user(
+            os_user,
+            Some(&self.tddy_data_dir),
+        )
+        .ok_or_else(|| format!("no sessions path for {os_user}"))?;
         let agents = self.coding_agents.agents_shared();
         bus.publish(SessionNotification {
             label: tddy_session_activity::session_notification_publishing::resolve_session_label(

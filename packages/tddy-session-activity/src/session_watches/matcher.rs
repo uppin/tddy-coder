@@ -514,14 +514,22 @@ mod hook_relay_tests {
             ],
         );
 
-        assert!(watch_matches(&watch, &a_stalled_relay_of(TARGET_SESSION), 0));
+        assert!(watch_matches(
+            &watch,
+            &a_stalled_relay_of(TARGET_SESSION),
+            0
+        ));
     }
 
     #[test]
     fn a_watch_on_another_session_does_not_hear_the_relay_stall() {
         let watch = an_orchestrator_watching("01a2af0f-bb52-7fa2-b483-3970c869cba7", vec![]);
 
-        assert!(!watch_matches(&watch, &a_stalled_relay_of(TARGET_SESSION), 0));
+        assert!(!watch_matches(
+            &watch,
+            &a_stalled_relay_of(TARGET_SESSION),
+            0
+        ));
     }
 
     #[test]
@@ -530,6 +538,10 @@ mod hook_relay_tests {
         let mut watch = an_orchestrator_watching(TARGET_SESSION, vec![WatchKind::Message]);
         watch.owner.session_id = TARGET_SESSION.to_string();
 
-        assert!(!watch_matches(&watch, &a_stalled_relay_of(TARGET_SESSION), 0));
+        assert!(!watch_matches(
+            &watch,
+            &a_stalled_relay_of(TARGET_SESSION),
+            0
+        ));
     }
 }

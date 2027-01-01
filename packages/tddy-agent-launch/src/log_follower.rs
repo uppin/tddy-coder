@@ -238,7 +238,10 @@ async fn follow(
                 if delivered > reached {
                     (FollowOutcome::Delivered, ended)
                 } else {
-                    (FollowOutcome::Unreachable(UnreachableKind::Transport), ended)
+                    (
+                        FollowOutcome::Unreachable(UnreachableKind::Transport),
+                        ended,
+                    )
                 }
             }
             Err(error) => {
@@ -252,13 +255,14 @@ async fn follow(
                     RemoteShellError::Unreachable { kind, .. } => {
                         (FollowOutcome::Unreachable(kind), ended)
                     }
-                    _ => (FollowOutcome::Unreachable(UnreachableKind::Transport), ended),
+                    _ => (
+                        FollowOutcome::Unreachable(UnreachableKind::Transport),
+                        ended,
+                    ),
                 }
             }
         };
-        if delivered == reached
-            && stall.empty_stream() == stall::AfterEmptyStream::AskTheSize
-        {
+        if delivered == reached && stall.empty_stream() == stall::AfterEmptyStream::AskTheSize {
             let size = file_size(shell.as_ref(), &file.path)
                 .await
                 .map_err(|error| error.to_string());

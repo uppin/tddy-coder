@@ -62,7 +62,10 @@ impl DaemonSessionHost {
             .or_else(|| owner.map(str::to_string))
             .unwrap_or_default();
         let started = match (
-            metadata.hook_token.as_deref().filter(|token| !token.is_empty()),
+            metadata
+                .hook_token
+                .as_deref()
+                .filter(|token| !token.is_empty()),
             owner,
         ) {
             (None, _) => Err("its record holds no hook token".to_string()),
@@ -86,7 +89,9 @@ impl DaemonSessionHost {
                     )
                     .await
                 {
-                    log::warn!("session {session_id}: the unfollowed hook log was not told: {error}");
+                    log::warn!(
+                        "session {session_id}: the unfollowed hook log was not told: {error}"
+                    );
                 }
                 return;
             }

@@ -233,7 +233,10 @@ mod tests {
     /// `has-session` of a tmux session that is gone.
     const GONE: (i32, &str) = (1, "can't find session: =tddy-01a2b135\n");
     /// `has-session` through a transport that dropped: nothing is known of the tmux session.
-    const UNASKED: (i32, &str) = (255, "kex_exchange_identification: Connection reset by peer\n");
+    const UNASKED: (i32, &str) = (
+        255,
+        "kex_exchange_identification: Connection reset by peer\n",
+    );
 
     /// A target session in tmux whose hook log is followed, `has-session` answering `has_session`.
     fn a_followed_tmux_session(

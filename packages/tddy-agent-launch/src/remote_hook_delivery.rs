@@ -143,7 +143,10 @@ pub trait HookReportDelivery: Send + Sync {
 /// Tell the operator and `session_id`'s watchers how its hook relay goes, as
 /// [`HookReportDelivery::report_relay_health`] does. Kept apart from the trait so the trait's
 /// default stays a refusal that names what was not told.
-pub(crate) fn relay_health_not_told(session_id: &str, health: &HookRelayHealth) -> HookDeliveryError {
+pub(crate) fn relay_health_not_told(
+    session_id: &str,
+    health: &HookRelayHealth,
+) -> HookDeliveryError {
     HookDeliveryError::failed_precondition(format!(
         "this hook delivery tells no relay health; session {session_id}'s was not told: {}",
         health.text()

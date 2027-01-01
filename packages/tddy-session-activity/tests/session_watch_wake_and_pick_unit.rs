@@ -289,8 +289,8 @@ async fn a_watch_wakes_nobody_unless_it_opts_in() {
 /// no turn into a watcher that did not opt in to the wake: it waits for the watcher's next answer,
 /// as every other event of a quiet watch does.
 #[tokio::test]
-async fn a_hook_relay_stall_reaches_a_quiet_watch_of_other_kinds_on_its_next_answer_not_by_a_wake(
-) {
+async fn a_hook_relay_stall_reaches_a_quiet_watch_of_other_kinds_on_its_next_answer_not_by_a_wake()
+{
     // Given a watch of the child's permission prompts created with no options
     let host = AHost::of_one_project();
     host.a_quiet_watch_of_the_childs_prompts().await;

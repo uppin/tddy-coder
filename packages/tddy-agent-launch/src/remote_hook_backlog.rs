@@ -7,15 +7,26 @@
 //! would read as a fresh wave of turn-finished events and permission prompts. So a backlog is
 //! caught up, not replayed:
 //!
-//! - a **message** (`tddy-tools send`, [`tddy_core::REMOTE_MESSAGE_EVENT`]) is delivered, its text
-//!   prefixed `[late: sent <UTC time>] ` from the time its id carries — a message is never lost;
-//! - a **waiting hook** (a permission request) is not raised: its hook stopped waiting for an answer
-//!   long ago, and the agent asked in its own terminal;
+//! - a **message** (`tddy-tools send`, [`tddy_core::REMOTE_MESSAGE_EVENT`]) is delivered at once —
+//!   a message is never lost — its text prefixed `[late: sent <UTC time>] ` when the time its id
+//!   carries is more than [`LATE_AFTER`] ago;
+//! - a **waiting hook** (a permission request, a question) that a later hook of the backlog shows
+//!   the agent moved on from — any hook but a notification — is not raised: its hook stopped
+//!   waiting, and the agent asked in its own terminal. One still pending when the backlog ends is
+//!   raised then, after the held status: its hook may well still wait (a new session's first
+//!   prompt, logged before the follower's first look at the log);
 //! - every **other hook** (status and activity) is folded into the last one, which is delivered
 //!   once the backlog ends, so the session's state is current with no wave of old transitions;
 //! - one [`HookRelayHealth::CaughtUp`] summary says what was done.
 
 use crate::remote_hook_follower::HookLine;
+
+/// How long after it was sent a message delivered from a backlog is marked late.
+pub const LATE_AFTER: std::time::Duration = std::time::Duration::from_secs(60);
+
+/// The hook events that do not show an agent moved on from a waiting prompt: a notification is
+/// what an agent raises *while* it waits.
+const WHILE_WAITING: [&str; 2] = ["Notification", "notification"];
 
 /// Whether a target session's hooks are being received, as the follower of its hook log tells it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,7 +64,7 @@ pub struct BacklogSummary {
     pub to: u64,
     /// Every line of the backlog, hooks or not.
     pub lines: u64,
-    /// The messages delivered, each marked late.
+    /// The messages delivered marked late: sent more than [`LATE_AFTER`] before.
     pub messages_late: u64,
     /// The status and activity hooks folded into the last one, which was delivered.
     pub statuses_coalesced: u64,
@@ -94,7 +105,9 @@ impl HookRelayHealth {
                  byte {at_byte}: {reason}"
             ),
             Self::Resumed { log, at_byte } => {
-                format!("events of this session arrive again from byte {at_byte} of its hook log {log}")
+                format!(
+                    "events of this session arrive again from byte {at_byte} of its hook log {log}"
+                )
             }
             Self::CaughtUp(summary) => format!(
                 "caught up {} hook lines written while nobody read them (bytes {}..{} of {}): {} \
@@ -121,6 +134,10 @@ pub(crate) struct Backlog {
     summary: BacklogSummary,
     /// The last status or activity hook seen, delivered when the backlog ends.
     held: Option<HookLine>,
+    /// The waiting hooks no later hook of the backlog has shown the agent moved on from.
+    pending_prompts: Vec<HookLine>,
+    /// Now, in Unix milliseconds, as a message's lateness is judged.
+    now_unix_ms: i64,
 }
 
 /// What one line of a backlog does: the hooks to deliver now, in order, and — when the backlog
@@ -145,6 +162,8 @@ impl Backlog {
                 prompts_expired: 0,
             },
             held: None,
+            pending_prompts: Vec::new(),
+            now_unix_ms: chrono::Utc::now().timestamp_millis(),
         }
     }
 
@@ -166,11 +185,18 @@ impl Backlog {
         match hook {
             None => {}
             Some(hook) if hook.event == tddy_core::REMOTE_MESSAGE_EVENT => {
-                self.summary.messages_late += 1;
-                step.deliver.push(marked_late(hook));
+                let (message, late) = marked_late(hook, self.now_unix_ms);
+                if late {
+                    self.summary.messages_late += 1;
+                }
+                step.deliver.push(message);
             }
-            Some(hook) if hook.answer_nonce.is_some() => self.summary.prompts_expired += 1,
+            Some(hook) if hook.answer_nonce.is_some() => self.pending_prompts.push(hook),
             Some(hook) => {
+                if !WHILE_WAITING.contains(&hook.event.as_str()) {
+                    self.summary.prompts_expired += self.pending_prompts.len() as u64;
+                    self.pending_prompts.clear();
+                }
                 if self.held.replace(hook).is_some() {
                     self.summary.statuses_coalesced += 1;
                 }
@@ -185,26 +211,33 @@ impl Backlog {
     }
 
     fn finish(&mut self) -> BacklogStep {
+        let mut deliver: Vec<HookLine> = self.held.take().into_iter().collect();
+        deliver.append(&mut self.pending_prompts);
         BacklogStep {
-            deliver: self.held.take().into_iter().collect(),
+            deliver,
             summary: Some(self.summary.clone()),
         }
     }
 }
 
-/// `message` with its text prefixed `[late: sent <UTC time>] `, the time its `message_id`
-/// (`m-<unix ms>-…`, as the target's `tddy-tools send` mints it) carries; `[late] ` when it
-/// carries none.
-fn marked_late(mut message: HookLine) -> HookLine {
-    let sent = message
+/// `message` with its text prefixed `[late: sent <UTC time>] ` when the time its `message_id`
+/// (`m-<unix ms>-…`, as the target's `tddy-tools send` mints it) carries is more than
+/// [`LATE_AFTER`] before `now_unix_ms`, and whether it was. A message whose id carries no time is
+/// delivered as it is: nothing says it is late.
+fn marked_late(mut message: HookLine, now_unix_ms: i64) -> (HookLine, bool) {
+    let sent_ms = message
         .payload
         .get("message_id")
         .and_then(serde_json::Value::as_str)
-        .and_then(sent_at_of);
-    let marker = match sent {
-        Some(sent) => format!("[late: sent {sent}] "),
-        None => "[late] ".to_string(),
+        .and_then(sent_ms_of);
+    let Some(sent_ms) = sent_ms.filter(|sent| now_unix_ms - sent > LATE_AFTER.as_millis() as i64)
+    else {
+        return (message, false);
     };
+    let Some(sent) = chrono::DateTime::from_timestamp_millis(sent_ms) else {
+        return (message, false);
+    };
+    let marker = format!("[late: sent {}] ", sent.format("%Y-%m-%d %H:%M:%S UTC"));
     if let Some(text) = message
         .payload
         .get_mut("text")
@@ -213,14 +246,17 @@ fn marked_late(mut message: HookLine) -> HookLine {
         let original = text.as_str().unwrap_or_default().to_string();
         *text = serde_json::Value::String(format!("{marker}{original}"));
     }
-    message
+    (message, true)
 }
 
-/// The UTC time a target-minted message id carries: `m-<unix ms>-<pid>-<random>`.
-fn sent_at_of(message_id: &str) -> Option<String> {
-    let millis: i64 = message_id.strip_prefix("m-")?.split('-').next()?.parse().ok()?;
-    let sent = chrono::DateTime::from_timestamp_millis(millis)?;
-    Some(sent.format("%Y-%m-%d %H:%M:%S UTC").to_string())
+/// The Unix milliseconds a target-minted message id carries: `m-<unix ms>-<pid>-<random>`.
+fn sent_ms_of(message_id: &str) -> Option<i64> {
+    message_id
+        .strip_prefix("m-")?
+        .split('-')
+        .next()?
+        .parse()
+        .ok()
 }
 
 #[cfg(test)]
@@ -229,17 +265,108 @@ mod tests {
 
     use super::*;
 
+    /// 2027-01-01 14:27:44 UTC, as the target's shim minted it.
+    const SENT_MS: i64 = 1_798_813_664_000;
+
+    fn a_message(message_id: &str) -> HookLine {
+        HookLine {
+            event: tddy_core::REMOTE_MESSAGE_EVENT.to_string(),
+            payload: serde_json::json!({"text": "PR 1701 is green", "message_id": message_id}),
+            answer_nonce: None,
+        }
+    }
+
+    fn a_hook(event: &str, nonce: Option<&str>) -> HookLine {
+        HookLine {
+            event: event.to_string(),
+            payload: serde_json::json!({"hook_event_name": event}),
+            answer_nonce: nonce.map(str::to_string),
+        }
+    }
+
+    fn the_text_of((message, _): (HookLine, bool)) -> String {
+        message.payload["text"]
+            .as_str()
+            .unwrap_or_default()
+            .to_string()
+    }
+
     #[test]
-    fn a_target_minted_message_id_names_when_it_was_sent() {
+    fn a_message_sent_hours_before_it_is_delivered_is_marked_late_with_its_send_time() {
+        let five_hours_later = SENT_MS + 5 * 3_600_000;
+
         assert_eq!(
-            sent_at_of("m-1798813664000-3344222-544311226"),
-            Some("2027-01-01 14:27:44 UTC".to_string())
+            the_text_of(marked_late(
+                a_message("m-1798813664000-3344222-544311226"),
+                five_hours_later
+            )),
+            "[late: sent 2027-01-01 14:27:44 UTC] PR 1701 is green"
         );
     }
 
     #[test]
-    fn a_message_id_minted_by_a_daemon_names_no_time() {
-        assert_eq!(sent_at_of("m-ba4bc554-e631-4e14-9f85-6380bd1809cf"), None);
+    fn a_message_sent_seconds_before_it_is_delivered_is_not_marked() {
+        assert_eq!(
+            the_text_of(marked_late(
+                a_message("m-1798813664000-3344222-544311226"),
+                SENT_MS + 5_000
+            )),
+            "PR 1701 is green"
+        );
+    }
+
+    #[test]
+    fn a_message_whose_id_carries_no_time_is_not_marked() {
+        assert_eq!(
+            the_text_of(marked_late(
+                a_message("m-ba4bc554-e631-4e14-9f85-6380bd1809cf"),
+                SENT_MS
+            )),
+            "PR 1701 is green"
+        );
+    }
+
+    #[test]
+    fn a_prompt_still_pending_when_the_backlog_ends_is_raised_after_the_held_status() {
+        // Given a new session's backlog: its start, then a permission request its hook waits on,
+        // and the notification the agent raises while it waits
+        let mut backlog = Backlog::new("/w/.tddy/hooks.log", 0, 300);
+        backlog.line(Some(a_hook("SessionStart", None)), 100);
+        backlog.line(Some(a_hook("PermissionRequest", Some("n-1"))), 200);
+
+        // When the backlog ends with the notification
+        let step = backlog.line(Some(a_hook("Notification", None)), 300);
+
+        // Then the notification stands for the statuses and the prompt is raised
+        assert_eq!(
+            step.deliver
+                .iter()
+                .map(|hook| hook.event.as_str())
+                .collect::<Vec<_>>(),
+            vec!["Notification", "PermissionRequest"]
+        );
+    }
+
+    #[test]
+    fn a_prompt_the_agent_moved_on_from_is_not_raised() {
+        // Given a backlog with a permission request the agent moved on from
+        let mut backlog = Backlog::new("/w/.tddy/hooks.log", 0, 200);
+        backlog.line(Some(a_hook("PermissionRequest", Some("n-1"))), 100);
+
+        // When the backlog ends with the turn's end
+        let step = backlog.line(Some(a_hook("Stop", None)), 200);
+
+        // Then only the turn's end is delivered, and the prompt is counted expired
+        assert_eq!(
+            (
+                step.deliver
+                    .iter()
+                    .map(|hook| hook.event.clone())
+                    .collect::<Vec<_>>(),
+                step.summary.map(|summary| summary.prompts_expired)
+            ),
+            (vec!["Stop".to_string()], Some(1))
+        );
     }
 
     #[test]

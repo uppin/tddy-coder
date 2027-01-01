@@ -28,7 +28,9 @@ own. It wakes only watches created with `wake_when_idle`, and Telegram skips it.
 **Backlog.** When a follower starts or resumes, the bytes already in the log are caught up rather
 than replayed:
 
-- Messages are delivered with the prefix `[late: sent <UTC>] `.
-- Waiting permission prompts are not raised.
+- Messages are delivered, with the prefix `[late: sent <UTC>] ` when they were sent more than 60 s
+  earlier.
+- A waiting prompt is not raised when a later hook of the backlog, other than a notification, shows
+  the agent moved on. A prompt still pending when the backlog ends is raised.
 - The status and activity hooks are folded into the last one.
 - One `CaughtUp` summary is published.

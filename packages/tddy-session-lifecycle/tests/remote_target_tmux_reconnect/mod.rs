@@ -1133,11 +1133,7 @@ struct AVaultOpenedLater {
 }
 
 impl TabTargetShell for AVaultOpenedLater {
-    fn target_of(
-        &self,
-        session_dir: &std::path::Path,
-        subject: &str,
-    ) -> Result<TabTarget, Status> {
+    fn target_of(&self, session_dir: &std::path::Path, subject: &str) -> Result<TabTarget, Status> {
         if !self.opened.load(std::sync::atomic::Ordering::SeqCst) {
             return Err(Status::failed_precondition(
                 "the vault holding this session's Coder account is locked",
