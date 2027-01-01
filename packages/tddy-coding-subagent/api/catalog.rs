@@ -4,7 +4,7 @@ use tddy_discovery_api::api::harness_profile::HarnessProfile;
 
 use tddy_coding_agent_specs_api::api::CodingAgents;
 
-use tddy_coding_subagent_api::api::transports::{transport_of_spec, Transport};
+use crate::api::transports::{transport_of_spec, Transport};
 
 /// One coding agent a daemon offers as a subagent.
 #[derive(Debug, Clone, PartialEq, Eq)]

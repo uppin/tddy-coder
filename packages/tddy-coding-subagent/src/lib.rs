@@ -5,7 +5,6 @@
 pub use tddy_coding_subagent_api::api;
 
 pub mod approval_routes;
-pub mod catalog;
 pub mod launcher;
 pub mod parked_permissions;
 mod permission_records;
@@ -15,7 +14,7 @@ pub mod user_permission_answers;
 
 pub use crate::session::cancel::CancelHandle;
 pub use approval_routes::ApprovalRoutes;
-pub use catalog::{coding_agent_defs_from, CodingAgentDef};
+pub use tddy_coding_subagent_api::api::catalog::{coding_agent_defs_from, CodingAgentDef};
 pub use launcher::{
     no_launch_hooks, AgentTransport, CodingAgentLaunch, CodingAgentLauncher, LaunchedAgent,
     CONVERSATION_ID_ENV, TDDY_TOOLS_MCP_ARG, TDDY_TOOLS_SERVER,

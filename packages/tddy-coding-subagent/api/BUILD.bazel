@@ -4,5 +4,6 @@ tddy_rust_api(
     crate_name = "tddy_coding_subagent",
     deps = [
         "//packages/tddy-coding-agent-specs/api:api",
+        "//packages/tddy-discovery/api:api",
     ],
 )
