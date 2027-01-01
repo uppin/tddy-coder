@@ -965,7 +965,8 @@ not elapsed time**:
   the stage, the server, its last words, how long they have been unchanged and the furthest phase.
   This holds in the crate-index warm-up (`warming the crate index`) and in the wait for type
   inference (`type inference at <file>:<line>`), and for a request the server has not answered
-  (`a <method> request in flight`), which a server frozen in its load never does. Any new word from the server restarts the clock, so a
+  (`a <method> request in flight`), which a server frozen in its load never does. Any new word from the
+  server restarts the clock, so a
   load that keeps narrating — twenty minutes of indexing on a large workspace — is waited on for as
   long as it narrates.
 

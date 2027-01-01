@@ -16,8 +16,9 @@
 //! `--goes-busy-after-hovers 1` (busy and silent after a ready warm-up), `--never-quiescent` (busy
 //! and silent from the start, so in the warm-up) and
 //! `--goes-busy-after-hovers 1 --narrates-while-loading` (busy after the warm-up, and talking every
-//! 250 ms), and `--outline-never-answers` beside them (a request left in flight) — with the bounds and the heartbeat injected, so
-//! no test waits production's minutes and none branches on being a test.
+//! 250 ms), and `--outline-never-answers` beside them (a request left in flight) — with the bounds
+//! and the heartbeat injected, so no test waits production's minutes and none branches on being a
+//! test.
 
 use std::path::Path;
 use std::sync::{Arc, Mutex};
