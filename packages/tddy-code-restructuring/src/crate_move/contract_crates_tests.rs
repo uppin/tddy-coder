@@ -341,3 +341,70 @@ fn refuses_a_moved_test_naming_a_crate_neither_file_declares() {
         "{refusal}"
     );
 }
+
+/// [`a_workspace_with_interfaces`], where `origin` passes on a module of `roster`, which passes it on
+/// from its own interface. Only `roster` declares that interface.
+fn a_workspace_forwarding_an_interface() -> AWorkspace {
+    a_workspace_with_interfaces()
+        .with(
+            "crates/origin/Cargo.toml",
+            "[package]\nname = \"origin\"\nversion = \"0.1.0\"\nedition = \"2021\"\n\n\
+             [dependencies]\nroster = { path = \"../roster\" }\n",
+        )
+        .with(
+            "crates/origin/src/lib.rs",
+            "pub use roster::routing;\n\npub mod prompt;\n",
+        )
+        .with(
+            "crates/roster/Cargo.toml",
+            "[package]\nname = \"roster\"\n\n[dependencies]\n",
+        )
+        .with(
+            "crates/roster/BUILD.bazel",
+            "tddy_rust_crate(\n    name = \"roster\",\n    has_api = True,\n)\n",
+        )
+        .with(
+            "crates/roster/src/lib.rs",
+            "pub use roster_api::api::{routing, seats};\n",
+        )
+        .with_the_interface_of("roster")
+}
+
+#[test]
+fn carries_an_interface_another_crate_passes_on() {
+    // Given a module that reaches an interface through two re-exports
+    let workspace = a_workspace_forwarding_an_interface()
+        .whose_moving_module_reads("use crate::routing::Route;\n\npub fn of(_: Route) {}\n");
+
+    // Then it names the interface itself, which the destination's build file lists
+    assert_eq!(
+        workspace.reading_after(MOVING_PROMPT, "crates/destination/src/prompt.rs"),
+        "use roster_api::api::routing::Route;\n\npub fn of(_: Route) {}\n"
+    );
+    assert_eq!(
+        workspace.reading_after(MOVING_PROMPT, "crates/destination/BUILD.bazel"),
+        the_destination_listing("deps", &["//crates/roster/api"])
+    );
+}
+
+#[test]
+fn a_moved_test_names_the_interface_another_crate_passes_on() {
+    // Given a test that reaches an interface through its crate, in a group and in a body
+    let workspace = a_workspace_forwarding_an_interface()
+        .whose_moving_module_reads("")
+        .whose_moving_test_reads(
+            "use origin::routing::{Route, Seat};\n\n#[test]\nfn routes() {\n    let _: Route = \
+             origin::routing::first(Seat);\n}\n",
+        );
+
+    // Then each path goes through the interface's own modules, and its label is listed
+    assert_eq!(
+        workspace.reading_after(MOVING_THE_TEST, "crates/destination/tests/golden.rs"),
+        "use roster_api::api::routing::{Route, Seat};\n\n#[test]\nfn routes() {\n    let _: Route = \
+         roster_api::api::routing::first(Seat);\n}\n"
+    );
+    assert_eq!(
+        workspace.reading_after(MOVING_THE_TEST, "crates/destination/BUILD.bazel"),
+        the_destination_listing("dev_deps", &["//crates/roster/api"])
+    );
+}

@@ -25,7 +25,7 @@ use crate::RestructureError;
 
 /// The manifest table a dependency is declared in.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
-enum Table {
+pub(super) enum Table {
     Dependencies,
     Dev,
     Build,
@@ -33,10 +33,10 @@ enum Table {
 
 /// One dependency line a manifest gained.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
-struct Added {
-    table: Table,
+pub(super) struct Added {
+    pub(super) table: Table,
     name: String,
-    line: String,
+    pub(super) line: String,
 }
 
 /// `edit`, with every dependency it adds to a manifest, and the interfaces `carried`, declared in that
@@ -84,7 +84,7 @@ pub(super) fn read(workspace: &Workspace<'_>, path: &str) -> Result<Option<Strin
     }
 }
 
-fn joined(directory: &str, file: &str) -> String {
+pub(super) fn joined(directory: &str, file: &str) -> String {
     if directory.is_empty() {
         file.to_string()
     } else {
@@ -178,7 +178,7 @@ fn crate_of(workspace: &Workspace<'_>, file: &str) -> Result<Option<String>> {
 
 /// The dependency lines of `manifest`, by the table each is in. A table for one target counts as the
 /// table it is a case of.
-fn dependencies_of(manifest: &str) -> BTreeSet<Added> {
+pub(super) fn dependencies_of(manifest: &str) -> BTreeSet<Added> {
     let mut table = None;
     let mut found = BTreeSet::new();
     for line in manifest.lines().map(str::trim) {

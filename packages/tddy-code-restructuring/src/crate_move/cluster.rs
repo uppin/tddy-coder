@@ -302,7 +302,7 @@ fn absorb_across_the_set(
     workspace: &Workspace<'_>,
     members: Vec<super::Move>,
     merged: &mut MergedChanges,
-    mut crates_named: BTreeSet<String>,
+    crates_named: BTreeSet<String>,
     mut dev_crates_named: BTreeSet<String>,
     keeps_naming_it: BTreeSet<String>,
 ) -> Result<CarriedInterfaces> {
@@ -313,8 +313,8 @@ fn absorb_across_the_set(
         &across_the_set.origin,
         &across_the_set.destination,
     )?;
-    crates_named.retain(|named| !crossing.carries(named, false));
-    dev_crates_named.retain(|named| !crossing.carries(named, true));
+    let crates_named = crossing.left_to_manifests(workspace, crates_named, false)?;
+    let dev_crates_named = crossing.left_to_manifests(workspace, dev_crates_named, true)?;
     merged.absorb(across_the_set.destination_manifest(
         workspace,
         &crates_named,

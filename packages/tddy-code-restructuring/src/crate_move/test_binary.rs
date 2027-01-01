@@ -6,6 +6,7 @@ use std::path::Path;
 use crate::crate_move::contract_crates::{undeclared, Crossing};
 use crate::crate_move::destination::Destination;
 use crate::crate_move::{bazel_deps, header, manifest_edits, module_home};
+use crate::crate_move::{manifest_edits::replacement, reexports::passed_on};
 use crate::edit::{FileEdit, TextEdit, WorkspaceEdit};
 use crate::plan::RefactorOp;
 use crate::registry::Workspace;
@@ -124,15 +125,12 @@ pub fn resolve_test_binary_move(
     moving: &TestBinaryMove,
 ) -> Result<WorkspaceEdit> {
     let text = workspace.read(&moving.source)?;
-    // Read once and handed to both passes: the manifest the test compiles against today says which
-    // of the names it writes are crates at all, and it is the only place a dependency line the
-    // walk cannot author may be copied from.
+    // The manifest the test compiles against today: the only place a dependency line the walk
+    // cannot author may be copied from.
     let origin_manifest = workspace.read(&format!("{}/Cargo.toml", moving.origin.dir))?;
     let mut crossing = Crossing::between(workspace, &moving.origin, &moving.destination)?;
-    let mut repointed = repointed_references(workspace, &text, &moving.origin, &crossing)?;
-    repointed
-        .named
-        .retain(|name, home| home.is_some() || !crossing.carries(name, true));
+    let repointed = repointed_references(workspace, &text, &moving.origin, &crossing)?;
+    let named = crossing.without_interfaces(workspace, repointed.named)?;
 
     let edit = WorkspaceEdit {
         changes: vec![
@@ -147,7 +145,7 @@ pub fn resolve_test_binary_move(
                 path: moving.source.clone(),
                 edits: repointed.edits,
             },
-            destination_dev_dependencies(workspace, moving, &repointed.named, &origin_manifest)?,
+            destination_dev_dependencies(workspace, moving, &named, &origin_manifest)?,
         ],
     };
     bazel_deps::declared(workspace, edit, &crossing.carried())
@@ -216,11 +214,12 @@ fn repointed_references(
 
         let defining = defining_home(workspace, origin, occurrence.path, rest)?;
         if defining.extern_name != origin.extern_name {
-            references.edits.push(manifest_edits::replacement(
-                text,
-                occurrence.at..occurrence.at + qualifier.len(),
-                &defining.extern_name,
-            ));
+            let (length, to) = match &defining.home {
+                Some(_) => (qualifier.len(), defining.extern_name.clone()),
+                None => passed_on(workspace, origin, occurrence.path, &defining.extern_name)?,
+            };
+            let edit = replacement(text, occurrence.at..occurrence.at + length, &to);
+            references.edits.push(edit);
         }
         if occurrence.prose == Prose::Code {
             record(&mut references.named, defining.extern_name, defining.home);

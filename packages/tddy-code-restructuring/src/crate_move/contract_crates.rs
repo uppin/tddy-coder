@@ -5,13 +5,13 @@
 //! `tddy_rust_api` call at it says: `<crate_name>_api`. A crate that has a manifest is not looked for
 //! here: its manifests stay the one place that declares it.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
-use super::bazel_deps::{build_file_at, declaring_calls, read};
+use super::bazel_deps::{build_file_at, declaring_calls, dependencies_of, joined, read, Table};
 use super::build_file;
 use super::destination::Destination;
-use super::manifest_edits::declares_dependency_in_either_table;
 use super::manifest_edits::target_tables::declares_dependency_in_any_table;
+use super::manifest_edits::{declared_path, declares_dependency_in_either_table, normalized};
 use super::{malformed, Result};
 use crate::registry::Workspace;
 use crate::rust_build::MODULE_FILE;
@@ -94,6 +94,47 @@ fn has_an_interface(text: &str) -> bool {
         .any(|(index, _)| build_file::is_true(text, &calls[index], "has_api"))
 }
 
+/// The directories of the workspace crates the package at `directory` depends on by path: its library's,
+/// and with `for_tests` its tests' too. None for a package with no manifest.
+fn path_dependencies(
+    workspace: &Workspace<'_>,
+    directory: &str,
+    for_tests: bool,
+) -> Result<Vec<String>> {
+    let manifest = read(workspace, &joined(directory, "Cargo.toml"))?.unwrap_or_default();
+    Ok(dependencies_of(&manifest)
+        .iter()
+        .filter(|found| {
+            found.table == Table::Dependencies || (for_tests && found.table == Table::Dev)
+        })
+        .filter_map(|found| declared_path(&found.line))
+        .map(|path| normalized(&format!("{directory}/{path}")))
+        .collect())
+}
+
+/// The label of the interface `name` in the build file of a crate the package at `directory` depends on,
+/// near ones first: a crate that passes its interface on (`pub use x_api::api::routing;`) is the one that
+/// declares it, and the crates behind it need not. `in_test` counts the package's dev-dependencies.
+fn label_passed_on(
+    workspace: &Workspace<'_>,
+    directory: &str,
+    name: &str,
+    in_test: bool,
+) -> Result<Option<String>> {
+    let mut waiting = VecDeque::from(path_dependencies(workspace, directory, in_test)?);
+    let mut seen = BTreeSet::new();
+    while let Some(next) = waiting.pop_front() {
+        if !seen.insert(next.clone()) {
+            continue;
+        }
+        if let Some(label) = ContractCrates::of(workspace, &next)?.label_of(name, false) {
+            return Ok(Some(label.clone()));
+        }
+        waiting.extend(path_dependencies(workspace, &next, false)?);
+    }
+    Ok(None)
+}
+
 /// The crate name of the interface `label` names, `None` when it names something else.
 fn interface_at(workspace: &Workspace<'_>, label: &str) -> Result<Option<String>> {
     let Some(path) = label.strip_prefix("//") else {
@@ -141,6 +182,7 @@ impl CarriedInterfaces {
 
 /// What code crossing from `origin` to `destination` may name that only a build file declares.
 pub(crate) struct Crossing {
+    origin_directory: String,
     origin_manifest: String,
     origin: ContractCrates,
     destination: ContractCrates,
@@ -157,6 +199,7 @@ impl Crossing {
         destination: &Destination,
     ) -> Result<Self> {
         Ok(Crossing {
+            origin_directory: origin.dir.clone(),
             origin_manifest: workspace.read(&format!("{}/Cargo.toml", origin.dir))?,
             origin: ContractCrates::of(workspace, &origin.dir)?,
             destination: ContractCrates::of(workspace, &destination.dir)?,
@@ -167,24 +210,71 @@ impl Crossing {
         })
     }
 
-    /// Whether `name`, which the moved code names — `in_test` when only test code does — is declared
-    /// by the origin's build file and not its manifest. Its label is carried unless the destination
+    /// The crates of `names` — which only test code names when `in_test` — that a manifest has to
+    /// declare. The others are interfaces, and the label of each is carried unless the destination
     /// lists it already.
-    pub(crate) fn carries(&mut self, name: &str, in_test: bool) -> bool {
-        if declares_dependency_in_any_table(&self.origin_manifest, name) {
-            return false;
-        }
-        let Some(label) = self.origin.label_of(name, in_test) else {
-            return false;
-        };
-        if self.destination.label_of(name, in_test).is_none() {
-            let into = match in_test {
-                true => &mut self.carried.dev_deps,
-                false => &mut self.carried.deps,
+    ///
+    /// # Errors
+    ///
+    /// Refuses when a manifest or a build file that could declare one cannot be read.
+    pub(crate) fn left_to_manifests(
+        &mut self,
+        workspace: &Workspace<'_>,
+        names: BTreeSet<String>,
+        in_test: bool,
+    ) -> Result<BTreeSet<String>> {
+        let mut left = BTreeSet::new();
+        for name in names {
+            let Some(label) = self.label_at_the_origin(workspace, &name, in_test)? else {
+                left.insert(name);
+                continue;
             };
-            into.insert(label.clone());
+            if self.destination.label_of(&name, in_test).is_none() {
+                let into = match in_test {
+                    true => &mut self.carried.dev_deps,
+                    false => &mut self.carried.deps,
+                };
+                into.insert(label);
+            }
         }
-        true
+        Ok(left)
+    }
+
+    /// `named`, a moved test's crates with the directory of each one placed in this workspace, without
+    /// the interfaces among them: see [`left_to_manifests`](Self::left_to_manifests).
+    ///
+    /// # Errors
+    ///
+    /// Refuses for every reason [`left_to_manifests`](Self::left_to_manifests) does.
+    pub(crate) fn without_interfaces(
+        &mut self,
+        workspace: &Workspace<'_>,
+        mut named: BTreeMap<String, Option<Destination>>,
+    ) -> Result<BTreeMap<String, Option<Destination>>> {
+        let unplaced = named.iter().filter(|(_, home)| home.is_none());
+        let unplaced = unplaced.map(|(name, _)| name.clone()).collect();
+        let left = self.left_to_manifests(workspace, unplaced, true)?;
+        named.retain(|name, home| home.is_some() || left.contains(name));
+        Ok(named)
+    }
+
+    /// The label of the interface `name`, from the origin's build file or from that of the crate the
+    /// origin has it through. `None` for a crate the origin's manifest declares.
+    fn label_at_the_origin(
+        &self,
+        workspace: &Workspace<'_>,
+        name: &str,
+        in_test: bool,
+    ) -> Result<Option<String>> {
+        if declares_dependency_in_any_table(&self.origin_manifest, name)
+            || read(workspace, MODULE_FILE)?.is_none()
+        {
+            return Ok(None);
+        }
+        match self.origin.label_of(name, in_test) {
+            Some(label) => Ok(Some(label.clone())),
+            None => label_passed_on(workspace, &self.origin_directory, name, in_test),
+        }
     }
 
     /// Whether `name` is a crate the origin declares: in either plain table of its manifest, or as an
@@ -194,7 +284,7 @@ impl Crossing {
             || self.origin.declares(name)
     }
 
-    /// The labels every [`carries`](Self::carries) so far adds to the destination.
+    /// The labels every [`left_to_manifests`](Self::left_to_manifests) so far adds to the destination.
     pub(crate) fn carried(self) -> CarriedInterfaces {
         self.carried
     }
