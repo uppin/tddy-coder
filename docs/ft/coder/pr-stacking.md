@@ -178,7 +178,7 @@ The six git tools — `work_item_merge`, `work_item_repoint`, `work_item_close`,
 |------|---------|--------|
 | `work_queue_list` | List the project's queues on a host, each with its `queue_id` (the owning session), title, holding host and node count. | `WorkQueueStore::list` |
 | `work_queue_status` | List every node with its live GitHub state (`PrLiveStatus`) and its computed [internal status](#internal-pr-status); writes derived statuses back to the changeset. | `assemble_views`, `effective_base_ref`, `PrLiveStatus` |
-| `work_item_merge` | Merge a node's PR into its base, as the project account. | daemon `DaemonStackGitTools`, `WorkQueueOpJournal` beside the stack |
+| `work_item_merge` | Merge a node's PR into its base, as the project account; squashed unless `merge_method` names `merge` or `rebase`. | daemon `DaemonStackGitTools`, `WorkQueueOpJournal` beside the stack |
 | `work_item_repoint` | Rebase a node's branch onto its effective base (or a named base) in its own worktree and repoint its PR base branch after an ancestor merges. | daemon realign: `git_ops::rebase_onto` in the node's worktree, force-push with lease, `patch_pr_base` |
 | `work_item_close` | Close a node's PR without merging, as the project account. | daemon `DaemonStackGitTools` |
 | `work_item_resolve_conflicts` | Return the paths a node's branch conflicts on against its base, probed without touching its worktree; marks the node `has-conflicts`. With `delegate`, the node's session is asked to resolve them. | `git merge-tree --write-tree`; `SendSessionMessage` / `ResumeSession` |
@@ -384,9 +384,22 @@ worst condition, and it is *held up on* the first blocked condition, else the fi
 
 A fact that cannot be read (GitHub, the inbox, the PR, the worktree) is never met: the schedule waits on
 `facts` with the reason. Tools `work_item_schedule`, `work_queue_schedule_wave`, `work_item_unschedule` and
-`work_queue_schedules`, and matching RPCs; the queue view's schedules panel updates from the status stream.
+`work_queue_schedules`, and matching RPCs; the queue view's schedules panel updates from the status stream
+and shows the method of each armed merge.
 There is no resolved-threads condition (GraphQL-only). An armed schedule **fires by itself**, once — see
 below.
+
+### Merge method *(added 2027-01-01)*
+
+Every merge the queue makes — `work_item_merge`, each item of `work_queue_land`, and an armed merge when it
+fires — is GitHub's REST merge with a **merge method**: `squash` (the default, and what an omitted or
+blank `merge_method` means), `merge` (a merge commit) or `rebase`. `work_item_merge`, `work_queue_land`,
+`work_item_schedule` and `work_queue_schedule_wave` take `merge_method`, and so do the matching RPCs
+(`ScheduleWorkItem`, `ScheduleWorkQueueWave`, `LandWorkQueue`); any other name is refused, naming it.
+An armed merge keeps its method until it fires, and `work_queue_schedules` reports it; a schedule armed
+before methods were recorded squashes. The answers of `work_item_merge` and `work_queue_land` name the
+method used. GitHub refuses a REST merge of a member of a registered `gh stack`; the queue reports that
+refusal as it comes and such a stack lands with `gh stack merge`.
 
 ### Landing and propagating *(added 2026-11-23)*
 
@@ -398,7 +411,7 @@ Two actions act on a queue, and armed schedules fire them:
   it; refuse a predicted conflict unless `force`; rebase the item onto its line parent's tip in its own
   worktree; push with lease; retarget its PR when the line parent changed. A running session's branch,
   an unknown fork point or an unreadable project account is refused, never guessed around.
-- **Land** a range of waves (`work_queue_land { from_wave, to_wave }`, the view's **Land wave**): in
+- **Land** a range of waves (`work_queue_land { from_wave, to_wave, merge_method? }`, the view's **Land wave**): in
   derived-line order, refuse an item whose merge conditions are not met, merge its PR, then propagate
   what sat directly on it onto the trunk before taking the next item. It stops at the first item that
   cannot land (or whose successor cannot be propagated), naming it and why; the view lists each step.
