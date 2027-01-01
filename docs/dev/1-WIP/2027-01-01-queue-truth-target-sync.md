@@ -63,7 +63,8 @@ accurate; a file added later is added here.
 
 | Path | Change | Overlapping flat-deps rows |
 |---|---|---|
-| `packages/tddy-work-queue/rules/src/{target_state_file.rs, target_staleness.rs}` | new — format + staleness rule | none |
+| `packages/tddy-changeset/format/src/target_item_state.rs (+ `lib.rs` mod line, `tddy-changeset/api/mod.rs` re-export)` | new — the state file format and its parser | none |
+| `packages/tddy-work-queue/rules/src/target_staleness.rs` | new — staleness rule | none |
 | `packages/tddy-work-queue/api/state_sync.rs` | edit — `TargetFiles`, `FollowerProgress` ports (n1's file; additions only) | none |
 | `packages/tddy-work-queue/src/state_sync/target.rs` | new — reconciler | none |
 | `packages/tddy-work-queue/tests/target_sync_acceptance.rs` | new | none |
@@ -105,7 +106,7 @@ create**; implementing one here collides with the PR that owns it.
 The **first push** of this PR (pass 2, commit 2) — never its deliverable. `/green` implements the same
 surface in this PR.
 
-- `target_state_file::{TargetStateFile, parse_target_state}`, `target_staleness::{staleness, Staleness}`, `TargetFiles`/`FollowerProgress` ports, `TargetStateReconciler::new` (`TODO(target-sync)`); failing tests.
+- `tddy_changeset_format::target_item_state::{TargetStateFile, TargetSignal, TargetStateError, parse_target_state, TARGET_STATE_FILE, TARGET_STATE_VERSION}`; `tddy_work_queue_rules::target_staleness::{FeedWatch, FeedObservation, FeedChange, FOLLOWER_LAG_LIMIT, READ_FAILURE_LIMIT, SESSION_EVENTS_KEY}`; the `TargetFiles`, `FollowerProgress` and `FeedAnnouncer` ports; `TargetStateReconciler`/`TargetStateParts` — bodies `TODO(target-sync)`; failing tests. The daemon adapters (remote shell, follower offset) are green's.
 
 ## Green wave
 
@@ -131,7 +132,7 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
   Offset reaches the size → signal cleared, one recovery notification.
 - **`reads_failing_past_two_minutes_are_announced`** — `packages/tddy-work-queue/tests/target_sync_acceptance.rs`
   `TargetFiles` errors for 121 s → stall signal naming the read error.
-- **`a_state_file_of_an_unknown_version_is_refused_loudly`** — `packages/tddy-work-queue/rules/tests/target_state_file_unit.rs`
+- **`a_state_file_of_an_unknown_version_is_refused_loudly`** — `packages/tddy-changeset/format/tests/target_item_state_unit.rs`
   Parse error names the version; nothing applied.
 
 ## Green steps
@@ -146,6 +147,8 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 
 ## Decisions & Trade-offs
 
+- **The state file's format lives in `tddy-changeset-format`**, beside the other session file formats. That crate already has `serde_json`, and the rules crate has it only as a dev-dependency, so no dependency changes and no `Cargo.lock` repin.
+- **The reconciler writes through the `QueueStateSync` port.** When the queue is on another daemon, the daemon wiring hands it cross-host-sync's router behind the same port, so this node never names a transport.
 - **How it reaches the queue's host from a Coder target, where no daemon runs (operator's question):** the target writes a whole-state file; the daemon that holds the session (the one running `coder ssh`) reads it with short, independent, time-bounded reads — never the long-lived follower stream — and applies it through the door, locally or over n4's direct daemon route. Nothing on the target has to reach anything.
 - **State file, not an append log** — latest state wins, so a missed read loses nothing; the follower's stream is history, the file is state.
 - **Surface the stall, don't fix the follower** — the fix is its own PR; this node guarantees a stall cannot be silent again.
