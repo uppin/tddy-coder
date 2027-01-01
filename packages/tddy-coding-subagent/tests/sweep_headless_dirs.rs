@@ -6,10 +6,10 @@
 
 use std::path::Path;
 
-use tddy_coding_subagent::launcher::{
-    claim_headless_conversation_dir_on, headless_conversation_dir, sweep_headless_dirs_on,
-    HEADLESS_DIR,
-};
+use tddy_coding_subagent::headless_files::claim_headless_conversation_dir_on;
+use tddy_coding_subagent::headless_files::headless_conversation_dir;
+use tddy_coding_subagent::headless_files::sweep_headless_dirs_on;
+use tddy_coding_subagent::headless_files::HEADLESS_DIR;
 
 /// The durable instance id of the daemon sweeping.
 const THIS_DAEMON: &str = "mac-desktop";

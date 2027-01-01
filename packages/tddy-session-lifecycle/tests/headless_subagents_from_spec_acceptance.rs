@@ -21,7 +21,7 @@ use tddy_actions_testing::a_tool_host;
 use pretty_assertions::assert_eq;
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::load_agent_registry;
-use tddy_coding_subagent::launcher::close_headless_conversation_on;
+use tddy_coding_subagent::headless_files::close_headless_conversation_on;
 use tddy_coding_subagent::{CodingAgentDef, CodingAgentLaunch, CodingAgentLauncher};
 use tddy_core::{ConversationDriver, HeadlessDriver};
 use tddy_daemon_kernel::config::DaemonConfig;

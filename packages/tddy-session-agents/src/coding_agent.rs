@@ -294,7 +294,7 @@ impl AgentRoster {
         if ConversationId::parse(conversation_id).is_err() {
             return;
         }
-        if let Err(e) = tddy_coding_subagent::launcher::close_headless_conversation_on(
+        if let Err(e) = tddy_coding_subagent::headless_files::close_headless_conversation_on(
             &*self.fs,
             &self.tddy_data_dir,
             conversation_id,

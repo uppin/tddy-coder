@@ -5,6 +5,7 @@
 pub mod approval_routes;
 pub mod catalog;
 pub mod confinement;
+pub mod headless_files;
 pub mod launcher;
 pub mod parked_permissions;
 mod permission_records;

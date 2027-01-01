@@ -6,9 +6,9 @@ use std::io;
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_coding_subagent::launcher::{
-    claim_headless_conversation_dir_on, headless_conversation_dir, sweep_headless_dirs_on,
-};
+use tddy_coding_subagent::headless_files::claim_headless_conversation_dir_on;
+use tddy_coding_subagent::headless_files::headless_conversation_dir;
+use tddy_coding_subagent::headless_files::sweep_headless_dirs_on;
 use tddy_fs_testing::{Fs, FsMetadata, MemFs};
 
 #[derive(Debug)]

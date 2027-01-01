@@ -14,9 +14,8 @@ use tddy_coding_agent_specs::headless::SpecHeadlessRenderer;
 use tddy_coding_agent_specs::slots::headless_mcp::mcp_written_paths;
 use tddy_coding_agent_specs::CodingAgentSpec;
 use tddy_coding_agent_specs::McpSlot;
-use tddy_coding_subagent::launcher::{
-    record_written_files_on, SESSION_TOKEN_ENV, TDDY_TOOLS_MCP_ARG,
-};
+use tddy_coding_subagent::headless_files::record_written_files_on;
+use tddy_coding_subagent::launcher::{SESSION_TOKEN_ENV, TDDY_TOOLS_MCP_ARG};
 use tddy_coding_subagent::refuse_unless_registry_confinable;
 use tddy_coding_subagent::CodingAgentLaunch;
 use tddy_core::adapters::{AdapterRegistry, LaunchAdapters};
@@ -314,7 +313,7 @@ impl DaemonCodingAgentLauncher {
         conversation: &str,
     ) -> Result<ClaimedFiles, SubagentError> {
         let dir = wiring.data_dir.join(conversation);
-        tddy_coding_subagent::launcher::claim_headless_conversation_dir_on(
+        tddy_coding_subagent::headless_files::claim_headless_conversation_dir_on(
             &*self.fs,
             &dir,
             &wiring.owner,
@@ -431,7 +430,7 @@ pub fn sweep_headless_files_left_by_this_daemon(
     config: &DaemonConfig,
     tddy_data_dir: &Path,
 ) -> io::Result<Vec<String>> {
-    tddy_coding_subagent::launcher::sweep_headless_dirs_on(
+    tddy_coding_subagent::headless_files::sweep_headless_dirs_on(
         &**fs,
         tddy_data_dir,
         &local_base_instance_id_for_config(config),
