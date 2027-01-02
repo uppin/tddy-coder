@@ -398,6 +398,7 @@ impl DaemonSessionHost {
             spawn_client: self.spawn_client.clone(),
             spawn_backend: self.spawn_backend.clone(),
             askpass: self.installs.askpass.clone(),
+            key_settler: self.key_settler(),
             workspace_sandboxes: Arc::clone(&self.workspace_sandboxes),
             rpc_activity: self.registries.rpc_activity.clone(),
             session_agent_inference: Arc::clone(&self.registries.session_agent_inference),

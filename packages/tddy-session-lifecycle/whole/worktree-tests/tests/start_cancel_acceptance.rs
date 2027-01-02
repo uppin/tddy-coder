@@ -88,7 +88,8 @@ fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSession
         )
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
-        )),
+        ))
+        .with_key_settler(std::sync::Arc::new(tddy_ssh_key::SshKeyLoader)),
     )
 }
 

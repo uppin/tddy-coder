@@ -3,7 +3,7 @@
 //! The agent's git runs ssh through [`AGENT_GIT_SSH_COMMAND`]. That wrapper sends the session's
 //! toolcall socket an `ssh-key` request naming where ssh is going; [`SessionSshKeyHandler`]
 //! answers it on the daemon, the way `session_acting_identity`'s handler answers `github-token`.
-//! It settles the key as the session's OS user (`tddy_ssh_key::settle_key_for_ssh_host` over
+//! It settles the key as the session's OS user (through the `KeySettler` port, over
 //! `OsUserShell`), asking the session's owner with the mid-session wait and the context
 //! `{session, AgentGit}`, and loads the key into that user's agent for the configured lifetime.
 //!
@@ -15,9 +15,9 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use tddy_core::toolcall::{SshKeyHandler, SshKeyRequest, SshKeyResponse};
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
-use tddy_ssh_key::{
-    settle_key_for_ssh_host, GitKey, KeyLoading, KeyOperation, KeyPrompting, KeyRefusal,
-    OperatorPassphrase, PromptContext, PromptWait, SshDestination,
+use tddy_ssh_key_api::api::{
+    GitKey, KeyLoading, KeyOperation, KeyPrompting, KeyRefusal, KeySettler, OperatorPassphrase,
+    PromptContext, PromptWait, SshDestination,
 };
 
 /// The `GIT_SSH_COMMAND` a session's agent runs git with: `tddy-tools`, resolved on the agent's
@@ -36,6 +36,8 @@ pub fn agent_git_ssh_environment() -> Vec<(String, String)> {
 
 /// Answers one local session's `ssh-key` requests, for its owner.
 pub struct SessionSshKeyHandler {
+    /// What settles the key.
+    pub key_settler: Arc<dyn KeySettler>,
     /// The filesystem the session's records are read through.
     pub fs: Arc<dyn tddy_fs_contract::Fs>,
     /// The GitHub user who owns the session: the one asked.
@@ -73,7 +75,11 @@ impl SshKeyHandler for SessionSshKeyHandler {
                 operation: KeyOperation::AgentGit,
             },
         };
-        match settle_key_for_ssh_host(&shell, &destination, prompting, &self.loading).await {
+        match self
+            .key_settler
+            .settle_key(&shell, &destination, prompting, &self.loading)
+            .await
+        {
             Ok(GitKey::InAgent { agent, .. } | GitKey::AgentIdentity { agent }) => {
                 SshKeyResponse::ready_with_agent(agent)
             }

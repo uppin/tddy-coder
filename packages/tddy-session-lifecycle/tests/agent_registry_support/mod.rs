@@ -462,6 +462,8 @@ struct AHostsInstalls {
     vaults: Option<Arc<InMemoryVaults>>,
     /// The workflow recipes a managed start is driven by.
     recipes: Arc<dyn WorkflowRecipes>,
+    /// What settles SSH keys, when the suite gives one.
+    key_settler: Option<Arc<dyn tddy_ssh_key_api::api::KeySettler>>,
 }
 
 /// How an [`ARegistryDaemon`] is built: no tools, no profiles and no vault until a test adds them,
@@ -474,6 +476,7 @@ pub struct ARegistryDaemonBuilder {
     create_chat: StubCreateChat,
     submits: bool,
     recipes: Option<Arc<dyn WorkflowRecipes>>,
+    key_settler: Option<Arc<dyn tddy_ssh_key_api::api::KeySettler>>,
 }
 
 pub fn a_registry_daemon() -> ARegistryDaemonBuilder {
@@ -508,6 +511,12 @@ impl ARegistryDaemonBuilder {
     /// The stub runs [`STUB_SUBMIT`] from its own shell once started (`#agent-tools 17/19`).
     pub fn with_a_stub_that_submits_from_its_shell(mut self) -> Self {
         self.submits = true;
+        self
+    }
+
+    /// The host settles SSH keys through `settler`, which a start on an ssh target needs.
+    pub fn with_key_settler(mut self, settler: Arc<dyn tddy_ssh_key_api::api::KeySettler>) -> Self {
+        self.key_settler = Some(settler);
         self
     }
 
@@ -561,6 +570,7 @@ fn a_daemon_built_from(spec: ARegistryDaemonBuilder) -> ARegistryDaemon {
     let installs = AHostsInstalls {
         vaults: spec.meta_account.then(vaults_holding_the_meta_account),
         recipes: spec.recipes.unwrap_or_else(|| Arc::new(OneGoalRecipes)),
+        key_settler: spec.key_settler,
     };
     let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
     let service = a_running_daemon(
@@ -606,6 +616,10 @@ fn a_running_daemon(
         .with_workflow_recipes(installs.recipes);
     let host = match installs.vaults {
         Some(vaults) => host.with_credential_vaults(vaults),
+        None => host,
+    };
+    let host = match installs.key_settler {
+        Some(settler) => host.with_key_settler(settler),
         None => host,
     };
     let host = host.with_coding_agents(Arc::new(HostCodingAgents::new(

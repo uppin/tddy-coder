@@ -1,13 +1,31 @@
 //! Check a key, ask for it when it is locked, load it, check again.
 
+use async_trait::async_trait;
 use tddy_remote_shell_api::api::RemoteShell;
 
 use crate::api::{
-    AskpassOutcome, GitKey, KeyLoading, KeyPrompting, KeyRefusal, KeySite, OperatorPassphrase,
-    PassphraseRequest, PromptContext, PromptWait, SshDestination, MAX_PASSPHRASE_TRIES,
+    AskpassOutcome, GitKey, KeyLoading, KeyPrompting, KeyRefusal, KeySettler, KeySite,
+    OperatorPassphrase, PassphraseRequest, PromptContext, PromptWait, SshDestination,
+    MAX_PASSPHRASE_TRIES,
 };
 use crate::key_settle::{load_the_key, AskpassHelper, KeyAddFailure};
 use crate::target_git_key::{check_the_key, start_the_target_agent};
+
+/// The [`KeySettler`] a daemon is given: [`settle_key_for_ssh_host`] behind the port.
+pub struct SshKeyLoader;
+
+#[async_trait]
+impl KeySettler for SshKeyLoader {
+    async fn settle_key(
+        &self,
+        shell: &dyn RemoteShell,
+        destination: &SshDestination,
+        prompting: KeyPrompting<'_>,
+        loading: &KeyLoading,
+    ) -> Result<GitKey, KeyRefusal> {
+        settle_key_for_ssh_host(shell, destination, prompting, loading).await
+    }
+}
 
 /// Make the key ssh would use for `destination` usable on the machine `shell` reaches, without
 /// any ssh process ever being given a passphrase:

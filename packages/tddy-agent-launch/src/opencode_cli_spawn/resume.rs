@@ -139,22 +139,23 @@ impl crate::launch_ports::LaunchSessions {
         // (`#key-unlock` 1/7); with no askpass endpoint it fails fast.
         let prompting = match self.askpass.as_ref().map(|askers| askers.key.as_ref()) {
             Some(endpoint) if !caller.trim().is_empty() => {
-                tddy_ssh_key::KeyPrompting::AskOperator {
+                tddy_ssh_key_api::api::KeyPrompting::AskOperator {
                     operator: &caller,
                     asker: endpoint,
                     // A resume is a start the operator just pressed (`PromptWait::AtStart`), about
                     // this session's own git on the target.
-                    wait: tddy_ssh_key::PromptWait::AtStart,
-                    context: tddy_ssh_key::PromptContext {
+                    wait: tddy_ssh_key_api::api::PromptWait::AtStart,
+                    context: tddy_ssh_key_api::api::PromptContext {
                         session_id: Some(req.session_id.clone()),
-                        operation: tddy_ssh_key::KeyOperation::AgentGit,
+                        operation: tddy_ssh_key_api::api::KeyOperation::AgentGit,
                     },
                 }
             }
-            _ => tddy_ssh_key::KeyPrompting::FailFast,
+            _ => tddy_ssh_key_api::api::KeyPrompting::FailFast,
         };
         let loading = self.the_target_key_loading();
         crate::target_start_agent::settle_the_resumed_git_key_on_the_target(
+            &*self.key_settler,
             target_shell.as_deref(),
             metadata.repo_path.as_deref(),
             prompting,

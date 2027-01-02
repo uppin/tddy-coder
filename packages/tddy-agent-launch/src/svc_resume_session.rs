@@ -141,20 +141,20 @@ impl LaunchSessions {
             // not a resume's — and a reconnect of a session that still runs gives the owner the
             // mid-session wait, a resume the start wait.
             let prompting = match self.askpass.as_ref().map(|askers| askers.key.as_ref()) {
-                Some(asker) => tddy_ssh_key::KeyPrompting::AskOperator {
+                Some(asker) => tddy_ssh_key_api::api::KeyPrompting::AskOperator {
                     operator: &github_user,
                     asker,
                     wait: if mode == ResumeMode::ReattachOnly {
-                        tddy_ssh_key::PromptWait::MidSession
+                        tddy_ssh_key_api::api::PromptWait::MidSession
                     } else {
-                        tddy_ssh_key::PromptWait::AtStart
+                        tddy_ssh_key_api::api::PromptWait::AtStart
                     },
-                    context: tddy_ssh_key::PromptContext {
+                    context: tddy_ssh_key_api::api::PromptContext {
                         session_id: Some(req.session_id.clone()),
-                        operation: tddy_ssh_key::KeyOperation::TargetConnection,
+                        operation: tddy_ssh_key_api::api::KeyOperation::TargetConnection,
                     },
                 },
-                None => tddy_ssh_key::KeyPrompting::FailFast,
+                None => tddy_ssh_key_api::api::KeyPrompting::FailFast,
             };
             self.settle_the_target_connection_key(
                 metadata.target.as_ref(),

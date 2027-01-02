@@ -17,8 +17,8 @@ use tddy_session_split::service_util::InstalledAgentSockets;
 use tddy_spawn::clone_env::CloneSshEnv;
 use tddy_spawn::os_user_shell::OsUserShell;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
-use tddy_ssh_key::{
-    KeyLifetime, KeyLoading, KeyOperation, KeyPrompting, KeySite, OperatorPassphrase,
+use tddy_ssh_key_api::api::{
+    KeyLifetime, KeyLoading, KeyOperation, KeyPrompting, KeySettler, KeySite, OperatorPassphrase,
     PromptContext, PromptWait, SshDestination,
 };
 
@@ -49,6 +49,8 @@ pub(crate) struct ClonePlanner {
     /// The prompt asker a locked key's passphrase is answered through. `None` on a host without a
     /// daemon runtime: its clones settle failing fast, so a key without a passphrase still works.
     askpass: Option<Arc<dyn OperatorPassphrase>>,
+    /// What makes the clone's key usable.
+    key_settler: Arc<dyn KeySettler>,
     os_user: String,
     user_resolver: SessionUserResolver,
     session_token: String,
@@ -73,6 +75,7 @@ impl ClonePlanner {
     pub(crate) fn new(
         facilitator_ssh_command: Option<String>,
         askpass: Option<Arc<dyn OperatorPassphrase>>,
+        key_settler: Arc<dyn KeySettler>,
         requester: CloneRequester<'_>,
         spawn_backend: SpawnBackendChoice,
         lifetime: KeyLifetime,
@@ -85,6 +88,7 @@ impl ClonePlanner {
         Self {
             facilitator_ssh_command,
             askpass,
+            key_settler,
             os_user: os_user.to_string(),
             user_resolver,
             session_token: session_token.to_string(),
@@ -122,6 +126,7 @@ impl ClonePlanner {
                 .askpass
                 .as_ref()
                 .map(|askers| Arc::clone(&askers.key)),
+            Arc::clone(&launch.key_settler),
             CloneRequester {
                 os_user,
                 user_resolver: launch.user_resolver.clone(),
@@ -204,7 +209,8 @@ impl ClonePlanner {
                 askpass: resolve_askpass_path(),
             },
         };
-        tddy_ssh_key::settle_key_for_ssh_host(&shell, &destination, prompting, &loading)
+        self.key_settler
+            .settle_key(&shell, &destination, prompting, &loading)
             .await
             .map(|_| ())
             .map_err(|refusal| {
@@ -277,10 +283,27 @@ mod tests {
         Arc::new(|_| Some("ada".to_string()))
     }
 
+    /// The settler of a suite whose clones never get as far as settling a key.
+    struct NeverSettles;
+
+    #[async_trait::async_trait]
+    impl KeySettler for NeverSettles {
+        async fn settle_key(
+            &self,
+            _shell: &dyn tddy_remote_shell::RemoteShell,
+            destination: &SshDestination,
+            _prompting: KeyPrompting<'_>,
+            _loading: &KeyLoading,
+        ) -> Result<tddy_ssh_key_api::api::GitKey, tddy_ssh_key_api::api::KeyRefusal> {
+            panic!("no clone of this suite settles a key, yet {destination:?} was asked");
+        }
+    }
+
     fn a_planner_over(agents: impl AgentSocketResolver + 'static) -> ClonePlanner {
         ClonePlanner::new(
             None,
             None,
+            Arc::new(NeverSettles),
             CloneRequester {
                 os_user: "mantas",
                 user_resolver: the_operator_is_ada(),

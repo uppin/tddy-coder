@@ -107,13 +107,16 @@ fn a_daemon_reaching_a_target_with_a_key(locked: bool) -> ADaemonWithATarget {
     write_executable(&stub, &a_stub_agent(&runs));
 
     let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
-    let service = Arc::new(session_host(
-        a_daemon_config(),
-        SESSION_TYPE,
-        &stub,
-        sessions_base.clone(),
-        Arc::clone(&manager),
-    ));
+    let service = Arc::new(
+        session_host(
+            a_daemon_config(),
+            SESSION_TYPE,
+            &stub,
+            sessions_base.clone(),
+            Arc::clone(&manager),
+        )
+        .with_key_settler(Arc::new(tddy_ssh_key::SshKeyLoader)),
+    );
     let target = StandInSshTarget::behind_ssh();
     write_executable(&target.agents_dir().join(AGENT_ID), &a_stub_agent(&runs));
     // `ssh -G`, as the target's own ssh config would answer: its one identity file, `~/` and all.

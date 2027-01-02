@@ -78,6 +78,7 @@ tddy-github = { path = "../../../tddy-github" }
 tddy-github-session-token = { path = "../../../tddy-github/session-token" }
 tddy-host-service = { path = "../../../tddy-host-service" }
 tddy-spawn = { path = "../../../tddy-spawn" }
+tddy-ssh-key = { path = "../../../tddy-ssh-key" }
 tddy-stdio = { path = "../../../tddy-stdio" }
 tddy-tool-engine = { path = "../../../tddy-tool-engine" }
 tddy-usage = { path = "../../../tddy-usage" }

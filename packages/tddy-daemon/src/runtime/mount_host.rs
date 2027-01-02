@@ -418,6 +418,7 @@ impl BuildContext {
         .with_project_notification_log(shared.project_notification_log.clone())
         .with_session_tokens(session_tokens.clone())
         .with_askpass_endpoint(askpass_endpoint)
+        .with_key_settler(Arc::new(tddy_ssh_key::SshKeyLoader))
         .with_git_key_gate(Arc::clone(&served.git_key_gate))
         .with_approval_routes(approval_routes)
         .with_agent_tool_sockets(Arc::clone(&self.agent_tool_sockets))

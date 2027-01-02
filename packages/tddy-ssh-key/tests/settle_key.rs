@@ -188,3 +188,29 @@ async fn a_shell_that_forwards_the_operators_agent_is_never_checked() {
     assert_eq!(settled, Ok(GitKey::ForwardedAgent));
     assert_eq!(shell.commands_run(), Vec::<String>::new());
 }
+
+#[tokio::test]
+async fn a_session_that_forwards_the_operators_agent_is_not_asked_about_its_key() {
+    // Given a target reached with the operator's agent forwarded
+    let target = InMemoryShell::new("buildbox");
+    target.forwarding_agent(AgentForwarding::On);
+
+    // When
+    let admitted = settle_git_key(
+        &target,
+        "git@github.com:acme/alpha.git",
+        KeyPrompting::FailFast,
+        &KeyLoading {
+            lifetime: KeyLifetime::default(),
+            site: KeySite::Target,
+        },
+    )
+    .await;
+
+    // Then the session chose to depend on this machine: nothing ran on the target
+    assert!(
+        matches!(admitted, Ok(GitKey::ForwardedAgent)),
+        "{admitted:?}"
+    );
+    assert_eq!(target.commands_run(), Vec::<String>::new());
+}

@@ -32,4 +32,4 @@ pub use tddy_ssh_key_api::api;
 // `login_run::` path its callers use.
 pub use tddy_ssh_key_login_run as login_run;
 
-pub use settle::{settle_git_key, settle_key_for_ssh_host};
+pub use settle::{settle_git_key, settle_key_for_ssh_host, SshKeyLoader};

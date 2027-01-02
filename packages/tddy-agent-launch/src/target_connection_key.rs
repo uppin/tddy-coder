@@ -14,7 +14,7 @@
 
 use tddy_remote_shell::{RemoteShell, SshShell};
 use tddy_rpc::Status;
-use tddy_ssh_key::{KeyLoading, KeyPrompting, SshDestination};
+use tddy_ssh_key_api::api::{KeyLoading, KeyPrompting, KeySettler, SshDestination};
 
 /// Where `target` dials, as the key check must see it: its alias, with the connection options
 /// every `SshShell` dials with (`SshShell::ssh_options`).
@@ -28,18 +28,20 @@ pub fn connection_destination(target: &SshShell) -> SshDestination {
 /// refusal as the start's status — `FAILED_PRECONDITION` naming the key, the alias and
 /// what to do, `UNAVAILABLE` for a host the settle could not reach.
 pub async fn settle_the_connection_key(
+    settler: &dyn KeySettler,
     host_shell: &dyn RemoteShell,
     target: &SshShell,
     prompting: KeyPrompting<'_>,
     loading: &KeyLoading,
 ) -> Result<(), Status> {
-    tddy_ssh_key::settle_key_for_ssh_host(
-        host_shell,
-        &connection_destination(target),
-        prompting,
-        loading,
-    )
-    .await
-    .map(|_| ())
-    .map_err(|refusal| refusal.status())
+    settler
+        .settle_key(
+            host_shell,
+            &connection_destination(target),
+            prompting,
+            loading,
+        )
+        .await
+        .map(|_| ())
+        .map_err(|refusal| refusal.status())
 }

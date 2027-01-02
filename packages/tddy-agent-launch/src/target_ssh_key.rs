@@ -25,9 +25,9 @@ use tddy_session_activity_api::api::own_session_ssh_keys::{
 };
 use tddy_session_split::service_util::InstalledAgentSockets;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
-use tddy_ssh_key::{
-    settle_key_for_ssh_host, KeyLoading, KeyOperation, KeyPrompting, KeyRefusal,
-    OperatorPassphrase, PromptContext, PromptWait, SshDestination,
+use tddy_ssh_key_api::api::{
+    KeyLoading, KeyOperation, KeyPrompting, KeyRefusal, KeySettler, OperatorPassphrase,
+    PromptContext, PromptWait, SshDestination,
 };
 
 use crate::launch_ports::LaunchSessions;
@@ -36,6 +36,8 @@ use crate::tab_target_shell::TabTargetShell;
 
 /// Answers one target session's `ssh-key` requests, for its owner.
 pub struct TargetSshKeyHandler {
+    /// What settles the key.
+    pub key_settler: Arc<dyn KeySettler>,
     /// The GitHub user who owns the session: the one asked.
     pub owner: String,
     pub session_id: String,
@@ -59,7 +61,9 @@ impl SshKeyHandler for TargetSshKeyHandler {
                 operation: KeyOperation::AgentGit,
             },
         };
-        match settle_key_for_ssh_host(&*self.target_shell, &destination, prompting, &self.loading)
+        match self
+            .key_settler
+            .settle_key(&*self.target_shell, &destination, prompting, &self.loading)
             .await
         {
             Ok(_) => SshKeyResponse::ready(),
@@ -76,6 +80,7 @@ impl SshKeyHandler for TargetSshKeyHandler {
 /// The dependencies [`DaemonOwnSessionSshKeys`] settles both local daemon-host sessions and
 /// target sessions with.
 pub struct OwnSessionSshKeyDeps {
+    pub key_settler: Arc<dyn KeySettler>,
     pub fs: Arc<dyn tddy_fs_contract::Fs>,
     pub tddy_data_dir: PathBuf,
     pub tab_target_shell: Arc<dyn TabTargetShell>,
@@ -149,6 +154,7 @@ impl OwnSessionSshKeys for DaemonOwnSessionSshKeys {
             Err(status) => return refused(status.message().to_string()),
         };
         let handler = TargetSshKeyHandler {
+            key_settler: self.deps.key_settler.clone(),
             owner: owner.to_string(),
             session_id: session_id.to_string(),
             target_shell: target.shell,
@@ -178,6 +184,7 @@ impl DaemonOwnSessionSshKeys {
             None
         });
         SessionSshKeyHandler {
+            key_settler: self.deps.key_settler.clone(),
             fs: self.deps.fs.clone(),
             owner: owner.to_string(),
             os_user: os_user.to_string(),
@@ -207,6 +214,7 @@ impl OwnSessionSshKeys for TargetSessionsSshKeys {
     ) -> SshKeyResponse {
         DaemonOwnSessionSshKeys {
             deps: OwnSessionSshKeyDeps {
+                key_settler: self.launch.key_settler.clone(),
                 fs: self.launch.fs.clone(),
                 tddy_data_dir: self.launch.tddy_data_dir.clone(),
                 tab_target_shell: self.launch.tab_target_shell(),

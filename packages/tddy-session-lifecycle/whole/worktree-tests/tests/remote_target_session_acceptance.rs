@@ -131,13 +131,16 @@ fn a_daemon_reaching(target: StandInSshTarget) -> ADaemonWithATarget {
     write_executable(&stub, &a_stub_agent(&runs));
 
     let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
-    let service = Arc::new(with_real_worktrees(session_host(
-        a_daemon_config(),
-        SESSION_TYPE,
-        &stub,
-        sessions_base.clone(),
-        Arc::clone(&manager),
-    )));
+    let service = Arc::new(
+        with_real_worktrees(session_host(
+            a_daemon_config(),
+            SESSION_TYPE,
+            &stub,
+            sessions_base.clone(),
+            Arc::clone(&manager),
+        ))
+        .with_key_settler(Arc::new(tddy_ssh_key::SshKeyLoader)),
+    );
     // As the daemon runtime does: a jailed start reaches its host through this bridge.
     service.install_sandbox_rpc_bridge();
     ADaemonWithATarget {

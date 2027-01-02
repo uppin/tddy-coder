@@ -143,7 +143,8 @@ fn a_daemon_with_a_home_and_a_target() -> ADaemonWithAHomeAndATarget {
         )
         .with_launch_scripts(Arc::new(tddy_host_roster::LaunchScriptStore::new(
             Arc::new(tddy_fs_testing::DiskFs),
-        ))),
+        )))
+        .with_key_settler(Arc::new(tddy_ssh_key::SshKeyLoader)),
     );
     service.install_sandbox_rpc_bridge();
     let target = StandInSshTarget::behind_ssh();

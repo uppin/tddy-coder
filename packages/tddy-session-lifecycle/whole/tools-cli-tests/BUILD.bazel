@@ -27,6 +27,8 @@ tddy_rust_crate(
         "//packages/tddy-usage",
         "//packages/tddy-stdio",
         "//packages/tddy-spawn",
+        "//packages/tddy-ssh-key",
+        "//packages/tddy-ssh-key/api:api",
         "//packages/tddy-host-service",
         "//packages/tddy-host-service/api:api",
         "//packages/tddy-github",
