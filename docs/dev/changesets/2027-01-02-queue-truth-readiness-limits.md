@@ -15,4 +15,5 @@ Packages: `tddy-work-queue` ([architecture](../../../packages/tddy-work-queue/do
 `tddy-daemon`, `tddy-workqueue-web`. Product: [pr-stacking.md § Readiness
 holds](../../ft/coder/pr-stacking.md#readiness-holds-added-2027-01-02-queue-truth-612).
 
-Open: [count CI slots from the inbox's running checks](../todo/2027-01-02-ci-slot-facts-from-the-inbox.md).
+Counting CI slots from running checks was deferred here and resolved by `#queue-truth` 7/12, see
+[queue-truth-pr-state](2027-01-02-queue-truth-pr-state.md).
