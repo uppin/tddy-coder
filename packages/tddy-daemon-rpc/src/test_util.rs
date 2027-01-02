@@ -67,9 +67,9 @@ pub struct TestDaemon {
 }
 
 impl TestDaemon {
-    /// Install the handlers on `host`, which must already carry every `with_*` the suite wants:
-    /// the handlers share its state from here on (see [`RpcHandlers::install`]), and the bare
-    /// host service is attached for them.
+    /// Install the handlers on `host` as it is, which must already carry every `with_*` the suite
+    /// wants: the handlers share its state from here on (see [`RpcHandlers::install`]), and the
+    /// bare host service is attached for them. A host given no exec tools refuses them by name.
     #[must_use]
     pub fn from_host(host: DaemonSessionHost) -> Self {
         let host_service = a_bare_host_service(
@@ -78,8 +78,7 @@ impl TestDaemon {
             host.tddy_data_dir(),
             host.user_resolver(),
         );
-        let (host, handlers) =
-            RpcHandlers::install(host.with_session_tools(tddy_tool_engine::session_tools()));
+        let (host, handlers) = RpcHandlers::install(host);
         handlers.attach_host_service(host_service);
         Self::from_handlers(
             tddy_session_lifecycle::test_util::TestDaemon::from_arc(Arc::new(host)),
@@ -148,17 +147,37 @@ impl TestDaemon {
 ///
 /// [`TEST_TOKEN`](tddy_session_lifecycle::test_util::TEST_TOKEN) resolves to
 /// [`TEST_USER`](tddy_session_lifecycle::test_util::TEST_USER); any other token returns `None`.
+/// The host has no exec tools: see [`test_service_with_tools`].
 #[must_use]
 pub fn test_service(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     assembly: tddy_session_lifecycle_contract::HostAssembly,
 ) -> TestDaemon {
-    let daemon = TestDaemon::from_host(tddy_session_lifecycle::test_util::test_host(
+    installed_over(tddy_session_lifecycle::test_util::test_host(
         fs,
         sessions_base,
         assembly,
-    ));
+    ))
+}
+
+/// [`test_service`] over a host that runs its sessions' tools with `tools`.
+#[must_use]
+pub fn test_service_with_tools(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    sessions_base: PathBuf,
+    assembly: tddy_session_lifecycle_contract::HostAssembly,
+    tools: tddy_tool_engine_api::api::session_tools::SessionTools,
+) -> TestDaemon {
+    installed_over(
+        tddy_session_lifecycle::test_util::test_host(fs, sessions_base, assembly)
+            .with_session_tools(tools),
+    )
+}
+
+/// The handlers installed on `host`, with the sandbox RPC bridge.
+fn installed_over(host: DaemonSessionHost) -> TestDaemon {
+    let daemon = TestDaemon::from_host(host);
     daemon.as_arc().install_sandbox_rpc_bridge();
     daemon
 }

@@ -12,6 +12,7 @@
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools, docs/ft/daemon/terminal-sessions.md.
 //! Changeset: docs/dev/changesets/2026-10-28-home-inbox-terminal-keys.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::PathBuf;

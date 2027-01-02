@@ -1,0 +1,69 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# The suites of `tddy-daemon-rpc` that run real exec tools: a deep module may not depend on another
+# deep module's implementation (even in tests), while a tests-only wiring part may. They share
+# `tddy-daemon-rpc/tests/support`, whose hosts get the tool engine from the `real-tools` feature.
+# `real-worktrees` and `session-stores` stay off: one suite tests a host without worktree operations.
+tddy_rust_crate(
+    name = "tddy-daemon-rpc-whole-tool-tests",
+    testonly = True,
+    lib = False,
+    crate_features = [
+        "default",
+        "real-tools",
+    ],
+    dev_deps = [
+        "//packages/tddy-actions/testing:tddy-actions-testing",
+        "//packages/tddy-agent-launch",
+        "//packages/tddy-agent-skills/start-slash:tddy-agent-skills-start-slash",
+        "//packages/tddy-changeset/api:api",
+        "//packages/tddy-changeset/format:tddy-changeset-format",
+        "//packages/tddy-credentials/api:api",
+        "//packages/tddy-daemon-auth/session-tokens:tddy-daemon-auth-session-tokens",
+        "//packages/tddy-daemon-extensions",
+        "//packages/tddy-daemon-kernel/api",
+        "//packages/tddy-daemon-kernel/config:tddy-daemon-kernel-config",
+        "//packages/tddy-daemon-rpc",
+        "//packages/tddy-discovery/api:api",
+        "//packages/tddy-fs-testing",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
+        "//packages/tddy-git/testing:tddy-git-testing",
+        "//packages/tddy-github/session-token:tddy-github-session-token",
+        "//packages/tddy-host-service",
+        "//packages/tddy-metrics-store/api:api",
+        "//packages/tddy-process-capture/api:api",
+        "//packages/tddy-projects",
+        "//packages/tddy-rpc",
+        "//packages/tddy-sandbox/api",
+        "//packages/tddy-service-interface",
+        "//packages/tddy-session-activity/rules:tddy-session-activity-rules",
+        "//packages/tddy-session-lifecycle",
+        "//packages/tddy-session-lifecycle/contract:tddy-session-lifecycle-contract",
+        "//packages/tddy-session-lifecycle/testing:tddy-session-lifecycle-testing",
+        "//packages/tddy-session-store/api:api",
+        "//packages/tddy-spawn",
+        "//packages/tddy-task/api",
+        "//packages/tddy-task/handle:tddy-task-handle",
+        "//packages/tddy-terminal-rpc/api:api",
+        "//packages/tddy-testing-commons",
+        "//packages/tddy-tool-engine",
+        "//packages/tddy-tool-engine/call-log:tddy-tool-engine-call-log",
+        "//packages/tddy-workspace-bins",
+        "//packages/tddy-worktree-service/api:api",
+    ],
+    # The binaries, ripgrep and toolchain directory `tddy-daemon-rpc`'s own suites are given.
+    test_bins = {
+        "tddy-acp-stub": "//packages/tddy-acp-stub",
+        "tddy-sandbox-runner": "//packages/tddy-sandbox-runner/whole:tddy-sandbox-runner-whole",
+        "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
+    },
+    stage_test_bins = True,
+    # The suites share `tddy-daemon-rpc`'s daemon fixtures with `#[path]`.
+    test_compile_data = ["//packages/tddy-daemon-rpc:tddy-daemon-rpc-cargo-files"],
+    # The ripgrep `Grep` runs comes from Bazel (`TDDY_RG_BINARY`), not the host's `PATH`.
+    test_data = ["//bazel:ripgrep"],
+    test_run_env = {
+        "TDDY_RG_BINARY": "$(rootpath //bazel:ripgrep)",
+        "TDDY_TOOLCHAIN_DIR": "packages/tddy-daemon-rpc/whole/tool-tests/tddy-daemon-rpc-whole-tool-tests-test-bin-dir",
+    },
+)

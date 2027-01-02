@@ -6,8 +6,10 @@ publish = false
 description = "Wiring tests of tddy-daemon-rpc over tddy-worktree-service's real worktree operations: no product code"
 
 [features]
-# Turns on the real worktree operations on the hosts `tddy-daemon-rpc/tests/support` builds.
-default = ["real-worktrees"]
+# Turns on the tool engine and the real worktree operations on the hosts
+# `tddy-daemon-rpc/tests/support` builds.
+default = ["real-tools", "real-worktrees"]
+real-tools = []
 real-worktrees = []
 
 [dependencies]

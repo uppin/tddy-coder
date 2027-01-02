@@ -100,7 +100,7 @@ async fn a_daemon_with_an_attached_page(page: APage) -> ADaemon {
         )),
         audit: AuditLog::at(audit.path().to_path_buf()),
     }));
-    let daemon = TestDaemon::from_host(host);
+    let daemon = TestDaemon::from_host(host.with_session_tools(tddy_tool_engine::session_tools()));
     daemon.handlers().attach_app_debug(tools.clone());
     let service = tools.service();
     service

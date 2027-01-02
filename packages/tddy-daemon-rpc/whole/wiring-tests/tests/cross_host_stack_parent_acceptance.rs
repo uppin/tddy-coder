@@ -223,6 +223,7 @@ livekit:
             },
         ))
         .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
+        .with_session_tools(tddy_tool_engine::session_tools())
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         )), // A claude-cli start resolves its agent before it asks for its stack parent: the stub keeps

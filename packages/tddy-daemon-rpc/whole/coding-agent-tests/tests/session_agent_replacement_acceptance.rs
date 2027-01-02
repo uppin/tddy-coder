@@ -20,7 +20,7 @@ use pretty_assertions::assert_eq;
 use tddy_coding_agent_specs::claude_tools::{build_claude_allowlist, build_claude_disallowlist};
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_core::SessionMetadata;
-use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
+use tddy_daemon_rpc::test_util::{test_service_with_tools, TestDaemon};
 use tddy_discovery_api::api::subagent::normalize_replaced_tools;
 use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::catalog::{CatalogService, ListSubagentsRequest};
@@ -227,10 +227,11 @@ fn a_rostered_session(
     .expect("write session metadata");
 
     RosteredSession {
-        service: test_service(
+        service: test_service_with_tools(
             tddy_fs_testing::disk_fs(),
             sessions.path().to_path_buf(),
             tddy_session_lifecycle_testing::a_host_assembly(),
+            tddy_tool_engine::session_tools(),
         ),
         session_id,
         sessions,

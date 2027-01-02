@@ -286,7 +286,8 @@ impl ASession {
                 coding_agent_host::host_headless_files(),
             );
         }
-        let service = TestDaemon::from_host(host);
+        let service =
+            TestDaemon::from_host(host.with_session_tools(tddy_tool_engine::session_tools()));
         service.as_arc().install_sandbox_rpc_bridge();
         CodingAgentSession {
             service,
@@ -554,6 +555,7 @@ async fn an_acp_allowed_agent_is_listed_as_a_coding_agent_with_its_default_model
             )),
             tddy_session_lifecycle_testing::a_host_assembly(),
         )
+        .with_session_tools(tddy_tool_engine::session_tools())
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         ))

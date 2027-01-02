@@ -172,6 +172,7 @@ users:
             ),
             tddy_session_lifecycle_testing::a_host_assembly(),
         )
+        .with_session_tools(tddy_tool_engine::session_tools())
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         ))

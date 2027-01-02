@@ -15,7 +15,7 @@
 use std::path::{Path, PathBuf};
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_daemon_rpc::test_util::{test_service, TestDaemon};
+use tddy_daemon_rpc::test_util::{test_service_with_tools, TestDaemon};
 use tddy_rpc::Request;
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
 use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
@@ -128,10 +128,11 @@ async fn a_sandboxed_workspace_session() -> JailedWorkspace {
     let repo = a_git_repo_with_origin();
     let sessions = tempfile::tempdir().expect("sessions tempdir");
     register_project(sessions.path(), repo.path());
-    let service = test_service(
+    let service = test_service_with_tools(
         tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
         tddy_session_lifecycle_testing::a_host_assembly(),
+        tddy_tool_engine::session_tools(),
     )
     .with_workspace_sandbox_provisioner(std::sync::Arc::new(
         tddy_daemon_sandbox::workspace_tool_sandbox::JailedWorkspaceSandboxProvisioner::new(

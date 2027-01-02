@@ -12,6 +12,7 @@ tddy_rust_crate(
     # and keep the real session activity stores.
     crate_features = [
         "default",
+        "real-tools",
         "real-worktrees",
         "session-stores",
     ],

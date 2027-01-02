@@ -4,6 +4,7 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::sync::Arc;

@@ -3,6 +3,7 @@
 //! skipped quietly. The hosts of this package's suites are given none (`tests/support` installs them
 //! only for the wiring part `whole/worktree-tests`).
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::{Path, PathBuf};

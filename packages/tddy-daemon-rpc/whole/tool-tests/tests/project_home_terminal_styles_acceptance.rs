@@ -11,6 +11,7 @@
 //! Feature doc: docs/ft/daemon/1-WIP/PRD-2026-10-29-terminal-styles.md.
 //! Changeset: docs/dev/1-WIP/2026-10-29-home-inbox-terminal-styles.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::sync::Arc;

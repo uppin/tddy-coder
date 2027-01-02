@@ -129,7 +129,9 @@ fn a_daemon_owning_the_conversation(
     .with_approval_routes(routes);
     (
         sessions,
-        InProcessDaemon::serving(TestDaemon::from_host(host)),
+        InProcessDaemon::serving(TestDaemon::from_host(
+            host.with_session_tools(tddy_tool_engine::session_tools()),
+        )),
     )
 }
 

@@ -19,6 +19,7 @@
 //! Feature doc: docs/ft/daemon/1-WIP/PRD-2026-10-29-cross-host-answer-wait.md.
 //! Changeset: docs/dev/1-WIP/2026-10-29-home-inbox-cross-host-wait.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::sync::Arc;

@@ -180,6 +180,7 @@ members = [
     "packages/tddy-daemon-rpc/whole/wiring-tests",
     "packages/tddy-daemon-rpc/whole/worktree-tests",
     "packages/tddy-daemon-rpc/whole/coding-agent-tests",
+    "packages/tddy-daemon-rpc/whole/tool-tests",
     "packages/tddy-sandbox-darwin/whole/wiring-tests",
     "packages/tddy-daemon-sandbox/whole",
     "packages/tddy-daemon-sandbox/whole/wiring-tests",

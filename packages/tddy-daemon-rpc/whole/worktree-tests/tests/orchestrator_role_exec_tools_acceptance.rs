@@ -387,7 +387,10 @@ async fn a_workspace_on_a_signing_daemon() -> ASigningWorld {
             &[("claude", &claude.binary())],
         ),
     );
-    let daemon = TestDaemon::from_host(host.with_host_git(std::sync::Arc::new(tddy_git::GitCli)));
+    let daemon = TestDaemon::from_host(
+        host.with_session_tools(tddy_tool_engine::session_tools())
+            .with_host_git(std::sync::Arc::new(tddy_git::GitCli)),
+    );
     daemon.as_arc().install_sandbox_rpc_bridge();
     let spawner = daemon
         .start_session(Request::direct(StartSessionRequest {
@@ -609,6 +612,7 @@ async fn refreshing_one_orchestrators_home_leaves_another_orchestrators_where_it
     );
     let daemon = TestDaemon::from_host(
         host.with_coding_agents(agents)
+            .with_session_tools(tddy_tool_engine::session_tools())
             .with_host_git(std::sync::Arc::new(tddy_git::GitCli)),
     );
     daemon.as_arc().install_sandbox_rpc_bridge();

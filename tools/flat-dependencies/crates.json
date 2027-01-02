@@ -319,6 +319,11 @@
       "class": "wiring_tests_only",
       "note": "Suites of tddy-daemon-rpc's handlers that open a real coding-agent conversation or route approvals through the real routes: no product code"
     },
+    "tddy-daemon-rpc-whole-tool-tests": {
+      "path": "packages/tddy-daemon-rpc/whole/tool-tests",
+      "class": "wiring_tests_only",
+      "note": "Tests of tddy-daemon-rpc's handlers that run tddy-tool-engine's real exec tools"
+    },
     "tddy-daemon-rpc-whole-worktree-tests": {
       "path": "packages/tddy-daemon-rpc/whole/worktree-tests",
       "class": "wiring_tests_only",

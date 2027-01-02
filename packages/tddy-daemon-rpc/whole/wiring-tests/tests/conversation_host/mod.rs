@@ -48,8 +48,10 @@ pub fn test_service_with_coding_agent_launcher(
 }
 
 fn a_daemon_over(host: DaemonSessionHost) -> TestDaemon {
-    let daemon =
-        TestDaemon::from_host(host.with_conversation_worktrees(Arc::new(GitConversationWorktrees)));
+    let daemon = TestDaemon::from_host(
+        host.with_session_tools(tddy_tool_engine::session_tools())
+            .with_conversation_worktrees(Arc::new(GitConversationWorktrees)),
+    );
     daemon.as_arc().install_sandbox_rpc_bridge();
     daemon
 }

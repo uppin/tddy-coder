@@ -178,7 +178,7 @@ fn a_daemon_named(
     .with_session_git_op_runner(Arc::new(
         tddy_worktree_service::host_worktrees::GitHostWorktrees,
     ));
-    let daemon = TestDaemon::from_host(host);
+    let daemon = TestDaemon::from_host(host.with_session_tools(tddy_tool_engine::session_tools()));
     daemon.as_arc().install_sandbox_rpc_bridge();
     daemon
 }

@@ -505,14 +505,16 @@ fn daemon_over_with_host_service(
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_session_lifecycle_testing::a_host_assembly(),
     )
-    .with_session_tools(tddy_tool_engine::session_tools())
     .with_launch_scripts(Arc::new(
         tddy_session_lifecycle::test_util::NoCachedLaunchScripts,
     ))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ));
-    let host = with_worktree_operations(with_session_files(host), sessions_base);
+    let host = with_exec_tools(with_worktree_operations(
+        with_session_files(host),
+        sessions_base,
+    ));
     let daemon = match host_service {
         Some(host_service) => {
             let (host, handlers) = RpcHandlers::install(customise(host));
@@ -526,6 +528,19 @@ fn daemon_over_with_host_service(
     };
     daemon.as_arc().install_sandbox_rpc_bridge();
     daemon
+}
+
+/// The tool engine, as the daemon's runtime installs it. A tests-only part turns `real-tools` on;
+/// this crate's own suites may not name the engine, so their hosts have no exec tools and refuse
+/// them by name.
+#[cfg(feature = "real-tools")]
+fn with_exec_tools(host: DaemonSessionHost) -> DaemonSessionHost {
+    host.with_session_tools(tddy_tool_engine::session_tools())
+}
+
+#[cfg(not(feature = "real-tools"))]
+fn with_exec_tools(host: DaemonSessionHost) -> DaemonSessionHost {
+    host
 }
 
 /// The real session files, for the wiring part whose suites read and write them; it knows no

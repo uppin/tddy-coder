@@ -16,6 +16,7 @@
 //! Feature doc: docs/ft/daemon/project-concept.md § Sending a session a turn.
 //! History: docs/dev/changesets/2026-11-13-session-turn-control.md
 
+#[path = "../../../tests/support/mod.rs"]
 mod support;
 
 use std::path::{Path, PathBuf};

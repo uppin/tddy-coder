@@ -3,7 +3,7 @@
 //! session its own daemon serves or does not.
 //!
 //! The port is a recording fake, so these say nothing about terminals or peers; the end-to-end
-//! behaviour is `packages/tddy-daemon-rpc/tests/cross_host_answer_wait_acceptance.rs`.
+//! behaviour is `packages/tddy-daemon-rpc/whole/tool-tests/tests/cross_host_answer_wait_acceptance.rs`.
 
 use std::collections::HashSet;
 use std::path::Path;

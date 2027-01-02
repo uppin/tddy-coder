@@ -120,6 +120,9 @@ tonic = { version = "0.12", default-features = false, features = ["transport"] }
 uuid = { version = "1", features = ["v4"] }
 
 [features]
+# The shared test support installs the tool engine when this is on; the tests-only wiring parts
+# `whole/tool-tests`, `whole/wiring-tests` and `whole/worktree-tests` turn it on.
+real-tools = []
 # The shared test support installs the real worktree operations when this is on; only the
 # tests-only wiring part `whole/worktree-tests` turns it on.
 real-worktrees = []
@@ -141,8 +144,6 @@ tddy-process-capture = { path = "../tddy-process-capture" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
-# `start_session_tool_acceptance` reads the recipe names the start-options catalogue offers.
-tddy-agent-skills-start-slash = { path = "../tddy-agent-skills/start-slash" }
 # `work_queue_fixtures`: the sessions layout a PR stack lives in.
 tddy-changeset-fixtures = { path = "../tddy-changeset/fixtures" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "test-util"] }
@@ -152,9 +153,6 @@ tempfile = "3"
 # existing workspace crates; nothing new enters the tree.
 futures-util = "0.3"
 pretty_assertions = { workspace = true }
-# The `:api` (error, handle) the staying sandbox suites reach — `//packages/tddy-sandbox/api` in
-# BUILD.bazel; this stands in for cargo, where the `:api` has no package of its own.
-tddy-sandbox = { path = "../tddy-sandbox" }
 tddy-sandbox-contract = { path = "../tddy-sandbox/contract" }
 # The exec-tool suites that moved here with `ExecToolRpcHandler` — the workspace-jail and seatbelt
 # suites among them, and the session-room test that calls a tool through a room — bring what they

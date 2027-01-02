@@ -1,0 +1,62 @@
+[package]
+name = "tddy-daemon-rpc-whole-tool-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-daemon-rpc over tddy-tool-engine's real exec tools: no product code"
+
+[features]
+# Turns on the tool engine on the hosts `tddy-daemon-rpc/tests/support` builds.
+default = ["real-tools"]
+real-tools = []
+
+[dependencies]
+
+[dev-dependencies]
+tddy-actions-testing = { path = "../../../tddy-actions/testing" }
+tddy-agent-launch = { path = "../../../tddy-agent-launch" }
+tddy-agent-skills-start-slash = { path = "../../../tddy-agent-skills/start-slash" }
+# Bazel wires the interface (`api:api`) of each of the next; the implementation's package stands in.
+tddy-changeset = { path = "../../../tddy-changeset" }
+tddy-changeset-format = { path = "../../../tddy-changeset/format" }
+tddy-credentials = { path = "../../../tddy-credentials" }
+tddy-daemon-auth-session-tokens = { path = "../../../tddy-daemon-auth/session-tokens" }
+tddy-daemon-extensions = { path = "../../../tddy-daemon-extensions" }
+tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
+tddy-daemon-kernel-config = { path = "../../../tddy-daemon-kernel/config" }
+tddy-daemon-rpc = { path = "../.." }
+tddy-discovery = { path = "../../../tddy-discovery" }
+tddy-fs-contract = { path = "../../../tddy-fs/contract" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-git-testing = { path = "../../../tddy-git/testing" }
+tddy-github-session-token = { path = "../../../tddy-github/session-token" }
+tddy-host-service = { path = "../../../tddy-host-service" }
+tddy-metrics-store = { path = "../../../tddy-metrics-store" }
+tddy-process-capture = { path = "../../../tddy-process-capture" }
+tddy-projects = { path = "../../../tddy-projects" }
+tddy-rpc = { path = "../../../tddy-rpc" }
+tddy-sandbox = { path = "../../../tddy-sandbox" }
+tddy-service-interface = { path = "../../../tddy-service-interface" }
+tddy-session-activity-rules = { path = "../../../tddy-session-activity/rules" }
+tddy-session-lifecycle = { path = "../../../tddy-session-lifecycle" }
+tddy-session-lifecycle-contract = { path = "../../../tddy-session-lifecycle/contract" }
+tddy-session-lifecycle-testing = { path = "../../../tddy-session-lifecycle/testing" }
+tddy-session-store = { path = "../../../tddy-session-store" }
+tddy-spawn = { path = "../../../tddy-spawn" }
+tddy-task = { path = "../../../tddy-task" }
+tddy-task-handle = { path = "../../../tddy-task/handle" }
+tddy-terminal-rpc = { path = "../../../tddy-terminal-rpc" }
+tddy-testing-commons = { path = "../../../tddy-testing-commons" }
+tddy-tool-engine = { path = "../../../tddy-tool-engine" }
+tddy-tool-engine-call-log = { path = "../../../tddy-tool-engine/call-log" }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
+tddy-worktree-service = { path = "../../../tddy-worktree-service" }
+anyhow = "1"
+async-trait = "0.1"
+futures-util = "0.3"
+libc = "0.2"
+pretty_assertions = { workspace = true }
+prost = "0.13"
+serde_json = "1"
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "sync", "test-util", "time"] }
