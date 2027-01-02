@@ -8,14 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 
-use anyhow::{anyhow, Context};
 use tddy_actions_contract::ToolHost;
-use tddy_actions_tools::ResolvedTool;
-use tddy_coding_agent_specs::headless::SpecHeadlessRenderer;
-use tddy_coding_agent_specs::{
-    coding_agent_spec_of, load_agent_registry, routed_agent, AgentEnvBase, CodingAgentSpec,
-};
-use tddy_core::adapters::{AdapterRegistry, LaunchAdapters};
+use tddy_coding_agent_specs_api::api::agent_files::{AgentFiles, HeadlessLaunch};
 use tddy_core::SpecHeadlessBackend;
 
 /// `cursor.yaml`'s `binary.env`: the variable that names the Cursor `agent` binary.
@@ -72,55 +66,31 @@ impl ToolHost for HostNamingBinary {
     }
 }
 
-/// A [`SpecHeadlessRenderer`] over the declared coding agent `agent` — the registry loaded with
-/// `tools_dir` applied, `agent` and its deps resolved against `host` — with the spec it was built
-/// from.
-fn renderer_and_spec_for(
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
-    agent: &str,
-    tools_dir: &Path,
-    host: &dyn ToolHost,
-) -> anyhow::Result<(CodingAgentSpec, SpecHeadlessRenderer)> {
-    let registry = load_agent_registry(&**fs, tools_dir).context("the coding agent registry")?;
-    let def = registry
-        .get(agent)
-        .ok_or_else(|| anyhow!("no `{agent}` tool is declared"))?;
-    let spec = coding_agent_spec_of(def)?;
-    // The closure lists deps before their dependents, so the agent's own tool comes last.
-    let mut closure = registry.resolve_closure(&[agent], host)?;
-    let tool: ResolvedTool = closure
-        .pop()
-        .ok_or_else(|| anyhow!("`{agent}` resolved to no tool"))?;
-    let renderer = SpecHeadlessRenderer::new(
-        fs.clone(),
-        spec.clone(),
-        tool,
-        &closure,
-        std::sync::Arc::new(AdapterRegistry::builtin()),
-        std::sync::Arc::new(LaunchAdapters::builtin()),
-    )?
-    .with_env_base(AgentEnvBase::load_on(&**fs, tools_dir)?);
-    Ok((spec, renderer))
-}
-
 /// The workflow backend of the declared headless coding agent `agent` (`#agent-tools 15/19`) —
 /// `claude`, `cursor`, `codex`, `oz`, or any agent a `<tddyhome>/tools` YAML declares with a
 /// `coding_agent.headless` section naming a registered adapter: the registry loaded with
 /// `tools_dir` applied, `agent` and its deps resolved against `host`, and a [`SpecHeadlessBackend`]
-/// over its `SpecHeadlessRenderer`, the section's protocol, its `routed_agent` and its model
+/// over the renderer `agents` builds, the section's protocol, its routed agent and its model
 /// listing. Refused when the registry does not load, `agent` does not resolve, or its spec has no
 /// usable headless section.
 ///
 pub fn headless_backend_from_spec(
+    agents: &dyn AgentFiles,
     git: GitProgram,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     agent: &str,
     tools_dir: &Path,
     host: Arc<dyn ToolHost>,
 ) -> anyhow::Result<SpecHeadlessBackend> {
-    let (spec, renderer) = renderer_and_spec_for(fs, agent, tools_dir, host.as_ref())?;
-    let protocol = renderer.protocol();
-    let listing = renderer.model_listing()?;
+    let HeadlessLaunch {
+        spec,
+        renderer,
+        protocol,
+        listing,
+        routed,
+    } = agents
+        .headless(fs, tools_dir, agent, host.as_ref())
+        .map_err(|error| anyhow::anyhow!(error))?;
     let curated = tddy_core::backend::BackendModels {
         models: spec
             .agent
@@ -131,14 +101,8 @@ pub fn headless_backend_from_spec(
             .collect(),
         default_model: spec.agent.models.default.clone(),
     };
-    let backend = SpecHeadlessBackend::new(
-        git,
-        fs.clone(),
-        Arc::new(renderer),
-        protocol,
-        routed_agent(&spec),
-    )
-    .with_curated_models(curated);
+    let backend = SpecHeadlessBackend::new(git, fs.clone(), renderer, protocol, routed)
+        .with_curated_models(curated);
     Ok(match listing {
         Some(listing) => backend.with_model_listing(listing),
         None => backend,

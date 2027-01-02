@@ -53,8 +53,13 @@ tddy-service-interface = { path = "../tddy-service-interface" }
 # The terminal service of the coder's participant, and the recipes a run is handed.
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
+# What reads the coding-agent files of a run: the binary builds it and hands it over.
+tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 
 [dev-dependencies]
+# The tool host the coding-agent suites resolve their stubs on.
+tddy-actions-contract = { path = "../tddy-actions/contract" }
+tddy-actions-testing = { path = "../tddy-actions/testing" }
 tddy-git-testing = { path = "../tddy-git/testing" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

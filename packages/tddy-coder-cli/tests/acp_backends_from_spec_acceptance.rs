@@ -209,6 +209,7 @@ async fn tddy_coder_agent_claude_acp_codex_acp_and_opencode_launch_from_specs() 
     // Given
     let workspace = a_workspace();
     let claude_acp = spec_backend_for(
+        &*tddy_coder_cli::wire_agent_files(),
         git_program(),
         &tddy_fs_testing::disk_fs(),
         &workspace.tools_dir(),
@@ -218,6 +219,7 @@ async fn tddy_coder_agent_claude_acp_codex_acp_and_opencode_launch_from_specs() 
     )
     .expect("the claude-acp backend renders from its spec");
     let codex_acp = spec_backend_for(
+        &*tddy_coder_cli::wire_agent_files(),
         git_program(),
         &tddy_fs_testing::disk_fs(),
         &workspace.tools_dir(),
@@ -227,6 +229,7 @@ async fn tddy_coder_agent_claude_acp_codex_acp_and_opencode_launch_from_specs() 
     )
     .expect("the codex-acp backend renders from its spec");
     let opencode = spec_backend_for(
+        &*tddy_coder_cli::wire_agent_files(),
         git_program(),
         &tddy_fs_testing::disk_fs(),
         &workspace.tools_dir(),
@@ -342,6 +345,7 @@ async fn tddy_coder_agent_opencode_on_a_route_carries_it_inline_and_writes_no_ro
     let workspace = a_workspace().with_an_opencode_recording_its_route_env();
     let route = workspace.a_route_for("opencode", &an_openai_compatible_account());
     let opencode = build_spec_backend(
+        &*tddy_coder_cli::wire_agent_files(),
         git_program(),
         &tddy_fs_testing::disk_fs(),
         &workspace.tools_dir(),

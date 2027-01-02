@@ -193,6 +193,7 @@ impl ATddyHome {
     /// What `tddy-coder --agent <agent>` builds on this host, with nothing else asked.
     fn agent(&self, agent: &str) -> anyhow::Result<SharedBackend> {
         build_spec_backend(
+            &*tddy_coder_cli::wire_agent_files(),
             git_program(),
             &tddy_fs_testing::disk_fs(),
             &self.tools_dir(),

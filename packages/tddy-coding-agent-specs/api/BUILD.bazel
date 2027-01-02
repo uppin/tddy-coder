@@ -12,8 +12,10 @@ tddy_rust_api(
         "serde_yaml",
     ],
     deps = [
+        "//packages/tddy-actions/contract:tddy-actions-contract",
         "//packages/tddy-actions/tools:tddy-actions-tools",
         "//packages/tddy-agent-backend/api:api",
+        "//packages/tddy-fs/contract:tddy-fs-contract",
         "//packages/tddy-usage/api",
     ],
 )
