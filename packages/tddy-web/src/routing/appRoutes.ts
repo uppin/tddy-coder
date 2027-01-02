@@ -85,6 +85,14 @@ export function isHostsPath(pathname: string): boolean {
   return pathname === HOSTS_ROUTE;
 }
 
+/** Canonical path for the Deployment profiles screen (`#remote-deploy` 3/8). */
+export const DEPLOY_PROFILES_ROUTE = "/deploy-profiles";
+
+// TODO(profiles-ui): implement — match DEPLOY_PROFILES_ROUTE.
+export function isDeployProfilesPath(_pathname: string): boolean {
+  return false;
+}
+
 /** Canonical path for the Models & Agents screen. */
 export const MODELS_ROUTE = "/models";
 

@@ -35,3 +35,9 @@ export { OperatorPromptDialog, type OperatorPromptDialogProps } from "./Operator
 export { useHostStats, type HostDiskStats, type HostMemoryStats, type HostLoadStats, type UseHostStatsResult } from "./useHostStats";
 export { screenSharingStartFailureText } from "./screenSharingStartFailure";
 export { HostsContent } from "./HostsContent";
+export { DeployProfilesContent, DEPLOY_PROFILES_TEST_ID } from "./DeployProfilesContent";
+export {
+  DeployProfileEditor,
+  DEPLOY_PROFILE_EDITOR_TEST_ID,
+  type DeployProfileEditorProps,
+} from "./DeployProfileEditor";

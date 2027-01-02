@@ -541,6 +541,7 @@ export const TEST_IDS = {
   shellMenuProjects: "shell-menu-projects",
   shellMenuVms: "shell-menu-vms",
   shellMenuHosts: "shell-menu-hosts",
+  shellMenuDeployProfiles: "shell-menu-deploy-profiles",
   shellMenuModels: "shell-menu-models",
   shellMenuRpcPlayground: "shell-menu-rpc-playground",
   shellMenuSettings: "shell-menu-settings",
