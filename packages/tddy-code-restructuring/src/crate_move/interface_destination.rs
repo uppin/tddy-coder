@@ -11,14 +11,15 @@ use super::bazel_deps::{
 use super::build_file;
 use super::contract_crates::{undeclared, ContractCrates, Crossing, INTERFACE_RULE};
 use super::dependents::{Dependents, NamedIn};
+use super::interface_origin::{listing_the_destination, manifest_of};
 use super::manifest_edits::members_list;
 use super::{malformed, moving, Result};
 use crate::edit::{FileEdit, WorkspaceEdit};
 use crate::registry::Workspace;
 
 /// The attributes of an interface's rule that list registry crates.
-const FOR_CODE: [&str; 2] = ["crates", "proc_macro_crates"];
-const FOR_TESTS: &str = "dev_crates";
+pub(super) const FOR_CODE: [&str; 2] = ["crates", "proc_macro_crates"];
+pub(super) const FOR_TESTS: &str = "dev_crates";
 
 /// The crates the moved code names, and the directories of the crates that will name it.
 pub(super) struct Naming {
@@ -52,7 +53,13 @@ pub(super) fn declared(
     )?;
     build_files.insert(path, (Some(before), after));
 
-    for (dependent, named_in) in naming.dependents.each() {
+    let label = format!("//{}:api", interface.dir);
+    for (dependent, named_in) in naming.dependents.that_are_interfaces() {
+        let (path, before) = build_file_of(workspace, dependent)?;
+        let after = listing_the_destination(&path, &before, label.clone(), named_in)?;
+        build_files.insert(path, (Some(before), after));
+    }
+    for (dependent, named_in) in naming.dependents.with_a_manifest() {
         let listed = ContractCrates::of(workspace, dependent)?;
         let (attribute, declared) = match named_in {
             NamedIn::Code => ("deps", listed.declares_for_code(&interface.extern_name)),
@@ -62,19 +69,20 @@ pub(super) fn declared(
             continue;
         }
         let file = BuildFile::of(workspace, &Manifests::default(), dependent, "", false)?;
-        let text = file.declaring(&[(attribute, format!("//{}:api", interface.dir))])?;
+        let text = file.declaring(&[(attribute, label.clone())])?;
         build_files.insert(file.path, (file.before, text));
     }
     Ok(with_build_files(WorkspaceEdit::default(), build_files).changes)
 }
 
 /// Refuses a move into an interface of a module that names the crate it leaves: an interface depends on
-/// no implementation, whoever goes on naming the module.
+/// no implementation, whoever goes on naming the module. Another interface is none.
 pub(super) fn refuse_an_edge_to_the_implementation(
     moving: &moving::Move,
     origin_paths: &[String],
 ) -> Result<()> {
-    if !moving.destination.is_an_interface() || origin_paths.is_empty() {
+    let between_interfaces = moving.origin.is_an_interface();
+    if !moving.destination.is_an_interface() || between_interfaces || origin_paths.is_empty() {
         return Ok(());
     }
     Err(malformed(format!(
@@ -156,7 +164,7 @@ fn found_at_the_origin(
     name: &str,
 ) -> Result<(Added, Option<(&'static str, String)>)> {
     let origin = &moving.origin;
-    let manifest = workspace.read(&joined(&origin.dir, "Cargo.toml"))?;
+    let manifest = manifest_of(workspace, origin)?;
     let declared = dependencies_of(&manifest)
         .into_iter()
         .filter(|found| found.table != Table::Build)
@@ -224,7 +232,7 @@ fn registry_entry(
 }
 
 /// Whether `entry` names the crate `name`, alone or with a version: `thiserror`, `thiserror-2.0.18`.
-fn is_entry_of(entry: &str, name: &str) -> bool {
+pub(super) fn is_entry_of(entry: &str, name: &str) -> bool {
     entry.strip_prefix(name).is_some_and(|rest| {
         let version = rest.strip_prefix('-').unwrap_or_default();
         rest.is_empty() || version.starts_with(|first: char| first.is_ascii_digit())
@@ -262,7 +270,7 @@ fn interfaces_of(workspace: &Workspace<'_>) -> Result<Vec<String>> {
 }
 
 /// `text` with `entry` in `attribute` of its interface rule.
-fn listing(text: &str, attribute: &str, entry: String) -> String {
+pub(super) fn listing(text: &str, attribute: &str, entry: String) -> String {
     let calls = build_file::calls(text);
     match calls.iter().position(|call| call.rule == INTERFACE_RULE) {
         Some(index) => build_file::with_labels(text, index, attribute, &[entry]),
@@ -271,7 +279,7 @@ fn listing(text: &str, attribute: &str, entry: String) -> String {
 }
 
 /// Whether the interface rule of `text` has `entry` in `attribute` already.
-fn lists(text: &str, attribute: &str, entry: &str) -> bool {
+pub(super) fn lists(text: &str, attribute: &str, entry: &str) -> bool {
     listing(text, attribute, entry.to_string()) == text
 }
 

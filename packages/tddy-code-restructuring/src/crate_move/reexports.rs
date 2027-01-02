@@ -141,15 +141,20 @@ impl Walk<'_, '_> {
         let target = if *head == krate.extern_name {
             krate.clone()
         } else {
-            match krate.path_dependency(self.workspace.fs, self.workspace.root, head)? {
+            match krate.path_dependency(self.workspace, head)? {
                 Some(dependency) => dependency,
                 None => return Ok(None),
             }
         };
+        // An interface's root only places its `api`, which is where its modules are.
+        let path = target.kind.modules_path();
+        let Some(rest) = rest.strip_prefix(path.as_slice()) else {
+            return Ok(None);
+        };
         let root = ModuleSource {
-            text: self.workspace.read(&format!("{}/src/lib.rs", target.dir))?,
-            dir: format!("{}/src", target.dir),
-            path: Vec::new(),
+            text: self.workspace.read(&target.declares_modules_in())?,
+            dir: target.modules_dir(),
+            path,
         };
         let found = self.walk(&target, &root, rest)?;
         let entered = self.as_other_crates_write_it && *head != krate.extern_name;

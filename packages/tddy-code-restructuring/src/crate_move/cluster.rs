@@ -337,7 +337,12 @@ fn absorb_across_the_set(
     )?);
     merged.absorb_all(across_the_set.dependents_on_the_destination(workspace, &keeps_naming_it)?);
     merged.absorb_all(across_the_set.workspace_members(workspace)?);
-    Ok(crossing.carried())
+    let naming_it = keeps_naming_it.that_are_interfaces();
+    let named_by_interfaces = naming_it.map(|(dir, named_in)| (dir.clone(), named_in));
+    Ok(CarriedInterfaces {
+        named_by_interfaces: named_by_interfaces.collect(),
+        ..crossing.carried()
+    })
 }
 
 /// Every member as the move it is, refusing a set that cannot be resolved as one.

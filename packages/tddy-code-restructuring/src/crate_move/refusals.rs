@@ -3,6 +3,7 @@ use std::path::Path;
 use crate::crate_move::moving;
 use crate::registry::Workspace;
 
+use super::contract_crates::interface_at;
 use super::dependents::Dependents;
 use super::interface_destination;
 
@@ -37,14 +38,19 @@ pub(crate) fn refuse_a_dependency_cycle(
     )))
 }
 
-/// The crate directory a file belongs to — the nearest ancestor with a `Cargo.toml`.
+/// The crate directory a file belongs to — the nearest ancestor with a `Cargo.toml`, or whose build file
+/// declares an interface.
 pub(crate) fn crate_holding(workspace: &Workspace<'_>, file: &str) -> Result<String> {
-    let mut directory = Path::new(file).parent();
-    while let Some(candidate) = directory {
+    let mut above = Path::new(file).parent();
+    while let Some(candidate) = above {
         if workspace.root.join(candidate).join("Cargo.toml").exists() {
             return Ok(candidate.display().to_string());
         }
-        directory = candidate.parent();
+        let directory = candidate.display().to_string();
+        if interface_at(workspace, &format!("//{directory}"))?.is_some() {
+            return Ok(directory);
+        }
+        above = candidate.parent();
     }
 
     Err(malformed(format!(

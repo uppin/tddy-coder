@@ -19,7 +19,7 @@ use super::destination::Destination;
 use super::manifest_edits;
 use super::source_scan::{items_of_module, sightings, Sighting};
 use super::test_binary::{is_a_built_in_root, names_bound_in};
-use super::{malformed, reexports, Result};
+use super::{interface_origin, malformed, reexports, Result};
 use crate::crate_move::manifest_edits::target_tables;
 use crate::edit::Position;
 use crate::registry::Workspace;
@@ -102,11 +102,13 @@ fn surveyed(
     origin: &Destination,
     module_path: Option<&[String]>,
 ) -> Result<PathSurvey> {
-    let manifest = workspace.read(&format!("{}/Cargo.toml", origin.dir))?;
+    let manifest = interface_origin::manifest_of(workspace, origin)?;
+    let without_a_line = interface_origin::listed_without_a_line(workspace, origin)?;
     let interfaces = ContractCrates::of(workspace, &origin.dir)?;
     let is_declared = |name: &str| {
         target_tables::declares_dependency_in_any_table(&manifest, name)
             || interfaces.declares(name)
+            || without_a_line.contains(name)
             || (module_path.is_none() && name == origin.extern_name)
     };
     let bound = names_bound_by(text, &is_declared);

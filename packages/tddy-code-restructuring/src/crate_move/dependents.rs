@@ -5,6 +5,7 @@
 use std::collections::BTreeSet;
 
 use super::bazel_deps::read;
+use super::destination::DestinationKind;
 use super::source_scan::{masked_code, test_declarations, test_only_spans};
 use super::{crate_holding, moving, PlannedRewrite, Result};
 use crate::plan::Reexport;
@@ -29,6 +30,8 @@ pub(crate) enum NamedIn {
 pub(crate) struct Dependents {
     in_code: BTreeSet<String>,
     in_tests: BTreeSet<String>,
+    /// Those among them that are interfaces, which no manifest speaks for.
+    interfaces: BTreeSet<String>,
 }
 
 impl Dependents {
@@ -52,7 +55,7 @@ impl Dependents {
         let mut found = Dependents::default();
         if moving.reexport != Reexport::None {
             found.in_code.insert(moving.origin.dir.clone());
-            return Ok(found);
+            return found.telling_interfaces(workspace);
         }
 
         for rewrite in rewrites {
@@ -70,7 +73,16 @@ impl Dependents {
         if moving.has_parent_reexport(workspace)? {
             found.in_code.insert(moving.origin.dir.clone());
         }
-        Ok(found)
+        found.telling_interfaces(workspace)
+    }
+
+    fn telling_interfaces(mut self, workspace: &Workspace<'_>) -> Result<Self> {
+        for directory in self.in_code.iter().chain(&self.in_tests) {
+            if DestinationKind::at(workspace, directory)? == DestinationKind::Interface {
+                self.interfaces.insert(directory.clone());
+            }
+        }
+        Ok(self)
     }
 
     pub(crate) fn contains(&self, directory: &str) -> bool {
@@ -80,6 +92,7 @@ impl Dependents {
     pub(crate) fn absorb(&mut self, other: Dependents) {
         self.in_code.extend(other.in_code);
         self.in_tests.extend(other.in_tests);
+        self.interfaces.extend(other.interfaces);
     }
 
     /// Each crate once, with where it names the destination.
@@ -89,6 +102,22 @@ impl Dependents {
             .iter()
             .map(|directory| (directory, NamedIn::Code))
             .chain(only_in_tests.map(|directory| (directory, NamedIn::TestsOnly)))
+    }
+
+    /// Those of [`each`](Self::each) that have a manifest.
+    pub(crate) fn with_a_manifest(&self) -> impl Iterator<Item = (&String, NamedIn)> {
+        self.each()
+            .filter(|(directory, _)| !self.is_an_interface(directory))
+    }
+
+    /// Those of [`each`](Self::each) that are interfaces.
+    pub(crate) fn that_are_interfaces(&self) -> impl Iterator<Item = (&String, NamedIn)> {
+        self.each()
+            .filter(|(directory, _)| self.is_an_interface(directory))
+    }
+
+    pub(crate) fn is_an_interface(&self, directory: &str) -> bool {
+        self.interfaces.contains(directory)
     }
 }
 
@@ -103,9 +132,12 @@ fn is_test_code(
         .strip_prefix(directory)
         .map(|below| below.trim_start_matches('/'))
         .unwrap_or(&rewrite.path);
-    if BUILT_WITH_DEV_DEPENDENCIES
-        .iter()
-        .any(|tests| below.starts_with(tests))
+    let kind = DestinationKind::at(workspace, directory)?;
+    let is_a_crate = kind == DestinationKind::Crate;
+    if is_a_crate
+        && BUILT_WITH_DEV_DEPENDENCIES
+            .iter()
+            .any(|tests| below.starts_with(tests))
     {
         return Ok(true);
     }
@@ -116,8 +148,13 @@ fn is_test_code(
     if in_a_test_item || is_a_test_file(&text) {
         return Ok(true);
     }
-    match below.strip_prefix("src/") {
-        Some(source) => is_declared_for_tests(workspace, directory, source),
+    let modules_dir = kind.modules_dir(directory);
+    let roots: &[&str] = match kind {
+        DestinationKind::Crate => &["lib.rs", "main.rs"],
+        DestinationKind::Interface => &["mod.rs"],
+    };
+    match rewrite.path.strip_prefix(&format!("{modules_dir}/")) {
+        Some(source) => is_declared_for_tests(workspace, &modules_dir, roots, source),
         None => Ok(false),
     }
 }
@@ -128,21 +165,26 @@ fn is_a_test_file(text: &str) -> bool {
         .any(|line| line.trim_end() == A_TEST_FILE)
 }
 
-/// Whether the library's file `source` (`outer/inner_tests.rs`), or a module above it, is declared
-/// `#[cfg(test)] mod …;`. One placed by `#[path]` or declared in an inline module is not looked for, and
-/// reads as ordinary code.
-fn is_declared_for_tests(workspace: &Workspace<'_>, directory: &str, source: &str) -> Result<bool> {
+/// Whether the library's file `source` (`outer/inner_tests.rs`) below `modules_dir`, whose crate root is
+/// one of `roots`, or a module above it, is declared `#[cfg(test)] mod …;`. One placed by `#[path]` or
+/// declared in an inline module is not looked for, and reads as ordinary code.
+fn is_declared_for_tests(
+    workspace: &Workspace<'_>,
+    modules_dir: &str,
+    roots: &[&str],
+    source: &str,
+) -> Result<bool> {
     let mut modules: Vec<&str> = source.trim_end_matches(".rs").split('/').collect();
     if modules.last() == Some(&"mod") {
         modules.pop();
     }
     for (depth, module) in modules.iter().enumerate() {
         let declaring = match modules[..depth].join("/") {
-            root if root.is_empty() => ["lib.rs".to_string(), "main.rs".to_string()],
-            above => [format!("{above}.rs"), format!("{above}/mod.rs")],
+            root if root.is_empty() => roots.iter().map(|root| root.to_string()).collect(),
+            above => vec![format!("{above}.rs"), format!("{above}/mod.rs")],
         };
         for file in declaring {
-            let text = read(workspace, &format!("{directory}/src/{file}"))?.unwrap_or_default();
+            let text = read(workspace, &format!("{modules_dir}/{file}"))?.unwrap_or_default();
             if test_declarations(&text)
                 .iter()
                 .any(|declaration| declaration.name == *module)

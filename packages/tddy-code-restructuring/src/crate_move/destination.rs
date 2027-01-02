@@ -1,5 +1,6 @@
 use crate::crate_move::bazel_deps::read;
 use crate::crate_move::contract_crates::interface_at;
+use crate::crate_move::interface_origin::{declaring_manifest, manifest_of};
 use crate::crate_move::manifest_edits;
 use crate::RestructureError;
 
@@ -17,6 +18,43 @@ pub enum DestinationKind {
     /// The interface of a crate: an `api/` only a build file describes, its modules beside its
     /// `mod.rs` and reached through `api`.
     Interface,
+}
+
+impl DestinationKind {
+    /// What the directory `dir`, which holds a manifest or an interface, is.
+    pub(crate) fn at(workspace: &Workspace<'_>, dir: &str) -> Result<DestinationKind> {
+        if read(workspace, &format!("{dir}/Cargo.toml"))?.is_some() {
+            return Ok(DestinationKind::Crate);
+        }
+        Ok(match interface_at(workspace, &format!("//{dir}:api"))? {
+            Some(_) => DestinationKind::Interface,
+            None => DestinationKind::Crate,
+        })
+    }
+
+    /// The directory the modules of the crate at `dir` sit in.
+    pub(crate) fn modules_dir(self, dir: &str) -> String {
+        match self {
+            DestinationKind::Crate => format!("{dir}/src"),
+            DestinationKind::Interface => dir.to_string(),
+        }
+    }
+
+    /// The file that declares them.
+    pub(crate) fn declares_modules_in(self, dir: &str) -> String {
+        match self {
+            DestinationKind::Crate => format!("{dir}/src/lib.rs"),
+            DestinationKind::Interface => format!("{dir}/mod.rs"),
+        }
+    }
+
+    /// Their path inside the crate, before a module's own: an interface's are in `api`.
+    pub(crate) fn modules_path(self) -> Vec<String> {
+        match self {
+            DestinationKind::Crate => Vec::new(),
+            DestinationKind::Interface => vec!["api".to_string()],
+        }
+    }
 }
 
 /// Where a module is going, resolved from the plan's `to` and the destination's own manifest.
@@ -102,18 +140,20 @@ impl Destination {
 
     /// The directory its modules sit in.
     pub(crate) fn modules_dir(&self) -> String {
-        match self.kind {
-            DestinationKind::Crate => format!("{}/src", self.dir),
-            DestinationKind::Interface => self.dir.clone(),
-        }
+        self.kind.modules_dir(&self.dir)
     }
 
     /// The file that declares its modules.
     pub(crate) fn declares_modules_in(&self) -> String {
-        match self.kind {
-            DestinationKind::Crate => format!("{}/src/lib.rs", self.dir),
-            DestinationKind::Interface => format!("{}/mod.rs", self.dir),
-        }
+        self.kind.declares_modules_in(&self.dir)
+    }
+
+    /// The file `a/b.rs` of its module `path` (`["a", "b"]`, or `["api", "a", "b"]` in an interface).
+    pub(crate) fn module_file(&self, path: &[String]) -> String {
+        let below = path
+            .get(self.kind.modules_path().len()..)
+            .unwrap_or_default();
+        format!("{}/{}.rs", self.modules_dir(), below.join("/"))
     }
 
     /// The path another crate writes before one of its modules.
@@ -168,15 +208,13 @@ impl Destination {
     /// dependency line has to be carried across verbatim rather than authored.
     pub(crate) fn path_dependency(
         &self,
-        fs: &dyn tddy_fs_contract::Fs,
-        root: &Path,
+        workspace: &Workspace<'_>,
         extern_name: &str,
     ) -> Result<Option<Destination>> {
-        let manifest = root.join(&self.dir).join("Cargo.toml");
-        let text = fs.read_to_string(&manifest).map_err(|error| {
+        let text = manifest_of(workspace, self).map_err(|error| {
             RestructureError::MalformedPlan(format!(
                 "{} could not be read ({error})",
-                manifest.display()
+                declaring_manifest(self)
             ))
         })?;
 
@@ -186,7 +224,7 @@ impl Destination {
         };
 
         let dir = manifest_edits::normalized(&format!("{}/{relative}", self.dir));
-        Destination::read_on(fs, root, &dir).map(Some)
+        Destination::read_in(workspace, &dir).map(Some)
     }
 }
 

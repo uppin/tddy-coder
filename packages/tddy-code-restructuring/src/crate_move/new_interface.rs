@@ -8,6 +8,7 @@
 use super::bazel_deps::{build_file_at, read};
 use super::build_file;
 use super::destination::declared_package_name;
+use super::interface_origin::crate_around;
 use super::manifest_edits::module_declaration;
 use super::new_crate::{NewCrate, Seeded, Skeleton};
 use super::{malformed, package_lists, Result};
@@ -22,11 +23,6 @@ pub(super) fn is_created_by(workspace: &Workspace<'_>, creation: &NewCrate) -> R
     Ok(creation.dir.ends_with("/api") && read(workspace, MODULE_FILE)?.is_some())
 }
 
-/// The crate an interface at `dir` belongs to.
-fn crate_of(dir: &str) -> &str {
-    dir.strip_suffix("/api").unwrap_or(dir)
-}
-
 /// Why the interface `creation` names cannot be created, if it cannot.
 pub(super) fn refusal(workspace: &Workspace<'_>, creation: &NewCrate) -> Result<Option<String>> {
     let dir = &creation.dir;
@@ -35,7 +31,7 @@ pub(super) fn refusal(workspace: &Workspace<'_>, creation: &NewCrate) -> Result<
             "`{dir}` is already an interface — drop `name` to move into it"
         )));
     }
-    let above = crate_of(dir);
+    let above = crate_around(dir);
     let manifest = read(workspace, &format!("{above}/Cargo.toml"))?.unwrap_or_default();
     let Some(package) = declared_package_name(&manifest) else {
         return Ok(Some(format!(
@@ -88,7 +84,7 @@ fn binds_api(text: &str) -> bool {
 /// The files `creation` starts as, and those of the crate and the workspace that say it is there.
 pub(super) fn skeleton(workspace: &Workspace<'_>, creation: &NewCrate) -> Result<Skeleton> {
     let dir = &creation.dir;
-    let above = crate_of(dir);
+    let above = crate_around(dir);
     let extern_name = creation.package.replace('-', "_");
     let name = extern_name.strip_suffix("_api").unwrap_or(&extern_name);
     let package = creation
