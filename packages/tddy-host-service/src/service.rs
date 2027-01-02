@@ -40,6 +40,10 @@ use tddy_service_interface::proto::host::{
     CancelHostShutdownRequest, ExtendHostShutdownRequest, HostShutdownResponse,
     SetHostShutdownRequest,
 };
+use tddy_service_interface::proto::host::{
+    ListCrossHostGrantsRequest, ListCrossHostGrantsResponse, RevokeCrossHostGrantRequest,
+    RevokeCrossHostGrantResponse,
+};
 use tddy_task_idle::IdleTimeoutTracker;
 
 use crate::coder_workspaces::{CoderCredentialSource, CoderWorkspaceSource};
@@ -106,6 +110,9 @@ pub struct HostServiceImpl {
     /// `AnswerHostPrompt`. Shared across clones, so the answer arriving on one connection reaches
     /// the prompt raised on another.
     host_prompts: Arc<dyn HostPromptRegistry>,
+    /// The grants behind `ListCrossHostGrants` and `RevokeCrossHostGrant` (`#remote-deploy` 1/9).
+    /// `None` until the daemon wires one; both RPCs then refuse.
+    cross_host_approvals: Option<Arc<dyn crate::cross_host_approval::CrossHostApproval>>,
     /// The prompt keys peers published, pinned (`#vault-prompt` 4/5): the store encrypts a peer's
     /// answer only under a key that stands first-sight or matching there.
     host_key_pins: Arc<HostKeyPins>,
@@ -215,6 +222,22 @@ impl HostService for HostServiceImpl {
     /// The join itself belongs to [`crate::host_registry::HostRegistry::known_hosts`], including
     /// the guarantee that the serving daemon always has a row: doing half of it here as well would
     /// leave the invariant provable only against a double that behaves like neither store.
+    /// The cross-host grants this host holds (`#remote-deploy` 1/9).
+    async fn list_cross_host_grants(
+        &self,
+        request: Request<ListCrossHostGrantsRequest>,
+    ) -> Result<Response<ListCrossHostGrantsResponse>, Status> {
+        self.list_cross_host_grants_impl(request).await
+    }
+
+    /// Revoke one cross-host grant (`#remote-deploy` 1/9).
+    async fn revoke_cross_host_grant(
+        &self,
+        request: Request<RevokeCrossHostGrantRequest>,
+    ) -> Result<Response<RevokeCrossHostGrantResponse>, Status> {
+        self.revoke_cross_host_grant_impl(request).await
+    }
+
     async fn list_known_hosts(
         &self,
         request: Request<ListKnownHostsRequest>,
@@ -490,4 +513,6 @@ mod host_lifecycle;
 mod host_roster;
 
 mod host_shutdown;
+
+mod cross_host_grants;
 pub use derived_host_resolution::{DerivedHostResolutionError, ResolvedDerivedHost};

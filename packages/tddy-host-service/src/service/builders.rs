@@ -125,6 +125,7 @@ impl HostServiceImpl {
             filesystem_space: None,
             user_resolver,
             caller_resolver: None,
+            cross_host_approvals: None,
             config,
         }
     }
@@ -160,6 +161,17 @@ impl HostServiceImpl {
         caller_resolver: tddy_daemon_kernel_api::api::SessionCallerResolver,
     ) -> Self {
         self.caller_resolver = Some(caller_resolver);
+        self
+    }
+
+    /// The grants behind `ListCrossHostGrants` / `RevokeCrossHostGrant` (builder; `#remote-deploy`
+    /// 1/9).
+    #[must_use]
+    pub fn with_cross_host_approvals(
+        mut self,
+        approvals: Arc<dyn crate::cross_host_approval::CrossHostApproval>,
+    ) -> Self {
+        self.cross_host_approvals = Some(approvals);
         self
     }
 

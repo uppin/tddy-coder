@@ -2,6 +2,7 @@
 
 pub mod agent_sockets;
 pub mod coder_workspaces;
+pub mod cross_host_approval;
 pub mod derived_hosts;
 pub mod github_cli;
 pub mod host_desktop_targets;

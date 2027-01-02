@@ -176,6 +176,13 @@ service HostService {
 
   // This daemon's free disk (the filesystem holding its data dir), routed by `daemon_instance_id`.
   rpc GetHostDisk(GetHostDiskRequest) returns (GetHostDiskResponse);
+
+  // Cross-host approval (#remote-deploy 1/9): the grants this host holds for actions that sessions on
+  // other hosts set up here, each approved by the operator through a CROSS_HOST_APPROVAL prompt.
+  // Routed by `daemon_instance_id`: the grants live on the host whose resources they cover.
+  rpc ListCrossHostGrants(ListCrossHostGrantsRequest) returns (ListCrossHostGrantsResponse);
+  // Revoke one grant. The next action it covered asks the operator again.
+  rpc RevokeCrossHostGrant(RevokeCrossHostGrantRequest) returns (RevokeCrossHostGrantResponse);
 }
 
 // Why an add did not put a key in the agent. Every arm is something an operator can act on.
@@ -472,6 +479,11 @@ enum HostPromptKind {
   // vault without minting an unlock slot. Answered in plaintext through the serving daemon's
   // OperatorPromptService.
   HOST_PROMPT_KIND_VAULT_PASSPHRASE = 4;
+  // Whether a session on another host may set something up on this one (#remote-deploy 1/9). The
+  // subject names the requesting session, its host, the project, the action and the target. The
+  // answer's plaintext is a protobuf-encoded CrossHostApprovalAnswer; declining is the prompt's
+  // decline.
+  HOST_PROMPT_KIND_CROSS_HOST_APPROVAL = 5;
 }
 
 // Whether a host's desktop can be reached, per protocol.
@@ -1007,4 +1019,57 @@ message CancelHostShutdownRequest {
 
 message HostShutdownResponse {
   HostLifecycleState state = 1;
+}
+
+// How far an operator's approval of a cross-host action reaches (#remote-deploy 1/9).
+enum CrossHostGrantScope {
+  CROSS_HOST_GRANT_SCOPE_UNSPECIFIED = 0;
+  // The requesting session only, until it ends.
+  CROSS_HOST_GRANT_SCOPE_SESSION = 1;
+  // Every session of the requesting project on the requesting host.
+  CROSS_HOST_GRANT_SCOPE_PROJECT = 2;
+  // As PROJECT, and it survives until the operator revokes it.
+  CROSS_HOST_GRANT_SCOPE_UNTIL_REVOKED = 3;
+}
+
+// The plaintext of an answer to a HOST_PROMPT_KIND_CROSS_HOST_APPROVAL prompt: the operator allows
+// the action, for this scope.
+message CrossHostApprovalAnswer {
+  CrossHostGrantScope scope = 1;
+}
+
+// One approval the operator gave, held by the host whose resources it covers.
+message CrossHostGrant {
+  string grant_id = 1;
+  // What the action is keyed on, chosen by the caller that asked (e.g. a deployment profile id).
+  string grant_key = 2;
+  string requesting_session_id = 3;
+  string requesting_daemon_instance_id = 4;
+  string project_id = 5;
+  // Human-readable: what is set up, and on what. Never a secret.
+  string action = 6;
+  string target = 7;
+  CrossHostGrantScope scope = 8;
+  int64 granted_at_unix_ms = 9;
+}
+
+message ListCrossHostGrantsRequest {
+  string session_token = 1;
+  // The host holding the grants. Empty means the daemon serving the call.
+  string daemon_instance_id = 2;
+}
+
+message ListCrossHostGrantsResponse {
+  repeated CrossHostGrant grants = 1;
+}
+
+message RevokeCrossHostGrantRequest {
+  string session_token = 1;
+  string daemon_instance_id = 2;
+  string grant_id = 3;
+}
+
+message RevokeCrossHostGrantResponse {
+  // False when no such grant was held (never granted, or already revoked).
+  bool revoked = 1;
 }

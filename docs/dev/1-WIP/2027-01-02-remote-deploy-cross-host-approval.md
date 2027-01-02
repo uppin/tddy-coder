@@ -6,7 +6,8 @@
 **Complexity**: 4 — proto change, a new host-service module with a persisted grant store, a web approval card and a grants list; three packages plus generated clients
 **Snapshot mode:** full
 **Planned PR title**: `feat(host-service,hosts-web): the operator approves a cross-host action in the UI (#remote-deploy 1/9)`
-**Planned branch**: `feature/remote-deploy/cross-host-approval`
+**Branch**: `feature/remote-deploy/cross-host-approval`
+**PR**: [#1746](https://github.com/uppin/tddy-coder/pull/1746) (draft) · work item n191
 
 ## Initial Discovery
 
@@ -125,6 +126,7 @@ Integration tests at the crate boundary with in-memory transports (room testkit,
 | `an_unanswered_prompt_refuses_the_action_as_expired` | expiry = deny, named |
 | `a_revoked_grant_asks_again` | Revoke takes effect on the next request |
 | `grants_survive_a_daemon_restart` | the store is persisted |
+| `the_host_service_lists_the_operators_grants_and_revokes_one` | `ListCrossHostGrants` / `RevokeCrossHostGrant` over the port |
 
 **`packages/tddy-hosts-web/cypress/component/CrossHostApprovalCard.cy.tsx`**
 
@@ -132,6 +134,7 @@ Integration tests at the crate boundary with in-memory transports (room testkit,
 |---|---|
 | `shows the requesting session, its host, the action and the target` | the card's subject |
 | `allows with the chosen scope` | the answer carries the scope |
+| `allows for this project unless another scope is chosen` | default scope (D3) |
 | `declines` | DeclineOperatorPrompt is called |
 
 **`packages/tddy-hosts-web/cypress/component/HostCrossHostGrants.cy.tsx`**
@@ -153,6 +156,32 @@ _(populated during development)_
 - **Stack order n1 before n2** (orchestrator): both wave 1 with the same dependents; n1 (approval) first because neither node's pass 2 waits, and approval is the more general surface.
 - **No `1-OVERVIEW.md` edit**: `docs/ft/daemon/` has no overview file; the PRD is linked from the changeset, and the wrap moves it into the feature doc.
 
+
+### Contract decisions (pass 2, 2027-01-02)
+
+- **The prompt's subject carries who asks for what.** The requesting session, its host, the project,
+  the action and the target are written into `PendingPrompt.subject`, a human-readable string that
+  is never a secret. Rejected alternative: structured fields on `HostPromptEvent`, `OperatorPrompt`
+  and `PendingPrompt`. That widens two protos and every `PendingPrompt` literal for a card that only
+  displays the text. The structured copy lives on the grant (`CrossHostGrant`).
+- **No new answer RPC.** An approval is answered through the existing paths:
+  - `OperatorPromptService.AnswerOperatorPrompt`, in plaintext on the local link;
+  - `HostService.AnswerHostPrompt`, encrypted from a browser elsewhere;
+  - the prompt's decline, to decline.
+
+  The plaintext is an encoded `host.CrossHostApprovalAnswer { scope }`.
+- **The port is `tddy_host_service_api::api::cross_host_approval::CrossHostApproval`.** Later nodes
+  name it through the interface only (flat dependencies). `HostServiceImpl::with_cross_host_approvals`
+  wires the implementation. Both RPCs refuse until the daemon wires one; that wiring is this node's
+  green.
+- **Verification, under the operator rule of no local Bazel on the Mac:**
+  - The 6c baseline and the 6d build and lint run on CI (`#forcebuild`, with a CI slot from the
+    orchestrator).
+  - The Rust acceptance tests are verified failing on CI. CI runs no web tests, so the two Cypress
+    specs are verified failing by `[G]` on remote-loop before it implements.
+- **Generated TypeScript** (`tddy-client-web`, `tddy-rust-typescript-tests`) was regenerated with
+  `scripts/generated-code.sh write`, using the CI script toolchain from the cache, and checked clean.
+
 ## Refactoring needed
 
 _(populated during validation)_
@@ -167,10 +196,10 @@ _(populated by the validation commands)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
+- [x] Create failing acceptance tests
 - [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

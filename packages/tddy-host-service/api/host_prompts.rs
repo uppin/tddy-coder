@@ -53,6 +53,10 @@ pub enum PromptKind {
     /// (`#vault-prompt` 3/5). Its subject names the vault's owner and the daemon; the answer is
     /// handed over in plaintext and opens the vault without an unlock slot.
     VaultPassphrase,
+    /// Whether a session on another host may set something up on this one (`#remote-deploy` 1/9).
+    /// The subject names the requesting session, its host, the project, the action and the target;
+    /// the answer's plaintext is a protobuf-encoded `host.CrossHostApprovalAnswer`.
+    CrossHostApproval,
 }
 
 /// A question awaiting an answer.
