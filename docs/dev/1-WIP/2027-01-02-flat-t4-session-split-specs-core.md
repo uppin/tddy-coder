@@ -21,7 +21,7 @@
 ## The specs library part (n55c) is not needed
 
 `2026-12-31-flat-t4-session-activity-off-specs.md` planned a library part `tddy-coding-agent-specs/launch`, moved by a node n55c before this one. No node delivered it. It first needs three contract parts (usage, agent
-backend, specs) and then moves about 3,000 lines. This node calls five functions of it, all on a registry the host already injects, so five port methods replace it here. #1730 set the precedent with `AgentFiles`.
+backend, specs) and then moves about 2,500 lines. This node calls five functions of it, all on a registry the host already injects, so five port methods replace it here. #1730 set the precedent with `AgentFiles`.
 
 n76 (P9), n80 (P284) and n84's rest decide for themselves: they can add to `AgentLaunches` or ask for the library. `tddy-agent-launch` uses more of the module (`load_agent_registry`, `passed_env`, the hooks adapters, `embedded_spec`).
 
@@ -272,7 +272,7 @@ Run by the builder: `:all` of `tddy-session-split` and its wiring part, `tddy-co
 
 Taken by the planning agent, 2027-01-02.
 
-1. **A port, not n55c's library part.** Five methods against three contract parts and a move of about 3,000 lines. The 2026-12-31 changeset preferred the library because a port has one implementation and would be injected into every launch path. Here the
+1. **A port, not n55c's library part.** Five methods against three contract parts and a move of about 2,500 lines. The 2026-12-31 changeset preferred the library because a port has one implementation and would be injected into every launch path. Here the
    registry is injected already, so nothing new is threaded.
 2. **One PR for both rows.** They share the manifests, `split_ports.rs`, `launch.rs`, `split_session.rs` and `workspace_session.rs`. If it has to be split, § 3 and the `tddy-core` table are P319 alone and can go first.
 3. **The tool lists go to the library, not behind the port.** They are tables that do not depend on a host. A port would hide a constant.
