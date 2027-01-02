@@ -11,8 +11,10 @@ use tddy_coding_agent_specs_api::api::TurnInputSlot;
 use tddy_service_interface::proto::session::ResumeSessionRequest;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
 use tddy_terminal_rpc_api::api::{TerminalSession, TerminalSessionStore, MAIN_TERMINAL_ID};
-use tddy_tool_engine::project_home_turn_tools::{ProjectHomeTurnPort, ResumeOutcome, TurnDelivery};
-use tddy_tool_engine::terminal_keys::{encode_typing, type_into, EchoWait, TypingTerminal};
+use tddy_tool_engine_api::api::project_home_turn::{
+    ProjectHomeTurnPort, ResumeOutcome, TurnDelivery,
+};
+use tddy_tool_engine_api::api::typing::{TerminalTyping, TypingTerminal};
 use tddy_worktree_service_rules::session_target::SessionTarget;
 
 /// How long a resumed agent's terminal is given to draw its first screen before its first message
@@ -167,15 +169,22 @@ impl DaemonProjectHome {
 
     /// Type `text` into the session's main terminal — as a bracketed paste when the terminal turned
     /// it on — then, once the agent has echoed it, `submit_key` as a write of its own
-    /// ([`type_into`]). Answers whether the echo was seen. The control lease is neither read nor
-    /// changed: the daemon is the writer, and the terminal's holder keeps it.
+    /// ([`TerminalTyping`]). Answers whether the echo was seen. The control lease is neither read
+    /// nor changed: the daemon is the writer, and the terminal's holder keeps it.
     pub(crate) async fn paste_and_submit(
         &self,
         session_id: &str,
         text: &str,
         submit_key: &str,
     ) -> Result<bool, String> {
-        paste_and_submit_to(&self.terminals, session_id, text, submit_key).await
+        paste_and_submit_to(
+            self.tools.typing.as_ref(),
+            &self.terminals,
+            session_id,
+            text,
+            submit_key,
+        )
+        .await
     }
 }
 
@@ -211,6 +220,7 @@ pub(in crate::exec_tool) async fn until_the_terminal_has_drawn(
 /// (`#activity-wake` 3/3), which holds the store and no project-home caller. Answers whether the
 /// agent echoed the paste before the submit key was pressed.
 pub(crate) async fn paste_and_submit_to(
+    typing: &dyn TerminalTyping,
     terminals: &DaemonTerminalSessionStore,
     session_id: &str,
     text: &str,
@@ -227,18 +237,18 @@ pub(crate) async fn paste_and_submit_to(
         .text_grid()
         .ok_or_else(|| format!("session {session_id}'s terminal size is not known yet"))?
         .bracketed_paste;
-    let typing = encode_typing(Some(text), &[submit_key.to_string()], bracketed_paste)?;
-    let typed = type_into(
-        &LiveTerminal(terminal.as_ref()),
-        typing,
-        &EchoWait::default(),
-    )
-    .await
-    .map_err(|e| e.to_string())?;
-    Ok(typed.echo_seen.unwrap_or(false))
+    let echo_seen = typing
+        .paste_and_submit(
+            &LiveTerminal(terminal.as_ref()),
+            text,
+            submit_key,
+            bracketed_paste,
+        )
+        .await?;
+    Ok(echo_seen.unwrap_or(false))
 }
 
-/// A session's live terminal as [`type_into`] types into it: the output offset its capture has
+/// A session's live terminal as [`TerminalTyping`] types into it: the output offset its capture has
 /// reached, and its input.
 struct LiveTerminal<'a>(&'a dyn TerminalSession);
 

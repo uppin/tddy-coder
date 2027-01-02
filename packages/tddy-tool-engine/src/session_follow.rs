@@ -22,16 +22,18 @@ use tddy_changeset_format::agent_activity::SequencedActivity;
 use tddy_changeset_format::pending_question::PendingQuestion;
 use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget};
 
-use crate::catalog::ToolDef;
 use crate::project_home_tools::resolve_target;
 use crate::project_home_tools::{
     target_host_property, tool_def, ProjectHomePort, TARGET_DAEMON_INSTANCE_ID,
 };
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
-pub const READ_SESSION_ACTIVITY: &str = "ReadSessionActivity";
-pub const READ_SESSION_TRANSCRIPT: &str = "ReadSessionTranscript";
+pub(crate) use tddy_tool_engine_session_tools::tool_names::{
+    READ_SESSION_ACTIVITY, READ_SESSION_TRANSCRIPT,
+};
 
+use tddy_tool_engine_api::api::follow::TranscriptItem;
 pub use tddy_tool_engine_api::api::follow::{
     page_size, parse_cursor, FollowPage, FOLLOW_PAGE_DEFAULT, FOLLOW_PAGE_MAX,
 };
@@ -50,38 +52,6 @@ pub struct ActivityPage {
     /// following a session reads the name an operator knows it by.
     #[serde(default)]
     pub display_name: Option<String>,
-}
-
-/// One transcript entry as `ReadSessionTranscript` returns it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct TranscriptItem {
-    /// The frame's position from the oldest; what the cursor counts in.
-    pub seq: u64,
-    /// `agent_message`, `user_message`, `agent_thought`, `tool_call` (its text is the call's title),
-    /// `plan` or `other`.
-    pub kind: String,
-    pub text: String,
-    /// Set on a tool call; ask with it for the call's whole input and output.
-    pub tool_call_id: String,
-    pub truncated: bool,
-}
-
-/// What the daemon reads for [`READ_SESSION_ACTIVITY`]: every call of the session, the question
-/// it waits on, and the name it was given.
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct SessionActivity {
-    /// Every call, coalesced by `call_id`, with its place in the log — not the capped tail.
-    pub records: Vec<SequencedActivity>,
-    pub pending_question: Option<PendingQuestion>,
-    /// The name the session was given (`RenameSession`), or `None` for an unnamed session.
-    pub display_name: Option<String>,
-}
-
-/// One tool call's whole input and output (`GetAcpToolCallDetail`'s answer).
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
-pub struct ToolCallBodies {
-    pub raw_input: Option<String>,
-    pub raw_output: Option<String>,
 }
 
 /// The page of `records` after `cursor` (a `log_seq`; empty for the first), keeping only the

@@ -8,20 +8,14 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 
-use serde::{Deserialize, Serialize};
+use serde::Deserialize;
 use serde_json::json;
 
-use crate::catalog::ToolDef;
 use crate::project_home_tools::{target_host_property, tool_def, TARGET_DAEMON_INSTANCE_ID};
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
-pub const REFRESH_WORKTREE_DISK_USAGE: &str = "RefreshWorktreeDiskUsage";
-
-/// What a refresh answers at once: how many worktrees it queued a size walk for.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct RefreshQueued {
-    pub queued: usize,
-}
+pub(crate) use tddy_tool_engine_session_tools::tool_names::REFRESH_WORKTREE_DISK_USAGE;
 
 /// The tool's definition.
 pub fn refresh_worktree_disk_usage_tool_def() -> Option<ToolDef> {

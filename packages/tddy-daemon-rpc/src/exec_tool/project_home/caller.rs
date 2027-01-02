@@ -5,10 +5,10 @@ use tddy_changeset_format::session_lifecycle::{
 };
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_tool_engine::project_home_tools::{
+use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
+use tddy_tool_engine_session_tools::tool_rules::{
     is_conversation_spawner_scoped_tool, is_conversation_spawner_tool,
 };
-use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 /// The calling session and its project, when its record names an orchestrator role; anything else

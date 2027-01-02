@@ -22,7 +22,7 @@ use tddy_host_service::host_roster_port::RosterCaller;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_task_api::api::{TaskHandle, Tasks};
-use tddy_tool_engine::host_tools::{
+use tddy_tool_engine_session_tools::host_tools::{
     execute_host_tool, not_on_roster, HostToolPort, ScheduleShutdown,
 };
 use tddy_worktree_service_rules::session_target::HomeCaller;

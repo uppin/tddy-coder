@@ -12,7 +12,7 @@ use tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_files_api::api::session_files::{SessionFile, SessionFileStores};
-use tddy_tool_engine::session_file_tools::{
+use tddy_tool_engine_session_tools::session_file_tools::{
     execute_session_file_tool, SessionFileEntry, SessionFilePort, WriteSessionFileArgs,
 };
 use tddy_worktree_service_rules::session_target::HomeCaller;

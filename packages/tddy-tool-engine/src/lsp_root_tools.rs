@@ -8,31 +8,16 @@
 
 use std::path::{Path, PathBuf};
 
-use async_trait::async_trait;
 use serde::Deserialize;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
-use crate::catalog::ToolDef;
 use crate::project_home_catalogue::tool_def;
 use crate::reach::ReadReach;
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
-pub const ADD_LSP_ROOT: &str = "AddLspRoot";
-pub const REMOVE_LSP_ROOT: &str = "RemoveLspRoot";
-pub const LIST_LSP_ROOTS: &str = "ListLspRoots";
-
-/// Whether `name` is one of the root tools.
-pub fn is_lsp_root_tool(name: &str) -> bool {
-    matches!(name, ADD_LSP_ROOT | REMOVE_LSP_ROOT | LIST_LSP_ROOTS)
-}
-
-/// Whether `name` is one of the five `Lsp*` tools.
-pub fn is_orchestrator_lsp_tool(name: &str) -> bool {
-    matches!(
-        name,
-        "LspDiagnostics" | "LspDefinition" | "LspReferences" | "LspHover" | "LspSymbols"
-    )
-}
+use tddy_tool_engine_api::api::lsp_roots::{AddLspRootArgs, AddedRoot, LspRootPort};
+use tddy_tool_engine_session_tools::tool_names::{ADD_LSP_ROOT, LIST_LSP_ROOTS, REMOVE_LSP_ROOT};
 
 /// The three root tools' definitions.
 pub fn lsp_root_tool_defs() -> Vec<ToolDef> {
@@ -173,52 +158,6 @@ pub fn lsp_root_for_on(
             "root {named} is outside your reach and was not added: call {ADD_LSP_ROOT} with it \
              first (the operator is asked)"
         ))
-    }
-}
-
-/// [`ADD_LSP_ROOT`]'s arguments.
-#[derive(Debug, Clone, PartialEq, Eq, Deserialize)]
-#[serde(deny_unknown_fields)]
-pub struct AddLspRootArgs {
-    /// An absolute path.
-    pub root: String,
-    pub reason: String,
-}
-
-/// How an added root stands.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum AddedRoot {
-    /// In reach (or allowed by the operator): recorded, and its index is warming.
-    Added,
-    /// Out of reach, and the operator denied it or did not answer.
-    Refused,
-}
-
-/// What the tools need from the daemon.
-#[async_trait]
-pub trait LspRootPort: Send + Sync {
-    /// Add `args.root` for `caller`, asking the operator first when it is out of reach.
-    ///
-    /// The default refuses, so a port that serves no LSP need not name it.
-    async fn add_lsp_root(
-        &self,
-        caller: &HomeCaller,
-        args: AddLspRootArgs,
-    ) -> Result<AddedRoot, String> {
-        let _ = (caller, args);
-        Err("this host serves no LSP roots".to_string())
-    }
-
-    /// Remove a root `caller` added. An error names why: it never added it.
-    async fn remove_lsp_root(&self, caller: &HomeCaller, root: PathBuf) -> Result<(), String> {
-        let _ = (caller, root);
-        Err("this host serves no LSP roots".to_string())
-    }
-
-    /// The roots `caller` added.
-    async fn list_lsp_roots(&self, caller: &HomeCaller) -> Result<Vec<PathBuf>, String> {
-        let _ = caller;
-        Err("this host serves no LSP roots".to_string())
     }
 }
 

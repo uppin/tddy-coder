@@ -15,8 +15,7 @@ The api holds types, values and ports:
 
 | Module | Holds |
 |--------|-------|
-| `outcome` | `ToolOutcome` and its constructors `ok`, `err`, `err_json` |
-| `catalog` | `ToolDef`, `tool_catalog()` |
+| `catalog` | `tool_catalog()` |
 | `exec_tool` | `EXEC_TOOL_SERVICE`, `IN_JAIL_RELAYABLE_EXEC_TOOLS` |
 | `follow` | `FollowPage`, `FOLLOW_PAGE_DEFAULT`, `FOLLOW_PAGE_MAX`, `page_size`, `parse_cursor` |
 | `watch` | `WATCH_KINDS`, `MAX_EVENTS_PER_WAIT` |
@@ -39,6 +38,16 @@ them. The program's wiring injects them: the daemon gives the session host `sess
 `run_workspace_tool_runner`. The engine re-exports its api at `tddy_tool_engine::api`, and each item
 is also reachable at the engine's module paths.
 
+## The parts below the api
+
+| Part | Holds |
+|------|-------|
+| [`contract`](contract/README.md) (`tddy_tool_engine_contract`) | `ToolDef`, and `ToolOutcome` with its constructors `ok`, `err`, `err_json` |
+| [`session-tools`](session-tools/README.md) (`tddy_tool_engine_session_tools`) | the session tool families that are only names, definitions, arguments, offering rules and a call to a port trait: `work_queue_*`, `work_item_*`, `work_group_*`, `app_debug_tools`, `base_freshness_tools`, `host_tools`, `path_access_tools`, `session_file_tools`, `session_message_tools`, `task_tools`; and what they share, `tool_def` and `target_host` |
+
+Neither is re-exported by the engine: a caller names the part it uses. The work queue's caller is
+classified from session records through a `SessionRecordReader` the caller passes in.
+
 ## Public API
 
 - `execute_tool(fs, worktree_root, tool_name, args_json, registry, session_id) -> ToolOutcome`
@@ -57,9 +66,9 @@ is also reachable at the engine's module paths.
   vs OpenSSH (`BatchMode=yes`) for managed sessions with `ssh_config_host`; remote dispatch covers
   the full exec catalog with path containment against the remote worktree root.
 - `tool_catalog() -> Vec<ToolDef>` — the canonical catalog. `ToolDef { name, description,
-  input_schema_json }` is the engine's own struct (independent of `tddy-service` proto);
+  input_schema_json }` is the contract part's own struct (independent of `tddy-service` proto);
   callers map it to their RPC type at the boundary.
-- `ToolOutcome` — the execution result; for background jobs it carries `job_id` and
+- `ToolOutcome` (the contract part) — the execution result; for background jobs it carries `job_id` and
   `job_running`.
 - `dynamic_proxy::is_native_tool_denied_in_remote_mode(tool_name) -> bool` — whether a native
   mutation tool (`Write` / `Edit` / `NotebookEdit`) must be hard-**denied** while the agent runs
@@ -146,14 +155,15 @@ advertised and refused at dispatch, because `--allowedTools` is fixed when `clau
 
 ## `exec_tools.ExecToolService`
 
-This crate also **serves** the ten tools it defines, at `exec_tools.ExecToolService`
-(`build_exec_tool_entry`). The daemon, session rooms, LiveKit participants, local Unix socket, and
+The ten tools this crate defines are served at `exec_tools.ExecToolService`
+(`tddy_daemon_rpc::build_exec_tool_entry`). The daemon, session rooms, LiveKit participants, local Unix socket, and
 `tddy-coder`'s session participant register that entry beside the other unbundled families.
 `tddy-session-tool-client` and in-jail relays call `ExecuteTool` / `StreamExecuteTool` on that
 coordinate.
 
-The `ExecToolHandler` trait and its `ExecToolServiceImpl` adapter live in `exec_tool_service.rs`,
-and the session tool-call log is the library part
+The `ExecToolHandler` trait, its `ExecToolServiceImpl` adapter and the entry builder live in
+`tddy-daemon-rpc`, which has the trait's one implementor; `EXEC_TOOL_SERVICE` stays in this crate's
+interface (`api/`). The session tool-call log is the library part
 [`call-log`](call-log/README.md). `ListExecTools` maps `tool_catalog()` to proto
 `ToolDef` at the wire boundary; `ListSessionToolCalls` reads the session JSONL log. The daemon's
 handler is `tddy_daemon_rpc::ExecToolRpcHandler`
@@ -219,8 +229,8 @@ started.
 
 ## Callers
 
-- **`tddy-daemon`** — gives the session host `session_tools()` and registers
-  `build_exec_tool_entry` on every transport.
+- **`tddy-daemon`** — gives the session host `session_tools()`; `tddy-daemon-rpc` registers
+  `build_exec_tool_entry` on every transport and reaches the engine through those ports alone.
 - **`tddy-coder`** — `CoderSessionToolExecutor` holds the session's `worktree_root` (the
   coder's `agent_working_dir`) and a per-session `tddy_task::TaskRegistry`;
   `coder_session_tool_catalog()` mirrors the shared catalog. The `ToolExecutor` seam is

@@ -1095,7 +1095,8 @@ async fn a_deleted_projects_main_reaches_no_project_home_tool() {
         .execute_tool(Request::direct(ExecuteToolRequest {
             session_token: TEST_TOKEN.to_string(),
             session_id: "main-1".to_string(),
-            tool_name: tddy_tool_engine::project_home_tools::LIST_PROJECT_SESSIONS.to_string(),
+            tool_name: tddy_tool_engine_session_tools::tool_names::LIST_PROJECT_SESSIONS
+                .to_string(),
             args_json: "{}".to_string(),
             daemon_instance_id: String::new(),
             conversation_id: String::new(),

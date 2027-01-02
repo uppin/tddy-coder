@@ -14,13 +14,13 @@ use tddy_changeset_format::session_display_name::normalize_display_name;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use super::ProjectHomeLifecyclePort;
-use crate::catalog::ToolDef;
 use crate::project_home_tools::{
     resolve_target, target_host_property, tool_def, TARGET_DAEMON_INSTANCE_ID,
 };
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
-pub const RENAME_SESSION: &str = "RenameSession";
+pub(crate) use tddy_tool_engine_session_tools::tool_names::RENAME_SESSION;
 
 /// The tool's definition.
 pub fn rename_session_tool_def() -> ToolDef {

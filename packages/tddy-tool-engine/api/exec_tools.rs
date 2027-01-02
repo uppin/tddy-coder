@@ -5,8 +5,7 @@ use std::path::Path;
 use async_trait::async_trait;
 use tddy_fs_contract::Fs;
 use tddy_task_api::api::Tasks;
-
-use crate::api::outcome::ToolOutcome;
+use tddy_tool_engine_contract::ToolOutcome;
 
 /// One exec-tool call.
 pub struct ExecToolCall<'a> {

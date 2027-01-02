@@ -30,6 +30,7 @@ use tddy_session_activity_api::api::session_watches::WatchKind;
 use tddy_session_activity_rules::idle_transitions::ActivityPhase;
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
+use tddy_tool_engine_api::api::typing::TerminalTyping;
 
 use crate::exec_tool::project_home::turn::{
     paste_and_submit_to, terminal_submit_key, until_the_terminal_has_drawn,
@@ -158,6 +159,8 @@ pub(super) struct AutomationDelivery {
     /// Where a user's sessions live, as the host resolves it.
     user_dirs: Arc<dyn UserDirs>,
     terminals: DaemonTerminalSessionStore,
+    /// Types a turn into a terminal; `None` on a host given no exec tools, which refuses one.
+    typing: Option<Arc<dyn TerminalTyping>>,
     /// The bus a `post_message` is published on; `None` on a host with none.
     bus: Option<SessionPublisher>,
     /// Names a target session the way every other surface does.
@@ -183,6 +186,7 @@ impl AutomationDelivery {
             tddy_data_dir: host.tddy_data_dir().to_path_buf(),
             user_dirs: host.user_dirs(),
             terminals: host.terminal_sessions(),
+            typing: host.session_tools().map(|tools| tools.typing),
             bus: host.notification_publisher(),
             labels: host.labels_without_agents(),
             session_launch,
@@ -195,6 +199,14 @@ impl AutomationDelivery {
     fn launch(&self, what: &str) -> Result<&LaunchSessions, String> {
         self.session_launch.get().ok_or_else(|| {
             format!("this daemon's session host is not attached yet, so no {what} can be delivered")
+        })
+    }
+
+    /// What types a turn into a terminal, or the refusal on a host given no exec tools.
+    fn typing(&self) -> Result<&dyn TerminalTyping, String> {
+        self.typing.as_deref().ok_or_else(|| {
+            "this host has no exec tools installed, so it cannot type into a session's terminal"
+                .to_string()
         })
     }
 
@@ -331,9 +343,15 @@ impl AutomationPorts for AutomationDelivery {
     ) -> Result<(), String> {
         let launch = self.launch("turn")?;
         let submit_key = self.submit_key_of(launch, &automation.scope, session_id)?;
-        paste_and_submit_to(&self.terminals, session_id, text, &submit_key)
-            .await
-            .map(|_echo_seen| ())
+        paste_and_submit_to(
+            self.typing()?,
+            &self.terminals,
+            session_id,
+            text,
+            &submit_key,
+        )
+        .await
+        .map(|_echo_seen| ())
     }
 
     async fn post_message(
@@ -422,9 +440,15 @@ impl AutomationPorts for AutomationDelivery {
             .map_err(|status| format!("cannot resume: {}", status.message()))?;
         if let (Some(text), Some(submit_key)) = (text, submit_key) {
             until_the_terminal_has_drawn(&self.terminals, session_id).await?;
-            paste_and_submit_to(&self.terminals, session_id, text, &submit_key)
-                .await
-                .map_err(|e| format!("resumed, but the message was not delivered: {e}"))?;
+            paste_and_submit_to(
+                self.typing()?,
+                &self.terminals,
+                session_id,
+                text,
+                &submit_key,
+            )
+            .await
+            .map_err(|e| format!("resumed, but the message was not delivered: {e}"))?;
         }
         Ok(())
     }

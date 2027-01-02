@@ -12,11 +12,10 @@ use std::time::Duration;
 
 use tddy_coding_subagent::{ApprovalRoutes, ParkedPermissions};
 use tddy_coding_subagent_api::api::ApprovalRouting;
-use tddy_daemon_rpc::ExecToolRpcHandler;
+use tddy_daemon_rpc::{ExecToolRpcHandler, ExecToolServiceImpl};
 use tddy_rpc::Request;
 use tddy_service_interface::proto::exec_tools::{ApprovalRequest, ExecToolService};
 use tddy_session_lifecycle::test_util::{test_host, TEST_TOKEN};
-use tddy_tool_engine::ExecToolServiceImpl;
 
 const CONVERSATION: &str = "conv-1";
 const SESSION: &str = "sess-1";

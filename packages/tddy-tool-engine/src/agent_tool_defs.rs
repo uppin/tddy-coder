@@ -2,16 +2,16 @@
 
 use tddy_tool_engine_api::api::agent_tools::AgentToolDefs;
 
-use crate::base_freshness_tools::base_freshness_tool_defs;
 use crate::lsp_root_tools::{lsp_root_tool_defs, orchestrator_lsp_tool_defs};
-use crate::path_access_tools::request_path_access_tool_def;
 use crate::project_home_git_tools::project_home_git_tool_defs;
 use crate::project_home_tools::project_home_tool_defs;
-use crate::session_file_tools::session_file_tool_defs;
-use crate::session_message_tools::session_message_tool_defs;
-use crate::work_group_session_tools::work_group_session_tool_defs;
-use crate::work_item_git_tools::stack_git_tool_defs;
-use crate::work_queue_tools::stack_tool_defs;
+use tddy_tool_engine_session_tools::base_freshness_tools::base_freshness_tool_defs;
+use tddy_tool_engine_session_tools::path_access_tools::request_path_access_tool_def;
+use tddy_tool_engine_session_tools::session_file_tools::session_file_tool_defs;
+use tddy_tool_engine_session_tools::session_message_tools::session_message_tool_defs;
+use tddy_tool_engine_session_tools::work_group_session_tools::work_group_session_tool_defs;
+use tddy_tool_engine_session_tools::work_item_git_tools::stack_git_tool_defs;
+use tddy_tool_engine_session_tools::work_queue_tools::stack_tool_defs;
 
 /// Every definition an agent's tool server registers beside the static catalog.
 pub fn agent_tool_defs() -> AgentToolDefs {

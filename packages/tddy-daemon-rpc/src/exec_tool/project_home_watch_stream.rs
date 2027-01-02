@@ -1,6 +1,6 @@
 //! `WaitSessionWatchEvents` answered on this host (`#activity-wake` 4/5).
 //!
-//! The tool ([`tddy_tool_engine::project_home_watch_stream_tools`]) streams the caller's session
+//! The tool (`tddy_tool_engine::project_home_watch_stream_tools`) streams the caller's session
 //! watches, `tddy_session_activity::session_watches`, for its project and OS user: each call
 //! acknowledges what the stream printed, renews its lease and answers the next batch of what it
 //! picks. It answers once it holds `max_events` events, `settle_ms` after its first event when that
@@ -21,11 +21,11 @@ use tddy_session_activity_api::api::session_waits::{WaitRegistration, WaitScope,
 use tddy_session_activity_api::api::session_watches::{
     StreamBatch, StreamPick, StreamRefusal, WatchKind, WatchOwner,
 };
-use tddy_tool_engine::project_home_inbox_tools::NO_NOTIFICATION_LOG;
-use tddy_tool_engine::project_home_watch_stream_tools::{
-    ProjectHomeWatchStreamPort, WatchStreamRequest,
+use tddy_tool_engine_api::api::project_home_inbox::NO_NOTIFICATION_LOG;
+use tddy_tool_engine_api::api::project_home_watch::{
+    ProjectHomeWatchStreamPort, NO_SESSION_WATCHES,
 };
-use tddy_tool_engine::project_home_watch_tools::NO_SESSION_WATCHES;
+use tddy_tool_engine_contract::WatchStreamRequest;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 use tokio::time::Instant;
 

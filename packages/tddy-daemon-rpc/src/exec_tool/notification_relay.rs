@@ -45,7 +45,7 @@ use tddy_session_activity_rules::notification_relay::{
     RELAY_SESSION_NOTIFICATIONS,
 };
 use tddy_session_lifecycle::peer_routing::PeerRouting;
-use tddy_tool_engine::EXEC_TOOL_SERVICE;
+use tddy_tool_engine_api::api::exec_tool::EXEC_TOOL_SERVICE;
 use tddy_work_queue_rules::sync_wire::is_queue_sync_tool;
 use tokio::task::JoinHandle;
 

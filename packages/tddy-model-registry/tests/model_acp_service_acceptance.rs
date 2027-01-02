@@ -26,7 +26,7 @@ use tddy_testing_commons::{
     a_stub_http_endpoint_replying_in_sequence, a_stub_http_endpoint_routing, RoutedStubHttpEndpoint,
 };
 use tddy_tool_engine_api::api::exec_tools::{ExecToolCall, ExecTools};
-use tddy_tool_engine_api::api::outcome::ToolOutcome;
+use tddy_tool_engine_contract::ToolOutcome;
 use tokio_stream::StreamExt;
 
 // ---------------------------------------------------------------------------

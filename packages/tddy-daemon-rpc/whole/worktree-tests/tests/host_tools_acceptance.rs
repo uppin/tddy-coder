@@ -31,13 +31,13 @@ use tddy_task_api::api::{
 };
 use tddy_task_contract::MemTasks;
 use tddy_task_handle::task_log::LogStream;
-use tddy_tool_engine::host_tools::{
+use tddy_tool_engine_contract::ToolOutcome;
+use tddy_tool_engine_session_tools::host_tools::{
     execute_host_tool, ADD_HOST, GET_HOST_LAUNCH_SCRIPTS, GET_HOST_LAUNCH_SCRIPT_EXAMPLE,
     INSTALL_HOST_LAUNCH_SCRIPTS, LIST_HOSTS, PROBE_HOST_LAUNCH_SCRIPTS, PUT_HOST_LAUNCH_SCRIPT,
     REMOVE_HOST, SCHEDULE_HOST_SHUTDOWN, START_HOST,
 };
-use tddy_tool_engine::task_tools::{execute_task_tool, READ_TASK_OUTPUT};
-use tddy_tool_engine::ToolOutcome;
+use tddy_tool_engine_session_tools::task_tools::{execute_task_tool, READ_TASK_OUTPUT};
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 const SESSION: &str = "orchestrator-1";

@@ -47,6 +47,7 @@ tddy_rust_crate(
         "//packages/tddy-terminal-rpc/api:api",
         "//packages/tddy-testing-commons",
         "//packages/tddy-tool-engine",
+        "//packages/tddy-tool-engine/api:api",
         "//packages/tddy-tool-engine/call-log:tddy-tool-engine-call-log",
         "//packages/tddy-workspace-bins",
         "//packages/tddy-worktree-service/api:api",

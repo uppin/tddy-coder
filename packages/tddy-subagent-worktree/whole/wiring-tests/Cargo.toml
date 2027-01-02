@@ -16,4 +16,5 @@ tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-subagent-worktree = { path = "../.." }
 tddy-task = { path = "../../../tddy-task" }
 tddy-tool-engine = { path = "../../../tddy-tool-engine" }
+tddy-tool-engine-contract = { path = "../../../tddy-tool-engine/contract" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }

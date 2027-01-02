@@ -1,4 +1,4 @@
-//! Family L — [`tddy_tool_engine::exec_tool_service::ExecToolHandler`], answered by
+//! Family L — [`crate::exec_tool_service::ExecToolHandler`], answered by
 //! [`ExecToolRpcHandler`].
 
 use super::path_guard::reject_exec_tool_path_traversal;
@@ -29,11 +29,11 @@ use tddy_service_interface::proto::exec_tools::{
 use tddy_session_lifecycle::connection_service::{
     authorize_exec_tool_caller, resolve_exec_tool_worktree, run_conversation_worktree_op, wire_same,
 };
-use tddy_tool_engine::EXEC_TOOL_SERVICE;
+use tddy_tool_engine_api::api::exec_tool::EXEC_TOOL_SERVICE;
 use tddy_worktree_service_api::api::stream::MpscResultStream;
 
 #[async_trait]
-impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler {
+impl crate::exec_tool_service::ExecToolHandler for ExecToolRpcHandler {
     async fn execute_tool(
         &self,
         request: Request<ExecuteToolRequest>,
@@ -131,8 +131,8 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
                         &self.tddy_data_dir,
                         &req_conn,
                     )?;
-                    let access = self.project_home_host.path_access.as_ref();
-                    reject_refused_local_exec_tool(&self.fs, access, &sessions_base, &req)?;
+                    let grants = self.write_grants();
+                    reject_refused_local_exec_tool(&self.fs, &grants, &sessions_base, &req)?;
                     self.run_locally(&req_conn, &sessions_base, &worktree_root)
                         .await?
                 }
@@ -526,8 +526,8 @@ impl ExecToolRpcHandler {
             &self.tddy_data_dir,
             &req_conn,
         )?;
-        let access = self.project_home_host.path_access.as_ref();
-        reject_refused_local_exec_tool(&self.fs, access, &sessions_base, &req)?;
+        let grants = self.write_grants();
+        reject_refused_local_exec_tool(&self.fs, &grants, &sessions_base, &req)?;
         let response = self
             .run_locally(&req_conn, &sessions_base, &worktree_root)
             .await?;

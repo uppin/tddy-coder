@@ -11,9 +11,6 @@ use serde::{Deserialize, Serialize};
 use tddy_fs_contract::Fs;
 use tddy_service_interface::proto::session::StartSessionEvent;
 
-pub const GET_SESSION_START: &str = "GetSessionStart";
-pub const CANCEL_SESSION_START: &str = "CancelSessionStart";
-
 /// The most remote calls one start's record keeps; past it the oldest are dropped.
 pub const MAX_REMOTE_CALLS: usize = 50;
 

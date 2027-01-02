@@ -31,26 +31,23 @@ mod rename_session;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use async_trait::async_trait;
 use serde::Deserialize;
 use serde_json::{json, Value};
 use tddy_changeset_format::orchestration_mark::{OrchestrationMark, OrchestrationMarkKind};
-use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget};
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
-use crate::catalog::ToolDef;
 use crate::project_home_tools::resolve_target;
-use crate::project_home_tools::{
-    target_host_property, tool_def, ProjectHomePort, TARGET_DAEMON_INSTANCE_ID,
-};
+use crate::project_home_tools::{target_host_property, tool_def, TARGET_DAEMON_INSTANCE_ID};
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
-pub use rename_session::{rename_session_tool_def, RENAME_SESSION};
+pub use rename_session::rename_session_tool_def;
+pub(crate) use rename_session::RENAME_SESSION;
 
-pub const SET_SESSION_MARK: &str = "SetSessionMark";
-pub const DELETE_SESSION: &str = "DeleteSession";
-pub const CLEAR_WORKTREE: &str = "ClearWorktree";
-pub const DELETE_WORKTREE: &str = "DeleteWorktree";
-pub const RESTORE_WORKTREE: &str = "RestoreWorktree";
+pub(crate) use tddy_tool_engine_api::api::project_home_lifecycle::ProjectHomeLifecyclePort;
+pub(crate) use tddy_tool_engine_session_tools::tool_names::{
+    CLEAR_WORKTREE, DELETE_SESSION, DELETE_WORKTREE, RESTORE_WORKTREE, SET_SESSION_MARK,
+};
 
 /// Whether `name` is one of the six lifecycle tools.
 pub fn is_project_home_lifecycle_tool(name: &str) -> bool {
@@ -178,80 +175,6 @@ pub fn project_home_lifecycle_tool_defs() -> Vec<ToolDef> {
         ),
     ]
 }
-
-/// What the tools need from the daemon beyond the target resolver and `terminate_session`: writing
-/// a session's mark, deleting a session, and the Worktrees screen's three actions, all on this host.
-///
-/// Every default refuses, so a port that does none of them need not name them.
-#[async_trait]
-pub trait ProjectHomeLifecyclePort: ProjectHomePort {
-    /// Record `mark` in `target`'s `.session.yaml`, or remove its mark when `mark` is `None`. Only
-    /// records: stopping a session marked paused is the tool's, through
-    /// [`ProjectHomePort::terminate_session`].
-    async fn set_session_mark(
-        &self,
-        target: &SessionTarget,
-        mark: Option<&OrchestrationMark>,
-    ) -> Result<(), String> {
-        let _ = (target, mark);
-        Err(NO_LIFECYCLE.to_string())
-    }
-
-    /// Record `display_name` as `target`'s name in its `.session.yaml`, or clear its name when it
-    /// is `None` — as the web's rename does (`RenameSession`). The tool has already normalised the
-    /// name; a running session is renamed like a stopped one.
-    async fn rename_session(
-        &self,
-        target: &SessionTarget,
-        display_name: Option<&str>,
-    ) -> Result<(), String> {
-        let _ = (target, display_name);
-        Err(NO_LIFECYCLE.to_string())
-    }
-
-    /// Delete `target` as `DeleteSession` does — record, worktree and all. The tool has already
-    /// refused an active target.
-    async fn delete_session(&self, target: &SessionTarget) -> Result<(), String> {
-        let _ = target;
-        Err(NO_LIFECYCLE.to_string())
-    }
-
-    /// `CleanWorktree` on the worktree at `path` of `project_id` (`git clean -fdx`).
-    async fn clear_worktree(&self, project_id: &str, path: &Path) -> Result<(), String> {
-        let _ = (project_id, path);
-        Err(NO_LIFECYCLE.to_string())
-    }
-
-    /// `RemoveWorktree` on the worktree at `path` of `project_id` (`git worktree remove`; the
-    /// branch is kept). An error names why it was not removed — uncommitted changes naming
-    /// `CommitSessionWorktree` and `StashSessionWorktree`, among them.
-    async fn delete_worktree(&self, project_id: &str, path: &Path) -> Result<(), String> {
-        let _ = (project_id, path);
-        Err(NO_LIFECYCLE.to_string())
-    }
-
-    /// Whether `path` is a home worktree of `project_id` on this host — the legacy shared one, or
-    /// any session's own under the project's home area. `DeleteWorktree` refuses it, whoever
-    /// calls; no session deletes a checkout a home session runs in.
-    async fn is_a_project_home_worktree(
-        &self,
-        project_id: &str,
-        path: &Path,
-    ) -> Result<bool, String> {
-        let _ = (project_id, path);
-        Err(NO_LIFECYCLE.to_string())
-    }
-
-    /// `RestoreSessionWorktree` for `target`, whose worktree was deleted: the path it was cut at.
-    /// The tool has already refused an active target.
-    async fn restore_worktree(&self, target: &SessionTarget) -> Result<PathBuf, String> {
-        let _ = target;
-        Err(NO_LIFECYCLE.to_string())
-    }
-}
-
-/// The refusal of a port that does none of the lifecycle actions.
-pub const NO_LIFECYCLE: &str = "this host marks, deletes and clears nothing";
 
 /// Run one of the six lifecycle tools for `home`.
 ///

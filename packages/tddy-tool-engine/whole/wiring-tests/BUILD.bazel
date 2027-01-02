@@ -18,6 +18,8 @@ tddy_rust_crate(
         "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-testing-commons",
         "//packages/tddy-tool-engine",
+        "//packages/tddy-tool-engine/contract:tddy-tool-engine-contract",
+        "//packages/tddy-tool-engine/session-tools:tddy-tool-engine-session-tools",
         "//packages/tddy-work-queue/rules:tddy-work-queue-rules",
         "//packages/tddy-workspace-bins",
         "//packages/tddy-worktree-service",

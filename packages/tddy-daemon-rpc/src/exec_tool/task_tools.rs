@@ -16,12 +16,13 @@ use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_task_api::api::{TaskFilter, TaskHandle, TaskState, TaskStatus, Tasks, LABEL_HOST};
 use tddy_task_handle::task_log::{GrepQuery, LogLine, LogStream};
-use tddy_tool_engine::project_home_tools::target_daemon_instance_id;
-use tddy_tool_engine::task_tools::{
+use tddy_tool_engine_api::api::exec_tool::EXEC_TOOL_SERVICE;
+use tddy_tool_engine_contract::ToolOutcome;
+use tddy_tool_engine_session_tools::target_host::target_daemon_instance_id;
+use tddy_tool_engine_session_tools::task_tools::{
     execute_task_tool, TaskGrepArgs, TaskListArgs, TaskReadArgs, TaskReadWindow, TaskToolPort,
     TaskWaitArgs,
 };
-use tddy_tool_engine::{ToolOutcome, EXEC_TOOL_SERVICE};
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 /// Whether a caller may follow a task.
@@ -434,10 +435,10 @@ pub(in crate::exec_tool) fn task_tool_caller(
     ),
     Status,
 > {
-    use tddy_tool_engine::project_home_tools::{
+    use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
+    use tddy_tool_engine_session_tools::tool_rules::{
         is_conversation_spawner_scoped_tool, is_conversation_spawner_tool,
     };
-    use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
     let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
         sessions_base,
         session_id,

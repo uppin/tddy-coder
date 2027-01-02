@@ -3,7 +3,8 @@
 
 use pretty_assertions::assert_eq;
 use tddy_coding_agent_specs::embedded_spec;
-use tddy_tool_engine::delivery_route::{delivery_route_for, DeliveryInputs, DeliveryRoute};
+use tddy_tool_engine_contract::DeliveryRoute;
+use tddy_tool_engine_session_tools::delivery_route::{delivery_route_for, DeliveryInputs};
 
 const PEER_NAME: &str = "the-childs-peer-name";
 
@@ -11,7 +12,7 @@ fn route_of(agent: &str, on_target: bool, orchestrator_is_native_peer: bool) -> 
     let spec = embedded_spec(agent).expect("built in");
     delivery_route_for(&DeliveryInputs {
         peer_name: PEER_NAME,
-        agent: Some(&spec),
+        agent_has_peer_name: spec.peer_name().is_some(),
         on_target,
         orchestrator_is_native_peer,
     })

@@ -6,9 +6,9 @@ use std::collections::HashSet;
 use tddy_tool_engine::agent_tool_defs::agent_tool_defs;
 use tddy_tool_engine::project_home_tools::project_home_offered_catalog;
 use tddy_tool_engine::tool_catalog;
-use tddy_tool_engine::work_item_git_tools::is_stack_git_tool;
-use tddy_tool_engine::work_queue_tools::is_stack_tool;
-use tddy_tool_engine_api::api::catalog::ToolDef;
+use tddy_tool_engine_contract::ToolDef;
+use tddy_tool_engine_session_tools::work_item_git_tools::is_stack_git_tool;
+use tddy_tool_engine_session_tools::work_queue_tools::is_stack_tool;
 
 fn names(defs: &[ToolDef]) -> Vec<&str> {
     defs.iter().map(|def| def.name.as_str()).collect()

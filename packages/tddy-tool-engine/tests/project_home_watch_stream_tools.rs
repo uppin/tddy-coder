@@ -10,23 +10,28 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
-use tddy_tool_engine::project_home_disk_refresh::RefreshQueued;
-use tddy_tool_engine::project_home_tools::{
-    session_offered_catalog_for, ListProjectSessionsResult, ListedSession, ProjectHomePort,
-};
+use tddy_tool_engine::project_home_tools::session_offered_catalog_for;
 use tddy_tool_engine::project_home_watch_stream_tools::{
-    execute_project_home_watch_stream_tool, is_project_home_watch_stream_tool,
-    project_home_watch_stream_tool_defs, ProjectHomeWatchStreamPort, WatchStreamRequest,
-    DEFAULT_WATCH_WAIT_MS, LIST_SESSION_WAITS, MAX_EVENTS_PER_WAIT, MAX_SETTLE_MS,
-    MAX_WATCH_WAIT_MS, STOP_SESSION_WAIT, WAIT_SESSION_WATCH_EVENTS,
+    execute_project_home_watch_stream_tool, project_home_watch_stream_tool_defs,
 };
-use tddy_tool_engine::project_home_worktree_tools::WorktreeEntry;
-use tddy_tool_engine::session_follow::{SessionActivity, ToolCallBodies, TranscriptItem};
-use tddy_tool_engine::start_options::{StartOptions, StartOptionsQuery};
-use tddy_tool_engine::ToolOutcome;
+use tddy_tool_engine_api::api::follow::{SessionActivity, ToolCallBodies, TranscriptItem};
+use tddy_tool_engine_api::api::project_home::{
+    ListProjectSessionsResult, ListedSession, ProjectHomePort, RefreshQueued, WorktreeEntry,
+};
+use tddy_tool_engine_api::api::project_home_watch::ProjectHomeWatchStreamPort;
 use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
 use tddy_tool_engine_api::api::start_ledger::{StartHandle, StartLedgerRecord};
+use tddy_tool_engine_api::api::start_options::{StartOptions, StartOptionsQuery};
 use tddy_tool_engine_api::api::start_session_args::{StartChoices, StartSessionArgs};
+use tddy_tool_engine_contract::ToolOutcome;
+use tddy_tool_engine_contract::{WatchStreamRequest, MAX_EVENTS_PER_WAIT};
+use tddy_tool_engine_session_tools::tool_names::{
+    LIST_SESSION_WAITS, STOP_SESSION_WAIT, WAIT_SESSION_WATCH_EVENTS,
+};
+use tddy_tool_engine_session_tools::tool_rules::is_project_home_watch_stream_tool;
+use tddy_tool_engine_session_tools::watch_stream_request::{
+    DEFAULT_WATCH_WAIT_MS, MAX_SETTLE_MS, MAX_WATCH_WAIT_MS,
+};
 use tddy_worktree_service_rules::session_git_ops::PushIdentity;
 use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget, TargetRecord};
 
@@ -143,7 +148,7 @@ impl ProjectHomePort for FakeStreams {
     async fn terminate_session(
         &self,
         _: &SessionTarget,
-    ) -> anyhow::Result<tddy_tool_engine::project_home_terminate::TerminationAnswer> {
+    ) -> anyhow::Result<tddy_tool_engine_api::api::project_home::TerminationAnswer> {
         anyhow::bail!("not used by the stream tool")
     }
     async fn refresh_worktree_disk_usage(
@@ -534,7 +539,7 @@ impl ProjectHomePort for FakeWaits {
     async fn terminate_session(
         &self,
         _: &SessionTarget,
-    ) -> anyhow::Result<tddy_tool_engine::project_home_terminate::TerminationAnswer> {
+    ) -> anyhow::Result<tddy_tool_engine_api::api::project_home::TerminationAnswer> {
         anyhow::bail!("not used by the wait tools")
     }
     async fn refresh_worktree_disk_usage(

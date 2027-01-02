@@ -1,6 +1,6 @@
 //! The project-home session's exec tools, answered on this daemon (`#project-home` 5/7).
 //!
-//! The four tools in [`tddy_tool_engine::project_home_tools`] are served here rather than by the
+//! The four tools in `tddy_tool_engine::project_home_tools` are served here rather than by the
 //! local tool runner: this is where the caller's role is read, where the host's own session list and
 //! session start are reached through [`ProjectHomePort`], and where the call is recorded. Every other
 //! exec tool still goes to [`LocalExecTools::run_exec_tool_locally`](tddy_session_lifecycle::connection_service::LocalExecTools::run_exec_tool_locally)
@@ -49,19 +49,18 @@ use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolR
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 use tddy_session_lifecycle::connection_service::start_choices;
-use tddy_tool_engine::app_debug_tools::{app_debug_tool_defs, is_app_debug_tool};
-use tddy_tool_engine::automation_tools::is_automation_tool;
-use tddy_tool_engine::base_freshness_tools::is_base_freshness_tool;
-use tddy_tool_engine::catalog::ToolDef;
-use tddy_tool_engine::lsp_root_tools::is_lsp_root_tool;
-use tddy_tool_engine::path_access_tools::is_path_access_tool;
-use tddy_tool_engine::project_home_git_tools::is_project_home_git_tool;
-use tddy_tool_engine::project_home_tools::{is_project_home_tool, session_offered_catalog_for};
-use tddy_tool_engine::session_file_tools::is_session_file_tool;
-use tddy_tool_engine::session_message_tools::is_session_message_tool;
-use tddy_tool_engine::work_item_git_tools::is_stack_git_tool;
-use tddy_tool_engine::work_queue_tools::caller_records::with_work_and_group_session_tools_offered_to;
-use tddy_tool_engine::work_queue_tools::is_stack_tool;
+use tddy_tool_engine_api::api::offered_tools::OfferedToolsQuery;
+use tddy_tool_engine_contract::ToolDef;
+use tddy_tool_engine_session_tools::app_debug_tools::{app_debug_tool_defs, is_app_debug_tool};
+use tddy_tool_engine_session_tools::base_freshness_tools::is_base_freshness_tool;
+use tddy_tool_engine_session_tools::path_access_tools::is_path_access_tool;
+use tddy_tool_engine_session_tools::session_file_tools::is_session_file_tool;
+use tddy_tool_engine_session_tools::session_message_tools::is_session_message_tool;
+use tddy_tool_engine_session_tools::tool_rules::{
+    is_automation_tool, is_lsp_root_tool, is_project_home_git_tool, is_project_home_tool,
+};
+use tddy_tool_engine_session_tools::work_item_git_tools::is_stack_git_tool;
+use tddy_tool_engine_session_tools::work_queue_tools::is_stack_tool;
 
 use super::project_home_remote::PeerSessionLists;
 use super::ExecToolRpcHandler;
@@ -152,10 +151,10 @@ impl ExecToolRpcHandler {
         if is_automation_tool(&req.tool_name) {
             return self.run_automation_tool(req, sessions_base).await;
         }
-        if tddy_tool_engine::task_tools::is_task_tool(&req.tool_name) {
+        if tddy_tool_engine_session_tools::task_tools::is_task_tool(&req.tool_name) {
             return self.run_task_tool(req, sessions_base).await;
         }
-        if tddy_tool_engine::host_tools::is_host_tool(&req.tool_name) {
+        if tddy_tool_engine_session_tools::host_tools::is_host_tool(&req.tool_name) {
             return self.run_host_tool(req, sessions_base).await;
         }
         if !is_project_home_tool(&req.tool_name) && !is_project_home_git_tool(&req.tool_name) {
@@ -208,6 +207,9 @@ impl ExecToolRpcHandler {
         Ok(DaemonProjectHome {
             fs: std::sync::Arc::clone(&self.fs),
             launch: self.attached_launch(&req.tool_name)?,
+            tools: self
+                .session_tools_to(&format!("run {}", req.tool_name))?
+                .clone(),
             session_token: req.session_token.clone(),
             os_user,
             sessions_base: sessions_base.to_path_buf(),
@@ -274,7 +276,7 @@ impl ExecToolRpcHandler {
     ) -> Result<Vec<ToolDef>, Status> {
         let os_user = self.os_user_of(session_token)?;
         if session_id.trim().is_empty() {
-            return Ok(tddy_tool_engine::tool_catalog());
+            return Ok(tddy_tool_engine_api::api::catalog::tool_catalog());
         }
         let mut catalogue = self.session_tool_catalog(&os_user, session_id)?;
         // The app debug tools join the offered set past the daemon's own gate, beside the work
@@ -309,24 +311,24 @@ impl ExecToolRpcHandler {
                 "session {session_id}: cannot read its record to tell which tools it is offered ({e})"
             ))
         })?;
-        let catalogue = session_offered_catalog_for(
-            session_tool_role(&metadata),
-            &start_choices(
-                &self.peer_routing,
-                // A handler whose launch sessions were never attached offers no agent.
-                self.session_launch
-                    .get()
-                    .map(|launch| launch.coding_agents.agents() as &dyn CodingAgents)
-                    .unwrap_or(&NoCodingAgents),
-            ),
+        let choices = start_choices(
+            &self.peer_routing,
+            // A handler whose launch sessions were never attached offers no agent.
+            self.session_launch
+                .get()
+                .map(|launch| launch.coding_agents.agents() as &dyn CodingAgents)
+                .unwrap_or(&NoCodingAgents),
         );
-        with_work_and_group_session_tools_offered_to(
-            &self.fs,
-            catalogue,
-            &sessions_base,
-            session_id,
-        )
-        .map_err(|e| Status::permission_denied(format!("the work tools are refused: {e}")))
+        self.session_tools_to("list a session's tools")?
+            .offered
+            .offered_to(OfferedToolsQuery {
+                fs: &self.fs,
+                role: session_tool_role(&metadata),
+                choices: &choices,
+                sessions_base: Some(&sessions_base),
+                session_id,
+            })
+            .map_err(|e| Status::permission_denied(format!("the work tools are refused: {}", e.0)))
     }
 
     /// The OS user `session_token` maps to, as the start path resolves it.

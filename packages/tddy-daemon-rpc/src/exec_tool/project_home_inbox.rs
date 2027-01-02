@@ -1,7 +1,7 @@
 //! `WaitProjectNotifications` and `ReadProjectNotifications` answered on this host
 //! (`#home-inbox` 7/8).
 //!
-//! The tools ([`tddy_tool_engine::project_home_inbox_tools`]) read this host's project notification
+//! The tools (`tddy_tool_engine::project_home_inbox_tools`) read this host's project notification
 //! log, `tddy_session_activity::project_notification_log`, for the caller's project and operating
 //! system user, excluding the caller's own session. A call naming another host is forwarded to that
 //! host whole and read there (`#start-parity` 1/9): there is no merged view across hosts.
@@ -13,10 +13,10 @@ use tddy_session_activity_api::api::project_notifications::ProjectNotifications;
 use tddy_session_activity_api::api::project_notifications::{
     record_json_on, ProjectNotificationRecord, ProjectNotificationScope,
 };
-use tddy_tool_engine::project_home_inbox_tools::{
+use tddy_tool_engine_api::api::follow::FollowPage;
+use tddy_tool_engine_api::api::project_home_inbox::{
     NotificationsPage, ProjectHomeInboxPort, NO_NOTIFICATION_LOG,
 };
-use tddy_tool_engine::session_follow::FollowPage;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use crate::exec_tool::project_home::daemon_home::DaemonProjectHome;

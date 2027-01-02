@@ -20,6 +20,8 @@ pub mod catalog_service;
 pub mod code_navigation;
 mod code_session;
 pub mod exec_tool;
+pub mod exec_tool_entry;
+pub mod exec_tool_service;
 pub mod families;
 pub mod project;
 pub mod test_util;
@@ -28,6 +30,8 @@ pub mod work_queue;
 pub use catalog::CatalogRpcHandler;
 pub use catalog_service::CatalogServiceImpl;
 pub use exec_tool::ExecToolRpcHandler;
+pub use exec_tool_entry::build_exec_tool_entry;
+pub use exec_tool_service::{ExecToolHandler, ExecToolServiceImpl};
 pub use families::RpcHandlers;
 pub use project::{build_project_entry, ProjectRpcHandler, ProjectServiceImpl};
 pub use work_queue::{WorkQueueRpcHandler, WorkQueueServiceImpl};
@@ -63,3 +67,6 @@ pub(crate) fn installed_host_git(
     slot.clone()
         .ok_or_else(tddy_session_lifecycle::connection_service::service_util::no_git_operations)
 }
+
+#[cfg(test)]
+mod unbundle_exec_tool_entry_tests;

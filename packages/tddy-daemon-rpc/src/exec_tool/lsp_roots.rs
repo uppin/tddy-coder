@@ -1,6 +1,7 @@
 //! An orchestrator's LSP roots, served on this host (`#orchestra` 8/9).
 //!
-//! `Lsp*` calls of an orchestrator-role session run on [`lsp_root_for_on`]'s root: its home worktree,
+//! `Lsp*` calls of an orchestrator-role session run on its reach's
+//! [`lsp_root_for`](tddy_tool_engine_api::api::reach::SessionReach::lsp_root_for) root: its home worktree,
 //! a worktree in its reach, or a root it added. `AddLspRoot` records a root in the session's
 //! [`SessionLspRoots`] and warms its index; a root outside the reach is first requested from the
 //! operator through the same flow as `RequestPathAccess` (read mode, the root as its path).
@@ -15,13 +16,13 @@ use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_changeset_format::session_metadata::is_orchestrator_role;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_tool_engine::lsp_root_tools::{
-    execute_lsp_root_tool, is_orchestrator_lsp_tool, lsp_root_for_on, AddLspRootArgs, AddedRoot,
-    LspRootPort, ADD_LSP_ROOT,
-};
-use tddy_tool_engine::path_access_tools::{
+use tddy_tool_engine_api::api::lsp_roots::{AddLspRootArgs, AddedRoot, LspRootPort};
+use tddy_tool_engine_api::api::project_home_tools::LspRootToolCall;
+use tddy_tool_engine_session_tools::path_access_tools::{
     PathAccessAnswer, PathAccessPort, RequestPathAccessArgs, RequestedAccess,
 };
+use tddy_tool_engine_session_tools::tool_names::ADD_LSP_ROOT;
+use tddy_tool_engine_session_tools::tool_rules::is_orchestrator_lsp_tool;
 use tddy_toolcall_api::api::lsp::{LspExecutorLookup, LspQuery};
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
@@ -167,7 +168,7 @@ impl LspRootPort for DaemonLspRoots {
     }
 }
 
-fn response_of(outcome: tddy_tool_engine::ToolOutcome) -> ExecuteToolResponse {
+fn response_of(outcome: tddy_tool_engine_contract::ToolOutcome) -> ExecuteToolResponse {
     ExecuteToolResponse {
         result_json: outcome.result_json,
         is_error: outcome.is_error,
@@ -196,13 +197,22 @@ impl ExecToolRpcHandler {
                 .path_access_port(req, sessions_base, worktree_root)
                 .await?,
         };
-        let outcome = execute_lsp_root_tool(&port, &caller, &req.tool_name, &req.args_json).await;
+        let call = LspRootToolCall {
+            caller: &caller,
+            tool_name: &req.tool_name,
+            args_json: &req.args_json,
+        };
+        let outcome = self
+            .session_tools_to(&format!("run {}", req.tool_name))?
+            .project_home
+            .execute_lsp_root(&port, call)
+            .await;
         let response = response_of(outcome);
         record_call(&self.fs, sessions_base, req, &response);
         Ok(response)
     }
 
-    /// Run an orchestrator's `Lsp*` call on the root it names ([`lsp_root_for_on`]); `None` when the
+    /// Run an orchestrator's `Lsp*` call on the root it names (`lsp_root_for`); `None` when the
     /// call is not that (another tool, another role, a subagent conversation).
     pub(super) async fn run_orchestrator_lsp(
         &self,
@@ -238,7 +248,7 @@ impl ExecToolRpcHandler {
                 .map(|added| added.root)
                 .collect();
         let os_user = self.os_user_of(&req.session_token)?;
-        let response = match lsp_root_for_on(self.fs.as_ref(), &args, &reach, &added) {
+        let response = match reach.lsp_root_for(self.fs.as_ref(), &args, &added) {
             Ok(root) => {
                 self.local_exec_tools
                     .run_exec_tool_locally(req, sessions_base, &root, &os_user)

@@ -58,6 +58,7 @@ tddy-subagent-worktree = { path = "../tddy-subagent-worktree" }
 # The `ExecTools` port; Bazel wires the interface itself (`api:api`), which is no Cargo package of
 # its own, so the implementation's package stands in for it in this manifest.
 tddy-tool-engine = { path = "../tddy-tool-engine" }
+tddy-tool-engine-contract = { path = "../tddy-tool-engine/contract" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

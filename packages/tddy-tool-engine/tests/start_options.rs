@@ -34,7 +34,7 @@ fn the_tool_describes_every_argument_and_requires_none() {
 #[test]
 fn a_derived_host_choice_carries_what_a_start_needs_and_what_an_agent_reads() {
     // Given a stopped Coder workspace as the options would list it
-    let choice = tddy_tool_engine::start_options::DerivedHostChoice {
+    let choice = tddy_tool_engine_api::api::start_options::DerivedHostChoice {
         id: "host-a/coder/coder-3f1c@coder.example.com/ada/devbox".to_string(),
         label: "devbox (Work)".to_string(),
         kind: "coder".to_string(),
@@ -59,7 +59,8 @@ fn a_derived_host_choice_carries_what_a_start_needs_and_what_an_agent_reads() {
         })
     );
     assert_eq!(
-        serde_json::from_value::<tddy_tool_engine::start_options::DerivedHostChoice>(json).unwrap(),
+        serde_json::from_value::<tddy_tool_engine_api::api::start_options::DerivedHostChoice>(json)
+            .unwrap(),
         choice
     );
 }

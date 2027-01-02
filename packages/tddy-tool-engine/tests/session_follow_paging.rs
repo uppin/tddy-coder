@@ -8,8 +8,9 @@ use tddy_changeset_format::agent_activity::{
 };
 use tddy_tool_engine::session_follow::{
     page_activity, session_follow_tool_defs, truncate_transcript_text, FOLLOW_PAGE_DEFAULT,
-    FOLLOW_PAGE_MAX, READ_SESSION_ACTIVITY, READ_SESSION_TRANSCRIPT, TRANSCRIPT_ITEM_MAX_BYTES,
+    FOLLOW_PAGE_MAX, TRANSCRIPT_ITEM_MAX_BYTES,
 };
+use tddy_tool_engine_session_tools::tool_names::{READ_SESSION_ACTIVITY, READ_SESSION_TRANSCRIPT};
 
 /// The row of call `n`, as `ReportAgentActivity` persists it: no session-room tick has covered it,
 /// so its `activity_seq` is 0 — which is why paging is by `log_seq`, never by it.

@@ -15,79 +15,21 @@ use std::path::Path;
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
-use tddy_worktree_service_api::api::filesystem_space;
 use tddy_worktree_service_rules::session_target::HomeCaller;
-use tddy_worktree_service_rules::sizes::{WorktreeSizeStatus, WorktreeSnapshotRow};
 
-use crate::catalog::ToolDef;
 use crate::project_home_tools::{
     target_host_property, tool_def, ProjectHomePort, TARGET_DAEMON_INSTANCE_ID,
 };
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
-pub const LIST_WORKTREES: &str = "ListWorktrees";
-pub const GET_WORKTREE: &str = "GetWorktree";
+pub(crate) use tddy_tool_engine_api::api::project_home::WorktreeEntry;
+pub(crate) use tddy_tool_engine_session_tools::tool_names::{GET_WORKTREE, LIST_WORKTREES};
 
 /// The page size a `ListWorktrees` call without a `limit` gets.
 pub const WORKTREE_PAGE_DEFAULT: usize = 50;
 /// The most rows one `ListWorktrees` page holds; a larger `limit` is clamped to it.
 pub const WORKTREE_PAGE_MAX: usize = 200;
-
-/// One worktree, as the Worktrees screen's row has it.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-pub struct WorktreeEntry {
-    pub path: String,
-    pub branch_label: String,
-    /// The last size calculated; `None` when the worktree has never been sized.
-    pub disk_bytes: Option<u64>,
-    pub changed_files: u32,
-    pub lines_added: i64,
-    pub lines_removed: i64,
-    pub updated_at_unix_ms: i64,
-    pub stale: bool,
-    /// `none`, `calculating` or `cached`.
-    pub size_status: String,
-    pub size_calculated_at_unix_ms: i64,
-    /// The filesystem holding the worktree, measured where it lives in the same calculation as
-    /// `disk_bytes`; `None` when it could not be measured or has never been measured.
-    pub filesystem_free_bytes: Option<u64>,
-    pub filesystem_total_bytes: Option<u64>,
-    /// Free space below [`tddy_worktree_service_api::api::filesystem_space::LOW_FREE_SPACE_BYTES`] — a
-    /// worktree's disk is filling up. Unknown free space is never low.
-    pub filesystem_space_low: bool,
-}
-
-impl From<WorktreeSnapshotRow> for WorktreeEntry {
-    fn from(row: WorktreeSnapshotRow) -> Self {
-        let calculated_at = row.size.calculated_at_unix_ms.unwrap_or(0);
-        Self {
-            path: row.diff.path.to_string_lossy().into_owned(),
-            branch_label: row.diff.branch_label,
-            disk_bytes: row.size.disk_bytes,
-            changed_files: row.diff.changed_files,
-            lines_added: row.diff.lines_added,
-            lines_removed: row.diff.lines_removed,
-            updated_at_unix_ms: calculated_at,
-            stale: false,
-            size_status: size_status_name(row.size.status).to_string(),
-            size_calculated_at_unix_ms: calculated_at,
-            filesystem_free_bytes: row.size.filesystem_free_bytes,
-            filesystem_total_bytes: row.size.filesystem_total_bytes,
-            filesystem_space_low: row
-                .size
-                .filesystem_free_bytes
-                .is_some_and(filesystem_space::free_space_is_low),
-        }
-    }
-}
-
-fn size_status_name(status: WorktreeSizeStatus) -> &'static str {
-    match status {
-        WorktreeSizeStatus::None => "none",
-        WorktreeSizeStatus::Calculating => "calculating",
-        WorktreeSizeStatus::Cached => "cached",
-    }
-}
 
 /// How far a round of size calculations has got: rows not calculating, of all rows.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]

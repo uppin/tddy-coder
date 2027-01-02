@@ -1,7 +1,7 @@
 //! `CreateSessionWatch`, `ListSessionWatches`, `RenewSessionWatch` and `CancelSessionWatch`
 //! answered on this host (`#activity-wake` 2/3).
 //!
-//! The tools ([`tddy_tool_engine::project_home_watch_tools`]) keep this host's session watches,
+//! The tools (`tddy_tool_engine::project_home_watch_tools`) keep this host's session watches,
 //! `tddy_session_activity::session_watches`, for the caller's project and OS user. Before a watch is
 //! created the caller's agent must be one a turn can be sent to, and every session it names must be
 //! one it can see — on this host, or on another connected host (n5). A named session on another
@@ -20,8 +20,8 @@ use tddy_session_activity_api::api::session_watches::{
     SessionWatch, WatchFilter, WatchKind, WatchOptions, WatchOwner,
 };
 use tddy_session_activity_rules::codebase_connection::CodebaseHostSubscription;
-use tddy_tool_engine::project_home_inbox_tools::NO_NOTIFICATION_LOG;
-use tddy_tool_engine::project_home_watch_tools::{
+use tddy_tool_engine_api::api::project_home_inbox::NO_NOTIFICATION_LOG;
+use tddy_tool_engine_api::api::project_home_watch::{
     ProjectHomeWatchPort, WatchRequest, NO_SESSION_WATCHES,
 };
 use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget};
@@ -120,7 +120,8 @@ impl DaemonProjectHome {
             routing: peers.routing.clone(),
             local_id: peers.local_id.clone(),
             request: tddy_service_interface::proto::exec_tools::ExecuteToolRequest {
-                tool_name: tddy_tool_engine::project_home_tools::LIST_PROJECT_SESSIONS.to_string(),
+                tool_name: tddy_tool_engine_session_tools::tool_names::LIST_PROJECT_SESSIONS
+                    .to_string(),
                 args_json: "{}".to_string(),
                 daemon_instance_id: String::new(),
                 ..peers.request.clone()

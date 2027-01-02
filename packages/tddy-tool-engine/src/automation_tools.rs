@@ -9,35 +9,19 @@
 //!
 //! Feature: docs/ft/daemon/1-WIP/PRD-2026-12-02-automations-engine-schedules.md
 
-use async_trait::async_trait;
 use serde_json::{json, Value};
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use crate::automations_api::model::{Action, AutomationPatch, NewAutomation, Trigger};
-use crate::catalog::ToolDef;
-use crate::project_home_tools::{tool_def, ProjectHomePort};
+use crate::project_home_tools::tool_def;
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
-pub const CREATE_AUTOMATION: &str = "CreateAutomation";
-pub const LIST_AUTOMATIONS: &str = "ListAutomations";
-pub const UPDATE_AUTOMATION: &str = "UpdateAutomation";
-pub const DELETE_AUTOMATION: &str = "DeleteAutomation";
-
-/// The four automation tools, in the order the catalog lists them.
-pub const AUTOMATION_TOOL_NAMES: [&str; 4] = [
-    CREATE_AUTOMATION,
-    LIST_AUTOMATIONS,
-    UPDATE_AUTOMATION,
-    DELETE_AUTOMATION,
-];
-
-/// The refusal of a port that keeps no automations.
-pub const NO_AUTOMATIONS: &str = "this host keeps no automations";
-
-/// Whether `name` is one of the four automation tools.
-pub fn is_automation_tool(name: &str) -> bool {
-    AUTOMATION_TOOL_NAMES.contains(&name)
-}
+pub(crate) use tddy_tool_engine_api::api::automation::AutomationToolPort;
+use tddy_tool_engine_session_tools::tool_names::{
+    CREATE_AUTOMATION, DELETE_AUTOMATION, LIST_AUTOMATIONS, UPDATE_AUTOMATION,
+};
+use tddy_tool_engine_session_tools::tool_rules::is_automation_tool;
 
 /// The trigger's schema, shared by create and update.
 fn trigger_schema() -> Value {
@@ -118,50 +102,6 @@ pub fn automation_tool_defs() -> Vec<ToolDef> {
             }),
         ),
     ]
-}
-
-/// What the tools need from the daemon: its automations store, scoped to the caller's project and
-/// OS user, with the caller's role, the target and the limits checked there.
-///
-/// Every default refuses, so a port that keeps no automations need not name them.
-#[async_trait]
-pub trait AutomationToolPort: ProjectHomePort {
-    /// Create `request` for `home`; answers the automation.
-    async fn create_automation(
-        &self,
-        home: &HomeCaller,
-        request: NewAutomation,
-    ) -> Result<Value, String> {
-        let _ = (home, request);
-        Err(NO_AUTOMATIONS.to_string())
-    }
-
-    /// `home`'s project's automations; answers `{automations}`.
-    async fn list_automations(&self, home: &HomeCaller) -> Result<Value, String> {
-        let _ = home;
-        Err(NO_AUTOMATIONS.to_string())
-    }
-
-    /// Apply `patch` to `automation_id`; answers the automation.
-    async fn update_automation(
-        &self,
-        home: &HomeCaller,
-        automation_id: &str,
-        patch: AutomationPatch,
-    ) -> Result<Value, String> {
-        let _ = (home, automation_id, patch);
-        Err(NO_AUTOMATIONS.to_string())
-    }
-
-    /// Delete `automation_id`; answers `{automation_id, deleted: true}`.
-    async fn delete_automation(
-        &self,
-        home: &HomeCaller,
-        automation_id: &str,
-    ) -> Result<Value, String> {
-        let _ = (home, automation_id);
-        Err(NO_AUTOMATIONS.to_string())
-    }
 }
 
 /// Run one of the four automation tools for `home`. A malformed argument — a missing name, an

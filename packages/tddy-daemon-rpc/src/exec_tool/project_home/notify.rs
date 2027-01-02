@@ -5,7 +5,7 @@ use tddy_rpc::Request;
 use tddy_service_interface::proto::activity::{
     ActivityService as _, ReportOperatorNotificationRequest,
 };
-use tddy_tool_engine::project_home_notify_tools::{OperatorNotice, ProjectHomeNotifyPort};
+use tddy_tool_engine_api::api::project_home_notify::{OperatorNotice, ProjectHomeNotifyPort};
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 #[async_trait]

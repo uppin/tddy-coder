@@ -28,7 +28,7 @@ use tddy_service_interface::proto::app_debug::{
     SetLogLevel, WindowRequest,
 };
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_tool_engine::app_debug_tools::{
+use tddy_tool_engine_session_tools::app_debug_tools::{
     execute_app_debug_tool, is_app_debug_tool, AppDebugCall, AppDebugPort, APP_DEBUG_EVAL,
     APP_DEBUG_GET_LOG_LEVEL, APP_DEBUG_LIST_WINDOWS, APP_DEBUG_READ_LOGS, APP_DEBUG_SET_LOG_LEVEL,
 };

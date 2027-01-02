@@ -10,7 +10,7 @@ use serde_json::{json, Value};
 use tddy_changeset_format::changeset::WorkQueue;
 use tddy_github_api::api::pr_api::{GithubPrInsightApi, PrDetail, PrState};
 use tddy_github_api::api::stacks::GithubStack;
-use tddy_tool_engine::work_group_tools::{GroupSlot, MemberSource, WorkGroupOp};
+use tddy_tool_engine_session_tools::work_group_tools::{GroupSlot, MemberSource, WorkGroupOp};
 use tddy_work_queue_api::api::items::AdoptedPrFacts;
 use tddy_work_queue_rules::groups::{
     add_member, create_group, make_group, member_for_pull, members_in_order, move_member,

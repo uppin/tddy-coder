@@ -30,10 +30,6 @@ tddy-ssh-key-login-run = { path = "../tddy-ssh-key/login-run" }
 # `LspExecutor`, `RestructureExecutor` and the restructure tool names, from the relay's interface
 # (`//packages/tddy-toolcall/api` in BUILD.bazel).
 tddy-toolcall = { path = "../tddy-toolcall" }
-# `NO_AGENT_SESSION_TYPE`: the one session type the schema offers that no tool file declares.
-tddy-workflow = { path = "../tddy-workflow" }
-# `CodingAgentSpec` (`//packages/tddy-coding-agent-specs/api` in BUILD.bazel).
-tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 # The terminal key-name table, shared with the agent specs' `turn_input.submit_key` check.
 tddy-coding-agent-specs-files = { path = "../tddy-coding-agent-specs/files" }
 base64 = "0.22"
@@ -46,6 +42,10 @@ tddy-remote-shell-redact = { path = "../tddy-remote-shell/redact" }
 tddy-task = { path = "../tddy-task" }
 # The terminal capture behind the terminal tools' text grids, a library part.
 tddy-task-terminal = { path = "../tddy-task/terminal" }
+# A tool's definition and outcome (contract), and the tool families that are only names, arguments,
+# offering rules and a call to a port (library).
+tddy-tool-engine-contract = { path = "contract" }
+tddy-tool-engine-session-tools = { path = "session-tools" }
 # `PermissionAnswer`, the answer `AnswerSessionPermission` delivers (`#home-inbox` 6/8). Already in
 # this crate's tree.
 tddy-discovery = { path = "../tddy-discovery" }

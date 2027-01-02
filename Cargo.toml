@@ -42,6 +42,8 @@ members = [
     "packages/tddy-usage",
     "packages/tddy-usage/records",
     "packages/tddy-tool-engine/call-log",
+    "packages/tddy-tool-engine/contract",
+    "packages/tddy-tool-engine/session-tools",
     "packages/tddy-agent-backend",
     "packages/tddy-agent-backend/spawn-env",
     "packages/tddy-agent-backend/session-pointer",

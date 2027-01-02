@@ -11,20 +11,20 @@ use std::sync::Mutex;
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
-use tddy_tool_engine::project_home_disk_refresh::RefreshQueued;
-use tddy_tool_engine::project_home_tools::{
-    is_project_home_target_tool, ListProjectSessionsResult, ListedSession, ProjectHomePort,
+use tddy_tool_engine::project_home_turn_tools::execute_project_home_turn_tool;
+use tddy_tool_engine_api::api::follow::{SessionActivity, ToolCallBodies, TranscriptItem};
+use tddy_tool_engine_api::api::project_home::{
+    ListProjectSessionsResult, ListedSession, ProjectHomePort, RefreshQueued, WorktreeEntry,
 };
-use tddy_tool_engine::project_home_turn_tools::{
-    execute_project_home_turn_tool, ProjectHomeTurnPort, ResumeOutcome, TurnDelivery,
-    RESUME_SESSION, SEND_SESSION_MESSAGE,
+use tddy_tool_engine_api::api::project_home_turn::{
+    ProjectHomeTurnPort, ResumeOutcome, TurnDelivery,
 };
-use tddy_tool_engine::project_home_worktree_tools::WorktreeEntry;
-use tddy_tool_engine::session_follow::{SessionActivity, ToolCallBodies, TranscriptItem};
-use tddy_tool_engine::start_options::{StartOptions, StartOptionsQuery};
-use tddy_tool_engine::ToolOutcome;
 use tddy_tool_engine_api::api::start_ledger::{StartHandle, StartLedgerRecord};
+use tddy_tool_engine_api::api::start_options::{StartOptions, StartOptionsQuery};
 use tddy_tool_engine_api::api::start_session_args::StartSessionArgs;
+use tddy_tool_engine_contract::ToolOutcome;
+use tddy_tool_engine_session_tools::tool_names::{RESUME_SESSION, SEND_SESSION_MESSAGE};
+use tddy_tool_engine_session_tools::tool_rules::is_project_home_target_tool;
 use tddy_worktree_service_rules::session_git_ops::PushIdentity;
 use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget, TargetRecord};
 
@@ -230,7 +230,7 @@ impl ProjectHomePort for FakeHost {
     async fn terminate_session(
         &self,
         _: &SessionTarget,
-    ) -> anyhow::Result<tddy_tool_engine::project_home_terminate::TerminationAnswer> {
+    ) -> anyhow::Result<tddy_tool_engine_api::api::project_home::TerminationAnswer> {
         anyhow::bail!("not used by the turn tools")
     }
 

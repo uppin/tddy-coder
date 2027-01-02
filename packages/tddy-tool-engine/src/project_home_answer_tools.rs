@@ -19,22 +19,21 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home tools.
 
-use async_trait::async_trait;
 use serde::Deserialize;
-use serde_json::{json, Value};
+use serde_json::json;
 use tddy_discovery_api::api::subagent::PermissionAnswer;
 use tddy_service_interface::proto::activity::QuestionAnswer;
-use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget};
+use tddy_worktree_service_rules::session_target::HomeCaller;
 
-use crate::catalog::ToolDef;
 use crate::project_home_tools::resolve_target;
-use crate::project_home_tools::{
-    target_host_property, tool_def, ProjectHomePort, TARGET_DAEMON_INSTANCE_ID,
-};
+use crate::project_home_tools::{target_host_property, tool_def, TARGET_DAEMON_INSTANCE_ID};
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
-pub const ANSWER_SESSION_PERMISSION: &str = "AnswerSessionPermission";
-pub const ANSWER_SESSION_QUESTION: &str = "AnswerSessionQuestion";
+pub(crate) use tddy_tool_engine_api::api::project_home_answer::ProjectHomeAnswerPort;
+pub(crate) use tddy_tool_engine_session_tools::tool_names::{
+    ANSWER_SESSION_PERMISSION, ANSWER_SESSION_QUESTION,
+};
 
 /// Whether `name` is [`ANSWER_SESSION_PERMISSION`] or [`ANSWER_SESSION_QUESTION`].
 pub fn is_project_home_answer_tool(name: &str) -> bool {
@@ -127,48 +126,6 @@ fn answer_session_question_def() -> ToolDef {
             "required": ["session_id", "request_id", "answers"]
         }),
     )
-}
-
-/// What the tool needs from the daemon beyond the target resolver: delivering an answer to a hook
-/// waiting on this host.
-#[async_trait]
-pub trait ProjectHomeAnswerPort: ProjectHomePort {
-    /// Deliver `home`'s `answer` to the permission prompt `target`'s hook waits on, with `message`
-    /// for a rejection. An error names why it was refused: the caller is not the target's
-    /// orchestrator, the request was already answered (by whom), no such request is pending, or it
-    /// is a question rather than a permission.
-    ///
-    /// The default refuses, so a port that serves no answers need not name it.
-    async fn answer_permission(
-        &self,
-        home: &HomeCaller,
-        target: &SessionTarget,
-        answer: PermissionAnswer,
-        message: Option<String>,
-    ) -> Result<Value, String> {
-        // The daemon, which owns this host's `PendingAnswers`, implements this.
-        let _ = (home, target, answer, message);
-        Err("this host serves no permission answers".to_string())
-    }
-
-    /// Deliver `home`'s `answers` to the question `target`'s hook waits on under `request_id`
-    /// (`#home-inbox` 8/9). An error names why it was refused: the caller is not the target's
-    /// orchestrator, the request was already answered (by whom), no such request is pending, it is
-    /// a permission rather than a question, it carries no `request_id`, or the answers do not fit
-    /// the question (which index, which label).
-    ///
-    /// The default refuses, so a port that serves no answers need not name it.
-    async fn answer_question(
-        &self,
-        home: &HomeCaller,
-        target: &SessionTarget,
-        request_id: &str,
-        answers: Vec<QuestionAnswer>,
-    ) -> Result<Value, String> {
-        // The daemon, which owns this host's `PendingAnswers`, implements this.
-        let _ = (home, target, request_id, answers);
-        Err("this host serves no question answers".to_string())
-    }
 }
 
 /// The tool's arguments.

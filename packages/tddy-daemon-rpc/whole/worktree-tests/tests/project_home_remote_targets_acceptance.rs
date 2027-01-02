@@ -28,7 +28,7 @@ use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::peer_routing::PeerRouting;
 use tddy_session_lifecycle::test_util::{test_config, TEST_TOKEN, TEST_USER};
 use tddy_session_lifecycle::CliSessionManager;
-use tddy_tool_engine::exec_tool_entry::EXEC_TOOL_SERVICE;
+use tddy_tool_engine::EXEC_TOOL_SERVICE;
 use tokio::sync::mpsc;
 
 const THIS_PROJECT: &str = "019d105b-ac0f-78d3-9a89-409731145a3b";

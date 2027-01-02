@@ -19,16 +19,16 @@ use tddy_session_activity_api::api::session_inbox::SessionFollowing;
 use tddy_session_activity_api::api::session_watches::{
     WatchFilter, WatchOptions, WatchOwner, MAX_WATCH_TTL_SECS,
 };
-use tddy_tool_engine::project_home_watch_stream_tools::{
-    is_project_home_watch_stream_tool, request_from as watch_stream_request, WatchStreamRequest,
+use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
+use tddy_tool_engine_contract::{ToolOutcome, WatchStreamRequest};
+use tddy_tool_engine_session_tools::tool_names::{
+    CANCEL_SESSION_WATCH, CREATE_SESSION_WATCH, LIST_SESSION_WATCHES, RENEW_SESSION_WATCH,
     WAIT_SESSION_WATCH_EVENTS,
 };
-use tddy_tool_engine::project_home_watch_tools::{
-    is_project_home_watch_tool, CANCEL_SESSION_WATCH, CREATE_SESSION_WATCH, LIST_SESSION_WATCHES,
-    RENEW_SESSION_WATCH,
+use tddy_tool_engine_session_tools::tool_rules::{
+    is_project_home_watch_stream_tool, is_project_home_watch_tool,
 };
-use tddy_tool_engine::ToolOutcome;
-use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
+use tddy_tool_engine_session_tools::watch_stream_request::request_from as watch_stream_request;
 
 use super::super::project_home_watch_stream::hold_and_take;
 use super::super::project_home_watches::watch_json;

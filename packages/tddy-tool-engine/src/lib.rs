@@ -8,19 +8,14 @@
 
 pub(crate) use tddy_automations_api::api as automations_api;
 pub mod agent_tool_defs;
-pub mod app_debug_tools;
 pub mod automation_tools;
-pub mod base_freshness_tools;
 pub(crate) mod contained_shell;
-pub mod delivery_route;
 pub(crate) mod edited_region;
 mod engine_exec_tools;
 mod executors;
-pub mod host_tools;
 pub mod lsp_root_tools;
 pub mod metrics_tools;
 mod offered_tools;
-pub mod path_access_tools;
 pub mod project_home_answer_tools;
 pub(crate) mod project_home_diff;
 pub mod project_home_disk_refresh;
@@ -40,39 +35,19 @@ pub mod read_only;
 pub(crate) mod read_window;
 pub(crate) mod restructure_tools;
 pub(crate) mod search_window;
-pub mod session_file_tools;
 pub mod session_follow;
-pub mod session_message_tools;
 pub mod shell;
 pub mod start_ledger;
 pub mod start_options;
-pub mod task_tools;
 pub mod terminal_keys;
-pub mod work_group_session_tools;
-pub mod work_group_tools;
-pub mod work_item_annotation_tools;
-pub mod work_item_commit_flow_tools;
-pub mod work_item_decision_tools;
-pub mod work_item_file_tools;
-pub mod work_item_git_tools;
-pub mod work_item_link_tools;
-pub mod work_item_open_pr_tools;
-pub mod work_item_report_tools;
-pub mod work_queue_access;
-pub mod work_queue_land_tools;
-pub mod work_queue_limits_tools;
-pub mod work_queue_lineage_tools;
-pub mod work_queue_schedule_tools;
-pub mod work_queue_tools;
-pub mod work_queue_waves_tools;
 
 // The interface: the `tddy_tool_engine_api` crate, built from the `api/` directory beside this
 // one. Each moved name stays at its module path.
 pub use tddy_tool_engine_api::api;
 pub use tddy_tool_engine_api::api::catalog;
-pub use tddy_tool_engine_api::api::outcome::ToolOutcome;
+use tddy_tool_engine_contract::ToolOutcome;
 
-pub use catalog::{tool_catalog, ToolDef};
+pub use catalog::tool_catalog;
 pub use edited_region::EDITED_REGION_CONTEXT_LINES;
 pub use engine_exec_tools::{session_tools, EngineExecTools};
 pub use executors::{register_lsp_executor, register_restructure_executor};
@@ -404,24 +379,12 @@ fn tool_delete(
 /// (docs/ft/daemon/session-agent-roster.md § Enforced at two layers).
 pub mod dynamic_proxy;
 
-/// The `exec_tools.ExecToolService` entry — `#unbundle` node 8, family L.
-///
-/// This crate defines the ten tools, executes them, and — with this — serves them. One catalog, one
-/// executor, one served coordinate.
-///
-/// Until node 5 there were three copies of that catalog: this crate's, a hand-written
-/// `RemoteToolDef` clone in `tddy-tools`, and a guard test in the daemon, kept in step by matched
-/// tests in both crates. Node 5 collapsed the clone. Node 8 deletes the guards, because with one
-/// catalog they compare a value to itself — and a test whose failure is impossible reads as coverage
-/// without being any.
-pub mod exec_tool_entry;
-pub mod exec_tool_service;
 mod lsp_tools;
 mod project_home_catalogue;
-mod project_home_listing;
 mod project_home_target_host;
 mod project_home_worktree_read;
 mod search_tools;
+mod session_ports;
 mod shell_tool;
 use crate::lsp_tools::tool_lsp;
 use crate::lsp_tools::tool_read_lints;
@@ -431,8 +394,4 @@ use crate::search_tools::tool_grep;
 use crate::shell_tool::register_sync_task;
 use crate::shell_tool::tool_await;
 use crate::shell_tool::tool_shell;
-pub use exec_tool_entry::{build_exec_tool_entry, EXEC_TOOL_SERVICE, IN_JAIL_RELAYABLE_EXEC_TOOLS};
-pub use exec_tool_service::{ExecToolHandler, ExecToolServiceImpl};
-
-#[cfg(test)]
-mod unbundle_exec_tool_entry_tests;
+pub use tddy_tool_engine_api::api::exec_tool::{EXEC_TOOL_SERVICE, IN_JAIL_RELAYABLE_EXEC_TOOLS};

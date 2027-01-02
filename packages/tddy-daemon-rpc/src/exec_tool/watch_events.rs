@@ -15,7 +15,8 @@ use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_activity_api::api::project_notifications::record_json_on;
 use tddy_session_activity_api::api::session_watches::WatchOwner;
-use tddy_tool_engine::project_home_watch_stream_tools::{request_from, WAIT_SESSION_WATCH_EVENTS};
+use tddy_tool_engine_session_tools::tool_names::WAIT_SESSION_WATCH_EVENTS;
+use tddy_tool_engine_session_tools::watch_stream_request::request_from;
 
 use super::ExecToolRpcHandler;
 

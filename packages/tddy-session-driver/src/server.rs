@@ -12,7 +12,8 @@ use serde::Deserialize;
 use serde_json::json;
 use tddy_task::GridRegion;
 use tddy_tool_engine::project_home_terminal_tools::terminal_grid_answer;
-use tddy_tool_engine::terminal_keys::{encode_typing, type_into, EchoWait, TypingTerminal};
+use tddy_tool_engine::terminal_keys::{encode_typing, type_into, EchoWait};
+use tddy_tool_engine_api::api::typing::TypingTerminal;
 
 use crate::session::DriverSession;
 

@@ -79,7 +79,7 @@ test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_home_session_en
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_home_session_entry
 test  //packages/tddy-daemon-rpc/whole/worktree-tests:test-project_home_session_tools_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-project_home_session_watch_acceptance
-test  //packages/tddy-daemon-rpc:test-project_home_start_target_acceptance
+test  //packages/tddy-daemon-rpc/whole/tool-tests:test-project_home_start_target_acceptance
 test  //packages/tddy-daemon-rpc/whole/tool-tests:test-project_home_terminal_keys_acceptance
 test  //packages/tddy-daemon-rpc/whole/tool-tests:test-project_home_terminal_read_acceptance
 test  //packages/tddy-daemon-rpc/whole/tool-tests:test-project_home_terminal_styles_acceptance
@@ -115,7 +115,7 @@ test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-set_project_local_gh
 test  //packages/tddy-daemon-rpc/whole/tool-tests:test-spawn_capable_session_tools_acceptance
 test  //packages/tddy-daemon-rpc/whole/tool-tests:test-spawner_read_scope_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-stack_plan_tools_acceptance
-test  //packages/tddy-daemon-rpc:test-start_options_acceptance
+test  //packages/tddy-daemon-rpc/whole/tool-tests:test-start_options_acceptance
 test  //packages/tddy-daemon-rpc/whole/tool-tests:test-start_session_tool_acceptance
 test  //packages/tddy-daemon-rpc/whole/tool-tests:test-stream_execute_tool_acceptance
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-supervisor_clone_delegation
@@ -155,4 +155,5 @@ test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-remote_codebase_clone_p
 test  //packages/tddy-daemon-rpc/whole/wiring-tests:test-clone_placement_sync_notice
 test  //tools/flat-dependencies:guard_test
 test  //tools/flat-dependencies:lines_test
+test  //packages/tddy-daemon-rpc:test-no_exec_tools_acceptance
 test  //packages/tddy-daemon-rpc:test-no_git_operations_acceptance
