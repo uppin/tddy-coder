@@ -7,3 +7,4 @@ edition = "2021"
 portable-pty = "0.9"
 tddy-task-handle = { path = "../../tddy-task/handle" }
 tddy-task-terminal = { path = "../../tddy-task/terminal" }
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync"] }
