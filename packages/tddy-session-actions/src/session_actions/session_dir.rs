@@ -8,27 +8,14 @@
 use std::path::{Path, PathBuf};
 
 use log::debug;
-use serde::Serialize;
 
 use tddy_session_store_api::api::error::WorkflowError;
 use tddy_session_store_api::api::output::default_tddy_data_dir;
+use tddy_session_store_api::api::session_actions::ListActionsResponse;
 
 use super::engine::repo_store_root;
-use super::{
-    invoke_action_core, list_action_summaries_on, ActionSummary, DiscoveryQuery,
-    SessionActionsError,
-};
+use super::{invoke_action_core, list_action_summaries_on, DiscoveryQuery, SessionActionsError};
 use crate::read_changeset_on;
-
-/// The `list-actions` JSON response: a page of summaries plus the paging coordinates it answers.
-#[derive(Debug, Serialize)]
-pub struct ListActionsResponse {
-    pub actions: Vec<ActionSummary>,
-    pub total: usize,
-    pub offset: usize,
-    #[serde(skip_serializing_if = "Option::is_none")]
-    pub limit: Option<usize>,
-}
 
 /// List the actions discoverable from `session_dir`, paged by `query`.
 pub fn list_actions_in_session_dir(

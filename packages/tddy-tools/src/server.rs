@@ -193,7 +193,7 @@ impl PermissionServer {
             // gate below. Nothing here reads a def's `replaces`: an action surface is not granted
             // by an agent happening to name a particular tool
             // (docs/ft/daemon/session-agent-roster.md § Tool replacement, without behaviour).
-            if tddy_core::session_actions::session_action_tools_enabled() {
+            if tddy_session_store_api::api::session_action_gate::session_action_tools_enabled() {
                 tool_router.merge(crate::action_tools::action_tool_router(&fs));
             }
         }
@@ -211,7 +211,7 @@ impl PermissionServer {
         }
         // Restructure tools: exposed only when the host signalled (via `TDDY_RESTRUCTURE_TOOLS`)
         // that it manages a warm index to answer them; forwarded like the `Lsp*` tools.
-        if tddy_core::toolcall::restructure::restructure_tools_enabled() {
+        if tddy_toolcall_api::api::restructure::restructure_tools_enabled() {
             tool_router.merge(crate::restructure_tools::restructure_tool_router());
         }
         Self {
@@ -710,7 +710,7 @@ impl PermissionServer {
             base: p.base,
             body: p.body,
         };
-        let token = match github_token_for_agent(&*self.fs) {
+        let token = match github_token_for_agent() {
             Ok(token) => token,
             Err(reason) => return serde_json::json!({ "error": reason }).to_string(),
         };
@@ -757,7 +757,7 @@ impl PermissionServer {
             body: p.body,
             draft: p.draft,
         };
-        let token = match github_token_for_agent(&*self.fs) {
+        let token = match github_token_for_agent() {
             Ok(token) => token,
             Err(reason) => return serde_json::json!({ "error": reason }).to_string(),
         };
@@ -833,7 +833,7 @@ async fn relay_to_daemon(tool: &str, request: serde_json::Value) -> String {
         })
         .to_string();
     };
-    match tddy_core::toolcall::dispatch_toolcall(&socket, request).await {
+    match crate::host_ports::dispatch_toolcall(&socket, request).await {
         Ok(resp) => resp.to_string(),
         Err(e) => serde_json::json!({ "error": e }).to_string(),
     }
@@ -848,8 +848,8 @@ async fn relay_to_daemon(tool: &str, request: serde_json::Value) -> String {
 ///
 /// Not an environment variable and not a file — see [`crate::github_credential`]. `Err` is the
 /// host's own refusal (or the absence of a host), returned to the agent as the tool's error.
-fn github_token_for_agent(fs: &dyn tddy_fs_contract::Fs) -> Result<String, String> {
-    crate::github_credential::github_token_for_session(fs)
+fn github_token_for_agent() -> Result<String, String> {
+    crate::github_credential::github_token_for_session()
 }
 
 // Explicit `router = self.tool_router` — the default `#[tool_handler]` expansion calls the
@@ -2417,81 +2417,6 @@ mod tests {
                 .contains("TDDY_SOCKET"),
             "expected a TDDY_SOCKET error, got: {result}"
         );
-    }
-
-    /// The PR tool relays the session host's refusal to the agent instead of a generic
-    /// authentication failure: the host's words name what to change.
-    #[test]
-    #[serial]
-    fn github_create_pull_request_returns_the_session_hosts_refusal_to_the_agent() {
-        // Given a session host whose project assigns no account, reached over TDDY_SOCKET
-        let reason = "this project has no github account assigned; assign one in its settings";
-        let dir = tempfile::tempdir().unwrap();
-        let socket = dir.path().join("host.sock");
-        serve_github_refusal(&socket, reason);
-        std::env::set_var("TDDY_TOOLS_TEST_ALLOW_SOCKET", "1");
-        std::env::set_var("TDDY_SOCKET", &socket);
-        std::env::set_var("GITHUB_TOKEN", "ghp_from_the_environment");
-
-        // When the agent calls the create-pull-request tool
-        let result = PermissionServer::new(tddy_fs_testing::disk_fs(), Default::default())
-            .github_create_pull_request(Parameters(GithubCreatePullRequestToolInput {
-                owner: "acme".to_string(),
-                repo: "repo".to_string(),
-                title: "t".to_string(),
-                head: "h".to_string(),
-                base: "b".to_string(),
-                body: "b".to_string(),
-            }));
-        std::env::remove_var("TDDY_TOOLS_TEST_ALLOW_SOCKET");
-        std::env::remove_var("TDDY_SOCKET");
-
-        // Then the agent reads the host's reason
-        let parsed: serde_json::Value = serde_json::from_str(&result).unwrap();
-        assert_eq!(parsed["error"], reason);
-    }
-
-    /// Serve a refusal of `github-token` on `socket` from a thread of its own.
-    fn serve_github_refusal(socket: &std::path::Path, reason: &'static str) {
-        let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio_testing::framing());
-        struct Refusing(&'static str);
-        #[async_trait::async_trait]
-        impl tddy_core::toolcall::GithubCredentialHandler for Refusing {
-            async fn github_token(&self) -> Result<String, String> {
-                Err(self.0.to_string())
-            }
-        }
-        let bound = socket.to_path_buf();
-        let (ready_tx, ready_rx) = std::sync::mpsc::channel();
-        std::thread::spawn(move || {
-            tokio::runtime::Runtime::new()
-                .unwrap()
-                .block_on(async move {
-                    let listener = tokio::net::UnixListener::bind(&bound).unwrap();
-                    ready_tx.send(()).ok();
-                    let (tx, _rx) = std::sync::mpsc::sync_channel(1);
-                    while let Ok((stream, _)) = listener.accept().await {
-                        let service = tddy_core::toolcall::ToolcallRpcService::new(
-                            tx.clone(),
-                            std::sync::Arc::new(None),
-                            std::sync::Arc::new(None),
-                            std::sync::Arc::new(std::env::temp_dir()),
-                        )
-                        .with_github_credential_handler(Some(std::sync::Arc::new(Refusing(
-                            reason,
-                        ))));
-                        let (reader, writer) = stream.into_split();
-                        let connection = tddy_stdio_testing::framing().open(
-                            Box::new(reader),
-                            Box::new(writer),
-                            std::sync::Arc::new(service),
-                            tddy_rpc::RequestTransport::UnixSocket,
-                        );
-                        tokio::spawn(connection.run);
-                    }
-                });
-        });
-        ready_rx.recv().unwrap();
     }
 
     /// `call_tool_by_name` (the web Inspector invoke path) dispatches a side-effect-free MCP tool

@@ -1,5 +1,7 @@
 //! What a caller of the tool-call relay names without running it.
 
+pub mod client;
+pub mod client_wire;
 pub mod conversation_wire;
 pub mod github_source;
 pub mod handlers;
@@ -11,6 +13,12 @@ pub mod ssh_key;
 pub mod submit;
 pub mod transition;
 
+pub use client::ToolcallClient;
+pub use client_wire::{
+    AskQuestionItem, AskRequest, AskResponse, InvokeActionRelayRequest, InvokeActionRelayResponse,
+    ListActionsRelayRequest, ListActionsRelayResponse, SubmitRequest, SubmitResponse,
+    TransitionRequest,
+};
 pub use conversation_wire::{
     ConversationStartRequestWire, SpawnConversationRequestWire, StartConversationRequestWire,
 };

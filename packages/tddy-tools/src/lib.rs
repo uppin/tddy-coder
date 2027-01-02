@@ -2,21 +2,23 @@
 //!
 //! The binary is the primary interface. JSON Schema validation and the goal registry it serves
 //! `get-schema` / `list-schemas` from live in `tddy_workflow_recipes::{schema, schema_manifest}`,
-//! next to the `goals.json` they are generated from. The toolcall relay client and the CLI's
-//! request/response wire shapes live in `tddy_core::toolcall`, beside the listener that serves
-//! them. Reaching this session's daemon — transport detection and tool dispatch over the sandbox
+//! next to the `goals.json` they are generated from. The toolcall relay client port and the CLI's
+//! request/response wire shapes are `tddy_toolcall_api`'s; what implements the client, and the
+//! session-action engine, is handed to this library by its program ([`host_ports`]). Reaching this session's daemon — transport detection and tool dispatch over the sandbox
 //! socket, daemon HTTP or LiveKit RPC — is `tddy_session_tool_client`, re-exported below so the
 //! modules that dispatch through it, and the suites that drive it, keep one spelling. The live
 //! agent roster and the subagent conversation runtime are `tddy_discovery::{roster,
 //! subagent_runtime}` for the same reason — this crate advertises those tools and no longer
 //! implements them.
 
+mod action_authoring;
 pub mod action_tools;
 pub mod cli;
 pub mod exec_tool_admission;
 pub mod git_ssh;
-mod github_credential;
+pub mod github_credential;
 pub mod github_pr;
+pub mod host_ports;
 pub mod index_client;
 pub mod index_console;
 pub mod list_models;
@@ -34,6 +36,7 @@ pub mod restructure_tools;
 pub mod send_cli;
 pub mod server;
 pub mod session_actions_cli;
+pub mod session_context;
 pub mod session_hook;
 pub mod session_source;
 mod subagent_diff;

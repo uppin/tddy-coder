@@ -22,6 +22,13 @@ const HOMES: [(&str, &str); 6] = [
 ];
 
 fn src(relative: &str) -> PathBuf {
+    // The client wire is in its crate's interface, `api/`, beside `src/`.
+    if relative == "toolcall/client_wire.rs" {
+        return Path::new(env!("CARGO_MANIFEST_DIR"))
+            .parent()
+            .expect("the packages directory")
+            .join("tddy-toolcall/api/client_wire.rs");
+    }
     let group = relative.split(['/', '.']).next().unwrap_or_default();
     let home = HOMES
         .iter()

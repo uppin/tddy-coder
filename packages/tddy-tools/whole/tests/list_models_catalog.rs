@@ -7,6 +7,7 @@
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
 
+use tddy_core::adapters::LaunchAdapters;
 use tddy_core::backend::BackendModels;
 use tddy_tools::list_models::{list_agent_models, AgentModels, AgentModelsSource};
 
@@ -41,9 +42,14 @@ async fn a_listed_agents_catalogue_is_what_its_binary_lists() {
     let binary = a_stub_listing(dir.path(), "fireworks/kimi-k2\nanthropic/claude-sonnet-4\n");
 
     // When — asked by its session type, as the daemon's probe asks
-    let catalogue: BackendModels = list_agent_models("acme-cli", None, &a_listed_catalog(binary))
-        .await
-        .expect("the listing is read");
+    let catalogue: BackendModels = list_agent_models(
+        "acme-cli",
+        None,
+        &a_listed_catalog(binary),
+        &LaunchAdapters::builtin(),
+    )
+    .await
+    .expect("the listing is read");
 
     // Then
     let ids: Vec<&str> = catalogue.models.iter().map(|m| m.id.as_str()).collect();
@@ -64,7 +70,13 @@ async fn a_binary_that_cannot_list_its_models_fails_the_probe() {
     std::fs::set_permissions(&binary, std::fs::Permissions::from_mode(0o755)).unwrap();
 
     // When
-    let outcome = list_agent_models("acme", None, &a_listed_catalog(binary)).await;
+    let outcome = list_agent_models(
+        "acme",
+        None,
+        &a_listed_catalog(binary),
+        &LaunchAdapters::builtin(),
+    )
+    .await;
 
     // Then a failed listing is an error, never an empty catalogue
     assert!(outcome.is_err(), "{outcome:?}");
@@ -85,7 +97,7 @@ async fn a_curated_agents_catalogue_is_its_spec_list() {
     }];
 
     // When
-    let catalogue = list_agent_models("acme", None, &catalog)
+    let catalogue = list_agent_models("acme", None, &catalog, &LaunchAdapters::builtin())
         .await
         .expect("the curated list is read");
 

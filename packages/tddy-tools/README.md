@@ -38,12 +38,17 @@ modules. Almost nothing else is implemented here. Each subcommand's logic lives 
 owns its domain —
 `tddy_bsp::build_cli`, `tddy_code_analysis::analyze_cli`,
 `tddy_code_restructuring::restructure_cli`, `tddy_workflow_recipes::schema`,
-`tddy_core::toolcall::client` — and each MCP tool's implementation likewise, in
+`tddy_toolcall::toolcall` — and each MCP tool's implementation likewise, in
 `tddy_tool_engine`, `tddy_lsp_executor_api::api::lsp_tools` and
 `tddy_discovery::{roster, subagent_runtime}`. What this crate contributes is the *shape* those
 things take on the wire: the clap surface, the `#[tool]` advertisement, and the router that assembles
 them into one server. The six `restructure_*` tool definitions are in `restructure_tools.rs`, merged by
 `PermissionServer::new` only when `TDDY_RESTRUCTURE_TOOLS` is set by the host.
+
+What acts on the host or a session directory — the toolcall relay client (`ToolcallClient`), the
+session-action engine (`SessionDirActions`) and the models adapters of `list-models` — is handed to
+this library by its program: `host_ports::install_host_ports`, once at startup, and a parameter of
+`run_list_models`. A use without an installation is an error. This crate names no `tddy-core`.
 
 The crate names the interface of `tddy-tool-engine` only. The static catalog and `StartSession`'s
 arguments are read from it; the other exec tools' definitions are given to it as an `AgentToolDefs`,
@@ -207,6 +212,6 @@ regardless of which crate implements it.
 - [`tddy-discovery`](../tddy-discovery/docs/roster-and-subagent-runtime.md) — the live agent roster and the subagent conversation runtime
 - [`tddy-tool-engine`](../tddy-tool-engine/README.md) — the exec-tool catalog and its execution
 - [`tddy-workflow-recipes`](../tddy-workflow-recipes/docs/workflow-schemas.md) — `goals.json`, the schemas, and the PR-stack functions
-- [`tddy-toolcall`](../tddy-toolcall/README.md), [`tddy-session-actions`](../tddy-session-actions/README.md), [`tddy-agent-backend`](../tddy-agent-backend/README.md) — the toolcall wire, session actions, and the model catalogue (all re-exported by `tddy-core`)
+- [`tddy-toolcall`](../tddy-toolcall/README.md), [`tddy-session-actions`](../tddy-session-actions/README.md), [`tddy-agent-backend`](../tddy-agent-backend/README.md) — the toolcall wire, session actions, and the model backends, whose interfaces this crate names
 - [`tddy-tools-cli`](../tddy-tools-cli/README.md) — builds the `tddy-tools` binary and wires LiveKit into it
 - [`tddy-terminal-rpc`](../tddy-terminal-rpc/) — the PTY relay behind `pty-relay`

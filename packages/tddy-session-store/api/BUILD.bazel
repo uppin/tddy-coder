@@ -10,4 +10,5 @@ tddy_rust_api(
         "thiserror-2.0.18",
     ],
     deps = ["//packages/tddy-workflow"],
+    dev_crates = ["serial_test"],
 )

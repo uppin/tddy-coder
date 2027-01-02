@@ -12241,6 +12241,7 @@ dependencies = [
  "serde_json",
  "serial_test",
  "tddy-agent-backend-hooks",
+ "tddy-agent-backend-session-pointer",
  "tddy-agent-backend-spawn-env",
  "tddy-changeset-format",
  "tddy-fs-contract",
@@ -12265,6 +12266,16 @@ dependencies = [
  "serde_json",
  "tddy-workflow",
  "tempfile",
+]
+
+[[package]]
+name = "tddy-agent-backend-session-pointer"
+version = "0.1.0"
+dependencies = [
+ "libc",
+ "serde",
+ "serde_json",
+ "tddy-fs-contract",
 ]
 
 [[package]]
@@ -12601,7 +12612,6 @@ dependencies = [
 name = "tddy-changeset"
 version = "0.1.0"
 dependencies = [
- "anyhow",
  "chrono",
  "log",
  "pretty_assertions",
@@ -15607,7 +15617,6 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
- "serial_test",
  "tddy-actions",
  "tddy-changeset",
  "tddy-fs-contract",
@@ -16403,6 +16412,7 @@ dependencies = [
  "serde",
  "serde_json",
  "serde_yaml",
+ "serial_test",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-workflow",
@@ -17028,13 +17038,16 @@ dependencies = [
  "serde",
  "serde_json",
  "serial_test",
+ "tddy-agent-backend-session-pointer",
+ "tddy-agent-backend-spawn-env",
+ "tddy-changeset-format",
  "tddy-code-restructuring",
  "tddy-coding-agent-specs-files",
- "tddy-core",
  "tddy-discovery",
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-git-exec-contract",
+ "tddy-graph",
  "tddy-index-daemon-interface",
  "tddy-lsp-executor",
  "tddy-room-client",
@@ -17116,6 +17129,7 @@ name = "tddy-tools-whole"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "clap",
  "prost 0.13.5",
  "rmcp",
  "serde_json",
@@ -17126,9 +17140,11 @@ dependencies = [
  "tddy-rpc",
  "tddy-service",
  "tddy-stdio",
+ "tddy-stdio-testing",
  "tddy-task-contract",
  "tddy-tool-engine",
  "tddy-tools",
+ "tempfile",
  "tokio",
 ]
 

@@ -44,10 +44,10 @@ Library support for declarative **`actions/*.yaml`** manifests (see
   `_` only) and a compilable **`input_schema`**. Both the in-jail `request_action` retry loop
   (**`tddy-tools`**) and the host-side `EstablishAction` handler (**`tddy-sandbox-app`**) call it,
   so the two cannot drift (see [no-bash-mode.md](../../../docs/ft/coder/no-bash-mode.md)).
-- **`authoring`** (**`author_prompt`**, **`extract_manifest_yaml`**, **`prevalidate_manifest_yaml`**,
-  **`MAX_AUTHOR_ATTEMPTS`**, **`MAX_MANIFEST_BYTES`**): the rules an authored manifest must satisfy,
-  and the retry guidance returned when it does not. The rules live here, not in the crate that
-  advertises `request_action` or the one that establishes it, so those two cannot drift.
+- **`authoring`** (**`prevalidate_manifest_yaml`**, **`MAX_MANIFEST_BYTES`**): the rules an authored
+  manifest must satisfy. The rules live here, not in the crate that advertises `request_action` or
+  the one that establishes it, so those two cannot drift. The authoring prompt and the extraction of
+  the manifest from a model's answer are `tddy-tools`' (`action_authoring`), their only caller.
 - **resolve_allowlisted_path_on**: resolves **`output_path_arg`** string fields inside the canonical
   session directory, or inside the optional repo root. Traversal outside those roots fails closed.
 - **ensure_action_architecture**: enforces **`architecture`** (**`native`**, or a rustc-style
@@ -60,8 +60,9 @@ Library support for declarative **`actions/*.yaml`** manifests (see
   returned JSON when **`result_kind`** is **`test_summary`**.
 - **parse_test_summary_from_process_output** / **`TestSummary`**: parse cargo-style
   **`test result:`** totals from combined stdout/stderr.
-- **`tool_gate`** (**`SESSION_ACTION_TOOLS_ENV`** = `TDDY_SESSION_ACTION_TOOLS`,
-  **`session_action_tools_enabled`**): whether this session's host actually serves the three
+- **`SESSION_ACTION_TOOLS_ENV`** = `TDDY_SESSION_ACTION_TOOLS`,
+  **`session_action_tools_enabled`** (defined in `tddy-session-store`'s `api::session_action_gate`,
+  named here too): whether this session's host actually serves the three
   session-action tools. `request_action`, `list_actions` and `invoke_action` are host round-trips
   against a session directory that exists only on the host, and **the transport cannot say whether
   they are served**. The in-jail socket carries both `tddy-sandbox-app`'s handler, which implements
@@ -69,8 +70,8 @@ Library support for declarative **`actions/*.yaml`** manifests (see
   `{"error":"unknown tool: ListActions","is_error":true}` to every call. So the **host declares
   it**, the same way it declares an available language server with `TDDY_LSP_TOOLS`. Only a host
   that routes the three somewhere that answers them sets the variable. Every other placement stays
-  silent, and the tools are not advertised. The gate lives in the crate that owns session actions,
-  because that is the only one both the advertiser and the implementer already name.
+  silent, and the tools are not advertised. The gate lives in the session-action interface, which the
+  advertiser and the implementer both name.
 
 ### Runtime (`session_actions::runtime`) — `#[doc(hidden)]`, not API
 
@@ -104,14 +105,15 @@ runtime otherwise.
 ### Listing and invoking from a session directory
 
 - **`session_dir`**: **`list_actions_in_session_dir`**,
-  **`invoke_action_in_session_dir_on`** and **`ListActionsResponse`** list and invoke a session's
-  actions from a session directory alone. They take the repo root from the session's
+  **`invoke_action_in_session_dir_on`** list and invoke a session's actions from a session
+  directory alone; **`FsSessionActionEngine`** serves them, with the manifest prevalidation, as the
+  **`SessionDirActions`** port (`tddy-session-store`'s `:api`, beside **`ListActionsResponse`**). They take the repo root from the session's
   `changeset.yaml` through **`read_changeset_on`** (matching **`WorkflowError::ChangesetMissing`**),
   and the action store from the tddy data directory. The result has the same JSON shape a relayed
-  `list-actions` answers with. `tddy_tools::session_actions_cli` wraps them in the CLI's argument
+  `list-actions` answers with. `tddy_tools::session_actions_cli` wraps the port in the CLI's argument
   parsing, stdout and exit codes. Logs go under **`tddy_core::session_actions::session_dir`**.
 - **Tests**: **`session_actions_acceptance`** and **`fs_port`** here, the in-module tests of
-  `authoring` and `tool_gate`, and in `whole/wiring-tests` **`run_manifest_command_acceptance`**
+  `authoring`, and in `whole/wiring-tests` **`run_manifest_command_acceptance`**
   and **`toolcall_stdio_relay_list_invoke_action_acceptance`** (the relay over the real engine).
 
 ## Session action jobs (`session_action_jobs/`)

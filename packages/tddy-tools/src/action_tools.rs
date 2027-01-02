@@ -16,17 +16,16 @@
 //! `EstablishAction` relay handler (`tddy-sandbox-app::host_actions`), and `list_actions`/
 //! `invoke_action` are host round-trips too — the session dir only exists on the host.
 //!
-//! `#unbundle` node 5 split this module: how a manifest is asked for, extracted and pre-validated
-//! is manifest knowledge and moved to `tddy_core::session_actions::authoring`. What is left here
-//! is the MCP surface — the three [`rmcp::model::Tool`] definitions and the handler bodies that
-//! reach the host — because the shape of an MCP tool belongs to the crate that speaks MCP.
-
-use tddy_core::session_actions::{
-    author_prompt, extract_manifest_yaml, prevalidate_manifest_yaml, MAX_AUTHOR_ATTEMPTS,
-};
+//! How a manifest is asked for and extracted is this crate's (`action_authoring`); how far it is
+//! pre-validated is manifest knowledge of the session-action engine, reached through the installed
+//! port. What is here is the MCP surface — the three [`rmcp::model::Tool`] definitions and the
+//! handler bodies that reach the host — because the shape of an MCP tool belongs to the crate that
+//! speaks MCP.
 
 use tddy_discovery::subagent_runtime::subagent_error_json;
 
+use crate::action_authoring::{author_prompt, extract_manifest_yaml, MAX_AUTHOR_ATTEMPTS};
+use crate::host_ports::host_ports;
 use crate::mcp_primitives::{
     cancel_remote_conversation, open_roster_agent_session, schema_object, subagent_route,
 };
@@ -75,6 +74,10 @@ async fn author_a_manifest(
     description: &str,
     suggested_id: Option<&str>,
 ) -> String {
+    let session_actions = match host_ports() {
+        Ok(ports) => &ports.session_actions,
+        Err(e) => return subagent_error_json(e),
+    };
     let mut prompt = author_prompt(description, suggested_id);
     let mut last_error = String::new();
     for _attempt in 0..MAX_AUTHOR_ATTEMPTS {
@@ -89,7 +92,7 @@ async fn author_a_manifest(
             .collect::<Vec<_>>()
             .join("\n");
         let yaml = extract_manifest_yaml(&answer);
-        match prevalidate_manifest_yaml(&yaml) {
+        match session_actions.prevalidate_manifest_yaml(&yaml) {
             Ok(_) => {
                 // Auto-establish: the host re-validates authoritatively and writes
                 // `<session_dir>/actions/<id>.yaml`; its summary JSON is the tool result.
@@ -114,7 +117,7 @@ async fn author_a_manifest(
     ))
 }
 
-/// `list_actions`: host round-trip to `tddy_core::session_actions::list_action_summaries`.
+/// `list_actions`: host round-trip to `tddy_session_actions::session_actions::list_action_summaries_on`.
 async fn list_actions_tool(args: serde_json::Value) -> String {
     crate::session_tool_client::dispatch_session_tool("ListActions", args).await
 }

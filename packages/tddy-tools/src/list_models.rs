@@ -5,12 +5,16 @@
 //! library reads the registry and injects the catalogue as plain data ([`AgentModels`]), so
 //! this crate names no agent and reads no spec.
 
+mod models_json;
+
 use std::path::PathBuf;
 
 use anyhow::Context as _;
 use clap::Parser;
-use tddy_core::adapters::LaunchAdapters;
-use tddy_core::backend::{render_models_json, BackendModel, BackendModels};
+use tddy_agent_backend_api::api::adapters::LaunchAdapterRegistry;
+use tddy_agent_backend_api::api::backend::{BackendModel, BackendModels};
+
+use models_json::render_models_json;
 
 /// `tddy-tools list-models --agent <id>` — print an agent's selectable models as JSON.
 #[derive(Parser)]
@@ -54,8 +58,13 @@ pub struct AgentModels {
 }
 
 /// Enumerate the models `args.agent` supports and print them as the JSON contract.
-pub async fn run_list_models(args: &ListModelsArgs, catalog: &[AgentModels]) -> anyhow::Result<()> {
-    let models = list_agent_models(&args.agent, args.binary_path.as_deref(), catalog).await?;
+pub async fn run_list_models(
+    args: &ListModelsArgs,
+    catalog: &[AgentModels],
+    adapters: &dyn LaunchAdapterRegistry,
+) -> anyhow::Result<()> {
+    let models =
+        list_agent_models(&args.agent, args.binary_path.as_deref(), catalog, adapters).await?;
     println!("{}", render_models_json(&models));
     Ok(())
 }
@@ -65,6 +74,7 @@ pub async fn list_agent_models(
     agent: &str,
     binary_path: Option<&std::path::Path>,
     catalog: &[AgentModels],
+    adapters: &dyn LaunchAdapterRegistry,
 ) -> anyhow::Result<BackendModels> {
     let agent = agent.trim();
     // The simulated-response test backend: no spec stands for it, and it is no coding agent.
@@ -98,7 +108,7 @@ pub async fn list_agent_models(
                 || program.clone(),
                 |path| path.to_string_lossy().into_owned(),
             );
-            let models_adapter = LaunchAdapters::builtin()
+            let models_adapter = adapters
                 .models(adapter)
                 .ok_or_else(|| anyhow::anyhow!("no models adapter named {adapter}"))?;
             let output = tokio::process::Command::new(&program)

@@ -18,7 +18,6 @@ pub mod changeset;
 // The hook-status vocabulary moved to `tddy-session-activity`'s pure rules; re-exported here at
 // the module's old path, so every status ask keeps its spelling.
 pub use tddy_session_activity_rules::hook_status as session_activity;
-pub mod session_context;
 pub mod session_dir;
 pub mod session_display_name;
 pub mod session_github_source;

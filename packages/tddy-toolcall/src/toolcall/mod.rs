@@ -8,7 +8,6 @@
 
 pub mod build;
 mod client;
-mod client_wire;
 mod framing;
 mod github_token_client;
 mod listener;
@@ -16,18 +15,19 @@ mod log_file;
 pub mod lsp;
 pub mod restructure;
 mod session_actions;
+mod socket_client;
 pub mod ssh_key;
 pub mod transition;
 
-pub use build::{
-    build_executor, register_build_executor, BuildExecutor, BuildListQuery, BuildOptions,
-};
-pub use client::dispatch_toolcall;
-pub use client_wire::{
+pub use crate::api::client_wire::{
     AskQuestionItem, AskRequest, AskResponse, InvokeActionRelayRequest, InvokeActionRelayResponse,
     ListActionsRelayRequest, ListActionsRelayResponse, SubmitRequest, SubmitResponse,
     TransitionRequest,
 };
+pub use build::{
+    build_executor, register_build_executor, BuildExecutor, BuildListQuery, BuildOptions,
+};
+pub use client::dispatch_toolcall;
 pub use framing::{
     install_stdio_framing, stdio_framing, NoStdioFraming, StdioFramingAlreadyInstalled,
 };
@@ -43,6 +43,7 @@ pub use log_file::set_toolcall_log_dir;
 pub use lsp::{lsp_executor, register_lsp_executor, LspExecutor, LspQuery};
 pub use restructure::{register_restructure_executor, restructure_executor, RestructureExecutor};
 pub use session_actions::{register_session_action_engine, session_action_engine};
+pub use socket_client::SocketToolcallClient;
 pub use ssh_key::{request_ssh_key, SshKeyHandler, SshKeyRequest, SshKeyResponse};
 pub use transition::{
     clear_transition_handler, register_transition_handler, transition_handler, TransitionHandler,
@@ -326,5 +327,81 @@ mod spawn_conversation_wire_tests {
         // Then the optional fields default to None
         assert_eq!(wire.branch, None);
         assert_eq!(wire.base_ref, None);
+    }
+}
+
+#[cfg(test)]
+mod client_wire_tests {
+    use crate::api::client_wire::{
+        AskQuestionItem, AskRequest, ListActionsRelayRequest, QuestionOption,
+    };
+    use serde_json::json;
+
+    /// The client's ask request and the listener's `AskRequestWire` describe the same bytes: a
+    /// question serialized here must deserialize there, options and `multiSelect` included. The
+    /// two halves were in different crates until `#unbundle` node 5, with nothing checking that.
+    #[test]
+    fn an_ask_request_deserializes_as_the_listener_reads_it() {
+        // Given
+        let request = AskRequest {
+            r#type: "ask".to_string(),
+            questions: vec![AskQuestionItem {
+                header: "Backend".to_string(),
+                question: "Which coding backend?".to_string(),
+                options: vec![QuestionOption {
+                    label: "claude".to_string(),
+                    description: "Claude Code".to_string(),
+                }],
+                multi_select: true,
+            }],
+        };
+
+        // When
+        let wire: super::AskRequestWire =
+            serde_json::from_value(serde_json::to_value(&request).expect("serialize"))
+                .expect("the listener must read what the client writes");
+
+        // Then
+        assert_eq!(wire.r#type, "ask");
+        assert_eq!(wire.questions[0].header, "Backend");
+        assert_eq!(wire.questions[0].options[0].label, "claude");
+        assert!(wire.questions[0].multi_select);
+    }
+
+    /// An option sent without a `description` is a label-only option, not a parse failure —
+    /// agents routinely omit it.
+    #[test]
+    fn an_option_without_a_description_reads_as_label_only() {
+        // When
+        let item: AskQuestionItem = serde_json::from_value(json!({
+            "header": "Backend",
+            "question": "Which coding backend?",
+            "options": [{"label": "claude"}]
+        }))
+        .expect("a label-only option must parse");
+
+        // Then
+        assert_eq!(item.options[0].description, "");
+        assert!(!item.multi_select);
+    }
+
+    /// `list-actions` omits every unset filter rather than sending nulls, so the listener's
+    /// `Option` fields stay `None` instead of being handed an explicit null.
+    #[test]
+    fn a_list_actions_request_omits_the_filters_it_was_not_given() {
+        // Given
+        let request = ListActionsRelayRequest {
+            r#type: "list-actions",
+            path_prefix: None,
+            query: Some("build".to_string()),
+            limit: None,
+            offset: None,
+        };
+
+        // When
+        let sent = serde_json::to_value(&request).expect("serialize");
+
+        // Then
+        assert_eq!(sent, json!({"type": "list-actions", "query": "build"}));
     }
 }

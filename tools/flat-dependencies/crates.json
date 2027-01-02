@@ -979,6 +979,11 @@
       "class": "library",
       "note": "What the spawn environment said, and what counts as it having said nothing (part of tddy-agent-backend)"
     },
+    "tddy-agent-backend/session-pointer": {
+      "path": "packages/tddy-agent-backend/session-pointer",
+      "class": "library",
+      "note": "The session pointer a headless agent's tddy-tools finds its session by: its file format and reader over the Fs contract (part of tddy-agent-backend)"
+    },
     "tddy-agent-backend/hooks": {
       "path": "packages/tddy-agent-backend/hooks",
       "class": "library",

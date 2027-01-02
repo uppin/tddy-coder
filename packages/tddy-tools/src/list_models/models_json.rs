@@ -6,8 +6,7 @@
 //! docs/ft/web/tool-session-model-selection.md.
 
 use serde::Serialize;
-
-use super::{BackendModel, BackendModels};
+use tddy_agent_backend_api::api::backend::{BackendModel, BackendModels};
 
 /// JSON wire shape for a single model in the daemon⇄tools contract.
 #[derive(Serialize)]
@@ -42,7 +41,7 @@ impl From<&BackendModels> for ModelsJson {
 /// Render a [`BackendModels`] catalog as the daemon⇄tools JSON contract:
 /// `{"models":[{"id":..,"label":..}],"default_model":".."}`.
 #[must_use]
-pub fn render_models_json(models: &BackendModels) -> String {
+pub(crate) fn render_models_json(models: &BackendModels) -> String {
     serde_json::to_string(&ModelsJson::from(models))
         .expect("BackendModels serializes to JSON infallibly")
 }
@@ -50,7 +49,6 @@ pub fn render_models_json(models: &BackendModels) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::backend::BackendModel;
 
     #[test]
     fn renders_backend_models_as_the_daemon_tools_json_contract() {

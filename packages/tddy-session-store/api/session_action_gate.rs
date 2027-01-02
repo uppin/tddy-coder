@@ -16,9 +16,9 @@
 //! that answers them sets [`SESSION_ACTION_TOOLS_ENV`]; every other placement stays silent and the
 //! tools are not offered.
 //!
-//! The gate lives here, in the crate that owns session actions, rather than in either the crate
-//! that advertises them (`tddy-tools`) or the crate that answers them (`tddy-sandbox-app`) —
-//! the same placement rule the LSP gate follows, and the only one both sides can name.
+//! The gate lives in the session store's interface rather than in either the crate that advertises
+//! the actions (`tddy-tools`) or the crate that answers them (`tddy-sandbox-app`) — the same
+//! placement rule the LSP gate follows, and the only one both sides can name.
 
 /// Env var a host sets per session when its tool transport routes `EstablishAction`,
 /// `ListActions` and `InvokeAction` to something that implements them. Its presence (non-empty)

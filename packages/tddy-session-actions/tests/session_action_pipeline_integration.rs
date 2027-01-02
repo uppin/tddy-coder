@@ -7,7 +7,7 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use serde_json::json;
-use tddy_core::session_action_pipeline::{
+use tddy_session_actions::session_action_pipeline::{
     run_input_mapper_for_envelope, run_output_transform_and_validate,
     run_primary_action_with_capture_paths_on, SessionActionPipelineError,
 };

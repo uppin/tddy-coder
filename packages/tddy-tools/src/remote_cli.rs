@@ -401,7 +401,7 @@ fn resolve_base_dir(override_dir: Option<PathBuf>) -> PathBuf {
     let home = std::env::var_os("HOME")
         .map(PathBuf::from)
         .unwrap_or_default();
-    tddy_core::output::default_tddy_data_dir()
+    tddy_session_store_api::api::output::default_tddy_data_dir()
         .map(|b| b.join("relay"))
         .unwrap_or_else(|| home.join(".tddy").join("relay"))
 }
