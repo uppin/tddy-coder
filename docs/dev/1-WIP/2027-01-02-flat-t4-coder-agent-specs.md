@@ -35,7 +35,7 @@ Under `packages/tddy-coder`:
 | `src/run.rs:2510`, `:2579`, two unit tests | the real agent files, through `create_workflow_backend` | the tests move (M7) |
 
 Outside the crate: `tddy-daemon/src/runtime/mount_host/open_shared.rs:20` calls `reserved_agent_ids` with a
-`&CodingAgentRegistry`, which coerces, so it does not change. `tddy-integration-tests/tests/common/mod.rs:597`, `:656` call
+`&CodingAgentRegistry`, which coerces (Rust 1.94.1), so it does not change. `tddy-integration-tests/tests/common/mod.rs:597`, `:656` call
 `headless_backend_from_spec`.
 
 ## Boundaries
@@ -82,8 +82,8 @@ One builder, no engine state needed between steps: § 1 and § 2 first, which le
 ## Draft PR contract
 
 - [x] Commit 1: this changeset.
-- [ ] Commit 2: `P76.json` is deleted.
-- [ ] `//tools/flat-dependencies:all` with the file deleted: `guard_test` fails on exactly this edge.
+- [x] Commit 2: `P76.json` is deleted.
+- [x] `//tools/flat-dependencies:all` with the file deleted: `guard_test` fails on exactly this edge (1 of its 65 tests); the other three targets pass.
 - No stubs are pushed.
 
 ## Plan
@@ -192,7 +192,7 @@ enum AgentFilesRefusal {
 | `builtin_backend_selection_question` | goes; its three callers pass `agents.builtin()` to `backend_selection_question_from` |
 | `agent_and_default_model`, `preselected_index_for_agent` | first parameter `agents: &dyn CodingAgents` |
 | `default_model_for_agent` | `fn default_model_for_agent<'a>(agents: &'a dyn CodingAgents, agent: &str) -> &'a str` |
-| `declared_tool_session_type`, `resolve_agent_for_single_goal_plain`, `resolve_agent_for_full_workflow_plain`, `create_backend_for_args`, `run_acp_agent`, `run_full_workflow_plain`, `build_goal_context` | take the port; none passes seven parameters |
+| `declared_tool_session_type`, `resolve_agent_for_single_goal_plain`, `resolve_agent_for_full_workflow_plain`, `create_backend_for_args`, `run_acp_agent`, `run_full_workflow_plain`, `build_goal_context` | take the port; none has more than seven parameters after it |
 | `run_plan_bootstrap_in_session_dir`, `run_plan_refinement` | have seven parameters today: `git` and `fs` become one `RunPorts`, which also carries the port |
 
 A boxed error becomes an `anyhow` one with `anyhow::anyhow!(error)`, which keeps the sources. So `{e}` and `{e:#}` print what they print today.
