@@ -73,8 +73,8 @@ Seen from the other side: once P13 is cut, a PR that adds a `tddy_daemon_kernel:
 ## Draft PR contract
 
 - [x] Commit 1: this changeset.
-- [ ] Commit 2: `P13.json` is deleted.
-- [ ] `//tools/flat-dependencies:all`: `guard_test` fails on exactly this edge.
+- [x] Commit 2: `P13.json` is deleted.
+- [x] `//tools/flat-dependencies:all`: `guard_test` fails on exactly this edge (1 of its 65 tests); the other three targets pass.
 - No stubs are pushed.
 
 ## Plan
