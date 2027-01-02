@@ -2,9 +2,9 @@
 //!
 //! Some refactors cannot compile step by step — change a type, then adapt every use. A group is
 //! judged at its own end: `cargo check --all-targets` over the packages its members touched, and a
-//! group that does not compile there is rolled back exactly — contents restored from the pre-images
-//! its members journalled, created files removed, renames undone — while everything before it stays
-//! applied. Ungrouped operations keep the end-of-run gate and its leave-on-disk contract.
+//! group that does not compile there fails the run, which puts back everything it wrote. A process
+//! killed inside a group puts nothing back, so its members journal what they overwrite, and a resume
+//! restores the partial group from that before it goes on.
 //!
 //! **What the fixtures can and cannot show yet.** No operation this engine has today produces a
 //! tree that compiles only once a second operation lands: every one of them compiles alone, and a
@@ -13,7 +13,7 @@
 //! file it reads with `include_str!` — a tree no later member can repair — and the group that
 //! passes is two renames that compile either way, so no test here proves a tree that breaks between
 //! members and compiles at the end. What they pin is the unit: the gate at the
-//! group's end, the journal's group records, and the exact rollback.
+//! group's end, the journal's group records, and that a failed run leaves nothing behind.
 //!
 //! Against a live rust-analyzer, one server at a time (the harness enforces it).
 
@@ -25,16 +25,15 @@ use std::sync::{Arc, Mutex};
 
 use harness::{
     a_rename_in, a_workspace_holding_files, an_extract_module_of, applying_a_plan_of,
-    applying_the_plan_with, checking_the_plan, AFixtureWorkspace, ORIGIN_LIB,
-    THE_MOVED_TEST_BINARY, THE_TEST_BINARY,
+    applying_the_plan_with, checking_the_plan, AFixtureWorkspace, ORIGIN_LIB, THE_TEST_BINARY,
 };
 use tddy_code_restructuring::console;
 use tddy_code_restructuring::journal::{Journal, JournalRecord, OpStatus, PreImage};
 use tddy_code_restructuring::runner::{self, RunSummary, StatePaths};
 use tddy_code_restructuring::spawn_record::SpawnRecorder;
 use tddy_code_restructuring::{
-    Anchor, FileEdit, LedgerCheckpoint, OpId, Plan, Position, PositionLedger, Range, RefactorKind,
-    RefactorOp, Resolution, TextEdit, WorkspaceEdit,
+    Anchor, FileEdit, OpId, Plan, Position, PositionLedger, Range, RefactorKind, RefactorOp,
+    Resolution, TextEdit, WorkspaceEdit,
 };
 
 /// `origin`'s library as every test here starts from it: two functions nothing calls.
@@ -262,33 +261,22 @@ fn a_crash_after_the_first_member_of(fixture: &AFixtureWorkspace, plan: &Path) {
 /// The one refusal every group that fails its end gate gives: it names the group and says it was
 /// rolled back. `group` is the group the plan named.
 fn assert_rolled_back_for_not_compiling(refusal: &str, group: &str) {
-    let expected = format!("group `{group}` does not compile at its end, so it was rolled back:");
+    let expected = format!("group `{group}` does not compile at its end, so it was rolled back with the rest of the run:");
     assert!(
         refusal.starts_with(&expected),
         "the refusal does not name the group that was rolled back:\n{refusal}"
     );
 }
 
-/// The checkpoint the run of `plan` left beside its journal, if it left one.
-fn the_ledger_checkpoint_of(fixture: &AFixtureWorkspace, plan: &Path) -> Option<LedgerCheckpoint> {
-    let beside_the_journal = the_journal_of(fixture, plan).with_file_name("ledger.json");
-    LedgerCheckpoint::load_on(&tddy_fs_testing::DiskFs, &beside_the_journal)
-        .expect("the checkpoint reads")
-}
-
-/// Every pre-image the journal of `plan`'s run holds for `group`, in the order written.
-fn the_pre_images_of(fixture: &AFixtureWorkspace, plan: &Path, group: &str) -> Vec<PreImage> {
-    Journal::load_on(&tddy_fs_testing::DiskFs, &the_journal_of(fixture, plan))
-        .expect("the journal loads")
-        .group_pre_images(group)
-}
-
-/// What a group that started and was rolled back leaves in the journal.
-fn started_and_rolled_back(group: &str) -> [(OpStatus, String); 2] {
-    [
-        (OpStatus::GroupStarted, group.to_string()),
-        (OpStatus::GroupRolledBack, group.to_string()),
-    ]
+/// A failed run that started fresh leaves neither a journal nor a checkpoint, so `plan` applies again
+/// without `--resume`.
+fn assert_no_run_is_recorded(fixture: &AFixtureWorkspace, plan: &Path) {
+    let journal = the_journal_of(fixture, plan);
+    assert!(!journal.exists(), "the failed run left its journal");
+    assert!(
+        !journal.with_file_name("ledger.json").exists(),
+        "the failed run left its ledger checkpoint"
+    );
 }
 
 /// Apply the plan at `plan`, collecting every line of the run's account as it is reported.
@@ -375,22 +363,14 @@ async fn a_group_that_does_not_compile_at_its_end_is_rolled_back_byte_for_byte()
         "the refusal does not carry the compiler's error:\n{refusal}"
     );
     assert_eq!(the_tree(&workspace), before);
-    assert_eq!(
-        the_group_records_of(&workspace, &plan),
-        started_and_rolled_back("relocation")
-    );
-    assert_eq!(the_ledger_checkpoint_of(&workspace, &plan), None);
+    assert_no_run_is_recorded(&workspace, &plan);
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn earlier_operations_stay_applied_when_a_later_group_rolls_back() {
+async fn operations_before_a_group_that_fails_are_undone_with_it() {
     // Given
     let workspace = two_crates_and_a_test_binary_that_reads_a_file_beside_it();
-    let mut expected = the_tree(&workspace);
-    expected.insert(
-        ORIGIN_LIB.to_string(),
-        TWO_FUNCTIONS.replacen("level", "tier", 1),
-    );
+    let before = the_tree(&workspace);
     let plan = workspace.a_plan_of(&[
         renaming("level", "tier", None),
         renaming("depth", "height", Some("relocation")),
@@ -404,15 +384,8 @@ async fn earlier_operations_stay_applied_when_a_later_group_rolls_back() {
 
     // Then
     assert_rolled_back_for_not_compiling(&refusal, "relocation");
-    assert_eq!(the_tree(&workspace), expected);
-    assert_eq!(
-        the_group_records_of(&workspace, &plan),
-        started_and_rolled_back("relocation")
-    );
-    assert_eq!(
-        the_ledger_checkpoint_of(&workspace, &plan).map(|checkpoint| checkpoint.op),
-        Some(0)
-    );
+    assert_eq!(the_tree(&workspace), before);
+    assert_no_run_is_recorded(&workspace, &plan);
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -433,35 +406,17 @@ async fn a_rolled_back_group_restores_created_and_renamed_files() {
     // Then
     assert_rolled_back_for_not_compiling(&refusal, "relocation");
     assert_eq!(the_tree(&workspace), before);
-    assert_eq!(
-        the_group_records_of(&workspace, &plan),
-        started_and_rolled_back("relocation")
-    );
-    assert_eq!(the_ledger_checkpoint_of(&workspace, &plan), None);
-    // And the rollback had something to undo: the extraction really created the file, which the
-    // journal knew to be absent beforehand
-    assert!(
-        the_pre_images_of(&workspace, &plan, "relocation").contains(&PreImage {
-            path: "crates/origin/src/depths.rs".to_string(),
-            contents: None,
-        }),
-        "the extraction created no file for the rollback to remove"
-    );
+    assert_no_run_is_recorded(&workspace, &plan);
 }
 
 /// A member that fails *before* the group's end gate — here a rename of a symbol the file does not
 /// declare, which only resolving it against the tree discovers — must not leave the members before
-/// it applied: the group is a unit, so its first member is undone and the run fails with the
-/// member's own error, not the end gate's.
+/// it applied: the run is undone, and fails with the member's own error, not the end gate's.
 #[tokio::test(flavor = "multi_thread")]
-async fn a_group_member_that_cannot_be_resolved_rolls_the_whole_group_back() {
+async fn a_group_member_that_cannot_be_resolved_undoes_the_run() {
     // Given an ungrouped rename, then a group whose second member renames a symbol nothing declares
     let workspace = two_crates_and_a_test_binary_that_reads_a_file_beside_it();
-    let mut expected = the_tree(&workspace);
-    expected.insert(
-        ORIGIN_LIB.to_string(),
-        TWO_FUNCTIONS.replacen("level", "tier", 1),
-    );
+    let before = the_tree(&workspace);
     let plan = workspace.a_plan_of(&[
         renaming("level", "tier", None),
         renaming("depth", "height", Some("renames")),
@@ -478,20 +433,13 @@ async fn a_group_member_that_cannot_be_resolved_rolls_the_whole_group_back() {
         refusal.contains("Circle") && !refusal.contains("does not compile"),
         "the run did not fail with the unresolvable member's own error:\n{refusal}"
     );
-    // And the group is undone, the operation before it is not
-    assert_eq!(the_tree(&workspace), expected);
-    assert_eq!(
-        the_group_records_of(&workspace, &plan),
-        started_and_rolled_back("renames")
-    );
-    assert_eq!(
-        the_ledger_checkpoint_of(&workspace, &plan).map(|checkpoint| checkpoint.op),
-        Some(0)
-    );
+    // And the group is undone, with the operation before it
+    assert_eq!(the_tree(&workspace), before);
+    assert_no_run_is_recorded(&workspace, &plan);
 }
 
-/// The account says what is on disk: a member whose group is then rolled back is not reported as
-/// applied, only the operation before the group is.
+/// The account says what was on disk: a member whose group then fails is not reported as applied,
+/// only the operation before the group is, and then that the run was undone.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_rolled_back_group_reports_none_of_its_members_as_applied() {
     // Given an ungrouped rename, then a group that does not compile at its end
@@ -510,6 +458,10 @@ async fn a_rolled_back_group_reports_none_of_its_members_as_applied() {
     assert_eq!(
         the_applied_and_group_lines(&account),
         [console::operation(0, 0, 3, "RenameSymbol", 1, true).as_str()]
+    );
+    assert_eq!(
+        account.last().map(String::as_str),
+        Some(tddy_code_restructuring::api::RUN_UNDONE)
     );
 }
 
@@ -599,12 +551,11 @@ async fn check_deep_reports_one_finding_for_a_group_with_a_refused_member() {
     assert_eq!(one_naming_the_group, Ok((1, true)));
 }
 
-/// Today's contract for ungrouped operations, kept: a run whose result does not compile fails and
-/// leaves its edits on disk for inspection. Groups opt in to rollback; nothing else does.
 #[tokio::test(flavor = "multi_thread")]
-async fn an_ungrouped_failing_run_still_leaves_its_edits_on_disk() {
+async fn an_ungrouped_run_that_fails_leaves_none_of_its_edits() {
     // Given
     let workspace = two_crates_and_a_test_binary_that_reads_a_file_beside_it();
+    let before = the_tree(&workspace);
 
     // When
     let refusal = applying_a_plan_of(
@@ -622,11 +573,5 @@ async fn an_ungrouped_failing_run_still_leaves_its_edits_on_disk() {
         refusal.starts_with("2 of 2 operation(s) were applied, and the tree no longer compiles"),
         "the apply failed, but not because the tree it left does not compile:\n{refusal}"
     );
-    assert_eq!(
-        (
-            workspace.holds(THE_MOVED_TEST_BINARY),
-            workspace.read(ORIGIN_LIB),
-        ),
-        (true, TWO_FUNCTIONS.replacen("level", "tier", 1)),
-    );
+    assert_eq!(the_tree(&workspace), before);
 }

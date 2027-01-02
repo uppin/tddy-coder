@@ -130,7 +130,7 @@ fn a_flush_onto_a_plan_changed_on_disk_is_refused_and_leaves_the_file() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn apply_executes_the_loaded_ops_not_the_edited_file() {
+async fn an_apply_of_a_plan_edited_since_it_was_loaded_is_refused_and_leaves_nothing_behind() {
     // Given a loaded plan extracting from `Stack::new`, and its file then rewritten to extract from
     // `Queue::new` instead
     let workspace = a_crate_with_two_inherent_news_and_two_fmts();
@@ -140,19 +140,17 @@ async fn apply_executes_the_loaded_ops_not_the_edited_file() {
         .load(&[PathBuf::from("plan.jsonl")])
         .expect("the plan loads");
     let key = store.key_for(Path::new("plan.jsonl")).unwrap();
-    std::fs::write(
-        &plan,
-        format!("{{\"v\":1,\"snapshot\":{{}}}}\n{EXTRACT_QUEUES_LET}\n"),
-    )
-    .unwrap();
+    let edited = format!("{{\"v\":1,\"snapshot\":{{}}}}\n{EXTRACT_QUEUES_LET}\n");
+    std::fs::write(&plan, &edited).unwrap();
+    let before = workspace.read(WORKFLOW);
 
     // When the plan is applied from the store
     let (_store, summary) = applying_from_the_store(&workspace, store, key).await;
 
-    // Then `Stack::new` was extracted and `Queue::new` was not; the final flush refuses to
-    // overwrite the rewritten file
-    assert!(workspace.read(WORKFLOW).contains("fn fresh_items"));
-    assert!(!workspace.read(WORKFLOW).contains("fn sized_items"));
+    // Then the run refuses to overwrite the rewritten file, which stands, and the source is as it was:
+    // neither extraction is left in it
+    assert_eq!(workspace.read(WORKFLOW), before);
+    assert_eq!(std::fs::read_to_string(&plan).unwrap(), edited);
     assert_eq!(
         summary.map(|run| run.applied),
         Err(

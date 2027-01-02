@@ -15,7 +15,7 @@ use std::time::Duration;
 use prost::Message;
 use tddy_index_daemon::{build_code_index_entry, CodeIndexPorts};
 use tddy_index_daemon_interface::proto::code_index::{
-    ApplyRequest, LoadPlansRequest, PlansResponse, RestructureEvent,
+    restructure_event, ApplyRequest, LoadPlansRequest, PlansResponse, RestructureEvent,
 };
 use tddy_lsp::{LanguageId, LaunchSpec, LspAllowList, LspRegistry};
 use tddy_task_contract::MemTasks;
@@ -24,17 +24,20 @@ const GOLDEN: &str = "crates/origin/tests/golden.rs";
 const MOVED_GOLDEN: &str = "crates/destination/tests/golden.rs";
 
 fn a_host_over_fake_language_servers() -> tddy_rpc::ServiceEntry {
+    a_host_over_fake_language_servers_started_with(&[])
+}
+
+fn a_host_over_fake_language_servers_started_with(args: &[&str]) -> tddy_rpc::ServiceEntry {
     // Bazel: the toolchain's cargo and rustfmt on PATH for the apply's compile gate; a no-op under cargo.
     tddy_workspace_bins::toolchain::toolchain_on_path();
+    let mut spec = LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
+        "CARGO_BIN_EXE_fake_lsp"
+    )))
+    .with_capabilities(tddy_code_restructuring::client_capabilities())
+    .with_initialization_options(tddy_code_restructuring::server_settings());
+    spec.args = args.iter().map(|arg| arg.to_string()).collect();
     let mut allow = LspAllowList::new();
-    allow.allow(
-        LanguageId::RUST,
-        LaunchSpec::new(tddy_workspace_bins::absolute_program(env!(
-            "CARGO_BIN_EXE_fake_lsp"
-        )))
-        .with_capabilities(tddy_code_restructuring::client_capabilities())
-        .with_initialization_options(tddy_code_restructuring::server_settings()),
-    );
+    allow.allow(LanguageId::RUST, spec);
     build_code_index_entry(CodeIndexPorts {
         fs: tddy_fs_testing::disk_fs(),
         git: tddy_workspace_bins::git_stub::git_program(),
@@ -111,6 +114,10 @@ const RENAME_IN_GOLDEN: &str =
                                 \"file\":\"crates/origin/tests/golden.rs\",\"path\":\"golden\"},\
                                 \"name\":\"golden_values\"}";
 
+const RENAME_ONE: &str = "{\"id\":\"a2\",\"op\":\"rename_symbol\",\"anchor\":{\"kind\":\"symbol\",\
+                          \"file\":\"crates/origin/src/lib.rs\",\"path\":\"one\"},\
+                          \"name\":\"uno\"}";
+
 async fn unary_at<Req: Message, Res: Message + Default>(
     entry: &tddy_rpc::ServiceEntry,
     method: &str,
@@ -129,8 +136,13 @@ async fn unary_at<Req: Message, Res: Message + Default>(
     }
 }
 
-/// Apply `plan` through the daemon and drain its events — its outcome is not what these assert.
-async fn applying(entry: &tddy_rpc::ServiceEntry, root: &Path, plan: &Path) {
+/// Apply `plan` through the daemon: every event, and the refusal it ended with if it did.
+async fn applying(
+    entry: &tddy_rpc::ServiceEntry,
+    root: &Path,
+    plan: &Path,
+) -> (Vec<restructure_event::Event>, Option<tddy_rpc::Status>) {
+    let mut heard = Vec::new();
     let request = ApplyRequest {
         workspace_root: root.to_string_lossy().to_string(),
         plan: plan.to_string_lossy().to_string(),
@@ -145,9 +157,17 @@ async fn applying(entry: &tddy_rpc::ServiceEntry, root: &Path, plan: &Path) {
         .await
     {
         while let Some(next) = receiver.recv().await {
-            let _ = next.map(|payload| RestructureEvent::decode(payload.as_slice()));
+            match next {
+                Ok(payload) => heard.extend(
+                    RestructureEvent::decode(payload.as_slice())
+                        .expect("the event decodes")
+                        .event,
+                ),
+                Err(refusal) => return (heard, Some(refusal)),
+            }
         }
     }
+    (heard, None)
 }
 
 fn a_message_carrying<Req: Message>(request: Req) -> tddy_rpc::RpcMessage {
@@ -198,4 +218,60 @@ async fn an_unloaded_plan_is_byte_identical_after_another_plan_applies() {
 
     // Then the unloaded plan is exactly as it was
     assert_eq!(std::fs::read_to_string(&unheld).unwrap(), before);
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_failed_apply_puts_the_tree_and_every_loaded_plan_back() {
+    // Given two loaded plans: `first` moves the test binary `second` renames inside, and then asks a
+    // server that dies for a rename
+    let workspace = a_workspace_whose_test_binary_stands_alone();
+    let first = a_plan(
+        &workspace,
+        "first.jsonl",
+        &format!("{MOVE_GOLDEN}\n{RENAME_ONE}"),
+    );
+    let second = a_plan(&workspace, "second.jsonl", RENAME_IN_GOLDEN);
+    let entry = a_host_over_fake_language_servers_started_with(&["--dies-on-outline"]);
+    let plans = || LoadPlansRequest {
+        workspace_root: workspace.path().to_string_lossy().to_string(),
+        plans: vec!["first.jsonl".to_string(), "second.jsonl".to_string()],
+    };
+    let _: PlansResponse = unary_at(&entry, "LoadPlans", plans())
+        .await
+        .expect("both plans load");
+
+    // When `first` is applied
+    let (heard, refusal) = applying(&entry, workspace.path(), &first).await;
+
+    // Then it applied the move, was refused over the rename, and said it was undone
+    assert!(refusal.is_some(), "the run succeeded: {heard:?}");
+    assert!(
+        heard.iter().any(|event| matches!(
+            event,
+            restructure_event::Event::Operation(applied) if applied.op_id == "a1"
+        )),
+        "{heard:?}"
+    );
+    assert_eq!(
+        heard.last(),
+        Some(&restructure_event::Event::Note(
+            tddy_code_restructuring::api::RUN_UNDONE.to_string()
+        ))
+    );
+    // And the test binary is back, where both plans name it
+    assert!(workspace.path().join(GOLDEN).exists());
+    assert!(!workspace.path().join(MOVED_GOLDEN).exists());
+    for plan in [&first, &second] {
+        let written = tddy_code_restructuring::Plan::parse(&std::fs::read_to_string(plan).unwrap())
+            .expect("the plan parses");
+        assert_eq!(written.ops[0].anchor.file(), GOLDEN, "{}", plan.display());
+    }
+    // And the daemon holds them as the files say
+    let held: PlansResponse = unary_at(&entry, "LoadPlans", plans())
+        .await
+        .expect("the plans are still held");
+    assert!(
+        held.plans.iter().all(|plan| plan.stale.is_empty()),
+        "{held:?}"
+    );
 }

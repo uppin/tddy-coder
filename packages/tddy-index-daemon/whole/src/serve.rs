@@ -7,7 +7,8 @@
 //! `CodeIndexServiceServer::from_arc` and `CodeIndexServiceTonicAdapter::new` both take an
 //! already-shared handle for exactly this.
 //!
-//! Shutdown is the other half. Loaded plans are written back before the process goes. The language
+//! Shutdown is the other half. The runs under way are stopped first, and an apply among them puts back
+//! every file it wrote. Loaded plans are written back before the process goes. The language
 //! servers are *children of this process* — a
 //! multi-gigabyte rust-analyzer per root — so leaving them behind is the defect
 //! `docs/dev/todo/2026-09-15-the-daemon-orphans-its-sandbox-children-on-shutdown.md` records
@@ -73,12 +74,14 @@ pub(crate) async fn serve(
         }
     };
 
+    // The runs first, while their callers can still be told and the servers still answer: an apply
+    // that is stopped puts every file it wrote back before this returns. They are told rather than
+    // left to find out, because a run learns that its caller has gone only when it next has
+    // something to say, and a compile check says nothing for as long as it lasts.
+    log::info!(target: crate::MAIN, "stopping the runs under way");
+    service.stop_runs().await;
     log::info!(target: crate::MAIN, "stopping the transports and the servers behind them");
     stop.cancel();
-    // Aborting the transports drops every in-flight response stream's receiver with them, and a
-    // send into a dropped receiver is the one disconnect signal an operation gets
-    // (`operations::progress_into`) — so the runs still in flight cancel rather than carrying on
-    // for nobody.
     serving.shutdown().await;
     // The plans next: a plan changed in memory and not yet written back would be lost with this
     // process, and the transports that could still change one are gone. A refusal — a plan whose

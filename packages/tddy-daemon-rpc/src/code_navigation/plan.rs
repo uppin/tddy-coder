@@ -13,6 +13,7 @@ use tddy_git_exec_contract::GitProgram;
 use tddy_code_restructuring_api::api::plan_listing::{
     PlanListing, PlanListingError, PlannedOperation as PlanRow,
 };
+use tddy_code_restructuring_api::api::RUN_UNDONE;
 use tddy_index_daemon_interface::proto::code_index as index;
 use tddy_index_daemon_interface::proto::tonic_code_index::code_index_service_client::CodeIndexServiceClient;
 use tddy_rpc::Status;
@@ -186,6 +187,7 @@ pub(super) async fn relay_run(
     rows: Vec<PlanRow>,
     tx: Sender<Result<PlanRunEvent, Status>>,
 ) {
+    let mut account = RunAccount::default();
     loop {
         let relayed = match events.message().await {
             Ok(Some(event)) => match run_event(event) {
@@ -193,14 +195,48 @@ pub(super) async fn relay_run(
                 None => continue,
             },
             Ok(None) => return,
-            Err(status) => run_failure(&tddy_service_interface::to_rpc_status(status), &rows),
+            Err(status) => run_failure(
+                &tddy_service_interface::to_rpc_status(status),
+                &rows,
+                &account,
+            ),
         };
+        account.hear(&relayed);
         let terminal = matches!(
             relayed.event,
             Some(plan_run_event::Event::Outcome(_) | plan_run_event::Event::Failure(_))
         );
         if tx.send(Ok(relayed)).await.is_err() || terminal {
             return;
+        }
+    }
+}
+
+/// What a run has said of its operations so far: which were applied, and whether they were undone.
+#[derive(Default)]
+pub(super) struct RunAccount {
+    applied: Vec<String>,
+    undone: bool,
+}
+
+impl RunAccount {
+    fn hear(&mut self, event: &PlanRunEvent) {
+        match &event.event {
+            Some(plan_run_event::Event::Operation(applied)) => {
+                self.applied.push(applied.op_id.clone());
+            }
+            Some(plan_run_event::Event::Note(note)) if note == RUN_UNDONE => self.undone = true,
+            _ => {}
+        }
+    }
+
+    /// The operations whose edits are in the tree no more. None unless the index said so: a run whose
+    /// index process died says nothing, and its edits may still be there.
+    fn undone(&self) -> &[String] {
+        if self.undone {
+            &self.applied
+        } else {
+            &[]
         }
     }
 }
@@ -236,23 +272,22 @@ pub(super) fn run_event(event: index::RestructureEvent) -> Option<PlanRunEvent> 
 ///
 /// A group that did not compile reaches this service only as `RestructureError::GroupDoesNotCompile`
 /// worded into a `FAILED_PRECONDITION` — "group `<name>` does not compile at its end, …" — so the
-/// group is read back out of that wording, and every operation of it was restored together.
-pub(super) fn run_failure(status: &Status, rows: &[PlanRow]) -> PlanRunEvent {
+/// group is read back out of that wording, and every operation of it was restored together. So was
+/// every operation applied before the failure, once `account` has heard that the run was undone.
+pub(super) fn run_failure(status: &Status, rows: &[PlanRow], account: &RunAccount) -> PlanRunEvent {
     let message = status.message().to_string();
     let group = if status.code() == tddy_rpc::Code::FailedPrecondition {
         failed_group(&message).map(str::to_string)
     } else {
         None
     };
-    let rolled_back = group
-        .as_deref()
-        .map(|group| {
-            rows.iter()
-                .filter(|row| row.group == group)
-                .map(|row| row.id.clone())
-                .collect()
-        })
-        .unwrap_or_default();
+    let undone = account.undone();
+    let failed = rows
+        .iter()
+        .filter(|row| group.as_ref().is_some_and(|group| row.group == *group))
+        .map(|row| &row.id)
+        .filter(|id| !undone.contains(id));
+    let rolled_back = undone.iter().chain(failed).cloned().collect();
     PlanRunEvent {
         event: Some(plan_run_event::Event::Failure(PlanRunFailure {
             message,
@@ -276,7 +311,7 @@ mod tests {
     #[test]
     fn a_group_that_did_not_compile_is_named_by_the_refusal() {
         // Given the index's refusal for a group that did not compile at its end
-        let refusal = "group `geometry` does not compile at its end, so it was rolled back: E0432";
+        let refusal = "group `geometry` does not compile at its end, so it was rolled back with the rest of the run: E0432";
 
         // When the failed group is read from it
         let group = failed_group(refusal);

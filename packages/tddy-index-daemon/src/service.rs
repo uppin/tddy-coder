@@ -112,6 +112,12 @@ impl CodeIndexServiceImpl {
         }
     }
 
+    /// Stop every run under way, for a process about to stop, and return once each apply among them
+    /// has put back every file it wrote.
+    pub async fn stop_runs(&self) {
+        self.index.runs().stop().await;
+    }
+
     /// Write every plan any root holds back to disk now, for a process about to stop.
     ///
     /// Plans are written back shortly after they change, but "shortly" is a delay, and a process

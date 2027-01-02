@@ -42,13 +42,12 @@ checkpoints the coordinate ledger to `.restructure/ledger.json`.
 An operation may carry `"group": "<name>"`. **Consecutive** operations sharing a name are one group:
 `cargo check --all-targets` (in a Bazel workspace, `bazel build //<dir>/...`, as for every compile this
 page names) runs once at the group's end, over the packages the group touched, instead of only at the end
-of the run. A group that does not compile is rolled back byte for byte (edited files
-restored, created files removed, renames undone) and the run stops naming the group and the compiler's
-errors; everything before the group stays applied. Use a group when the operations break the build
+of the run. A group that does not compile fails the run there, naming the group and the compiler's
+errors, and the whole run is undone, the operations before the group included. Use a group when the operations break the build
 between them and only compile together (a change followed by the edits that adapt to it). Members that are
 not adjacent are refused as malformed, and so is any field an operation does not define (a misspelt
 `group` would otherwise run ungrouped). `check --deep` reports one finding for a group with a refused
-member. Ungrouped operations are unchanged: the end-of-run gate, edits left on disk if it fails.
+member. Ungrouped operations are judged once, by the end-of-run gate.
 
 ## Anchors
 
@@ -276,7 +275,7 @@ destination written on one line (`mod answers {}`).
 moved private item its callers need is widened where it lands, only as far as they need and with
 each change reported. What it does not widen: a private **field or method** of a type split by the move,
 and the private items of a `reparent_module`d tree and of its old ancestors. Those end the run at the
-compile gate (`E0616`, `E0624`, `E0603`), loudly, with the edit left on disk.
+compile gate (`E0616`, `E0624`, `E0603`), loudly, and the run is undone.
 
 **Imports.** The source module's top-level `use` items are copied to the destination (a head written
 from the crate root, anything the destination already binds left out, a module the destination cannot

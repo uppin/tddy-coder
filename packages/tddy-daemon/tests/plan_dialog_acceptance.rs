@@ -272,8 +272,18 @@ fn an_operation_applied(index: u32, op_id: &str, done: u32) -> index::Restructur
 /// `RestructureError::GroupDoesNotCompile` is and classed as `status_of` classes it.
 fn a_group_that_does_not_compile(group: &str) -> tddy_rpc::Status {
     tddy_rpc::Status::failed_precondition(format!(
-        "group `{group}` does not compile at its end, so it was rolled back: E0432 unresolved import"
+        "group `{group}` does not compile at its end, so it was rolled back with the rest of the run: E0432 \
+         unresolved import"
     ))
+}
+
+/// What the index says once everything a failed run wrote is back to what it was.
+fn the_run_was_undone() -> index::RestructureEvent {
+    index::RestructureEvent {
+        event: Some(index::restructure_event::Event::Note(
+            tddy_code_restructuring::api::RUN_UNDONE.to_string(),
+        )),
+    }
 }
 
 fn a_run_outcome(applied: u32) -> index::RestructureEvent {
@@ -802,11 +812,15 @@ async fn run_plan_streams_each_operations_outcome() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn run_plan_reports_a_group_that_did_not_compile_as_rolled_back() {
-    // Given an index that lands the ungrouped rename, then refuses the geometry group's end state
+async fn run_plan_reports_every_operation_of_an_undone_run_as_rolled_back() {
+    // Given an index that lands the ungrouped rename, refuses the geometry group's end state, and
+    // undoes the run
     let project = a_project_with_a_plan_in_its_worktree();
     let store = a_plan_store_with_nothing_stale()
-        .applying_with(vec![an_operation_applied(0, "op-rename", 1)])
+        .applying_with(vec![
+            an_operation_applied(0, "op-rename", 1),
+            the_run_was_undone(),
+        ])
         .refusing_the_apply_with(a_group_that_does_not_compile("geometry"));
     let host = an_index_daemon_host_serving(store).await;
     let entry = the_entry_for(&project, Some(host.registry()));
@@ -825,14 +839,17 @@ async fn run_plan_reports_a_group_that_did_not_compile_as_rolled_back() {
     .await;
     let events: Vec<PlanRunEvent> = everything_delivered_by(run).await;
 
-    // Then the run ends in a failure naming the geometry group, with the group's operations
-    // rolled back and the ungrouped rename, which stands, left out
+    // Then the run ends in a failure naming the geometry group, with the rename applied before it
+    // and the group's own operation rolled back
     let failure = match events.last().and_then(|event| event.event.clone()) {
         Some(plan_run_event::Event::Failure(failure)) => failure,
         other => panic!("the run should end in a failure, ended in {other:?}"),
     };
     assert_eq!(failure.group, "geometry");
-    assert_eq!(failure.rolled_back, vec!["op-move".to_string()]);
+    assert_eq!(
+        failure.rolled_back,
+        vec!["op-rename".to_string(), "op-move".to_string()]
+    );
 }
 
 #[tokio::test(flavor = "multi_thread")]

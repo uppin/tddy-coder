@@ -118,8 +118,7 @@ struct Failure {
     quoted: BTreeSet<String>,
 }
 
-/// Check the tree, telling the caller the run stopped when its token fires: the files may already
-/// be tidied by then, and the cancellation alone would not say so.
+/// Check the tree as it is tidied so far.
 fn check(tidying: &Tidying<'_>) -> Result<Checked> {
     // The tidy's own heartbeat is the production default: `Tidying` carries the run's sink but not
     // its cadence, and the tidy's check is short next to a cold baseline. A host that injects a
@@ -134,13 +133,7 @@ fn check(tidying: &Tidying<'_>) -> Result<Checked> {
         progress: tidying.progress,
         wait_heartbeat: WAIT_HEARTBEAT,
     };
-    let output = match run_check(&checking, tidying.packages, Wanted::Diagnostics) {
-        Err(RestructureError::CallerStopped) => {
-            (tidying.progress)("tidy cancelled: the tidied files are on disk and were not checked");
-            return Err(RestructureError::CallerStopped);
-        }
-        other => other?,
-    };
+    let output = run_check(&checking, tidying.packages, Wanted::Diagnostics)?;
     if output.succeeded {
         return Ok(Checked::Compiles(output.diagnostics));
     }

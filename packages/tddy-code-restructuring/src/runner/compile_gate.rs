@@ -35,7 +35,7 @@ use crate::plan::RefactorKind;
 use crate::{Plan, RestructureError, Result, TouchedPackage};
 
 use super::tidy::{tidy, Tidied, Tidying};
-use super::{Options, StatePaths};
+use super::Options;
 
 mod build_check;
 
@@ -145,12 +145,8 @@ pub fn refuse_a_broken_baseline(
 /// Fail a writing run whose tree does not compile after its operations.
 ///
 /// Over the packages owning every file the journal records a completed edit to — this run's and,
-/// for a resumed run, the earlier ones' — since those are the edits the tree now holds. The edits
-/// stay applied: the error says how to roll them back.
-///
-/// A check cancelled here leaves the same edits behind, uncompiled, so the run's progress sink is
-/// told so before the cancellation is returned — the cancellation alone would read as though
-/// nothing had happened.
+/// for a resumed run, the earlier ones' — since those are the edits the tree now holds. Undoing them
+/// is the run's ([`super::RunUndo`]), and a refusal here ends the run.
 pub fn refuse_a_broken_result(
     root: &Path,
     options: &Options,
@@ -159,7 +155,6 @@ pub fn refuse_a_broken_result(
 ) -> Result<()> {
     let AppliedRun {
         journal,
-        paths,
         applied,
         total,
     } = run;
@@ -169,14 +164,7 @@ pub fn refuse_a_broken_result(
     let touched = completed_edit_paths(journal);
     let packages = owning_packages(&*options.fs, root, touched.iter().cloned())?;
 
-    let checked = failing_check(&Checking::of(root, options, cancel), &packages);
-    if matches!(checked, Err(RestructureError::CallerStopped)) {
-        (options.progress)(&format!(
-            "compile check cancelled: {applied} of {total} operation(s) are on disk and in the \
-             journal, and were not checked to compile"
-        ));
-    }
-    let broken = match checked? {
+    let broken = match failing_check(&Checking::of(root, options, cancel), &packages)? {
         None => tidy_a_complete_run(root, options, (applied, total), &touched, &packages, cancel)?,
         Some(rejection) => Some(untidied(rejection, &touched)),
     };
@@ -191,13 +179,6 @@ pub fn refuse_a_broken_result(
             applied,
             total,
             checked,
-            touched: touched.into_iter().collect::<Vec<_>>().join(", "),
-            journal: paths
-                .journal
-                .parent()
-                .unwrap_or(&paths.journal)
-                .display()
-                .to_string(),
             errors,
         }),
     }
@@ -273,11 +254,10 @@ pub(super) fn completed_edit_paths(journal: &Journal) -> BTreeSet<String> {
         .collect()
 }
 
-/// What a writing run leaves for [`refuse_a_broken_result`] to judge: the journal of its edits,
-/// where that journal lives, and how far through the plan it got.
+/// What a writing run leaves for [`refuse_a_broken_result`] to judge: the journal of its edits, and
+/// how far through the plan it got.
 pub struct AppliedRun<'a> {
     pub journal: &'a Journal,
-    pub paths: &'a StatePaths,
     /// Operations applied, this run's and any earlier run's it continued.
     pub applied: usize,
     /// Operations in the plan.

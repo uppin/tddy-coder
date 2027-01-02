@@ -108,15 +108,20 @@ async fn an_apply_refuses_the_same_seam_after_applying_the_first() {
     let plan = the_pty_plan(&workspace, Reexport::None);
 
     // When it is applied
-    let (applied, _) = applying_keeping_the_account(&workspace, &plan, false).await;
+    let (applied, account) = applying_keeping_the_account(&workspace, &plan, false).await;
 
-    // Then the run stops at the second seam with the stranded refusal, after writing the first
+    // Then the run stops at the second seam with the stranded refusal, and the first, which it had
+    // applied, is undone
     let refusal = applied.expect_err("the second seam is refused");
     assert!(
         refusal.contains("`strip_resize`") && refusal.contains("outer/pty_handle.rs"),
         "the refusal does not name the stranded item and its file: {refusal}"
     );
-    assert!(workspace.holds(THE_PTY_HANDLE_FILE) && !workspace.holds(THE_RESIZE_FILE));
+    assert!(
+        account.iter().any(|line| line.starts_with("[1/2] op 0: ")),
+        "{account:?}"
+    );
+    assert!(!workspace.holds(THE_PTY_HANDLE_FILE) && !workspace.holds(THE_RESIZE_FILE));
 }
 
 #[tokio::test(flavor = "multi_thread")]

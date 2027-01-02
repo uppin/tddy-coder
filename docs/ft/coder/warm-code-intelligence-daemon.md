@@ -158,7 +158,7 @@ transports as two different codes and a new error variant is a compile error:
 | Class | Meaning to a caller |
 |---|---|
 | `InvalidArgument` | the request is wrong — a malformed plan, code text in a plan, an unsupported operation, a file no backend handles, unparseable Rust |
-| `FailedPrecondition` | the tree is wrong — an unreachable root, a relative root, a plan that is not there, a snapshot mismatch, a stale operation at or after the run's start, an existing journal, a transactional group that did not compile at its end and was rolled back, a plan that changed on disk since it was loaded, a continued run whose plan the journal cannot vouch for, a missing coverage capture |
+| `FailedPrecondition` | the tree is wrong — an unreachable root, a relative root, a plan that is not there, a snapshot mismatch, a stale operation at or after the run's start, an existing journal, a transactional group that did not compile at its end, a plan that changed on disk since it was loaded, a continued run whose plan the journal cannot vouch for, a missing coverage capture |
 | `DeadlineExceeded` | the caller's own deadline expired, or it cancelled; the message says how far the index got |
 | `Unavailable` | the server asked to be asked again |
 | `Internal` | neither caused by the caller nor fixable by them |

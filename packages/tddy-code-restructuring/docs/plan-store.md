@@ -115,8 +115,11 @@ There is no repair for the crash window; the remainder runs from a new plan file
 
 The steps above are per operation for an ungrouped one. A [transactional group's](readiness-and-gates.md#transactional-groups)
 members are journalled `completed` as they land, but their plan refresh and `plan_synced` records are
-written together, in plan order, at the group's end once it has compiled; a group that is rolled back or
-crashes leaves the store and the plan file as they were before it.
+written together, in plan order, at the group's end once it has compiled; a crash inside a group leaves
+the plan file as it was before the group.
+
+A run that fails puts every plan it rewrote back, in the store and on disk (`PlanStore::remember`,
+`PlanStore::put_back`); see [readiness-and-gates.md](readiness-and-gates.md#all-or-nothing).
 
 ## Flush and the file on disk
 

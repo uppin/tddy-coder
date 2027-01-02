@@ -76,7 +76,7 @@ one operation selects among several assists.
 None of these operations leaves a compiling tree by itself when callers exist. A plan puts the
 declaration operation and one call-site operation per caller in one `group`
 ([readiness-and-gates.md](readiness-and-gates.md#transactional-groups)): the group's end gate judges
-the tree, and a group missing a caller is rolled back with that caller's compiler error. Edits stay
+the tree, and a group missing a caller fails the run with that caller's compiler error. Edits stay
 exact spans so each later member's anchor, translated through the earlier members' edits, still
 addresses its call.
 

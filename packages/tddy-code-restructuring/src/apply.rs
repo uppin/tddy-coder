@@ -120,7 +120,7 @@ const LS_FILES_UNMATCHED: i32 = 1;
 ///
 /// `--literal-pathspecs`, because a path is a path here and not a pattern: a file named `a[1].rs`
 /// must not be answered for by `a1.rs`.
-fn git_tracks(
+pub(crate) fn git_tracks(
     git: &tddy_git_exec_contract::GitProgram,
     root: &Path,
     paths: &[&str],
@@ -345,7 +345,7 @@ pub fn git_output(
     Ok(String::from_utf8_lossy(&output.stdout).to_string())
 }
 
-fn run_git(
+pub(crate) fn run_git(
     git: &tddy_git_exec_contract::GitProgram,
     root: &Path,
     args: &[&str],

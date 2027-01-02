@@ -78,7 +78,7 @@ async fn anchor_covering(
     // caller goes: the guard turns that drop into the cancellation the index waits listen to. Without
     // it the wait runs on inside `spawn_blocking` holding `index.hold(root)`, and every later
     // request for this workspace queues behind it.
-    let cancel = CancellationToken::new();
+    let cancel = index.runs().cancellation();
     let _stop_when_dropped = cancel.clone().drop_guard();
     let (anchor, range) =
         tokio::task::spawn_blocking(move || anchor_and_span(&root, options, client, cancel))
@@ -206,7 +206,7 @@ async fn snapshotted(
 
     // Dropped with the handler when the caller goes, which is the cancellation the index wait
     // listens to: see `anchor_covering`.
-    let cancel = CancellationToken::new();
+    let cancel = index.runs().cancellation();
     let _stop_when_dropped = cancel.clone().drop_guard();
     let rewrite = tokio::task::spawn_blocking(move || {
         runner::snapshot_resolving(&root, options, client, cancel.clone())

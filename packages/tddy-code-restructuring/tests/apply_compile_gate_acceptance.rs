@@ -46,7 +46,7 @@ async fn fails_an_apply_that_leaves_a_tree_the_compiler_rejects() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn leaves_the_edits_of_a_failed_apply_on_disk_for_inspection() {
+async fn says_a_failed_apply_was_undone_and_leaves_none_of_its_edits() {
     // Given
     let workspace = a_workspace_whose_test_binary_reads_a_file_beside_it();
 
@@ -61,8 +61,12 @@ async fn leaves_the_edits_of_a_failed_apply_on_disk_for_inspection() {
         "the apply failed, but not because the tree it left does not compile:\n{refusal}"
     );
     assert!(
-        workspace.holds("crates/destination/tests/golden.rs"),
-        "the edits of the failed apply were not left on disk"
+        refusal.contains("The run was undone: every file it wrote is as it was"),
+        "the refusal does not say the run was undone:\n{refusal}"
+    );
+    assert!(
+        !workspace.holds("crates/destination/tests/golden.rs"),
+        "an edit of the failed apply was left on disk"
     );
 }
 

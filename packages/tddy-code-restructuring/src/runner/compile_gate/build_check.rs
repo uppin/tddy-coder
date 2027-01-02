@@ -216,7 +216,9 @@ pub(super) fn run_to_end(
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped());
-    let mut child = checking.spawns.spawn(purpose::COMPILE_GATE, &mut command)?;
+    let mut child = checking
+        .spawns
+        .spawn_group(purpose::COMPILE_GATE, &mut command)?;
     // Both pipes are drained on threads of their own while the check runs: a check that fails
     // writes more than a pipe holds, and a compiler blocked writing would never exit for
     // `try_wait` to see.
@@ -249,9 +251,10 @@ fn exit_or_kill(
             return Ok(status);
         }
         if checking.cancel.is_cancelled() {
-            // The compiler's own children are not killed with it: cargo's `rustc` finishes the
-            // unit it is compiling, and Bazel's server stops the build its client left.
-            child.kill()?;
+            // The whole group: `bazel` is often a launcher that waits for the real client, and
+            // killing it alone leaves that client building. Bazel's server is in a session of its
+            // own, and stops the build its client left.
+            child.kill_group()?;
             child.wait()?;
             return Err(RestructureError::CallerStopped);
         }

@@ -199,9 +199,9 @@ Opening it shows a dialog with one row per operation of the plan, in plan order:
   its file, or was edited by another plan shows *stale — `<reason>`* in its row.
 
 A stale operation disables **Run**, and the dialog names every stale operation with its reason. Otherwise
-**Run** applies the whole plan through the warm index. Each row turns applied as its operation lands. If a
-transactional group does not compile at its end, the run stops with the reason, and every operation of
-that group shows **rolled back** while operations applied outside the group stay applied. Run is refused
+**Run** applies the whole plan through the warm index. Each row turns applied as its operation lands. A run
+that fails stops with the reason and is undone: every operation it had applied shows **rolled back**, and
+so does every operation of a transactional group that did not compile at its end. Run is refused
 while another run holds the worktree. Statuses read from the journal are exact for a plan run from its
 start and approximate for one whose journal does not describe a prefix of the plan.
 
@@ -272,8 +272,8 @@ outside the worktree root.
 13. **Operations listed.** The dialog lists every operation with its id, op, item/file, group and status.
 14. **Stale operations.** An operation whose item changed shows "stale — item changed", and Run is disabled
     and names it.
-15. **Run.** Run applies the plan; each operation's row turns applied as its event arrives, and a failing
-    group shows its operations rolled back.
+15. **Run.** Run applies the plan; each operation's row turns applied as its event arrives, and a run
+    that fails and is undone shows the operations it had applied rolled back.
 16. **Plans are authorised.** A `worktree_path` not listed for the project is refused by the plan calls.
 17. **Warm on open.** Opening the Code pane on a Rust worktree with no running index starts it, and the
     strip shows phase, percentage and message changing live until *Code index ready* — for any session

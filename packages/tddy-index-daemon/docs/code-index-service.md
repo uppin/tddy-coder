@@ -310,12 +310,24 @@ are judged inside the apply loop by the library's `runner::group_gate::GroupRun`
 command line's loop uses. At a group's first member the loop journals `group_started` and each member's
 pre-images; at its last it runs `cargo check --all-targets` over the packages the group touched, under
 the request's cancellation token, then either journals `group_completed` and refreshes the members into
-the plan store together, or restores the pre-images and journals `group_rolled_back`. Any failure while
-a group is open rolls it back and returns the original error; only `GroupDoesNotCompile` names the gate.
-Cancellation is checked before each operation: a request whose caller has gone rolls the open group back
-at once rather than leaving it for a resume, and a cancel during the group's own check leaves it open
-(`CallerStopped`) for the next resume to roll back. A resume (`--resume`) rolls an open group back before
-it runs anything. `stop_after` is judged only where a group would begin.
+the plan store together, or fails with `GroupDoesNotCompile`, which ends the run. A resume (`--resume`)
+rolls back a group that a killed process left open before it runs anything. `stop_after` is judged only where a group would begin.
+
+### A run that fails, and a daemon that stops
+
+A failed apply is undone by the library's `RunUndo`, as on the command line, and every held plan the run
+rewrote is put back in the store and on disk; see
+[readiness-and-gates.md](../../tddy-code-restructuring/docs/readiness-and-gates.md#all-or-nothing).
+The stream's last event before the status is a note, `api::RUN_UNDONE`.
+
+Cancellation is checked before each operation and all through a compile gate. The apply sends the gate's
+heartbeat to its caller, so a caller that has gone is noticed there too.
+
+`runs.rs` holds the process's runs. `Runs::cancellation` is a child of one token, which every request's
+token comes from, and `Runs::applying` tracks each apply's blocking half. `serve.rs` calls
+`CodeIndexServiceImpl::stop_runs` on `SIGTERM`/`^C` **before** it stops the transports: it cancels every
+request and waits until no apply is writing any more, so the process never exits with half a plan in the
+tree. The caller of an apply ended this way is told that the daemon is stopping.
 
 ## The language server
 
@@ -376,7 +388,8 @@ variant, not a cleverer default.
 The compile gate's two variants map by who can fix them: `BaselineDoesNotCompile` is
 `FailedPrecondition` (nothing was written, and the same request fails until the tree is repaired),
 `AppliedTreeDoesNotCompile` is `Internal` (the executor's own accepted operations produced it).
-`GroupDoesNotCompile` is `FailedPrecondition`: the group was rolled back, the tree is as the operations before it left it, and the same request fails identically until the plan or the code changes.
+`GroupDoesNotCompile` is `FailedPrecondition`: the run was undone, and the same request fails identically until the plan or the code changes.
+`NotRestored` is `Internal`: a failed run left files it could not put back, which its message names.
 `UntrackedMoveSource` is `FailedPrecondition`: nothing of the operation was written, and the same request succeeds once the file is `git add`ed. `ServerStalled` is `DeadlineExceeded`, like the other "the index did not get there" refusals: rust-analyzer said it was loading and then said nothing new for the loading-silence bound.
 
 ## Testing
