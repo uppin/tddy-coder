@@ -62,10 +62,10 @@ pub fn worktree_signal(worktree: &ItemWorktree) -> SignalWrite {
 pub fn binary_size(bytes: u64) -> String {
     const UNITS: [&str; 5] = ["B", "KiB", "MiB", "GiB", "TiB"];
     let mut unit = 0;
-    while unit + 1 < UNITS.len() && bytes >> (10 * (unit + 1)) > 0 {
+    while unit + 1 < UNITS.len() && (bytes >> (10 * (unit + 1))) > 0 {
         unit += 1;
     }
-    let tenths = u128::from(bytes) * 10 >> (10 * unit);
+    let tenths = (u128::from(bytes) * 10) >> (10 * unit);
     match (tenths / 10, tenths % 10) {
         (whole, 0) => format!("{whole} {}", UNITS[unit]),
         (whole, tenth) => format!("{whole}.{tenth} {}", UNITS[unit]),
