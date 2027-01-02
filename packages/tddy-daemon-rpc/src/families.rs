@@ -284,6 +284,17 @@ impl RpcHandlers {
         }
     }
 
+    /// Write a session's report to its own item through `reports` (`#queue-truth` 11/12): the
+    /// daemon's, or a suite's stand-in. A second attach keeps the first.
+    pub fn attach_session_reports(
+        &self,
+        reports: Arc<dyn tddy_work_queue_api::api::state_sync::QueueSessionReports>,
+    ) {
+        if self.exec_tool.session_reports_cell().set(reports).is_err() {
+            log::error!("the session reports were attached twice; keeping the first attachment");
+        }
+    }
+
     /// Take the item state a peer sends for this daemon's queues through `applier`
     /// (`#queue-truth` 4/12). A second attach keeps the first.
     pub fn attach_remote_signals(

@@ -30,6 +30,7 @@ pub mod pty_relay;
 mod pull_ledger;
 pub mod remote_cli;
 pub mod rename_session_cli;
+pub mod report_cli;
 mod reset_worktree_choice;
 pub mod restructure_tools;
 pub mod send_cli;

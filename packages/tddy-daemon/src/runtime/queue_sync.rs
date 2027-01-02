@@ -34,8 +34,9 @@ use tddy_work_queue::api::state_sync::{
     RemoteSignalsApplier, SessionItemResolver, SessionLifecycleRecorder, StateSyncError,
 };
 use tddy_work_queue::state_sync::{
-    retry_delay, HoldsRefreshedAfterLifecycle, RemoteSignalsService, RoutedLifecycleSync,
-    RoutedStateSync, SessionKeyedDoor, StoreStateSync, SyncOutbox, WorktreeRefreshedAfterLifecycle,
+    retry_delay, HoldsRefreshedAfterLifecycle, RemoteSignalsService, RoutedDoors,
+    RoutedLifecycleSync, RoutedStateSync, SessionKeyedDoor, StoreStateSync, SyncOutbox,
+    WorktreeRefreshedAfterLifecycle,
 };
 
 /// The outbox file, in an OS user's sessions base.
@@ -195,6 +196,12 @@ impl QueueSyncHost {
         let service = Arc::new(RemoteSignalsService::new(Arc::new(door)));
         services.insert(os_user.to_string(), Arc::clone(&service));
         Ok(service)
+    }
+}
+
+impl RoutedDoors for QueueSyncHost {
+    fn routed_for(&self, os_user: &str) -> Option<Arc<RoutedStateSync>> {
+        QueueSyncHost::routed_for(self, os_user)
     }
 }
 

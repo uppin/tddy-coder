@@ -349,6 +349,9 @@ pub(super) fn run(
             "the operator-question tools are served on the async path, not this blocking dispatcher"
                 .to_string(),
         ),
+        WorkQueueOp::Report { .. } => Err(
+            "work_item_report is served on the async path, not this blocking dispatcher".to_string(),
+        ),
         WorkQueueOp::Group(_) => Err(
             "the work item group tools are served on their own arm, not this blocking dispatcher"
                 .to_string(),

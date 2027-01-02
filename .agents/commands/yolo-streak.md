@@ -46,7 +46,7 @@ approval gates in its stage, records each decision in its PR's `## Decisions` an
 rule.
 
 **Progress notes.** Every `[G]`, `[W]` and `[F]` agent sends the orchestrator a ~5-line note with
-`SendMessage` to `main` about **every 50 minutes**: its head, what changed since the last note, what it
+`SendMessage` to `main` (and, when it works a work-queue item, `tddy-tools report` to that item) about **every 50 minutes**: its head, what changed since the last note, what it
 waits on, and the stops it can see coming. The orchestrator relays the notable ones to the user. A stage
 agent that goes **quiet** — typically after its own helpers finish and nothing woke it — is checked
 (`git`, `gh`, its worktree) and resumed with `SendMessage`, never assumed dead.

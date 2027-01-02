@@ -31,7 +31,7 @@ pub use lifecycle::QueueLifecycleSync;
 pub use limits::{HoldsRefreshedAfterLifecycle, ReadinessHoldsSync, READINESS_HOLDS_SOURCE};
 pub use outbox::{PendingBatch, SyncOutbox};
 pub use pr_source::{QueuePrSync, PR_STATE_SOURCE};
-pub use report::{SessionReports, SESSION_REPORT_SOURCE_PREFIX};
+pub use report::{HostSessionReports, RoutedDoors, SessionReports, SESSION_REPORT_SOURCE_PREFIX};
 pub use route::RoutedStateSync;
 pub use routed_item_door::RoutedItemDoor;
 pub use routed_lifecycle::RoutedLifecycleSync;

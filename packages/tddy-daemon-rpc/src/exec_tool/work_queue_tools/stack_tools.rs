@@ -89,6 +89,10 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     /// with nothing attached, where those tools are refused.
     pub(super) operator_decisions:
         Option<Arc<dyn tddy_work_queue_api::api::state_sync::QueueOperatorDecisions>>,
+    /// What writes a session's report to its own item (`#queue-truth` 11/12); `None` on a host
+    /// with nothing attached, where that tool is refused.
+    pub(super) session_reports:
+        Option<Arc<dyn tddy_work_queue_api::api::state_sync::QueueSessionReports>>,
     pub(super) caller_session_id: String,
     pub(super) session_token: String,
     /// The host's worktree operations, which a schedule's conditions are read with.
@@ -185,6 +189,25 @@ impl WorkQueueToolPort for DaemonStackTools {
                 move || github.client(),
             )));
             return super::decision_ops::run(decisions, &self.os_user, &queue_id, bodies, op).await;
+        }
+        if let WorkQueueOp::Report { .. } = &op {
+            let reports = self.session_reports.as_ref().ok_or_else(|| {
+                "this host was given no session reports: nothing is attached to keep them"
+                    .to_string()
+            })?;
+            let queue_id = env
+                .queue_id
+                .clone()
+                .ok_or_else(|| "the call names no work queue".to_string())?;
+            return super::report_ops::run(
+                reports,
+                &env,
+                &self.os_user,
+                &self.caller_session_id,
+                &queue_id,
+                op,
+            )
+            .await;
         }
         if let WorkQueueOp::Schedule { .. }
         | WorkQueueOp::ScheduleWave { .. }
@@ -301,6 +324,7 @@ impl ExecToolRpcHandler {
             pull_requests: Arc::clone(&self.project_home_host.pull_requests),
             queue_pr_syncs: self.project_home_host.queue_pr_syncs.get().cloned(),
             operator_decisions: self.project_home_host.operator_decisions.get().cloned(),
+            session_reports: self.project_home_host.session_reports.get().cloned(),
             caller_session_id: req.session_id.clone(),
             session_token: req.session_token.clone(),
             worktrees: self.project_home_host.worktrees.clone(),
