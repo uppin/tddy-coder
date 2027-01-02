@@ -1,11 +1,13 @@
+//! What a PTY opened by another process is adopted from.
+
 use portable_pty::PtySize;
 use std::future::Future;
 use std::os::fd::OwnedFd;
 use std::pin::Pin;
-use tddy_task_api::api::TaskStatus;
+use tddy_task_handle::TaskStatus;
 
-/// Everything [`crate::PtyRuntime::adopt_with_exit_hook`] needs to register and pump an
-/// externally-spawned PTY process.
+/// Everything [`PtySpawner::adopt_with_exit_hook`](crate::PtySpawner::adopt_with_exit_hook) needs
+/// to register and pump an externally-spawned PTY process.
 pub struct AdoptedPtySpec {
     pub session_id: String,
     pub terminal_id: String,

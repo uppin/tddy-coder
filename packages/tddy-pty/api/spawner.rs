@@ -3,7 +3,8 @@
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_task_api::api::{TaskHandle, Tasks};
+use tddy_task_contract::Tasks;
+use tddy_task_handle::TaskHandle;
 use tokio::sync::oneshot;
 
 use super::{PtyExitHook, PtyReady, PtyRegistry, PtySpawnSpec};

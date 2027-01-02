@@ -22,6 +22,8 @@ tddy-task = { path = "../tddy-task" }
 # The terminal capture behind the PTY channels' screen model, a library part.
 tddy-task-terminal = { path = "../tddy-task/terminal" }
 tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync"] }
+tddy-pty-contract = { path = "contract" }
+tddy-task-handle = { path = "../tddy-task/handle" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"

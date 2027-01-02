@@ -8,7 +8,7 @@
 
 #[cfg(unix)]
 pub mod adopted;
-pub mod adopted_spec;
+pub use tddy_pty_contract::adopted_spec;
 pub mod exit_status;
 pub mod registry;
 pub mod runtime;

@@ -248,6 +248,7 @@ members = [
     "packages/tddy-sandbox-testkit",
     "packages/tddy-sandbox-fixtures",
     "packages/tddy-coding-subagent/headless-files",
+    "packages/tddy-pty/contract",
 ]
 exclude = [
     # Real cargo workspace used as a tddy-build example fixture; built by the

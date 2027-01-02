@@ -14925,11 +14925,21 @@ dependencies = [
  "libc",
  "log",
  "portable-pty",
+ "tddy-pty-contract",
  "tddy-pty-terminal",
  "tddy-task",
  "tddy-task-contract",
+ "tddy-task-handle",
  "tddy-task-terminal",
  "tokio",
+]
+
+[[package]]
+name = "tddy-pty-contract"
+version = "0.1.0"
+dependencies = [
+ "portable-pty",
+ "tddy-task-handle",
 ]
 
 [[package]]
