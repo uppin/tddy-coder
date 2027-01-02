@@ -17562,6 +17562,7 @@ dependencies = [
  "tddy-stdio-testing",
  "tddy-task-contract",
  "tddy-tool-engine",
+ "tddy-tool-engine-session-tools",
  "tddy-tools",
  "tempfile",
  "tokio",

@@ -42,3 +42,4 @@ tddy-coding-agent-specs-files = { path = "../../tddy-coding-agent-specs/files" }
 tddy-service-interface = { path = "../../tddy-service-interface" }
 tddy-session-tool-client = { path = "../../tddy-session-tool-client" }
 pretty_assertions = { workspace = true }
+tddy-tool-engine-session-tools = { path = "../../tddy-tool-engine/session-tools" }

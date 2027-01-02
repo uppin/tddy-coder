@@ -36,14 +36,14 @@ use serde_json::{json, Value};
 use tddy_changeset_format::changeset::MergeMethod;
 use tddy_changeset_format::work_queue_store::WorkQueueRecord;
 
-#[cfg(test)]
-use crate::work_item_annotation_tools::WORK_ITEM_CLEAR_BADGE;
-#[cfg(test)]
-use crate::work_item_annotation_tools::WORK_ITEM_SET_BADGE;
-#[cfg(test)]
-use crate::work_item_annotation_tools::WORK_ITEM_SET_LABELS;
 use crate::work_queue_access::WorkQueueAccess;
 use crate::ToolOutcome;
+#[cfg(test)]
+use tddy_tool_engine_session_tools::work_item_annotation_tools::WORK_ITEM_CLEAR_BADGE;
+#[cfg(test)]
+use tddy_tool_engine_session_tools::work_item_annotation_tools::WORK_ITEM_SET_BADGE;
+#[cfg(test)]
+use tddy_tool_engine_session_tools::work_item_annotation_tools::WORK_ITEM_SET_LABELS;
 
 pub const PR_STACK_LIST: &str = "work_queue_list";
 pub const PR_STACK_STATUS: &str = "work_queue_status";
@@ -77,7 +77,7 @@ pub const WORK_QUEUE_TOOL_NAMES: [&str; 10] = [
 pub fn is_stack_tool(name: &str) -> bool {
     WORK_QUEUE_TOOL_NAMES.contains(&name)
         || crate::work_item_link_tools::WORK_ITEM_LINK_TOOL_NAMES.contains(&name)
-        || crate::work_item_annotation_tools::WORK_ITEM_ANNOTATION_TOOL_NAMES.contains(&name)
+        || tddy_tool_engine_session_tools::work_item_annotation_tools::WORK_ITEM_ANNOTATION_TOOL_NAMES.contains(&name)
         || crate::work_item_file_tools::WORK_ITEM_FILE_TOOL_NAMES.contains(&name)
         || crate::work_queue_lineage_tools::WORK_QUEUE_LINEAGE_TOOL_NAMES.contains(&name)
         || crate::work_queue_waves_tools::WORK_QUEUE_WAVES_TOOL_NAMES.contains(&name)
