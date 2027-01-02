@@ -91,3 +91,5 @@ tddy-remote-shell = { path = "../../../tddy-remote-shell" }
 tddy-github = { path = "../../../tddy-github" }
 reqwest = { version = "0.12", default-features = false, features = ["blocking", "json"] }
 scopeguard = "1"
+tddy-task-terminal = { path = "../../../tddy-task/terminal" }
+tokio-stream = "0.1"

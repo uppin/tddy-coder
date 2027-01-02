@@ -16370,6 +16370,7 @@ dependencies = [
  "tddy-subagent-worktree",
  "tddy-task",
  "tddy-task-contract",
+ "tddy-task-terminal",
  "tddy-terminal-rpc",
  "tddy-testing-commons",
  "tddy-usage-records",
@@ -16381,6 +16382,7 @@ dependencies = [
  "tddy-worktree-service-rules",
  "tempfile",
  "tokio",
+ "tokio-stream",
  "tokio-util",
 ]
 

@@ -68,6 +68,8 @@ tddy_rust_crate(
         "//packages/tddy-usage/records:tddy-usage-records",
         "//packages/tddy-service/acp:tddy-service-acp",
         "//packages/tddy-service/replay:tddy-service-replay",
+        "//packages/tddy-host-service/api:api",
+        "//packages/tddy-task/terminal:tddy-task-terminal",
     ],
     # The suites share `tddy-session-lifecycle`'s fixtures with `#[path]`, so its tests directory compiles into them.
     test_compile_data = ["//packages/tddy-session-lifecycle:tddy-session-lifecycle-cargo-files"],
