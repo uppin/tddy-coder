@@ -88,6 +88,7 @@ tddy_rust_crate(
         "//packages/tddy-session-catalog",
         "//packages/tddy-session-files",
         "//packages/tddy-session-lifecycle",
+        "//packages/tddy-session-lifecycle/contract:tddy-session-lifecycle-contract",
         "//packages/tddy-session-tool-client",
         "//packages/tddy-spawn",
         "//packages/tddy-session-sync",
@@ -111,6 +112,7 @@ tddy_rust_crate(
     dev_deps = [
         "//packages/tddy-discovery/api:api",
         "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
+        "//packages/tddy-session-lifecycle/testing:tddy-session-lifecycle-testing",
         "//packages/tddy-actions/testing:tddy-actions-testing",
         "//packages/tddy-fs-testing",
         "//packages/tddy-livekit",

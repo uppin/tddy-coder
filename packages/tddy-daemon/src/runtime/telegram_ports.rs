@@ -72,7 +72,7 @@ impl SessionCatalog for DaemonSessionCatalog {
     }
 
     fn delete_session(&self, sessions_base: &Path, session_id: &str) -> anyhow::Result<()> {
-        let git = (tddy_session_lifecycle::connection_service::git_resolver())()?;
+        let git = tddy_git_exec::resolved_git_program()?;
         tddy_session_activity::session_deletion::delete_session_directory_on(
             &git,
             &*self.fs,

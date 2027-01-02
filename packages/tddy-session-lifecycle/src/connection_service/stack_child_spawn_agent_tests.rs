@@ -298,8 +298,7 @@ fn the_tddy_tools_binary() -> PathBuf {
 
 fn create_repo_with_origin(dir: &Path) {
     let run = |args: &[&str]| {
-        tddy_git_exec::git_command()
-            .expect("TDDY_GIT_BIN names a usable git")
+        tddy_workspace_bins::git_stub::command()
             .args(args)
             .current_dir(dir)
             .env("GIT_AUTHOR_NAME", "Test")

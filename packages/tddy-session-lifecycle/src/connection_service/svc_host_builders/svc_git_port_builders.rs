@@ -29,6 +29,18 @@ impl DaemonSessionHost {
         self
     }
 
+    /// Install what opens the shell an exec tool of a session on an ssh host runs on (builder). A
+    /// host with none refuses such a call, and never runs it on the local worktree.
+    #[must_use]
+    pub fn with_ssh_shells(
+        mut self,
+        shells: Arc<dyn tddy_remote_shell_api::api::SshShells>,
+    ) -> Self {
+        self.debug_assert_rpc_families_not_installed("with_ssh_shells");
+        self.installs.ssh_shells = Some(shells);
+        self
+    }
+
     /// Install what keeps each subagent conversation's work in a worktree of its own (builder).
     /// A host with none refuses a clone-placed conversation, a conversation's tool call, a
     /// `ConversationWorktree` request and a jail launch.

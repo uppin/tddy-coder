@@ -24,17 +24,13 @@ use tddy_spawn::spawn_worker::SpawnClient;
 use super::agent_host_callbacks::AgentRoster;
 use super::launch_ports::LaunchSessions;
 use super::split_ports::SplitSessions;
+use super::local_exec_tools::LocalExecToolsPorts;
 use super::{DaemonSessionHost, LocalExecTools};
 use crate::config::DaemonConfig;
 use crate::multi_host::EligibleDaemonSource;
 use crate::peer_routing::PeerRouting;
 use crate::presenter_observer_task::presenter_observer_spawn::PresenterObserverDeps;
 use crate::relay_idle::RpcActivity;
-
-/// The git a host built on this daemon runs, resolved each time one is first needed.
-pub fn git_resolver() -> tddy_git_exec_contract::GitResolver {
-    std::sync::Arc::new(|| tddy_git_exec::resolved_git_program().map_err(Into::into))
-}
 
 impl DaemonSessionHost {
     /// The daemon's configuration.
@@ -148,7 +144,7 @@ impl DaemonSessionHost {
     /// state.
     #[must_use]
     pub fn git(&self) -> tddy_git_exec_contract::GitResolver {
-        git_resolver()
+        Arc::clone(&self.git)
     }
 
     /// What a Coder target's account is read from, for a handler sharing this host's state.
@@ -177,18 +173,20 @@ impl DaemonSessionHost {
     /// tool a handler runs is one the rest of the daemon can see.
     #[must_use]
     pub fn local_exec_tools(&self) -> LocalExecTools {
-        LocalExecTools::new(
-            self.task_registry.clone(),
-            Arc::clone(&self.workspace_sandboxes),
-            Arc::clone(&self.workspace_sandbox_provisioner),
-            Arc::clone(&self.registries.jail_relaunch),
-            Arc::clone(&self.registries.hosted_agent_clones),
-            Arc::new(super::local_exec_tools::BackendUserToolShells::new(
+        LocalExecTools::new(LocalExecToolsPorts {
+            task_registry: self.task_registry.clone(),
+            workspace_sandboxes: Arc::clone(&self.workspace_sandboxes),
+            workspace_sandbox_provisioner: Arc::clone(&self.workspace_sandbox_provisioner),
+            jail_relaunch: Arc::clone(&self.registries.jail_relaunch),
+            hosted_agent_clones: Arc::clone(&self.registries.hosted_agent_clones),
+            user_shells: Arc::new(super::local_exec_tools::BackendUserToolShells::new(
                 self.spawn_backend(),
                 Arc::clone(&self.fs),
             )),
-            Arc::clone(&self.fs),
-        )
+            ssh_shells: self.installs.ssh_shells.clone(),
+            git: self.git(),
+            fs: Arc::clone(&self.fs),
+        })
         .with_conversation_worktrees(self.installs.conversation_worktrees.clone())
     }
 
@@ -252,7 +250,7 @@ impl DaemonSessionHost {
             staging_base_dir: self.staging_base_dir.clone(),
             peer_routing: self.peer_routing.clone(),
             fs: Arc::clone(&self.fs),
-            git: git_resolver(),
+            git: self.git(),
             projects: self.project_store(),
             worktree_files: self.worktree_files(),
         })
@@ -274,7 +272,7 @@ impl DaemonSessionHost {
     /// an `Arc`.
     pub(crate) fn agent_roster(&self) -> AgentRoster {
         AgentRoster {
-            git: git_resolver(),
+            git: self.git(),
             fs: std::sync::Arc::clone(&self.fs),
             projects: self.project_store(),
             remote_git_repo_path: tddy_daemon_kernel_config::resolve_remote_git_repo_path(),
@@ -311,7 +309,7 @@ impl DaemonSessionHost {
     /// every mutable field is behind an `Arc`.
     pub fn split_sessions(&self) -> SplitSessions {
         SplitSessions {
-            git: git_resolver(),
+            git: self.git(),
             worktrees: self.installs.host_worktrees.clone(),
             fs: std::sync::Arc::clone(&self.fs),
             projects: self.project_store(),
@@ -367,7 +365,7 @@ impl DaemonSessionHost {
     /// every mutable field is behind an `Arc`.
     pub(crate) fn launch_sessions(&self) -> LaunchSessions {
         LaunchSessions {
-            git: git_resolver(),
+            git: self.git(),
             config: self.config.clone(),
             sandbox_ports: self.sandbox_ports.clone(),
             tddy_data_dir: self.tddy_data_dir.clone(),

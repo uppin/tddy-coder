@@ -20,11 +20,12 @@ use std::sync::{Arc, Mutex as StdMutex};
 use async_trait::async_trait;
 use tddy_agent_launch::tab_target_shell::{TabTarget, TabTargetShell};
 use tddy_core::ssh_exec::shell_single_quote;
-use tddy_remote_shell::{
-    ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, LocalShell, RemoteShell,
-    RemoteShellError, ShellAddress, StreamedExec,
+use tddy_remote_shell_api::api::{
+    ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, RemoteShell, RemoteShellError,
+    ShellAddress, StreamedExec, UnreachableKind,
 };
 use tddy_rpc::Status;
+use tddy_session_lifecycle_testing::AShellOfThisMachine;
 use tddy_testing_commons::remote_target::write_executable;
 
 /// What the target's login shell prints once it has started.
@@ -134,7 +135,7 @@ impl AStandInTarget {
 
     fn unreachable(&self) -> RemoteShellError {
         RemoteShellError::Unreachable {
-            kind: tddy_remote_shell::UnreachableKind::Transport,
+            kind: UnreachableKind::Transport,
             address: self.address(),
             detail: UNREACHABLE.to_string(),
         }
@@ -154,7 +155,7 @@ impl RemoteShell for AStandInTarget {
         if !self.reachable {
             return Err(self.unreachable());
         }
-        LocalShell::new()
+        AShellOfThisMachine
             .exec(ExecRequest {
                 command: self.under_the_login_shell(&request.command),
                 ..request
@@ -166,7 +167,7 @@ impl RemoteShell for AStandInTarget {
         if !self.reachable {
             return Err(self.unreachable());
         }
-        LocalShell::new()
+        AShellOfThisMachine
             .exec_streamed(&self.under_the_login_shell(command))
             .await
     }

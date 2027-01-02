@@ -7,6 +7,7 @@ use crate::test_util::TEST_USER;
 use std::path::PathBuf;
 use std::sync::Arc;
 use tddy_daemon_kernel::SessionsBaseResolver;
+use tddy_session_lifecycle_contract::HostAssembly;
 
 /// The credentials a [`signing_test_host`] accepts for [`TEST_USER`], each minted with that host's
 /// own signing key — real `v2` tokens, unlike [`TEST_TOKEN`].
@@ -46,9 +47,9 @@ impl SignedTestCredentials {
 pub fn signing_test_host(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+    assembly: HostAssembly,
 ) -> (DaemonSessionHost, SignedTestCredentials) {
-    signing_test_host_as(fs, sessions_base, "testdev", sandbox_ports)
+    signing_test_host_as(fs, sessions_base, "testdev", assembly)
 }
 
 /// [`signing_test_host`], whose daemon maps [`TEST_USER`] to `os_user` — an OS user that resolves
@@ -57,7 +58,7 @@ pub fn signing_test_host_as(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     os_user: &str,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+    assembly: HostAssembly,
 ) -> (DaemonSessionHost, SignedTestCredentials) {
     // A key of this host's own, random as a generated one is: this is compiled into the library,
     // so no constant key goes here.
@@ -102,7 +103,7 @@ pub fn signing_test_host_as(
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(std::sync::Arc::clone(&fs))),
         builtin_coding_agents(&fs),
-        sandbox_ports,
+        assembly,
     )
     .with_session_files(std::sync::Arc::new(crate::test_util::NoContextDocuments))
     .with_harness_profiles(std::sync::Arc::new(

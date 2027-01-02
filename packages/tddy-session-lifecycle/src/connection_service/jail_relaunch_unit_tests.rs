@@ -189,8 +189,7 @@ impl WorkspaceSandboxProvisioner for ScriptedProvisioner {
 }
 
 fn run_git(cwd: &Path, args: &[&str]) {
-    let status = tddy_git_exec::git_command()
-        .expect("TDDY_GIT_BIN names a usable git")
+    let status = tddy_workspace_bins::git_stub::command()
         .args(args)
         .current_dir(cwd)
         .env("GIT_AUTHOR_NAME", "Test")

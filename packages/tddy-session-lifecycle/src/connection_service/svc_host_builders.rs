@@ -5,6 +5,7 @@ use super::DaemonSessionHost;
 use std::time::Duration;
 
 use tddy_host_service::peer_routing::PeerRouting;
+use tddy_session_lifecycle_contract::HostAssembly;
 use tddy_spawn::spawn_worker;
 use tddy_task_api::api::Tasks;
 
@@ -48,6 +49,8 @@ impl DaemonSessionHost {
     /// probe). A host that legitimately has none is given an empty one
     /// (`tddy_agent_launch::host_coding_agents::no_coding_agents`), whose every agent start is
     /// refused `FAILED_PRECONDITION`.
+    ///
+    /// `assembly` is the effects the program chooses once: the sandbox's, the git and the framing.
     #[allow(clippy::too_many_arguments)]
     pub fn new(
         fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
@@ -61,14 +64,20 @@ impl DaemonSessionHost {
         operator_channel: SharedOperatorChannel,
         cli_manager: Arc<CliSessionManager>,
         coding_agents: Arc<tddy_agent_launch::spec_launch::HostCodingAgents>,
-        sandbox_ports: tddy_sandbox_api::api::SandboxPorts,
+        assembly: HostAssembly,
     ) -> Self {
+        // Taken apart without `..`, so a port added to the assembly does not compile unused.
+        let HostAssembly {
+            sandbox: sandbox_ports,
+            git,
+            framing,
+        } = assembly;
         let spawn_client = spawn_client.map(|(c, _pid)| Arc::new(c));
         let HostStores {
             demo_vm_state,
             host_session_sockets,
             session_agent_clones,
-        } = build_host_stores(std::sync::Arc::clone(&fs));
+        } = build_host_stores(std::sync::Arc::clone(&fs), &framing);
         let user_runner =
             std::sync::Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
                 spawn_backend.clone(),
@@ -96,13 +105,15 @@ impl DaemonSessionHost {
             // None until the program installs one (`with_workspace_sandbox_provisioner`).
             workspace_sandbox_provisioner: Arc::new(NoWorkspaceSandboxProvisioner),
             sandbox_ports,
+            git,
             task_registry,
             roster_keepalive_interval: ROSTER_KEEPALIVE_INTERVAL,
             demo_vm_state,
             host_session_sockets,
             // A server daemon's placement; `runtime::build` replaces it on an embedded host
             // (`with_agent_tool_sockets`).
-            agent_tool_sockets: default_agent_tool_sockets(std::sync::Arc::clone(&fs)),
+            agent_tool_sockets: default_agent_tool_sockets(std::sync::Arc::clone(&fs), &framing),
+            framing,
             // None until the program installs one (`with_worktree_size_calculator`).
             worktree_size_calculator: None,
             github_cli: tddy_host_service::GithubCli::on_spawn_child_path(
@@ -383,7 +394,7 @@ impl DaemonSessionHost {
     pub fn with_host_session_stop_watch_interval(mut self, interval: std::time::Duration) -> Self {
         self.host_session_sockets = Arc::new(
             super::host_session_socket::HostSessionSockets::with_stop_watch_interval(
-                tddy_stdio::framing(),
+                Arc::clone(&self.framing),
                 &self.fs,
                 interval,
             ),

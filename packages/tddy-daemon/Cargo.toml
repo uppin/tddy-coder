@@ -169,6 +169,7 @@ tddy-daemon-auth-session-tokens = { path = "../tddy-daemon-auth/session-tokens" 
 tddy-daemon-livekit = { path = "../tddy-daemon-livekit" }
 tddy-daemon-extensions = { path = "../tddy-daemon-extensions" }
 tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }
+tddy-session-lifecycle-contract = { path = "../tddy-session-lifecycle/contract" }
 tddy-ssh-key = { path = "../tddy-ssh-key" }
 # `ProjectNotificationLog`, which `mount_host` opens over the data dir and registers on the bus
 # (`#home-inbox` 7/8). The daemon names it directly, as it names the session-lifecycle host.
@@ -203,6 +204,7 @@ tokio-stream = "0.1"
 
 [dev-dependencies]
 tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
+tddy-session-lifecycle-testing = { path = "../tddy-session-lifecycle/testing" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 assert_cmd = "2"

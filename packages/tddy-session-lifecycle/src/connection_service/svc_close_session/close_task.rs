@@ -431,6 +431,7 @@ impl CloseRun {
                 super::worktree_reads::remove_conversation_worktree_without_base_for_user(
                     &host_worktrees,
                     &self.fs,
+                    &self.host.git(),
                     &self.ctx.os_user,
                     session_worktree,
                     root,

@@ -7,7 +7,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use tddy_agent_launch::remote_hook_follower::HookFeed;
 use tddy_changeset_api::api::target_item_state::TARGET_STATE_FILE;
-use tddy_remote_shell::{ExecRequest, RemoteShell};
+use tddy_remote_shell_api::api::{ExecRequest, RemoteShell};
 use tddy_work_queue_api::api::state_sync::{FollowerProgress, TargetFiles};
 
 /// The bound on one read of the target, connecting included: a read that cannot answer in this
@@ -39,7 +39,7 @@ impl RemoteShellTargetFiles {
         }
     }
 
-    async fn run(&self, command: String) -> Result<tddy_remote_shell::ExecOutput, String> {
+    async fn run(&self, command: String) -> Result<tddy_remote_shell_api::api::ExecOutput, String> {
         self.shell
             .exec(ExecRequest::new(command).within(READ_DEADLINE))
             .await
@@ -105,21 +105,22 @@ impl FollowerProgress for HookFeedProgress {
 mod tests {
     use pretty_assertions::assert_eq;
     use tddy_agent_launch::remote_hook_follower::FollowOffset;
-    use tddy_remote_shell::{FileMode, LocalShell};
+    use tddy_remote_shell_api::api::FileMode;
+    use tddy_session_lifecycle_testing::AShellOfThisMachine;
 
     use super::*;
 
     /// A target that is this machine: a worktree in a temporary directory, read through `sh`.
     struct ALocalTarget {
         worktree: tempfile::TempDir,
-        shell: Arc<LocalShell>,
+        shell: Arc<AShellOfThisMachine>,
         offset: FollowOffset,
     }
 
     fn a_local_target() -> ALocalTarget {
         ALocalTarget {
             worktree: tempfile::tempdir().unwrap(),
-            shell: Arc::new(LocalShell::new()),
+            shell: Arc::new(AShellOfThisMachine),
             offset: FollowOffset::in_memory(),
         }
     }

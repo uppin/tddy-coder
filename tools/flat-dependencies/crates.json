@@ -899,6 +899,16 @@
       "class": "deep_module",
       "note": "Session lifecycle RPC host and modules extracted from tddy-daemon"
     },
+    "tddy-session-lifecycle-contract": {
+      "path": "packages/tddy-session-lifecycle/contract",
+      "class": "contract",
+      "note": "What a program assembles a session host over: the HostAssembly value of ports; no behaviour of its own."
+    },
+    "tddy-session-lifecycle-testing": {
+      "path": "packages/tddy-session-lifecycle/testing",
+      "class": "library_for_tests",
+      "note": "A session host's test fixtures: a_host_assembly and a remote shell of this machine."
+    },
     "tddy-session-lifecycle-whole-jail-tests": {
       "path": "packages/tddy-session-lifecycle/whole/jail-tests",
       "class": "wiring_tests_only",

@@ -1,6 +1,7 @@
 use std::path::Path;
 use std::sync::Arc;
-use tddy_remote_shell::RemoteShell;
+use tddy_git_exec_contract::{GitProgram, GitResolver};
+use tddy_remote_shell_api::api::RemoteShell;
 use tddy_service_interface::proto::session::CloseSessionCommit;
 use tddy_service_interface::proto::session::CloseSessionDirtyFile;
 use tddy_service_interface::proto::session::CloseSessionWorktree;
@@ -81,6 +82,7 @@ pub(super) async fn read_host_worktree_via_shell(
 pub(super) async fn read_host_worktree_for_user(
     worktrees: &Arc<dyn HostWorktrees>,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    git: &GitResolver,
     path: &Path,
     base: Option<&str>,
     session_dir: &Path,
@@ -100,7 +102,10 @@ pub(super) async fn read_host_worktree_for_user(
     // Only "no such file" is gone: a worktree that cannot be looked at is never read as one
     // that holds nothing.
     match path_is_present_on(&**fs, path) {
-        Ok(true) => (read_local_worktree(worktrees, path, base).await, true),
+        Ok(true) => (
+            read_local_worktree(worktrees, git, path, base).await,
+            true,
+        ),
         Ok(false) => (
             CloseSessionWorktree {
                 branch: recorded_branch(fs, session_dir),
@@ -154,6 +159,7 @@ pub(super) async fn remove_local_worktree_via_shell(
 pub(super) async fn remove_conversation_worktree_without_base_for_user(
     worktrees: &Arc<dyn HostWorktrees>,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    git: &GitResolver,
     os_user: &str,
     session_worktree: &Path,
     root: &Path,
@@ -172,7 +178,7 @@ pub(super) async fn remove_conversation_worktree_without_base_for_user(
             .map_err(|refusal| refusal.message().to_string())
     } else {
         let (repo, root) = (session_worktree.to_path_buf(), root.to_path_buf());
-        let git = tddy_git_exec::resolved_git_program().map_err(|e| e.to_string())?;
+        let git = git().map_err(|e| e.to_string())?;
         let fs = std::sync::Arc::clone(fs);
         let worktrees = Arc::clone(worktrees);
         tokio::task::spawn_blocking(move || {
@@ -206,7 +212,7 @@ pub(super) async fn conversation_directory_names_via_shell(
     let command =
         format!("for p in {quoted_dir}/*; do [ -d \"$p\" ] && printf '%s\\n' \"${{p##*/}}\"; done");
     let out = shell
-        .exec(tddy_remote_shell::ExecRequest::new(command))
+        .exec(tddy_remote_shell_api::api::ExecRequest::new(command))
         .await
         .map_err(|e| e.to_string())?;
     if out.status != 0 && !out.stdout.is_empty() {
@@ -225,12 +231,13 @@ pub(super) async fn conversation_directory_names_via_shell(
 /// A worktree on this host: what removing it would lose, and the branch it is on.
 pub(super) async fn read_local_worktree(
     worktrees: &Arc<dyn HostWorktrees>,
+    git: &GitResolver,
     path: &Path,
     base: Option<&str>,
 ) -> CloseSessionWorktree {
     let view = CloseSessionWorktree::default();
     let (worktree, base) = (path.to_path_buf(), base.map(str::to_string));
-    let git = match tddy_git_exec::resolved_git_program() {
+    let git = match git() {
         Ok(git) => git,
         Err(error) => return unavailable(view, error.to_string()),
     };
@@ -238,7 +245,7 @@ pub(super) async fn read_local_worktree(
     let read = tokio::task::spawn_blocking(move || {
         worktrees
             .read_local_worktree_loss(&git, &worktree, base.as_deref())
-            .map(|loss| (loss, local_branch(&worktree)))
+            .map(|loss| (loss, local_branch(&git, &worktree)))
     })
     .await;
     match read {
@@ -252,15 +259,12 @@ pub(super) async fn read_local_worktree(
 }
 
 /// The branch checked out in `worktree`; empty on a detached `HEAD`.
-fn local_branch(worktree: &Path) -> String {
-    tddy_git_exec::git_command()
-        .map_err(std::io::Error::from)
-        .and_then(|mut git| {
-            git.arg("-C")
-                .arg(worktree)
-                .args(["symbolic-ref", "--short", "-q", "HEAD"])
-                .output()
-        })
+fn local_branch(git: &GitProgram, worktree: &Path) -> String {
+    git.command()
+        .arg("-C")
+        .arg(worktree)
+        .args(["symbolic-ref", "--short", "-q", "HEAD"])
+        .output()
         .ok()
         .filter(|out| out.status.success())
         .map(|out| String::from_utf8_lossy(&out.stdout).trim().to_string())
@@ -269,7 +273,7 @@ fn local_branch(worktree: &Path) -> String {
 
 /// The branch checked out in `worktree` on a target; empty on a detached `HEAD`.
 pub(super) async fn target_branch(
-    shell: &dyn tddy_remote_shell::RemoteShell,
+    shell: &dyn RemoteShell,
     worktree: &str,
 ) -> String {
     let command = format!(
@@ -277,7 +281,7 @@ pub(super) async fn target_branch(
         tddy_core::shell_single_quote(worktree)
     );
     match shell
-        .exec(tddy_remote_shell::ExecRequest::new(command))
+        .exec(tddy_remote_shell_api::api::ExecRequest::new(command))
         .await
     {
         Ok(output) if output.status == 0 => {
@@ -341,7 +345,7 @@ mod tests {
     use tddy_daemon_kernel_api::api::UserDirs;
     use tddy_git_exec_contract::GitProgram;
     use tddy_projects_api::api::ProjectStore;
-    use tddy_remote_shell::{
+    use tddy_remote_shell_api::api::{
         ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, RemoteShell,
         RemoteShellError, ShellAddress, StreamedExec,
     };

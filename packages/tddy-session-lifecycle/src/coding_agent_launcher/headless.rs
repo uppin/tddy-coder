@@ -287,8 +287,8 @@ impl DaemonCodingAgentLauncher {
             }
             // Ignored before it is written, so the credential is never an untracked file git would
             // offer.
-            let git = tddy_git_exec::resolved_git_program()
-                .map_err(|reason| Self::refuse(launch, &reason.to_string()))?;
+            let git =
+                (wiring.git)().map_err(|reason| Self::refuse(launch, &reason.to_string()))?;
             tddy_core::turn_files::exclude_from_git_on(
                 &git,
                 &*self.fs,

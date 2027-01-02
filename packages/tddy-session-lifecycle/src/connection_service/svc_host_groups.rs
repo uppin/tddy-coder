@@ -231,6 +231,10 @@ pub(crate) struct HostInstalls {
     /// Which shell a restored shell or jailed tab runs; `None` until the composition root installs
     /// one with [`DaemonSessionHost::with_login_shells`].
     pub(super) login_shells: Option<Arc<dyn tddy_terminal_rpc::api::LoginShells>>,
+    /// What opens the shell an exec tool of a session on an ssh host runs on; `None` until the
+    /// composition root installs one with [`DaemonSessionHost::with_ssh_shells`], which refuses
+    /// every such call.
+    pub(super) ssh_shells: Option<Arc<dyn tddy_remote_shell_api::api::SshShells>>,
     /// What clones a project during `STEP_CLONE` in place of the host's clone backend; `None`
     /// except when a test installs a double ([`DaemonSessionHost::with_project_cloner`]).
     pub(super) project_cloner: Option<Arc<dyn tddy_agent_launch::project_cloner::ProjectCloner>>,

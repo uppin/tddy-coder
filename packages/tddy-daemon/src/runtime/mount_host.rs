@@ -18,6 +18,7 @@ use crate::runtime::last_run_sweep::sweep_what_the_last_run_left;
 use tddy_daemon_kernel::session_notification::SessionNotification;
 use tddy_session_activity_api::api::notification_subscriber::SessionNotificationSubscriber;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
+use tddy_session_lifecycle_contract::HostAssembly;
 
 /// Offers the bus a subscriber a host registered on [`RuntimeOptions`]. The bus takes its
 /// subscribers by value and sized, while a host holds its own as `Arc<dyn …>`, so the bus gets this
@@ -459,6 +460,7 @@ impl BuildContext {
             tokens: Some(session_tokens.clone()),
             agent_tool_sockets: Arc::clone(&self.agent_tool_sockets),
             fs: Arc::new(tddy_fs::DiskFs),
+            git: crate::runtime::git_resolver(),
             headless_files,
             coding_agents: Arc::clone(&self.coding_agents),
         }
@@ -544,8 +546,13 @@ impl BuildContext {
             self.operator_channel(),
             Arc::clone(shared_cli_manager),
             coding_agents,
-            sandbox_ports,
+            HostAssembly {
+                sandbox: sandbox_ports,
+                git: crate::runtime::git_resolver(),
+                framing: tddy_stdio::framing(),
+            },
         )
+        .with_ssh_shells(std::sync::Arc::new(tddy_remote_shell::OpenSshShells))
         .with_workspace_sandbox_provisioner(std::sync::Arc::new(workspace_sandboxes))
         // A commit identity a vault record lacks is asked of GitHub.
         .with_account_identity_probe(super::github_ports::account_identity_probe(

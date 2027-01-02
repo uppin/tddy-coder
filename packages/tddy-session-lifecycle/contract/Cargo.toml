@@ -1,0 +1,11 @@
+[package]
+name = "tddy-session-lifecycle-contract"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "What a program assembles a session host over: the HostAssembly value of ports; no behaviour of its own."
+
+[dependencies]
+tddy-git-exec-contract = { path = "../../tddy-git-exec/contract" }
+tddy-sandbox-contract = { path = "../../tddy-sandbox/contract" }
+tddy-stdio-contract = { path = "../../tddy-stdio/contract" }

@@ -303,7 +303,7 @@ pub fn a_cursor_daemon(spec: ADaemonSpec) -> ACursorDaemon {
         host.with_agent_tool_sockets(Arc::new(
             tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
                 tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::Embedded,
-                tddy_stdio::framing(),
+                tddy_stdio_testing::framing(),
                 std::sync::Arc::new(tddy_fs_testing::DiskFs),
             ),
         ))

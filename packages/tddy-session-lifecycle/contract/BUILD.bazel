@@ -1,0 +1,11 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# What a program assembles a session host over: one value of ports. No behaviour of its own.
+tddy_rust_crate(
+    name = "tddy-session-lifecycle-contract",
+    deps = [
+        "//packages/tddy-git-exec/contract:tddy-git-exec-contract",
+        "//packages/tddy-sandbox/contract:tddy-sandbox-contract",
+        "//packages/tddy-stdio/contract:tddy-stdio-contract",
+    ],
+)

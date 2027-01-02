@@ -50,13 +50,14 @@ async fn ask_for_token(path: &Path, session_id: &str) -> Result<String, String> 
         .await
         .map_err(|e| format!("connect: {e}"))?;
     let (reader, writer) = tokio::io::split(stream);
-    let (client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-        reader,
-        writer,
-        NoService,
+    let connection = tddy_stdio_testing::framing().open(
+        Box::new(reader),
+        Box::new(writer),
+        Arc::new(NoService),
         tddy_rpc::RequestTransport::UnixSocket,
     );
-    tokio::spawn(endpoint.run());
+    tokio::spawn(connection.run);
+    let client = connection.client;
     let payload = serde_json::to_vec(&serde_json::json!({ "session_id": session_id })).unwrap();
     let bytes = client
         .call_unary(HOST_SESSION_SERVICE, GITHUB_TOKEN_METHOD, payload)
@@ -100,14 +101,15 @@ async fn a_roster_call_over(path: &Path) -> Result<String, String> {
             .await
             .map_err(|e| format!("connect: {e}"))?;
         let (reader, writer) = tokio::io::split(stream);
-        let (client, endpoint) = tddy_stdio::StdioEndpoint::from_duplex(
-            reader,
-            writer,
-            NoService,
+        let connection = tddy_stdio_testing::framing().open(
+            Box::new(reader),
+            Box::new(writer),
+            Arc::new(NoService),
             tddy_rpc::RequestTransport::UnixSocket,
         );
-        tokio::spawn(endpoint.run());
-        client
+        tokio::spawn(connection.run);
+        connection
+            .client
             .call_unary(A_ROSTER_SERVICE, "Anything", Vec::new())
             .await
             .map(|bytes| String::from_utf8_lossy(&bytes).into_owned())
@@ -143,7 +145,7 @@ async fn a_supervised_daemon_serves_host_session_and_agent_tool_calls_on_one_use
     let user_sockets = Arc::new(
         tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
             tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::Supervised,
-            tddy_stdio::framing(),
+            tddy_stdio_testing::framing(),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ),
     );
@@ -157,7 +159,7 @@ async fn a_supervised_daemon_serves_host_session_and_agent_tool_calls_on_one_use
             vec![(user.clone(), handed_over(&listener))],
         ),
     );
-    let host_sessions = HostSessionSockets::new(tddy_stdio::framing(), &tddy_fs_testing::disk_fs());
+    let host_sessions = HostSessionSockets::new(tddy_stdio_testing::framing(), &tddy_fs_testing::disk_fs());
     host_sessions.registry().register(
         "s1",
         RegisteredSession {
@@ -211,11 +213,11 @@ async fn a_supervised_host_session_refusal_names_users_yaml() {
     let user_sockets = Arc::new(
         tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
             tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::Supervised,
-            tddy_stdio::framing(),
+            tddy_stdio_testing::framing(),
             std::sync::Arc::new(tddy_fs_testing::DiskFs),
         ),
     );
-    let host_sessions = HostSessionSockets::new(tddy_stdio::framing(), &tddy_fs_testing::disk_fs());
+    let host_sessions = HostSessionSockets::new(tddy_stdio_testing::framing(), &tddy_fs_testing::disk_fs());
     host_sessions.serve_on(user_sockets);
 
     // When a session of this account needs its host-session socket

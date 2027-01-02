@@ -20,9 +20,9 @@ use tddy_daemon_sandbox::api::{
     WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxSpec,
 };
 use tddy_daemon_sandbox::workspace_tool_sandbox::WorkspaceSandboxRegistry;
-use tddy_remote_shell::{
+use tddy_remote_shell_api::api::{
     ExecOutput, ExecRequest, InteractiveCommand, InteractiveExit, RemoteShell, RemoteShellError,
-    ShellAddress, StreamedExec,
+    ShellAddress, SshShells, StreamedExec,
 };
 use tddy_sandbox_api::api::SandboxError;
 use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
@@ -30,7 +30,9 @@ use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_task_contract::MemTasks;
 
 use super::jail_relaunch::JailRelaunch;
-use super::local_exec_tools::{BackendUserToolShells, LocalExecTools, UserToolShells};
+use super::local_exec_tools::{
+    BackendUserToolShells, LocalExecTools, LocalExecToolsPorts, UserToolShells,
+};
 use tddy_session_agents::session_agent_clone::HostedAgentClones;
 
 const SESSION_ID: &str = "01a29f00-0000-7000-8000-000000000001";
@@ -150,6 +152,16 @@ struct Harness {
 
 impl Harness {
     fn new(user_shells: Arc<dyn UserToolShells>) -> Self {
+        Self::of_session_on(None, user_shells, None)
+    }
+
+    /// A session whose tools run on `ssh_config_host` when it names one, on a host given
+    /// `ssh_shells`.
+    fn of_session_on(
+        ssh_config_host: Option<&str>,
+        user_shells: Arc<dyn UserToolShells>,
+        ssh_shells: Option<Arc<dyn SshShells>>,
+    ) -> Self {
         let sessions = tempfile::tempdir().expect("sessions tempdir");
         let worktree = tempfile::tempdir().expect("worktree tempdir");
         let session_dir = unified_session_dir_path(sessions.path(), SESSION_ID);
@@ -161,18 +173,21 @@ impl Harness {
         );
         meta.repo_path = Some(worktree.path().display().to_string());
         meta.sandbox = Some(false);
+        meta.ssh_config_host = ssh_config_host.map(str::to_string);
         tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, &session_dir, &meta)
             .expect("write session metadata");
 
-        let tools = LocalExecTools::new(
-            Arc::new(MemTasks::new()),
-            Arc::new(WorkspaceSandboxRegistry::new()),
-            Arc::new(UnusedProvisioner),
-            Arc::new(JailRelaunch::default()),
-            Arc::new(HostedAgentClones::new()),
+        let tools = LocalExecTools::new(LocalExecToolsPorts {
+            task_registry: Arc::new(MemTasks::new()),
+            workspace_sandboxes: Arc::new(WorkspaceSandboxRegistry::new()),
+            workspace_sandbox_provisioner: Arc::new(UnusedProvisioner),
+            jail_relaunch: Arc::new(JailRelaunch::default()),
+            hosted_agent_clones: Arc::new(HostedAgentClones::new()),
             user_shells,
-            tddy_fs_testing::disk_fs(),
-        );
+            ssh_shells,
+            git: tddy_workspace_bins::git_stub::git_resolver(),
+            fs: tddy_fs_testing::disk_fs(),
+        });
         Self {
             tools,
             sessions,
@@ -441,4 +456,70 @@ fn backend_user_tool_shells_refuses_empty_and_unknown_users_under_supervisor() {
         supervised.shell_for("no-such-tddy-user-99999").is_err(),
         "unknown OS user must be refused under supervisor"
     );
+}
+
+/// A [`SshShells`] double answering every alias with one shell, recording which it was asked for.
+struct RecordingSshShells {
+    shell: RecordingShell,
+    aliases: Arc<Mutex<Vec<String>>>,
+}
+
+impl SshShells for RecordingSshShells {
+    fn ssh_shell(&self, alias: &str) -> Arc<dyn RemoteShell> {
+        self.aliases.lock().unwrap().push(alias.to_string());
+        Arc::new(self.shell.clone())
+    }
+}
+
+#[tokio::test]
+async fn a_tool_call_of_a_session_on_an_ssh_host_is_refused_when_no_ssh_shells_are_installed() {
+    // Given — a session on an ssh host, on a host given no ssh shells
+    let harness = Harness::of_session_on(
+        Some("buildbox"),
+        Arc::new(FixedUserShell { result: Ok(None) }),
+        None,
+    );
+
+    // When — Shell would create a file
+    let response = harness
+        .call("Shell", serde_json::json!({ "command": "touch ran-here" }))
+        .await;
+
+    // Then — refused by name, and nothing ran on the local worktree
+    assert!(response.is_error);
+    assert_eq!(
+        response.error_message,
+        format!(
+            "session {SESSION_ID}: this host has no ssh shells installed, so a tool cannot run on \
+             ssh host buildbox"
+        )
+    );
+    assert!(!harness.worktree.path().join("ran-here").exists());
+}
+
+#[tokio::test]
+async fn a_tool_call_of_a_session_on_an_ssh_host_runs_on_the_shell_of_its_alias() {
+    // Given — a session on an ssh host, on a host whose ssh shells are a double
+    let port = RecordingShell::new("alice");
+    let aliases = Arc::new(Mutex::new(Vec::new()));
+    let harness = Harness::of_session_on(
+        Some("buildbox"),
+        Arc::new(FixedUserShell { result: Ok(None) }),
+        Some(Arc::new(RecordingSshShells {
+            shell: port.clone(),
+            aliases: Arc::clone(&aliases),
+        })),
+    );
+    let expected_cmd = format!("cd '{}' && whoami", harness.worktree.path().display());
+    port.answers(&expected_cmd, ExecOutput::succeeded("alice\n"));
+
+    // When
+    let response = harness
+        .call("Shell", serde_json::json!({ "command": "whoami" }))
+        .await;
+
+    // Then — the alias was asked for and the command ran there
+    assert!(!response.is_error, "{}", response.error_message);
+    assert_eq!(*aliases.lock().unwrap(), vec!["buildbox".to_string()]);
+    assert_eq!(port.commands_run(), vec![expected_cmd]);
 }

@@ -4,14 +4,16 @@ use tddy_daemon_sandbox::api::{
     WorkspaceSandbox, WorkspaceSandboxProvisioner, WorkspaceSandboxSpec,
 };
 use tddy_sandbox_api::api::SandboxError;
+use tddy_stdio_contract::Framing;
 
 pub(super) fn default_agent_tool_sockets(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    framing: &Framing,
 ) -> Arc<tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets> {
     // Managed workflows serve a toolcall socket per session, over the same framing.
-    let _ = tddy_core::toolcall::install_stdio_framing(tddy_stdio::framing());
+    let _ = tddy_core::toolcall::install_stdio_framing(Arc::clone(framing));
     // Jails are bridged over their pipes with it too.
-    let _ = tddy_daemon_sandbox::install_stdio_framing(tddy_stdio::framing());
+    let _ = tddy_daemon_sandbox::install_stdio_framing(Arc::clone(framing));
     // A jailed session's tool calls run on the tool engine.
     let _ = tddy_daemon_sandbox::install_exec_tools(std::sync::Arc::new(
         tddy_tool_engine::EngineExecTools,
@@ -19,7 +21,7 @@ pub(super) fn default_agent_tool_sockets(
     Arc::new(
         tddy_daemon_kernel::agent_tool_sockets::AgentToolSockets::new(
             tddy_daemon_kernel::agent_tool_sockets::AgentToolSocketPlacement::PerOsUser,
-            tddy_stdio::framing(),
+            Arc::clone(framing),
             fs,
         ),
     )
@@ -72,10 +74,13 @@ pub(super) struct HostStores {
         Arc<tddy_session_agents::session_agent_clone::SessionAgentCloneStore>,
 }
 
-pub(super) fn build_host_stores(fs: std::sync::Arc<dyn tddy_fs_contract::Fs>) -> HostStores {
+pub(super) fn build_host_stores(
+    fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    framing: &Framing,
+) -> HostStores {
     let demo_vm_state = Arc::new(tokio::sync::Mutex::new(std::collections::HashMap::new()));
     let host_session_sockets = Arc::new(
-        super::super::host_session_socket::HostSessionSockets::new(tddy_stdio::framing(), &fs),
+        super::super::host_session_socket::HostSessionSockets::new(Arc::clone(framing), &fs),
     );
     // Built here rather than inline below because the roster store reads it: an entry's
     // `clone_state` is the state of the checkout serving it, and two stores would let a roster

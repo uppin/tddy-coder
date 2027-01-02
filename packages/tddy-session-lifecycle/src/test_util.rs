@@ -35,6 +35,7 @@ use crate::connection_service::DaemonSessionHost;
 use crate::peer_routing::PeerRouting;
 use crate::DaemonRpcFamilies;
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
+use tddy_session_lifecycle_contract::HostAssembly;
 use tddy_work_queue_api::api::rpc::WorkQueueHandler;
 
 /// Token accepted by [`test_service`] as a valid session token.
@@ -94,9 +95,9 @@ fn config_from_mapping(
 fn new_connection_service(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+    assembly: HostAssembly,
 ) -> Arc<DaemonSessionHost> {
-    let service = Arc::new(test_host(fs, sessions_base, sandbox_ports));
+    let service = Arc::new(test_host(fs, sessions_base, assembly));
     service.install_sandbox_rpc_bridge();
     service
 }
@@ -218,13 +219,13 @@ pub fn coding_agents_with_binaries_over(
 pub fn test_host(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+    assembly: HostAssembly,
 ) -> DaemonSessionHost {
     test_host_with_config(
         std::sync::Arc::clone(&fs),
         sessions_base,
         test_config(std::sync::Arc::clone(&fs)),
-        sandbox_ports,
+        assembly,
     )
 }
 
@@ -235,7 +236,7 @@ pub fn test_host_with_config(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     config: DaemonConfig,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+    assembly: HostAssembly,
 ) -> DaemonSessionHost {
     let tddy_data_dir = sessions_base.clone();
     let sessions_base_resolver: SessionsBaseResolver =
@@ -259,7 +260,7 @@ pub fn test_host_with_config(
         Arc::new(tddy_daemon_kernel::operator_channel::NoOperatorChannel),
         Arc::new(CliSessionManager::new(std::sync::Arc::clone(&fs))),
         builtin_coding_agents(&fs),
-        sandbox_ports,
+        assembly,
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
@@ -567,10 +568,10 @@ impl SessionService for TestDaemon {
 pub fn test_service(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+    assembly: HostAssembly,
 ) -> TestDaemon {
     TestDaemon {
-        inner: new_connection_service(fs, sessions_base, sandbox_ports),
+        inner: new_connection_service(fs, sessions_base, assembly),
     }
 }
 
@@ -579,13 +580,13 @@ pub fn test_service_with_config(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     config: DaemonConfig,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+    assembly: HostAssembly,
 ) -> TestDaemon {
     let service = Arc::new(test_host_with_config(
         fs,
         sessions_base,
         config,
-        sandbox_ports,
+        assembly,
     ));
     service.install_sandbox_rpc_bridge();
     TestDaemon { inner: service }
