@@ -127,6 +127,7 @@ impl HostServiceImpl {
             caller_resolver: None,
             deploy_grants: None,
             deploy_profiles: None,
+            deploy_assignments: None,
             config,
         }
     }
@@ -183,6 +184,16 @@ impl HostServiceImpl {
         profiles: Arc<dyn tddy_deploy_api::api::ProfileStore>,
     ) -> Self {
         self.deploy_profiles = Some(profiles);
+        self
+    }
+
+    /// The store behind `List/SetSessionDeployProfiles` (builder; `#remote-deploy` 4/8).
+    #[must_use]
+    pub fn with_deploy_assignments(
+        mut self,
+        assignments: Arc<dyn tddy_deploy_api::api::AssignmentStore>,
+    ) -> Self {
+        self.deploy_assignments = Some(assignments);
         self
     }
 

@@ -249,6 +249,7 @@ export const INSPECTOR_TAB_NAMES = [
   "pr",
   "worktree",
   "files",
+  "deployments",
   "vnc",
   "screen-sharing",
 ] as const;

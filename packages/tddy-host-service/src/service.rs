@@ -49,6 +49,10 @@ use tddy_service_interface::proto::host::{
     GrantDeployProfileRequest, GrantDeployProfileResponse, ListCrossHostGrantsRequest,
     ListCrossHostGrantsResponse, RevokeCrossHostGrantRequest, RevokeCrossHostGrantResponse,
 };
+use tddy_service_interface::proto::host::{
+    ListSessionDeployProfilesRequest, ListSessionDeployProfilesResponse,
+    SetSessionDeployProfilesRequest, SetSessionDeployProfilesResponse,
+};
 use tddy_task_idle::IdleTimeoutTracker;
 
 use crate::coder_workspaces::{CoderCredentialSource, CoderWorkspaceSource};
@@ -121,6 +125,9 @@ pub struct HostServiceImpl {
     /// The store behind the deployment-profile RPCs (`#remote-deploy` 2/8). `None` until the
     /// daemon wires one; the four RPCs then refuse.
     deploy_profiles: Option<Arc<dyn tddy_deploy_api::api::ProfileStore>>,
+    /// The store behind `List/SetSessionDeployProfiles` (`#remote-deploy` 4/8). `None` until the
+    /// daemon wires one; the two RPCs then refuse.
+    deploy_assignments: Option<Arc<dyn tddy_deploy_api::api::AssignmentStore>>,
     /// The prompt keys peers published, pinned (`#vault-prompt` 4/5): the store encrypts a peer's
     /// answer only under a key that stands first-sight or matching there.
     host_key_pins: Arc<HostKeyPins>,
@@ -539,6 +546,22 @@ impl HostService for HostServiceImpl {
     ) -> Result<Response<DeleteDeployProfileResponse>, Status> {
         self.delete_deploy_profile_impl(request).await
     }
+
+    /// The deployment profiles a session on this host may use (`#remote-deploy` 4/8).
+    async fn list_session_deploy_profiles(
+        &self,
+        request: Request<ListSessionDeployProfilesRequest>,
+    ) -> Result<Response<ListSessionDeployProfilesResponse>, Status> {
+        self.list_session_deploy_profiles_impl(request).await
+    }
+
+    /// Replace the deployment profiles a session on this host may use (`#remote-deploy` 4/8).
+    async fn set_session_deploy_profiles(
+        &self,
+        request: Request<SetSessionDeployProfilesRequest>,
+    ) -> Result<Response<SetSessionDeployProfilesResponse>, Status> {
+        self.set_session_deploy_profiles_impl(request).await
+    }
 }
 
 mod stats_stream;
@@ -565,4 +588,6 @@ mod host_shutdown;
 mod deploy_grants;
 
 mod deploy_profiles;
+
+mod session_deploy_profiles;
 pub use derived_host_resolution::{DerivedHostResolutionError, ResolvedDerivedHost};
