@@ -12,10 +12,11 @@ tddy_rust_crate(
         "real-git",
     ],
     dev_deps = [
+        "//packages/tddy-session-lifecycle/contract:tddy-session-lifecycle-contract",
+        "//packages/tddy-session-lifecycle/testing:tddy-session-lifecycle-testing",
         "//packages/tddy-git",
         "//packages/tddy-git/api:api",
         "//packages/tddy-discovery/api:api",
-        "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
         "//packages/tddy-fs-testing",
         "//packages/tddy-accounts/records:tddy-accounts-records",
         "//packages/tddy-connectrpc",

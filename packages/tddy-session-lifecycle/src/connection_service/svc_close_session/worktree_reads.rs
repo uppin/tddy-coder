@@ -102,10 +102,7 @@ pub(super) async fn read_host_worktree_for_user(
     // Only "no such file" is gone: a worktree that cannot be looked at is never read as one
     // that holds nothing.
     match path_is_present_on(&**fs, path) {
-        Ok(true) => (
-            read_local_worktree(worktrees, git, path, base).await,
-            true,
-        ),
+        Ok(true) => (read_local_worktree(worktrees, git, path, base).await, true),
         Ok(false) => (
             CloseSessionWorktree {
                 branch: recorded_branch(fs, session_dir),
@@ -272,10 +269,7 @@ fn local_branch(git: &GitProgram, worktree: &Path) -> String {
 }
 
 /// The branch checked out in `worktree` on a target; empty on a detached `HEAD`.
-pub(super) async fn target_branch(
-    shell: &dyn RemoteShell,
-    worktree: &str,
-) -> String {
+pub(super) async fn target_branch(shell: &dyn RemoteShell, worktree: &str) -> String {
     let command = format!(
         "git -C {} symbolic-ref --short -q HEAD",
         tddy_core::shell_single_quote(worktree)

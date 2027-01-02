@@ -8,6 +8,8 @@ description = "Wiring tests of tddy-daemon-rpc over real coding-agent conversati
 [dependencies]
 
 [dev-dependencies]
+tddy-session-lifecycle-contract = { path = "../../../tddy-session-lifecycle/contract" }
+tddy-session-lifecycle-testing = { path = "../../../tddy-session-lifecycle/testing" }
 tddy-coding-subagent-headless-files = { path = "../../../tddy-coding-subagent/headless-files" }
 async-trait = "0.1"
 futures-util = "0.3"
@@ -29,7 +31,6 @@ tddy-fs-testing = { path = "../../../tddy-fs-testing" }
 tddy-sandbox-contract = { path = "../../../tddy-sandbox/contract" }
 tddy-github-session-token = { path = "../../../tddy-github/session-token" }
 tddy-rpc = { path = "../../../tddy-rpc" }
-tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
 tddy-service = { path = "../../../tddy-service" }
 tddy-service-acp = { path = "../../../tddy-service/acp" }
 tddy-service-replay = { path = "../../../tddy-service/replay" }

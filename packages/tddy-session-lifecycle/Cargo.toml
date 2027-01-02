@@ -172,7 +172,6 @@ tddy-service-acp = { path = "../tddy-service/acp" }
 tddy-service-replay = { path = "../tddy-service/replay" }
 tddy-git-testing = { path = "../tddy-git/testing" }
 tddy-sandbox-contract = { path = "../tddy-sandbox/contract" }
-tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }
 # The suites' `ToolHost` fixture (`a_tool_host`), and the factory `test_util::coding_agents_with_binaries` is handed.

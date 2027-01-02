@@ -68,10 +68,10 @@ fn a_project(
 fn test_service(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+    assembly: tddy_session_lifecycle_contract::HostAssembly,
 ) -> TestDaemon {
     let daemon = TestDaemon::from_host(
-        tddy_session_lifecycle::test_util::test_host(fs, sessions_base, sandbox_ports)
+        tddy_session_lifecycle::test_util::test_host(fs, sessions_base, assembly)
             .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
             .with_host_worktrees(std::sync::Arc::new(
                 tddy_worktree_service::host_worktrees::GitHostWorktrees,
@@ -111,7 +111,7 @@ impl Host {
         let service = test_service(
             tddy_fs_testing::disk_fs(),
             sessions.path().to_path_buf(),
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         );
 
         let orchestrator = start_workspace(&service).await;

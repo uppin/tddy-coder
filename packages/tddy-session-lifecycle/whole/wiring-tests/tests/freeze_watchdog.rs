@@ -61,7 +61,7 @@ async fn a_session_reporting(status: &str) -> World {
             tddy_fs_testing::disk_fs(),
             sessions_base,
             test_config(tddy_fs_testing::disk_fs()),
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         )
         .with_session_notification_bus(Arc::new(bus))
         .with_agent_capturer(Arc::new(OsCapturer {

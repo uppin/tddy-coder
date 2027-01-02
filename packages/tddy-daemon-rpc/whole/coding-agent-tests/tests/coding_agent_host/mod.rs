@@ -27,10 +27,10 @@ pub fn test_service_with_coding_agent_launcher(
     fs: Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     launcher: Arc<dyn CodingAgentLauncher>,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+    assembly: tddy_session_lifecycle_contract::HostAssembly,
 ) -> TestDaemon {
     a_daemon_over(
-        tddy_session_lifecycle::test_util::test_host(fs, sessions_base, sandbox_ports)
+        tddy_session_lifecycle::test_util::test_host(fs, sessions_base, assembly)
             .with_coding_agent_launcher(
                 launcher,
                 host_coding_agent_sessions(),
@@ -50,13 +50,13 @@ pub fn signing_test_service_with_coding_agent_launcher(
     fs: Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
     launcher: Arc<dyn CodingAgentLauncher>,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+    assembly: tddy_session_lifecycle_contract::HostAssembly,
 ) -> (
     TestDaemon,
     tddy_session_lifecycle::test_util::SignedTestCredentials,
 ) {
     let (host, credentials) =
-        tddy_session_lifecycle::test_util::signing_test_host(fs, sessions_base, sandbox_ports);
+        tddy_session_lifecycle::test_util::signing_test_host(fs, sessions_base, assembly);
     let daemon = a_daemon_over(host.with_coding_agent_launcher(
         launcher,
         host_coding_agent_sessions(),

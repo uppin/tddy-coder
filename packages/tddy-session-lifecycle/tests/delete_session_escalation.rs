@@ -40,7 +40,7 @@ fn a_daemon_with_a_grace_of(grace_secs: u64) -> (tempfile::TempDir, TestDaemon) 
             tddy_fs_testing::disk_fs(),
             sessions_base,
             config,
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         ),
     )
 }

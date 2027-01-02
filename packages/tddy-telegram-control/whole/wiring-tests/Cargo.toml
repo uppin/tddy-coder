@@ -8,6 +8,7 @@ description = "Wiring tests of tddy-telegram-control that build a real DaemonSes
 [dependencies]
 
 [dev-dependencies]
+tddy-session-lifecycle-testing = { path = "../../../tddy-session-lifecycle/testing" }
 anyhow = "1"
 async-trait = "0.1"
 log = "0.4"
@@ -36,7 +37,6 @@ tddy-github-session-token = { path = "../../../tddy-github/session-token" }
 tddy-host-service = { path = "../../../tddy-host-service" }
 tddy-projects = { path = "../../../tddy-projects" }
 tddy-rpc = { path = "../../../tddy-rpc" }
-tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
 tddy-service-interface = { path = "../../../tddy-service-interface" }
 tddy-session-activity = { path = "../../../tddy-session-activity" }
 tddy-session-files = { path = "../../../tddy-session-files" }

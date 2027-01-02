@@ -13,6 +13,8 @@ real-git = []
 [dependencies]
 
 [dev-dependencies]
+tddy-session-lifecycle-contract = { path = "../../contract" }
+tddy-session-lifecycle-testing = { path = "../../testing" }
 tddy-git = { path = "../../../tddy-git" }
 # the discovery ports' api, which this crate's test hosts wire
 tddy-discovery = { path = "../../../tddy-discovery" }
@@ -54,7 +56,6 @@ tddy-connectrpc = { path = "../../../tddy-connectrpc" }
 tddy-rpc = { path = "../../../tddy-rpc" }
 tddy-service = { path = "../../../tddy-service" }
 tddy-service-interface = { path = "../../../tddy-service-interface" }
-tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
 tddy-session-files = { path = "../../../tddy-session-files" }
 tddy-session-lifecycle = { path = "../.." }
 tddy-session-sync = { path = "../../../tddy-session-sync" }

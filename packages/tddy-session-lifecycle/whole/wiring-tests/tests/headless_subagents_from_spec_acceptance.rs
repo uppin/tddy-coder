@@ -226,6 +226,7 @@ fn a_launcher_with_coding_agents(
     .with_headless_wiring(
         a_daemon_config(),
         tddy_data_dir.join("headless"),
+        tddy_workspace_bins::git_stub::git_resolver(),
         Arc::new(the_headless_files()),
     )
 }
@@ -509,6 +510,7 @@ async fn a_headless_plan_tags_its_conversations_files_with_this_daemons_durable_
     let launcher = a_launcher_with_coding_agents(data_dir.path(), &stubs).with_headless_wiring(
         config,
         headless.clone(),
+        tddy_workspace_bins::git_stub::git_resolver(),
         Arc::new(the_headless_files()),
     );
 

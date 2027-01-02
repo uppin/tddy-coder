@@ -8,6 +8,8 @@ description = "Wiring tests of tddy-session-files that exercise the real context
 [dependencies]
 
 [dev-dependencies]
+tddy-session-lifecycle-contract = { path = "../../../tddy-session-lifecycle/contract" }
+tddy-session-lifecycle-testing = { path = "../../../tddy-session-lifecycle/testing" }
 # The suites that drive the session files through a real daemon host.
 tddy-actions-testing = { path = "../../../tddy-actions/testing" }
 tddy-changeset-fixtures = { path = "../../../tddy-changeset/fixtures" }
@@ -19,7 +21,6 @@ tddy-git-testing = { path = "../../../tddy-git/testing" }
 tddy-host-service = { path = "../../../tddy-host-service" }
 tddy-projects = { path = "../../../tddy-projects" }
 tddy-sandbox-contract = { path = "../../../tddy-sandbox/contract" }
-tddy-sandbox-testing = { path = "../../../tddy-sandbox/testing" }
 tddy-session-lifecycle = { path = "../../../tddy-session-lifecycle" }
 tddy-spawn = { path = "../../../tddy-spawn" }
 tddy-testing-commons = { path = "../../../tddy-testing-commons" }

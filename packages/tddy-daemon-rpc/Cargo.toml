@@ -11,6 +11,7 @@ description = "The daemon's RPC-family handlers, above the session lifecycle the
 # without closing the cycles a move into each family's domain crate would.
 
 [dependencies]
+tddy-session-lifecycle-contract = { path = "../tddy-session-lifecycle/contract" }
 tddy-service-acp = { path = "../tddy-service/acp" }
 tddy-service-replay = { path = "../tddy-service/replay" }
 tddy-task-handle = { path = "../tddy-task/handle" }
@@ -120,7 +121,7 @@ real-worktrees = []
 session-stores = []
 
 [dev-dependencies]
-tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
+tddy-session-lifecycle-testing = { path = "../tddy-session-lifecycle/testing" }
 # `RepoGit`: the git of a suite's host that starts a session in a repository.
 tddy-git-testing = { path = "../tddy-git/testing" }
 tddy-task-contract = { path = "../tddy-task/contract" }

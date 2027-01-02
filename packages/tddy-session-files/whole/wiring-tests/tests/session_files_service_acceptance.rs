@@ -33,10 +33,10 @@ use tddy_session_lifecycle::test_util::{test_host, TestDaemon, TEST_TOKEN};
 fn test_service(
     fs: Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+    assembly: tddy_session_lifecycle_contract::HostAssembly,
 ) -> TestDaemon {
     let host = Arc::new(
-        test_host(fs, sessions_base, sandbox_ports).with_session_files(Arc::new(
+        test_host(fs, sessions_base, assembly).with_session_files(Arc::new(
             tddy_session_files::host_session_files::SessionFilesOnHost {
                 manifests: Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes),
             },
@@ -86,7 +86,7 @@ fn a_daemon_rooted_at(sessions_base: PathBuf, staging_base: PathBuf) -> TestDaem
     test_service(
         tddy_fs_testing::disk_fs(),
         sessions_base,
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_staging_base_dir(staging_base)
 }
@@ -103,7 +103,7 @@ fn a_daemon_that_can_see_a_peer_but_cannot_reach_it(
     test_service(
         tddy_fs_testing::disk_fs(),
         sessions_base,
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_eligible_daemon_source(Arc::new(ACommonRoomHolding {
         peer_instance_id: A_PEER_DAEMON,

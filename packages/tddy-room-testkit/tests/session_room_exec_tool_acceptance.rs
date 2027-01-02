@@ -256,7 +256,7 @@ impl FacilitatingDaemon {
                 )),
                 &[("claude", &claude_stub)],
             ),
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         )
         .with_host_git(tddy_git_testing::repo_git())
         .with_harness_profiles(std::sync::Arc::new(

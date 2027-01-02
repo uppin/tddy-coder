@@ -31,7 +31,7 @@ async fn signal_session_sends_sigint_to_pid() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_base,
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
     let main = service.holds_a_main_agent("test-session").await;
 
@@ -78,7 +78,7 @@ async fn signal_session_answers_already_gone_for_dead_pid() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_base,
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
 
     // When
@@ -113,7 +113,7 @@ async fn signal_session_rejects_unauthenticated_request() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_base,
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
 
     // When

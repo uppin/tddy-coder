@@ -138,7 +138,7 @@ async fn a_session_conversing_with_a_local_agent(model: StubModel) -> Conversing
         test_host(
             tddy_fs_testing::disk_fs(),
             sessions.path().to_path_buf(),
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         )
         .with_model_loops(Arc::new(SpecializedModelLoops)),
     );

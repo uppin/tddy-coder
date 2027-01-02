@@ -18,15 +18,13 @@ use tddy_session_lifecycle::test_util::{test_host, TestDaemon, TEST_TOKEN};
 fn test_service(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: std::path::PathBuf,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+    assembly: tddy_session_lifecycle_contract::HostAssembly,
 ) -> TestDaemon {
-    let host = std::sync::Arc::new(
-        test_host(fs, sessions_base, sandbox_ports).with_session_files(std::sync::Arc::new(
-            tddy_session_files::host_session_files::SessionFilesOnHost {
-                manifests: std::sync::Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes),
-            },
-        )),
-    );
+    let host = std::sync::Arc::new(test_host(fs, sessions_base, assembly).with_session_files(
+        std::sync::Arc::new(tddy_session_files::host_session_files::SessionFilesOnHost {
+            manifests: std::sync::Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes),
+        }),
+    ));
     host.install_sandbox_rpc_bridge();
     TestDaemon::from_arc(host)
 }
@@ -67,7 +65,7 @@ async fn list_session_workflow_files_returns_allowlisted_basenames() {
         test_service(
             tddy_fs_testing::disk_fs(),
             sessions_base,
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         )
         .as_arc(),
     )
@@ -127,7 +125,7 @@ async fn read_session_workflow_file_rejects_path_outside_session_dir() {
         test_service(
             tddy_fs_testing::disk_fs(),
             sessions_base,
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         )
         .as_arc(),
     )
@@ -187,7 +185,7 @@ async fn read_session_workflow_file_returns_utf8_content_for_yaml() {
         test_service(
             tddy_fs_testing::disk_fs(),
             sessions_base,
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         )
         .as_arc(),
     )

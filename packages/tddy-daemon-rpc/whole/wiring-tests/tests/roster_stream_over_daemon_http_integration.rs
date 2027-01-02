@@ -39,7 +39,7 @@ async fn the_roster_stream_over_daemon_http_yields_the_roster_the_daemon_holds()
     let daemon = test_service(
         tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
     let agent_id = agent_id_for(&daemon, "linter").await;
     let daemon_instance_id = local_daemon_instance_id(&daemon).await;

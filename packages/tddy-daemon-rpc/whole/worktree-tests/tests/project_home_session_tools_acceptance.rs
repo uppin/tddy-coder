@@ -147,10 +147,10 @@ async fn a_workspace_in(service: &TestDaemon, project_id: &str) -> String {
 fn test_service(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+    assembly: tddy_session_lifecycle_contract::HostAssembly,
 ) -> TestDaemon {
     let daemon = TestDaemon::from_host(
-        tddy_session_lifecycle::test_util::test_host(fs, sessions_base, sandbox_ports)
+        tddy_session_lifecycle::test_util::test_host(fs, sessions_base, assembly)
             .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
             .with_host_worktrees(std::sync::Arc::new(
                 tddy_worktree_service::host_worktrees::GitHostWorktrees,
@@ -166,7 +166,7 @@ async fn a_project_home_world() -> World {
         test_service(
             tddy_fs_testing::disk_fs(),
             sessions.path().to_path_buf(),
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         ),
         sessions,
     )
@@ -206,7 +206,7 @@ async fn a_claude_capable_project_home_world() -> World {
             tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
             &[("claude", std::path::Path::new("/bin/cat"))],
         ),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_session_files(Arc::new(
         tddy_session_files::host_session_files::SessionFilesOnHost {

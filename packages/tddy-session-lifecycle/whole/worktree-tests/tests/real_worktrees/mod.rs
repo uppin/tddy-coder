@@ -20,9 +20,9 @@ pub fn with_real_worktrees(host: DaemonSessionHost) -> DaemonSessionHost {
 pub fn test_service(
     fs: Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+    assembly: tddy_session_lifecycle_contract::HostAssembly,
 ) -> TestDaemon {
-    tddy_session_lifecycle::test_util::test_service(fs, sessions_base, sandbox_ports)
+    tddy_session_lifecycle::test_util::test_service(fs, sessions_base, assembly)
         .with_host_worktrees(Arc::new(GitHostWorktrees))
         .with_host_git(Arc::new(tddy_git::GitCli))
 }

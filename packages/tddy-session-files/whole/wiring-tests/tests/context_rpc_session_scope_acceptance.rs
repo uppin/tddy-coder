@@ -37,15 +37,13 @@ use tddy_session_lifecycle::test_util::{test_host, TestDaemon, TEST_TOKEN};
 fn test_service(
     fs: std::sync::Arc<dyn tddy_fs_contract::Fs>,
     sessions_base: PathBuf,
-    sandbox_ports: tddy_sandbox_contract::ports::SandboxPorts,
+    assembly: tddy_session_lifecycle_contract::HostAssembly,
 ) -> TestDaemon {
-    let host = std::sync::Arc::new(
-        test_host(fs, sessions_base, sandbox_ports).with_session_files(std::sync::Arc::new(
-            tddy_session_files::host_session_files::SessionFilesOnHost {
-                manifests: std::sync::Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes),
-            },
-        )),
-    );
+    let host = std::sync::Arc::new(test_host(fs, sessions_base, assembly).with_session_files(
+        std::sync::Arc::new(tddy_session_files::host_session_files::SessionFilesOnHost {
+            manifests: std::sync::Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes),
+        }),
+    ));
     host.install_sandbox_rpc_bridge();
     TestDaemon::from_arc(host)
 }
@@ -139,7 +137,7 @@ async fn a_session_paired_with(split_agent: Option<SplitAgentPlacement>) -> ASes
         test_service(
             tddy_fs_testing::disk_fs(),
             sessions.path().to_path_buf(),
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         )
         .with_host_git(tddy_git_testing::repo_git()),
     );

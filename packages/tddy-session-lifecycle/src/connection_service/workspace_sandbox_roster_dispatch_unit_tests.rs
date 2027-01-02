@@ -134,7 +134,7 @@ pub(super) async fn a_sandboxed_workspace_session(sandbox: bool) -> SeededWorksp
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_workspace_sandbox_provisioner(provisioner as Arc<dyn WorkspaceSandboxProvisioner>)
     .with_host_git(tddy_git_testing::repo_git());

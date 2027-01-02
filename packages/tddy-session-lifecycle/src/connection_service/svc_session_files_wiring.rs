@@ -178,7 +178,7 @@ mod tests {
         crate::test_util::test_host(
             tddy_fs_testing::disk_fs(),
             PathBuf::from("/nowhere"),
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         )
         .with_session_files(Arc::new(NoSessionFiles))
     }

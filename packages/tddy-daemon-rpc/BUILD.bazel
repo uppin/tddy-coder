@@ -10,6 +10,7 @@ tddy_rust_crate(
     name = "tddy-daemon-rpc",
     has_api = True,
     deps = [
+        "//packages/tddy-session-lifecycle/contract:tddy-session-lifecycle-contract",
         "//packages/tddy-coding-subagent/api:api",
         "//packages/tddy-accounts/api:api",
         "//packages/tddy-accounts/records:tddy-accounts-records",
@@ -67,8 +68,8 @@ tddy_rust_crate(
         "//packages/tddy-tool-engine/api:api",
     ],
     dev_deps = [
+        "//packages/tddy-session-lifecycle/testing:tddy-session-lifecycle-testing",
         "//packages/tddy-changeset/api:api",
-        "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
         "//packages/tddy-actions/testing:tddy-actions-testing",
         "//packages/tddy-stdio-testing",
         "//packages/tddy-changeset/fixtures:tddy-changeset-fixtures",

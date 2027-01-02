@@ -29,7 +29,7 @@ async fn answer_agent_permission_is_refused_for_an_unauthenticated_caller() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
 
     // When
@@ -50,7 +50,7 @@ async fn answer_agent_permission_is_refused_for_a_conversation_the_session_does_
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
 
     // When

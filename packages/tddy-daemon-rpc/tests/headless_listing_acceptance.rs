@@ -21,7 +21,7 @@ async fn rows_offered_for(profiles: &[(&str, &str)]) -> Vec<SubagentInfo> {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         home.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
     service
         .list_subagents(Request::direct(ListSubagentsRequest {}))

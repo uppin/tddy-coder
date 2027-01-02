@@ -546,7 +546,10 @@ async fn a_daemon_with_one_agent_attached(model_base_url: &str) -> DaemonServing
         test_host(
             tddy_fs_testing::disk_fs(),
             data_dir.path().to_path_buf(),
-            std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
+            tddy_session_lifecycle_contract::HostAssembly {
+                sandbox: std::sync::Arc::new(tddy_sandbox::SandboxEffects).ports(),
+                ..tddy_session_lifecycle_testing::a_host_assembly()
+            },
         )
         .with_model_loops(Arc::new(tddy_discovery::subagent::SpecializedModelLoops)),
     );

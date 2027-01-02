@@ -55,7 +55,7 @@ async fn execute_tool_writes_durable_record_with_args_json() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
     let args_json = r#"{"path":"README.md"}"#;
 
@@ -115,7 +115,7 @@ async fn durable_record_readable_independently_of_task_registry() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
 
     // When — execute two tools
@@ -166,7 +166,7 @@ async fn list_session_tool_calls_is_scoped_to_session_id() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
 
     // Call a tool in session A twice and session B once.
@@ -237,7 +237,7 @@ async fn list_session_tool_calls_returns_records_chronologically_with_args_json(
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
 
     let calls_in = vec![
@@ -295,7 +295,7 @@ async fn list_session_tool_calls_rejects_invalid_token() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
 
     // When
@@ -333,7 +333,7 @@ async fn list_session_tool_calls_for_session_with_no_calls_returns_empty() {
     let service = test_service(
         tddy_fs_testing::disk_fs(),
         sessions_tmp.path().to_path_buf(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
 
     // Verify the JSONL file does not exist yet.

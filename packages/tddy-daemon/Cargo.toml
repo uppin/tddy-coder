@@ -203,7 +203,6 @@ tower = "0.5"
 tokio-stream = "0.1"
 
 [dev-dependencies]
-tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
 tddy-session-lifecycle-testing = { path = "../tddy-session-lifecycle/testing" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
 tddy-fs-testing = { path = "../tddy-fs-testing" }

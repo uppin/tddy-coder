@@ -13,6 +13,8 @@ tddy_rust_crate(
         "real-worktrees",
     ],
     dev_deps = [
+        "//packages/tddy-session-lifecycle/contract:tddy-session-lifecycle-contract",
+        "//packages/tddy-session-lifecycle/testing:tddy-session-lifecycle-testing",
         "//packages/tddy-accounts",
         "//packages/tddy-actions",
         "//packages/tddy-actions/testing:tddy-actions-testing",
@@ -76,7 +78,6 @@ tddy_rust_crate(
         "//packages/tddy-sandbox/api",
         "//packages/tddy-sandbox/contract:tddy-sandbox-contract",
         "//packages/tddy-sandbox/rules:tddy-sandbox-rules",
-        "//packages/tddy-sandbox/testing:tddy-sandbox-testing",
         "//packages/tddy-service",
         "//packages/tddy-service-interface",
         "//packages/tddy-service/acp:tddy-service-acp",

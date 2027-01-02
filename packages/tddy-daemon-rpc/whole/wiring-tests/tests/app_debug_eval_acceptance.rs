@@ -65,7 +65,7 @@ async fn a_daemon_with_an_attached_page(operator: TheOperator, runtime: ThePageR
     let (host, credentials) = signing_test_host(
         tddy_fs_testing::disk_fs(),
         data_dir.clone(),
-        tddy_sandbox_testing::a_sandbox_ports(),
+        tddy_session_lifecycle_testing::a_host_assembly(),
     );
     let users = host.config().users.clone();
     let tools = Arc::new(AppDebug::new(AppDebugParts {

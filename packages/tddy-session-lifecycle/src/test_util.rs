@@ -582,12 +582,7 @@ pub fn test_service_with_config(
     config: DaemonConfig,
     assembly: HostAssembly,
 ) -> TestDaemon {
-    let service = Arc::new(test_host_with_config(
-        fs,
-        sessions_base,
-        config,
-        assembly,
-    ));
+    let service = Arc::new(test_host_with_config(fs, sessions_base, config, assembly));
     service.install_sandbox_rpc_bridge();
     TestDaemon { inner: service }
 }

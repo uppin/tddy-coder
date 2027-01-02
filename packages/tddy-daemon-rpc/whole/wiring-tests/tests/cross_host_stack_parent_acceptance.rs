@@ -215,7 +215,7 @@ livekit:
                 tddy_actions_testing::a_tool_host_with_envs_on(tddy_fs_testing::disk_fs()),
                 &[("claude", std::path::Path::new("/bin/cat"))],
             ),
-            tddy_sandbox_testing::a_sandbox_ports(),
+            tddy_session_lifecycle_testing::a_host_assembly(),
         )
         .with_session_files(Arc::new(
             tddy_session_files::host_session_files::SessionFilesOnHost {
