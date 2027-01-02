@@ -38,10 +38,13 @@ impl DaemonSessionHost {
         self
     }
 
-    /// Ask this `gh` for a Local gh project's identity and token (builder), instead of the one on
-    /// the spawned child's `PATH`.
-    pub fn with_github_cli(mut self, github_cli: tddy_host_service::GithubCli) -> Self {
-        self.github_cli = github_cli;
+    /// Ask this `gh` for a Local gh project's identity and token (builder). Without one the host
+    /// refuses every such question by name.
+    pub fn with_github_cli(
+        mut self,
+        github_cli: impl tddy_host_service_api::api::github_cli::HostGithubCli + 'static,
+    ) -> Self {
+        self.github_cli = Arc::new(github_cli);
         self
     }
 
@@ -49,7 +52,7 @@ impl DaemonSessionHost {
     /// (builder) — the daemon's vaults — at its start and at every resume.
     pub fn with_coder_credentials(
         mut self,
-        credentials: Arc<dyn tddy_host_service::coder_workspaces::CoderCredentialSource>,
+        credentials: Arc<dyn tddy_host_service_api::api::coder_workspaces::CoderCredentialSource>,
     ) -> Self {
         self.ports.coder_credentials = credentials;
         self

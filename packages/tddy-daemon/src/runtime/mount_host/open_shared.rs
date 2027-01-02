@@ -148,7 +148,7 @@ impl BuildContext {
         // this one.
         // The publisher it tells about its prompts puts a session's pending key passphrase on the
         // session-notification bus, so the owner's inbox and Desktop hear of it wherever they are.
-        let host_prompts: Arc<dyn tddy_session_lifecycle::host_prompts::HostPromptRegistry> = {
+        let host_prompts: Arc<dyn tddy_host_service::host_prompts::HostPromptRegistry> = {
             let os_user_config = self.config.clone();
             let passphrase_notices =
                 tddy_session_lifecycle::passphrase_notices::PassphraseNoticePublisher::new(
@@ -162,7 +162,7 @@ impl BuildContext {
                     tddy_daemon_kernel::daemon_identity::local_instance_id_for_config(&self.config),
                 );
             Arc::new(
-                tddy_session_lifecycle::host_prompts::InMemoryHostPromptRegistry::new()
+                tddy_host_service::host_prompts::InMemoryHostPromptRegistry::new()
                     .with_lifecycle_sink(Arc::new(passphrase_notices)),
             )
         };

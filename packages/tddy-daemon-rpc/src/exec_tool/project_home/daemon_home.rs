@@ -84,7 +84,8 @@ pub(in crate::exec_tool) struct DaemonProjectHome {
     /// restart, which mints the routing id again.
     pub(in crate::exec_tool) durable_instance_id: String,
     /// The `gh` a Local gh project's push token is asked of (`#orchestrators` 10/11).
-    pub(in crate::exec_tool) github_cli: tddy_host_service::GithubCli,
+    pub(in crate::exec_tool) github_cli:
+        Arc<dyn tddy_host_service_api::api::github_cli::HostGithubCli>,
     /// The other hosts' listings, for a caller held here; `None` for one held elsewhere, whose own
     /// host fans out.
     pub(in crate::exec_tool) peers: Option<PeerSessionLists>,

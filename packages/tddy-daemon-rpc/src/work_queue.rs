@@ -70,7 +70,7 @@ pub struct WorkQueueRpcHandler {
     session_records: Arc<dyn SessionRecords>,
     credential_vaults: Option<Arc<dyn CredentialVaults>>,
     /// The `gh` a Local gh orchestrator's repoint reads its token from.
-    github_cli: tddy_host_service::GithubCli,
+    github_cli: Arc<dyn tddy_host_service_api::api::github_cli::HostGithubCli>,
     rpc_activity: RpcActivity,
     peer_routing: PeerRouting,
     /// The terminals and jails this daemon holds, which say which sessions are live.

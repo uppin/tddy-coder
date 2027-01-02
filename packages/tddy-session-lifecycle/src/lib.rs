@@ -53,16 +53,8 @@ pub mod host_tonic_adapter {
 }
 
 /// Which daemon serves an addressed request, shared with the families served above this crate. The
-/// routing lives in `tddy-host-service`.
-pub use tddy_host_service::peer_routing;
-/// The eight host modules and the four host-key ones, which now live in `tddy-host-service`.
-///
-/// Named one by one for the reason above.
-pub use tddy_host_service::{
-    host_desktop_targets, host_keypair, host_messages, host_private_key, host_prompt_stream,
-    host_prompts, host_registry, host_stats, host_tooling, multi_host, remote_desktop_probe,
-    ssh_agent, ssh_agent_add,
-};
+/// routing is part of the host service's interface.
+pub use tddy_host_service_api::api::peer_routing;
 /// The PTY runtime and the user's tddy config, which now live in `tddy-terminal-rpc`.
 pub use tddy_terminal_rpc::{pty_runtime, tddy_user_config};
 /// Where a clone's checkout is on this host, plus a re-export of the clone store and the mirror

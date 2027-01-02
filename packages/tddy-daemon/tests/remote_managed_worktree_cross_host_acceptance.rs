@@ -24,7 +24,9 @@
 //! `tests/remote_managed_worktree_acceptance.rs`.
 
 mod daemon_rpc_participant;
+mod peer_discovery;
 
+use peer_discovery::wait_until_peer_discovered;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -57,7 +59,7 @@ use tddy_service::proto::session::{
     StartSessionRequest,
 };
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_session_lifecycle::test_util::{self, wait_until_peer_discovered};
+use tddy_session_lifecycle::test_util;
 use tddy_testing_commons::stub_scripts::a_stub_agent_script;
 
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;

@@ -34,8 +34,8 @@ impl DaemonSessionHost {
         let asker = self
             .installs
             .askpass
-            .clone()
-            .map(|endpoint| endpoint as Arc<dyn tddy_accounts_api::api::VaultPassphraseAsker>);
+            .as_ref()
+            .map(|askers| Arc::clone(&askers.vault));
         self.installs.session_vault_settle = Some(SessionVaultSettle::new(gate, asker));
         self
     }

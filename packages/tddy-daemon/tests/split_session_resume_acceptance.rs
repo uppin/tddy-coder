@@ -27,7 +27,9 @@
 //! `#[serial]` so they own it alone.
 
 mod daemon_rpc_participant;
+mod peer_discovery;
 
+use peer_discovery::wait_until_peer_discovered;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
@@ -50,7 +52,6 @@ use tddy_rpc::Request;
 use tddy_service::proto::session::{ResumeSessionRequest, SessionService as SessionServiceTrait};
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_session_lifecycle::test_util::wait_until_peer_discovered;
 use tddy_testing_commons::stub_scripts::{a_stub_agent_script, read_recorded_argv};
 use tddy_testing_commons::wait::eventually_blocking;
 

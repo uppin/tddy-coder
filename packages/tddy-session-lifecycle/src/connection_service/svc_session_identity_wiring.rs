@@ -1,7 +1,8 @@
 use crate::connection_service::session_acting_identity::SessionAccountAccess;
 use crate::connection_service::session_acting_identity::SessionIdentity;
-use tddy_host_service::ssh_agent::AgentSocketResolver as _;
+use tddy_host_service_api::api::agent_sockets::AgentSocketResolver as _;
 use tddy_projects::project_storage::ProjectData;
+use tddy_session_split::service_util::InstalledAgentSockets;
 
 impl super::DaemonSessionHost {
     /// This host's row of `project_id`, or `None` — logged — when it cannot be read.
@@ -119,7 +120,12 @@ impl super::DaemonSessionHost {
             );
             return None;
         };
-        let Some(asker) = self.installs.askpass.clone() else {
+        let Some(asker) = self
+            .installs
+            .askpass
+            .as_ref()
+            .map(|askers| askers.key.clone())
+        else {
             log::warn!(
                 target: "tddy_daemon::connection_service",
                 "session {session_id} gets no ssh-key handler: this host has no askpass endpoint \
@@ -129,11 +135,7 @@ impl super::DaemonSessionHost {
         };
         // `Ok(None)` and `Err` alike leave the handler without a socket: the settle then refuses
         // readably naming the machine, rather than the session starting without a handler.
-        let agent_socket = match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(
-            std::sync::Arc::clone(&self.fs),
-        )
-        .socket_for(os_user)
-        {
+        let agent_socket = match InstalledAgentSockets.socket_for(os_user) {
             Ok(socket) => socket,
             Err(error) => {
                 log::warn!(

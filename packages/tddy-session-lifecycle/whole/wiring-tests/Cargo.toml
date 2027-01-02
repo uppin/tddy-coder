@@ -17,6 +17,7 @@ real-git = []
 tddy-pty-testing = { path = "../../../tddy-pty/testing" }
 tddy-session-lifecycle-testing = { path = "../../testing" }
 tddy-coding-subagent-headless-files = { path = "../../../tddy-coding-subagent/headless-files" }
+tddy-changeset = { path = "../../../tddy-changeset" }
 async-trait = "0.1"
 bytes = "1"
 futures-util = "0.3"

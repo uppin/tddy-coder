@@ -1,7 +1,7 @@
 use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 
 use tddy_core::session_lifecycle::unified_session_dir_path;
-use tddy_host_service::peer_forwarding::PeerForwarding;
+use tddy_host_service_api::api::peer_forwarding::PeerForwarding;
 
 use std::path::Path;
 

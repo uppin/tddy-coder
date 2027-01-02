@@ -29,7 +29,9 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::operator_channel::NoOperatorChannel;
 use tddy_daemon_kernel::peer_forwarding::CommonRoom;
 use tddy_daemon_kernel::{SessionUserResolver, SessionsBaseResolver};
-use tddy_host_service::multi_host::{DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource};
+use tddy_host_service_api::api::multi_host::{
+    DaemonInstanceId, EligibleDaemonInfo, EligibleDaemonSource,
+};
 use tddy_rpc::{Code, Request, Status};
 use tddy_service_interface::proto::catalog::{ListSubagentsResponse, SubagentInfo};
 use tddy_service_interface::proto::session::{

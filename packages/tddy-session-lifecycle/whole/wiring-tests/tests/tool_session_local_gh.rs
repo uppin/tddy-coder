@@ -130,6 +130,17 @@ fn register_project(data_dir: &Path, repo: &Path, row: ProjectRow) {
 
 /// A daemon that spawns directly (no supervisor, no worker) and asks `gh` at `gh`.
 fn a_daemon(data_dir: &Path, gh: PathBuf, tool: &Path) -> DaemonSessionHost {
+    a_daemon_given_no_gh(data_dir, tool).with_github_cli(GithubCli::at(
+        gh,
+        Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
+            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            tddy_fs_testing::disk_fs(),
+        )),
+    ))
+}
+
+/// A daemon that spawns directly and was given no `gh`.
+fn a_daemon_given_no_gh(data_dir: &Path, tool: &Path) -> DaemonSessionHost {
     let config_dir = tempfile::tempdir().unwrap();
     let config_path = config_dir.path().join("daemon.yaml");
     std::fs::write(
@@ -186,13 +197,25 @@ allowed_tools:
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
-    .with_github_cli(GithubCli::at(
-        gh,
-        Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
-            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-            tddy_fs_testing::disk_fs(),
-        )),
-    ))
+}
+
+#[test]
+fn a_host_given_no_gh_refuses_its_token_by_name() {
+    // Given a host that was given no gh
+    let data_dir = tempfile::tempdir().unwrap();
+    let host = a_daemon_given_no_gh(data_dir.path(), Path::new("/bin/true"));
+
+    // When its gh is asked for a token
+    let refusal = host
+        .github_cli()
+        .auth_token(&current_username(), "github.com")
+        .expect_err("a host given no gh answers no token");
+
+    // Then the refusal names what is missing
+    assert_eq!(
+        refusal.to_string(),
+        "gh could not answer: this host was given no gh"
+    );
 }
 
 /// What a tool session's child recorded it was started with.

@@ -70,9 +70,10 @@ resume, in this order:
 
 A recorded source that cannot be read resolves nothing, logged; the session does not silently take
 the row's source instead. `LaunchHost::session_identity` implements this through
-`SessionAccountAccess::session_identity_in`, and `DaemonSessionHost::with_github_cli(GithubCli)`
-injects the `gh` it asks, through `SessionAccountAccess::with_github_cli` (production resolves `gh` on the spawned child's `PATH` per call, so one
-installed after the daemon started is found).
+`SessionAccountAccess::session_identity_in`, and `DaemonSessionHost::with_github_cli(impl HostGithubCli)`
+gives the host the `gh` it asks, through `SessionAccountAccess::with_github_cli`. A host given none
+refuses every question with `gh could not answer: this host was given no gh`. `tddy-daemon` gives it the
+`gh` on the spawned child's `PATH`, resolved per call, so one installed after the daemon started is found.
 
 ### Local gh
 
@@ -220,7 +221,7 @@ socket, token over the real socket, two sessions two accounts, no cross-session 
 refusals, `GITHUB_TOKEN` rescues nothing, delete unregisters, stop and restart),
 `src/connection_service/session_acting_identity_tests.rs` (pinning), `host_session_socket_tests.rs`,
 `user_socket_tests.rs` (`a_supervised_daemon_serves_host_session_and_agent_tool_calls_on_one_user_socket`,
-`a_supervised_host_session_refusal_names_users_yaml`, the cross-crate prefix pin). Local gh: `tests/tool_session_local_gh.rs` (the real start and
+`a_supervised_host_session_refusal_names_users_yaml`, the cross-crate prefix pin). Local gh: `whole/wiring-tests/tests/tool_session_local_gh.rs` (the real start and
 resume into a recording tool, driven by the `a_gh_cli` stub: the `gh` login's commit pairs, an
 Enterprise host, the source entry, a logged-out `gh`, a start naming the source on a host whose row was
 never set, resume from the recorded source and from the row, and no daemon token variable reaching

@@ -85,7 +85,8 @@ fn refusal_view(refusal: &EngineRefusal) -> PropagateWorkItemResponse {
 #[derive(Clone)]
 pub(crate) struct GitEnvSource {
     pub(crate) identity: SessionAccountAccess,
-    pub(crate) github_cli: tddy_host_service::GithubCli,
+    pub(crate) github_cli:
+        std::sync::Arc<dyn tddy_host_service_api::api::github_cli::HostGithubCli>,
     pub(crate) clients: crate::exec_tool::work_queue_tools::AttachedGithub,
     pub(crate) terminals:
         tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore,

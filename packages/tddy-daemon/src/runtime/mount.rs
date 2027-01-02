@@ -61,7 +61,7 @@ pub(super) struct Shared {
     /// (`#automations` 2/4).
     pub(super) automation_cues:
         std::sync::Mutex<Option<tddy_daemon_rpc::exec_tool::automation_runner::AutomationCues>>,
-    pub(super) host_prompts: Arc<dyn tddy_session_lifecycle::host_prompts::HostPromptRegistry>,
+    pub(super) host_prompts: Arc<dyn tddy_host_service::host_prompts::HostPromptRegistry>,
     /// The queue's item state on this daemon: what records a session's lifecycle on its work item
     /// wherever the queue is held, and what takes another daemon's item state (`#queue-truth`
     /// 4/12). Its routes are attached once the RPC handlers exist.
@@ -387,8 +387,8 @@ impl BuildContext {
         // never syncs a room at all. Recorded at startup so `first_seen` for this machine means
         // "since tddy first ran here" rather than "since a browser first asked".
         if let Err(e) = host_registry.record_sighting(
-            &tddy_session_lifecycle::host_registry::local_host_sighting(config),
-            tddy_session_lifecycle::host_registry::now_unix_ms(),
+            &tddy_host_service::host_registry::local_host_sighting(config),
+            tddy_host_service::host_registry::now_unix_ms(),
         ) {
             log::warn!("host registry: could not record this daemon's own entry: {e}");
         }
@@ -434,7 +434,7 @@ impl BuildContext {
                             room_slot.clone(),
                         ),
                     )
-                        as Arc<dyn tddy_session_lifecycle::multi_host::EligibleDaemonSource>,
+                        as Arc<dyn tddy_host_service::multi_host::EligibleDaemonSource>,
                     common_room_livekit_room: room_slot,
                 })
             }

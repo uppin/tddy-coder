@@ -75,6 +75,16 @@ impl HostGithubCli for GithubCli {
     fn auth_token(&self, os_user: &str, hostname: &str) -> Result<String, GithubCliRefusal> {
         GithubCli::auth_token(self, os_user, hostname)
     }
+
+    fn api_with_headers(
+        &self,
+        os_user: &str,
+        hostname: &str,
+        path: &str,
+        if_none_match: Option<&str>,
+    ) -> Result<(String, i32), GithubCliRefusal> {
+        GithubCli::api_with_headers(self, os_user, hostname, path, if_none_match)
+    }
 }
 
 impl GithubCli {

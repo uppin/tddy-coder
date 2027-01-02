@@ -9,6 +9,9 @@
 //!
 //! Single-daemon materialization behavior lives in `tests/staging_rpc_acceptance.rs`.
 
+mod peer_discovery;
+
+use peer_discovery::wait_until_peer_discovered;
 use std::path::PathBuf;
 use std::sync::Arc;
 use std::time::Duration;
@@ -30,7 +33,7 @@ use tddy_service::proto::session::{
 use tddy_service::proto::session_files::UploadStagedAttachmentChunkRequest;
 use tddy_service::proto::types::HostDocumentScope;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_session_lifecycle::test_util::{wait_until_peer_discovered, TEST_TOKEN};
+use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
 type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;

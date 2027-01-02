@@ -385,7 +385,7 @@ test //packages/tddy-session-lifecycle:test-no_agent_name_gates
 test //packages/tddy-session-lifecycle:test-opencode_cli_session
 test //packages/tddy-session-lifecycle:test-operator_session_starter_unit
 test //packages/tddy-session-lifecycle/whole/worktree-tests:test-orchestrator_session_acceptance
-test //packages/tddy-session-lifecycle:test-passphrase_notices_acceptance
+test //packages/tddy-session-lifecycle/whole/wiring-tests:test-passphrase_notices_acceptance
 test //packages/tddy-session-lifecycle:test-pr_stack_spawn_args
 test //packages/tddy-session-lifecycle/whole/wiring-tests:test-remote_managed_worktree_acceptance
 test //packages/tddy-session-lifecycle:test-resume_session_requires_a_recorded_tool_path
@@ -435,7 +435,7 @@ test //packages/tddy-session-lifecycle:test-terminal_session_usage_acceptance
 test //packages/tddy-session-lifecycle/whole/wiring-tests:test-token_renewal_constants_agree
 test //packages/tddy-session-lifecycle:test-tool_session_git_identity
 test //packages/tddy-session-lifecycle:test-tool_session_liveness_acceptance
-test //packages/tddy-session-lifecycle:test-tool_session_local_gh
+test //packages/tddy-session-lifecycle/whole/wiring-tests:test-tool_session_local_gh
 test //packages/tddy-session-lifecycle/whole/wiring-tests:test-trunk_watch_vaults_acceptance
 test //packages/tddy-session-lifecycle/whole/worktree-tests:test-unified_worktree_base_acceptance
 test //packages/tddy-session-lifecycle:test-usage_context_acceptance

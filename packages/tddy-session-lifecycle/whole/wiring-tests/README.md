@@ -16,5 +16,7 @@ wire it to another deep module's implementation, which `tddy-session-lifecycle` 
   `agent_capture_notification.rs` (a capture taken before a kill raises a notification naming it)
   install the OS's real capturer of `tddy-process-capture`, whose api alone `tddy-session-lifecycle`
   names (`P594` cut).
+- `tool_session_local_gh.rs` gives the host the `gh` of `tddy-host-service`, and
+  `passphrase_notices_acceptance.rs` raises prompts on its registry and askpass endpoint (`P295` cut).
 
 The fixtures stay in `packages/tddy-session-lifecycle/tests/` and are named with `#[path]`.

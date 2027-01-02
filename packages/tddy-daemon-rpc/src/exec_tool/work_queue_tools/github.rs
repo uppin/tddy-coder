@@ -9,7 +9,7 @@ use std::sync::Arc;
 use tddy_agent_launch::session_acting_identity::{local_gh_github_token, SessionAccountAccess};
 use tddy_github_api::api::pr_api::owner_repo_from_remote_url;
 use tddy_github_api::api::stacks::GithubStackApi;
-use tddy_host_service::GithubCli;
+use tddy_host_service_api::api::github_cli::HostGithubCli;
 use tddy_projects::project_storage::{
     effective_integration_base_ref_for_project, find_project_on, ProjectData,
 };
@@ -31,7 +31,7 @@ pub(super) struct GithubSource {
     /// The signed-in person's vault, which a project's assigned GitHub account is read from.
     pub(super) identity: SessionAccountAccess,
     /// The `gh` a Local gh project's token is asked of.
-    pub(super) github_cli: GithubCli,
+    pub(super) github_cli: Arc<dyn HostGithubCli>,
     pub(super) clients: AttachedGithub,
 }
 
