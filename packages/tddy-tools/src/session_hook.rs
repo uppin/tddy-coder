@@ -25,10 +25,10 @@
 use clap::Args;
 use prost::Message as _;
 use std::io::Read;
-use tddy_core::{parse_hook_event, ASK_USER_QUESTION_TOOL};
 use tddy_service_interface::proto::activity::{
     ReportAgentActivityRequest, ReportSessionStatusRequest, ReportSessionStatusResponse,
 };
+use tddy_session_activity_rules::hook_status::{parse_hook_event, ASK_USER_QUESTION_TOOL};
 
 mod await_answer;
 pub mod process_kill_guard;

@@ -206,3 +206,6 @@ Build the test targets of `tddy-tools` (and `whole`), `tddy-tools-cli`, `tddy-to
 - **Hand moves (operator, engine under investigation):** the seven of § 4 and the five of § 5.
 - **Self-review of the contract against this document:** one row, one edge in the guard's output, and every `tddy_core` name in `tddy-tools/src` and `tddy-tools/tests` has a row in the table above.
   No part is a cascade: nothing needs an edge that is not allowed today, so no follow-up node is cut. Remove from `tddy-changeset`, `tddy-toolcall` and `tddy-agent-backend` any dependency the moves leave unused.
+- **Found while building:** `cli::run_list_actions`, `cli::run_invoke_action`, their relay legs and `session_actions_cli` lose their `fs` parameter too (the engine behind the port holds it), so
+  `tddy-tools-cli/src/main.rs` changes those two calls. All three unit tests of `client_wire.rs` stay in `toolcall/mod.rs` (module `client_wire_tests`), not the one the table names. Removed as unused:
+  `anyhow` of `tddy-changeset`, `serial_test` of `tddy-session-actions` (now a dev-dependency of `tddy-session-store`).

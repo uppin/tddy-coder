@@ -37,7 +37,7 @@ production lines.
 | `changeset` | `changeset.yaml`: the model and work-queue records from the format library; the merge into a run here — the atomic IO and the on-disk stack are the `api`'s `store` (re-exported at the old paths), and the graph decisions (`WorkQueueGraph`: `topo_order`, `base_ref_for_spawn`) are a trait of the `store`, implemented here over the format library's type |
 | `branch_worktree_intent` | new branch from a base, or work on a selected branch; the persisted intent's field validation lives in the format library, re-exported here |
 | `session_lifecycle` | the unified session directory's bootstrap (its `SessionLifecycleBootstrap` trait is the `api`'s `store`'s; the production default `UnifiedSessionTreeBootstrap` here); its pure path layout and id validation live in the format library |
-| `session_metadata`, `session_agent`, `session_activity`, `session_label`, `session_participant_metadata`, `session_context` | the per-session files beside the changeset; `.session.yaml`'s `harness_resume_token` is the handle a CLI harness printed on exit for resuming its conversation ([architecture](docs/architecture.md#harness-resume-token-session_metadata)) |
+| `session_metadata`, `session_agent`, `session_activity`, `session_label`, `session_participant_metadata` | the per-session files beside the changeset; `.session.yaml`'s `harness_resume_token` is the handle a CLI harness printed on exit for resuming its conversation ([architecture](docs/architecture.md#harness-resume-token-session_metadata)) |
 | `agent_activity` | the per-session agent tool-call log |
 | `elapsed_format`, `source_path` | small helpers |
 

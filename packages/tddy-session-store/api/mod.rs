@@ -9,4 +9,5 @@
 
 pub mod error;
 pub mod output;
+pub mod session_action_gate;
 pub mod session_actions;

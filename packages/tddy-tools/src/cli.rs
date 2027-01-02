@@ -15,12 +15,13 @@ use clap::Parser;
 use std::io::{self, Read};
 use std::path::PathBuf;
 
+use crate::host_ports::dispatch_toolcall;
 use crate::session_actions_cli;
 use relay::{relay_ask, relay_invoke_action, relay_list_actions, relay_submit, relay_transition};
-use tddy_core::toolcall::{
-    dispatch_toolcall, AskQuestionItem, AskRequest, AskResponse, InvokeActionRelayRequest,
-    InvokeActionRelayResponse, ListActionsRelayRequest, ListActionsRelayResponse, SubmitRequest,
-    SubmitResponse, TransitionRequest,
+use tddy_toolcall_api::api::client_wire::{
+    AskQuestionItem, AskRequest, AskResponse, InvokeActionRelayRequest, InvokeActionRelayResponse,
+    ListActionsRelayRequest, ListActionsRelayResponse, SubmitRequest, SubmitResponse,
+    TransitionRequest,
 };
 use tddy_workflow_recipes_api::api::goal_schemas::{GoalSchemas, SchemaError};
 
@@ -377,15 +378,14 @@ pub use crate::cli::changeset_commands::{
     run_list_schemas, run_persist_changeset_workflow, run_set_session_context,
 };
 
-pub async fn run_list_actions(fs: &dyn tddy_fs_contract::Fs, args: ListActionsArgs) -> Result<()> {
+pub async fn run_list_actions(args: ListActionsArgs) -> Result<()> {
     if let Some(socket_path) = std::env::var_os("TDDY_SOCKET") {
-        relay_list_actions(fs, std::path::Path::new(&socket_path), &args).await?;
+        relay_list_actions(std::path::Path::new(&socket_path), &args).await?;
     } else {
         let session_dir = args.session_dir.as_deref().ok_or_else(|| {
             anyhow::anyhow!("--session-dir is required when TDDY_SOCKET is not set")
         })?;
         session_actions_cli::run_list_actions(
-            fs,
             session_dir,
             args.path.as_deref(),
             args.query.as_deref(),
@@ -396,17 +396,14 @@ pub async fn run_list_actions(fs: &dyn tddy_fs_contract::Fs, args: ListActionsAr
     Ok(())
 }
 
-pub async fn run_invoke_action(
-    fs: &dyn tddy_fs_contract::Fs,
-    args: InvokeActionArgs,
-) -> Result<()> {
+pub async fn run_invoke_action(args: InvokeActionArgs) -> Result<()> {
     if let Some(socket_path) = std::env::var_os("TDDY_SOCKET") {
-        relay_invoke_action(fs, std::path::Path::new(&socket_path), &args).await?;
+        relay_invoke_action(std::path::Path::new(&socket_path), &args).await?;
     } else {
         let session_dir = args.session_dir.as_deref().ok_or_else(|| {
             anyhow::anyhow!("--session-dir is required when TDDY_SOCKET is not set")
         })?;
-        session_actions_cli::run_invoke_action(fs, session_dir, &args.action, &args.data)?;
+        session_actions_cli::run_invoke_action(session_dir, &args.action, &args.data)?;
     }
     Ok(())
 }

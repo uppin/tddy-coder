@@ -17,8 +17,8 @@
 //! in-crate cycle into a cross-crate one — the error step zero exists to prevent.
 //!
 //! Three of the eight have since left, and with them the last edge that pointed back out of here.
-//! `env_non_empty` is `tddy_core::spawn_env::env_non_empty` — a rule about environment variables
-//! rather than about MCP, so it went to the crate both sides already depend on.
+//! `env_non_empty` is `tddy_agent_backend_spawn_env::env_non_empty` — a rule about environment
+//! variables rather than about MCP, so it went to the library both sides can depend on.
 //! `seed_subagents_or_report` and the `subagents_from_env` it reads followed the roster to
 //! `tddy_discovery::roster`, where the seed belongs with the registry it seeds; and
 //! `subagent_error_json` followed the conversation runtime to
@@ -26,7 +26,7 @@
 //! What is left points one way: `tddy-tools` depends on `tddy-discovery`, and nothing in
 //! `tddy-discovery` names this crate.
 
-use tddy_core::spawn_env::env_non_empty;
+use tddy_agent_backend_spawn_env::env_non_empty;
 use tddy_discovery::subagent::{CodebaseAccess, SubagentConfig, SubagentRegistry, SubagentSession};
 use tddy_discovery::subagent_runtime::ProviderQueue;
 

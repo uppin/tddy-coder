@@ -9,9 +9,6 @@ description = "The changeset manifest, the PR-stack model, the unified session d
 testing = []
 
 [dependencies]
-# `session_context` moved in from `tddy-tools` with `anyhow::Result` and `with_context` messages
-# that are part of what the CLI prints (see `tddy-core`'s manifest).
-anyhow = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 log = "0.4"
 serde = { version = "1", features = ["derive"] }

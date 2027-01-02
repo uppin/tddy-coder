@@ -19,14 +19,10 @@ mod paths;
 pub mod runtime;
 mod session_dir;
 mod summary;
-mod tool_gate;
 mod validate;
 
 pub use arch::ensure_action_architecture;
-pub use authoring::{
-    author_prompt, extract_manifest_yaml, prevalidate_manifest_yaml, MAX_AUTHOR_ATTEMPTS,
-    MAX_MANIFEST_BYTES,
-};
+pub use authoring::{prevalidate_manifest_yaml, MAX_MANIFEST_BYTES};
 pub use engine::FsSessionActionEngine;
 pub use invoke::{finalize_invocation_record, invoke_action_core, run_manifest_command};
 pub use list::{
@@ -41,14 +37,14 @@ pub use runtime::action_manifest_to_spec;
 pub use runtime::run_manifest_blocking;
 pub use runtime::set_action_runtime;
 pub use runtime::set_tasks_factory;
-pub use session_dir::{
-    invoke_action_in_session_dir_on, list_actions_in_session_dir, ListActionsResponse,
-};
+pub use session_dir::{invoke_action_in_session_dir_on, list_actions_in_session_dir};
 pub use summary::{
     invocation_record_summary_value, parse_test_summary_from_process_output, TestSummary,
 };
-pub use tddy_session_store_api::api::session_actions::{
-    classify_session_actions_exit_code, SessionActionsError,
+pub use tddy_session_store_api::api::session_action_gate::{
+    session_action_tools_enabled, SESSION_ACTION_TOOLS_ENV,
 };
-pub use tool_gate::{session_action_tools_enabled, SESSION_ACTION_TOOLS_ENV};
+pub use tddy_session_store_api::api::session_actions::{
+    classify_session_actions_exit_code, ListActionsResponse, SessionActionsError,
+};
 pub use validate::{validate_action_arguments_json, validate_authored_manifest};

@@ -7,7 +7,8 @@ use crate::cli::SetSessionContextArgs;
 use anyhow::{Context, Result};
 use log::info;
 use std::path::PathBuf;
-use tddy_core::{read_changeset_on, write_changeset_on, ChangesetWorkflow};
+use tddy_changeset_api::api::store::{read_changeset_on, write_changeset_on};
+use tddy_changeset_format::changeset::ChangesetWorkflow;
 use tddy_workflow_recipes_api::api::goal_schemas::GoalSchemas;
 
 pub fn run_list_schemas(schemas: &dyn GoalSchemas, _args: ListSchemasArgs) -> Result<()> {
@@ -81,10 +82,5 @@ pub fn run_set_session_context(
         anyhow::anyhow!("TDDY_WORKFLOW_SESSION_ID is required for set-session-context")
     })?;
     let workflow_dir = PathBuf::from(session_dir).join(".workflow");
-    tddy_core::session_context::apply_session_context_merge_on(
-        fs,
-        &workflow_dir,
-        &session_id,
-        &patch,
-    )
+    crate::session_context::apply_session_context_merge_on(fs, &workflow_dir, &session_id, &patch)
 }

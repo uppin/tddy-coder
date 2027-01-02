@@ -101,6 +101,37 @@ pub trait SessionActionEngine: ActionSummaryLister {
     ) -> Result<Value, SessionActionsError>;
 }
 
+/// The `list-actions` JSON response: a page of summaries plus the paging coordinates it answers.
+#[derive(Debug, Serialize)]
+pub struct ListActionsResponse {
+    pub actions: Vec<ActionSummary>,
+    pub total: usize,
+    pub offset: usize,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub limit: Option<usize>,
+}
+
+/// The session actions reached from a session directory alone, when there is no host to relay to.
+pub trait SessionDirActions: Send + Sync {
+    /// List the actions discoverable from `session_dir`, paged by `query`.
+    fn list_actions_in_session_dir(
+        &self,
+        session_dir: &Path,
+        query: &DiscoveryQuery,
+    ) -> Result<ListActionsResponse, SessionActionsError>;
+
+    /// Invoke `action_id` with `data_json` against the actions discoverable from `session_dir`.
+    fn invoke_action_in_session_dir(
+        &self,
+        session_dir: &Path,
+        action_id: &str,
+        data_json: &str,
+    ) -> Result<Value, SessionActionsError>;
+
+    /// Parse, bound and check an authored manifest before a host round trip is spent on it.
+    fn prevalidate_manifest_yaml(&self, yaml: &str) -> Result<ActionManifest, String>;
+}
+
 /// Parsed quantitative test summary aligned with cargo's "test result: …" line.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct TestSummary {

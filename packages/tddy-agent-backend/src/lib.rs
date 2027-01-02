@@ -8,7 +8,8 @@ pub mod adapters;
 pub mod backend;
 pub mod provider_route;
 pub mod provider_route_file;
-pub mod session_pointer;
+// The session pointer, in the `session-pointer` part (#flat-t4 69a), at the path it was reached by.
+pub use tddy_agent_backend_session_pointer as session_pointer;
 pub use tddy_agent_backend_spawn_env as spawn_env;
 // The environment an agent process starts from, in the `spawn-env` part (#flat-t4 18).
 pub use tddy_agent_backend_spawn_env::agent_env;

@@ -3,9 +3,9 @@
 
 use crate::cli::output_error;
 use crate::cli::read_input;
+use crate::host_ports::dispatch_toolcall;
 use anyhow::Result;
 use clap::Parser;
-use tddy_core::toolcall::dispatch_toolcall;
 
 /// Start a session in this session's project, linked to it (grill-me handoff): `StartSession`'s
 /// arguments.

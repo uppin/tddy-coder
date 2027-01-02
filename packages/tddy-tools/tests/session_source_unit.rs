@@ -9,7 +9,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use pretty_assertions::assert_eq;
-use tddy_core::session_pointer::{SessionPointerOwner, SESSION_POINTER_FILENAME};
+use tddy_agent_backend_session_pointer::{SessionPointerOwner, SESSION_POINTER_FILENAME};
 use tddy_tools::session_source::{
     resolve_session, resolve_session_with_file, ResolvedSession, SessionNotFound, SessionSource,
     UnreadablePointerCause,

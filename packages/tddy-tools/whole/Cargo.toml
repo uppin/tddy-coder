@@ -32,3 +32,8 @@ tddy-task-contract = { path = "../../tddy-task/contract" }
 rmcp = { version = "1", features = ["server", "transport-io", "schemars", "macros"] }
 serial_test = "3"
 tddy-tool-engine = { path = "../../tddy-tool-engine" }
+# `github_credential_acceptance.rs` (a session host over `tddy-stdio`) and `list_models_catalog.rs`.
+clap = { version = "4", features = ["derive"] }
+tddy-stdio-testing = { path = "../../tddy-stdio-testing" }
+tempfile = "3"
+tokio = { version = "1", features = ["macros", "rt", "rt-multi-thread", "net"] }

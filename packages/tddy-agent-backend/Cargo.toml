@@ -25,6 +25,8 @@ tddy-workflow = { path = "../tddy-workflow" }
 # `tool_use_detail`: the one-line detail of a tool call, shared with the transcript replay.
 tddy-changeset-format = { path = "../tddy-changeset/format" }
 tddy-agent-backend-spawn-env = { path = "spawn-env" }
+# The session pointer (`session_pointer`), in its own library part; re-exported here at its old path.
+tddy-agent-backend-session-pointer = { path = "session-pointer" }
 # The hooks codec (`claude_hooks`, `antigravity_hooks`, `muse_hooks`, `cursor_hooks`,
 # `remote_hook_command`), in its own library part; re-exported here at its old paths.
 tddy-agent-backend-hooks = { path = "hooks" }

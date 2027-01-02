@@ -326,6 +326,16 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
     ))
     .expect("the facilitating-daemon link is installed once, at startup");
 
+    // Once, before anything asks the session's host or reads a session directory's actions.
+    let disk: Arc<dyn tddy_fs::Fs> = Arc::new(tddy_fs::DiskFs);
+    tddy_tools::host_ports::install_host_ports(tddy_tools::host_ports::HostPorts {
+        toolcall: Arc::new(tddy_toolcall::toolcall::SocketToolcallClient::new(
+            Arc::clone(&disk),
+        )),
+        session_actions: Arc::new(tddy_core::session_actions::FsSessionActionEngine::new(disk)),
+    })
+    .expect("the host ports are installed once, at startup");
+
     if args.mcp {
         return run_mcp_server().await;
     }
@@ -368,8 +378,8 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
         Some(Subcommand::PersistChangesetWorkflow(s)) => {
             cli::run_persist_changeset_workflow(&tddy_fs::DiskFs, &EmbeddedGoalSchemas, s)?
         }
-        Some(Subcommand::ListActions(s)) => cli::run_list_actions(&tddy_fs::DiskFs, s).await?,
-        Some(Subcommand::InvokeAction(s)) => cli::run_invoke_action(&tddy_fs::DiskFs, s).await?,
+        Some(Subcommand::ListActions(s)) => cli::run_list_actions(s).await?,
+        Some(Subcommand::InvokeAction(s)) => cli::run_invoke_action(s).await?,
         Some(Subcommand::BuildList(s)) => {
             tddy_bsp::build_cli::run_build_list(local_build_engine()?, &SocketToolcallRelay, s)
                 .await?
@@ -403,7 +413,12 @@ async fn run(args: Args, log_dest: LogDestination) -> Result<()> {
         Some(Subcommand::Monitor(s)) => std::process::exit(monitor_cli::run_monitor(s).await),
         Some(Subcommand::Send(s)) => std::process::exit(send_cli::run_send(s).await),
         Some(Subcommand::ListModels(s)) => {
-            tddy_tools::list_models::run_list_models(&s, &agent_models_catalog(&s)?).await?
+            tddy_tools::list_models::run_list_models(
+                &s,
+                &agent_models_catalog(&s)?,
+                &tddy_core::adapters::LaunchAdapters::builtin(),
+            )
+            .await?
         }
         Some(Subcommand::Analyze(s)) => tddy_code_analysis::analyze_cli::run(s, &tddy_fs::DiskFs)?,
         Some(Subcommand::Restructure(s)) => {

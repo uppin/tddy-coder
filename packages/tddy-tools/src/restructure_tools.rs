@@ -10,13 +10,13 @@
 //! are documented on that executor.
 //!
 //! Merged into the server only when the host set `TDDY_RESTRUCTURE_TOOLS`
-//! ([`tddy_core::toolcall::restructure::restructure_tools_enabled`]) — the `TDDY_LSP_TOOLS`
+//! ([`tddy_toolcall_api::api::restructure::restructure_tools_enabled`]) — the `TDDY_LSP_TOOLS`
 //! precedent — so a session whose host manages no index is never offered a tool nothing answers.
 //!
 //! Lives in its own module rather than `server.rs`, which is over its size budget.
 
 use rmcp::handler::server::router::tool::ToolRouter;
-use tddy_core::toolcall::restructure::RESTRUCTURE_TOOL_NAMES;
+use tddy_toolcall_api::api::restructure::RESTRUCTURE_TOOL_NAMES;
 
 use crate::mcp_primitives::RemoteToolDef;
 use crate::server::{dynamic_tool_router, PermissionServer};

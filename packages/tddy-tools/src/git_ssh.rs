@@ -17,8 +17,10 @@
 use std::os::unix::process::CommandExt as _;
 
 use clap::Args;
-use tddy_core::toolcall::{request_ssh_key, SshKeyRequest, SshKeyResponse};
 use tddy_ssh_key_api::api::SshDestination;
+use tddy_toolcall_api::api::ssh_key::{SshKeyRequest, SshKeyResponse};
+
+use crate::host_ports::host_ports;
 
 /// `tddy-tools git-ssh` takes exactly what git passes to its `GIT_SSH_COMMAND`.
 #[derive(Debug, Args)]
@@ -89,11 +91,11 @@ const SETTLE_OWN_SSH_KEY: &str = "SettleOwnSshKey";
 /// owner to answer its passphrase prompt.
 pub async fn request_ssh_key_over_the_daemon(
     session: &crate::notify_cli::NotifySession,
-    request: &tddy_core::toolcall::SshKeyRequest,
-) -> tddy_core::toolcall::SshKeyResponse {
+    request: &SshKeyRequest,
+) -> SshKeyResponse {
     use prost::Message as _;
 
-    let refused = |reason: String| tddy_core::toolcall::SshKeyResponse::Refused { reason };
+    let refused = |reason: String| SshKeyResponse::Refused { reason };
     let request = tddy_service_interface::proto::activity::SettleOwnSshKeyRequest {
         session_id: session.session_id.clone(),
         hook_token: session.hook_token.clone(),
@@ -125,7 +127,7 @@ pub async fn request_ssh_key_over_the_daemon(
     };
     match tddy_service_interface::proto::activity::OwnSshKeyOutcome::try_from(answer.outcome) {
         Ok(tddy_service_interface::proto::activity::OwnSshKeyOutcome::Ready) => {
-            tddy_core::toolcall::SshKeyResponse::Ready {
+            SshKeyResponse::Ready {
                 agent_socket: Some(answer.agent_socket).filter(|socket| !socket.is_empty()),
             }
         }
@@ -133,10 +135,10 @@ pub async fn request_ssh_key_over_the_daemon(
             refused(answer.reason)
         }
         Ok(tddy_service_interface::proto::activity::OwnSshKeyOutcome::Expired) => {
-            tddy_core::toolcall::SshKeyResponse::Expired
+            SshKeyResponse::Expired
         }
         Ok(tddy_service_interface::proto::activity::OwnSshKeyOutcome::Cancelled) => {
-            tddy_core::toolcall::SshKeyResponse::Cancelled
+            SshKeyResponse::Cancelled
         }
         _ => refused("the daemon answered without a usable outcome".to_string()),
     }
@@ -168,7 +170,18 @@ pub async fn run_git_ssh(args: GitSshArgs) -> i32 {
     let answer = match std::env::var_os("TDDY_SOCKET").map(std::path::PathBuf::from) {
         // The session's host is the process the wrapper runs in: ask it over its toolcall socket.
         Some(socket) => {
-            await_the_answer(&destination.host, request_ssh_key(Some(&socket), &request)).await
+            let ports = match host_ports() {
+                Ok(ports) => ports,
+                Err(error) => {
+                    eprintln!("tddy: git-ssh: {error}");
+                    return 2;
+                }
+            };
+            await_the_answer(
+                &destination.host,
+                ports.toolcall.request_ssh_key(Some(&socket), &request),
+            )
+            .await
         }
         // No toolcall socket: this agent runs on a target, and its daemon is asked over the
         // session's own-session path, the way `tddy-tools notify` reaches it.

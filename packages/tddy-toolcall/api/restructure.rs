@@ -6,8 +6,8 @@
 //! `Lsp*` tools, and answered there against the warm index the daemon manages.
 //!
 //! This module is the port, mirroring [`super::lsp`]: the tool names, the env var the host sets
-//! when it can serve them, and the [`RestructureExecutor`] trait. The env gate and the process-wide
-//! slot are the relay implementation's (`tddy_toolcall::toolcall::restructure`). The executor
+//! when it can serve them, the env gate, and the [`RestructureExecutor`] trait. The process-wide
+//! slot is the relay implementation's (`tddy_toolcall::toolcall::restructure`). The executor
 //! itself lives with the index client (`tddy_lsp_executor::restructure_via_index`), so neither
 //! `tddy-tool-engine` nor the in-jail `tddy-tools` takes on the restructure engine as a dependency.
 
@@ -27,6 +27,12 @@ pub const RESTRUCTURE_TOOL_NAMES: [&str; 6] = [
     "restructure_plans",
     "restructure_anchors",
 ];
+
+/// Whether the restructure tools should be exposed for this session (the `TDDY_RESTRUCTURE_TOOLS`
+/// gate). A blank value counts as unset.
+pub fn restructure_tools_enabled() -> bool {
+    std::env::var(RESTRUCTURE_TOOLS_ENV).is_ok_and(|value| !value.trim().is_empty())
+}
 
 /// Answers the `restructure_*` tools for a session's worktree.
 ///

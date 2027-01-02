@@ -19,7 +19,7 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
-use tddy_core::session_pointer::SessionPointerOwner;
+use tddy_agent_backend_session_pointer::{SessionPointer, SessionPointerOwner};
 
 /// Which of the three sources named the session.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -126,7 +126,7 @@ pub fn resolve_session(
 /// Validates that `pointer` is usable on this host and converts it into a [`ResolvedSession`].
 fn resolve_pointer(
     path: PathBuf,
-    pointer: tddy_core::session_pointer::SessionPointer,
+    pointer: SessionPointer,
 ) -> Result<ResolvedSession, SessionNotFound> {
     if let Some(cause) = unusable_on_this_host(&pointer) {
         return Err(SessionNotFound::UnreadablePointer { path, cause });
@@ -144,9 +144,7 @@ fn resolve_pointer(
 /// Why `pointer` cannot be used from this host, when its owner runs here: the owner is gone, or
 /// the socket it names does not exist. An owner on another host (an ssh target) is not checked —
 /// its pid and its socket path are that host's — and neither is a pointer without an owner.
-fn unusable_on_this_host(
-    pointer: &tddy_core::session_pointer::SessionPointer,
-) -> Option<UnreadablePointerCause> {
+fn unusable_on_this_host(pointer: &SessionPointer) -> Option<UnreadablePointerCause> {
     let owner = pointer
         .owner
         .as_ref()
@@ -206,12 +204,10 @@ pub fn resolve_session_with_file(
         });
     }
     if let Some(path) = explicit_session_file {
-        let pointer =
-            tddy_core::session_pointer::read_session_pointer_on(fs, path).map_err(|e| {
-                SessionNotFound::UnreadablePointer {
-                    path: e.path,
-                    cause: UnreadablePointerCause::Invalid(e.reason),
-                }
+        let pointer = tddy_agent_backend_session_pointer::read_session_pointer_on(fs, path)
+            .map_err(|e| SessionNotFound::UnreadablePointer {
+                path: e.path,
+                cause: UnreadablePointerCause::Invalid(e.reason),
             })?;
         return match pointer {
             Some(pointer) => resolve_pointer(path.to_path_buf(), pointer),

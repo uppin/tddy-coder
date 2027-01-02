@@ -1,0 +1,18 @@
+[package]
+name = "tddy-agent-backend-session-pointer"
+version = "0.1.0"
+edition = "2021"
+description = "How a tddy-tools a headless agent runs finds its session: the session pointer file and its reader (part of tddy-agent-backend)"
+
+[lib]
+name = "tddy_agent_backend_session_pointer"
+path = "src/lib.rs"
+
+[dependencies]
+# `#fs-port`: the pointer is read and written through the port.
+tddy-fs-contract = { path = "../../tddy-fs/contract" }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+
+[target.'cfg(unix)'.dependencies]
+libc = "0.2"

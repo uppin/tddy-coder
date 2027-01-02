@@ -25,12 +25,12 @@ production lines.
 
 | Module | Owns |
 |---|---|
-| `backend` | `CodingBackend`, `SpecBackend`, `SharedBackend`, every backend, `InvokeRequest`/`InvokeResponse`, `model_catalog`, `ToolExecutor` |
+| `backend` | `CodingBackend`, `SpecBackend`, `SharedBackend`, every backend, `InvokeRequest`/`InvokeResponse`, `ToolExecutor` |
 | `stream` | the Claude, Cursor and Codex stream parsers, `ProgressEvent` |
 | `token_accounting` | `TokenUsage`, `ConversationRecord` |
 | `claude_argv`, `claude_hooks`, `cursor_hooks`, `antigravity_hooks` | launch argv and hook config (`antigravity_hooks` builds `.tddy/agy/<session_id>/.agents/hooks.json` for `--protocol antigravity`); the hooks modules are the library part `hooks` (`tddy-agent-backend-hooks`), re-exported here |
 | `spawn_env` | `env_non_empty`, `agent_env` (the `spawn-env` part) |
-| `session_pointer` | `SESSION_POINTER_FILENAME`, `SESSION_TOOLS_BIN_SUBDIR`, `SESSION_TOOLS_WRAPPER_NAME`, `SessionPointer`, `SessionPointerOwner`, `read_session_pointer_on`, `write_session_tools_wrapper_on`, `render_session_tools_wrapper`, `prepend_path_entry` |
+| `session_pointer` | `SESSION_POINTER_FILENAME`, `SESSION_TOOLS_BIN_SUBDIR`, `SESSION_TOOLS_WRAPPER_NAME`, `SessionPointer`, `SessionPointerOwner`, `read_session_pointer_on`, `write_session_tools_wrapper_on`, `render_session_tools_wrapper`, `prepend_path_entry` (the `session-pointer` part, `tddy-agent-backend-session-pointer`, re-exported here) |
 
 ## Relationship to `tddy-core`
 

@@ -10,11 +10,13 @@ tddy_rust_crate(
         "//packages/tddy-service",
         "//packages/tddy-stdio",
     ],
-    # `session_action_jobs_acceptance` runs jobs on the real action runtime, which this part injects.
+    # `session_action_jobs_acceptance` runs jobs on the real action runtime, which this part injects;
+    # `github_credential_acceptance` and `list_models_catalog` give the library its real adapters.
     dev_deps = [
         "//packages/tddy-actions",
         "//packages/tddy-core",
         "//packages/tddy-fs-testing",
+        "//packages/tddy-stdio-testing",
         "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-tools",
         "//packages/tddy-tool-engine",

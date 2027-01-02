@@ -6,7 +6,6 @@ pub mod codex_acp;
 pub mod conversation_drivers;
 pub mod headless_driver;
 mod mock;
-pub mod model_catalog;
 mod routed;
 pub mod spec_backend;
 pub mod spec_headless;
@@ -22,7 +21,6 @@ pub use codex::{
     CODEX_THREAD_ID_FILENAME,
 };
 pub use mock::MockBackend;
-pub use model_catalog::render_models_json;
 pub use spec_backend::stub_shared_backend;
 pub use stub::StubBackend;
 // The `CodingBackend` port and its values, which live in the crate's interface.
