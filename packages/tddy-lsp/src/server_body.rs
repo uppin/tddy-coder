@@ -267,10 +267,7 @@ impl LspServerBody {
         };
         let client = match handshake {
             Handshake::Answered(answer) => match *answer {
-                Ok(client) => {
-                    client.follow_root(&spec, &root_dir, observer.clone());
-                    Arc::new(client)
-                }
+                Ok(client) => Arc::new(client),
                 Err(err) => {
                     let _ = child.start_kill();
                     report_end(&record, child.wait().await);

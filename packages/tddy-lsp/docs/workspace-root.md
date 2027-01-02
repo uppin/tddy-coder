@@ -40,10 +40,13 @@ its roots with the same function, as its string error.
 A `LaunchSpec` serves every root of its language. `LaunchSpec::with_root_settings` gives it a
 `RootSettingsSource`: a command run in the root when a server is started there, before the handshake is
 timed, whose output is made into that root's `initializationOptions`, with environment variables of its
-own. A command that fails refuses the start as `ServerNotStarted`. `LspClient::describe_root_again` makes
-the settings again for a running server and, when they differ, sends `workspace/didChangeConfiguration`
-and returns once the server has been answered. `LspRegistry::release` drops a server so the next caller
-starts a fresh one. The crate knows nothing of any build system.
+own. A command that fails refuses the start as `ServerNotStarted`. `LspClient::renew` makes the
+settings again for a running server and, when they differ, stops it, waits until its process has ended, and
+starts another with them (`registry/renewal.rs`). It returns the fresh server's client, which the registry
+then holds and which keeps the old one's request timeout; requests still in flight on the old client fail,
+and its `was_replaced` says why. A client reaches its registry weakly, so renewing after the registry is
+gone is an error. `LspRegistry::release` drops a server so the next caller starts a fresh one. The crate
+knows nothing of any build system.
 
 ## Tests
 

@@ -90,9 +90,16 @@ project's `runnables` (rust-analyzer 1.94 rejects one rules_rust 0.75 writes, an
 turns `checkOnSave` off, and starts the server with `CARGO` and `CARGO_HOME` naming nothing. A project
 whose standard library is missing leaves the server's health at `warning`, which the run refuses.
 
-The server holds that description until it is given another. After an operation that changes what is built
-(a manifest, a build file, a new crate root), the next operation's resolution first has the settings made
-again and the server told (`LspClient::describe_root_again`), and waits for it to load them
-(`backends/rust/projection/redescription.rs`). A rehearsal writes nothing, so it tells nothing.
-A test binary move asks the server nothing (`RefactorKind::asks_the_server`), so it does not wait either: what
-the operations before it changed is described once, before the next operation that does ask.
+A server holds the description it was started with. After an operation that changes what is built (a
+manifest, a build file, a new crate root), the next operation's resolution first has the settings made
+again and, where they differ, goes on with a fresh server started with them (`LspClient::renew`,
+`backends/rust/projection/renewal.rs`). The fresh one loads in that operation's own warm-up, as the run's
+first server did. The old one is not told the new description instead: rust-analyzer gives back nothing it
+has analysed, so a run of many operations would hold every description's analysis at once. It has ended
+before the fresh one starts, so the two are never in memory together. A rehearsal writes nothing, so it
+renews nothing. A test binary move asks the server nothing (`RefactorKind::asks_the_server`), so it does not
+wait either: what the operations before it changed is described once, before the next operation that does
+ask.
+
+A server is replaced only by the registry that started it (`LspRegistry`), so whoever runs operations keeps
+that registry for the whole run.

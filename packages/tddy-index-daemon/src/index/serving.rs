@@ -199,7 +199,9 @@ impl WorkspaceIndex {
         };
         match answered {
             Some(Ok(answer)) => Ok(answer),
-            Some(Err(failure)) if !replaced.is_cancelled() => Err(status_of_lsp(&failure)),
+            Some(Err(failure)) if !replaced.is_cancelled() && !client.was_replaced() => {
+                Err(status_of_lsp(&failure))
+            }
             _ => Err(Status::unavailable(format!(
                 "what Bazel builds in `{}` changed while this request was in flight, so the \
                  language server it was put to was replaced: ask again",

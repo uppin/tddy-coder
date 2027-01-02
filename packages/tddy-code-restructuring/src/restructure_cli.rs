@@ -94,11 +94,13 @@ pub async fn run_with_extensions(
     let cancel = cancelled_on_interrupt();
     let rehearsal = options.dry_run;
 
-    let client = if needs_lsp_client(&options) {
+    // The registry is kept to the run's end: it is what replaces a server during the run.
+    let (client, _servers) = if needs_lsp_client(&options) {
         let observer: Arc<dyn SpawnObserver> = Arc::clone(&record) as Arc<dyn SpawnObserver>;
-        Some(start_servers(&root, &mut options, observer, tasks).await?)
+        let (client, servers) = start_servers(&root, &mut options, observer, tasks).await?;
+        (Some(client), Some(servers))
     } else {
-        None
+        (None, None)
     };
 
     let outcome = tokio::task::spawn_blocking(move || {
@@ -111,16 +113,16 @@ pub async fn run_with_extensions(
     report(outcome, rehearsal)
 }
 
-/// Start the run's servers: the shared rust-analyzer client it returns, and — for an `apply` — one
-/// server per installed language a file of the plan belongs to, its client left in
-/// [`Options::installed_clients`] so the run's registry routes that language to it (`#reshape`
+/// Start the run's servers: the shared rust-analyzer client it returns with their registry, and —
+/// for an `apply` — one server per installed language a file of the plan belongs to, its client left
+/// in [`Options::installed_clients`] so the run's registry routes that language to it (`#reshape`
 /// extension-language-server, R6).
 async fn start_servers(
     root: &std::path::Path,
     options: &mut Options,
     observer: Arc<dyn SpawnObserver>,
     tasks: Arc<dyn TasksFactory>,
-) -> Result<Arc<tddy_lsp::client::LspClient>> {
+) -> Result<(Arc<tddy_lsp::client::LspClient>, LspRegistry)> {
     let launches = installed_launches_of_an_apply(options);
     let mut allow = SupportRegistry::with_builtins(options.fs.clone()).allow_list();
     // First registration wins, as `SupportRegistry::allow_list` has it: no installed language
@@ -155,7 +157,7 @@ async fn start_servers(
             .installed_clients
             .push((language, Arc::clone(&started.client)));
     }
-    Ok(Arc::clone(&service.client))
+    Ok((Arc::clone(&service.client), lsp_registry))
 }
 
 /// The installed languages an `apply`'s plan reaches, each with its launch; none for any other

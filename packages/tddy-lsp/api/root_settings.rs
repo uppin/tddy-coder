@@ -19,10 +19,6 @@ pub trait RootSettingsSource: Send + Sync {
     /// `options`, the launch's own, made into the root's from what the command wrote to stdout.
     fn settings(&self, options: Value, output: &str) -> Result<Value, String>;
 
-    /// The `workspace/configuration` section the server reads these settings under, which is how a
-    /// server already running is given them again.
-    fn section(&self) -> &str;
-
     /// The source in words: two launches whose sources say the same are equal.
     fn describe(&self) -> String;
 }

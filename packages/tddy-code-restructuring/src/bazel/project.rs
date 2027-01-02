@@ -95,10 +95,6 @@ impl RootSettingsSource for BazelProject {
         Ok(options)
     }
 
-    fn section(&self) -> &str {
-        "rust-analyzer"
-    }
-
     fn describe(&self) -> String {
         format!(
             "the rules_rust project of a Bazel workspace ({:?})",
