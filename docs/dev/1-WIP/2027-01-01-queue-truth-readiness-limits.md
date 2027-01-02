@@ -179,6 +179,17 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 - **Standing permission for `#forcebuild` (orchestrator, 2027-01-02).** Pushes to this draft start no run, so when the newest head has none after three minutes one `#forcebuild` is posted without asking; it can only cancel runs on superseded heads. Marking the PR ready ends the problem — a ready PR builds on every push.
 - Risk: rows 1, 2, 5, 6.
 
+## Validation Results
+
+`/validate-changes` run 2027-01-02 on `fa9aba997a` (no local build: the host's disk is under the floor, CI verifies).
+
+- **Snapshot mode:** full (off).
+- **Stack gate:** base is `master` (#1696, #1700, #1701 merged); `git log origin/master..HEAD` holds only this PR's commits. The branch is behind `master`'s tip; `/pr-wrap` rebases it.
+- **Boundary:** `## Responsibility` delivered (limits model, evaluator, `limits.*` signals, tool, RPC, readiness outputs, view, daemon sources). Nothing from `## Dependencies` implemented here; no trunk hold (`## Boundaries`). CI-slot facts are the one deferral: `#queue-truth` 7/12 brings the inbox subscription (TODO in `queue_sync/holds.rs`, recorded in Decisions).
+- **Files:** production files stay under 500 lines (`exec_tool.rs` 486); the two large acceptance-test files only gained the new tool name in a list.
+- **Risks checked:** no `unwrap`/`expect`/`println!` in the new production code (the `unwrap`s added are in test helpers); no secrets; the refresh runs on events only (no timer); a facts failure is reported, never swallowed into "no holds".
+- **Build:** first compile on CI found one error (`queue_sync.rs`, two resolver traits), fixed in `fa9aba997a`.
+
 ## TODO
 
 - [x] Record initial discovery (`2027-01-01-queue-truth-readiness-limits-initial-discovery.md`)
