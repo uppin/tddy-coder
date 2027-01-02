@@ -68,7 +68,7 @@ One part would hold 11,100 lines, over the limit. `tddy-terminal-rpc` only loses
 
 ## Dependencies
 
-**None. It can be built at once.** #1686, which rewrote most of these files, is in the base.
+**None. It can be built at once.** #1686, which rewrote most of these files, and #1715 are in the base.
 
 | PR | Overlap |
 |---|---|
@@ -77,7 +77,7 @@ One part would hold 11,100 lines, over the limit. `tddy-terminal-rpc` only loses
 | #1687 (n46b) | `svc_host_builders.rs`, the same manifests, and suites that run a terminal. It fills `a_host_assembly()`, so few call sites. **Better after this one:** then it finds the suites in wiring parts |
 | #1720 (n24c) | `lib.rs` and the manifests of the lifecycle crate. Any order |
 | #1717, #1718 | `tddy-daemon/src/runtime/tasks.rs`, one line each; root `BUILD.bazel`. Any order |
-| #1715, #1719 | `Cargo.lock`; #1719 also `mount_host.rs`, which this does not edit |
+| #1719 | `Cargo.lock` at most |
 
 ## Green wave
 
