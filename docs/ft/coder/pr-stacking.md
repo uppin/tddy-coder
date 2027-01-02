@@ -374,6 +374,34 @@ holds the session — the one running `coder ssh` — reads it.
 - **Limits.** A signal text is at most 80 characters, as for every signal; a state file is read up to
   64 KiB and a longer one is refused as malformed.
 
+### Readiness holds *(added 2027-01-02, `#queue-truth` 6/12)*
+
+An item whose needs are met can still be the wrong one to start now. The queue says so, and why, instead of
+the orchestrator tracking it by hand. A hold is **readiness, not enforcement**: Start stays available and
+warns; nothing stops or refuses a session.
+
+- **Limits, on the queue.** `WorkQueue.limits { ci_slots, lane_cap, disk_floor_bytes }` is one
+  orchestrator's policy for its queue; any one can be unset. The owner sets the whole set with the
+  `work_queue_set_limits` tool (`ci_slots`, `lane_cap`, `disk_floor_gib`) or the `SetWorkQueueLimits` RPC,
+  and the limits popover in the queue toolbar; a set with no limit clears them.
+- **Four holds.** *CI slots* — as many items have checks running as the slots allow. *Lane cap* — as many
+  sessions are running as the cap allows. *Disk floor* — the item's host has less free disk than the floor
+  (from the host roster). *Host shutting down* — the item's host is scheduled to shut down within 30 minutes.
+  An unstarted item is taken to start on the queue's own host.
+- **Never a mask, never a stop.** An item with unmet `needs` is *waiting*, whatever else holds it; a hold
+  shows only on an item that is otherwise ready. An item whose session runs or whose checks run is in
+  flight and is never held — it counts against the limits instead.
+- **Where it shows.** Each hold is a `limits.*` signal on the item (`limits.ci_slots`, `limits.lane_cap`,
+  `limits.disk_floor`, `limits.host_shutdown`, tone *info*, so a hold wakes no owner), worded `held: CI slots
+  2/2`, `held: lane cap 2/2`, `held: <host> has 10 GiB free, floor 15 GiB`, `held: <host> shutting down at
+  14:30 UTC`. `work_queue_waves` and `work_queue_status` list them as `holds`; the queue row shows them; the
+  Start button's warning names them; and a hold's arrival and release are announced like any item-state
+  change.
+- **When it is evaluated.** On events only — a session's lifecycle change, a host-roster update (a host's
+  disk and scheduled shutdown arrive on those) and an edit of the limits — never on a timer.
+- **Not yet.** The CI-slot count needs the GitHub inbox's running checks; until the per-queue inbox
+  subscription of `#queue-truth` 7/12 provides them, no item counts against the CI slots.
+
 ### A queue's lineage: line edges and dependency edges *(added 2026-11-23)*
 
 A queue's structure has **two kinds of edge**, never conflated:
