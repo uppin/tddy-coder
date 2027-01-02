@@ -102,6 +102,9 @@ impl RustBuild {
                 arguments.push("--experimental_ui_max_stdouterr_bytes=-1".to_string());
                 arguments.extend(diagnostic_flags(message_format));
                 arguments.push("--output_groups=rustc_output".to_string());
+                // Bazel deletes an output it takes from a cache and leaves it there. Macro libraries
+                // are among them, and rust-analyzer loads those from disk.
+                arguments.push("--remote_download_outputs=all".to_string());
                 ("bazel", arguments)
             }
         };
@@ -302,6 +305,21 @@ mod tests {
             check
                 .arguments
                 .contains(&"--@rules_rust//rust/settings:error_format=json".to_string()),
+            "{:?}",
+            check.arguments
+        );
+    }
+
+    #[test]
+    fn bazel_leaves_every_output_of_its_check_on_disk() {
+        // When
+        let check = RustBuild::Bazel.check_command(&touching(&["tddy-core"]), "json");
+
+        // Then what it takes from a cache is downloaded, over files rust-analyzer may have loaded
+        assert!(
+            check
+                .arguments
+                .contains(&"--remote_download_outputs=all".to_string()),
             "{:?}",
             check.arguments
         );
