@@ -293,6 +293,10 @@ in `tddy-daemon`, `app_debug_settings_acceptance`, `test_placement` and `unbundl
 - **The moved names are not re-exported from their old paths.** `tddy_app_debug::AuditOutcome` and the like become `tddy_app_debug::api::…` for the
   wiring callers also; they need no new dependency, since the implementation re-exports its `api`.
 
+- **Contract self-review.** With the two row files gone, `guard_test` is the one test of `//tools/flat-dependencies:all` that fails, on exactly
+  `tddy-daemon-rpc` → `tddy-app-debug` and `tddy-daemon-rpc` → `tddy-discovery`; 64 of its 65 cases and the other three targets pass. `LOCKED_ROWS`
+  is not edited. No stubs, so nothing of the new interface is compiled yet: its signatures were checked by reading the code only.
+
 ## Risks
 
 - **The move of the audit and gate values touches a security boundary.** Only values move; the gate's conditions, the write-ahead record and the
