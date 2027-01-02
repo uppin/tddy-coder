@@ -28,10 +28,7 @@ mod workflow_host;
 
 pub use config::{load_config, merge_config_into_args};
 pub use local_tui::{LocalTui, LocalTuiSession};
-pub use recipe::{
-    default_unspecified_workflow_recipe_cli_name, resolve_workflow_recipe_from_cli_name, RunGit,
-    WorkflowRecipeResolver,
-};
+pub use recipe::{default_unspecified_workflow_recipe_cli_name, RunGit, WorkflowRecipeResolver};
 pub use run::{
     merge_session_coder_config_for_resume, run_main, run_with_args, Args, CoderArgs, DemoArgs,
     RunEngines, SpecializedAgentPorts,

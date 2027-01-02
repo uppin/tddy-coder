@@ -11,6 +11,7 @@ pub mod feature_start_slash;
 pub mod free_prompting;
 pub mod github_pr_tools;
 pub mod goal_model;
+pub mod goal_reports;
 pub mod grill_me;
 pub mod merge_pr;
 pub mod parser;

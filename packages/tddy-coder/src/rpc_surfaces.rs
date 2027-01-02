@@ -8,6 +8,8 @@ use std::sync::Arc;
 
 use tddy_rpc::{MultiRpcService, RpcService, ServiceEntry};
 
+use crate::session_participant::terminal_session_service::SessionTerminals;
+
 /// Opens one view of the run's presenter: its state so far, its live events, its intents. `None`:
 /// no presenter answers.
 pub type PresenterViews = Arc<dyn Fn() -> Option<tddy_core::ViewConnection> + Send + Sync>;
@@ -74,4 +76,6 @@ pub trait RpcSurfaces: Send + Sync {
     fn room(&self, surface: RoomSurface) -> MultiRpcService;
     /// `entries`, and a reflection entry that lists them.
     fn session(&self, entries: Vec<ServiceEntry>) -> MultiRpcService;
+    /// The `terminal_session.TerminalSessionService` of the session's participant.
+    fn terminals(&self, session: SessionTerminals) -> ServiceEntry;
 }

@@ -3,7 +3,19 @@
 
 use std::sync::Arc;
 
-use tddy_coder::{BuildServerSession, RunEngines, SessionBuildServer};
+use tddy_coder::{BuildServerSession, RunEngines, RunGit, SessionBuildServer};
+
+/// The git and the recipes a run of this binary works with, over the resolved `program`.
+pub fn wire_git(program: tddy_git_exec::GitProgram) -> RunGit {
+    RunGit {
+        program,
+        plumbing: Arc::new(tddy_git::GitCli),
+        recipes: Arc::new(tddy_workflow_recipes::recipe_resolve::RecipeManifests {
+            worktrees: tddy_core::git_session_worktree_setup,
+        }),
+        reports: Arc::new(tddy_workflow_recipes::goal_reports::ParsedGoalReports),
+    }
+}
 
 /// The engines a run of this binary works with, over `fs`. Registers the relayed build executor and
 /// the session catalogs' build provider, both over the one build engine.

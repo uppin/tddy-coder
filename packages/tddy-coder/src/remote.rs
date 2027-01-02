@@ -125,7 +125,16 @@ fn make_readonly_recursive(fs: &dyn tddy_fs_contract::Fs, dir: &Path) -> anyhow:
     Ok(())
 }
 
-pub use tddy_workflow_recipes::permissions::build_remote_allowlist;
+/// Builds the agent allowlist for remote/sandbox mode: prefixes each discovered tool name with
+/// `mcp__tddy-tools__` and always appends `AskUserQuestion`.
+pub fn build_remote_allowlist(discovered_tools: &[&str]) -> Vec<String> {
+    let mut allowlist: Vec<String> = discovered_tools
+        .iter()
+        .map(|name| format!("mcp__tddy-tools__{}", name))
+        .collect();
+    allowlist.push("AskUserQuestion".to_string());
+    allowlist
+}
 
 /// Parse a JSON array of tool names (as produced by `tddy-tools remote list-tools`) and
 /// return the remote allowlist built by [`build_remote_allowlist`].
@@ -135,4 +144,31 @@ pub fn run_remote_with_tools_output(tools_json: &str) -> anyhow::Result<Vec<Stri
     let names: Vec<String> = serde_json::from_str(tools_json)?;
     let refs: Vec<&str> = names.iter().map(|s| s.as_str()).collect();
     Ok(build_remote_allowlist(&refs))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn build_remote_allowlist_prefixes_discovered_tools_and_includes_ask_user_question() {
+        // Given
+        let discovered_tools = ["Read", "Write", "Grep", "Shell"];
+
+        // When
+        let allowlist = build_remote_allowlist(&discovered_tools);
+
+        // Then
+        for tool in &discovered_tools {
+            let prefixed = format!("mcp__tddy-tools__{}", tool);
+            assert!(
+                allowlist.contains(&prefixed),
+                "allowlist must contain '{prefixed}'; got: {allowlist:?}"
+            );
+        }
+        assert!(
+            allowlist.contains(&"AskUserQuestion".to_string()),
+            "build_remote_allowlist allowlist must include AskUserQuestion for agent clarification flow, got: {allowlist:?}"
+        );
+    }
 }

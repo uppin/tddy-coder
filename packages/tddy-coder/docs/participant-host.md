@@ -33,7 +33,9 @@ modes ask for: with API credentials the coder re-mints for its room and reconnec
 keeps running without the room.
 
 `run_main(git, fs, args, host, engines, specialized)` and
-`run_with_args(git, fs, args, shutdown, host, engines, specialized)` take the git program and the host.
+`run_with_args(git, fs, args, shutdown, host, engines, specialized)` take a `RunGit` and the host.
+`RunGit` is the resolved git program, its plumbing, the workflow recipes (`WorkflowRecipes`) and what reads the goal
+reports (`GoalReports`); `tddy_coder_cli::wire_git` builds it.
 `RunEngines` holds what else the run is handed: the task-registry factory, the action runtime, the tool
 host, the exec-tool engine, the PTY spawner, the session catalogs and the `SessionBuildServer` (the BSP
 entry a session's participant mounts), the `RpcSurfaces` and the `LocalTui` (the UI a run draws in the
@@ -57,6 +59,10 @@ services, so `tddy-coder` names no implementation of `tddy-service` or `tddy-git
 | `web` | `test.EchoService`; the token service, if any; `auth.AuthService`, if any; reflection |
 | `room` | `terminal.TerminalService`; the token service, if any; the loopback tunnel; the session entries; `TddyRemote`, `AcpService`, reflection |
 | `session` | the entries; reflection |
+| `terminals` | `terminal_session.TerminalSessionService` over the coder's `SessionTerminals` |
+
+The coder answers who is calling, which terminals run, who drives them and what it refuses; the binary maps the
+service's terminal kinds to `AskedTerminal` (`session_terminals`). The coder refuses `WatchTerminalControl` itself.
 
 The web sign-in is a `WebSignIn` value (stub or confidential client). Its `auth.AuthService` has no
 session-token signer: it completes no login. A daemon run's room serves no token service; a TUI

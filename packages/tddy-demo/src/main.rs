@@ -10,9 +10,9 @@ use std::sync::Arc;
 
 use tddy_coder::participant_host::NoParticipantHost;
 use tddy_coder::{
-    load_config, merge_config_into_args, run_main, Args, DemoArgs, RunGit, SpecializedAgentPorts,
+    load_config, merge_config_into_args, run_main, Args, DemoArgs, SpecializedAgentPorts,
 };
-use tddy_coder_cli::wire_engines;
+use tddy_coder_cli::{wire_engines, wire_git};
 
 fn main() {
     // Once, before anything dispatches: the toolcall relay speaks this framing over its socket.
@@ -58,11 +58,7 @@ fn main() {
 
     // The demo wires no room transport: a LiveKit flag is refused when it asks to join.
     run_main(
-        RunGit {
-            program: git,
-            plumbing: Arc::new(tddy_git::GitCli),
-            worktrees: tddy_core::git_session_worktree_setup,
-        },
+        wire_git(git),
         &(std::sync::Arc::new(tddy_fs::DiskFs) as std::sync::Arc<dyn tddy_fs::Fs>),
         args,
         Arc::new(NoParticipantHost),

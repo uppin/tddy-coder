@@ -3,6 +3,7 @@
 use std::sync::Arc;
 
 use tddy_coder::rpc_surfaces::{GrpcSurface, PresenterViews, RoomSurface, RpcSurfaces, WebSignIn};
+use tddy_coder::session_participant::terminal_session_service::SessionTerminals;
 use tddy_rpc::{MultiRpcService, RpcService, ServiceEntry};
 
 /// The surfaces of `tddy-service`, with terminals rendered over `fs`.
@@ -116,6 +117,10 @@ impl RpcSurfaces for ServiceSurfaces {
 
     fn session(&self, entries: Vec<ServiceEntry>) -> MultiRpcService {
         with_reflection(entries)
+    }
+
+    fn terminals(&self, session: SessionTerminals) -> ServiceEntry {
+        crate::session_terminals::terminal_entry(session)
     }
 }
 
