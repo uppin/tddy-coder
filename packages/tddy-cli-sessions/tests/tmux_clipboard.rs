@@ -225,9 +225,12 @@ async fn a_copy_mode_copy_reaches_the_attached_client() {
     let client = a_client_attached_to(worktree.path(), TMUX_SESSION).await;
     tmux.has_a_client_in(TMUX_SESSION).await;
     tmux.send_command(TMUX_SESSION, "echo COPYME-LINE-1");
+    // The output line on its own: the typed command line contains the same text, and is on the
+    // pane before the output is, so a substring match would copy the command instead.
     eventually("the line to print", OBSERVE, || {
         tmux.pane_text(TMUX_SESSION)
-            .contains("COPYME-LINE-1")
+            .lines()
+            .any(|line| line.trim() == "COPYME-LINE-1")
             .then_some(())
             .ok_or_else(|| "the line is not on the pane yet".to_string())
     })
