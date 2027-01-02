@@ -7,9 +7,10 @@
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
-use tddy_app_debug::{
-    AuditLog, AuditOutcome, FrameSink, Outgoing, PumpLimits, RefusalCode, RequestPump, WindowAnswer,
-};
+use tddy_app_debug::api::audit_outcome::AuditOutcome;
+use tddy_app_debug::api::refusal::RefusalCode;
+use tddy_app_debug::api::window::{Outgoing, WindowAnswer};
+use tddy_app_debug::{AuditLog, FrameSink, PumpLimits, RequestPump};
 use tddy_service_interface::proto::app_debug::{
     app_debug_frame::Frame, window_request::Body, AppDebugFrame, GetLogLevel, LogLevel,
     WindowRequest,

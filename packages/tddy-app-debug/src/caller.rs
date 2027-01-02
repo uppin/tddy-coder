@@ -6,40 +6,7 @@
 //! themselves, from the signed claims.
 
 use async_trait::async_trait;
-
-/// Whose authority a token carries.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum Principal {
-    /// The operator's own token, as a signed-in dashboard holds it.
-    User,
-    /// A session's agent: the token was minted for `session_id`.
-    Agent { session_id: String },
-}
-
-/// A resolved caller.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Caller {
-    pub login: String,
-    pub os_user: String,
-    pub principal: Principal,
-}
-
-impl Caller {
-    /// True for a token carrying the agent principal.
-    #[must_use]
-    pub fn is_agent(&self) -> bool {
-        matches!(self.principal, Principal::Agent { .. })
-    }
-
-    /// `agent` or `user` — how the audit record names the principal.
-    #[must_use]
-    pub fn principal_as_str(&self) -> &'static str {
-        match self.principal {
-            Principal::User => "user",
-            Principal::Agent { .. } => "agent",
-        }
-    }
-}
+use tddy_app_debug_api::api::admission::{Caller, Principal};
 
 /// Resolves a session token to its caller; `None` for a token that does not verify or whose login
 /// maps to no OS user.

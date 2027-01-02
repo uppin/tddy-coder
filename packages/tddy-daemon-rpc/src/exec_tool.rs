@@ -192,7 +192,7 @@ pub(crate) struct ProjectHomeHost {
     /// The app debug tools (`#app-debug` n1), late-bound by
     /// [`ExecToolRpcHandler::attach_app_debug`]; unset until attached, and then no session is
     /// offered them and every call refuses.
-    pub(crate) app_debug: Arc<OnceLock<Arc<tddy_app_debug::AppDebug>>>,
+    pub(crate) app_debug: Arc<OnceLock<Arc<dyn tddy_app_debug_api::api::tools::AppDebugTools>>>,
     /// The session watches the watch tools keep and every orchestrator's answer carries the events
     /// of (`#activity-wake` 2/3). `None` on a host with none.
     pub(crate) session_watches:
@@ -332,7 +332,7 @@ impl ExecToolRpcHandler {
     /// Serve the app debug tools through `tools` (`#app-debug` n1): the offered-catalog widening
     /// and the app debug arm read them, and `AppDebugService` shares the same instance. A second
     /// attach is ignored.
-    pub fn attach_app_debug(&self, tools: Arc<tddy_app_debug::AppDebug>) {
+    pub fn attach_app_debug(&self, tools: Arc<dyn tddy_app_debug_api::api::tools::AppDebugTools>) {
         let _ = self.project_home_host.app_debug.set(tools);
     }
 

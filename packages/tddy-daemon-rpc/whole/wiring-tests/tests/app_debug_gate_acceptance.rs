@@ -8,9 +8,10 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use tddy_app_debug::api::audit_outcome::AuditOutcome;
 use tddy_app_debug::{
-    AppDebug, AppDebugParts, AuditLog, AuditOutcome, AuditRecord, RegistryProjectSource,
-    SessionsDirSource, TokenCallerResolver,
+    AppDebug, AppDebugParts, AuditLog, AuditRecord, RegistryProjectSource, SessionsDirSource,
+    TokenCallerResolver,
 };
 use tddy_core::testing::a_session_metadata;
 use tddy_daemon_kernel_config::AppDebugToolsConfig;
@@ -59,7 +60,7 @@ fn a_daemon_hosting_tddy_coder() -> ADaemon {
     );
     let tools = the_app_debug_tools_of(&host, &data_dir, audit.path());
     let daemon = TestDaemon::from_host(host);
-    daemon.handlers().attach_app_debug(Arc::clone(&tools));
+    daemon.handlers().attach_app_debug(tools.clone());
     ADaemon {
         daemon,
         tools,
@@ -416,7 +417,7 @@ async fn a_daemon_restart_leaves_no_session_granted() {
     let audit = tempfile::tempdir().expect("no temp dir");
     let tools = the_app_debug_tools_of(&host, &before.data_dir, audit.path());
     let after = TestDaemon::from_host(host);
-    after.handlers().attach_app_debug(Arc::clone(&tools));
+    after.handlers().attach_app_debug(tools.clone());
 
     // Then no grant survived: none is listed, and the session's agent is offered nothing
     let grants = tools

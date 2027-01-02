@@ -256,7 +256,7 @@ impl RpcHandlers {
 
     /// Attach the app debug tools (`#app-debug` n1) — the composition root's one instance, shared
     /// with the settings service and `AppDebugService`. A second attach keeps the first.
-    pub fn attach_app_debug(&self, tools: Arc<tddy_app_debug::AppDebug>) {
+    pub fn attach_app_debug(&self, tools: Arc<dyn tddy_app_debug_api::api::tools::AppDebugTools>) {
         self.exec_tool.attach_app_debug(tools);
     }
 

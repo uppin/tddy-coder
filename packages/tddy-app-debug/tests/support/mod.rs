@@ -8,9 +8,10 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use async_trait::async_trait;
+use tddy_app_debug::api::admission::{Caller, Principal};
 use tddy_app_debug::{
-    AppDebug, AppDebugNativeEvaluator, AppDebugParts, AuditLog, Caller, CallerResolver, Principal,
-    ProjectRef, ProjectSource, SessionFacts, SessionSource,
+    AppDebug, AppDebugNativeEvaluator, AppDebugParts, AuditLog, CallerResolver, ProjectRef,
+    ProjectSource, SessionFacts, SessionSource,
 };
 use tddy_daemon_kernel_config::AppDebugToolsConfig;
 

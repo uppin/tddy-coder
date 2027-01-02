@@ -283,7 +283,7 @@ impl ExecToolRpcHandler {
         // and group-session widening the session's catalog was built with — and only when the
         // composition root attached the tools at all (`#app-debug` n1).
         if let Some(tools) = self.project_home_host.app_debug.get() {
-            if tools.gate().offers(session_token, session_id).await {
+            if tools.offers(session_token, session_id).await {
                 catalogue.extend(app_debug_tool_defs());
             }
         }

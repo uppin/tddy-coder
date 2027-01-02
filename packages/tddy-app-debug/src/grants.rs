@@ -4,16 +4,7 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-/// One session the operator switched on.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Grant {
-    pub session_id: String,
-    /// The project the session belonged to at grant time, as the daemon saw it — the gate reads the
-    /// project from here, never from the session's own `.session.yaml`.
-    pub project_id: String,
-    pub granted_by: String,
-    pub granted_at_unix_ms: i64,
-}
+use tddy_app_debug_api::api::admission::Grant;
 
 /// The grants of one running daemon.
 #[derive(Default)]

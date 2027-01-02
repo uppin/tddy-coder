@@ -15,36 +15,13 @@
 //!
 //! A refusal is audited with its reason before it is returned.
 
-use crate::audit::{sha256_hex, AuditOutcome, AuditRecord};
-use crate::caller::Caller;
-use crate::grants::Grant;
-use crate::refusal::{Refusal, RefusalCode};
-use crate::windows::WindowInfo;
+use tddy_app_debug_api::api::admission::{Admitted, Caller, Grant, Principal, ToolCall};
+use tddy_app_debug_api::api::audit_outcome::AuditOutcome;
+use tddy_app_debug_api::api::refusal::{Refusal, RefusalCode};
+use tddy_app_debug_api::api::window::WindowInfo;
+
+use crate::audit::{sha256_hex, AuditRecord};
 use crate::AppDebug;
-
-/// One tool call as the gate sees it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ToolCall {
-    pub session_token: String,
-    pub session_id: String,
-    pub tool: String,
-    pub args_json: String,
-    /// The `daemon_instance_id` the call names; empty or this daemon's own id means "here".
-    pub daemon_instance_id: String,
-    /// This daemon's own instance id, to compare `daemon_instance_id` against.
-    pub local_daemon_instance_id: String,
-    /// The window the call addresses, when it addresses one.
-    pub window_id: Option<String>,
-}
-
-/// An admitted call: who made it, under which grant, and the audit id its outcome is recorded
-/// under.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Admitted {
-    pub caller: Caller,
-    pub grant: Grant,
-    pub audit_id: String,
-}
 
 /// The gate over one [`AppDebug`] instance.
 pub struct AppDebugGate<'a> {
@@ -87,10 +64,10 @@ impl<'a> AppDebugGate<'a> {
             return false;
         };
         match caller.principal {
-            crate::caller::Principal::Agent {
+            Principal::Agent {
                 session_id: agent_session,
             } => agent_session == session_id,
-            crate::caller::Principal::User => tools
+            Principal::User => tools
                 .sessions()
                 .session(&caller.os_user, session_id)
                 .is_some(),
@@ -254,8 +231,8 @@ impl<'a> AppDebugGate<'a> {
         // 4. The caller is bound to the session: an agent token minted for it, or a user whose OS
         // user holds the session.
         match &caller.principal {
-            crate::caller::Principal::Agent { session_id } if session_id == &call.session_id => {}
-            crate::caller::Principal::Agent { session_id } => {
+            Principal::Agent { session_id } if session_id == &call.session_id => {}
+            Principal::Agent { session_id } => {
                 return Err(Refusal::new(
                     RefusalCode::PermissionDenied,
                     format!(
@@ -264,7 +241,7 @@ impl<'a> AppDebugGate<'a> {
                     ),
                 ));
             }
-            crate::caller::Principal::User => {
+            Principal::User => {
                 if tools
                     .sessions()
                     .session(&caller.os_user, &call.session_id)

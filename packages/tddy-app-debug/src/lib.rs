@@ -14,8 +14,17 @@
 //!
 //! Feature doc: `docs/ft/coder/app-debug-tools.md`. Node n1 (`windows`)
 //! publishes this surface; its bodies are implemented in the same PR.
+//!
+//! The values a caller names, and the [`api::tools::AppDebugTools`] port the exec-tool handler is
+//! given, live in the crate's interface (`tddy_app_debug_api`), re-exported here as [`api`].
 
 use std::sync::Arc;
+
+use tddy_app_debug_api::api::admission::Caller;
+use tddy_app_debug_api::api::audit_outcome::AuditOutcome;
+use tddy_app_debug_api::api::refusal::{Refusal, RefusalCode};
+
+pub use tddy_app_debug_api::api;
 
 pub mod audit;
 pub mod caller;
@@ -25,27 +34,26 @@ pub mod gate;
 pub mod grants;
 pub mod native;
 pub mod pump;
-pub mod refusal;
 pub mod service;
 pub mod sessions;
 pub mod settings;
+mod tools;
 pub mod windows;
 
-pub use audit::{AuditLog, AuditOutcome, AuditRecord};
-pub use caller::{Caller, CallerResolver, Principal, TokenCallerResolver};
+pub use audit::{AuditLog, AuditRecord};
+pub use caller::{CallerResolver, TokenCallerResolver};
 pub use eligibility::{
     normalise_git_url, Eligibility, ProjectRef, ProjectSource, RegistryProjectSource,
 };
-pub use eval::{run_eval, EvalCall, APPROVAL_DEADLINE, RESULT_CAP_BYTES, RUN_DEADLINE};
-pub use gate::{Admitted, AppDebugGate, ToolCall};
-pub use grants::{Grant, GrantStore};
+pub use eval::{run_eval, APPROVAL_DEADLINE, RESULT_CAP_BYTES, RUN_DEADLINE};
+pub use gate::AppDebugGate;
+pub use grants::GrantStore;
 pub use native::{eval_site, AppDebugNativeEvaluator, EvalSite};
-pub use pump::{FrameSink, Outgoing, PumpLimits, RequestPump, WindowAnswer};
-pub use refusal::{Refusal, RefusalCode};
+pub use pump::{FrameSink, PumpLimits, RequestPump};
 pub use service::AppDebugServiceImpl;
 pub use sessions::{SessionFacts, SessionSource, SessionsDirSource};
 pub use settings::{AppDebugStatus, SettingsHandle};
-pub use windows::{AttachedWindowStream, PageDescription, Target, WindowInfo, WindowRegistry};
+pub use windows::{AttachedWindowStream, WindowRegistry};
 
 /// Everything the app debug tools are built from — what the composition root hands over.
 pub struct AppDebugParts {

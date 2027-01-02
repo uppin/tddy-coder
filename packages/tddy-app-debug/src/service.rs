@@ -13,11 +13,14 @@ use tddy_service_interface::proto::app_debug::{
 };
 use tokio_stream::StreamExt;
 
-use crate::audit::{unix_ms_now, AuditOutcome, AuditRecord};
-use crate::grants::Grant;
+use tddy_app_debug_api::api::admission::Grant;
+use tddy_app_debug_api::api::audit_outcome::AuditOutcome;
+use tddy_app_debug_api::api::refusal::{Refusal, RefusalCode};
+use tddy_app_debug_api::api::window::{PageDescription, Target};
+
+use crate::audit::{unix_ms_now, AuditRecord};
 use crate::pump::FrameSink;
-use crate::refusal::{Refusal, RefusalCode};
-use crate::windows::{AttachedWindowStream, PageDescription, Target};
+use crate::windows::AttachedWindowStream;
 use crate::AppDebug;
 
 /// How many audit entries `ListAuditEntries` returns when the caller names no limit.

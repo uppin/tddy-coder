@@ -17,7 +17,6 @@ tddy-accounts = { path = "../../../tddy-accounts" }
 tddy-actions-testing = { path = "../../../tddy-actions/testing" }
 tddy-actions-tools = { path = "../../../tddy-actions/tools" }
 tddy-agent-launch = { path = "../../../tddy-agent-launch" }
-tddy-app-debug = { path = "../../../tddy-app-debug" }
 tddy-automations = { path = "../../../tddy-automations" }
 tddy-changeset-fixtures = { path = "../../../tddy-changeset/fixtures" }
 tddy-changeset-format = { path = "../../../tddy-changeset/format" }

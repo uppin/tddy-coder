@@ -8,7 +8,7 @@
 //!
 //! Feature doc: docs/ft/coder/1-WIP/PRD-2026-12-06-app-debug-eval-desktop.md.
 
-use crate::windows::Target;
+use tddy_app_debug_api::api::window::Target;
 
 /// The host application's native webview evaluation, handed to the embedded daemon by Tddy Desktop.
 pub trait AppDebugNativeEvaluator: Send + Sync {

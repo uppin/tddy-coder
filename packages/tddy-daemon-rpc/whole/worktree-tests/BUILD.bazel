@@ -18,7 +18,6 @@ tddy_rust_crate(
         "//packages/tddy-actions/testing:tddy-actions-testing",
         "//packages/tddy-actions/tools:tddy-actions-tools",
         "//packages/tddy-agent-launch",
-        "//packages/tddy-app-debug",
         "//packages/tddy-automations",
         "//packages/tddy-automations/api",
         "//packages/tddy-changeset/api:api",
