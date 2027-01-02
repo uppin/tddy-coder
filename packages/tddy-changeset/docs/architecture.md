@@ -131,6 +131,8 @@ in `session_metadata.rs`: `a_session_without_a_resume_token_writes_no_resume_tok
 - **`WorkItem.display_order: Option<u32>`**: the operator-visible row position, persisted so it is independent of the DAG. A merge, a repoint or a re-parenting rewrites `parents` and therefore the topology, and rows must not move under the operator when they do. Additive and omitted when unset.
 - **Stack::display_order() -> Vec\<String\>**: the render order, beside `topo_order`. Sort key `(display_order.unwrap_or(u32::MAX), topological index, node_id)`. **Never fails** — it is on a render path, so a cycle degrades the tie-break to declaration order rather than erroring, and no node is ever dropped. Numbering happens on *write* (`work_queue::assign_missing_display_order`), never on read: backfilling inside `read_changeset_on` would make the value returned differ from the bytes on disk.
 
+**An item's worktree (`WorkItem.worktree`, `changeset/item_worktree.rs`).** `ItemWorktree` — the host (empty for the queue's own), path, size in bytes when measured, the measurement time and a `WorktreeCleanup` (`in-use`, `dirty`, `unpushed`, `clean-and-pushed`, `removed`) — set by the daemon's worktree source, never by an agent. `SessionWorkQueues::list_all` reads every queue stored under a sessions directory (`list_for_project` is its filter by project).
+
 ## Pending question (`pending_question`)
 
 - **`pending-question.json`** (`PENDING_QUESTION_FILE`) in the session directory holds the one

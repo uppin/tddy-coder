@@ -46,6 +46,7 @@ obvious seams; the daemon is wiring-only by its AGENTS.md, so the split is a mec
 | 2026-12-31 | 679 → 687 (whole file) | **worse** by 8 in #1661 (`#flat-t4` 34c): builds `DaemonVaultGate` and installs it on the session host. Split not done: the node adds only injection |
 | 2026-12-31 | 687 → 691 (whole file) | **worse** by 4 in #1655 (`#flat-t4` 37b): installs the workflow recipes on the session host. Split not done: the node adds only injection |
 | 2027-01-01 | 691 → 692 | **worse** by 1 in #1666 (`#flat-t4` 61): installs the model loops on the session host. Split deferred: [the todo entry](../../../../docs/dev/todo/2026-12-31-flat-t4-discovery-callers-grew-oversized-files.md) |
+| 2027-01-02 | 723 → 725 | **worse** by 2 in #1706 (`#queue-truth` 10/12): installs the queue's `WorktreeChanges` listener on the worktree service (one builder call and its comment). The listener itself is in `runtime/queue_sync/worktrees.rs`. Split not done: the node adds only injection |
 
 ## What would close it
 

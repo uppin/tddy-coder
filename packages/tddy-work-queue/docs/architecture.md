@@ -303,6 +303,23 @@ one batch and a clear of an absent signal changes nothing. How a notification be
 reset instant is worked out, is `tddy-session-lifecycle`'s `lifecycle_of` and `tddy-session-activity-rules`'s
 `usage_limit`.
 
+### `rules/worktree_state.rs`, `state_sync/worktree_source.rs` — an item's worktree *(added 2027-01-02, `#queue-truth` 10/12)*
+
+`worktree_state::cleanup_state` reads a `WorktreeObservation` (exists, session running, dirty, unpushed commits) as one
+`WorktreeCleanup` by precedence removed → in use → dirty → unpushed → clean and pushed; `cleanable` is true only for
+clean and pushed. `worktree_signal` is the `worktree.state` signal (`binary_size` · state; a removed worktree shows no
+size; warning tone for dirty and unpushed).
+
+`QueueWorktreeSync::refresh(item, session)` reads the session's `WorktreeFacts` through the `WorktreeFactsSource` port,
+sets `WorkItem.worktree` (`ItemWorktree`, in `tddy-changeset-format`'s `item_worktree.rs`) when anything but its
+measurement time moved, then writes the signal through the door. Unchanged facts write nothing. The daemon fills the
+port and calls `refresh` on events: `WorktreeRefreshedAfterLifecycle` wraps a lifecycle recorder and, when a session
+starts living or ends (its `AliveSessions` set changes), asks the `WorktreeRefresh` port — the daemon's, which reads in
+the background — so a session's turns in between read nothing. The daemon side is `tddy-daemon`'s
+`runtime/queue_sync/worktrees.rs`: the facts source (the session changeset's worktree, its size by a directory walk, its
+loss by `read_local_worktree_loss`; Coder-target sessions return none), the `WorktreeChanges` listener the worktree
+service announces removes, cleans and restores to, and the once-at-start sweep of the stored queues.
+
 ### `internal_status.rs`, `op_journal.rs`
 
 `internal_status`: `derive_internal_status` / `reconcile_internal_status` — a node's action-needed
