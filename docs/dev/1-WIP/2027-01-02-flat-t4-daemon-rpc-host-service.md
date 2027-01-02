@@ -80,7 +80,7 @@ Under `packages/tddy-daemon-rpc/src`.
 
 - [x] Commit 1: this changeset.
 - [x] Commit 2: `P138.json` is deleted.
-- [ ] `//tools/flat-dependencies:all`: `guard_test` fails on exactly P138, and on P295, which #1733's own plan commit deletes until it is built.
+- [x] `//tools/flat-dependencies:all`: `guard_test` fails on exactly two edges (1 of its 65 tests), the other three targets pass: P138, and P295, which #1733's own plan commit deletes until it is built.
 - No stubs are pushed.
 
 ## Plan
