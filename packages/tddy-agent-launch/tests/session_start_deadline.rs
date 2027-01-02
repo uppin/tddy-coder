@@ -73,14 +73,25 @@ async fn a_start_that_creates_its_session_and_finishes_after(
     Ok(session_dir)
 }
 
-async fn nothing_to_undo<T>(_: T) {}
+async fn nothing_to_undo<T>(_: T) -> Result<(), Status> {
+    Ok(())
+}
+
+/// An undo that could not remove the session, and says why.
+async fn an_undo_that_fails(_: PathBuf) -> Result<(), Status> {
+    Err(Status::internal(
+        "start cancelled, but its session was left in place",
+    ))
+}
 
 /// What undoing a created session does: what the cancelled-start cleanup does to it.
-fn removing_the_session(undone: Arc<AtomicBool>) -> impl FnOnce(PathBuf) -> std::future::Ready<()> {
+fn removing_the_session(
+    undone: Arc<AtomicBool>,
+) -> impl FnOnce(PathBuf) -> std::future::Ready<Result<(), Status>> {
     move |session_dir: PathBuf| {
         std::fs::remove_dir_all(&session_dir).expect("the session directory is removed");
         undone.store(true, Ordering::SeqCst);
-        std::future::ready(())
+        std::future::ready(Ok(()))
     }
 }
 
@@ -199,6 +210,63 @@ async fn a_timed_out_start_leaves_no_partial_session() {
         !session_dir.exists(),
         "a timed-out start left {} behind",
         session_dir.display()
+    );
+}
+
+/// How a start ends that its caller cancels while it runs, and that comes back inside the grace with
+/// the session it created, which `undo` is given.
+async fn a_cancelled_start_undone_by<UF>(undo: impl FnOnce(PathBuf) -> UF) -> Status
+where
+    UF: std::future::Future<Output = Result<(), Status>>,
+{
+    let dir = tempfile::tempdir().expect("a temp dir");
+    let session_dir = session_dir_in(dir.path());
+    let (sink, _rx) = a_streaming_sink();
+    let cancel = CancellationToken::new();
+    cancel.cancel();
+    a_start_deadline()
+        .run(
+            &sink,
+            &cancel,
+            |progress| {
+                a_start_that_creates_its_session_and_finishes_after(
+                    Duration::from_secs(5),
+                    session_dir,
+                    progress,
+                )
+            },
+            undo,
+        )
+        .await
+        .expect_err("a cancelled start does not succeed")
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_cancelled_start_whose_session_is_undone_ends_cancelled() {
+    // Given an undo that removes the session
+    let undone = Arc::new(AtomicBool::new(false));
+
+    // When a cancelled start comes back with one
+    let ended = a_cancelled_start_undone_by(removing_the_session(Arc::clone(&undone))).await;
+
+    // Then it was undone, and the start ends cancelled
+    assert!(undone.load(Ordering::SeqCst), "the session was not undone");
+    assert_eq!(ended.code, Code::Cancelled, "{ended:?}");
+}
+
+/// The caller would otherwise read a clean cancel, with the session and its worktree still there.
+#[tokio::test(start_paused = true)]
+async fn a_cancelled_start_whose_undo_fails_ends_with_what_the_undo_says() {
+    // When a cancelled start comes back with a session that cannot be removed
+    let ended = a_cancelled_start_undone_by(an_undo_that_fails).await;
+
+    // Then the start ends with the undo's own failure
+    assert_eq!(
+        (ended.code, ended.message.as_str()),
+        (
+            Code::Internal,
+            "start cancelled, but its session was left in place"
+        )
     );
 }
 

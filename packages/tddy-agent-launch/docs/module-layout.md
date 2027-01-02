@@ -165,7 +165,8 @@ the token, poll for the grace, `undo` a session that came back, drop a start tha
 relay, return `DEADLINE_EXCEEDED`. The message also names the remote call the start was still
 waiting on — the command, its target and the last stderr line it wrote — from the
 `remote_call_activity` events the relay tracks alongside the phases; a `remote_call` for that id
-takes it off the list. `undo` returns `()`: its failure is logged, not returned. The relay also keeps
+takes it off the list. A failure of `undo` is logged here, as the deadline is the caller's answer; after
+a caller's cancel it is what the start ends with. The relay also keeps
 the running step's `StartPhase.detail` (set on its `BEGIN`, cleared on its `END`), and the message
 appends it: `it was on its key_unlock step: waiting for the passphrase of …`.
 
@@ -187,9 +188,12 @@ reaches the orchestrator's inbox.
 The caller's own cancel is watched in the same select: a start whose step ignores its token is
 given the same grace, a session it returns inside it is undone, one that does not come back is
 dropped — which stops what it still runs — and the caller gets `CANCELLED`; a start that refuses
-on its own inside the grace returns that refusal as it is.
+on its own inside the grace returns that refusal as it is. An undo that fails ends the start `INTERNAL`,
+`start cancelled, but …`, naming what was left. A start that finishes before this select sees the
+cancel is returned as it is, and `StartTask` undoes it (`undo_a_cancelled_start`) and answers in the same
+words, so which of the two notices first does not change what the caller reads.
 
-The undo is `start_task::undo_a_timed_out_start`, keyed by OS user because an operator start carries
+The undo is `start_task::undo_a_stopped_start`, keyed by OS user because an operator start carries
 no token: `remove_what_a_start_created` reads the cut branch (`branch_a_start_cut_as`), deletes the
 session (`delete_session_as`, the body of `DeleteSession` after `os_user_of_session_token`), then the
 branch. `undo_a_cancelled_start` (the streamed start's cancel) resolves its token with

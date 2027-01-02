@@ -63,7 +63,18 @@ fn a_config_for_the_current_user() -> (tempfile::TempDir, DaemonConfig) {
     )
 }
 
+/// The host of this suite. A start cancelled after its session was made is undone by deleting that
+/// session and its worktree, so it removes worktrees.
 fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSessionHost {
+    a_session_host_that_removes_no_worktree(config, sessions_base).with_host_worktrees(Arc::new(
+        tddy_worktree_service::host_worktrees::GitHostWorktrees,
+    ))
+}
+
+fn a_session_host_that_removes_no_worktree(
+    config: DaemonConfig,
+    sessions_base: PathBuf,
+) -> DaemonSessionHost {
     let tddy_data_dir = sessions_base.clone();
     let sessions_base_resolver: SessionsBaseResolver =
         Arc::new(move |_| Some(sessions_base.clone()));
@@ -95,12 +106,6 @@ fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSession
         tddy_session_lifecycle::test_util::NoContextDocuments,
     ))
     .with_host_git(tddy_git_testing::repo_git())
-    // A start cancelled after its session was made is undone by deleting that session and its
-    // worktree, so this host removes worktrees: without it, whether the cancel is seen before or
-    // after the start returns would decide what the list says.
-    .with_host_worktrees(Arc::new(
-        tddy_worktree_service::host_worktrees::GitHostWorktrees,
-    ))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
@@ -140,6 +145,14 @@ fn a_daemon_cloning_from(git_url: &str) -> ADaemon {
 }
 
 fn a_daemon_registering(project_fields: &str, repo: Option<tempfile::TempDir>) -> ADaemon {
+    a_daemon_on(a_session_host, project_fields, repo)
+}
+
+fn a_daemon_on(
+    host: fn(DaemonConfig, PathBuf) -> DaemonSessionHost,
+    project_fields: &str,
+    repo: Option<tempfile::TempDir>,
+) -> ADaemon {
     let sessions = tempfile::tempdir().expect("a sessions directory");
     let projects = sessions.path().join("projects");
     std::fs::create_dir_all(&projects).expect("the projects directory");
@@ -150,7 +163,7 @@ fn a_daemon_registering(project_fields: &str, repo: Option<tempfile::TempDir>) -
     .expect("register the project");
     let (config_dir, config) = a_config_for_the_current_user();
     ADaemon {
-        service: a_session_host(config, sessions.path().to_path_buf()),
+        service: host(config, sessions.path().to_path_buf()),
         _repo: repo,
         _sessions: sessions,
         _config: config_dir,
@@ -219,10 +232,17 @@ impl tddy_session_split::worktree_cut::WorktreeCut for HeldWorktreeCut {
 
 /// A daemon whose host holds every start at its worktree cut until released.
 fn a_daemon_holding_starts_at_the_cut() -> ADaemonHoldingItsCut {
+    holding_starts_at_the_cut(a_session_host)
+}
+
+fn holding_starts_at_the_cut(
+    host: fn(DaemonConfig, PathBuf) -> DaemonSessionHost,
+) -> ADaemonHoldingItsCut {
     let repo = tempfile::tempdir().expect("a repository directory");
     a_repository_whose_origin_is_itself(repo.path());
     let gate = Arc::new(HeldWorktreeCut::new());
-    let mut daemon = a_daemon_registering(
+    let mut daemon = a_daemon_on(
+        host,
         &format!(
             "    git_url: \"\"\n    main_repo_path: {}\n",
             repo.path().display()
@@ -572,6 +592,36 @@ async fn a_cancelled_start_stays_listed_as_cancelled_until_dismissed() {
             Ok(()),
             None
         )
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_cancelled_start_that_could_not_be_undone_is_listed_failed_naming_why() {
+    // Given a start held at its worktree cut and cancelled there, on a host that removes no worktree
+    let held = holding_starts_at_the_cut(a_session_host_that_removes_no_worktree);
+    let service = &held.daemon.service;
+    let (mut stream, task_id) = a_start_naming_its_task(service).await;
+    held.a_start_is_held().await;
+    cancelled(service, &task_id).await;
+    held.releases_it().await;
+    let _ = how_it_ends(&mut stream).await;
+    the_ended_task(service, &task_id).await;
+
+    // When the caller lists
+    let list = the_list(service, true).await;
+
+    // Then it is failed, naming the session it left and what was missing
+    let listed = the_start(&list, &task_id).expect("the ended start is listed");
+    assert_eq!(listed.state, SessionStartState::SessionStartFailed as i32);
+    assert!(
+        listed
+            .error
+            .starts_with("start cancelled, but its session ")
+            && listed
+                .error
+                .contains("this daemon was given no worktree operations"),
+        "{}",
+        listed.error
     );
 }
 

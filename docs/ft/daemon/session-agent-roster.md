@@ -693,7 +693,9 @@ naming the key (see [target-session-ssh-key.md](target-session-ssh-key.md#unlock
 A caller's cancel (`TaskService.CancelTask`) is honoured even when a step never looks at its cancel
 token: the start has the same 30 s grace to come back with what it created — a session it returns
 is undone; one that does not come back is dropped, which stops what it still runs — and the caller
-is told `CANCELLED`. A start's own refusal inside that grace is returned as it is.
+is told `CANCELLED`. A start's own refusal inside that grace is returned as it is. When the session
+could not be removed, the start ends `INTERNAL` and is listed as failed, with an error that names the
+session left in place and why: `start cancelled, but its session … could not be removed: …`.
 
 While a start runs a command on its target, its stream tells the call as it happens: once as
 `remote_call_activity` `started` (target, command), then one `stderr_line` per line the command

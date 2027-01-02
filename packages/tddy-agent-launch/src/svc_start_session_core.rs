@@ -40,7 +40,7 @@ use tddy_service_interface::proto::session::start_phase::Step as StartStep;
 
 use crate::launch_ports::LaunchSessions;
 use crate::start_deadline::StartDeadline;
-use crate::start_task::{project_a_start_may_cut_in, undo_a_timed_out_start};
+use crate::start_task::{project_a_start_may_cut_in, undo_a_stopped_start};
 pub use crate::tool_spawn_plan::*;
 
 /// What a CLI-agent start holds once its prelude has run: where the session lives, the id it was
@@ -191,7 +191,7 @@ impl LaunchSessions {
                         .await
                 },
                 |started| async move {
-                    undo_a_timed_out_start(
+                    undo_a_stopped_start(
                         self,
                         os_user,
                         started.get_ref(),

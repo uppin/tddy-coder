@@ -247,12 +247,18 @@ async fn undo_a_cancelled_start(
         Ok(()) => Status::cancelled(START_CANCELLED),
         Err(message) => {
             log::warn!("StreamStartSession: a cancelled start was not fully undone: {message}");
-            Status::internal(format!("start cancelled, but {message}"))
+            not_fully_undone(&message)
         }
     }
 }
 
-/// The undo of a start that overran its deadline and answered with a session: the session it created
+/// What a cancelled start ends with when its undo failed, `message` naming what it left.
+fn not_fully_undone(message: &str) -> Status {
+    Status::internal(format!("start cancelled, but {message}"))
+}
+
+/// The undo of a start that was stopped, by its deadline or by its caller, and still answered with a
+/// session ([`StartDeadline`](crate::start_deadline::StartDeadline) runs it): the session it created
 /// and the branch it cut, removed as `os_user`, which an operator or Telegram start is keyed by — it
 /// carries no session token to resolve them with. [`undo_a_cancelled_start`] runs the same
 /// teardown ([`remove_what_a_start_created`]) once it has resolved its caller's token.
@@ -262,25 +268,22 @@ async fn undo_a_cancelled_start(
 /// has no peer-held part to undo: `start_session_for_os_user` refuses every field that would
 /// create one (`refuse_peer_held_parts`), so this undo never needs a peer delete.
 ///
-/// A failure is logged, naming the session it left in place. The deadline's error is the only
-/// answer the caller gets, and it cannot carry this.
-pub(crate) async fn undo_a_timed_out_start(
+/// # Errors
+///
+/// A failure names the session it left in place, in the words of a cancelled start.
+pub(crate) async fn undo_a_stopped_start(
     service: &LaunchSessions,
     os_user: &str,
     created: &StartSessionResponse,
     session_token: &str,
     cut_project: Option<String>,
-) {
+) -> Result<(), Status> {
     if created.session_id.is_empty() {
-        return;
+        return Ok(());
     }
-    if let Err(message) =
-        remove_what_a_start_created(service, os_user, created, session_token, cut_project).await
-    {
-        log::error!(
-            "StartSession: a start that overran its deadline was not fully undone: {message}"
-        );
-    }
+    remove_what_a_start_created(service, os_user, created, session_token, cut_project)
+        .await
+        .map_err(|message| not_fully_undone(&message))
 }
 
 async fn remove_what_a_start_created(

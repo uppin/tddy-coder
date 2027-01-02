@@ -312,7 +312,9 @@ fn the_waiting_detail() -> String {
     format!("waiting for the passphrase of {OWNER}'s credential vault on {DAEMON_LABEL}")
 }
 
-async fn nothing_to_undo(_: ()) {}
+async fn nothing_to_undo(_: ()) -> Result<(), Status> {
+    Ok(())
+}
 
 // -- tests ----------------------------------------------------------------------------------------
 

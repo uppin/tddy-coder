@@ -141,7 +141,9 @@ async fn an_agent_tools_start_settles_its_key(
     .map_err(|refusal| refusal.status())
 }
 
-async fn nothing_to_undo(_: ()) {}
+async fn nothing_to_undo(_: ()) -> Result<(), Status> {
+    Ok(())
+}
 
 #[tokio::test(start_paused = true)]
 async fn an_agent_tools_start_whose_passphrase_nobody_answers_fails_naming_the_key_before_its_deadline(

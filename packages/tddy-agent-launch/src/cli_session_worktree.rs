@@ -992,7 +992,7 @@ mod recorded_start_shell_tests {
                 &progress,
                 &cancel,
                 |sink| a_start_cloning_on(target, sink),
-                |()| async {},
+                |()| async { Ok(()) },
             )
             .await;
 
