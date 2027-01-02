@@ -31,7 +31,7 @@ use tddy_changeset_api::api::session_github_source::{
 };
 use tddy_core::toolcall::local_gh_source_value;
 use tddy_credentials_api::api::{AccountId, CredentialRecord, CredentialVaults, ProviderId};
-use tddy_host_service::GithubCli;
+use tddy_host_service_api::api::github_cli::HostGithubCli;
 use tddy_projects::project_storage::{AccountAssignment, ProjectData};
 use tddy_toolcall_api::api::github_source::GITHUB_SOURCE_ENV;
 
@@ -187,9 +187,9 @@ pub struct SessionAccountAccess {
     /// reads it (`#vault-prompt` 5/5). `None` reads the vault as it stands, refusing while it is
     /// locked, as before.
     vault_settle: Option<crate::session_vault_settle::SessionVaultSettle>,
-    /// The `gh` a Local gh project's identity is asked of; the one on a spawned child's `PATH`
-    /// unless [`Self::with_github_cli`] names another.
-    github_cli: GithubCli,
+    /// The `gh` a Local gh project's identity is asked of, given with
+    /// [`Self::with_github_cli`]; `None` refuses.
+    github_cli: Option<Arc<dyn HostGithubCli>>,
     /// Who a missing commit identity is asked of, given with [`Self::with_user_probe`]; `None`
     /// refuses a derivation. Asked only when a record the vault holds carries no provider
     /// identifiers — never for a read, never when they are present.
@@ -198,7 +198,7 @@ pub struct SessionAccountAccess {
 
 impl SessionAccountAccess {
     pub fn new(
-        fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+        _fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
         vaults: Option<Arc<dyn CredentialVaults>>,
         subject_of: SessionSubjectResolver,
         session_token: &str,
@@ -209,15 +209,7 @@ impl SessionAccountAccess {
             session_token: session_token.to_string(),
             vault_key: session_token.to_string(),
             vault_settle: None,
-            // No supervisor is named here, so `gh` runs as this daemon forks it; a daemon on a
-            // supervised host replaces this through [`Self::with_github_cli`].
-            github_cli: GithubCli::on_spawn_child_path(
-                fs.clone(),
-                Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
-                    tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-                    fs.clone(),
-                )),
-            ),
+            github_cli: None,
             user_probe: None,
         }
     }
@@ -566,8 +558,8 @@ impl SessionAccountAccess {
     }
 
     /// Ask `github_cli` for a Local gh project's identity (builder).
-    pub fn with_github_cli(mut self, github_cli: GithubCli) -> Self {
-        self.github_cli = github_cli;
+    pub fn with_github_cli(mut self, github_cli: impl HostGithubCli + 'static) -> Self {
+        self.github_cli = Some(Arc::new(github_cli));
         self
     }
 
@@ -683,7 +675,13 @@ impl SessionAccountAccess {
                 };
             }
         };
-        let mut git_environment = match self.github_cli.logged_in_user(os_user, &hostname) {
+        let answer = match self.github_cli.as_deref() {
+            Some(github_cli) => github_cli
+                .logged_in_user(os_user, &hostname)
+                .map_err(|refusal| refusal.to_string()),
+            None => Err("no gh is wired into this session's accounts".to_string()),
+        };
+        let mut git_environment = match answer {
             Ok(user) => session_git_environment_of(&local_gh_git_identity(&user.login, user.id)),
             Err(refusal) => {
                 // The session still starts, under the checkout's own commit identity, and is still

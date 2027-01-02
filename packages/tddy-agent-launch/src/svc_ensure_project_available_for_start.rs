@@ -280,13 +280,7 @@ impl LaunchSessions {
             &self.fs,
             ProjectClone {
                 git: std::sync::Arc::clone(&self.git),
-                planner: ClonePlanner::for_launch(
-                    &self.fs,
-                    self,
-                    ssh_command,
-                    &os_user_owned,
-                    session_token,
-                ),
+                planner: ClonePlanner::for_launch(self, ssh_command, &os_user_owned, session_token),
                 project_cloner: self.project_cloner.clone(),
                 repos_base_dir,
                 spawn_client,

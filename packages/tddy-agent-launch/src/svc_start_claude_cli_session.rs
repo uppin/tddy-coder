@@ -142,7 +142,7 @@ impl LaunchSessions {
             });
         self.host_session_sockets.registry().register(
             session.session_id,
-            tddy_host_service::host_session_service::RegisteredSession {
+            crate::host_session_service::RegisteredSession {
                 os_user: session.os_user.to_string(),
                 conversation_spawn_handler,
                 github_credential_handler: session.github_credential,

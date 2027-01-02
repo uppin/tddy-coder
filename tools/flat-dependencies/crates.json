@@ -53,6 +53,11 @@
       "class": "deep_module",
       "note": "Agent session launch: the start, resume, relaunch and spawn paths for CLI, jailed and stacked sessions"
     },
+    "tddy-agent-launch-whole-wiring-tests": {
+      "path": "packages/tddy-agent-launch/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-agent-launch that clone over a real sshd through the host service's askpass endpoint (no product code)"
+    },
     "tddy-agent-skills": {
       "path": "packages/tddy-agent-skills",
       "class": "deep_module",

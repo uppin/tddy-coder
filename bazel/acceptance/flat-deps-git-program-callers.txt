@@ -40,7 +40,7 @@ test //packages/tddy-session-lifecycle/whole/wiring-tests:test-peer_vault_unlock
 test //packages/tddy-agent-launch:test-per_user_agent_resolve
 test //packages/tddy-agent-launch:test-per_user_tab_jail_resolve
 test //packages/tddy-agent-launch:test-project_home_prompt_activity_guidance
-test //packages/tddy-agent-launch:test-real_git_interop
+test //packages/tddy-agent-launch/whole/wiring-tests:test-real_git_interop
 test //packages/tddy-agent-launch:test-remote_hook_follower_acceptance
 test //packages/tddy-agent-launch:test-remote_hook_log_tail_ends
 test //packages/tddy-agent-launch:test-remote_hooks_acceptance

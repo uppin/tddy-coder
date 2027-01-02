@@ -845,14 +845,14 @@ impl tddy_core::toolcall::GithubCredentialHandler for AnswersWith {
 fn serve_the_socket_of(
     owner: &str,
     path: &Path,
-    registry: &Arc<tddy_host_service::host_session_service::HostSessionRegistry>,
+    registry: &Arc<tddy_agent_launch::host_session_service::HostSessionRegistry>,
 ) {
     let listener = tokio::net::UnixListener::bind(path).unwrap();
     let owner = owner.to_string();
     let registry = Arc::clone(registry);
     tokio::spawn(async move {
         while let Ok((stream, _)) = listener.accept().await {
-            let service = tddy_host_service::host_session_service::HostSessionService::new(
+            let service = tddy_agent_launch::host_session_service::HostSessionService::new(
                 &owner,
                 Arc::clone(&registry),
             );
@@ -874,7 +874,7 @@ async fn one_os_users_socket_cannot_fetch_another_os_users_session_token() {
     // Given two OS users' sockets over one registry, and a session registered as alice's
     // (a daemon cannot bind a socket for a second real OS user without privilege, so the two
     // services here are the daemon's own, over real sockets, with the owners named directly)
-    use tddy_host_service::host_session_service::{HostSessionRegistry, RegisteredSession};
+    use tddy_agent_launch::host_session_service::{HostSessionRegistry, RegisteredSession};
     let registry = Arc::new(HostSessionRegistry::default());
     registry.register(
         "alices-session",

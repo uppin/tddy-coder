@@ -13,7 +13,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tddy_core::read_session_metadata_on;
-use tddy_host_service::coder_workspaces::CoderCredentialSource;
+use tddy_host_service_api::api::coder_workspaces::CoderCredentialSource;
 use tddy_remote_shell::RemoteShell;
 use tddy_rpc::{Code, Status};
 

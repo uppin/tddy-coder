@@ -20,7 +20,9 @@ use tddy_actions_testing::a_tool_host;
 use tddy_agent_launch::spec_launch::HostCodingAgents;
 use tddy_coding_agent_specs::load_agent_registry;
 use tddy_daemon_kernel::config::DaemonConfig;
+use tddy_host_service::ssh_agent::AgentSocketResolver;
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
+use tddy_session_lifecycle::connection_service::service_util::set_agent_sockets;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 
 type SessionsBaseResolver = Arc<dyn Fn(&str) -> Option<PathBuf> + Send + Sync>;
@@ -28,6 +30,15 @@ type UserResolver = Arc<dyn Fn(&str) -> Option<String> + Send + Sync>;
 
 /// The session token the host accepts, as the current OS user.
 pub const VALID_TOKEN: &str = "valid-token";
+
+/// An OS user with no ssh-agent.
+struct NoSshAgent;
+
+impl AgentSocketResolver for NoSshAgent {
+    fn socket_for(&self, _os_user: &str) -> Result<Option<PathBuf>, String> {
+        Ok(None)
+    }
+}
 
 /// The OS user the test process runs as — a real, resolvable user (same-user, so the harness spawn
 /// needs no privilege drop). Fixtures use this rather than a fabricated name so impersonation
@@ -60,6 +71,8 @@ allowed_tools:
 /// the coding agents of [`coding_agents_over`] installed, with `binary` installed as the agent a
 /// `session_type` session launches (its spec's binary: `opencode`, `muse`, `warp`, on the host's
 /// `PATH`).
+///
+/// The host has the ssh-agent lookup a daemon installs, which a start on a target asks: it finds none.
 pub fn session_host(
     config: DaemonConfig,
     session_type: &str,
@@ -67,6 +80,7 @@ pub fn session_host(
     sessions_base: PathBuf,
     manager: Arc<CliSessionManager>,
 ) -> DaemonSessionHost {
+    set_agent_sockets(Arc::new(NoSshAgent));
     let agents = coding_agents_over(&sessions_base);
     let command = session_type.strip_suffix("-cli").unwrap_or(session_type);
     std::os::unix::fs::symlink(binary, sessions_base.join("tool-bin").join(command))

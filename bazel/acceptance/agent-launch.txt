@@ -117,9 +117,9 @@ test  //packages/tddy-agent-launch:test-termination_capture
 test  //packages/tddy-agent-launch:test-transcript_follower_acceptance
 test  //packages/tddy-agent-launch:test-user_session_spawn_guard
 test  //packages/tddy-agent-launch:test-work_item_start_files_acceptance
-nonhermetic-test host-tools //packages/tddy-agent-launch:nonhermetic-test-agent_git_ssh_acceptance
-nonhermetic-test host-tools //packages/tddy-agent-launch:nonhermetic-test-clone_askpass_acceptance
-nonhermetic-test host-tools //packages/tddy-agent-launch:nonhermetic-test-local_own_session_ssh_key
+nonhermetic-test host-tools //packages/tddy-agent-launch/whole/wiring-tests:nonhermetic-test-agent_git_ssh_acceptance
+nonhermetic-test host-tools //packages/tddy-agent-launch/whole/wiring-tests:nonhermetic-test-clone_askpass_acceptance
+nonhermetic-test host-tools //packages/tddy-agent-launch/whole/wiring-tests:nonhermetic-test-local_own_session_ssh_key
 nonhermetic-test host-tools //packages/tddy-agent-launch:nonhermetic-test-remote_agent_launch_acceptance
 nonhermetic-test host-tools //packages/tddy-agent-launch:nonhermetic-test-target_agent_tab_acceptance
 nonhermetic-test host-tools //packages/tddy-agent-launch:nonhermetic-test-target_connection_key_acceptance

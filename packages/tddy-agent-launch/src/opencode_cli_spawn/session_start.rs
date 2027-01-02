@@ -87,7 +87,8 @@ pub(crate) struct CliSessionStart<'a> {
     /// Coder target's account is read from.
     pub subject: String,
     /// Reads a Coder target's account from the caller's vault.
-    pub coder_credentials: Arc<dyn tddy_host_service::coder_workspaces::CoderCredentialSource>,
+    pub coder_credentials:
+        Arc<dyn tddy_host_service_api::api::coder_workspaces::CoderCredentialSource>,
     /// Where a target session's followed hooks are delivered, and the registry its follower is
     /// kept in (`LaunchSessions`' fields, lent for the start).
     pub hook_delivery: Option<Arc<dyn crate::remote_hook_delivery::HookReportDelivery>>,
@@ -116,7 +117,7 @@ pub(crate) struct CliSessionStart<'a> {
 pub(crate) fn shell_for_session_target(
     target: &tddy_core::SessionTarget,
     subject: &str,
-    credentials: &dyn tddy_host_service::coder_workspaces::CoderCredentialSource,
+    credentials: &dyn tddy_host_service_api::api::coder_workspaces::CoderCredentialSource,
 ) -> Result<Arc<dyn tddy_remote_shell::RemoteShell>, Status> {
     use crate::coder_target::CoderTargetError;
     let shell = match target {

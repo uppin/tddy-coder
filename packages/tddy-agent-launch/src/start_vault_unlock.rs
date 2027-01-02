@@ -160,10 +160,14 @@ impl crate::launch_ports::LaunchSessions {
         let Some(gate) = self.vault_gate.as_deref() else {
             return Ok(());
         };
-        let asker = self
-            .askpass
-            .as_deref()
-            .map(|inner| StartVaultAsker::new(inner, progress, bounds.cancel, bounds.expires_at));
+        let asker = self.askpass.as_ref().map(|askers| {
+            StartVaultAsker::new(
+                askers.vault.as_ref(),
+                progress,
+                bounds.cancel,
+                bounds.expires_at,
+            )
+        });
         let operator = self.operator_of(req);
         settle_the_start_vault(
             gate,

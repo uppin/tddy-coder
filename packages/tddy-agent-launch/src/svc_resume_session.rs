@@ -140,7 +140,7 @@ impl LaunchSessions {
             // first. A resume always has someone to ask — the start's fail-fast rule is a start's,
             // not a resume's — and a reconnect of a session that still runs gives the owner the
             // mid-session wait, a resume the start wait.
-            let prompting = match self.askpass.as_deref() {
+            let prompting = match self.askpass.as_ref().map(|askers| askers.key.as_ref()) {
                 Some(asker) => tddy_ssh_key::KeyPrompting::AskOperator {
                     operator: &github_user,
                     asker,

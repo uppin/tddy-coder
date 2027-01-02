@@ -25,7 +25,7 @@ use tddy_spawn::spawn_worker::SpawnClient;
 use tddy_toolcall_api::api::lsp::LspExecutorLookup;
 
 use super::agent_host_callbacks::AgentRoster;
-use super::launch_ports::LaunchSessions;
+use super::launch_ports::{LaunchSessions, OperatorAskers};
 use super::local_exec_tools::LocalExecToolsPorts;
 use super::split_ports::SplitSessions;
 use super::{DaemonSessionHost, LocalExecTools};
@@ -410,7 +410,7 @@ impl DaemonSessionHost {
             user_resolver: self.user_resolver.clone(),
             spawn_client: self.spawn_client.clone(),
             spawn_backend: self.spawn_backend.clone(),
-            askpass: self.installs.askpass.clone(),
+            askpass: self.installs.askpass.clone().map(OperatorAskers::of),
             workspace_sandboxes: Arc::clone(&self.workspace_sandboxes),
             rpc_activity: self.registries.rpc_activity.clone(),
             session_agent_inference: Arc::clone(&self.registries.session_agent_inference),

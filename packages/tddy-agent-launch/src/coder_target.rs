@@ -18,7 +18,7 @@ use std::path::PathBuf;
 use std::sync::Arc;
 
 use tddy_core::SessionTarget;
-use tddy_host_service::coder_workspaces::{
+use tddy_host_service_api::api::coder_workspaces::{
     CoderCredentialError, CoderCredentialSource, CoderCredentials,
 };
 use tddy_remote_shell::RemoteShell;

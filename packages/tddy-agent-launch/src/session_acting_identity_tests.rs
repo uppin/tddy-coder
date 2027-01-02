@@ -13,6 +13,7 @@ use tddy_credentials_api::api::{
     AccountId, CredentialRecord, CredentialVaults, ProviderId, SecretString, FIRST_VERSION,
 };
 use tddy_credentials_testing::InMemoryVaults;
+use tddy_host_service_api::api::github_cli::{GhUser, GithubCliRefusal, HostGithubCli};
 use tddy_projects::project_storage::AccountAssignment;
 use tddy_testing_commons::process_env::ProcessEnv;
 
@@ -656,30 +657,68 @@ fn lines_of(pairs: &[(String, String)]) -> Vec<String> {
     lines
 }
 
-/// The `gh` at `program`, run as this daemon forks it.
-fn the_gh_at(program: std::path::PathBuf) -> tddy_host_service::GithubCli {
-    tddy_host_service::GithubCli::at(
-        program,
-        Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
-            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
-            tddy_fs_testing::disk_fs(),
-        )),
-    )
+/// A host `gh` logged in to github.com as ada (GitHub user 101), or to nothing.
+struct AGithubCli {
+    logged_in: bool,
 }
 
-/// Session access whose `gh` is logged in to github.com as ada (GitHub user 101).
-fn access_where_gh_is_logged_in_as_ada(dir: &std::path::Path) -> SessionAccountAccess {
-    let gh = tddy_testing_commons::gh_cli::a_gh_cli(dir)
-        .logged_in_as("ada", 101)
-        .with_token("gho_ada_from_the_hosts_gh")
-        .build();
-    SessionAccountAccess::none(&tddy_fs_testing::disk_fs()).with_github_cli(the_gh_at(gh))
+impl AGithubCli {
+    fn login_on(&self, os_user: &str, hostname: &str) -> Result<(), GithubCliRefusal> {
+        if self.logged_in && hostname == "github.com" {
+            return Ok(());
+        }
+        Err(GithubCliRefusal::NotLoggedIn {
+            hostname: hostname.to_string(),
+            os_user: os_user.to_string(),
+        })
+    }
+}
+
+impl HostGithubCli for AGithubCli {
+    fn logged_in_user(&self, os_user: &str, hostname: &str) -> Result<GhUser, GithubCliRefusal> {
+        self.login_on(os_user, hostname)?;
+        Ok(GhUser {
+            login: "ada".to_string(),
+            id: 101,
+        })
+    }
+
+    fn auth_token(&self, os_user: &str, hostname: &str) -> Result<String, GithubCliRefusal> {
+        self.login_on(os_user, hostname)?;
+        Ok("gho_ada_from_the_hosts_gh".to_string())
+    }
+}
+
+fn a_gh_logged_in_as_ada() -> AGithubCli {
+    AGithubCli { logged_in: true }
+}
+
+/// Session access whose `gh` is logged in to github.com as ada.
+fn access_where_gh_is_logged_in_as_ada() -> SessionAccountAccess {
+    SessionAccountAccess::none(&tddy_fs_testing::disk_fs()).with_github_cli(a_gh_logged_in_as_ada())
 }
 
 /// Session access whose `gh` is logged in to nothing.
-fn access_where_gh_is_logged_out(dir: &std::path::Path) -> SessionAccountAccess {
-    let gh = tddy_testing_commons::gh_cli::a_gh_cli(dir).build();
-    SessionAccountAccess::none(&tddy_fs_testing::disk_fs()).with_github_cli(the_gh_at(gh))
+fn access_where_gh_is_logged_out() -> SessionAccountAccess {
+    SessionAccountAccess::none(&tddy_fs_testing::disk_fs())
+        .with_github_cli(AGithubCli { logged_in: false })
+}
+
+#[test]
+fn a_local_gh_project_on_an_access_with_no_gh_wired_yields_its_source_and_no_identity_pairs() {
+    // Given an access that was given no gh
+    let access = SessionAccountAccess::none(&tddy_fs_testing::disk_fs());
+    let os_user = the_current_os_user();
+
+    // When a Local gh project's identity is resolved
+    let identity =
+        access.project_session_identity("s1", a_local_gh_project_at(&os_user, GITHUB_COM_URL));
+
+    // Then the session is told its source, and is given no commit identity
+    assert_eq!(
+        lines_of(&identity.git_environment),
+        vec!["TDDY_GITHUB_SOURCE=local-gh:github.com".to_string()]
+    );
 }
 
 fn a_local_gh_project_at<'a>(os_user: &'a str, git_url: &'a str) -> Option<ProjectGithub<'a>> {
@@ -689,8 +728,7 @@ fn a_local_gh_project_at<'a>(os_user: &'a str, git_url: &'a str) -> Option<Proje
 #[test]
 fn a_local_gh_project_yields_the_gh_logins_four_pairs_its_github_source_and_the_git_ssh_wrapper() {
     // Given a Local gh project on github.com, and gh logged in there as ada
-    let dir = tempfile::tempdir().unwrap();
-    let access = access_where_gh_is_logged_in_as_ada(dir.path());
+    let access = access_where_gh_is_logged_in_as_ada();
     let os_user = the_current_os_user();
 
     // When the session's identity is resolved
@@ -714,8 +752,7 @@ fn a_local_gh_project_yields_the_gh_logins_four_pairs_its_github_source_and_the_
 #[test]
 fn a_local_gh_project_whose_gh_is_logged_out_carries_its_source_and_no_pairs() {
     // Given a Local gh project on a host whose gh is logged in to nothing
-    let dir = tempfile::tempdir().unwrap();
-    let access = access_where_gh_is_logged_out(dir.path());
+    let access = access_where_gh_is_logged_out();
     let os_user = the_current_os_user();
 
     // When the session's identity is resolved
@@ -732,8 +769,7 @@ fn a_local_gh_project_whose_gh_is_logged_out_carries_its_source_and_no_pairs() {
 #[test]
 fn a_local_gh_project_whose_git_url_names_no_host_carries_neither() {
     // Given a Local gh project registered with no git URL
-    let dir = tempfile::tempdir().unwrap();
-    let access = access_where_gh_is_logged_in_as_ada(dir.path());
+    let access = access_where_gh_is_logged_in_as_ada();
     let os_user = the_current_os_user();
 
     // When the session's identity is resolved
@@ -746,8 +782,7 @@ fn a_local_gh_project_whose_git_url_names_no_host_carries_neither() {
 #[tokio::test]
 async fn a_local_gh_sessions_host_never_hands_out_a_token() {
     // Given a Local gh session whose gh holds a token
-    let dir = tempfile::tempdir().unwrap();
-    let access = access_where_gh_is_logged_in_as_ada(dir.path());
+    let access = access_where_gh_is_logged_in_as_ada();
     let os_user = the_current_os_user();
     let identity =
         access.project_session_identity("s1", a_local_gh_project_at(&os_user, GITHUB_COM_URL));
@@ -767,11 +802,11 @@ async fn a_local_gh_sessions_host_never_hands_out_a_token() {
 #[test]
 fn a_local_gh_identity_relayed_by_another_os_user_carries_only_a_logged_out_gh() {
     // Given a Local gh session's identity
-    let dir = tempfile::tempdir().unwrap();
-    let access = access_where_gh_is_logged_in_as_ada(dir.path());
+    let access = access_where_gh_is_logged_in_as_ada();
     let os_user = the_current_os_user();
     let identity =
         access.project_session_identity("s1", a_local_gh_project_at(&os_user, GITHUB_COM_URL));
+    let dir = tempfile::tempdir().unwrap();
     let logged_out = dir.path().join("logged-out-gh");
 
     // When a relay running as another OS user applies it
@@ -791,10 +826,10 @@ fn a_local_gh_identity_relayed_by_another_os_user_carries_only_a_logged_out_gh()
 fn an_unreadable_git_url_local_gh_identity_relayed_by_another_os_user_carries_only_a_logged_out_gh()
 {
     // Given a Local gh session whose project's git URL names no host
-    let dir = tempfile::tempdir().unwrap();
-    let access = access_where_gh_is_logged_in_as_ada(dir.path());
+    let access = access_where_gh_is_logged_in_as_ada();
     let os_user = the_current_os_user();
     let identity = access.project_session_identity("s1", a_local_gh_project_at(&os_user, ""));
+    let dir = tempfile::tempdir().unwrap();
     let logged_out = dir.path().join("logged-out-gh");
 
     // When a relay running as another OS user applies it
@@ -813,14 +848,14 @@ fn an_unreadable_git_url_local_gh_identity_relayed_by_another_os_user_carries_on
 #[test]
 fn a_local_gh_identity_relayed_by_the_session_user_keeps_its_identity() {
     // Given a Local gh session's identity
-    let dir = tempfile::tempdir().unwrap();
-    let access = access_where_gh_is_logged_in_as_ada(dir.path());
+    let access = access_where_gh_is_logged_in_as_ada();
     let os_user = the_current_os_user();
     let identity =
         access.project_session_identity("s1", a_local_gh_project_at(&os_user, GITHUB_COM_URL));
     let expected = lines_of(&identity.git_environment);
 
     // When a relay running as the session's own user applies it
+    let dir = tempfile::tempdir().unwrap();
     let relayed = identity.relayed_by(RelayUser::SessionUser, &dir.path().join("logged-out-gh"));
 
     // Then it is applied unchanged
@@ -846,14 +881,10 @@ fn a_vault_identity_relayed_by_another_os_user_is_unchanged() {
 #[test]
 fn a_daemon_side_operation_on_a_local_gh_session_reads_the_token_from_gh() {
     // Given gh logged in to github.com, holding a token
-    let dir = tempfile::tempdir().unwrap();
-    let gh = tddy_testing_commons::gh_cli::a_gh_cli(dir.path())
-        .logged_in_as("ada", 101)
-        .with_token("gho_ada_from_the_hosts_gh")
-        .build();
+    let gh = a_gh_logged_in_as_ada();
 
     // When the daemon asks for a Local gh project's token as the session's OS user
-    let token = local_gh_github_token(&the_gh_at(gh), &the_current_os_user(), GITHUB_COM_URL);
+    let token = local_gh_github_token(&gh, &the_current_os_user(), GITHUB_COM_URL);
 
     // Then it is gh's
     assert_eq!(token, Ok("gho_ada_from_the_hosts_gh".to_string()));
@@ -1050,13 +1081,10 @@ fn a_token_only_resolution_never_asks_who_the_token_belongs_to() {
 #[test]
 fn a_daemon_side_operation_on_a_local_gh_project_naming_no_host_is_refused_naming_its_url() {
     // Given gh logged in, and a Local gh project whose git URL is a local path
-    let dir = tempfile::tempdir().unwrap();
-    let gh = tddy_testing_commons::gh_cli::a_gh_cli(dir.path())
-        .logged_in_as("ada", 101)
-        .build();
+    let gh = a_gh_logged_in_as_ada();
 
     // When the daemon asks for its token
-    let token = local_gh_github_token(&the_gh_at(gh), &the_current_os_user(), "/srv/git/alpha.git");
+    let token = local_gh_github_token(&gh, &the_current_os_user(), "/srv/git/alpha.git");
 
     // Then it is refused, naming the URL
     let refusal = token.expect_err("a path names no GitHub host");

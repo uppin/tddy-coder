@@ -25,9 +25,9 @@ use tddy_agent_launch::remote_agent_launch::{
 use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
 use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_core::SessionTarget;
-use tddy_host_service::coder_derived_hosts::CoderAccountRef;
-use tddy_host_service::coder_workspaces::CoderCredentials;
-use tddy_host_service::test_util::a_coder_vault_of;
+use tddy_host_service_api::api::coder_workspaces::{
+    CoderCredentialError, CoderCredentialSource, CoderCredentials,
+};
 use tddy_remote_shell::{RemoteShell, SshShell};
 use tddy_testing_commons::remote_target::{write_executable, StandInSshTarget};
 use tddy_testing_commons::wait::eventually;
@@ -175,14 +175,26 @@ fn an_unreachable_target() -> AnUnreachableTarget {
 }
 
 /// The vault of the session's owner, open and holding Ada's Coder account.
-fn the_owners_open_vault() -> tddy_host_service::test_util::ACoderVault {
-    a_coder_vault_of(OWNER).holding(
-        CoderAccountRef::new(ADAS_ACCOUNT.to_string(), "work".to_string()),
-        CoderCredentials::new(
+struct ACoderVault;
+
+impl CoderCredentialSource for ACoderVault {
+    fn credentials_for(
+        &self,
+        subject: &str,
+        account_id: &str,
+    ) -> Result<CoderCredentials, CoderCredentialError> {
+        if subject != OWNER || account_id != ADAS_ACCOUNT {
+            return Err(CoderCredentialError::NoSuchAccount(account_id.to_string()));
+        }
+        Ok(CoderCredentials::new(
             ADAS_DEPLOYMENT,
             tddy_credentials_api::api::SecretString::new(ADAS_TOKEN),
-        ),
-    )
+        ))
+    }
+}
+
+fn the_owners_open_vault() -> ACoderVault {
+    ACoderVault
 }
 
 /// Ada's workspace `devbox` of her account, on its agent `main`.
@@ -193,7 +205,7 @@ fn adas_devbox() -> SessionTarget {
 /// The shell that reaches `workspace` as the target names it, read with the owner's `vault`.
 fn the_shell_reaching_the_workspace(
     workspace: &AWorkspace,
-    vault: &tddy_host_service::test_util::ACoderVault,
+    vault: &ACoderVault,
 ) -> Arc<dyn RemoteShell> {
     shell_for_coder_target_through(
         workspace.coder(),

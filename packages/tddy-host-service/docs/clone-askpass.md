@@ -67,7 +67,7 @@ by the daemon runtime has none, and its SSH clones settle their keys failing fas
 `tests/askpass_prompt_rpc.rs` (the prompt is raised for the operator who is asked; an unanswered ask
 ends as expired promptly; the answer is in no log line or `Debug` output; the loader's operator ask
 carries the request's wait — a mid-session prompt lives ten minutes and a start prompt two). The real
-`git`, `ssh`, `sshd` and `ssh-agent` run in `tddy-agent-launch/tests/clone_askpass_acceptance.rs`,
+`git`, `ssh`, `sshd` and `ssh-agent` run in `tddy-agent-launch/whole/wiring-tests/tests/clone_askpass_acceptance.rs`,
 where the loader asks this endpoint and loads the key with the passphrase on the helper's stdin.
 
 ## See also

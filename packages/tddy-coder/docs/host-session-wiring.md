@@ -3,7 +3,7 @@
 A `tddy-coder` tool session serves its own toolcall socket for its agent's `tddy-tools`. Two requests
 cannot be answered there, because they need daemon-owned work: `spawn_conversation` (a worktree) and
 `github-token` (the owner's vault). The coder relays them to the daemon over **the host-session
-socket** of its OS user ([host-session service](../../tddy-host-service/docs/host-session-service.md),
+socket** of its OS user ([host-session service](../../tddy-agent-launch/docs/host-session-service.md),
 [where it is bound](../../tddy-session-lifecycle/docs/session-identity.md#tool-sessions-the-token-over-the-per-os-user-host-session-socket)).
 
 Code: `src/tool_host_wiring.rs`, `src/conversation_spawn_relay.rs`, and the wiring call in `run.rs`.

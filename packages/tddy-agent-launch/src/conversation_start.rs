@@ -5,7 +5,7 @@
 
 use async_trait::async_trait;
 use tddy_daemon_kernel::daemon_identity::local_instance_id_for_config;
-use tddy_host_service::peer_forwarding::PeerForwarding;
+use tddy_host_service_api::api::peer_forwarding::PeerForwarding;
 use tddy_rpc::Request;
 use tddy_service_interface::proto::session::{
     ListSessionsRequest, ListSessionsResponse, SessionEntry, StartSessionRequest,

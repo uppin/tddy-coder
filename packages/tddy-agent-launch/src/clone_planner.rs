@@ -11,15 +11,15 @@ use std::collections::BTreeMap;
 use std::sync::{Arc, Mutex};
 
 use tddy_daemon_kernel::SessionUserResolver;
-use tddy_host_service::askpass::AskpassEndpoint;
-use tddy_host_service::ssh_agent::{AgentSocketResolver, WellKnownAgentSockets};
+use tddy_host_service_api::api::agent_sockets::AgentSocketResolver;
 use tddy_rpc::Status;
+use tddy_session_split::service_util::InstalledAgentSockets;
 use tddy_spawn::clone_env::CloneSshEnv;
 use tddy_spawn::os_user_shell::OsUserShell;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_ssh_key::{
-    KeyLifetime, KeyLoading, KeyOperation, KeyPrompting, KeySite, PromptContext, PromptWait,
-    SshDestination,
+    KeyLifetime, KeyLoading, KeyOperation, KeyPrompting, KeySite, OperatorPassphrase,
+    PromptContext, PromptWait, SshDestination,
 };
 
 use crate::clone_ssh_env::{is_ssh_url, resolve_askpass_path, ClonePlan};
@@ -48,7 +48,7 @@ pub(crate) struct ClonePlanner {
     facilitator_ssh_command: Option<String>,
     /// The prompt asker a locked key's passphrase is answered through. `None` on a host without a
     /// daemon runtime: its clones settle failing fast, so a key without a passphrase still works.
-    askpass: Option<Arc<AskpassEndpoint>>,
+    askpass: Option<Arc<dyn OperatorPassphrase>>,
     os_user: String,
     user_resolver: SessionUserResolver,
     session_token: String,
@@ -71,9 +71,8 @@ pub(crate) struct CloneRequester<'a> {
 
 impl ClonePlanner {
     pub(crate) fn new(
-        fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
         facilitator_ssh_command: Option<String>,
-        askpass: Option<Arc<AskpassEndpoint>>,
+        askpass: Option<Arc<dyn OperatorPassphrase>>,
         requester: CloneRequester<'_>,
         spawn_backend: SpawnBackendChoice,
         lifetime: KeyLifetime,
@@ -90,7 +89,7 @@ impl ClonePlanner {
             user_resolver,
             session_token: session_token.to_string(),
             failure: Arc::default(),
-            agents: Arc::new(WellKnownAgentSockets::new(fs.clone())),
+            agents: Arc::new(InstalledAgentSockets),
             spawn_backend,
             lifetime,
         }
@@ -105,7 +104,6 @@ impl ClonePlanner {
 
     /// A planner for the clones `launch` runs on behalf of the session `session_token` names.
     pub(crate) fn for_launch(
-        fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
         launch: &LaunchSessions,
         facilitator_ssh_command: Option<String>,
         os_user: &str,
@@ -119,9 +117,11 @@ impl ClonePlanner {
                 KeyLifetime::from_config_seconds(keys.agent_lifetime_seconds)
             });
         Self::new(
-            fs,
             facilitator_ssh_command,
-            launch.askpass.clone(),
+            launch
+                .askpass
+                .as_ref()
+                .map(|askers| Arc::clone(&askers.key)),
             CloneRequester {
                 os_user,
                 user_resolver: launch.user_resolver.clone(),
@@ -251,7 +251,7 @@ mod tests {
     use std::path::PathBuf;
 
     use tddy_daemon_kernel::SessionUserResolver;
-    use tddy_host_service::ssh_agent::AgentSocketResolver;
+    use tddy_host_service_api::api::agent_sockets::AgentSocketResolver;
 
     use super::*;
 
@@ -279,7 +279,6 @@ mod tests {
 
     fn a_planner_over(agents: impl AgentSocketResolver + 'static) -> ClonePlanner {
         ClonePlanner::new(
-            &tddy_fs_testing::disk_fs(),
             None,
             None,
             CloneRequester {

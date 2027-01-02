@@ -2,7 +2,7 @@
 //! a passphrase" and "the operator's answer is decrypted".
 //!
 //! Everything ssh-specific is covered where ssh really runs, in
-//! `tddy-agent-launch/tests/clone_askpass_acceptance.rs`. What is pinned here needs no ssh: whose
+//! `tddy-agent-launch/whole/wiring-tests/tests/clone_askpass_acceptance.rs`. What is pinned here needs no ssh: whose
 //! prompt it is, how long it waits, what it refuses, and — above all — that the decrypted answer
 //! reaches nothing but the key loader.
 //!

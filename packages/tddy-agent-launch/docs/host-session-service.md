@@ -1,4 +1,4 @@
-# HostSessionService (tddy-host-service)
+# HostSessionService (tddy-agent-launch)
 
 The daemon-hosted service a spawned `tddy-coder` tool session reaches over its **OS user's host-session
 socket**. A tool session serves its own toolcall socket, so its agent's `spawn_conversation` and
@@ -69,4 +69,5 @@ exists.
 owner and unknown session refusals, one OS user's socket cannot fetch another's session token, the
 stop report (`a_stopped_process_unregisters_its_session_only_while_it_is_still_the_registered_one`,
 `a_session_registered_with_no_process_is_not_removed_by_a_stopped_report`) and the existence probe.
-The end-to-end behaviour is in `tddy-session-lifecycle/tests/tool_session_host_socket.rs`.
+The end-to-end behaviour is in
+`tddy-session-lifecycle/whole/tools-cli-tests/tests/tool_session_host_socket.rs`.

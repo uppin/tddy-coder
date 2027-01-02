@@ -22,8 +22,10 @@ use support::{
     a_host_with_worktree_cut, a_workspace_in, git_stdout, Host, InProcessPeers, HOST_A, HOST_B,
     THIS_PROJECT,
 };
+use tddy_host_service::ssh_agent::AgentSocketResolver;
 use tddy_rpc::{Request, Status};
 use tddy_service::proto::exec_tools::{ExecToolService, ExecuteToolRequest, ExecuteToolResponse};
+use tddy_session_lifecycle::connection_service::service_util::set_agent_sockets;
 use tddy_session_lifecycle::connection_service::worktree_cut::WorktreeCut;
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
@@ -522,7 +524,17 @@ struct ATargetWorld {
     _operator_home: tempfile::TempDir,
 }
 
+/// An OS user with no ssh-agent: the lookup a daemon installs, which a start on a target asks.
+struct NoSshAgent;
+
+impl AgentSocketResolver for NoSshAgent {
+    fn socket_for(&self, _os_user: &str) -> Result<Option<PathBuf>, String> {
+        Ok(None)
+    }
+}
+
 async fn a_world_with_a_target(git_url: &str) -> ATargetWorld {
+    set_agent_sockets(Arc::new(NoSshAgent));
     let machine = AMachineWhoseRemoteIsUnreachable::behind_ssh();
     let peers = Arc::new(InProcessPeers::default());
     let (a, operator_home) = support::a_host_as_current_user_with_operator_home_running_claude_as(

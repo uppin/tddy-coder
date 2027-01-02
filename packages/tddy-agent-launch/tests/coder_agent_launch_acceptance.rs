@@ -29,7 +29,7 @@ use tddy_agent_launch::spec_launch::HostPtySession;
 use tddy_coding_agent_specs::slots::{self, RenderedSlots, SlotInputs};
 use tddy_core::{HookCommandParams, SessionActivityStatus, SessionTarget};
 use tddy_credentials_api::api::SecretString;
-use tddy_host_service::coder_workspaces::{
+use tddy_host_service_api::api::coder_workspaces::{
     CoderCredentialError, CoderCredentialSource, CoderCredentials,
 };
 use tddy_remote_shell::RemoteShell;

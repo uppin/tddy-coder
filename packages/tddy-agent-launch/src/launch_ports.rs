@@ -19,18 +19,20 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use tddy_git_exec_contract::{GitProgram, GitResolver};
 
+use tddy_accounts_api::api::VaultPassphraseAsker;
 use tddy_daemon_extensions::{ReachableSessions, RoomAdmission, SessionReach, SessionRooms};
 use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_daemon_kernel::relay_idle::RpcActivity;
 use tddy_daemon_kernel::SessionUserResolver;
 use tddy_git_api::api::HostGit;
-use tddy_host_service::peer_routing::PeerRouting;
+use tddy_host_service_api::api::peer_routing::PeerRouting;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::SessionAttachment;
 use tddy_session_agents::session_agent_clone::HostedAgentClones;
 use tddy_session_agents::session_agent_inference::SessionAgentInferenceStore;
 use tddy_spawn::spawn_worker::SpawnClient;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
+use tddy_ssh_key::OperatorPassphrase;
 use tddy_subagent_worktree_api::api::conversation_call::ConversationCalls;
 use tddy_subagent_worktree_api::api::conversation_worktrees::ConversationWorktreeSource;
 use tddy_task_api::api::Tasks;
@@ -107,6 +109,25 @@ pub trait LaunchHost: Send + Sync {
     );
 }
 
+/// Who a start asks for a passphrase: one endpoint, by its two ports.
+#[derive(Clone)]
+pub struct OperatorAskers {
+    /// Asks for an SSH key's passphrase.
+    pub key: Arc<dyn OperatorPassphrase>,
+    /// Asks for a credential vault's passphrase.
+    pub vault: Arc<dyn VaultPassphraseAsker>,
+}
+
+impl OperatorAskers {
+    /// Both ports of `endpoint`.
+    pub fn of(endpoint: Arc<impl OperatorPassphrase + VaultPassphraseAsker + 'static>) -> Self {
+        Self {
+            key: endpoint.clone(),
+            vault: endpoint,
+        }
+    }
+}
+
 /// The session host's launch fields, owned, plus its callbacks.
 ///
 /// Built per call by the host (`DaemonSessionHost::launch_sessions`). Every shared field is the
@@ -145,7 +166,7 @@ pub struct LaunchSessions {
     pub spawn_backend: SpawnBackendChoice,
     /// Where a clone's `SSH_ASKPASS` helper asks for a key passphrase. `None` on a host without a
     /// daemon runtime, whose SSH clones are then given no helper.
-    pub askpass: Option<Arc<tddy_host_service::askpass::AskpassEndpoint>>,
+    pub askpass: Option<OperatorAskers>,
     /// The daemon's open credential vaults. `None` on a host that keeps none, whose starts read
     /// no vault and settle nothing (`#vault-prompt` 3/5).
     pub vaults: Option<Arc<dyn tddy_credentials_api::api::CredentialVaults>>,
@@ -203,7 +224,8 @@ pub struct LaunchSessions {
     pub hook_report_delivery: Option<Arc<dyn crate::remote_hook_delivery::HookReportDelivery>>,
     /// Reads a Coder account's credentials from its owner's vault, for a session whose target
     /// is a Coder workspace (`coder_target::shell_for_coder_target`).
-    pub coder_credentials: Arc<dyn tddy_host_service::coder_workspaces::CoderCredentialSource>,
+    pub coder_credentials:
+        Arc<dyn tddy_host_service_api::api::coder_workspaces::CoderCredentialSource>,
     /// The launch scripts cached in the tddy home, which a CLI agent's launch on a target reads.
     /// `None` on a host the composition root gave none, which refuses such a launch.
     pub launch_scripts:
@@ -409,5 +431,83 @@ impl LaunchSessions {
         ctx: &AttachmentMaterialization<'_>,
     ) -> Result<Vec<SessionAttachment>, Status> {
         self.session_files.prepare_session_attachments(ctx).await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::sync::Mutex;
+
+    use async_trait::async_trait;
+    use tddy_accounts_api::api::{VaultOperation, VaultPassphraseRequest, VaultPromptAbout};
+    use tddy_ssh_key::{
+        AskpassOutcome, KeyOperation, PassphraseRequest, PromptContext, PromptWait,
+    };
+
+    use super::*;
+
+    /// An endpoint that records who it was asked for, and answers nothing.
+    #[derive(Default)]
+    struct RecordingEndpoint {
+        asked: Mutex<Vec<String>>,
+    }
+
+    #[async_trait]
+    impl OperatorPassphrase for RecordingEndpoint {
+        async fn ask(&self, request: PassphraseRequest<'_>) -> AskpassOutcome {
+            let asked = format!("key of {}", request.operator);
+            self.asked.lock().unwrap().push(asked);
+            AskpassOutcome::Expired
+        }
+    }
+
+    #[async_trait]
+    impl VaultPassphraseAsker for RecordingEndpoint {
+        async fn ask(&self, request: VaultPassphraseRequest<'_>) -> AskpassOutcome {
+            let asked = format!("vault of {}", request.operator);
+            self.asked.lock().unwrap().push(asked);
+            AskpassOutcome::Expired
+        }
+    }
+
+    #[tokio::test]
+    async fn the_askers_of_one_endpoint_ask_it_through_both_ports() {
+        // Given the askers of one endpoint
+        let endpoint = Arc::new(RecordingEndpoint::default());
+        let askers = OperatorAskers::of(Arc::clone(&endpoint));
+        let context = PromptContext {
+            session_id: None,
+            operation: KeyOperation::Clone,
+        };
+
+        // When a key's and a vault's passphrase are asked for
+        askers
+            .key
+            .ask(PassphraseRequest {
+                operator: "ada",
+                subject: "id_ed25519 on build-host",
+                wait: PromptWait::AtStart,
+                context: &context,
+            })
+            .await;
+        askers
+            .vault
+            .ask(VaultPassphraseRequest {
+                operator: "grace",
+                daemon_label: "build-host",
+                wait: PromptWait::AtStart,
+                about: VaultPromptAbout {
+                    session_id: None,
+                    operation: VaultOperation::SessionStart,
+                },
+                attempt: 1,
+            })
+            .await;
+
+        // Then the one endpoint was asked both
+        assert_eq!(
+            *endpoint.asked.lock().unwrap(),
+            ["key of ada", "vault of grace"]
+        );
     }
 }

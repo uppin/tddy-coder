@@ -2,13 +2,13 @@
 //! and never hands the token to the session.
 
 use tddy_accounts_records::local_gh::github_hostname_of;
-use tddy_host_service::GithubCli;
+use tddy_host_service_api::api::github_cli::HostGithubCli;
 
 /// The token of the host's `gh` login, asked as `os_user` about the GitHub host `git_url` names —
 /// for an operation the daemon performs itself on behalf of a Local gh session (re-pointing a
 /// planned PR). `Err` carries the reason there is none, in `gh`'s or the resolver's own words.
 pub fn local_gh_github_token(
-    github_cli: &GithubCli,
+    github_cli: &dyn HostGithubCli,
     os_user: &str,
     git_url: &str,
 ) -> Result<String, String> {

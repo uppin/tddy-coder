@@ -31,7 +31,7 @@ tddy_rust_crate(
         "//packages/tddy-github/session-token:tddy-github-session-token",
         "//packages/tddy-host-roster/api:api",
         "//packages/tddy-host-roster/scripts:tddy-host-roster-scripts",
-        "//packages/tddy-host-service",
+        "//packages/tddy-host-service/api:api",
         "//packages/tddy-limits",
         "//packages/tddy-metrics/api",
         "//packages/tddy-process-capture/api:api",
@@ -96,12 +96,10 @@ tddy_rust_crate(
         "//bazel:zsh",
     ],
     test_run_env = {"TDDY_TEST_ZSH": "$(rootpath //bazel:zsh)"},
-    # `real_git_interop` finds `tddy-askpass` and `tddy-tools` with `workspace_bin`: binaries
-    # of two packages, and `tddy-tools`' target is not named like its binary, so a staged
-    # directory of both (`stage_test_bins`).
+    # `target_connection_key_acceptance` finds `tddy-askpass` with `workspace_bin`, in a staged
+    # directory (`stage_test_bins`).
     test_bins = {
         "tddy-askpass": "//packages/tddy-askpass:bin-tddy-askpass",
-        "tddy-tools": "//packages/tddy-tools-cli:tddy-tools-cli",
     },
     stage_test_bins = True,
     # These run host tools Bazel does not deliver (`tmux`, `sshd`, `ssh`, `ssh-keygen`, `ssh-agent`):
@@ -113,9 +111,6 @@ tddy_rust_crate(
         "tests/target_agent_tab_acceptance.rs",
         "tests/target_shell_tab_acceptance.rs",
         # sshd and the ssh tools
-        "tests/agent_git_ssh_acceptance.rs",
-        "tests/clone_askpass_acceptance.rs",
-        "tests/local_own_session_ssh_key.rs",
         "tests/target_connection_key_acceptance.rs",
     ],
 )

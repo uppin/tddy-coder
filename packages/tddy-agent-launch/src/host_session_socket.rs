@@ -36,10 +36,9 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::{bail, Context};
-use tddy_host_service::host_session_service::{
-    HostSessionRegistry, HostSessionService, SessionProbe,
-};
 use tokio::task::JoinHandle;
+
+use crate::host_session_service::{HostSessionRegistry, HostSessionService, SessionProbe};
 
 /// Longest socket path accepted. `sun_path` is 104 bytes on macOS and 108 on Linux, NUL included.
 const MAX_SOCKET_PATH_BYTES: usize = 100;
@@ -273,7 +272,7 @@ impl tddy_daemon_kernel::agent_tool_sockets::UserScopedService for HostSessionUs
             service = service.with_session_probe(Arc::clone(probe));
         }
         tddy_rpc::ServiceEntry {
-            name: tddy_host_service::host_session_service::HOST_SESSION_SERVICE,
+            name: crate::host_session_service::HOST_SESSION_SERVICE,
             service: Arc::new(service),
         }
     }

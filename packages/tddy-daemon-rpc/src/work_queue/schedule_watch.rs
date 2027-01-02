@@ -75,6 +75,7 @@ impl Armer {
             Self::Signed { user, .. } => SessionAccountAccess::for_subject(fs, vaults, &user.login),
         }
         .with_host_user_probe(probe)
+        .with_github_cli(crate::forked_gh(fs))
     }
 
     /// A token to present now.

@@ -39,6 +39,20 @@ pub(crate) fn resolved_git(
     git().map_err(|e| tddy_rpc::Status::internal(e.to_string()))
 }
 
+/// The `gh` on the `PATH` a spawned child runs with, run as this daemon forks it: what a session's
+/// account access asks when no supervisor brokers it.
+pub(crate) fn forked_gh(
+    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+) -> tddy_host_service::GithubCli {
+    tddy_host_service::GithubCli::on_spawn_child_path(
+        std::sync::Arc::clone(fs),
+        std::sync::Arc::new(tddy_spawn::brokered_user_runner::BackendUserRunner::new(
+            tddy_spawn::supervisor_client::SpawnBackendChoice::ForkedWorker,
+            std::sync::Arc::clone(fs),
+        )),
+    )
+}
+
 /// The git operations a host was given, if it was given any.
 pub(crate) type HostGitSlot = Option<std::sync::Arc<dyn tddy_git_api::api::HostGit>>;
 
