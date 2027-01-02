@@ -200,7 +200,7 @@ impl QueuePrAssignments for UserPrSync {
             }
         }
         self.shared.follow(&wanted);
-        self.sync.reconcile(queue_owner_session_id, queue).await;
+        QueuePrAssignments::reconcile(&*self.sync, queue_owner_session_id, queue).await;
         self.shared.follow(&self.shared.wanted());
     }
 }

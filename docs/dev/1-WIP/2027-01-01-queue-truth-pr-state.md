@@ -54,9 +54,9 @@ The queue's subscription reads through the same per-repository reader; not made 
 
 ## Scope
 
-- [ ] PR source + diff rules.
-- [ ] Subscription follows assignment.
-- [ ] Remove owner `PrWatcher` subscriptions.
+- [x] PR source + diff rules.
+- [x] Subscription follows assignment.
+- [x] Remove owner `PrWatcher` subscriptions.
 - [ ] Docs: `session-notifications.md` § The pull-request watch narrowed; `pr-stacking.md` § PR state on the item.
 
 ## File footprint
@@ -67,13 +67,21 @@ accurate; a file added later is added here.
 
 | Path | Change | Overlapping flat-deps rows |
 |---|---|---|
-| `packages/tddy-work-queue/rules/src/pr_changes.rs` | new — snapshot diff → signal writes | none |
-| `packages/tddy-work-queue/src/state_sync/pr_source.rs` | new | none |
+| `packages/tddy-work-queue/rules/src/pr_changes.rs` | new — snapshot diff → signal writes, `assigned_prs`, `repo_of_pr_url` | none |
+| `packages/tddy-work-queue/rules/tests/pr_changes_unit.rs` | new | none |
+| `packages/tddy-work-queue/src/state_sync/pr_source.rs` | new — `QueuePrSync` | none |
+| `packages/tddy-work-queue/api/state_sync.rs` | edit — `PrSnapshots`, `QueuePrAssignments`, `QueuePrSyncs` | none |
 | `packages/tddy-work-queue/tests/pr_state_acceptance.rs` | new | none |
-| `packages/tddy-daemon-rpc/src/work_queue/links.rs` | edit — assignment starts/stops the queue subscription; drop `sync_queue_pr_watches` | P126/P128 (row 5), P138/P295 (row 8), P146 (late) |
-| `packages/tddy-daemon-rpc/src/exec_tool/work_queue_tools/{pr_watch_sync.rs, stack_tools.rs}` | edit/remove | P126/P128, P151 (row 6) |
-| `packages/tddy-daemon/src/runtime/queue_state_sync.rs` | edit — hand the inbox to the source | none |
-| `packages/tddy-session-activity/docs/session-notifications.md` | doc delta via changeset | n/a |
+| `packages/tddy-session-lifecycle/src/connection_service/svc_queue_pr_wiring.rs` | new — the host's inbox as the queue's `PrSnapshots` | none |
+| `packages/tddy-session-lifecycle/src/connection_service/svc_pr_watch_wiring.rs` | edit — `read_pr_rows` shared with the queue's snapshots | none |
+| `packages/tddy-session-lifecycle/src/connection_service/svc_trunk_watch_wiring.rs` | edit — `TrunkWatching::inbox_reads` | none |
+| `packages/tddy-daemon/src/runtime/queue_pr.rs` (+ `queue_pr/tests.rs`) | new — `QueuePrHost`: per-user sync, one subscription per repository, event-driven | none |
+| `packages/tddy-daemon/src/runtime/queue_sync.rs`, `mount.rs`, `runtime.rs` | edit — `local_queue_door`; attach, spawn and re-arm | none |
+| `packages/tddy-daemon-rpc/src/work_queue/links.rs` | edit — assignment edits reconcile the queue's PR sync; startup re-arm; `sync_queue_pr_watches` removed | P126/P128 (row 5), P138/P295 (row 8), P146 (late) |
+| `packages/tddy-daemon-rpc/src/exec_tool/work_queue_tools/{pr_sync.rs, stack_tools.rs}`, `work_queue_tools.rs` | new `pr_sync.rs` replaces `pr_watch_sync.rs` (removed) | P126/P128, P151 (row 6) |
+| `packages/tddy-daemon-rpc/src/{exec_tool.rs, work_queue.rs, families.rs}` | edit — the late-bound `queue_pr_syncs` cell replaces `pr_watcher`; `attach_queue_pr_syncs`, `start_queue_pr_syncs` | none |
+| `packages/tddy-daemon-rpc/tests/work_item_links_rpc_acceptance.rs` | edit — the unassign hook test | none |
+| `packages/tddy-session-activity/docs/session-notifications.md`, `docs/ft/coder/pr-stacking.md` | doc delta via changeset | n/a |
 
 ## Responsibility
 
@@ -152,6 +160,11 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 - **The assignment hooks and the `PrWatcher` removal are green's.** They live in `tddy-daemon-rpc/src/work_queue/links.rs` and `exec_tool/work_queue_tools/`, under flat-deps rows P126/P128, P138/P295, P146 and P151. The contract pins the behaviour in `tddy-work-queue`.
 - Reuse the inbox (no polling).
 - Keep `PrWatcher` code until P303 lands; only stop subscribing queue owners.
+- **The inbox is followed by events, not on a timer.** Each repository's subscription has its own reader task that forwards every event as the inbox delivers it; one consumer reacts at once and handles whatever queued meanwhile as one burst (no timer, no GitHub request of its own — the sync re-reads only the named PR's rows, ETag-revalidated). Alternative: a 5 s drain loop like `PrWatchWiring::step` — rejected, it delays every change by up to the tick and is polling in all but name.
+- **The assignment hooks hand the port the edited queue.** `QueuePrAssignments::reconcile(owner, &WorkQueue)` computes the PRs itself (`assigned_prs`); the hooks stay two lines and the daemon names no rules type. The PR sync is per OS user, behind `QueuePrSyncs::for_user`, attached late (`attach_queue_pr_syncs`) like the engine and the GitHub clients.
+- **A restart re-arms from the stored queues.** The assignment map is in memory; `start_queue_pr_syncs` reconciles every queue that carries a PR at daemon start, so an assigned PR keeps syncing. Alternative: persist the map — rejected, the queue already is the record.
+- **The RPC test drives unassign.** The RPC harness has no scripted inbox, so an assign over the RPC cannot read its PR. The assign path is proved at the `QueuePrHost` level with a scripted inbox (assignment → state on the item → an announced change reaches it, and the same after a restart); the RPC test proves the hook tells the queue's own sync. It replaces the planned `a_queue_owner_no_longer_receives_github_pr_records_for_its_items`: the field that held the owner's `PrWatcher` is gone, so that property is structural.
+- **`#1696`'s deferred item is narrowed, not closed.** Pull-request changes are announced through the door (`pr.*` signals); the remaining announcements (reorder, parents, land, propagate, refusal, schedule firing, group-stack changes) stay for the sweep node.
 
 ## TODO
 
@@ -159,11 +172,11 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
-- [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
-- [ ] TDD Green — implement with quality code
+- [x] Create failing acceptance tests
+- [x] Run acceptance tests (verify they fail)
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset
+- [x] TDD Red — write failing unit/integration tests
+- [x] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete
 - [ ] Run the touched packages' tests (`./test -p {package}` per package) — verify 100% pass
