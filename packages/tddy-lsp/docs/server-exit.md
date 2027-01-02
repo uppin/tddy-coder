@@ -14,8 +14,9 @@ A server that cannot answer any more fails what is waiting on it, and says how i
 ## What the account says
 
 `how` is the exit status and the end of what the server wrote to stderr: its last 20 lines, and the
-first panic's message when the backtrace has pushed it out of them (`stderr_tail.rs`). A server
-stopped by its host says so.
+first panic's message when the backtrace has pushed it out of them (`stderr_tail.rs`). Of a line longer
+than 500 bytes it has the start, and says how much it left out: rust-analyzer logs whole protocol
+messages, and one of those can be megabytes. A server stopped by its host says so.
 
 ## When a server counts as gone
 
