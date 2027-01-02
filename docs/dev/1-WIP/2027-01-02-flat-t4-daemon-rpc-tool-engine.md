@@ -77,8 +77,8 @@ The suites of the other `whole/` parts, `tddy-daemon` and `tddy-room-testkit` ma
 ## Draft PR contract
 
 - [x] Commit 1: this changeset.
-- [ ] Commit 2: `tools/flat-dependencies/allowlist/P151.json` is deleted.
-- [ ] `//tools/flat-dependencies:all` fails on exactly that edge: see _Decisions_ 9.
+- [x] Commit 2: `tools/flat-dependencies/allowlist/P151.json` is deleted.
+- [x] `//tools/flat-dependencies:all` fails on exactly that edge: see _Decisions_ 9.
 - [ ] It passes after the work.
 
 ## Plan
@@ -249,7 +249,7 @@ Taken by the planning agent, 2027-01-02.
 6. **A reach is an object**, not a value passed to functions, so its roots are resolved once per call as now.
 7. **The ports are fields of `SessionTools`**, not three more builders on the host: a host cannot run tools with part of them missing.
 8. **`tddy-tool-engine/api` grows by about 1,100 lines and six dependencies**, so the packages that use it build again when `tddy-worktree-service/api` changes. Accepted: the traits name those types.
-9. **Self-review of the contract:** recorded with commit 2.
+9. **Self-review of the contract:** `guard_test` fails on one edge, `tddy-daemon-rpc` → `tddy-tool-engine`, in 53 targets: the library and its tests. The other three targets pass. Nothing else was built or run.
 
 ## Green wave
 
