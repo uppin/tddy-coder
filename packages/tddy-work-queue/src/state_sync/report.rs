@@ -5,7 +5,7 @@
 use std::sync::Arc;
 
 use tddy_changeset_api::api::changeset::QueueChange;
-use tddy_work_queue_rules::item_reports::ItemReport;
+use tddy_work_queue_rules::item_reports::{report_writes, ItemReport};
 
 use super::RoutedStateSync;
 use crate::api::state_sync::{RoutedItemRef, StateSyncError};
@@ -30,8 +30,10 @@ impl SessionReports {
         session_id: &str,
         report: &ItemReport,
     ) -> Result<Vec<QueueChange>, StateSyncError> {
-        // TODO(session-reports): implement
-        let _ = (&self.routed, item, session_id, report);
-        Err(StateSyncError::Refused("not implemented yet".to_string()))
+        let writes =
+            report_writes(report).map_err(|refusal| StateSyncError::Refused(refusal.to_string()))?;
+        self.routed
+            .apply_confirmed(item, &writes, &format!("{SESSION_REPORT_SOURCE_PREFIX}{session_id}"))
+            .await
     }
 }

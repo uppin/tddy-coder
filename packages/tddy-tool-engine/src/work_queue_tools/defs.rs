@@ -151,6 +151,9 @@ pub fn stack_tool_defs() -> Vec<ToolDef> {
     defs.extend(crate::work_item_open_pr_tools::work_item_open_pr_tool_defs());
     // `#queue-truth` 9/12: the operator-question tools follow the open-PR tool; the owner has them.
     defs.extend(crate::work_item_decision_tools::work_item_decision_tool_defs());
+    // `#queue-truth` 11/12: the report tool follows the operator-question tools; a session an item
+    // addresses has it too.
+    defs.extend(crate::work_item_report_tools::work_item_report_tool_defs());
     defs
 }
 

@@ -218,6 +218,7 @@ mod tests {
                 "mcp__tddy-tools__work_item_open_pr",
                 "mcp__tddy-tools__work_item_ask_operator",
                 "mcp__tddy-tools__work_item_withdraw_question",
+                "mcp__tddy-tools__work_item_report",
                 "mcp__tddy-tools__work_item_merge",
                 "mcp__tddy-tools__work_item_close",
                 "mcp__tddy-tools__work_item_repoint",

@@ -577,6 +577,7 @@ const EVERY_STACK_TOOL: &[&str] = &[
     "work_item_open_pr",
     "work_item_ask_operator",
     "work_item_withdraw_question",
+    "work_item_report",
 ];
 
 fn names(names: &[&str]) -> Vec<String> {
