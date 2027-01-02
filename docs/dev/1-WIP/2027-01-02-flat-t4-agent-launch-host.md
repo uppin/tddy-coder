@@ -182,7 +182,8 @@ runs, and can lose `tddy-tools` if the run agrees. If the suites reach a `pub(cr
 - `REAL_GIT_INTEROP_TESTS` needs no change: its guard checks file and test names, and both stay.
 - Comments and pages that give the old path: `tddy-spawn/tests/clone_env.rs:6` names the suite without a path and stays as it is;
   `tddy-host-service/docs/clone-askpass.md:70` and `tests/askpass_prompt_rpc.rs:5`, `tddy-tools/tests/git_ssh_unit.rs:5`.
-- `tddy-e2e-scripts`' `askpass_helper_shipping` reads the crate's `BUILD.bazel` for what its suites are given: it must read the new part's.
+- `packages/tddy-e2e/scripts/tests/askpass_helper_shipping.rs:105` checks that the crate's `BUILD.bazel` declares `tddy-askpass`, which stays true. Add the new
+  part to its list; the part then needs an `exports_files` of its `BUILD.bazel`, as the crate has.
 
 ## Tests that move
 
