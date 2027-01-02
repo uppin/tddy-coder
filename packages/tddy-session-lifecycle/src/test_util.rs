@@ -359,7 +359,9 @@ impl TestDaemon {
 
     pub fn with_eligible_daemon_source(
         mut self,
-        eligible_daemon_source: Arc<dyn tddy_host_service_api::api::multi_host::EligibleDaemonSource>,
+        eligible_daemon_source: Arc<
+            dyn tddy_host_service_api::api::multi_host::EligibleDaemonSource,
+        >,
     ) -> Self {
         Arc::make_mut(&mut self.inner).set_eligible_daemon_source(eligible_daemon_source);
         self

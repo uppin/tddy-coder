@@ -53,8 +53,7 @@ pub async fn wait_until_peer_discovered(
         let visible: Vec<String> = daemons.into_iter().map(|d| d.instance_id).collect();
         assert!(
             std::time::Instant::now() < deadline,
-            "daemon {peer_instance_id} never appeared in ListEligibleDaemons within {timeout:?}; \
-             visible instead: {visible:?}"
+            "daemon {peer_instance_id} never appeared in ListEligibleDaemons within {timeout:?}; visible instead: {visible:?}"
         );
         tokio::time::sleep(std::time::Duration::from_millis(400)).await;
     }
