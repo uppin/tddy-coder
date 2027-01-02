@@ -54,7 +54,7 @@ pub struct TmuxClient {
     /// The OS user the local client runs as: `Some(os_user)` on the host, `None` for a transport
     /// client (it runs as the daemon, carrying the daemon's ssh environment).
     pub run_as: Option<String>,
-    pub exit_code_in_output: Option<tddy_pty::ExitCodeInOutput>,
+    pub exit_code_in_output: Option<tddy_pty_api::api::ExitCodeInOutput>,
 }
 
 /// Where a tmux session lives and how a terminal of this host reaches it.

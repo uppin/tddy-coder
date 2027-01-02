@@ -18,7 +18,9 @@ pub use tddy_pty_api::api;
 pub use tddy_pty_terminal::{resize, strip_resize, terminal_writer};
 
 #[cfg(unix)]
-pub use adopted::{AdoptedPtyMaster, AdoptedPtySpec};
+pub use adopted::AdoptedPtyMaster;
+#[cfg(unix)]
+pub use api::AdoptedPtySpec;
 pub use api::{
     ExitCodeInOutput, PtyControl, PtyEnvBase, PtyExitHook, PtyReady, PtyRegistry, PtySpawnSpec,
     PtySpawner, DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS,

@@ -1,8 +1,5 @@
-use tddy_pty::strip_resize;
-
-use tddy_pty::runtime::DEFAULT_TERM_COLS;
-
-use tddy_pty::runtime::DEFAULT_TERM_ROWS;
+use tddy_pty_api::api::{DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS};
+use tddy_pty_terminal::strip_resize;
 
 use portable_pty::PtySize;
 use tddy_task_api::api::{TaskChannel, TaskId, TaskStatus};
@@ -153,8 +150,8 @@ pub(crate) fn finish_spawned_terminal(
 }
 
 pub(crate) async fn await_pty_ready(
-    ready_rx: tokio::sync::oneshot::Receiver<Result<tddy_pty::PtyReady, String>>,
-) -> anyhow::Result<tddy_pty::PtyReady> {
+    ready_rx: tokio::sync::oneshot::Receiver<Result<tddy_pty_api::api::PtyReady, String>>,
+) -> anyhow::Result<tddy_pty_api::api::PtyReady> {
     ready_rx
         .await
         .map_err(|_| anyhow::anyhow!("PTY runtime did not signal ready"))?

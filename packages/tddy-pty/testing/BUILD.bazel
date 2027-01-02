@@ -1,0 +1,14 @@
+load("//bazel:rust.bzl", "tddy_rust_crate")
+
+# A test's `PtySpawner`: a real pseudo-terminal of this host. A library for tests; nothing here runs
+# in production.
+tddy_rust_crate(
+    name = "tddy-pty-testing",
+    testonly = True,
+    deps = [
+        "//packages/tddy-pty/contract:tddy-pty-contract",
+        "//packages/tddy-pty/terminal:tddy-pty-terminal",
+        "//packages/tddy-task/contract:tddy-task-contract",
+        "//packages/tddy-task/handle:tddy-task-handle",
+    ],
+)

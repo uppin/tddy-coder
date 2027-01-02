@@ -92,7 +92,7 @@ registers it before the ready signal and from which it drops it the moment the p
 calls it before reading what the previous run's hook recorded (`tddy-agent-launch`'s resume-token
 recorder).
 
-Tests: `tests/exit_hook.rs` — `a_resume_waits_for_the_exit_hook_of_the_run_before`,
+Tests: `whole/wiring-tests/tests/exit_hook.rs` — `a_resume_waits_for_the_exit_hook_of_the_run_before`,
 `a_resume_does_not_wait_for_a_run_that_is_still_going`.
 
 ## Recording the main terminal
@@ -112,12 +112,21 @@ mutex keeps a periodic write from landing after the exit write.
 depending on `tddy-session-lifecycle`; the readers re-export it. `tddy-agent-launch` registers the
 recording on start and on resume.
 
-Tests: `tests/capture_recorder.rs` (a real PTY, a 50 ms interval) —
+Tests: `whole/wiring-tests/tests/capture_recorder.rs` (a real PTY, a 50 ms interval) —
 `a_registered_main_is_recorded_with_its_last_output_before_it_leaves_the_index`,
 `a_running_main_is_recorded_on_the_interval`, `an_unregistered_session_is_never_recorded`.
 
 `tddy_session_lifecycle` re-exports both modules (`cli_session_manager`, `session_toolcall`) and keeps
 `claude_cli_session` as a historical alias of `cli_session_manager`.
+
+## What opens a terminal
+
+The manager spawns nothing itself: it is given a `PtySpawner` (`set_pty_spawner`, which the session
+host calls with its `HostAssembly`'s, or `with_pty_spawner` for a manager no host is built over). With
+none installed a spawn fails with "no PTY spawner is installed in this session manager", and no
+terminal is listed. The daemon installs `tddy-pty`'s `NativePtySpawner`; tests install
+`tddy_pty_testing::a_pty_spawner()`. Suites that assert what the real pump does in order, and the one
+for an adopted terminal (`brokered_terminal.rs`), are in `whole/wiring-tests`.
 
 ## Spawning for an OS user
 
@@ -127,7 +136,7 @@ target `os_user`, which `tddy_pty` has no notion of. It resolves uid, gid and ho
 `setpriv` launcher when a root daemon drops to another user, refuses with `CannotBecomeUser` before
 any PTY opens when a non-root daemon is asked for another user (the same refusal `ListTmuxSessions`
 makes), and adds the child's `HOME`/`PATH` overrides. It then hands the resolved argv and env, with
-the spec's `exit_code_in_output`, to `tddy_pty::PtyRuntime`. An unresolvable user fails the task and
+the spec's `exit_code_in_output`, to the manager's `PtySpawner`. An unresolvable user fails the task and
 reports the reason, without leaking a PTY pair. Its unit tests pin the refusal, the `setpriv`
 wrapping, the untouched same-user spawn and the privilege library's helpers.
 
@@ -159,7 +168,7 @@ the agent's own. `spawn_rendered_client_tab(session_id, terminal_id, worktree_pa
 for a **tab** (`#session-liveness` 6/8): the same transport client, registered under the tab's id, never `main`
 (refused for `main` and for an id already live), so nothing of the session's main — its recording, its exit hook,
 its status — is touched and the client's exit ends the tab alone; it takes `spawn_tool_on`'s existing parameters.
-Tests: `tests/agent_env_allow_list.rs` (`an_agent_main_spawned_through_spawn_rendered_main_sees_no_unlisted_daemon_variable`,
+Tests: `whole/wiring-tests/tests/agent_env_allow_list.rs` (`an_agent_main_spawned_through_spawn_rendered_main_sees_no_unlisted_daemon_variable`,
 and the guard `a_user_terminal_still_inherits_the_daemon_environment`).
 
 ## Supervised cross-user spawns
@@ -167,7 +176,7 @@ and the guard `a_user_terminal_still_inherits_the_daemon_environment`).
 `CliSessionManager` holds a `tddy_spawn_api` `UserTerminals` port (`set_user_terminals`, wired at
 daemon startup with `tddy-spawn`'s `SupervisorTerminals`). When the port names a supervisor socket
 and `os_user != daemon_user`, `pty_spawn.rs` opens the terminal through it and adopts the returned
-master with `tddy_pty::PtyRuntime::adopt_with_exit_hook` instead of the local `portable_pty` spawn.
+master with `PtySpawner::adopt_with_exit_hook` instead of a local spawn.
 A same-user or unsupervised spawn, and every spawn of a manager given no terminals, is local; the
 kernel then refuses another user with `CannotBecomeUser`. Tmux `pane_env` files for
 such sessions are written by `write_pane_env_file_via_shell` (`tmux/pane_env.rs`,

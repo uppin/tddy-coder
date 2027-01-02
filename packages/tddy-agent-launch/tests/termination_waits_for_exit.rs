@@ -114,7 +114,10 @@ fn deliver_sigkill(pid: u32) {
 }
 
 fn a_session_manager() -> Arc<CliSessionManager> {
-    Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()))
+    Arc::new(
+        CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_pty_spawner(tddy_pty_testing::a_pty_spawner()),
+    )
 }
 
 async fn a_stop_of(

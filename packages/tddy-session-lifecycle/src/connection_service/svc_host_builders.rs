@@ -71,7 +71,9 @@ impl DaemonSessionHost {
             sandbox: sandbox_ports,
             git,
             framing,
+            ptys,
         } = assembly;
+        cli_manager.set_pty_spawner(ptys);
         let spawn_client = spawn_client.map(|(c, _pid)| Arc::new(c));
         let HostStores {
             demo_vm_state,

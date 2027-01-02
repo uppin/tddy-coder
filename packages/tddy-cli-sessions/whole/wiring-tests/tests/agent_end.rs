@@ -7,6 +7,7 @@
 
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
+use std::sync::Arc;
 use std::time::Duration;
 
 use tddy_cli_sessions::cli_session_manager::{
@@ -69,7 +70,8 @@ async fn a_main_whose_agent_exits_announces_its_end_once_with_the_exit_code() {
     // Given a stub agent that exits with code 3, run as a session's main
     let dir = tempfile::tempdir().unwrap();
     let agent = a_stub_agent(dir.path(), "exit 3");
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(Arc::new(tddy_pty::NativePtySpawner));
     let mut ends = manager.agent_ends();
 
     // When it runs and exits
@@ -96,7 +98,8 @@ async fn a_main_stopped_by_the_daemon_announces_its_end_as_stopped() {
     // Given a stub agent that runs until it is stopped
     let dir = tempfile::tempdir().unwrap();
     let agent = a_stub_agent(dir.path(), "exec sleep 300");
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(Arc::new(tddy_pty::NativePtySpawner));
     let mut ends = manager.agent_ends();
     runs_as_main(&manager, dir.path(), &agent).await;
 
@@ -123,7 +126,8 @@ async fn a_tab_ending_announces_nothing() {
     // Given a session tab (not its main) running a shell that exits at once
     let dir = tempfile::tempdir().unwrap();
     let shell = a_stub_agent(dir.path(), "exit 0");
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(Arc::new(tddy_pty::NativePtySpawner));
     let mut ends = manager.agent_ends();
     let tab = manager
         .start_terminal(
@@ -153,7 +157,8 @@ async fn a_main_registration_announces_its_agent_start() {
     // Given a stub agent that runs until it is stopped
     let dir = tempfile::tempdir().unwrap();
     let agent = a_stub_agent(dir.path(), "exec sleep 300");
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(Arc::new(tddy_pty::NativePtySpawner));
     let mut starts = manager.agent_starts();
     let mut ends = manager.agent_ends();
 
@@ -183,7 +188,8 @@ async fn a_main_cancelled_by_the_daemons_shutdown_announces_its_end_as_caused_by
     // Given a stub agent that runs until it is stopped
     let dir = tempfile::tempdir().unwrap();
     let agent = a_stub_agent(dir.path(), "exec sleep 300");
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(Arc::new(tddy_pty::NativePtySpawner));
     let mut ends = manager.agent_ends();
     runs_as_main(&manager, dir.path(), &agent).await;
 

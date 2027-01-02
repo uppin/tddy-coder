@@ -28,6 +28,8 @@ tddy-coding-subagent-headless-files = { path = "../tddy-coding-subagent/headless
 tddy-sandbox = { path = "../tddy-sandbox" }
 # The composition root hands these the framing they speak.
 tddy-stdio = { path = "../tddy-stdio" }
+# The PTY spawner the composition root installs in the session host.
+tddy-pty = { path = "../tddy-pty" }
 tddy-session-tool-client = { path = "../tddy-session-tool-client" }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 tddy-git-exec = { path = "../tddy-git-exec" }

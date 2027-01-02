@@ -137,7 +137,8 @@ fn an_agent_session_in_tmux(worktree: &Path, session_dir: &Path, name: &str, arg
 
 /// A tmux client attached to `name`, as the daemon attaches the browser's terminal to it.
 async fn a_client_attached_to(worktree: &Path, name: &str) -> (CliSessionManager, Arc<PtyHandle>) {
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
     let handle = manager
         .attach_main_to_tmux(
             SESSION_ID,

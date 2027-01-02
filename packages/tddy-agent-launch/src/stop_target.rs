@@ -205,7 +205,8 @@ mod tests {
         // Given a target naming this test process with its own start
         let cli = tddy_cli_sessions::cli_session_manager::CliSessionManager::new(
             tddy_fs_testing::disk_fs(),
-        );
+        )
+        .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
         let start = tddy_cli_sessions::process_start::process_start(std::process::id())
             .expect("this process has a start");
 
@@ -219,7 +220,8 @@ mod tests {
         // OS has since reissued
         let cli = tddy_cli_sessions::cli_session_manager::CliSessionManager::new(
             tddy_fs_testing::disk_fs(),
-        );
+        )
+        .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
         let reissued = this_process_started_at(ProcessStart::from_epoch_secs(1));
 
         // Then it does not read as running, so nothing signals it

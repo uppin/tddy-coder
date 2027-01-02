@@ -14,6 +14,7 @@ tddy_rust_crate(
     ],
     dev_deps = [
         "//packages/tddy-session-lifecycle/testing:tddy-session-lifecycle-testing",
+        "//packages/tddy-pty/testing:tddy-pty-testing",
         "//packages/tddy-coding-subagent/api:api",
         "//packages/tddy-coding-subagent/headless-files:tddy-coding-subagent-headless-files",
         "//packages/tddy-accounts",

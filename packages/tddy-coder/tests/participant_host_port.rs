@@ -44,6 +44,18 @@ impl tddy_pty_api::api::PtySpawner for UnusedPtySpawner {
     ) -> Arc<tddy_task_api::api::TaskHandle> {
         unreachable!("no test here starts a terminal")
     }
+
+    #[cfg(unix)]
+    async fn adopt_with_exit_hook(
+        &self,
+        _tasks: &dyn tddy_task_api::api::Tasks,
+        _pty_registry: &tddy_pty_api::api::PtyRegistry,
+        _adopted: tddy_pty_api::api::AdoptedPtySpec,
+        _ready_tx: tokio::sync::oneshot::Sender<Result<tddy_pty_api::api::PtyReady, String>>,
+        _exit_hook: Option<tddy_pty_api::api::PtyExitHook>,
+    ) -> Arc<tddy_task_api::api::TaskHandle> {
+        unreachable!("no test here adopts a terminal")
+    }
 }
 
 /// The participant's surfaces: its session entries as they are. A session participant serves no

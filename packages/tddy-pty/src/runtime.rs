@@ -20,6 +20,8 @@ use tddy_task_api::api::{
 
 use tokio::sync::{mpsc, oneshot};
 
+#[cfg(unix)]
+use crate::api::AdoptedPtySpec;
 use crate::api::{PtyControl, PtyRegistry};
 pub use crate::api::{
     PtyEnvBase, PtyExitHook, PtyReady, PtySpawnSpec, DEFAULT_TERM_COLS, DEFAULT_TERM_ROWS,
@@ -87,7 +89,7 @@ impl PtyRuntime {
     pub async fn adopt_with_exit_hook(
         tasks: &dyn Tasks,
         pty_registry: &PtyRegistry,
-        adopted: crate::adopted::AdoptedPtySpec,
+        adopted: AdoptedPtySpec,
         ready_tx: oneshot::Sender<Result<PtyReady, String>>,
         exit_hook: Option<PtyExitHook>,
     ) -> Arc<TaskHandle> {
@@ -115,7 +117,7 @@ impl PtyRuntime {
 /// and registry bookkeeping as [`PtyTaskBody`], but the child lives elsewhere — its exit arrives
 /// through the broker's future and cancellation runs the broker's stop hook.
 struct AdoptedPtyBody {
-    adopted: crate::adopted::AdoptedPtySpec,
+    adopted: AdoptedPtySpec,
     pty_registry: PtyRegistry,
     stdin_rx: mpsc::UnboundedReceiver<Bytes>,
     ready_tx: Option<oneshot::Sender<Result<PtyReady, String>>>,
@@ -142,7 +144,7 @@ impl TaskBody for AdoptedPtyBody {
             ready_tx,
             mut exit_hook,
         } = *self;
-        let crate::adopted::AdoptedPtySpec {
+        let AdoptedPtySpec {
             terminal_id,
             kind,
             pid,

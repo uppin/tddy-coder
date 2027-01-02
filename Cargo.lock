@@ -12336,6 +12336,7 @@ dependencies = [
  "tddy-process-capture",
  "tddy-projects",
  "tddy-pty",
+ "tddy-pty-testing",
  "tddy-remote-shell",
  "tddy-remote-shell-testing",
  "tddy-rpc",
@@ -12685,6 +12686,8 @@ dependencies = [
  "tddy-fs-contract",
  "tddy-fs-testing",
  "tddy-pty",
+ "tddy-pty-terminal",
+ "tddy-pty-testing",
  "tddy-rpc",
  "tddy-service-interface",
  "tddy-session-activity",
@@ -12700,6 +12703,26 @@ dependencies = [
  "tokio",
  "uuid",
  "vt100",
+]
+
+[[package]]
+name = "tddy-cli-sessions-whole-wiring-tests"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "async-trait",
+ "bytes",
+ "libc",
+ "tddy-cli-sessions",
+ "tddy-daemon-kernel",
+ "tddy-fs-testing",
+ "tddy-pty",
+ "tddy-spawn",
+ "tddy-task-handle",
+ "tddy-task-terminal",
+ "tddy-testing-commons",
+ "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -13160,6 +13183,7 @@ dependencies = [
  "tddy-model-registry",
  "tddy-process-capture",
  "tddy-projects",
+ "tddy-pty",
  "tddy-remote-shell",
  "tddy-room-testkit",
  "tddy-rpc",
@@ -14925,9 +14949,22 @@ dependencies = [
  "libc",
  "log",
  "portable-pty",
+ "tddy-pty-contract",
  "tddy-pty-terminal",
  "tddy-task",
  "tddy-task-contract",
+ "tddy-task-terminal",
+ "tokio",
+]
+
+[[package]]
+name = "tddy-pty-contract"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "portable-pty",
+ "tddy-task-contract",
+ "tddy-task-handle",
  "tddy-task-terminal",
  "tokio",
 ]
@@ -14940,6 +14977,21 @@ dependencies = [
  "bytes",
  "libc",
  "portable-pty",
+]
+
+[[package]]
+name = "tddy-pty-testing"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "bytes",
+ "libc",
+ "portable-pty",
+ "tddy-pty-contract",
+ "tddy-pty-terminal",
+ "tddy-task-contract",
+ "tddy-task-handle",
+ "tokio",
 ]
 
 [[package]]
@@ -15866,6 +15918,7 @@ dependencies = [
  "tddy-fs",
  "tddy-fs-testing",
  "tddy-host-roster",
+ "tddy-pty",
  "tddy-remote-shell",
  "tddy-rpc",
  "tddy-service",
@@ -16011,6 +16064,7 @@ dependencies = [
  "tddy-model-registry",
  "tddy-process-capture",
  "tddy-projects",
+ "tddy-pty-testing",
  "tddy-remote-shell",
  "tddy-rpc",
  "tddy-sandbox",
@@ -16067,6 +16121,7 @@ name = "tddy-session-lifecycle-contract"
 version = "0.1.0"
 dependencies = [
  "tddy-git-exec-contract",
+ "tddy-pty-contract",
  "tddy-sandbox-contract",
  "tddy-stdio-contract",
 ]
@@ -16076,6 +16131,7 @@ name = "tddy-session-lifecycle-testing"
 version = "0.1.0"
 dependencies = [
  "async-trait",
+ "tddy-pty-testing",
  "tddy-remote-shell-contract",
  "tddy-sandbox-testing",
  "tddy-session-lifecycle-contract",
@@ -16117,6 +16173,7 @@ dependencies = [
  "tddy-github-session-token",
  "tddy-host-service",
  "tddy-projects",
+ "tddy-pty-testing",
  "tddy-rpc",
  "tddy-sandbox",
  "tddy-sandbox-cgroups",
@@ -16186,6 +16243,7 @@ dependencies = [
  "tddy-livekit",
  "tddy-livekit-testkit",
  "tddy-projects",
+ "tddy-pty-testing",
  "tddy-rpc",
  "tddy-sandbox-fixtures",
  "tddy-service",
@@ -16260,6 +16318,7 @@ dependencies = [
  "tddy-metrics",
  "tddy-process-capture",
  "tddy-projects",
+ "tddy-pty-testing",
  "tddy-remote-shell",
  "tddy-remote-shell-testing",
  "tddy-rpc",
@@ -16329,6 +16388,7 @@ dependencies = [
  "tddy-host-roster",
  "tddy-host-service",
  "tddy-projects",
+ "tddy-pty-testing",
  "tddy-rpc",
  "tddy-sandbox-contract",
  "tddy-sandbox-fixtures",
@@ -16383,6 +16443,7 @@ dependencies = [
  "tddy-git-exec-contract",
  "tddy-github-session-token",
  "tddy-host-service",
+ "tddy-pty-testing",
  "tddy-room-client",
  "tddy-rpc",
  "tddy-sandbox",

@@ -63,7 +63,7 @@ impl CliSessionManager {
             "",
             client.argv,
             client.env,
-            tddy_pty::PtyEnvBase::Inherited,
+            tddy_pty_api::api::PtyEnvBase::Inherited,
             client.exit_code_in_output,
             client.run_as.as_deref(),
             None,

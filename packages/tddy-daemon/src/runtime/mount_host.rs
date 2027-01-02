@@ -557,6 +557,7 @@ impl BuildContext {
                 sandbox: sandbox_ports,
                 git: crate::runtime::git_resolver(),
                 framing: tddy_stdio::framing(),
+                ptys: std::sync::Arc::new(tddy_pty::NativePtySpawner),
             },
         )
         .with_ssh_shells(std::sync::Arc::new(tddy_remote_shell::OpenSshShells))

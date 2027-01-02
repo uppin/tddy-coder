@@ -31,7 +31,7 @@ pub struct ClientTab {
     pub env: Vec<(String, String)>,
     /// How the status of what ran on the target is read from the client's last output, for a
     /// client that does not exit with it (Coder's).
-    pub exit_code_in_output: Option<tddy_pty::ExitCodeInOutput>,
+    pub exit_code_in_output: Option<tddy_pty_api::api::ExitCodeInOutput>,
     /// The tmux run the tab is a client of, when it is one (`[target, tmux, agent]`): its client
     /// ending is classified and watched through that run's location. Not a tmux client otherwise.
     pub tmux_run: super::tmux_reattach::TmuxRun,
@@ -55,7 +55,7 @@ pub struct ClientMain {
     pub on_exit: Option<ExitHook>,
     /// How the agent's status is read from the client's last output, for a client that does not
     /// exit with it (Coder's).
-    pub exit_code_in_output: Option<tddy_pty::ExitCodeInOutput>,
+    pub exit_code_in_output: Option<tddy_pty_api::api::ExitCodeInOutput>,
     /// The tmux run the main is a client of, when the agent runs in tmux (on a target, or here):
     /// its client ending is classified and watched through that run's location.
     pub tmux_run: super::tmux_reattach::TmuxRun,
@@ -122,7 +122,7 @@ impl CliSessionManager {
             &main.model,
             main.argv,
             main.env,
-            tddy_pty::PtyEnvBase::Cleared,
+            tddy_pty_api::api::PtyEnvBase::Cleared,
             main.exit_code_in_output,
             main.os_user.as_deref(),
             main.on_exit,
@@ -157,7 +157,7 @@ impl CliSessionManager {
             "",
             client.argv,
             client.env,
-            tddy_pty::PtyEnvBase::Cleared,
+            tddy_pty_api::api::PtyEnvBase::Cleared,
             client.exit_code_in_output,
             None,
             None,

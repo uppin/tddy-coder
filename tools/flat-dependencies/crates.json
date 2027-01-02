@@ -154,6 +154,11 @@
       "class": "deep_module",
       "note": "The daemon's CLI session PTY runtime: PTY-hosted claude/cursor sessions and their terminals"
     },
+    "tddy-cli-sessions-whole-wiring-tests": {
+      "path": "packages/tddy-cli-sessions/whole/wiring-tests",
+      "class": "wiring_tests_only",
+      "note": "Wiring tests of tddy-cli-sessions that run its terminals on the real PTY pump (tddy-pty's NativePtySpawner): no product code"
+    },
     "tddy-code-analysis": {
       "path": "packages/tddy-code-analysis",
       "class": "deep_module",
@@ -663,6 +668,16 @@
       "path": "packages/tddy-pty",
       "class": "deep_module",
       "note": "Transport-agnostic PTY spawn and I/O pump. Corrected from library: it spawns the child on a pseudo-terminal and pumps its bytes, see \u00a7 Corrections"
+    },
+    "tddy-pty-contract": {
+      "path": "packages/tddy-pty/contract",
+      "class": "contract",
+      "note": "The PtySpawner port, the spawn values and the PTY registry: what an implementation and its test fixture share (part of tddy-pty)"
+    },
+    "tddy-pty-testing": {
+      "path": "packages/tddy-pty/testing",
+      "class": "library_for_tests",
+      "note": "A test's PtySpawner: runs the test's program on a real pseudo-terminal of this host (part of tddy-pty)"
     },
     "tddy-pty-terminal": {
       "path": "packages/tddy-pty/terminal",

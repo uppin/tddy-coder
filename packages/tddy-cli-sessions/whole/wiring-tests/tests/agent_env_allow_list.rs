@@ -75,7 +75,8 @@ async fn an_agent_main_spawned_through_spawn_rendered_main_sees_no_unlisted_daem
     a_daemon_holding_a_marker_and_tddy_config();
     let child = an_env_recording_child();
     let worktree = tempfile::tempdir().expect("worktree");
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(std::sync::Arc::new(tddy_pty::NativePtySpawner));
 
     // When
     let _handle = manager
@@ -118,7 +119,8 @@ async fn a_user_terminal_still_inherits_the_daemon_environment() {
     a_daemon_holding_a_marker_and_tddy_config();
     let child = an_env_recording_child();
     let worktree = tempfile::tempdir().expect("worktree");
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(std::sync::Arc::new(tddy_pty::NativePtySpawner));
 
     // When — a Bash tool, its shell being the recording child
     let _handle = manager

@@ -64,7 +64,10 @@ async fn a_shell_tab_restored_without_a_login_shell_lookup_is_dropped_naming_the
     // Given
     let session_dir = tempfile::tempdir().expect("a session directory");
     let fs = tddy_fs_testing::disk_fs();
-    let cli_manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
+    let cli_manager = Arc::new(
+        CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_pty_spawner(tddy_pty_testing::a_pty_spawner()),
+    );
     cli_manager
         .tab_rosters()
         .record(

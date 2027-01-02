@@ -21,7 +21,8 @@ fn an_agent_holding_its_pty() -> RecordedTerminal {
 #[tokio::test]
 async fn a_terminal_started_under_a_recorded_id_is_listed_under_that_id() {
     // Given
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
     let worktree = tempfile::tempdir().unwrap();
 
     // When
@@ -50,7 +51,8 @@ async fn a_terminal_started_under_a_recorded_id_is_listed_under_that_id() {
 #[tokio::test]
 async fn a_shell_started_under_a_recorded_id_is_a_bash_terminal() {
     // Given
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
     let worktree = tempfile::tempdir().unwrap();
 
     // When
@@ -75,7 +77,8 @@ async fn a_shell_started_under_a_recorded_id_is_a_bash_terminal() {
 #[tokio::test]
 async fn the_main_id_is_refused() {
     // Given
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
     let worktree = tempfile::tempdir().unwrap();
 
     // When
@@ -96,7 +99,8 @@ async fn the_main_id_is_refused() {
 #[tokio::test]
 async fn an_id_already_live_in_the_session_is_refused() {
     // Given a tab already running under the recorded id
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
     let worktree = tempfile::tempdir().unwrap();
     manager
         .start_terminal_under_id(
@@ -156,7 +160,8 @@ impl UserTerminals for UnansweredSupervisor {
 /// A manager on a supervised host whose supervisor is not answering: a tab the supervisor is asked
 /// for fails, so a tab that started anyway was started by this process, as its own user.
 fn a_manager_on_a_supervised_host(supervisor_dir: &std::path::Path) -> CliSessionManager {
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
     manager.set_user_terminals(Arc::new(UnansweredSupervisor {
         socket: supervisor_dir.join("supervisor.sock"),
     }));
@@ -208,4 +213,28 @@ async fn a_supervised_users_restored_agent_tab_is_asked_of_the_supervisor() {
     let started_here = manager.list_terminals("supervised-agent").await.len();
     manager.kill_all().await;
     assert_eq!((started.is_err(), started_here), (true, 0));
+}
+
+#[tokio::test]
+async fn a_manager_with_no_spawner_refuses_a_terminal_by_name_and_lists_none() {
+    // Given a manager nothing installed a PTY spawner in
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let worktree = tempfile::tempdir().unwrap();
+
+    // When a terminal is asked for
+    let refusal = manager
+        .start_terminal("no-spawner", worktree.path().to_path_buf(), "/bin/sh", None)
+        .await
+        .err()
+        .map(|error| error.to_string());
+
+    // Then the refusal names what is missing, and no terminal is listed
+    let listed = manager.list_terminals("no-spawner").await.len();
+    assert_eq!(
+        (refusal.as_deref(), listed),
+        (
+            Some("no PTY spawner is installed in this session manager"),
+            0
+        )
+    );
 }

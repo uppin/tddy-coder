@@ -115,6 +115,8 @@ uuid = { version = "1", features = ["v4", "v7"] }
 tddy-git-exec-contract = { path = "../tddy-git-exec/contract" }
 
 [dev-dependencies]
+# The PTY spawner a manager with no host is given.
+tddy-pty-testing = { path = "../tddy-pty/testing" }
 tempfile = "3"
 tddy-sandbox-testing = { path = "../tddy-sandbox/testing" }
 # `MemTasks`, the in-memory fake of the `Tasks` port.

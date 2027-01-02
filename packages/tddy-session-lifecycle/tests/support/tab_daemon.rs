@@ -108,7 +108,9 @@ pub fn a_tab_daemon() -> TabDaemon {
 }
 
 fn a_manager() -> CliSessionManager {
-    CliSessionManager::new(tddy_fs_testing::disk_fs()).with_detach_watch_interval(DETACH_WATCH)
+    CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(tddy_pty_testing::a_pty_spawner())
+        .with_detach_watch_interval(DETACH_WATCH)
 }
 
 fn a_recorded_session(sessions_base: &Path, worktree: &Path, tmux_session: Option<&str>) {

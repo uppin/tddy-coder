@@ -1,0 +1,27 @@
+[package]
+name = "tddy-cli-sessions-whole-wiring-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Wiring tests of tddy-cli-sessions that run its terminals on the real PTY pump: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+tddy-cli-sessions = { path = "../.." }
+# `HeldSessions`: the interface has its Bazel form alone, so this manifest keeps the implementation.
+tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
+# The real PTY pump the suites assert about.
+tddy-pty = { path = "../../../tddy-pty" }
+# `UserTerminals`: the port a brokered terminal is opened through.
+tddy-spawn = { path = "../../../tddy-spawn" }
+tddy-task-handle = { path = "../../../tddy-task/handle" }
+tddy-task-terminal = { path = "../../../tddy-task/terminal" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-testing-commons = { path = "../../../tddy-testing-commons" }
+async-trait = "0.1"
+anyhow = "1"
+bytes = "1"
+libc = "0.2"
+tempfile = "3"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "sync", "time"] }

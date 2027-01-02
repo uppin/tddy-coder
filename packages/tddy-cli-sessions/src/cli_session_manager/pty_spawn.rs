@@ -7,7 +7,7 @@ use tddy_task_api::api::{TaskId, TaskStatus};
 use tokio::sync::{oneshot, watch};
 
 use crate::cli_session_manager::pty_handle;
-use tddy_pty::runtime::PtyReady;
+use tddy_pty_api::api::PtyReady;
 
 use tddy_task_api::api::TaskHandle;
 
@@ -136,7 +136,7 @@ impl CliSessionManager {
             model,
             argv,
             env,
-            tddy_pty::PtyEnvBase::Inherited,
+            tddy_pty_api::api::PtyEnvBase::Inherited,
             None,
             os_user,
             on_exit,
@@ -146,7 +146,7 @@ impl CliSessionManager {
     }
 
     /// [`Self::spawn_tool`] whose child starts from `env_base` before `env` is applied: an agent
-    /// main starts from [`tddy_pty::PtyEnvBase::Cleared`] (`#agent-tools 28/28`). A transport
+    /// main starts from [`tddy_pty_api::api::PtyEnvBase::Cleared`] (`#agent-tools 28/28`). A transport
     /// client's main names how its agent's status is read in `exit_code_in_output`.
     #[allow(clippy::too_many_arguments)]
     pub(crate) async fn spawn_tool_on(
@@ -158,12 +158,13 @@ impl CliSessionManager {
         model: &str,
         argv: Vec<String>,
         env: Vec<(String, String)>,
-        env_base: tddy_pty::PtyEnvBase,
-        exit_code_in_output: Option<tddy_pty::ExitCodeInOutput>,
+        env_base: tddy_pty_api::api::PtyEnvBase,
+        exit_code_in_output: Option<tddy_pty_api::api::ExitCodeInOutput>,
         os_user: Option<&str>,
         on_exit: Option<ExitHook>,
         tmux_run: TmuxRun,
     ) -> anyhow::Result<Arc<pty_handle::PtyHandle>> {
+        let ptys = self.pty_spawner()?;
         // A main's start takes its place in the announcement order before its process exists:
         // it can exit, and its end be observed, before the start below is announced.
         let start_seq = (terminal_id == MAIN_TERMINAL_ID).then(|| self.next_agent_seq());
@@ -178,13 +179,12 @@ impl CliSessionManager {
         );
         spec.exit_code_in_output = exit_code_in_output;
 
-        // The main terminal's recording is finished by the PTY runtime itself, before the terminal
-        // leaves the PTY registry: a stopped main must answer history from its recording the moment
-        // it can no longer be found running.
+        // The PTY runtime finishes the main's recording before the terminal leaves the PTY registry:
+        // a stopped main answers history from it the moment it can no longer be found running.
         let recording_hook = (terminal_id == MAIN_TERMINAL_ID).then(|| {
             let main_recordings = Arc::clone(&self.main_recordings);
             let session_id = session_id.to_string();
-            let hook: tddy_pty::PtyExitHook = Box::new(move |task_id| {
+            let hook: tddy_pty_api::api::PtyExitHook = Box::new(move |task_id| {
                 Box::pin(async move {
                     super::capture_recorder::finish_main_recording(
                         &main_recordings,
@@ -196,9 +196,8 @@ impl CliSessionManager {
             });
             hook
         });
-        // A supervised cross-user spawn never becomes the user locally: the supervisor forks
-        // as that user and hands the PTY master back, which is adopted into the same registries
-        // and pump a local spawn uses.
+        // A supervised cross-user spawn never becomes the user here: the supervisor forks as
+        // that user, and its PTY master is adopted into the registries and pump a local one uses.
         let supervised = self.supervised_pty_backend_for(os_user);
         let task = match &supervised {
             Some((terminals, _)) => {
@@ -207,6 +206,7 @@ impl CliSessionManager {
             }
             None => {
                 PtyRuntime::spawn_with_exit_hook(
+                    &*ptys,
                     &*self.fs,
                     &*self.tasks,
                     &self.pty_registry,
@@ -252,18 +252,16 @@ impl CliSessionManager {
         self.spawn_cleanup_for((session_id, terminal_id, kind), handle, on_exit, tmux_run)
     }
 
-    /// Spawn `spec`'s argv as `os_user` through the supervisor behind `terminals`, adopting the
-    /// brokered PTY master into this manager's task and PTY registries: the supervised counterpart
-    /// of [`PtyRuntime::spawn_with_exit_hook`], used when the daemon may not become `os_user`
-    /// itself. The child's environment is `spec`'s — computed by the caller — laid over the
-    /// supervisor's PTY base, and its argv runs under `/bin/sh -c 'exec "$@"'`.
+    /// The supervised counterpart of [`PtyRuntime::spawn_with_exit_hook`]: `terminals` spawns
+    /// `spec`'s argv as `os_user` (under `/bin/sh -c 'exec "$@"'`, its env over the supervisor's
+    /// PTY base), and the PTY master handed back is adopted into this manager's registries.
     async fn spawn_supervised_tool(
         &self,
         terminals: &Arc<dyn UserTerminals>,
         os_user: Option<&str>,
         spec: PtySpawnSpec,
         ready_tx: oneshot::Sender<Result<PtyReady, String>>,
-        exit_hook: Option<tddy_pty::PtyExitHook>,
+        exit_hook: Option<tddy_pty_api::api::PtyExitHook>,
     ) -> anyhow::Result<Arc<TaskHandle>> {
         let user =
             os_user.ok_or_else(|| anyhow::anyhow!("a supervised PTY spawn names its user"))?;
@@ -277,22 +275,22 @@ impl CliSessionManager {
                 argv: spec.argv.clone(),
                 env,
                 working_dir: Some(spec.worktree_path.clone()),
-                rows: tddy_pty::DEFAULT_TERM_ROWS,
-                cols: tddy_pty::DEFAULT_TERM_COLS,
+                rows: tddy_pty_api::api::DEFAULT_TERM_ROWS,
+                cols: tddy_pty_api::api::DEFAULT_TERM_COLS,
             })
             .await?;
         let pid = spawned.pid;
         let waiter = Arc::clone(terminals);
         let stopper = Arc::clone(terminals);
-        let adopted = tddy_pty::AdoptedPtySpec {
+        let adopted = tddy_pty_api::api::AdoptedPtySpec {
             session_id: spec.session_id.clone(),
             terminal_id: spec.terminal_id.clone(),
             kind: spec.kind.clone(),
             pid,
             master_fd: spawned.master_fd,
             initial_size: portable_pty::PtySize {
-                rows: tddy_pty::DEFAULT_TERM_ROWS,
-                cols: tddy_pty::DEFAULT_TERM_COLS,
+                rows: tddy_pty_api::api::DEFAULT_TERM_ROWS,
+                cols: tddy_pty_api::api::DEFAULT_TERM_COLS,
                 pixel_width: 0,
                 pixel_height: 0,
             },
@@ -302,14 +300,16 @@ impl CliSessionManager {
                     as std::pin::Pin<Box<dyn std::future::Future<Output = ()> + Send>>
             }),
         };
-        Ok(tddy_pty::PtyRuntime::adopt_with_exit_hook(
-            &*self.tasks,
-            &self.pty_registry,
-            adopted,
-            ready_tx,
-            exit_hook,
-        )
-        .await)
+        Ok(self
+            .pty_spawner()?
+            .adopt_with_exit_hook(
+                &*self.tasks,
+                &self.pty_registry,
+                adopted,
+                ready_tx,
+                exit_hook,
+            )
+            .await)
     }
 
     fn spawn_cleanup_for(
@@ -565,7 +565,7 @@ fn build_pty_spawn_spec(
     worktree_path: &std::path::Path,
     argv: Vec<String>,
     env: Vec<(String, String)>,
-    env_base: tddy_pty::PtyEnvBase,
+    env_base: tddy_pty_api::api::PtyEnvBase,
     os_user: Option<&str>,
 ) -> PtySpawnSpec {
     PtySpawnSpec {

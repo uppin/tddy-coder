@@ -85,6 +85,7 @@ impl Drop for PrivateTmux {
 /// to the agent's tmux session.
 async fn a_main_attached_to(tmux: &PrivateTmux, worktree: &Path) -> CliSessionManager {
     let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(tddy_pty_testing::a_pty_spawner())
         .with_detach_watch_interval(WATCH_INTERVAL);
     let user = std::env::var("USER").expect("USER names the OS user running the test");
     manager

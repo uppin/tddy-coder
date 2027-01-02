@@ -7,6 +7,7 @@ description = "Test-only support for crates that build a session host: a_host_as
 
 [dependencies]
 async-trait = "0.1"
+tddy-pty-testing = { path = "../../tddy-pty/testing" }
 tddy-remote-shell-contract = { path = "../../tddy-remote-shell/contract" }
 tddy-sandbox-testing = { path = "../../tddy-sandbox/testing" }
 tddy-session-lifecycle-contract = { path = "../contract" }

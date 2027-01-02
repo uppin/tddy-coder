@@ -1,0 +1,17 @@
+[package]
+name = "tddy-pty-contract"
+version = "0.1.0"
+edition = "2021"
+description = "The PtySpawner port, the values a PTY is spawned or adopted from, and the registry of live PTY masters"
+
+[lib]
+name = "tddy_pty_contract"
+path = "src/lib.rs"
+
+[dependencies]
+async-trait = "0.1"
+portable-pty = "0.9"
+tddy-task-contract = { path = "../../tddy-task/contract" }
+tddy-task-handle = { path = "../../tddy-task/handle" }
+tddy-task-terminal = { path = "../../tddy-task/terminal" }
+tokio = { version = "1", features = ["sync"] }

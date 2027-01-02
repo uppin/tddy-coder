@@ -148,6 +148,8 @@ members = [
     "packages/tddy-daemon-livekit/whole/wiring-tests",
     "packages/tddy-session-files",
     "packages/tddy-cli-sessions",
+    "packages/tddy-cli-sessions/whole/wiring-tests",
+    "packages/tddy-pty/testing",
     "packages/tddy-session-split",
     "packages/tddy-agent-launch",
     "packages/tddy-demo-vm-service",
@@ -248,6 +250,7 @@ members = [
     "packages/tddy-sandbox-testkit",
     "packages/tddy-sandbox-fixtures",
     "packages/tddy-coding-subagent/headless-files",
+    "packages/tddy-pty/contract",
 ]
 exclude = [
     # Real cargo workspace used as a tddy-build example fixture; built by the

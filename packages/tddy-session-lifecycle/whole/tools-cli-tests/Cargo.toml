@@ -13,6 +13,8 @@ real-git = []
 [dependencies]
 
 [dev-dependencies]
+# The PTY spawner a manager with no host is given.
+tddy-pty-testing = { path = "../../../tddy-pty/testing" }
 tddy-session-lifecycle-contract = { path = "../../contract" }
 tddy-session-lifecycle-testing = { path = "../../testing" }
 tddy-git = { path = "../../../tddy-git" }

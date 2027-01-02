@@ -87,7 +87,10 @@ async fn a_main_launched_from_the_claude_spec_gets_its_tool_flags_and_mcp_file_f
     )
     .expect("a main's wiring is built");
     let (extra_args, toolset) = spec_role_launch(wiring.main.as_ref());
-    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
+    let manager = Arc::new(
+        CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_pty_spawner(tddy_pty_testing::a_pty_spawner()),
+    );
 
     // When the main is launched through the generic host launch, from the `claude` spec
     let agent = agents
