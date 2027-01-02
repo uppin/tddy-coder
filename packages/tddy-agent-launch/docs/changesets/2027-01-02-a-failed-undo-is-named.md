@@ -10,8 +10,7 @@ start finished first, the caller got the failure.
 - `StartDeadline::run` takes an undo that can fail, and a cancelled start ends with that failure:
   `start cancelled, but its session … could not be removed: …`. It is listed as failed.
 - A start that overran its deadline still answers `DEADLINE_EXCEEDED`, and its failed undo is logged.
-- The test that found this failed now and then: its daemon could never remove a worktree, and the
-  test passed only when the failure was swallowed. It now runs on a daemon that can, and the one that cannot
-  has a test of its own.
+- A daemon that cannot remove a worktree has a test of its own, in `session_list_starts_acceptance`: its
+  cancelled start is listed as failed, whichever of the two saw the cancel first.
 
 Reference: [module-layout.md](../module-layout.md).

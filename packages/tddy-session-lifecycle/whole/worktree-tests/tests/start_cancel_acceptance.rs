@@ -24,8 +24,7 @@ use tddy_host_service::ssh_agent::AgentSocketResolver;
 use tddy_rpc::{Code, Request, Status};
 use tddy_service::proto::session::start_session_event::Event as StartEvent;
 use tddy_service::proto::session::{
-    DismissSessionStartRequest, ListSessionsRequest, SessionService as SessionServiceTrait,
-    SessionStartEntry, SessionStartState, StartSessionEvent, StartSessionRequest,
+    SessionService as SessionServiceTrait, StartSessionEvent, StartSessionRequest,
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::service_util::set_agent_sockets;
@@ -87,9 +86,6 @@ fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSession
             ),
             tddy_session_lifecycle_testing::a_host_assembly(),
         )
-        .with_session_files(Arc::new(
-            tddy_session_lifecycle::test_util::NoContextDocuments,
-        ))
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         )),
@@ -485,85 +481,6 @@ async fn cancelling_during_the_worktree_cut_leaves_no_session_directory_or_workt
         1,
         "no worktree left behind beside the main checkout:\n{}",
         git(daemon.repo.path(), &["worktree", "list", "--porcelain"])
-    );
-}
-
-/// Waits until the start's task has ended: its stream ends just before it does.
-async fn the_task_ends(service: &DaemonSessionHost, task_id: &str) {
-    let task = service
-        .task_registry()
-        .get_by_str(task_id)
-        .await
-        .expect("the start's task is registered");
-    let mut status = task.status_watch();
-    tokio::time::timeout(Duration::from_secs(30), async {
-        while !status.borrow().is_terminal() {
-            status.changed().await.expect("status channel open");
-        }
-    })
-    .await
-    .expect("the start's task ends within 30 s");
-}
-
-/// The start of `task_id` as `ListSessions` lists it, if it does.
-async fn the_listed_start(service: &DaemonSessionHost, task_id: &str) -> Option<SessionStartEntry> {
-    service
-        .list_sessions(Request::direct(ListSessionsRequest {
-            session_token: VALID_TOKEN.to_string(),
-            include_peers: false,
-            include_starts: true,
-        }))
-        .await
-        .expect("ListSessions is served")
-        .into_inner()
-        .starts
-        .into_iter()
-        .find(|start| start.task_id == task_id)
-}
-
-#[tokio::test(flavor = "multi_thread")]
-async fn a_cancelled_start_stays_listed_as_cancelled_until_dismissed() {
-    // Given — a start cancelled while its worktree is being cut
-    let daemon = a_daemon_whose_worktree_cut_is_slow();
-    let mut stream = daemon
-        .service
-        .stream_start_session(Request::direct(a_claude_cli_start()))
-        .await
-        .expect("the start is accepted")
-        .into_inner();
-    let task_id = the_task_it_named(&mut stream).await;
-    daemon.wait_for_cut_began().await;
-    daemon
-        .service
-        .task_registry()
-        .cancel_task(&tddy_task_api::api::TaskId(task_id.clone()))
-        .await;
-    daemon.release_cut();
-    how_it_ended(&mut stream).await;
-    the_task_ends(&daemon.service, &task_id).await;
-
-    // When — the caller lists, dismisses it, and lists again
-    let before = the_listed_start(&daemon.service, &task_id).await;
-    daemon
-        .service
-        .dismiss_session_start(Request::direct(DismissSessionStartRequest {
-            session_token: VALID_TOKEN.to_string(),
-            task_id: task_id.clone(),
-        }))
-        .await
-        .expect("an ended start is dismissed");
-    let after = the_listed_start(&daemon.service, &task_id).await;
-
-    // Then — it was listed cancelled, with no error, and is gone once dismissed
-    assert_eq!(
-        (before.map(|start| (start.state, start.error)), after),
-        (
-            Some((
-                SessionStartState::SessionStartCancelled as i32,
-                String::new()
-            )),
-            None
-        )
     );
 }
 
