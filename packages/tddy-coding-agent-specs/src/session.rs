@@ -14,22 +14,6 @@ pub use tddy_workflow::{is_no_agent_session_type, NO_AGENT_SESSION_TYPE};
 /// The `extensions:` key this module owns.
 pub const SESSION_EXTENSION: &str = "session";
 
-impl LaunchKind {
-    /// The word a tool file declares this launch with.
-    pub fn name(self) -> &'static str {
-        match self {
-            Self::AgentCli => "agent_cli",
-            Self::TddyCoder => "tddy_coder",
-        }
-    }
-}
-
-impl std::fmt::Display for LaunchKind {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.name())
-    }
-}
-
 /// `extensions.session`: the session type a tool declares, its launch and its label.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
