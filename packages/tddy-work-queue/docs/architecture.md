@@ -293,6 +293,16 @@ recorded lifecycle also refreshes its queue, through the `HoldsRefresh` port. Th
 facts from the host roster and calls the refresh on events (lifecycle, roster update, limits edit) —
 `tddy-daemon`'s `runtime/queue_sync/holds.rs`.
 
+### `rules/item_signals.rs` — a usage-limited session *(added 2027-01-02, `#queue-truth` 8/12)*
+
+`SessionLifecycle::UsageLimited { resets_at, resets_at_unix_ms }` reads as `session.lifecycle` *stopped by a usage
+limit — resets HH:MM* in `danger`. `lifecycle_signals` is what a recorder writes for a lifecycle: `lifecycle_signal`
+and the `usage_limit.resets_at` signal — the instant as decimal epoch milliseconds in `info` while the lifecycle is a
+usage limit that named one, a clear under every other — so `QueueLifecycleSync` and `RoutedLifecycleSync` write both in
+one batch and a clear of an absent signal changes nothing. How a notification becomes the lifecycle, and where the
+reset instant is worked out, is `tddy-session-lifecycle`'s `lifecycle_of` and `tddy-session-activity-rules`'s
+`usage_limit`.
+
 ### `internal_status.rs`, `op_journal.rs`
 
 `internal_status`: `derive_internal_status` / `reconcile_internal_status` — a node's action-needed

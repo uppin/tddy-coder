@@ -429,6 +429,28 @@ signal — not a separate feed.
   watcher that produced them still serves other uses until it is retired; see
   [session-notifications.md](../../../packages/tddy-session-activity/docs/session-notifications.md#the-pull-request-watch-pr_activity).
 
+### A session stopped by a usage limit *(added 2027-01-02, `#queue-truth` 8/12)*
+
+A worker whose account hits its usage limit stops with nothing on screen to say so. For Claude Code sessions the
+daemon now sees the stop and marks the item.
+
+- **Detection.** Claude Code reports a turn that ended on an API error as a `StopFailure` hook event, which the
+  daemon installs beside the other Claude hooks. The error is a usage limit when its `error` is `rate_limit` and its
+  text (`error_details`, else `error_message`, else `last_assistant_message`) says *usage limit* or *hit your limit*
+  without saying the server is throttling requests (*not your usage limit*). Any other `StopFailure` reports
+  nothing; no other source is read and nothing is guessed.
+- **On the item.** `session.lifecycle` reads *stopped by a usage limit — resets HH:MM* (`danger`, so it wakes the
+  queue's owner) or *stopped by a usage limit* when the agent gave no time. While the limit stands the item also carries
+  `usage_limit.resets_at`, the reset as epoch milliseconds in decimal text (`info`): the next time after the stop that
+  the session host's clock reads the agent's `15:00` or `3pm`. It is absent when the agent gave no time or gave one with
+  a zone in parentheses, and is cleared by every other lifecycle. A time on a Coder target is read on the daemon's
+  clock, not the target's.
+- **When it clears.** The stop is not an idle turn: the idle transition the same status makes is not recorded, so the
+  limit stays on the item until the session's next turn starts. Nothing happens at the reset itself — the session is
+  not resumed — so a reader compares `usage_limit.resets_at` with the current time.
+- **Other agents.** Only Claude Code has the hook; a session of Codex, Cursor or Muse Code stopped by a limit still
+  ends as a finished turn.
+
 ### A queue's lineage: line edges and dependency edges *(added 2026-11-23)*
 
 A queue's structure has **two kinds of edge**, never conflated:
