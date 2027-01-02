@@ -4,10 +4,16 @@
 
 use std::sync::Arc;
 
+use async_trait::async_trait;
+use tddy_work_queue_rules::item_signals::SessionLifecycle;
+
 use tddy_changeset_api::api::session_work_queue::SessionWorkQueues;
 use tddy_work_queue_rules::readiness_holds::{evaluate_readiness, hold_signals, ItemReadiness};
 
-use crate::api::state_sync::{HoldFactsSource, QueueStateSync, SessionItemRef, StateSyncError};
+use crate::api::state_sync::{
+    HoldFactsSource, HoldsRefresh, QueueStateSync, SessionItemRef, SessionItemResolver,
+    SessionLifecycleRecorder, StateSyncError,
+};
 
 /// The source holds are written as.
 pub const READINESS_HOLDS_SOURCE: &str = "readiness-holds";
@@ -64,5 +70,47 @@ impl ReadinessHoldsSync {
                 .await?;
         }
         Ok(())
+    }
+}
+
+/// A lifecycle recorder that, once it has recorded a session's lifecycle, re-evaluates the holds of
+/// the queue the session's item is in: a running session fills a lane, an ended one frees it.
+pub struct HoldsRefreshedAfterLifecycle {
+    inner: Arc<dyn SessionLifecycleRecorder>,
+    items: Arc<dyn SessionItemResolver>,
+    holds: Arc<dyn HoldsRefresh>,
+    os_user: String,
+}
+
+impl HoldsRefreshedAfterLifecycle {
+    pub fn new(
+        inner: Arc<dyn SessionLifecycleRecorder>,
+        items: Arc<dyn SessionItemResolver>,
+        holds: Arc<dyn HoldsRefresh>,
+        os_user: &str,
+    ) -> Self {
+        Self {
+            inner,
+            items,
+            holds,
+            os_user: os_user.to_string(),
+        }
+    }
+}
+
+#[async_trait]
+impl SessionLifecycleRecorder for HoldsRefreshedAfterLifecycle {
+    async fn on_lifecycle(
+        &self,
+        session_id: &str,
+        lifecycle: &SessionLifecycle,
+    ) -> Result<(), StateSyncError> {
+        let recorded = self.inner.on_lifecycle(session_id, lifecycle).await;
+        if let Some(item) = self.items.item_of(session_id) {
+            self.holds
+                .refresh_holds(&self.os_user, &item.queue_owner_session_id)
+                .await;
+        }
+        recorded
     }
 }

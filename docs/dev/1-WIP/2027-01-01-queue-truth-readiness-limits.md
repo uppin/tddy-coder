@@ -52,9 +52,9 @@ refreshes the UI.
 
 ## Scope
 
-- [ ] Model + `work_queue_set_limits` tool/RPC.
-- [ ] Holds evaluator + sources.
-- [ ] Readiness output + view text + Start warning.
+- [x] Model + `work_queue_set_limits` tool/RPC.
+- [x] Holds evaluator + sources (roster-fed facts and lifecycle / roster-update / limits-edit refresh, no timer; the CI-slot fact is `#queue-truth` 7/12's — see Decisions).
+- [x] Readiness output + view text + Start warning.
 - [ ] Docs § Readiness holds.
 
 ## File footprint
@@ -71,12 +71,16 @@ accurate; a file added later is added here.
 | `packages/tddy-work-queue/src/inbox_reads.rs` | edit — holds in the status view | none |
 | `packages/tddy-work-queue/tests/readiness_limits_acceptance.rs` | new | none |
 | `packages/tddy-tool-engine/src/work_queue_limits_tools.rs` | new — `work_queue_set_limits` | none |
-| `packages/tddy-daemon-rpc/src/exec_tool/work_queue_tools/limits_ops.rs` | new — handler | none (new file) |
-| `packages/tddy-daemon-rpc/src/exec_tool/{work_queue_tools.rs, project_home.rs}, exec_tool/work_queue_tools/shape.rs` | edit — routing, readiness in the answer | P126/P128 (row 5), P151 (row 6) |
-| `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs` | edit — the new tool name (after P383 #1711, tool definitions stay in `tddy-tool-engine/src/` and no `tddy-tools/src` edit is needed) | P383 #1711 (needs) |
+| `packages/tddy-tool-engine/src/{lib.rs, work_queue_tools.rs, work_queue_tools/{defs,args,caller_records}.rs, read_only.rs}` | edit — register `work_queue_set_limits`, its args and its op | none |
+| `packages/tddy-daemon-rpc/src/exec_tool/work_queue_tools/ops/limits_ops.rs` | new — handler | none (new file) |
+| `packages/tddy-daemon-rpc/src/exec_tool/work_queue_tools/{ops.rs, ops/waves_ops.rs, group_ops/status_rows.rs}` | edit — the tool's arm, holds in the waves and status answers | P126/P128 (row 5), P151 (row 6) |
+| `packages/tddy-daemon-rpc/src/work_queue/{limits.rs (new), waves.rs, ports.rs, service.rs}`, `src/test_util/work_queue_service.rs`, `tddy-work-queue/api/rpc.rs` | new/edit — the `SetWorkQueueLimits` RPC, holds in the waves view | none |
+| `packages/tddy-tools/src/exec_tool_admission.rs` | edit — the new tool name in one `#[cfg(test)]` catalogue list only (P383 #1711 touches the same file; whichever lands second rebases) | P383 #1711 |
+| `packages/tddy-tools/tests/pr_stack_tool_dispatch_acceptance.rs`, `packages/tddy-tool-engine/tests/{work_queue_tools_catalogue,work_queue_access}.rs`, `packages/tddy-daemon-rpc/whole/{worktree-tests,wiring-tests}/tests/*.rs` | edit — the new tool name in the catalogue lists | none |
 | `packages/tddy-service-interface/proto/work_queue.proto` | edit — `SetWorkQueueLimits`, holds on status/waves | none |
-| `packages/tddy-daemon/src/runtime/queue_state_sync.rs` | edit — roster source port | none |
-| `packages/tddy-workqueue-web/src/{WaveLanes.tsx, startBlockers.ts, WorkQueueStatusBar.tsx}` | edit — held reason, Start warning, limits popover | none |
+| `packages/tddy-daemon/src/runtime/{queue_sync.rs, queue_sync/holds.rs (new), mount.rs}` | new/edit — the roster-fed `HoldFactsSource`, refresh on lifecycle / roster update / limits edit, no timer | none |
+| `packages/tddy-workqueue-web/src/{readinessHolds.ts (new), WorkQueueLimits.tsx (new), WorkItemRow.tsx, WorkQueueToolbar.tsx, WorkQueueView.tsx, workQueue.ts}` | new/edit — held reason, Start warning, limits popover (in the toolbar: `WorkQueueStatusBar` lives in `tddy-session-web` and has no queue) | none |
+| `packages/tddy-client-web/src/gen/work_queue_pb.ts`, `packages/tddy-rust-typescript-tests/gen/work_queue_pb.ts` | regenerated — `scripts/generated-code.sh write` | none |
 
 ## Responsibility
 
@@ -165,6 +169,12 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 - **No `tddy-tools/src/exec_tool_admission.rs` edit (flat-deps, 2027-01-01).** After P383 (#1711), `work_*` tool definitions stay in `tddy-tool-engine/src/`, and a new queue tool needs no edit in `tddy-tools/src`; only its name goes in `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs`. This node needs #1711.
 - Holds are readiness, not enforcement — the orchestrator decides; an enforcing refusal is a future enhancement.
 - Limits live on the queue (one orchestrator's policy), host facts come from the roster.
+- **Green did not wait for #1711 (orchestrator, 2027-01-02).** `packages/tddy-tools/src/exec_tool_admission.rs` gets the one test-list line; if #1711 lands first the name goes in the list it leaves, and whichever lands second rebases.
+- **Holds are written as `limits.*` signals and read back from them.** The view, the tool and the RPC show the stored signals' texts (`hold_texts`), so they need no host facts; only the writer does. Tone is `Info` — a hold wakes no owner.
+- **The CI-slot fact is `#queue-truth` 7/12's.** It needs the GitHub inbox's running checks, which that node's per-queue inbox subscription brings; the daemon fills `items_with_running_checks` empty until then (TODO in `queue_sync/holds.rs`), so no item counts against CI slots here. Lane cap, disk floor and shutdown are live.
+- An item is taken to start on the queue's own host (an unstarted item has no target); a disk/shutdown hold therefore reads the roster entry of this daemon.
+- **Refresh is event-driven only (orchestrator, 2027-01-02): no timer.** Session lifecycle changes, host-roster updates (a host's disk and shutdown ride on them) and limit edits (tool and RPC) trigger it; a lagged roster feed re-reads every queue seen. Every fact the evaluator reads has an event except the running-check set, which waits for `#queue-truth` 7/12's inbox subscription.
+- The limits popover is in the queue toolbar, not the status bar, because the status bar sits in another package with no queue at hand.
 - Risk: rows 1, 2, 5, 6.
 
 ## TODO

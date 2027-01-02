@@ -30,13 +30,20 @@ impl WorkQueueRpcHandler {
             lane_cap: req.lane_cap,
             disk_floor_bytes: req.disk_floor_bytes,
         };
-        self.edit_queue(
+        let answered = self.edit_queue(
             &call,
             |queue| {
                 readiness_holds::set_limits(queue, limits);
                 Ok::<(), std::convert::Infallible>(())
             },
             |never| match never {},
-        )
+        )?;
+        // New limits can hold or release items at once: their holds are evaluated again.
+        if let Some(refresh) = self.holds_refresh.get() {
+            refresh
+                .refresh_holds(&call.os_user, &call.address.queue_id)
+                .await;
+        }
+        Ok(answered)
     }
 }

@@ -78,6 +78,7 @@ impl RpcHandlers {
         let mut work_queue = WorkQueueRpcHandler::from_host(host);
         work_queue.work_queue_github = exec_tool.work_queue_github_cell();
         work_queue.work_queue_engine = exec_tool.work_queue_engine_cell();
+        work_queue.holds_refresh = exec_tool.holds_refresh_cell();
         Self {
             project: Arc::new(ProjectRpcHandler::from_host(host)),
             catalog: Arc::new(CatalogRpcHandler::from_host(host)),
@@ -230,6 +231,17 @@ impl RpcHandlers {
         &self,
     ) -> Arc<dyn tddy_work_queue_api::api::state_sync::QueueHostRoutes> {
         self.exec_tool.queue_host_routes()
+    }
+
+    /// Evaluate a queue's readiness holds again through `refresh` after its limits are edited, by the
+    /// tool or the RPC (`#queue-truth` 6/12). A second attach keeps the first.
+    pub fn attach_holds_refresh(
+        &self,
+        refresh: Arc<dyn tddy_work_queue_api::api::state_sync::HoldsRefresh>,
+    ) {
+        if self.exec_tool.holds_refresh_cell().set(refresh).is_err() {
+            log::error!("the holds refresh was attached twice; keeping the first attachment");
+        }
     }
 
     /// Take the item state a peer sends for this daemon's queues through `applier`

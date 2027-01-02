@@ -272,3 +272,13 @@ pub trait HoldFactsSource: Send + Sync {
         queue_owner_session_id: &str,
     ) -> Result<tddy_work_queue_rules::readiness_holds::HoldFacts, String>;
 }
+
+pub use tddy_work_queue_rules::readiness_holds::{HoldFacts, HostFacts};
+
+/// Re-evaluates a queue's readiness holds now — what an event that can change one (a session's
+/// lifecycle, a roster update, an edit of the queue's limits) asks for. The daemon fills it; a queue
+/// this daemon does not hold is not its to refresh. `os_user` owns the queue's sessions directory.
+#[async_trait]
+pub trait HoldsRefresh: Send + Sync {
+    async fn refresh_holds(&self, os_user: &str, queue_owner_session_id: &str);
+}

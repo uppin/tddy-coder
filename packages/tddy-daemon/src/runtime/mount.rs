@@ -286,6 +286,16 @@ impl BuildContext {
         hosted
             .rpc_handlers
             .attach_remote_signals(Arc::clone(&shared.queue_sync) as _);
+        // What holds a ready item back reads each host's disk and shutdown from the roster, and is
+        // evaluated again on each roster update (`#queue-truth` 6/12).
+        shared.queue_sync.attach_roster(
+            Arc::clone(&served.host_roster),
+            Arc::clone(&mount.config_arc),
+        );
+        // An edit of a queue's limits evaluates its holds again, from the tool and from the RPC.
+        hosted
+            .rpc_handlers
+            .attach_holds_refresh(Arc::clone(&shared.queue_sync) as _);
         // The relay runs for the daemon's life, beside the log it reads (n5); its handle is not kept.
         drop(hosted.rpc_handlers.start_notification_relay(
             self.identity.keys.tddy_data_dir.clone(),
