@@ -82,7 +82,7 @@ it("a released hold leaves the row", () => {
 
 it("the owner sets the queue's limits from the toolbar, empty meaning no limit", () => {
   // Given — a queue with one limit set
-  const onSave = cy.stub().resolves(undefined).as("save");
+  const onSave = cy.stub().as("save").resolves(undefined);
   cy.mount(<WorkQueueToolbar onNewTask={() => undefined} limits={{ limits: { ciSlots: 2 }, onSave }} />);
   byTestId("work-queue-limits").click();
   byTestId("work-queue-limits-ci-slots").should("have.value", "2");
