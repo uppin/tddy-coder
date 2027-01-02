@@ -84,6 +84,8 @@ tddy-spawn = { path = "../tddy-spawn" }
 # crate's interface (`tddy_ssh_key_api`, the `api/` subpackage Bazel builds); a Cargo manifest
 # names no interface, so none is listed here.
 tddy-tool-engine = { path = "../tddy-tool-engine" }
+# The log of a session's tool calls, a library part of the engine.
+tddy-tool-engine-call-log = { path = "../tddy-tool-engine/call-log" }
 # `LspExecutorLookup`, read from `//packages/tddy-toolcall/api`; a Cargo manifest names no interface.
 tddy-toolcall = { path = "../tddy-toolcall" }
 # Bazel names only its interface (`tddy_git_api`, the `api/` subpackage): git comes from the host.

@@ -340,14 +340,6 @@ impl BuildContext {
         )
         .with_session_reach(session_reach_of(livekit_reach))
         .with_terminal_exposure(Arc::clone(terminal_exposure))
-        .with_demo_vm(
-            Arc::new(tddy_vm::QemuVm),
-            Arc::new(
-                tddy_workflow_recipes::session_demo_plans::SessionDemoPlans {
-                    fs: Arc::new(tddy_fs::DiskFs),
-                },
-            ),
-        )
         // This host's session files, with the recipe manifests a session listing reads each
         // session's context documents from.
         .with_session_files(Arc::new(
@@ -383,6 +375,9 @@ impl BuildContext {
         .with_session_git_op_runner(Arc::new(
             tddy_worktree_service::host_worktrees::GitHostWorktrees,
         ))
+        // What runs and lists the exec tools of sessions; a host without it refuses every tool
+        // that would run outside a jail.
+        .with_session_tools(tddy_tool_engine::session_tools())
         .with_split_rooms(split_rooms)
         // What keeps each subagent conversation's work in a git worktree of its own, and what keeps
         // a hosted agent clone equal to its session.
@@ -577,6 +572,12 @@ impl BuildContext {
         if let Some(ref tracker) = idle_tracker {
             connection_impl = connection_impl.with_idle_tracker(tracker.clone());
         }
+        // After the idle tracker, which the service keeps: a demo VM call counts as activity of a
+        // relay daemon. The same service, and so one VM table, is what every transport serves.
+        let demo_vm = super::mount_demo_vm::demo_vm_service(&connection_impl);
+        connection_impl = connection_impl.with_demo_vm(Arc::new(
+            tddy_service::proto::demo_vm::DemoVmServiceServer::from_arc(Arc::clone(&demo_vm)),
+        ));
         if let Some(vaults) = self.identity.credential_vaults.clone() {
             tddy_daemon_auth::vault_lifetimes::spawn_credential_sweep(&vaults);
             // The launch gate's vault prompt shares the throttle the auth entries gate
@@ -627,6 +628,7 @@ impl BuildContext {
         let session_admissions = Arc::clone(shared_session_admissions);
         Hosted {
             connection_arc,
+            demo_vm,
             rpc_handlers,
             task_registry: self.registries.task_registry.clone(),
             session_admissions,

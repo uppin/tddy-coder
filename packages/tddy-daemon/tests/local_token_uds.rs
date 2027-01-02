@@ -124,8 +124,16 @@ fn start_local_socket_server(
         SessionServiceTonicAdapter::new(Arc::new(connection.session_lifecycle_service()));
     let project_adapter = ProjectServiceTonicAdapter::new(Arc::new(rpc_handlers.project_service()));
     let demo_vm_adapter = DemoVmServiceTonicAdapter::new(Arc::new(
-        tddy_session_lifecycle::connection_service::DemoVmServiceImpl::new(
-            connection.demo_vm_service_state(),
+        tddy_demo_vm_service::demo_vm_service::DemoVmServiceImpl::new(
+            tddy_demo_vm_service::activity_hub::DemoVmState {
+                demo_vm_state: Default::default(),
+                tddy_data_dir: connection.tddy_data_dir().to_path_buf(),
+                user_resolver: connection.user_resolver(),
+                rpc_activity: connection.rpc_activity(),
+                config: connection.config().clone(),
+                demo_plans: None,
+                vm: None,
+            },
         ),
     ));
     let local_token_adapter =

@@ -215,6 +215,7 @@ fn a_daemon_with_no_common_room(sessions_base: PathBuf) -> TestDaemon {
             ),
             tddy_session_lifecycle_testing::a_host_assembly(),
         )
+        .with_session_tools(tddy_tool_engine::session_tools())
         .with_conversation_worktrees(std::sync::Arc::new(
             tddy_subagent_worktree::GitConversationWorktrees,
         ))

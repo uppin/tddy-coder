@@ -24,12 +24,16 @@ use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
 use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
 use tddy_subagent_worktree_api::api::conversation_worktrees::ConversationWorktreeSource;
 use tddy_task_api::api::Tasks;
+use tddy_tool_engine_api::api::exec_tools::ExecToolCall;
+use tddy_tool_engine_api::api::outcome::ToolOutcome;
+use tddy_tool_engine_api::api::session_tools::SessionTools;
+use tddy_tool_engine_api::api::shell_exec_tools::ShellExecToolCall;
 
 use super::agent_roster;
 use super::jail_relaunch::JailRelaunch;
 use crate::workspace_session;
 use tddy_session_agents::session_agent_clone::{HostedAgentClones, HostedClone};
-use tddy_tool_engine as tool_engine;
+use tddy_tool_engine_call_log::tool_call_log::{append_tool_call_on, ToolCallRecord};
 
 /// Why a host with no conversation worktree source refuses a conversation's call.
 const NO_WORKTREE_SOURCE: &str = "this host has no conversation worktree source installed";
@@ -46,6 +50,7 @@ pub(crate) struct LocalExecToolsPorts {
     pub(crate) hosted_agent_clones: Arc<HostedAgentClones>,
     pub(crate) user_shells: Arc<dyn UserToolShells>,
     pub(crate) ssh_shells: Option<Arc<dyn SshShells>>,
+    pub(crate) session_tools: Option<SessionTools>,
     pub(crate) git: GitResolver,
     pub(crate) fs: Arc<dyn tddy_fs_contract::Fs>,
 }
@@ -69,6 +74,8 @@ pub struct LocalExecTools {
     user_shells: Arc<dyn UserToolShells>,
     /// Opens the shell of a session on an ssh host. `None` refuses every call of such a session.
     ssh_shells: Option<Arc<dyn SshShells>>,
+    /// What runs a tool outside a jail. `None` refuses every such call.
+    session_tools: Option<SessionTools>,
     /// The git a conversation's worktree is prepared with.
     git: GitResolver,
     /// The filesystem port every session-directory read and jail provisioning runs through.
@@ -105,6 +112,7 @@ impl LocalExecTools {
             hosted_agent_clones,
             user_shells,
             ssh_shells,
+            session_tools,
             git,
             fs,
         } = ports;
@@ -116,6 +124,7 @@ impl LocalExecTools {
             hosted_agent_clones,
             user_shells,
             ssh_shells,
+            session_tools,
             git,
             fs,
             conversation_worktrees: None,
@@ -195,7 +204,7 @@ impl LocalExecTools {
 
         // Durably record the tool call (non-fatal on failure). One log for both routes: which side
         // of the jail boundary a call ran on does not change that it is the session's tool call.
-        let record = tddy_tool_engine::tool_call_log::ToolCallRecord {
+        let record = ToolCallRecord {
             task_id: response.job_id.clone(),
             tool_name: req.tool_name.clone(),
             args_json: req.args_json.clone(),
@@ -208,9 +217,7 @@ impl LocalExecTools {
                 .unwrap_or_default()
                 .as_millis() as u64,
         };
-        if let Err(e) =
-            tddy_tool_engine::tool_call_log::append_tool_call_on(&*self.fs, &session_dir, &record)
-        {
+        if let Err(e) = append_tool_call_on(&*self.fs, &session_dir, &record) {
             log::warn!(
                 "tool_call_log: failed to persist tool call for session {}: {}",
                 req.session_id,
@@ -237,7 +244,8 @@ impl LocalExecTools {
                     .as_ref()
                     .and_then(|m| m.ssh_config_host.as_deref())
                     .unwrap_or("");
-                let shell: Box<dyn tool_engine::Shell> = if !ssh_host.is_empty() {
+                // `None` is this process's own files.
+                let shell = if !ssh_host.is_empty() {
                     let Some(ssh_shells) = self.ssh_shells.as_deref() else {
                         return refused(format!(
                             "session {}: this host has no ssh shells installed, so a tool cannot \
@@ -245,41 +253,44 @@ impl LocalExecTools {
                             req.session_id
                         ));
                     };
-                    tool_engine::session_shell(
-                        std::sync::Arc::clone(&self.fs),
-                        worktree_root.to_path_buf(),
-                        ssh_host,
-                        ssh_shells,
-                    )
+                    Some(ssh_shells.ssh_shell(ssh_host))
                 } else {
                     match self.user_shells.shell_for(os_user) {
-                        Ok(Some(port)) => Box::new(tool_engine::RemoteShell::over(
-                            port,
-                            worktree_root.to_string_lossy().into_owned(),
-                        )),
-                        Ok(None) => Box::new(tool_engine::shell::LocalShell::with_fs(
-                            worktree_root.to_path_buf(),
-                            std::sync::Arc::clone(&self.fs),
-                        )),
+                        Ok(shell) => shell,
                         Err(reason) => return refused(reason),
                     }
                 };
-                let outcome = tool_engine::execute_tool_on_shell(
-                    &*self.fs,
-                    shell.as_ref(),
-                    &req.tool_name,
-                    &req.args_json,
-                    &*self.task_registry,
-                    &req.session_id,
-                )
-                .await;
-                ExecuteToolResponse {
-                    result_json: outcome.result_json,
-                    is_error: outcome.is_error,
-                    error_message: outcome.error_message,
-                    job_id: outcome.job_id,
-                    job_running: outcome.job_running,
-                }
+                let Some(tools) = self.session_tools.as_ref() else {
+                    return refused_without_exec_tools(&req.tool_name);
+                };
+                let outcome = match shell {
+                    Some(shell) => {
+                        let root = worktree_root.to_string_lossy();
+                        tools
+                            .over_shell
+                            .execute_over(
+                                shell,
+                                ShellExecToolCall {
+                                    root: &root,
+                                    tool_name: &req.tool_name,
+                                    args_json: &req.args_json,
+                                    tasks: &*self.task_registry,
+                                    session_id: &req.session_id,
+                                },
+                            )
+                            .await
+                    }
+                    // A path that is not UTF-8 is run over the empty root, and fails there.
+                    None => {
+                        self.execute_on_this_host(
+                            tools,
+                            Path::new(worktree_root.to_str().unwrap_or("")),
+                            req,
+                        )
+                        .await
+                    }
+                };
+                response_of(outcome)
             }
             ExecToolRoute::Jail(jail) => match jail.execute_tool(req).await {
                 ToolDispatchOutcome::Ran(response) => response,
@@ -459,22 +470,34 @@ impl LocalExecTools {
                 },
             };
         }
-        let outcome = tool_engine::execute_tool(
-            &*self.fs,
-            &clone.worktree_path,
-            &req.tool_name,
-            &req.args_json,
-            &*self.task_registry,
-            &req.session_id,
+        let Some(tools) = self.session_tools.as_ref() else {
+            return refused_without_exec_tools(&req.tool_name);
+        };
+        response_of(
+            self.execute_on_this_host(tools, &clone.worktree_path, req)
+                .await,
         )
-        .await;
-        ExecuteToolResponse {
-            result_json: outcome.result_json,
-            is_error: outcome.is_error,
-            error_message: outcome.error_message,
-            job_id: outcome.job_id,
-            job_running: outcome.job_running,
-        }
+    }
+
+    /// Run `req`'s tool on the checkout at `worktree_root` on this host.
+    async fn execute_on_this_host(
+        &self,
+        tools: &SessionTools,
+        worktree_root: &Path,
+        req: &ExecuteToolRequest,
+    ) -> ToolOutcome {
+        tools
+            .local
+            .execute(ExecToolCall {
+                fs: &*self.fs,
+                worktree_root,
+                tool_name: &req.tool_name,
+                args_json: &req.args_json,
+                tasks: &*self.task_registry,
+                session_id: &req.session_id,
+                extra_env: &[],
+            })
+            .await
     }
 }
 
@@ -509,6 +532,24 @@ fn refused(reason: String) -> ExecuteToolResponse {
         error_message: reason,
         job_id: String::new(),
         job_running: false,
+    }
+}
+
+/// [`refused`], by a host that was given nothing to run `tool_name` with.
+fn refused_without_exec_tools(tool_name: &str) -> ExecuteToolResponse {
+    refused(format!(
+        "this host has no exec tools installed, so {tool_name} cannot run"
+    ))
+}
+
+/// What a tool that ran answered, as the RPC carries it.
+fn response_of(outcome: ToolOutcome) -> ExecuteToolResponse {
+    ExecuteToolResponse {
+        result_json: outcome.result_json,
+        is_error: outcome.is_error,
+        error_message: outcome.error_message,
+        job_id: outcome.job_id,
+        job_running: outcome.job_running,
     }
 }
 

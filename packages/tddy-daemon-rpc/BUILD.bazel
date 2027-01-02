@@ -67,6 +67,7 @@ tddy_rust_crate(
         "//packages/tddy-service/acp:tddy-service-acp",
         "//packages/tddy-service/replay:tddy-service-replay",
         "//packages/tddy-tool-engine/api:api",
+        "//packages/tddy-tool-engine/call-log:tddy-tool-engine-call-log",
         "//packages/tddy-toolcall/api:api",
     ],
     dev_deps = [

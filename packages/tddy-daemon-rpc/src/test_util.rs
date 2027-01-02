@@ -78,7 +78,8 @@ impl TestDaemon {
             host.tddy_data_dir(),
             host.user_resolver(),
         );
-        let (host, handlers) = RpcHandlers::install(host);
+        let (host, handlers) =
+            RpcHandlers::install(host.with_session_tools(tddy_tool_engine::session_tools()));
         handlers.attach_host_service(host_service);
         Self::from_handlers(
             tddy_session_lifecycle::test_util::TestDaemon::from_arc(Arc::new(host)),

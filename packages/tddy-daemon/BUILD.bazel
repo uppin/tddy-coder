@@ -104,6 +104,7 @@ tddy_rust_crate(
         "//packages/tddy-usage",
         "//packages/tddy-tool-engine",
         "//packages/tddy-vm",
+        "//packages/tddy-demo-vm-service",
         "//packages/tddy-work-queue",
         "//packages/tddy-workflow-recipes",
         "//packages/tddy-worktree-service",

@@ -13,7 +13,7 @@ use super::Shell;
 use crate::ToolOutcome;
 
 /// Dispatch one exec-catalog tool through a remote [`Shell`].
-pub(super) async fn execute_tool_on_remote_shell(
+pub(crate) async fn execute_tool_on_remote_shell(
     shell: &dyn Shell,
     tool_name: &str,
     args_json: &str,

@@ -79,6 +79,7 @@ pub(crate) fn minimal_service(config: DaemonConfig, sessions_base: PathBuf) -> D
         )),
         tddy_session_lifecycle_testing::a_host_assembly(),
     )
+    .with_session_tools(tddy_tool_engine::session_tools())
     .with_conversation_worktrees(std::sync::Arc::new(
         tddy_subagent_worktree::GitConversationWorktrees,
     ))

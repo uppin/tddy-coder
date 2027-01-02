@@ -6,8 +6,9 @@ use tddy_changeset_format::session_lifecycle::{
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_tool_engine::project_home_tools::{
-    is_conversation_spawner_scoped_tool, is_conversation_spawner_tool, SessionToolRole,
+    is_conversation_spawner_scoped_tool, is_conversation_spawner_tool,
 };
+use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 /// The calling session and its project, when its record names an orchestrator role; anything else
@@ -141,7 +142,7 @@ pub(in crate::exec_tool) fn record_call(
     response: &ExecuteToolResponse,
 ) {
     let session_dir = unified_session_dir_path(sessions_base, &req.session_id);
-    let record = tddy_tool_engine::tool_call_log::ToolCallRecord {
+    let record = tddy_tool_engine_call_log::tool_call_log::ToolCallRecord {
         task_id: response.job_id.clone(),
         tool_name: req.tool_name.clone(),
         args_json: req.args_json.clone(),
@@ -155,7 +156,7 @@ pub(in crate::exec_tool) fn record_call(
             .as_millis() as u64,
     };
     if let Err(e) =
-        tddy_tool_engine::tool_call_log::append_tool_call_on(&**fs, &session_dir, &record)
+        tddy_tool_engine_call_log::tool_call_log::append_tool_call_on(&**fs, &session_dir, &record)
     {
         log::warn!(
             "tool_call_log: failed to persist project-home tool call for session {}: {}",
@@ -168,7 +169,6 @@ pub(in crate::exec_tool) fn record_call(
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_tool_engine::project_home_tools::SessionToolRole;
 
     #[test]
     fn an_unreadable_target_changeset_is_refused_as_unreadable_not_as_not_started() {

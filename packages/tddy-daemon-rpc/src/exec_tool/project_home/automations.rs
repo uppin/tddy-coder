@@ -19,8 +19,8 @@ use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolR
 use tddy_tool_engine::automation_tools::{
     execute_automation_tool, AutomationToolPort, NO_AUTOMATIONS,
 };
-use tddy_tool_engine::project_home_tools::SessionToolRole;
 use tddy_tool_engine::ToolOutcome;
+use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use super::super::ExecToolRpcHandler;

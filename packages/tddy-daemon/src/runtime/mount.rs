@@ -113,6 +113,8 @@ pub(super) fn build_vm_manager(tddy_data_dir: &std::path::Path) -> Arc<tddy_vm::
 pub(super) struct Hosted {
     pub(super) connection_arc: Arc<DaemonSessionHost>,
     pub(super) rpc_handlers: tddy_daemon_rpc::RpcHandlers,
+    /// The demo VM service the host was given, served by the local socket too.
+    pub(super) demo_vm: Arc<tddy_demo_vm_service::demo_vm_service::DemoVmServiceImpl>,
     /// The daemon's one shared task registry, held concretely: `restore_kept` and the wired
     /// task tools are the registry's own, not the `Tasks` port's.
     pub(super) task_registry: tddy_task::TaskRegistry,

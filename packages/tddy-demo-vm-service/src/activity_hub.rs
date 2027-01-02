@@ -22,8 +22,8 @@ pub enum DemoVmHandle {
 /// root and the config their sessions base is resolved from, the session-token resolver, and the
 /// idle tracker an RPC bumps.
 ///
-/// Built from the host's fields by `demo_vm_service_state` and held by `DemoVmServiceImpl`, so the
-/// handlers run without the host.
+/// Built by the daemon's wiring from the session host's values and held by `DemoVmServiceImpl`, so
+/// the handlers run without the host.
 #[derive(Clone)]
 pub struct DemoVmState {
     /// Per-session demo VM state — keyed by session_id.

@@ -99,14 +99,9 @@ pub mod session_notifications;
 pub use tddy_session_split::{split_session, workspace_session};
 pub mod session_dir_recorded_history;
 
-pub mod terminal_session_adapter;
-pub use tddy_tool_engine::tool_call_log;
 pub mod rpc_families;
+pub mod terminal_session_adapter;
 pub use rpc_families::DaemonRpcFamilies;
-
-// Re-export the shared tool engine so legacy `crate::tool_engine::...` references inside the
-// daemon keep resolving after the extraction into the `tddy-tool-engine` crate.
-pub use tddy_tool_engine as tool_engine;
 
 pub mod test_util;
 

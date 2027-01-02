@@ -75,7 +75,6 @@ pub const DIFF_SESSION_WORKTREE: &str = "DiffSessionWorktree";
 pub use crate::project_home_catalogue::{
     is_conversation_spawner_scoped_tool, is_conversation_spawner_tool, is_project_home_tool,
     project_home_offered_catalog, session_offered_catalog, session_offered_catalog_for,
-    SessionToolRole,
 };
 
 pub use crate::project_home_listing::{ListProjectSessionsResult, ListedSession, UnreachableHost};

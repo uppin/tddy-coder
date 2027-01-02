@@ -4,6 +4,7 @@ use tddy_service_interface::proto::session_agents_svc::{
     ReportAgentConversationStateRequest, ResumeAgentConversationRequest,
     StreamSessionAgentsRequest,
 };
+use tddy_tool_engine_api::api::exec_tool::EXEC_TOOL_SERVICE;
 // The calls below are `SessionAgentService` trait methods on the daemon's family-B surface, so the
 // trait must be in scope.
 use tddy_service_interface::proto::activity::{
@@ -280,13 +281,11 @@ impl tddy_sandbox_runner_api::api::HostRpcHandler for DaemonRpcHandler {
                     Err(status) => tddy_rpc::RpcResult::Unary(Err(status)),
                 }
             }
-            (tddy_tool_engine::EXEC_TOOL_SERVICE, "ConversationWorktree") => {
-                tddy_rpc::RpcResult::Unary(
-                    conn.conversation_worktree_from_jail(&self.bound, payload)
-                        .await,
-                )
-            }
-            (tddy_tool_engine::EXEC_TOOL_SERVICE, "ListExecTools") => tddy_rpc::RpcResult::Unary(
+            (EXEC_TOOL_SERVICE, "ConversationWorktree") => tddy_rpc::RpcResult::Unary(
+                conn.conversation_worktree_from_jail(&self.bound, payload)
+                    .await,
+            ),
+            (EXEC_TOOL_SERVICE, "ListExecTools") => tddy_rpc::RpcResult::Unary(
                 super::svc_list_exec_tools_wiring::list_exec_tools_from_jail(
                     &conn.fs,
                     &self.bound,
@@ -295,6 +294,7 @@ impl tddy_sandbox_runner_api::api::HostRpcHandler for DaemonRpcHandler {
                         &conn.peer_routing(),
                         conn.coding_agents().agents(),
                     ),
+                    conn.installs.session_tools.as_ref(),
                 ),
             ),
             _ => tddy_rpc::RpcResult::Unary(Err(tddy_rpc::Status::not_found(format!(

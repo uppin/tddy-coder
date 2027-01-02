@@ -59,8 +59,6 @@ const _: () = assert!(
      forwarded subscription"
 );
 
-pub use tddy_demo_vm_service::{activity_hub, demo_vm_coordinate_handlers, demo_vm_service};
-
 use self::svc_host_groups::{HostInstalls, HostPorts, HostRegistries};
 
 /// ConnectionService implementation.
@@ -110,9 +108,6 @@ pub struct DaemonSessionHost {
     /// Cadence at which a `StreamSessionAgents` subscription re-sends an unchanged roster
     /// (overridable for tests).
     roster_keepalive_interval: Duration,
-    /// Per-session demo VM state — keyed by session_id.
-    demo_vm_state:
-        Arc<tokio::sync::Mutex<std::collections::HashMap<String, activity_hub::DemoVmHandle>>>,
     /// The per-OS-user host-session sockets this daemon serves and the tool sessions they answer
     /// (`spawn_conversation`, `github_token`). Shared with every [`LaunchSessions`] built from it.
     host_session_sockets: Arc<host_session_socket::HostSessionSockets>,
@@ -290,7 +285,9 @@ pub use svc_session_agent_ports::PeerRoutedSessionAgents;
 mod daemon_rpc_handler;
 
 mod svc_demo_vm_ports;
-pub use crate::connection_service::demo_vm_service::DemoVmServiceImpl;
+
+#[cfg(test)]
+mod session_tools_double;
 
 #[cfg(test)]
 mod signal_session_unit_tests;

@@ -20,6 +20,8 @@ tddy-service = { path = "../tddy-service" }
 tddy-rpc = { path = "../tddy-rpc" }
 
 [dev-dependencies]
+# What the hosts these suites build run their sessions' exec tools with.
+tddy-tool-engine = { path = "../tddy-tool-engine" }
 tddy-session-lifecycle-testing = { path = "../tddy-session-lifecycle/testing" }
 # the discovery ports' api, which this crate's test hosts wire
 tddy-discovery = { path = "../tddy-discovery" }

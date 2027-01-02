@@ -367,3 +367,29 @@ async fn shell_over_remote_shell_reports_negative_exit_status_as_failure() {
         outcome.result_json
     );
 }
+
+#[tokio::test]
+async fn read_lints_over_remote_shell_is_refused() {
+    // Given — a remote checkout
+    let port = tddy_remote_shell_testing::InMemoryShell::new("os-user:alice");
+    let shell = RemoteShell::over(Arc::new(port), "/home/alice/repo");
+    let registry = registry();
+
+    // When — an LSP tool is asked for
+    let outcome = execute_tool_on_shell(
+        &tddy_fs_testing::DiskFs,
+        &shell,
+        "ReadLints",
+        "{}",
+        &registry,
+        "os-user-lints",
+    )
+    .await;
+
+    // Then — refused, rather than starting a language server as the daemon account
+    assert!(outcome.is_error);
+    assert_eq!(
+        outcome.error_message,
+        "ReadLints: not available over RemoteShell"
+    );
+}

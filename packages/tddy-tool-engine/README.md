@@ -11,7 +11,7 @@ long-running background jobs (e.g. `Shell` with `block_until_ms = 0`).
 ## The api (`api/`, `tddy_tool_engine_api`)
 
 A crate that only names tool calls depends on `//packages/tddy-tool-engine/api`, not on the engine.
-The api holds types, values and one port:
+The api holds types, values and ports:
 
 | Module | Holds |
 |--------|-------|
@@ -22,11 +22,17 @@ The api holds types, values and one port:
 | `watch` | `WATCH_KINDS`, `MAX_EVENTS_PER_WAIT` |
 | `inbox` | `MAX_WAIT_MS` (the project notification wait) |
 | `exec_tools` | the `ExecTools` port, `execute(ExecToolCall) -> ToolOutcome` |
+| `shell_exec_tools` | the `ShellExecTools` port, a call run through a shell |
+| `offered_tools` | the `OfferedTools` port, which lists what a session is offered |
+| `session_tool_role` | `SessionToolRole` |
+| `session_tools` | `SessionTools`, the three ports a session host is given as one |
 | `start_session_args` | `StartSession`'s arguments, its schema and its mapping onto the request |
 | `agent_tools` | `AgentToolDefs`, the definitions an agent's tool server is given (filled by this crate's `agent_tool_defs()`) |
 
-`EngineExecTools` (this crate) implements the port over `execute_tool_with_env`, and the program's
-wiring injects it: the daemon and the session host's builder install it into `tddy-daemon-sandbox`
+`EngineExecTools` (this crate) implements `ExecTools` over `execute_tool_with_env` and `ShellExecTools`
+over the remote-shell dispatch, `EngineOfferedTools` implements `OfferedTools`, and `session_tools()` joins
+them. The program's wiring injects them: the daemon gives the session host `session_tools()`, whose
+`with_session_tools` installs the local one into `tddy-daemon-sandbox`
 (`install_exec_tools`; reaching a jail without it fails with `NoExecTools`), the daemon passes it to
 `tddy-model-registry`'s chat entry, and the runner binary passes it to
 `run_workspace_tool_runner`. The engine re-exports its api at `tddy_tool_engine::api`, and each item
@@ -146,7 +152,8 @@ This crate also **serves** the ten tools it defines, at `exec_tools.ExecToolServ
 coordinate.
 
 The `ExecToolHandler` trait and its `ExecToolServiceImpl` adapter live in `exec_tool_service.rs`,
-and the session tool-call log in `tool_call_log.rs`. `ListExecTools` maps `tool_catalog()` to proto
+and the session tool-call log is the library part
+[`call-log`](call-log/README.md). `ListExecTools` maps `tool_catalog()` to proto
 `ToolDef` at the wire boundary; `ListSessionToolCalls` reads the session JSONL log. The daemon's
 handler is `tddy_daemon_rpc::ExecToolRpcHandler`
 ([tddy-daemon-rpc](../tddy-daemon-rpc/docs/architecture.md)), and the suites that drive the service
@@ -211,9 +218,8 @@ started.
 
 ## Callers
 
-- **`tddy-daemon`** — imports the crate via a `pub use tddy_tool_engine as tool_engine;`
-  re-export so legacy `tool_engine::execute_tool` / `execute_tool_with_env` call sites are
-  unchanged; registers `build_exec_tool_entry` on every transport.
+- **`tddy-daemon`** — gives the session host `session_tools()` and registers
+  `build_exec_tool_entry` on every transport.
 - **`tddy-coder`** — `CoderSessionToolExecutor` holds the session's `worktree_root` (the
   coder's `agent_working_dir`) and a per-session `tddy_task::TaskRegistry`;
   `coder_session_tool_catalog()` mirrors the shared catalog. The `ToolExecutor` seam is

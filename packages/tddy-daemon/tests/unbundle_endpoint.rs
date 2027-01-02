@@ -203,6 +203,10 @@ fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
         // registers its service entry — wiring by the same criterion as the `mount*` files
         // (`#app-debug` n1).
         "runtime/mount_app_debug.rs",
+        // The demo VM service this daemon builds and gives its session host: wiring by the same
+        // criterion as the `mount*` files, no RPC method of its own, built once by
+        // `runtime::mount_host`.
+        "runtime/mount_demo_vm.rs",
         "runtime/mount_accounts.rs",
         "runtime/mount_entries.rs",
         "runtime/mount_host.rs",

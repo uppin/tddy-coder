@@ -16,7 +16,7 @@ use tddy_service_interface::proto::exec_tools::{
     ExecToolService, ExecuteToolRequest, ListSessionToolCallsRequest,
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
-use tddy_tool_engine::tool_call_log::{read_tool_calls_on, TOOL_CALLS_FILENAME};
+use tddy_tool_engine_call_log::tool_call_log::{read_tool_calls_on, TOOL_CALLS_FILENAME};
 
 // ---------------------------------------------------------------------------
 // Helpers

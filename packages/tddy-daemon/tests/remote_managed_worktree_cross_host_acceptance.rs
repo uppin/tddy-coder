@@ -323,6 +323,7 @@ async fn a_daemon(
             ..tddy_session_lifecycle_testing::a_host_assembly()
         },
     )
+    .with_session_tools(tddy_tool_engine::session_tools())
     .with_session_files(Arc::new(
         tddy_session_files::host_session_files::SessionFilesOnHost {
             manifests: Arc::new(tddy_session_lifecycle::test_util::NoKnownRecipes),
