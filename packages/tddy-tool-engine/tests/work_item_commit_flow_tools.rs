@@ -1,7 +1,7 @@
 //! `work_item_inbox` / `work_item_outbox` (`#workqueue` 11/14).
 
 use pretty_assertions::assert_eq;
-use tddy_tool_engine::work_item_commit_flow_tools::{
+use tddy_tool_engine_session_tools::work_item_commit_flow_tools::{
     work_item_commit_flow_tool_defs, WORK_ITEM_INBOX, WORK_ITEM_OUTBOX,
 };
 

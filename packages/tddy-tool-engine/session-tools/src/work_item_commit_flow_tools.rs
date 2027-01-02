@@ -3,9 +3,9 @@
 
 use serde_json::json;
 
+use crate::target_host::TARGET_DAEMON_INSTANCE_ID;
+use crate::tool_def::tool_def;
 use tddy_tool_engine_contract::ToolDef;
-use tddy_tool_engine_session_tools::target_host::TARGET_DAEMON_INSTANCE_ID;
-use tddy_tool_engine_session_tools::tool_def::tool_def;
 
 pub const WORK_ITEM_INBOX: &str = "work_item_inbox";
 pub const WORK_ITEM_OUTBOX: &str = "work_item_outbox";

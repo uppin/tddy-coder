@@ -82,7 +82,7 @@ pub fn is_stack_tool(name: &str) -> bool {
         || crate::work_queue_lineage_tools::WORK_QUEUE_LINEAGE_TOOL_NAMES.contains(&name)
         || crate::work_queue_waves_tools::WORK_QUEUE_WAVES_TOOL_NAMES.contains(&name)
         || crate::work_queue_limits_tools::WORK_QUEUE_LIMITS_TOOL_NAMES.contains(&name)
-        || crate::work_item_commit_flow_tools::WORK_ITEM_COMMIT_FLOW_TOOL_NAMES.contains(&name)
+        || tddy_tool_engine_session_tools::work_item_commit_flow_tools::WORK_ITEM_COMMIT_FLOW_TOOL_NAMES.contains(&name)
         || crate::work_queue_schedule_tools::WORK_QUEUE_SCHEDULE_TOOL_NAMES.contains(&name)
         || crate::work_group_tools::is_work_group_tool(name)
         || crate::work_item_open_pr_tools::WORK_ITEM_OPEN_PR_TOOL_NAMES.contains(&name)
