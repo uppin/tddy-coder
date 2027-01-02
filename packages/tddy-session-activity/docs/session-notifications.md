@@ -365,6 +365,9 @@ Propagated { onto }, Refused { action, reason }, ScheduleFired { action }}` and
   first signal, `session.lifecycle`, from the session's own `PendingQuestion`, `BecameIdle`,
   `BecameActive` and `SessionEnded` records; it never wants a `WorkQueue` record, so the queue's own
   announcements cannot feed back.
+  A session's daemon that cannot reach the daemon holding its queue for two minutes publishes one
+  `ATTENTION_REQUIRED` `WorkQueue` record on each local session it holds waiting state for (`RouteNoticePublisher`), and one `ACTIVITY` record when the
+  host answers (`#queue-truth` 4/12).
 
 ## Messages between sessions (`session_messages`)
 
