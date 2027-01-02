@@ -79,6 +79,19 @@ tddy-work-queue-rules = { path = "../../../tddy-work-queue/rules" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
 tddy-worktree-service = { path = "../../../tddy-worktree-service" }
 tddy-worktree-service-rules = { path = "../../../tddy-worktree-service/rules" }
+tddy-actions = { path = "../../../tddy-actions" }
+tddy-changeset = { path = "../../../tddy-changeset" }
+tddy-daemon-auth = { path = "../../../tddy-daemon-auth" }
+tddy-daemon-livekit = { path = "../../../tddy-daemon-livekit" }
+tddy-daemon-sandbox-whole = { path = "../../../tddy-daemon-sandbox/whole" }
+tddy-fs = { path = "../../../tddy-fs" }
+tddy-metrics = { path = "../../../tddy-metrics" }
+tddy-sandbox-fixtures = { path = "../../../tddy-sandbox-fixtures" }
+tddy-sandbox-runner = { path = "../../../tddy-sandbox-runner" }
+tddy-sandbox-rules = { path = "../../../tddy-sandbox/rules" }
+tddy-session-agents = { path = "../../../tddy-session-agents" }
+tddy-ssh-key = { path = "../../../tddy-ssh-key" }
+tddy-subagent-worktree = { path = "../../../tddy-subagent-worktree" }
 anyhow = "1"
 async-trait = "0.1"
 axum = "0.8"
