@@ -5,8 +5,9 @@
 use std::sync::Arc;
 
 use tddy_changeset_api::api::session_work_queue::SessionWorkQueues;
+use tddy_work_queue_rules::readiness_holds::{evaluate_readiness, hold_signals, ItemReadiness};
 
-use crate::api::state_sync::{HoldFactsSource, QueueStateSync, StateSyncError};
+use crate::api::state_sync::{HoldFactsSource, QueueStateSync, SessionItemRef, StateSyncError};
 
 /// The source holds are written as.
 pub const READINESS_HOLDS_SOURCE: &str = "readiness-holds";
@@ -36,14 +37,32 @@ impl ReadinessHoldsSync {
     /// Evaluate the queue of `queue_owner_session_id` and write each item's holds; an item whose
     /// holds did not change writes nothing.
     pub async fn refresh(&self, queue_owner_session_id: &str) -> Result<(), StateSyncError> {
-        // TODO(readiness-limits): implement
-        let _ = (
-            &self.queues,
-            &self.door,
-            &self.facts,
-            &self.clock,
-            queue_owner_session_id,
-        );
+        let record = self
+            .queues
+            .read(queue_owner_session_id)
+            .map_err(|error| StateSyncError::Store(error.to_string()))?
+            .ok_or_else(|| StateSyncError::NoQueue {
+                queue_owner_session_id: queue_owner_session_id.to_string(),
+            })?;
+        let facts = self
+            .facts
+            .facts(queue_owner_session_id)
+            .await
+            .map_err(|reason| StateSyncError::Store(format!("hold facts: {reason}")))?;
+        let readiness = evaluate_readiness(&record.queue, &facts, (self.clock)());
+        for (item_id, readiness) in readiness {
+            let holds = match readiness {
+                ItemReadiness::Held(holds) => holds,
+                ItemReadiness::NeedsUnmet(_) | ItemReadiness::Ready => Vec::new(),
+            };
+            let item = SessionItemRef {
+                queue_owner_session_id: queue_owner_session_id.to_string(),
+                item_id,
+            };
+            self.door
+                .apply(&item, &hold_signals(&holds), READINESS_HOLDS_SOURCE)
+                .await?;
+        }
         Ok(())
     }
 }
