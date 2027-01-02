@@ -8,12 +8,14 @@ use std::sync::Arc;
 
 use prost::Message as _;
 use tddy_coder::session_participant::terminal_manager::TerminalManager;
+use tddy_coder::session_participant::terminal_session_service::CoderTerminalRoster;
 use tddy_coder::session_participant::{
     session_service_entries, CoderSessionToolExecutor, SessionConnectionService, ToolDef,
     ToolExecutor, ToolOutcome,
 };
-use tddy_rpc::{RequestMetadata, RpcMessage, RpcResult};
+use tddy_rpc::{Code, RequestMetadata, RpcMessage, RpcResult};
 use tddy_terminal_rpc::proto::terminal_session as pb;
+use tddy_terminal_rpc::{TerminalKind, TerminalLaunch, TerminalRoster};
 
 const TERM_SID: &str = "sess-aaaaaaaa-0000-4000-8000-000000000001";
 const TERM_TOKEN: &str = "caller-token";
@@ -327,4 +329,90 @@ async fn stream_terminal_output_streams_a_started_shell_output() {
             Err(_) => panic!("timed out waiting for shell output; saw: {seen:?}"),
         }
     }
+}
+
+/// A participant runs its own login shell and nothing else, and each other kind of tab is refused
+/// in words of its own. A client shows them as they are, so the code and the whole text are pinned.
+#[tokio::test]
+async fn every_terminal_kind_but_the_login_shell_is_refused_in_the_participants_words() {
+    // Given the participant's roster
+    let dir = tempfile::tempdir().unwrap();
+    let roster = CoderTerminalRoster::new(Arc::new(a_service(dir.path())));
+    let named = || "warp-cli".to_string();
+    let session = || "alpha".to_string();
+
+    // When it is asked to start each other kind of terminal
+    let mut refusals = Vec::new();
+    for kind in [
+        TerminalKind::Agent(named()),
+        TerminalKind::TmuxWrappedAgent { agent: named() },
+        TerminalKind::Tmux { session: session() },
+        TerminalKind::TmuxNew { session: session() },
+        TerminalKind::SandboxedShell,
+        TerminalKind::SandboxedAgent { agent: named() },
+        TerminalKind::TargetShell,
+        TerminalKind::TargetAgent { agent: named() },
+        TerminalKind::TargetTmux { session: session() },
+        TerminalKind::TargetTmuxNew { session: session() },
+        TerminalKind::TargetTmuxAgent { agent: named() },
+    ] {
+        let launch = TerminalLaunch {
+            kind,
+            login_shell: "/bin/sh".to_string(),
+            os_user: "ada".to_string(),
+            subject: "ada".to_string(),
+        };
+        let status = roster
+            .start(TERM_SID, &launch)
+            .await
+            .expect_err("only the login shell starts");
+        refusals.push((status.code(), status.message().to_string()));
+    }
+
+    // Then each is refused with its own code and text
+    let agent = (
+        Code::InvalidArgument,
+        r#"this session's terminals run bash only, not "warp-cli""#,
+    );
+    let tmux = (
+        Code::FailedPrecondition,
+        "this session's terminals run bash only; tmux is not offered here",
+    );
+    let sandbox_tab = (
+        Code::FailedPrecondition,
+        "this session's terminals run bash only; a sandbox tab is not offered here",
+    );
+    let sandboxed_agent = (
+        Code::FailedPrecondition,
+        r#"this session's terminals run bash only; "warp-cli" in a sandbox tab is not offered here"#,
+    );
+    let target_tab = (
+        Code::FailedPrecondition,
+        "this session's terminals run bash only; a tab on a target is not offered here",
+    );
+    let target_agent = (
+        Code::FailedPrecondition,
+        r#"this session's terminals run bash only; "warp-cli" in a tab on a target is not offered here"#,
+    );
+    let target_tmux = (
+        Code::FailedPrecondition,
+        "this session's terminals run bash only; a tmux tab on a target is not offered here",
+    );
+    assert_eq!(
+        refusals,
+        [
+            agent,
+            agent,
+            tmux,
+            tmux,
+            sandbox_tab,
+            sandboxed_agent,
+            target_tab,
+            target_agent,
+            target_tmux,
+            target_tmux,
+            target_tmux,
+        ]
+        .map(|(code, text)| (code, text.to_string()))
+    );
 }
