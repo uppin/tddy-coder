@@ -418,7 +418,8 @@ impl ADaemonWithATarget {
         .with_harness_profiles(std::sync::Arc::new(
             tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
         ))
-        .with_host_git(suite_host_git());
+        .with_host_git(suite_host_git())
+        .with_key_settler(Arc::new(tddy_ssh_key::SshKeyLoader));
         if let Some(launch_scripts) = launch_scripts {
             host = host.with_launch_scripts(launch_scripts);
         }

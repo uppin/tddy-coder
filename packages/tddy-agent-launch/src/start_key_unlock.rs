@@ -5,7 +5,7 @@
 //! the key rather than "no step was running".
 //!
 //! [`StartKeyAsker`] wraps the asker a start was given (the daemon's askpass endpoint) and is what
-//! the start's [`tddy_ssh_key::KeyPrompting::AskOperator`] asks through. Only a prompt that is
+//! the start's [`tddy_ssh_key_api::api::KeyPrompting::AskOperator`] asks through. Only a prompt that is
 //! actually raised becomes a step: a key that opens on its own, or is already in the agent, asks
 //! nobody and reports nothing.
 //!
@@ -16,7 +16,7 @@ use std::time::Duration;
 use async_trait::async_trait;
 use tddy_service_interface::proto::session::start_phase::Step as StartStep;
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
-use tddy_ssh_key::{AskpassOutcome, OperatorPassphrase, PassphraseRequest, PromptWait};
+use tddy_ssh_key_api::api::{AskpassOutcome, OperatorPassphrase, PassphraseRequest, PromptWait};
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 

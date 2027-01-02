@@ -173,5 +173,5 @@ mod tool_session_route_tests;
 
 #[cfg(test)]
 mod codebase_connection_guidance_tests;
-use tddy_ssh_key::login_run;
+use tddy_ssh_key_login_run as login_run;
 mod session_list_feed_task;

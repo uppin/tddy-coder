@@ -187,6 +187,7 @@ async fn a_form_start_with_a_locked_connection_key_asks_the_owner_and_loads_it_o
 
     // When a form start settles the connection key before dialling
     settle_the_connection_key(
+        &tddy_ssh_key::SshKeyLoader,
         &host,
         &SshShell::new(THE_ALIAS),
         asking(&owner, PromptWait::AtStart),
@@ -227,6 +228,7 @@ async fn a_reconnect_asks_with_the_mid_session_wait() {
 
     // When the reconnect settles it
     settle_the_connection_key(
+        &tddy_ssh_key::SshKeyLoader,
         &host,
         &SshShell::new(THE_ALIAS),
         asking(&owner, PromptWait::MidSession),
@@ -248,6 +250,7 @@ async fn an_agent_tool_start_fails_fast_naming_the_connection_key_the_alias_and_
 
     // When it settles the connection key
     let refused = settle_the_connection_key(
+        &tddy_ssh_key::SshKeyLoader,
         &host,
         &SshShell::new(THE_ALIAS),
         KeyPrompting::FailFast,
@@ -278,6 +281,7 @@ async fn a_connection_key_already_in_the_agent_raises_no_prompt() {
 
     // When a start settles it
     settle_the_connection_key(
+        &tddy_ssh_key::SshKeyLoader,
         &host,
         &SshShell::new(THE_ALIAS),
         asking(&owner, PromptWait::AtStart),

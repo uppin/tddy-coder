@@ -66,7 +66,7 @@ tddy-process-capture = { path = "../tddy-process-capture" }
 tddy-pty = { path = "../tddy-pty" }
 # The port an agent's slot files and session pointer reach a remote worktree through.
 tddy-remote-shell = { path = "../tddy-remote-shell" }
-# The key loader: check a key, ask the session's operator, load it with a lifetime (`#key-unlock`).
+# Bazel builds this crate against the :api (`tddy_ssh_key_api`) alone: the loader is a port.
 tddy-ssh-key = { path = "../tddy-ssh-key" }
 tddy-limits = { path = "../tddy-limits" }
 tddy-rpc = { path = "../tddy-rpc" }
@@ -86,6 +86,8 @@ tddy-session-split = { path = "../tddy-session-split" }
 # `SpawnedBranch` is read from `//packages/tddy-session-worktree/api`; a Cargo manifest names no interface.
 tddy-session-worktree = { path = "../tddy-session-worktree" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }
+# The POSIX login-shell command line, the library part of the key loader.
+tddy-ssh-key-login-run = { path = "../tddy-ssh-key/login-run" }
 # The usage binding model and port (`//packages/tddy-usage/api` in BUILD.bazel); this stands in for
 # cargo, where the `:api` has no package of its own.
 tddy-usage = { path = "../tddy-usage" }

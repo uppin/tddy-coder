@@ -42,6 +42,7 @@ const SSH_ALIAS: &str = "buildbox";
 fn a_daemon_with_a_claude_copy() -> ARegistryDaemon {
     a_registry_daemon()
         .with_tool("acme.yaml", &builtin_yaml_as("claude", COPY_ID))
+        .with_key_settler(std::sync::Arc::new(tddy_ssh_key::SshKeyLoader))
         .build()
 }
 
@@ -49,6 +50,7 @@ fn a_daemon_with_a_claude_copy() -> ARegistryDaemon {
 fn a_daemon_with_a_cursor_copy() -> ARegistryDaemon {
     a_registry_daemon()
         .with_tool("acme.yaml", &builtin_yaml_as("cursor", COPY_ID))
+        .with_key_settler(std::sync::Arc::new(tddy_ssh_key::SshKeyLoader))
         .build()
 }
 

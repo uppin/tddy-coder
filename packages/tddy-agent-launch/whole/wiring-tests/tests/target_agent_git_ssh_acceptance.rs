@@ -132,6 +132,7 @@ fn a_target_whose_agent_lost_the_key() -> ATargetLogin {
 
 fn the_handler(target: Arc<TheTarget>, owner: Arc<AnOwner>) -> TargetSshKeyHandler {
     TargetSshKeyHandler {
+        key_settler: Arc::new(tddy_ssh_key::SshKeyLoader),
         owner: "ada".to_string(),
         session_id: SESSION.to_string(),
         target_shell: target,

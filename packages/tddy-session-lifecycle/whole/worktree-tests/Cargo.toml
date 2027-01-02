@@ -67,6 +67,7 @@ tddy-session-activity = { path = "../../../tddy-session-activity" }
 tddy-session-lifecycle = { path = "../.." }
 tddy-session-split = { path = "../../../tddy-session-split" }
 tddy-spawn = { path = "../../../tddy-spawn" }
+tddy-ssh-key = { path = "../../../tddy-ssh-key" }
 tddy-subagent-worktree = { path = "../../../tddy-subagent-worktree" }
 tddy-task = { path = "../../../tddy-task" }
 tddy-terminal-rpc = { path = "../../../tddy-terminal-rpc" }

@@ -60,7 +60,27 @@ fn a_config_for_the_current_user() -> (tempfile::TempDir, DaemonConfig) {
     )
 }
 
+/// A settler for which no remote is reached over SSH, so a start's clone is what waits.
+struct NoKeyToSettle;
+
+#[async_trait::async_trait]
+impl tddy_ssh_key_api::api::KeySettler for NoKeyToSettle {
+    async fn settle_key(
+        &self,
+        _shell: &dyn tddy_remote_shell_api::api::RemoteShell,
+        _destination: &tddy_ssh_key_api::api::SshDestination,
+        _prompting: tddy_ssh_key_api::api::KeyPrompting<'_>,
+        _loading: &tddy_ssh_key_api::api::KeyLoading,
+    ) -> Result<tddy_ssh_key_api::api::GitKey, tddy_ssh_key_api::api::KeyRefusal> {
+        Ok(tddy_ssh_key_api::api::GitKey::NotOverSsh)
+    }
+}
+
 fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSessionHost {
+    a_host_given_no_settler(config, sessions_base).with_key_settler(Arc::new(NoKeyToSettle))
+}
+
+fn a_host_given_no_settler(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSessionHost {
     let tddy_data_dir = sessions_base.clone();
     let sessions_base_resolver: SessionsBaseResolver =
         Arc::new(move |_| Some(sessions_base.clone()));
@@ -434,6 +454,29 @@ async fn a_start_whose_clone_fails_ends_its_log_with_the_error() {
             Some("failed".to_string()),
             Some(failure.message)
         )
+    );
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_start_on_a_host_given_no_key_settler_is_refused_by_name() {
+    // Given — a project cloned over SSH, on a host given nothing that settles SSH keys
+    let mut daemon = a_daemon_cloning_from("ssh://git@192.0.2.1/nobody/nothing.git");
+    let (config_dir, config) = a_config_for_the_current_user();
+    daemon.service = a_host_given_no_settler(config, daemon._sessions.path().to_path_buf());
+    daemon._config = config_dir;
+
+    // When
+    let said = a_start_run_to_its_end(&daemon.service, a_claude_cli_start()).await;
+
+    // Then
+    let failure = said.failure.expect("the start fails");
+    assert_eq!(failure.code(), tddy_rpc::Code::Unavailable);
+    assert!(
+        failure
+            .message
+            .contains("this host was given nothing that settles SSH keys"),
+        "{}",
+        failure.message
     );
 }
 

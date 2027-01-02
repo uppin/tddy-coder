@@ -107,13 +107,16 @@ fn a_daemon_with_a_reachable_target() -> ADaemonWithATarget {
     write_executable(&target.agents_dir().join(AGENT_ID), &a_stub_agent(&runs));
 
     let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
-    let service = Arc::new(with_real_worktrees(session_host(
-        a_daemon_config(),
-        SESSION_TYPE,
-        &stub,
-        sessions_base.clone(),
-        Arc::clone(&manager),
-    )));
+    let service = Arc::new(
+        with_real_worktrees(session_host(
+            a_daemon_config(),
+            SESSION_TYPE,
+            &stub,
+            sessions_base.clone(),
+            Arc::clone(&manager),
+        ))
+        .with_key_settler(Arc::new(tddy_ssh_key::SshKeyLoader)),
+    );
     service.install_sandbox_rpc_bridge();
     ADaemonWithATarget {
         service,

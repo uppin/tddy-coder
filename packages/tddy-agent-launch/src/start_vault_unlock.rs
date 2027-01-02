@@ -21,7 +21,7 @@ use tddy_rpc::Status;
 use tddy_service_interface::proto::session::start_phase::Step as StartStep;
 use tddy_service_interface::proto::session::StartSessionRequest;
 use tddy_session_files_api::api::attachment_progress::AttachmentProgressSink;
-use tddy_ssh_key::AskpassOutcome;
+use tddy_ssh_key_api::api::AskpassOutcome;
 use tokio::time::Instant;
 use tokio_util::sync::CancellationToken;
 
@@ -88,7 +88,7 @@ impl VaultPassphraseAsker for StartVaultAsker<'_> {
         self.progress
             .begin_phase_about(StartStep::VaultUnlock, &detail);
         let bounded = VaultPassphraseRequest {
-            wait: tddy_ssh_key::PromptWait::Within(request.wait.ttl().min(left)),
+            wait: tddy_ssh_key_api::api::PromptWait::Within(request.wait.ttl().min(left)),
             ..request
         };
         // Dropping the inner ask when the start is cancelled is what withdraws its prompt.
@@ -118,9 +118,9 @@ pub fn start_vault_prompting<'a>(
     // Nobody is at a form to answer an agent tool's start, so the owner of the orchestrating
     // session is asked through the inbox, where the prompt can outlive the start.
     let wait = if req.orchestrator_session_id.trim().is_empty() {
-        tddy_ssh_key::PromptWait::AtStart
+        tddy_ssh_key_api::api::PromptWait::AtStart
     } else {
-        tddy_ssh_key::PromptWait::MidSession
+        tddy_ssh_key_api::api::PromptWait::MidSession
     };
     match (operator, asker) {
         (Some(operator), Some(asker)) => VaultPrompting::AskOperator {

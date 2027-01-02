@@ -148,6 +148,7 @@ impl super::DaemonSessionHost {
         };
         Some(std::sync::Arc::new(
             tddy_agent_launch::session_ssh_key::SessionSshKeyHandler {
+                key_settler: self.key_settler(),
                 fs: std::sync::Arc::clone(&self.fs),
                 owner,
                 os_user: os_user.to_string(),

@@ -216,6 +216,9 @@ pub(crate) struct HostInstalls {
     /// Where a clone's `SSH_ASKPASS` helper asks for a key passphrase. `None` on a host the
     /// daemon runtime did not build.
     pub(super) askpass: Option<tddy_agent_launch::launch_ports::OperatorAskers>,
+    /// What makes a locked SSH key usable for a clone, a target or a session's agent
+    /// ([`DaemonSessionHost::with_key_settler`]). `None` refuses, by name, every settle.
+    pub(super) key_settler: Option<Arc<dyn tddy_ssh_key_api::api::KeySettler>>,
     /// What starts a tab's jail in place of the launch topic's own; `None` but on a host a test
     /// gave a double ([`DaemonSessionHost::with_tab_jail_spawn`]).
     pub(super) tab_jail_spawn: Option<Arc<dyn tddy_daemon_sandbox::tab_jails::TabJailSpawn>>,

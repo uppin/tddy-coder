@@ -93,6 +93,7 @@ fn minimal_service_with_manager(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
     .with_host_git(std::sync::Arc::new(tddy_git::GitCli))
+    .with_key_settler(std::sync::Arc::new(tddy_ssh_key::SshKeyLoader))
 }
 
 fn create_test_repo_with_origin(dir: &std::path::Path) {

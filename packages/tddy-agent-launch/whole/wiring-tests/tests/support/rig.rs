@@ -337,6 +337,7 @@ impl CloneRig {
         &self,
     ) -> tddy_agent_launch::session_ssh_key::SessionSshKeyHandler {
         tddy_agent_launch::session_ssh_key::SessionSshKeyHandler {
+            key_settler: Arc::new(tddy_ssh_key::SshKeyLoader),
             fs: tddy_fs_testing::disk_fs(),
             owner: OPERATOR.to_string(),
             os_user: current_os_user(),

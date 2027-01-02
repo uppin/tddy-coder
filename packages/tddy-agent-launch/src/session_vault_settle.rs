@@ -14,8 +14,8 @@
 //! who asks the owner.
 //!
 //! [`VaultGate`]: tddy_accounts_api::api::VaultGate
-//! [`PromptWait::MidSession`]: tddy_ssh_key::PromptWait::MidSession
-//! [`PromptWait::AtStart`]: tddy_ssh_key::PromptWait::AtStart
+//! [`PromptWait::MidSession`]: tddy_ssh_key_api::api::PromptWait::MidSession
+//! [`PromptWait::AtStart`]: tddy_ssh_key_api::api::PromptWait::AtStart
 
 use std::collections::HashMap;
 use std::sync::Arc;
@@ -24,7 +24,7 @@ use tddy_accounts_api::api::{
     VaultGate, VaultOperation, VaultPassphraseAsker, VaultPromptAbout, VaultPrompting,
 };
 use tddy_rpc::Status;
-use tddy_ssh_key::PromptWait;
+use tddy_ssh_key_api::api::PromptWait;
 use tokio::sync::{Mutex, OwnedMutexGuard};
 
 /// What a running session settles its owner's vault with.
@@ -64,7 +64,7 @@ impl SessionVaultSettle {
     }
 
     /// Settle `owner`'s vault for `operation` of the running session `session_id`, asking `owner`
-    /// in that session's inbox and waiting [`tddy_ssh_key::PromptWait::MidSession`]. `Ok` at once on
+    /// in that session's inbox and waiting [`PromptWait::MidSession`]. `Ok` at once on
     /// an open vault; the refusal names the vault and the daemon, never a secret.
     pub async fn mid_session(
         &self,
@@ -92,7 +92,7 @@ impl SessionVaultSettle {
     }
 
     /// Settle `owner`'s vault before resuming `session_id`, waiting
-    /// [`tddy_ssh_key::PromptWait::AtStart`] — before the resume resolves the session's account.
+    /// [`PromptWait::AtStart`] — before the resume resolves the session's account.
     pub async fn before_resume(&self, owner: &str, session_id: &str) -> Result<(), Status> {
         let _held = self.owner_lock(owner).await;
         let prompting = match self.asker.as_ref() {

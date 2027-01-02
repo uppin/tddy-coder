@@ -32,7 +32,7 @@ use tddy_session_agents::session_agent_clone::HostedAgentClones;
 use tddy_session_agents::session_agent_inference::SessionAgentInferenceStore;
 use tddy_spawn::spawn_worker::SpawnClient;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
-use tddy_ssh_key::OperatorPassphrase;
+use tddy_ssh_key_api::api::{KeySettler, OperatorPassphrase};
 use tddy_subagent_worktree_api::api::conversation_call::ConversationCalls;
 use tddy_subagent_worktree_api::api::conversation_worktrees::ConversationWorktreeSource;
 use tddy_task_api::api::Tasks;
@@ -169,6 +169,8 @@ pub struct LaunchSessions {
     /// Where a clone's `SSH_ASKPASS` helper asks for a key passphrase. `None` on a host without a
     /// daemon runtime, whose SSH clones are then given no helper.
     pub askpass: Option<OperatorAskers>,
+    /// What makes the SSH key a clone, a target or a session's agent needs usable.
+    pub key_settler: Arc<dyn KeySettler>,
     /// The daemon's open credential vaults. `None` on a host that keeps none, whose starts read
     /// no vault and settle nothing (`#vault-prompt` 3/5).
     pub vaults: Option<Arc<dyn tddy_credentials_api::api::CredentialVaults>>,
@@ -406,22 +408,22 @@ impl LaunchSessions {
 
     /// The configured agent-key lifetime (`ssh_keys.agent_lifetime_seconds`, eight hours unset —
     /// `#key-unlock` 1/7), what a key the loader loads stays in an agent.
-    fn configured_key_lifetime(&self) -> tddy_ssh_key::KeyLifetime {
-        self.config
-            .ssh_keys
-            .as_ref()
-            .map_or_else(tddy_ssh_key::KeyLifetime::default, |keys| {
-                tddy_ssh_key::KeyLifetime::from_config_seconds(keys.agent_lifetime_seconds)
-            })
+    fn configured_key_lifetime(&self) -> tddy_ssh_key_api::api::KeyLifetime {
+        self.config.ssh_keys.as_ref().map_or_else(
+            tddy_ssh_key_api::api::KeyLifetime::default,
+            |keys| {
+                tddy_ssh_key_api::api::KeyLifetime::from_config_seconds(keys.agent_lifetime_seconds)
+            },
+        )
     }
 
     /// How a key is loaded on a target this launch reaches: the target's own site, kept for the
     /// configured lifetime (`ssh_keys.agent_lifetime_seconds`, eight hours unset —
     /// `#key-unlock` 1/7).
-    pub(crate) fn the_target_key_loading(&self) -> tddy_ssh_key::KeyLoading {
-        tddy_ssh_key::KeyLoading {
+    pub(crate) fn the_target_key_loading(&self) -> tddy_ssh_key_api::api::KeyLoading {
+        tddy_ssh_key_api::api::KeyLoading {
             lifetime: self.configured_key_lifetime(),
-            site: tddy_ssh_key::KeySite::Target,
+            site: tddy_ssh_key_api::api::KeySite::Target,
         }
     }
 
@@ -429,10 +431,10 @@ impl LaunchSessions {
     /// site, kept for the configured lifetime, asking through the installed askpass helper
     /// ([`crate::clone_ssh_env::resolve_askpass_path`]) — the way a clone's key is settled
     /// (`#key-unlock` 6/7).
-    pub(crate) fn the_daemon_host_key_loading(&self) -> tddy_ssh_key::KeyLoading {
-        tddy_ssh_key::KeyLoading {
+    pub(crate) fn the_daemon_host_key_loading(&self) -> tddy_ssh_key_api::api::KeyLoading {
+        tddy_ssh_key_api::api::KeyLoading {
             lifetime: self.configured_key_lifetime(),
-            site: tddy_ssh_key::KeySite::DaemonHost {
+            site: tddy_ssh_key_api::api::KeySite::DaemonHost {
                 askpass: crate::clone_ssh_env::resolve_askpass_path(),
             },
         }
@@ -466,7 +468,7 @@ mod tests {
 
     use async_trait::async_trait;
     use tddy_accounts_api::api::{VaultOperation, VaultPassphraseRequest, VaultPromptAbout};
-    use tddy_ssh_key::{
+    use tddy_ssh_key_api::api::{
         AskpassOutcome, KeyOperation, PassphraseRequest, PromptContext, PromptWait,
     };
 

@@ -20,6 +20,10 @@ use tddy_remote_shell::{ExecRequest, RemoteShell};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::StartSessionRequest;
 use tddy_session_split::service_util::InstalledAgentSockets;
+use tddy_ssh_key_api::api::{
+    KeyLoading, KeyOperation, KeyPrompting, KeyRefusal, KeySettler, OperatorPassphrase,
+    PromptContext, PromptWait, SshDestination,
+};
 
 use crate::harness_from_spec::{resolve_session_agent_for_user, CliSessionAgent, CliSessionType};
 use crate::launch_ports::LaunchSessions;
@@ -128,7 +132,7 @@ pub(crate) async fn the_origin_of_the_repo_on_the_target(
 ) -> Option<String> {
     let quoted = tddy_core::ssh_exec::shell_single_quote(repo_path);
     let effective = read_git_output(shell, &quoted, "remote get-url origin").await?;
-    if tddy_ssh_key::SshDestination::of_git_url(&effective).is_some() {
+    if SshDestination::of_git_url(&effective).is_some() {
         return Some(effective);
     }
     // Not ssh as git reads it — but an `insteadOf` to a local path must not blind the key
@@ -138,7 +142,7 @@ pub(crate) async fn the_origin_of_the_repo_on_the_target(
         return None;
     }
     let configured = read_git_output(shell, &quoted, "config --get remote.origin.url").await?;
-    tddy_ssh_key::SshDestination::of_git_url(&configured)
+    SshDestination::of_git_url(&configured)
         .is_some()
         .then_some(configured)
 }
@@ -156,16 +160,35 @@ async fn read_git_output(shell: &dyn RemoteShell, quoted: &str, args: &str) -> O
         .filter(|url| !url.is_empty())
 }
 
+/// Settle the key of the host `git_url` reaches over SSH, with no ssh options, on the machine
+/// `shell` reaches. `Ok` at once for a remote that is not reached over SSH.
+async fn settle_git_key(
+    settler: &dyn KeySettler,
+    shell: &dyn RemoteShell,
+    git_url: &str,
+    prompting: KeyPrompting<'_>,
+    loading: &KeyLoading,
+) -> Result<(), KeyRefusal> {
+    match SshDestination::of_git_url(git_url) {
+        Some(destination) => settler
+            .settle_key(shell, &destination, prompting, loading)
+            .await
+            .map(|_| ()),
+        None => Ok(()),
+    }
+}
+
 /// The resumed target session's git key, asked before anything is re-wired (`#target-key` 1/3):
-/// the worktree's `origin`, read on the target, and the key settled there with `prompting`
-/// ([`tddy_ssh_key::settle_git_key`]) and `loading`. A session that forwards the operator's agent
+/// the worktree's `origin`, read on the target, and the key settled there with `settler`,
+/// `prompting` and `loading`. A session that forwards the operator's agent
 /// is not asked; a session with no target, a worktree that names no `origin`, and a worktree that
 /// is gone — the origin read fails — have nothing for git over SSH to reach.
 pub(crate) async fn settle_the_resumed_git_key_on_the_target(
+    settler: &dyn KeySettler,
     target_shell: Option<&dyn RemoteShell>,
     repo_path: Option<&str>,
-    prompting: tddy_ssh_key::KeyPrompting<'_>,
-    loading: &tddy_ssh_key::KeyLoading,
+    prompting: KeyPrompting<'_>,
+    loading: &KeyLoading,
 ) -> Result<(), Status> {
     let Some(shell) = target_shell else {
         return Ok(());
@@ -176,37 +199,36 @@ pub(crate) async fn settle_the_resumed_git_key_on_the_target(
     let Some(git_url) = the_origin_of_the_repo_on_the_target(shell, repo_path).await else {
         return Ok(());
     };
-    tddy_ssh_key::settle_git_key(shell, &git_url, prompting, loading)
+    settle_git_key(settler, shell, &git_url, prompting, loading)
         .await
-        .map(|_| ())
         .map_err(|refusal| refusal.status())
 }
 
 /// Whether a start may ask for a key's passphrase: a daemon with no askpass endpoint or a caller
-/// with no GitHub user cannot. [`tddy_ssh_key::KeyPrompting::FailFast`] otherwise, waiting `wait`
+/// with no GitHub user cannot. [`KeyPrompting::FailFast`] otherwise, waiting `wait`
 /// about `operation` — except that a start an agent tool made — the `StartSession` exec tool and
 /// `spawn_conversation` always name the session they act for in `orchestrator_session_id`, the
-/// New-session form never does — waits [`tddy_ssh_key::PromptWait::MidSession`] instead: nobody is
+/// New-session form never does — waits [`PromptWait::MidSession`] instead: nobody is
 /// at a form to answer, so the owner of the orchestrating session is asked through the inbox,
 /// where the prompt can outlive the start.
 fn start_prompting<'a>(
     req: &StartSessionRequest,
     operator: Option<&'a str>,
-    asker: Option<&'a dyn tddy_ssh_key::OperatorPassphrase>,
-    wait: tddy_ssh_key::PromptWait,
-    operation: tddy_ssh_key::KeyOperation,
-) -> tddy_ssh_key::KeyPrompting<'a> {
+    asker: Option<&'a dyn OperatorPassphrase>,
+    wait: PromptWait,
+    operation: KeyOperation,
+) -> KeyPrompting<'a> {
     let wait = if !req.orchestrator_session_id.trim().is_empty() {
-        tddy_ssh_key::PromptWait::MidSession
+        PromptWait::MidSession
     } else {
         wait
     };
     match (operator, asker) {
-        (Some(operator), Some(asker)) => tddy_ssh_key::KeyPrompting::AskOperator {
+        (Some(operator), Some(asker)) => KeyPrompting::AskOperator {
             operator,
             asker,
             wait,
-            context: tddy_ssh_key::PromptContext {
+            context: PromptContext {
                 // The start's own session does not exist yet: the prompt belongs to the session
                 // that is orchestrating it, when an agent tool made the start.
                 session_id: Some(req.orchestrator_session_id.trim())
@@ -215,27 +237,27 @@ fn start_prompting<'a>(
                 operation,
             },
         },
-        _ => tddy_ssh_key::KeyPrompting::FailFast,
+        _ => KeyPrompting::FailFast,
     }
 }
 
-/// The prompting a start `req` may do ([`tddy_ssh_key::KeyPrompting`]):
-/// [`tddy_ssh_key::KeyPrompting::FailFast`] for a daemon with no askpass endpoint or a caller with
-/// no GitHub user; [`tddy_ssh_key::KeyPrompting::AskOperator`] otherwise, waiting
-/// [`tddy_ssh_key::PromptWait::AtStart`] about the start's clone — except that a start an agent
-/// tool made waits [`tddy_ssh_key::PromptWait::MidSession`] instead: its owner is asked through
+/// The prompting a start `req` may do ([`KeyPrompting`]):
+/// [`KeyPrompting::FailFast`] for a daemon with no askpass endpoint or a caller with
+/// no GitHub user; [`KeyPrompting::AskOperator`] otherwise, waiting
+/// [`PromptWait::AtStart`] about the start's clone — except that a start an agent
+/// tool made waits [`PromptWait::MidSession`] instead: its owner is asked through
 /// the inbox of the orchestrating session the tool named, where the prompt can outlive the start.
 pub(crate) fn start_key_prompting<'a>(
     req: &StartSessionRequest,
     operator: Option<&'a str>,
-    asker: Option<&'a dyn tddy_ssh_key::OperatorPassphrase>,
-) -> tddy_ssh_key::KeyPrompting<'a> {
+    asker: Option<&'a dyn OperatorPassphrase>,
+) -> KeyPrompting<'a> {
     start_prompting(
         req,
         operator,
         asker,
-        tddy_ssh_key::PromptWait::AtStart,
-        tddy_ssh_key::KeyOperation::Clone,
+        PromptWait::AtStart,
+        KeyOperation::Clone,
     )
 }
 
@@ -243,18 +265,18 @@ pub(crate) fn start_key_prompting<'a>(
 /// [`start_key_prompting`] applies — a daemon with no askpass endpoint and a caller with no GitHub
 /// user fail fast, and an agent tool's start asks its owner with the mid-session wait — but about
 /// the daemon host's own ssh to the target
-/// ([`tddy_ssh_key::KeyOperation::TargetConnection`]), not the start's clone.
+/// ([`KeyOperation::TargetConnection`]), not the start's clone.
 pub(crate) fn start_connection_key_prompting<'a>(
     req: &StartSessionRequest,
     operator: Option<&'a str>,
-    asker: Option<&'a dyn tddy_ssh_key::OperatorPassphrase>,
-) -> tddy_ssh_key::KeyPrompting<'a> {
+    asker: Option<&'a dyn OperatorPassphrase>,
+) -> KeyPrompting<'a> {
     start_prompting(
         req,
         operator,
         asker,
-        tddy_ssh_key::PromptWait::AtStart,
-        tddy_ssh_key::KeyOperation::TargetConnection,
+        PromptWait::AtStart,
+        KeyOperation::TargetConnection,
     )
 }
 
@@ -277,9 +299,7 @@ impl LaunchSessions {
         let operator = self.operator_of(req);
         let operator = operator.as_deref();
         let asker = self.start_key_asker(progress, bounds);
-        let asker = asker
-            .as_ref()
-            .map(|asker| asker as &dyn tddy_ssh_key::OperatorPassphrase);
+        let asker = asker.as_ref().map(|asker| asker as &dyn OperatorPassphrase);
         let prompting = start_connection_key_prompting(req, operator, asker);
         self.settle_the_target_connection_key(
             Some(&target),
@@ -318,18 +338,16 @@ impl LaunchSessions {
         let operator = self.operator_of(req);
         let operator = operator.as_deref();
         let asker = self.start_key_asker(progress, bounds);
-        let asker = asker
-            .as_ref()
-            .map(|asker| asker as &dyn tddy_ssh_key::OperatorPassphrase);
+        let asker = asker.as_ref().map(|asker| asker as &dyn OperatorPassphrase);
         let prompting = start_key_prompting(req, operator, asker);
-        tddy_ssh_key::settle_git_key(
+        settle_git_key(
+            &*self.key_settler,
             shell.as_ref(),
             &git_url,
             prompting,
             &self.the_target_key_loading(),
         )
         .await
-        .map(|_| ())
         .map_err(|refusal| refusal.status())
     }
 
@@ -369,8 +387,8 @@ impl LaunchSessions {
         &self,
         target: Option<&tddy_core::SessionTarget>,
         os_user: &str,
-        prompting: tddy_ssh_key::KeyPrompting<'_>,
-        loading: &tddy_ssh_key::KeyLoading,
+        prompting: KeyPrompting<'_>,
+        loading: &KeyLoading,
     ) -> Result<(), Status> {
         let Some(target) = target else {
             return Ok(());
@@ -398,6 +416,7 @@ impl LaunchSessions {
             shell = shell.with_agent_socket(socket);
         }
         crate::target_connection_key::settle_the_connection_key(
+            &*self.key_settler,
             &shell,
             &tddy_remote_shell::SshShell::new(config_host.trim()),
             prompting,

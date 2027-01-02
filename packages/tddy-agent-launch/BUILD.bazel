@@ -1,11 +1,5 @@
 load("//bazel:rust.bzl", "tddy_rust_crate")
 
-# `tddy-e2e-scripts`' `askpass_helper_shipping` reads what this package's suites are given.
-exports_files(
-    ["BUILD.bazel"],
-    visibility = ["//:__pkg__"],
-)
-
 tddy_rust_crate(
     name = "tddy-agent-launch",
     deps = [
@@ -52,7 +46,8 @@ tddy_rust_crate(
         "//packages/tddy-session-split",
         "//packages/tddy-spawn",
         "//packages/tddy-spawn/api:api",
-        "//packages/tddy-ssh-key",
+        "//packages/tddy-ssh-key/api:api",
+        "//packages/tddy-ssh-key/login-run:tddy-ssh-key-login-run",
         "//packages/tddy-stdio/contract:tddy-stdio-contract",
         "//packages/tddy-subagent-worktree/api:api",
         "//packages/tddy-task/api:api",
@@ -95,13 +90,7 @@ tddy_rust_crate(
         "//bazel:zsh",
     ],
     test_run_env = {"TDDY_TEST_ZSH": "$(rootpath //bazel:zsh)"},
-    # `target_connection_key_acceptance` finds `tddy-askpass` with `workspace_bin`, in a staged
-    # directory (`stage_test_bins`).
-    test_bins = {
-        "tddy-askpass": "//packages/tddy-askpass:bin-tddy-askpass",
-    },
-    stage_test_bins = True,
-    # These run host tools Bazel does not deliver (`tmux`, `sshd`, `ssh`, `ssh-keygen`, `ssh-agent`):
+    # These run host tools Bazel does not deliver (`tmux`):
     # `bazel test --config=host-tools`, which forwards the host's `PATH`.
     nonhermetic_tag = "host-tools",
     nonhermetic_tests = [
@@ -109,7 +98,5 @@ tddy_rust_crate(
         "tests/remote_agent_launch_acceptance.rs",
         "tests/target_agent_tab_acceptance.rs",
         "tests/target_shell_tab_acceptance.rs",
-        # sshd and the ssh tools
-        "tests/target_connection_key_acceptance.rs",
     ],
 )
