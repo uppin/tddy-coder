@@ -3,7 +3,7 @@
 //!
 //! The queue is a real door over an in-memory store; the PR body is a fake GitHub that can fail.
 //!
-//! PRD: `docs/ft/coder/1-WIP/PRD-2027-01-01-queue-truth-operator-decisions.md`.
+//! Product doc: `docs/ft/coder/pr-stacking.md` (Waiting on the operator).
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};

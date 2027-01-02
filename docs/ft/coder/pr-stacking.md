@@ -282,6 +282,26 @@ PR a streak opens. It is an owner tool (an addressed session is not offered it),
 - **Drafts are a separate GitHub call.** `GithubPrApi::create_draft_pr` posts `"draft": true`; its default body
   refuses, so an implementor that cannot open a draft never opens a ready PR in its place.
 
+### Waiting on the operator *(added 2027-01-02, `#queue-truth` 9/12)*
+
+Decisions the operator has to take are asked **in the queue**, where they look, not in the orchestrator's terminal.
+
+- **Asking.** `work_item_ask_operator { item_id, question, options: [{ id, label, detail? }], recommendation?, rationale? }`
+  (owner tool) puts the question on the item and marks it with the `operator.waiting` signal, so the item reads
+  *waiting on you*. At least one option is required and the recommendation must be one of them; asking again replaces
+  an open question. `work_item_withdraw_question { item_id }` takes it back (refused when none is open).
+- **Answering.** The queue view shows the question, the rationale and one button per option, the recommended one
+  marked. Choosing one calls `AnswerWorkItemQuestion { queue, item_id, option_id }` (answered by the daemon that holds
+  the queue). An answer that names no offered option is refused and changes nothing.
+- **What an answer does.** It records an `ItemDecision` on the item (`WorkItem.decisions`), clears the question and
+  the waiting signal, sets an `operator.answer` signal in the warning tone — so the queue's owner is woken with an
+  attention `work_queue` activity naming the option chosen — and appends the decision to the item's **pull request
+  body** under `## Decisions` as the project's GitHub account (the section is created at the end when the body has
+  none; every other line of the body is kept).
+- **A PR write that fails is never lost.** The answer is recorded and the response carries `mirrored: false` and the
+  reason; the decision is kept unmirrored and written with the next ask or answer on the item.
+- An item with no pull request yet keeps its decision unmirrored until it has one.
+
 ### Labels and badges on a work item *(added 2026-11-22)*
 
 A work item carries the agent's and the user's own annotations, apart from the derived internal status
