@@ -4,7 +4,7 @@
 use std::fmt;
 use std::time::Duration;
 
-use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
+use tddy_cli_sessions_api::api::SessionTerminal;
 use tddy_daemon_kernel_config::DaemonConfig;
 use tddy_task_api::api::TaskStatus;
 use tokio::sync::watch;
@@ -87,14 +87,14 @@ fn outcome_of(status: &TaskStatus) -> String {
 /// Watch `handle`'s agent through its startup window: `Ok` once it has survived it, or the death
 /// to fail the start with — its outcome and the tail of its capture — when it ended inside it.
 pub(crate) async fn ensure_split_agent_started(
-    handle: &PtyHandle,
+    handle: &dyn SessionTerminal,
     startup: SplitAgentStartup,
 ) -> Result<(), SplitAgentDied> {
-    match await_split_agent_startup(handle.pty_done.clone(), startup).await {
+    match await_split_agent_startup(handle.ended(), startup).await {
         StartupOutcome::Survived => Ok(()),
         StartupOutcome::Exited => {
             let capture = handle
-                .capture
+                .capture()
                 .lock()
                 .map(|capture| capture.buffered_bytes().to_vec())
                 .unwrap_or_default();

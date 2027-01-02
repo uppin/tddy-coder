@@ -11,7 +11,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
-use tddy_cli_sessions::cli_session_manager::{CliSessionManager, ExitHook};
+use tddy_cli_sessions::api::ExitHook;
+use tddy_cli_sessions::cli_session_manager::CliSessionManager;
 use tddy_testing_commons::wait::eventually_awaiting;
 use tokio::sync::oneshot;
 

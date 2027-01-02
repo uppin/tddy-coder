@@ -27,7 +27,7 @@ use std::time::Duration;
 
 use tddy_actions_tools::TemplateParams;
 use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
-use tddy_cli_sessions::cli_session_manager::ExitHook;
+use tddy_cli_sessions_api::api::ExitHook;
 use tddy_coding_agent_specs::slots::RenderedSlots;
 use tddy_core::session_pointer::{SessionPointer, SessionPointerOwner};
 use tddy_core::ssh_exec::shell_single_quote;

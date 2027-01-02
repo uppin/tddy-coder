@@ -17,7 +17,8 @@ use tddy_task_api::api::TaskId;
 use tddy_task_terminal::TerminalCapture;
 use tokio::sync::watch;
 
-use super::{CliSessionManager, ExitHook, ExitSettlements, MAIN_TERMINAL_ID};
+use super::{CliSessionManager, ExitSettlements, MAIN_TERMINAL_ID};
+use crate::api::ExitHook;
 use crate::cli_session_manager::tmux_reattach::main_exit::MainExit;
 use crate::tmux::pane::{capture_final_screen, pane_state, PaneState};
 use crate::tmux::session::kill_tmux_session;

@@ -15,7 +15,8 @@ use tddy_actions_tools::{
     render_argv, ResolvedTool, TemplateParams, ToolDef, ToolError, ToolRegistry, Transport,
 };
 use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
-use tddy_cli_sessions::cli_session_manager::{CliSessionManager, ExitHook};
+use tddy_cli_sessions::cli_session_manager::CliSessionManager;
+use tddy_cli_sessions_api::api::ExitHook;
 use tddy_coding_agent_specs::slots::{McpServerCommand, RenderedSlots, SlotError};
 use tddy_coding_agent_specs::{
     coding_agent_spec_of, CodingAgentRegistry, CodingAgentSpec, CodingAgents, SpecError,

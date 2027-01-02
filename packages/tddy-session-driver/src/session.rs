@@ -14,8 +14,9 @@ use tddy_agent_launch::remote_agent_launch::{
 };
 use tddy_agent_launch::spec_launch::{launch_host_pty, HostAgent, HostPtySession};
 use tddy_agent_launch::tab_target_shell::{TabTarget, TabTargetShell};
+use tddy_cli_sessions::api::ExitHook;
 use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
-use tddy_cli_sessions::cli_session_manager::{CliSessionManager, ExitHook, MAIN_TERMINAL_ID};
+use tddy_cli_sessions::cli_session_manager::{CliSessionManager, MAIN_TERMINAL_ID};
 use tddy_cli_sessions::tmux_location::SharedTmuxLocation;
 use tddy_coding_agent_specs::slots::{self, RenderedSlots, SlotInputs};
 use tddy_remote_shell::{ExecRequest, LocalShell, RemoteShell};

@@ -6,6 +6,7 @@ use crate::svc_spawn_split_agent::split_agent_pty::SplitAgentPty;
 use crate::svc_spawn_split_agent::SplitAgentProcess;
 use std::path::Path;
 use std::sync::Arc;
+use tddy_cli_sessions_api::api::SessionTerminal;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::StartSessionRequest;
 use tddy_session_activity_api::api::session_records::AnswerWaitRecord;
@@ -23,19 +24,15 @@ struct PointerAndSpawn<'a> {
     pointer: tddy_core::session_pointer::SessionPointer,
     spec: tddy_coding_agent_specs::CodingAgentSpec,
     argv: Vec<String>,
+    prompt: Option<String>,
+    flags: Vec<String>,
 }
 
 impl SplitSessions {
     pub(super) async fn spawn_split_agent_process(
         &self,
         launch: SplitAgentProcess<'_>,
-    ) -> Result<
-        (
-            String,
-            Arc<tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle>,
-        ),
-        Status,
-    > {
+    ) -> Result<(String, Arc<dyn SessionTerminal>), Status> {
         let SplitAgentProcess {
             os_user,
             session_id,
@@ -67,7 +64,9 @@ impl SplitSessions {
         // spec-driven launch renders — with this start's model, session, permission mode and
         // prompt bound.
         let (spec, argv) = self.render_split_argv(session_id, req, &initial_prompt)?;
-        let argv = split_argv_with_flags(initial_prompt, extra_args, argv);
+        let prompt = Some(initial_prompt.trim())
+            .filter(|p| !p.is_empty())
+            .map(str::to_string);
         let pointer =
             crate::split_session::split_session_pointer(&remote, &context_dir, session_dir);
         // The agent's `tddy-tools` finds its session through the per-session wrapper on its `PATH`
@@ -84,6 +83,8 @@ impl SplitSessions {
                 pointer,
                 spec,
                 argv,
+                prompt,
+                flags: extra_args,
             })
             .await?;
         Ok((hook_token, handle))
@@ -120,7 +121,7 @@ impl SplitSessions {
     async fn place_pointer_and_spawn(
         &self,
         launch: PointerAndSpawn<'_>,
-    ) -> Result<Arc<tddy_cli_sessions::cli_session_manager::PtyHandle>, Status> {
+    ) -> Result<Arc<dyn SessionTerminal>, Status> {
         let PointerAndSpawn {
             os_user,
             session_id,
@@ -131,6 +132,8 @@ impl SplitSessions {
             pointer,
             spec,
             argv,
+            prompt,
+            flags,
         } = launch;
         let session_type = format!("{}-cli", spec.id);
         let on_exit = self
@@ -138,7 +141,7 @@ impl SplitSessions {
             .place(&pointer, session_dir, real_tddy_tools, None)?;
         let pointer_dir = session_dir.to_path_buf();
         let handle = spawn_split_agent_pty(
-            &self.cli_manager,
+            self.main_terminals.as_ref(),
             &spec,
             self.coding_agents.agent_env_base(),
             SplitAgentPty {
@@ -149,6 +152,8 @@ impl SplitSessions {
                     .join(tddy_core::session_pointer::SESSION_TOOLS_BIN_SUBDIR),
                 model,
                 argv,
+                prompt,
+                flags,
                 os_user: Some(os_user),
                 on_exit,
             },
@@ -249,20 +254,6 @@ fn record_split_answer_wait(
         )
         .map_err(|e| Status::internal(format!("failed to record the answer wait: {e}")))?;
     Ok(answer_wait_secs)
-}
-
-fn split_argv_with_flags(
-    initial_prompt: String,
-    extra_args: Vec<String>,
-    argv: Vec<String>,
-) -> Vec<String> {
-    let argv = tddy_cli_sessions::cli_session_manager::CliSessionManager::with_launch_flags(
-        argv,
-        Some(initial_prompt.trim()).filter(|p| !p.is_empty()),
-        None,
-        &extra_args,
-    );
-    argv
 }
 
 #[cfg(test)]

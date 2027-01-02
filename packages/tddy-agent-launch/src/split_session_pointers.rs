@@ -10,7 +10,7 @@ use crate::cli_session_pointer::{
     place_session_pointer_locally, remove_pointer_file, removing_session_pointer_on_exit,
     session_pointer_path, PlacedSessionPointer, PointerHost,
 };
-use tddy_cli_sessions::cli_session_manager::ExitHook;
+use tddy_cli_sessions_api::api::ExitHook;
 use tddy_core::session_pointer::SessionPointer;
 use tddy_rpc::Status;
 use tddy_session_split::split_ports::SplitSessionPointers;

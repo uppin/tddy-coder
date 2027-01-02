@@ -252,7 +252,7 @@ async fn the_exit_hook_cancels_the_renewal_and_still_runs_the_wrapped_hook() {
     .expect("begins");
     let ran = Arc::new(Mutex::new(false));
     let ran_by_hook = Arc::clone(&ran);
-    let own: tddy_cli_sessions::cli_session_manager::ExitHook = Box::new(move |_| {
+    let own: tddy_cli_sessions_api::api::ExitHook = Box::new(move |_| {
         Box::pin(async move {
             *ran_by_hook.lock().unwrap() = true;
         })
@@ -274,8 +274,7 @@ async fn the_exit_hook_cancels_the_renewal_and_still_runs_the_wrapped_hook() {
 #[test]
 fn without_a_renewal_the_exit_hook_is_returned_unchanged() {
     // Given an exit hook and no renewal
-    let own: tddy_cli_sessions::cli_session_manager::ExitHook =
-        Box::new(|_| Box::pin(async move {}));
+    let own: tddy_cli_sessions_api::api::ExitHook = Box::new(|_| Box::pin(async move {}));
 
     // When the hook is wrapped
     let hook = SessionTokenRenewal::cancelling_on_exit(Some(own), &None, false);

@@ -10,7 +10,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::sync::{Arc, Mutex};
 
 use pretty_assertions::assert_eq;
-use tddy_cli_sessions::cli_session_manager::ExitHook;
+use tddy_cli_sessions_api::api::ExitHook;
 use tddy_core::session_pointer::{SessionPointer, SessionPointerOwner, SESSION_POINTER_FILENAME};
 use tddy_session_split::split_ports::SplitSessionPointers;
 

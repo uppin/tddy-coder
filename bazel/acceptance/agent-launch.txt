@@ -1,11 +1,13 @@
 # build(bazel): build coder, agent-launch, session-driver and their peers with Bazel (#bazel-rust-2 18/19)
 # Checked with: scripts/bazel-acceptance.sh bazel/acceptance/agent-launch.txt
+build //packages/tddy-cli-sessions/api:api
 build //packages/tddy-cli-sessions:tddy-cli-sessions
 test  //packages/tddy-cli-sessions:tddy-cli-sessions-unit
 test  //packages/tddy-cli-sessions/whole/wiring-tests:test-agent_end
 test  //packages/tddy-cli-sessions/whole/wiring-tests:test-agent_env_allow_list
 test  //packages/tddy-cli-sessions/whole/wiring-tests:test-capture_recorder
 test  //packages/tddy-cli-sessions/whole/wiring-tests:test-exit_hook
+test  //packages/tddy-cli-sessions/whole/wiring-tests:test-main_terminals_port
 test  //packages/tddy-cli-sessions:test-exposed_terminals
 test  //packages/tddy-cli-sessions:test-fs_port
 test  //packages/tddy-cli-sessions:test-pty_terminal_service_snapshot

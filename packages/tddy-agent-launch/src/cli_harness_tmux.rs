@@ -14,13 +14,12 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
-use tddy_cli_sessions::cli_session_manager::{
-    exit_hook_capture, CliSessionManager, ExitHook, MainExit,
-};
+use tddy_cli_sessions::cli_session_manager::{exit_hook_capture, CliSessionManager, MainExit};
 use tddy_cli_sessions::tmux::{
     agent_tmux_session_name, capture_final_screen, kill_tmux_session, kill_tmux_session_logged,
     pane_pid, pane_pid_and_start, pane_state, AgentTmuxStart, PaneState,
 };
+use tddy_cli_sessions_api::api::ExitHook;
 use tddy_rpc::Status;
 
 use crate::claude_cli_tmux::in_tmux_blocking;

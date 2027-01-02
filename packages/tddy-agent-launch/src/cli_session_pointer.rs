@@ -22,7 +22,7 @@
 use std::path::{Path, PathBuf};
 use tddy_git_exec_contract::GitProgram;
 
-use tddy_cli_sessions::cli_session_manager::ExitHook;
+use tddy_cli_sessions_api::api::ExitHook;
 use tddy_core::session_pointer::{
     write_session_tools_wrapper_on, SessionPointer, SessionPointerOwner, SESSION_POINTER_FILENAME,
     SESSION_TOOLS_BIN_SUBDIR,

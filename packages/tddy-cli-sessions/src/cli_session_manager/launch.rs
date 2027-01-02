@@ -4,7 +4,7 @@ use super::CliSessionManager;
 
 use std::path::Path;
 
-use super::pty_spawn::ExitHook;
+use crate::api::ExitHook;
 
 /// What a rendered launch adds to the argv its launcher rendered.
 #[derive(Default)]

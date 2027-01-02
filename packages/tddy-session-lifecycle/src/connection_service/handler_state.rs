@@ -344,7 +344,7 @@ impl DaemonSessionHost {
                 Arc::clone(&self.fs),
                 Arc::clone(&self.sandbox_ports.context_tree),
             ),
-            cli_manager: Arc::clone(&self.cli_manager),
+            main_terminals: self.cli_manager.clone(),
             agent_binary: {
                 let agents = self.launch_coding_agents();
                 Arc::new(move |agent_id: &str| {

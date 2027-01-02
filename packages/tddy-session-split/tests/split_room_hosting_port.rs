@@ -11,7 +11,7 @@ use std::time::{Duration, SystemTime};
 
 use pretty_assertions::assert_eq;
 use prost::Message;
-use tddy_cli_sessions::cli_session_manager::CliSessionManager;
+use tddy_cli_sessions_api::api::{ExitHook, MainTerminals, RenderedMain, SessionTerminal};
 use tddy_daemon_auth_session_tokens::{SessionTokens, StandaloneKeyDirectory};
 use tddy_daemon_extensions::{
     NoRoomAdmission, NoRoomBroadcast, NoRoomDirectory, NoRoomTokens, NoSessionRooms, OpenedRoom,
@@ -347,10 +347,7 @@ fn a_facilitating_daemon_whose_codebase_host(codebase_host: ACodebaseHost) -> AF
         split_rooms: Arc::clone(&split_rooms) as Arc<dyn SplitRoomHosting>,
         reachable_sessions: Arc::clone(&rest_of_the_host) as Arc<dyn ReachableSessions>,
         workspace_jails: Arc::new(NoWorkspaceJails),
-        cli_manager: Arc::new(
-            CliSessionManager::new(tddy_fs_testing::disk_fs())
-                .with_pty_spawner(tddy_pty_testing::a_pty_spawner()),
-        ),
+        main_terminals: Arc::new(NoMainTerminals),
         agent_binary: Arc::new(|_| Ok("/bin/cat".to_string())),
         session_tokens: Some(tokens.clone()),
         coding_agents: Arc::new(
@@ -998,13 +995,32 @@ impl tddy_session_split::split_ports::SplitSessionPointers for NoSplitSessionPoi
         _pointer: &tddy_core::session_pointer::SessionPointer,
         _session_dir: &Path,
         _real_tddy_tools: &Path,
-        _on_exit: Option<tddy_cli_sessions::cli_session_manager::ExitHook>,
-    ) -> Result<Option<tddy_cli_sessions::cli_session_manager::ExitHook>, Status> {
+        _on_exit: Option<ExitHook>,
+    ) -> Result<Option<ExitHook>, Status> {
         not_reached_before_the_room("place a session pointer")
     }
 
     fn remove(&self, _session_dir: &Path) {
         not_reached_before_the_room("remove a session pointer")
+    }
+}
+
+/// A host whose terminals are never asked for: a split start here stops at the room, before the
+/// agent spawns.
+struct NoMainTerminals;
+
+#[async_trait::async_trait]
+impl MainTerminals for NoMainTerminals {
+    async fn spawn_main(
+        &self,
+        _session_id: &str,
+        _main: RenderedMain,
+    ) -> anyhow::Result<Arc<dyn SessionTerminal>> {
+        not_reached_before_the_room("spawn a main terminal")
+    }
+
+    async fn record_main(&self, _session_id: &str, _tddy_data_dir: &Path) {
+        not_reached_before_the_room("record a main terminal")
     }
 }
 
