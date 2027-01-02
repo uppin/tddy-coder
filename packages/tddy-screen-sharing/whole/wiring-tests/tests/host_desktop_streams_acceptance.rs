@@ -126,7 +126,7 @@ impl FakeBridge {
                      cat > \"{stdin}.part\"\n\
                      mv -f \"{stdin}.part\" \"{stdin}\"\n\
                      printf '%s\\n' '{ready}'\n\
-                     exec sleep {A_BRIDGE_STAYS_UP_FOR_SECS}\n"
+                     exec sleep {A_BRIDGE_STAYS_UP_FOR_SECS}\n",
             ),
         )
         .expect("writing the stand-in bridge");
