@@ -54,6 +54,11 @@ export interface WorkItem {
    * signals stay valid; `parseWorkQueue` always sets it.
    */
   signals?: WorkItemSignal[];
+  /**
+   * `#queue-truth` 9/12: the question the queue's owner put to the operator about this item, while
+   * unanswered. Optional so fixtures written before questions stay valid; `parseWorkQueue` always sets it.
+   */
+  operatorQuestion?: OperatorQuestion | null;
   /** The files this item carries (`#workqueue` work item files); every session spawned for the item receives them. */
   files: WorkItemFile[];
   /**
@@ -104,6 +109,22 @@ export interface WorkItemSignal {
   sinceUnixMs: number;
 }
 
+/** `#queue-truth` 9/12: a question to the operator, with the options it offers. */
+export interface OperatorQuestion {
+  question: string;
+  options: QuestionOption[];
+  /** The id of the option the owner recommends. */
+  recommendation: string | null;
+  rationale: string;
+  askedBy: string;
+}
+
+export interface QuestionOption {
+  id: string;
+  label: string;
+  detail: string;
+}
+
 export interface AssignedPr {
   number: number;
   url: string;
@@ -151,6 +172,13 @@ interface WireStackNode {
   labels?: string[];
   badges?: WorkItemBadge[];
   signals?: { key: string; text: string; tone: BadgeTone; source: string; since_unix_ms: number }[];
+  operator_question?: {
+    question: string;
+    options?: { id: string; label: string; detail?: string }[];
+    recommendation?: string | null;
+    rationale?: string;
+    asked_by?: string;
+  } | null;
   files?: { basename: string; size_bytes: number }[];
   /** A group's members as the wire carries them — both legs optional. */
   group?: { stacks?: { number?: number | null; members?: string[] }[]; free?: string[] } | null;
@@ -213,6 +241,19 @@ export function parseWorkQueue(workQueueJson: string | undefined | null): Stack 
       source: signal.source,
       sinceUnixMs: signal.since_unix_ms,
     })),
+    operatorQuestion: n.operator_question
+      ? {
+          question: n.operator_question.question,
+          options: (n.operator_question.options ?? []).map((option) => ({
+            id: option.id,
+            label: option.label,
+            detail: option.detail ?? "",
+          })),
+          recommendation: n.operator_question.recommendation ?? null,
+          rationale: n.operator_question.rationale ?? "",
+          askedBy: n.operator_question.asked_by ?? "",
+        }
+      : null,
     files: (n.files ?? []).map((file) => ({
       basename: file.basename,
       sizeBytes: file.size_bytes,

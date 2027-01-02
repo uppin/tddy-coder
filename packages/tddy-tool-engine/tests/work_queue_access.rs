@@ -92,6 +92,7 @@ fn the_owner_is_offered_every_work_tool_except_creation() {
         .chain(WORK_ITEM_FILE_TOOL_NAMES.iter())
         .chain(tddy_tool_engine::work_group_tools::WORK_GROUP_TOOL_NAMES.iter())
         .chain(WORK_ITEM_OPEN_PR_TOOL_NAMES.iter())
+        .chain(tddy_tool_engine::work_item_decision_tools::WORK_ITEM_DECISION_TOOL_NAMES.iter())
         .chain(WORK_ITEM_GIT_TOOL_NAMES.iter())
         .map(|name| name.to_string())
         .collect();

@@ -220,6 +220,11 @@ pub(crate) struct ProjectHomeHost {
     /// an edit refreshes nothing until it is attached.
     pub(crate) holds_refresh:
         Arc<OnceLock<Arc<dyn tddy_work_queue_api::api::state_sync::HoldsRefresh>>>,
+    /// What asks, withdraws and answers a queue's questions to the operator (`#queue-truth` 9/12),
+    /// late-bound by [`RpcHandlers::attach_operator_decisions`](crate::RpcHandlers::attach_operator_decisions);
+    /// those tools and the answer are refused until it is attached.
+    pub(crate) operator_decisions:
+        Arc<OnceLock<Arc<dyn tddy_work_queue_api::api::state_sync::QueueOperatorDecisions>>>,
     /// What runs a stack's operations, late-bound by
     /// [`RpcHandlers::attach_work_queue_engine`](crate::RpcHandlers::attach_work_queue_engine); a
     /// call that runs one is refused when nothing is attached.
@@ -302,6 +307,7 @@ impl ExecToolRpcHandler {
                 git_key_gate: host.git_key_gate(),
                 work_queue_github: Arc::new(OnceLock::new()),
                 holds_refresh: Arc::new(OnceLock::new()),
+                operator_decisions: Arc::new(OnceLock::new()),
                 work_queue_engine: work_queue_tools::AttachedEngine::default(),
                 group_session_start: Arc::new(OnceLock::new()),
                 worktree_free_space: Arc::new(OnceLock::new()),
@@ -410,6 +416,13 @@ impl ExecToolRpcHandler {
         &self,
     ) -> Arc<OnceLock<Arc<dyn tddy_work_queue_api::api::state_sync::HoldsRefresh>>> {
         Arc::clone(&self.project_home_host.holds_refresh)
+    }
+
+    /// The late-bound operator-decisions cell, shared with the families that attach it.
+    pub(crate) fn operator_decisions_cell(
+        &self,
+    ) -> Arc<OnceLock<Arc<dyn tddy_work_queue_api::api::state_sync::QueueOperatorDecisions>>> {
+        Arc::clone(&self.project_home_host.operator_decisions)
     }
 
     /// The late-bound stack-tools GitHub cell, shared with the families that attach it.

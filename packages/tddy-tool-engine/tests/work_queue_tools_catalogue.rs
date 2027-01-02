@@ -73,6 +73,8 @@ const EVERY_PLAN_TOOL: &[&str] = &[
     "work_group_sync_stack",
     "work_group_spawn_session",
     "work_item_open_pr",
+    "work_item_ask_operator",
+    "work_item_withdraw_question",
 ];
 
 #[test]

@@ -105,6 +105,11 @@ service WorkQueueService {
   // item back (owner write; an absent field is no limit, none at all clears them). Answers the queue
   // after the change.
   rpc SetWorkQueueLimits(SetWorkQueueLimitsRequest) returns (WorkItemLinksResponse);
+  // `#queue-truth` 9/12: the operator answers the question an item waits on, choosing one of the options
+  // offered. The decision is kept on the item, the question cleared, the owner woken and the decision
+  // appended to the item's pull request under `## Decisions`; a failed pull-request write is answered
+  // in `mirror_error` and retried on the next write. Answers the queue after the change.
+  rpc AnswerWorkItemQuestion(AnswerWorkItemQuestionRequest) returns (AnswerWorkItemQuestionResponse);
   // `#workqueue` 11/14: what an item is missing (its inbox, each commit with its source and a conflict
   // prediction), what it owes its successors (its outbox), and every item's counts for the queue rows.
   // Read from remote tips after a fetch; no local branch, index or worktree is touched.
@@ -803,6 +808,24 @@ message SetWorkQueueLimitsRequest {
   optional uint32 lane_cap = 4;
   // The least free disk a host must have for a session to start on it.
   optional uint64 disk_floor_bytes = 5;
+}
+
+// `#queue-truth` 9/12 — the operator's answer to the question an item waits on.
+message AnswerWorkItemQuestionRequest {
+  string session_token = 1;
+  WorkQueueAddress queue = 2;
+  string item_id = 3;
+  // The id of the option chosen; one the question offered.
+  string option_id = 4;
+}
+
+message AnswerWorkItemQuestionResponse {
+  // The queue after the answer, as `WorkItemLinksResponse` carries it.
+  string work_queue_json = 1;
+  // Whether the decision reached the item's pull request body.
+  bool mirrored = 2;
+  // Why it did not, when it did not; the decision is kept and retried.
+  string mirror_error = 3;
 }
 
 message WorkQueueWavesResponse {

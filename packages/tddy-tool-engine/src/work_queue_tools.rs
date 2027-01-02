@@ -86,6 +86,7 @@ pub fn is_stack_tool(name: &str) -> bool {
         || crate::work_queue_schedule_tools::WORK_QUEUE_SCHEDULE_TOOL_NAMES.contains(&name)
         || crate::work_group_tools::is_work_group_tool(name)
         || crate::work_item_open_pr_tools::WORK_ITEM_OPEN_PR_TOOL_NAMES.contains(&name)
+        || crate::work_item_decision_tools::WORK_ITEM_DECISION_TOOL_NAMES.contains(&name)
 }
 
 /// Whether `name` is one of the tools a node of a stack is offered for its own stack:
@@ -205,6 +206,18 @@ pub enum WorkQueueOp {
         title: Option<String>,
         body: Option<String>,
         draft: bool,
+    },
+    /// `work_item_ask_operator` (`#queue-truth` 9/12): put a question to the operator.
+    AskOperator {
+        item_id: String,
+        question: String,
+        options: Vec<crate::work_item_decision_tools::QuestionOptionArg>,
+        recommendation: Option<String>,
+        rationale: String,
+    },
+    /// `work_item_withdraw_question`: take an open question back.
+    WithdrawQuestion {
+        item_id: String,
     },
     /// `work_item_unassign_pr`.
     UnassignPr {

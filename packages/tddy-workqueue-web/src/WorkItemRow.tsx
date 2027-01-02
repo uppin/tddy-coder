@@ -17,6 +17,7 @@ import { WorkItemRowCta, WorkItemWaitingOn } from "./WorkItemRowCta";
 import { taskStatusOf, type SessionActivity } from "./WorkItemStatusIcon";
 import { WorkItemStatusControl } from "./WorkItemStatusControl";
 import { heldReasons } from "./readinessHolds";
+import { WorkItemOperatorQuestion } from "./WorkItemOperatorQuestion";
 import type { StartBlocker } from "./startBlockers";
 import type { WorkItem } from "./workQueue";
 
@@ -346,6 +347,7 @@ export function WorkItemRow({
           )}
         </div>
       </div>
+      <WorkItemOperatorQuestion node={node} />
       {/* Line 2: everything else the row states about its branch, and the controls that change it —
           only when there is something to state. */}
       <div

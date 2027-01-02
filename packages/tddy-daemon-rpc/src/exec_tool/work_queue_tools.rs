@@ -426,6 +426,7 @@ fn response_of(outcome: ToolOutcome) -> ExecuteToolResponse {
     }
 }
 
+pub(crate) mod decision_ops;
 mod group_ops;
 mod item_file_ops;
 mod open_pr_ops;

@@ -37,6 +37,8 @@ export interface WorkItemLinks {
   /** `#workqueue` 7/14: replace the item's labels / remove one of its badges by key. */
   onSetLabels: (itemId: string, labels: string[]) => void;
   onClearBadge: (itemId: string, key: string) => void;
+  /** `#queue-truth` 9/12: the operator's answer to the question an item waits on, by option id. */
+  onAnswerQuestion?: (itemId: string, optionId: string) => void;
 }
 
 export const WorkItemLinksContext = createContext<WorkItemLinks | null>(null);

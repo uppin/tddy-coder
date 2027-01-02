@@ -80,6 +80,7 @@ impl RpcHandlers {
         work_queue.work_queue_github = exec_tool.work_queue_github_cell();
         work_queue.work_queue_engine = exec_tool.work_queue_engine_cell();
         work_queue.holds_refresh = exec_tool.holds_refresh_cell();
+        work_queue.operator_decisions = exec_tool.operator_decisions_cell();
         work_queue.queue_pr_syncs = exec_tool.queue_pr_syncs_cell();
         Self {
             project: Arc::new(ProjectRpcHandler::from_host(host)),
@@ -263,6 +264,23 @@ impl RpcHandlers {
     ) {
         if self.exec_tool.holds_refresh_cell().set(refresh).is_err() {
             log::error!("the holds refresh was attached twice; keeping the first attachment");
+        }
+    }
+
+    /// Keep the questions to the operator — asked by the tool, answered by the RPC — through
+    /// `decisions` (`#queue-truth` 9/12): the daemon's, or a suite's stand-in. A second attach keeps
+    /// the first.
+    pub fn attach_operator_decisions(
+        &self,
+        decisions: Arc<dyn tddy_work_queue_api::api::state_sync::QueueOperatorDecisions>,
+    ) {
+        if self
+            .exec_tool
+            .operator_decisions_cell()
+            .set(decisions)
+            .is_err()
+        {
+            log::error!("the operator decisions were attached twice; keeping the first attachment");
         }
     }
 
