@@ -25,7 +25,8 @@ The api holds types, values and ports:
 | `shell_exec_tools` | the `ShellExecTools` port, a call run through a shell |
 | `offered_tools` | the `OfferedTools` port, which lists what a session is offered |
 | `session_tool_role` | `SessionToolRole` |
-| `session_tools` | `SessionTools`, the three ports a session host is given as one |
+| `session_tools` | `SessionTools`, the four ports a session host is given as one |
+| `start_ledger` | the values of a recorded start, and the `SessionStartLedger` and `StartLedgers` ports (implemented by `StartLedger` and `EngineStartLedgers`) |
 | `start_session_args` | `StartSession`'s arguments, its schema and its mapping onto the request |
 | `agent_tools` | `AgentToolDefs`, the definitions an agent's tool server is given (filled by this crate's `agent_tool_defs()`) |
 

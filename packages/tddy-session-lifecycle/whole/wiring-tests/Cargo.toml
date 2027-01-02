@@ -6,9 +6,11 @@ publish = false
 description = "Tests of tddy-session-lifecycle that wire it to other deep modules' implementations: no product code"
 
 [features]
-# The suites' hosts run `tddy-git`, as the daemon does (`tests/host_git/fixture.rs`).
-default = ["real-git"]
+# The suites' hosts run `tddy-git` and the tool engine, as the daemon does (`tests/host_git/fixture.rs`,
+# `tests/session_tools/fixture.rs`).
+default = ["real-git", "real-tools"]
 real-git = []
+real-tools = []
 
 [dependencies]
 
@@ -16,6 +18,7 @@ real-git = []
 # The PTY spawner a manager with no host is given.
 tddy-pty-testing = { path = "../../../tddy-pty/testing" }
 tddy-session-lifecycle-testing = { path = "../../testing" }
+tddy-tool-engine = { path = "../../../tddy-tool-engine" }
 tddy-coding-subagent-headless-files = { path = "../../../tddy-coding-subagent/headless-files" }
 async-trait = "0.1"
 bytes = "1"

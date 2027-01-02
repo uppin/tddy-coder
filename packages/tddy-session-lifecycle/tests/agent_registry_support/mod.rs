@@ -1119,9 +1119,11 @@ fn a_session_host(
     ))
     .with_session_tokens(this_daemons_session_tokens().clone())
     .with_host_git(suite_host_git())
+    .with_session_tools(suite_session_tools())
 }
 
 include!("../host_git/fixture.rs");
+include!("../session_tools/fixture.rs");
 
 fn register_project(projects_dir: &Path, repo_path: &Path) {
     std::fs::create_dir_all(projects_dir).unwrap();
