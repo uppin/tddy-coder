@@ -7,7 +7,7 @@
 **Snapshot mode:** full
 **Planned PR title**: `feat(deploy,host-service): each daemon owns its deployment profiles on disk (#remote-deploy 2/8)`
 **Planned branch**: `feature/remote-deploy/profile-store`
-**Work-queue item**: n194 · **Todo added (commit 1)**: [`2027-01-02-deploy-profile-device-picker.md`](../todo/2027-01-02-deploy-profile-device-picker.md)
+**PR**: #1754 (draft) · **Work-queue item**: n194 · **Todo added (commit 1)**: [`2027-01-02-deploy-profile-device-picker.md`](../todo/2027-01-02-deploy-profile-device-picker.md)
 
 ## Initial Discovery
 
@@ -140,8 +140,10 @@ Integration tests at the crate boundary with in-memory transports (room testkit,
 | `a_profile_file_written_by_hand_is_listed_on_the_next_list` | the file is the source of truth |
 | `an_invalid_profile_file_is_listed_as_invalid_with_the_reason` | no silent drop |
 | `an_input_schema_that_does_not_compile_is_refused_naming_the_error` | JSON Schema validated on write |
+| `an_output_schema_that_does_not_compile_is_refused` | the output schema too |
 | `a_command_placeholder_naming_no_input_is_refused` | templating checked on write |
 | `a_transfer_keyword_on_a_non_string_input_is_refused` | keyword placement |
+| `a_route_keyword_on_a_non_integer_input_is_refused` | keyword placement |
 | `an_id_outside_the_allowed_characters_is_refused` | the id is a file name |
 | `deleting_a_profile_removes_its_file` | delete |
 
@@ -150,6 +152,13 @@ Integration tests at the crate boundary with in-memory transports (room testkit,
 | Test | Validates |
 |---|---|
 | `the_host_service_puts_lists_gets_and_deletes_a_profile` | the RPCs over the port |
+| `a_refused_profile_answers_the_field_and_writes_nothing` | a refusal is an answer naming the field, not an error status |
+
+**`packages/tddy-deploy/tests/fs_port.rs`**
+
+| Test | Validates |
+|---|---|
+| `production_code_reaches_disk_only_through_the_fs_port` | `#fs-port` guard for the new crate (passes at the contract: the stubs do no I/O) |
 
 ## Technical debt & production readiness
 
@@ -168,6 +177,17 @@ _(populated during development)_
 - **Verification** (orchestrator, operator rule): no local Bazel builds on the Mac; contracts are verified on CI (`#forcebuild` once per draft, a CI slot asked first); `[G]`/`[W]`/`[F]` run on the Linux host remote-loop.
 - **No `1-OVERVIEW.md` edit**: `docs/ft/daemon/` has no overview file; the PRD is linked from the changeset, and the wrap moves it into the feature doc.
 
+### Contract decisions (pass 2, 2027-01-02)
+
+- **The `Fs` port** (`#fs-port`): `FileProfileStore::new(fs, dir)` reaches disk only through `tddy-fs-contract`, and the crate carries the `direct_disk_io_in` guard test, as `tddy-host-service` and `tddy-task` do.
+- **`PutDeployProfile` answers a refusal** (`saved: false`, `invalid_field`, `invalid_reason`) instead of an error status, so the editor (n3) can put the reason next to the field. Errors that are not the profile's fault (auth, I/O) stay statuses.
+- **Schemas travel as JSON text** (`input_schema_json`, `output_schema_json`) on the wire, and as `serde_json::Value` in the API. A proto `Struct` would lose integer-vs-number, which `x-tddy-route` depends on.
+- **`target_dir` is a string**, not a path: a leading `~/` is expanded on the host that runs the profile (n5), never by the caller.
+- **`Cargo.lock`** (orchestrator, 2027-01-02): the new workspace member needs a lock stanza, which only Bazel's `crates_repin` may write, and the Mac runs no Bazel. So the contract is pushed without it, and `crates_repin` alone runs on remote-loop in a throwaway clone. The lock is committed and pushed from there with a lease, then the clone and its Bazel output base are removed (`bazel clean --expunge`, `scripts/bazel-cache-gc.sh release`).
+- **Flat-deps row format** checked against the chain's diffs: #1747 (merged) adds a row in the same `schema_version: 2` format; #1739 and #1743 add allowlist files only; #1738 touches neither. `tddy-deploy` is a `deep_module`; `tddy-host-service` names only `//packages/tddy-deploy/api` in production and the crate itself in `dev_deps` for the RPC test.
+- **Wiring in `tddy-daemon`** (`with_deploy_profiles(FileProfileStore over <tddy data dir>/deploy-profiles)`) is implementation, left to `[G]`, and so is the Fs port on n1's `DeployGrantStore::open` (relayed to n1's `[G]`).
+- **6e self-review:** every PRD acceptance criterion has a test, and each fails on this node's own `TODO(profile-store)` stubs (`todo!()` store bodies, `Status::unimplemented` RPCs). The one exception is the `fs_port` guard, which passes by design. Verified on CI once a slot is named.
+
 ## Refactoring needed
 
 _(populated during validation)_
@@ -182,10 +202,10 @@ _(populated by the validation commands)_
 - [x] Cross-check `packages/*/docs/code-issues/` and `docs/dev/todo/` for items this change touches (Step 2b)
 - [x] Create/update PRD documentation
 - [x] Create changeset (this document)
-- [ ] Create failing acceptance tests
+- [x] Create failing acceptance tests
 - [ ] Run acceptance tests (verify they fail)
-- [ ] Decision recorded — acceptance tests self-reviewed against this changeset
-- [ ] TDD Red — write failing unit/integration tests
+- [x] Decision recorded — acceptance tests self-reviewed against this changeset (see *Contract decisions*)
+- [x] TDD Red — write failing unit/integration tests
 - [ ] TDD Green — implement with quality code
 - [ ] Update documentation with progress
 - [ ] Repeat Red→Green→Update cycle until feature complete

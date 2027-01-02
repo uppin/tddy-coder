@@ -36,6 +36,8 @@ tddy-spawn = { path = "../tddy-spawn" }
 tddy-rpc = { path = "../tddy-rpc" }
 # `CoderCredentials`: what `ListCoderWorkspaces` reads from the vault is what a `CoderShell` is
 # built from, so it is that crate's type rather than a second one here.
+# `tddy-deploy` stands in for cargo for its `:api`, which Bazel builds against (`#remote-deploy`).
+tddy-deploy = { path = "../tddy-deploy" }
 # `tddy-task` stands in for cargo for its `:api`, which Bazel builds against.
 tddy-task = { path = "../tddy-task" }
 tddy-task-idle = { path = "../tddy-task/idle" }

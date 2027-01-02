@@ -359,6 +359,11 @@
       "class": "deep_module",
       "note": "The demo_vm.DemoVmService handlers: per-session demo VM start, stop and status"
     },
+    "tddy-deploy": {
+      "path": "packages/tddy-deploy",
+      "class": "deep_module",
+      "note": "Deployment profiles owned by a daemon (#remote-deploy): the YAML profile store validated with JSON Schema; later the session assignments, the run and the transfer. Reached through its :api"
+    },
     "tddy-desktop": {
       "path": "packages/tddy-desktop/src-tauri",
       "class": "wiring",

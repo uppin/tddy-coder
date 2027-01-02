@@ -69,11 +69,14 @@ The operator wants a session on one host (e.g. the Linux daemon mantas-udoo-ros)
 - [ ] a profile file written by hand is listed on the next list
 - [ ] an invalid profile file is listed as invalid with the reason
 - [ ] an input schema that does not compile is refused naming the error
+- [ ] an output schema that does not compile is refused
 - [ ] a command placeholder naming no input is refused
 - [ ] a transfer keyword on a non string input is refused
+- [ ] a route keyword on a non integer input is refused
 - [ ] an id outside the allowed characters is refused
 - [ ] deleting a profile removes its file
 - [ ] the host service puts lists gets and deletes a profile
+- [ ] a refused profile answers the field and writes nothing
 
 ## Decisions
 

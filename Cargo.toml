@@ -183,6 +183,7 @@ members = [
     "packages/tddy-sandbox-darwin/whole/wiring-tests",
     "packages/tddy-daemon-sandbox/whole",
     "packages/tddy-daemon-sandbox/whole/wiring-tests",
+    "packages/tddy-deploy",
     "packages/tddy-sandbox/contract",
     "packages/tddy-sandbox/testing",
     "packages/tddy-session-files/whole/wiring-tests",
