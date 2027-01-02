@@ -2,7 +2,9 @@
 //! something that can change it is announced — a commit landing on the trunk an orchestrator
 //! watches (the bus's `TrunkCommit`), or the checks at the tip the queue keeps settling (an inbox
 //! `Checks` event naming that tip) — and writes what changed through the queue's own door. No
-//! timer runs it.
+//! timer runs it. The daemon's start is one such event: every queue with a pull request has its
+//! trunk read once then, so that a merge armed before a restart does not go through on a trunk
+//! nobody has looked at.
 //!
 //! What the trunk is read with comes from the host's GitHub inbox; it is attached once the host
 //! exists, and until then nothing is read.
@@ -12,20 +14,28 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use async_trait::async_trait;
 use tddy_changeset_api::api::session_work_queue::SessionWorkQueues;
+use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_work_queue::api::state_sync::{StateSyncError, TrunkReadings, TrunkRefresh};
 use tddy_work_queue::state_sync::QueueTrunkSync;
 
 use super::QueueSyncHost;
 
-/// What reads `os_user`'s queues' trunk: the host's inbox over `queues`, or `None` on a host with
-/// no inbox.
-pub(in crate::runtime) type TrunkReadingsFor =
-    Arc<dyn Fn(&str, SessionWorkQueues) -> Option<Arc<dyn TrunkReadings>> + Send + Sync>;
+/// What reads `os_user`'s queues' trunk: the host's inbox over `queues`, reading as the signed-in
+/// person the OS user is mapped to, or `None` on a host with no inbox.
+pub(in crate::runtime) type TrunkReadingsFor = Arc<
+    dyn Fn(&str, Option<String>, SessionWorkQueues) -> Option<Arc<dyn TrunkReadings>> + Send + Sync,
+>;
+
+/// What trunks are read with, and as whom.
+struct Reader {
+    readings: TrunkReadingsFor,
+    config: Arc<DaemonConfig>,
+}
 
 /// The trunk's state on a [`QueueSyncHost`].
 #[derive(Default)]
 pub(super) struct TrunkHooks {
-    readings: OnceLock<TrunkReadingsFor>,
+    reader: OnceLock<Reader>,
     /// The queues whose trunk was read, by owner session, with the OS user that owns them.
     owners: Mutex<HashMap<String, String>>,
 }
@@ -38,9 +48,14 @@ impl TrunkRefresh for QueueSyncHost {
 }
 
 impl QueueSyncHost {
-    /// Read queues' trunks with `readings` from now on. A second attach keeps the first.
-    pub(in crate::runtime) fn attach_trunk_readings(&self, readings: TrunkReadingsFor) {
-        if self.trunk.readings.set(readings).is_err() {
+    /// Read queues' trunks with `readings` from now on, as the persons `config` maps the OS users
+    /// to. A second attach keeps the first.
+    pub(in crate::runtime) fn attach_trunk_readings(
+        &self,
+        config: Arc<DaemonConfig>,
+        readings: TrunkReadingsFor,
+    ) {
+        if self.trunk.reader.set(Reader { readings, config }).is_err() {
             log::error!("the trunk readings were attached twice; keeping the first");
         }
     }
@@ -49,16 +64,23 @@ impl QueueSyncHost {
     /// queue not held here, or a trunk that cannot be read now, changes nothing; the next
     /// announcement reads it again.
     async fn read_trunk(&self, os_user: &str, owner: &str) {
-        let Some(readings_for) = self.trunk.readings.get() else {
+        let Some(reader) = self.trunk.reader.get() else {
             return;
         };
+        let github_subject = reader
+            .config
+            .users
+            .snapshot()
+            .into_iter()
+            .find(|mapping| mapping.os_user == os_user)
+            .map(|mapping| mapping.github_user);
         let (Some((queues, door)), Some((read_queues, _))) = (
             self.local_queue_door(os_user),
             self.local_queue_door(os_user),
         ) else {
             return;
         };
-        let Some(readings) = readings_for(os_user, read_queues) else {
+        let Some(readings) = (reader.readings)(os_user, github_subject, read_queues) else {
             return;
         };
         let sync = QueueTrunkSync::new(
@@ -108,5 +130,41 @@ impl QueueSyncHost {
             .and_then(|(queues, _)| queues.read(owner).ok().flatten())
             .and_then(|record| record.queue.trunk)
             .is_some_and(|trunk| trunk.tip_sha == sha)
+    }
+
+    /// Once, at the daemon's start: read the trunk of every queue of the OS users the attached
+    /// config maps that has a pull request to hold. The queues are read one after the other, off
+    /// the startup path. Nothing is read before the readings are attached.
+    pub(in crate::runtime) fn sweep_trunks(self: &Arc<Self>) {
+        let Some(reader) = self.trunk.reader.get() else {
+            return;
+        };
+        let host = Arc::clone(self);
+        let users: Vec<String> = reader
+            .config
+            .users
+            .snapshot()
+            .into_iter()
+            .map(|mapping| mapping.os_user)
+            .collect();
+        tokio::spawn(async move {
+            for os_user in users {
+                let Some((queues, _)) = host.local_queue_door(&os_user) else {
+                    continue;
+                };
+                let records = queues.list_all().unwrap_or_else(|error| {
+                    log::warn!("the queues of {os_user} were not listed: {error}");
+                    Vec::new()
+                });
+                let owners: Vec<String> = records
+                    .into_iter()
+                    .filter(|record| record.queue.nodes.iter().any(|item| item.pr.is_some()))
+                    .map(|record| record.owner_session_id)
+                    .collect();
+                for owner in owners {
+                    host.read_trunk(&os_user, &owner).await;
+                }
+            }
+        });
     }
 }

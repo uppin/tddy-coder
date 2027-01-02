@@ -15,6 +15,8 @@
 
 use tddy_changeset_format::changeset::{MergeMethod, Schedule, ScheduleKind, WorkQueue};
 
+pub use crate::schedule_trunk::{evaluate_with_trunk, TrunkVerdict, TRUNK_CONDITION};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ConditionState {
     Met,
@@ -78,7 +80,11 @@ pub struct ScheduleSnapshot {
     pub worktree: WorktreeVerdict,
 }
 
-fn condition(name: &'static str, state: ConditionState, detail: impl Into<String>) -> Condition {
+pub(crate) fn condition(
+    name: &'static str,
+    state: ConditionState,
+    detail: impl Into<String>,
+) -> Condition {
     Condition {
         name,
         state,
@@ -102,7 +108,7 @@ fn checks_condition(verdict: ChecksVerdict, whose: &str) -> Condition {
     condition("checks", state, detail)
 }
 
-fn merge_conditions(skip_review: bool, snapshot: &ScheduleSnapshot) -> Vec<Condition> {
+pub(crate) fn merge_conditions(skip_review: bool, snapshot: &ScheduleSnapshot) -> Vec<Condition> {
     let order = if snapshot.base_is_trunk {
         condition("order", ConditionState::Met, "its base is the trunk")
     } else {
@@ -207,7 +213,7 @@ pub fn evaluate(schedule: &Schedule, snapshot: &ScheduleSnapshot) -> ScheduleVie
 
 /// `schedule` with `conditions`: the status is the worst one, `held_up_on` the first blocked, else
 /// the first waiting.
-fn view_of(schedule: &Schedule, conditions: Vec<Condition>) -> ScheduleView {
+pub(crate) fn view_of(schedule: &Schedule, conditions: Vec<Condition>) -> ScheduleView {
     let status = conditions
         .iter()
         .map(|c| c.state)
@@ -223,62 +229,6 @@ fn view_of(schedule: &Schedule, conditions: Vec<Condition>) -> ScheduleView {
         status,
         held_up_on,
     }
-}
-
-/// `#queue-truth` 12/12: the trunk a merge lands on, as the queue keeps it.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum TrunkVerdict {
-    Green,
-    Running,
-    Red {
-        since_unix_ms: u64,
-        failing: Vec<String>,
-    },
-    /// The queue has not read its trunk yet.
-    Unknown,
-}
-
-/// The name of the merge condition on the trunk's health.
-pub const TRUNK_CONDITION: &str = "trunk";
-
-fn trunk_condition(trunk: &TrunkVerdict) -> Condition {
-    let (state, detail) = match trunk {
-        TrunkVerdict::Green => (
-            ConditionState::Met,
-            "the trunk's checks are green".to_string(),
-        ),
-        TrunkVerdict::Unknown => (
-            ConditionState::Met,
-            "the trunk has not been read yet".to_string(),
-        ),
-        TrunkVerdict::Running => (
-            ConditionState::Waiting,
-            "the trunk's checks are running".to_string(),
-        ),
-        TrunkVerdict::Red { failing, .. } if failing.is_empty() => {
-            (ConditionState::Blocked, "the trunk is red".to_string())
-        }
-        TrunkVerdict::Red { failing, .. } => (
-            ConditionState::Blocked,
-            format!("the trunk is red: {}", failing.join(", ")),
-        ),
-    };
-    condition(TRUNK_CONDITION, state, detail)
-}
-
-/// [`evaluate`], with a merge also held on `trunk`: blocked while it is red, naming its failing
-/// checks; waiting while they run; met when green or not yet known. Propagates are not held on it.
-pub fn evaluate_with_trunk(
-    schedule: &Schedule,
-    snapshot: &ScheduleSnapshot,
-    trunk: &TrunkVerdict,
-) -> ScheduleView {
-    let mut conditions = match &schedule.kind {
-        ScheduleKind::Merge { skip_review } => merge_conditions(*skip_review, snapshot),
-        ScheduleKind::Propagate => return evaluate(schedule, snapshot),
-    };
-    conditions.push(trunk_condition(trunk));
-    view_of(schedule, conditions)
 }
 
 /// Merges for every item of a wave that has an open PR, bottom-up (`items` in line order with whether

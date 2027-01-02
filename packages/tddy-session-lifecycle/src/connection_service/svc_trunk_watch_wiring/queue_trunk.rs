@@ -14,8 +14,9 @@ use tddy_changeset_api::api::changeset::{TrunkChecks, WorkQueue};
 use tddy_changeset_api::api::session_work_queue::SessionWorkQueues;
 use tddy_github_api::api::pr_api::CheckRun;
 use tddy_github_api::api::trunk_feed::{Conditional, RepoSlug, TrunkFeed};
-use tddy_github_inbox_api::api::{GithubInboxFeed, GithubInboxReads};
+use tddy_github_inbox_api::api::GithubInboxReads;
 use tddy_session_activity::pr_activity::ChecksState;
+use tddy_session_activity::trunk_watch::TrunkSubscription;
 use tddy_work_queue_api::api::state_sync::{TrunkReading, TrunkReadings};
 use tddy_work_queue_rules::pr_changes::repo_of_pr_url;
 use tddy_work_queue_rules::trunk_state::has_open_pr;
@@ -78,6 +79,9 @@ struct HostTrunkReadings {
     source: Arc<HostTrunkSource>,
     queues: SessionWorkQueues,
     os_user: String,
+    /// The signed-in person the daemon maps the OS user to, whose account reads a project that
+    /// does not use the host's `gh`.
+    github_subject: Option<String>,
 }
 
 #[async_trait]
@@ -93,13 +97,24 @@ impl TrunkReadings for HostTrunkReadings {
             queue_owner_session_id.to_string(),
             record.project_id.clone(),
         );
-        let (_, repo, trunk_ref) =
+        let (row, repo, trunk_ref) =
             tokio::task::spawn_blocking(move || source.trunk_of(&os_user, &owner, &project))
                 .await
                 .map_err(|error| error.to_string())??;
         let branch = branch_of(&trunk_ref);
-        let commits = match Arc::clone(&self.source.inbox)
-            .trunk_feed()
+        // The repository is read with the project's own account, registered here: a read at the
+        // daemon's start does not wait for an orchestrator to subscribe.
+        let feed = self.source.feed_for(
+            &row,
+            &TrunkSubscription {
+                project_id: record.project_id.clone(),
+                os_user: self.os_user.clone(),
+                session_id: queue_owner_session_id.to_string(),
+                github_subject: self.github_subject.clone(),
+            },
+            &repo,
+        )?;
+        let commits = match feed
             .newest_commits(&repo, &branch, None)
             .await
             .map_err(|error| error.0)?
@@ -128,12 +143,13 @@ impl TrunkReadings for HostTrunkReadings {
     }
 }
 
-/// The trunk's checks as the queue keeps them. A tip with no runs has no checks of ours to wait
-/// on, so it is green.
+/// The trunk's checks as the queue keeps them. A tip with no runs yet is still running: a fresh
+/// commit has none for its first seconds, and reading that as green would let a merge through
+/// before its checks began. The checks event for the tip reads it again.
 fn trunk_checks_of(runs: &[CheckRun]) -> TrunkChecks {
     match checks_state_of(runs) {
-        None | Some(ChecksState::Passed) => TrunkChecks::Green,
-        Some(ChecksState::Pending) => TrunkChecks::Running,
+        None | Some(ChecksState::Pending) => TrunkChecks::Running,
+        Some(ChecksState::Passed) => TrunkChecks::Green,
         Some(ChecksState::Failed { failing }) => TrunkChecks::Red { failing },
     }
 }
@@ -166,11 +182,12 @@ async fn behind_items(
 }
 
 impl DaemonSessionHost {
-    /// The queue's [`TrunkReadings`] over the host's GitHub inbox, for `os_user`'s `queues`; `None`
-    /// on a host with no inbox.
+    /// The queue's [`TrunkReadings`] over the host's GitHub inbox, for `os_user`'s `queues` (read as
+    /// `github_subject`'s account where a project uses one); `None` on a host with no inbox.
     pub fn queue_trunk_readings(
         &self,
         os_user: &str,
+        github_subject: Option<String>,
         queues: SessionWorkQueues,
     ) -> Option<Arc<dyn TrunkReadings>> {
         let watching = self.installs.trunk_watching.as_ref()?;
@@ -178,6 +195,7 @@ impl DaemonSessionHost {
             source: Arc::clone(&watching.source),
             queues,
             os_user: os_user.to_string(),
+            github_subject,
         }))
     }
 }
@@ -216,12 +234,12 @@ mod tests {
     }
 
     #[test]
-    fn a_tip_with_passing_runs_or_none_is_green() {
+    fn a_tip_with_passing_runs_is_green_and_one_with_no_runs_yet_is_still_running() {
         let passed = [a_run("Rust tests", CheckStatus::Completed, "success")];
 
         assert_eq!(
             (trunk_checks_of(&passed), trunk_checks_of(&[])),
-            (TrunkChecks::Green, TrunkChecks::Green)
+            (TrunkChecks::Green, TrunkChecks::Running)
         );
     }
 

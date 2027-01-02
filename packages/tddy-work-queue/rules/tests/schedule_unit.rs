@@ -286,3 +286,38 @@ fn an_armed_merge_waits_while_the_trunk_is_red() {
         ConditionState::Met
     );
 }
+
+#[test]
+fn an_armed_merge_waits_on_a_trunk_not_read_yet_and_a_running_one_and_a_propagation_does_not() {
+    // `#queue-truth` 12/12: no merge goes through on a trunk nobody has looked at.
+    use tddy_work_queue_rules::schedule::{evaluate_with_trunk, TrunkVerdict, TRUNK_CONDITION};
+
+    // When
+    let unread = evaluate_with_trunk(&a_merge(false), &all_met(), &TrunkVerdict::Unknown);
+    let running = evaluate_with_trunk(&a_merge(false), &all_met(), &TrunkVerdict::Running);
+    let propagation = evaluate_with_trunk(&a_propagation(), &all_met(), &TrunkVerdict::Unknown);
+
+    // Then
+    let trunk_detail = |view: &tddy_work_queue_rules::schedule::ScheduleView| {
+        view.conditions
+            .iter()
+            .find(|c| c.name == TRUNK_CONDITION)
+            .map(|c| c.detail.clone())
+    };
+    assert_eq!(
+        (unread.status, unread.held_up_on, trunk_detail(&unread)),
+        (
+            ConditionState::Waiting,
+            Some(TRUNK_CONDITION),
+            Some("trunk not read yet".to_string())
+        )
+    );
+    assert_eq!(
+        (
+            running.status,
+            propagation.status,
+            trunk_detail(&propagation)
+        ),
+        (ConditionState::Waiting, ConditionState::Met, None)
+    );
+}

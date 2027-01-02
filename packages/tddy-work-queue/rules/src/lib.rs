@@ -20,6 +20,7 @@ pub mod pr_changes;
 pub mod pull_numbers;
 pub mod readiness_holds;
 pub mod schedule;
+mod schedule_trunk;
 pub mod sync_retry;
 pub mod sync_wire;
 pub mod target_staleness;

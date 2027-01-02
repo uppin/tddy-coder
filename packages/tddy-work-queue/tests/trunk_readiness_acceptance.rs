@@ -3,7 +3,7 @@
 //! The inbox's view of the trunk is a fake the test sets; the queue is a real door over an in-memory
 //! store.
 //!
-//! PRD: `docs/ft/coder/1-WIP/PRD-2027-01-01-queue-truth-trunk-readiness.md`.
+//! Product doc: `docs/ft/coder/pr-stacking.md` (The trunk's health and base freshness hold items).
 
 use std::collections::BTreeSet;
 use std::sync::{Arc, Mutex};
