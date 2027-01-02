@@ -6,7 +6,8 @@
 //! cancellation token is cancelled, exactly as a caller's cancel would, and the start is given
 //! [`START_CANCEL_GRACE`] to stop at its next checkpoint. A start that comes back with a session
 //! inside the grace has that session undone by the caller's `undo`; one that does not come back is
-//! dropped. Either way the caller gets `DEADLINE_EXCEEDED` naming the step ([`StartStep`]) the start
+//! dropped. A start its caller cancels gets the same grace and the same undo, and ends cancelled, or
+//! with what the undo says when it fails. When the deadline expired, the caller gets `DEADLINE_EXCEEDED` naming the step ([`StartStep`]) the start
 //! had begun and not ended when the deadline expired, as its progress reported it, with what the
 //! step said it waits on (`key_unlock` names the key).
 //!
@@ -102,7 +103,9 @@ impl StartDeadline {
     /// unchanged, and the phases it begins and ends are how the deadline knows which step was
     /// running — also when `progress` reports nowhere (the unary start). `cancel` is the start's own
     /// token, cancelled when the deadline expires. `undo` is run on a start that returned a session
-    /// during the grace after its deadline expired, so the timed-out start leaves nothing behind.
+    /// during the grace after its deadline expired or its caller cancelled it, so the start leaves
+    /// nothing behind. What it answers when it could not is how a cancelled start ends: the caller
+    /// must not read a clean cancel while the session is still there.
     ///
     /// Returns `start`'s own result when it finished in time; otherwise `DEADLINE_EXCEEDED` naming
     /// the deadline and the running step. Every event the start reported is relayed before this
@@ -118,7 +121,7 @@ impl StartDeadline {
         S: FnOnce(AttachmentProgressSink) -> SF,
         SF: Future<Output = Result<T, Status>>,
         U: FnOnce(T) -> UF,
-        UF: Future<Output = ()>,
+        UF: Future<Output = Result<(), Status>>,
     {
         let (events, received) = tokio::sync::mpsc::unbounded_channel();
         let mut relay = Relay {
@@ -155,7 +158,7 @@ impl StartDeadline {
                 relay.drain();
                 match outcome {
                     Until::Finished(Ok(session)) => {
-                        undo(session).await;
+                        undo(session).await?;
                         Err(cancelled_status())
                     }
                     Until::Finished(Err(status)) => Err(status),
@@ -182,7 +185,15 @@ impl StartDeadline {
                 )
                 .await
                 {
-                    Until::Finished(Ok(session)) => undo(session).await,
+                    Until::Finished(Ok(session)) => {
+                        // The deadline is the caller's answer, and it cannot carry this too.
+                        if let Err(status) = undo(session).await {
+                            log::error!(
+                                "StartSession: a start that overran its deadline was not fully undone: {}",
+                                status.message
+                            );
+                        }
+                    }
                     Until::Finished(Err(status)) => {
                         log::debug!(
                             "a start's own refusal after its deadline is not reported: {status:?}"

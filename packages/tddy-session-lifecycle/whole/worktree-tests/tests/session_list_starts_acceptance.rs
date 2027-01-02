@@ -1,7 +1,8 @@
 //! Acceptance: `ListSessions` with `include_starts` lists a session's start beside the sessions
 //! (`#start-tab` 3/8) — while it runs, with its project, agent and latest log line; a succeeded one
-//! only until its session is listed; a failed one, with its error, and a cancelled one, until
-//! `DismissSessionStart` removes it. Dismissing is refused for a running start, another user's
+//! only until its session is listed; a failed one, with its error, until `DismissSessionStart` removes
+//! it. This daemon is given no worktree operations, so a start cancelled past its cut cannot be undone
+//! here and is a failed one; one that is undone is in `start_cancel_acceptance`. Dismissing is refused for a running start, another user's
 //! start, and an unknown task.
 //!
 //! The daemon runs in-process (`DaemonSessionHost`, claude-cli with `/bin/cat` as its binary). A
@@ -540,8 +541,9 @@ async fn a_failed_start_stays_listed_with_its_error_until_dismissed() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn a_cancelled_start_stays_listed_as_cancelled_until_dismissed() {
-    // Given a start held at its worktree cut, cancelled there
+async fn a_cancelled_start_that_could_not_be_undone_is_listed_failed_naming_why() {
+    // Given a start held at its worktree cut and cancelled there, on a daemon that was given nothing
+    // to remove the worktree with
     let held = a_daemon_holding_starts_at_the_cut();
     let service = &held.daemon.service;
     let (mut stream, task_id) = a_start_naming_its_task(service).await;
@@ -556,22 +558,26 @@ async fn a_cancelled_start_stays_listed_as_cancelled_until_dismissed() {
     let dismissed = dismissing(service, VALID_TOKEN, &task_id).await;
     let after = the_list(service, true).await;
 
-    // Then it was listed cancelled — with no error, so a start whose undo failed names the step that
-    // did, rather than only reading failed — and is gone once dismissed
+    // Then it was listed failed, naming the session it left and what was missing, and is gone once
+    // dismissed
+    let listed = the_start(&before, &task_id).expect("the ended start is listed");
     assert_eq!(
         (
-            the_start(&before, &task_id).map(|start| (start.state, start.error)),
+            listed.state,
             dismissed.map_err(|status| status.code()),
             the_start(&after, &task_id),
         ),
-        (
-            Some((
-                SessionStartState::SessionStartCancelled as i32,
-                String::new()
-            )),
-            Ok(()),
-            None
-        )
+        (SessionStartState::SessionStartFailed as i32, Ok(()), None)
+    );
+    assert!(
+        listed
+            .error
+            .starts_with("start cancelled, but its session ")
+            && listed
+                .error
+                .contains("this daemon was given no worktree operations"),
+        "{}",
+        listed.error
     );
 }
 
