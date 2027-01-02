@@ -20,7 +20,7 @@
 
 P131 and P143, the other two rows of n83, are already cut.
 
-## What was verified on `78b400d13`
+## What was verified on `a567c9923`
 
 ### n61 is not needed
 
@@ -84,13 +84,12 @@ Neither row has an API need on this node. They meet in files only.
 
 ## Dependencies
 
-None: both rows can be built now. #1670, which P133 waited for, is on master, and so is #1694.
+None: both rows can be built now. #1670, which P133 waited for, is on master, and so are #1694 and #1711.
 
 Shared files with the PRs in flight:
 
 | PR | Shared files |
 |---|---|
-| #1711 (n31b, P383) | `packages/tddy-daemon-rpc/BUILD.bazel` and `src/exec_tool/project_home_start_options.rs` (one `use` line each); `whole/worktree-tests/BUILD.bazel`; `Cargo.lock` |
 | #1702, #1703 and #1705 (`#queue-truth`) | `packages/tddy-daemon-rpc/src/exec_tool.rs` and `src/families.rs`: they add fields and `attach_*` methods, and this node changes the type in three other lines |
 
 ## Draft PR contract
@@ -292,7 +291,6 @@ in `tddy-daemon`, `app_debug_settings_acceptance`, `test_placement` and `unbundl
   - M3, five suites to `whole/wiring-tests`: hand move (operator, engine under investigation).
 - **The moved names are not re-exported from their old paths.** `tddy_app_debug::AuditOutcome` and the like become `tddy_app_debug::api::…` for the
   wiring callers also; they need no new dependency, since the implementation re-exports its `api`.
-
 - **Contract self-review.** With the two row files gone, `guard_test` is the one test of `//tools/flat-dependencies:all` that fails, on exactly
   `tddy-daemon-rpc` → `tddy-app-debug` and `tddy-daemon-rpc` → `tddy-discovery`; 64 of its 65 cases and the other three targets pass. `LOCKED_ROWS`
   is not edited. No stubs, so nothing of the new interface is compiled yet: its signatures were checked by reading the code only.
@@ -304,5 +302,5 @@ in `tddy-daemon`, `app_debug_settings_acceptance`, `test_placement` and `unbundl
 - **A hand move can lose or change something silently.** Compare the test names of `tddy-app-debug`, `tddy-discovery`, `tddy-daemon-rpc` and
   `whole/wiring-tests` before and after: the sum is the same. Read the diff with `git diff -M --color-moved`: the moved bodies show no edits.
 - **`whole/wiring-tests` grows by five suites**, and it is one of the largest builds of the workspace.
-- **Rebases over #1711 and the `#queue-truth` PRs** conflict in neighbouring lines of `exec_tool.rs`, `families.rs` and the manifests. After each, check
+- **Rebases over the `#queue-truth` PRs** conflict in neighbouring lines of `exec_tool.rs` and `families.rs`. After each, check
   that both row files stay absent.
