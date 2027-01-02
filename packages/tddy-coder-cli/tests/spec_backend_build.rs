@@ -325,7 +325,7 @@ fn an_agent_that_is_neither_a_backend_nor_a_resolved_def_is_refused() {
         error.to_string(),
         "unknown agent \"repo-explorer\": no coding agent of that id can run a workflow turn \
          on this host. Known agents: claude, claude-acp, codex, codex-acp, cursor, opencode, \
-         oz, stub"
+         oz, stub",
     );
 }
 
