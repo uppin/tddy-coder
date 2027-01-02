@@ -146,6 +146,54 @@ pub(crate) fn members_of(inner: &str) -> Vec<&str> {
     members
 }
 
+/// Every path `statement` imports, from its own head: `crate::a::X` and `crate::b::*` for
+/// `use crate::{a::X, b::*};`. A `self` member is the path of the group it stands in.
+///
+/// # Errors
+///
+/// Refuses a statement with no group, and one written with anything but paths between its braces: a
+/// comment there has no place of its own once the statement is rewritten.
+pub(crate) fn imported_paths(statement: &str) -> Result<Vec<String>> {
+    let group = split_use(statement).and_then(|(_, tree)| {
+        let (prefix, members) = tree.split_once('{')?;
+        Some((prefix.trim_end(), members.strip_suffix('}')?))
+    });
+    let Some((prefix, members)) = group else {
+        return Err(refusals::unreadable_use(statement));
+    };
+
+    let mut paths = Vec::new();
+    collect_paths(prefix.trim_end_matches("::"), members, &mut paths);
+    if paths.iter().all(|path| is_a_path(path)) {
+        Ok(paths)
+    } else {
+        Err(refusals::unreadable_use(statement))
+    }
+}
+
+/// Add every path the group of `members` behind `prefix` imports to `paths`.
+fn collect_paths(prefix: &str, members: &str, paths: &mut Vec<String>) {
+    for member in members_of(members).into_iter().map(Member::parse) {
+        let path = member.full_prefix(prefix);
+        match member.nested {
+            Some(nested) => {
+                let inner = nested.trim_start_matches('{');
+                collect_paths(&path, inner.strip_suffix('}').unwrap_or(inner), paths);
+            }
+            None if member.glob => paths.push(format!("{path}::*")),
+            None => paths.push(path),
+        }
+    }
+}
+
+/// Whether `text` is a path and nothing else, a glob at its end included.
+fn is_a_path(text: &str) -> bool {
+    text.strip_suffix("::*")
+        .unwrap_or(text)
+        .split("::")
+        .all(|segment| !segment.is_empty() && segment.bytes().all(is_identifier_byte))
+}
+
 /// The last segment of a path.
 pub(crate) fn last_segment(path: &str) -> &str {
     path.rsplit("::").next().unwrap_or(path)
@@ -284,7 +332,8 @@ impl<'a> Member<'a> {
 
     /// The member's own path, rooted at the group prefix, `crate::config` or `crate::config::Limits`.
     fn full_prefix(&self, prefix: &str) -> String {
-        if self.path_part == "self" {
+        // A `*` directly in the group is everything under the group's own path.
+        if self.path_part == "self" || self.path_part.is_empty() {
             prefix.to_string()
         } else {
             format!("{prefix}::{}", self.path_part)
@@ -644,6 +693,28 @@ mod tests {
         assert_eq!(
             split.expect("the group is split"),
             "use shared::clock::Clock as Tick;\nuse agents::roster::*;"
+        );
+    }
+
+    #[test]
+    fn the_imported_paths_are_the_whole_path_of_every_member() {
+        // Given a group with a nested one, an alias, globs and both spellings of `self`
+        let statement = "pub use kit::{self, a::{self as first, X as Y, *}, b::c, d::*};";
+
+        // When its paths are read
+        let paths = imported_paths(statement).expect("the group is read");
+
+        // Then each is whole, without the names it is bound to
+        assert_eq!(
+            paths,
+            [
+                "kit",
+                "kit::a",
+                "kit::a::X",
+                "kit::a::*",
+                "kit::b::c",
+                "kit::d::*"
+            ]
         );
     }
 

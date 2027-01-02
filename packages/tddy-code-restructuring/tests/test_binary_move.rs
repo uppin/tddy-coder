@@ -379,12 +379,11 @@ fn reports_the_mode_it_was_launched_with() {}
     );
 }
 
-/// A group in prose is not a declaration, so it neither refuses the move nor is rewritten.
+/// A group in prose is not a declaration, so it is not rewritten.
 ///
-/// `use daemon::{a, b};` is refused because the two members need not be defined by the same crate
-/// and splitting the declaration is the plan author's call. A sentence saying the suite once
-/// consumed `daemon::{sandbox_session, tool_engine}` asks nothing of the operation: there is no
-/// declaration to split, and one name cannot stand for both answers.
+/// `use daemon::{a, b};` is split where two crates define its members. A sentence saying the suite once
+/// consumed `daemon::{sandbox_session, tool_engine}` has no declaration to split, and one name cannot
+/// stand for both answers.
 #[test]
 fn leaves_a_group_named_in_a_comment_alone_without_refusing_the_move() {
     // Given a comment naming a group, above a declaration that does resolve
@@ -607,30 +606,156 @@ fn reported_origin() -> String {
     assert_eq!(added_to(&edit, &format!("{DESTINATION}/Cargo.toml")), "");
 }
 
-/// The grouped-declaration refusal is deliberate, and reaching further into the file does not end
-/// it: a group is still a group wherever it is declared.
+/// Members of one group that different crates define each get a `use` of their own.
 #[test]
-fn refuses_a_grouped_declaration_reaching_several_modules_of_the_origin() {
-    // Given a suite that imports two of the daemon's modules at once
+fn splits_a_group_whose_members_different_crates_define() {
+    // Given a suite that imports two of the daemon's modules at once, defined in two crates
     let directory =
-        a_workspace_whose_moved_test_reads("use daemon::{claude_cli, project_storage};\n");
-    let overlay = Overlay::new();
-    let workspace = Workspace {
-        root: directory.path(),
-        overlay: &overlay,
-        fs: &tddy_fs_testing::DiskFs,
-    };
-    let moving = read_test_binary_move(&workspace, &a_move_of(MOVED_TEST, DESTINATION))
-        .expect("the anchor is a test binary");
+        a_workspace_whose_moved_test_reads("use daemon::{claude_cli, host_registry};\n");
 
     // When the move is resolved
-    let refusal = resolve_test_binary_move(&workspace, &moving)
-        .expect_err("a group reaching several modules at once is refused");
+    let moved = the_moved_test_after_resolving(&directory);
 
-    // Then the refusal asks for the declaration to be split
+    // Then each one is imported from the crate that defines it
+    assert_eq!(
+        moved,
+        "use session_lifecycle::claude_cli;\nuse host_service::host_registry;\n"
+    );
+}
+
+/// What a split group reaches is depended on like any other path the test writes.
+#[test]
+fn gives_the_destination_a_dependency_for_every_crate_a_group_reaches() {
+    // Given a suite that reaches another crate through a group only
+    let directory =
+        a_workspace_whose_moved_test_reads("use daemon::{claude_cli, host_registry};\n");
+
+    // When the move is resolved
+    let edit = the_resolved_move_in(&directory);
+
+    // Then the destination depends on that crate, and not on the one the test left
+    let gained = added_to(&edit, &format!("{DESTINATION}/Cargo.toml"));
     assert!(
-        refusal.to_string().contains("write one `use` per path"),
-        "the refusal does not say what to do about the group: {refusal}"
+        gained.contains("host-service = ") && !gained.contains("daemon = "),
+        "the destination gained: {gained}"
+    );
+}
+
+/// A group one crate defines whole keeps its shape: only the crate in front of it changes.
+#[test]
+fn keeps_a_group_one_crate_defines_whole() {
+    // Given a suite that imports two modules of one crate at once, over several lines
+    let directory = a_workspace_whose_moved_test_reads(
+        "use daemon::{\n    claude_cli::{Mode, PermissionMode as Permission},\n    project_storage,\n};\n",
+    );
+
+    // When the move is resolved
+    let moved = the_moved_test_after_resolving(&directory);
+
+    // Then the group is as it was, behind the defining crate's name
+    assert_eq!(
+        moved,
+        "use session_lifecycle::{\n    claude_cli::{Mode, PermissionMode as Permission},\n    project_storage,\n};\n"
+    );
+}
+
+/// What the origin defines itself stays in the group, and the destination depends on the origin.
+#[test]
+fn leaves_the_members_the_origin_defines_in_the_group() {
+    // Given a suite that imports the daemon itself, an item of its own and one it passes on
+    let directory =
+        a_workspace_whose_moved_test_reads("use daemon::{self, run_daemon, claude_cli::Mode};\n");
+
+    // When the move is resolved
+    let edit = the_resolved_move_in(&directory);
+
+    // Then only the item passed on leaves the group
+    assert_eq!(
+        the_moved_test_after_resolving(&directory),
+        "use daemon::{self, run_daemon};\nuse session_lifecycle::claude_cli::Mode;\n"
+    );
+    // And the destination can still reach the daemon
+    let gained = added_to(&edit, &format!("{DESTINATION}/Cargo.toml"));
+    assert!(
+        gained.contains("daemon = "),
+        "the destination gained: {gained}"
+    );
+}
+
+/// A member the origin passes on from a published crate goes to that crate.
+#[test]
+fn splits_a_member_a_published_crate_defines_out_of_a_group() {
+    // Given a suite whose group reaches a published crate through the daemon
+    let directory = a_workspace_whose_moved_test_reads(
+        "use daemon::{builder::ConfigBuilder, claude_cli::Mode};\n",
+    );
+
+    // When the move is resolved
+    let edit = the_resolved_move_in(&directory);
+
+    // Then the published crate is named
+    assert_eq!(
+        the_moved_test_after_resolving(&directory),
+        "use config::builder::ConfigBuilder;\nuse session_lifecycle::claude_cli::Mode;\n"
+    );
+    // And the destination gets the line the daemon has for it
+    assert_eq!(
+        added_to(&edit, &format!("{DESTINATION}/Cargo.toml")).trim(),
+        "[dev-dependencies]\nconfig = { version = \"0.14\" }"
+    );
+}
+
+/// A group is split wherever it is declared, and each line keeps the place and the names it had.
+#[test]
+fn splits_a_group_inside_a_nested_module_with_its_aliases_and_globs() {
+    // Given a group inside a nested module, with a nested group, an alias and a glob
+    let directory = a_workspace_whose_moved_test_reads(
+        "mod tests {\n    use daemon::{claude_cli::{self as cli, *}, host_registry::Host as Registered};\n}\n",
+    );
+
+    // When the move is resolved
+    let moved = the_moved_test_after_resolving(&directory);
+
+    // Then every name is still bound where it was
+    assert_eq!(
+        moved,
+        "mod tests {\n    use session_lifecycle::claude_cli as cli;\n    use session_lifecycle::claude_cli::*;\n    use host_service::host_registry::Host as Registered;\n}\n"
+    );
+}
+
+/// A glob of the crate the test leaves has no list of names to resolve, so it is the plan author's.
+#[rstest::rstest]
+#[case::alone("use daemon::*;\n")]
+#[case::in_a_group("use daemon::{claude_cli, *};\n")]
+fn refuses_everything_the_origin_passes_on_at_once(#[case] text: &str) {
+    // Given a suite that imports all of the daemon
+    let directory = a_workspace_whose_moved_test_reads(text);
+
+    // When the move is resolved
+    let refusal = the_refused_move_in(&directory);
+
+    // Then the refusal asks for the names the suite uses
+    assert!(
+        refusal.contains("`daemon::*`") && refusal.contains("name the paths the test uses"),
+        "the refusal does not say what to do about the glob: {refusal}"
+    );
+}
+
+/// A comment between the members has no place of its own once the group is split.
+#[test]
+fn refuses_a_group_with_a_comment_between_its_members() {
+    // Given a group whose second member is explained
+    let directory = a_workspace_whose_moved_test_reads(
+        "use daemon::{\n    claude_cli,\n    // Where the hosts are kept.\n    host_registry,\n};\n",
+    );
+
+    // When the move is resolved
+    let refusal = the_refused_move_in(&directory);
+
+    // Then it is left to the plan author rather than guessed at
+    assert!(
+        refusal.contains("this operation cannot read"),
+        "the refusal does not say that the group cannot be read: {refusal}"
     );
 }
 
@@ -696,6 +821,7 @@ fn a_workspace_whose_moved_test_reads(text: &str) -> tempfile::TempDir {
         (
             "packages/daemon/src/lib.rs",
             "//! The crate the suite is leaving, which defines none of what it reaches.\n\n\
+             pub use config::builder;\n\
              pub use host_service::host_registry;\n\
              pub use session_lifecycle::{claude_cli, project_storage};\n",
         ),
@@ -747,6 +873,22 @@ fn the_resolved_move_in(directory: &tempfile::TempDir) -> WorkspaceEdit {
         .expect("the anchor is a test binary");
 
     resolve_test_binary_move(&workspace, &moving).expect("the move resolves")
+}
+
+/// What the workspace's move is refused with.
+fn the_refused_move_in(directory: &tempfile::TempDir) -> String {
+    let overlay = Overlay::new();
+    let workspace = Workspace {
+        root: directory.path(),
+        overlay: &overlay,
+        fs: &tddy_fs_testing::DiskFs,
+    };
+    let moving = read_test_binary_move(&workspace, &a_move_of(MOVED_TEST, DESTINATION))
+        .expect("the anchor is a test binary");
+
+    resolve_test_binary_move(&workspace, &moving)
+        .expect_err("the move is refused")
+        .to_string()
 }
 
 /// The moved test's own text with the resolved edits folded into it — what lands in the
