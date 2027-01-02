@@ -27,6 +27,7 @@ use pretty_assertions::assert_eq;
 use serial_test::serial;
 use tddy_actions_contract::ToolHost;
 use tddy_coder::headless_from_spec::headless_backend_from_spec;
+use tddy_coder::spec_backend_build::{build_spec_backend, SpecBackendRequest};
 use tddy_core::backend::{BackendModel, BackendModels};
 // `HarnessRoute` is the route body, which `tddy_coding_agent_specs::route` does not re-export.
 use tddy_core::provider_route::HarnessRoute;
@@ -251,6 +252,7 @@ impl AWorkspace {
 
     fn backend(&self, agent: &str) -> tddy_core::SpecHeadlessBackend {
         headless_backend_from_spec(
+            &*tddy_coder_cli::wire_agent_files(),
             git_program(),
             &tddy_fs_testing::disk_fs(),
             agent,
@@ -897,4 +899,63 @@ async fn every_agents_response_keeps_its_stderr_when_it_left_any() {
 
     // Then — the bespoke claude backend dropped it whenever the stream had lines; one rule now
     assert_eq!(response.stderr, Some("claude: a warning\n".to_string()));
+}
+
+// --- The words of a refusal ---------------------------------------------------------------------
+
+#[tokio::test]
+async fn the_refusals_of_an_agents_files_keep_their_words() {
+    // Given — a host with one tool file that does not parse, and a host with none
+    let broken = a_workspace(CodexRun::Succeeds);
+    std::fs::write(
+        broken.tools_dir().join("broken.yaml"),
+        "schema_version: 1\nid: broken\nnot_a_field: 1\n",
+    )
+    .expect("broken.yaml");
+    let intact = a_workspace(CodexRun::Succeeds);
+    let refusal_of_the_headless_backend = |workspace: &AWorkspace, agent: &str| {
+        headless_backend_from_spec(
+            &*tddy_coder_cli::wire_agent_files(),
+            git_program(),
+            &tddy_fs_testing::disk_fs(),
+            agent,
+            &workspace.tools_dir(),
+            workspace.host(),
+        )
+        .err()
+        .map(|e| format!("{e:#}"))
+    };
+
+    // When
+    let refusals = [
+        refusal_of_the_headless_backend(&broken, "claude"),
+        build_spec_backend(
+            &*tddy_coder_cli::wire_agent_files(),
+            git_program(),
+            &tddy_fs_testing::disk_fs(),
+            &broken.tools_dir(),
+            "claude",
+            broken.host(),
+            SpecBackendRequest::default(),
+        )
+        .err()
+        .map(|e| format!("{e:#}")),
+        refusal_of_the_headless_backend(&intact, "nobody"),
+    ];
+
+    // Then
+    let unparsed = format!(
+        "the coding agent registry: tool file {}: unknown field `not_a_field`, expected one of \
+         `schema_version`, `id`, `summary`, `binary`, `deps`, `reads`, `run`, `extensions`, \
+         `network`, `home`, `files`, `secrets`, `policy` at line 3 column 1",
+        broken.tools_dir().join("broken.yaml").display()
+    );
+    assert_eq!(
+        refusals,
+        [
+            Some(unparsed.clone()),
+            Some(unparsed),
+            Some("no `nobody` tool is declared".to_string()),
+        ]
+    );
 }

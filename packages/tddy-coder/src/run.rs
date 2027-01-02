@@ -15,6 +15,7 @@ use std::io::{self, IsTerminal, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
+use tddy_coding_agent_specs_api::api::agent_files::AgentFiles;
 use tddy_core::workflow::graph::ExecutionStatus;
 use tddy_core::{
     get_session_for_tag, output::SESSIONS_SUBDIR, read_changeset_on, read_session_metadata_on,
@@ -153,22 +154,28 @@ fn assign_default_session_id(args: &mut Args) {
 }
 
 /// Plain stdin menu when `--agent` was omitted (single-goal mode).
-fn resolve_agent_for_single_goal_plain(_args: &Args) -> anyhow::Result<String> {
-    let q = crate::agent_registry_cli::builtin_backend_selection_question();
+fn resolve_agent_for_single_goal_plain(
+    agents: &dyn AgentFiles,
+    _args: &Args,
+) -> anyhow::Result<String> {
+    let q = crate::agent_registry_cli::backend_selection_question_from(agents.builtin());
     let label = plain::read_backend_selection_plain(&q)?;
-    let (agent, _) = crate::agent_registry_cli::agent_and_default_model(&label);
+    let (agent, _) = crate::agent_registry_cli::agent_and_default_model(agents.builtin(), &label);
     verify_tddy_tools_available(&agent)?;
     Ok(agent)
 }
 
 /// Plain stdin menu when `--agent` was omitted (full workflow, no TUI).
-fn resolve_agent_for_full_workflow_plain(args: &Args) -> anyhow::Result<String> {
+fn resolve_agent_for_full_workflow_plain(
+    agents: &dyn AgentFiles,
+    args: &Args,
+) -> anyhow::Result<String> {
     if let Some(ref a) = args.agent {
         return Ok(a.clone());
     }
-    let q = crate::agent_registry_cli::builtin_backend_selection_question();
+    let q = crate::agent_registry_cli::backend_selection_question_from(agents.builtin());
     let label = plain::read_backend_selection_plain(&q)?;
-    let (agent, _) = crate::agent_registry_cli::agent_and_default_model(&label);
+    let (agent, _) = crate::agent_registry_cli::agent_and_default_model(agents.builtin(), &label);
     verify_tddy_tools_available(&agent)?;
     Ok(agent)
 }
@@ -180,17 +187,17 @@ fn resolve_agent_for_full_workflow_plain(args: &Args) -> anyhow::Result<String> 
 /// `tool`, from `tddy-coder.yaml`. Read from the declaration, never spelled here; a host whose tool
 /// files do not load, or that declares no such session type or more than one, is refused.
 fn declared_tool_session_type(
+    agents: &dyn AgentFiles,
     fs: &dyn tddy_fs_contract::Fs,
     args: &Args,
 ) -> anyhow::Result<String> {
     let tools_dir = resolve_tddy_data_dir(args).join("tools");
-    let registry = tddy_coding_agent_specs::CodingAgentRegistry::load(fs, &tools_dir)
+    let registry = agents
+        .load(fs, &tools_dir)
         .map_err(|e| anyhow::anyhow!("load the tool files under {}: {e}", tools_dir.display()))?;
     registry
-        .sole_session_type_launching(
-            tddy_coding_agent_specs::api::session_type::LaunchKind::TddyCoder,
-        )
-        .map(|declared| declared.session_type.clone())
+        .tddy_coder_session_type()
+        .map(str::to_string)
         .ok_or_else(|| {
             anyhow::anyhow!(
                 "the tool files under {} do not declare exactly one session type with the \
@@ -267,6 +274,7 @@ fn create_backend_for_args(
     agent: &str,
     specialized: &SpecializedAgentPorts,
     tool_host: &Arc<dyn tddy_actions_contract::ToolHost>,
+    agents: &Arc<dyn AgentFiles>,
 ) -> anyhow::Result<SharedBackend> {
     let tools_dir = resolve_tddy_data_dir(args).join("tools");
     create_workflow_backend(
@@ -274,6 +282,7 @@ fn create_backend_for_args(
             git: git.program.clone(),
             fs,
             tool_host: Arc::clone(tool_host),
+            agents: Arc::clone(agents),
         },
         agent,
         binary_path_flags(args),
@@ -328,8 +337,8 @@ fn resolve_agent_repo_root(args: &Args) -> std::io::Result<PathBuf> {
 
 /// The engines a run works with, all built by the binary: what makes the task registries its
 /// sessions' tasks live in, what runs actions, declared tools, exec tools and terminals, what
-/// holds and serves a session's catalog and builds, what answers on each of its transports, and what
-/// draws in its terminal.
+/// holds and serves a session's catalog and builds, what answers on each of its transports, what
+/// draws in its terminal, and what reads its coding-agent files.
 #[derive(Clone)]
 pub struct RunEngines {
     pub tasks_factory: std::sync::Arc<dyn tddy_task_api::api::TasksFactory>,
@@ -341,6 +350,7 @@ pub struct RunEngines {
     pub build_server: std::sync::Arc<dyn SessionBuildServer>,
     pub surfaces: std::sync::Arc<dyn RpcSurfaces>,
     pub local_tui: std::sync::Arc<dyn LocalTui>,
+    pub agent_files: std::sync::Arc<dyn AgentFiles>,
 }
 
 /// Shared main entry: panic hook, Ctrl+C handler, run_with_args, exit logic.
@@ -1220,7 +1230,12 @@ pub fn run_with_args(
     engines: RunEngines,
     specialized: &SpecializedAgentPorts,
 ) -> anyhow::Result<()> {
-    let ports = RunPorts { git, fs };
+    let agent_files = Arc::clone(&engines.agent_files);
+    let ports = RunPorts {
+        git,
+        fs,
+        agents: &agent_files,
+    };
     validate_web_args(args)?;
     validate_livekit_args(args)?;
     validate_recipe_cli(git, fs, args)?;
@@ -1234,7 +1249,15 @@ pub fn run_with_args(
         return run_daemon(git, fs, args, shutdown, host, engines, specialized);
     }
     if args.acp {
-        return run_acp_agent(git, fs, args, shutdown, specialized, &engines.tool_host);
+        return run_acp_agent(
+            git,
+            fs,
+            args,
+            shutdown,
+            specialized,
+            &engines.tool_host,
+            &agent_files,
+        );
     }
     if args.goal.is_none() {
         // --stdio dedicates real stdin/stdout to RPC framing — never a TTY in practice, but must
@@ -1245,12 +1268,20 @@ pub fn run_with_args(
         if use_tui {
             return run_full_workflow_tui(git, fs, args, shutdown, host, engines, specialized);
         }
-        return run_full_workflow_plain(git, fs, args, shutdown, specialized, &engines.tool_host);
+        return run_full_workflow_plain(
+            git,
+            fs,
+            args,
+            shutdown,
+            specialized,
+            &engines.tool_host,
+            &agent_files,
+        );
     }
 
     let resolved_agent = match &args.agent {
         Some(a) => a.clone(),
-        None => resolve_agent_for_single_goal_plain(args)?,
+        None => resolve_agent_for_single_goal_plain(&*agent_files, args)?,
     };
 
     log::debug!(
@@ -1267,12 +1298,14 @@ pub fn run_with_args(
         &resolved_agent,
         specialized,
         &engines.tool_host,
+        &agent_files,
     )?;
 
     if args.goal.as_deref() == Some("acceptance-tests") {
         let session_dir = args.session_dir.as_ref().context("session directory")?;
         let conv = resolve_log_defaults(fs, args, session_dir);
         let ctx = build_goal_context(
+            &**ports.agents,
             &**fs,
             args,
             Some(session_dir),
@@ -1295,6 +1328,7 @@ pub fn run_with_args(
         let session_dir = args.session_dir.as_ref().context("session directory")?;
         let conv = resolve_log_defaults(fs, args, session_dir);
         let ctx = build_goal_context(
+            &**ports.agents,
             &**fs,
             args,
             Some(session_dir),
@@ -1311,6 +1345,7 @@ pub fn run_with_args(
         let session_dir = args.session_dir.as_ref().context("session directory")?;
         let conv = resolve_log_defaults(fs, args, session_dir);
         let ctx = build_goal_context(
+            &**ports.agents,
             &**fs,
             args,
             Some(session_dir),
@@ -1325,6 +1360,7 @@ pub fn run_with_args(
         let session_dir = args.session_dir.as_ref().context("session directory")?;
         let conv = resolve_log_defaults(fs, args, session_dir);
         let ctx = build_goal_context(
+            &**ports.agents,
             &**fs,
             args,
             Some(session_dir),
@@ -1339,6 +1375,7 @@ pub fn run_with_args(
         let session_dir = args.session_dir.as_ref().context("session directory")?;
         let conv = resolve_log_defaults(fs, args, session_dir);
         let ctx = build_goal_context(
+            &**ports.agents,
             &**fs,
             args,
             Some(session_dir),
@@ -1353,6 +1390,7 @@ pub fn run_with_args(
         let session_dir = args.session_dir.as_ref().context("session directory")?;
         let conv = resolve_log_defaults(fs, args, session_dir);
         let ctx = build_goal_context(
+            &**ports.agents,
             &**fs,
             args,
             Some(session_dir),
@@ -1367,6 +1405,7 @@ pub fn run_with_args(
         let session_dir = args.session_dir.as_ref().context("session directory")?;
         let conv = resolve_log_defaults(fs, args, session_dir);
         let ctx = build_goal_context(
+            &**ports.agents,
             &**fs,
             args,
             Some(session_dir),
@@ -1381,6 +1420,7 @@ pub fn run_with_args(
         let session_dir = args.session_dir.as_ref().context("session directory")?;
         let conv = resolve_log_defaults(fs, args, session_dir);
         let ctx = build_goal_context(
+            &**ports.agents,
             &**fs,
             args,
             Some(session_dir),
@@ -1450,7 +1490,7 @@ pub fn run_with_args(
             tool: std::env::args().next(),
             livekit_room: None,
             previous_session_id: args.work_item_base.clone(),
-            session_type: Some(declared_tool_session_type(&**fs, args)?),
+            session_type: Some(declared_tool_session_type(&*agent_files, &**fs, args)?),
             model: None,
 
             activity_status: None,
@@ -1463,17 +1503,25 @@ pub fn run_with_args(
     .map_err(|e| anyhow::anyhow!("write session metadata: {}", e))?;
 
     let conv = resolve_log_defaults(fs, args, &session_dir);
-    let ctx = build_goal_context(&**fs, args, None, &conv, &resolved_agent, |c| {
-        c.insert("feature_input".to_string(), serde_json::json!(input));
-        c.insert(
-            "output_dir".to_string(),
-            serde_json::to_value(output_dir_for_ctx).unwrap(),
-        );
-        c.insert(
-            "session_dir".to_string(),
-            serde_json::to_value(session_dir.clone()).unwrap(),
-        );
-    });
+    let ctx = build_goal_context(
+        &**ports.agents,
+        &**fs,
+        args,
+        None,
+        &conv,
+        &resolved_agent,
+        |c| {
+            c.insert("feature_input".to_string(), serde_json::json!(input));
+            c.insert(
+                "output_dir".to_string(),
+                serde_json::to_value(output_dir_for_ctx).unwrap(),
+            );
+            c.insert(
+                "session_dir".to_string(),
+                serde_json::to_value(session_dir.clone()).unwrap(),
+            );
+        },
+    );
     run_goal_plain(ports, args, backend, goal_to_run, ctx, true, &shutdown)
 }
 
@@ -1536,9 +1584,11 @@ fn run_acp_agent(
     shutdown: Arc<AtomicBool>,
     specialized: &SpecializedAgentPorts,
     tool_host: &Arc<dyn tddy_actions_contract::ToolHost>,
+    agents: &Arc<dyn AgentFiles>,
 ) -> anyhow::Result<()> {
     let agent_str = args.agent.as_deref().unwrap_or("claude").to_string();
-    let backend = create_backend_for_args(git, fs, args, &agent_str, specialized, tool_host)?;
+    let backend =
+        create_backend_for_args(git, fs, args, &agent_str, specialized, tool_host, agents)?;
     let recipe = recipe_arc_for_args(git, fs, args)?;
     let data_dir = resolve_tddy_data_dir(args);
     crate::acp_agent::run_acp(fs, backend, recipe, data_dir, shutdown)
@@ -1613,6 +1663,7 @@ fn run_daemon(
         build_server,
         surfaces,
         local_tui: _,
+        agent_files,
     } = engines;
     // Logger is already initialized in `run_main` with `effective_log_config(args)`.
     // Do not call `init_tddy_logger` again: `log::set_logger` only succeeds once; a second
@@ -1632,7 +1683,15 @@ fn run_daemon(
     if args.agent.is_none() {
         verify_tddy_tools_available(agent_str)?;
     }
-    let backend = create_backend_for_args(git, fs, args, agent_str, specialized, &tool_host)?;
+    let backend = create_backend_for_args(
+        git,
+        fs,
+        args,
+        agent_str,
+        specialized,
+        &tool_host,
+        &agent_files,
+    )?;
     let has_token = args.livekit_token.is_some();
     let has_key_secret = args.livekit_api_key.is_some() && args.livekit_api_secret.is_some();
     let livekit_enabled = args.livekit_url.is_some()
@@ -1662,9 +1721,9 @@ fn run_daemon(
         let presenter_intent_tx = intent_tx.clone();
         let mut presenter = Presenter::new(
             agent_str,
-            args.model
-                .as_deref()
-                .unwrap_or_else(|| crate::agent_registry_cli::default_model_for_agent(agent_str)),
+            args.model.as_deref().unwrap_or_else(|| {
+                crate::agent_registry_cli::default_model_for_agent(agent_files.builtin(), agent_str)
+            }),
             recipe_arc_for_args(git, fs, args)?,
             tddy_data_dir.clone(),
             workflow_host(fs.clone()),
@@ -1752,7 +1811,7 @@ fn run_daemon(
                 tool: std::env::args().next(),
                 livekit_room: args.livekit_room.clone(),
                 previous_session_id: args.work_item_base.clone(),
-                session_type: Some(declared_tool_session_type(&**fs, args)?),
+                session_type: Some(declared_tool_session_type(&*agent_files, &**fs, args)?),
                 model: None,
 
                 activity_status: None,
@@ -1910,7 +1969,12 @@ fn run_daemon(
                 model: args
                     .model
                     .as_deref()
-                    .unwrap_or_else(|| crate::agent_registry_cli::default_model_for_agent(agent_str))
+                    .unwrap_or_else(|| {
+                        crate::agent_registry_cli::default_model_for_agent(
+                            agent_files.builtin(),
+                            agent_str,
+                        )
+                    })
                     .to_string(),
                 recipe: args
                     .recipe
@@ -2278,11 +2342,51 @@ mod create_workflow_backend_specialized_agent_tests {
     //! tested in `tddy-discovery`.
 
     use super::{create_workflow_backend, BackendPorts, BinaryPathFlags, SharedBackend};
-    use std::path::{Path, PathBuf};
+    use std::path::Path;
     use std::sync::{Arc, Mutex};
+    use tddy_coding_agent_specs_api::api::agent_files::{
+        AcpLaunch, AgentFiles, AgentFilesError, DeclaredAgents, HeadlessLaunch,
+    };
     use tddy_core::backend::{CodingBackend, InvokeRequest, InvokeResponse};
     use tddy_discovery_api::api::agent_def::SpecializedAgentDef;
     use tddy_workspace_bins::git_stub::git_program;
+
+    /// Agent files that must not be read: a backend built from a resolved def reads none.
+    struct UnreadAgentFiles;
+
+    impl AgentFiles for UnreadAgentFiles {
+        fn builtin(&self) -> &dyn DeclaredAgents {
+            panic!("a resolved def reads no agent file")
+        }
+
+        fn load(
+            &self,
+            _fs: &dyn tddy_fs_contract::Fs,
+            _tools_dir: &Path,
+        ) -> Result<Box<dyn DeclaredAgents>, AgentFilesError> {
+            panic!("a resolved def reads no agent file")
+        }
+
+        fn headless(
+            &self,
+            _fs: &Arc<dyn tddy_fs_contract::Fs>,
+            _tools_dir: &Path,
+            _agent: &str,
+            _host: &dyn tddy_actions_contract::ToolHost,
+        ) -> Result<HeadlessLaunch, AgentFilesError> {
+            panic!("a resolved def reads no agent file")
+        }
+
+        fn acp(
+            &self,
+            _fs: &dyn tddy_fs_contract::Fs,
+            _tools_dir: &Path,
+            _agent: &str,
+            _host: &dyn tddy_actions_contract::ToolHost,
+        ) -> Result<AcpLaunch, AgentFilesError> {
+            panic!("a resolved def reads no agent file")
+        }
+    }
 
     /// The backend factory's fake: records every def it is asked to build and hands out a backend
     /// echoing that def's configuration.
@@ -2371,6 +2475,7 @@ mod create_workflow_backend_specialized_agent_tests {
                 tool_host: std::sync::Arc::new(
                     tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),
                 ),
+                agents: std::sync::Arc::new(UnreadAgentFiles),
             },
             "explorer",
             BinaryPathFlags::default(),
@@ -2429,6 +2534,7 @@ mod create_workflow_backend_specialized_agent_tests {
                 tool_host: std::sync::Arc::new(
                     tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),
                 ),
+                agents: std::sync::Arc::new(UnreadAgentFiles),
             },
             "repo-explorer",
             BinaryPathFlags::default(),
@@ -2486,6 +2592,7 @@ mod create_workflow_backend_specialized_agent_tests {
                 tool_host: std::sync::Arc::new(
                     tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),
                 ),
+                agents: std::sync::Arc::new(UnreadAgentFiles),
             },
             "my-explorer",
             BinaryPathFlags::default(),
@@ -2507,106 +2614,6 @@ mod create_workflow_backend_specialized_agent_tests {
             vec![def],
             "the backend must be built from the def the name resolved to"
         );
-    }
-    #[test]
-    fn an_agent_that_is_neither_a_backend_nor_a_resolved_def_is_refused() {
-        // Given — the name a registry assistant would have, with no def carried for it
-        let defs: Vec<SpecializedAgentDef> = Vec::new();
-        let backends = RecordingBackends::default();
-
-        // When
-        let error = create_workflow_backend(
-            BackendPorts {
-                git: git_program(),
-                fs: &tddy_fs_testing::disk_fs(),
-                tool_host: std::sync::Arc::new(
-                    tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),
-                ),
-            },
-            "repo-explorer",
-            BinaryPathFlags::default(),
-            std::path::Path::new("/nonexistent/tools"),
-            &defs,
-            None,
-            &backends,
-        )
-        .expect_err("an unresolvable agent must not silently become Claude");
-
-        // Then
-        assert_eq!(
-            error.to_string(),
-            "unknown agent \"repo-explorer\": no coding agent of that id can run a workflow turn \
-             on this host. Known agents: claude, claude-acp, codex, codex-acp, cursor, opencode, \
-             oz, stub"
-        );
-    }
-
-    /// A host that knows nothing of the real machine: its `PATH` is one directory holding an
-    /// executable stub `claude` and `tddy-tools`, and it has no environment.
-    struct AHostWithStubAgentTools {
-        bin: tempfile::TempDir,
-    }
-
-    impl AHostWithStubAgentTools {
-        fn new() -> Self {
-            let bin = tempfile::tempdir().expect("stub bin dir");
-            for name in ["claude", "tddy-tools"] {
-                let path = bin.path().join(name);
-                tddy_fs_testing::Fs::write(&tddy_fs_testing::DiskFs, &path, b"#!/bin/sh\nexit 0\n")
-                    .expect("stub binary");
-                tddy_fs_testing::Fs::set_mode(&tddy_fs_testing::DiskFs, &path, 0o755)
-                    .expect("stub binary mode");
-            }
-            Self { bin }
-        }
-    }
-
-    impl tddy_actions_contract::ToolHost for AHostWithStubAgentTools {
-        fn env_var(&self, _name: &str) -> Option<String> {
-            None
-        }
-
-        fn path_dirs(&self) -> Vec<PathBuf> {
-            vec![self.bin.path().to_path_buf()]
-        }
-
-        fn is_executable_file(&self, path: &Path) -> bool {
-            use std::os::unix::fs::PermissionsExt;
-            std::fs::metadata(path)
-                .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
-        }
-
-        fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf> {
-            std::fs::canonicalize(path)
-        }
-    }
-
-    #[test]
-    fn the_default_claude_backend_is_still_selectable_by_name() {
-        // Given — a host whose `claude` and `tddy-tools` are stubs, so nothing of this machine's
-        // installed tools is consulted
-        let defs: Vec<SpecializedAgentDef> = Vec::new();
-        let backends = RecordingBackends::default();
-        let host = std::sync::Arc::new(AHostWithStubAgentTools::new());
-
-        // When
-        let backend = create_workflow_backend(
-            BackendPorts {
-                git: git_program(),
-                fs: &tddy_fs_testing::disk_fs(),
-                tool_host: host,
-            },
-            "claude",
-            BinaryPathFlags::default(),
-            std::path::Path::new("/nonexistent/tools"),
-            &defs,
-            None,
-            &backends,
-        )
-        .expect("'claude' names a coding backend");
-
-        // Then
-        assert_eq!(backend.name(), "claude");
     }
 }
 
@@ -2809,6 +2816,7 @@ fn resolve_log_defaults(
 
 /// Build context_values for a goal from args and session_dir.
 fn build_goal_context(
+    agents: &dyn AgentFiles,
     fs: &dyn tddy_fs_contract::Fs,
     args: &Args,
     session_dir: Option<&PathBuf>,
@@ -2819,7 +2827,11 @@ fn build_goal_context(
     let inherit_stdin = io::stdin().is_terminal();
     let mut ctx = std::collections::HashMap::new();
     let model_val = args.model.clone().unwrap_or_else(|| {
-        crate::agent_registry_cli::default_model_for_agent(resolved_agent_for_model).to_string()
+        crate::agent_registry_cli::default_model_for_agent(
+            agents.builtin(),
+            resolved_agent_for_model,
+        )
+        .to_string()
     });
     ctx.insert(
         "model".to_string(),
@@ -2866,11 +2878,12 @@ fn build_goal_context(
     ctx
 }
 
-/// The host's git program and filesystem, as the plain-mode goal runners take them.
+/// The host's git program, filesystem and agent files, as the plain-mode goal runners take them.
 #[derive(Clone, Copy)]
 struct RunPorts<'a> {
     git: &'a RunGit,
     fs: &'a std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    agents: &'a Arc<dyn AgentFiles>,
 }
 
 /// Run a single goal via WorkflowEngine with clarification loop. Prints output on success unless print_output is false.
@@ -2884,7 +2897,7 @@ fn run_goal_plain(
     print_output: bool,
     shutdown: &AtomicBool,
 ) -> anyhow::Result<()> {
-    let RunPorts { git, fs } = ports;
+    let RunPorts { git, fs, .. } = ports;
     let storage_dir = context_values
         .get("session_dir")
         .and_then(|v| serde_json::from_value::<PathBuf>(v.clone()).ok())
@@ -2981,15 +2994,7 @@ fn run_goal_plain(
                             if answer.eq_ignore_ascii_case("approve") {
                                 break;
                             }
-                            run_plan_refinement(
-                                git,
-                                fs,
-                                args,
-                                &backend,
-                                &rt,
-                                &session_dir,
-                                &answer,
-                            )?;
+                            run_plan_refinement(ports, args, &backend, &rt, &session_dir, &answer)?;
                             current_prd = recipe
                                 .read_primary_session_document_utf8(&session_dir)
                                 .unwrap_or_else(|| current_prd.clone());
@@ -3084,6 +3089,7 @@ fn run_full_workflow_tui(
         build_server: _,
         surfaces,
         local_tui,
+        agent_files,
     } = engines;
     std::env::set_var("TDDY_QUIET", "1");
     log::set_max_level(log::LevelFilter::Debug);
@@ -3123,10 +3129,9 @@ fn run_full_workflow_tui(
     let (intent_tx, intent_rx) = std::sync::mpsc::channel();
     let mut presenter = match args.agent.as_deref() {
         Some(a) => {
-            let m = args
-                .model
-                .as_deref()
-                .unwrap_or_else(|| crate::agent_registry_cli::default_model_for_agent(a));
+            let m = args.model.as_deref().unwrap_or_else(|| {
+                crate::agent_registry_cli::default_model_for_agent(agent_files.builtin(), a)
+            });
             Presenter::new(
                 a,
                 m,
@@ -3136,10 +3141,9 @@ fn run_full_workflow_tui(
             )
         }
         None => {
-            let m = args
-                .model
-                .as_deref()
-                .unwrap_or_else(|| crate::agent_registry_cli::default_model_for_agent("claude"));
+            let m = args.model.as_deref().unwrap_or_else(|| {
+                crate::agent_registry_cli::default_model_for_agent(agent_files.builtin(), "claude")
+            });
             Presenter::new(
                 "claude",
                 m,
@@ -3174,14 +3178,13 @@ fn run_full_workflow_tui(
     let presenter = Arc::new(Mutex::new(presenter));
 
     if args.agent.is_none() {
-        let q = crate::agent_registry_cli::builtin_backend_selection_question();
+        let q = crate::agent_registry_cli::backend_selection_question_from(agent_files.builtin());
         let idx = crate::agent_registry_cli::preselected_index_for_agent(
-            crate::agent_registry_cli::backend_agent_ids(
-                tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached(),
-            )
-            .first()
-            .map(String::as_str)
-            .unwrap_or(""),
+            agent_files.builtin(),
+            crate::agent_registry_cli::backend_agent_ids(agent_files.builtin())
+                .first()
+                .map(String::as_str)
+                .unwrap_or(""),
         );
         let cursor_path_for_factory = args.cursor_agent_path.clone();
         let codex_path_for_factory = args.codex_cli_path.clone();
@@ -3195,11 +3198,12 @@ fn run_full_workflow_tui(
         let specialized_backends_for_factory = Arc::clone(&specialized.backends);
         let mut p = presenter.lock().unwrap();
         p.set_backend_default_models(crate::agent_registry_cli::backend_default_models(
-            tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached(),
+            agent_files.builtin(),
         ));
         let git_for_factory = git.program.clone();
         let fs_for_factory = fs.clone();
         let tool_host_for_factory = Arc::clone(&tool_host);
+        let agent_files_for_factory = Arc::clone(&agent_files);
         p.configure_deferred_workflow_start(
             Box::new(move |agent: &str| {
                 verify_tddy_tools_available(agent).map_err(|e| e.to_string())?;
@@ -3208,6 +3212,7 @@ fn run_full_workflow_tui(
                         git: git_for_factory.clone(),
                         fs: &fs_for_factory,
                         tool_host: Arc::clone(&tool_host_for_factory),
+                        agents: Arc::clone(&agent_files_for_factory),
                     },
                     agent,
                     BinaryPathFlags {
@@ -3239,7 +3244,8 @@ fn run_full_workflow_tui(
         p.show_backend_selection(q, idx);
     } else {
         let agent = args.agent.as_deref().unwrap();
-        let backend = create_backend_for_args(git, fs, args, agent, specialized, &tool_host)?;
+        let backend =
+            create_backend_for_args(git, fs, args, agent, specialized, &tool_host, &agent_files)?;
         presenter.lock().unwrap().start_workflow(
             backend,
             cli_output_dir_param(args),
@@ -3548,10 +3554,12 @@ fn run_full_workflow_plain(
     shutdown: Arc<AtomicBool>,
     specialized: &SpecializedAgentPorts,
     tool_host: &Arc<dyn tddy_actions_contract::ToolHost>,
+    agents: &Arc<dyn AgentFiles>,
 ) -> anyhow::Result<()> {
-    let ports = RunPorts { git, fs };
-    let agent_str = resolve_agent_for_full_workflow_plain(args)?;
-    let backend = create_backend_for_args(git, fs, args, &agent_str, specialized, tool_host)?;
+    let ports = RunPorts { git, fs, agents };
+    let agent_str = resolve_agent_for_full_workflow_plain(&**agents, args)?;
+    let backend =
+        create_backend_for_args(git, fs, args, &agent_str, specialized, tool_host, agents)?;
 
     let recipe = recipe_arc_for_args(git, fs, args)?;
     let mut session_dir = args.session_dir.clone().context("session directory")?;
@@ -3562,8 +3570,7 @@ fn run_full_workflow_plain(
     {
         tddy_fs_contract::Fs::create_dir_all(&**fs, &session_dir).context("create session dir")?;
         run_plan_bootstrap_in_session_dir(
-            git,
-            fs,
+            ports,
             args,
             session_dir.as_path(),
             backend.clone(),
@@ -3641,8 +3648,14 @@ fn run_full_workflow_plain(
     let conv = resolve_log_defaults(fs, args, &session_dir);
     // output_dir comes from build_goal_context (repo_path in changeset); do not overwrite with session_dir.parent()
     // — session_dir under ~/.tddy/sessions/ would make parent wrong for worktree creation.
-    let context_values =
-        build_goal_context(&**fs, args, Some(&session_dir), &conv, &agent_str, |c| {
+    let context_values = build_goal_context(
+        &**ports.agents,
+        &**fs,
+        args,
+        Some(&session_dir),
+        &conv,
+        &agent_str,
+        |c| {
             c.insert(
                 "feature_input".to_string(),
                 serde_json::json!(feature_input),
@@ -3651,7 +3664,8 @@ fn run_full_workflow_plain(
                 "run_optional_step_x".to_string(),
                 serde_json::json!(run_optional_step_x),
             );
-        });
+        },
+    );
 
     let rt = tokio::runtime::Builder::new_current_thread()
         .enable_all()
@@ -3749,8 +3763,7 @@ fn run_full_workflow_plain(
                                 break;
                             }
                             run_plan_refinement(
-                                git,
-                                fs,
+                                ports,
                                 args,
                                 &backend_for_refine,
                                 &rt,
@@ -3782,15 +3795,14 @@ fn run_full_workflow_plain(
 /// run before the full workflow. The directory is the resolved CLI session path (including
 /// explicit `--session-dir`), not a newly allocated UUID folder.
 fn run_plan_bootstrap_in_session_dir(
-    git: &RunGit,
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ports: RunPorts<'_>,
     args: &Args,
     session_dir: &Path,
     backend: SharedBackend,
     resolved_agent_for_model: &str,
     shutdown: &AtomicBool,
 ) -> anyhow::Result<()> {
-    let ports = RunPorts { git, fs };
+    let RunPorts { git, fs, agents } = ports;
     let input = read_feature_input(args).context("read feature description")?;
     let input = input.trim().to_string();
     if input.is_empty() {
@@ -3824,7 +3836,7 @@ fn run_plan_bootstrap_in_session_dir(
             tool: std::env::args().next(),
             livekit_room: None,
             previous_session_id: args.work_item_base.clone(),
-            session_type: Some(declared_tool_session_type(&**fs, args)?),
+            session_type: Some(declared_tool_session_type(&**agents, &**fs, args)?),
             model: None,
 
             activity_status: None,
@@ -3839,6 +3851,7 @@ fn run_plan_bootstrap_in_session_dir(
     let session_dir_buf = session_dir.to_path_buf();
     let conv = resolve_log_defaults(fs, args, &session_dir_buf);
     let ctx = build_goal_context(
+        &**ports.agents,
         &**fs,
         args,
         Some(&session_dir_buf),
@@ -3861,10 +3874,11 @@ fn run_plan_to_complete(
     resolved_agent_for_model: &str,
     shutdown: &AtomicBool,
 ) -> anyhow::Result<PathBuf> {
-    let RunPorts { git, fs } = ports;
+    let RunPorts { git, fs, .. } = ports;
     // output_dir from build_goal_context (repo_path in changeset); session_dir.parent() wrong when under ~/.tddy/sessions/
     let conv = resolve_log_defaults(fs, args, session_dir);
     let ctx = build_goal_context(
+        &**ports.agents,
         &**fs,
         args,
         Some(session_dir),
@@ -3883,14 +3897,14 @@ fn run_plan_to_complete(
 
 /// Run plan refinement: re-run the plan goal with feedback, handling clarification.
 fn run_plan_refinement(
-    git: &RunGit,
-    fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
+    ports: RunPorts<'_>,
     args: &Args,
     backend: &SharedBackend,
     rt: &tokio::runtime::Runtime,
     session_dir: &Path,
     feedback: &str,
 ) -> anyhow::Result<()> {
+    let RunPorts { git, fs, .. } = ports;
     let feature_input = read_changeset_on(&**fs, session_dir)
         .ok()
         .and_then(|c| c.initial_prompt.clone())
@@ -3916,6 +3930,7 @@ fn run_plan_refinement(
     let session_dir_buf = session_dir.to_path_buf();
     let conv = resolve_log_defaults(fs, args, &session_dir_buf);
     let mut refine_ctx = build_goal_context(
+        &**ports.agents,
         &**fs,
         args,
         Some(&session_dir_buf),

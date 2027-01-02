@@ -111,6 +111,19 @@ impl TheDaemonsHooks {
 }
 
 impl TheDaemonsHooks {
+    /// Waits until a hook of `event` was delivered.
+    async fn once_it_holds_the_event(&self, event: &str) {
+        eventually(&format!("a {event} hook to be delivered"), OBSERVE, || {
+            let delivered = self.delivered.lock().unwrap().clone();
+            delivered
+                .iter()
+                .any(|hook| hook.event == event)
+                .then_some(())
+                .ok_or(format!("delivered so far: {delivered:?}"))
+        })
+        .await
+    }
+
     /// What it was told of the relay once it was told `count` things.
     async fn once_told_of_the_relay(&self, count: usize) -> Vec<HookRelayHealth> {
         eventually(&format!("{count} relay reports"), OBSERVE, || {
@@ -157,6 +170,11 @@ impl AFollowedTarget {
 
     /// The daemon starts following the session's log.
     fn is_followed(&self) -> RemoteHookFollower {
+        self.is_followed_remembering(FollowOffset::in_memory())
+    }
+
+    /// A reader that wants every hook of the session starts following its log.
+    fn is_read_from_its_first_byte(&self) -> RemoteHookFollower {
         RemoteHookFollower::start(
             Arc::new(self.shell.clone()),
             LOG,
@@ -834,6 +852,42 @@ async fn a_backlog_delivers_its_messages_marked_late_its_last_status_alone_and_n
                 statuses_coalesced: 1,
                 prompts_expired: 1,
             })]
+        )
+    );
+}
+
+/// An agent can fire its first hooks before the follower of its new log asks how big the log is.
+#[tokio::test(start_paused = true)]
+async fn a_log_read_from_its_first_byte_delivers_every_hook_it_already_held() {
+    // Given a log that already holds a whole turn when it is first looked at
+    let target = a_target();
+    let started = a_hook("SessionStart", "startup");
+    let prompted = a_hook("UserPromptSubmit", "fix the login page");
+    let stopped = a_hook("Stop", "end_turn");
+    let turn = logged(&[&started, &prompted, &stopped]);
+    target.sizes_the_log_from(&a_log_of(turn.len()));
+    let tail = target.tails_the_log_from(0);
+    let _follower = target.is_read_from_its_first_byte();
+
+    // When the stream reads the turn, then a hook logged after the start
+    let notified = a_hook("Notification", "idle");
+    tail.prints(format!("{turn}{}", notified.line())).await;
+    target.daemon.once_it_holds_the_event("Notification").await;
+
+    // Then each hook was delivered, in order, and none was folded into another
+    assert_eq!(
+        (
+            target.daemon.delivered.lock().unwrap().clone(),
+            target.daemon.relay.lock().unwrap().clone()
+        ),
+        (
+            vec![
+                started.delivered(),
+                prompted.delivered(),
+                stopped.delivered(),
+                notified.delivered()
+            ],
+            vec![]
         )
     );
 }

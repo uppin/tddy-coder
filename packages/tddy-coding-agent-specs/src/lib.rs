@@ -9,6 +9,7 @@
 //! [`slots::render`]; nothing in that path hard-codes an agent.
 
 mod agent_env_base;
+pub mod agent_files;
 pub mod claude_tools;
 pub mod headless;
 mod registry;

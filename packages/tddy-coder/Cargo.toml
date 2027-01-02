@@ -59,11 +59,12 @@ tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }
 # `GITHUB_SOURCE_ENV`, from the relay's interface (`//packages/tddy-toolcall/api` in BUILD.bazel).
 tddy-toolcall = { path = "../tddy-toolcall" }
-# `claude` as a declared tool: its `coding_agent.headless` section renders the workflow backend's
-# invocation (`#agent-tools 6/12`).
+# The tool host the declared coding agents are resolved on, and their values and ports.
 tddy-actions = { path = "../tddy-actions" }
 tddy-actions-contract = { path = "../tddy-actions/contract" }
-tddy-actions-tools = { path = "../tddy-actions/tools" }
+# The coding-agent values and the `AgentFiles` port are the :api (`tddy_coding_agent_specs_api`),
+# which is no Cargo package of its own, so the implementation's package stands in for it here; the
+# binary builds the implementation.
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 tonic = "0.12"
 tokio-stream = "0.1"

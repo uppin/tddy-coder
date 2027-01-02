@@ -15,7 +15,8 @@ use std::sync::Arc;
 use tddy_git_exec_contract::GitProgram;
 
 use tddy_actions_contract::ToolHost;
-use tddy_coding_agent_specs::{routed_agent, CodingAgentRegistry};
+use tddy_coding_agent_specs_api::api::agent_files::AgentFiles;
+use tddy_core::adapters::AcpHooksAdapters;
 use tddy_core::provider_route::HarnessRoute;
 use tddy_core::{stub_shared_backend, SharedBackend, SpecAcpBackend, SpecBackend, SpecTransport};
 
@@ -42,6 +43,7 @@ pub struct SpecBackendRequest {
 /// answers to (listing the buildable ids), for a spec with neither section and for a transport
 /// asked for that the spec does not declare.
 pub fn spec_backend_for(
+    agents: &dyn AgentFiles,
     git: GitProgram,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tools_dir: &Path,
@@ -49,14 +51,16 @@ pub fn spec_backend_for(
     host: Arc<dyn ToolHost>,
     transport: Option<SpecTransport>,
 ) -> anyhow::Result<SpecBackend> {
-    let registry =
-        CodingAgentRegistry::load(&**fs, tools_dir).context("the coding agent registry")?;
+    let registry = agents
+        .load(&**fs, tools_dir)
+        .map_err(|error| anyhow::anyhow!(error))
+        .context("the coding agent registry")?;
     // A PTY-only agent is found here and refused by `chosen`, naming it.
     let Some(spec) = registry.get(id) else {
         anyhow::bail!(
             "unknown agent {id:?}: no coding agent of that id can run a workflow turn on this \
              host. Known agents: {}",
-            backend_agent_ids(&registry).join(", ")
+            backend_agent_ids(&*registry).join(", ")
         );
     };
     let chosen = SpecTransport::chosen(
@@ -66,14 +70,24 @@ pub fn spec_backend_for(
         transport,
     )?;
     match chosen {
-        SpecTransport::Headless => {
-            crate::headless_from_spec::headless_backend_from_spec(git, fs, id, tools_dir, host)
-                .map(SpecBackend::Headless)
-        }
+        SpecTransport::Headless => crate::headless_from_spec::headless_backend_from_spec(
+            agents, git, fs, id, tools_dir, host,
+        )
+        .map(SpecBackend::Headless),
         SpecTransport::Acp => {
-            let launch = crate::acp_from_spec::acp_launch(&**fs, tools_dir, host.as_ref(), id)?;
-            let backend = SpecAcpBackend::new(fs.clone(), routed_agent(spec), launch.command);
-            Ok(SpecBackend::Acp(match launch.hooks {
+            let launch = agents
+                .acp(&**fs, tools_dir, id, host.as_ref())
+                .map_err(|error| anyhow::anyhow!(error))?;
+            let hooks = match launch.hooks_adapter.as_deref() {
+                Some(name) => Some(AcpHooksAdapters::builtin().get(name).ok_or_else(|| {
+                    anyhow::anyhow!(
+                        "`{id}` names the hooks adapter `{name}`, which this build does not have"
+                    )
+                })?),
+                None => None,
+            };
+            let backend = SpecAcpBackend::new(fs.clone(), launch.routed, launch.command);
+            Ok(SpecBackend::Acp(match hooks {
                 Some(hooks) => backend.with_hooks(hooks, launch.deps),
                 None => backend,
             }))
@@ -88,6 +102,7 @@ pub fn spec_backend_for(
 /// An unknown id is refused as `unknown agent "<id>": no coding agent of that id can run a
 /// workflow turn on this host. Known agents: <backend_agent_ids, comma-separated>`.
 pub fn build_spec_backend(
+    agents: &dyn AgentFiles,
     git: GitProgram,
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     tools_dir: &Path,
@@ -102,7 +117,7 @@ pub fn build_spec_backend(
         );
         return Ok(stub_shared_backend());
     }
-    let backend = spec_backend_for(git, fs, tools_dir, id, host, request.transport)?;
+    let backend = spec_backend_for(agents, git, fs, tools_dir, id, host, request.transport)?;
     let backend = match request.provider_route {
         Some(route) => backend.with_provider_route(route)?,
         None => backend,
@@ -115,6 +130,7 @@ pub struct BackendPorts<'a> {
     pub git: GitProgram,
     pub fs: &'a Arc<dyn tddy_fs_contract::Fs>,
     pub tool_host: Arc<dyn ToolHost>,
+    pub agents: Arc<dyn AgentFiles>,
 }
 
 /// What builds a specialized agent's workflow backend. The def is the whole configuration, and
@@ -157,7 +173,12 @@ pub fn create_workflow_backend(
     provider_route: Option<HarnessRoute>,
     specialized_backends: &dyn SpecializedBackendFactory,
 ) -> anyhow::Result<SharedBackend> {
-    let BackendPorts { git, fs, tool_host } = ports;
+    let BackendPorts {
+        git,
+        fs,
+        tool_host,
+        agents,
+    } = ports;
     log::info!("[tddy-coder] using agent: {}", agent);
     if let Some(def) = specialized_agent_defs.iter().find(|d| d.name == agent) {
         crate::provider_route_arg::refuse_route_for_definition(agent, provider_route.as_ref())?;
@@ -180,6 +201,7 @@ pub fn create_workflow_backend(
     let host = host_naming_binary(host, CODEX_ACP_BINARY_ENV, flags.codex_acp_cli);
     let host = host_naming_binary(host, OPENCODE_BINARY_ENV, flags.opencode_cli);
     build_spec_backend(
+        &*agents,
         git,
         fs,
         tools_dir,

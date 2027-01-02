@@ -11,10 +11,13 @@
 
 mod support;
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use pretty_assertions::assert_eq;
 use serde_json::{json, Value};
+use tddy_remote_shell::LocalShell;
+use tddy_session_driver::hooks::SessionHooks;
 
 use support::{ADriver, AMachine, IO_TIMEOUT};
 
@@ -393,4 +396,41 @@ async fn an_agent_without_hooks_has_none_followed() {
         ),
         (json!(false), json!([]), None, false)
     );
+}
+
+/// The agent is up before its log is followed, so it can fire hooks first.
+#[tokio::test]
+async fn hooks_fired_before_the_log_is_followed_are_all_read_in_order() {
+    // Given a hooked session on this machine whose agent fired a whole turn before its log is followed
+    let worktree = tempfile::tempdir().expect("the worktree");
+    let spec = tddy_coding_agent_specs::embedded_spec("claude").expect("Claude Code's spec");
+    let hooks = SessionHooks::wired(&spec, Arc::new(LocalShell::new()), worktree.path())
+        .await
+        .expect("the hooks are wired")
+        .expect("Claude Code declares hooks");
+    let turn: String = ["SessionStart", "PostToolUse", "Stop"]
+        .map(|event| {
+            let payload = json!({ "hook_event_name": event });
+            format!("{event}\t{}\t{payload}\n", hooks.hook_token)
+        })
+        .concat();
+    std::fs::write(worktree.path().join(tddy_core::REMOTE_HOOK_LOG), turn)
+        .expect("the turn's hooks are logged");
+
+    // When the log is followed until the turn's end arrives
+    hooks.follow("s1", worktree.path());
+    let recorder = hooks.recorder();
+    recorder.wait_for("Stop", 0, IO_TIMEOUT).await;
+
+    // Then every hook of the turn is there, in order
+    let events: Vec<String> = recorder
+        .since(0)
+        .into_iter()
+        .map(|hook| hook.event)
+        .collect();
+    hooks
+        .followers()
+        .stop_and_remove_log(tddy_fs_testing::disk_fs().as_ref(), "s1")
+        .await;
+    assert_eq!(events, ["SessionStart", "PostToolUse", "Stop"]);
 }

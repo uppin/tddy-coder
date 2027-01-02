@@ -216,6 +216,7 @@ async fn tddy_coder_agent_cursor_drives_a_stub_whose_argv_equals_the_bespoke_bac
     // Given
     let workspace = a_workspace(CodexRun::Succeeds);
     let backend = headless_backend_from_spec(
+        &*tddy_coder_cli::wire_agent_files(),
         git_program(),
         &tddy_fs_testing::disk_fs(),
         "cursor",
@@ -282,6 +283,7 @@ async fn tddy_coder_agent_codex_drives_a_stub_whose_argv_equals_the_bespoke_back
     // Given
     let workspace = a_workspace(CodexRun::Succeeds);
     let backend = headless_backend_from_spec(
+        &*tddy_coder_cli::wire_agent_files(),
         git_program(),
         &tddy_fs_testing::disk_fs(),
         "codex",
@@ -337,6 +339,7 @@ async fn a_codex_auth_error_still_carries_the_sign_in_remediation_through_the_sp
     // Given
     let workspace = a_workspace(CodexRun::IsNotSignedIn);
     let backend = headless_backend_from_spec(
+        &*tddy_coder_cli::wire_agent_files(),
         git_program(),
         &tddy_fs_testing::disk_fs(),
         "codex",
