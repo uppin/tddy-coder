@@ -95,6 +95,12 @@ fn a_session_host(config: DaemonConfig, sessions_base: PathBuf) -> DaemonSession
         tddy_session_lifecycle::test_util::NoContextDocuments,
     ))
     .with_host_git(tddy_git_testing::repo_git())
+    // A start cancelled after its session was made is undone by deleting that session and its
+    // worktree, so this host removes worktrees: without it, whether the cancel is seen before or
+    // after the start returns would decide what the list says.
+    .with_host_worktrees(Arc::new(
+        tddy_worktree_service::host_worktrees::GitHostWorktrees,
+    ))
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ))
