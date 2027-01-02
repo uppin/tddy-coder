@@ -16,6 +16,8 @@ use tddy_service_interface::proto::session::StartSessionRequest;
 
 use std::path::Path;
 
+use tddy_cli_sessions_api::api::SessionTerminal;
+
 use crate::attached_initial_prompt::attached_initial_prompt;
 use crate::split_ports::SplitSessions;
 use tddy_daemon_kernel_config::daemon_hook_urls;
@@ -248,25 +250,21 @@ impl SplitSessions {
     async fn ensure_split_agent_alive(
         &self,
         session_id: &str,
-        handle: &Arc<tddy_cli_sessions::cli_session_manager::PtyHandle>,
+        handle: &Arc<dyn SessionTerminal>,
     ) -> Result<(), Status> {
-        let recording = tddy_cli_sessions::cli_session_manager::main_capture_recording_path(
-            &self.tddy_data_dir,
-            session_id,
-        );
-        self.cli_manager
-            .record_main_capture(session_id, recording.clone())
+        self.main_terminals
+            .record_main(session_id, &self.tddy_data_dir)
             .await;
         startup::ensure_split_agent_started(
-            handle,
+            handle.as_ref(),
             startup::SplitAgentStartup::from_config(&self.config),
         )
         .await
         .map_err(|died| Status::failed_precondition(died.to_string()))?;
         // Recorded again now the agent has survived startup: the snapshot at registration can
         // predate its first output, and this one holds it.
-        self.cli_manager
-            .record_main_capture(session_id, recording)
+        self.main_terminals
+            .record_main(session_id, &self.tddy_data_dir)
             .await;
         Ok(())
     }
@@ -497,7 +495,7 @@ fn create_split_session_dir_on(
 fn split_start_response(
     room: Option<&crate::split_session::SplitAgentRoom>,
     start: &SplitAgentStart<'_>,
-    handle: Arc<tddy_cli_sessions::cli_session_manager::PtyHandle>,
+    handle: Arc<dyn SessionTerminal>,
 ) -> Result<Response<StartSessionResponse>, Status> {
     let SplitAgentStart {
         session_id,
@@ -512,7 +510,7 @@ fn split_start_response(
     log::info!(
         target: "tddy_daemon::connection_service",
         "started {placement} claude-cli session {session_id} pid={} codebase_daemon={codebase_instance_id} codebase_session={codebase_session_id}",
-        handle.pid
+        handle.pid()
     );
 
     Ok(Response::new(StartSessionResponse {

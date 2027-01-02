@@ -6,7 +6,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use tddy_cli_sessions::cli_session_manager::ExitHook;
+use tddy_cli_sessions_api::api::ExitHook;
 
 use super::harness_launch::HarnessRemote;
 use crate::spec_launch::HostAgent;

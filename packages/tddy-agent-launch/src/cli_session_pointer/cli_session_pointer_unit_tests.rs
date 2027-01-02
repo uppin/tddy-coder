@@ -203,7 +203,7 @@ async fn the_agents_exit_removes_the_pointer_then_runs_the_launchs_own_hook() {
     .unwrap();
     let ran = Arc::new(Mutex::new(false));
     let ran_by_hook = Arc::clone(&ran);
-    let own: tddy_cli_sessions::cli_session_manager::ExitHook = Box::new(move |_| {
+    let own: tddy_cli_sessions_api::api::ExitHook = Box::new(move |_| {
         Box::pin(async move {
             *ran_by_hook.lock().unwrap() = true;
         })

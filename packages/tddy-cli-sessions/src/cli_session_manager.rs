@@ -315,7 +315,8 @@ pub use launch::{ClientMain, ClientTab, HarnessLaunchExtras};
 mod argv;
 
 mod pty_spawn;
-pub use pty_spawn::ExitHook;
+
+mod main_terminals;
 
 mod main_exit;
 

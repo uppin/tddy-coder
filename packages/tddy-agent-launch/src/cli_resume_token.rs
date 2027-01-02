@@ -18,7 +18,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
-use tddy_cli_sessions::cli_session_manager::{CliSessionManager, ExitHook};
+use tddy_cli_sessions::cli_session_manager::CliSessionManager;
+use tddy_cli_sessions_api::api::ExitHook;
 use tddy_core::adapters::ResumeTokenAdapter;
 use tddy_core::{read_session_metadata_on, write_session_metadata_on};
 use tddy_rpc::Status;

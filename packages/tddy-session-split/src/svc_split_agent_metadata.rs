@@ -1,4 +1,5 @@
 use std::sync::Arc;
+use tddy_cli_sessions_api::api::SessionTerminal;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::session::StartSessionRequest;
 
@@ -15,12 +16,12 @@ pub(crate) fn write_split_agent_metadata(
     req: &StartSessionRequest,
     session_dir: std::path::PathBuf,
     hook_token: String,
-    handle: &Arc<tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle>,
+    handle: &Arc<dyn SessionTerminal>,
 ) -> Result<(), Status> {
     let meta = tddy_core::SessionMetadata {
         // No repository on this host — the pairing below is how the worktree is found.
         repo_path: None,
-        pid: Some(handle.pid),
+        pid: Some(handle.pid()),
         model: Some(req.model.trim().to_string()),
         hook_token: Some(hook_token),
         codebase_daemon_instance_id: Some(codebase.daemon_instance_id.to_string()),

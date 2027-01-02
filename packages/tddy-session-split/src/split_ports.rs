@@ -40,7 +40,7 @@ use tddy_session_files_api::api::service::LocalSessionFiles;
 use tddy_worktree_service_api::api::host_worktrees::HostWorktrees;
 use tddy_worktree_service_api::api::stream::MpscResultStream;
 
-use tddy_cli_sessions::cli_session_manager::CliSessionManager;
+use tddy_cli_sessions_api::api::{ExitHook, MainTerminals};
 use tddy_session_agents::agent_host_callbacks::{AgentHostCallbacks, AgentRoster};
 
 /// This daemon's `session_agents.SessionAgentService` surface, as the split topic reads a roster
@@ -91,8 +91,8 @@ pub trait SplitSessionPointers: Send + Sync {
         pointer: &tddy_core::session_pointer::SessionPointer,
         session_dir: &std::path::Path,
         real_tddy_tools: &std::path::Path,
-        on_exit: Option<tddy_cli_sessions::cli_session_manager::ExitHook>,
-    ) -> Result<Option<tddy_cli_sessions::cli_session_manager::ExitHook>, Status>;
+        on_exit: Option<ExitHook>,
+    ) -> Result<Option<ExitHook>, Status>;
 
     /// Remove the pointer [`Self::place`] put in `session_dir`: for a spawn that failed after the
     /// pointer was placed, when no agent exists whose exit would remove it.
@@ -137,7 +137,8 @@ pub struct SplitSessions {
     pub reachable_sessions: Arc<dyn ReachableSessions>,
     /// The workspace jails this host holds, and what builds one.
     pub workspace_jails: Arc<dyn WorkspaceJails>,
-    pub cli_manager: Arc<CliSessionManager>,
+    /// What spawns and records the split agent's main terminal.
+    pub main_terminals: Arc<dyn MainTerminals>,
     /// The binary a split agent is spawned with: its coding agent as it resolves on this
     /// host, refused when it is found nowhere (`#agent-tools 19/19`).
     pub agent_binary: AgentBinary,
