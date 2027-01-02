@@ -8,7 +8,7 @@ use std::path::Path;
 
 use tddy_tool_engine::project_home_tools::project_home_offered_catalog;
 
-const EVERY_WORK_QUEUE_TOOL: [&str; 26] = [
+const EVERY_WORK_QUEUE_TOOL: &[&str] = &[
     "work_queue_list",
     "work_queue_status",
     "work_pr_read",
@@ -51,7 +51,8 @@ fn every_work_queue_tool_is_offered_under_its_work_name() {
 
     // Then
     let missing: Vec<&str> = EVERY_WORK_QUEUE_TOOL
-        .into_iter()
+        .iter()
+        .copied()
         .filter(|name| !offered.iter().any(|o| o == name))
         .collect();
     assert!(missing.is_empty(), "not offered: {missing:?}");

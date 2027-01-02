@@ -536,7 +536,7 @@ fn pair(node_id: &str, title: &str) -> (String, String) {
     (node_id.to_string(), title.to_string())
 }
 
-const EVERY_STACK_TOOL: [&str; 38] = [
+const EVERY_STACK_TOOL: &[&str] = &[
     "work_queue_list",
     "work_queue_status",
     "work_pr_read",
@@ -618,7 +618,7 @@ async fn main_plans_on_its_own_queue_and_reads_its_status_from_a_read_only_sessi
     // the list shows the queue by its owner's id
     assert_eq!(
         a.work_queue_tools_offered_to(&world.main).await,
-        names(&EVERY_STACK_TOOL)
+        names(EVERY_STACK_TOOL)
     );
     let record = a.stacks().read(THIS_PROJECT, &queue_id).unwrap();
     assert_eq!(record.owner_session_id(), world.main.as_str());
@@ -1069,7 +1069,7 @@ async fn an_orchestrators_jail_is_listed_every_stack_tool_the_daemon_lists_it() 
         .await;
 
     // Then the jail lists all eleven stack tools — exactly what the daemon lists it
-    assert_eq!(in_the_jail, names(&EVERY_STACK_TOOL));
+    assert_eq!(in_the_jail, names(EVERY_STACK_TOOL));
     assert_eq!(
         in_the_jail,
         a.work_queue_tools_offered_to(&orchestrator).await

@@ -34,7 +34,7 @@ fn is_a_git_tool(name: &str) -> bool {
 /// The plan and read tools, `#workqueue` 6/14's four link tools, then 7/14's three annotation tools,
 /// then 9/14's two lineage tools, then the work item file tools, then `#pr-groups` 1/5's five group
 /// tools.
-const EVERY_PLAN_TOOL: [&str; 38] = [
+const EVERY_PLAN_TOOL: &[&str] = &[
     "work_queue_list",
     "work_queue_status",
     "work_pr_read",
@@ -89,7 +89,10 @@ fn each_access_is_offered_its_work_tool_set() {
     assert_eq!(
         offered,
         [
-            EVERY_PLAN_TOOL.map(String::from).to_vec(),
+            EVERY_PLAN_TOOL
+                .iter()
+                .map(|tool| tool.to_string())
+                .collect(),
             vec![
                 "work_queue_status".to_string(),
                 "work_pr_read".to_string(),

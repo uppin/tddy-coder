@@ -17,7 +17,7 @@ use tddy_service_interface::proto::exec_tools::{
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 
-const START_TOOLS: [&str; 4] = [
+const START_TOOLS: &[&str] = &[
     "StartSession",
     "GetSessionStart",
     "CancelSessionStart",
