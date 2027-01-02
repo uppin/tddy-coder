@@ -3,7 +3,7 @@
 
 use pretty_assertions::assert_eq;
 use tddy_changeset_api::api::changeset::{WorkItem, WorkQueue};
-use tddy_tool_engine::work_queue_access::{work_queue_access_of, WorkQueueAccess};
+use tddy_tool_engine_session_tools::work_queue_access::{work_queue_access_of, WorkQueueAccess};
 
 #[test]
 fn a_session_linked_to_an_item_is_addressed_by_its_queue() {

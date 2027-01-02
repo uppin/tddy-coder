@@ -12,9 +12,9 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 use tddy_changeset_format::changeset::BadgeTone;
-use tddy_tool_engine::work_item_report_tools::{ReportBadgeArg, ReportCallArgs};
-use tddy_tool_engine::work_queue_access::may_report_to;
-use tddy_tool_engine::work_queue_tools::WorkQueueOp;
+use tddy_tool_engine_session_tools::work_item_report_tools::{ReportBadgeArg, ReportCallArgs};
+use tddy_tool_engine_session_tools::work_queue_access::may_report_to;
+use tddy_tool_engine_session_tools::work_queue_tools::WorkQueueOp;
 use tddy_work_queue_api::api::state_sync::{
     QueueSessionReports, RoutedItemRef, RoutedItemResolver, SessionItemRef,
 };

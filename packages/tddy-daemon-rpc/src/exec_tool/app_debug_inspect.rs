@@ -9,7 +9,7 @@
 use tddy_service_interface::proto::app_debug::{
     answer_request_request::Answer, window_request::Body, DomElement, QueryDom, ReadState,
 };
-use tddy_tool_engine::app_debug_tools::{APP_DEBUG_QUERY_DOM, APP_DEBUG_READ_STATE};
+use tddy_tool_engine_session_tools::app_debug_tools::{APP_DEBUG_QUERY_DOM, APP_DEBUG_READ_STATE};
 
 use super::app_debug::an_optional_u64;
 

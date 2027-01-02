@@ -14,7 +14,7 @@ use tddy_tool_engine::project_home_turn_tools::ProjectHomeTurnPort;
 
 use serde_json::{json, Value};
 
-use tddy_tool_engine::work_queue_tools::{WorkQueueCaller, WorkQueueToolPort};
+use tddy_tool_engine_session_tools::work_queue_tools::{WorkQueueCaller, WorkQueueToolPort};
 
 use crate::exec_tool::work_item_git_tools::git_work;
 

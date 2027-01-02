@@ -2,11 +2,9 @@ use crate::automation_tools::automation_tool_defs;
 use crate::automation_tools::{
     CREATE_AUTOMATION, DELETE_AUTOMATION, LIST_AUTOMATIONS, UPDATE_AUTOMATION,
 };
-use crate::base_freshness_tools::base_freshness_tool_defs;
 use crate::catalog::tool_catalog;
 use crate::lsp_root_tools::{lsp_root_tool_defs, orchestrator_lsp_tool_defs};
 use crate::metrics_tools::{metrics_tool_defs, LIST_METRIC_SERIES, QUERY_METRIC};
-use crate::path_access_tools::request_path_access_tool_def;
 use crate::project_home_answer_tools::{
     project_home_answer_tool_defs, ANSWER_SESSION_PERMISSION, ANSWER_SESSION_QUESTION,
 };
@@ -42,14 +40,10 @@ use crate::project_home_watch_tools::{
 };
 use crate::project_home_worktree_tools::{worktree_tool_defs, GET_WORKTREE, LIST_WORKTREES};
 use crate::read_only::is_project_home_allowed_tool;
-use crate::session_file_tools::session_file_tool_defs;
 use crate::session_follow::{
     session_follow_tool_defs, READ_SESSION_ACTIVITY, READ_SESSION_TRANSCRIPT,
 };
-use crate::session_message_tools::session_message_tool_defs;
 use crate::start_options::{start_options_tool_def, DESCRIBE_SESSION_START_OPTIONS};
-use crate::work_item_git_tools::stack_git_tool_defs;
-use crate::work_queue_tools::stack_tool_defs;
 use serde_json::{json, Value};
 use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
 use tddy_tool_engine_api::api::start_ledger::{CANCEL_SESSION_START, GET_SESSION_START};
@@ -57,6 +51,12 @@ use tddy_tool_engine_api::api::start_session_args::{
     start_session_schema, start_session_schema_without_choices, StartChoices, START_SESSION,
 };
 use tddy_tool_engine_contract::ToolDef;
+use tddy_tool_engine_session_tools::base_freshness_tools::base_freshness_tool_defs;
+use tddy_tool_engine_session_tools::path_access_tools::request_path_access_tool_def;
+use tddy_tool_engine_session_tools::session_file_tools::session_file_tool_defs;
+use tddy_tool_engine_session_tools::session_message_tools::session_message_tool_defs;
+use tddy_tool_engine_session_tools::work_item_git_tools::stack_git_tool_defs;
+use tddy_tool_engine_session_tools::work_queue_tools::stack_tool_defs;
 
 use crate::project_home_target_host::target_host_property;
 use tddy_tool_engine_session_tools::target_host::TARGET_DAEMON_INSTANCE_ID;
@@ -276,8 +276,8 @@ pub(crate) fn project_home_tool_defs_with(start_schema: Value) -> Vec<ToolDef> {
     defs.extend(project_home_watch_stream_tool_defs());
     defs.extend(automation_tool_defs());
     defs.extend(metrics_tool_defs());
-    defs.extend(crate::task_tools::task_tool_defs());
-    defs.extend(crate::host_tools::host_tool_defs());
+    defs.extend(tddy_tool_engine_session_tools::task_tools::task_tool_defs());
+    defs.extend(tddy_tool_engine_session_tools::host_tools::host_tool_defs());
     defs.extend(project_home_turn_tool_defs());
     defs.extend(project_home_lifecycle_tool_defs());
     defs.extend(terminate_session_tool_def());

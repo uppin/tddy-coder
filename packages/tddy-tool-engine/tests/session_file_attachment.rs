@@ -1,8 +1,8 @@
 //! A session file's `attachment` entry is an attachment `StartSession` accepts: the session-file
 //! tools are a library part, which may not name the engine's interface that parses it.
 
-use tddy_tool_engine::session_file_tools::attachment_for;
 use tddy_tool_engine_api::api::start_session_args::HostDocumentAttachment;
+use tddy_tool_engine_session_tools::session_file_tools::attachment_for;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 #[test]

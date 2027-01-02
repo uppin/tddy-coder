@@ -710,7 +710,7 @@ async fn an_ordinary_session_is_offered_the_catalog_without_the_project_home_too
     // project-home tools
     let mut expected = catalog;
     expected.extend(
-        tddy_tool_engine::session_message_tools::session_message_tool_defs()
+        tddy_tool_engine_session_tools::session_message_tools::session_message_tool_defs()
             .into_iter()
             .map(|tool| tool.name),
     );

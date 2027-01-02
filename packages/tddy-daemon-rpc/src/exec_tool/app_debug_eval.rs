@@ -10,7 +10,7 @@ use tddy_app_debug_api::api::tools::AppDebugTools;
 use tddy_app_debug_api::api::window::EvalCall;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::ExecuteToolResponse;
-use tddy_tool_engine::app_debug_tools::APP_DEBUG_EVAL;
+use tddy_tool_engine_session_tools::app_debug_tools::APP_DEBUG_EVAL;
 
 /// The script an eval carries: a string argument, whatever its length — the length cap is the
 /// eval's own refusal (`run_eval`), not a malformed call.

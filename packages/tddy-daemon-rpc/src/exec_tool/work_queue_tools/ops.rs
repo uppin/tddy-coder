@@ -12,7 +12,7 @@ use tddy_changeset_format::changeset::WorkItemBadge;
 use tddy_changeset_format::changeset::WorkQueue;
 use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_changeset_format::work_queue_store::{WorkQueueRecord, WorkQueueStore};
-use tddy_tool_engine::work_queue_tools::{PrAddress, WorkQueueOp};
+use tddy_tool_engine_session_tools::work_queue_tools::{PrAddress, WorkQueueOp};
 use tddy_work_queue_api::api::engine::QueueHome;
 use tddy_work_queue_api::api::items::{AddWorkItemInput, StoredWorkQueue};
 use tddy_work_queue_api::api::pull_requests::PrSearchInput;

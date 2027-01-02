@@ -74,6 +74,7 @@ tddy-task-handle = { path = "../../../tddy-task/handle" }
 tddy-terminal-rpc = { path = "../../../tddy-terminal-rpc" }
 tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 tddy-tool-engine = { path = "../../../tddy-tool-engine" }
+tddy-tool-engine-session-tools = { path = "../../../tddy-tool-engine/session-tools" }
 tddy-tool-engine-contract = { path = "../../../tddy-tool-engine/contract" }
 tddy-work-queue = { path = "../../../tddy-work-queue" }
 tddy-work-queue-rules = { path = "../../../tddy-work-queue/rules" }

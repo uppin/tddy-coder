@@ -2,7 +2,7 @@
 
 use serde_json::{json, Value};
 use tddy_changeset_format::changeset::QueueLimits;
-use tddy_tool_engine::work_queue_limits_tools::LimitsArgs;
+use tddy_tool_engine_session_tools::work_queue_limits_tools::LimitsArgs;
 use tddy_work_queue_rules::readiness_holds;
 
 use super::OpEnv;
