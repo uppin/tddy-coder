@@ -29,8 +29,8 @@ use tddy_session_lifecycle::queue_state_sync::{
     SharedBus,
 };
 use tddy_work_queue::api::state_sync::{
-    HoldsRefresh, QueueHostRoutes, QueueStateSync, RemoteItemSignals, RemoteSignalsApplier,
-    SessionItemResolver, SessionLifecycleRecorder, StateSyncError,
+    HoldsRefresh, QueueDoors, QueueHostRoutes, QueueStateSync, RemoteItemSignals,
+    RemoteSignalsApplier, SessionItemResolver, SessionLifecycleRecorder, StateSyncError,
 };
 use tddy_work_queue::state_sync::{
     retry_delay, HoldsRefreshedAfterLifecycle, RemoteSignalsService, RoutedLifecycleSync,
@@ -184,6 +184,12 @@ impl QueueSyncHost {
         let service = Arc::new(RemoteSignalsService::new(Arc::new(door)));
         services.insert(os_user.to_string(), Arc::clone(&service));
         Ok(service)
+    }
+}
+
+impl QueueDoors for QueueSyncHost {
+    fn doors_for(&self, os_user: &str) -> Option<(SessionWorkQueues, Arc<dyn QueueStateSync>)> {
+        self.local_queue_door(os_user)
     }
 }
 

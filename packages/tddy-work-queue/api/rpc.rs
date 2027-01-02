@@ -9,7 +9,8 @@
 use async_trait::async_trait;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::work_queue::{
-    AddWorkItemRequest, AddWorkItemResponse, AssignWorkItemPrRequest, AttachWorkItemFileRequest,
+    AddWorkItemRequest, AddWorkItemResponse, AnswerWorkItemQuestionRequest,
+    AnswerWorkItemQuestionResponse, AssignWorkItemPrRequest, AttachWorkItemFileRequest,
     ClearWorkItemBadgeRequest, DetachWorkItemFileRequest, GetPrStatusRequest, GetPrStatusResponse,
     GetWorkItemCommitFlowRequest, GetWorkQueueGraphRequest, GetWorkQueueRequest,
     GetWorkQueueResponse, GetWorkQueueWavesRequest, LandWorkQueueRequest, LandWorkQueueResponse,
@@ -217,6 +218,14 @@ pub trait WorkQueueHandler: Send + Sync {
         _request: Request<SetWorkQueueLimitsRequest>,
     ) -> Result<Response<WorkItemLinksResponse>, Status> {
         Err(Status::unimplemented("SetWorkQueueLimits"))
+    }
+
+    /// `#queue-truth` 9/12: the operator answers the question an item waits on.
+    async fn answer_work_item_question(
+        &self,
+        _request: Request<AnswerWorkItemQuestionRequest>,
+    ) -> Result<Response<AnswerWorkItemQuestionResponse>, Status> {
+        Err(Status::unimplemented("AnswerWorkItemQuestion"))
     }
 
     /// `#workqueue` 10/14: the queue's waves, derived line and readiness.

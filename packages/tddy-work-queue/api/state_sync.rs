@@ -351,3 +351,57 @@ pub enum DecisionError {
     Refused(String),
     Store(String),
 }
+
+/// What asks, withdraws and answers a queue's questions to the operator on this daemon, for
+/// `os_user`'s queues. The daemon's tool handler and RPC handler call it, each with the
+/// [`PrBodies`] of the item's project (whose GitHub account only they can reach); the daemon fills
+/// it, building the queue's door and `OperatorDecisions` behind it.
+#[async_trait]
+pub trait QueueOperatorDecisions: Send + Sync {
+    async fn ask(
+        &self,
+        os_user: &str,
+        item: &SessionItemRef,
+        ask: AskOperator,
+        bodies: std::sync::Arc<dyn PrBodies>,
+    ) -> Result<(), DecisionError>;
+
+    async fn withdraw(
+        &self,
+        os_user: &str,
+        item: &SessionItemRef,
+        bodies: std::sync::Arc<dyn PrBodies>,
+    ) -> Result<(), DecisionError>;
+
+    async fn answer(
+        &self,
+        os_user: &str,
+        item: &SessionItemRef,
+        option_id: &str,
+        decided_by: &str,
+        bodies: std::sync::Arc<dyn PrBodies>,
+    ) -> Result<AnswerOutcome, DecisionError>;
+}
+
+impl std::fmt::Display for DecisionError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::UnknownItem => write!(f, "the queue holds no such item"),
+            Self::Refused(reason) => write!(f, "refused: {reason}"),
+            Self::Store(reason) => write!(f, "work queue store: {reason}"),
+        }
+    }
+}
+
+/// The queues `os_user` holds on this daemon, and the door that writes their items' signals here —
+/// what a write that runs beside the queue's own edits is built over. The daemon fills it; `None`
+/// for a user with no sessions base.
+pub trait QueueDoors: Send + Sync {
+    fn doors_for(
+        &self,
+        os_user: &str,
+    ) -> Option<(
+        tddy_changeset_format::session_work_queue::SessionWorkQueues,
+        std::sync::Arc<dyn QueueStateSync>,
+    )>;
+}

@@ -51,6 +51,7 @@ pub mod work_group_session_tools;
 pub mod work_group_tools;
 pub mod work_item_annotation_tools;
 pub mod work_item_commit_flow_tools;
+pub mod work_item_decision_tools;
 pub mod work_item_file_tools;
 pub mod work_item_git_tools;
 pub mod work_item_link_tools;

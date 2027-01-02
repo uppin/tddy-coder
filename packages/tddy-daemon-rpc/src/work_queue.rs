@@ -90,6 +90,11 @@ pub struct WorkQueueRpcHandler {
     /// exec-tool handler [`RpcHandlers::attach_holds_refresh`](crate::RpcHandlers::attach_holds_refresh) fills.
     pub(crate) holds_refresh:
         Arc<OnceLock<Arc<dyn tddy_work_queue_api::api::state_sync::HoldsRefresh>>>,
+    /// What answers a queue's question to the operator (`#queue-truth` 9/12), shared with the
+    /// exec-tool handler [`RpcHandlers::attach_operator_decisions`](crate::RpcHandlers::attach_operator_decisions)
+    /// fills; empty on a host with nothing attached, where an answer is refused.
+    pub(crate) operator_decisions:
+        Arc<OnceLock<Arc<dyn tddy_work_queue_api::api::state_sync::QueueOperatorDecisions>>>,
     /// What runs this family's stack operations, shared with the exec-tool handler
     /// [`RpcHandlers::attach_work_queue_engine`](crate::RpcHandlers::attach_work_queue_engine)
     /// fills; empty on a host with nothing attached, where a stack operation is refused.
@@ -141,6 +146,7 @@ impl WorkQueueRpcHandler {
             session_token_signer: host.session_token_signer(),
             work_queue_github: Arc::new(OnceLock::new()),
             holds_refresh: Arc::new(OnceLock::new()),
+            operator_decisions: Arc::new(OnceLock::new()),
             work_queue_engine: Default::default(),
             account_identity_probe: host.account_identity_probe(),
             notification_bus: host.notification_publisher(),
@@ -165,6 +171,7 @@ mod add_work_item_unit_tests;
 mod annotations;
 pub use annotations::parse_tone;
 pub(crate) mod commit_flow;
+mod decisions;
 pub(crate) mod land;
 mod limits;
 pub(crate) mod lineage;

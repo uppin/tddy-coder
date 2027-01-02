@@ -149,6 +149,8 @@ pub fn stack_tool_defs() -> Vec<ToolDef> {
     defs.extend(crate::work_group_tools::work_group_tool_defs());
     // `#queue-truth` 3/12: the open-PR tool follows the group tools; the owner has it.
     defs.extend(crate::work_item_open_pr_tools::work_item_open_pr_tool_defs());
+    // `#queue-truth` 9/12: the operator-question tools follow the open-PR tool; the owner has them.
+    defs.extend(crate::work_item_decision_tools::work_item_decision_tool_defs());
     defs
 }
 

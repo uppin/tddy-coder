@@ -296,6 +296,14 @@ impl BuildContext {
         hosted
             .rpc_handlers
             .attach_holds_refresh(Arc::clone(&shared.queue_sync) as _);
+        // A question the queue's owner puts to the operator, and the operator's answer, are kept
+        // through the queues this daemon holds (`#queue-truth` 9/12).
+        hosted.rpc_handlers.attach_operator_decisions(Arc::new(
+            tddy_work_queue::state_sync::HostOperatorDecisions::new(
+                Arc::clone(&shared.queue_sync) as _,
+                Arc::new(tddy_daemon_kernel::now_unix_ms),
+            ),
+        ));
         // The pull request each work item carries is kept on the item from the host's GitHub
         // inbox (`#queue-truth` 7/12): assignment edits start and stop its sync, and one task
         // drains the inbox events for it. A host with no inbox syncs no pull requests.

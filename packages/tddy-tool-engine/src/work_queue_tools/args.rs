@@ -47,6 +47,11 @@ pub(crate) struct StackToolArgs {
     pub(crate) branch_suggestion: Option<String>,
     pub(crate) parents: Vec<String>,
     pub(crate) sync_pr: bool,
+    /// `work_item_ask_operator`'s question: its options, recommendation and rationale.
+    pub(crate) question: Option<String>,
+    pub(crate) options: Vec<crate::work_item_decision_tools::QuestionOptionArg>,
+    pub(crate) recommendation: Option<String>,
+    pub(crate) rationale: Option<String>,
     /// `work_item_open_pr`'s PR text and whether it opens as a draft (default: yes).
     pub(crate) body: Option<String>,
     pub(crate) draft: Option<bool>,
@@ -158,6 +163,18 @@ pub(crate) fn work_queue_op_of(
             body: args.body,
             draft: args.draft.unwrap_or(true),
         },
+        crate::work_item_decision_tools::WORK_ITEM_ASK_OPERATOR => WorkQueueOp::AskOperator {
+            item_id: required(tool_name, args.item_id, "item_id")?,
+            question: required(tool_name, args.question, "question")?,
+            options: args.options,
+            recommendation: args.recommendation,
+            rationale: args.rationale.unwrap_or_default(),
+        },
+        crate::work_item_decision_tools::WORK_ITEM_WITHDRAW_QUESTION => {
+            WorkQueueOp::WithdrawQuestion {
+                item_id: required(tool_name, args.item_id, "item_id")?,
+            }
+        }
         WORK_ITEM_UNASSIGN_PR => WorkQueueOp::UnassignPr {
             item_id: required(tool_name, args.item_id, "item_id")?,
         },

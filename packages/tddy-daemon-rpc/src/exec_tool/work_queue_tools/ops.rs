@@ -344,6 +344,10 @@ pub(super) fn run(
             "the work item file tools are served on their own arm, not this blocking dispatcher"
                 .to_string(),
         ),
+        WorkQueueOp::AskOperator { .. } | WorkQueueOp::WithdrawQuestion { .. } => Err(
+            "the operator-question tools are served on the async path, not this blocking dispatcher"
+                .to_string(),
+        ),
         WorkQueueOp::Group(_) => Err(
             "the work item group tools are served on their own arm, not this blocking dispatcher"
                 .to_string(),

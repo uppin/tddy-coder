@@ -558,3 +558,59 @@ fn naming_an_upload_and_a_repo_file_together_is_refused() {
     .expect_err("exactly one source");
     assert!(refusal.contains("upload_relative_path"), "{refusal}");
 }
+
+// ── operator questions (`#queue-truth` 9/12) ──────────────────────────────────────────────
+
+#[test]
+fn the_operator_question_tools_parse_into_their_ops() {
+    use crate::work_item_decision_tools::{
+        QuestionOptionArg, WORK_ITEM_ASK_OPERATOR, WORK_ITEM_WITHDRAW_QUESTION,
+    };
+    assert_eq!(
+        (
+            parsed(
+                WORK_ITEM_ASK_OPERATOR,
+                json!({
+                    "item_id": "n9",
+                    "question": "Squash or merge?",
+                    "options": [
+                        { "id": "squash", "label": "Squash", "detail": "one commit" },
+                        { "id": "merge", "label": "Merge" },
+                    ],
+                    "recommendation": "squash",
+                    "rationale": "bisectable",
+                })
+            ),
+            parsed(
+                WORK_ITEM_ASK_OPERATOR,
+                json!({ "item_id": "n9", "options": [] })
+            )
+            .is_err(),
+            parsed(WORK_ITEM_WITHDRAW_QUESTION, json!({ "item_id": "n9" })),
+        ),
+        (
+            Ok(WorkQueueOp::AskOperator {
+                item_id: "n9".to_string(),
+                question: "Squash or merge?".to_string(),
+                options: vec![
+                    QuestionOptionArg {
+                        id: "squash".to_string(),
+                        label: "Squash".to_string(),
+                        detail: "one commit".to_string(),
+                    },
+                    QuestionOptionArg {
+                        id: "merge".to_string(),
+                        label: "Merge".to_string(),
+                        detail: String::new(),
+                    },
+                ],
+                recommendation: Some("squash".to_string()),
+                rationale: "bisectable".to_string(),
+            }),
+            true,
+            Ok(WorkQueueOp::WithdrawQuestion {
+                item_id: "n9".to_string()
+            }),
+        )
+    );
+}

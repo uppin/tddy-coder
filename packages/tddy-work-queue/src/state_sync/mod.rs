@@ -9,6 +9,7 @@
 
 mod decisions;
 mod door;
+mod host_decisions;
 mod lifecycle;
 mod limits;
 mod outbox;
@@ -23,6 +24,7 @@ mod target;
 
 pub use decisions::{OperatorDecisions, OPERATOR_DECISIONS_SOURCE};
 pub use door::StoreStateSync;
+pub use host_decisions::HostOperatorDecisions;
 pub use lifecycle::QueueLifecycleSync;
 pub use limits::{HoldsRefreshedAfterLifecycle, ReadinessHoldsSync, READINESS_HOLDS_SOURCE};
 pub use outbox::{PendingBatch, SyncOutbox};
