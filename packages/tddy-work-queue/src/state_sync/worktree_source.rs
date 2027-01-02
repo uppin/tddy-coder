@@ -5,7 +5,9 @@
 
 use std::sync::Arc;
 
-use tddy_changeset_api::api::session_work_queue::SessionWorkQueues;
+use tddy_changeset_api::api::changeset::ItemWorktree;
+use tddy_changeset_api::api::session_work_queue::{SessionWorkQueueError, SessionWorkQueues};
+use tddy_work_queue_rules::worktree_state::{cleanup_state, worktree_signal};
 
 use crate::api::state_sync::{QueueStateSync, SessionItemRef, StateSyncError, WorktreeFactsSource};
 
@@ -34,15 +36,60 @@ impl QueueWorktreeSync {
         }
     }
 
-    /// Re-read the worktree of `session_id` and record it on `item`.
+    /// Re-read the worktree of `session_id` and record it on `item`: the worktree itself, then its
+    /// `worktree.state` signal. A session with no worktree on record changes nothing.
     pub async fn refresh(
         &self,
         item: &SessionItemRef,
         session_id: &str,
     ) -> Result<(), StateSyncError> {
-        // TODO(worktree-link): implement
-        let _ = (&self.queues, &self.door, &self.facts, &self.clock);
-        let _ = (item, session_id);
+        let facts = self
+            .facts
+            .worktree_of(session_id)
+            .await
+            .map_err(|reason| StateSyncError::Store(format!("read worktree: {reason}")))?;
+        let Some(facts) = facts else {
+            return Ok(());
+        };
+        let worktree = ItemWorktree {
+            host: facts.host,
+            path: facts.path,
+            size_bytes: facts.size_bytes,
+            measured_at_unix_ms: (self.clock)(),
+            cleanup: cleanup_state(&facts.seen),
+        };
+        self.record(item, &worktree)?;
+        self.door
+            .apply(item, &[worktree_signal(&worktree)], WORKTREE_SOURCE)
+            .await?;
         Ok(())
+    }
+
+    /// Set the item's worktree — unless it already stands so, which writes nothing: the measurement
+    /// time moves only with the facts.
+    fn record(&self, item: &SessionItemRef, seen: &ItemWorktree) -> Result<(), StateSyncError> {
+        let owner = item.queue_owner_session_id.as_str();
+        self.queues
+            .update(owner, |queue| {
+                let Some(node) = queue.nodes.iter_mut().find(|n| n.node_id == item.item_id) else {
+                    return;
+                };
+                let unchanged = node.worktree.as_ref().is_some_and(|held| {
+                    ItemWorktree {
+                        measured_at_unix_ms: seen.measured_at_unix_ms,
+                        ..held.clone()
+                    } == *seen
+                });
+                if !unchanged {
+                    node.worktree = Some(seen.clone());
+                }
+            })
+            .map(|_| ())
+            .map_err(|error| match error {
+                SessionWorkQueueError::NoQueue { .. } => StateSyncError::NoQueue {
+                    queue_owner_session_id: owner.to_string(),
+                },
+                other => StateSyncError::Store(other.to_string()),
+            })
     }
 }
