@@ -10,7 +10,7 @@ use tddy_subagent_worktree_api::api::conversation_call::{
 };
 use tddy_task_api::api::Tasks;
 use tddy_tool_engine_api::api::exec_tools::{ExecToolCall, ExecTools};
-use tddy_tool_engine_api::api::outcome::ToolOutcome;
+use tddy_tool_engine_contract::ToolOutcome;
 
 /// One tool call as the jail's session channel delivers it.
 pub(crate) struct ToolCall<'a> {

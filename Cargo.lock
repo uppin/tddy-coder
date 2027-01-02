@@ -13545,6 +13545,8 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-tool-engine",
  "tddy-tool-engine-call-log",
+ "tddy-tool-engine-contract",
+ "tddy-tool-engine-session-tools",
  "tddy-toolcall",
  "tddy-work-queue",
  "tddy-work-queue-rules",
@@ -13670,6 +13672,7 @@ dependencies = [
  "tddy-task",
  "tddy-testing-commons",
  "tddy-tool-engine",
+ "tddy-tool-engine-session-tools",
  "tddy-tools",
  "tddy-work-queue",
  "tddy-workspace-bins",
@@ -13757,6 +13760,8 @@ dependencies = [
  "tddy-terminal-rpc",
  "tddy-testing-commons",
  "tddy-tool-engine",
+ "tddy-tool-engine-contract",
+ "tddy-tool-engine-session-tools",
  "tddy-work-queue",
  "tddy-work-queue-rules",
  "tddy-workspace-bins",
@@ -13812,6 +13817,7 @@ dependencies = [
  "tddy-task-terminal",
  "tddy-testing-commons",
  "tddy-tool-engine",
+ "tddy-tool-engine-contract",
  "tddy-workspace-bins",
  "tempfile",
  "tokio",
@@ -14852,6 +14858,7 @@ dependencies = [
  "tddy-task-contract",
  "tddy-testing-commons",
  "tddy-tool-engine",
+ "tddy-tool-engine-contract",
  "tempfile",
  "tokio",
  "tokio-stream",
@@ -16132,6 +16139,7 @@ dependencies = [
  "tddy-testing-commons",
  "tddy-tool-engine",
  "tddy-tool-engine-call-log",
+ "tddy-tool-engine-contract",
  "tddy-toolcall",
  "tddy-usage",
  "tddy-usage-records",
@@ -16950,6 +16958,7 @@ dependencies = [
  "tddy-subagent-worktree",
  "tddy-task",
  "tddy-tool-engine",
+ "tddy-tool-engine-contract",
  "tddy-workspace-bins",
  "tempfile",
  "tokio",
@@ -17282,6 +17291,8 @@ dependencies = [
  "tddy-task-contract",
  "tddy-task-terminal",
  "tddy-testing-commons",
+ "tddy-tool-engine-contract",
+ "tddy-tool-engine-session-tools",
  "tddy-toolcall",
  "tddy-workflow",
  "tddy-workspace-bins",
@@ -17304,6 +17315,32 @@ dependencies = [
 ]
 
 [[package]]
+name = "tddy-tool-engine-contract"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+ "tddy-fs-testing",
+]
+
+[[package]]
+name = "tddy-tool-engine-session-tools"
+version = "0.1.0"
+dependencies = [
+ "async-trait",
+ "pretty_assertions",
+ "serde",
+ "serde_json",
+ "tddy-changeset-fixtures",
+ "tddy-changeset-format",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
+ "tddy-git-contract",
+ "tddy-tool-engine-contract",
+ "tddy-worktree-service-rules",
+ "tokio",
+]
+
+[[package]]
 name = "tddy-tool-engine-whole-wiring-tests"
 version = "0.1.0"
 dependencies = [
@@ -17318,6 +17355,7 @@ dependencies = [
  "tddy-task-contract",
  "tddy-testing-commons",
  "tddy-tool-engine",
+ "tddy-tool-engine-session-tools",
  "tddy-work-queue-rules",
  "tddy-workspace-bins",
  "tddy-worktree-service",
@@ -17387,6 +17425,7 @@ dependencies = [
  "tddy-task-contract",
  "tddy-terminal-rpc",
  "tddy-tool-engine",
+ "tddy-tool-engine-contract",
  "tddy-usage",
  "tddy-workflow",
  "tddy-workflow-recipes",
@@ -17476,6 +17515,7 @@ dependencies = [
  "tddy-stdio-testing",
  "tddy-task-contract",
  "tddy-tool-engine",
+ "tddy-tool-engine-session-tools",
  "tddy-tools",
  "tempfile",
  "tokio",

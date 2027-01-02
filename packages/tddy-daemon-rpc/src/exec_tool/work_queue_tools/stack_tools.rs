@@ -16,8 +16,8 @@ use tddy_host_service_api::api::github_cli::HostGithubCli;
 use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 use tddy_session_files_api::api::host_documents::HostDocuments;
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
-use tddy_tool_engine::work_queue_access::WorkQueueAccess;
-use tddy_tool_engine::work_queue_tools::{
+use tddy_tool_engine_session_tools::work_queue_access::WorkQueueAccess;
+use tddy_tool_engine_session_tools::work_queue_tools::{
     WorkQueueCaller, WorkQueueOp, WorkQueueScope, WorkQueueToolPort,
 };
 use tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests;
@@ -29,7 +29,7 @@ fn vault_gate_of(
     op: &WorkQueueOp,
 ) -> Option<(&'static str, tddy_accounts_api::api::VaultOperation)> {
     use tddy_accounts_api::api::VaultOperation;
-    use tddy_tool_engine::work_queue_tools as tools;
+    use tddy_tool_engine_session_tools::work_queue_tools as tools;
     match op {
         WorkQueueOp::ReadPr { .. } => Some((tools::PR_READ, VaultOperation::WorkQueue)),
         WorkQueueOp::PrComments { .. } => Some((tools::PR_COMMENTS, VaultOperation::WorkQueue)),
@@ -39,11 +39,11 @@ fn vault_gate_of(
         }
         WorkQueueOp::Adopt { .. } => Some((tools::PR_ADOPT, VaultOperation::WorkQueue)),
         WorkQueueOp::AssignPr { .. } => Some((
-            tddy_tool_engine::work_item_link_tools::WORK_ITEM_ASSIGN_PR,
+            tddy_tool_engine_session_tools::work_item_link_tools::WORK_ITEM_ASSIGN_PR,
             VaultOperation::WorkQueue,
         )),
         WorkQueueOp::OpenPr { .. } => Some((
-            tddy_tool_engine::work_item_open_pr_tools::WORK_ITEM_OPEN_PR,
+            tddy_tool_engine_session_tools::work_item_open_pr_tools::WORK_ITEM_OPEN_PR,
             VaultOperation::WorkQueue,
         )),
         _ => None,
@@ -140,7 +140,7 @@ impl WorkQueueToolPort for DaemonStackTools {
         caller: &WorkQueueCaller,
         queue_id: &str,
     ) -> Result<WorkQueueAccess, String> {
-        tddy_tool_engine::work_queue_tools::caller_records::access_to_queue_here(
+        tddy_tool_engine_session_tools::work_queue_tools::caller_records::access_to_queue_here(
             &self.fs,
             &self.sessions_base,
             caller,

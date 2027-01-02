@@ -7,7 +7,7 @@
 //!   unmerged member, or whose first member's worktree a live member session holds
 //!   ([`spawn_leg`]).
 //! - `work_group_member_worktree` — the session the group records alone (the access rule is
-//!   [`tddy_tool_engine::work_group_session_tools::member_worktree_branch`], nothing else): it
+//!   [`tddy_tool_engine_session_tools::work_group_session_tools::member_worktree_branch`], nothing else): it
 //!   answers the member's existing worktree or creates one behind the free-space gate
 //!   ([`WorktreeFreeSpace`],
 //!   [`tddy_worktree_service_api::api::filesystem_space::LOW_FREE_SPACE_BYTES`])
@@ -29,9 +29,9 @@ use std::path::Path;
 
 use serde_json::Value;
 use tddy_rpc::Status;
-use tddy_tool_engine::work_group_session_tools::WORK_GROUP_MEMBER_WORKTREE;
-use tddy_tool_engine::work_group_tools::WORK_GROUP_SPAWN_SESSION;
-use tddy_tool_engine::work_queue_tools::{addressed_stack_id, WorkQueueCaller};
+use tddy_tool_engine_session_tools::work_group_session_tools::WORK_GROUP_MEMBER_WORKTREE;
+use tddy_tool_engine_session_tools::work_group_tools::WORK_GROUP_SPAWN_SESSION;
+use tddy_tool_engine_session_tools::work_queue_tools::{addressed_stack_id, WorkQueueCaller};
 use tddy_worktree_service_rules::session_target::TargetRecord;
 
 use super::{git_work, DaemonStackGitTools};

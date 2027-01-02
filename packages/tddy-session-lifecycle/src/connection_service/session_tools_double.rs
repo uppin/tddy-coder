@@ -8,12 +8,10 @@ use async_trait::async_trait;
 use futures_util::StreamExt;
 use tddy_remote_shell_api::api::{ExecRequest, RemoteShell};
 use tddy_service_interface::proto::session::start_session_event::Event;
-use tddy_tool_engine_api::api::catalog::ToolDef;
 use tddy_tool_engine_api::api::exec_tools::{ExecToolCall, ExecTools};
 use tddy_tool_engine_api::api::offered_tools::{
     OfferedTools, OfferedToolsQuery, OfferedToolsUnknown,
 };
-use tddy_tool_engine_api::api::outcome::ToolOutcome;
 use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
 use tddy_tool_engine_api::api::session_tools::SessionTools;
 use tddy_tool_engine_api::api::shell_exec_tools::{ShellExecToolCall, ShellExecTools};
@@ -21,6 +19,7 @@ use tddy_tool_engine_api::api::start_ledger::{
     SessionStartLedger, StartEvents, StartHandle, StartLedgerRecord, StartLedgers, StartState,
     StartedSessionDetails,
 };
+use tddy_tool_engine_contract::{ToolDef, ToolOutcome};
 
 /// What one listing was asked with.
 #[derive(Debug, Clone, PartialEq, Eq)]

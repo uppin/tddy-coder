@@ -1,4 +1,4 @@
-//! The PR-stack plan and read tools ([`tddy_tool_engine::work_queue_tools`]) answered on this daemon
+//! The PR-stack plan and read tools ([`tddy_tool_engine_session_tools::work_queue_tools`]) answered on this daemon
 //! (`#orchestrators` 7/11).
 //!
 //! A stack tool is routed here from `run_locally`, ahead of the local runner, as the project-home
@@ -35,13 +35,13 @@ use tddy_github_api::api::stacks::{GithubStack, GithubStackApi};
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
-use tddy_tool_engine::work_queue_access::WorkQueueAccess;
+use tddy_tool_engine_contract::ToolOutcome;
+use tddy_tool_engine_session_tools::work_queue_access::WorkQueueAccess;
 #[cfg(test)]
-use tddy_tool_engine::work_queue_tools::WorkQueueOp;
-use tddy_tool_engine::work_queue_tools::{
+use tddy_tool_engine_session_tools::work_queue_tools::WorkQueueOp;
+use tddy_tool_engine_session_tools::work_queue_tools::{
     execute_stack_tool, is_stack_tool_offered_to, WorkQueueCaller,
 };
-use tddy_tool_engine::ToolOutcome;
 use tddy_work_queue_api::api::engine::WorkQueueEngine;
 
 use super::project_home::caller::record_call;
@@ -357,8 +357,12 @@ pub(super) fn work_queue_caller_of(
     sessions_base: &Path,
     session_id: &str,
 ) -> Result<Option<(WorkQueueCaller, WorkQueueAccess)>, Status> {
-    tddy_tool_engine::work_queue_tools::caller_records::work_queue_caller_from_records(
+    tddy_tool_engine_session_tools::work_queue_tools::caller_records::work_queue_caller_from_records(
         fs,
+        &|fs, dir| {
+            tddy_changeset_api::api::session_metadata::read_session_metadata_on(fs, dir)
+                .map_err(|e| e.to_string())
+        },
         sessions_base,
         session_id,
     )
@@ -424,13 +428,14 @@ impl ExecToolRpcHandler {
         req: &ExecuteToolRequest,
         sessions_base: &Path,
     ) -> Result<Option<ExecuteToolResponse>, Status> {
-        if req.tool_name != tddy_tool_engine::work_item_report_tools::WORK_ITEM_REPORT {
+        if req.tool_name != tddy_tool_engine_session_tools::work_item_report_tools::WORK_ITEM_REPORT
+        {
             return Ok(None);
         }
         let here = tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config(
             &self.config,
         );
-        if !tddy_tool_engine::work_queue_access::names_a_queue_on_another_host(
+        if !tddy_tool_engine_session_tools::work_queue_access::names_a_queue_on_another_host(
             &req.args_json,
             &here,
         ) {
@@ -462,8 +467,9 @@ impl ExecToolRpcHandler {
                 "this host was given no session reports: nothing is attached to keep them"
                     .to_string()
             })?;
-        let named =
-            tddy_tool_engine::work_item_report_tools::parse_report_call_args(&req.args_json)?;
+        let named = tddy_tool_engine_session_tools::work_item_report_tools::parse_report_call_args(
+            &req.args_json,
+        )?;
         let items = tddy_session_lifecycle::queue_state_sync::ChangesetItemResolver::new(
             std::sync::Arc::clone(&self.fs),
             sessions_base,
@@ -483,7 +489,7 @@ impl ExecToolRpcHandler {
         let here = tddy_daemon_kernel_api::api::daemon_identity::local_instance_id_for_config(
             &self.config,
         );
-        if !tddy_tool_engine::work_queue_access::names_a_queue_on_another_host(
+        if !tddy_tool_engine_session_tools::work_queue_access::names_a_queue_on_another_host(
             &req.args_json,
             &here,
         ) {

@@ -27,8 +27,8 @@ use tddy_tool_engine::project_home_watch_tools::{
     is_project_home_watch_tool, CANCEL_SESSION_WATCH, CREATE_SESSION_WATCH, LIST_SESSION_WATCHES,
     RENEW_SESSION_WATCH,
 };
-use tddy_tool_engine::ToolOutcome;
 use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
+use tddy_tool_engine_contract::ToolOutcome;
 
 use super::super::project_home_watch_stream::hold_and_take;
 use super::super::project_home_watches::watch_json;

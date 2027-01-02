@@ -29,6 +29,7 @@ tddy_rust_crate(
         "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-terminal-rpc/api:api",
         "//packages/tddy-tool-engine/api:api",
+        "//packages/tddy-tool-engine/contract:tddy-tool-engine-contract",
         "//packages/tddy-toolcall/api",
         "//packages/tddy-usage/api",
         "//packages/tddy-workflow",

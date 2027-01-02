@@ -22,10 +22,10 @@ use async_trait::async_trait;
 use serde_json::{json, Value};
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
-use crate::catalog::ToolDef;
 use crate::project_home_tools::{tool_def, ProjectHomePort};
 use crate::project_home_watch_tools::{NO_SESSION_WATCHES, WATCH_KINDS};
 use crate::ToolOutcome;
+use tddy_tool_engine_contract::ToolDef;
 
 pub const WAIT_SESSION_WATCH_EVENTS: &str = "WaitSessionWatchEvents";
 

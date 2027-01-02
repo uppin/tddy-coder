@@ -6,7 +6,7 @@
 //!
 //! Feature doc: docs/ft/daemon/project-concept.md § Project-home session.
 
-use crate::catalog::ToolDef;
+use tddy_tool_engine_contract::ToolDef;
 
 /// The exec-catalog tools that only read or search.
 const READ_ONLY_TOOLS: [&str; 5] = ["Read", "Grep", "Glob", "ReadLints", "SemanticSearch"];
@@ -25,16 +25,16 @@ pub fn is_project_home_allowed_tool(name: &str) -> bool {
     is_read_only_tool(name)
         || crate::project_home_tools::is_project_home_tool(name)
         || crate::project_home_git_tools::is_project_home_git_tool(name)
-        || crate::work_queue_tools::is_stack_tool(name)
-        || crate::work_item_git_tools::is_stack_git_tool(name)
-        || crate::session_message_tools::is_session_message_tool(name)
-        || crate::session_file_tools::is_session_file_tool(name)
-        || crate::base_freshness_tools::is_base_freshness_tool(name)
-        || crate::path_access_tools::is_path_access_tool(name)
+        || tddy_tool_engine_session_tools::work_queue_tools::is_stack_tool(name)
+        || tddy_tool_engine_session_tools::work_item_git_tools::is_stack_git_tool(name)
+        || tddy_tool_engine_session_tools::session_message_tools::is_session_message_tool(name)
+        || tddy_tool_engine_session_tools::session_file_tools::is_session_file_tool(name)
+        || tddy_tool_engine_session_tools::base_freshness_tools::is_base_freshness_tool(name)
+        || tddy_tool_engine_session_tools::path_access_tools::is_path_access_tool(name)
         || crate::lsp_root_tools::is_orchestrator_lsp_tool(name)
         || crate::lsp_root_tools::is_lsp_root_tool(name)
-        || crate::task_tools::is_task_tool(name)
-        || crate::host_tools::is_host_tool(name)
+        || tddy_tool_engine_session_tools::task_tools::is_task_tool(name)
+        || tddy_tool_engine_session_tools::host_tools::is_host_tool(name)
 }
 
 /// The prefix `claude` gives a tool served by the `tddy-tools` MCP server.

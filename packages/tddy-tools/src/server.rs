@@ -2344,7 +2344,7 @@ mod tests {
         let server = PermissionServer::new(
             tddy_fs_testing::disk_fs(),
             AgentToolDefs {
-                work_queue: vec![tddy_tool_engine_api::api::catalog::ToolDef {
+                work_queue: vec![tddy_tool_engine_contract::ToolDef {
                     name: "work_queue_status".to_string(),
                     description: "The status of a work queue.".to_string(),
                     input_schema_json: r#"{"type":"object"}"#.to_string(),

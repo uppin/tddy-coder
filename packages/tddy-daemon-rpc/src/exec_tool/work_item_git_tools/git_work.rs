@@ -514,27 +514,27 @@ pub(super) fn vault_gate_of(
     use tddy_accounts_api::api::VaultOperation;
     match work {
         GitWork::Merge { .. } => Some((
-            tddy_tool_engine::work_item_git_tools::PR_MERGE,
+            tddy_tool_engine_session_tools::work_item_git_tools::PR_MERGE,
             VaultOperation::WorkItemGit,
         )),
         GitWork::Close { .. } => Some((
-            tddy_tool_engine::work_item_git_tools::PR_CLOSE,
+            tddy_tool_engine_session_tools::work_item_git_tools::PR_CLOSE,
             VaultOperation::WorkItemGit,
         )),
         GitWork::Repoint { .. } => Some((
-            tddy_tool_engine::work_item_git_tools::PR_REPOINT,
+            tddy_tool_engine_session_tools::work_item_git_tools::PR_REPOINT,
             VaultOperation::WorkItemGit,
         )),
         GitWork::SetParents { .. } => Some((
-            tddy_tool_engine::work_item_git_tools::PR_SET_PARENTS,
+            tddy_tool_engine_session_tools::work_item_git_tools::PR_SET_PARENTS,
             VaultOperation::WorkItemGit,
         )),
         GitWork::Propagate { .. } => Some((
-            tddy_tool_engine::work_queue_land_tools::WORK_ITEM_PROPAGATE,
+            tddy_tool_engine_session_tools::work_queue_land_tools::WORK_ITEM_PROPAGATE,
             VaultOperation::WorkQueue,
         )),
         GitWork::Land { .. } => Some((
-            tddy_tool_engine::work_queue_land_tools::WORK_QUEUE_LAND,
+            tddy_tool_engine_session_tools::work_queue_land_tools::WORK_QUEUE_LAND,
             VaultOperation::WorkQueue,
         )),
         GitWork::ResolveConflicts { .. } => None,

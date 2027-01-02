@@ -2,7 +2,7 @@ use tddy_work_queue_rules::internal_status::{parse_status_request, set_item_stat
 
 use tddy_work_queue_api::api::items::UpdateWorkItemInput;
 
-use tddy_tool_engine::work_queue_tools::PrAddress;
+use tddy_tool_engine_session_tools::work_queue_tools::PrAddress;
 
 use serde_json::{json, Value};
 

@@ -4,13 +4,7 @@
 //! these [`ToolDef`]s to their own wire representation (e.g. `tddy-service` proto `ToolDef` in the
 //! daemon, the coder's local `ToolDef` in `tddy-coder`).
 
-/// A tool exposed by `ListExecTools` and dispatched by the engine.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ToolDef {
-    pub name: String,
-    pub description: String,
-    pub input_schema_json: String,
-}
+use tddy_tool_engine_contract::ToolDef;
 
 /// Returns the full tool catalog for workspace sessions.
 pub fn tool_catalog() -> Vec<ToolDef> {

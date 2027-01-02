@@ -21,7 +21,7 @@ use tddy_github_api::api::pr_api::{
 use tddy_projects::project_storage::{
     write_projects_on, AccountAssignment, ProjectData, ProjectLifecycle,
 };
-use tddy_tool_engine::work_queue_tools::PrAddress;
+use tddy_tool_engine_session_tools::work_queue_tools::PrAddress;
 
 /// Ada's account as a row linked before the provider identifiers existed: a token and a label,
 /// no `subject_id`, no `subject`.

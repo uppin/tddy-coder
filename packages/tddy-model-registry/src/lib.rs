@@ -135,7 +135,7 @@ mod tests {
         async fn execute(
             &self,
             _call: tddy_tool_engine_api::api::exec_tools::ExecToolCall<'_>,
-        ) -> tddy_tool_engine_api::api::outcome::ToolOutcome {
+        ) -> tddy_tool_engine_contract::ToolOutcome {
             unreachable!("an entry constructor runs no tool")
         }
     }

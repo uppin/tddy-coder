@@ -49,19 +49,19 @@ use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolR
 use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 use tddy_session_lifecycle::connection_service::start_choices;
-use tddy_tool_engine::app_debug_tools::{app_debug_tool_defs, is_app_debug_tool};
 use tddy_tool_engine::automation_tools::is_automation_tool;
-use tddy_tool_engine::base_freshness_tools::is_base_freshness_tool;
-use tddy_tool_engine::catalog::ToolDef;
 use tddy_tool_engine::lsp_root_tools::is_lsp_root_tool;
-use tddy_tool_engine::path_access_tools::is_path_access_tool;
 use tddy_tool_engine::project_home_git_tools::is_project_home_git_tool;
 use tddy_tool_engine::project_home_tools::{is_project_home_tool, session_offered_catalog_for};
-use tddy_tool_engine::session_file_tools::is_session_file_tool;
-use tddy_tool_engine::session_message_tools::is_session_message_tool;
-use tddy_tool_engine::work_item_git_tools::is_stack_git_tool;
-use tddy_tool_engine::work_queue_tools::caller_records::with_work_and_group_session_tools_offered_to;
-use tddy_tool_engine::work_queue_tools::is_stack_tool;
+use tddy_tool_engine_contract::ToolDef;
+use tddy_tool_engine_session_tools::app_debug_tools::{app_debug_tool_defs, is_app_debug_tool};
+use tddy_tool_engine_session_tools::base_freshness_tools::is_base_freshness_tool;
+use tddy_tool_engine_session_tools::path_access_tools::is_path_access_tool;
+use tddy_tool_engine_session_tools::session_file_tools::is_session_file_tool;
+use tddy_tool_engine_session_tools::session_message_tools::is_session_message_tool;
+use tddy_tool_engine_session_tools::work_item_git_tools::is_stack_git_tool;
+use tddy_tool_engine_session_tools::work_queue_tools::caller_records::with_work_and_group_session_tools_offered_to;
+use tddy_tool_engine_session_tools::work_queue_tools::is_stack_tool;
 
 use super::project_home_remote::PeerSessionLists;
 use super::ExecToolRpcHandler;
@@ -152,10 +152,10 @@ impl ExecToolRpcHandler {
         if is_automation_tool(&req.tool_name) {
             return self.run_automation_tool(req, sessions_base).await;
         }
-        if tddy_tool_engine::task_tools::is_task_tool(&req.tool_name) {
+        if tddy_tool_engine_session_tools::task_tools::is_task_tool(&req.tool_name) {
             return self.run_task_tool(req, sessions_base).await;
         }
-        if tddy_tool_engine::host_tools::is_host_tool(&req.tool_name) {
+        if tddy_tool_engine_session_tools::host_tools::is_host_tool(&req.tool_name) {
             return self.run_host_tool(req, sessions_base).await;
         }
         if !is_project_home_tool(&req.tool_name) && !is_project_home_git_tool(&req.tool_name) {
@@ -322,6 +322,10 @@ impl ExecToolRpcHandler {
         );
         with_work_and_group_session_tools_offered_to(
             &self.fs,
+            &|fs, dir| {
+                tddy_changeset_api::api::session_metadata::read_session_metadata_on(fs, dir)
+                    .map_err(|e| e.to_string())
+            },
             catalogue,
             &sessions_base,
             session_id,

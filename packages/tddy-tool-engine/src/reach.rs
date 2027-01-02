@@ -17,9 +17,7 @@ use tddy_worktree_service_api::api::worktree_files::WorktreeFiles;
 use tddy_worktree_service_rules::removal::no_worktree_operations;
 
 use crate::ToolOutcome;
-
-/// The tool an orchestrator asks the operator for a path outside its reach with.
-pub const REQUEST_PATH_ACCESS_TOOL: &str = "RequestPathAccess";
+use tddy_tool_engine_session_tools::path_access_tools::REQUEST_PATH_ACCESS_TOOL;
 
 /// The tools answered through a [`ReadReach`] rather than a single worktree root.
 pub fn is_reach_tool(tool_name: &str) -> bool {

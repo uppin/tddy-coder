@@ -8,7 +8,7 @@ use std::sync::{Arc, Mutex};
 use async_trait::async_trait;
 use serde_json::{json, Value};
 use tddy_changeset_format::changeset::QuestionOption;
-use tddy_tool_engine::work_queue_tools::WorkQueueOp;
+use tddy_tool_engine_session_tools::work_queue_tools::WorkQueueOp;
 use tddy_work_queue_api::api::state_sync::{
     AskOperator, DecisionError, PrBodies, QueueOperatorDecisions, SessionItemRef,
 };

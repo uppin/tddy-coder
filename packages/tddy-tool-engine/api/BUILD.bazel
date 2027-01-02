@@ -16,6 +16,7 @@ tddy_rust_api(
         "//packages/tddy-task/api",
         "//packages/tddy-changeset/format:tddy-changeset-format",
         "//packages/tddy-service-interface",
+        "//packages/tddy-tool-engine/contract:tddy-tool-engine-contract",
         "//packages/tddy-workflow",
     ],
 )

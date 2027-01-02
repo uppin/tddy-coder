@@ -16,12 +16,13 @@ use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_task_api::api::{TaskFilter, TaskHandle, TaskState, TaskStatus, Tasks, LABEL_HOST};
 use tddy_task_handle::task_log::{GrepQuery, LogLine, LogStream};
-use tddy_tool_engine::project_home_tools::target_daemon_instance_id;
-use tddy_tool_engine::task_tools::{
+use tddy_tool_engine::EXEC_TOOL_SERVICE;
+use tddy_tool_engine_contract::ToolOutcome;
+use tddy_tool_engine_session_tools::target_host::target_daemon_instance_id;
+use tddy_tool_engine_session_tools::task_tools::{
     execute_task_tool, TaskGrepArgs, TaskListArgs, TaskReadArgs, TaskReadWindow, TaskToolPort,
     TaskWaitArgs,
 };
-use tddy_tool_engine::{ToolOutcome, EXEC_TOOL_SERVICE};
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 /// Whether a caller may follow a task.

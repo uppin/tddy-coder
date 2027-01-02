@@ -13,7 +13,9 @@ use tddy_changeset_format::session_lifecycle::unified_session_dir_path;
 use tddy_git_contract::BaseFreshness;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
-use tddy_tool_engine::base_freshness_tools::{execute_base_freshness_tool, BaseFreshnessPort};
+use tddy_tool_engine_session_tools::base_freshness_tools::{
+    execute_base_freshness_tool, BaseFreshnessPort,
+};
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use super::project_home::caller::{orchestrator_caller, record_call};

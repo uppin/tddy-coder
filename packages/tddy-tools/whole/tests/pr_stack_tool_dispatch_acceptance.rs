@@ -14,7 +14,7 @@
 //!
 //! Since `#orchestrators` 7/11 the plan and read tools are not methods of this crate at all: they
 //! are the daemon's exec tools, addressed by `queue_id`
-//! ([`tddy_tool_engine::work_queue_tools`]). The third test pins that move — registered only where there
+//! ([`tddy_tool_engine_session_tools::work_queue_tools`]). The third test pins that move — registered only where there
 //! is a daemon to dispatch to, advertised only when the daemon admits them for the session, and a
 //! call by name forwarded to the daemon rather than run against `TDDY_SESSION_DIR` here.
 //!
@@ -24,15 +24,15 @@
 
 use serial_test::serial;
 use tddy_tool_engine::agent_tool_defs::agent_tool_defs;
-use tddy_tool_engine::work_item_annotation_tools::WORK_ITEM_ANNOTATION_TOOL_NAMES;
-use tddy_tool_engine::work_item_commit_flow_tools::WORK_ITEM_COMMIT_FLOW_TOOL_NAMES;
-use tddy_tool_engine::work_item_git_tools::WORK_ITEM_GIT_TOOL_NAMES;
-use tddy_tool_engine::work_item_link_tools::WORK_ITEM_LINK_TOOL_NAMES;
-use tddy_tool_engine::work_queue_limits_tools::WORK_QUEUE_LIMITS_TOOL_NAMES;
-use tddy_tool_engine::work_queue_lineage_tools::WORK_QUEUE_LINEAGE_TOOL_NAMES;
-use tddy_tool_engine::work_queue_schedule_tools::WORK_QUEUE_SCHEDULE_TOOL_NAMES;
-use tddy_tool_engine::work_queue_tools::WORK_QUEUE_TOOL_NAMES;
-use tddy_tool_engine::work_queue_waves_tools::WORK_QUEUE_WAVES_TOOL_NAMES;
+use tddy_tool_engine_session_tools::work_item_annotation_tools::WORK_ITEM_ANNOTATION_TOOL_NAMES;
+use tddy_tool_engine_session_tools::work_item_commit_flow_tools::WORK_ITEM_COMMIT_FLOW_TOOL_NAMES;
+use tddy_tool_engine_session_tools::work_item_git_tools::WORK_ITEM_GIT_TOOL_NAMES;
+use tddy_tool_engine_session_tools::work_item_link_tools::WORK_ITEM_LINK_TOOL_NAMES;
+use tddy_tool_engine_session_tools::work_queue_limits_tools::WORK_QUEUE_LIMITS_TOOL_NAMES;
+use tddy_tool_engine_session_tools::work_queue_lineage_tools::WORK_QUEUE_LINEAGE_TOOL_NAMES;
+use tddy_tool_engine_session_tools::work_queue_schedule_tools::WORK_QUEUE_SCHEDULE_TOOL_NAMES;
+use tddy_tool_engine_session_tools::work_queue_tools::WORK_QUEUE_TOOL_NAMES;
+use tddy_tool_engine_session_tools::work_queue_waves_tools::WORK_QUEUE_WAVES_TOOL_NAMES;
 use tddy_tools::server::{PermissionServer, UNKNOWN_TOOL_REJECTION};
 
 /// The registry's tool names, bare: the router and the dispatch mirror both key off the bare tool

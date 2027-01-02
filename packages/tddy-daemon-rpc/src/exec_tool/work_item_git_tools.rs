@@ -1,4 +1,4 @@
-//! The PR-stack git tools ([`tddy_tool_engine::work_item_git_tools`]) answered on this daemon
+//! The PR-stack git tools ([`tddy_tool_engine_session_tools::work_item_git_tools`]) answered on this daemon
 //! (`#orchestrators` 10/11).
 //!
 //! Routed from `run_locally` beside the plan tools ([`super::work_queue_tools`]) and classified the same
@@ -35,12 +35,14 @@ use tddy_host_service_api::api::github_cli::HostGithubCli;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{ExecuteToolRequest, ExecuteToolResponse};
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
-use tddy_tool_engine::work_item_git_tools::{
+use tddy_tool_engine_contract::ToolOutcome;
+use tddy_tool_engine_session_tools::work_item_git_tools::{
     execute_stack_git_tool, WorkItemGitOp, WorkItemGitToolPort,
 };
-use tddy_tool_engine::work_queue_access::WorkQueueAccess;
-use tddy_tool_engine::work_queue_tools::{addressed_stack_id, WorkQueueCaller, WorkQueueToolPort};
-use tddy_tool_engine::ToolOutcome;
+use tddy_tool_engine_session_tools::work_queue_access::WorkQueueAccess;
+use tddy_tool_engine_session_tools::work_queue_tools::{
+    addressed_stack_id, WorkQueueCaller, WorkQueueToolPort,
+};
 
 use super::project_home::caller::record_call;
 use super::work_queue_tools::{work_queue_caller_of, AttachedGithub};
@@ -70,7 +72,9 @@ impl ExecToolRpcHandler {
                     "tool {tool} is served only to a session that owns a work queue"
                 ))
             })?;
-        if !tddy_tool_engine::work_item_git_tools::is_stack_git_tool_offered_to(access, tool) {
+        if !tddy_tool_engine_session_tools::work_item_git_tools::is_stack_git_tool_offered_to(
+            access, tool,
+        ) {
             return Err(Status::permission_denied(format!(
                 "tool {tool} is not offered to a session that only a work queue addresses: the git \
                  tools are served to a queue's owner alone"
@@ -123,8 +127,10 @@ impl ExecToolRpcHandler {
         req: &ExecuteToolRequest,
         sessions_base: &Path,
     ) -> Result<Option<ExecuteToolResponse>, Status> {
-        if !tddy_tool_engine::work_group_session_tools::is_work_group_session_tool(&req.tool_name)
-            && req.tool_name != tddy_tool_engine::work_group_tools::WORK_GROUP_SPAWN_SESSION
+        if !tddy_tool_engine_session_tools::work_group_session_tools::is_work_group_session_tool(
+            &req.tool_name,
+        ) && req.tool_name
+            != tddy_tool_engine_session_tools::work_group_tools::WORK_GROUP_SPAWN_SESSION
         {
             return Ok(None);
         }
@@ -180,7 +186,7 @@ impl ExecToolRpcHandler {
             Ok(args) => args,
             Err(status) => return refused_response(status),
         };
-        if *tool == tddy_tool_engine::work_group_tools::WORK_GROUP_SPAWN_SESSION {
+        if *tool == tddy_tool_engine_session_tools::work_group_tools::WORK_GROUP_SPAWN_SESSION {
             if let Err(status) =
                 admit_the_queues_owner(&self.fs, sessions_base, caller, tool, &args)
             {
@@ -309,13 +315,14 @@ fn admit_the_queues_owner(
     let queue_id = addressed_stack_id(caller, tool, args.queue_id.as_deref())
         .map_err(|why| Status::permission_denied(format!("tool {tool} is refused: {why}")))?
         .ok_or_else(|| Status::permission_denied(format!("tool {tool} names no work queue")))?;
-    let access = tddy_tool_engine::work_queue_tools::caller_records::access_to_queue_here(
-        fs,
-        sessions_base,
-        caller,
-        &queue_id,
-    )
-    .map_err(|why| Status::permission_denied(format!("tool {tool} is refused: {why}")))?;
+    let access =
+        tddy_tool_engine_session_tools::work_queue_tools::caller_records::access_to_queue_here(
+            fs,
+            sessions_base,
+            caller,
+            &queue_id,
+        )
+        .map_err(|why| Status::permission_denied(format!("tool {tool} is refused: {why}")))?;
     if access != WorkQueueAccess::Owner {
         return Err(Status::permission_denied(format!(
             "tool {tool} is served only to the session that owns work queue {queue_id}"
@@ -368,7 +375,7 @@ impl WorkItemGitToolPort for DaemonStackGitTools {
         &self,
         caller: &WorkQueueCaller,
         queue_id: &str,
-    ) -> Result<tddy_tool_engine::work_queue_access::WorkQueueAccess, String> {
+    ) -> Result<tddy_tool_engine_session_tools::work_queue_access::WorkQueueAccess, String> {
         self.stacks.access_to(caller, queue_id).await
     }
 

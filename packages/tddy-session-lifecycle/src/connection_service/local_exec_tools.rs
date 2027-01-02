@@ -25,9 +25,9 @@ use tddy_subagent_worktree_api::api::conversation_id::ConversationId;
 use tddy_subagent_worktree_api::api::conversation_worktrees::ConversationWorktreeSource;
 use tddy_task_api::api::Tasks;
 use tddy_tool_engine_api::api::exec_tools::ExecToolCall;
-use tddy_tool_engine_api::api::outcome::ToolOutcome;
 use tddy_tool_engine_api::api::session_tools::SessionTools;
 use tddy_tool_engine_api::api::shell_exec_tools::ShellExecToolCall;
+use tddy_tool_engine_contract::ToolOutcome;
 
 use super::agent_roster;
 use super::jail_relaunch::JailRelaunch;

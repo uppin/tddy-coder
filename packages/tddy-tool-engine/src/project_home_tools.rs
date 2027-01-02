@@ -81,9 +81,9 @@ pub use crate::project_home_listing::{ListProjectSessionsResult, ListedSession, 
 
 pub(crate) use crate::project_home_target_host::target_host_property;
 pub use crate::project_home_target_host::{
-    is_project_home_target_tool, is_worktree_target_tool, retarget_args, target_daemon_instance_id,
-    TARGET_DAEMON_INSTANCE_ID,
+    is_project_home_target_tool, is_worktree_target_tool, retarget_args,
 };
+pub(crate) use tddy_tool_engine_session_tools::target_host::TARGET_DAEMON_INSTANCE_ID;
 
 /// What the tools need from the daemon.
 ///
