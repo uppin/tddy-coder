@@ -74,7 +74,8 @@ Under `packages/tddy-session-lifecycle/src`, in `connection_service/` unless a p
 ## Draft PR contract
 
 - [x] Commit 1: this changeset.
-- [ ] Commit 2: `P295.json` is deleted; `//tools/flat-dependencies:all` fails on exactly that edge.
+- [x] Commit 2: `P295.json` is deleted.
+- [x] `//tools/flat-dependencies:all` with it deleted: `guard_test` fails on exactly this edge (1 of its 65 tests); the other three targets pass.
 - No stubs are pushed.
 
 ## Plan
@@ -137,7 +138,7 @@ Its callers do not change. `handler_state.rs:387` clones it; the ssh-key handler
 
 - The 13 modules at `:61` go. Callers outside the crate, all in `tddy-daemon/src/runtime`, name `tddy_host_service` directly: `identity.rs`, `mount.rs`, `mount_accounts.rs`,
   `mount_host/git_key_gate.rs`, `mount_host/open_shared.rs` (17 uses). Inside: `handler_state.rs:30` and `test_util.rs:352`, for `multi_host`.
-- `tddy_session_lifecycle::peer_routing` has 112 uses in about 105 files of six packages, nearly all tests. The line stays and names the interface:
+- `tddy_session_lifecycle::peer_routing` has 112 uses in 109 files of six packages, nearly all tests. The line stays and names the interface:
   `pub use tddy_host_service_api::api::peer_routing;`. It is not new, and nothing in this PR moved behind it. See _Decisions_ 4.
 
 ### 5. Tests
@@ -174,7 +175,7 @@ Taken by the planning agent, 2027-01-02.
    In one PR with this it would be 4/5 or more, on files four open PRs edit. The `gh` fields changed here are a part of it already done.
 2. **A refusing `gh`, not an `Option`.** Alternative: `Option` with a check at each of five readers. One named refusal is the same answer everywhere. It is not a fallback: it runs nothing.
 3. **The process-wide agent lookup of #1719 is used**, not a second one on the host. Agent launch reads that one for the same sessions.
-4. **`peer_routing` is re-pointed, not dropped.** Dropping it is a path edit in about 105 files and cuts nothing. Alternative: a script, in a PR of its own.
+4. **`peer_routing` is re-pointed, not dropped.** Dropping it is a path edit in 109 files and cuts nothing. Alternative: a script, in a PR of its own.
 5. **Self-review of the contract against this changeset:** the one deleted row is the one the plan cuts; P138 is not deleted.
 
 ## Green wave
