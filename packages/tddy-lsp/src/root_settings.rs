@@ -12,6 +12,7 @@ use tokio::process::Command;
 use crate::allowlist::LaunchSpec;
 use crate::error::LspError;
 use crate::spawn_observer::{ProcessOutcome, ProcessStart, SpawnObserver};
+use crate::stderr_tail::quoted;
 
 /// The purpose a settings command is recorded under.
 const SETTINGS_COMMAND: &str = "language-server-settings";
@@ -92,7 +93,11 @@ async fn run(
     }
     let stderr = String::from_utf8_lossy(&output.stderr);
     let lines: Vec<&str> = stderr.trim().lines().collect();
-    let tail = lines[lines.len().saturating_sub(SAID_LINES)..].join("\n");
+    let tail: Vec<String> = lines[lines.len().saturating_sub(SAID_LINES)..]
+        .iter()
+        .map(|line| quoted(line))
+        .collect();
+    let tail = tail.join("\n");
     Err(format!("{shown} failed ({}):\n{tail}", output.status))
 }
 
