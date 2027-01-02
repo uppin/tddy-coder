@@ -23,6 +23,9 @@ only `HOME`, `USER`, `LOGNAME`, `TMPDIR`, `TERM` and that `PATH`, and takes `USE
   prints nothing for an action it did not run again, so they are read from each compile's
   `<output>.rustc-output`, found with `aquery`; the number of compile actions sharing a crate root is the
   number of compilation units the tidy needs.
+- **Every output is on disk afterwards** (`--remote_download_outputs=all`). Otherwise Bazel deletes an
+  output it takes from a cache and leaves it in the cache. rust-analyzer loads the macro libraries among
+  them from disk, and gives no hover without them.
 - **`manual` targets** are left out of the query, as `build` leaves them out.
 - **What was not compiled.** After a passing apply, a `query` lists the sources of everything the build
   compiles; each `.rs` file the run wrote that is not among them is named `not checked: …`. A test a
