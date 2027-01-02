@@ -47,5 +47,6 @@ tddy-core = { path = "../tddy-core" }
 tddy-daemon-rpc = { path = "../tddy-daemon-rpc" }
 tddy-session-lifecycle = { path = "../tddy-session-lifecycle" }
 tddy-spawn = { path = "../tddy-spawn" }
+tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tddy-testing-commons = { path = "../tddy-testing-commons" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }

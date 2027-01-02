@@ -18,7 +18,8 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_session_lifecycle::claude_cli_session::{CliSessionManager, PtyHandle};
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
@@ -100,7 +101,11 @@ fn make_service(
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ));
-    (service.terminal_session_service(), cfg_dir, sessions)
+    (
+        TerminalSessionServiceImpl::new(service.terminal_session_ports()),
+        cfg_dir,
+        sessions,
+    )
 }
 
 /// A stub agent CLI that behaves like a mouse-driven TUI: enable SGR mouse tracking, emit far

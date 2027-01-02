@@ -1,4 +1,4 @@
-//! Adapters binding the daemon's own terminal owners to [`tddy_terminal_rpc::api`]'s traits, so
+//! Adapters binding the daemon's own terminal owners to [`tddy_terminal_rpc_api::api`]'s traits, so
 //! every terminal RPC — whichever coordinate it arrives on — is served by the one streaming bridge
 //! in `tddy-terminal-rpc`.
 //!
@@ -17,7 +17,7 @@ use tddy_daemon_sandbox::sandbox_session::{SandboxSessionManager, SandboxSession
 use tddy_daemon_sandbox::tab_jails::TabJails;
 use tddy_task_api::api::Tasks;
 use tddy_task_terminal::TerminalCapture;
-use tddy_terminal_rpc::api::MAIN_TERMINAL_ID;
+use tddy_terminal_rpc_api::api::MAIN_TERMINAL_ID;
 use tokio::sync::{broadcast, watch};
 
 use crate::cli_session_manager::{CliSessionManager, PtyHandle};
@@ -42,7 +42,7 @@ impl DaemonTerminalSession {
 }
 
 #[async_trait]
-impl tddy_terminal_rpc::api::TerminalSession for DaemonTerminalSession {
+impl tddy_terminal_rpc_api::api::TerminalSession for DaemonTerminalSession {
     fn capture(&self) -> Arc<Mutex<TerminalCapture>> {
         Arc::clone(&self.handle.capture)
     }
@@ -102,7 +102,7 @@ impl SandboxTerminalSession {
 }
 
 #[async_trait]
-impl tddy_terminal_rpc::api::TerminalSession for SandboxTerminalSession {
+impl tddy_terminal_rpc_api::api::TerminalSession for SandboxTerminalSession {
     fn capture(&self) -> Arc<Mutex<TerminalCapture>> {
         Arc::clone(&self.state.capture)
     }
@@ -170,7 +170,7 @@ impl tddy_terminal_rpc::api::TerminalSession for SandboxTerminalSession {
     }
 }
 
-/// A [`TerminalSessionStore`](tddy_terminal_rpc::api::TerminalSessionStore) over both of the
+/// A [`TerminalSessionStore`](tddy_terminal_rpc_api::api::TerminalSessionStore) over both of the
 /// daemon's terminal owners. Auth (session-token resolution + OS-user mapping) and control-token
 /// checks remain the caller's responsibility — this store only resolves the live terminal.
 #[derive(Clone)]
@@ -320,17 +320,17 @@ impl DaemonTerminalSessionStore {
         &self,
         session_id: &str,
         terminal_id: &str,
-    ) -> Option<Arc<dyn tddy_terminal_rpc::api::TerminalSession>> {
+    ) -> Option<Arc<dyn tddy_terminal_rpc_api::api::TerminalSession>> {
         if let Some(jail) = self.tab_jails.get(session_id, terminal_id).await {
             return Some(Arc::new(SandboxTerminalSession::new(jail))
-                as Arc<dyn tddy_terminal_rpc::api::TerminalSession>);
+                as Arc<dyn tddy_terminal_rpc_api::api::TerminalSession>);
         }
         self.manager
             .get_terminal(session_id, terminal_id)
             .await
             .map(|handle| {
                 Arc::new(DaemonTerminalSession::new(handle))
-                    as Arc<dyn tddy_terminal_rpc::api::TerminalSession>
+                    as Arc<dyn tddy_terminal_rpc_api::api::TerminalSession>
             })
     }
 
@@ -370,7 +370,7 @@ impl DaemonTerminalSessionStore {
 }
 
 #[async_trait]
-impl tddy_terminal_rpc::api::TerminalSessionStore for DaemonTerminalSessionStore {
+impl tddy_terminal_rpc_api::api::TerminalSessionStore for DaemonTerminalSessionStore {
     /// A sandboxed session wins the lookup for its main: while a session is running in a jail its
     /// main PTY is the jail's, and the CLI manager holds nothing for it.
     ///
@@ -380,20 +380,20 @@ impl tddy_terminal_rpc::api::TerminalSessionStore for DaemonTerminalSessionStore
         &self,
         session_id: &str,
         terminal_id: &str,
-    ) -> Option<Arc<dyn tddy_terminal_rpc::api::TerminalSession>> {
+    ) -> Option<Arc<dyn tddy_terminal_rpc_api::api::TerminalSession>> {
         if terminal_id != MAIN_TERMINAL_ID {
             return self.tab_terminal(session_id, terminal_id).await;
         }
         if let Some(state) = self.sandboxes.get(session_id).await {
             return Some(Arc::new(SandboxTerminalSession::new(state))
-                as Arc<dyn tddy_terminal_rpc::api::TerminalSession>);
+                as Arc<dyn tddy_terminal_rpc_api::api::TerminalSession>);
         }
         self.manager
             .get_terminal(session_id, terminal_id)
             .await
             .map(|handle| {
                 Arc::new(DaemonTerminalSession::new(handle))
-                    as Arc<dyn tddy_terminal_rpc::api::TerminalSession>
+                    as Arc<dyn tddy_terminal_rpc_api::api::TerminalSession>
             })
     }
 }

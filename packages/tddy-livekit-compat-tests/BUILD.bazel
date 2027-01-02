@@ -31,6 +31,7 @@ tddy_rust_crate(
         "//packages/tddy-service-interface",
         "//packages/tddy-task",
         "//packages/tddy-terminal-rpc",
+        "//packages/tddy-terminal-rpc/proto:tddy-terminal-rpc-proto",
         "//packages/tddy-testing-commons",
         "//packages/tddy-tool-engine",
         "//packages/tddy-tui",

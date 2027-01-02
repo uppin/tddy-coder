@@ -24,7 +24,8 @@ use tddy_service_interface::proto::session::{
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_terminal_rpc::api::MAIN_TERMINAL_ID;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
@@ -388,8 +389,7 @@ async fn a_fresh_daemon_reattaches_the_main_terminal_on_first_stream_without_res
     let mut finished = fresh.watching_reattaches();
 
     // When a client first streams the session's main terminal from the fresh daemon
-    let streamed = fresh
-        .terminal_session_service()
+    let streamed = TerminalSessionServiceImpl::new(fresh.terminal_session_ports())
         .stream_terminal_output(Request::direct(StreamTerminalOutputRequest {
             session_token: VALID_TOKEN.to_string(),
             session_id: session_id.clone(),
@@ -446,8 +446,7 @@ async fn a_fresh_daemon_serves_the_reattached_agents_tool_socket_again() {
     );
 
     // When a client first streams the session's main terminal from the fresh daemon
-    let streamed = fresh
-        .terminal_session_service()
+    let streamed = TerminalSessionServiceImpl::new(fresh.terminal_session_ports())
         .stream_terminal_output(Request::direct(StreamTerminalOutputRequest {
             session_token: VALID_TOKEN.to_string(),
             session_id: session_id.clone(),
@@ -713,7 +712,7 @@ async fn first_stream_of_the_main_terminal(
     host: &DaemonSessionHost,
     session_id: &str,
 ) -> Result<(), tddy_rpc::Status> {
-    host.terminal_session_service()
+    TerminalSessionServiceImpl::new(host.terminal_session_ports())
         .stream_terminal_output(Request::direct(StreamTerminalOutputRequest {
             session_token: VALID_TOKEN.to_string(),
             session_id: session_id.to_string(),

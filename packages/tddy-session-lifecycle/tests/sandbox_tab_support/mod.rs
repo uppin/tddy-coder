@@ -34,12 +34,13 @@ use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_task_terminal::TerminalCapture;
 use tddy_terminal_rpc::api::TerminalSessionStore;
 use tddy_terminal_rpc::bridge::DEFAULT_INITIAL_FRAME_BYTES;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::serve_stream_terminal_output_with;
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     LaunchNode as WireLaunchNode, ListTerminalSessionsRequest, StartTerminalSessionRequest,
     StopTerminalSessionRequest, StreamReplayMode, StreamTerminalOutputRequest, TerminalSessionInfo,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
-use tddy_terminal_rpc::serve_stream_terminal_output_with;
 use tddy_testing_commons::stub_scripts::a_stub_agent_script;
 use tddy_testing_commons::wait::eventually_awaiting;
 use tokio::sync::{broadcast, mpsc};
@@ -402,8 +403,7 @@ impl SandboxedTabDaemon {
     }
 
     async fn start_tab(&self, kind: &str, wrappers: Vec<WireLaunchNode>) -> Result<String, Status> {
-        self.host
-            .terminal_session_service()
+        TerminalSessionServiceImpl::new(self.host.terminal_session_ports())
             .start_terminal_session(Request::direct(StartTerminalSessionRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: JAILED_SESSION_ID.to_string(),
@@ -417,8 +417,7 @@ impl SandboxedTabDaemon {
     }
 
     pub async fn closes_the_tab(&self, terminal_id: &str) {
-        self.host
-            .terminal_session_service()
+        TerminalSessionServiceImpl::new(self.host.terminal_session_ports())
             .stop_terminal_session(Request::direct(StopTerminalSessionRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: JAILED_SESSION_ID.to_string(),
@@ -450,8 +449,7 @@ impl SandboxedTabDaemon {
 
     /// The session's terminals, as `ListTerminalSessions` reports them.
     pub async fn listed_terminals(&self) -> Vec<TerminalSessionInfo> {
-        self.host
-            .terminal_session_service()
+        TerminalSessionServiceImpl::new(self.host.terminal_session_ports())
             .list_terminal_sessions(Request::direct(ListTerminalSessionsRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: JAILED_SESSION_ID.to_string(),

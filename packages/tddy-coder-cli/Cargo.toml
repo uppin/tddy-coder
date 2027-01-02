@@ -57,6 +57,7 @@ tddy-workflow-recipes = { path = "../tddy-workflow-recipes" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 
 [dev-dependencies]
+tddy-terminal-rpc-interface = { path = "../tddy-terminal-rpc-interface" }
 # The tool host the coding-agent suites resolve their stubs on.
 tddy-actions-contract = { path = "../tddy-actions/contract" }
 tddy-actions-testing = { path = "../tddy-actions/testing" }

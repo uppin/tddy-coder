@@ -29,7 +29,8 @@ use tddy_service_interface::proto::session::{
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     ListTerminalSessionsRequest, StartTerminalSessionRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
@@ -354,8 +355,7 @@ impl ResumeRosterDaemon {
 
     /// Open a tab of `kind` on the session through the daemon.
     pub async fn opens_a_tab(&self, kind: &str) -> String {
-        self.host
-            .terminal_session_service()
+        TerminalSessionServiceImpl::new(self.host.terminal_session_ports())
             .start_terminal_session(Request::direct(StartTerminalSessionRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: RESUMED_SESSION_ID.to_string(),
@@ -404,8 +404,7 @@ impl ResumeRosterDaemon {
 
     /// The terminal ids `ListTerminalSessions` reports for the session.
     pub async fn listed_terminal_ids(&self) -> BTreeSet<String> {
-        self.host
-            .terminal_session_service()
+        TerminalSessionServiceImpl::new(self.host.terminal_session_ports())
             .list_terminal_sessions(Request::direct(ListTerminalSessionsRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: RESUMED_SESSION_ID.to_string(),

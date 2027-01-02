@@ -18,7 +18,8 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     ListTmuxSessionsRequest, StartTerminalSessionRequest, StopTerminalSessionRequest,
     TerminalSessionService as TerminalSessionServiceTrait, TmuxSessionInfo,
 };
@@ -132,8 +133,10 @@ pub async fn a_daemon_with_a_running_session() -> TmuxTabDaemon {
             .with_pty_spawner(tddy_pty_testing::a_pty_spawner()),
     );
     start_main_terminal(&manager, worktree.path()).await;
-    let service = session_host(config, data_dir.path().to_path_buf(), Arc::clone(&manager))
-        .terminal_session_service();
+    let service = TerminalSessionServiceImpl::new(
+        session_host(config, data_dir.path().to_path_buf(), Arc::clone(&manager))
+            .terminal_session_ports(),
+    );
     TmuxTabDaemon {
         service,
         manager,

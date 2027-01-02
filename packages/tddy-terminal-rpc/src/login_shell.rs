@@ -2,7 +2,7 @@
 //!
 //! Moved out of `tddy-daemon`'s `pty_runtime.rs` by `#unbundle` node 6: it is a passwd lookup with
 //! no daemon state behind it, and it answers a question this crate's
-//! [`StartTerminalSession`](crate::proto::terminal_session::TerminalSessionService::start_terminal_session)
+//! [`StartTerminalSession`](tddy_terminal_rpc_proto::proto::terminal_session::TerminalSessionService::start_terminal_session)
 //! handler asks — so the host's [`TerminalRoster`](crate::service::TerminalRoster) is handed a
 //! resolved shell path and only has to spawn it.
 //!

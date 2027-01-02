@@ -599,6 +599,7 @@ impl FacilitatingDaemon {
         // calls one through a room. The exec tool read through a room is `tddy-daemon-rpc`'s
         // `session_room_exec_tool_acceptance.rs`.
         let service = host
+            .with_terminal_serving(Arc::new(tddy_terminal_rpc::ServedTerminals))
             .with_rpc_families(Arc::new(RpcFamiliesNotUnderTest))
             .with_session_tokens(tokens.clone());
         let room_service = match plugin {

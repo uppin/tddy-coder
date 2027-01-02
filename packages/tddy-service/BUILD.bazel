@@ -21,7 +21,7 @@ tddy_rust_crate(
     # `.proto` texts that moved to the interface crate.
     test_data = [
         "//:workspace-cargo-files",
-        "//packages/tddy-terminal-rpc:proto/terminal_session.proto",
+        "//packages/tddy-terminal-rpc/proto:terminal_session.proto",
         "//packages/tddy-service-interface:protos",
     ],
 )

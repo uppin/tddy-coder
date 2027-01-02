@@ -1,4 +1,4 @@
-//! `TerminalKind::from_wrapped_request` with a `sandbox` wrapper: the login shell run in a jail of
+//! `requested_wrapped_kind` with a `sandbox` wrapper: the login shell run in a jail of
 //! its own is accepted, and nothing but an agent is (`terminal_kind_sandbox_agent_unit`,
 //! `#session-liveness` 7/8) — a sandbox wraps no other wrapper.
 //!
@@ -8,8 +8,8 @@ use std::collections::HashMap;
 
 use pretty_assertions::assert_eq;
 use tddy_rpc::Code;
-use tddy_terminal_rpc::proto::terminal_session::LaunchNode;
-use tddy_terminal_rpc::{TerminalKind, SANDBOX_WRAPPER_KIND};
+use tddy_terminal_rpc::{requested_wrapped_kind, TerminalKind, SANDBOX_WRAPPER_KIND};
+use tddy_terminal_rpc_proto::proto::terminal_session::LaunchNode;
 
 fn a_wrapper(kind: &str) -> LaunchNode {
     LaunchNode {
@@ -21,7 +21,7 @@ fn a_wrapper(kind: &str) -> LaunchNode {
 #[test]
 fn bash_wrapped_in_sandbox_is_a_sandboxed_shell() {
     // When
-    let kind = TerminalKind::from_wrapped_request("bash", "", &[a_wrapper(SANDBOX_WRAPPER_KIND)])
+    let kind = requested_wrapped_kind("bash", "", &[a_wrapper(SANDBOX_WRAPPER_KIND)])
         .expect("a jailed shell");
 
     // Then
@@ -31,7 +31,7 @@ fn bash_wrapped_in_sandbox_is_a_sandboxed_shell() {
 #[test]
 fn an_empty_kind_wrapped_in_sandbox_is_a_sandboxed_shell() {
     // When
-    let kind = TerminalKind::from_wrapped_request(" ", "", &[a_wrapper(SANDBOX_WRAPPER_KIND)])
+    let kind = requested_wrapped_kind(" ", "", &[a_wrapper(SANDBOX_WRAPPER_KIND)])
         .expect("a jailed shell");
 
     // Then
@@ -42,8 +42,7 @@ fn an_empty_kind_wrapped_in_sandbox_is_a_sandboxed_shell() {
 fn a_tmux_attach_wrapped_in_sandbox_is_refused() {
     // When
     let refusal =
-        TerminalKind::from_wrapped_request("tmux", "work", &[a_wrapper(SANDBOX_WRAPPER_KIND)])
-            .unwrap_err();
+        requested_wrapped_kind("tmux", "work", &[a_wrapper(SANDBOX_WRAPPER_KIND)]).unwrap_err();
 
     // Then
     assert_eq!(refusal.code(), Code::InvalidArgument);
@@ -52,7 +51,7 @@ fn a_tmux_attach_wrapped_in_sandbox_is_refused() {
 #[test]
 fn a_sandbox_wrapping_a_tmux_wrapper_is_refused_naming_it() {
     // When
-    let refusal = TerminalKind::from_wrapped_request(
+    let refusal = requested_wrapped_kind(
         "claude-cli",
         "",
         &[a_wrapper(SANDBOX_WRAPPER_KIND), a_wrapper("tmux")],
@@ -71,7 +70,7 @@ fn a_sandbox_wrapping_a_tmux_wrapper_is_refused_naming_it() {
 #[test]
 fn a_shell_in_a_sandbox_inside_a_sandbox_is_refused() {
     // When
-    let refusal = TerminalKind::from_wrapped_request(
+    let refusal = requested_wrapped_kind(
         "bash",
         "",
         &[

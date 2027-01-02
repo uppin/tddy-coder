@@ -16,7 +16,8 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::{Code, Request};
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     StartTerminalSessionRequest, TerminalSessionService as TerminalSessionServiceTrait,
 };
 use tddy_testing_commons::stub_scripts::a_stub_agent_script;
@@ -71,8 +72,10 @@ fn a_daemon() -> DormantTabDaemon {
     let (config_dir, config) = a_config_naming_muse(&muse);
     let data_dir = tempfile::tempdir().unwrap();
     let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
-    let service = session_host(config, data_dir.path().to_path_buf(), Arc::clone(&manager))
-        .terminal_session_service();
+    let service = TerminalSessionServiceImpl::new(
+        session_host(config, data_dir.path().to_path_buf(), Arc::clone(&manager))
+            .terminal_session_ports(),
+    );
     DormantTabDaemon {
         service,
         manager,

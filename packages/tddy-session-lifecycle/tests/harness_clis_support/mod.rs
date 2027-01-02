@@ -39,7 +39,8 @@ use tddy_service_interface::proto::session::{
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
@@ -511,9 +512,7 @@ impl AHarnessDaemon {
     /// the broadcast by design, so bytes a stub prints around that moment are gone — which made a
     /// report lose lines such as `cwd` on a loaded host.
     pub async fn stub_report(&self, session_id: &str) -> AStubReport {
-        let mut stream = self
-            .service
-            .terminal_session_service()
+        let mut stream = TerminalSessionServiceImpl::new(self.service.terminal_session_ports())
             .stream_terminal_output(Request::direct(StreamTerminalOutputRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: session_id.to_string(),

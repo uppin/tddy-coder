@@ -21,7 +21,8 @@ use tddy_sandbox_fixtures::{
 use tddy_service::proto::session::{SessionService as SessionServiceTrait, StartSessionRequest};
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
@@ -229,8 +230,7 @@ async fn collect_terminal_text_until(
     deadline: Duration,
     needle: &str,
 ) -> String {
-    let resp = service
-        .terminal_session_service()
+    let resp = TerminalSessionServiceImpl::new(service.terminal_session_ports())
         .stream_terminal_output(Request::direct(StreamTerminalOutputRequest {
             session_token: VALID_TOKEN.to_string(),
             session_id: session_id.to_string(),

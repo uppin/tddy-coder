@@ -8,20 +8,17 @@ tddy_rust_crate(
         "//packages/tddy-pty/api:api",
         "//packages/tddy-room-client",
         "//packages/tddy-rpc",
-                "//packages/tddy-service-interface",
+        "//packages/tddy-service-interface",
         "//packages/tddy-task/api",
         "//packages/tddy-task/terminal:tddy-task-terminal",
+        "//packages/tddy-terminal-rpc/proto:tddy-terminal-rpc-proto",
     ],
     dev_deps = [
         "//packages/tddy-fs-testing",
         "//packages/tddy-testing-commons",
     ],
-    # build.rs: a prost pass with the RpcService generator, a tonic pass into OUT_DIR/tonic_terminal_session/,
-    # and a descriptor set.
-    build_script = True,
-    build_deps = ["//packages/tddy-codegen"],
-    protoc = True,
+    per_test_data = {
+        # Reads the schema, which is the `proto` part's file.
+        "tests/terminal_session_service_acceptance.rs": ["//packages/tddy-terminal-rpc/proto:terminal_session.proto"],
+    },
 )
-
-# The `.proto` alone, for tests of other crates that read it (`tddy-service`'s `unbundle_service_split`).
-exports_files(["proto/terminal_session.proto"])

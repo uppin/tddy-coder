@@ -19,7 +19,8 @@ use tddy_service_interface::proto::session::{
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     LaunchNode as WireLaunchNode, ListTerminalSessionsRequest, StartTerminalSessionRequest,
     StopTerminalSessionRequest, TerminalSessionInfo,
     TerminalSessionService as TerminalSessionServiceTrait,
@@ -320,8 +321,7 @@ impl TabDaemon {
         tmux_session: &str,
         wrappers: Vec<WireLaunchNode>,
     ) -> Result<String, tddy_rpc::Status> {
-        self.host
-            .terminal_session_service()
+        TerminalSessionServiceImpl::new(self.host.terminal_session_ports())
             .start_terminal_session(Request::direct(StartTerminalSessionRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: TAB_SESSION_ID.to_string(),
@@ -335,8 +335,7 @@ impl TabDaemon {
     }
 
     pub async fn closes_the_tab(&self, terminal_id: &str) {
-        self.host
-            .terminal_session_service()
+        TerminalSessionServiceImpl::new(self.host.terminal_session_ports())
             .stop_terminal_session(Request::direct(StopTerminalSessionRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: TAB_SESSION_ID.to_string(),
@@ -349,8 +348,7 @@ impl TabDaemon {
 
     /// The session's terminals, as `ListTerminalSessions` reports them.
     pub async fn listed_terminals(&self) -> Vec<TerminalSessionInfo> {
-        self.host
-            .terminal_session_service()
+        TerminalSessionServiceImpl::new(self.host.terminal_session_ports())
             .list_terminal_sessions(Request::direct(ListTerminalSessionsRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: TAB_SESSION_ID.to_string(),

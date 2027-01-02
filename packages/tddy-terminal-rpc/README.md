@@ -1,6 +1,6 @@
 # tddy-terminal-rpc
 
-The terminal surface: the `terminal_session.TerminalSessionService` proto, its server, and the
+The terminal surface: the `terminal_session.TerminalSessionService` implementation and the
 transport-agnostic bridge that turns a live PTY into an RPC stream. Every terminal any tddy process
 serves — a daemon's claude-cli session, a jailed session, a coder's bash tab — is answered from here.
 
@@ -13,8 +13,9 @@ serves — a daemon's claude-cli session, a jailed session, a coder's bash tab �
 
 ## Architecture
 
-One crate owns the proto, the service implementation and the streaming bridge, and hosts supply only
-what differs between them through four traits: which terminal a `(session_id, terminal_id)` names,
+The protocol (messages, server, client) is the part `proto/` (`tddy-terminal-rpc-proto`); the host ports
+and their values are the interface `api/`. One crate owns the service implementation and the streaming
+bridge, and hosts supply only what differs between them, through port traits — among them which terminal a `(session_id, terminal_id)` names,
 who holds the control lease, how a login shell becomes a task, and which identity a session token
 belongs to. A host registers `build_terminal_session_entry` over any `tddy-rpc` transport (LiveKit,
 stdio, Connect-HTTP) and the generated `TerminalSessionServiceTonicAdapter` over gRPC, so the replay,

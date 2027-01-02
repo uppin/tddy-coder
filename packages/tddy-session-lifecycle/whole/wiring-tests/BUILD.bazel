@@ -62,6 +62,7 @@ tddy_rust_crate(
         "//packages/tddy-task/api:api",
         "//packages/tddy-task/contract:tddy-task-contract",
         "//packages/tddy-terminal-rpc",
+        "//packages/tddy-terminal-rpc/proto:tddy-terminal-rpc-proto",
         "//packages/tddy-testing-commons",
         "//packages/tddy-workspace-bins",
         "//packages/tddy-worktree-service",

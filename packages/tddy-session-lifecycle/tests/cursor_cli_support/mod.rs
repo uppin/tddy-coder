@@ -34,7 +34,8 @@ use tddy_service_interface::proto::session::{
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
@@ -487,9 +488,7 @@ impl ACursorDaemon {
     /// the broadcast by design, so what a stub prints around that moment is gone, `STUB-END`
     /// included.
     pub async fn stub_report(&self, session_id: &str) -> AStubReport {
-        let mut stream = self
-            .service
-            .terminal_session_service()
+        let mut stream = TerminalSessionServiceImpl::new(self.service.terminal_session_ports())
             .stream_terminal_output(Request::direct(StreamTerminalOutputRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: session_id.to_string(),

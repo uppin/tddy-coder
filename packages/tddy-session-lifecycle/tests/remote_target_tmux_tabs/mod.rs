@@ -16,7 +16,8 @@ use tddy_core::tab_roster::{
 };
 use tddy_rpc::{Code, Request, Status};
 use tddy_service_interface::proto::session::RestoredTabOutcome;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     LaunchNode as WireLaunchNode, ListTmuxSessionsRequest, StartTerminalSessionRequest,
     StopTerminalSessionRequest, TerminalSessionService as TerminalSessionServiceTrait,
 };
@@ -48,8 +49,7 @@ fn wrappers(kinds: &[&str]) -> Vec<WireLaunchNode> {
 impl ADaemonWithATarget {
     /// The tmux sessions the "+" menu of `session_id` lists, by name.
     async fn tmux_listing_of(&self, session_id: &str) -> Result<Vec<String>, Status> {
-        self.service
-            .terminal_session_service()
+        TerminalSessionServiceImpl::new(self.service.terminal_session_ports())
             .list_tmux_sessions(Request::direct(ListTmuxSessionsRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: session_id.to_string(),
@@ -73,8 +73,7 @@ impl ADaemonWithATarget {
         tmux_session: &str,
         wrapped_in: &[&str],
     ) -> Result<String, Status> {
-        self.service
-            .terminal_session_service()
+        TerminalSessionServiceImpl::new(self.service.terminal_session_ports())
             .start_terminal_session(Request::direct(StartTerminalSessionRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: session_id.to_string(),
@@ -89,8 +88,7 @@ impl ADaemonWithATarget {
 
     /// Close the tab `terminal_id`, as its tab's ✕ does.
     async fn closes_the_tab(&self, session_id: &str, terminal_id: &str) {
-        self.service
-            .terminal_session_service()
+        TerminalSessionServiceImpl::new(self.service.terminal_session_ports())
             .stop_terminal_session(Request::direct(StopTerminalSessionRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: session_id.to_string(),

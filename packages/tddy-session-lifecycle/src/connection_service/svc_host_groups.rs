@@ -226,7 +226,10 @@ pub(crate) struct HostInstalls {
         Option<Arc<dyn tddy_agent_launch::tab_target_shell::TabTargetShell>>,
     /// Which shell a restored shell or jailed tab runs; `None` until the composition root installs
     /// one with [`DaemonSessionHost::with_login_shells`].
-    pub(super) login_shells: Option<Arc<dyn tddy_terminal_rpc::api::LoginShells>>,
+    pub(super) login_shells: Option<Arc<dyn tddy_terminal_rpc_api::api::LoginShells>>,
+    /// What serves a session room's terminals; `None` until the composition root installs one with
+    /// [`DaemonSessionHost::with_terminal_serving`], which refuses to open a room until then.
+    pub(super) terminal_serving: Option<Arc<dyn tddy_terminal_rpc_api::api::TerminalServing>>,
     /// What opens the shell an exec tool of a session on an ssh host runs on; `None` until the
     /// composition root installs one with [`DaemonSessionHost::with_ssh_shells`], which refuses
     /// every such call.

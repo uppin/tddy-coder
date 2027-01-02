@@ -8,8 +8,7 @@ use std::path::PathBuf;
 
 use async_trait::async_trait;
 use tddy_task_terminal::CaptureRecording;
-use tddy_terminal_rpc::api::MAIN_TERMINAL_ID;
-use tddy_terminal_rpc::RecordedTerminalHistory;
+use tddy_terminal_rpc_api::api::{RecordedTerminalHistory, MAIN_TERMINAL_ID};
 
 // Defined beside the recorder that writes the file, and re-exported for the readers.
 pub use tddy_cli_sessions::cli_session_manager::{

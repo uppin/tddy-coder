@@ -17,7 +17,7 @@ use tddy_agent_launch::remote_agent_launch::{
 use tddy_agent_launch::restore_tabs::{agent_launch_node, new_target_agent_tab, NewTargetAgentTab};
 use tddy_core::tab_roster::{LaunchNode, TabEntry};
 use tddy_rpc::Status;
-use tddy_terminal_rpc::service::TerminalLaunch;
+use tddy_terminal_rpc_api::api::TerminalLaunch;
 
 use super::CliManagerTerminalRoster;
 

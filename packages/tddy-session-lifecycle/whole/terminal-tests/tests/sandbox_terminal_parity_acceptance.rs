@@ -43,13 +43,13 @@ use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
 use tddy_task_terminal::TerminalCapture;
 use tddy_terminal_rpc::api::TerminalSessionStore;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::{
+    serve_get_terminal_history_with, serve_send_terminal_input, serve_stream_terminal_output_with,
+};
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     ClaimTerminalControlRequest, GetTerminalHistoryRequest, SessionTerminalInput,
     SessionTerminalOutput, StreamReplayMode, StreamTerminalOutputRequest, TerminalHistoryChunk,
     TerminalSessionService as TerminalSessionServiceTrait,
-};
-use tddy_terminal_rpc::{
-    serve_get_terminal_history_with, serve_send_terminal_input, serve_stream_terminal_output_with,
 };
 use tokio::sync::{broadcast, mpsc};
 use tokio::time::{timeout, Duration};
@@ -709,7 +709,9 @@ impl ADaemonServingAJailedSession {
 
         ADaemonServingAJailedSession {
             _data_dir: data_dir,
-            terminals: daemon.terminal_session_service(),
+            terminals: tddy_terminal_rpc::TerminalSessionServiceImpl::new(
+                daemon.terminal_session_ports(),
+            ),
             _daemon: daemon,
             stdin_rx,
         }

@@ -1,4 +1,4 @@
-//! `TerminalKind::from_wrapped_request` for the tmux tabs of a target session (`#target-tmux` 2/2):
+//! `requested_wrapped_kind` for the tmux tabs of a target session (`#target-tmux` 2/2):
 //! a tmux attach or a new tmux session wrapped in `target` runs on the target, and an agent wrapped
 //! in `[target, tmux]` runs in tmux on the target. A target around a tmux wrapper around anything but
 //! an agent is still refused.
@@ -9,8 +9,10 @@ use std::collections::HashMap;
 
 use pretty_assertions::assert_eq;
 use tddy_rpc::Code;
-use tddy_terminal_rpc::proto::terminal_session::LaunchNode;
-use tddy_terminal_rpc::{TerminalKind, TARGET_WRAPPER_KIND, TMUX_WRAPPER_KIND};
+use tddy_terminal_rpc::{
+    requested_wrapped_kind, TerminalKind, TARGET_WRAPPER_KIND, TMUX_WRAPPER_KIND,
+};
+use tddy_terminal_rpc_proto::proto::terminal_session::LaunchNode;
 
 fn wrapped_in(kinds: &[&str]) -> Vec<LaunchNode> {
     kinds
@@ -25,9 +27,8 @@ fn wrapped_in(kinds: &[&str]) -> Vec<LaunchNode> {
 #[test]
 fn a_tmux_attach_wrapped_in_target_attaches_on_the_target() {
     // When
-    let kind =
-        TerminalKind::from_wrapped_request("tmux", "work", &wrapped_in(&[TARGET_WRAPPER_KIND]))
-            .expect("a tmux attach on the target");
+    let kind = requested_wrapped_kind("tmux", "work", &wrapped_in(&[TARGET_WRAPPER_KIND]))
+        .expect("a tmux attach on the target");
 
     // Then
     assert_eq!(
@@ -41,12 +42,8 @@ fn a_tmux_attach_wrapped_in_target_attaches_on_the_target() {
 #[test]
 fn a_new_tmux_session_wrapped_in_target_starts_on_the_target() {
     // When
-    let kind = TerminalKind::from_wrapped_request(
-        "tmux-new",
-        "scratch",
-        &wrapped_in(&[TARGET_WRAPPER_KIND]),
-    )
-    .expect("a new tmux session on the target");
+    let kind = requested_wrapped_kind("tmux-new", "scratch", &wrapped_in(&[TARGET_WRAPPER_KIND]))
+        .expect("a new tmux session on the target");
 
     // Then
     assert_eq!(
@@ -60,7 +57,7 @@ fn a_new_tmux_session_wrapped_in_target_starts_on_the_target() {
 #[test]
 fn an_agent_wrapped_in_target_then_tmux_runs_in_tmux_on_the_target() {
     // When
-    let kind = TerminalKind::from_wrapped_request(
+    let kind = requested_wrapped_kind(
         " claude-cli ",
         "",
         &wrapped_in(&[TARGET_WRAPPER_KIND, TMUX_WRAPPER_KIND]),
@@ -80,8 +77,7 @@ fn an_agent_wrapped_in_target_then_tmux_runs_in_tmux_on_the_target() {
 fn a_tmux_attach_on_the_target_without_a_session_is_refused() {
     // When
     let refusal =
-        TerminalKind::from_wrapped_request("tmux", " ", &wrapped_in(&[TARGET_WRAPPER_KIND]))
-            .unwrap_err();
+        requested_wrapped_kind("tmux", " ", &wrapped_in(&[TARGET_WRAPPER_KIND])).unwrap_err();
 
     // Then
     assert_eq!(refusal.code(), Code::InvalidArgument);
@@ -90,7 +86,7 @@ fn a_tmux_attach_on_the_target_without_a_session_is_refused() {
 #[test]
 fn an_agent_in_tmux_on_a_target_wrapping_anything_more_is_refused_naming_it() {
     // When
-    let refusal = TerminalKind::from_wrapped_request(
+    let refusal = requested_wrapped_kind(
         "claude-cli",
         "",
         &wrapped_in(&[TARGET_WRAPPER_KIND, TMUX_WRAPPER_KIND, "sandbox"]),

@@ -15,7 +15,8 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::{Code, Request};
 use tddy_session_lifecycle::claude_cli_session::{CliSessionManager, MAIN_TERMINAL_ID};
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     ListTerminalSessionsRequest, StartTerminalSessionRequest, StopTerminalSessionRequest,
     TerminalSessionInfo, TerminalSessionService as TerminalSessionServiceTrait,
 };
@@ -123,8 +124,10 @@ async fn a_daemon_with_a_running_session() -> AgentTabDaemon {
     start_main_terminal(&manager, &worktree).await;
 
     let sessions_dir = tempfile::tempdir().unwrap();
-    let service = session_host(config, agents, sessions_dir.path().to_path_buf(), manager)
-        .terminal_session_service();
+    let service = TerminalSessionServiceImpl::new(
+        session_host(config, agents, sessions_dir.path().to_path_buf(), manager)
+            .terminal_session_ports(),
+    );
     AgentTabDaemon {
         service,
         worktree,

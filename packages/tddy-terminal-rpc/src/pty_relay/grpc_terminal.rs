@@ -12,11 +12,11 @@ pub(super) async fn run_grpc_terminal(
     session_id: &str,
     session_token: &str,
 ) -> anyhow::Result<()> {
-    use crate::proto::terminal_session::{
-        SessionTerminalInput, SessionTerminalOutput, StreamReplayMode, StreamTerminalOutputRequest,
-    };
     use prost::Message as _;
     use std::sync::atomic::{AtomicBool, Ordering};
+    use tddy_terminal_rpc_proto::proto::terminal_session::{
+        SessionTerminalInput, SessionTerminalOutput, StreamReplayMode, StreamTerminalOutputRequest,
+    };
 
     let http_client = reqwest::Client::new();
 

@@ -29,7 +29,8 @@ use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_terminal_rpc::api::TerminalSessionStore;
 use tddy_terminal_rpc::api::MAIN_TERMINAL_ID;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
@@ -249,7 +250,7 @@ async fn first_stream_of_the_main_terminal(
     host: &DaemonSessionHost,
     session_id: &str,
 ) -> Result<(), tddy_rpc::Status> {
-    host.terminal_session_service()
+    TerminalSessionServiceImpl::new(host.terminal_session_ports())
         .stream_terminal_output(Request::direct(StreamTerminalOutputRequest {
             session_token: VALID_TOKEN.to_string(),
             session_id: session_id.to_string(),

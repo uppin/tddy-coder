@@ -10,8 +10,8 @@ use tddy_service_interface::proto::activity::{
 };
 use tddy_session_activity::orchestrator_presence::OrchestratorPresence;
 use tddy_session_activity_rules::orchestrator_presence::PEER_PRESENCE_TIMEOUT;
-use tddy_terminal_rpc::api::TerminalSessionStore as _;
-use tddy_terminal_rpc::api::MAIN_TERMINAL_ID;
+use tddy_terminal_rpc_api::api::TerminalSessionStore as _;
+use tddy_terminal_rpc_api::api::MAIN_TERMINAL_ID;
 
 /// An orchestrator is present when the daemon it runs on serves its main terminal — the served
 /// terminal, not a pid, so a dead home whose pid was reused never makes a child wait. This daemon

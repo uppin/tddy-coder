@@ -14,7 +14,7 @@ mod support;
 
 use support::*;
 use tddy_rpc::{Code, Request};
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     ListTerminalSessionsRequest, TerminalSessionService as TerminalSessionServiceTrait,
     TmuxSessionInfo,
 };

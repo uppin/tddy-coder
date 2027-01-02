@@ -402,6 +402,8 @@ fn the_fixture_sources() -> Vec<PathBuf> {
         packages.join("tddy-session-lifecycle/src"),
         packages.join("tddy-session-lifecycle/tests"),
         packages.join("tddy-session-lifecycle/whole/wiring-tests/tests"),
+        packages.join("tddy-session-lifecycle/whole/terminal-tests/tests"),
+        packages.join("tddy-session-lifecycle/whole/cli-agent-tests/tests"),
         packages.join("tddy-daemon/tests"),
         packages.join("tddy-daemon-rpc/tests"),
         packages.join("tddy-daemon-rpc/whole/wiring-tests/tests"),

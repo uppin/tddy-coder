@@ -21,7 +21,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
                 "crate::proto::tonic_terminal_session::terminal_session_service_server".to_string(),
             ),
         }))
-        .compile_protos(&["proto/terminal_session.proto"], &["proto"])?;
+        .compile_protos(&["terminal_session.proto"], &["."])?;
 
     // Tonic gRPC server/client, reusing the prost message types above so both `TerminalSessionService`
     // trait impls (tonic and RpcService) operate on identical Rust types. `src/lib.rs` includes
@@ -34,7 +34,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         .build_client(true)
         .out_dir(&tonic_dir)
         .extern_path(".terminal_session", "crate::proto::terminal_session")
-        .compile_protos(&["proto/terminal_session.proto"], &["proto"])?;
+        .compile_protos(&["terminal_session.proto"], &["."])?;
 
     let descriptor_path = format!(
         "{}/terminal_session_descriptors.bin",
@@ -45,7 +45,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     prost_build::Config::new()
         .file_descriptor_set_path(&descriptor_path)
         .out_dir(&descriptor_scratch)
-        .compile_protos(&["proto/terminal_session.proto"], &["proto"])?;
+        .compile_protos(&["terminal_session.proto"], &["."])?;
 
     Ok(())
 }

@@ -13,7 +13,7 @@ use tddy_agent_launch::tab_target_shell::TabTargetShell;
 use tddy_cli_sessions::tmux::list_tmux_sessions_with_runner;
 use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_rpc::Status;
-use tddy_terminal_rpc::{TmuxHost, TmuxListing, TmuxSession};
+use tddy_terminal_rpc_api::api::{TmuxHost, TmuxListing, TmuxSession};
 
 use super::target_tabs::records_a_target;
 

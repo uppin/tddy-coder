@@ -23,7 +23,8 @@ use tddy_service::proto::session::{
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
@@ -244,8 +245,7 @@ async fn sandboxed_claude_cli_terminal_io_round_trips() {
         .session_id;
 
     // When — stream terminal output
-    let stream_resp = service
-        .terminal_session_service()
+    let stream_resp = TerminalSessionServiceImpl::new(service.terminal_session_ports())
         .stream_terminal_output(Request::direct(StreamTerminalOutputRequest {
             session_token: VALID_TOKEN.to_string(),
             session_id: session_id.clone(),
@@ -408,8 +408,7 @@ async fn sandboxed_claude_cli_start_wires_specialized_agents_env_and_metadata() 
 
     // Then — the jail's `tddy-tools` MCP server, which reads the roster, is given TDDY_SUBAGENT in
     // its env block (the agent process itself is given no `TDDY_*` variable)
-    let stream_resp = service
-        .terminal_session_service()
+    let stream_resp = TerminalSessionServiceImpl::new(service.terminal_session_ports())
         .stream_terminal_output(Request::direct(StreamTerminalOutputRequest {
             session_token: VALID_TOKEN.to_string(),
             session_id: inner.session_id.clone(),

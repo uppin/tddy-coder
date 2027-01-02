@@ -23,7 +23,7 @@ use tddy_agent_launch::tab_target_shell::TabTarget;
 use tddy_cli_sessions::tmux::{agent_tab_tmux_session_name, tmux_session_name};
 use tddy_core::tab_roster::{LaunchNode, TabEntry};
 use tddy_rpc::Status;
-use tddy_terminal_rpc::service::{TerminalKind, TerminalLaunch};
+use tddy_terminal_rpc_api::api::{TerminalKind, TerminalLaunch};
 
 use super::CliManagerTerminalRoster;
 

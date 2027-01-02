@@ -13,7 +13,7 @@ use bytes::Bytes;
 use support::{
     a_snapshot_open, an_input, typing, StubTerminal, TerminalServiceHost, SCREEN_ID, SESSION_ID,
 };
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     SessionTerminalInput, SessionTerminalOutput, StreamReplayMode,
 };
 

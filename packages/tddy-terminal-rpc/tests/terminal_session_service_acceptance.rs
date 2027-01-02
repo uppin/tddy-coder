@@ -13,15 +13,15 @@ use support::{
     an_output_request, TerminalServiceHost, GITHUB_USER, OS_USER, SCREEN_ID, SESSION_ID,
     SESSION_TOKEN,
 };
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::{
+    login_shell_for, TerminalKind, TerminalLaunch, TerminalSessionServiceImpl,
+};
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     ClaimTerminalControlRequest, ClaimTerminalControlResponse, ListTerminalSessionsRequest,
     ListTerminalSessionsResponse, SendTerminalInputResponse, SessionTerminalOutput,
     StartTerminalSessionResponse, StopTerminalSessionRequest, StopTerminalSessionResponse,
     StreamTerminalOutputRequest, TerminalControlEvent, TerminalHistoryChunk,
     TerminalSessionServiceServer,
-};
-use tddy_terminal_rpc::{
-    login_shell_for, TerminalKind, TerminalLaunch, TerminalSessionServiceImpl,
 };
 
 /// The generated server the host's entry wraps — the thing that actually answers at a coordinate,

@@ -191,6 +191,8 @@ impl BuildContext {
             }))
             // A restored shell or jailed tab runs the session user's login shell.
             .with_login_shells(Arc::new(tddy_terminal_rpc::login_shell::OsLoginShells))
+            // A session room serves the session's terminals through this.
+            .with_terminal_serving(Arc::new(tddy_terminal_rpc::ServedTerminals))
             // A store that cannot be opened stops the daemon: a host that cannot keep its
             // automations does not start half-keeping them.
             .with_automations(Arc::new(tddy_automations::AutomationStore::open(

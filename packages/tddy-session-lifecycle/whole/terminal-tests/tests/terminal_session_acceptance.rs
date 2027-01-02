@@ -16,8 +16,9 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::{Code, Request};
 use tddy_session_lifecycle::claude_cli_session::{CliSessionManager, MAIN_TERMINAL_ID};
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
 
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     ListTerminalSessionsRequest, SessionTerminalInput, StartTerminalSessionRequest,
     StopTerminalSessionRequest, StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
@@ -107,8 +108,10 @@ fn make_service(
 ) {
     let (cfg_dir, config) = test_config();
     let sessions = tempfile::tempdir().unwrap();
-    let service = minimal_service_with_manager(config, sessions.path().to_path_buf(), manager)
-        .terminal_session_service();
+    let service = TerminalSessionServiceImpl::new(
+        minimal_service_with_manager(config, sessions.path().to_path_buf(), manager)
+            .terminal_session_ports(),
+    );
     (service, cfg_dir, sessions)
 }
 

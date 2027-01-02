@@ -1,0 +1,25 @@
+[package]
+name = "tddy-terminal-rpc-proto"
+version = "0.1.0"
+edition = "2021"
+description = "The terminal_session protocol of tddy-terminal-rpc: its generated messages, RpcService server and gRPC server and client — the contract part that owns the build script"
+
+[lib]
+name = "tddy_terminal_rpc_proto"
+path = "src/lib.rs"
+
+[dependencies]
+async-trait = "0.1"
+futures-util = "0.3"
+log = "0.4"
+prost = "0.13"
+tddy-rpc = { path = "../../tddy-rpc" }
+tddy-service-interface = { path = "../../tddy-service-interface" }
+tokio = { version = "1", features = ["rt", "macros", "sync"] }
+tokio-stream = "0.1"
+tonic = "0.12"
+
+[build-dependencies]
+prost-build = "0.13"
+tddy-codegen = { path = "../../tddy-codegen", features = ["tonic"] }
+tonic-build = "0.12"

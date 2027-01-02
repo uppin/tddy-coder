@@ -56,6 +56,7 @@ tddy-coder-cli = { path = "../tddy-coder-cli" }
 tddy-task = { path = "../tddy-task" }
 tddy-task-contract = { path = "../tddy-task/contract" }
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
+tddy-terminal-rpc-proto = { path = "../tddy-terminal-rpc/proto" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }
 tddy-pty = { path = "../tddy-pty" }
 tddy-worktree-service = { path = "../tddy-worktree-service" }

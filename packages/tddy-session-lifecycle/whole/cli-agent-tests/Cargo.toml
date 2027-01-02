@@ -62,6 +62,7 @@ tddy-spawn = { path = "../../../tddy-spawn" }
 tddy-subagent-worktree = { path = "../../../tddy-subagent-worktree" }
 tddy-task = { path = "../../../tddy-task" }
 tddy-terminal-rpc = { path = "../../../tddy-terminal-rpc" }
+tddy-terminal-rpc-proto = { path = "../../../tddy-terminal-rpc/proto" }
 tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
 tddy-worktree-service = { path = "../../../tddy-worktree-service" }

@@ -22,7 +22,8 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::Request;
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     ClaimTerminalControlRequest, ClaimTerminalControlResponse, SessionTerminalInput,
     SessionTerminalOutput, StreamReplayMode, TerminalSessionService as TerminalSessionServiceTrait,
 };
@@ -102,7 +103,7 @@ async fn a_world_with_a_running_main_terminal() -> World {
             None
         }
     });
-    let service = DaemonSessionHost::new(
+    let host = DaemonSessionHost::new(
         tddy_fs_testing::disk_fs(),
         config.clone(),
         sessions_base,
@@ -118,8 +119,8 @@ async fn a_world_with_a_running_main_terminal() -> World {
     )
     .with_harness_profiles(std::sync::Arc::new(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
-    ))
-    .terminal_session_service();
+    ));
+    let service = TerminalSessionServiceImpl::new(host.terminal_session_ports());
     World {
         service,
         _worktree: worktree,

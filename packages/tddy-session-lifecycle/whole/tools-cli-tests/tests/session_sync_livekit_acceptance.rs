@@ -296,6 +296,7 @@ async fn a_mirrored_session(suffix: &str) -> AMirroredSession {
         .with_session_rooms(rooms.clone())
         .with_session_delta_stores(Arc::new(RoomsHostedByThisDaemon::new(rooms)))
         .with_session_reach(livekit_reach.clone())
+        .with_terminal_serving(Arc::new(tddy_terminal_rpc::ServedTerminals))
         .with_rpc_families(Arc::new(RpcFamiliesNotUnderTest)),
     );
 

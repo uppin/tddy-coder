@@ -15,7 +15,8 @@ use tddy_daemon_kernel::config::DaemonConfig;
 use tddy_rpc::{Code, Request};
 use tddy_session_lifecycle::claude_cli_session::{ClaimOutcome, CliSessionManager};
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     ClaimTerminalControlRequest, SessionTerminalInput, StreamReplayMode,
     TerminalSessionService as TerminalSessionServiceTrait, WatchTerminalControlRequest,
 };
@@ -93,7 +94,11 @@ fn make_service(
         tddy_discovery_api::api::harness_profile::DirectoryHarnessProfiles,
     ));
     let sessions = tempfile::tempdir().unwrap();
-    (service.terminal_session_service(), cfg_dir, sessions)
+    (
+        TerminalSessionServiceImpl::new(service.terminal_session_ports()),
+        cfg_dir,
+        sessions,
+    )
 }
 
 async fn start_main_terminal(manager: &CliSessionManager) -> tempfile::TempDir {

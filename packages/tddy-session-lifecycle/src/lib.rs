@@ -55,8 +55,6 @@ pub mod host_tonic_adapter {
 /// Which daemon serves an addressed request, shared with the families served above this crate. The
 /// routing is part of the host service's interface.
 pub use tddy_host_service_api::api::peer_routing;
-/// The PTY runtime and the user's tddy config, which now live in `tddy-terminal-rpc`.
-pub use tddy_terminal_rpc::{pty_runtime, tddy_user_config};
 /// Where a clone's checkout is on this host, plus a re-export of the clone store and the mirror
 /// that moved to `tddy-session-agents` with `#unbundle` node 7. All are reached as
 /// `crate::session_agent_clone::X`, as before.

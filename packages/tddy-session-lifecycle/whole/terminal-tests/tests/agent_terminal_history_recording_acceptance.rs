@@ -20,7 +20,8 @@ use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_session_lifecycle::session_dir_recorded_history::main_capture_recording_path;
 use tddy_task_terminal::CaptureRecording;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     GetTerminalHistoryRequest, StreamTerminalOutputRequest, TerminalHistoryChunk,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
@@ -53,8 +54,10 @@ fn a_daemon() -> RecordingDaemon {
         CliSessionManager::new(tddy_fs_testing::disk_fs())
             .with_recording_interval(Duration::from_millis(50)),
     );
-    let service = session_host(config, data_dir.path().to_path_buf(), Arc::clone(&manager))
-        .terminal_session_service();
+    let service = TerminalSessionServiceImpl::new(
+        session_host(config, data_dir.path().to_path_buf(), Arc::clone(&manager))
+            .terminal_session_ports(),
+    );
     RecordingDaemon {
         service,
         manager,
@@ -68,12 +71,14 @@ impl RecordingDaemon {
     /// A second daemon over this one's data dir — what a restart leaves.
     fn restarted(&self) -> tddy_terminal_rpc::TerminalSessionServiceImpl {
         let (_config_dir, config) = a_config();
-        session_host(
-            config,
-            self.data_dir.clone(),
-            Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
+        TerminalSessionServiceImpl::new(
+            session_host(
+                config,
+                self.data_dir.clone(),
+                Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs())),
+            )
+            .terminal_session_ports(),
         )
-        .terminal_session_service()
     }
 
     /// Start the session's agent printing `first`, recorded where the launcher records it; on a

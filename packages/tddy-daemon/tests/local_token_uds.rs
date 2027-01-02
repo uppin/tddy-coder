@@ -61,10 +61,11 @@ use tddy_session_lifecycle::local_token_tonic_adapter::{LocalTokenUdsTonicAdapte
 use tddy_session_lifecycle::test_util::{test_service, TEST_TOKEN};
 use tddy_session_lifecycle::user_sessions_path::username_for_uid;
 use tddy_session_lifecycle::worktree_tonic_adapter::WorktreeServiceTonicAdapter;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_proto::proto::terminal_session::{
     ClaimTerminalControlRequest, SessionTerminalInput, TerminalSessionServiceTonicAdapter,
 };
-use tddy_terminal_rpc::proto::tonic_terminal_session::terminal_session_service_client::TerminalSessionServiceClient;
+use tddy_terminal_rpc_proto::proto::tonic_terminal_session::terminal_session_service_client::TerminalSessionServiceClient;
 use tonic::transport::{Channel, Endpoint};
 
 /// How long a stream is given to produce its first frame before the test fails rather than hangs.
@@ -141,8 +142,9 @@ fn start_local_socket_server(
     // The terminal coordinate is built from the *same* `DaemonSessionHost` the socket's
     // `ConnectionService` is, so it addresses that instance's terminals and control lease — the
     // wiring `runtime::build` does, rather than a second set of managers only this suite would see.
-    let terminal_adapter =
-        TerminalSessionServiceTonicAdapter::new(Arc::new(connection.terminal_session_service()));
+    let terminal_adapter = TerminalSessionServiceTonicAdapter::new(Arc::new(
+        TerminalSessionServiceImpl::new(connection.terminal_session_ports()),
+    ));
     // The same socket carries the host and worktree services (`#unbundle` node 1), each behind its
     // own hand-written tonic adapter. Both are rooted at this tempdir, so a fixture written under it —
     // see `a_project_under` — is a project the served implementation actually finds.

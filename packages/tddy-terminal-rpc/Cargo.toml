@@ -22,6 +22,8 @@ tddy-rpc = { path = "../tddy-rpc" }
 tddy-service-interface = { path = "../tddy-service-interface" }
 # The client room transport port: pty-relay joins through it; the binary wires LiveKit.
 tddy-room-client = { path = "../tddy-room-client" }
+# The generated messages, server and client of `terminal_session.proto`.
+tddy-terminal-rpc-proto = { path = "proto" }
 # The interface has its Bazel form alone, so this manifest keeps the implementation crate it
 # re-exports the task values and the `Tasks` port through.
 tddy-task = { path = "../tddy-task" }
@@ -40,11 +42,6 @@ tddy-daemon-kernel-privilege = { path = "../tddy-daemon-kernel/privilege" }
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
-
-[build-dependencies]
-prost-build = "0.13"
-tddy-codegen = { path = "../tddy-codegen", features = ["tonic"] }
-tonic-build = "0.12"
 
 [dev-dependencies]
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.
