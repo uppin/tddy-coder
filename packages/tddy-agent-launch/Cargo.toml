@@ -24,6 +24,8 @@ tddy-accounts = { path = "../tddy-accounts" }
 tddy-accounts-records = { path = "../tddy-accounts/records" }
 tddy-actions-contract = { path = "../tddy-actions/contract" }
 tddy-actions-tools = { path = "../tddy-actions/tools" }
+# Bazel wires the interface (`//packages/tddy-changeset/api`) alone; a Cargo manifest names no interface.
+tddy-changeset = { path = "../tddy-changeset" }
 tddy-changeset-format = { path = "../tddy-changeset/format" }
 tddy-cli-sessions = { path = "../tddy-cli-sessions" }
 tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
@@ -81,6 +83,8 @@ tddy-session-agents = { path = "../tddy-session-agents" }
 # Bazel builds this crate against the :api (`tddy_session_files_api`) alone.
 tddy-session-files = { path = "../tddy-session-files" }
 tddy-session-split = { path = "../tddy-session-split" }
+# `SpawnedBranch` is read from `//packages/tddy-session-worktree/api`; a Cargo manifest names no interface.
+tddy-session-worktree = { path = "../tddy-session-worktree" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }
 # The usage binding model and port (`//packages/tddy-usage/api` in BUILD.bazel); this stands in for
 # cargo, where the `:api` has no package of its own.

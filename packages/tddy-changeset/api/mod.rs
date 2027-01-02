@@ -18,6 +18,7 @@ pub use tddy_changeset_format::{
     session_work_queue, tab_roster, target_item_state, work_queue_store,
 };
 
+pub mod session_github_source;
 pub mod session_metadata;
 pub mod session_names;
 pub mod store;

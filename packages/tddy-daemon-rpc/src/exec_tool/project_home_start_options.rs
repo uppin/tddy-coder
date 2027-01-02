@@ -8,6 +8,7 @@
 //! its `*_unavailable` field. Any other failure of a source fails the answer.
 
 use crate::catalog_service::CatalogHandler;
+use tddy_coding_agent_specs_api::api::{Capability, CodingAgents};
 use tddy_host_service::HostServiceImpl;
 use tddy_projects_api::api::ProjectHandler;
 use tddy_rpc::Request;
@@ -60,7 +61,7 @@ pub(super) async fn describe_start_options(
         .collect();
     // The coding agents' session types, from this host's declarations — not from the catalogue's
     // rows, which list only the agents daemon.yaml or a profile names.
-    let registry = sources.launch.coding_agents.agents();
+    let registry: &dyn CodingAgents = sources.launch.coding_agents.agents();
     let harness_choices: Vec<tddy_tool_engine_api::api::start_session_args::AgentChoice> = registry
         .session_types()
         .into_iter()
@@ -69,7 +70,7 @@ pub(super) async fn describe_start_options(
             Some(tddy_tool_engine_api::api::start_session_args::AgentChoice {
                 session_type: declared.session_type.clone(),
                 label: declared.label.clone(),
-                requires_model: spec.has(tddy_coding_agent_specs::Capability::RequiresModel),
+                requires_model: spec.has(Capability::RequiresModel),
                 permission_modes: spec.agent.permission_modes.clone(),
                 routable: !spec.route_support().providers.is_empty(),
             })

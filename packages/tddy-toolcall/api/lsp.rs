@@ -5,6 +5,10 @@
 //! its executor in is the relay implementation's (`tddy_toolcall::toolcall::lsp`).
 
 use std::path::Path;
+use std::sync::Arc;
+
+/// Finds the language-server executor of this process, when one is registered by the time of the call.
+pub type LspExecutorLookup = Arc<dyn Fn() -> Option<Arc<dyn LspExecutor>> + Send + Sync>;
 
 /// A position-based query for definition / references / hover / symbols.
 #[derive(Debug, Clone)]

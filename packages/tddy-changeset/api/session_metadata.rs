@@ -3,7 +3,7 @@
 //! live in the format library (`tddy_changeset_format::session_metadata`); `tddy-changeset`
 //! re-exports both at `session_metadata`'s old path.
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 use tddy_session_store_api::api::error::WorkflowError;
 
@@ -100,4 +100,14 @@ pub fn read_session_metadata_on(
         .read_to_string(&path)
         .map_err(|e| WorkflowError::WriteFailed(e.to_string()))?;
     serde_yaml::from_str(&contents).map_err(|e| WorkflowError::WriteFailed(e.to_string()))
+}
+
+/// The repo root of the session at `session_dir`: the `changeset.yaml` manifest's `repo_path`,
+/// else the `.session.yaml` record's — whichever names it.
+pub fn repo_root_for_session(fs: &dyn tddy_fs_contract::Fs, session_dir: &Path) -> Option<PathBuf> {
+    super::store::read_changeset_on(fs, session_dir)
+        .ok()
+        .and_then(|changeset| changeset.repo_path)
+        .or_else(|| read_session_metadata_on(fs, session_dir).ok()?.repo_path)
+        .map(PathBuf::from)
 }

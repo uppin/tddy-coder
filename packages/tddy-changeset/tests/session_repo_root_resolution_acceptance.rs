@@ -16,7 +16,7 @@
 
 use std::path::{Path, PathBuf};
 
-use tddy_changeset::repo_root_for_session;
+use tddy_changeset::api::session_metadata::repo_root_for_session;
 use tddy_changeset::testing::{a_changeset, a_session_metadata, write_session_yaml};
 
 /// The main checkout a pr-stack orchestrator plans over.

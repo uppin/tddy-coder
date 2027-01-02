@@ -134,8 +134,9 @@ async fn reattach_when_recorded(
         .await;
     }
     require_live_tmux_session(os_user, session_id).await?;
-    let worktree_path = tddy_core::repo_root_for_session(&**fs, &session_dir)
-        .unwrap_or_else(|| session_dir.clone());
+    let worktree_path =
+        tddy_changeset_api::api::session_metadata::repo_root_for_session(&**fs, &session_dir)
+            .unwrap_or_else(|| session_dir.clone());
     let kind = recorded_cli_agent(agents, meta.session_type.as_deref(), session_id)?;
     let recorded = crate::cli_harness_tmux::RecordedHarness {
         os_user,

@@ -22,6 +22,7 @@ use tddy_tool_engine::lsp_root_tools::{
 use tddy_tool_engine::path_access_tools::{
     PathAccessAnswer, PathAccessPort, RequestPathAccessArgs, RequestedAccess,
 };
+use tddy_toolcall_api::api::lsp::{LspExecutorLookup, LspQuery};
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use super::lsp_root_store::{AddedLspRoot, SessionLspRoots};
@@ -36,6 +37,7 @@ struct DaemonLspRoots {
     session_dir: PathBuf,
     /// The caller's request port; its read reach decides whether a root needs a request.
     path_access: DaemonPathAccess,
+    lsp_executor: LspExecutorLookup,
 }
 
 fn canonical(fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>, path: &Path) -> PathBuf {
@@ -61,15 +63,15 @@ fn now_unix_ms() -> u64 {
 // TODO(docs/dev/todo/2026-11-21-add-lsp-root-warms-by-symbol-query.md): the executor has no warm
 // call and this handler holds no index channel for `code_index.Warm`; an empty symbol search is the
 // cheapest query that makes the index load the root.
-fn warm(root: PathBuf) {
-    let Some(executor) = tddy_core::toolcall::lsp::lsp_executor() else {
+fn warm(lsp_executor: &LspExecutorLookup, root: PathBuf) {
+    let Some(executor) = lsp_executor() else {
         return;
     };
     drop(tokio::task::spawn_blocking(move || {
         if !executor.is_available(&root) {
             return;
         }
-        let query = tddy_core::toolcall::lsp::LspQuery {
+        let query = LspQuery {
             target: String::new(),
             file: String::new(),
             line: 0,
@@ -133,7 +135,7 @@ impl LspRootPort for DaemonLspRoots {
                 })
                 .map_err(|e| e.to_string())?;
         }
-        warm(root);
+        warm(&self.lsp_executor, root);
         Ok(AddedRoot::Added)
     }
 
@@ -189,6 +191,7 @@ impl ExecToolRpcHandler {
         let port = DaemonLspRoots {
             fs: std::sync::Arc::clone(&self.fs),
             session_dir: home,
+            lsp_executor: std::sync::Arc::clone(&self.lsp_executor),
             path_access: self
                 .path_access_port(req, sessions_base, worktree_root)
                 .await?,

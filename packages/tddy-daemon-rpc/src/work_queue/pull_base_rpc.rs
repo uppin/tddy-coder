@@ -13,7 +13,6 @@ use tddy_service_interface::proto::work_queue::{
     PullBaseIntoBranchRequest, PullBaseIntoBranchResponse,
 };
 use tddy_session_lifecycle::connection_service::{spawn_blocking_with_timeout, wire_same};
-use tddy_session_lifecycle::session_reader::DaemonSessionListing;
 use tddy_work_queue_api::api::items::{BaseSyncStrategy, PullBaseRequest, SessionWorkQueue};
 use tddy_worktree_service_rules::branch_owner::find_session_owning_branch;
 
@@ -53,12 +52,15 @@ impl WorkQueueRpcHandler {
         let session_dir = self.session_dir_for_target(&sessions_base, &target)?;
         require_a_stack(&self.fs, &session_dir)?;
 
-        let repo_root = tddy_core::repo_root_for_session(self.fs.as_ref(), &session_dir)
-            .ok_or_else(|| {
-                Status::failed_precondition(
+        let repo_root = tddy_changeset_api::api::session_metadata::repo_root_for_session(
+            self.fs.as_ref(),
+            &session_dir,
+        )
+        .ok_or_else(|| {
+            Status::failed_precondition(
                 "no checkout is recorded for this session, so its repository could not be resolved",
             )
-            })?;
+        })?;
 
         let engine = self
             .work_queue_engine
@@ -114,14 +116,15 @@ impl WorkQueueRpcHandler {
         let resolution_sessions_base = sessions_base.clone();
         let resolution_base_branch = req.base_branch.trim().to_string();
         let live = self.terminals.live_sessions().await;
-        let fs = std::sync::Arc::clone(&self.fs);
+        let records = std::sync::Arc::clone(&self.session_records);
+        let worktrees = std::sync::Arc::clone(&self.session_worktrees);
         let resolver = std::sync::Arc::clone(&self.git);
         let (session, worktree, remote, base_sync) = spawn_blocking_with_timeout(
             self.config.spawn_worker_request_timeout(),
             "PullBaseIntoBranch: re-read the branch",
             move || {
                 let session = match find_session_owning_branch(
-                    &DaemonSessionListing::new(std::sync::Arc::clone(&fs), live),
+                    &*records.branch_claims(live),
                     &resolution_sessions_base,
                     &resolution_branch,
                 )
@@ -156,13 +159,22 @@ impl WorkQueueRpcHandler {
                 // and both commits may have just moved. Going through it would answer about the pair
                 // the poll saw a moment ago.
                 let base_sync = Some(
-                    match tddy_core::base_sync::branch_base_sync(
-                        &git,
-                        &*host_git,
-                        &resolution_repo_root,
-                        &resolution_branch,
-                        &resolution_base_branch,
-                    ) {
+                    match worktrees
+                        .base_sync_refs(
+                            &git,
+                            &*host_git,
+                            &resolution_repo_root,
+                            &resolution_branch,
+                            &resolution_base_branch,
+                        )
+                        .and_then(|refs| {
+                            worktrees.compare_base_sync(
+                                &git,
+                                &*host_git,
+                                &resolution_repo_root,
+                                &refs,
+                            )
+                        }) {
                         Ok(sync) => wire_same_anyhow(&base_sync_view(sync))?,
                         Err(reason) => wire_same_anyhow(&base_sync_unavailable(
                             &resolution_base_branch,

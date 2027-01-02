@@ -18,7 +18,7 @@ use tddy_cli_sessions::cli_session_manager::pty_handle::PtyHandle;
 use tddy_cli_sessions::cli_session_manager::{CliSessionManager, ExitHook};
 use tddy_coding_agent_specs::slots::{McpServerCommand, RenderedSlots, SlotError};
 use tddy_coding_agent_specs::{
-    coding_agent_spec_of, CodingAgentRegistry, CodingAgentSpec, SpecError,
+    coding_agent_spec_of, CodingAgentRegistry, CodingAgentSpec, CodingAgents, SpecError,
 };
 
 /// The coding agents this host can launch: the agent registry
@@ -63,6 +63,16 @@ impl HostCodingAgents {
     /// [`Self::agents`], shared with a service that gates on it.
     pub fn agents_shared(&self) -> Arc<CodingAgentRegistry> {
         Arc::clone(&self.agents)
+    }
+
+    /// The coding agents `tools_dir` declares now, read afresh: a listing shows a tool file
+    /// edited since this host was built.
+    pub fn listed_from(
+        &self,
+        fs: &dyn tddy_fs_contract::Fs,
+        tools_dir: &Path,
+    ) -> Result<Arc<dyn CodingAgents>, tddy_coding_agent_specs::RegistryError> {
+        Ok(Arc::new(CodingAgentRegistry::load(fs, tools_dir)?))
     }
 
     /// Each agent's `usage:` binding by spec id, read from this host's registry — what the

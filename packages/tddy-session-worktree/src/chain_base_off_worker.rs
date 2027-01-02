@@ -6,7 +6,7 @@
 //! of that; 2026-12-19 three daemon workers sat in it for ten hours. This runs it on the blocking
 //! pool instead, so the handler's worker stays free while the fetch waits.
 
-use crate::session_chain::SpawnedBranch;
+use crate::api::session_worktree_git::SpawnedBranch;
 use std::path::PathBuf;
 use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;

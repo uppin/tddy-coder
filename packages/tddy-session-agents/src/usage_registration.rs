@@ -103,6 +103,7 @@ pub(crate) fn register_usage_conversation(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tddy_coding_agent_specs_api::api::session_type::DeclaredSessionType;
     use tddy_coding_agent_specs_api::api::CodingAgentSpec;
     use tddy_coding_subagent_api::api::CodingAgentDef;
     use tddy_rpc::Code;
@@ -166,6 +167,10 @@ mod tests {
 
         fn session_type_of(&self, _id: &str) -> Option<&str> {
             None
+        }
+
+        fn session_types(&self) -> Vec<&DeclaredSessionType> {
+            Vec::new()
         }
     }
 

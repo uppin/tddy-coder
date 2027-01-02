@@ -9,6 +9,7 @@
 use std::path::Path;
 use std::sync::Arc;
 
+use tddy_changeset_api::api::session_names::SessionNames;
 use tddy_daemon_kernel::session_notification::SessionNotification;
 use tddy_model_registry_api::api::assistants::RegistryAssistants;
 use tddy_session_activity::session_records::HostSessionRecords;
@@ -19,7 +20,9 @@ use tddy_session_files_api::api::host_documents::HostDocuments;
 use tddy_session_files_api::api::host_session_files::LaunchFilesHost;
 use tddy_session_files_api::api::launch_session_files::LaunchSessionFiles;
 use tddy_session_files_api::api::session_files::SessionFileStores;
+use tddy_session_worktree_api::api::session_worktree_git::SessionWorktreeGit;
 use tddy_spawn::spawn_worker::SpawnClient;
+use tddy_toolcall_api::api::lsp::LspExecutorLookup;
 
 use super::agent_host_callbacks::AgentRoster;
 use super::launch_ports::LaunchSessions;
@@ -224,6 +227,29 @@ impl DaemonSessionHost {
             Arc::clone(&self.fs),
             Some(self.launch_coding_agents().agents_shared()),
         ))
+    }
+
+    /// Names the sessions recorded on this host.
+    #[must_use]
+    pub fn session_names(&self) -> Arc<dyn SessionNames> {
+        Arc::new(tddy_core::session_display_name::RecordedSessionNames {
+            fs: Arc::clone(&self.fs),
+        })
+    }
+
+    /// The git work on this host's session worktrees, reading their records over its filesystem.
+    #[must_use]
+    pub fn session_worktree_git(&self) -> Arc<dyn SessionWorktreeGit> {
+        Arc::new(tddy_core::session_worktree_git::HostSessionWorktreeGit {
+            fs: Arc::clone(&self.fs),
+        })
+    }
+
+    /// Finds the language-server executor registered in this process, asked at each call because
+    /// it is registered after the handlers are built.
+    #[must_use]
+    pub fn lsp_executor_lookup(&self) -> LspExecutorLookup {
+        Arc::new(tddy_core::toolcall::lsp::lsp_executor)
     }
 
     /// This host's documents, resolved and deleted over its filesystem.

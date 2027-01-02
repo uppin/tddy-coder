@@ -14,7 +14,6 @@ use tddy_projects::project_storage;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::work_queue::{RepointWorkItemRequest, RepointWorkItemResponse};
 use tddy_session_lifecycle::connection_service::{local_gh_github_token, project_github_token};
-use tddy_session_lifecycle::session_list_enrichment;
 
 impl WorkQueueRpcHandler {
     pub(super) async fn repoint_work_item_rpc(
@@ -44,12 +43,15 @@ impl WorkQueueRpcHandler {
 
         // A repoint rebases a local branch and re-targets a PR base, so it needs the real checkout:
         // an unknown one is a precondition failure, not a repoint attempted in the session directory.
-        let repo_root = tddy_core::repo_root_for_session(self.fs.as_ref(), &session_dir)
-            .ok_or_else(|| {
-                Status::failed_precondition(
+        let repo_root = tddy_changeset_api::api::session_metadata::repo_root_for_session(
+            self.fs.as_ref(),
+            &session_dir,
+        )
+        .ok_or_else(|| {
+            Status::failed_precondition(
                 "no checkout is recorded for this session, so its repository could not be resolved",
             )
-            })?;
+        })?;
         let owner_repo = owner_repo_from_repo_root(&self.git, &repo_root).unwrap_or_default();
         let git = crate::resolved_git(&self.git)?;
         let host_git = crate::installed_host_git(&self.host_git)?;
@@ -129,11 +131,16 @@ impl WorkQueueRpcHandler {
             })?;
             // The session's own source (its sidecar), else this host's row of its project.
             let local_gh =
-                match tddy_core::read_session_github_source_on(self.fs.as_ref(), &session_dir)
-                    .map_err(|e| {
-                        format!("the orchestrator's GitHub source could not be read: {e}")
-                    })? {
-                    Some(source) => source == tddy_core::SessionGithubSource::LocalGh,
+                match tddy_changeset_api::api::session_github_source::read_session_github_source_on(
+                    self.fs.as_ref(),
+                    &session_dir,
+                )
+                .map_err(|e| format!("the orchestrator's GitHub source could not be read: {e}"))?
+                {
+                    Some(source) => {
+                        source
+                            == tddy_changeset_api::api::session_github_source::SessionGithubSource::LocalGh
+                    }
                     None => project.local_gh,
                 };
             if local_gh {
@@ -190,7 +197,7 @@ impl WorkQueueRpcHandler {
         // Re-read the just-updated changeset and reuse the same serializer as `ListSessions`
         // enrichment so the response's `work_queue_json` is the exact wire shape `PrStackScreen`
         // already knows how to parse.
-        let work_queue_json = session_list_enrichment::work_queue_json_of(&self.fs, &session_dir);
+        let work_queue_json = self.session_records.work_queue_json(&session_dir);
         Ok(Response::new(RepointWorkItemResponse { work_queue_json }))
     }
 }

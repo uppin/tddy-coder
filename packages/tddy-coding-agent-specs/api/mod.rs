@@ -12,6 +12,7 @@ mod effort_slot;
 mod headless_section;
 mod model_report_slot;
 mod route_slot;
+pub mod session_type;
 mod slot_shapes;
 mod spec;
 mod turn_input_slot;

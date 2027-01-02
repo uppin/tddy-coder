@@ -12,7 +12,8 @@ use std::path::Path;
 use tddy_actions_tools::{ToolError, ToolRegistry};
 use thiserror::Error;
 
-use crate::session::{parse_session_section, DeclaredSessionType, LaunchKind, SESSION_EXTENSION};
+use crate::api::session_type::{DeclaredSessionType, LaunchKind};
+use crate::session::{parse_session_section, SESSION_EXTENSION};
 use crate::{
     coding_agent_spec_of, CodingAgentSpec, CodingAgents, SpecError, NO_AGENT_SESSION_TYPE,
 };
@@ -204,6 +205,10 @@ impl CodingAgents for CodingAgentRegistry {
 
     fn session_type_of(&self, id: &str) -> Option<&str> {
         self.session_type_of(id)
+    }
+
+    fn session_types(&self) -> Vec<&DeclaredSessionType> {
+        self.session_types()
     }
 }
 

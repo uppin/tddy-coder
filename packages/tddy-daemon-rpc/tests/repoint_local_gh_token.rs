@@ -14,10 +14,12 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
+use tddy_changeset_api::api::session_github_source::{
+    write_session_github_source_on, SessionGithubSource,
+};
 use tddy_core::changeset::{Changeset, WorkItem, WorkQueue};
 use tddy_core::output::SESSIONS_SUBDIR;
 use tddy_core::testing::a_session_metadata;
-use tddy_core::{write_session_github_source_on, SessionGithubSource};
 use tddy_daemon_kernel_api::api::{SessionUserResolver, SessionsBaseResolver};
 use tddy_daemon_rpc::test_util::TestDaemon;
 use tddy_host_service::GithubCli;

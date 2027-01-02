@@ -20,11 +20,9 @@ pub mod changeset;
 pub use tddy_session_activity_rules::hook_status as session_activity;
 pub mod session_dir;
 pub mod session_display_name;
-pub mod session_github_source;
 pub mod session_lifecycle;
 pub mod session_metadata;
 pub mod session_provider_account;
-pub mod session_work_queue_files;
 #[cfg(feature = "testing")]
 pub mod testing;
 
@@ -61,20 +59,15 @@ pub use session_activity::{
 pub use session_agent::{
     AgentId, AgentIdError, AgentKindRecord, AgentPlacementRecord, SessionAgentRecord,
 };
-pub use session_github_source::{
-    read_session_github_source_on, write_session_github_source_on, SessionGithubSource,
-    SESSION_GITHUB_SOURCE_FILENAME,
-};
 pub use session_lifecycle::{
     materialize_unified_session_directory, resolve_effective_session_id, unified_session_dir_path,
     validate_session_id_segment, SessionIdValidationError, SessionLifecycleBootstrap,
     UnifiedSessionTreeBootstrap,
 };
 pub use session_metadata::{
-    paired_agent, read_session_metadata_on, reads_host_paths, repo_root_for_session,
-    set_pending_elicitation_on, update_activity_status_on, write_initial_tool_session_metadata_on,
-    write_session_metadata_on, InitialToolSessionMetadataOpts, SessionMetadata,
-    SESSION_METADATA_FILENAME,
+    paired_agent, read_session_metadata_on, reads_host_paths, set_pending_elicitation_on,
+    update_activity_status_on, write_initial_tool_session_metadata_on, write_session_metadata_on,
+    InitialToolSessionMetadataOpts, SessionMetadata, SESSION_METADATA_FILENAME,
 };
 pub use session_provider_account::{
     read_session_provider_account_on, write_session_provider_account_on, SessionProviderAccount,

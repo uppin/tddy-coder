@@ -87,7 +87,7 @@ impl DaemonStackTools {
         let line = engine
             .line_edges_through_inbox(site.inbox.as_ref(), &site.repo, queue, trunk)
             .await;
-        let repo_root = tddy_core::repo_root_for_session(
+        let repo_root = tddy_changeset_api::api::session_metadata::repo_root_for_session(
             self.fs.as_ref(),
             &tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, queue_id),
         );

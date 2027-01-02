@@ -57,6 +57,7 @@ impl crate::catalog_service::CatalogHandler for CatalogRpcHandler {
             &self.config,
             &self.agents.tddy_data_dir,
             self.agents.model_registry.as_deref(),
+            &self.agents.coding_agents,
         )
         .await?;
         log::info!("list_agents RPC: returning {} agent(s)", agents.len());
@@ -196,7 +197,7 @@ impl crate::catalog_service::CatalogHandler for CatalogRpcHandler {
             &self.config,
             &daemon_instance_id,
             &subagents,
-            &self.agents.coding_agents.agents_shared(),
+            self.agents.coding_agents.agents(),
         ));
         // An empty answer has three very different causes — this daemon has no defs, its registry
         // was never wired in, or a def was dropped on the way out — and "returning 0" told them

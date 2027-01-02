@@ -40,10 +40,12 @@ use tddy_credentials_api::api::CredentialVaults;
 use tddy_daemon_kernel_api::api::SessionUserResolver;
 use tddy_daemon_kernel_api::api::UserDirs;
 use tddy_daemon_kernel_config::DaemonConfig;
+use tddy_session_activity_api::api::session_records::SessionRecords;
 use tddy_session_files_api::api::host_documents::HostDocuments;
 use tddy_session_lifecycle::connection_service::{wire_same, DaemonSessionHost};
 use tddy_session_lifecycle::peer_routing::PeerRouting;
 use tddy_session_lifecycle::relay_idle::RpcActivity;
+use tddy_session_worktree_api::api::session_worktree_git::SessionWorktreeGit;
 use tddy_work_queue_api::api::state_sync::QueuePrSyncs;
 
 /// The ten PR-stack RPCs: the caller's identity, the sessions and stack plans under
@@ -62,6 +64,10 @@ pub struct WorkQueueRpcHandler {
     git: tddy_git_exec_contract::GitResolver,
     /// The host's git operations; `None` refuses, by name, the work that needs them.
     host_git: crate::HostGitSlot,
+    /// The git work on the host's session worktrees: the base comparison and the chain base.
+    session_worktrees: Arc<dyn SessionWorktreeGit>,
+    /// The host's session records: who owns a branch, and the queue a session's row carries.
+    session_records: Arc<dyn SessionRecords>,
     credential_vaults: Option<Arc<dyn CredentialVaults>>,
     /// The `gh` a Local gh orchestrator's repoint reads its token from.
     github_cli: tddy_host_service::GithubCli,
@@ -136,6 +142,8 @@ impl WorkQueueRpcHandler {
             fs: host.fs(),
             git: host.git(),
             host_git: host.host_git(),
+            session_worktrees: host.session_worktree_git(),
+            session_records: host.session_records(),
             credential_vaults: host.credential_vaults(),
             github_cli: host.github_cli(),
             rpc_activity: host.rpc_activity(),

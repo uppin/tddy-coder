@@ -1,12 +1,15 @@
 use crate::svc_ensure_project_available_for_start::StartHandles;
 use std::path::Path;
 
-use tddy_core::{write_session_github_source_on, SessionGithubSource};
+use tddy_changeset_api::api::session_github_source::{
+    write_session_github_source_on, SessionGithubSource,
+};
 
 use tddy_daemon_kernel::user_paths::projects_path_for_user;
 use tddy_session_split::service_util;
 
-use tddy_coding_agent_specs::{Capability, CodingAgentSpec, LaunchKind};
+use tddy_coding_agent_specs::api::session_type::LaunchKind;
+use tddy_coding_agent_specs::{Capability, CodingAgentSpec};
 use tddy_rpc::Status;
 
 use tddy_service_interface::proto::session::{BranchConflict, StartSessionResponse};

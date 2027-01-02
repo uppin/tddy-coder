@@ -11,6 +11,7 @@ use tddy_core::session_lifecycle::unified_session_dir_path;
 use tddy_git_contract::home_worktree_path;
 use tddy_rpc::Request;
 use tddy_service_interface::proto::session::DeleteSessionRequest;
+use tddy_session_worktree_api::api::session_worktree_git::RestoredWorktree;
 use tddy_tool_engine::project_home_lifecycle_tools::ProjectHomeLifecyclePort;
 use tddy_worktree_service_rules::removal::{CleanWorktreeError, RemoveWorktreeError};
 use tddy_worktree_service_rules::session_target::SessionTarget;
@@ -51,15 +52,12 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         let session_dir = unified_session_dir_path(&self.sessions_base, &target.session_id);
         let display_name = display_name.unwrap_or_default().to_string();
         let session_id = target.session_id.clone();
-        let fs = std::sync::Arc::clone(&self.fs);
+        let names = std::sync::Arc::clone(&self.names);
         tokio::task::spawn_blocking(move || {
-            tddy_core::session_display_name::rename_session(
-                fs.as_ref(),
-                &session_dir,
-                &display_name,
-            )
-            .map(|_| ())
-            .map_err(|e| format!("cannot name session {session_id}: {e}"))
+            names
+                .rename(&session_dir, &display_name)
+                .map(|_| ())
+                .map_err(|e| format!("cannot name session {session_id}: {e}"))
         })
         .await
         .map_err(|e| format!("recording the name failed: {e}"))?
@@ -179,6 +177,7 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
         let git = std::sync::Arc::clone(&self.launch.git);
         let plumbing = crate::installed_host_git(&self.launch.host_git)
             .map_err(|status| status.message().to_string())?;
+        let worktrees = std::sync::Arc::clone(&self.session_worktrees);
         tokio::task::spawn_blocking(move || {
             use tddy_host_service::ssh_agent::AgentSocketResolver as _;
             let ssh_env = match tddy_host_service::ssh_agent::WellKnownAgentSockets::new(
@@ -199,25 +198,15 @@ impl ProjectHomeLifecyclePort for DaemonProjectHome {
                 }
             };
             let git = git().map_err(|e| e.to_string())?;
-            tddy_core::resolve_persisted_worktree_integration_base_for_session_with_ssh_env(
+            worktrees.restore_worktree(
                 &git,
                 &*plumbing,
-                fs.as_ref(),
-                &session_dir,
-                &main_repo,
-                &ssh_env,
+                RestoredWorktree {
+                    session_dir: &session_dir,
+                    main_repo: &main_repo,
+                    ssh_env: &ssh_env,
+                },
             )
-            .and_then(|base_ref| {
-                tddy_core::setup_worktree_for_session_with_integration_base_and_ssh_env(
-                    &git,
-                    &*plumbing,
-                    fs.as_ref(),
-                    &main_repo,
-                    &session_dir,
-                    &base_ref,
-                    &ssh_env,
-                )
-            })
         })
         .await
         .map_err(|e| format!("restoring the worktree failed: {e}"))?

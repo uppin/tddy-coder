@@ -208,6 +208,12 @@ read the one in `LaunchSessions`; `CodeNavigationServiceImpl::new` is given one 
 values the work-queue and stack tools build (`GitEnv`, `GitEnvSource`, `GithubSource`, `ScheduleCtx`)
 carry it on.
 
+### The ports the handlers take from the host
+
+`from_host` takes `SessionWorktreeGit` (base comparison, chain base, worktree restore), `SessionNames`, the `LspExecutorLookup` and
+`SessionRecords` (branch ownership and a row's work-queue JSON) from `DaemonSessionHost`, and reads coding agents through the
+`CodingAgents` port; `ListAgents` reads the tool files afresh with `HostCodingAgents::listed_from`.
+
 ### `QueryBranch` and the blocking pool
 
 The work-queue view polls `QueryBranch` once per rendered row every few seconds, and four of its

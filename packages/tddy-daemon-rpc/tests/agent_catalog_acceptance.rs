@@ -62,8 +62,9 @@ fn a_daemon_allowing(ids: &[&str]) -> (tempfile::TempDir, TestDaemon) {
 
 /// The row a registry agent is listed as: its spec's metadata, as `ListAgents` serves it.
 fn a_coding_agent(id: &str, route_providers: &[&str]) -> AgentInfo {
-    let registry = tddy_coding_agent_specs::CodingAgentRegistry::builtin_cached();
-    let spec = registry.get(id).expect("the agent's spec loads");
+    let host =
+        tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs());
+    let spec = host.agents().get(id).expect("the agent's spec loads");
     AgentInfo {
         id: id.to_string(),
         label: id.to_string(),

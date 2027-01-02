@@ -375,7 +375,7 @@ pub(crate) async fn resolve_local_chain_base_ref(
         fs.clone(),
         lookup.sessions_base.to_path_buf(),
         lookup.work_queue_parent.map(str::to_string),
-        tddy_core::SpawnedBranch {
+        tddy_session_worktree_api::api::session_worktree_git::SpawnedBranch {
             repo_root: lookup.repo_root,
             work_item_id: lookup.work_item_id,
             new_branch_name: lookup.new_branch_name,

@@ -188,7 +188,9 @@ fn declared_tool_session_type(
     let registry = tddy_coding_agent_specs::CodingAgentRegistry::load(fs, &tools_dir)
         .map_err(|e| anyhow::anyhow!("load the tool files under {}: {e}", tools_dir.display()))?;
     registry
-        .sole_session_type_launching(tddy_coding_agent_specs::LaunchKind::TddyCoder)
+        .sole_session_type_launching(
+            tddy_coding_agent_specs::api::session_type::LaunchKind::TddyCoder,
+        )
         .map(|declared| declared.session_type.clone())
         .ok_or_else(|| {
             anyhow::anyhow!(

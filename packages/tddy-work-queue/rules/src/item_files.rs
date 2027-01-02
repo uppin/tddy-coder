@@ -1,7 +1,7 @@
 //! A work item's **files** (`#workqueue` work item files): the pure model ops behind attaching and
 //! detaching. The list is queue data on the item (`WorkItem.files`), so a recording is a pure
 //! function beside `item_annotations` — the bytes live in the session directory's file store
-//! (`tddy_changeset::session_work_queue_files`), which the RPC layer writes first and records
+//! (`tddy_changeset_format::session_work_queue_files`), which the RPC layer writes first and records
 //! here after. Limits are refusals naming the limit, never truncation.
 
 use tddy_changeset_format::changeset::{WorkItem, WorkItemFile, WorkQueue};
