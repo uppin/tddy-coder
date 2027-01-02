@@ -1,7 +1,8 @@
 //! The queue's trunk (`#queue-truth` 12/12): on each inbox event for the trunk — a new tip, its
 //! checks changing — the daemon re-reads it. The queue keeps `WorkQueue.trunk`; a red trunk holds
 //! every item with an open PR (`trunk.red`) and a new tip marks each item how far behind it is
-//! (`trunk.behind`). Every change is a `work_queue` activity; an unchanged reading writes nothing.
+//! (`trunk.behind`, from GitHub's `mergeable_state`, with no count). Each change to an item's signals
+//! is a `work_queue` activity; an unchanged reading writes and announces nothing.
 
 use std::sync::Arc;
 
