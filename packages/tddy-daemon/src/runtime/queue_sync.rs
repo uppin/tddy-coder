@@ -94,12 +94,11 @@ impl QueueSyncHost {
         let routed = self.routed_for(os_user)?;
         let sessions_base = (self.sessions_base_resolver)(os_user)?;
         let fs: Arc<dyn Fs> = Arc::new(tddy_fs::DiskFs);
-        let items: Arc<dyn SessionItemResolver> =
-            Arc::new(ChangesetItemResolver::new(fs, sessions_base));
-        let recorder = Arc::new(RoutedLifecycleSync::new(routed, Arc::clone(&items)));
+        let items = Arc::new(ChangesetItemResolver::new(fs, sessions_base));
+        let recorder = Arc::new(RoutedLifecycleSync::new(routed, items.clone()));
         Some(Arc::new(HoldsRefreshedAfterLifecycle::new(
             recorder,
-            items,
+            items as Arc<dyn SessionItemResolver>,
             Arc::clone(self) as Arc<dyn HoldsRefresh>,
             os_user,
         )))
