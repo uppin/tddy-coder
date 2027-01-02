@@ -759,6 +759,83 @@ fn refuses_a_group_with_a_comment_between_its_members() {
     );
 }
 
+/// The module files a suite declares are shared with the suites that stay, so they stay too.
+#[test]
+fn places_the_module_files_the_moved_test_declares_where_they_are() {
+    // Given a suite with one module file of its own, and one it places itself
+    let directory = a_workspace_whose_moved_test_reads(
+        "#[allow(dead_code)]\npub(crate) mod support;\n#[path = \"support/recipe.rs\"]\nmod recipe;\n",
+    );
+    a_file_in(&directory, "packages/daemon/tests/support/mod.rs", "");
+    a_file_in(&directory, "packages/daemon/tests/support/recipe.rs", "");
+
+    // When the move is resolved
+    let moved = the_moved_test_after_resolving(&directory);
+
+    // Then it reads both from the crate it left
+    assert_eq!(
+        moved,
+        "#[allow(dead_code)]\n#[path = \"../../daemon/tests/support/mod.rs\"]\npub(crate) mod support;\n\
+         #[path = \"../../daemon/tests/support/recipe.rs\"]\nmod recipe;\n"
+    );
+}
+
+/// The destination compiles the module files too, and the files those declare.
+#[test]
+fn gives_the_destination_a_dependency_for_every_crate_a_module_file_names() {
+    // Given a module file that names the daemon, and one below it that names two more crates
+    let directory = a_workspace_whose_moved_test_reads("mod support;\n");
+    a_file_in(
+        &directory,
+        "packages/daemon/tests/support/mod.rs",
+        "pub mod hosts;\n\npub fn a_mode() -> daemon::claude_cli::Mode {\n    todo!()\n}\n",
+    );
+    a_file_in(
+        &directory,
+        "packages/daemon/tests/support/hosts.rs",
+        "use tokio::time::Duration;\n\npub enum Kind {\n    One,\n}\nuse Kind::*;\n\n\
+         pub fn a_host(_: Duration) -> host_service::host_registry::Host {\n    todo!()\n}\n",
+    );
+
+    // When the move is resolved
+    let edit = the_resolved_move_in(&directory);
+
+    // Then the destination depends on all three, and on nothing the files define themselves
+    assert_eq!(
+        added_to(&edit, &format!("{DESTINATION}/Cargo.toml")).trim(),
+        "[dev-dependencies]\ndaemon = { path = \"../daemon\" }\n\
+         host-service = { path = \"../host-service\" }\ntokio = { version = \"1\" }"
+    );
+}
+
+/// What Rust could not find from the destination is refused before anything is written.
+#[rstest::rstest]
+#[case::a_file_that_is_not_there(
+    "mod missing;\n",
+    "`mod missing;` leads to neither `missing.rs` nor `missing/mod.rs`"
+)]
+#[case::a_file_whose_own_files_would_be_lost(
+    "mod hosts;\n",
+    "`packages/daemon/tests/hosts.rs` declares module files of its own"
+)]
+#[case::a_file_declared_inside_an_inline_module(
+    "mod outer {\n    mod inner;\n}\n",
+    "declares `mod inner;` inside its inline module `outer`"
+)]
+fn refuses_a_module_file_the_moved_test_could_not_read(#[case] text: &str, #[case] reason: &str) {
+    // Given a suite declaring it, beside a module `hosts` whose own file is under `hosts/`
+    let directory = a_workspace_whose_moved_test_reads(text);
+    a_file_in(&directory, "packages/daemon/tests/hosts.rs", "mod fake;\n");
+    a_file_in(&directory, "packages/daemon/tests/hosts/fake.rs", "");
+    a_file_in(&directory, "packages/daemon/tests/outer/inner.rs", "");
+
+    // When the move is resolved
+    let refusal = the_refused_move_in(&directory);
+
+    // Then the refusal names the module and says what is wrong with it
+    assert!(refusal.contains(reason), "{refusal}");
+}
+
 /// A crate whose name merely opens with the origin's is another crate, and not this pass's to touch.
 ///
 /// `tddy-daemon-kernel` is a real crate in this workspace and 8 of the 95 suites in the first plan
@@ -859,6 +936,14 @@ fn a_workspace_whose_moved_test_reads(text: &str) -> tempfile::TempDir {
         std::fs::write(absolute, contents).expect("the file is written");
     }
     directory
+}
+
+/// Write `text` to `relative` in the workspace.
+fn a_file_in(directory: &tempfile::TempDir, relative: &str, text: &str) {
+    let absolute = directory.path().join(relative);
+    std::fs::create_dir_all(absolute.parent().expect("a parent directory"))
+        .expect("the directory is created");
+    std::fs::write(absolute, text).expect("the file is written");
 }
 
 /// The resolved move of the workspace's test binary to the crate that defines what it exercises.

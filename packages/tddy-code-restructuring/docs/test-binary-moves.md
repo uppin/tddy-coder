@@ -20,12 +20,34 @@ destination's `[dev-dependencies]`. **There is no origin edit at all** — the c
 never named it and has nothing to stop naming.
 
 The move is resolved from the tree alone. The language server is asked nothing and is not waited for, so
-several test binary moves in one plan cost no reload between them.
+several test binary moves in one plan cost no reload between them. They also share one compile check
+before and one after, which is most of what a move costs: put the suites that go together in one plan.
 
 Only `<crate>/tests/<name>.rs` is a test binary. `tests/common/mod.rs` is a module of whichever
 binaries declare it, so moving one on its own would take a module out of every binary that names
 it; the anchor shape is read from the string before any manifest is opened, so the refusal can name
 the shape it wanted.
+
+## Module files the test declares
+
+`mod support;` in a test binary is a file of its crate, `tests/support/mod.rs`, and other suites there
+usually declare it too. So it stays where it is, and the moved file places it with
+`#[path = "../../<origin>/tests/support/mod.rs"]` (`crate_move/test_binary/fixtures.rs`). A `#[path]` the
+declaration already has is rewritten for the new place.
+
+- **Dependencies.** The destination compiles these files, and the ones they declare, so every crate they
+  name becomes a dev-dependency. The files are not edited: one that names the origin makes the destination's
+  tests depend on the origin.
+- **Bazel.** The destination's build file lists `//<package>:<name>-cargo-files`, the group every
+  `tddy_rust_crate` has of its test files, in `test_compile_data`.
+- **What changes meaning.** `env!("CARGO_MANIFEST_DIR")` in such a file is the destination when the moved
+  test compiles it. The move does not look for it.
+
+## The lock file
+
+A move that changes a manifest does not touch `Cargo.lock`. In a Bazel workspace its output says so: run
+`//:crates_repin` once the plan is applied, and commit the lock file with the move. Module and cluster moves
+say the same.
 
 ## Re-pointing: the whole file, through every facade
 
@@ -143,6 +165,10 @@ closing quote follows one character or one escape.
 | `` `<origin>::*` is everything `<origin>` passes on … `` | a glob of the origin; name the paths the test uses |
 | `` … is a `use` this operation cannot read … `` | a grouped `use` of the origin with a comment between its members |
 | `` … this `use` group carries an attribute or doc comment … `` | a grouped `use` that must be split, and would repeat what is above it |
+| `` … leads to neither `<name>.rs` nor `<name>/mod.rs` … `` | the test declares a module file that is not there |
+| `` … declares module files of its own … `` | a `tests/<name>.rs` with files under `tests/<name>/`: Rust looks for the files of a module placed with `#[path]` beside it. Make it `<name>/mod.rs` |
+| `` … inside its inline module … `` | a module file declared inside `mod x { … }`; declare it at the top of the file |
+| `` … has no `tddy_rust_crate` and so no group of its test files … `` | in a Bazel workspace, a module file of a package with no `<name>-cargo-files` group |
 | a named crate neither the origin's manifest nor its build file declares | the plan read a manifest the test does not compile against |
 | `operation N moves <crate>/tests/<name>.rs, which git does not track …` (`UntrackedMoveSource`) | the test binary is not in git's index; `git add` it and apply the same plan again. Refused before anything is written, by `apply`, `apply --dry-run`, `check --deep` and static `check` alike (see [readiness-and-gates.md](readiness-and-gates.md#the-untracked-move-preflight)) |
 | `the tree does not compile before the plan runs: \`cargo check --all-targets -p <destination> -p <origin>\` fails` | the destination (or the origin) did not compile before the plan; nothing is written. The baseline covers the destination's package because the moved binary becomes one of its targets (see [readiness-and-gates.md](readiness-and-gates.md#the-compile-gate)) |

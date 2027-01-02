@@ -248,6 +248,7 @@ pub fn cluster_resolution(
     let (edit, report) = cluster::resolved_cluster(engine, workspace, cluster)?;
     let mut notes = carried::carried_notes(workspace, cluster)?;
     notes.extend(test_modules::notes_of(engine, workspace, cluster)?);
+    notes.extend(bazel_deps::lock_file_note(workspace, &edit)?);
     Ok(crate::Resolution {
         report,
         notes,
@@ -423,6 +424,8 @@ pub(crate) mod contract_crates;
 
 #[cfg(test)]
 mod contract_crates_tests;
+#[cfg(test)]
+mod shared_fixtures_tests;
 #[cfg(test)]
 mod dependent_destination_tests;
 #[cfg(test)]

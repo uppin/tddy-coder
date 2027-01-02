@@ -174,6 +174,8 @@ pub(crate) struct CarriedInterfaces {
     pub(crate) directory: String,
     pub(crate) deps: BTreeSet<String>,
     pub(crate) dev_deps: BTreeSet<String>,
+    /// The groups of other packages' files that the destination's tests compile.
+    pub(crate) test_files: BTreeSet<String>,
     /// The directories of the interfaces that go on naming what moved, which list the destination.
     pub(crate) named_by_interfaces: BTreeMap<String, NamedIn>,
 }
@@ -190,6 +192,7 @@ impl CarriedInterfaces {
         };
         listed("deps", &self.deps)
             .chain(listed("dev_deps", &self.dev_deps))
+            .chain(listed("test_compile_data", &self.test_files))
             .collect()
     }
 }
@@ -304,7 +307,13 @@ impl Crossing {
             || self.origin.declares(name)
     }
 
-    /// The labels every [`left_to_manifests`](Self::left_to_manifests) so far adds to the destination.
+    /// Carry `labels`, groups of other packages' files the destination's tests are to compile.
+    pub(crate) fn carry_test_files(&mut self, labels: BTreeSet<String>) {
+        self.carried.test_files.extend(labels);
+    }
+
+    /// The labels every [`left_to_manifests`](Self::left_to_manifests) so far, and every
+    /// [`carry_test_files`](Self::carry_test_files), adds to the destination.
     pub(crate) fn carried(self) -> CarriedInterfaces {
         self.carried
     }
