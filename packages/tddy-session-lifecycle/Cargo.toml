@@ -166,6 +166,8 @@ http = "1"
 tokio-stream = "0.1"
 
 [dev-dependencies]
+# The PTY spawner a manager with no host is given.
+tddy-pty-testing = { path = "../tddy-pty/testing" }
 # Stands in for cargo for its `:api`: the suites' one-goal recipe takes the `GoalTasks` port.
 tddy-workflow-engine = { path = "../tddy-workflow-engine" }
 # `MemTasks`, the in-memory fake of the `Tasks` port.

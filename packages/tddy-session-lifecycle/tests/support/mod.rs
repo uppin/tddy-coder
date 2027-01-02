@@ -127,7 +127,10 @@ pub async fn a_daemon_with_a_running_session() -> TmuxTabDaemon {
     let (config_dir, config) = a_config_mapping_to_this_user();
     let worktree = tempfile::tempdir().unwrap();
     let data_dir = tempfile::tempdir().unwrap();
-    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
+    let manager = Arc::new(
+        CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_pty_spawner(tddy_pty_testing::a_pty_spawner()),
+    );
     start_main_terminal(&manager, worktree.path()).await;
     let service = session_host(config, data_dir.path().to_path_buf(), Arc::clone(&manager))
         .terminal_session_service();

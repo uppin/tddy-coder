@@ -784,7 +784,8 @@ async fn bash_pty_terminal_appears_in_list_tasks_with_pty_channel() {
     let manager = tddy_session_lifecycle::claude_cli_session::CliSessionManager::with_tasks(
         tddy_fs_testing::disk_fs(),
         std::sync::Arc::new(registry.clone()),
-    );
+    )
+    .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
     let bridge = test_bridge(registry.clone());
     let worktree = tempfile::tempdir().expect("temp dir");
 
@@ -835,7 +836,8 @@ async fn list_tasks_includes_a_running_claude_cli_and_bash_task() {
     let manager = tddy_session_lifecycle::claude_cli_session::CliSessionManager::with_tasks(
         tddy_fs_testing::disk_fs(),
         std::sync::Arc::new(registry.clone()),
-    );
+    )
+    .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
     let bridge = test_bridge(registry.clone());
     let worktree = tempfile::tempdir().expect("worktree");
     let stub = {
@@ -906,7 +908,8 @@ async fn cancel_task_cancels_a_bash_pty_task() {
     let manager = tddy_session_lifecycle::claude_cli_session::CliSessionManager::with_tasks(
         tddy_fs_testing::disk_fs(),
         std::sync::Arc::new(registry.clone()),
-    );
+    )
+    .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
     let bridge = test_bridge(registry.clone());
     let worktree = tempfile::tempdir().expect("worktree");
 

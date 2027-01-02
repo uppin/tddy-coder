@@ -65,7 +65,8 @@ fn a_sessions_base() -> (tempfile::TempDir, PathBuf) {
 
 fn a_recording_daemon() -> ARecordingDaemon {
     let (base, session_dir) = a_sessions_base();
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
     let base_path = base.path().to_path_buf();
     let forwarder = record_agent_runs(
         manager.agent_starts(),
@@ -235,7 +236,8 @@ fn a_recorder() -> ARecorder {
     ARecorder {
         _base: base,
         session_dir,
-        manager: CliSessionManager::new(tddy_fs_testing::disk_fs()),
+        manager: CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_pty_spawner(tddy_pty_testing::a_pty_spawner()),
         starts,
         ends,
         forwarder,

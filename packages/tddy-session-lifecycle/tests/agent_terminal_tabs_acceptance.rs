@@ -114,7 +114,10 @@ async fn a_daemon_with_a_running_session() -> AgentTabDaemon {
         ],
     );
 
-    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
+    let manager = Arc::new(
+        CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_pty_spawner(tddy_pty_testing::a_pty_spawner()),
+    );
     let worktree_dir = tempfile::tempdir().unwrap();
     let worktree = worktree_dir.path().canonicalize().unwrap();
     start_main_terminal(&manager, &worktree).await;

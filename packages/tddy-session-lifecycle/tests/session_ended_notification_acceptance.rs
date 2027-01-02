@@ -164,7 +164,8 @@ async fn an_ended_agent_lands_in_its_projects_notification_log() {
     let host = AHost::holding_a_named_child_session();
     let log = host.the_log();
     let bus = Arc::new(SessionNotificationBus::new().with_subscriber(Arc::clone(&log)));
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
     let _forwarder = forward_agent_ends(
         manager.agent_ends(),
         tddy_fs_testing::disk_fs(),
@@ -215,7 +216,8 @@ async fn an_end_whose_owner_has_no_sessions_base_is_not_published() {
     // Given a forwarder whose daemon user resolves to no sessions directory
     let recorder = Arc::new(RecordingSessionNotificationSubscriber::new());
     let bus = Arc::new(SessionNotificationBus::new().with_subscriber(Arc::clone(&recorder)));
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
     let mut seen_by_the_manager = manager.agent_ends();
     let nowhere: SessionsBaseResolver = Arc::new(|_os_user: &str| None);
     let _forwarder = forward_agent_ends(

@@ -167,7 +167,10 @@ where
 #[serial_test::serial]
 async fn acks_the_applied_input_offset_on_the_output_stream() {
     // Given — a running main terminal with an open output stream
-    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
+    let manager = Arc::new(
+        CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_pty_spawner(tddy_pty_testing::a_pty_spawner()),
+    );
     let _worktree = start_main_terminal(&manager).await;
     let (service, _cfg, _sb) = make_service(Arc::clone(&manager));
 
@@ -197,7 +200,10 @@ async fn acks_the_applied_input_offset_on_the_output_stream() {
 #[serial_test::serial]
 async fn never_lowers_the_acked_offset_for_a_later_smaller_offset() {
     // Given
-    let manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
+    let manager = Arc::new(
+        CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_pty_spawner(tddy_pty_testing::a_pty_spawner()),
+    );
     let _worktree = start_main_terminal(&manager).await;
     let (service, _cfg, _sb) = make_service(Arc::clone(&manager));
 

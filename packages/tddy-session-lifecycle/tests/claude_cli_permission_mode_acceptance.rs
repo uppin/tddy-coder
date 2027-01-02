@@ -443,7 +443,8 @@ async fn claude_cli_session_pty_argv_includes_default_permission_mode() {
     let stub_dir = tempfile::tempdir().unwrap();
     let stub_path = write_echo_argv_script(stub_dir.path());
     let worktree_dir = tempfile::tempdir().unwrap();
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
 
     // When
     let handle = manager
@@ -486,7 +487,8 @@ async fn claude_cli_session_pty_argv_includes_explicit_permission_mode() {
     let stub_dir = tempfile::tempdir().unwrap();
     let stub_path = write_echo_argv_script(stub_dir.path());
     let worktree_dir = tempfile::tempdir().unwrap();
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
 
     // When
     let handle = manager
@@ -543,7 +545,10 @@ async fn start_session_rpc_threads_permission_mode_to_pty() {
 
     let (_cfg_dir, config) = write_config_with_binary(stub_path.to_str().unwrap());
 
-    let shared_manager = Arc::new(CliSessionManager::new(tddy_fs_testing::disk_fs()));
+    let shared_manager = Arc::new(
+        CliSessionManager::new(tddy_fs_testing::disk_fs())
+            .with_pty_spawner(tddy_pty_testing::a_pty_spawner()),
+    );
     let service = minimal_service_with_manager(
         config,
         sessions_tmp.path().to_path_buf(),
@@ -765,7 +770,8 @@ async fn resume_pty_argv_uses_default_permission_mode() {
     let stub_dir = tempfile::tempdir().unwrap();
     let stub_path = write_echo_argv_script(stub_dir.path());
     let worktree_dir = tempfile::tempdir().unwrap();
-    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs());
+    let manager = CliSessionManager::new(tddy_fs_testing::disk_fs())
+        .with_pty_spawner(tddy_pty_testing::a_pty_spawner());
 
     // Start with bypassPermissions.
     let _h1 = manager
