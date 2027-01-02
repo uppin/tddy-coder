@@ -149,7 +149,6 @@ them exactly as they name this crate's own modules.
 | `session_reader`, `user_sessions_path`, `session_deletion`, `session_list_enrichment`, `presenter_intent_client`, `presenter_observer_task`, `remote_git_pack_execution`, `session_notification_publishing`, `session_notification_subscribers` | `tddy-session-activity` | `pub use tddy_session_activity::{…};` |
 | `agent_host_callbacks`, `agent_roster`, `roster_replacement`, `seeded_clone_guard`, `seed_codebase`, `peer_session_answer`, `session_dir_lookup`, `svc_provision_agent_clone`, `svc_start_hosted_agent_clone`, `svc_ensure_session_room_for_agents`, `svc_resolve_listed_worktree`, `svc_turn_end_reporter` | `tddy-session-agents` | `pub use tddy_session_agents::{…};` in `connection_service.rs` |
 | `task_service`, `action_service` | `tddy-daemon-sandbox` | `pub use tddy_daemon_sandbox::*;` |
-| `pty_runtime`, `tddy_user_config` | `tddy-terminal-rpc` | `pub use tddy_terminal_rpc::{pty_runtime, tddy_user_config};` |
 | the worktree, host and project modules | `tddy-worktree-service`, `tddy-host-service`, `tddy-projects` | named `pub use` lines in `lib.rs` |
 
 A facade is named rather than globbed wherever the receiver has a module this crate also declares: a root
@@ -192,3 +191,14 @@ The topic detail of each receiver is in its own docs: [`tddy-agent-launch`](../.
   split or launch crates; `tddy-cli-sessions` on neither split nor launch nor agents.
 - **Reverse dependencies.** `tddy-daemon-rpc`, `tddy-daemon` and `tddy-telegram-control` depend on this
   crate; `tddy-desktop` builds on CI only.
+
+## The terminal surface
+
+The host answers who may reach its terminals, which ones run and who drives them
+(`DaemonSessionHost::terminal_session_ports`). `tddy-daemon` builds
+`terminal_session.TerminalSessionService` over those answers, and a session room serves it through the
+`TerminalServing` port installed with `with_terminal_serving`; a host without it refuses to open a room. The
+crate names the terminal surface's interface (`tddy-terminal-rpc`'s `api/`) and its protocol
+(`tddy-terminal-rpc-interface`), not its implementation. The suites that drive the real service are the
+`whole/terminal-tests` (terminals, tabs, control) and `whole/cli-agent-tests` (the CLI agents) parts; the
+fixtures they share with the other parts stay in `tests/`.

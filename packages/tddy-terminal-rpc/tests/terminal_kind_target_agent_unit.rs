@@ -1,4 +1,4 @@
-//! `TerminalKind::from_wrapped_request` with a `target` wrapper around an **agent** kind: the agent
+//! `requested_wrapped_kind` with a `target` wrapper around an **agent** kind: the agent
 //! runs on the session's target — a `TargetAgent` naming the harness — and a wrapper inside the
 //! target is still refused.
 //!
@@ -8,8 +8,10 @@ use std::collections::HashMap;
 
 use pretty_assertions::assert_eq;
 use tddy_rpc::Code;
-use tddy_terminal_rpc::proto::terminal_session::LaunchNode;
-use tddy_terminal_rpc::{TerminalKind, SANDBOX_WRAPPER_KIND, TARGET_WRAPPER_KIND};
+use tddy_terminal_rpc::{
+    requested_wrapped_kind, TerminalKind, SANDBOX_WRAPPER_KIND, TARGET_WRAPPER_KIND,
+};
+use tddy_terminal_rpc_interface::proto::terminal_session::LaunchNode;
 
 fn a_wrapper(kind: &str) -> LaunchNode {
     LaunchNode {
@@ -27,9 +29,8 @@ fn an_agent_on_target(agent: &str) -> TerminalKind {
 #[test]
 fn claude_wrapped_in_target_is_an_agent_on_the_target() {
     // When
-    let kind =
-        TerminalKind::from_wrapped_request("claude-cli", "", &[a_wrapper(TARGET_WRAPPER_KIND)])
-            .expect("an agent on the target");
+    let kind = requested_wrapped_kind("claude-cli", "", &[a_wrapper(TARGET_WRAPPER_KIND)])
+        .expect("an agent on the target");
 
     // Then
     assert_eq!(kind, an_agent_on_target("claude-cli"));
@@ -38,9 +39,8 @@ fn claude_wrapped_in_target_is_an_agent_on_the_target() {
 #[test]
 fn an_agent_kind_wrapped_in_target_is_named_without_its_surrounding_whitespace() {
     // When
-    let kind =
-        TerminalKind::from_wrapped_request(" cursor-cli ", "", &[a_wrapper(TARGET_WRAPPER_KIND)])
-            .expect("an agent on the target");
+    let kind = requested_wrapped_kind(" cursor-cli ", "", &[a_wrapper(TARGET_WRAPPER_KIND)])
+        .expect("an agent on the target");
 
     // Then
     assert_eq!(kind, an_agent_on_target("cursor-cli"));
@@ -49,7 +49,7 @@ fn an_agent_kind_wrapped_in_target_is_named_without_its_surrounding_whitespace()
 #[test]
 fn an_agent_in_a_sandbox_on_a_target_is_refused_naming_the_sandbox() {
     // When
-    let refusal = TerminalKind::from_wrapped_request(
+    let refusal = requested_wrapped_kind(
         "claude-cli",
         "",
         &[

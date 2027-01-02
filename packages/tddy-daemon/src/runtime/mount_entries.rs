@@ -11,10 +11,12 @@ impl BuildContext {
         // TerminalSessionService — the nine terminal methods, served by `tddy-terminal-rpc` on top
         // of the streaming bridge it already owned. `#unbundle` node 6 mounted this coordinate and
         // then removed the same nine from `the pre-unbundle monolithic RPC coordinate`, so this is the only
-        // place they answer (`terminal_session_entry`).
+        // place they answer (`build_terminal_session_entry`, over the session host's answers).
         self.identity
             .rpc_entries
-            .push(connection_arc.terminal_session_entry());
+            .push(tddy_terminal_rpc::build_terminal_session_entry(
+                connection_arc.terminal_session_ports(),
+            ));
 
         // SessionFilesService — the thirteen session-file methods, served by `tddy-session-files`
         // on top of the ten modules it already owned. `#unbundle` node 6 mounted this coordinate

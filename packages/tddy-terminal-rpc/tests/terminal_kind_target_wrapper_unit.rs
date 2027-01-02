@@ -1,4 +1,4 @@
-//! `TerminalKind::from_wrapped_request` with a `target` wrapper: the login shell run on the session's
+//! `requested_wrapped_kind` with a `target` wrapper: the login shell run on the session's
 //! target is accepted, and a target wraps no other wrapper. An agent on a target is
 //! `target-agent-tab`'s (`terminal_kind_target_agent_unit.rs`).
 //!
@@ -8,8 +8,10 @@ use std::collections::HashMap;
 
 use pretty_assertions::assert_eq;
 use tddy_rpc::Code;
-use tddy_terminal_rpc::proto::terminal_session::LaunchNode;
-use tddy_terminal_rpc::{TerminalKind, SANDBOX_WRAPPER_KIND, TARGET_WRAPPER_KIND};
+use tddy_terminal_rpc::{
+    requested_wrapped_kind, TerminalKind, SANDBOX_WRAPPER_KIND, TARGET_WRAPPER_KIND,
+};
+use tddy_terminal_rpc_interface::proto::terminal_session::LaunchNode;
 
 fn a_wrapper(kind: &str) -> LaunchNode {
     LaunchNode {
@@ -21,7 +23,7 @@ fn a_wrapper(kind: &str) -> LaunchNode {
 #[test]
 fn bash_wrapped_in_target_is_a_target_shell() {
     // When
-    let kind = TerminalKind::from_wrapped_request("bash", "", &[a_wrapper(TARGET_WRAPPER_KIND)])
+    let kind = requested_wrapped_kind("bash", "", &[a_wrapper(TARGET_WRAPPER_KIND)])
         .expect("a shell on the target");
 
     // Then
@@ -31,7 +33,7 @@ fn bash_wrapped_in_target_is_a_target_shell() {
 #[test]
 fn an_empty_kind_wrapped_in_target_is_a_target_shell() {
     // When
-    let kind = TerminalKind::from_wrapped_request(" ", "", &[a_wrapper(TARGET_WRAPPER_KIND)])
+    let kind = requested_wrapped_kind(" ", "", &[a_wrapper(TARGET_WRAPPER_KIND)])
         .expect("a shell on the target");
 
     // Then
@@ -41,7 +43,7 @@ fn an_empty_kind_wrapped_in_target_is_a_target_shell() {
 #[test]
 fn a_target_wrapping_a_tmux_wrapper_is_refused_naming_it() {
     // When
-    let refusal = TerminalKind::from_wrapped_request(
+    let refusal = requested_wrapped_kind(
         "bash",
         "",
         &[a_wrapper(TARGET_WRAPPER_KIND), a_wrapper("tmux")],
@@ -60,7 +62,7 @@ fn a_target_wrapping_a_tmux_wrapper_is_refused_naming_it() {
 #[test]
 fn a_shell_in_a_sandbox_on_a_target_is_refused() {
     // When
-    let refusal = TerminalKind::from_wrapped_request(
+    let refusal = requested_wrapped_kind(
         "bash",
         "",
         &[

@@ -78,15 +78,22 @@ impl DaemonSessionHost {
     pub(crate) fn session_room_roster(
         self: &Arc<Self>,
     ) -> Result<tddy_rpc::MultiRpcService, tddy_rpc::Status> {
+        let families = self.rpc_families()?;
+        let terminals = self.installs.terminal_serving.as_ref().ok_or_else(|| {
+            tddy_rpc::Status::failed_precondition(
+                "this host has no terminal service installed (`with_terminal_serving`), so a \
+                 session room cannot serve its terminals",
+            )
+        })?;
         let mut entries = vec![
             self.session_files_entry(),
             self.session_agents_entry(),
             self.activity_entry(),
-            self.terminal_session_entry(),
+            terminals.entry(self.terminal_session_ports()),
             self.session_lifecycle_entry(),
             self.demo_vm_entry(),
         ];
-        entries.extend(self.rpc_families()?.service_entries());
+        entries.extend(families.service_entries());
         Ok(tddy_rpc::MultiRpcService::new(entries))
     }
 

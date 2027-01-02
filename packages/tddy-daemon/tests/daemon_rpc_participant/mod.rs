@@ -63,4 +63,6 @@ pub fn with_the_livekit_room_ports(
     )
     .with_session_reach(reach)
     .with_terminal_exposure(terminal_exposure)
+    // The rooms these hosts open serve their sessions' terminals.
+    .with_terminal_serving(Arc::new(tddy_terminal_rpc::ServedTerminals))
 }

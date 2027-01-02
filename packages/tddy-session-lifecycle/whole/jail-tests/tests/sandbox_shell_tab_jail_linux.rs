@@ -29,11 +29,12 @@ use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
 use tddy_terminal_rpc::api::TerminalSessionStore;
 use tddy_terminal_rpc::bridge::DEFAULT_INITIAL_FRAME_BYTES;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::serve_stream_terminal_output_with;
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     LaunchNode, StartTerminalSessionRequest, StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
-use tddy_terminal_rpc::serve_stream_terminal_output_with;
 
 const VALID_TOKEN: &str = "valid-token";
 const TEST_MODEL: &str = "composer-2.5";
@@ -169,8 +170,7 @@ async fn a_daemon_with_a_sandboxed_session() -> ADaemonWithASandboxedSession {
 
 impl ADaemonWithASandboxedSession {
     async fn opens_a_jailed_shell(&self) -> String {
-        self.host
-            .terminal_session_service()
+        TerminalSessionServiceImpl::new(self.host.terminal_session_ports())
             .start_terminal_session(Request::direct(StartTerminalSessionRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: self.session_id.clone(),

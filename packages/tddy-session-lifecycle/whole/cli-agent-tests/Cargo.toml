@@ -1,0 +1,94 @@
+[package]
+name = "tddy-session-lifecycle-whole-cli-agent-tests"
+version = "0.1.0"
+edition = "2021"
+publish = false
+description = "Tests of tddy-session-lifecycle over the CLI agents it runs: no product code"
+
+[dependencies]
+
+[dev-dependencies]
+# The PTY spawner a manager with no host is given.
+tddy-pty-testing = { path = "../../../tddy-pty/testing" }
+tddy-stdio-testing = { path = "../../../tddy-stdio-testing" }
+tddy-session-lifecycle-contract = { path = "../../contract" }
+tddy-session-lifecycle-testing = { path = "../../testing" }
+async-trait = "0.1"
+bytes = "1"
+futures-util = "0.3"
+libc = "0.2"
+pretty_assertions = { workspace = true }
+prost = "0.13"
+serde_json = "1"
+serde_yaml = "0.9"
+serial_test = "3"
+tempfile = "3"
+tokio-util = "0.7"
+tokio = { version = "1", features = ["rt", "rt-multi-thread", "macros", "fs", "sync", "net", "time", "signal", "process", "io-util", "test-util"] }
+tddy-accounts = { path = "../../../tddy-accounts" }
+tddy-accounts-records = { path = "../../../tddy-accounts/records" }
+tddy-actions-contract = { path = "../../../tddy-actions/contract" }
+tddy-actions-testing = { path = "../../../tddy-actions/testing" }
+tddy-actions-tools = { path = "../../../tddy-actions/tools" }
+tddy-agent-launch = { path = "../../../tddy-agent-launch" }
+tddy-cli-sessions = { path = "../../../tddy-cli-sessions" }
+tddy-coding-agent-specs = { path = "../../../tddy-coding-agent-specs" }
+tddy-core = { path = "../../../tddy-core", features = ["testing"] }
+tddy-credentials = { path = "../../../tddy-credentials" }
+tddy-daemon-auth = { path = "../../../tddy-daemon-auth" }
+tddy-daemon-auth-session-tokens = { path = "../../../tddy-daemon-auth/session-tokens" }
+tddy-daemon-extensions = { path = "../../../tddy-daemon-extensions" }
+tddy-daemon-kernel = { path = "../../../tddy-daemon-kernel" }
+tddy-daemon-kernel-config = { path = "../../../tddy-daemon-kernel/config" }
+tddy-daemon-sandbox = { path = "../../../tddy-daemon-sandbox" }
+tddy-discovery = { path = "../../../tddy-discovery" }
+tddy-fs-contract = { path = "../../../tddy-fs/contract" }
+tddy-fs-testing = { path = "../../../tddy-fs-testing" }
+tddy-git = { path = "../../../tddy-git" }
+tddy-git-testing = { path = "../../../tddy-git/testing" }
+tddy-github-session-token = { path = "../../../tddy-github/session-token" }
+tddy-host-roster = { path = "../../../tddy-host-roster" }
+tddy-host-service = { path = "../../../tddy-host-service" }
+tddy-projects = { path = "../../../tddy-projects" }
+tddy-rpc = { path = "../../../tddy-rpc" }
+tddy-sandbox-fixtures = { path = "../../../tddy-sandbox-fixtures" }
+tddy-sandbox-contract = { path = "../../../tddy-sandbox/contract" }
+tddy-service = { path = "../../../tddy-service" }
+tddy-service-interface = { path = "../../../tddy-service-interface" }
+tddy-session-activity = { path = "../../../tddy-session-activity" }
+tddy-session-lifecycle = { path = "../.." }
+tddy-session-split = { path = "../../../tddy-session-split" }
+tddy-spawn = { path = "../../../tddy-spawn" }
+tddy-subagent-worktree = { path = "../../../tddy-subagent-worktree" }
+tddy-task = { path = "../../../tddy-task" }
+tddy-terminal-rpc = { path = "../../../tddy-terminal-rpc" }
+tddy-terminal-rpc-interface = { path = "../../../tddy-terminal-rpc-interface" }
+tddy-testing-commons = { path = "../../../tddy-testing-commons" }
+tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
+tddy-worktree-service = { path = "../../../tddy-worktree-service" }
+tddy-worktree-service-rules = { path = "../../../tddy-worktree-service/rules" }
+tddy-credentials-testing = { path = "../../../tddy-credentials/testing" }
+tddy-workflow-recipes = { path = "../../../tddy-workflow-recipes" }
+tddy-git-exec-contract = { path = "../../../tddy-git-exec/contract" }
+tddy-workflow = { path = "../../../tddy-workflow" }
+# Stands in for cargo for its `:api`: the suites' one-goal recipe takes the `GoalTasks` port.
+tddy-workflow-engine = { path = "../../../tddy-workflow-engine" }
+# `MemTasks`, the in-memory fake of the `Tasks` port.
+tddy-task-contract = { path = "../../../tddy-task/contract" }
+tddy-service-acp = { path = "../../../tddy-service/acp" }
+tddy-service-replay = { path = "../../../tddy-service/replay" }
+# `work_queue_fixtures`: the sessions layout a PR stack lives in.
+tddy-changeset-fixtures = { path = "../../../tddy-changeset/fixtures" }
+# Named by this package's BUILD.bazel; the restructure engine reads the two as one list.
+tddy-changeset-format = { path = "../../../tddy-changeset/format" }
+# `usage_context_acceptance` reads back the context a launch records (`#usage-binding 2/5`).
+tddy-usage-records = { path = "../../../tddy-usage/records" }
+# Only the tests reach the sandbox now: the `:api`'s values and rules (`//packages/tddy-sandbox/api`
+# in BUILD.bazel); this stands in for cargo, where the `:api` has no package of its own.
+tddy-sandbox = { path = "../../../tddy-sandbox" }
+# The target-tab suites stand a machine on this host in for a session's target, behind the port a
+# target tab is reached through (`#session-liveness` 6/8).
+tddy-remote-shell = { path = "../../../tddy-remote-shell" }
+tddy-github = { path = "../../../tddy-github" }
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json"] }
+scopeguard = "1"

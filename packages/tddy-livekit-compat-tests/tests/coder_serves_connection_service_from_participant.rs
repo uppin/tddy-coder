@@ -26,7 +26,7 @@ use tddy_livekit_testkit::LiveKitTestkit;
 use tddy_service::proto::exec_tools::{ExecuteToolRequest, ListExecToolsRequest};
 
 const EXEC_TOOL_SERVICE: &str = tddy_tool_engine::EXEC_TOOL_SERVICE;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     ClaimTerminalControlRequest, ClaimTerminalControlResponse,
 };
 

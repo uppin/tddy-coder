@@ -34,7 +34,8 @@ use tddy_service::proto::session::{
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
@@ -137,9 +138,7 @@ impl SandboxedHarnessDaemon {
     /// The session's terminal output until it shows every one of `wanted`, or what it showed by
     /// [`TERMINAL_OBSERVE`].
     async fn terminal_showing(&self, session_id: &str, wanted: &[&str]) -> String {
-        let mut stream = self
-            .service
-            .terminal_session_service()
+        let mut stream = TerminalSessionServiceImpl::new(self.service.terminal_session_ports())
             .stream_terminal_output(Request::direct(StreamTerminalOutputRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: session_id.to_string(),

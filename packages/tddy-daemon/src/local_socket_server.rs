@@ -59,10 +59,10 @@ use tddy_service::proto::work_queue::{
 use tddy_service::proto::worktree::WorktreeService as RpcWorktreeService;
 use tddy_service::tonic_host::host_service_server::HostServiceServer;
 use tddy_service::tonic_worktree::worktree_service_server::WorktreeServiceServer;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     TerminalSessionService as RpcTerminalSessionService, TerminalSessionServiceTonicAdapter,
 };
-use tddy_terminal_rpc::proto::tonic_terminal_session::terminal_session_service_server::TerminalSessionServiceServer;
+use tddy_terminal_rpc_interface::proto::tonic_terminal_session::terminal_session_service_server::TerminalSessionServiceServer;
 
 use tddy_service::proto::host::HostServiceTonicAdapter;
 use tddy_service::proto::worktree::WorktreeServiceTonicAdapter;

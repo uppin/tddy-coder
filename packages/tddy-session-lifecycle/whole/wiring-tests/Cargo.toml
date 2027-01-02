@@ -71,6 +71,7 @@ tddy-supervisor = { path = "../../../tddy-supervisor" }
 tddy-task = { path = "../../../tddy-task" }
 tddy-task-contract = { path = "../../../tddy-task/contract" }
 tddy-terminal-rpc = { path = "../../../tddy-terminal-rpc" }
+tddy-terminal-rpc-interface = { path = "../../../tddy-terminal-rpc-interface" }
 tddy-testing-commons = { path = "../../../tddy-testing-commons" }
 tddy-workspace-bins = { path = "../../../tddy-workspace-bins" }
 tddy-worktree-service = { path = "../../../tddy-worktree-service" }

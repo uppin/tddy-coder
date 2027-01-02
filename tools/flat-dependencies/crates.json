@@ -944,6 +944,16 @@
       "class": "wiring_tests_only",
       "note": "Suites of tddy-session-lifecycle that remove, read or cut a session's worktree for real"
     },
+    "tddy-session-lifecycle-whole-terminal-tests": {
+      "path": "packages/tddy-session-lifecycle/whole/terminal-tests",
+      "class": "wiring_tests_only",
+      "note": "Suites of tddy-session-lifecycle over the real terminal service: terminals, tabs and control"
+    },
+    "tddy-session-lifecycle-whole-cli-agent-tests": {
+      "path": "packages/tddy-session-lifecycle/whole/cli-agent-tests",
+      "class": "wiring_tests_only",
+      "note": "Suites of tddy-session-lifecycle that drive its CLI agents over the real terminal service"
+    },
     "tddy-session-lifecycle-whole-wiring-tests": {
       "path": "packages/tddy-session-lifecycle/whole/wiring-tests",
       "class": "wiring_tests_only",
@@ -1128,6 +1138,11 @@
       "path": "packages/tddy-terminal-rpc",
       "class": "deep_module",
       "note": "Unified PTY-over-RPC bridge: TerminalSessionService proto, transport-agnostic streaming bridge, and local PTY relay \u2014 shared by tddy-daemon, tddy-coder, and tddy-tools"
+    },
+    "tddy-terminal-rpc-interface": {
+      "path": "packages/tddy-terminal-rpc-interface",
+      "class": "interface",
+      "note": "The generated messages, server and client of terminal_session.proto. An interface crate beside the deep module it is the interface of"
     },
     "tddy-testing-commons": {
       "path": "packages/tddy-testing-commons",

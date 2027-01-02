@@ -19,7 +19,7 @@ use tddy_agent_launch::remote_agent_launch::{launch_tab_on_target, tab_launch_st
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_core::tab_roster::{LaunchNode, TabEntry};
 use tddy_rpc::Status;
-use tddy_terminal_rpc::service::TerminalLaunch;
+use tddy_terminal_rpc_api::api::TerminalLaunch;
 
 use super::CliManagerTerminalRoster;
 

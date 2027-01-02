@@ -12,7 +12,7 @@ use tddy_agent_launch::restore_tabs::{agent_launch_node, NewAgentTab};
 use tddy_core::tab_roster::{LaunchNode, TabEntry};
 use tddy_daemon_sandbox::tab_jails::{TabJailAgent, TabJailLaunch, TabJailOwner};
 use tddy_rpc::Status;
-use tddy_terminal_rpc::service::{TerminalDescriptor, TerminalLaunch};
+use tddy_terminal_rpc_api::api::{TerminalDescriptor, TerminalLaunch};
 
 use super::recorded_worktree::recorded_worktree;
 use super::{CliManagerTerminalRoster, JailedTabs};

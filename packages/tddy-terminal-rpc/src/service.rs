@@ -4,7 +4,7 @@
 //! All nine methods are terminal behaviour this crate already owns: seven of them are the
 //! [`crate::bridge`] functions plus the auth gate in front of them, and the two lifecycle families
 //! (multiple terminals per session, the single-screen control mutex) are the state a *host* keeps
-//! about its own PTYs. That state is why the host ports (declared in `ports`, re-exported here)
+//! about its own PTYs. That state is why the host ports (declared in the interface, re-exported here)
 //! are traits rather than values — resolving a session token to an OS user, spawning a terminal as
 //! that user and holding the control lease are all the serving host's answers, not this
 //! subsystem's behaviour.
@@ -21,6 +21,7 @@ mod control_relay;
 mod entry;
 mod ports;
 mod recorded_history;
+mod requested_kind;
 
 use std::sync::Arc;
 
@@ -34,8 +35,8 @@ use crate::bridge::{
     resolved_terminal_id, serve_get_terminal_history_with, serve_send_terminal_input_to,
     serve_stream_session_terminal_io_with, serve_stream_terminal_output_with,
 };
-use crate::proto::terminal_session::TerminalSessionService;
-use crate::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::TerminalSessionService;
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     ClaimTerminalControlRequest, ClaimTerminalControlResponse, GetTerminalHistoryRequest,
     ListTerminalSessionsRequest, ListTerminalSessionsResponse, ListTmuxSessionsRequest,
     ListTmuxSessionsResponse, SendTerminalInputResponse, SessionTerminalInput,
@@ -45,11 +46,13 @@ use crate::proto::terminal_session::{
     WatchTerminalControlRequest,
 };
 
+pub use crate::api::{RecordedTerminalHistory, TerminalServing};
 use control_relay::{relay_control_changes, CONTROL_EVENT_CHANNEL_CAPACITY};
-pub use entry::{build_terminal_session_entry, TERMINAL_SESSION_SERVICE};
+pub use entry::{build_terminal_session_entry, ServedTerminals, TERMINAL_SESSION_SERVICE};
 pub use ports::*;
 use recorded_history::serve_recorded_history;
-pub use recorded_history::{NoRecordedHistory, RecordedTerminalHistory};
+pub use recorded_history::NoRecordedHistory;
+pub use requested_kind::{requested_kind, requested_wrapped_kind};
 
 /// The `terminal_session.TerminalSessionService` implementation.
 pub struct TerminalSessionServiceImpl {
@@ -308,7 +311,7 @@ impl TerminalSessionService for TerminalSessionServiceImpl {
         let session_id = keyed_session_id(&req.session_id);
 
         let launch = TerminalLaunch {
-            kind: TerminalKind::from_wrapped_request(&req.kind, &req.tmux_session, &req.wrappers)?,
+            kind: requested_wrapped_kind(&req.kind, &req.tmux_session, &req.wrappers)?,
             login_shell: crate::login_shell::login_shell_for(&os_user),
             os_user,
             subject,

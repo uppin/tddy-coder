@@ -9,21 +9,11 @@ use tddy_rpc::Status;
 use tddy_task_terminal::CaptureRecording;
 use tokio::sync::mpsc;
 
+use crate::api::RecordedTerminalHistory;
 use crate::bridge::resolved_terminal_id;
-use crate::proto::terminal_session::{GetTerminalHistoryRequest, TerminalHistoryChunk};
-
-/// The recorded history of a terminal that is not running, as its host kept it.
-#[async_trait]
-pub trait RecordedTerminalHistory: Send + Sync {
-    /// The recording of `terminal_id` in `session_id`, read on behalf of `os_user`, or `None` when
-    /// this host recorded nothing for it.
-    async fn recorded(
-        &self,
-        os_user: &str,
-        session_id: &str,
-        terminal_id: &str,
-    ) -> Option<CaptureRecording>;
-}
+use tddy_terminal_rpc_interface::proto::terminal_session::{
+    GetTerminalHistoryRequest, TerminalHistoryChunk,
+};
 
 /// A host that records no terminal: a stopped terminal has no history.
 pub struct NoRecordedHistory;

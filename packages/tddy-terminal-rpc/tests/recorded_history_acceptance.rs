@@ -7,7 +7,9 @@ mod support;
 
 use support::{a_history_request, TerminalServiceHost};
 use tddy_task_terminal::CaptureRecording;
-use tddy_terminal_rpc::proto::terminal_session::{GetTerminalHistoryRequest, TerminalHistoryChunk};
+use tddy_terminal_rpc_interface::proto::terminal_session::{
+    GetTerminalHistoryRequest, TerminalHistoryChunk,
+};
 
 /// What a stopped agent terminal left behind: ten bytes, the first 100 already evicted.
 fn a_recording_of_a_stopped_agent() -> CaptureRecording {

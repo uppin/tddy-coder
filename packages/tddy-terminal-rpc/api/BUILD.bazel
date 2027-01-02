@@ -10,5 +10,6 @@ tddy_rust_api(
     deps = [
         "//packages/tddy-rpc",
         "//packages/tddy-task/terminal:tddy-task-terminal",
+        "//packages/tddy-terminal-rpc-interface:tddy-terminal-rpc-interface",
     ],
 )

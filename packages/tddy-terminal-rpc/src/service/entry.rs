@@ -1,7 +1,17 @@
 use std::sync::Arc;
 
-use crate::proto::terminal_session::TerminalSessionServiceServer;
+use crate::api::TerminalServing;
 use crate::service::{TerminalSessionPorts, TerminalSessionServiceImpl};
+use tddy_terminal_rpc_interface::proto::terminal_session::TerminalSessionServiceServer;
+
+/// [`TerminalServing`] by this crate's own service: [`build_terminal_session_entry`].
+pub struct ServedTerminals;
+
+impl TerminalServing for ServedTerminals {
+    fn entry(&self, ports: TerminalSessionPorts) -> tddy_rpc::ServiceEntry {
+        build_terminal_session_entry(ports)
+    }
+}
 
 /// The coordinate `terminal_session.proto`'s nine methods are served at.
 ///

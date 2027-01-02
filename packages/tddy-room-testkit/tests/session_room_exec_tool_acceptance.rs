@@ -265,7 +265,8 @@ impl FacilitatingDaemon {
         ))
         .with_staging_base_dir(staging.path().to_path_buf())
         .with_session_rooms(rooms)
-        .with_session_reach(reach.clone());
+        .with_session_reach(reach.clone())
+        .with_terminal_serving(std::sync::Arc::new(tddy_terminal_rpc::ServedTerminals));
         let (service, _) = tddy_daemon_rpc::RpcHandlers::install(service);
         let room_service = reach.session_room_entry(Arc::new(service.clone()));
 

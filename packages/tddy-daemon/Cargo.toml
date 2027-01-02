@@ -100,6 +100,7 @@ tddy-build = { path = "../tddy-build" }
 tddy-build-plugins = { path = "../tddy-build/plugins" }
 tddy-task = { path = "../tddy-task" }
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
+tddy-terminal-rpc-interface = { path = "../tddy-terminal-rpc-interface" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }
 # `FileUsage`, the usage accounting this daemon installs in its session host.
 tddy-usage = { path = "../tddy-usage" }

@@ -16,8 +16,10 @@ mod support;
 use std::sync::Arc;
 
 use support::{a_history_request, StubStore, StubTerminal, TerminalServiceHost};
-use tddy_terminal_rpc::proto::terminal_session::{GetTerminalHistoryRequest, TerminalHistoryChunk};
 use tddy_terminal_rpc::serve_get_terminal_history_with;
+use tddy_terminal_rpc_interface::proto::terminal_session::{
+    GetTerminalHistoryRequest, TerminalHistoryChunk,
+};
 
 /// The frame budget both the coordinate and the oracle are given.
 const FRAME_BUDGET_BYTES: usize = 4;

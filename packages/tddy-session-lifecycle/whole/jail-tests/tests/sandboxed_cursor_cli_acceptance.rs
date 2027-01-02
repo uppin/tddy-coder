@@ -17,7 +17,8 @@ use tddy_service::proto::session::{
 };
 use tddy_session_lifecycle::claude_cli_session::CliSessionManager;
 use tddy_session_lifecycle::connection_service::DaemonSessionHost;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     StreamReplayMode, StreamTerminalOutputRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
@@ -425,8 +426,7 @@ async fn sandboxed_cursor_cli_terminal_io_round_trips() {
         .into_inner()
         .session_id;
 
-    let stream_resp = service
-        .terminal_session_service()
+    let stream_resp = TerminalSessionServiceImpl::new(service.terminal_session_ports())
         .stream_terminal_output(Request::direct(StreamTerminalOutputRequest {
             session_token: VALID_TOKEN.to_string(),
             session_id: session_id.clone(),
@@ -517,8 +517,7 @@ async fn sandboxed_cursor_cli_start_wires_specialized_agents_env_and_metadata() 
     let persisted_roster: Vec<&str> = meta.agents.iter().map(|a| a.name.as_str()).collect();
     assert_eq!(persisted_roster, vec!["fastcontext"]);
 
-    let stream_resp = service
-        .terminal_session_service()
+    let stream_resp = TerminalSessionServiceImpl::new(service.terminal_session_ports())
         .stream_terminal_output(Request::direct(StreamTerminalOutputRequest {
             session_token: VALID_TOKEN.to_string(),
             session_id: inner.session_id.clone(),

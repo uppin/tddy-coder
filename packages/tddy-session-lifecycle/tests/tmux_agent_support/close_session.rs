@@ -13,7 +13,8 @@ use tddy_service_interface::proto::session::{
     SessionService as SessionServiceTrait,
 };
 use tddy_session_lifecycle::CloseSessionEventStream;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     LaunchNode as WireLaunchNode, StartTerminalSessionRequest,
     TerminalSessionService as TerminalSessionServiceTrait,
 };
@@ -229,8 +230,7 @@ impl TmuxAgentDaemon {
         &self,
         session_id: &str,
     ) -> Result<String, Status> {
-        self.host
-            .terminal_session_service()
+        TerminalSessionServiceImpl::new(self.host.terminal_session_ports())
             .start_terminal_session(Request::direct(StartTerminalSessionRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: session_id.to_string(),

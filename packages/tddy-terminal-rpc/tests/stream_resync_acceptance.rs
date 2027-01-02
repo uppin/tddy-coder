@@ -14,7 +14,9 @@ use support::{
     a_snapshot_open, an_input, typing_and_requesting_a_snapshot, BidiSession, StubTerminal,
     TerminalServiceHost,
 };
-use tddy_terminal_rpc::proto::terminal_session::{SessionTerminalOutput, StreamReplayMode};
+use tddy_terminal_rpc_interface::proto::terminal_session::{
+    SessionTerminalOutput, StreamReplayMode,
+};
 
 const ROWS: u16 = 24;
 const COLS: u16 = 80;
@@ -191,7 +193,7 @@ async fn tail_streams_keep_their_lagged_behaviour() {
     let host = TerminalServiceHost::sharing_terminal(Arc::clone(&terminal));
     let mut stream = host
         .open_bidi(
-            tddy_terminal_rpc::proto::terminal_session::SessionTerminalInput {
+            tddy_terminal_rpc_interface::proto::terminal_session::SessionTerminalInput {
                 mode: StreamReplayMode::Tail as i32,
                 ..an_input()
             },

@@ -23,7 +23,7 @@ impl BuildContext {
 /// The adapters the daemon's local socket serves.
 ///
 /// Built from `connection_arc` — the same `CliSessionManager` and sandbox registry the
-/// `terminal_session_entry` serves, so the socket and every other transport address one set of
+/// `TerminalSessionService` entry serves, so the socket and every other transport address one set of
 /// PTYs and one control lease. The ports themselves hold no state: they are clones of those
 /// managers' `Arc`s. The host and worktree adapters wrap the same `Arc`s the entries serve, so a
 /// host prompt raised over the socket is the one a browser answers over HTTP. The session-agent and
@@ -67,8 +67,10 @@ fn local_socket_services(m: &Mounted) -> BinaryLocalSocketServices {
         host: HostServiceTonicAdapter::new(Arc::clone(host_service_impl)),
         worktree: WorktreeServiceTonicAdapter::new(Arc::clone(worktree_service_impl)),
         terminal:
-            tddy_terminal_rpc::proto::terminal_session::TerminalSessionServiceTonicAdapter::new(
-                Arc::new(connection_arc.terminal_session_service()),
+            tddy_terminal_rpc_interface::proto::terminal_session::TerminalSessionServiceTonicAdapter::new(
+                Arc::new(tddy_terminal_rpc::TerminalSessionServiceImpl::new(
+                    connection_arc.terminal_session_ports(),
+                )),
             ),
         session_agents:
             tddy_service::proto::session_agents_svc::SessionAgentServiceTonicAdapter::new(Arc::new(

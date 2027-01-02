@@ -23,26 +23,12 @@ use tddy_task_terminal::{CaptureChunk, ScreenSnapshot};
 use tokio::sync::{mpsc, Notify};
 use tokio_stream::Stream;
 
+pub use crate::api::DEFAULT_INITIAL_FRAME_BYTES;
 use crate::api::{unsized_screen_refusal, TerminalSession, TerminalSessionStore, MAIN_TERMINAL_ID};
-use crate::proto::terminal_session::{
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     GetTerminalHistoryRequest, SessionTerminalInput, SessionTerminalOutput, StreamReplayMode,
     StreamTerminalOutputRequest, TerminalHistoryChunk,
 };
-
-/// Default size of the "current last frame" sent on reconnect — roughly a few screens of output,
-/// large enough to show the user what is on screen now without dumping the whole ring.
-pub const DEFAULT_INITIAL_FRAME_BYTES: usize = 8 * 1024;
-
-/// The default has to be a real budget, and it is the one every transport that does not pick its
-/// own opens with. Zero would make every open emit an empty anchor and replay nothing, so a
-/// reconnecting client would repaint from a blank screen; a megabyte or more would make the first
-/// frame of a long-lived terminal exceed a transport's per-message limit, which is the regression
-/// the per-frame chunking exists to prevent. Checked at compile time because a default nobody
-/// passes has no test that would notice.
-const _: () = assert!(
-    DEFAULT_INITIAL_FRAME_BYTES > 0 && DEFAULT_INITIAL_FRAME_BYTES < 1024 * 1024,
-    "the default initial frame budget must be a nonzero fraction of a transport message"
-);
 
 /// Why a chunk presented without the lease is refused — the same words the unary
 /// `SendTerminalInput` refusal uses.
@@ -819,8 +805,9 @@ pub async fn serve_get_terminal_history_with(
 /// acknowledge the cumulative input offset.
 pub async fn serve_send_terminal_input(
     store: &dyn TerminalSessionStore,
-    req: crate::proto::terminal_session::SessionTerminalInput,
-) -> Result<crate::proto::terminal_session::SendTerminalInputResponse, Status> {
+    req: tddy_terminal_rpc_interface::proto::terminal_session::SessionTerminalInput,
+) -> Result<tddy_terminal_rpc_interface::proto::terminal_session::SendTerminalInputResponse, Status>
+{
     let terminal_id = resolved_terminal_id(&req.terminal_id).to_string();
     let session = store
         .get_terminal(&req.session_id, &terminal_id)
@@ -834,10 +821,10 @@ pub async fn serve_send_terminal_input(
 /// [`TerminalSession::requires_control`]'s answer and only the resolved terminal can give it.
 pub fn serve_send_terminal_input_to(
     session: &Arc<dyn TerminalSession>,
-    req: crate::proto::terminal_session::SessionTerminalInput,
-) -> crate::proto::terminal_session::SendTerminalInputResponse {
+    req: tddy_terminal_rpc_interface::proto::terminal_session::SessionTerminalInput,
+) -> tddy_terminal_rpc_interface::proto::terminal_session::SendTerminalInputResponse {
     if !req.data.is_empty() {
         session.send_input(Bytes::from(req.data), req.input_offset);
     }
-    crate::proto::terminal_session::SendTerminalInputResponse {}
+    tddy_terminal_rpc_interface::proto::terminal_session::SendTerminalInputResponse {}
 }

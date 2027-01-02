@@ -1,8 +1,10 @@
 # `terminal_session.TerminalSessionService` (tddy-terminal-rpc)
 
 The nine RPCs that carry a terminal, and the one implementation behind them. The proto is
-`packages/tddy-terminal-rpc/proto/terminal_session.proto`; the service is `src/service.rs` — the handlers —
-with the host port types in `src/service/ports.rs`, the entry a host registers and its coordinate in
+`packages/tddy-terminal-rpc-interface/terminal_session.proto`, and the crate that owns it
+(`tddy-terminal-rpc-interface`, class `interface`, the build script's owner) holds the generated messages, server and
+client; the service is `src/service.rs` — the handlers —
+with the host port types in the interface (`api/service_ports.rs`, `api/launch.rs`), the entry a host registers and its coordinate in
 `src/service/entry.rs`, and the control-lease relay and gate (`relay_control_changes`, the event
 channel capacity, `may_resize_on_open`, `control_verifier`) in `src/service/control_relay.rs`; the streaming logic every method shares is `src/bridge.rs`.
 
@@ -53,7 +55,8 @@ The crate owns terminal *behaviour*; a host owns the terminals. Four traits carr
 a handler has no per-host branch in it. `TerminalSession`, `TerminalSessionStore` and
 `TerminalControl` are declared in the crate's interface (`api/`,
 `//packages/tddy-terminal-rpc/api`), with the reserved id `MAIN_TERMINAL_ID`, so a caller of them
-needs no implementation; `TerminalRoster` is declared in `src/service/ports.rs`. The interface also
+needs no implementation, as are `TerminalRoster`, `TmuxHost`, `MainReattach` and
+`RecordedTerminalHistory`. The interface also
 declares `LoginShells` (which shell a login terminal of an OS user runs): a daemon installs
 `login_shell::OsLoginShells` on its session host, which the tab-roster restore asks.
 
@@ -65,7 +68,7 @@ declares `LoginShells` (which shell a login terminal of an OS user runs): a daem
 | `TerminalControl` | The single-screen control lease — claim, steal, release, and the change broadcast. |
 
 `TerminalSessionPorts` also carries **`recorded_history: Arc<dyn RecordedTerminalHistory>`** — the
-history of a terminal that is no longer running (`src/service/recorded_history.rs`).
+history of a terminal that is no longer running (`api/service_ports.rs`).
 `GetTerminalHistory` reads it **only** when `TerminalSessionStore` has no running terminal by that id,
 and pages the returned `CaptureRecording` exactly as the live path pages a capture (the same
 `max_bytes` default, one chunk, then the stream closes); `None` is `NOT_FOUND`. A running terminal never
@@ -91,11 +94,15 @@ the host has no tmux. `ListTmuxSessions` is a pass-through to it for the OS user
 
 The port types — `TerminalSessionPorts`, `TerminalRoster`, `TerminalControl`, `TerminalDescriptor`,
 `ControlClaim`, `ControlChange`, `TerminalLaunch`, `TerminalKind`, `TMUX_KIND`, `TmuxHost`,
-`TmuxSession` and `NoTmux` — live in the module
-`tddy_terminal_rpc::service::ports` (`src/service/ports.rs`). `service` re-exports them, and the crate
-root re-exports them from there, so `tddy_terminal_rpc::service::TerminalRoster` and
-`tddy_terminal_rpc::TerminalRoster` both name them; `src/service.rs` keeps the handlers and
-`build_terminal_session_entry`.
+`TmuxSession` — are declared in the interface (`tddy_terminal_rpc_api::api`), so a host names them without the
+implementation. `NoTmux` and `NoMainReattach` stay in `src/service/ports.rs`. `service` and the crate root
+re-export every name, so `tddy_terminal_rpc::service::TerminalRoster` and `tddy_terminal_rpc::TerminalRoster`
+both name them; `src/service.rs` keeps the handlers and `build_terminal_session_entry`.
+
+A host that serves a session's terminals through a port, without naming the implementation, is handed a
+**`TerminalServing`** (`fn entry(&self, ports: TerminalSessionPorts) -> ServiceEntry`). `ServedTerminals`
+implements it with `build_terminal_session_entry`. `tddy-daemon` installs it on its session host
+(`with_terminal_serving`) for the session rooms the host opens.
 
 `TerminalSession` also provides **`snapshot_and_subscribe() -> Result<(ScreenSnapshot,
 broadcast::Receiver<Bytes>), Status>`**, a call to the free function
@@ -297,7 +304,8 @@ Callers that only name values depend on the `api/` subpackage (`//packages/tddy-
 which serves and opens nothing: `ControlClaim` / `ControlChange` (the control-lease values), the
 terminal and wrapper kind strings, `TmuxSession`, `PtyRelayConfig`, and
 `snapshot_and_subscribe` with `unsized_screen_refusal` (lock-ordering over a capture and its
-broadcast, no I/O). The implementation re-exports every name at its `service`, `session` and
+broadcast, no I/O), the host ports and their values (`TerminalSessionPorts`, `TerminalServing`,
+`TerminalKind`, `TerminalLaunch`, `DEFAULT_INITIAL_FRAME_BYTES`). The implementation re-exports every name at its `service`, `session` and
 `pty_relay` paths.
 
 ## The local PTY relay
@@ -353,12 +361,12 @@ opens through `RoomSession::open_duplex("terminal.TerminalService", "StreamTermi
 ## Starting a terminal: `TerminalLaunch`
 
 `StartTerminalSessionRequest.kind` says what a started terminal runs. The handler parses it with
-`TerminalKind::from_request(kind, tmux_session)` — `""` or `"bash"` (surrounding whitespace ignored) is
+`requested_kind(kind, tmux_session)` — `""` or `"bash"` (surrounding whitespace ignored) is
 `TerminalKind::Bash`; `"tmux"` (`TMUX_KIND`) with a non-empty `tmux_session` is
 `TerminalKind::Tmux { session }`, and without one `INVALID_ARGUMENT`; `"tmux-new"` (`TMUX_NEW_KIND`) with a non-empty `tmux_session`
 is `TerminalKind::TmuxNew { session }` (empty: `INVALID_ARGUMENT`); anything else is
 `TerminalKind::Agent(kind)`. With `wrappers` the handler reads the request through
-`TerminalKind::from_wrapped_request(kind, tmux_session, wrappers)`: none is `from_request`; a single
+`requested_wrapped_kind(kind, tmux_session, wrappers)`: none is `requested_kind`; a single
 `"tmux"` wrapper (`TMUX_WRAPPER_KIND`) around an agent kind is `TerminalKind::TmuxWrappedAgent { agent }`;
 any other wrapper, a second one, or a tmux wrapper around a non-agent is `INVALID_ARGUMENT` naming what
 was refused. The handler resolves the login shell, and hands the roster
@@ -414,12 +422,12 @@ host without it drops each shell or jailed tab that needs a shell, with a reason
 
 | Suite | What it pins |
 |---|---|
-| `terminal_kind_unit.rs` | `TerminalKind::from_request`: a tmux kind with a session, a tmux kind without one refused `INVALID_ARGUMENT`, bash and harness kinds unchanged |
+| `terminal_kind_unit.rs` | `requested_kind`: a tmux kind with a session, a tmux kind without one refused `INVALID_ARGUMENT`, bash and harness kinds unchanged |
 | `terminal_session_service_acceptance.rs` | all ten methods answer at the registered coordinate; the request's `kind` reaches the roster, and an empty or `"bash"` kind arrives as `Bash` with the login shell |
 | `terminal_session_bidi_acceptance.rs` | `StreamSessionTerminalIO` carries a session end to end; a screen without the lease (or whose lease was taken, re-opening after a blip) watches the terminal while its keystrokes are refused; a keystroke under a stale token is answered with a refusal frame and typing resumes on the same stream once control is reclaimed |
 | `stream_snapshot_acceptance.rs` | a `SNAPSHOT` open renders the server's screen in a reference emulator (`vt100`, dev-dependency) then only contiguous deltas equal to `replay_from(snapshot.end_offset)`; no redraw signal and no prologue frame; a new grid resizes first and snapshots at it; `StreamTerminalOutput` honours `SNAPSHOT`; an unsized terminal is refused |
 | `stream_resync_acceptance.rs` | a mid-stream `request_snapshot` on a message that also types applies the keystroke, then yields a snapshot that renders the server's screen, followed only by deltas contiguous from it; a subscriber that lags a capacity-1 broadcast is resynced with a snapshot, not a hole; a `TAIL` stream that lags is never sent a snapshot frame |
 | `terminal_history_parity_acceptance.rs` | `GetTerminalHistory` frames and offsets |
 | `src/tddy_user_config.rs` (2 unit) | the `PATH` extra read from `~/.tddy/config.yaml`, and a missing file read as none |
-| `packages/tddy-session-lifecycle/tests/sandbox_terminal_parity_acceptance.rs` | a real sandbox session's served frames against literal expectations, across the `TAIL` and `FROM_OFFSET` replay modes, the prologue, forward fill and drifted-offset clamping |
+| `packages/tddy-session-lifecycle/whole/terminal-tests/tests/sandbox_terminal_parity_acceptance.rs` | a real sandbox session's served frames against literal expectations, across the `TAIL` and `FROM_OFFSET` replay modes, the prologue, forward fill and drifted-offset clamping |
 | `packages/tddy-coder-cli/tests/two_server_parity_acceptance.rs` | the daemon and the coder answer one session identically |

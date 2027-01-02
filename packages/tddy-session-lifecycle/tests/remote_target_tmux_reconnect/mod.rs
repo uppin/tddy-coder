@@ -14,8 +14,9 @@ use tddy_rpc::{Code, Request};
 use tddy_service_interface::proto::session::{
     ListSessionsRequest, ResumeSessionRequest, SessionService as SessionServiceTrait,
 };
-use tddy_terminal_rpc::proto::terminal_session::StreamReplayMode;
-use tddy_terminal_rpc::proto::terminal_session::{
+use tddy_terminal_rpc::TerminalSessionServiceImpl;
+use tddy_terminal_rpc_interface::proto::terminal_session::StreamReplayMode;
+use tddy_terminal_rpc_interface::proto::terminal_session::{
     StreamTerminalOutputRequest, TerminalSessionService as TerminalSessionServiceTrait,
 };
 use tddy_testing_commons::wait::{eventually, eventually_awaiting};
@@ -64,8 +65,7 @@ impl ADaemonWithATarget {
 
     /// A client's first stream of `session_id`'s main terminal.
     async fn first_stream_of_the_main(&self, session_id: &str) -> Result<(), tddy_rpc::Status> {
-        self.service
-            .terminal_session_service()
+        TerminalSessionServiceImpl::new(self.service.terminal_session_ports())
             .stream_terminal_output(Request::direct(StreamTerminalOutputRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: session_id.to_string(),
@@ -1099,7 +1099,7 @@ impl ADaemonWithATarget {
         host: &DaemonSessionHost,
         session_id: &str,
     ) -> Result<(), tddy_rpc::Status> {
-        host.terminal_session_service()
+        TerminalSessionServiceImpl::new(host.terminal_session_ports())
             .stream_terminal_output(Request::direct(StreamTerminalOutputRequest {
                 session_token: VALID_TOKEN.to_string(),
                 session_id: session_id.to_string(),

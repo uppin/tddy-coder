@@ -12,11 +12,12 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use tddy_rpc::Status;
-use tddy_terminal_rpc::api::{LoginShells, TerminalControl};
-use tddy_terminal_rpc::service::{
-    ControlChange, ControlClaim, MainReattach, TerminalDescriptor, TerminalLaunch, TerminalRoster,
-    TerminalSessionPorts, TmuxHost,
+use tddy_terminal_rpc_api::api::{
+    ControlChange, ControlClaim, LoginShells, MainReattach, TerminalControl, TerminalDescriptor,
+    TerminalKind, TerminalLaunch, TerminalRoster, TerminalServing, TerminalSessionPorts, TmuxHost,
+    DEFAULT_INITIAL_FRAME_BYTES,
 };
+use tddy_terminal_rpc_interface::proto::terminal_session::LaunchNode;
 use tokio::sync::broadcast;
 
 use super::DaemonSessionHost;
@@ -40,7 +41,7 @@ impl DaemonSessionHost {
     }
 
     /// Every terminal this daemon serves, behind one
-    /// [`TerminalSessionStore`](tddy_terminal_rpc::api::TerminalSessionStore).
+    /// [`TerminalSessionStore`](tddy_terminal_rpc_api::api::TerminalSessionStore).
     ///
     /// Composite over both owners so a *sandboxed* session's PTY is an ordinary terminal to the
     /// bridge. Before `#unbundle` node 6 each terminal RPC branched on the sandbox registry itself,
@@ -91,6 +92,14 @@ impl DaemonSessionHost {
         self
     }
 
+    /// Serve a session room's terminals through `serving` (builder pattern). A host without one
+    /// refuses to open a session room, naming this builder.
+    pub fn with_terminal_serving(mut self, serving: Arc<dyn TerminalServing>) -> Self {
+        self.debug_assert_rpc_families_not_installed("with_terminal_serving");
+        self.installs.terminal_serving = Some(serving);
+        self
+    }
+
     /// The single-screen control lease of every terminal this daemon serves — the one
     /// `terminal_session.TerminalSessionService` claims and verifies against, so a holder named
     /// here is the holder a browser sees.
@@ -117,7 +126,7 @@ impl DaemonSessionHost {
 
     /// The jailed sessions this daemon runs, as the terminal surface resolves them.
     ///
-    /// Public for the same reason [`Self::terminal_session_service`] is: a jail's PTY is reached
+    /// Public for the same reason [`Self::terminal_session_ports`] is: a jail's PTY is reached
     /// through this registry and nowhere else, so asking what the coordinate does with one means
     /// registering it *here*. A suite that assembled its own registry would be asserting about a
     /// lookalike whose terminals this daemon's handlers never resolve.
@@ -128,29 +137,16 @@ impl DaemonSessionHost {
         Arc::clone(&self.sandbox_manager)
     }
 
-    /// The `terminal_session.TerminalSessionService` entry this daemon registers.
-    ///
-    /// Built from the *same* managers every other part of this daemon reaches a PTY through, so the
-    /// coordinate and a session's own lifecycle address one set of terminals and one control
-    /// lease — a second `CliSessionManager` here would mean a terminal started through the
-    /// coordinate was invisible to the session that owns it.
-    pub fn terminal_session_entry(&self) -> tddy_rpc::ServiceEntry {
-        tddy_terminal_rpc::build_terminal_session_entry(self.terminal_session_ports())
-    }
-
-    /// The served implementation itself, without the transport entry around it.
-    ///
-    /// Public because it is the only way to ask *this daemon's* terminal coordinate a typed
-    /// question: an acceptance test that re-assembled the ports would be asserting about a
-    /// lookalike, and the four answers below are exactly what a terminal RPC's behaviour turns on.
-    #[must_use]
-    pub fn terminal_session_service(&self) -> tddy_terminal_rpc::TerminalSessionServiceImpl {
-        tddy_terminal_rpc::TerminalSessionServiceImpl::new(self.terminal_session_ports())
-    }
-
     /// The four answers only a daemon has: which identity a token belongs to, which OS user that
     /// maps to, where the terminals and the control lease live, and what this host frames at.
-    fn terminal_session_ports(&self) -> TerminalSessionPorts {
+    ///
+    /// The `terminal_session.TerminalSessionService` a daemon registers is built over these, so they
+    /// come from the *same* managers every other part of this daemon reaches a PTY through: the
+    /// coordinate and a session's own lifecycle address one set of terminals and one control lease.
+    /// Public for that reason: the composition root builds the service over them, and an acceptance
+    /// test that asks this daemon's terminal coordinate a typed question has to ask these.
+    #[must_use]
+    pub fn terminal_session_ports(&self) -> TerminalSessionPorts {
         let config = self.config.clone();
         let tmux = self.session_tmux();
         TerminalSessionPorts {
@@ -171,7 +167,7 @@ impl DaemonSessionHost {
                 self.launch_sessions().tab_target_shell(),
             )),
             tmux,
-            initial_frame_bytes: tddy_terminal_rpc::bridge::DEFAULT_INITIAL_FRAME_BYTES,
+            initial_frame_bytes: DEFAULT_INITIAL_FRAME_BYTES,
         }
     }
 }
@@ -447,16 +443,16 @@ impl TerminalRoster for CliManagerTerminalRoster {
         // A tab started while the session is being closed would run in a worktree the close is
         // about to remove (docs/ft/daemon/session-liveness.md § Closing a session).
         self.session_closes.refuse_while_closing(session_id)?;
-        if launch.kind == tddy_terminal_rpc::service::TerminalKind::SandboxedShell {
+        if launch.kind == TerminalKind::SandboxedShell {
             return self.start_jailed_shell_tab(session_id, launch).await;
         }
-        if let tddy_terminal_rpc::service::TerminalKind::SandboxedAgent { agent } = &launch.kind {
+        if let TerminalKind::SandboxedAgent { agent } = &launch.kind {
             return self.start_jailed_agent_tab(session_id, agent, launch).await;
         }
-        if launch.kind == tddy_terminal_rpc::service::TerminalKind::TargetShell {
+        if launch.kind == TerminalKind::TargetShell {
             return self.start_target_shell_tab(session_id, launch).await;
         }
-        if let tddy_terminal_rpc::service::TerminalKind::TargetAgent { agent } = &launch.kind {
+        if let TerminalKind::TargetAgent { agent } = &launch.kind {
             return self.start_target_agent_tab(session_id, agent, launch).await;
         }
         if let Some(started) = self.start_target_tmux_tab(session_id, launch).await {
@@ -506,13 +502,7 @@ impl TerminalRoster for CliManagerTerminalRoster {
     async fn launch_chains(
         &self,
         session_id: &str,
-    ) -> Result<
-        std::collections::HashMap<
-            String,
-            Vec<tddy_terminal_rpc::proto::terminal_session::LaunchNode>,
-        >,
-        Status,
-    > {
+    ) -> Result<std::collections::HashMap<String, Vec<LaunchNode>>, Status> {
         self.recorded_chains(session_id)
     }
 }
