@@ -84,6 +84,7 @@ pub fn is_stack_tool(name: &str) -> bool {
         || crate::work_item_commit_flow_tools::WORK_ITEM_COMMIT_FLOW_TOOL_NAMES.contains(&name)
         || crate::work_queue_schedule_tools::WORK_QUEUE_SCHEDULE_TOOL_NAMES.contains(&name)
         || crate::work_group_tools::is_work_group_tool(name)
+        || crate::work_item_open_pr_tools::WORK_ITEM_OPEN_PR_TOOL_NAMES.contains(&name)
 }
 
 /// Whether `name` is one of the tools a node of a stack is offered for its own stack:
@@ -195,6 +196,14 @@ pub enum WorkQueueOp {
     AssignPr {
         item_id: String,
         pull_number: u64,
+    },
+    /// `work_item_open_pr` (`#queue-truth` 3/12): open the item's PR and assign it.
+    OpenPr {
+        item_id: String,
+        base: Option<String>,
+        title: Option<String>,
+        body: Option<String>,
+        draft: bool,
     },
     /// `work_item_unassign_pr`.
     UnassignPr {

@@ -419,6 +419,7 @@ fn response_of(outcome: ToolOutcome) -> ExecuteToolResponse {
 
 mod group_ops;
 mod item_file_ops;
+mod open_pr_ops;
 mod queue_legs;
 
 pub(crate) mod pr_watch_sync;

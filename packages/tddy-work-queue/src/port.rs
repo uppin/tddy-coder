@@ -5,7 +5,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 use async_trait::async_trait;
-use tddy_changeset_api::api::changeset::{WorkItem, WorkQueue};
+use tddy_changeset_api::api::changeset::{AssignedPr, WorkItem, WorkQueue};
 use tddy_fs_contract::Fs;
 use tddy_git_api::api::GitPlumbing;
 use tddy_git_exec_contract::GitProgram;
@@ -29,8 +29,8 @@ use crate::api::engine::{
     QueueReads,
 };
 use crate::api::items::{
-    AddWorkItemInput, AdoptedPrFacts, DeletedNode, PullBaseReport, PullBaseRequest, RepointRequest,
-    SessionWorkQueue, StoredWorkQueue, UpdateWorkItemInput,
+    AddWorkItemInput, AdoptedPrFacts, DeletedNode, OpenPrInput, PullBaseReport, PullBaseRequest,
+    RepointRequest, SessionWorkQueue, StoredWorkQueue, UpdateWorkItemInput,
 };
 use crate::api::landing::{
     EngineRefusal, LandItem, LandReport, PropagateRequest, Propagated, QueueGit, QueueGithub,
@@ -90,6 +90,15 @@ impl QueueItems for LocalWorkQueueEngine {
         gh: &dyn GithubPrInsightApi,
     ) -> Result<WorkItem, String> {
         item_ops::adopt_pr_as_work_item(home, pull_number, parents, gh)
+    }
+
+    fn open_item_pr(
+        &self,
+        home: &StoredWorkQueue<'_>,
+        input: &OpenPrInput<'_>,
+        gh: &dyn GithubPrApi,
+    ) -> Result<AssignedPr, String> {
+        item_ops::open_pr::open_item_pr(home, input, gh)
     }
 
     fn sync_node_to_github_pr(

@@ -67,6 +67,12 @@ accurate; a file added later is added here.
 | `packages/tddy-tool-engine/src/{lib.rs, work_queue_access.rs}` | edit — register, owner only | none |
 | `packages/tddy-daemon-rpc/src/exec_tool/work_queue_tools/open_pr_ops.rs` | new — handler | none (new file) |
 | `packages/tddy-daemon-rpc/src/exec_tool/{work_queue_tools.rs, project_home.rs}` | edit — `mod` + routing | P126/P128 (row 5), P151 (row 6) |
+| `packages/tddy-work-queue/{api/items.rs, api/engine.rs, src/port.rs}` | edit — `OpenPrInput` moves to the api; `QueueItems::open_item_pr` | none |
+| `packages/tddy-daemon-rpc/src/work_queue/scripted_engine.rs` | edit — the scripted engine's `open_item_pr` (unscripted) | none |
+| `packages/tddy-daemon-rpc/src/exec_tool/work_queue_tools/{ops.rs, stack_tools.rs}` | edit — dispatch, vault gate, PR-watch sync | none |
+| `packages/tddy-tool-engine/src/{work_queue_tools.rs, work_queue_tools/{args,defs,caller_records}.rs, read_only.rs}` | edit — op, arguments, offered list | none |
+| `packages/tddy-tool-engine/tests/work_queue_tools_catalogue.rs`, `packages/tddy-daemon-rpc/whole/worktree-tests/tests/project_home_session_tools_acceptance.rs` | edit — the tool in each exact list | none |
+| `packages/tddy-agent-launch/src/project_home_prompt.md` | edit — the orchestrator prompt names the tool | none |
 | `packages/tddy-tools/whole/tests/exec_tool_admission_acceptance.rs` | edit — the new tool name (after P383 #1711, tool definitions stay in `tddy-tool-engine/src/` and no `tddy-tools/src` edit is needed) | P383 #1711 (needs) |
 | `packages/tddy-daemon-rpc/whole/wiring-tests/tests/stack_plan_tools_acceptance.rs` | edit — tool cases | verify |
 | `.agents/commands/{green-yolo,plan-streak,yolo-streak}.md` | edit — open PRs through the queue | none |
@@ -147,6 +153,12 @@ The streak's real dependency edges (behaviour needs marked `⇒`):
 - **Queue checks before the GitHub write**, so a refused call leaves no orphan PR.
 - **Standalone**: no node needs it; it needs no node.
 - Risk: rows 1, 2, 5, 6 touch the admission list and routing files.
+
+- **Flat-deps rows 5/6 (P126/P128, P151) have not landed (green, 2027-01-02)**: their `tools/flat-dependencies/allowlist/` files are still in the tree. The handler is routed through today's files (`work_queue_tools.rs` `mod` line, `ops.rs` dispatch, `stack_tools.rs` vault gate) and adds no dependency edge of its own — `tddy-daemon-rpc` reaches the queue op through the engine port. The rows' owners rebase over a three-line routing addition.
+- **The queue op is reached through the engine port (green, 2027-01-02).** `tddy-daemon-rpc` does not depend on `tddy_work_queue::item_ops` from production code (deep → deep needs an `:api`), so `OpenPrInput` moved to `tddy-work-queue/api/items.rs` (re-exported from `item_ops::open_pr`, so the contract's import path holds) and `QueueItems` gained `open_item_pr`. Alternative: call `item_ops` directly from the daemon, which adds an edge.
+- **Offered with its handler (green).** The tool joins the owner's list after the group tools (before the git tools) in the same change as its handler; it is also in the project-home allowed list, as every stack tool is.
+- **Answer shape (green).** `{ item_id, pr: { number, url, head_branch } }`, as `work_item_assign_pr` answers, read back from the queue after the write. Alternative: the whole queue — rejected as every other queue write answers the item.
+- **Verification is CI only (green, 2027-01-02).** The host is under the disk floor for a local Bazel build; every gate below is read from the PR's checks.
 
 ## TODO
 

@@ -2,27 +2,13 @@
 //! item's branch and assigned to the item in the same call, so the queue knows every PR a streak
 //! opens.
 
-use tddy_changeset_api::api::changeset::AssignedPr;
+use tddy_changeset_api::api::changeset::{AssignedPr, WorkItem, WorkQueue};
 use tddy_github_api::api::pr_api::GithubPrApi;
+use tddy_work_queue_rules::item_links;
 
 use super::WorkQueueHome;
 
-/// What `work_item_open_pr` asks for.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct OpenPrInput<'a> {
-    pub item_id: &'a str,
-    /// The PR's base; `None` — the item's line parent's branch, else the trunk.
-    pub base: Option<&'a str>,
-    /// `None` — the item's title.
-    pub title: Option<&'a str>,
-    /// `None` — the item's description.
-    pub body: Option<&'a str>,
-    pub draft: bool,
-    /// The project's trunk (`master`), the base of a root item.
-    pub trunk: &'a str,
-    /// `owner/name`, for the PR's URL.
-    pub repo: &'a str,
-}
+pub use crate::api::items::OpenPrInput;
 
 /// Open `input.item_id`'s pull request as `gh` and assign it to the item; answers the assignment.
 ///
@@ -33,10 +19,70 @@ pub fn open_item_pr(
     input: &OpenPrInput<'_>,
     gh: &dyn GithubPrApi,
 ) -> Result<AssignedPr, String> {
-    // TODO(open-pr): implement
-    let _ = (home.read_stack(), input, gh);
-    Err(format!(
-        "work_item_open_pr: not implemented yet (item {})",
-        input.item_id
-    ))
+    const OP: &str = "work_item_open_pr";
+    let item_id = input.item_id;
+    let queue = home
+        .read_stack()
+        .map_err(|e| format!("{OP}: failed to read the queue: {e}"))?
+        .ok_or_else(|| format!("{OP}: the queue holds no items"))?;
+    let item = queue
+        .node(item_id)
+        .ok_or_else(|| format!("{OP}: item '{item_id}' not found"))?;
+    let head = head_branch_of(item)
+        .ok_or_else(|| {
+            format!("{OP}: item '{item_id}' records no branch — push the item's branch first")
+        })?
+        .to_string();
+    if let Some(pr) = &item.pr {
+        return Err(format!(
+            "{OP}: item '{item_id}' already has pull request #{} ({})",
+            pr.number, pr.url
+        ));
+    }
+    let base = base_of(&queue, item, input);
+    let title = input.title.unwrap_or(item.title.as_str());
+    let body = input.body.unwrap_or(item.description.as_str());
+    let number = if input.draft {
+        gh.create_draft_pr(&head, &base, title, body)
+    } else {
+        gh.create_pr(&head, &base, title, body)
+    }
+    .map_err(|e| format!("{OP}: opening the pull request of {head} onto {base} failed: {e}"))?;
+    let assigned = AssignedPr {
+        number,
+        url: format!("https://github.com/{}/pull/{number}", input.repo),
+        head_branch: head,
+    };
+    let mut assignment = Ok(());
+    home.update_stack(|queue| {
+        assignment = item_links::assign_pr(queue, item_id, assigned.clone());
+    })
+    .map_err(|e| {
+        format!("{OP}: pull request #{number} was opened, but the queue could not be written: {e}")
+    })?;
+    assignment.map_err(|e| {
+        format!("{OP}: pull request #{number} was opened, but could not be assigned: {e}")
+    })?;
+    Ok(assigned)
+}
+
+fn head_branch_of(item: &WorkItem) -> Option<&str> {
+    item.branch
+        .as_deref()
+        .map(str::trim)
+        .filter(|branch| !branch.is_empty())
+}
+
+/// The base the caller named, else the branch of the item's line parent, else the trunk.
+fn base_of(queue: &WorkQueue, item: &WorkItem, input: &OpenPrInput<'_>) -> String {
+    input
+        .base
+        .map(str::trim)
+        .filter(|base| !base.is_empty())
+        .map(str::to_string)
+        .or_else(|| {
+            let parent = item.parents.first()?;
+            queue.node(parent).and_then(head_branch_of).map(str::to_string)
+        })
+        .unwrap_or_else(|| input.trunk.to_string())
 }

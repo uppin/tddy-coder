@@ -46,6 +46,9 @@ pub(crate) struct StackToolArgs {
     pub(crate) branch_suggestion: Option<String>,
     pub(crate) parents: Vec<String>,
     pub(crate) sync_pr: bool,
+    /// `work_item_open_pr`'s PR text and whether it opens as a draft (default: yes).
+    pub(crate) body: Option<String>,
+    pub(crate) draft: Option<bool>,
     pub(crate) kind: Option<String>,
     pub(crate) note: Option<String>,
     pub(crate) wave: Option<u32>,
@@ -142,6 +145,13 @@ pub(crate) fn work_queue_op_of(
         WORK_ITEM_ASSIGN_PR => WorkQueueOp::AssignPr {
             item_id: required(tool_name, args.item_id, "item_id")?,
             pull_number: required(tool_name, args.pull_number, "pull_number")?,
+        },
+        crate::work_item_open_pr_tools::WORK_ITEM_OPEN_PR => WorkQueueOp::OpenPr {
+            item_id: required(tool_name, args.item_id, "item_id")?,
+            base: args.base,
+            title: args.title,
+            body: args.body,
+            draft: args.draft.unwrap_or(true),
         },
         WORK_ITEM_UNASSIGN_PR => WorkQueueOp::UnassignPr {
             item_id: required(tool_name, args.item_id, "item_id")?,

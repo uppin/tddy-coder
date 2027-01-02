@@ -8,8 +8,15 @@ use crate::project_home_tools::{tool_def, TARGET_DAEMON_INSTANCE_ID};
 
 pub const WORK_ITEM_OPEN_PR: &str = "work_item_open_pr";
 
-/// Its definition. Not offered yet: `work_queue_tools_offered_to` gains it with its handler —
-/// TODO(open-pr): implement.
+/// The tool, as the list the other tool families keep.
+pub const WORK_ITEM_OPEN_PR_TOOL_NAMES: [&str; 1] = [WORK_ITEM_OPEN_PR];
+
+/// Its definition, as the list the other tool families keep.
+pub fn work_item_open_pr_tool_defs() -> Vec<ToolDef> {
+    vec![work_item_open_pr_tool_def()]
+}
+
+/// Its definition. An owner tool: `work_queue_tools_offered_to` offers it to the queue's owner.
 pub fn work_item_open_pr_tool_def() -> ToolDef {
     tool_def(
         WORK_ITEM_OPEN_PR,

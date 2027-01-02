@@ -145,6 +145,8 @@ pub fn stack_tool_defs() -> Vec<ToolDef> {
     defs.extend(crate::work_item_file_tools::work_item_file_tool_defs());
     // `#pr-groups` 1/5: the group tools close the list.
     defs.extend(crate::work_group_tools::work_group_tool_defs());
+    // `#queue-truth` 3/12: the open-PR tool follows the group tools; the owner has it.
+    defs.extend(crate::work_item_open_pr_tools::work_item_open_pr_tool_defs());
     defs
 }
 

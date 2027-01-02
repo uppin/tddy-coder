@@ -42,6 +42,10 @@ fn vault_gate_of(
             tddy_tool_engine::work_item_link_tools::WORK_ITEM_ASSIGN_PR,
             VaultOperation::WorkQueue,
         )),
+        WorkQueueOp::OpenPr { .. } => Some((
+            tddy_tool_engine::work_item_open_pr_tools::WORK_ITEM_OPEN_PR,
+            VaultOperation::WorkQueue,
+        )),
         _ => None,
     }
 }
@@ -215,6 +219,7 @@ impl WorkQueueToolPort for DaemonStackTools {
         let pr_sync_due = matches!(
             &op,
             WorkQueueOp::AssignPr { .. }
+                | WorkQueueOp::OpenPr { .. }
                 | WorkQueueOp::UnassignPr { .. }
                 | WorkQueueOp::DeletePlanned { .. }
         );

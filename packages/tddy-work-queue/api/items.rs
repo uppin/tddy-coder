@@ -123,3 +123,20 @@ pub struct RepointRequest<'a> {
     pub default_branch: &'a str,
     pub target_base_branch: Option<&'a str>,
 }
+
+/// What `work_item_open_pr` asks for (`#queue-truth` 3/12): the item, and what the caller named.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct OpenPrInput<'a> {
+    pub item_id: &'a str,
+    /// The PR's base; `None` — the item's line parent's branch, else the trunk.
+    pub base: Option<&'a str>,
+    /// `None` — the item's title.
+    pub title: Option<&'a str>,
+    /// `None` — the item's description.
+    pub body: Option<&'a str>,
+    pub draft: bool,
+    /// The project's trunk (`master`), the base of a root item.
+    pub trunk: &'a str,
+    /// `owner/name`, for the PR's URL.
+    pub repo: &'a str,
+}
