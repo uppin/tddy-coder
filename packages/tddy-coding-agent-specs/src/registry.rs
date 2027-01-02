@@ -10,6 +10,7 @@
 use std::path::Path;
 
 use tddy_actions_tools::{ToolError, ToolRegistry};
+use tddy_coding_agent_specs_api::api::agent_files::DeclaredAgents;
 use thiserror::Error;
 
 use crate::api::session_type::{DeclaredSessionType, LaunchKind};
@@ -209,6 +210,17 @@ impl CodingAgents for CodingAgentRegistry {
 
     fn session_types(&self) -> Vec<&DeclaredSessionType> {
         self.session_types()
+    }
+}
+
+impl DeclaredAgents for CodingAgentRegistry {
+    fn summary_of(&self, id: &str) -> Option<&str> {
+        self.tools().get(id).map(|tool| tool.summary.as_str())
+    }
+
+    fn tddy_coder_session_type(&self) -> Option<&str> {
+        self.sole_session_type_launching(LaunchKind::TddyCoder)
+            .map(|declared| declared.session_type.as_str())
     }
 }
 

@@ -174,6 +174,7 @@ impl AWorkspace {
 
     async fn invoke(&self, request: InvokeRequest) -> InvokeResponse {
         headless_backend_from_spec(
+            &*tddy_coder_cli::wire_agent_files(),
             git_program(),
             &tddy_fs_testing::disk_fs(),
             "claude",

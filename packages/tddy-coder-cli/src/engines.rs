@@ -4,6 +4,8 @@
 use std::sync::Arc;
 
 use tddy_coder::{BuildServerSession, RunEngines, RunGit, SessionBuildServer};
+use tddy_coding_agent_specs::agent_files::SpecAgentFiles;
+use tddy_coding_agent_specs::api::agent_files::AgentFiles;
 
 /// The git and the recipes a run of this binary works with, over the resolved `program`.
 pub fn wire_git(program: tddy_git_exec::GitProgram) -> RunGit {
@@ -15,6 +17,14 @@ pub fn wire_git(program: tddy_git_exec::GitProgram) -> RunGit {
         }),
         reports: Arc::new(tddy_workflow_recipes::goal_reports::ParsedGoalReports),
     }
+}
+
+/// What reads the coding-agent files of a run of this binary.
+pub fn wire_agent_files() -> Arc<dyn AgentFiles> {
+    Arc::new(SpecAgentFiles::new(
+        Arc::new(tddy_core::adapters::AdapterRegistry::builtin()),
+        Arc::new(tddy_core::adapters::LaunchAdapters::builtin()),
+    ))
 }
 
 /// The engines a run of this binary works with, over `fs`. Registers the relayed build executor and
@@ -58,6 +68,7 @@ pub fn wire_engines(fs: Arc<dyn tddy_fs::Fs>) -> RunEngines {
         build_server,
         surfaces,
         local_tui,
+        agent_files: wire_agent_files(),
     }
 }
 

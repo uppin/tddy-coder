@@ -59,6 +59,7 @@ tddy-coding-agent-specs = { path = "../tddy-coding-agent-specs" }
 [dev-dependencies]
 # The tool host the coding-agent suites resolve their stubs on.
 tddy-actions-contract = { path = "../tddy-actions/contract" }
+tddy-actions-testing = { path = "../tddy-actions/testing" }
 tddy-git-testing = { path = "../tddy-git/testing" }
 tddy-workspace-bins = { path = "../tddy-workspace-bins" }
 # `#fs-port`: the direct-disk-io guard and `MemFs` for this crate's tests.

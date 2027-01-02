@@ -20,9 +20,12 @@ use pretty_assertions::assert_eq;
 use tddy_actions_contract::ToolHost;
 use tddy_coder::agent_registry_cli::reserved_agent_ids;
 use tddy_coder::spec_backend_build::{build_spec_backend, spec_backend_for, SpecBackendRequest};
+use tddy_coder::spec_backend_build::{create_workflow_backend, BackendPorts, BinaryPathFlags};
+use tddy_coder::{SharedBackend, SpecializedBackendFactory};
 use tddy_coding_agent_specs::CodingAgentRegistry;
 use tddy_core::provider_route::HarnessRoute;
 use tddy_core::{CodingBackend, SpecTransport};
+use tddy_discovery::agent_def::SpecializedAgentDef;
 
 /// An agent no Rust names, declaring both ways to take a turn without a terminal.
 const DUO_YAML: &str = r#"schema_version: 1
@@ -125,6 +128,7 @@ impl ATddyHome {
 
     fn transport_of(&self, agent: &str, asked: Option<SpecTransport>) -> SpecTransport {
         spec_backend_for(
+            &*tddy_coder_cli::wire_agent_files(),
             git_program(),
             &tddy_fs_testing::disk_fs(),
             &self.tools_dir(),
@@ -140,6 +144,7 @@ impl ATddyHome {
         format!(
             "{:#}",
             build_spec_backend(
+                &*tddy_coder_cli::wire_agent_files(),
                 git_program(),
                 &tddy_fs_testing::disk_fs(),
                 &self.tools_dir(),
@@ -210,6 +215,7 @@ fn the_stub_agent_builds_the_simulated_response_backend() {
 
     // When
     let backend = build_spec_backend(
+        &*tddy_coder_cli::wire_agent_files(),
         git_program(),
         &tddy_fs_testing::disk_fs(),
         &home.tools_dir(),
@@ -273,4 +279,118 @@ fn the_reserved_assistant_names_are_every_registry_agent_then_stub() {
     .map(|id| id.to_string())
     .collect();
     assert_eq!(reserved, expected);
+}
+
+// --- `create_workflow_backend` with no def carried for the name ----------------------------------
+
+/// The specialized-backend factory of a run that carries no def: nothing may be built from one.
+struct NoSpecializedBackends;
+
+impl SpecializedBackendFactory for NoSpecializedBackends {
+    fn backend_from_def(
+        &self,
+        def: &SpecializedAgentDef,
+        _fs: Arc<dyn tddy_fs::Fs>,
+    ) -> SharedBackend {
+        panic!("no def is carried, so none is built: {}", def.name)
+    }
+}
+
+#[test]
+fn an_agent_that_is_neither_a_backend_nor_a_resolved_def_is_refused() {
+    // Given — the name a registry assistant would have, with no def carried for it
+    let defs: Vec<SpecializedAgentDef> = Vec::new();
+
+    // When
+    let error = create_workflow_backend(
+        BackendPorts {
+            git: git_program(),
+            fs: &tddy_fs_testing::disk_fs(),
+            tool_host: std::sync::Arc::new(
+                tddy_actions_testing::a_tool_host(tddy_fs_testing::disk_fs()).build(),
+            ),
+            agents: tddy_coder_cli::wire_agent_files(),
+        },
+        "repo-explorer",
+        BinaryPathFlags::default(),
+        std::path::Path::new("/nonexistent/tools"),
+        &defs,
+        None,
+        &NoSpecializedBackends,
+    )
+    .expect_err("an unresolvable agent must not silently become Claude");
+
+    // Then
+    assert_eq!(
+        error.to_string(),
+        "unknown agent \"repo-explorer\": no coding agent of that id can run a workflow turn \
+         on this host. Known agents: claude, claude-acp, codex, codex-acp, cursor, opencode, \
+         oz, stub"
+    );
+}
+
+/// A host that knows nothing of the real machine: its `PATH` is one directory holding an
+/// executable stub `claude` and `tddy-tools`, and it has no environment.
+struct AHostWithStubAgentTools {
+    bin: tempfile::TempDir,
+}
+
+impl AHostWithStubAgentTools {
+    fn new() -> Self {
+        let bin = tempfile::tempdir().expect("stub bin dir");
+        for name in ["claude", "tddy-tools"] {
+            let path = bin.path().join(name);
+            tddy_fs_testing::Fs::write(&tddy_fs_testing::DiskFs, &path, b"#!/bin/sh\nexit 0\n")
+                .expect("stub binary");
+            tddy_fs_testing::Fs::set_mode(&tddy_fs_testing::DiskFs, &path, 0o755)
+                .expect("stub binary mode");
+        }
+        Self { bin }
+    }
+}
+
+impl ToolHost for AHostWithStubAgentTools {
+    fn env_var(&self, _name: &str) -> Option<String> {
+        None
+    }
+
+    fn path_dirs(&self) -> Vec<PathBuf> {
+        vec![self.bin.path().to_path_buf()]
+    }
+
+    fn is_executable_file(&self, path: &Path) -> bool {
+        std::fs::metadata(path).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+    }
+
+    fn canonicalize(&self, path: &Path) -> std::io::Result<PathBuf> {
+        std::fs::canonicalize(path)
+    }
+}
+
+#[test]
+fn the_default_claude_backend_is_still_selectable_by_name() {
+    // Given — a host whose `claude` and `tddy-tools` are stubs, so nothing of this machine's
+    // installed tools is consulted
+    let defs: Vec<SpecializedAgentDef> = Vec::new();
+    let host = std::sync::Arc::new(AHostWithStubAgentTools::new());
+
+    // When
+    let backend = create_workflow_backend(
+        BackendPorts {
+            git: git_program(),
+            fs: &tddy_fs_testing::disk_fs(),
+            tool_host: host,
+            agents: tddy_coder_cli::wire_agent_files(),
+        },
+        "claude",
+        BinaryPathFlags::default(),
+        std::path::Path::new("/nonexistent/tools"),
+        &defs,
+        None,
+        &NoSpecializedBackends,
+    )
+    .expect("'claude' names a coding backend");
+
+    // Then
+    assert_eq!(backend.name(), "claude");
 }

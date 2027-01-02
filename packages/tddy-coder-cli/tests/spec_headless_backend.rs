@@ -252,6 +252,7 @@ impl AWorkspace {
 
     fn backend(&self, agent: &str) -> tddy_core::SpecHeadlessBackend {
         headless_backend_from_spec(
+            &*tddy_coder_cli::wire_agent_files(),
             git_program(),
             &tddy_fs_testing::disk_fs(),
             agent,
@@ -914,6 +915,7 @@ async fn the_refusals_of_an_agents_files_keep_their_words() {
     let intact = a_workspace(CodexRun::Succeeds);
     let refusal_of_the_headless_backend = |workspace: &AWorkspace, agent: &str| {
         headless_backend_from_spec(
+            &*tddy_coder_cli::wire_agent_files(),
             git_program(),
             &tddy_fs_testing::disk_fs(),
             agent,
@@ -928,6 +930,7 @@ async fn the_refusals_of_an_agents_files_keep_their_words() {
     let refusals = [
         refusal_of_the_headless_backend(&broken, "claude"),
         build_spec_backend(
+            &*tddy_coder_cli::wire_agent_files(),
             git_program(),
             &tddy_fs_testing::disk_fs(),
             &broken.tools_dir(),
@@ -942,7 +945,9 @@ async fn the_refusals_of_an_agents_files_keep_their_words() {
 
     // Then
     let unparsed = format!(
-        "the coding agent registry: tool file {}: EXPECT",
+        "the coding agent registry: tool file {}: unknown field `not_a_field`, expected one of \
+         `schema_version`, `id`, `summary`, `binary`, `deps`, `reads`, `run`, `extensions`, \
+         `network`, `home`, `files`, `secrets`, `policy` at line 3 column 1",
         broken.tools_dir().join("broken.yaml").display()
     );
     assert_eq!(

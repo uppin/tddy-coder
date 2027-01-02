@@ -595,6 +595,7 @@ pub fn a_spec_backend(
         ]),
     });
     let backend = tddy_coder::headless_from_spec::headless_backend_from_spec(
+        &the_agent_files(),
         tddy_workspace_bins::git_stub::git_program(),
         &tddy_fs_testing::disk_fs(),
         agent,
@@ -654,6 +655,7 @@ pub fn a_spec_backend_over_a_missing_binary(
         ]),
     });
     tddy_coder::headless_from_spec::headless_backend_from_spec(
+        &the_agent_files(),
         tddy_workspace_bins::git_stub::git_program(),
         &tddy_fs_testing::disk_fs(),
         agent,
@@ -661,4 +663,12 @@ pub fn a_spec_backend_over_a_missing_binary(
         host,
     )
     .map_err(|e| format!("{e:#}"))
+}
+
+/// What reads the coding-agent files, over this build's adapters.
+fn the_agent_files() -> tddy_coding_agent_specs::agent_files::SpecAgentFiles {
+    tddy_coding_agent_specs::agent_files::SpecAgentFiles::new(
+        Arc::new(tddy_core::adapters::AdapterRegistry::builtin()),
+        Arc::new(tddy_core::adapters::LaunchAdapters::builtin()),
+    )
 }

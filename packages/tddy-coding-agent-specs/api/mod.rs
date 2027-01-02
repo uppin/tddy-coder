@@ -4,6 +4,7 @@
 
 mod acp;
 mod activity_slot;
+pub mod agent_files;
 mod argv;
 mod capability;
 mod coding_agents;
