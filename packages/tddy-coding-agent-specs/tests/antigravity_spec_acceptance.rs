@@ -5,7 +5,7 @@
 use std::path::Path;
 
 use pretty_assertions::assert_eq;
-use tddy_coding_agent_specs::session_type::LaunchKind;
+use tddy_coding_agent_specs::api::session_type::LaunchKind;
 use tddy_coding_agent_specs::{
     CodingAgentRegistry, EffortCarry, EffortSlot, Placement, PlacementError, TurnInputSlot,
 };

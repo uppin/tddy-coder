@@ -12351,6 +12351,7 @@ dependencies = [
  "tddy-session-agents",
  "tddy-session-files",
  "tddy-session-split",
+ "tddy-session-worktree",
  "tddy-spawn",
  "tddy-ssh-key",
  "tddy-stdio-contract",
@@ -13488,6 +13489,7 @@ dependencies = [
  "tddy-terminal-rpc",
  "tddy-testing-commons",
  "tddy-tool-engine",
+ "tddy-toolcall",
  "tddy-work-queue",
  "tddy-work-queue-rules",
  "tddy-workspace-bins",
@@ -16025,6 +16027,7 @@ dependencies = [
  "tddy-session-lifecycle-testing",
  "tddy-session-split",
  "tddy-session-sync",
+ "tddy-session-worktree",
  "tddy-spawn",
  "tddy-stdio-contract",
  "tddy-stdio-testing",
@@ -16037,6 +16040,7 @@ dependencies = [
  "tddy-terminal-rpc",
  "tddy-testing-commons",
  "tddy-tool-engine",
+ "tddy-toolcall",
  "tddy-usage",
  "tddy-usage-records",
  "tddy-vm",
@@ -16514,6 +16518,7 @@ dependencies = [
 name = "tddy-session-worktree"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "log",
  "tddy-changeset",
  "tddy-changeset-fixtures",

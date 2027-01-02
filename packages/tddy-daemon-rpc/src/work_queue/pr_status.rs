@@ -41,7 +41,7 @@ impl WorkQueueRpcHandler {
     /// a second reader of the same branch costs no GitHub request.
     ///
     /// `repo_root` is `None` when no file in the session directory records a checkout (see
-    /// [`tddy_core::repo_root_for_session`]) — an unknown repository, not a repository without PRs.
+    /// [`tddy_changeset_api::api::session_metadata::repo_root_for_session`]) — an unknown repository, not a repository without PRs.
     /// `site` is [`Self::pr_site_for_target`]'s answer.
     ///
     /// Never fails: a lookup that cannot be performed degrades this one field to *unavailable* (D8),
@@ -138,6 +138,7 @@ impl WorkQueueRpcHandler {
         let probe_branch = branch.to_string();
         let probe_base = base_branch.to_string();
         let git = std::sync::Arc::clone(&self.git);
+        let worktrees = std::sync::Arc::clone(&self.session_worktrees);
         let host_git = match crate::installed_host_git(&self.host_git) {
             Ok(host_git) => host_git,
             Err(refusal) => {
@@ -153,6 +154,7 @@ impl WorkQueueRpcHandler {
                 "QueryBranch: compare branch against base",
                 move || {
                     Ok(base_sync_through_cache(
+                        &*worktrees,
                         &git,
                         &*host_git,
                         &probe_root,

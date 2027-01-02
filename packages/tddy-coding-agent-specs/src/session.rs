@@ -6,10 +6,11 @@
 //! TypeScript lists them. The one session type nothing declares is a session with no agent,
 //! [`NO_AGENT_SESSION_TYPE`], which a tool file is refused for naming.
 
-use crate::session_type::LaunchKind;
 use serde::{Deserialize, Serialize};
 use tddy_actions_tools::ExtensionOwner;
 pub use tddy_workflow::{is_no_agent_session_type, NO_AGENT_SESSION_TYPE};
+
+use crate::api::session_type::LaunchKind;
 
 /// The `extensions:` key this module owns.
 pub const SESSION_EXTENSION: &str = "session";
@@ -72,7 +73,6 @@ mod tests {
     use pretty_assertions::assert_eq;
 
     use super::*;
-    use crate::session_type::LaunchKind;
 
     fn parse(yaml: &str) -> Result<SessionSection, String> {
         parse_session_section(&serde_yaml::from_str(yaml).unwrap())

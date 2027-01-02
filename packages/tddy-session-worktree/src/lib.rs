@@ -25,7 +25,6 @@ pub use session_worktrees::{git_session_worktree_setup, GitSessionWorktrees};
 use tddy_changeset_api::api::{branch_worktree_intent, changeset, session_lifecycle, store};
 use tddy_session_store_api::api::error::WorkflowError;
 
-pub use crate::session_worktree_git::SpawnedBranch;
 pub use session_chain::{
     classify_stack_parent_route, integrate_chain_base_into_session_worktree_bootstrap,
     parent_owns_a_work_queue, resolve_chain_base_for_session_spawn, resolve_chain_base_ref,

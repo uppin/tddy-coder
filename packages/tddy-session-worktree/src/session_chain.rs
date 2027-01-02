@@ -363,8 +363,8 @@ pub fn spawn_chain_child_worktree(
     unimplemented!("spawn_chain_child_worktree: not yet implemented")
 }
 
+use crate::api::session_worktree_git::SpawnedBranch;
 pub use crate::api::session_worktrees::ChainParent;
-use crate::session_worktree_git::SpawnedBranch;
 
 /// Integrates a resolved chain base ref into session worktree bootstrap by delegating to
 /// [`crate::setup_worktree_for_session_with_optional_chain_base`].

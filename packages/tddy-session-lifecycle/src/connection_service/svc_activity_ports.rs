@@ -93,11 +93,7 @@ impl DaemonSessionHost {
             .with_path_access(self.path_access_requests())
             .with_agents(self.coding_agents.agents_shared())
             .with_own_session_ssh_keys(self.launch_sessions().own_session_ssh_keys())
-            .with_session_names(Arc::new(
-                tddy_core::session_display_name::RecordedSessionNames {
-                    fs: Arc::clone(&self.fs),
-                },
-            ));
+            .with_session_names(self.session_names());
         if let Some(accounting) = self.installs.usage.clone() {
             local = local.with_usage_accounting(accounting);
         }

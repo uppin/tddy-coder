@@ -344,9 +344,10 @@ impl Reattach<'_> {
         if let Some(why) = why_tmux_session_is_not_alive(os_user, name).await {
             return report.leave(session_id, terminal_id, &why);
         }
-        let Some(worktree) =
-            tddy_changeset::session_repo_root::repo_root_for_session(&*self.fs, session_dir)
-        else {
+        let Some(worktree) = tddy_changeset_api::api::session_metadata::repo_root_for_session(
+            &*self.fs,
+            session_dir,
+        ) else {
             return report.leave(session_id, terminal_id, "the session records no worktree");
         };
         match manager

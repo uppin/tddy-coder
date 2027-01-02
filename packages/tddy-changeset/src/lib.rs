@@ -23,7 +23,6 @@ pub mod session_display_name;
 pub mod session_lifecycle;
 pub mod session_metadata;
 pub mod session_provider_account;
-pub mod session_repo_root;
 #[cfg(feature = "testing")]
 pub mod testing;
 
@@ -36,7 +35,6 @@ pub use session_dir::{
     create_session_dir_in_on, create_session_dir_under_on, create_session_dir_with_id_on,
 };
 
-pub use crate::session_repo_root::repo_root_for_session;
 pub use agent_conversation::{
     record_agent_conversation, AgentConversation, AgentConversationReason,
 };

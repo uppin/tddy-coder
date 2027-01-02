@@ -56,7 +56,6 @@ tddy_rust_crate(
         "//packages/tddy-tool-engine",
         "//packages/tddy-work-queue/api:api",
         "//packages/tddy-work-queue/rules:tddy-work-queue-rules",
-        "//packages/tddy-changeset",
         "//packages/tddy-changeset/api:api",
         "//packages/tddy-changeset/format:tddy-changeset-format",
         "//packages/tddy-service-interface",
@@ -68,6 +67,7 @@ tddy_rust_crate(
         "//packages/tddy-service/acp:tddy-service-acp",
         "//packages/tddy-service/replay:tddy-service-replay",
         "//packages/tddy-tool-engine/api:api",
+        "//packages/tddy-toolcall/api:api",
     ],
     dev_deps = [
         "//packages/tddy-session-lifecycle/testing:tddy-session-lifecycle-testing",

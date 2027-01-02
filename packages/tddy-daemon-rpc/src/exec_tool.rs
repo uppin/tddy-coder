@@ -110,6 +110,8 @@ pub struct ExecToolRpcHandler {
     /// (`#automations` 2/4). `None` on a host with no store installed, whose automation tools
     /// refuse and whose runner never starts.
     automation_engine: Option<Arc<dyn tddy_automations_api::api::host_automations::AutomationRuns>>,
+    /// Finds the language-server executor an added LSP root is warmed with.
+    lsp_executor: tddy_toolcall_api::api::lsp::LspExecutorLookup,
 }
 
 /// The host resources only the project-home tools use, held together so the handler stays within
@@ -117,6 +119,11 @@ pub struct ExecToolRpcHandler {
 pub(crate) struct ProjectHomeHost {
     /// What an armed schedule's watcher signs its own short-lived tokens with (`#workqueue` 14/14).
     pub(crate) session_token_signer: Option<tddy_github_session_token::SessionTokenSigner>,
+    /// Names a session, as `RenameSession` does.
+    pub(crate) session_names: Arc<dyn tddy_changeset_api::api::session_names::SessionNames>,
+    /// The git work on session worktrees a restore runs.
+    pub(crate) session_worktrees:
+        Arc<dyn tddy_session_worktree_api::api::session_worktree_git::SessionWorktreeGit>,
     /// What asks GitHub who a token belongs to, for a git tool's commit identity; `None` on a host
     /// that was given none.
     pub(crate) account_identity_probe: Option<
@@ -277,9 +284,12 @@ impl ExecToolRpcHandler {
             local_exec_tools: host.local_exec_tools(),
             session_launch: Arc::clone(&session_launch),
             approval_routes: host.approval_routes(),
+            lsp_executor: host.lsp_executor_lookup(),
             session_vault_settle: host.session_vault_settle(),
             project_home_host: ProjectHomeHost {
                 account_identity_probe: host.account_identity_probe(),
+                session_names: host.session_names(),
+                session_worktrees: host.session_worktree_git(),
                 credential_vaults: host.credential_vaults(),
                 github_cli: host.github_cli(),
                 worktree_sizes: host.worktree_size_calculator(),

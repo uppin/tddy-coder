@@ -5,6 +5,8 @@ edition = "2021"
 description = "A session's git worktree: setup and reuse, integration and chain bases, and base sync"
 
 [dependencies]
+# `SessionWorktreeGit` is an async port.
+async-trait = "0.1"
 log = "0.4"
 tddy-session-worktree-head = { path = "head" }
 # The changeset record values and the store's reads and writes the worktree names; the interface

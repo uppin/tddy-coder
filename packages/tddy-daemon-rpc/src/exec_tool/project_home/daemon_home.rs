@@ -7,6 +7,7 @@ use crate::{CatalogRpcHandler, ProjectRpcHandler};
 use std::path::Path;
 use std::path::PathBuf;
 use std::sync::Arc;
+use tddy_changeset_api::api::session_names::SessionNames;
 use tddy_core::session_lifecycle::{unified_session_dir_path, validate_session_id_segment};
 use tddy_daemon_kernel_api::api::UserDirs;
 use tddy_host_service::HostServiceImpl;
@@ -18,6 +19,7 @@ use tddy_session_lifecycle::connection_service::launch_ports::LaunchSessions;
 use tddy_session_lifecycle::connection_service::session_acting_identity::SessionAccountAccess;
 use tddy_session_lifecycle::connection_service::PeerRoutedActivity;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
+use tddy_session_worktree_api::api::session_worktree_git::SessionWorktreeGit;
 use tddy_terminal_rpc_api::api::TerminalControl;
 use tddy_tool_engine::automation_tools::{execute_automation_tool, is_automation_tool};
 use tddy_tool_engine::metrics_tools::{execute_metrics_tool, is_metrics_tool};
@@ -115,6 +117,10 @@ pub(in crate::exec_tool) struct DaemonProjectHome {
     pub(super) answers: Arc<dyn SessionAnswers>,
     /// This host's session records, which list the sessions a tool may address.
     pub(super) records: Arc<dyn SessionRecords>,
+    /// Names a session, as `RenameSession` does.
+    pub(super) names: Arc<dyn SessionNames>,
+    /// The git work on session worktrees a restore runs.
+    pub(super) session_worktrees: Arc<dyn SessionWorktreeGit>,
     /// This host's project notification log, which the two inbox tools read (`#home-inbox` 7/8);
     /// `None` on a host with none installed.
     pub(in crate::exec_tool) notification_log: Option<Arc<dyn ProjectNotifications>>,

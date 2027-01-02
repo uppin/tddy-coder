@@ -77,6 +77,10 @@ tddy-task-terminal = { path = "../tddy-task/terminal" }
 tddy-terminal-rpc = { path = "../tddy-terminal-rpc" }
 tddy-tool-engine = { path = "../tddy-tool-engine" }
 tddy-session-sync = { path = "../tddy-session-sync" }
+# The ports `DaemonSessionHost` hands out for the worktree's git work and the language-server
+# executor: Bazel names their interfaces, which a Cargo manifest cannot.
+tddy-session-worktree = { path = "../tddy-session-worktree" }
+tddy-toolcall = { path = "../tddy-toolcall" }
 tddy-subagent-worktree = { path = "../tddy-subagent-worktree" }
 tokio-stream = "0.1"
 tddy-connectrpc = { path = "../tddy-connectrpc" }

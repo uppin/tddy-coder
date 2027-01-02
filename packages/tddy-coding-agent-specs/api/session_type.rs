@@ -1,5 +1,4 @@
 use serde::{Deserialize, Serialize};
-use tddy_actions_tools::ExtensionOwner;
 
 /// How a session of a declared type is launched: a closed set, each implemented in the launcher.
 /// Dispatch matches on this, never on the session type's spelling.
@@ -13,6 +12,7 @@ pub enum LaunchKind {
     /// it is spawned as a tool session over LiveKit.
     TddyCoder,
 }
+
 /// One session type a host declares: its section, and the id of the tool file that declares it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DeclaredSessionType {
@@ -32,6 +32,7 @@ impl LaunchKind {
         }
     }
 }
+
 impl std::fmt::Display for LaunchKind {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str(self.name())

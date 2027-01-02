@@ -14,7 +14,6 @@ pub mod headless;
 mod registry;
 mod route;
 mod session;
-pub mod session_type;
 pub mod slots;
 mod spec;
 
@@ -24,8 +23,6 @@ use tddy_actions_tools::{ToolError, ToolRegistry, BUILTIN_SUPPORT_TOOLS, BUILTIN
 
 pub use tddy_coding_agent_specs_api::api;
 
-pub use crate::session_type::DeclaredSessionType;
-pub use crate::session_type::LaunchKind;
 pub use crate::spec::acp::acp_command;
 pub use crate::spec::acp::package_runner;
 pub use crate::spec::acp::AcpCommandError;

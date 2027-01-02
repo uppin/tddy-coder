@@ -15,7 +15,7 @@
 use std::sync::Arc;
 
 use tddy_actions_tools::TemplateParams;
-use tddy_coding_agent_specs::session_type::LaunchKind;
+use tddy_coding_agent_specs::api::session_type::LaunchKind;
 use tddy_coding_agent_specs::{
     is_no_agent_session_type, routed_agent, Capability, CodingAgentRegistry, CodingAgentSpec,
     Placement,

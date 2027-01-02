@@ -18,7 +18,7 @@ use tddy_service_interface::proto::work_queue::{
     ResolveWorkItemBaseRequest, ResolveWorkItemBaseResponse,
 };
 use tddy_session_lifecycle::connection_service::{resolve_os_user, wire_same};
-use tddy_session_lifecycle::session_reader::DaemonSessionListing;
+use tddy_session_worktree_api::api::session_worktree_git::{ChainBaseQuestion, SpawnedBranch};
 use tddy_work_queue_api::api::engine::WorkQueueEngine;
 use tddy_worktree_service_rules::branch_owner::find_session_owning_branch;
 
@@ -133,7 +133,7 @@ impl WorkQueueRpcHandler {
         let branch_for_scan = branch.to_string();
         let sessions_base_for_scan = sessions_base.to_path_buf();
         let live = self.terminals.live_sessions().await;
-        let fs = std::sync::Arc::clone(&self.fs);
+        let records = std::sync::Arc::clone(&self.session_records);
         let owner = self
             .query_branch_lanes
             .session
@@ -143,7 +143,7 @@ impl WorkQueueRpcHandler {
                 "QueryBranch: scan sessions by branch",
                 move || {
                     find_session_owning_branch(
-                        &DaemonSessionListing::new(std::sync::Arc::clone(&fs), live),
+                        &*records.branch_claims(live),
                         &sessions_base_for_scan,
                         &branch_for_scan,
                     )
@@ -327,20 +327,23 @@ impl WorkQueueRpcHandler {
             ));
         }
 
-        let base_ref = tddy_core::resolve_chain_base_ref_off_worker(
-            crate::resolved_git(&self.git)?,
-            crate::installed_host_git(&self.host_git)?,
-            std::sync::Arc::clone(&self.fs),
-            sessions_base,
-            Some(work_queue_parent.to_string()),
-            tddy_core::SpawnedBranch {
-                repo_root: &repo_root,
-                work_item_id: req.work_item_id.trim(),
-                new_branch_name: req.new_branch_name.trim(),
-            },
-        )
-        .await
-        .map_err(Status::failed_precondition)?;
+        let base_ref = self
+            .session_worktrees
+            .chain_base(
+                crate::resolved_git(&self.git)?,
+                crate::installed_host_git(&self.host_git)?,
+                ChainBaseQuestion {
+                    sessions_base,
+                    work_queue_parent: Some(work_queue_parent.to_string()),
+                    spawned: SpawnedBranch {
+                        repo_root: &repo_root,
+                        work_item_id: req.work_item_id.trim(),
+                        new_branch_name: req.new_branch_name.trim(),
+                    },
+                },
+            )
+            .await
+            .map_err(Status::failed_precondition)?;
         log::info!(
             "ResolveWorkItemBase: parent {work_queue_parent} in project {} bases {} on {:?}",
             req.project_id.trim(),

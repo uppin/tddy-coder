@@ -16,7 +16,6 @@ use tddy_service_interface::proto::work_queue::{
     ListProjectWorkQueuesRequest, ListProjectWorkQueuesResponse, ReorderWorkItemRequest,
     ReorderWorkItemResponse, UnreachableWorkQueueHost, WorkQueueAddress, WorkQueueSummary,
 };
-use tddy_session_lifecycle::session_list_enrichment;
 
 impl WorkQueueRpcHandler {
     /// Append a planned PR to the stack at `address`, in this host's store.
@@ -347,7 +346,7 @@ impl WorkQueueRpcHandler {
 
         // The same serializer `ListSessions` enrichment uses, so the response's `work_queue_json` is
         // the exact wire shape `PrStackScreen`'s `parseWorkQueue` already reads.
-        let work_queue_json = session_list_enrichment::work_queue_json_of(&self.fs, &session_dir);
+        let work_queue_json = self.session_records.work_queue_json(&session_dir);
         Ok(Response::new(ReorderWorkItemResponse { work_queue_json }))
     }
 }

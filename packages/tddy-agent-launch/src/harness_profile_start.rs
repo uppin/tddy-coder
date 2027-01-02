@@ -1,7 +1,7 @@
 //! Starting a session from a harness profile: which session type or tool-session agent runs, on
 //! which account, with which model — the `agent_definition` level of the route.
 
-use tddy_coding_agent_specs::session_type::LaunchKind;
+use tddy_coding_agent_specs::api::session_type::LaunchKind;
 use tddy_coding_agent_specs::CodingAgentRegistry;
 use tddy_core::provider_route::RouteChoice;
 use tddy_discovery_api::api::harness_profile::HarnessProfile;

@@ -175,7 +175,7 @@ impl WorkQueueRpcHandler {
         };
         let session_dir =
             tddy_core::session_lifecycle::unified_session_dir_path(sessions_base, owner_session_id);
-        let Some(repo_root) = tddy_changeset::session_repo_root::repo_root_for_session(
+        let Some(repo_root) = tddy_changeset_api::api::session_metadata::repo_root_for_session(
             self.fs.as_ref(),
             &session_dir,
         ) else {

@@ -247,6 +247,8 @@ impl ExecToolRpcHandler {
             leases: Arc::clone(&self.project_home_host.leases),
             answers: Arc::clone(&self.project_home_host.answers),
             records: Arc::clone(&self.project_home_host.records),
+            names: Arc::clone(&self.project_home_host.session_names),
+            session_worktrees: Arc::clone(&self.project_home_host.session_worktrees),
             notification_log: self.project_home_host.notification_log.clone(),
             session_watches: self.project_home_host.session_watches.clone(),
             activity: Arc::clone(&self.project_home_host.activity),
