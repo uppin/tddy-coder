@@ -53,6 +53,18 @@ pub fn open_item_pr(
         url: format!("https://github.com/{}/pull/{number}", input.repo),
         head_branch: head,
     };
+    record_assignment(home, item_id, &assigned)?;
+    Ok(assigned)
+}
+
+/// Record the opened PR on the item. A failure here leaves a PR open on GitHub, so it says so.
+fn record_assignment(
+    home: &(impl WorkQueueHome + ?Sized),
+    item_id: &str,
+    assigned: &AssignedPr,
+) -> Result<(), String> {
+    const OP: &str = "work_item_open_pr";
+    let number = assigned.number;
     let mut assignment = Ok(());
     home.update_stack(|queue| {
         assignment = item_links::assign_pr(queue, item_id, assigned.clone());
@@ -62,8 +74,7 @@ pub fn open_item_pr(
     })?;
     assignment.map_err(|e| {
         format!("{OP}: pull request #{number} was opened, but could not be assigned: {e}")
-    })?;
-    Ok(assigned)
+    })
 }
 
 fn head_branch_of(item: &WorkItem) -> Option<&str> {
