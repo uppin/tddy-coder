@@ -5,7 +5,6 @@ edition = "2021"
 
 [dependencies]
 tddy-fs-contract = { path = "../tddy-fs/contract" }
-tddy-rpc = { path = "../tddy-rpc" }
 # `WorktreeChange`: what a mutating tool call did to its conversation's worktree, read off the
 # result at the append site. A leaf crate — git CLI, serde, tokio.
 # The change values; Bazel wires the interface itself (`api:api`), which is no Cargo package of its
@@ -31,8 +30,6 @@ tddy-session-store = { path = "../tddy-session-store" }
 tddy-workflow = { path = "../tddy-workflow" }
 # `AcpUpdate`: the stream a coding-agent session exposes through `SubagentSession::updates`.
 tddy-agent-backend = { path = "../tddy-agent-backend" }
-# catalog: `catalog.CatalogService`'s messages.
-tddy-service-interface = { path = "../tddy-service-interface" }
 # The waiter name a conversation queues under.
 uuid = { version = "1", features = ["v4"] }
 

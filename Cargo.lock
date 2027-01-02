@@ -13912,8 +13912,6 @@ dependencies = [
  "tddy-changeset-format",
  "tddy-fs-contract",
  "tddy-fs-testing",
- "tddy-rpc",
- "tddy-service-interface",
  "tddy-session-store",
  "tddy-subagent-worktree",
  "tddy-testing-commons",
