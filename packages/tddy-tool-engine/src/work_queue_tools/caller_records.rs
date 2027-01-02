@@ -354,7 +354,7 @@ mod tests {
         let every: Vec<String> = WORK_QUEUE_TOOL_NAMES
             .iter()
             .chain(crate::work_item_link_tools::WORK_ITEM_LINK_TOOL_NAMES.iter())
-            .chain(crate::work_item_annotation_tools::WORK_ITEM_ANNOTATION_TOOL_NAMES.iter())
+            .chain(tddy_tool_engine_session_tools::work_item_annotation_tools::WORK_ITEM_ANNOTATION_TOOL_NAMES.iter())
             .chain(crate::work_queue_lineage_tools::WORK_QUEUE_LINEAGE_TOOL_NAMES.iter())
             .chain(crate::work_queue_waves_tools::WORK_QUEUE_WAVES_TOOL_NAMES.iter())
             .chain(crate::work_queue_limits_tools::WORK_QUEUE_LIMITS_TOOL_NAMES.iter())

@@ -2,7 +2,7 @@
 
 use pretty_assertions::assert_eq;
 use serde_json::Value;
-use tddy_tool_engine::work_item_annotation_tools::{
+use tddy_tool_engine_session_tools::work_item_annotation_tools::{
     work_item_annotation_tool_defs, WORK_ITEM_ANNOTATION_TOOL_NAMES, WORK_ITEM_SET_BADGE,
 };
 

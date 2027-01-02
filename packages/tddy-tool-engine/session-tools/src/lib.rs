@@ -6,3 +6,4 @@
 
 pub mod target_host;
 pub mod tool_def;
+pub mod work_item_annotation_tools;
