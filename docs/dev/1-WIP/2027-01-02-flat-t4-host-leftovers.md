@@ -225,8 +225,16 @@ go behind the `real-worktrees` feature its wiring parts turn on already, and the
   test is lost or renamed.
 - **Contract self-review:** the guard was run: 1 of its 65 tests fails, on these two edges alone. Every name in the table of uses has an end in the plan. The signatures are copied from the code and were
   not compiled.
+- **`fs` is dropped from `git_remote_ssh_env_for` only** (five call sites). `supervised_shell_for_user` keeps its now unused parameter as `_fs`: its
+  about 20 callers would otherwise change.
+- **The moved suite has its own always-minting minter** and builds the unwired daemon through `a_daemon_wired(.., HostScopeWiring::Absent)`.
+  Its stand-in bridge appends its pid to a file, which `Drop` reads.
+- **`tddy-screen-sharing` also drops `rstest`, `pretty_assertions` and `tddy-testing-commons`**: nothing else used them (`Cargo.lock` repinned).
+  The wiring part's `BUILD.bazel` gains `//packages/tddy-credentials/api:api`.
+- **The daemon test is in `tests/host_registry_load.rs`**, an existing suite that builds the runtime.
 
 ## TODO
 
-- [ ] Steps 1 to 6
-- [ ] Test names of `tddy-screen-sharing` before and after: 18 inline become 1 inline and 17 in the wiring part
+- [x] Steps 1 to 6
+- [x] Test names before and after, over every touched `.rs` file: none gone, three added. `tddy-screen-sharing`'s 18 are 1 inline and 17 in the wiring part
+- [ ] Tests of the edited crates, guard, CI script checks, wrap

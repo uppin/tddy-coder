@@ -5,7 +5,7 @@ use tddy_daemon_kernel_config::{
     resolve_ios_simulator_binary_path, resolve_rdp_binary_path, resolve_vnc_binary_path,
     DaemonConfig,
 };
-use tddy_host_service::host_desktop_targets::HostDesktopTarget;
+use tddy_host_service_api::api::host_desktop_targets::HostDesktopTarget;
 use tddy_rpc::Status;
 use tddy_service_interface::proto::screen_sharing::{
     DesktopCredentialAnswer, Protocol, ScreenSharingTarget as ProtoScreenSharingTarget,

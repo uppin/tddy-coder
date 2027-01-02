@@ -1,15 +1,17 @@
 //! Serving a request on the peer a [`PeerRouting`] addresses it to: the request is encoded, carried
 //! through the common room, and the peer's answer decoded.
 //!
-//! The routing decision is [`PeerRouting`]'s, in this crate's interface; carrying the call is here.
+//! The routing decision is [`PeerRouting`]'s; the connection is the common room's
+//! ([`tddy_daemon_kernel_api::api::peer_forwarding::CommonRoom`]), so nothing here opens one.
 
 use std::future::Future;
 
 use prost::Message;
 use tddy_daemon_kernel_api::api::peer_forwarding::PeerRoute;
-use tddy_host_service_api::api::peer_routing::PeerRouting;
 use tddy_rpc::Status;
 use tokio::sync::mpsc::UnboundedReceiver;
+
+use crate::api::peer_routing::PeerRouting;
 
 /// The frames of a stream a peer serves.
 pub type PeerFrames<Frame> = UnboundedReceiver<Result<Frame, Status>>;

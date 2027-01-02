@@ -1,6 +1,7 @@
 # oversized-file: screen_sharing_service_tests
 
-**Location:** `packages/tddy-screen-sharing/src/screen_sharing_service_tests.rs`
+**Location:** `packages/tddy-screen-sharing/whole/wiring-tests/tests/host_desktop_streams_acceptance.rs`
+(`src/screen_sharing_service_tests.rs` until `#flat-t4` 24b, which left one 90-line test there)
 **Category:** oversized-file
 **Detected:** 2026-12-20 by `/pr-wrap` 3.5 file-length gate
 **Metrics:** 1373 → 1397 production lines (+24 by #1271)

@@ -20,9 +20,9 @@ use crate::screen_sharing_records::{ScreenSharingTargetStore, TargetError};
 use crate::session_vault_target_store::SessionVaultTargetStore;
 use tddy_credentials_api::api::CredentialVaults;
 use tddy_daemon_kernel_config::DaemonConfig;
-use tddy_host_service::host_desktop_targets::HostDesktopTargetStore;
-use tddy_host_service::host_keypair::HostKeypair;
-use tddy_host_service::host_prompts::HostPromptRegistry;
+use tddy_host_service_api::api::host_desktop_targets::HostDesktopTargetStore;
+use tddy_host_service_api::api::host_keypair::HostKeypair;
+use tddy_host_service_api::api::host_prompts::HostPromptRegistry;
 use tddy_rpc::{Request, Response, Status};
 use tddy_service_interface::proto::screen_sharing::{
     AddHostTargetRequest, AddHostTargetResponse, AddTargetRequest, AddTargetResponse,
@@ -230,6 +230,12 @@ impl ScreenSharingServiceImpl {
         self
     }
 
+    /// The process id of the bridge running under `bridge_key`: a session's
+    /// (`<session>:<target>`) or a host's (`host:<daemon>:<target>`).
+    pub async fn running_bridge(&self, bridge_key: &str) -> Option<u32> {
+        self.active_bridges.lock().await.get(bridge_key).copied()
+    }
+
     /// The OS user a session token belongs to.
     pub(crate) fn require_user(&self, session_token: &str) -> Result<String, Status> {
         (self.user_resolver)(session_token)
@@ -419,11 +425,8 @@ impl ScreenSharingService for ScreenSharingServiceImpl {
     }
 }
 
-/// Host-scoped start and stop, against a stand-in bridge binary.
-///
-/// `unix`, like the daemon's own stop path: the stub is a `/bin/sh` script and "the bridge was
-/// released" is proven by the pid dying on `SIGTERM`. Both are POSIX, and neither has a meaning to
-/// assert on a platform without them.
+/// What a bridge is handed when it is spawned. The host-scoped start and stop, over the real host
+/// store and keypair, are in the wiring part (`host_desktop_streams_acceptance`).
 #[cfg(all(test, unix))]
 #[path = "screen_sharing_service_tests.rs"]
 mod tests;

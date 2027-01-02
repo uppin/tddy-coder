@@ -34,7 +34,9 @@ tddy-fs-contract = { path = "../tddy-fs/contract" }
 # BUILD.bazel). The interface has no Cargo package, so this manifest keeps the implementation crate.
 tddy-git = { path = "../tddy-git" }
 tddy-github-session-token = { path = "../tddy-github/session-token" }
-# `PeerRouting` — which daemon serves an addressed request, and the common room a forward travels.
+# `PeerRouting`, forwarding over it and the ssh-agent lookup's port, named through the interface
+# alone (`//packages/tddy-host-service/api` in BUILD.bazel). The interface has no Cargo package, so
+# this manifest keeps the implementation crate.
 tddy-host-service = { path = "../tddy-host-service" }
 tddy-rpc = { path = "../tddy-rpc" }
 # The sandbox `:api`'s pure rules — the context values, the preamble and `sha256_hex`
