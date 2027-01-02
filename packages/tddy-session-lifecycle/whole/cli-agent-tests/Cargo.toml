@@ -5,9 +5,15 @@ edition = "2021"
 publish = false
 description = "Tests of tddy-session-lifecycle over the CLI agents it runs: no product code"
 
+[features]
+# The suites' hosts run the tool engine, as the daemon does (`tests/session_tools/fixture.rs`).
+default = ["real-tools"]
+real-tools = []
+
 [dependencies]
 
 [dev-dependencies]
+tddy-tool-engine = { path = "../../../tddy-tool-engine" }
 # The PTY spawner a manager with no host is given.
 tddy-pty-testing = { path = "../../../tddy-pty/testing" }
 tddy-stdio-testing = { path = "../../../tddy-stdio-testing" }
