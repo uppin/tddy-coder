@@ -74,7 +74,7 @@ of its own, and gains `tddy-ssh-key-login-run`.
 
 - [x] Commit 1: this changeset.
 - [x] Commit 2: `P31.json` is deleted.
-- [ ] `//tools/flat-dependencies:all`: `guard_test` fails on exactly this edge.
+- [x] `//tools/flat-dependencies:all`: `guard_test` fails on exactly this edge (1 of its 65 tests); the other three targets pass.
 - No stubs are pushed.
 
 ## Plan
