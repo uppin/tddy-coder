@@ -505,6 +505,7 @@ fn daemon_over_with_host_service(
         tddy_session_lifecycle::test_util::builtin_coding_agents(&tddy_fs_testing::disk_fs()),
         tddy_session_lifecycle_testing::a_host_assembly(),
     )
+    .with_session_tools(tddy_tool_engine::session_tools())
     .with_launch_scripts(Arc::new(
         tddy_session_lifecycle::test_util::NoCachedLaunchScripts,
     ))

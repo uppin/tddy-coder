@@ -342,6 +342,16 @@ impl TestDaemon {
         self
     }
 
+    /// Install what runs and lists sessions' exec tools — same contract as
+    /// [`DaemonSessionHost::with_session_tools`].
+    pub fn with_session_tools(
+        mut self,
+        tools: tddy_tool_engine_api::api::session_tools::SessionTools,
+    ) -> Self {
+        self.inner = Arc::new((*self.inner).clone().with_session_tools(tools));
+        self
+    }
+
     pub fn with_staging_base_dir(mut self, staging_base_dir: PathBuf) -> Self {
         Arc::make_mut(&mut self.inner).set_staging_base_dir(staging_base_dir);
         self

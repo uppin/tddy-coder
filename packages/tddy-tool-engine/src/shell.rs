@@ -15,6 +15,8 @@ use async_trait::async_trait;
 use tddy_remote_shell_api::api::{ExecRequest, SshShells};
 use tddy_ssh_key_login_run::shell_single_quote;
 
+pub(crate) use self::remote_tools::execute_tool_on_remote_shell;
+
 use self::remote_path::contain_remote_path;
 use crate::contained_shell::run_contained;
 use crate::{contain_path, execute_tool_with_env, ToolOutcome};

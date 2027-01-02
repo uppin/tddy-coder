@@ -365,7 +365,7 @@ See [host sockets](../../tddy-supervisor/docs/host-sockets.md) for the superviso
 | `project.ProjectService` | [tddy-projects](../../tddy-projects/docs/project-service.md) (trait, adapter); handler [tddy-daemon-rpc](../../tddy-daemon-rpc/docs/architecture.md) |
 | `catalog.CatalogService` | [tddy-daemon-rpc](../../tddy-daemon-rpc/docs/catalog-service.md) (trait, adapter, handler) |
 | `exec_tools.ExecToolService` | [tddy-tool-engine](../../tddy-tool-engine/README.md) (trait, adapter); handler [tddy-daemon-rpc](../../tddy-daemon-rpc/docs/architecture.md) |
-| `demo_vm.DemoVmService` | [tddy-vm](../../tddy-vm/README.md) |
+| `demo_vm.DemoVmService` | [tddy-demo-vm-service](../../tddy-demo-vm-service/docs/demo-vm-service.md), over [tddy-vm](../../tddy-vm/README.md); built by `runtime/mount_demo_vm.rs` |
 | `local_token.LocalTokenService` | [tddy-daemon-auth](../../tddy-daemon-auth/README.md) |
 | `work_queue.WorkQueueService` | [pr-stack-service.md](./pr-stack-service.md) |
 | Host, worktree, … | Each crate's own service doc (see sibling packages) |

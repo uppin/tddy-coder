@@ -430,13 +430,14 @@ pub(in crate::exec_tool) fn task_tool_caller(
 ) -> Result<
     (
         HomeCaller,
-        tddy_tool_engine::project_home_tools::SessionToolRole,
+        tddy_tool_engine_api::api::session_tool_role::SessionToolRole,
     ),
     Status,
 > {
     use tddy_tool_engine::project_home_tools::{
-        is_conversation_spawner_scoped_tool, is_conversation_spawner_tool, SessionToolRole,
+        is_conversation_spawner_scoped_tool, is_conversation_spawner_tool,
     };
+    use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
     let session_dir = tddy_changeset_format::session_lifecycle::unified_session_dir_path(
         sessions_base,
         session_id,

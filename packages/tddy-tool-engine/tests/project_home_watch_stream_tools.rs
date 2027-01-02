@@ -13,7 +13,6 @@ use serde_json::{json, Value};
 use tddy_tool_engine::project_home_disk_refresh::RefreshQueued;
 use tddy_tool_engine::project_home_tools::{
     session_offered_catalog_for, ListProjectSessionsResult, ListedSession, ProjectHomePort,
-    SessionToolRole,
 };
 use tddy_tool_engine::project_home_watch_stream_tools::{
     execute_project_home_watch_stream_tool, is_project_home_watch_stream_tool,
@@ -26,6 +25,7 @@ use tddy_tool_engine::session_follow::{SessionActivity, ToolCallBodies, Transcri
 use tddy_tool_engine::start_ledger::{StartHandle, StartLedgerRecord};
 use tddy_tool_engine::start_options::{StartOptions, StartOptionsQuery};
 use tddy_tool_engine::ToolOutcome;
+use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
 use tddy_tool_engine_api::api::start_session_args::{StartChoices, StartSessionArgs};
 use tddy_worktree_service_rules::session_git_ops::PushIdentity;
 use tddy_worktree_service_rules::session_target::{HomeCaller, SessionTarget, TargetRecord};

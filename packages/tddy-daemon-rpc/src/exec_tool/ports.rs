@@ -311,9 +311,11 @@ impl tddy_tool_engine::exec_tool_service::ExecToolHandler for ExecToolRpcHandler
 
         let session_dir = unified_session_dir_path(&sessions_base, &req.session_id);
 
-        let records =
-            tddy_tool_engine::tool_call_log::read_tool_calls_on(self.fs.as_ref(), &session_dir)
-                .unwrap_or_default();
+        let records = tddy_tool_engine_call_log::tool_call_log::read_tool_calls_on(
+            self.fs.as_ref(),
+            &session_dir,
+        )
+        .unwrap_or_default();
 
         let tool_calls: Vec<ExecToolCallInfo> = records
             .into_iter()

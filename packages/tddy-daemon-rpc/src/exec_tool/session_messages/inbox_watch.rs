@@ -19,7 +19,6 @@ use tddy_session_activity_api::api::session_inbox::SessionFollowing;
 use tddy_session_activity_api::api::session_watches::{
     WatchFilter, WatchOptions, WatchOwner, MAX_WATCH_TTL_SECS,
 };
-use tddy_tool_engine::project_home_tools::SessionToolRole;
 use tddy_tool_engine::project_home_watch_stream_tools::{
     is_project_home_watch_stream_tool, request_from as watch_stream_request, WatchStreamRequest,
     WAIT_SESSION_WATCH_EVENTS,
@@ -29,6 +28,7 @@ use tddy_tool_engine::project_home_watch_tools::{
     RENEW_SESSION_WATCH,
 };
 use tddy_tool_engine::ToolOutcome;
+use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
 
 use super::super::project_home_watch_stream::hold_and_take;
 use super::super::project_home_watches::watch_json;

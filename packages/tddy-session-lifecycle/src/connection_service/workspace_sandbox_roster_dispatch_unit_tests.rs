@@ -137,7 +137,11 @@ pub(super) async fn a_sandboxed_workspace_session(sandbox: bool) -> SeededWorksp
         tddy_session_lifecycle_testing::a_host_assembly(),
     )
     .with_workspace_sandbox_provisioner(provisioner as Arc<dyn WorkspaceSandboxProvisioner>)
-    .with_host_git(tddy_git_testing::repo_git());
+    .with_host_git(tddy_git_testing::repo_git())
+    .with_session_tools(
+        crate::connection_service::session_tools_double::RecordedTools::default()
+            .as_session_tools(),
+    );
 
     let started = service
         .start_session(Request::direct(StartSessionRequest {

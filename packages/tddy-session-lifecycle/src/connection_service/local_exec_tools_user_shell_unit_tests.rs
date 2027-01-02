@@ -28,11 +28,13 @@ use tddy_sandbox_api::api::SandboxError;
 use tddy_service_interface::proto::exec_tools::ExecuteToolRequest;
 use tddy_spawn::supervisor_client::SpawnBackendChoice;
 use tddy_task_contract::MemTasks;
+use tddy_tool_engine_api::api::session_tools::SessionTools;
 
 use super::jail_relaunch::JailRelaunch;
 use super::local_exec_tools::{
     BackendUserToolShells, LocalExecTools, LocalExecToolsPorts, UserToolShells,
 };
+use super::session_tools_double::RecordedTools;
 use tddy_session_agents::session_agent_clone::HostedAgentClones;
 
 const SESSION_ID: &str = "01a29f00-0000-7000-8000-000000000001";
@@ -148,6 +150,7 @@ struct Harness {
     tools: LocalExecTools,
     sessions: tempfile::TempDir,
     worktree: tempfile::TempDir,
+    recorded: RecordedTools,
 }
 
 impl Harness {
@@ -161,6 +164,21 @@ impl Harness {
         ssh_config_host: Option<&str>,
         user_shells: Arc<dyn UserToolShells>,
         ssh_shells: Option<Arc<dyn SshShells>>,
+    ) -> Self {
+        let recorded = RecordedTools::default();
+        let session_tools = Some(recorded.as_session_tools());
+        Self {
+            recorded,
+            ..Self::given(ssh_config_host, user_shells, ssh_shells, session_tools)
+        }
+    }
+
+    /// [`Self::of_session_on`], on a host given `session_tools`.
+    fn given(
+        ssh_config_host: Option<&str>,
+        user_shells: Arc<dyn UserToolShells>,
+        ssh_shells: Option<Arc<dyn SshShells>>,
+        session_tools: Option<SessionTools>,
     ) -> Self {
         let sessions = tempfile::tempdir().expect("sessions tempdir");
         let worktree = tempfile::tempdir().expect("worktree tempdir");
@@ -185,6 +203,7 @@ impl Harness {
             hosted_agent_clones: Arc::new(HostedAgentClones::new()),
             user_shells,
             ssh_shells,
+            session_tools,
             git: tddy_workspace_bins::git_stub::git_resolver(),
             fs: tddy_fs_testing::disk_fs(),
         });
@@ -192,7 +211,13 @@ impl Harness {
             tools,
             sessions,
             worktree,
+            recorded: RecordedTools::default(),
         }
+    }
+
+    /// What the double is sent over a shell for a call of `tool_name` on this harness's worktree.
+    fn shell_command(&self, tool_name: &str, args: serde_json::Value) -> String {
+        format!("{} {tool_name} {args}", self.worktree.path().display())
     }
 
     async fn call(
@@ -219,7 +244,7 @@ async fn unsandboxed_workspace_shell_tool_runs_through_the_users_shell_not_in_pr
     let harness = Harness::new(Arc::new(FixedUserShell {
         result: Ok(Some(Arc::new(port.clone()))),
     }));
-    let expected_cmd = format!("cd '{}' && whoami", harness.worktree.path().display());
+    let expected_cmd = harness.shell_command("Shell", serde_json::json!({ "command": "whoami" }));
     port.answers(&expected_cmd, ExecOutput::succeeded("alice\n"));
 
     // When — Shell executes `whoami`
@@ -233,11 +258,7 @@ async fn unsandboxed_workspace_shell_tool_runs_through_the_users_shell_not_in_pr
         "Shell over user shell must succeed: {}",
         response.error_message
     );
-    let parsed: serde_json::Value = serde_json::from_str(&response.result_json).expect("json");
-    assert_eq!(
-        parsed,
-        serde_json::json!({ "stdout": "alice\n", "stderr": "", "exit_code": 0 })
-    );
+    assert_eq!(response.result_json, "alice\n");
     assert_eq!(port.commands_run(), vec![expected_cmd]);
 }
 
@@ -253,9 +274,9 @@ async fn unsandboxed_workspace_read_and_write_tools_run_through_the_users_shell(
         "DAEMON_LOCAL_BYTES",
     )
     .expect("seed host file");
-    let cat_cmd = format!("cat '{}/notes.txt'", harness.worktree.path().display());
-    port.answers(&cat_cmd, ExecOutput::succeeded("ALICE_USER_BYTES"));
-    port.answers_containing("base64 -d", ExecOutput::succeeded(""));
+    let read_cmd = harness.shell_command("Read", serde_json::json!({ "path": "notes.txt" }));
+    port.answers(&read_cmd, ExecOutput::succeeded("ALICE_USER_BYTES"));
+    port.answers_containing(" Write ", ExecOutput::succeeded(""));
 
     // When — Read and Write run on the workspace session
     let read_resp = harness
@@ -275,12 +296,7 @@ async fn unsandboxed_workspace_read_and_write_tools_run_through_the_users_shell(
         "Read failed: {}",
         read_resp.error_message
     );
-    let parsed_read: serde_json::Value =
-        serde_json::from_str(&read_resp.result_json).expect("read json");
-    assert_eq!(
-        parsed_read.get("content").and_then(|v| v.as_str()),
-        Some("ALICE_USER_BYTES")
-    );
+    assert_eq!(read_resp.result_json, "ALICE_USER_BYTES");
     assert!(
         !write_resp.is_error,
         "Write failed: {}",
@@ -292,7 +308,7 @@ async fn unsandboxed_workspace_read_and_write_tools_run_through_the_users_shell(
         "daemon must never write to the host worktree in-process when a user shell is configured"
     );
     assert!(
-        port.commands_run().iter().any(|c| c.contains("base64 -d")),
+        port.commands_run().iter().any(|c| c.contains(" Write ")),
         "Write must execute through the user shell: {:?}",
         port.commands_run()
     );
@@ -354,29 +370,75 @@ async fn unsandboxed_workspace_tool_does_not_fall_back_to_local_when_user_shell_
 }
 
 #[tokio::test]
-async fn unsandboxed_workspace_lsp_tool_is_refused_over_the_users_shell_rather_than_running_as_daemon(
-) {
+async fn unsandboxed_workspace_lsp_tool_is_sent_over_the_users_shell_rather_than_running_as_daemon()
+{
     // Given — a cross-user supervised session routed through the user shell
     let port = RecordingShell::new("alice");
     let harness = Harness::new(Arc::new(FixedUserShell {
-        result: Ok(Some(Arc::new(port))),
+        result: Ok(Some(Arc::new(port.clone()))),
     }));
+    let expected_cmd = harness.shell_command("ReadLints", serde_json::json!({}));
+    port.answers(&expected_cmd, ExecOutput::succeeded(""));
 
     // When — an LSP tool is requested
     let response = harness.call("ReadLints", serde_json::json!({})).await;
 
-    // Then — refused cleanly rather than starting an LSP server as the daemon account
-    assert!(
-        response.is_error,
-        "ReadLints must not run in-daemon over a user shell"
+    // Then — it went to alice's shell, and nothing ran on the daemon's own files
+    assert!(!response.is_error, "{}", response.error_message);
+    assert_eq!(port.commands_run(), vec![expected_cmd]);
+    assert_eq!(harness.recorded.local_roots(), Vec::<PathBuf>::new());
+}
+
+#[tokio::test]
+async fn a_local_tool_call_is_refused_and_runs_nothing_on_a_host_without_exec_tools() {
+    // Given — a host given no exec tools, and a local session
+    let harness = Harness::given(
+        None,
+        Arc::new(FixedUserShell { result: Ok(None) }),
+        None,
+        None,
     );
-    assert!(
-        response
-            .error_message
-            .contains("not available over RemoteShell"),
-        "unexpected error: {}",
-        response.error_message
+
+    // When — Write would create a file
+    let response = harness
+        .call(
+            "Write",
+            serde_json::json!({ "path": "ran-here", "contents": "" }),
+        )
+        .await;
+
+    // Then
+    assert!(response.is_error);
+    assert_eq!(
+        response.error_message,
+        "this host has no exec tools installed, so Write cannot run"
     );
+    assert!(!harness.worktree.path().join("ran-here").exists());
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_local_tool_call_over_a_worktree_path_that_is_not_utf8_is_given_the_empty_root() {
+    use std::os::unix::ffi::OsStrExt;
+
+    // Given — a local session whose checkout's path is not UTF-8
+    let harness = Harness::new(Arc::new(FixedUserShell { result: Ok(None) }));
+    let checkout = std::path::Path::new(std::ffi::OsStr::from_bytes(b"/checkouts/\xff"));
+    let req = ExecuteToolRequest {
+        session_id: SESSION_ID.to_string(),
+        tool_name: "Read".to_string(),
+        args_json: serde_json::json!({ "path": "notes.txt" }).to_string(),
+        ..Default::default()
+    };
+
+    // When
+    harness
+        .tools
+        .run_exec_tool_locally(&req, harness.sessions.path(), checkout, ALICE)
+        .await;
+
+    // Then — the tool is not run over the real path: it is given the empty root, and fails there
+    assert_eq!(harness.recorded.local_roots(), vec![PathBuf::new()]);
 }
 
 #[cfg(unix)]
@@ -509,7 +571,7 @@ async fn a_tool_call_of_a_session_on_an_ssh_host_runs_on_the_shell_of_its_alias(
             aliases: Arc::clone(&aliases),
         })),
     );
-    let expected_cmd = format!("cd '{}' && whoami", harness.worktree.path().display());
+    let expected_cmd = harness.shell_command("Shell", serde_json::json!({ "command": "whoami" }));
     port.answers(&expected_cmd, ExecOutput::succeeded("alice\n"));
 
     // When

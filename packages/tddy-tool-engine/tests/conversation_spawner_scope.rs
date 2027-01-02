@@ -6,8 +6,8 @@
 use pretty_assertions::assert_eq;
 use tddy_tool_engine::project_home_tools::{
     is_conversation_spawner_scoped_tool, is_conversation_spawner_tool, session_offered_catalog_for,
-    SessionToolRole,
 };
+use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
 use tddy_tool_engine_api::api::start_session_args::StartChoices;
 
 #[test]

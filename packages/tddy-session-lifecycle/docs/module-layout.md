@@ -47,16 +47,17 @@ module, so it reads the host's private fields directly and needs `pub(super)` at
 | `svc_host_groups.rs` | the host's constant field groups, regrouped out of the struct by the `#bounds` daemon-host sweep (operator-consented hand regrouping): `HostPorts::unwired()` (the no-op ports), `HostInstalls` (the `None` slots the `with_*` builders fill; its `rpc_families` field is `pub(crate)`, the reach the field had on the host) and `HostRegistries` (the fresh in-memory stores) — the fields' doc comments moved with them |
 | `svc_host_builders.rs` (children `rpc_activity.rs`, `svc_room_builders.rs`, `stores.rs`, `svc_credential_builders.rs`) | `DaemonSessionHost::new(…, coding_agents)` (its `agent_tool_sockets` defaults to a `PerOsUser` `AgentToolSockets`; `with_agent_tool_sockets` installs the runtime's, `agent_tool_sockets()` shares it; `with_host_sessions_merged(merged)` serves the host-session service on those per-user sockets for a binary host, while an embedded host keeps binding its own host sockets) and every `with_*` / `set_*` builder — the five room-port builders (`with_room_admission`, `_directory`, `_broadcast`, `_tokens`, `_connector`) in `svc_room_builders.rs` — and the "sandbox RPC bridge not installed" refusal a sandboxed start meets when the runtime never called `install_sandbox_rpc_bridge` |
 | `svc_reachable_sessions.rs` | `with_session_reach` and `impl ReachableSessions for DaemonSessionHost`, the host as a [session-reach extension](../../tddy-daemon-extensions/docs/extension-ports.md) sees it |
-| `handler_state.rs` | the per-topic builders: `agent_roster()`, `split_sessions()`, `launch_sessions()`, `attachment_state()`, `presenter_observer_deps()`, `demo_vm_service_state()`, and the free-function delegate `session_dir_for` |
+| `handler_state.rs` | the per-topic builders: `agent_roster()`, `split_sessions()`, `launch_sessions()`, `attachment_state()`, `presenter_observer_deps()`, and the free-function delegate `session_dir_for` |
 | `daemon_rpc_handler.rs` | `DaemonRpcHandler` — the struct and its `host()` upgrade (moved here from `connection_service.rs` by the `#bounds` daemon-host sweep; `pub(super)`, constructed by `svc_host_builders.rs`) — and its `HostRpcHandler` impl: `handle_rpc` dispatches what a jail's bridge relays (family B, `SessionAgentService`), and `BoundJailSession` names the session the jail serves |
 | `svc_agent_host_ports.rs` (child `session_room_opening.rs`) | the one `impl AgentHostCallbacks`, `impl SplitHost` and `impl LaunchHost` for the host, and the host's `ensure_session_room` |
 | `svc_agent_roster_wiring.rs`, `svc_conversation_worktree_wiring.rs`, `svc_session_identity_wiring.rs` | the host's `RemoteSnapshotSource` impl, its serving of a jail-relayed `ConversationWorktree` request, and the session-identity methods (up to 57 lines each) |
-| `svc_list_exec_tools_wiring.rs` | `list_exec_tools_from_jail`: a jail-relayed `ListExecTools`, answered by the jail's own session's recorded role (`session_offered_catalog`); a request naming another session is `PERMISSION_DENIED` |
+| `svc_list_exec_tools_wiring.rs` | `list_exec_tools_from_jail`: a jail-relayed `ListExecTools`, answered by the installed `OfferedTools` for the jail's own session's recorded role; a request naming another session is `PERMISSION_DENIED`, and a host with no tools installed answers `FAILED_PRECONDITION` |
+| `svc_host_builders/svc_session_tools_builder.rs` | `with_session_tools`, which takes the three exec-tool ports of `tddy-tool-engine/api` (`SessionTools`) and hands the local one to `tddy-daemon-sandbox` |
 | `svc_agent_roster_delegators.rs`, `svc_launch_delegators.rs`, `svc_split_delegators.rs` | the one-line host methods a consumer or an in-crate test still calls, forwarding to the topic handle |
 | `svc_resolve_os_user.rs` | the host's routing delegations and its `resolve_exec_tool_worktree`; `resolve_os_user` is the receiver's, re-exported here as `connection_service::resolve_os_user` |
 | `local_exec_tools.rs` (children `local_exec_tool_dispatch.rs`, `user_tool_shells.rs`) | where an exec tool runs on this daemon (a jail, a session's checkout — routed through `OsUserShell` for cross-user supervised sessions via `UserToolShells` — or a hosted agent clone), shared by the host and `tddy-daemon-rpc`'s exec-tool family |
 | `svc_shut_down_children.rs`, `terminal_bridge_impl.rs` | shutdown of a host's children — first the termination phase (`svc_shutdown_terminations.rs`: one `terminate_session` task with `StopCause::Shutdown` per non-tmux main, process tab and sandbox runner, awaited together with 5 s progress lines), then the CLI sessions, the workspace jails, then (last, so an agent still reporting is answered) `AgentToolSockets::stop_serving`; the host's terminal bridge |
-| `svc_demo_vm_ports.rs` | `DemoVmServiceImpl`'s wiring and `demo_vm_entry`; `DemoVmServiceImpl::new` takes the `DemoVmState` the host builds |
+| `svc_demo_vm_ports.rs` | `with_demo_vm`, which installs the `demo_vm.DemoVmService` the daemon built, `demo_vm_entry`, and the service of a host given none, which refuses every call |
 | `svc_close_session.rs` (children under `svc_close_session/`) | `PreviewCloseSession` and `CloseSession`, the close task and the closes in flight — laid out in [session-service.md § Closing a session](session-service.md#closing-a-session-svc_close_session) |
 | `svc_terminal_ports/session_tabs.rs` | a session's tabs beside its main as its end sees them (`tabs_beside_main`, which refuses an unreadable roster), ending each with its session, and the survivor checks (`local_tmux_survives`) |
 
@@ -125,7 +126,6 @@ The value and its methods are defined in the receiver, so an inherent `impl` mov
 | Launch | `LaunchSessions` (the host's launch fields and the topic handles) | `tddy-agent-launch` (`launch_ports.rs`) | `launch_sessions()` |
 | Attachments | `AttachmentState<'a>`, borrowed for one call | `tddy-session-files` (`svc_materialize_staged_attachment.rs`) | `attachment_state()` |
 | Presenter observer | `PresenterObserverDeps` | `tddy-session-activity` (`presenter_observer_spawn.rs`) | `presenter_observer_deps()` |
-| Demo VM | `DemoVmState` | `tddy-demo-vm-service` (`activity_hub.rs`) | `demo_vm_service_state()` |
 
 The three callback traits are implemented once, in `svc_agent_host_ports.rs`:
 `AgentHostCallbacks` (the agent topic's), `SplitHost: AgentHostCallbacks` (`start_workspace_session`,
@@ -143,7 +143,6 @@ them exactly as they name this crate's own modules.
 | `cli_session_manager`, `session_toolcall` | `tddy-cli-sessions` | `pub use tddy_cli_sessions::{cli_session_manager, session_toolcall};` |
 | `cursor_cli_spawn` and the other launch modules a consumer names | `tddy-agent-launch` | `pub use tddy_agent_launch::cursor_cli_spawn;`, and `pub use tddy_agent_launch::{…}` blocks in `connection_service.rs` |
 | the split topic's public items (`resolve_tddy_tools_path`, `service_util`'s two `pub use`, `workspace_session`) | `tddy-session-split` | `pub use tddy_session_split::{…}` in `connection_service.rs` |
-| `activity_hub`, `demo_vm_coordinate_handlers`, `demo_vm_service` | `tddy-demo-vm-service` | `pub use tddy_demo_vm_service::{…};` in `connection_service.rs` |
 | `config`, `relay_idle`, `local_token_tonic_adapter` | `tddy-daemon-kernel` | `pub use tddy_daemon_kernel::config;` and `pub use tddy_daemon_kernel::*;` (`agent_list_mapping` moved into the kernel's `:api`; its callers import `tddy_daemon_kernel_api::api::agent_list_mapping` directly) |
 | `peer_routing` | `tddy-host-service` | `pub use tddy_host_service::peer_routing;` |
 | the ten session-file modules, `attachment_progress`, `svc_materialize_staged_attachment`, `session_attachment_materialization` | `tddy-session-files` | `pub use tddy_session_files::{…};`, and `pub(crate) use tddy_session_files::attachment_progress::*;` |
@@ -163,7 +162,6 @@ crate or in a consumer; they are the node's public facade by contract.
 The topic detail of each receiver is in its own docs: [`tddy-agent-launch`](../../tddy-agent-launch/docs/module-layout.md),
 [`tddy-session-split`](../../tddy-session-split/docs/module-layout.md),
 [`tddy-cli-sessions`](../../tddy-cli-sessions/docs/module-layout.md),
-[`tddy-demo-vm-service`](../../tddy-demo-vm-service/docs/demo-vm-service.md),
 [`tddy-session-agents`](../../tddy-session-agents/docs/agent-clone-roster.md),
 [`tddy-session-files`](../../tddy-session-files/docs/attachment-materialization.md),
 [`tddy-session-activity`](../../tddy-session-activity/docs/presenter-observer.md) and

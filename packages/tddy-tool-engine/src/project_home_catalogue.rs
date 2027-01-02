@@ -52,6 +52,7 @@ use crate::start_options::{start_options_tool_def, DESCRIBE_SESSION_START_OPTION
 use crate::work_item_git_tools::stack_git_tool_defs;
 use crate::work_queue_tools::stack_tool_defs;
 use serde_json::{json, Value};
+use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
 use tddy_tool_engine_api::api::start_session_args::{
     start_session_schema, start_session_schema_without_choices, StartChoices, START_SESSION,
 };
@@ -135,19 +136,6 @@ pub fn session_offered_catalog(is_project_home: bool, choices: &StartChoices) ->
             .chain(session_message_tool_defs())
             .collect()
     }
-}
-
-/// What a session's role entitles its agent to among the project-home tools.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum SessionToolRole {
-    /// The project-home session: every project-home tool, and nothing else that writes.
-    ProjectHome,
-    /// A session that can spawn conversations (grill-me): the daemon-wide catalog, the four start
-    /// tools (`#start-parity` 9/9) and the two answer tools (`#home-inbox` 6/8, 8/9), for its own
-    /// project alone.
-    ConversationSpawner,
-    /// Any other session: the daemon-wide catalog.
-    Ordinary,
 }
 
 /// Whether `name` is one of the six tools a [`SessionToolRole::ConversationSpawner`] is offered and

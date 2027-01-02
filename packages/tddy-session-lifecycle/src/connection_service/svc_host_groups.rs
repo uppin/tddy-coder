@@ -68,12 +68,9 @@ pub(crate) struct HostPorts {
     /// [`tddy_discovery_api::api::warmup::NoAgentWarmup`] until
     /// [`DaemonSessionHost::with_agent_warmup`].
     pub(super) agent_warmup: Arc<dyn tddy_discovery_api::api::warmup::AgentWarmup>,
-    /// What runs a session's demo VM. `None`, which refuses a start, until the composition root
-    /// installs one with [`DaemonSessionHost::with_demo_vm`].
-    pub(super) demo_vm: Option<Arc<dyn tddy_vm_api::api::Vm>>,
-    /// What reads a session's demo plan. `None`, which refuses a demo VM start, until
-    /// [`DaemonSessionHost::with_demo_vm`].
-    pub(super) demo_plans: Option<Arc<dyn tddy_workflow_recipes_api::api::demo_plan::DemoPlans>>,
+    /// The `demo_vm.DemoVmService` this host serves. One that refuses every call until the
+    /// composition root installs one with [`DaemonSessionHost::with_demo_vm`].
+    pub(super) demo_vm: Arc<dyn tddy_rpc::RpcService>,
     /// What finds the workflow recipe a managed session is driven by. `None`, which refuses such a
     /// start or resume, until the composition root installs one with
     /// [`DaemonSessionHost::with_workflow_recipes`].
@@ -114,8 +111,7 @@ impl HostPorts {
             coder_credentials: Arc::new(tddy_agent_launch::coder_target::NoCoderAccounts),
             harness_profiles: Arc::new(tddy_discovery_api::api::harness_profile::NoHarnessProfiles),
             agent_warmup: Arc::new(tddy_discovery_api::api::warmup::NoAgentWarmup),
-            demo_vm: None,
-            demo_plans: None,
+            demo_vm: super::svc_demo_vm_ports::no_demo_vm_service(),
             workflow_recipes: None,
             session_files: Arc::new(super::svc_session_files_wiring::NoSessionFiles),
             launch_scripts: None,
@@ -235,6 +231,10 @@ pub(crate) struct HostInstalls {
     /// composition root installs one with [`DaemonSessionHost::with_ssh_shells`], which refuses
     /// every such call.
     pub(super) ssh_shells: Option<Arc<dyn tddy_remote_shell_api::api::SshShells>>,
+    /// What runs and lists the exec tools of sessions, installed by the composition root
+    /// ([`DaemonSessionHost::with_session_tools`]). `None` refuses, by name, every call that
+    /// needs it.
+    pub(super) session_tools: Option<tddy_tool_engine_api::api::session_tools::SessionTools>,
     /// What clones a project during `STEP_CLONE` in place of the host's clone backend; `None`
     /// except when a test installs a double ([`DaemonSessionHost::with_project_cloner`]).
     pub(super) project_cloner: Option<Arc<dyn tddy_agent_launch::project_cloner::ProjectCloner>>,

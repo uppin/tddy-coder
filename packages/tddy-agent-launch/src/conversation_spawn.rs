@@ -19,8 +19,8 @@ pub(crate) fn recipe_enables_conversation_spawn(recipe_name: &str) -> bool {
 /// session's own, a conversation spawner's start tools and permission answer, or none.
 pub fn session_tool_role(
     metadata: &tddy_core::SessionMetadata,
-) -> tddy_tool_engine::project_home_tools::SessionToolRole {
-    use tddy_tool_engine::project_home_tools::SessionToolRole;
+) -> tddy_tool_engine_api::api::session_tool_role::SessionToolRole {
+    use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
     if metadata
         .session_role
         .as_deref()

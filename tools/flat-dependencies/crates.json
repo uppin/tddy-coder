@@ -1139,6 +1139,11 @@
       "class": "deep_module",
       "note": "Exec tool dispatch engine (Read/Write/StrReplace/Delete/Grep/Glob/Shell/Await/ReadLints/SemanticSearch) \u2014 path-contained against a worktree root, backed by tddy-task"
     },
+    "tddy-tool-engine-call-log": {
+      "path": "packages/tddy-tool-engine/call-log",
+      "class": "library",
+      "note": "The durable log of a session's tool calls, over the filesystem port it is handed"
+    },
     "tddy-toolcall": {
       "path": "packages/tddy-toolcall",
       "class": "deep_module",

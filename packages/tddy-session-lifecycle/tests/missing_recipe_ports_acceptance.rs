@@ -1,8 +1,8 @@
 //! Acceptance: a session host that was given no session files and no workflow-recipe ports refuses
 //! what needs them. Listing sessions, through `ListSessions` and through the `WatchSessions` feed,
 //! fails without session files (which hold the recipe manifests) rather than dropping the context
-//! documents; a demo VM start fails without a demo-plan reader; a managed start or resume fails
-//! without the workflow recipes.
+//! documents; a demo VM start fails on a host given no demo VM service; a managed start or resume
+//! fails without the workflow recipes.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -10,8 +10,9 @@ use std::time::Duration;
 
 use futures_util::StreamExt;
 use pretty_assertions::assert_eq;
+use prost::Message as _;
 use tddy_core::testing::{a_session_metadata, write_session_yaml};
-use tddy_rpc::{Code, Request, Status};
+use tddy_rpc::{Code, Request, RequestMetadata, RequestTransport, RpcMessage, RpcResult, Status};
 use tddy_service_interface::proto::demo_vm::StartDemoVmRequest;
 use tddy_service_interface::proto::session::{
     ListSessionsRequest, ResumeSessionRequest, SessionService, StartSessionRequest,
@@ -300,25 +301,37 @@ async fn a_session_watch_without_session_files_ends_with_the_refusal() {
 }
 
 #[tokio::test]
-async fn starting_a_demo_vm_without_a_demo_plan_reader_is_a_failed_precondition() {
+async fn starting_a_demo_vm_on_a_host_without_the_demo_vm_service_is_a_failed_precondition() {
     // Given
     let base = a_sessions_base();
-    let host = a_host_without_recipe_ports(base.path().to_path_buf());
+    let host = Arc::new(a_host_without_recipe_ports(base.path().to_path_buf()));
 
-    // When
+    // When — the call goes through the entry the host lists
     let started = host
-        .demo_vm_service_state()
-        .start_demo_vm_at_coordinate(Request::direct(StartDemoVmRequest {
-            session_token: TEST_TOKEN.to_string(),
-            session_id: "a-session".to_string(),
-        }))
+        .demo_vm_entry()
+        .service
+        .handle_rpc(
+            "demo_vm.DemoVmService",
+            "StartDemoVm",
+            &RpcMessage::new(
+                StartDemoVmRequest {
+                    session_token: TEST_TOKEN.to_string(),
+                    session_id: "a-session".to_string(),
+                }
+                .encode_to_vec(),
+                RequestMetadata::over(RequestTransport::Direct),
+            ),
+        )
         .await;
 
     // Then
-    let status = started.expect_err("the start must be refused");
+    let RpcResult::Unary(answered) = started else {
+        panic!("StartDemoVm is unary");
+    };
+    let status = answered.expect_err("the start must be refused");
     assert_eq!(status.code, Code::FailedPrecondition);
     assert_eq!(
         status.message,
-        "no demo plan reader is installed on this host"
+        "no demo VM service is installed on this host"
     );
 }

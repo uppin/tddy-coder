@@ -76,7 +76,6 @@ impl DaemonSessionHost {
         cli_manager.set_pty_spawner(ptys);
         let spawn_client = spawn_client.map(|(c, _pid)| Arc::new(c));
         let HostStores {
-            demo_vm_state,
             host_session_sockets,
             session_agent_clones,
         } = build_host_stores(std::sync::Arc::clone(&fs), &framing);
@@ -110,7 +109,6 @@ impl DaemonSessionHost {
             git,
             task_registry,
             roster_keepalive_interval: ROSTER_KEEPALIVE_INTERVAL,
-            demo_vm_state,
             host_session_sockets,
             // A server daemon's placement; `runtime::build` replaces it on an embedded host
             // (`with_agent_tool_sockets`).
@@ -612,6 +610,7 @@ mod stores;
 mod svc_credential_builders;
 mod svc_git_port_builders;
 mod svc_room_builders;
+mod svc_session_tools_builder;
 mod svc_usage_builders;
 
 #[cfg(test)]

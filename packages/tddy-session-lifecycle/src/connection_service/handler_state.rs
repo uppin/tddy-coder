@@ -187,24 +187,11 @@ impl DaemonSessionHost {
                 Arc::clone(&self.fs),
             )),
             ssh_shells: self.installs.ssh_shells.clone(),
+            session_tools: self.installs.session_tools.clone(),
             git: self.git(),
             fs: Arc::clone(&self.fs),
         })
         .with_conversation_worktrees(self.installs.conversation_worktrees.clone())
-    }
-
-    /// The fields the demo-VM RPCs read, shared with this host (the VM table and idle tracker are
-    /// the same handles) so a service built from them acts on the host's own VMs.
-    pub fn demo_vm_service_state(&self) -> super::activity_hub::DemoVmState {
-        super::activity_hub::DemoVmState {
-            demo_vm_state: Arc::clone(&self.demo_vm_state),
-            tddy_data_dir: self.tddy_data_dir.clone(),
-            user_resolver: Arc::clone(&self.user_resolver),
-            rpc_activity: self.registries.rpc_activity.clone(),
-            config: self.config.clone(),
-            demo_plans: self.ports.demo_plans.clone(),
-            vm: self.ports.demo_vm.clone(),
-        }
     }
 
     /// The fields the presenter observer reads, shared with this host (the channel and the bus are

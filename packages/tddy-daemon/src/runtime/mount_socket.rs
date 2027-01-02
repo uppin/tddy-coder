@@ -52,10 +52,8 @@ fn local_socket_services(m: &Mounted) -> BinaryLocalSocketServices {
         project: tddy_service::proto::project::ProjectServiceTonicAdapter::new(Arc::new(
             rpc_handlers.project_service(),
         )),
-        demo_vm: tddy_service::proto::demo_vm::DemoVmServiceTonicAdapter::new(Arc::new(
-            tddy_session_lifecycle::connection_service::DemoVmServiceImpl::new(
-                connection_arc.demo_vm_service_state(),
-            ),
+        demo_vm: tddy_service::proto::demo_vm::DemoVmServiceTonicAdapter::new(Arc::clone(
+            &m.hosted.demo_vm,
         )),
         livekit: tddy_service::proto::livekit::LiveKitServiceTonicAdapter::new(Arc::clone(
             livekit_service,

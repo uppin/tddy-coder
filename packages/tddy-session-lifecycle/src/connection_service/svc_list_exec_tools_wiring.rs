@@ -13,10 +13,8 @@ use tddy_rpc::Status;
 use tddy_service_interface::proto::exec_tools::{
     ListExecToolsRequest, ListExecToolsResponse, ToolDef,
 };
-use tddy_tool_engine::project_home_tools::session_offered_catalog_for;
-use tddy_tool_engine::work_queue_tools::caller_records::{
-    with_work_and_group_session_tools_offered_to, with_work_tools_offered_to,
-};
+use tddy_tool_engine_api::api::offered_tools::OfferedToolsQuery;
+use tddy_tool_engine_api::api::session_tools::SessionTools;
 use tddy_tool_engine_api::api::start_session_args::{HostChoice, StartChoices};
 
 /// What `StartSession`'s schema offers on this daemon: every eligible host on `routing`'s roster,
@@ -78,12 +76,14 @@ pub fn start_choices(routing: &PeerRouting, agents: &dyn CodingAgents) -> StartC
 /// A request naming any other session is refused (`PermissionDenied`): the runner rewrites every
 /// request to its own session, so one that names another did not come through the runner. The role is
 /// read from the session's own record under the session directory the daemon resolved for the jail.
-/// A project-home session's `StartSession` offers `choices` ([`start_choices`]).
+/// A project-home session's `StartSession` offers `choices` ([`start_choices`]). A host with no
+/// `tools` cannot list them.
 pub(crate) fn list_exec_tools_from_jail(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     bound: &BoundJailSession,
     payload: &[u8],
     choices: &StartChoices,
+    tools: Option<&SessionTools>,
 ) -> Result<Vec<u8>, Status> {
     let req = ListExecToolsRequest::decode(payload)
         .map_err(|e| Status::invalid_argument(format!("decode ListExecToolsRequest: {e}")))?;
@@ -105,38 +105,39 @@ pub(crate) fn list_exec_tools_from_jail(
         ))
     })?;
     let role = tddy_agent_launch::conversation_spawn::session_tool_role(&metadata);
-    let catalogue = session_offered_catalog_for(role, choices);
-    // The work tools follow the queue alone — the queue reads on this host, and with them the
-    // group-session tools a group of one of its queues records this session as (`#pr-groups` 5/5).
-    let tools: Vec<ToolDef> = match bound.sessions_base() {
-        Some(sessions_base) => with_work_and_group_session_tools_offered_to(
+    let Some(session_tools) = tools else {
+        return Err(Status::failed_precondition(
+            "this host has no exec tools installed, so it cannot list them",
+        ));
+    };
+    let tools: Vec<ToolDef> = session_tools
+        .offered
+        .offered_to(OfferedToolsQuery {
             fs,
-            catalogue,
-            sessions_base,
-            &bound.session_id,
-        )
-        .map_err(|e| Status::permission_denied(format!("the stack tools are refused: {e}")))?,
-        None => with_work_tools_offered_to(catalogue, None),
-    }
-    .into_iter()
-    .map(|tool| ToolDef {
-        name: tool.name,
-        description: tool.description,
-        input_schema_json: tool.input_schema_json,
-    })
-    .collect();
+            role,
+            choices,
+            sessions_base: bound.sessions_base(),
+            session_id: &bound.session_id,
+        })
+        .map_err(|e| Status::permission_denied(format!("the stack tools are refused: {e}")))?
+        .into_iter()
+        .map(|tool| ToolDef {
+            name: tool.name,
+            description: tool.description,
+            input_schema_json: tool.input_schema_json,
+        })
+        .collect();
     Ok(ListExecToolsResponse { tools }.encode_to_vec())
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tddy_changeset_fixtures::work_queue_fixtures::a_stack_host;
-    use tddy_core::changeset::{Changeset, WorkItem, WorkQueue};
+    use crate::connection_service::session_tools_double::{Asked, RecordedTools};
     use tddy_core::session_metadata::PROJECT_HOME_ROLE;
+    use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
 
-    fn jail_of(session_id: &str, role: Option<&str>) -> (tempfile::TempDir, BoundJailSession) {
-        let dir = tempfile::tempdir().expect("a temporary session dir");
+    fn write_record(session_dir: &std::path::Path, session_id: &str, role: Option<&str>) {
         let metadata = tddy_core::SessionMetadata {
             session_role: role.map(str::to_string),
             ..tddy_session_split::service_util::starting_session_metadata(
@@ -145,8 +146,13 @@ mod tests {
                 "workspace",
             )
         };
-        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, dir.path(), &metadata)
+        tddy_core::write_session_metadata_on(&tddy_fs_testing::DiskFs, session_dir, &metadata)
             .expect("the record is written");
+    }
+
+    fn jail_of(session_id: &str, role: Option<&str>) -> (tempfile::TempDir, BoundJailSession) {
+        let dir = tempfile::tempdir().expect("a temporary session dir");
+        write_record(dir.path(), session_id, role);
         let bound = BoundJailSession {
             session_id: session_id.to_string(),
             session_dir: dir.path().to_path_buf(),
@@ -154,7 +160,11 @@ mod tests {
         (dir, bound)
     }
 
-    fn names_answered(bound: &BoundJailSession, asked_as: &str) -> Result<Vec<String>, Status> {
+    fn names_answered(
+        bound: &BoundJailSession,
+        asked_as: &str,
+        tools: Option<&SessionTools>,
+    ) -> Result<Vec<String>, Status> {
         let request = ListExecToolsRequest {
             session_id: asked_as.to_string(),
             ..Default::default()
@@ -170,6 +180,7 @@ mod tests {
             bound,
             &request.encode_to_vec(),
             &choices,
+            tools,
         )
         .map(|bytes| {
             ListExecToolsResponse::decode(bytes.as_slice())
@@ -182,88 +193,46 @@ mod tests {
     }
 
     #[test]
-    fn a_project_home_jail_is_answered_its_read_only_tools_and_the_project_home_tools() {
-        let (_dir, bound) = jail_of("home-1", Some(PROJECT_HOME_ROLE));
+    fn a_jails_listing_asks_with_the_sessions_role_id_and_sessions_base() {
+        // Given a project-home session under `<base>/sessions/home-1`
+        let dir = tempfile::tempdir().expect("a temporary data dir");
+        let session_dir = dir.path().join("sessions").join("home-1");
+        std::fs::create_dir_all(&session_dir).expect("the session directory");
+        write_record(&session_dir, "home-1", Some(PROJECT_HOME_ROLE));
+        let bound = BoundJailSession {
+            session_id: "home-1".to_string(),
+            session_dir,
+        };
+        let recorded = RecordedTools::default();
 
-        let names = names_answered(&bound, "home-1").expect("answered");
+        // When its jail asks which tools it is offered
+        let names =
+            names_answered(&bound, "home-1", Some(&recorded.as_session_tools())).expect("answered");
 
-        assert!(
-            names.contains(&"ListProjectSessions".to_string()),
-            "{names:?}"
+        // Then the port was asked for that session, and its answer is the listing
+        assert_eq!(names, vec![RecordedTools::OFFERED.to_string()]);
+        assert_eq!(
+            recorded.asked(),
+            vec![Asked {
+                role: SessionToolRole::ProjectHome,
+                sessions_base: Some(dir.path().to_path_buf()),
+                session_id: "home-1".to_string(),
+            }]
         );
-        assert!(names.contains(&"Read".to_string()), "{names:?}");
-        assert!(!names.contains(&"Write".to_string()), "{names:?}");
     }
 
     #[test]
-    fn an_ordinary_jail_is_answered_the_catalog_without_the_project_home_tools() {
+    fn a_host_without_exec_tools_cannot_list_them() {
         let (_dir, bound) = jail_of("s-1", None);
 
-        let names = names_answered(&bound, "s-1").expect("answered");
+        let refused = names_answered(&bound, "s-1", None).expect_err("refused");
 
-        assert!(names.contains(&"Write".to_string()), "{names:?}");
-        assert!(
-            !names.contains(&"ListProjectSessions".to_string()),
-            "{names:?}"
-        );
-    }
-
-    #[test]
-    fn a_stack_node_jail_is_answered_status_and_read_for_its_stack() {
-        // Given an orchestrator whose node n1 is bound to a session that runs in a jail
-        let host = a_stack_host(tddy_fs_testing::disk_fs());
-        let orch = host.orchestrator(
-            "orch",
-            WorkQueue {
-                version: 1,
-                nodes: vec![WorkItem {
-                    node_id: "n1".to_string(),
-                    title: "Store".to_string(),
-                    session_id: Some("child".to_string()),
-                    ..WorkItem::default()
-                }],
-                ..Default::default()
-            },
-        );
-        let mut meta =
-            tddy_core::read_session_metadata_on(&tddy_fs_testing::DiskFs, &orch).unwrap();
-        meta.session_role = Some("orchestrator".to_string());
-        tddy_core::session_metadata::write_session_metadata_on(
-            &tddy_fs_testing::DiskFs,
-            &orch,
-            &meta,
-        )
-        .unwrap();
-        let child = host.session(
-            "child",
-            Changeset {
-                orchestrator_session_id: Some("orch".to_string()),
-                ..Changeset::default()
-            },
-        );
-        let bound = BoundJailSession {
-            session_id: "child".to_string(),
-            session_dir: child,
-        };
-
-        // When the jail asks which tools its session is offered
-        let names = names_answered(&bound, "child").expect("answered");
-
-        // Then its stack tools are the reads and its own item's report
-        let work_queue_tools: Vec<&str> = names
-            .iter()
-            .map(String::as_str)
-            .filter(|name| tddy_tool_engine::work_queue_tools::is_stack_tool(name))
-            .collect();
         assert_eq!(
-            work_queue_tools,
-            vec![
-                "work_queue_status",
-                "work_pr_read",
-                "work_item_list_files",
-                "work_group_status",
-                "work_item_report"
-            ]
+            (refused.code, refused.message.as_str()),
+            (
+                tddy_rpc::Code::FailedPrecondition,
+                "this host has no exec tools installed, so it cannot list them"
+            )
         );
     }
 
@@ -302,7 +271,7 @@ mod tests {
     fn a_request_naming_another_session_is_refused() {
         let (_dir, bound) = jail_of("s-1", None);
 
-        let refused = names_answered(&bound, "someone-elses").expect_err("refused");
+        let refused = names_answered(&bound, "someone-elses", None).expect_err("refused");
 
         assert_eq!(refused.code, tddy_rpc::Code::PermissionDenied);
     }

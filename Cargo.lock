@@ -13185,6 +13185,7 @@ dependencies = [
  "tddy-daemon-rpc",
  "tddy-daemon-sandbox",
  "tddy-daemon-sandbox-whole",
+ "tddy-demo-vm-service",
  "tddy-discovery",
  "tddy-fs",
  "tddy-fs-contract",
@@ -13541,6 +13542,7 @@ dependencies = [
  "tddy-terminal-rpc",
  "tddy-testing-commons",
  "tddy-tool-engine",
+ "tddy-tool-engine-call-log",
  "tddy-toolcall",
  "tddy-work-queue",
  "tddy-work-queue-rules",
@@ -13915,11 +13917,14 @@ version = "0.1.0"
 dependencies = [
  "async-trait",
  "log",
+ "pretty_assertions",
  "tddy-daemon-kernel-config",
+ "tddy-fs-testing",
  "tddy-rpc",
  "tddy-service-interface",
  "tddy-vm",
  "tddy-workflow-recipes",
+ "tempfile",
  "tokio",
 ]
 
@@ -15162,6 +15167,7 @@ dependencies = [
  "tddy-session-lifecycle-testing",
  "tddy-spawn",
  "tddy-testing-commons",
+ "tddy-tool-engine",
  "tddy-workspace-bins",
  "tempfile",
  "tokio",
@@ -16072,7 +16078,6 @@ dependencies = [
  "tddy-daemon-kernel",
  "tddy-daemon-kernel-config",
  "tddy-daemon-sandbox",
- "tddy-demo-vm-service",
  "tddy-discovery",
  "tddy-fs-contract",
  "tddy-fs-testing",
@@ -16120,10 +16125,10 @@ dependencies = [
  "tddy-terminal-rpc",
  "tddy-testing-commons",
  "tddy-tool-engine",
+ "tddy-tool-engine-call-log",
  "tddy-toolcall",
  "tddy-usage",
  "tddy-usage-records",
- "tddy-vm",
  "tddy-work-queue",
  "tddy-workflow",
  "tddy-workflow-engine",
@@ -16214,6 +16219,7 @@ dependencies = [
  "tddy-subagent-worktree",
  "tddy-terminal-rpc",
  "tddy-testing-commons",
+ "tddy-tool-engine",
  "tddy-workflow-recipes",
  "tddy-workspace-bins",
  "tempfile",
@@ -17091,6 +17097,19 @@ dependencies = [
  "tddy-worktree-service-rules",
  "tempfile",
  "tokio",
+]
+
+[[package]]
+name = "tddy-tool-engine-call-log"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "log",
+ "serde",
+ "serde_json",
+ "tddy-fs-contract",
+ "tddy-fs-testing",
+ "tempfile",
 ]
 
 [[package]]

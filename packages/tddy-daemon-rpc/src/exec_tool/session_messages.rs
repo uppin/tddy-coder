@@ -34,13 +34,13 @@ use tddy_session_activity_api::api::session_inbox::SessionFollowing;
 use tddy_session_activity_api::api::session_labels::SessionLabels;
 use tddy_session_activity_api::api::session_watches::WatchOwner;
 use tddy_tool_engine::project_home_inbox_tools::NO_NOTIFICATION_LOG;
-use tddy_tool_engine::project_home_tools::SessionToolRole;
 use tddy_tool_engine::project_home_watch_tools::NO_SESSION_WATCHES;
 use tddy_tool_engine::session_message_tools::{
     execute_session_message_tool, Addressable, MessageRefusal, PostMessageRequest,
     ReadMessagesRequest, SessionMessagePort, NO_SESSION_MESSAGES,
 };
 use tddy_tool_engine::ToolOutcome;
+use tddy_tool_engine_api::api::session_tool_role::SessionToolRole;
 use tddy_worktree_service_rules::session_target::HomeCaller;
 
 use super::ExecToolRpcHandler;
