@@ -12,8 +12,8 @@ use std::time::Duration;
 use async_trait::async_trait;
 use pretty_assertions::assert_eq;
 use tddy_agent_launch::remote_hook_follower::{
-    follow_command, ActivityHookSink, FollowOffset, HookDeliveryError, HookLine,
-    HookReportDelivery, HookSink, RemoteHookFollower,
+    follow_command, ActivityHookSink, BacklogSummary, FollowOffset, HookDeliveryError, HookLine,
+    HookRelayHealth, HookReportDelivery, HookSink, RemoteHookFollower,
 };
 use tddy_remote_shell_testing::{InMemoryShell, ScriptedStream, ShellCall};
 use tddy_testing_commons::wait::eventually;
@@ -79,16 +79,21 @@ fn logged(hooks: &[&ALoggedHook]) -> String {
     hooks.iter().map(|hook| hook.line()).collect()
 }
 
-/// The daemon's end: every hook it was told of, in order.
+/// The daemon's end: every hook it was told of, in order, and what it was told of the relay.
 #[derive(Default)]
 struct TheDaemonsHooks {
     delivered: Mutex<Vec<HookLine>>,
+    relay: Mutex<Vec<HookRelayHealth>>,
 }
 
 #[async_trait]
 impl HookSink for TheDaemonsHooks {
     async fn deliver(&self, line: HookLine) {
         self.delivered.lock().unwrap().push(line);
+    }
+
+    async fn relay_health(&self, health: HookRelayHealth) {
+        self.relay.lock().unwrap().push(health);
     }
 }
 
@@ -100,6 +105,19 @@ impl TheDaemonsHooks {
             (delivered.len() >= count)
                 .then_some(delivered.clone())
                 .ok_or(format!("delivered so far: {delivered:?}"))
+        })
+        .await
+    }
+}
+
+impl TheDaemonsHooks {
+    /// What it was told of the relay once it was told `count` things.
+    async fn once_told_of_the_relay(&self, count: usize) -> Vec<HookRelayHealth> {
+        eventually(&format!("{count} relay reports"), OBSERVE, || {
+            let told = self.relay.lock().unwrap().clone();
+            (told.len() >= count)
+                .then_some(told.clone())
+                .ok_or(format!("told so far: {told:?}"))
         })
         .await
     }
@@ -119,6 +137,19 @@ fn a_target() -> AFollowedTarget {
 }
 
 impl AFollowedTarget {
+    /// The target answers the log's size with what `size` holds when asked.
+    fn sizes_the_log_from(&self, size: &Arc<std::sync::atomic::AtomicU64>) {
+        let size = Arc::clone(size);
+        self.shell.answers_when(move |request| {
+            (request.command.starts_with("wc -c") && request.command.contains(LOG)).then(|| {
+                tddy_remote_shell::ExecOutput::succeeded(format!(
+                    "{}\n",
+                    size.load(std::sync::atomic::Ordering::SeqCst)
+                ))
+            })
+        });
+    }
+
     /// The target's `tail` of the log from the byte `offset` on, for the test to print on.
     fn tails_the_log_from(&self, offset: usize) -> ScriptedStream {
         self.shell.streams(the_follow_command_from(offset))
@@ -506,6 +537,8 @@ struct RegisteringLate {
     registered: std::sync::atomic::AtomicBool,
     statuses: Mutex<Vec<String>>,
     activities: Mutex<Vec<(String, String)>>,
+    /// Each relay health told, as `<session> <os user>: <text>`.
+    relay: Mutex<Vec<String>>,
 }
 
 impl RegisteringLate {
@@ -514,6 +547,7 @@ impl RegisteringLate {
             registered: std::sync::atomic::AtomicBool::new(false),
             statuses: Mutex::new(Vec::new()),
             activities: Mutex::new(Vec::new()),
+            relay: Mutex::new(Vec::new()),
         }
     }
 
@@ -591,6 +625,19 @@ impl HookReportDelivery for RegisteringLate {
             .push((request.event, request.tool_name));
         Ok(())
     }
+
+    async fn report_relay_health(
+        &self,
+        session_id: &str,
+        os_user: &str,
+        health: HookRelayHealth,
+    ) -> Result<(), HookDeliveryError> {
+        self.relay
+            .lock()
+            .unwrap()
+            .push(format!("{session_id} {os_user}: {}", health.text()));
+        Ok(())
+    }
 }
 
 #[tokio::test(start_paused = true)]
@@ -648,5 +695,184 @@ async fn hooks_logged_before_the_session_is_registered_land_once_it_is_with_no_d
             ),
             (3, 2),
         ),
+    );
+}
+
+// ── a relay that is not receiving says so; a backlog is caught up, not replayed ─────────────
+
+/// The log's size as the target answers it, set by the test.
+fn a_log_of(bytes: usize) -> Arc<std::sync::atomic::AtomicU64> {
+    Arc::new(std::sync::atomic::AtomicU64::new(bytes as u64))
+}
+
+/// A message the session's agent sent with `tddy-tools send`, as the target's shim logs it.
+fn a_sent_message(text: &str) -> ALoggedHook {
+    a_hook("TddyMessage", "").with_payload(&format!(
+        r#"{{"text":"{text}","to_session_id":"01a29ab0-23a3-72c0-b565-7f7058cd660c","message_id":"m-1798813664000-3344222-544311226"}}"#
+    ))
+}
+
+/// A permission request that waits for its answer under `nonce`.
+fn a_waiting_permission_request(nonce: &'static str) -> ALoggedHook {
+    ALoggedHook {
+        event: Box::leak(format!("PermissionRequest@{nonce}").into_boxed_str()),
+        ..a_hook("PermissionRequest", "Bash")
+    }
+}
+
+/// 2027-01-01: the follower of a Coder target session's hook log reopened its stream for three
+/// hours, each stream ending at the same byte with nothing delivered, while the log grew by
+/// megabytes — and nothing said so.
+#[tokio::test(start_paused = true)]
+async fn streams_that_keep_delivering_nothing_while_the_log_grows_are_told_as_a_stall() {
+    // Given a followed log that holds 2048 bytes, whose first stream drops at once with ssh's
+    // complaint and whose later streams cannot be opened
+    let target = a_target();
+    target.sizes_the_log_from(&a_log_of(2048));
+    let tail = target.tails_the_log_from(0);
+    let _follower = target.is_followed();
+    tail.complains("kex_exchange_identification: Connection reset by peer\n")
+        .await;
+    tail.ends_with(255).await;
+
+    // When the follower keeps reopening
+    let told = target.daemon.once_told_of_the_relay(1).await;
+
+    // Then it tells the stall once, with where it is stuck and how big the log is
+    assert_eq!(
+        told.into_iter()
+            .map(|health| match health {
+                HookRelayHealth::Stalled {
+                    log,
+                    at_byte,
+                    log_size,
+                    ..
+                } => format!("stalled {log} at {at_byte} of {log_size}"),
+                other => format!("{other:?}"),
+            })
+            .collect::<Vec<_>>(),
+        vec![format!("stalled {LOG} at 0 of 2048")]
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn a_stalled_follower_that_receives_again_says_so_and_delivers_what_was_waiting() {
+    // Given a stalled follower of a log holding one hook
+    let target = a_target();
+    let stopped = a_hook("Stop", "end_turn");
+    target.sizes_the_log_from(&a_log_of(stopped.line().len()));
+    let _follower = target.is_followed();
+    target.daemon.once_told_of_the_relay(1).await;
+
+    // When the target answers a stream again
+    let tail = target.tails_the_log_from(0);
+    tail.prints(stopped.line()).await;
+    let delivered = target.daemon.once_it_holds(1).await;
+    let told = target.daemon.once_told_of_the_relay(3).await;
+
+    // Then the hook is delivered, and the relay is told resumed and the backlog caught up
+    assert_eq!(
+        (delivered, told[1..].to_vec()),
+        (
+            vec![stopped.delivered()],
+            vec![
+                HookRelayHealth::Resumed {
+                    log: LOG.to_string(),
+                    at_byte: 0,
+                },
+                HookRelayHealth::CaughtUp(BacklogSummary {
+                    log: LOG.to_string(),
+                    from: 0,
+                    to: stopped.line().len() as u64,
+                    lines: 1,
+                    messages_late: 0,
+                    statuses_coalesced: 0,
+                    prompts_expired: 0,
+                }),
+            ]
+        )
+    );
+}
+
+/// A follower restarted after hours holds a backlog: delivered as if new, its old turn ends and
+/// permission prompts would read as a fresh wave of them.
+#[tokio::test(start_paused = true)]
+async fn a_backlog_delivers_its_messages_marked_late_its_last_status_alone_and_no_expired_prompt() {
+    // Given a log that already holds a message, a waiting permission request, a turn's end and a
+    // notification when the daemon starts following it
+    let target = a_target();
+    let message = a_sent_message("PR 1701 is green");
+    let permission = a_waiting_permission_request("n-5c1e");
+    let stopped = a_hook("Stop", "end_turn");
+    let notified = a_hook("Notification", "idle");
+    let backlog = logged(&[&message, &permission, &stopped, &notified]);
+    target.sizes_the_log_from(&a_log_of(backlog.len()));
+    let tail = target.tails_the_log_from(0);
+    let _follower = target.is_followed();
+
+    // When the stream reads the backlog, then a hook logged after the start
+    let prompted = a_hook("UserPromptSubmit", "next");
+    tail.prints(format!("{backlog}{}", prompted.line())).await;
+    let delivered = target.daemon.once_it_holds(3).await;
+    let told = target.daemon.once_told_of_the_relay(1).await;
+
+    // Then the message arrives marked late, the notification stands for the old statuses, the
+    // prompt is not raised, the new hook arrives as it is, and one summary says so
+    let mut late = message.delivered();
+    late.payload["text"] =
+        serde_json::json!("[late: sent 2027-01-01 14:27:44 UTC] PR 1701 is green");
+    assert_eq!(
+        (delivered, told),
+        (
+            vec![late, notified.delivered(), prompted.delivered()],
+            vec![HookRelayHealth::CaughtUp(BacklogSummary {
+                log: LOG.to_string(),
+                from: 0,
+                to: backlog.len() as u64,
+                lines: 4,
+                messages_late: 1,
+                statuses_coalesced: 1,
+                prompts_expired: 1,
+            })]
+        )
+    );
+}
+
+#[tokio::test(start_paused = true)]
+async fn the_session_host_is_told_its_sessions_relay_stalled() {
+    // Given the session's follower delivering through the session host, over a log of 2048 bytes
+    // whose streams cannot be opened
+    let shell = InMemoryShell::new("buildbox");
+    let daemon = Arc::new(RegisteringLate::new());
+    let size = a_log_of(2048);
+    shell.answers_when(move |request| {
+        request.command.starts_with("wc -c").then(|| {
+            tddy_remote_shell::ExecOutput::succeeded(format!(
+                "{}\n",
+                size.load(std::sync::atomic::Ordering::SeqCst)
+            ))
+        })
+    });
+    let sink = ActivityHookSink::new(daemon.clone(), "s1", TOKEN, "dev");
+
+    // When the follower keeps reopening
+    let _follower = RemoteHookFollower::start(Arc::new(shell.clone()), LOG, TOKEN, Arc::new(sink));
+    let told = eventually("the relay health to be told", OBSERVE, || {
+        let told = daemon.relay.lock().unwrap().clone();
+        (!told.is_empty())
+            .then_some(told.clone())
+            .ok_or("nothing told yet".to_string())
+    })
+    .await;
+
+    // Then the session host is told, for the session and its OS user, where the relay is stuck
+    assert_eq!(
+        told.into_iter()
+            .map(|line| line.split(" (").next().unwrap_or_default().to_string())
+            .collect::<Vec<_>>(),
+        vec![format!(
+            "s1 dev: events of this session are not arriving: its hook log {LOG} is stalled at \
+             byte 0 of 2048"
+        )]
     );
 }

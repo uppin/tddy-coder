@@ -181,6 +181,7 @@ enum SourceDto {
     BecameIdle,
     BecameActive,
     AgentCaptured,
+    HookRelay,
 }
 
 #[derive(Clone, Copy, Serialize, Deserialize)]
@@ -319,6 +320,7 @@ impl From<SessionNotificationSource> for SourceDto {
             SessionNotificationSource::BecameIdle => Self::BecameIdle,
             SessionNotificationSource::BecameActive => Self::BecameActive,
             SessionNotificationSource::AgentCaptured => Self::AgentCaptured,
+            SessionNotificationSource::HookRelay => Self::HookRelay,
         }
     }
 }
@@ -342,6 +344,7 @@ impl From<SourceDto> for SessionNotificationSource {
             SourceDto::BecameIdle => Self::BecameIdle,
             SourceDto::BecameActive => Self::BecameActive,
             SourceDto::AgentCaptured => Self::AgentCaptured,
+            SourceDto::HookRelay => Self::HookRelay,
         }
     }
 }

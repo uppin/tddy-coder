@@ -81,4 +81,17 @@ impl tddy_agent_launch::remote_hook_follower::HookReportDelivery for ActivityHoo
             .await
             .map_err(HookDeliveryError::failed_precondition)
     }
+
+    async fn report_relay_health(
+        &self,
+        session_id: &str,
+        os_user: &str,
+        health: tddy_agent_launch::remote_hook_follower::HookRelayHealth,
+    ) -> Result<(), tddy_agent_launch::remote_hook_follower::HookDeliveryError> {
+        use tddy_agent_launch::remote_hook_follower::HookDeliveryError;
+        self.host
+            .publish_hook_relay_health(session_id, os_user, &health)
+            .await
+            .map_err(HookDeliveryError::failed_precondition)
+    }
 }

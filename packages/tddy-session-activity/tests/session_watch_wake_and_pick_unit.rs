@@ -143,6 +143,19 @@ impl AHost {
             .await;
     }
 
+    /// `session`'s hook relay stalls: its events stop reaching this daemon.
+    async fn has_its_hook_relay_stall(&self, session: &str) {
+        self.bus
+            .publish(SessionNotification {
+                source: SessionNotificationSource::HookRelay,
+                text: "events of this session are not arriving: its hook log \
+                       /home/coder/w/.tddy/hooks.log is stalled at byte 102467512 of 106301356"
+                    .to_string(),
+                ..a_notification_of(session)
+            })
+            .await;
+    }
+
     /// One call of a stream over `watch_id`, picking `pick`, at `now`.
     async fn picks(
         &self,
@@ -269,6 +282,32 @@ async fn a_watch_wakes_nobody_unless_it_opts_in() {
     assert_eq!(
         (wake, described_records(&on_the_answer.events)),
         ((false, Vec::new()), strings(&["req-1"]))
+    );
+}
+
+/// A hook-relay stall is matched by every watch of the session whatever its kinds, but it types
+/// no turn into a watcher that did not opt in to the wake: it waits for the watcher's next answer,
+/// as every other event of a quiet watch does.
+#[tokio::test]
+async fn a_hook_relay_stall_reaches_a_quiet_watch_of_other_kinds_on_its_next_answer_not_by_a_wake()
+{
+    // Given a watch of the child's permission prompts created with no options
+    let host = AHost::of_one_project();
+    host.a_quiet_watch_of_the_childs_prompts().await;
+
+    // When the child's hook relay stalls, the wake looks for something to deliver, and then the
+    // orchestrator's next answer does
+    host.has_its_hook_relay_stall(CHILD).await;
+    let wake = host.the_wake_is_handed(NOW + 1).await;
+    let on_the_answer = host
+        .watches
+        .take_delivery(&the_orchestrator(), &host.log, NOW + 2)
+        .await;
+
+    // Then no paste is attempted, and the stall rides on the answer
+    assert_eq!(
+        (wake, described_records(&on_the_answer.events)),
+        ((false, Vec::new()), strings(&["child:hook_relay"]))
     );
 }
 

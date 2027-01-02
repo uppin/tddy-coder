@@ -14,7 +14,7 @@ pub const MAX_EVENT_DELAY_SECS: u64 = 86_400;
 /// high-volume or owner-only ones (`activity`, `trunk_commit`, `work_queue`, `github_pr`).
 /// `tddy_session_activity`'s `WatchKind` names; a test in `tddy-tool-engine` holds this list and
 /// [`EXCLUDED_EVENT_KINDS`] to the tools' `WATCH_KINDS`.
-pub const EVENT_KINDS: [&str; 11] = [
+pub const EVENT_KINDS: [&str; 12] = [
     "question",
     "permission",
     "turn_finished",
@@ -26,6 +26,7 @@ pub const EVENT_KINDS: [&str; 11] = [
     "host",
     "became_idle",
     "became_active",
+    "hook_relay",
 ];
 /// The watch kinds an event trigger refuses: high-volume or owner-only.
 pub const EXCLUDED_EVENT_KINDS: [&str; 4] = ["activity", "trunk_commit", "work_queue", "github_pr"];

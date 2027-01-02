@@ -76,6 +76,9 @@ impl SessionNotificationSubscriber for WakeTrigger {
         // An idle orchestrator watching its own hosts roster is woken by a host change
         // (`#host-roster` 8/10): a shutdown coming, a host gone, a start/stop finished.
             || notification.source == SessionNotificationSource::Host
+        // An idle orchestrator watching a target session is woken when that session's events
+        // stop arriving, and when they arrive again.
+            || notification.source == SessionNotificationSource::HookRelay
     }
 
     async fn deliver(&self, notification: &SessionNotification) -> anyhow::Result<()> {

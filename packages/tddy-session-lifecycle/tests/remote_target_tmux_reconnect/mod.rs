@@ -1090,3 +1090,122 @@ async fn a_resume_on_a_target_is_refused_by_a_host_that_was_given_no_launch_scri
         refused.message
     );
 }
+
+// ── every re-attach of a target main follows its hook log ───────────────────────────────────
+
+impl ADaemonWithATarget {
+    /// A client's first stream of `session_id`'s main terminal on `host`.
+    async fn first_stream_of_the_main_on(
+        host: &DaemonSessionHost,
+        session_id: &str,
+    ) -> Result<(), tddy_rpc::Status> {
+        host.terminal_session_service()
+            .stream_terminal_output(Request::direct(StreamTerminalOutputRequest {
+                session_token: VALID_TOKEN.to_string(),
+                session_id: session_id.to_string(),
+                terminal_id: MAIN.to_string(),
+                initial_cols: 0,
+                initial_rows: 0,
+                mode: StreamReplayMode::Tail as i32,
+                from_offset: 0,
+                control_token: String::new(),
+            }))
+            .await
+            .map(|_| ())
+    }
+
+    /// Waits until `host` follows `session_id`'s hook log.
+    async fn follows_the_hook_log_on(host: &DaemonSessionHost, session_id: &str) {
+        eventually("the hook log to be followed", OBSERVE, || {
+            host.follows_target_hook_log(session_id)
+                .then_some(())
+                .ok_or_else(|| "no follower reads the session's hook log".to_string())
+        })
+        .await;
+    }
+}
+
+/// Shells standing for a vault that is locked until the test opens it, then resolving every
+/// target as the daemon's own shells do.
+struct AVaultOpenedLater {
+    opened: std::sync::atomic::AtomicBool,
+    shells: tddy_agent_launch::tab_target_shell::SessionTargetShells,
+}
+
+impl TabTargetShell for AVaultOpenedLater {
+    fn target_of(&self, session_dir: &std::path::Path, subject: &str) -> Result<TabTarget, Status> {
+        if !self.opened.load(std::sync::atomic::Ordering::SeqCst) {
+            return Err(Status::failed_precondition(
+                "the vault holding this session's Coder account is locked",
+            ));
+        }
+        self.shells.target_of(session_dir, subject)
+    }
+}
+
+/// 2027-01-01: after a restart, a client's first stream re-attached a Coder target session's main
+/// and started no follower of its hook log — its terminal came back, and every hook and
+/// `tddy-tools send` message of its agent stayed on the target, silently.
+#[tokio::test]
+#[serial_test::serial]
+async fn a_restarted_daemon_follows_the_hook_log_of_a_target_main_its_first_stream_reattaches() {
+    // Given a tmux run on the target whose client is gone, and a fresh daemon that ran no startup
+    // pass
+    let daemon = a_daemon_with_a_reachable_target();
+    let session_id = daemon
+        .start(a_tmux_start_on_the_target())
+        .await
+        .expect("a tmux start on a target succeeds");
+    daemon.the_agent_on_the_target(&session_id).await;
+    daemon.the_main_client_drops(&session_id).await;
+    let (fresh, _fresh_manager) = daemon.a_fresh_daemon();
+
+    // When a client's first stream of the main re-attaches it
+    ADaemonWithATarget::first_stream_of_the_main_on(&fresh, &session_id)
+        .await
+        .expect("the first stream re-attaches");
+
+    // Then the fresh daemon follows the session's hook log
+    ADaemonWithATarget::follows_the_hook_log_on(&fresh, &session_id).await;
+}
+
+/// 2027-01-01: the startup pass left a Coder target session whose owner's vault was still locked;
+/// once the vault was opened, the first stream re-attached its main with no follower.
+#[tokio::test]
+#[serial_test::serial]
+async fn a_target_main_left_at_startup_for_a_locked_vault_is_followed_once_a_stream_reattaches_it()
+{
+    // Given a fresh daemon whose startup pass left the main for the locked vault
+    let daemon = a_daemon_with_a_reachable_target();
+    let session_id = daemon
+        .start(a_tmux_start_on_the_target())
+        .await
+        .expect("a tmux start on a target succeeds");
+    daemon.the_agent_on_the_target(&session_id).await;
+    daemon.the_main_client_drops(&session_id).await;
+    let vault = Arc::new(AVaultOpenedLater {
+        opened: std::sync::atomic::AtomicBool::new(false),
+        shells: tddy_agent_launch::tab_target_shell::SessionTargetShells::new(
+            tddy_fs_testing::disk_fs(),
+            daemon.service.coder_credentials(),
+        ),
+    });
+    let (fresh, _fresh_manager) =
+        daemon.a_fresh_daemon_with(Some(Arc::clone(&vault) as Arc<dyn TabTargetShell>));
+    let report = fresh.reattach_live_tmux_tabs().await;
+    assert!(
+        the_mains_startup_outcome(&report, &session_id).contains("locked"),
+        "the startup pass left the main for the vault: {report:?}"
+    );
+
+    // When the vault is opened and a client's first stream re-attaches the main
+    vault
+        .opened
+        .store(true, std::sync::atomic::Ordering::SeqCst);
+    ADaemonWithATarget::first_stream_of_the_main_on(&fresh, &session_id)
+        .await
+        .expect("the first stream re-attaches");
+
+    // Then the fresh daemon follows the session's hook log
+    ADaemonWithATarget::follows_the_hook_log_on(&fresh, &session_id).await;
+}

@@ -31,7 +31,7 @@ use tddy_remote_shell::{ExecRequest, FileMode, RemoteShell, RemoteShellError};
 pub use crate::hook_feed::HookFeed;
 pub use crate::log_follower::offset::FollowOffset;
 pub(crate) use crate::log_follower::shell_quote;
-use crate::log_follower::{FileFollower, FollowedFile, LineSink};
+use crate::log_follower::{FileFollower, FollowHealth, FollowedFile, LineSink};
 
 /// Whether `event` is one a followed log may carry: installed by a hooks adapter (Claude Code,
 /// Muse or Cursor), or the message line a child reports to its orchestrator with
@@ -121,7 +121,13 @@ pub trait HookSink: Send + Sync {
     /// One hook the session's agent reported. Called once per hook, in the log's order; the next
     /// is not delivered until this one returns.
     async fn deliver(&self, line: HookLine);
+
+    /// Whether the session's hooks are being received: a stall, an unreachable target, the end of
+    /// either, or a backlog caught up. A sink that does not care hears nothing.
+    async fn relay_health(&self, _health: HookRelayHealth) {}
 }
+
+pub use crate::remote_hook_backlog::{BacklogSummary, HookRelayHealth};
 
 pub use crate::remote_hook_delivery::{ActivityHookSink, HookDeliveryError, HookReportDelivery};
 
@@ -424,6 +430,7 @@ impl RemoteHookFollower {
             hook_token: hook_token.to_string(),
             sink,
             dropped: Arc::clone(&dropped),
+            backlog: tokio::sync::Mutex::default(),
         });
         let follower = FileFollower::start(
             shell,
@@ -462,24 +469,87 @@ struct HookLines {
     hook_token: String,
     sink: Arc<dyn HookSink>,
     dropped: Arc<AtomicU64>,
+    /// The backlog being caught up, when the follower told one.
+    backlog: tokio::sync::Mutex<Option<crate::remote_hook_backlog::Backlog>>,
 }
 
 #[async_trait]
 impl LineSink for HookLines {
     /// A line that is not a hook is counted and logged with why — never with its content, which is
-    /// untrusted.
-    async fn line(&self, line: &[u8], _end_offset: u64) {
+    /// untrusted. A line of a backlog is caught up as [`crate::remote_hook_backlog`] says.
+    async fn line(&self, line: &[u8], end_offset: u64) {
         let text = String::from_utf8_lossy(line);
-        match HookLine::parse(&text, &self.hook_token) {
-            Ok(hook) => self.sink.deliver(hook).await,
-            Err(error) => {
-                self.dropped.fetch_add(1, Ordering::SeqCst);
-                log::warn!(
-                    "remote hook log {}: a line was dropped: {error}",
-                    self.log_path
-                );
-            }
+        let parsed = HookLine::parse(&text, &self.hook_token);
+        if let Err(error) = &parsed {
+            self.dropped.fetch_add(1, Ordering::SeqCst);
+            log::warn!(
+                "remote hook log {}: a line was dropped: {error}",
+                self.log_path
+            );
         }
+        let mut backlog = self.backlog.lock().await;
+        let Some(caught_up) = backlog.as_mut() else {
+            if let Ok(hook) = parsed {
+                self.sink.deliver(hook).await;
+            }
+            return;
+        };
+        let step = caught_up.line(parsed.ok(), end_offset);
+        let finished = step.summary.is_some();
+        for hook in step.deliver {
+            self.sink.deliver(hook).await;
+        }
+        if let Some(summary) = step.summary {
+            log::info!(
+                "remote hook log {}: caught up its backlog: {summary:?}",
+                self.log_path
+            );
+            self.sink
+                .relay_health(HookRelayHealth::CaughtUp(summary))
+                .await;
+        }
+        if finished {
+            *backlog = None;
+        }
+    }
+
+    async fn health(&self, health: FollowHealth) {
+        let relay = match health {
+            FollowHealth::Backlog { from, ends_at } => {
+                let mut backlog = self.backlog.lock().await;
+                match backlog.as_mut() {
+                    Some(caught_up) => caught_up.extend_to(ends_at),
+                    None => {
+                        *backlog = Some(crate::remote_hook_backlog::Backlog::new(
+                            &self.log_path,
+                            from,
+                            ends_at,
+                        ))
+                    }
+                }
+                return;
+            }
+            FollowHealth::Stalled {
+                at_byte,
+                file_size,
+                reason,
+            } => HookRelayHealth::Stalled {
+                log: self.log_path.clone(),
+                at_byte,
+                log_size: file_size,
+                reason,
+            },
+            FollowHealth::Unreachable { at_byte, reason } => HookRelayHealth::Unreachable {
+                log: self.log_path.clone(),
+                at_byte,
+                reason,
+            },
+            FollowHealth::Resumed { at_byte } => HookRelayHealth::Resumed {
+                log: self.log_path.clone(),
+                at_byte,
+            },
+        };
+        self.sink.relay_health(relay).await;
     }
 }
 

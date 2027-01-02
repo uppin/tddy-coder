@@ -61,69 +61,6 @@ impl Reattach<'_> {
         )))
     }
 
-    /// Restart `session_id`'s hook-log follower on its target: a restarted daemon's followers
-    /// died with it, unlike a dropped client's, which keep reading. The follower reads on from
-    /// the offset persisted in the session's directory, so no hook is replayed or lost.
-    fn restart_hook_follower(&self, session_id: &str, session_dir: &Path) {
-        let Ok(metadata) = read_session_metadata_on(&*self.fs, session_dir) else {
-            return;
-        };
-        let (Some(token), Some(owner)) = (
-            metadata.hook_token.as_deref().filter(|t| !t.is_empty()),
-            metadata
-                .owner_subject
-                .as_deref()
-                .filter(|o| !o.trim().is_empty()),
-        ) else {
-            return;
-        };
-        let Ok(target) = self.shells.target_of(session_dir, owner) else {
-            return;
-        };
-        let os_user = self
-            .owner_os_user(session_dir)
-            .unwrap_or_else(|| owner.to_string());
-        let answer_wait_secs = self
-            .host
-            .launch_coding_agents()
-            .agents()
-            .for_session_type(metadata.session_type.as_deref().unwrap_or_default())
-            .map(|spec| spec.answer_wait_secs())
-            .unwrap_or(tddy_coding_agent_specs::DEFAULT_ANSWER_WAIT_SECS);
-        let delivery = Arc::new(
-            crate::connection_service::svc_activity_ports::hook_delivery::ActivityHookDelivery {
-                host: self.host.clone(),
-            },
-        )
-            as Arc<dyn tddy_agent_launch::remote_hook_follower::HookReportDelivery>;
-        let sink = tddy_agent_launch::remote_hook_follower::ActivityHookSink::new(
-            delivery, session_id, token, &os_user,
-        )
-        .answering_through(
-            Arc::clone(&target.shell),
-            &target.worktree,
-            answer_wait_secs,
-        );
-        let log = tddy_core::remote_hook_log_in(&target.worktree);
-        self.host
-            .registries
-            .remote_hook_followers
-            .abort_hook_follower(session_id);
-        let follower = tddy_agent_launch::remote_hook_follower::RemoteHookFollower::start_resuming(
-            Arc::clone(&target.shell),
-            &log,
-            token,
-            Arc::new(sink),
-            tddy_agent_launch::transcript_follower::hook_log_offset(&self.fs, session_dir),
-        );
-        self.host.registries.remote_hook_followers.insert(
-            session_id,
-            follower,
-            target.shell,
-            target.worktree,
-        );
-    }
-
     /// Leave a target chain's terminal with `skip`'s reason, watching it when unreachable.
     async fn leave_target(
         &self,
@@ -189,8 +126,8 @@ impl Reattach<'_> {
             .unwrap_or_default();
         match self.main.attach(&os_user, session_id).await {
             ReattachOutcome::Reattached => {
+                // The main re-attach started its hook-log follower.
                 report.reattach(session_id, MAIN_TERMINAL_ID, &name);
-                self.restart_hook_follower(session_id, session_dir);
             }
             ReattachOutcome::AlreadyAttached => {}
             ReattachOutcome::Skipped(skip) => {
@@ -291,7 +228,9 @@ impl Reattach<'_> {
         {
             Ok(_) => {
                 report.reattach(session_id, terminal_id, &name);
-                self.restart_hook_follower(session_id, session_dir);
+                self.host
+                    .follow_target_hook_log(session_id, session_dir, &self.shells)
+                    .await;
             }
             Err(error) => report.leave(
                 session_id,

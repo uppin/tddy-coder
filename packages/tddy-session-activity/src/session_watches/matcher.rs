@@ -85,7 +85,12 @@ pub(super) fn watch_matches(
         .any(|id| id == &record.session_id)
         || (watch.filter.started_by_me
             && record.orchestrator_session_id.as_deref() == Some(watch.owner.session_id.as_str()));
-    let kind_matches = WatchKind::of(record).is_some_and(|kind| watch.filter.kinds.contains(&kind));
+    // A hook-relay record says the watched session's events cannot arrive (or arrived late): every
+    // watch of the session is told, whatever kinds it asks for — except the session's own, whose
+    // agent can do nothing about its relay and is never told of it unless it asks.
+    let kind_matches = (record.source == SessionNotificationSource::HookRelay
+        && watch.owner.session_id != record.session_id)
+        || WatchKind::of(record).is_some_and(|kind| watch.filter.kinds.contains(&kind));
     // An `activity` filter narrows only the activity events: every other kind matches it not at
     // all, and an activity event matches it when its call passes every field.
     let activity_matches = match (&watch.filter.activity, &record.activity) {
@@ -423,5 +428,120 @@ mod codebase_connection_tests {
         let watch = an_orchestrator_watching("someone-else", vec![WatchKind::CodebaseConnection]);
 
         assert!(!watch_matches(&watch, &a_disconnect_of(SPLIT_SESSION), 0));
+    }
+}
+
+#[cfg(test)]
+mod hook_relay_tests {
+    //! A target session's hook relay stalling is told to every watch of that session: the events
+    //! the watch waits for cannot arrive.
+    use super::*;
+    use crate::api::session_watches::{WatchFilter, WatchOwner};
+    use tddy_daemon_kernel_api::api::session_notification::SessionNotificationKind;
+
+    const ORCHESTRATOR: &str = "01a29ab0-23a3-72c0-b565-7f7058cd660c";
+    const TARGET_SESSION: &str = "01a2b135-e3d6-7f73-8e1c-4b2e1fc5505b";
+
+    fn an_orchestrator_watching(session_id: &str, kinds: Vec<WatchKind>) -> SessionWatch {
+        SessionWatch {
+            watch_id: "w-relay".to_string(),
+            owner: WatchOwner {
+                project_id: "p".to_string(),
+                session_id: ORCHESTRATOR.to_string(),
+                os_user: "dev".to_string(),
+            },
+            filter: WatchFilter {
+                session_ids: vec![session_id.to_string()],
+                started_by_me: false,
+                kinds,
+                activity: None,
+            },
+            created_at_unix_ms: 0,
+            expires_at_unix_ms: u64::MAX,
+            position: 0,
+            created_seq: 0,
+            wake_when_idle: false,
+            acked_above: Default::default(),
+        }
+    }
+
+    fn a_stalled_relay_of(session_id: &str) -> ProjectNotificationRecord {
+        ProjectNotificationRecord {
+            seq: 44_944,
+            session_id: session_id.to_string(),
+            label: "Restructure engine fixes + CI PRs".to_string(),
+            kind: SessionNotificationKind::AttentionRequired,
+            source: SessionNotificationSource::HookRelay,
+            text: "events of this session are not arriving: its hook log is stalled at byte \
+                   102467512 of 106301356"
+                .to_string(),
+            agent: None,
+            question: None,
+            ended: None,
+            activity_status: None,
+            message: None,
+            activity: None,
+            at_unix_ms: 1_798_813_664_000,
+            orchestrator_session_id: None,
+            daemon_instance_id: None,
+            origin_seq: None,
+            relay_lost: 0,
+        }
+    }
+
+    #[test]
+    fn hook_relay_is_a_kind_the_tools_take_and_a_relay_record_is_a_hook_relay_event() {
+        assert_eq!(
+            (
+                WatchKind::parse("hook_relay"),
+                WatchKind::of(&a_stalled_relay_of(TARGET_SESSION)),
+            ),
+            (Some(WatchKind::HookRelay), Some(WatchKind::HookRelay))
+        );
+    }
+
+    #[test]
+    fn a_watch_on_messages_and_questions_of_a_target_session_hears_its_relay_stall() {
+        // The orchestrator's watch of 2027-01-01 asked for these kinds only.
+        let watch = an_orchestrator_watching(
+            TARGET_SESSION,
+            vec![
+                WatchKind::Message,
+                WatchKind::Question,
+                WatchKind::Permission,
+                WatchKind::Ended,
+                WatchKind::WaitingForInput,
+            ],
+        );
+
+        assert!(watch_matches(
+            &watch,
+            &a_stalled_relay_of(TARGET_SESSION),
+            0
+        ));
+    }
+
+    #[test]
+    fn a_watch_on_another_session_does_not_hear_the_relay_stall() {
+        let watch = an_orchestrator_watching("01a2af0f-bb52-7fa2-b483-3970c869cba7", vec![]);
+
+        assert!(!watch_matches(
+            &watch,
+            &a_stalled_relay_of(TARGET_SESSION),
+            0
+        ));
+    }
+
+    #[test]
+    fn the_target_sessions_own_watch_of_other_kinds_does_not_hear_its_relay_stall() {
+        // Its inbox self-watch: its agent can do nothing about the relay.
+        let mut watch = an_orchestrator_watching(TARGET_SESSION, vec![WatchKind::Message]);
+        watch.owner.session_id = TARGET_SESSION.to_string();
+
+        assert!(!watch_matches(
+            &watch,
+            &a_stalled_relay_of(TARGET_SESSION),
+            0
+        ));
     }
 }

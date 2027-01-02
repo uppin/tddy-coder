@@ -22,6 +22,7 @@
 //! put them on the stream as if the file held them.
 
 pub(crate) mod offset;
+pub mod stall;
 
 use std::sync::Arc;
 
@@ -68,6 +69,30 @@ pub fn tail_command(path: &str, offset: u64, alive_while: &str, waits_for_file: 
 
 pub use crate::log_follower::offset::FollowOffset;
 
+/// How a streaming follower's reading of its file goes, told to its [`LineSink`] besides the
+/// lines themselves.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum FollowHealth {
+    /// The file's bytes from `from` up to `ends_at` were already written when the follower
+    /// (re)started, or when it stopped receiving them: they are delivered, but late. Told before
+    /// the first of them is.
+    Backlog { from: u64, ends_at: u64 },
+    /// [`stall::STALL_AFTER_EMPTY_STREAMS`] streams in a row delivered nothing while the file
+    /// grew to `file_size`, past the delivered byte `at_byte`. `reason` is why the last stream
+    /// ended ([`stall::stream_end_reason`]).
+    Stalled {
+        at_byte: u64,
+        file_size: u64,
+        reason: String,
+    },
+    /// The streams delivered nothing and the file's size could not be asked: the target does not
+    /// answer.
+    Unreachable { at_byte: u64, reason: String },
+    /// After a [`Self::Stalled`] or [`Self::Unreachable`], a line is delivered again from
+    /// `at_byte`. Told before that line is.
+    Resumed { at_byte: u64 },
+}
+
 /// Where a followed file's lines go.
 #[async_trait]
 pub trait LineSink: Send + Sync {
@@ -75,6 +100,9 @@ pub trait LineSink: Send + Sync {
     /// byte just past its newline: the follower's offset once the line is delivered. Called once
     /// per line, in file order; the next is not delivered until this one returns.
     async fn line(&self, line: &[u8], end_offset: u64);
+
+    /// How the streaming follower's reading goes. A sink that does not care hears nothing.
+    async fn health(&self, _health: FollowHealth) {}
 }
 
 /// What a follower follows, and how its log lines name it.
@@ -151,6 +179,11 @@ impl FileFollower {
 
 /// Follow `file` until aborted: open its stream from the delivered offset, deliver its lines, and
 /// when the stream ends open another from the byte delivered, after a back-off.
+///
+/// The bytes already in the file when the follower starts are told as a
+/// [`FollowHealth::Backlog`]; streams that keep delivering nothing while the file grows, or a target
+/// that cannot be asked, as [`FollowHealth::Stalled`] / [`FollowHealth::Unreachable`] (see
+/// [`stall`]); and the bytes waiting when a stalled follower reopens as a backlog again.
 async fn follow(
     shell: Arc<dyn RemoteShell>,
     file: FollowedFile,
@@ -160,11 +193,13 @@ async fn follow(
     let target = shell.address();
     let mut delivered = offset.load(&file.path);
     let mut pacing = crate::follow_pacing::FollowPacing::streaming();
+    let mut stall = stall::StallWatch::default();
     log::info!(
         "following the {} {} on {target} from byte {delivered}",
         file.label,
         file.path
     );
+    tell_the_backlog(shell.as_ref(), &file, delivered, &sink).await;
     let mut opened_before = false;
     loop {
         if opened_before {
@@ -173,6 +208,9 @@ async fn follow(
                 file.label,
                 file.path
             );
+            if stall.is_announced() {
+                tell_the_backlog(shell.as_ref(), &file, delivered, &sink).await;
+            }
         }
         opened_before = true;
         let command = tail_command(
@@ -182,19 +220,28 @@ async fn follow(
             file.waits_for_file,
         );
         let reached = delivered;
-        let outcome = match shell.exec_streamed(&command).await {
-            Ok(mut streamed) => {
-                let ended =
-                    read_stream(&mut streamed, &mut delivered, (&offset, &file.path), &sink).await;
+        let (outcome, ended) = match shell.exec_streamed(&command).await {
+            Ok(streamed) => {
+                let ended = read_to_its_end(
+                    streamed,
+                    &mut delivered,
+                    (&offset, &file.path),
+                    &sink,
+                    &mut stall,
+                )
+                .await;
                 log::info!(
                     "the {} {} on {target} stopped streaming at byte {delivered}: {ended}",
                     file.label,
                     file.path
                 );
                 if delivered > reached {
-                    FollowOutcome::Delivered
+                    (FollowOutcome::Delivered, ended)
                 } else {
-                    FollowOutcome::Unreachable(UnreachableKind::Transport)
+                    (
+                        FollowOutcome::Unreachable(UnreachableKind::Transport),
+                        ended,
+                    )
                 }
             }
             Err(error) => {
@@ -203,17 +250,105 @@ async fn follow(
                     file.label,
                     file.path
                 );
+                let ended = error.to_string();
                 match error {
-                    RemoteShellError::Unreachable { kind, .. } => FollowOutcome::Unreachable(kind),
-                    _ => FollowOutcome::Unreachable(UnreachableKind::Transport),
+                    RemoteShellError::Unreachable { kind, .. } => {
+                        (FollowOutcome::Unreachable(kind), ended)
+                    }
+                    _ => (
+                        FollowOutcome::Unreachable(UnreachableKind::Transport),
+                        ended,
+                    ),
                 }
             }
         };
+        if delivered == reached && stall.empty_stream() == stall::AfterEmptyStream::AskTheSize {
+            let size = file_size(shell.as_ref(), &file.path)
+                .await
+                .map_err(|error| error.to_string());
+            if let Some(health) = stall.sized(delivered, size, &ended) {
+                log::warn!(
+                    "the {} {} on {target} is not being received: {health:?}",
+                    file.label,
+                    file.path
+                );
+                sink.health(health).await;
+            }
+        }
         let step = pacing.after(outcome);
         if let Some(line) = &step.log {
             log::info!("{line}");
         }
         tokio::time::sleep(step.delay).await;
+    }
+}
+
+/// Tell `sink` the bytes of `file` past `delivered` that are already written, as a
+/// [`FollowHealth::Backlog`]. A size that cannot be asked tells nothing: the stream reads them
+/// anyway, as if they were new.
+async fn tell_the_backlog(
+    shell: &dyn RemoteShell,
+    file: &FollowedFile,
+    delivered: u64,
+    sink: &Arc<dyn LineSink>,
+) {
+    if let Ok(Some(size)) = file_size(shell, &file.path).await {
+        if size > delivered {
+            log::info!(
+                "the {} {} holds bytes {delivered}..{size} not delivered yet: they are a backlog",
+                file.label,
+                file.path
+            );
+            sink.health(FollowHealth::Backlog {
+                from: delivered,
+                ends_at: size,
+            })
+            .await;
+        }
+    }
+}
+
+/// How long a stream's exit status and the rest of its stderr are waited for once its stdout has
+/// ended.
+const STREAM_END_WAIT: std::time::Duration = std::time::Duration::from_secs(2);
+
+/// Read one opened stream to its end, draining its stderr alongside, and say why it ended: the
+/// read's end, the command's exit status and its stderr's last line.
+async fn read_to_its_end(
+    streamed: tddy_remote_shell::StreamedExec,
+    delivered: &mut u64,
+    offset: (&FollowOffset, &str),
+    sink: &Arc<dyn LineSink>,
+    stall: &mut stall::StallWatch,
+) -> String {
+    let tddy_remote_shell::StreamedExec {
+        stdin,
+        mut stdout,
+        stderr,
+        exit,
+    } = streamed;
+    // Drained by a task of its own, aborted with this read: an aborted follower leaves no reader
+    // of the stream behind.
+    let mut stderr = AbortedOnDrop(tokio::spawn(stall::drain_tail(stderr)));
+    let ended = read_stream(&mut stdout, delivered, offset, sink, stall).await;
+    let status = tokio::time::timeout(STREAM_END_WAIT, exit.wait())
+        .await
+        .ok()
+        .and_then(Result::ok);
+    let stderr_tail = match tokio::time::timeout(STREAM_END_WAIT, &mut stderr.0).await {
+        Ok(Ok(tail)) => tail,
+        _ => Vec::new(),
+    };
+    drop(stdin);
+    stall::stream_end_reason(&ended, status, &stderr_tail)
+}
+
+/// A task aborted when its handle is dropped.
+struct AbortedOnDrop<T>(tokio::task::JoinHandle<T>);
+
+impl<T> Drop for AbortedOnDrop<T> {
+    fn drop(&mut self) {
+        self.0.abort();
     }
 }
 
@@ -340,17 +475,18 @@ async fn deliver_whole_lines(
 /// `delivered` past each. A trailing partial line is dropped with the stream: the next stream
 /// starts at its first byte. Returns why the stream ended, for the log.
 async fn read_stream(
-    streamed: &mut tddy_remote_shell::StreamedExec,
+    stdout: &mut tddy_remote_shell::ShellOutput,
     delivered: &mut u64,
     (offset, followed): (&FollowOffset, &str),
     sink: &Arc<dyn LineSink>,
+    stall: &mut stall::StallWatch,
 ) -> String {
     let mut pending: Vec<u8> = Vec::new();
     // Bytes of an over-long line already counted as read, skipped up to its newline.
     let mut skipping = false;
     let mut chunk = [0u8; 4096];
     loop {
-        match streamed.stdout.read(&mut chunk).await {
+        match stdout.read(&mut chunk).await {
             Ok(0) => return "end of stream".to_string(),
             Err(error) => return error.to_string(),
             Ok(read) => {
@@ -365,6 +501,10 @@ async fn read_stream(
                     let mut line = &raw[..raw.len() - 1];
                     if line.last() == Some(&b'\r') {
                         line = &line[..line.len() - 1];
+                    }
+                    if let Some(resumed) = stall.delivered(*delivered) {
+                        log::info!("{followed}: receiving again from byte {delivered}");
+                        sink.health(resumed).await;
                     }
                     // The line and its `\n`: a `\r` before it is a pty's, not the file's.
                     *delivered += line.len() as u64 + 1;

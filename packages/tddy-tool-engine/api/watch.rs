@@ -2,7 +2,7 @@
 
 /// The kinds a watch can ask for, as the tools take them — `tddy_session_activity`'s `WatchKind`
 /// names, which a test there holds to this list.
-pub const WATCH_KINDS: [&str; 15] = [
+pub const WATCH_KINDS: [&str; 16] = [
     "question",
     "permission",
     "turn_finished",
@@ -36,6 +36,9 @@ pub const WATCH_KINDS: [&str; 15] = [
     "became_idle",
     // A session's agent started a turn (`#automations` 1/4).
     "became_active",
+    // A target session's hook-log follower stopped receiving its events, or caught up again —
+    // matched by every watch of that session, whatever kinds it asks for.
+    "hook_relay",
 ];
 
 /// The most events one wait carries — `tddy_session_activity::session_watches::MAX_EVENTS_PER_ANSWER`,

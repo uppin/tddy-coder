@@ -16,7 +16,7 @@ use tddy_remote_shell::RemoteShell;
 use tddy_session_activity_api::api::hook_request::{self, SESSION_NOT_REGISTERED_YET};
 use tddy_session_activity_api::api::transcript_line::TranscriptLine;
 
-use crate::remote_hook_follower::{HookLine, HookSink};
+use crate::remote_hook_follower::{HookLine, HookRelayHealth, HookSink};
 
 /// Why a followed report was refused: the activity service's `Status`, carried across the
 /// in-process delivery so the follower can tell a report its session is not registered for yet
@@ -127,6 +127,30 @@ pub trait HookReportDelivery: Send + Sync {
             message.session_id
         )))
     }
+    /// Tell the operator and `session_id`'s watchers how its hook relay goes — a stall, an
+    /// unreachable target, no follower, a resume, a caught-up backlog — as a notification of the
+    /// session itself. A delivery that tells none refuses it, naming why.
+    async fn report_relay_health(
+        &self,
+        session_id: &str,
+        _os_user: &str,
+        health: HookRelayHealth,
+    ) -> Result<(), HookDeliveryError> {
+        Err(relay_health_not_told(session_id, &health))
+    }
+}
+
+/// Tell the operator and `session_id`'s watchers how its hook relay goes, as
+/// [`HookReportDelivery::report_relay_health`] does. Kept apart from the trait so the trait's
+/// default stays a refusal that names what was not told.
+pub(crate) fn relay_health_not_told(
+    session_id: &str,
+    health: &HookRelayHealth,
+) -> HookDeliveryError {
+    HookDeliveryError::failed_precondition(format!(
+        "this hook delivery tells no relay health; session {session_id}'s was not told: {}",
+        health.text()
+    ))
 }
 
 /// Whether `error` refuses a report only because its session is not registered yet: the start
@@ -219,6 +243,22 @@ impl ActivityHookSink {
 
 #[async_trait]
 impl HookSink for ActivityHookSink {
+    /// Told to the session's delivery; one it refuses is logged, naming the health.
+    async fn relay_health(&self, health: HookRelayHealth) {
+        let text = health.text();
+        if let Err(error) = self
+            .delivery
+            .report_relay_health(&self.session_id, &self.os_user, health)
+            .await
+        {
+            log::warn!(
+                "session {}: its hook relay health was not told ({}): {text}",
+                self.session_id,
+                error.message()
+            );
+        }
+    }
+
     async fn deliver(&self, line: HookLine) {
         if line.event == tddy_core::REMOTE_MESSAGE_EVENT {
             crate::remote_hook_message::post_reported_message(

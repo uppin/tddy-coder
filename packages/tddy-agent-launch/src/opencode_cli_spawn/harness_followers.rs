@@ -70,9 +70,10 @@ pub(super) fn follow_the_hook_log(
 }
 
 /// `on_exit`, then the session's followers stopped and its hook log removed — unless `tmux_on` is
-/// the target shell of an agent run in tmux whose tmux session still lives: then the exit was its
-/// client's (a dropped connection, a detach, this daemon going away), the agent keeps running, and
-/// its followers keep reading. The session's stop and delete end them.
+/// the target shell of an agent run in tmux whose tmux session still lives, or whose target cannot
+/// be asked: then the exit was its client's (a dropped connection, a detach, this daemon going
+/// away), the agent may well keep running, and its followers keep reading — a follower whose
+/// target does not answer says so itself. The session's stop and delete end them.
 pub(super) fn stopping_followers_on_exit(
     fs: &std::sync::Arc<dyn tddy_fs_contract::Fs>,
     on_exit: Option<ExitHook>,
@@ -100,10 +101,13 @@ pub(super) fn stopping_followers_on_exit(
                         return;
                     }
                     Ok(false) => {}
-                    Err(error) => log::warn!(
-                        "session {exited_session}: whether tmux session {name:?} lives could not be \
-                         asked ({error}); stopping its followers"
-                    ),
+                    Err(error) => {
+                        log::warn!(
+                            "session {exited_session}: whether tmux session {name:?} lives could \
+                             not be asked ({error}); its followers keep reading"
+                        );
+                        return;
+                    }
                 }
             }
             followers.stop_and_remove_log(&*fs, &exited_session).await;
@@ -224,14 +228,26 @@ mod tests {
         async fn deliver(&self, _line: HookLine) {}
     }
 
-    /// A target session in tmux whose hook log is followed, `has-session` answering `status`.
-    fn a_followed_tmux_session(has_session_status: i32) -> (InMemoryShell, RemoteHookFollowers) {
+    /// `has-session` of a live tmux session.
+    const LIVES: (i32, &str) = (0, "");
+    /// `has-session` of a tmux session that is gone.
+    const GONE: (i32, &str) = (1, "can't find session: =tddy-01a2b135\n");
+    /// `has-session` through a transport that dropped: nothing is known of the tmux session.
+    const UNASKED: (i32, &str) = (
+        255,
+        "kex_exchange_identification: Connection reset by peer\n",
+    );
+
+    /// A target session in tmux whose hook log is followed, `has-session` answering `has_session`.
+    fn a_followed_tmux_session(
+        (status, stderr): (i32, &'static str),
+    ) -> (InMemoryShell, RemoteHookFollowers) {
         let shell = InMemoryShell::new("coder:dev/remote-dev");
         shell.answers_when(move |request| {
             request
                 .command
                 .contains("tmux has-session")
-                .then(|| ExecOutput::exited(has_session_status, ""))
+                .then(|| ExecOutput::exited(status, stderr))
         });
         shell.answers_when(|request| {
             request
@@ -279,7 +295,7 @@ mod tests {
     #[tokio::test]
     async fn a_tmux_clients_exit_leaves_the_followers_of_an_agent_still_running_in_tmux() {
         // Given a target session in tmux whose tmux session lives
-        let (shell, followers) = a_followed_tmux_session(0);
+        let (shell, followers) = a_followed_tmux_session(LIVES);
 
         // When its attached client exits — a dropped connection, a detach
         the_client_exits(&shell, &followers, true).await;
@@ -294,7 +310,7 @@ mod tests {
     #[tokio::test]
     async fn a_tmux_clients_exit_after_its_agent_ended_stops_the_followers_and_removes_the_log() {
         // Given a target session in tmux whose tmux session is gone
-        let (shell, followers) = a_followed_tmux_session(1);
+        let (shell, followers) = a_followed_tmux_session(GONE);
 
         // When its client exits
         the_client_exits(&shell, &followers, true).await;
@@ -309,7 +325,7 @@ mod tests {
     #[tokio::test]
     async fn the_exit_of_an_agent_run_without_tmux_stops_the_followers() {
         // Given a target session not in tmux
-        let (shell, followers) = a_followed_tmux_session(0);
+        let (shell, followers) = a_followed_tmux_session(LIVES);
 
         // When its agent exits
         the_client_exits(&shell, &followers, false).await;
@@ -318,6 +334,24 @@ mod tests {
         assert_eq!(
             (followers.follows(SESSION_ID), removed_the_log(&shell)),
             (false, true)
+        );
+    }
+
+    /// 2027-01-01: a client of a Coder target session exited while the transport was down, the
+    /// exit asked tmux and got no answer, and the followers were stopped and the log's removal
+    /// tried: the agent ran on, and nothing it sent for the next hours reached the daemon.
+    #[tokio::test]
+    async fn a_tmux_clients_exit_whose_target_cannot_be_asked_leaves_the_followers_reading() {
+        // Given a target session in tmux whose target does not answer
+        let (shell, followers) = a_followed_tmux_session(UNASKED);
+
+        // When its client exits
+        the_client_exits(&shell, &followers, true).await;
+
+        // Then its hook log is still followed and nothing is removed
+        assert_eq!(
+            (followers.follows(SESSION_ID), removed_the_log(&shell)),
+            (true, false)
         );
     }
 }
