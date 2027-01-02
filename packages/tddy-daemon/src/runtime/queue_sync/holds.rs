@@ -111,8 +111,8 @@ impl HoldsRefresh for QueueSyncHost {
 }
 
 impl QueueSyncHost {
-    /// Read the holds' facts from `roster` from now on, and re-evaluate on each of its updates and
-    /// on a roster update. A second attach keeps the first.
+    /// Read the holds' facts from `roster` from now on, and re-evaluate on each of its updates. A
+    /// second attach keeps the first.
     pub(super) fn attach_holds_roster(
         self: &Arc<Self>,
         roster: Arc<HostRoster>,
