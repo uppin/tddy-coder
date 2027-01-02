@@ -242,6 +242,12 @@ fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
         // criterion as the `mount*` files — no RPC method of its own, built once by
         // `runtime::mount_host` and attached by `runtime::mount`.
         "runtime/queue_sync.rs",
+        // `#queue-truth` 7/12's composition of the queue's PR sync: one `QueuePrSync` per OS user
+        // over the host's GitHub inbox, one inbox subscription per repository with an assigned PR,
+        // each announcement handed to the sync as it arrives. Wiring by the same criterion as
+        // `queue_sync.rs` — no RPC method of its own, built and attached once by `runtime::mount`.
+        "runtime/queue_pr.rs",
+        "runtime/queue_pr/tests.rs",
         "runtime/last_run_sweep.rs",
         "runtime/tasks.rs",
         // `#flat-t4` 15's daemon adapters for `tddy-telegram-control`'s session ports

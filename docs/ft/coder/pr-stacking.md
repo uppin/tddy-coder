@@ -402,6 +402,32 @@ warns; nothing stops or refuses a session.
 - **Not yet.** The CI-slot count needs the GitHub inbox's running checks; until the per-queue inbox
   subscription of `#queue-truth` 7/12 provides them, no item counts against the CI slots.
 
+### PR state on the item *(added 2027-01-02, `#queue-truth` 7/12)*
+
+The pull request an item carries is part of the item's state: the queue follows it, and a change to it is an
+item change — one `work_queue` activity, heard by the queue's owner through the same door as every other
+signal — not a separate feed.
+
+- **What shows.** Four signals, written as source `github-pr`: `pr.state` (`draft`, `open`, `merged`,
+  `closed`; a closed PR is a warning and wakes the owner), `pr.checks` (`running`, `passed`, or `failed: lint,
+  test` in danger, the names cut to the 80-character signal limit), `pr.review` (`approved`,
+  `changes requested` in warning, `review required`) and `pr.mergeable` (`mergeable`, or `conflicts` in
+  danger; unknown writes nothing). A merged PR also sets the item's `pr_status.phase` to `merged`, which is what
+  makes its dependents ready. A signal the PR no longer has is cleared.
+- **Following assignment.** Assigning a PR to an item starts following it and reads it at once; unassigning, or
+  pointing the item at another PR, stops following the old one and clears its signals. The first read of a
+  PR is announced like any other change — there is no quiet baseline.
+- **By event, not by polling.** The sync reads through the host's GitHub inbox (ETag-revalidated rows) and
+  reacts to each inbox announcement for a followed PR as it arrives. One subscription serves each repository
+  that has an assigned PR; it starts before the PR's first read and ends with the repository's last
+  assignment. A PR an event names but no item carries changes nothing. A write happens only when a signal
+  actually changed, so a repeated event moves neither the queue's revision nor the activities.
+- **Surviving a restart.** What is followed is not stored apart: at daemon start every queue that carries a PR
+  is reconciled again, so an assigned PR keeps syncing and catches up with what changed while the daemon was down.
+- **What it replaces.** A queue owner no longer receives a `github_pr` record for its items' PRs. The
+  watcher that produced them still serves other uses until it is retired; see
+  [session-notifications.md](../../../packages/tddy-session-activity/docs/session-notifications.md#the-pull-request-watch-pr_activity).
+
 ### A queue's lineage: line edges and dependency edges *(added 2026-11-23)*
 
 A queue's structure has **two kinds of edge**, never conflated:

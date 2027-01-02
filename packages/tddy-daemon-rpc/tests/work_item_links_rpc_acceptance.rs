@@ -178,10 +178,13 @@ async fn the_status_stream_says_in_band_when_the_queues_github_cannot_be_read() 
     );
 }
 
-/// What the queue's own PR sync was told: the queue's owner session, and the PRs its items carried.
+/// One call to the queue's PR sync: the queue's owner session, and the PRs its items carried.
+type Told = (String, Vec<AssignedItemPr>);
+
+/// What the queue's own PR sync was told.
 #[derive(Clone, Default)]
 struct RecordingPrSync {
-    told: Arc<Mutex<Vec<(String, Vec<AssignedItemPr>)>>>,
+    told: Arc<Mutex<Vec<Told>>>,
 }
 
 impl QueuePrSyncs for RecordingPrSync {

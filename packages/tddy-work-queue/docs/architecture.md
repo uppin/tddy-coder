@@ -245,6 +245,19 @@ doubling to 60 s) and `RouteHealth` (`failed(now)` announces `NowFailing` once a
 delivery, `RouteError`), `QueueHostRoutes` (the route for an OS user), `RemoteSignalsApplier` (the host's
 side, per OS user), `RoutedItemResolver`, `RouteAnnouncer`.
 
+### `state_sync/pr_source.rs`, `rules/pr_changes.rs` — a PR's state on its item *(added 2027-01-02, `#queue-truth` 7/12)*
+
+`QueuePrSync` follows the PRs the queue's items carry. It reads a PR through the `PrSnapshots` port (one
+`PrSnapshot`: state, head, checks, review decision, mergeability), turns it into the item's `pr.*` signal
+writes with `rules::pr_changes::pr_signals`, and applies them through a `QueueStateSync` door as source
+`github-pr`; a merged PR also sets `pr_status.phase = "merged"`. It is told of a queue edit through the
+`QueuePrAssignments::reconcile(owner, &WorkQueue)` port — which starts the PRs an item newly carries, stops
+the ones it dropped and clears their signals — and of a PR's change through `on_pr_changed`, which ignores a PR
+no item carries. `QueuePrSyncs::for_user` hands the daemon's assignment hooks the sync of a queue's OS user.
+The daemon composes it (`tddy-daemon`'s `queue_pr`: one sync per OS user, one inbox subscription per repository
+that has an assigned PR, each event handled as it arrives, a burst together) and `tddy-session-lifecycle`'s
+`svc_queue_pr_wiring` supplies the snapshots over the host's GitHub inbox.
+
 ### `state_sync/target.rs`, `rules/target_staleness.rs` — item state from a Coder target *(added 2027-01-01, `#queue-truth` 5/12)*
 
 `TargetStateReconciler` is one followed target session's pass: it reads the session's item-state file and

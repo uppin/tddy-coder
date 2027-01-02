@@ -2,7 +2,7 @@
 //!
 //! The inbox is a scripted map of PR snapshots; the queue is a real door over an in-memory store.
 //!
-//! PRD: `docs/ft/coder/1-WIP/PRD-2027-01-01-queue-truth-pr-state.md`.
+//! Reference: `docs/ft/coder/pr-stacking.md` § PR state on the item.
 
 use std::collections::BTreeMap;
 use std::sync::atomic::{AtomicU64, Ordering};
