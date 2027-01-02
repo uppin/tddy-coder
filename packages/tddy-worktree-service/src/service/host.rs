@@ -80,6 +80,7 @@ impl WorktreeServiceImpl {
             target_row_bus: Arc::default(),
             pull_requests: Arc::default(),
             git_key_gate: None,
+            worktree_changes: None,
             tddy_data_dir,
             user_resolver,
             config,
@@ -93,6 +94,35 @@ impl WorktreeServiceImpl {
     pub fn with_session_rooms(mut self, rooms: Arc<dyn WorktreeRoomCloser>) -> Self {
         self.session_rooms = rooms;
         self
+    }
+
+    /// Tell `changes` of each checkout this service removes, cleans or restores (`#queue-truth`
+    /// 10/12).
+    #[must_use]
+    pub fn with_worktree_changes(
+        mut self,
+        changes: Arc<dyn tddy_worktree_service_api::api::worktree_changes::WorktreeChanges>,
+    ) -> Self {
+        self.worktree_changes = Some(changes);
+        self
+    }
+
+    /// Announce `worktree` changed in `project_id` to the listener, when there is one.
+    pub(crate) fn announce_change(
+        &self,
+        os_user: &str,
+        project_id: &str,
+        worktree: tddy_worktree_service_api::api::worktree_changes::ChangedWorktree,
+    ) {
+        if let Some(changes) = &self.worktree_changes {
+            changes.changed(
+                tddy_worktree_service_api::api::worktree_changes::WorktreeChange {
+                    os_user: os_user.to_string(),
+                    project_id: project_id.to_string(),
+                    worktree,
+                },
+            );
+        }
     }
 
     /// Reach target sessions' worktrees through `shells` (`#target-parity` 2/7).

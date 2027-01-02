@@ -38,4 +38,6 @@ pub use session_keyed::SessionKeyedDoor;
 pub use target::{TargetStateParts, TargetStateReconciler, TARGET_STATE_SOURCE};
 /// The delay before the delivery loop's `attempt`th retry, for the daemon that drives the loop.
 pub use tddy_work_queue_rules::sync_retry::retry_delay;
-pub use worktree_source::{QueueWorktreeSync, WORKTREE_SOURCE};
+pub use worktree_source::{
+    AliveSessions, QueueWorktreeSync, WorktreeRefreshedAfterLifecycle, WORKTREE_SOURCE,
+};

@@ -3,13 +3,20 @@
 //! and the `worktree.state` signal through the door. Unchanged facts write nothing — not even a new
 //! `measured_at_unix_ms`.
 
-use std::sync::Arc;
+use std::collections::HashSet;
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
+use tddy_work_queue_rules::item_signals::SessionLifecycle;
 
 use tddy_changeset_api::api::changeset::ItemWorktree;
 use tddy_changeset_api::api::session_work_queue::{SessionWorkQueueError, SessionWorkQueues};
 use tddy_work_queue_rules::worktree_state::{cleanup_state, worktree_signal};
 
-use crate::api::state_sync::{QueueStateSync, SessionItemRef, StateSyncError, WorktreeFactsSource};
+use crate::api::state_sync::{
+    QueueStateSync, SessionItemRef, SessionLifecycleRecorder, StateSyncError, WorktreeFactsSource,
+    WorktreeRefresh,
+};
 
 /// The source worktree state is written as.
 pub const WORKTREE_SOURCE: &str = "worktree";
@@ -91,5 +98,68 @@ impl QueueWorktreeSync {
                 },
                 other => StateSyncError::Store(other.to_string()),
             })
+    }
+}
+
+/// The sessions whose agent is alive, as their lifecycle says: what a worktree's "in use" is read
+/// from.
+#[derive(Default)]
+pub struct AliveSessions(Mutex<HashSet<String>>);
+
+impl AliveSessions {
+    pub fn is_alive(&self, session_id: &str) -> bool {
+        self.0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(session_id)
+    }
+
+    /// Record `session_id` as alive or not; whether that changed what was recorded.
+    fn set(&self, session_id: &str, alive: bool) -> bool {
+        let mut sessions = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        if alive {
+            sessions.insert(session_id.to_string())
+        } else {
+            sessions.remove(session_id)
+        }
+    }
+}
+
+/// A lifecycle recorder that, once it has recorded a session's lifecycle, asks for the session's
+/// worktree to be read again when the session started living or ended — the events that change
+/// whether the worktree is in use. The turns in between change nothing and read nothing.
+pub struct WorktreeRefreshedAfterLifecycle {
+    inner: Arc<dyn SessionLifecycleRecorder>,
+    alive: Arc<AliveSessions>,
+    refresh: Arc<dyn WorktreeRefresh>,
+}
+
+impl WorktreeRefreshedAfterLifecycle {
+    pub fn new(
+        inner: Arc<dyn SessionLifecycleRecorder>,
+        alive: Arc<AliveSessions>,
+        refresh: Arc<dyn WorktreeRefresh>,
+    ) -> Self {
+        Self {
+            inner,
+            alive,
+            refresh,
+        }
+    }
+}
+
+#[async_trait]
+impl SessionLifecycleRecorder for WorktreeRefreshedAfterLifecycle {
+    async fn on_lifecycle(
+        &self,
+        session_id: &str,
+        lifecycle: &SessionLifecycle,
+    ) -> Result<(), StateSyncError> {
+        let recorded = self.inner.on_lifecycle(session_id, lifecycle).await;
+        let alive = !matches!(lifecycle, SessionLifecycle::Ended { .. });
+        if self.alive.set(session_id, alive) {
+            self.refresh.refresh_worktree_of(session_id);
+        }
+        recorded
     }
 }

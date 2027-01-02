@@ -423,3 +423,13 @@ pub struct WorktreeFacts {
 pub trait WorktreeFactsSource: Send + Sync {
     async fn worktree_of(&self, session_id: &str) -> Result<Option<WorktreeFacts>, String>;
 }
+
+/// Asks for an item's worktree to be read again and recorded, in the background — the daemon's,
+/// which measures the worktree off the session's notification path. Never blocks, never fails: a
+/// read that failed is the daemon's to log.
+pub trait WorktreeRefresh: Send + Sync {
+    fn refresh_worktree_of(&self, session_id: &str);
+}
+
+/// What the worktree service saw of a worktree — the part of [`WorktreeFacts`] the daemon fills.
+pub use tddy_work_queue_rules::worktree_state::WorktreeObservation;
