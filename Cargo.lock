@@ -14938,7 +14938,9 @@ dependencies = [
 name = "tddy-pty-contract"
 version = "0.1.0"
 dependencies = [
+ "async-trait",
  "portable-pty",
+ "tddy-task-contract",
  "tddy-task-handle",
  "tddy-task-terminal",
  "tokio",

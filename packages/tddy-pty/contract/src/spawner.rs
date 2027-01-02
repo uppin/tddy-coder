@@ -7,7 +7,10 @@ use tddy_task_contract::Tasks;
 use tddy_task_handle::TaskHandle;
 use tokio::sync::oneshot;
 
-use super::{PtyExitHook, PtyReady, PtyRegistry, PtySpawnSpec};
+use crate::registry::PtyRegistry;
+use crate::spawn::PtyExitHook;
+use crate::spawn::PtyReady;
+use crate::spawn::PtySpawnSpec;
 
 /// Spawns a process inside a PTY as a task of a [`Tasks`] source.
 #[async_trait]

@@ -2,8 +2,7 @@
 //! masters, and the [`PtySpawner`] port. It spawns nothing: the pump and the pseudo-terminal are
 //! the implementation's.
 
-use tddy_pty_contract::{exit_status, registry, spawn, terminal_variables};
-mod spawner;
+use tddy_pty_contract::{exit_status, registry, spawn, spawner, terminal_variables};
 
 pub use exit_status::ExitCodeInOutput;
 pub use registry::{PtyControl, PtyRegistry};
