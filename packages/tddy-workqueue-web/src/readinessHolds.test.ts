@@ -29,6 +29,17 @@ describe("heldReasons", () => {
     expect(heldReasons(item)).toEqual(["held: CI slots 2/2", "held: lane cap 3/3"]);
   });
 
+  it("counts a red trunk as a hold, and how far behind the trunk an item is as none", () => {
+    // Given
+    const item = anItemWith([
+      aSignal("trunk.red", "trunk red: Rust tests"),
+      aSignal("trunk.behind", "behind master"),
+    ]);
+
+    // When / Then
+    expect(heldReasons(item)).toEqual(["trunk red: Rust tests"]);
+  });
+
   it("is empty for an item no hold keeps back", () => {
     expect(heldReasons(anItemWith([aSignal("session.lifecycle", "running")]))).toEqual([]);
     expect(heldReasons(anItemWith(undefined))).toEqual([]);

@@ -15,6 +15,8 @@
 
 use tddy_changeset_format::changeset::{MergeMethod, Schedule, ScheduleKind, WorkQueue};
 
+pub use crate::schedule_trunk::{evaluate_with_trunk, TrunkVerdict, TRUNK_CONDITION};
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum ConditionState {
     Met,
@@ -78,7 +80,11 @@ pub struct ScheduleSnapshot {
     pub worktree: WorktreeVerdict,
 }
 
-fn condition(name: &'static str, state: ConditionState, detail: impl Into<String>) -> Condition {
+pub(crate) fn condition(
+    name: &'static str,
+    state: ConditionState,
+    detail: impl Into<String>,
+) -> Condition {
     Condition {
         name,
         state,
@@ -102,7 +108,7 @@ fn checks_condition(verdict: ChecksVerdict, whose: &str) -> Condition {
     condition("checks", state, detail)
 }
 
-fn merge_conditions(skip_review: bool, snapshot: &ScheduleSnapshot) -> Vec<Condition> {
+pub(crate) fn merge_conditions(skip_review: bool, snapshot: &ScheduleSnapshot) -> Vec<Condition> {
     let order = if snapshot.base_is_trunk {
         condition("order", ConditionState::Met, "its base is the trunk")
     } else {
@@ -202,6 +208,12 @@ pub fn evaluate(schedule: &Schedule, snapshot: &ScheduleSnapshot) -> ScheduleVie
         ScheduleKind::Merge { skip_review } => merge_conditions(*skip_review, snapshot),
         ScheduleKind::Propagate => propagate_conditions(snapshot),
     };
+    view_of(schedule, conditions)
+}
+
+/// `schedule` with `conditions`: the status is the worst one, `held_up_on` the first blocked, else
+/// the first waiting.
+pub(crate) fn view_of(schedule: &Schedule, conditions: Vec<Condition>) -> ScheduleView {
     let status = conditions
         .iter()
         .map(|c| c.state)

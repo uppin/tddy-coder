@@ -10,6 +10,7 @@ use tddy_changeset_format::changeset::{BadgeTone, QueueLimits, WorkItem, WorkQue
 use crate::item_signals::{
     lifecycle_signal, SessionLifecycle, SignalValue, SignalWrite, SESSION_LIFECYCLE_KEY,
 };
+use crate::trunk_state::{has_open_pr, is_red};
 use crate::waves::{merged_items, wave_items};
 
 /// How close a host's scheduled shutdown must be to hold new starts on it.
@@ -20,6 +21,7 @@ pub const CI_SLOTS_KEY: &str = "limits.ci_slots";
 pub const LANE_CAP_KEY: &str = "limits.lane_cap";
 pub const DISK_FLOOR_KEY: &str = "limits.disk_floor";
 pub const HOST_SHUTDOWN_KEY: &str = "limits.host_shutdown";
+pub const TRUNK_RED_KEY: &str = "trunk.red";
 
 /// What the daemon knows outside the queue when holds are evaluated.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -58,6 +60,10 @@ pub enum Hold {
     HostShuttingDown {
         host: String,
         at_unix_ms: u64,
+    },
+    /// `#queue-truth` 12/12: the trunk is red — holds every item with an open PR.
+    TrunkRed {
+        since_unix_ms: u64,
     },
 }
 
@@ -115,11 +121,22 @@ pub fn evaluate_readiness(
             } else if done.contains(id) || checking.contains(id) || running.contains(id) {
                 ItemReadiness::Ready
             } else {
-                held_or_ready(usage.holds(id, facts, now_unix_ms))
+                let mut holds = usage.holds(id, facts, now_unix_ms);
+                holds.extend(trunk_hold(queue, item));
+                held_or_ready(holds)
             };
             (item.node_id.clone(), readiness)
         })
         .collect()
+}
+
+/// The hold a red trunk puts on `item`: every item with an open PR is held, an item without one is
+/// not (`#queue-truth` 12/12).
+fn trunk_hold(queue: &WorkQueue, item: &WorkItem) -> Option<Hold> {
+    let trunk = queue.trunk.as_ref().filter(|trunk| is_red(trunk))?;
+    has_open_pr(item).then(|| Hold::TrunkRed {
+        since_unix_ms: trunk.red_since_unix_ms.unwrap_or(trunk.observed_at_unix_ms),
+    })
 }
 
 fn held_or_ready(holds: Vec<Hold>) -> ItemReadiness {
@@ -148,7 +165,8 @@ struct Usage<'a> {
 }
 
 impl Usage<'_> {
-    /// The holds on an item not yet in flight, in the order CI slots, lane cap, disk floor, shutdown.
+    /// The limit holds on an item not yet in flight, in the order CI slots, lane cap, disk floor,
+    /// shutdown.
     fn holds(&self, item: &str, facts: &HoldFacts, now_unix_ms: u64) -> Vec<Hold> {
         let mut holds = Vec::new();
         if let Some(cap) = self.limits.ci_slots.filter(|cap| self.ci_used >= *cap) {
@@ -194,7 +212,9 @@ impl Usage<'_> {
 }
 
 /// The signal writes that make an item show `holds` — setting each kind it has and clearing each it
-/// has not, so a released hold disappears.
+/// has not, so a released hold disappears. The trunk's hold is not among them: `trunk.red` is
+/// written by the trunk source (`#queue-truth` 12/12), the one writer of the trunk's signals, and
+/// this sync never clears it.
 pub fn hold_signals(holds: &[Hold]) -> Vec<SignalWrite> {
     [
         CI_SLOTS_KEY,
@@ -224,6 +244,7 @@ impl Hold {
             Self::LaneCap { .. } => LANE_CAP_KEY,
             Self::DiskFloor { .. } => DISK_FLOOR_KEY,
             Self::HostShuttingDown { .. } => HOST_SHUTDOWN_KEY,
+            Self::TrunkRed { .. } => TRUNK_RED_KEY,
         }
     }
 }
@@ -251,6 +272,13 @@ impl std::fmt::Display for Hold {
                     clock_time(*at_unix_ms)
                 )
             }
+            Self::TrunkRed { since_unix_ms } => {
+                write!(
+                    f,
+                    "held: the trunk is red since {}",
+                    clock_time(*since_unix_ms)
+                )
+            }
         }
     }
 }
@@ -272,14 +300,15 @@ fn clock_time(unix_ms: u64) -> String {
     format!("{:02}:{:02} UTC", minutes / 60, minutes % 60)
 }
 
-/// The holds `item` shows, from the `limits.*` signals written onto it: one text per kind, in the
-/// order CI slots, lane cap, disk floor, shutdown. Empty when nothing holds it.
+/// The holds `item` shows, from the signals written onto it: one text per kind, in the order CI
+/// slots, lane cap, disk floor, shutdown, red trunk. Empty when nothing holds it.
 pub fn hold_texts(item: &WorkItem) -> Vec<String> {
     [
         CI_SLOTS_KEY,
         LANE_CAP_KEY,
         DISK_FLOOR_KEY,
         HOST_SHUTDOWN_KEY,
+        TRUNK_RED_KEY,
     ]
     .into_iter()
     .filter_map(|key| item.signals.iter().find(|signal| signal.key == key))

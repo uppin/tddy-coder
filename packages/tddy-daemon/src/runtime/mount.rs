@@ -292,6 +292,17 @@ impl BuildContext {
             Arc::clone(&served.host_roster),
             Arc::clone(&mount.config_arc),
         );
+        // A queue's trunk is read from the host's GitHub inbox when a commit lands on it or the
+        // checks at its tip settle, and once at the daemon's start (`#queue-truth` 12/12).
+        let inbox_host = Arc::clone(&hosted.connection_arc);
+        shared.queue_sync.attach_trunk_readings(
+            Arc::clone(&mount.config_arc),
+            Arc::new(move |os_user, github_subject, queues| {
+                inbox_host.queue_trunk_readings(os_user, github_subject, queues)
+            }),
+        );
+        // Read once now, so a merge armed before the restart waits on a trunk somebody has read.
+        shared.queue_sync.sweep_trunks();
         // The worktree each item's session works in is read once now, from the queues stored here
         // (`#queue-truth` 10/12); after this it is read on the events that change it.
         shared.queue_sync.sweep_worktrees(&mount.config_arc);

@@ -32,6 +32,8 @@ use tddy_worktree_service_api::api::session_pull_requests::{
 use super::session_acting_identity::SessionAccountAccess;
 use super::DaemonSessionHost;
 
+mod queue_trunk;
+
 /// The longest the driver sleeps between steps: how soon a new subscriber's first poll is made,
 /// and how soon a stopped one is dropped.
 const LONGEST_STEP_WAIT: Duration = Duration::from_secs(5);
@@ -303,33 +305,12 @@ impl TrunkSource for HostTrunkSource {
         &self,
         subscription: &TrunkSubscription,
     ) -> Result<(TrunkPoller, String), String> {
-        let row = self
-            .host
-            .project_row(
-                &subscription.os_user,
-                &subscription.session_id,
-                &subscription.project_id,
-            )
-            .ok_or_else(|| "the project's row cannot be read".to_string())?;
-        let repo = repo_of_project(&row)?;
-        let projects_dir = tddy_daemon_kernel::user_paths::projects_path_for_user(
+        let (row, repo, trunk_ref) = self.trunk_of(
             &subscription.os_user,
-            Some(self.host.tddy_data_dir()),
-        )
-        .ok_or_else(|| "could not resolve the projects path".to_string())?;
-        let git = (self.host.git())().map_err(|e| e.to_string())?;
-        let trunk_ref = tddy_projects::project_storage::effective_integration_base_ref_for_project(
-            &git,
-            &*self.plumbing,
-            &*self.host.fs,
-            &projects_dir,
+            &subscription.session_id,
             &subscription.project_id,
-        )
-        .map_err(|e| e.to_string())?;
-        let branch = trunk_ref
-            .split_once('/')
-            .map_or(trunk_ref.as_str(), |(_, branch)| branch)
-            .to_string();
+        )?;
+        let branch = queue_trunk::branch_of(&trunk_ref);
         let feed = self.feed_for(&row, subscription, &repo)?;
         Ok((TrunkPoller::new(feed, repo, branch), trunk_ref))
     }

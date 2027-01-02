@@ -536,6 +536,33 @@ shows where each session is without anyone relaying it.
 - **Not decided here.** A Coder target session reaches its queue through its state file (`#queue-truth` 5/12), not through
   this tool.
 
+### The trunk's health and base freshness hold items *(added 2027-01-02, `#queue-truth` 12/12)*
+
+The queue keeps what its project's trunk is — its tip and the checks at the tip — so a red master holds merges and says
+so, instead of the operator checking it by hand before landing.
+
+- **What is kept.** `trunk` on the queue: the branch, the tip's sha, the checks at the tip (*green*, *running* or *red*
+  naming the failing checks), when the trunk turned red (kept while it stays red across new tips) and when the state
+  was last observed to change. A reading that says what the queue already holds writes nothing and announces nothing.
+- **When it is read.** Only on events, never on a timer: a commit landing on the trunk an orchestrator watches (the
+  bus's trunk-commit notification for the queue's owner), the checks at the kept tip settling (an inbox checks event
+  naming that sha), and once when the daemon starts, for every queue that has a pull request. The read is the project's
+  own: the trunk branch the trunk watch names, read with the project's GitHub account.
+- **A tip with no check runs yet is *running*.** A fresh commit has no runs for its first seconds; reading that as
+  green would let a merge through before its checks began. The checks event for the tip reads it again.
+- **Red holds, on items with an open pull request.** Each such item shows `trunk.red` (*trunk red: Rust tests*, danger —
+  it wakes the owner) and lists it among its holds. An item without an open PR is not held: a red trunk holds merges,
+  not starts. A green trunk clears it. A trunk change with no item to show it on is a queue change but not an announced
+  one.
+- **Behind the trunk.** An item whose open PR GitHub reports `behind` (`mergeable_state`) shows `trunk.behind` (*behind
+  master*, info — information, never a hold). There is **no count**: the inbox's rows hold none, and the only exact
+  source is `git` in the owner's checkout.
+- **A merge waits on the trunk.** An armed merge has a fifth condition, `trunk`: *blocked* while the trunk is red,
+  naming its failing checks; *waiting* while its checks run and while it has **not been read yet** (*trunk not read
+  yet* — never met on a trunk nobody looked at, so a restart cannot let a merge through on a red master); *met* when
+  green. Propagates are not held on it.
+- **Not here.** Nothing rebases or propagates by itself, and the orchestrator's home trunk watch is unchanged.
+
 ### A queue's lineage: line edges and dependency edges *(added 2026-11-23)*
 
 A queue's structure has **two kinds of edge**, never conflated:
@@ -629,7 +656,9 @@ worst condition, and it is *held up on* the first blocked condition, else the fi
 
 - **Merge**: `order` (its line parent is the trunk), `current` (its inbox is empty — clean commits wait, a
   predicted conflict blocks), `checks` (its own CI), `review` (approved; `skip_review` stands in for an
-  approval that has not arrived, never for a change request).
+  approval that has not arrived, never for a change request), `trunk` (the queue's trunk is green — blocked while
+  red, waiting while its checks run or it has not been read yet; see *The trunk's health and base freshness hold
+  items*).
 - **Propagate**: `inbox` (something to take), `conflicts` (none predicted), `checks` (the **base's** CI; a
   trunk or external base has none of ours), `worktree` (nothing uncommitted or unpushed).
 

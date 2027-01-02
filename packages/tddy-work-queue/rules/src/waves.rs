@@ -11,7 +11,7 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
-use tddy_changeset_format::changeset::WorkQueue;
+use tddy_changeset_format::changeset::{WorkItem, WorkQueue};
 
 use crate::lineage::{detect_cycle, DependencyEdge, LineageError};
 
@@ -149,17 +149,20 @@ pub fn merged_items(queue: &WorkQueue) -> Vec<String> {
     queue
         .nodes
         .iter()
-        .filter(|item| {
-            item.pr_status
-                .as_ref()
-                .is_some_and(|status| status.phase == "merged")
-                || item
-                    .internal_status
-                    .as_ref()
-                    .is_some_and(|status| status.kind == "merged")
-        })
+        .filter(|item| is_merged(item))
         .map(|item| item.node_id.clone())
         .collect()
+}
+
+/// Whether `item` has landed: its PR reads merged, or its internal status does.
+pub fn is_merged(item: &WorkItem) -> bool {
+    item.pr_status
+        .as_ref()
+        .is_some_and(|status| status.phase == "merged")
+        || item
+            .internal_status
+            .as_ref()
+            .is_some_and(|status| status.kind == "merged")
 }
 
 /// The derived line: waves concatenated, blockers first inside each wave, ties in queue order.

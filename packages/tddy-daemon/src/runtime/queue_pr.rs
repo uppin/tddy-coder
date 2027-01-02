@@ -173,6 +173,13 @@ impl Shared {
                 }
             }
         }
+        // The checks at a commit the queues keep as their trunk's tip settling is the trunk's own
+        // news (`#queue-truth` 12/12).
+        for event in &events {
+            if let RowKey::ChecksAt { sha } = &event.row {
+                self.doors.on_checks_at(sha).await;
+            }
+        }
         for (repo, number) in changed {
             for sync in &syncs {
                 if let Err(error) = sync.on_pr_changed(&repo_name(&repo), number).await {

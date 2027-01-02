@@ -20,6 +20,9 @@
 //!   resumed — stay `fix/remote-session-events-relay`'s; this adds the item's `session.events`
 //!   signal and a measure of the follower that needs no stream to end.
 //!
+//! - [`QueueTrunkSubscriber`] is the third (`#queue-truth` 12/12): a commit landing on the trunk an
+//!   orchestrator watches reads that orchestrator's queue trunk again.
+//!
 //! Queues live in one OS user's sessions directory, so the composition root builds the recorder
 //! (the queue's door, this sink and this resolver) per OS user ([`LifecycleRecorders`]). A session
 //! whose queue is on another host is not routable here: its item is not found and nothing is
@@ -32,6 +35,7 @@ mod subscriber;
 mod target_feed_notice;
 mod target_files;
 mod target_monitors;
+mod trunk_subscriber;
 
 pub use lifecycle_of::lifecycle_of;
 pub use publisher::{QueueActivityPublisher, RouteNoticePublisher, SharedBus};
@@ -40,3 +44,4 @@ pub use subscriber::{LifecycleRecorders, SessionLifecycleSubscriber};
 pub use target_feed_notice::LoggedFeedAnnouncer;
 pub use target_files::{HookFeedProgress, RemoteShellTargetFiles, READ_DEADLINE};
 pub use target_monitors::{FollowedFeeds, TargetMonitors, TargetReconcilers, RECONCILE_EVERY};
+pub use trunk_subscriber::QueueTrunkSubscriber;

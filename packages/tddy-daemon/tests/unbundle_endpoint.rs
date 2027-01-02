@@ -241,6 +241,10 @@ fn every_module_left_in_the_daemon_is_one_of_the_endpoint_set() {
         // start. Wiring by the same criterion as `holds.rs` — no RPC method, no session state,
         // called only through `runtime::queue_sync`.
         "runtime/queue_sync/worktrees.rs",
+        // `#queue-truth` 12/12's trunk: the refresh run on a trunk commit or the tip's checks
+        // settling, over the host's inbox. Wiring by the same criterion as `holds.rs` — no RPC
+        // method, no session state, called only through `runtime::queue_sync`.
+        "runtime/queue_sync/trunk.rs",
         "runtime/mount_socket.rs",
         // `#queue-truth` 4/12's composition of the queue's item state: the per-OS-user routing door,
         // its outbox and delivery loop, and the applier of what a peer sends. Wiring by the same

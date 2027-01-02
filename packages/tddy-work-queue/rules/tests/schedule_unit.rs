@@ -261,3 +261,69 @@ fn a_merge_armed_before_methods_were_recorded_squashes() {
         (None, MergeMethod::Squash)
     );
 }
+
+#[test]
+fn an_armed_merge_waits_while_the_trunk_is_red() {
+    // `#queue-truth` 12/12: everything else met, master red.
+    use tddy_work_queue_rules::schedule::{evaluate_with_trunk, TrunkVerdict, TRUNK_CONDITION};
+
+    let red = TrunkVerdict::Red {
+        since_unix_ms: 1_798_800_000_000,
+        failing: vec!["Rust tests".to_string()],
+    };
+    let view = evaluate_with_trunk(&a_merge(false), &all_met(), &red);
+
+    assert_eq!(view.status, ConditionState::Blocked);
+    assert_eq!(view.held_up_on, Some(TRUNK_CONDITION));
+    let trunk = view
+        .conditions
+        .iter()
+        .find(|c| c.name == TRUNK_CONDITION)
+        .expect("a trunk condition");
+    assert!(trunk.detail.contains("Rust tests"), "{}", trunk.detail);
+    assert_eq!(
+        evaluate_with_trunk(&a_merge(false), &all_met(), &TrunkVerdict::Green).status,
+        ConditionState::Met
+    );
+}
+
+#[test]
+fn an_armed_merge_waits_on_a_trunk_not_read_yet_and_a_running_one_and_a_propagation_does_not() {
+    // `#queue-truth` 12/12: no merge goes through on a trunk nobody has looked at.
+    use tddy_work_queue_rules::schedule::{evaluate_with_trunk, TrunkVerdict, TRUNK_CONDITION};
+
+    // When
+    let unread = evaluate_with_trunk(&a_merge(false), &all_met(), &TrunkVerdict::Unknown);
+    let running = evaluate_with_trunk(&a_merge(false), &all_met(), &TrunkVerdict::Running);
+    // A propagation is met once there is something to take; the trunk is not its condition.
+    let something_to_take = ScheduleSnapshot {
+        inbox_clean: 1,
+        ..all_met()
+    };
+    let propagation =
+        evaluate_with_trunk(&a_propagation(), &something_to_take, &TrunkVerdict::Unknown);
+
+    // Then
+    let trunk_detail = |view: &tddy_work_queue_rules::schedule::ScheduleView| {
+        view.conditions
+            .iter()
+            .find(|c| c.name == TRUNK_CONDITION)
+            .map(|c| c.detail.clone())
+    };
+    assert_eq!(
+        (unread.status, unread.held_up_on, trunk_detail(&unread)),
+        (
+            ConditionState::Waiting,
+            Some(TRUNK_CONDITION),
+            Some("trunk not read yet".to_string())
+        )
+    );
+    assert_eq!(
+        (
+            running.status,
+            propagation.status,
+            trunk_detail(&propagation)
+        ),
+        (ConditionState::Waiting, ConditionState::Met, None)
+    );
+}

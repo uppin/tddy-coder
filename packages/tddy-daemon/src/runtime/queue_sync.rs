@@ -15,6 +15,7 @@
 
 mod holds;
 mod target_state;
+mod trunk;
 mod worktrees;
 
 use std::collections::HashMap;
@@ -59,6 +60,8 @@ pub(super) struct QueueSyncHost {
     holds: holds::HoldsState,
     /// What the items' worktrees are read with, and which sessions live.
     worktrees: worktrees::WorktreesState,
+    /// What a queue's trunk is read with, and which queues have had theirs read.
+    trunk: trunk::TrunkHooks,
 }
 
 impl QueueSyncHost {
@@ -76,6 +79,7 @@ impl QueueSyncHost {
             remote: Mutex::new(HashMap::new()),
             holds: holds::HoldsState::default(),
             worktrees: worktrees::WorktreesState::default(),
+            trunk: trunk::TrunkHooks::default(),
         })
     }
 
