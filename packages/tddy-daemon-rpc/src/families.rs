@@ -80,6 +80,7 @@ impl RpcHandlers {
         work_queue.work_queue_github = exec_tool.work_queue_github_cell();
         work_queue.work_queue_engine = exec_tool.work_queue_engine_cell();
         work_queue.holds_refresh = exec_tool.holds_refresh_cell();
+        work_queue.queue_pr_syncs = exec_tool.queue_pr_syncs_cell();
         Self {
             project: Arc::new(ProjectRpcHandler::from_host(host)),
             catalog: Arc::new(CatalogRpcHandler::from_host(host)),
@@ -113,6 +114,18 @@ impl RpcHandlers {
             .is_err()
         {
             log::error!("the stack tools' GitHub was attached twice; keeping the first attachment");
+        }
+    }
+
+    /// Keep the state of each PR assigned to a work item on the item, through `syncs`
+    /// (`#queue-truth` 7/12) — the daemon's PR sync, or a suite's stand-in. Nothing is synced until
+    /// this is called. A second attach keeps the first.
+    pub fn attach_queue_pr_syncs(
+        &self,
+        syncs: Arc<dyn tddy_work_queue_api::api::state_sync::QueuePrSyncs>,
+    ) {
+        if self.exec_tool.queue_pr_syncs_cell().set(syncs).is_err() {
+            log::error!("the queue PR syncs were attached twice; keeping the first attachment");
         }
     }
 
@@ -201,6 +214,14 @@ impl RpcHandlers {
     pub fn start_armed_schedule_watchers(&self) -> tokio::task::JoinHandle<usize> {
         let work_queue = Arc::clone(&self.work_queue);
         tokio::spawn(async move { work_queue.reattach_armed_schedules().await })
+    }
+
+    /// Start the PR sync of every work queue that already has PRs assigned (`#queue-truth` 7/12),
+    /// so an assignment survives a daemon restart. Runs once, at startup, after
+    /// [`Self::attach_queue_pr_syncs`].
+    pub fn start_queue_pr_syncs(&self) -> tokio::task::JoinHandle<usize> {
+        let work_queue = Arc::clone(&self.work_queue);
+        tokio::spawn(async move { work_queue.reattach_queue_pr_syncs().await })
     }
 
     /// Re-attach the stack followers of every work queue that still has a group stack registered

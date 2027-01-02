@@ -15,6 +15,7 @@ use tddy_service_interface::proto::work_queue::{
     UnlinkWorkItemSessionRequest, WorkItemLinksResponse, WorkQueueAddress,
 };
 use tddy_work_queue_rules::item_links::{self, ItemLinkError};
+use tddy_work_queue_rules::pr_changes::assigned_prs;
 
 /// A refused link edit as the RPC status its kind calls for, worded by the error itself.
 fn link_refusal(error: ItemLinkError) -> Status {
@@ -142,7 +143,7 @@ impl WorkQueueRpcHandler {
         let response = self.edit_links(&call, |queue| {
             item_links::assign_pr(queue, item_id, assigned)
         })?;
-        self.sync_queue_pr_watches(&call, &response).await?;
+        self.sync_queue_prs(&call, &response).await?;
         Ok(response)
     }
 
@@ -164,61 +165,64 @@ impl WorkQueueRpcHandler {
         }
         let item_id = required(&req.item_id, "item_id")?;
         let response = self.edit_links(&call, |queue| item_links::unassign_pr(queue, item_id))?;
-        self.sync_queue_pr_watches(&call, &response).await?;
+        self.sync_queue_prs(&call, &response).await?;
         Ok(response)
     }
 
-    /// After an edit changed which PRs the queue's items carry, make the queue owner's PR
-    /// subscriptions match them (the mirror of the work-tool path's sync): every PR now assigned
-    /// subscribed, every PR no longer assigned unsubscribed. Best effort — a refusal is logged,
-    /// the answer stands.
-    async fn sync_queue_pr_watches(
+    /// After an edit changed which PRs the queue's items carry, tell the queue's PR sync which it
+    /// now carries (`#queue-truth` 7/12): each PR now assigned synced onto its item, each one no
+    /// longer assigned dropped. Best effort — a refusal is logged, the answer stands.
+    async fn sync_queue_prs(
         &self,
         call: &LinkCall,
         response: &Response<WorkItemLinksResponse>,
     ) -> Result<(), Status> {
-        use std::collections::{HashMap, HashSet};
-        use tddy_session_activity_rules::pull_requests::PrRepo;
-
-        let Some(watcher) = &self.pr_watcher else {
-            log::debug!("this host watches no pull requests: the queue's edit syncs none");
+        let Some(sync) = self
+            .queue_pr_syncs
+            .get()
+            .and_then(|syncs| syncs.for_user(&call.os_user))
+        else {
+            log::debug!("this host syncs no pull requests: the queue's edit syncs none");
             return Ok(());
         };
-        let stack: WorkQueue = serde_json::from_str(&response.get_ref().work_queue_json)
+        let queue: WorkQueue = serde_json::from_str(&response.get_ref().work_queue_json)
             .map_err(|e| Status::internal(format!("the edited queue cannot be re-read: {e}")))?;
-        // The PRs still assigned, grouped by the repository each is on, as its URL names it.
-        let mut assigned: HashMap<PrRepo, Vec<u64>> = HashMap::new();
-        for node in &stack.nodes {
-            let Some(pr) = &node.pr else { continue };
-            if let Some(repo) =
-                crate::exec_tool::work_queue_tools::pr_watch_sync::pr_repo_of_url(&pr.url)
-            {
-                assigned.entry(repo).or_default().push(pr.number);
+        sync.reconcile(&call.address.queue_id, &queue).await;
+        Ok(())
+    }
+
+    /// Start the PR sync of every queue that already has PRs assigned (`#queue-truth` 7/12), so a
+    /// daemon restart does not leave an assigned PR unwatched until its queue is next edited.
+    /// Answers how many queues had any. Runs once, at startup, after the syncs are attached.
+    pub async fn reattach_queue_pr_syncs(&self) -> usize {
+        let Some(syncs) = self.queue_pr_syncs.get() else {
+            return 0;
+        };
+        let mut synced = 0;
+        for (mapping, sessions_base) in self.sessions_bases_of(&self.config.users.snapshot()) {
+            let Some(sync) = syncs.for_user(&mapping.os_user) else {
+                continue;
+            };
+            let store = self.stack_store(&sessions_base);
+            let projects = tddy_projects::project_storage::read_projects_on(
+                self.fs.as_ref(),
+                &store.projects_dir(),
+            )
+            .unwrap_or_default();
+            for project in projects {
+                for record in store.list(&project.project_id).unwrap_or_default() {
+                    if assigned_prs(&record.stack).is_empty() {
+                        continue;
+                    }
+                    sync.reconcile(&record.queue_id, &record.stack).await;
+                    synced += 1;
+                }
             }
         }
-        let repos: HashSet<PrRepo> = assigned
-            .keys()
-            .cloned()
-            .chain(
-                watcher
-                    .subscriptions_of(&call.address.queue_id)
-                    .into_iter()
-                    .map(|(repo, _)| repo),
-            )
-            .collect();
-        for repo in repos {
-            let numbers = assigned.get(&repo).cloned().unwrap_or_default();
-            watcher
-                .sync_session(
-                    &call.os_user,
-                    &call.address.project_id,
-                    &call.address.queue_id,
-                    &repo,
-                    &numbers,
-                )
-                .await;
+        if synced > 0 {
+            log::info!("re-attached the PR sync of {synced} work queue(s)");
         }
-        Ok(())
+        synced
     }
 
     pub(super) async fn link_work_item_session_rpc(

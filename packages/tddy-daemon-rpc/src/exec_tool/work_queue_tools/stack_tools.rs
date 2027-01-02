@@ -82,10 +82,9 @@ pub(in crate::exec_tool) struct DaemonStackTools {
     >,
     /// The inbox and project credentials a queue's status is read through (`#workqueue` 6/14).
     pub(super) pull_requests: Arc<dyn SessionPullRequests>,
-    /// The PR watcher — a PR assigned to an item is watched for the queue's owner; `None`
-    /// on a host with no GitHub inbox.
-    pub(super) pr_watcher:
-        Option<Arc<dyn tddy_session_activity_api::api::pull_request_watch::PullRequestWatch>>,
+    /// The PR sync of the queue's items — an assigned PR's state is kept on its item; `None` on
+    /// a host with no GitHub inbox.
+    pub(super) queue_pr_syncs: Option<Arc<dyn tddy_work_queue_api::api::state_sync::QueuePrSyncs>>,
     pub(super) caller_session_id: String,
     pub(super) session_token: String,
     /// The host's worktree operations, which a schedule's conditions are read with.
@@ -232,10 +231,10 @@ impl WorkQueueToolPort for DaemonStackTools {
         let outcome = tokio::task::spawn_blocking(move || ops::run(&fs, &env, &github, op))
             .await
             .map_err(|e| format!("the stack operation failed to finish: {e}"))??;
-        // An edit that changed which PRs the queue's items carry also changes what its owner
-        // watches: the PRs now assigned subscribed, the ones no longer assigned unsubscribed.
+        // An edit that changed which PRs the queue's items carry also changes which PRs the queue
+        // keeps on their items: the PRs now assigned synced, the ones no longer assigned dropped.
         if pr_sync_due {
-            self.sync_queue_pr_watches(&sync_env).await;
+            self.sync_queue_prs(&sync_env).await;
         }
         // New limits can hold or release items at once: their holds are evaluated again.
         if limits_set {
@@ -282,7 +281,7 @@ impl ExecToolRpcHandler {
             engine: self.work_queue_engine_cell(),
             identity_probe: self.project_home_host.account_identity_probe.clone(),
             pull_requests: Arc::clone(&self.project_home_host.pull_requests),
-            pr_watcher: self.project_home_host.pr_watcher.clone(),
+            queue_pr_syncs: self.project_home_host.queue_pr_syncs.get().cloned(),
             caller_session_id: req.session_id.clone(),
             session_token: req.session_token.clone(),
             worktrees: self.project_home_host.worktrees.clone(),

@@ -44,6 +44,7 @@ use tddy_session_files_api::api::host_documents::HostDocuments;
 use tddy_session_lifecycle::connection_service::{wire_same, DaemonSessionHost};
 use tddy_session_lifecycle::peer_routing::PeerRouting;
 use tddy_session_lifecycle::relay_idle::RpcActivity;
+use tddy_work_queue_api::api::state_sync::QueuePrSyncs;
 
 /// The ten PR-stack RPCs: the caller's identity, the sessions and stack plans under
 /// `tddy_data_dir`, the vaults the GitHub token a PR status is read with is sealed in, and the peer an orchestrator one
@@ -72,10 +73,11 @@ pub struct WorkQueueRpcHandler {
     /// (`#workqueue` 6/14): PR status, the status stream and an assigned PR are read through it.
     pull_requests:
         Arc<dyn tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests>,
-    /// The PR watcher — a PR assigned to a work item is watched for the queue's owner;
-    /// `None` on a host with no GitHub inbox.
-    pr_watcher:
-        Option<Arc<dyn tddy_session_activity_api::api::pull_request_watch::PullRequestWatch>>,
+    /// The PR sync of the queues this host holds — a PR assigned to a work item has its state kept
+    /// on the item; shared with the exec-tool handler
+    /// [`RpcHandlers::attach_queue_pr_syncs`](crate::RpcHandlers::attach_queue_pr_syncs) fills;
+    /// empty on a host with no GitHub inbox.
+    pub(crate) queue_pr_syncs: Arc<OnceLock<Arc<dyn QueuePrSyncs>>>,
     /// What an armed schedule's watcher signs its own short-lived tokens with (`#workqueue` 14/14);
     /// `None` on a daemon that signs nothing.
     session_token_signer: Option<tddy_github_session_token::SessionTokenSigner>,
@@ -135,7 +137,7 @@ impl WorkQueueRpcHandler {
             peer_routing: host.peer_routing(),
             terminals: host.terminal_sessions(),
             pull_requests: Arc::new(host.clone()),
-            pr_watcher: host.pr_watcher(),
+            queue_pr_syncs: Arc::new(OnceLock::new()),
             session_token_signer: host.session_token_signer(),
             work_queue_github: Arc::new(OnceLock::new()),
             holds_refresh: Arc::new(OnceLock::new()),

@@ -319,10 +319,14 @@ ETag), diffs it against the last one with `pr_changes`, and publishes each chang
 subscriber as a `SessionNotificationSource::GithubPr` activity of that subscriber's own session —
 one line, e.g. `acme/app#42 (Add login): checks failed: lint, test`.
 
-- **Subscribing follows assignment.** There is no `watch_pr` tool: the daemon's assignment hooks
-  (`PrWatcher::sync_session`, called after a queue edit on both assignment paths) make a queue
-  owner's subscriptions match the PRs its items carry. A PR's first subscriber reads its baseline,
-  which announces nothing; later ones share it.
+- **A queue's own items are no longer watched this way** (`#queue-truth` 7/12). The daemon's
+  assignment hooks no longer call `PrWatcher::sync_session`: the queue follows the PRs its items
+  carry itself and announces each change as an item change — a `work_queue` record with a `pr.*`
+  signal — see the product reference's *PR state on the item*. What follows is the watcher's
+  behaviour for any subscriber it still has.
+- **Subscribing.** There is no `watch_pr` tool: a subscriber's subscriptions are made by
+  `PrWatcher::sync_session`. A PR's first subscriber reads its baseline, which announces nothing;
+  later ones share it.
 - **A PR leaves the watch one day after it settles** (merged or closed) — until then its
   subscriber still hears of a reopen or a late review. `PrWatcher::sweep` drops it, together with
   every subscriber the `SubscriberLiveness` port reports gone.

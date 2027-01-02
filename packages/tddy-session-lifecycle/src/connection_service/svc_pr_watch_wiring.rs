@@ -70,7 +70,7 @@ pub(crate) fn pr_snapshot_from_rows(
 
 /// The settled verdict of `checks`: `None` when the head has no runs (yet), `Pending` while one is
 /// queued or running, otherwise `Passed` when none failed and `Failed` naming those that did.
-fn checks_state_of(checks: &[CheckRun]) -> Option<ChecksState> {
+pub(super) fn checks_state_of(checks: &[CheckRun]) -> Option<ChecksState> {
     if checks.is_empty() {
         return None;
     }
@@ -99,6 +99,31 @@ fn pr_repo(repo: &RepoSlug) -> PrRepo {
     }
 }
 
+/// The rows a PR's snapshot is built from — the PR, the checks at its head and its conversation —
+/// each read through the inbox, which revalidates it by its own ETag.
+pub(super) async fn read_pr_rows(
+    inbox: &dyn GithubInboxReads,
+    slug: &RepoSlug,
+    number: u64,
+) -> Result<(PrDetail, Vec<CheckRun>, PrConversation), String> {
+    let pr = inbox
+        .pr(slug, number)
+        .await
+        .map_err(|e| format!("{e:?}"))?
+        .value;
+    let checks = inbox
+        .checks_at(slug, &pr.head_sha)
+        .await
+        .map_err(|e| format!("{e:?}"))?
+        .value;
+    let conversation = inbox
+        .conversation(slug, number)
+        .await
+        .map_err(|e| format!("{e:?}"))?
+        .value;
+    Ok((pr, checks, conversation))
+}
+
 /// The inbox's rows as the watcher's snapshot source.
 struct InboxPrSnapshots {
     inbox: Arc<dyn GithubInboxReads>,
@@ -111,24 +136,7 @@ impl PrSnapshotSource for InboxPrSnapshots {
             owner: repo.owner.clone(),
             name: repo.name.clone(),
         };
-        let pr = self
-            .inbox
-            .pr(&slug, number)
-            .await
-            .map_err(|e| format!("{e:?}"))?
-            .value;
-        let checks = self
-            .inbox
-            .checks_at(&slug, &pr.head_sha)
-            .await
-            .map_err(|e| format!("{e:?}"))?
-            .value;
-        let conversation = self
-            .inbox
-            .conversation(&slug, number)
-            .await
-            .map_err(|e| format!("{e:?}"))?
-            .value;
+        let (pr, checks, conversation) = read_pr_rows(&*self.inbox, &slug, number).await?;
         Ok(pr_snapshot_from_rows(&pr, &checks, &conversation))
     }
 }

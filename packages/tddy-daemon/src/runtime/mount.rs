@@ -296,6 +296,22 @@ impl BuildContext {
         hosted
             .rpc_handlers
             .attach_holds_refresh(Arc::clone(&shared.queue_sync) as _);
+        // The pull request each work item carries is kept on the item from the host's GitHub
+        // inbox (`#queue-truth` 7/12): assignment edits start and stop its sync, and one task
+        // drains the inbox events for it. A host with no inbox syncs no pull requests.
+        if let (Some(inbox), Some(snapshots)) = (
+            hosted.connection_arc.github_inbox(),
+            hosted.connection_arc.queue_pr_snapshots(),
+        ) {
+            let queue_prs =
+                super::queue_pr::QueuePrHost::new(Arc::clone(&shared.queue_sync), inbox, snapshots);
+            hosted
+                .rpc_handlers
+                .attach_queue_pr_syncs(Arc::clone(&queue_prs) as _);
+            queue_prs.spawn();
+            // An assignment made before the last restart is synced again now.
+            drop(hosted.rpc_handlers.start_queue_pr_syncs());
+        }
         // The relay runs for the daemon's life, beside the log it reads (n5); its handle is not kept.
         drop(hosted.rpc_handlers.start_notification_relay(
             self.identity.keys.tddy_data_dir.clone(),

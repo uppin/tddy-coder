@@ -282,3 +282,36 @@ pub use tddy_work_queue_rules::readiness_holds::{HoldFacts, HostFacts};
 pub trait HoldsRefresh: Send + Sync {
     async fn refresh_holds(&self, os_user: &str, queue_owner_session_id: &str);
 }
+
+// ── `#queue-truth` 7/12: an item's pull request ──────────────────────────────────────────────────
+
+/// A pull request's state, read from the daemon's GitHub inbox (cached, ETag-revalidated). The
+/// daemon fills it; the queue keeps its own subscription per repository and calls
+/// `QueuePrSync::on_pr_changed` on each event.
+#[async_trait]
+pub trait PrSnapshots: Send + Sync {
+    async fn snapshot(
+        &self,
+        repo: &str,
+        number: u64,
+    ) -> Result<tddy_work_queue_rules::pr_changes::PrSnapshot, String>;
+}
+
+/// What an assignment edit tells the queue's PR sync: the queue as edited, whose items now carry
+/// their pull requests. The sync starts the ones it did not have, re-points the ones that moved and stops the
+/// rest, clearing their `pr.*` signals. Best effort — the queue is the source of truth, so a
+/// failure here changes no answer.
+#[async_trait]
+pub trait QueuePrAssignments: Send + Sync {
+    async fn reconcile(
+        &self,
+        queue_owner_session_id: &str,
+        queue: &tddy_changeset_format::changeset::WorkQueue,
+    );
+}
+
+/// The PR sync of each OS user's queues on this daemon; `None` for a user whose queues this daemon
+/// cannot write.
+pub trait QueuePrSyncs: Send + Sync {
+    fn for_user(&self, os_user: &str) -> Option<std::sync::Arc<dyn QueuePrAssignments>>;
+}

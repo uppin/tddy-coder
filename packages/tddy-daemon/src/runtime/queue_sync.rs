@@ -29,8 +29,8 @@ use tddy_session_lifecycle::queue_state_sync::{
     SharedBus,
 };
 use tddy_work_queue::api::state_sync::{
-    HoldsRefresh, QueueHostRoutes, RemoteItemSignals, RemoteSignalsApplier, SessionItemResolver,
-    SessionLifecycleRecorder, StateSyncError,
+    HoldsRefresh, QueueHostRoutes, QueueStateSync, RemoteItemSignals, RemoteSignalsApplier,
+    SessionItemResolver, SessionLifecycleRecorder, StateSyncError,
 };
 use tddy_work_queue::state_sync::{
     retry_delay, HoldsRefreshedAfterLifecycle, RemoteSignalsService, RoutedLifecycleSync,
@@ -152,6 +152,20 @@ impl QueueSyncHost {
             Arc::new(QueueActivityPublisher::new(Arc::clone(&self.bus), os_user)),
             Arc::new(tddy_daemon_kernel::now_unix_ms),
         )
+    }
+
+    /// The queues of `os_user` that this daemon holds, and the door that writes their items'
+    /// signals here — the door a sync that runs beside the queue's own edits (an assigned PR's
+    /// state) writes through. `None` for a user with no sessions base.
+    pub(super) fn local_queue_door(
+        &self,
+        os_user: &str,
+    ) -> Option<(SessionWorkQueues, Arc<dyn QueueStateSync>)> {
+        let sessions_base = (self.sessions_base_resolver)(os_user)?;
+        let fs: Arc<dyn Fs> = Arc::new(tddy_fs::DiskFs);
+        let queues = SessionWorkQueues::with_fs(sessions_base.join("sessions"), Arc::clone(&fs));
+        let door = self.store_door(os_user, &sessions_base, &fs);
+        Some((queues, Arc::new(door)))
     }
 
     fn remote_service(&self, os_user: &str) -> Result<Arc<RemoteSignalsService>, StateSyncError> {

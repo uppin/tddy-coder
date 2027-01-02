@@ -61,6 +61,7 @@ use tddy_session_lifecycle::peer_routing::PeerRouting;
 use tddy_session_lifecycle::relay_idle::RpcActivity;
 use tddy_session_lifecycle::terminal_session_adapter::DaemonTerminalSessionStore;
 use tddy_terminal_rpc_api::api::TerminalControl;
+use tddy_work_queue_api::api::state_sync::QueuePrSyncs;
 use tddy_worktree_service_api::api::host_worktrees::ProjectWorktreeSizes;
 
 use crate::families::ProviderAccountsPort;
@@ -129,10 +130,10 @@ pub(crate) struct ProjectHomeHost {
     /// through it (`#workqueue` 6/14).
     pub(crate) pull_requests:
         Arc<dyn tddy_worktree_service_api::api::session_pull_requests::SessionPullRequests>,
-    /// The PR watcher — a PR assigned to a work item is watched for its queue's owner;
-    /// `None` on a daemon with no GitHub inbox.
-    pub(crate) pr_watcher:
-        Option<Arc<dyn tddy_session_activity_api::api::pull_request_watch::PullRequestWatch>>,
+    /// The PR sync of the queues this daemon holds — an assigned PR's state is kept on its item —
+    /// set by [`RpcHandlers::attach_queue_pr_syncs`](crate::RpcHandlers::attach_queue_pr_syncs);
+    /// empty on a daemon with no GitHub inbox.
+    pub(crate) queue_pr_syncs: Arc<OnceLock<Arc<dyn QueuePrSyncs>>>,
     /// The vaults a project-home git tool reads a target's GitHub identity from (`#project-home` 7/7).
     pub(crate) credential_vaults: Option<Arc<dyn CredentialVaults>>,
     pub(crate) github_cli: GithubCli,
@@ -305,7 +306,7 @@ impl ExecToolRpcHandler {
                 group_session_start: Arc::new(OnceLock::new()),
                 worktree_free_space: Arc::new(OnceLock::new()),
                 pull_requests: Arc::new(host.clone()),
-                pr_watcher: host.pr_watcher(),
+                queue_pr_syncs: Arc::new(OnceLock::new()),
                 session_token_signer: host.session_token_signer(),
                 session_tokens: host.session_tokens(),
                 relay: host.notification_relay_handle(),
@@ -416,6 +417,11 @@ impl ExecToolRpcHandler {
         &self,
     ) -> Arc<OnceLock<Arc<dyn work_queue_tools::WorkQueueGithubClients>>> {
         Arc::clone(&self.project_home_host.work_queue_github)
+    }
+
+    /// The late-bound queue PR sync cell, shared with the families that attach it.
+    pub(crate) fn queue_pr_syncs_cell(&self) -> Arc<OnceLock<Arc<dyn QueuePrSyncs>>> {
+        Arc::clone(&self.project_home_host.queue_pr_syncs)
     }
 
     /// The late-bound work queue engine cell, shared with the families that attach it.

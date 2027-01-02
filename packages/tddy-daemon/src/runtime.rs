@@ -25,6 +25,7 @@ mod mount_app_debug;
 mod mount_entries;
 mod mount_host;
 mod mount_socket;
+mod queue_pr;
 mod queue_sync;
 mod tasks;
 mod telegram_ports;

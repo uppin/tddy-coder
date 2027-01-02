@@ -6,8 +6,10 @@
 
 mod support;
 
+use async_trait::async_trait;
 use futures_util::StreamExt;
 use pretty_assertions::assert_eq;
+use std::sync::{Arc, Mutex};
 use support::{a_host, Host, InProcessPeers, HOST_A, THIS_PROJECT};
 use tddy_core::changeset::{WorkItem, WorkQueue};
 use tddy_core::session_work_queue::SessionWorkQueues;
@@ -17,6 +19,8 @@ use tddy_service_interface::proto::work_queue::{
     UnlinkWorkItemSessionRequest, WorkQueueAddress, WorkQueueService,
 };
 use tddy_session_lifecycle::test_util::TEST_TOKEN;
+use tddy_work_queue_api::api::state_sync::{QueuePrAssignments, QueuePrSyncs};
+use tddy_work_queue_rules::pr_changes::{assigned_prs, AssignedItemPr};
 
 const OWNER: &str = "queue-owner-links";
 
@@ -171,5 +175,68 @@ async fn the_status_stream_says_in_band_when_the_queues_github_cannot_be_read() 
     assert!(
         !first.unavailable_reason.trim().is_empty(),
         "the frame names why: {first:?}"
+    );
+}
+
+/// One call to the queue's PR sync: the queue's owner session, and the PRs its items carried.
+type Told = (String, Vec<AssignedItemPr>);
+
+/// What the queue's own PR sync was told.
+#[derive(Clone, Default)]
+struct RecordingPrSync {
+    told: Arc<Mutex<Vec<Told>>>,
+}
+
+impl QueuePrSyncs for RecordingPrSync {
+    fn for_user(&self, _os_user: &str) -> Option<Arc<dyn QueuePrAssignments>> {
+        Some(Arc::new(self.clone()))
+    }
+}
+
+#[async_trait]
+impl QueuePrAssignments for RecordingPrSync {
+    async fn reconcile(&self, queue_owner_session_id: &str, queue: &WorkQueue) {
+        self.told
+            .lock()
+            .unwrap()
+            .push((queue_owner_session_id.to_string(), assigned_prs(queue)));
+    }
+}
+
+#[tokio::test]
+async fn unassigning_a_pr_over_the_rpc_tells_the_queues_own_pr_sync() {
+    // Given — item n1 carries PR 42, and the host's queue PR sync is a recording double
+    let (host, address) = a_host_holding_a_queue_with_one_item();
+    SessionWorkQueues::with_fs(
+        host.sessions.path().join("sessions"),
+        Arc::new(tddy_fs_testing::DiskFs),
+    )
+    .update(OWNER, |queue| {
+        queue.nodes[0].pr = Some(tddy_core::changeset::AssignedPr {
+            number: 42,
+            url: "https://github.com/acme/app/pull/42".to_string(),
+            head_branch: "feat/wire".to_string(),
+        });
+    })
+    .expect("the item carries a PR");
+    let sync = RecordingPrSync::default();
+    host.daemon
+        .handlers()
+        .attach_queue_pr_syncs(Arc::new(sync.clone()));
+
+    // When — the PR is unassigned
+    host.daemon
+        .unassign_work_item_pr(Request::direct(UnassignWorkItemPrRequest {
+            session_token: TEST_TOKEN.to_string(),
+            queue: Some(address),
+            item_id: "n1".to_string(),
+        }))
+        .await
+        .expect("unassigned");
+
+    // Then — the queue's own sync is told its owner's queue now carries no PR
+    assert_eq!(
+        *sync.told.lock().unwrap(),
+        vec![(OWNER.to_string(), Vec::<AssignedItemPr>::new())]
     );
 }

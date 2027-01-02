@@ -66,6 +66,13 @@ pub(crate) struct TrunkWatching {
     pub(crate) vaults: Arc<HostVaults>,
 }
 
+impl TrunkWatching {
+    /// The inbox as the reads every pull-request consumer shares.
+    pub(crate) fn inbox_reads(&self) -> Arc<dyn GithubInboxReads> {
+        Arc::clone(&self.inbox) as Arc<dyn GithubInboxReads>
+    }
+}
+
 /// The transport that reads each repository, registered as projects are subscribed. A repository
 /// is read with the credential of the project that most recently subscribed to it; the token
 /// itself is resolved on every read, so a rotated one is picked up without a re-subscribe.
